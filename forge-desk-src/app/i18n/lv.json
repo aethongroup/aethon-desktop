@@ -116,7 +116,6 @@
  "Page ": "Lapa ",
  "I could not find that page.": "Es nevarēju atrast šo lapu.",
  "That step failed.": "Šis solis neizdevās.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI ir ieslēgts: teksta faili tiek nosūtīti uz Forge AI kopā ar nākamo norādījumu (attēli nekad).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge veido jūsu projektu ar Forge AI. Tas var aizņemt līdz aptuveni 90 sekundēm...",
  "Forge is writing your project with Forge AI... ": "Forge veido jūsu projektu ar Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Mainītajiem tekstiem valodas faili tagad ir novecojuši. Pieskarieties Faili, pēc tam Valodas, lai tos atjauninātu.",

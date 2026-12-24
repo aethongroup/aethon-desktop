@@ -116,7 +116,6 @@
  "Page ": "Сторінка ",
  "I could not find that page.": "Я не зміг знайти цю сторінку.",
  "That step failed.": "Цей крок не вдався.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "ШІ увімкнено: текстові файли надсилаються до Forge AI з вашою наступною інструкцією (ніколи не зображення).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge створює ваш проєкт за допомогою Forge AI. Це може зайняти до 90 секунд...",
  "Forge is writing your project with Forge AI... ": "Forge створює ваш проєкт за допомогою Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Мовні файли застаріли для змінених текстів. Натисніть «Файли», а потім «Мови», щоб оновити їх.",

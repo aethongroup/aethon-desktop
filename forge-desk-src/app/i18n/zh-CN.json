@@ -119,7 +119,6 @@
  "Page ": "页面 ",
  "I could not find that page.": "找不到该页面。",
  "That step failed.": "该步骤失败。",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI 已开启：文本文件将在你的下一条指令中发送给 Forge AI（绝不包含图片）。",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge 正在通过 Forge AI 编写你的项目。这大约需要 90 秒...",
  "Forge is writing your project with Forge AI... ": "Forge 正在通过 Forge AI 编写你的项目... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "由于文本已更改，语言文件现已过时。点击“文件”，然后点击“语言”进行刷新。",

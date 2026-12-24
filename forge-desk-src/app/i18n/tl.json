@@ -116,7 +116,6 @@
  "Page ": "Pahina ",
  "I could not find that page.": "Hindi ko mahanap ang page na iyon.",
  "That step failed.": "Nabigo ang hakbang na iyon.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "Naka-on ang AI: ang mga text file ay ipapadala sa Forge AI kasama ng susunod mong instruction (hindi kailanman mga larawan).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Isinusulat ng Forge ang iyong proyekto gamit ang Forge AI. Maaari itong tumagal ng hanggang 90 segundo...",
  "Forge is writing your project with Forge AI... ": "Isinusulat ng Forge ang iyong proyekto gamit ang Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Ang mga language file ay luma na para sa mga binagong text. I-tap ang Files, pagkatapos ay Languages, para i-refresh ang mga ito.",

@@ -116,7 +116,6 @@
  "Page ": "Страница ",
  "I could not find that page.": "Не можах да намеря тази страница.",
  "That step failed.": "Тази стъпка не бе успешна.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI е включен: текстовите файлове се изпращат към Forge AI с твоята следваща инструкция (никога изображения).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge пише твоя проект с Forge AI. Това може да отнеме около 90 секунди...",
  "Forge is writing your project with Forge AI... ": "Forge пише твоя проект с Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Езиковите файлове вече не са актуални за променените текстове. Докосни „Файлове“, след това „Езици“, за да ги опресниш.",

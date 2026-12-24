@@ -116,7 +116,6 @@
  "Page ": "Paji ",
  "I could not find that page.": "Sinashoboye kubona iyo paji.",
  "That step failed.": "Intambwe yanze.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI irafunguye: dosiye z'inyandiko zoherezwa kuri Forge AI n'amabwiriza yawe akurikira (nta mashusho na rimwe).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge irimo kwandika umushinga wawe hamwe na Forge AI. Ibi bishobora gutwara kugeza ku masegonda 90...",
  "Forge is writing your project with Forge AI... ": "Forge irimo kwandika umushinga wawe hamwe na Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Dosiye z'ururimi ubu ntizigezweho ku nyandiko zahinduwe. Kanda Dosiye, hanyuma Indimi, kugira ngo uzivugurure.",

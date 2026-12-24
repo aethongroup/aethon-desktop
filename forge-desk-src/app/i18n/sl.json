@@ -116,7 +116,6 @@
  "Page ": "Stran ",
  "I could not find that page.": "Tiste strani nisem našel.",
  "That step failed.": "Ta korak ni uspel.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "Umetna inteligenca je vklopljena: besedilne datoteke se z naslednjim navodilom pošljejo v Forge AI (slike nikoli).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge piše tvoj projekt s pomočjo Forge AI. To lahko traja do približno 90 sekund...",
  "Forge is writing your project with Forge AI... ": "Forge piše tvoj projekt s pomočjo Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Jezikovne datoteke za spremenjena besedila niso več posodobljene. Tapni Datoteke in nato Jeziki, da jih osvežiš.",

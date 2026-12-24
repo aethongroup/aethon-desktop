@@ -116,7 +116,6 @@
  "Page ": "Бет ",
  "I could not find that page.": "Бұл бет табылмады.",
  "That step failed.": "Бұл қадам сәтсіз аяқталды.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI қосулы: келесі нұсқаулықпен бірге мәтіндік файлдар Forge AI жүйесіне жіберіледі (суреттер ешқашан жіберілмейді).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge жобаңызды Forge AI көмегімен жазып жатыр. Бұл шамамен 90 секундқа дейін уақыт алуы мүмкін...",
  "Forge is writing your project with Forge AI... ": "Forge жобаңызды Forge AI көмегімен жазып жатыр... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Өзгертілген мәтіндер үшін тіл файлдарының мерзімі өтіп кетті. Оларды жаңарту үшін «Файлдар», содан кейін «Тілдер» түймесін басыңыз.",

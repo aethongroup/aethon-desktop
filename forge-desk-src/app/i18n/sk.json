@@ -116,7 +116,6 @@
  "Page ": "Stránka ",
  "I could not find that page.": "Túto stránku som nenašiel.",
  "That step failed.": "Tento krok zlyhal.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI je zapnuté: textové súbory sa odošlú do Forge AI s tvojím ďalším pokynom (obrázky nikdy).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge vytvára tvoj projekt pomocou Forge AI. Môže to trvať približne 90 sekúnd...",
  "Forge is writing your project with Forge AI... ": "Forge vytvára tvoj projekt pomocou Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Jazykové súbory sú teraz neaktuálne kvôli zmeneným textom. Klepni na Súbory, potom na Jazyky, aby si ich obnovil.",

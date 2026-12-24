@@ -116,7 +116,6 @@
  "Page ": "Trang ",
  "I could not find that page.": "Tôi không tìm thấy trang đó.",
  "That step failed.": "Bước đó đã thất bại.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI đang bật: tệp văn bản được gửi đến Forge AI cùng với hướng dẫn tiếp theo của bạn (không bao giờ gửi hình ảnh).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge đang viết dự án của bạn bằng Forge AI. Quá trình này có thể mất tới khoảng 90 giây...",
  "Forge is writing your project with Forge AI... ": "Forge đang viết dự án của bạn bằng Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Các tệp ngôn ngữ hiện đã lỗi thời đối với văn bản đã thay đổi. Nhấn vào Tệp, sau đó Ngôn ngữ để làm mới chúng.",

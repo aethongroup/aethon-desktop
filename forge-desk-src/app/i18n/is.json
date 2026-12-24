@@ -116,7 +116,6 @@
  "Page ": "Síða ",
  "I could not find that page.": "Ég fann ekki þessa síðu.",
  "That step failed.": "Það skref mistókst.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "Gervigreind er virk: textaskrár eru sendar til Forge AI með næstu leiðbeiningu (aldrei myndir).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge er að skrifa verkefnið þitt með Forge AI. Þetta getur tekið allt að 90 sekúndur...",
  "Forge is writing your project with Forge AI... ": "Forge er að skrifa verkefnið þitt með Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Tungumálaskrárnar eru nú úreltar fyrir breytta texta. Pikkaðu á Skrár, síðan Tungumál, til að uppfæra þær.",

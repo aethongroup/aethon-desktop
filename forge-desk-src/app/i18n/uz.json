@@ -116,7 +116,6 @@
  "Page ": "Sahifa ",
  "I could not find that page.": "Bu sahifani topolmadim.",
  "That step failed.": "Bu qadam bajarilmadi.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "Sun'iy intellekt yoqilgan: keyingi ko'rsatmangiz bilan matnli fayllar Forge AI'ga yuboriladi (rasmlar hech qachon).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge loyihangizni Forge AI yordamida yozmoqda. Bu taxminan 90 soniyagacha vaqt olishi mumkin...",
  "Forge is writing your project with Forge AI... ": "Forge loyihangizni Forge AI yordamida yozmoqda... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "O'zgartirilgan matnlar uchun til fayllari eskirgan. Ularni yangilash uchun Fayllar, so'ngra Tillar tugmasini bosing.",

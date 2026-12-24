@@ -119,7 +119,6 @@
  "Page ": "Page",
  "I could not find that page.": "Je n'ai pas pu trouver cette page.",
  "That step failed.": "Cette étape a échoué.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "L'IA est activée : les fichiers texte sont envoyés à Forge AI avec votre prochaine instruction (jamais les images).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge écrit votre projet avec Forge AI. Cela peut prendre jusqu'à environ 90 secondes...",
  "Forge is writing your project with Forge AI... ": "Forge écrit votre projet avec Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Les fichiers de langue ne sont plus à jour suite aux modifications des textes. Appuyez sur Fichiers, puis sur Langues, pour les actualiser.",

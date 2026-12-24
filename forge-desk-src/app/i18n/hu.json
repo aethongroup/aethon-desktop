@@ -116,7 +116,6 @@
  "Page ": "Oldal ",
  "I could not find that page.": "Nem találtam azt az oldalt.",
  "That step failed.": "Ez a lépés sikertelen volt.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "Az AI be van kapcsolva: a szöveges fájlok a következő utasításoddal együtt elküldésre kerülnek a Forge AI-nak (képek soha).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "A Forge írja a projektedet a Forge AI-val. Ez eltarthat akár 90 másodpercig is...",
  "Forge is writing your project with Forge AI... ": "A Forge írja a projektedet a Forge AI-val... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "A nyelvi fájlok elavultak a megváltozott szövegek miatt. Koppints a Fájlok, majd a Nyelvek elemre a frissítésükhöz.",

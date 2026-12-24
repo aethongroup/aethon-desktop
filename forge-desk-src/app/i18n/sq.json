@@ -116,7 +116,6 @@
  "Page ": "Faqja ",
  "I could not find that page.": "Nuk munda ta gjeja atë faqe.",
  "That step failed.": "Ai hap dështoi.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI është aktiv: skedarët e tekstit i dërgohen Forge AI me udhëzimin tuaj të radhës (kurrë imazhet).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge po shkruan projektin tuaj me Forge AI. Kjo mund të kërkojë deri në rreth 90 sekonda...",
  "Forge is writing your project with Forge AI... ": "Forge po shkruan projektin tuaj me Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Skedarët e gjuhës tani janë të vjetruar për tekstet e ndryshuara. Prekni Skedarët, pastaj Gjuhët, për t'i përditësuar.",

@@ -119,7 +119,6 @@
  "Page ": "صفحه ",
  "I could not find that page.": "آن صفحه پیدا نشد.",
  "That step failed.": "آن مرحله با شکست مواجه شد.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "هوش مصنوعی فعال است: فایل‌های متنی با دستور بعدی شما به هوش مصنوعی Forge ارسال می‌شوند (تصاویر هرگز).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge در حال نوشتن پروژه شما با هوش مصنوعی است. این کار ممکن است تا حدود ۹۰ ثانیه طول بکشد...",
  "Forge is writing your project with Forge AI... ": "Forge در حال نوشتن پروژه شما با هوش مصنوعی است... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "فایل‌های زبان برای متن‌های تغییریافته قدیمی هستند. برای به‌روزرسانی، روی Files و سپس Languages ضربه بزنید.",

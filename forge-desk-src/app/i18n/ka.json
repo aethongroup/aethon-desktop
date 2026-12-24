@@ -116,7 +116,6 @@
  "Page ": "გვერდი ",
  "I could not find that page.": "ეს გვერდი ვერ ვიპოვე.",
  "That step failed.": "ეს ნაბიჯი ვერ შესრულდა.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI ჩართულია: ტექსტური ფაილები იგზავნება Forge AI-ში თქვენს შემდეგ ინსტრუქციასთან ერთად (არასდროს სურათები).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge წერს თქვენს პროექტს Forge AI-ით. ამას შეიძლება დასჭირდეს დაახლოებით 90 წამი...",
  "Forge is writing your project with Forge AI... ": "Forge წერს თქვენს პროექტს Forge AI-ით... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "შეცვლილი ტექსტებისთვის ენის ფაილები ახლა მოძველებულია. შეეხეთ ფაილებს, შემდეგ ენებს მათ განსაახლებლად.",

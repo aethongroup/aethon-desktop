@@ -116,7 +116,6 @@
  "Page ": "پاڼه ",
  "I could not find that page.": "ما هغه پاڼه ونه موندله.",
  "That step failed.": "دا ګام ناکام شو.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI فعاله ده: متني فایلونه ستاسو د بلې لارښوونې سره Forge AI ته لیږل کیږي (هیڅکله انځورونه نه).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge ستاسو پروژه د Forge AI سره لیکي. دا تر 90 ثانیو پورې وخت نیسي...",
  "Forge is writing your project with Forge AI... ": "Forge ستاسو پروژه د Forge AI سره لیکي... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "د ژبې فایلونه اوس د بدل شویو متنونو لپاره زوړ شوي دي.",

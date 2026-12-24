@@ -116,7 +116,6 @@
  "Page ": "Хуудас ",
  "I could not find that page.": "Би тэр хуудсыг олсонгүй.",
  "That step failed.": "Тэр алхам амжилтгүй боллоо.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI идэвхтэй байна: текст файлууд дараагийн зааврын хамт Forge AI руу илгээгдэх болно (зураг хэзээ ч үгүй).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge таны төслийг Forge AI ашиглан бичиж байна. Энэ нь 90 секунд орчим үргэлжилж магадгүй...",
  "Forge is writing your project with Forge AI... ": "Forge таны төслийг Forge AI ашиглан бичиж байна... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Өөрчлөгдсөн текстүүдийн хувьд хэлний файлууд хуучирсан байна. Файлууд, дараа нь Хэл хэсэгт дарж шинэчлэнэ үү.",

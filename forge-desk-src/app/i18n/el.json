@@ -116,7 +116,6 @@
  "Page ": "Σελίδα ",
  "I could not find that page.": "Δεν μπόρεσα να βρω αυτή τη σελίδα.",
  "That step failed.": "Αυτό το βήμα απέτυχε.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "Το AI είναι ενεργό: τα αρχεία κειμένου αποστέλλονται στο Forge AI με την επόμενη οδηγία σου (ποτέ εικόνες).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Το Forge γράφει το έργο σου με το Forge AI. Αυτό μπορεί να διαρκέσει έως και 90 δευτερόλεπτα...",
  "Forge is writing your project with Forge AI... ": "Το Forge γράφει το έργο σου με το Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Τα αρχεία γλώσσας δεν είναι πλέον ενημερωμένα για τα αλλαγμένα κείμενα. Πάτησε Αρχεία, μετά Γλώσσες, για να τα ανανεώσεις.",

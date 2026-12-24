@@ -116,7 +116,6 @@
  "Page ": "పేజీ ",
  "I could not find that page.": "ఆ పేజీ కనుగొనబడలేదు.",
  "That step failed.": "ఆ దశ విఫలమైంది.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI ఆన్‌లో ఉంది: మీ తదుపరి సూచనతో టెక్స్ట్ ఫైల్‌లు Forge AIకి పంపబడతాయి (చిత్రాలు ఎప్పుడూ కావు).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge AIతో మీ ప్రాజెక్ట్ వ్రాయబడుతోంది. దీనికి కొంత సమయం పట్టవచ్చు...",
  "Forge is writing your project with Forge AI... ": "Forge AIతో మీ ప్రాజెక్ట్ వ్రాయబడుతోంది... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "మార్చబడిన టెక్స్ట్‌ల కోసం భాషా ఫైల్‌లు పునరుద్ధరించాలి.",

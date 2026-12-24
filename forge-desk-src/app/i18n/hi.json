@@ -119,7 +119,6 @@
  "Page ": "पेज ",
  "I could not find that page.": "मुझे वह पेज नहीं मिला।",
  "That step failed.": "वह चरण विफल रहा।",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI चालू है: आपके अगले निर्देश के साथ टेक्स्ट फ़ाइलें Forge AI को भेजी जाती हैं (कभी भी छवियां नहीं)।",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge AI के साथ Forge आपका प्रोजेक्ट लिख रहा है। इसमें लगभग 90 सेकंड तक का समय लग सकता है...",
  "Forge is writing your project with Forge AI... ": "Forge AI के साथ Forge आपका प्रोजेक्ट लिख रहा है... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "बदले गए टेक्स्ट के लिए भाषा फ़ाइलें अब पुरानी हो गई हैं। उन्हें रीफ्रेश करने के लिए 'फ़ाइलें' और फिर 'भाषाएँ' टैप करें।",

@@ -116,7 +116,6 @@
  "Page ": "စာမျက်နှာ ",
  "I could not find that page.": "ထိုစာမျက်နှာကို ရှာမတွေ့ပါ။",
  "That step failed.": "ထိုအဆင့် မအောင်မြင်ပါ။",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI ပွင့်နေသည် - စာသားဖိုင်များကို သင့်နောက်လာမည့် ညွှန်ကြားချက်နှင့်အတူ Forge AI သို့ ပို့ပါမည် (ပုံများ မပါပါ)။",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge သည် Forge AI ဖြင့် သင့်ပရောဂျက်ကို ရေးသားနေသည်။ ဒါဟာ စက္ကန့် 90 လောက်ကြာနိုင်ပါတယ်...",
  "Forge is writing your project with Forge AI... ": "Forge သည် Forge AI ဖြင့် သင့်ပရောဂျက်ကို ရေးသားနေသည်...",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "ပြောင်းလဲထားသော စာသားများအတွက် ဘာသာစကားဖိုင်များသည် ယခုအခါ ခေတ်နောက်ကျနေပါပြီ။ ဖိုင်များ (Files)၊ ထို့နောက် ဘာသာစကားများ (Languages) ကို နှိပ်၍ ၎င်းတို့ကို အသစ်ပြန်လုပ်ပါ။",

@@ -116,7 +116,6 @@
  "Page ": "עמוד ",
  "I could not find that page.": "לא הצלחתי למצוא את העמוד הזה.",
  "That step failed.": "השלב הזה נכשל.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI מופעל: קבצי טקסט נשלחים ל-Forge AI יחד עם ההוראה הבאה שלך (תמונות לעולם לא).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge כותב את הפרויקט שלך באמצעות Forge AI. פעולה זו עשויה לקחת עד כ-90 שניות...",
  "Forge is writing your project with Forge AI... ": "Forge כותב את הפרויקט שלך באמצעות Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "קבצי השפה אינם מעודכנים כעת עבור טקסטים ששונו. הקש על קבצים, ואז על שפות, כדי לרענן אותם.",

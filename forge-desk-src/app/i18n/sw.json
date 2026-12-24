@@ -116,7 +116,6 @@
  "Page ": "Ukurasa ",
  "I could not find that page.": "Sikuweza kupata ukurasa huo.",
  "That step failed.": "Hatua hiyo imeshindwa.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI imewashwa: faili za maandishi zinatumwa kwa AI ya Forge na agizo lako linalofuata (kamwe picha).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge inaandika mradi wako kwa AI ya Forge. Hii inaweza kuchukua hadi sekunde 90...",
  "Forge is writing your project with Forge AI... ": "Forge inaandika mradi wako kwa AI ya Forge... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Faili za lugha sasa zimepitwa na wakati kwa maandishi yaliyobadilishwa. Gusa Faili, kisha Lugha, ili kuziburudisha.",

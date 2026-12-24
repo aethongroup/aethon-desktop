@@ -116,7 +116,6 @@
  "Page ": "Էջ ",
  "I could not find that page.": "Ես չկարողացա գտնել այդ էջը:",
  "That step failed.": "Այդ քայլը ձախողվեց:",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI-ն միացված է. տեքստային ֆայլերը ձեր հաջորդ հրահանգով ուղարկվում են Forge AI (երբեք՝ նկարներ):",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge-ը գրում է ձեր նախագիծը Forge AI-ի միջոցով: Սա կարող է տևել մինչև մոտ 90 վայրկյան...",
  "Forge is writing your project with Forge AI... ": "Forge-ը գրում է ձեր նախագիծը Forge AI-ի միջոցով... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Լեզվի ֆայլերն այժմ հնացել են փոխված տեքստերի համար: Հպեք «Ֆայլեր», այնպես էլ «Լեզուներ», դրանք թարմացնելու համար:",

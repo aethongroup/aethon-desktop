@@ -116,7 +116,6 @@
  "Page ": "Sivu ",
  "I could not find that page.": "Sivua ei löytynyt.",
  "That step failed.": "Vaihe epäonnistui.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "Tekoäly on päällä: tekstitiedostot lähetetään Forge AI:lle seuraavan ohjeesi yhteydessä (ei koskaan kuvia).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge kirjoittaa projektiasi Forge AI:n avulla. Tässä voi kestää noin 90 sekuntia...",
  "Forge is writing your project with Forge AI... ": "Forge kirjoittaa projektiasi Forge AI:n avulla... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Kielitiedostot ovat vanhentuneet muuttuneiden tekstien vuoksi. Päivitä ne napauttamalla Tiedostot ja sitten Kielet.",

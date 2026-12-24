@@ -116,7 +116,6 @@
  "Page ": "পেজ ",
  "I could not find that page.": "আমি সেই পেজটি খুঁজে পাইনি।",
  "That step failed.": "ধাপটি ব্যর্থ হয়েছে।",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI চালু আছে: টেক্সট ফাইলগুলো আপনার পরবর্তী নির্দেশের সাথে Forge AI-তে পাঠানো হবে (ছবি কখনোই নয়)।",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge আপনার প্রজেক্টটি Forge AI দিয়ে তৈরি করছে। এতে প্রায় ৯০ সেকেন্ড পর্যন্ত সময় লাগতে পারে...",
  "Forge is writing your project with Forge AI... ": "Forge আপনার প্রজেক্টটি Forge AI দিয়ে তৈরি করছে... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "টেক্সট পরিবর্তনের কারণে ল্যাঙ্গুয়েজ ফাইলগুলো এখন পুরনো হয়ে গেছে। রিফ্রেশ করতে ফাইলস, তারপর ল্যাঙ্গুয়েজেস-এ ট্যাপ করুন।",

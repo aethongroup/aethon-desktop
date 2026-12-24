@@ -116,7 +116,6 @@
  "Page ": "Leathanach ",
  "I could not find that page.": "Níorbh fhéidir liom an leathanach sin a fháil.",
  "That step failed.": "Theip ar an gcéim sin.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "Tá AI ar siúl: seolfar comhaid téacs chuig Forge AI leis an gcéad treoir eile uait (ní híomhánna riamh).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Tá Forge ag scríobh do thionscadail le Forge AI. Féadfaidh sé seo suas le 90 soicind a thógáil...",
  "Forge is writing your project with Forge AI... ": "Tá Forge ag scríobh do thionscadail le Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Tá na comhaid teanga as dáta anois do théacsanna athraithe. Beartaigh Comhaid, ansin Teangacha, chun iad a athnuachan.",

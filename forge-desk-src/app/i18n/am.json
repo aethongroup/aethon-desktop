@@ -116,7 +116,6 @@
  "Page ": "ገጽ ",
  "I could not find that page.": "ያንን ገጽ ማግኘት አልቻልኩም።",
  "That step failed.": "ያ እርምጃ አልተሳካም።",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI በርቷል፡ የጽሑፍ ፋይሎች በሚቀጥለው መመሪያዎ ወደ Forge AI ይላካሉ (ምስሎች በጭራሽ አይላኩም)።",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge ፕሮጀክትዎን በForge AI እየጻፈ ነው። ይህ እስከ 90 ሰከንድ ሊወስድ ይችላል...",
  "Forge is writing your project with Forge AI... ": "Forge ፕሮጀክትዎን በForge AI እየጻፈ ነው... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "የቋንቋ ፋይሎቹ ለተቀየሩ ጽሑፎች ጊዜ ያለፈባቸው ናቸው። ለማደስ ፋይሎችን፣ ከዚያ ቋንቋዎችን ይንኩ።",

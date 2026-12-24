@@ -119,7 +119,6 @@
  "Page ": "Sayfa ",
  "I could not find that page.": "Bu sayfayı bulamadım.",
  "That step failed.": "Bu adım başarısız oldu.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "Yapay zeka açık: metin dosyaları sonraki talimatınla Forge AI’a gönderilir (görseller asla).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge, projenizi Forge AI ile yazıyor. Bu yaklaşık 90 saniye sürebilir...",
  "Forge is writing your project with Forge AI... ": "Forge, projenizi Forge AI ile yazıyor... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Değiştirilen metinler için dil dosyaları artık güncel değil. Bunları yenilemek için Dosyalar'a, ardından Diller'e dokunun.",

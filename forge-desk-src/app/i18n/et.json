@@ -116,7 +116,6 @@
  "Page ": "Leht ",
  "I could not find that page.": "Ma ei leidnud seda lehte.",
  "That step failed.": "See samm ebaõnnestus.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI on sisse lülitatud: tekstifailid saadetakse järgmise juhisega Forge AI-le (pilte mitte kunagi).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge kirjutab sinu projekti Forge AI abil. See võib võtta kuni 90 sekundit...",
  "Forge is writing your project with Forge AI... ": "Forge kirjutab sinu projekti Forge AI abil... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Keelefailid on muudetud tekstide tõttu aegunud. Värskendamiseks puuduta Failid ja seejärel Keeled.",

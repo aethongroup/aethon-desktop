@@ -116,7 +116,6 @@
  "Page ": "Orrialdea ",
  "I could not find that page.": "Ezin izan dut orrialde hori aurkitu.",
  "That step failed.": "Urrats horrek huts egin du.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI aktibatuta dago: testu-fitxategiak Forge AI-ra bidaltzen dira zure hurrengo argibidearekin (inoiz ez irudiak).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge zure proiektua Forge AI-rekin idazten ari da. Honek 90 segundo inguru iraun dezake...",
  "Forge is writing your project with Forge AI... ": "Forge zure proiektua Forge AI-rekin idazten ari da... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "Hizkuntza-fitxategiak zaharkituta daude aldatutako testuetarako. Sakatu Fitxategiak, gero Hizkuntzak, haiek freskatzeko.",

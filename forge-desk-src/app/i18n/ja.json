@@ -119,7 +119,6 @@
  "Page ": "ページ ",
  "I could not find that page.": "そのページが見つかりませんでした。",
  "That step failed.": "そのステップは失敗しました。",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AIがオンになっています：次の指示の際に、テキストファイルがForge AIに送信されます（画像は決して送信されません）。",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "ForgeがForge AIでプロジェクトを作成しています。これには90秒ほどかかることがあります...",
  "Forge is writing your project with Forge AI... ": "ForgeがForge AIでプロジェクトを作成しています... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "テキストの変更に伴い、言語ファイルが古くなっています。「ファイル」＞「言語」の順にタップして更新してください。",

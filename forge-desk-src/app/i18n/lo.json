@@ -118,7 +118,6 @@
  "Page ": "ໜ້າ ",
  "I could not find that page.": "ຫາໜ້ານັ້ນບໍ່ພົບ.",
  "That step failed.": "ຂັ້ນຕອນນັ້ນລົ້ມເຫລວ.",
- "AI is on: text files are sent to Forge AI with your next instruction (never images).": "AI ເປີດຢູ່: ໄຟລ໌ຂໍ້ຄວາມຈະຖືກສົ່ງໄປຍັງ Forge AI ພ້ອມກັບຄຳສັ່ງຕໍ່ໄປຂອງທ່ານ (ບໍ່ລວມຮູບພາບ).",
  "Forge is writing your project with Forge AI. This can take up to about 90 seconds...": "Forge ກໍາລັງຂຽນໂຄງການຂອງທ່ານກັບ Forge AI. ອັນນີ້ອາດໃຊ້ເວລາເຖິງ 90 ວິນາທີ...",
  "Forge is writing your project with Forge AI... ": "Forge ກຳລັງສ້າງໂຄງການຂອງທ່ານດ້ວຍ Forge AI... ",
  "The language files are now out of date for changed texts. Tap Files, then Languages, to refresh them.": "ໄຟລ໌ພາສາລ້າສະໄໝແລ້ວສຳລັບຂໍ້ຄວາມທີ່ມີການປ່ຽນແປງ. ແຕະທີ່ ໄຟລ໌, ຈາກນັ້ນ ພາສາ, ເພື່ອໂຫຼດຄືນໃໝ່.",
