@@ -370,6 +370,11 @@
   "I can't answer right now. I'll be back at {time}.": {
    "packs": 101,
    "class": "keyset_drift"
+  },
+  "The update service is answering with old information. Try again shortly.": {
+   "packs": 54,
+   "class": "decision",
+   "why": "the translation route returns text from unrelated documents for this sentence in these locales - measured 2026-12-24: Azerbaijani news headlines, a Belarusian pedestrian-hazard sentence, an Irish caving society entry and degenerate Kazakh repetition - so it cannot be machine-filled here and is owed to a person. 50 packs carry it: 29 hand-written and 18 route-filled and verified by the prover, plus the three written by hand after their route answers were refused. Count may only shrink."
   }
  }
 }

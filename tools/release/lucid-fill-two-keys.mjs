@@ -42,13 +42,13 @@ const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
 const UA_HEADERS = { 'user-agent': UA, 'x-aethon-product': 'lucid' };
 const BASE = 'https://datum-tr.aethongroup.workers.dev';
 const DIR = 'lucid-web/i18n';
-const ALL_KEYS = ['The update service is answering with old information. Try again shortly.'];
+const ALL_KEYS = ['Could not check for updates.', 'Follow the phone'];
 /* --keys narrows the run to one string. They behave completely differently: the first verifies and the second
    cannot be read back at all, so a run that carries both spends a call per pack on a string that will always
    be held. */
 const KEYS = (opt('--keys', '') || '').split('|').map((k) => k.trim()).filter(Boolean);
 if (!KEYS.length) KEYS.push(...ALL_KEYS);
-const EXCLUDE = /^(am-ET|ar|ar-EG|ar-SA)$/;
+const EXCLUDE = /^(am-ET)$/;
 /* Hand-written, not machine. Egyptian and Saudi packs already carry the first string; plain ar does not. */
 const HAND = {
   ar: { 'Could not check for updates.': 'تعذّر التحقق من التحديثات.' },
@@ -265,7 +265,7 @@ for (const r of rows) by[r.state] = (by[r.state] || 0) + 1;
 const sampleCodes = new Set(sample.details.map((d) => d.code));
 const filledCodes = rows.filter((r) => r.state === 'filled' || r.state === 'fill-dry').map((r) => r.code);
 const sampleCovered = filledCodes.filter((c) => sampleCodes.has(c));
-fs.writeFileSync('tools/release/lucid-update-stale-fill.json', JSON.stringify({
+fs.writeFileSync(opt('--record', 'tools/release/lucid-two-key-fill.json'), JSON.stringify({
   why: 'The two strings keeping the served gate open, filled in every pack short of them and nothing else. Arabic is hand-written; am-ET is untouched. A sample of the fills is read back by the second reader, and the record says whether that held.',
   measured: new Date().toISOString().slice(0, 10), write: WRITE, counts: by, sample,
   coverage: {
