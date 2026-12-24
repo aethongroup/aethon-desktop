@@ -131,6 +131,23 @@
   }
   function s(k) { return T[lang()][k] || T.en[k]; }
 
+  function up(st) { return !!(st && (st.running === true || st.started === true || st.connected === true)); }
+  /* Poll the agent's own state until it says it is up, or the tries run out. It never invents an answer:
+     when the last state still says not running, the request goes out anyway and the agent's own refusal is
+     what the person sees. */
+  function waitUp(b, tries, every) {
+    var n = 0;
+    function one() {
+      if (!b.state) return Promise.resolve(true);
+      return Promise.resolve(b.state()).then(function (st) {
+        if (up(st)) return true;
+        if (++n >= tries) return false;
+        return new Promise(function (r) { setTimeout(r, every); }).then(one);
+      }).catch(function () { return false; });
+    }
+    return one();
+  }
+
   /* The whole path for one typed sentence. Returns null when the sentence is not an order, so the
      caller goes on to the model; otherwise what to show, and the plan to approve.
 
@@ -159,6 +176,11 @@
             if (up || !b.start) return null;
             return b.start();
           })
+          /* AND THEN WAIT FOR IT. start() returns as soon as the spawn is asked for, not when the pipe is
+             connected, and the first request after it answered "The agent is not running, so nothing was
+             started" on run 51476892295 even though start() had been called - the shell starts the agent on
+             app ready (main.js:560) and the pipe takes a moment. Asking once is asking too early. */
+          .then(function () { return waitUp(b, 20, 500); })
           .then(function () { return b.request('task', { text: String(text == null ? '' : text) }, 20000); })
           .then(function (plan) {
             if (!plan || plan.ok !== true || !plan.planId) return { ok: false, text: s('notRunning'), raw: plan };
