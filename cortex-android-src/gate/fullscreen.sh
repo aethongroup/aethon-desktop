@@ -543,8 +543,6 @@ adb shell wm size reset; adb shell wm density reset
 
 echo "=== summary"
 echo "  failures: $FAILS, not measured: $UNMEASURED, frames: $(ls ev/*.png 2>/dev/null | wc -l)"
-# Contract 16: NOT MEASURED fails the run the same way FAIL does. The block lives in verdict-exit.sh, which
-# carries its own fixture - these three lines were copied into each gate script and could not be run without a
-# device, which is how a rule with two copies has no proof at all.
-. "$(dirname "$0")/verdict-exit.sh"
-verdict_exit
+if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
+if [ "$UNMEASURED" -gt 0 ]; then echo "RESULT: NOT MEASURED - $UNMEASURED check(s) could not get their evidence"; exit 1; fi
+echo "RESULT: all checks passed"
