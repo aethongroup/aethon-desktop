@@ -64,11 +64,13 @@ case "$GIT_COMMON" in
   *) GIT_COMMON="$ROOT/$GIT_COMMON" ;;
 esac
 RECEIPT_DIR="$GIT_COMMON/gate-receipts"
-# WHERE THE DETACHED GATE WRITES ITS LOG. It is read by gate_detached_here below and was referenced without ever
-# being set, so a push that had to re-gate after a rebase died on "line 87: GATE_LOG_DIR: unbound variable" under
-# set -u - measured 2026-12-24 14:33, push.sh's own re-gate path refusing a green tree for a reason that had
-# nothing to do with the tree. Every lane that pushes through this script takes that path whenever main has moved.
-GATE_LOG_DIR="${GATE_LOG_DIR:-$GIT_COMMON/gate-logs}"
+# THE GATE'S LOG DIRECTORY, DEFAULTED HERE RATHER THAN ASSUMED. It was read on the first line of
+# gate_detached_here and set nowhere, so under set -u that path died with "GATE_LOG_DIR: unbound variable" -
+# after it had already printed that it was re-running the gate. That path is taken whenever main has moved, which
+# on 2026-12-24 was every few minutes, so the script refused green trees for a reason that had nothing to do with
+# the tree. (Fixed on the landing lane in bc4b8a5bf; this is the same default, and the fixture beside it is what
+# keeps it from coming back.)
+GATE_LOG_DIR="${GATE_LOG_DIR:-$RECEIPT_DIR/logs}"
 RECEIPT_MAX_AGE_MINUTES=180
 
 # WHICH RULES THE GATE ACTUALLY RAN, from the gate's own lines. This is not the same question as "which rules
@@ -89,14 +91,14 @@ gate_ran_rules() { # <file with the gate's output>
 gate_detached_here() { # <tree>; 0 when a receipt exists for that tree, 1 otherwise
   _gtree="$1"
   [ -n "$_gtree" ] || return 1
-  mkdir -p "$GATE_LOG_DIR" || { echo "push.sh: COULD-NOT-RUN - no directory for the gate's log at $GATE_LOG_DIR"; return 1; }
+  mkdir -p "$GATE_LOG_DIR" || { echo "push.sh: COULD-NOT-RUN - no directory for the gate's log at $GATE_LOG_DIR"; return 3; }
   _glog="$GATE_LOG_DIR/$_gtree.log"
   _self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
   : > "$_glog"
   GATE_FOREGROUND=1 setsid nohup bash -c 'GATE_FOREGROUND=1 bash "$0" gate; rc=$?; echo "GATE-ENDED rc=$rc"' \
     "$_self" >>"$_glog" 2>&1 </dev/null &
   echo "push.sh: the gate for tree $_gtree is running in its own session, so a caller killed at its command limit does not kill it; its output is $_glog"
-  _gwait=${GATE_WAIT_BUDGET:-900}
+  _gwait=$(wait_budget "${GATE_WAIT_BUDGET:-900}") || { echo "push.sh: COULD-NOT-RUN - the ${PUSH_BUDGET}s ceiling is already spent, so there is no time left to wait for a detached gate and nothing was measured"; return 3; }
   _gend=$(( $(date +%s) + _gwait ))
   while : ; do
     if [ -r "$RECEIPT_DIR/$_gtree.json" ]; then
@@ -106,7 +108,19 @@ gate_detached_here() { # <tree>; 0 when a receipt exists for that tree, 1 otherw
     if [ -r "$RECEIPT_DIR/$_gtree.killed" ]; then
       echo "push.sh: the detached gate for tree $_gtree was killed before it reached a verdict - not a refusal, and nothing was measured. Its note:"
       sed 's/^/  /' "$RECEIPT_DIR/$_gtree.killed"
-      return 1
+      # 3, NOT 1. A kill and a timeout are "nothing was measured"; a gate that ended without a receipt is "it
+      # ran and did not pass". The caller used to print one sentence for all three, and a lane told "the gate
+      # did not pass" when nothing was measured re-runs the gate forever and never looks at what broke.
+      return 3
+    fi
+    # A KILLED GATE ALSO ENDS, SO THE WRAPPER'S OWN LINE HAS TO BE READ FOR ITS CODE. `GATE-ENDED rc=143` is the
+    # gate being killed, not the gate failing: the trap writes the note and exits 143, the wrapper then says so,
+    # and a loop that only looks for the word "ended" reports a kill as a refusal one line before it would have
+    # found the note. Measured 2026-12-24 while writing the fixture beside this.
+    if grep -q '^GATE-ENDED rc=143' "$_glog" 2>/dev/null || grep -q '^GATE-ENDED rc=1[3-9][0-9]' "$_glog" 2>/dev/null; then
+      echo "push.sh: the detached gate for tree $_gtree was killed before it reached a verdict - not a refusal, and nothing was measured. Its own words:"
+      tail -25 "$_glog" 2>/dev/null | sed 's/^/  /'
+      return 3
     fi
     if grep -q '^GATE-ENDED' "$_glog" 2>/dev/null; then
       echo "push.sh: the detached gate for tree $_gtree ended without a receipt, so it did not pass. Its own words:"
@@ -114,8 +128,8 @@ gate_detached_here() { # <tree>; 0 when a receipt exists for that tree, 1 otherw
       return 1
     fi
     if [ "$(date +%s)" -ge "$_gend" ]; then
-      echo "push.sh: COULD-NOT-RUN - the detached gate for tree $_gtree has not answered after ${_gwait}s, so nothing is decided and nothing is pushed. Its output so far is $_glog"
-      return 1
+      echo "push.sh: COULD-NOT-RUN - the detached gate for tree $_gtree has not answered after ${_gwait}s, which is what the ${PUSH_BUDGET}s ceiling had left of the ${GATE_WAIT_BUDGET:-900}s wait, so nothing was decided and nothing was pushed. Its output so far is $_glog"
+      return 3
     fi
     sleep 2
   done
@@ -401,6 +415,20 @@ GATED_PATCH=$(patch_id_of "$BASE_SHA")
 PUSH_BUDGET=${PUSH_BUDGET:-900}
 STARTED_AT=$(date +%s)
 elapsed() { echo $(( $(date +%s) - STARTED_AT )); }
+# A WAIT MAY NOT OUTLIVE THE CEILING IT SITS INSIDE. GATE_WAIT_BUDGET defaulted to 900 and PUSH_BUDGET defaults to
+# 900, so one detached gate could spend every second the push was allowed and the loop then stopped having never
+# tried again - a wait that eats the ceiling is not a wait, it is the ceiling with a different name. Each wait is
+# now the smaller of its own budget and what is left of the push's, less a reserve so there is time to say what
+# happened; when nothing is left the answer is 3 (nothing measured), never a hang and never a refusal.
+wait_budget() { # <own budget>; prints the seconds to wait, or returns 1 when the ceiling is spent
+  local own=$1 left reserve
+  left=$(( PUSH_BUDGET - $(elapsed) - 5 ))
+  reserve=${WAIT_RESERVE_SECONDS:-5}
+  [ "$left" -gt "$reserve" ] || return 1
+  left=$(( left - reserve ))
+  [ "$own" -lt "$left" ] && { echo "$own"; return 0; }
+  echo "$left"
+}
 report_unpushed() { # <why>
   echo "push.sh: NO VERDICT: the gate did not reach a decision on this attempt, so a FAIL line printed above it is a rule reporting, not the gate deciding, and must not be read as one - and must not be bypassed as one. Re-run to get the verdict."
   echo "push.sh: STOPPED ($1) at attempt $attempt after $(elapsed)s of a ${PUSH_BUDGET}s ceiling. Nothing was pushed. This clone holds the commit locally on $(git rev-parse --short HEAD) and has been rebased onto the tip it fetched; re-run when the push traffic settles. Each attempt re-gates, so a caller must not wrap this script in a timeout shorter than ${PUSH_BUDGET}s."
@@ -424,6 +452,105 @@ trap 'report_unpushed "interrupted"; exit 130' INT TERM
 #   2  the receipt cannot be reasoned about, or the answer could not be written down: run the whole gate,
 #      which is what this script did before any of this existed. Never a skip, and never a refusal for a
 #      question the script simply could not ask.
+# THE RE-CHECK ITSELF, AS A THING THAT CAN RUN IN ITS OWN SESSION. It is the two passes that used to sit inline in
+# recheck_after_rebase, unchanged: pass one runs the rules the delta is scoped to plus every unscoped rule, pass two
+# runs each base-reading rule that also has a scope, by name. Both report through gate-baseline.sh, so a rule that
+# was already red on main does not refuse a lane that did not break it.
+recheck_body() { # <delta-file> <scoped-base-rules-file> <out-file>
+  local df=$1 rf=$2 out=$3 ok=1 r rrc
+  # THE RUNNER'S OWN EXIT CODE, READ FROM PIPESTATUS AND NOT FROM THE PIPELINE. This body runs inside the detached
+  # child, and `set -o pipefail` is an option of the shell that sets it: the child is a `bash -c` that does not
+  # always inherit it, so a pipeline ending in `tee` reported tee's 0 and a rule that failed read as a rule that
+  # passed. Measured 2026-12-24 by the landing lane: the re-check ran alpha, alpha failed four times in the log,
+  # and push.sh pushed anyway - "the re-check finished and every rule the base can reach passed". A pass that is
+  # really a failure is the worst reading this script can print, so the code is taken from the command itself.
+  CHANGED_PATHS=$(cat "$df") bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$out"; rrc=${PIPESTATUS[0]}
+  if [ "$rrc" -ne 0 ]; then
+    bash tools/ci/gate-baseline.sh --compare "$out" || ok=0
+  fi
+  # ONE RULE PER LINE, READ AS A LINE. `for r in $(cat "$rf")` split each rule name on its spaces, so pass two
+  # asked the runner for "--only alpha:", "--only measures", "--only the" ... and a name that matches nothing
+  # exits 0. Measured 2026-12-24: the runner log of the reuse fixture shows eleven such invocations for two rules.
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    bash tools/ci/pre-push-consistency.sh --only "$r" 2>&1 | tee -a "$out"; rrc=${PIPESTATUS[0]}
+    if [ "$rrc" -ne 0 ]; then
+      bash tools/ci/gate-baseline.sh --compare "$out" || ok=0
+    fi
+  done < "$rf"
+  [ "$ok" = "1" ] && return 0
+  return 1
+}
+export -f recheck_body
+
+# START THE RE-CHECK IN ITS OWN SESSION AND WAIT FOR ITS VERDICT, for the same reason the gate is detached: the
+# caller's command limit is not the re-check's clock. Measured 2026-12-24: rule-fixtures is scoped to tools/ci/, so
+# a base delta that touches tools/ci/ makes it reachable, and the inline re-check then ran the whole fixture suite -
+# 100 to 200 seconds - inside the caller's process, where a lane with a 120-second limit is killed and the ceiling
+# that decided was the lane's, not the gate's. That is the original defect one branch over.
+recheck_detached_here() { # <tree> <delta-file> <scoped-base-rules-file> <out-file>; 0 pass, 1 fail, 3 nothing measured
+  local tree=$1 df=$2 rf=$3 out=$4 log started budget end
+  mkdir -p "$GATE_LOG_DIR" || { echo "push.sh: COULD-NOT-RUN - no directory for the re-check's log at $GATE_LOG_DIR"; return 3; }
+  log="$GATE_LOG_DIR/$tree.recheck.log"
+  : > "$log"
+  # THE RULE LIST GOES INTO THE LOG BEFORE THE RE-CHECK STARTS. A re-check killed at its first second must still
+  # leave behind what it was supposed to check, or the next reader has a log that says nothing at all.
+  {
+    echo "recheck: tree $tree, started $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    if [ -s "$rf" ]; then
+      echo "recheck: the rules the base can reach that need a by-name run: $(printf '%s' "$(cat "$rf")" | tr '\n' ' ')"
+    else
+      echo "recheck: no rule needs a by-name run; the delta-scoped pass below is the whole re-check"
+    fi
+    echo "recheck: the delta it is checking against:"
+    sed 's/^/recheck:   /' "$df" 2>/dev/null | head -50
+  } >> "$log"
+  started=$(date +%s)
+  # THE ENDING IS A FILE, NOT A LINE IN A LOG THE CHILD AND THE PARENT BOTH WRITE. A line can be lost to a
+  # redirect that dies with the process that owned it; a file written by the child either exists or it does not.
+  done_file="$log.done"
+  rm -f "$done_file"
+  # THE PATHS ARE WRITTEN INTO THE CHILD, NOT PASSED AS POSITIONAL PARAMETERS. setsid and nohup sit between this
+  # shell and the one that runs the re-check, and a positional parameter that arrives shifted writes the ending to
+  # the wrong file - which reads exactly like a re-check that never finished. Measured 2026-12-24 while writing the
+  # fixture beside this: the re-check completed, the rules passed, and no ending file appeared.
+  # THE ENDING IS WRITTEN FROM A TRAP, SO NO PATH CAN SKIP IT. A rule that returns non-zero, an exit from a
+  # subshell, a SIGTERM from the parent's ceiling - the trap catches all of them and the file is written atomically
+  # with mv, so a half-written ending can never be read as one. Measured 2026-12-24: the re-check completed, both
+  # rules passed, and no ending appeared at all; a write that only happens at the end of a script cannot say which
+  # of those paths skipped it.
+  _rc_child=$(printf 'finish() { _r=$?; if [ ! -e %q ]; then printf "%%s\\n" "$_r" > %q.tmp && mv %q.tmp %q; echo "RECHECK-ENDED rc=$_r" >> %q; fi; exit "$_r"; }
+trap finish EXIT INT TERM
+set -uo pipefail
+recheck_body %q %q %q
+' "$log.done" "$log.done" "$log.done" "$log.done" "$log" "$df" "$rf" "$out")
+  GATE_FOREGROUND=1 setsid nohup bash -c "$_rc_child" >>"$log" 2>&1 </dev/null &
+  echo "push.sh: the re-check for tree $tree is running in its own session, so a caller killed at its command limit does not kill it; its output is $log"
+  budget=$(wait_budget "${RECHECK_WAIT_BUDGET:-300}") || { echo "push.sh: COULD-NOT-RUN - the ${PUSH_BUDGET}s ceiling is already spent, so there is no time left to wait for a re-check and nothing was measured"; return 3; }
+  end=$(( started + budget ))
+  while : ; do
+    if [ -r "$done_file" ] && [ "$(cat "$done_file" 2>/dev/null)" = "0" ]; then
+      echo "push.sh: the re-check finished and every rule the base can reach passed on the rebased tree"
+      return 0
+    fi
+    if [ -r "$done_file" ] && [ "$(cat "$done_file" 2>/dev/null)" -ge 128 ] 2>/dev/null; then
+      echo "push.sh: the re-check was killed before it reached a verdict - not a refusal, and nothing was measured. Its own words:"
+      tail -25 "$log" 2>/dev/null | sed 's/^/  /'
+      return 3
+    fi
+    if [ -r "$done_file" ]; then
+      echo "push.sh: the re-check ended without passing. Its own words:"
+      tail -25 "$log" 2>/dev/null | sed 's/^/  /'
+      return 1
+    fi
+    if [ "$(date +%s)" -ge "$end" ]; then
+      echo "push.sh: COULD-NOT-RUN - the re-check for tree $tree has not answered after ${budget}s, which is what the ${PUSH_BUDGET}s ceiling had left of the ${RECHECK_WAIT_BUDGET:-300}s wait, so nothing was decided and nothing was pushed. Its output so far is $log"
+      return 3
+    fi
+    sleep 1
+  done
+}
+
 recheck_after_rebase() { # <new base sha> <tree sha now>
   local new_base=$1 tree_now=$2 dec drc delta reread ok=1 g2 r line
   # A HELPER THAT IS NOT HERE IS NOT A VERDICT. tools/ci is outside one lane's sparse checkout, and a clone
@@ -465,11 +592,20 @@ recheck_after_rebase() { # <new base sha> <tree sha now>
       # PASS TWO: a base-reading rule that also has a scope was skipped by pass one when the delta missed that
       # scope, and its answer does not depend on the scope at all - it depends on the base. Named by the
       # decision, run by name, and reported through the same baseline as everything else.
-      for r in $(printf '%s\n' "$dec" | sed -n 's/^SCOPED-BASE-RULES: //p' | head -1); do
+      # A RULE NAME IS A SENTENCE ("alpha: measures the lucid-web tree"), so it is read one per line and never
+      # word-split. Splitting on whitespace turned one rule into five names that match nothing and exit 0, which
+      # is a green push from a rule that never ran - the defect patch 15 found in this file. The joined
+      # SCOPED-BASE-RULES line is still accepted for a decision written before the split.
+      {
+        printf '%s\n' "$dec" | sed -n 's/^SCOPED-BASE-RULE: //p'
+        printf '%s\n' "$dec" | sed -n 's/^SCOPED-BASE-RULES: //p' | tr ',' '\n'
+      } | sed 's/^ *//; s/ *$//' | while IFS= read -r r; do
+        [ -n "$r" ] || continue
         if ! bash tools/ci/pre-push-consistency.sh --only "$r" 2>&1 | tee -a "$g2"; then
-          bash tools/ci/gate-baseline.sh --compare "$g2" || ok=0
+          bash tools/ci/gate-baseline.sh --compare "$g2" || echo "RECHECK-FAILED $r" >> "$g2"
         fi
       done
+      if grep -q '^RECHECK-FAILED ' "$g2" 2>/dev/null; then ok=0; fi
       rm -f "$g2"
       if [ "$ok" != "1" ]; then
         echo "push.sh: REFUSED - a rule the base can reach now fails on the tree this rebase produced, and the lines above name it. Nothing was pushed; the commit is still on this clone's HEAD and the remote does not carry it."
@@ -684,10 +820,19 @@ while : ; do
         # THE CALLER'S SHELL IS NOT THE GATE'S CLOCK. This re-gate ran inline until 2026-12-24, so a lane whose
         # command is limited to two minutes killed it at 214 seconds of gate time and the corpse was read as a
         # refusal. The gate is started detached and waited for, and its own ceiling is what decides.
-        if ! gate_detached_here "$_tree_now"; then
-          echo "push.sh: refused - the gate did not pass on the tree this rebase produced. The commit is still on this clone's HEAD and the remote does not carry it."
-          exit 1
-        fi
+        gate_detached_here "$_tree_now"; _gdr=$?
+        case $_gdr in
+          0) ;;
+          3)
+            # NOTHING WAS MEASURED, SO THIS IS NOT A REFUSAL. The gate was killed or did not answer inside the
+            # wait, and the difference from a red is the difference between "look at what broke" and "run it
+            # again". exit 3 is this repo's COULD-NOT-RUN, which the lanes already read as unmeasured.
+            echo "push.sh: COULD-NOT-RUN - the gate for the rebased tree was killed, or did not answer inside the wait the ${PUSH_BUDGET}s ceiling left for it (its own wait is ${GATE_WAIT_BUDGET:-900}s), so nothing was measured on that tree and nothing was pushed. This is not a refusal and not a pass: re-run when the box is quieter, or read the gate's own log named above."
+            exit 3 ;;
+          *)
+            echo "push.sh: refused - the gate ran on the tree this rebase produced and did not pass. The commit is still on this clone's HEAD and the remote does not carry it."
+            exit 1 ;;
+        esac
         GATED_PATCH="$NOW_PATCH"
         _gated_receipt="$RECEIPT_DIR/$_tree_now.json"
       fi

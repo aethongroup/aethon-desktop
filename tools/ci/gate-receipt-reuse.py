@@ -251,7 +251,12 @@ def decide(receipt_path, new_base, repo):
     scoped_base = [r.get("name", "") for r in rules
                    if r.get("reads") == "base" and r.get("scope", "").strip()]
     print("VERDICT=RECHECK DELTA=%d REREAD=%s" % (len(delta), ",".join(reread)))
-    print("SCOPED-BASE-RULES: %s" % " ".join(scoped_base))
+    # ONE RULE PER LINE, because a rule name is a sentence. This line used to be the names joined by single
+    # spaces, and push.sh split it on whitespace: on 2026-12-24 the reuse fixture's runner log shows one rule
+    # asked for as "--only alpha:", "--only measures", "--only the", "--only lucid-web", "--only tree" - five
+    # names that match no rule, each of which exits 0, so the by-name pass proved nothing.
+    for name in scoped_base:
+        print("SCOPED-BASE-RULE: %s" % name)
     print("  the base moved in %d path(s); %d of the %d rule(s) this receipt covers can answer differently"
           " and re-run, the other %d stand:" % (len(delta), len(reread), len(rules), len(rules) - len(reread)))
     for line in why:
