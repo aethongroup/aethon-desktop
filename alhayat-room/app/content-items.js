@@ -1414,573 +1414,715 @@ window.CONTENT_ITEMS = {
    },
    {
     "ar": "(تحديث الحقول) قبل الطباعة بـ Ctrl+A ثم F9.",
-    "en": "Update fields before printing with Ctrl+A then F9."
+    "en": "Update fields before printing with Ctrl+A then F9.",
+    "plain": "قبل الطباعة اعمل Ctrl+A بعدين F9 عشان كل الحقول تاخد قيمها الجديدة.",
    },
    {
     "ar": "(العناوين) بترقيم تلقائي بـ (ترقيم متعدد المستويات) مربوط بالأنماط.",
-    "en": "Headings number themselves with a multilevel list tied to the styles."
+    "en": "Headings number themselves with a multilevel list tied to the styles.",
+    "plain": "ترقيم متعدد المستويات مربوط بالأنماط بيولّد أرقام العناوين لوحده زي 1 و1.1.",
    },
    {
     "ar": "(العنوان 1) في Word بيظهر في مخطط المستند.",
-    "en": "Heading 1 appears in the Navigation Pane."
+    "en": "Heading 1 appears in the Navigation Pane.",
+    "plain": "أي فقرة نمطها العنوان 1 بتظهر في مخطط المستند على الجنب.",
    },
    {
     "ar": "(مستويات العناوين) بتتحكم في الفهرس وفي شريط التنقل.",
-    "en": "Heading levels drive the table of contents and the navigation bar."
+    "en": "Heading levels drive the table of contents and the navigation bar.",
+    "plain": "مستويات العناوين هي اللي بتحدد إيه يظهر في الفهرس وإيه يبان في شريط التنقل.",
    },
    {
     "ar": "(فهرس المحتويات) بيتحط بعد الغلاف، وبيتحدث بـ F9.",
-    "en": "The table of contents sits after the cover and updates with F9."
+    "en": "The table of contents sits after the cover and updates with F9.",
+    "plain": "الفهرس بيتحط بعد الغلاف، وبعد أي تعديل بيتحدث بـ F9.",
    },
    {
     "ar": "(فهرس مخصص) بيختار المستويات اللي تظهر.",
-    "en": "A custom contents picks which levels appear."
+    "en": "A custom contents picks which levels appear.",
+    "plain": "الفهرس المخصص بيخليك تختار المستويات اللي تظهر فيه، فتقدر تخفي المستوى التالت.",
    },
    {
     "ar": "(الغلاف) بيتعمل من (إدراج) ثم (غلاف).",
-    "en": "A cover comes from Insert then Cover Page."
+    "en": "A cover comes from Insert then Cover Page.",
+    "plain": "الغلاف بيتعمل من إدراج ثم غلاف، وبيتضاف قبل أول صفحة في المستند.",
    },
    {
     "ar": "(رقم الصفحة) في الغلاف مش مطلوب، و(صفحة أولى مختلفة) بيمنعه.",
-    "en": "The cover usually has no page number; Different First Page handles it."
+    "en": "The cover usually has no page number; Different First Page handles it.",
+    "plain": "مش مطلوب رقم على الغلاف، وخيار صفحة أولى مختلفة بيشيله من الصفحة الأولى.",
    },
    {
     "ar": "(فاصل قسم) قبل الغلاف بيخلي الترقيم يبدأ من الصفحة اللي بعده.",
-    "en": "A section break before the cover starts numbering after it."
+    "en": "A section break before the cover starts numbering after it.",
+    "plain": "لو حطيت فاصل قسم قبل الغلاف، الترقيم يبدأ من الصفحة اللي بعده.",
    },
    {
     "ar": "(ترقيم يبدأ من 1) بعد الغلاف من (تنسيق أرقام الصفحات).",
-    "en": "Numbering restarts at 1 after the cover from Format Page Numbers."
+    "en": "Numbering restarts at 1 after the cover from Format Page Numbers.",
+    "plain": "بعد الغلاف تختار تنسيق أرقام الصفحات وتخلي الترقيم يبدأ من 1.",
    },
    {
     "ar": "(الاتجاه الأفقي) لصفحة واحدة محتاج فاصل قسم قبلها وبعدها.",
-    "en": "A landscape page needs a section break before and after it."
+    "en": "A landscape page needs a section break before and after it.",
+    "plain": "الصفحة الأفقية لوحدها محتاجة فاصل قسم قبلها وفاصل بعدها.",
    },
    {
     "ar": "(الهوامش) بتتظبط لكل قسم لو المستند أقسام.",
-    "en": "Margins are set per section in a multi-section document."
+    "en": "Margins are set per section in a multi-section document.",
+    "plain": "لو المستند أقسام، كل قسم ليه هوامشه، فتظبطها على القسم نفسه.",
    },
    {
     "ar": "(الطباعة على الوشين) بتخلي الهامش الداخلي أوسع.",
-    "en": "Two-sided printing needs a wider inside margin."
+    "en": "Two-sided printing needs a wider inside margin.",
+    "plain": "في الطباعة على الوشين الهامش الداخلي بيبقى أوسع عشان مكان التدبيس.",
    },
    {
     "ar": "(الهامش المتسع) لليد اللي بتقرا، وبيتحط في (هوامش مخصصة).",
-    "en": "A wider margin suits the reading hand and is set in Custom Margins."
+    "en": "A wider margin suits the reading hand and is set in Custom Margins.",
+    "plain": "الهامش المتسع بيدي مكان لليد اللي بتقرا، وبيتحط من هوامش مخصصة.",
    },
    {
     "ar": "(ترويسة) فيها اسم المركز في كل صفحة من (إدراج).",
-    "en": "A header with the centre's name on every page comes from Insert."
+    "en": "A header with the centre's name on every page comes from Insert.",
+    "plain": "اسم المركز في كل صفحة بيتحط في الترويسة من إدراج، فبيتكرر لوحده.",
    },
    {
     "ar": "(حقول الترويسة) بتتحدث لوحدها زي رقم الصفحة.",
-    "en": "Header fields such as the page number update on their own."
+    "en": "Header fields such as the page number update on their own.",
+    "plain": "حقول الترويسة زي رقم الصفحة بتتحدث لوحدها مع كل صفحة.",
    },
    {
     "ar": "(الملفات) اللي فيها صور كتير بتحتاج ضغط قبل الإرسال.",
-    "en": "Files with many pictures need compressing before sending."
+    "en": "Files with many pictures need compressing before sending.",
+    "plain": "الملف اللي فيه صور كتير بيبقى تقيل، فاضغط الصور قبل ما تبعته.",
    },
    {
     "ar": "(حجم الملف) بيتأثر بالخطوط المضمنة كمان.",
-    "en": "Embedded fonts add to the file size too."
+    "en": "Embedded fonts add to the file size too.",
+    "plain": "الخطوط المضمنة كمان بتزوّد حجم الملف، فشيلها لو مش محتاجها.",
    },
    {
     "ar": "(PDF) بيتحفظ من (تصدير) وبيكون أصغر من الملف الأصلي غالباً.",
-    "en": "A PDF exported from the file is usually smaller than the original."
+    "en": "A PDF exported from the file is usually smaller than the original.",
+    "plain": "الـ PDF بيتحفظ من تصدير وبيطلع أصغر من ملف وورد في الغالب.",
    },
    {
     "ar": "(PDF) بيحافظ على الخطوط لو اتضمنت.",
-    "en": "A PDF keeps the fonts when they are embedded."
+    "en": "A PDF keeps the fonts when they are embedded.",
+    "plain": "الـ PDF بيحافظ على الخطوط لو اتضمنت، فالشكل يبقى زي ما هو.",
    },
    {
     "ar": "(توقيع إلكتروني) من (إدراج) ثم (خط توقيع).",
-    "en": "A signature line comes from Insert then Signature Line."
+    "en": "A signature line comes from Insert then Signature Line.",
+    "plain": "خط التوقيع من إدراج بيحط سطر توقع فيه اسمك وتوقيعك.",
    },
    {
     "ar": "(التوقيع) المكتوب بيتصور وبيتحط كصورة، وده مش توقيع إلكتروني معتمد.",
-    "en": "A handwritten signature is a picture, not a certified digital signature."
+    "en": "A handwritten signature is a picture, not a certified digital signature.",
+    "plain": "التوقيع المكتوب بيتصور وبيتحط كصورة، وده مش توقيع إلكتروني معتمد.",
    },
    {
     "ar": "(كلمة سر) على المستند بتمنع الفتح، وحماية التحرير بتمنع التعديل.",
-    "en": "A document password stops opening; Restrict Editing stops editing."
+    "en": "A document password stops opening; Restrict Editing stops editing.",
+    "plain": "كلمة السر بتمنع فتح المستند، وحماية التحرير بتمنع تعديله بس.",
    },
    {
     "ar": "(تشفير) بيستخدم تشفير قوي، ولو نسيت كلمة السر مفيش استرجاع.",
-    "en": "Encryption is strong, and a forgotten password cannot be recovered."
+    "en": "Encryption is strong, and a forgotten password cannot be recovered.",
+    "plain": "التشفير بيستخدم تشفير قوي، ولو نسيت كلمة السر مفيش استرجاع.",
    },
    {
     "ar": "(مسح المعلومات الشخصية) قبل المشاركة من (ملف) ثم (معلومات).",
-    "en": "Remove personal information before sharing, from File then Info."
+    "en": "Remove personal information before sharing, from File then Info.",
+    "plain": "قبل المشاركة امسح المعلومات الشخصية من ملف ثم معلومات.",
    },
    {
     "ar": "(مدقق التوافق) بيوري الميزات غير المدعومة في النسخ القديمة.",
-    "en": "The Compatibility Checker lists features old versions do not support."
+    "en": "The Compatibility Checker lists features old versions do not support.",
+    "plain": "مدقق التوافق بيقولك الميزات اللي النسخ القديمة مش هتعرضها.",
    },
    {
     "ar": "(وضع القراءة) في (عرض) بيخفي أدوات التحرير.",
-    "en": "Reading View hides the editing tools."
+    "en": "Reading View hides the editing tools.",
+    "plain": "وضع القراءة في عرض بيخفي أدوات التحرير عشان تقرا بس.",
    },
    {
     "ar": "(التركيز) بيخفي كل حاجة إلا الصفحة.",
-    "en": "Focus hides everything but the page."
+    "en": "Focus hides everything but the page.",
+    "plain": "التركيز بيخفي كل حاجة إلا الصفحة، فمفيش حاجة تشتتك وانت بتكتب.",
    },
    {
     "ar": "(الطباعة السريعة) بتطبع بالإعدادات المحفوظة.",
-    "en": "Quick Print uses the saved settings."
+    "en": "Quick Print uses the saved settings.",
+    "plain": "الطباعة السريعة بتطبع بالإعدادات المحفوظة من غير ما تسألك تاني.",
    },
    {
     "ar": "(إعدادات الطابعة) بتتحفظ مع المستند.",
-    "en": "Printer settings are saved with the document."
+    "en": "Printer settings are saved with the document.",
+    "plain": "إعدادات الطابعة بتتحفظ مع المستند، فترجع زي ما هي لما تفتحه.",
    },
    {
     "ar": "(صفحات محددة) في الطباعة بتكتب 2,5,7-9.",
-    "en": "Print specific pages by typing 2,5,7-9."
+    "en": "Print specific pages by typing 2,5,7-9.",
+    "plain": "لو عايز صفحات معينة اكتب 2,5,7-9 في خانة الصفحات.",
    },
    {
     "ar": "(طباعة الوجهين يدوياً) بطلب منك تقلب الورق.",
-    "en": "Manual duplex asks you to turn the paper over."
+    "en": "Manual duplex asks you to turn the paper over.",
+    "plain": "في الطباعة اليدوية على الوشين الطابعة بتطلب منك تقلب الورق بنفسك.",
    },
    {
     "ar": "(معاينة) قبل الطباعة بتوفر الورق والحبر.",
-    "en": "Previewing before printing saves paper and ink."
+    "en": "Previewing before printing saves paper and ink.",
+    "plain": "المعاينة قبل الطباعة بتوفر ورق وحبر، لأنك تشوف الغلط قبل ما يطبع.",
    },
    {
     "ar": "(التدقيق) قبل الطباعة بيمسك الأخطاء الواضحة.",
-    "en": "Proofing before printing catches the obvious mistakes."
+    "en": "Proofing before printing catches the obvious mistakes.",
+    "plain": "التدقيق بيمسك الأخطاء الواضحة قبل ما الورق يطلع.",
    },
    {
     "ar": "(المراجعة) من شخص تاني بتكشف اللي إنت مش شايفه.",
-    "en": "A second reader sees what you no longer can."
+    "en": "A second reader sees what you no longer can.",
+    "plain": "مراجعة حد تاني بتكشف الأخطاء اللي عينك عدت عليها.",
    },
    {
     "ar": "(الحفظ التلقائي) بيمنع الفقد لو الكهرباء قطعت.",
-    "en": "AutoSave prevents loss when the power goes."
+    "en": "AutoSave prevents loss when the power goes.",
+    "plain": "الحفظ التلقائي بيمنع فقد الشغل لو الكهرباء قطعت.",
    },
    {
     "ar": "(الاسترداد) بيلاقي نسخة لو البرنامج قفل فجأة.",
-    "en": "Recovery finds a copy when the program closes suddenly."
+    "en": "Recovery finds a copy when the program closes suddenly.",
+    "plain": "لو البرنامج قفل فجأة، الاسترداد بيلاقي آخر نسخة محفوظة.",
    },
    {
     "ar": "(النسخ الاحتياطي) على OneDrive بيحمي من تلف الجهاز.",
-    "en": "A copy on OneDrive protects against a broken machine."
+    "en": "A copy on OneDrive protects against a broken machine.",
+    "plain": "نسخة على OneDrive بتحمي الشغل لو الجهاز اتلف.",
    },
    {
     "ar": "(الإصدارات) بتوريك كل حفظ، وبتقدر ترجّع أي واحد.",
-    "en": "Version history lists every save and restores any of them."
+    "en": "Version history lists every save and restores any of them.",
+    "plain": "الإصدارات بتوريك كل حفظ اتعمل، وتقدر ترجّع أي واحد فيهم.",
    },
    {
     "ar": "(التعاون) في الوقت الحقيقي محتاج حفظ على OneDrive.",
-    "en": "Real-time co-authoring needs the file saved on OneDrive."
+    "en": "Real-time co-authoring needs the file saved on OneDrive.",
+    "plain": "التعاون في الوقت الحقيقي محتاج الملف محفوظ على OneDrive.",
    },
    {
     "ar": "(التعليقات) في الوقت الحقيقي بتظهر للكل.",
-    "en": "Comments appear for everyone in real time."
+    "en": "Comments appear for everyone in real time.",
+    "plain": "التعليقات في الوقت الحقيقي بتظهر لكل اللي فاتحين الملف على طول.",
    },
    {
     "ar": "(تتبع التغييرات) بيتحفظ مع الملف وبيبان لأي حد يفتحه.",
-    "en": "Track Changes is saved in the file and shows for anyone who opens it."
+    "en": "Track Changes is saved in the file and shows for anyone who opens it.",
+    "plain": "تتبع التغييرات بيتحفظ مع الملف، فأي حد يفتحه بيشوف التعديلات.",
    },
    {
     "ar": "(قبول الكل) قبل الإرسال للعميل، وإلا هيشوف التعديلات.",
-    "en": "Accept all changes before sending, or the reader sees the edits."
+    "en": "Accept all changes before sending, or the reader sees the edits.",
+    "plain": "قبل ما تبعت للعميل اعمل قبول الكل، وإلا هيشوف التعديلات متعلمة.",
    },
    {
     "ar": "(مقارنة) بتحفظ نسخة تالتة، فخد بالك من اسم الملف.",
-    "en": "Compare saves a third file, so watch the file name."
+    "en": "Compare saves a third file, so watch the file name.",
+    "plain": "المقارنة بتحفظ نسخة تالتة، فخد بالك من اسم الملف عشان متتلخبطش.",
    },
    {
     "ar": "(دمج) بينسخ التعديلات في نسخة واحدة.",
-    "en": "Combine merges the edits into one copy."
+    "en": "Combine merges the edits into one copy.",
+    "plain": "الدمج بينسخ التعديلات في نسخة واحدة، مش بيسيب نسختين.",
    },
    {
     "ar": "(المراجعة النهائية) بتمسح التعليقات والتغييرات المتتبعة.",
-    "en": "A final review clears comments and tracked changes."
+    "en": "A final review clears comments and tracked changes.",
+    "plain": "المراجعة النهائية بتمسح التعليقات والتغييرات المتتبعة قبل التسليم.",
    },
    {
     "ar": "(الأخطاء الشائعة) في المستندات العربية: الاتجاه، والتشكيل، والأرقام.",
-    "en": "Common Arabic document faults: direction, diacritics and digits."
+    "en": "Common Arabic document faults: direction, diacritics and digits.",
+    "plain": "أكتر أخطاء المستندات العربية: الاتجاه والتشكيل والأرقام، راجعهم قبل الطباعة.",
    },
    {
     "ar": "(الكشيدة) مش مدعومة في كل الخطوط، فاختبر الشكل قبل الطباعة.",
-    "en": "Kashida is unsupported in some fonts, so check the look before printing."
+    "en": "Kashida is unsupported in some fonts, so check the look before printing.",
+    "plain": "الكشيدة مش مدعومة في كل الخطوط، فاختبر الشكل قبل ما تطبع.",
    },
    {
     "ar": "(المسافات) الزيادة بين الكلمات بتبان في المحاذاة من الناحيتين.",
-    "en": "Extra word spacing shows in justified text."
+    "en": "Extra word spacing shows in justified text.",
+    "plain": "المسافات الزيادة بين الكلمات بتبان أوضح في المحاذاة من الناحيتين.",
    },
    {
     "ar": "(الترقيم) في القوائم العربية بيبدأ من اليمين لو الاتجاه صح.",
-    "en": "Numbering in Arabic lists starts from the right when the direction is right."
+    "en": "Numbering in Arabic lists starts from the right when the direction is right.",
+    "plain": "ترقيم القوايم العربية بيبدأ من اليمين لو اتجاه الفقرة مضبوط.",
    },
    {
     "ar": "(الجدول) العربي بيعكس ترتيب الأعمدة لو المستند من اليمين للشمال.",
-    "en": "An Arabic table reverses the column order when the document runs right to left."
+    "en": "An Arabic table reverses the column order when the document runs right to left.",
+    "plain": "الجدول في مستند من اليمين للشمال بيعكس ترتيب الأعمدة، فالأول يبقى على اليمين.",
    },
    {
     "ar": "(الترويسة) العربية بتتظبط من (إدراج) زي أي لغة.",
-    "en": "An Arabic header is set from Insert like any other."
+    "en": "An Arabic header is set from Insert like any other.",
+    "plain": "الترويسة العربية بتتظبط من إدراج زي أي لغة، مفيش فرق.",
    },
    {
     "ar": "(الخط) العربي بيحتاج مسافة أكبر بين السطور للقراءة.",
-    "en": "Arabic text needs more line spacing to read well."
+    "en": "Arabic text needs more line spacing to read well.",
+    "plain": "الخط العربي محتاج مسافة أكبر بين السطور عشان الحروف تتنفس.",
    },
    {
     "ar": "(الحجم) 14 للعربي أنسب من 12 في الطباعة.",
-    "en": "Fourteen point suits Arabic better than twelve in print."
+    "en": "Fourteen point suits Arabic better than twelve in print.",
+    "plain": "حجم 14 للعربي أنسب من 12 في الطباعة، لأن الحروف أدق.",
    },
    {
     "ar": "(الطباعة) العربية على ورق A4 بتوفر مساحة أكبر للهوامش.",
-    "en": "Arabic on A4 leaves more room at the margins."
+    "en": "Arabic on A4 leaves more room at the margins.",
+    "plain": "ورق A4 بيدي مساحة أكبر للهوامش في النص العربي.",
    },
    {
     "ar": "(الملفات) المختلطة عربي وإنجليزي بتحتاج ضبط الاتجاه لكل فقرة.",
-    "en": "Mixed Arabic and English needs the direction set per paragraph."
+    "en": "Mixed Arabic and English needs the direction set per paragraph.",
+    "plain": "الملف المختلط عربي وإنجليزي محتاج ضبط الاتجاه لكل فقرة لوحدها.",
    },
    {
     "ar": "(الأقواس) والأرقام في النص المختلط بتتقلب، وضبط الاتجاه بيحلها.",
-    "en": "Brackets and digits flip in mixed text, and setting the direction fixes it."
+    "en": "Brackets and digits flip in mixed text, and setting the direction fixes it.",
+    "plain": "الأقواس والأرقام بتتقلب في النص المختلط، وضبط الاتجاه بيحلها.",
    },
    {
     "ar": "(الفاصلة) العربية «،» بتتكتب من الكيبورد العربي.",
-    "en": "The Arabic comma is typed from the Arabic keyboard."
+    "en": "The Arabic comma is typed from the Arabic keyboard.",
+    "plain": "الفاصلة العربية بتتكتب من الكيبورد العربي، ومش هي الفاصلة الإنجليزية.",
    },
    {
     "ar": "(الفاصلة المنقوطة) «؛» كذلك من الكيبورد العربي.",
-    "en": "The Arabic semicolon comes from the Arabic keyboard too."
+    "en": "The Arabic semicolon comes from the Arabic keyboard too.",
+    "plain": "الفاصلة المنقوطة كمان من الكيبورد العربي، وبتستخدم بين الجمل المتصلة.",
    },
    {
     "ar": "(علامة الاستفهام) «؟» بتتقلب لو الاتجاه غلط.",
-    "en": "The Arabic question mark flips when the direction is wrong."
+    "en": "The Arabic question mark flips when the direction is wrong.",
+    "plain": "علامة الاستفهام بتتقلب لو اتجاه الفقرة غلط، وظبطه بيرجعها صح.",
    },
    {
     "ar": "(التاريخ) في المستند العربي بيتكتب بالشكل المتعارف عليه في المركز.",
-    "en": "Dates in an Arabic document follow the centre's usual form."
+    "en": "Dates in an Arabic document follow the centre's usual form.",
+    "plain": "التاريخ في المستند العربي بيتكتب بالشكل المتعارف عليه في المركز، مش بشكل تاني.",
    },
    {
     "ar": "(الترقيم) الهندي والعربي بيختار من إعدادات الخط.",
-    "en": "Hindi and Arabic digits are chosen in the font settings."
+    "en": "Hindi and Arabic digits are chosen in the font settings.",
+    "plain": "شكل الترقيم هندي أو عربي بيتختار من إعدادات الخط نفسه.",
    },
    {
     "ar": "(الأرقام) في الجداول لازم تكون بنفس الشكل في العمود كله.",
-    "en": "Digits in a table should be the same form down the whole column."
+    "en": "Digits in a table should be the same form down the whole column.",
+    "plain": "في الجدول خلي شكل الأرقام واحد في العمود كله، مش مخلوط.",
    },
    {
     "ar": "(الخط) Arial وTahoma بيشتغلوا عربي وإنجليزي في نفس السطر.",
-    "en": "Arial and Tahoma handle Arabic and English on the same line."
+    "en": "Arial and Tahoma handle Arabic and English on the same line.",
+    "plain": "خطوط Arial وTahoma بتشتغل عربي وإنجليزي في نفس السطر من غير مشاكل.",
    },
    {
     "ar": "(الخطوط) المزخرفة العربية بتبان حلوة في العنوان وصعبة في النص.",
-    "en": "Decorative Arabic faces suit a heading and fight the body text."
+    "en": "Decorative Arabic faces suit a heading and fight the body text.",
+    "plain": "الخطوط المزخرفة حلوة في العنوان وصعبة في النص، فخليها للعناوين.",
    },
    {
     "ar": "(الطباعة) بالأبيض والأسود بتحتاج تباين أعلى في الخط.",
-    "en": "Black and white printing needs stronger contrast in the type."
+    "en": "Black and white printing needs stronger contrast in the type.",
+    "plain": "لو هتطبع أبيض وأسود، محتاج تباين أعلى في الخط عشان يبان.",
    },
    {
     "ar": "(الفهرس) العربي بيتظبط من (مراجع) زي الإنجليزي.",
-    "en": "An Arabic contents page is set from References like an English one."
+    "en": "An Arabic contents page is set from References like an English one.",
+    "plain": "الفهرس العربي بيتظبط من مراجع زي الإنجليزي بالظبط.",
    },
    {
     "ar": "(الحواشي) العربية بتظهر من اليمين لو الاتجاه مضبوط.",
-    "en": "Arabic footnotes sit on the right when the direction is right."
+    "en": "Arabic footnotes sit on the right when the direction is right.",
+    "plain": "الحواشي العربية بتظهر من اليمين لو الاتجاه مضبوط في المستند.",
    },
    {
     "ar": "(التدقيق) العربي بيحتاج اللغة مضبوطة لكل جزء.",
-    "en": "Arabic proofing needs the language set for each run."
+    "en": "Arabic proofing needs the language set for each run.",
+    "plain": "التدقيق العربي محتاج اللغة مضبوطة لكل جزء، وإلا مش هيدقق.",
    },
    {
     "ar": "(الملف) النهائي بيتحفظ بصيغة PDF قبل التسليم عشان الشكل.",
-    "en": "The final file is saved as PDF before handover so the look holds."
+    "en": "The final file is saved as PDF before handover so the look holds.",
+    "plain": "قبل التسليم احفظ الملف بصيغة PDF عشان الشكل يثبت.",
    },
    {
     "ar": "(النسخة) الورقية بتتطبع وتتراجع بالإيد قبل التسليم.",
-    "en": "The paper copy is printed and checked by hand before handover."
+    "en": "The paper copy is printed and checked by hand before handover.",
+    "plain": "النسخة الورقية بتتطبع وتتراجع بالإيد قبل التسليم، لأن الشاشة بتخبي حاجات.",
    },
    {
     "ar": "(النسخة) الرقمية بتتبعت بالبريد مع اسم واضح.",
-    "en": "The digital copy is sent with a clear file name."
+    "en": "The digital copy is sent with a clear file name.",
+    "plain": "النسخة الرقمية بتتبعت بالبريد مع اسم ملف واضح.",
    },
    {
     "ar": "(اسم الملف) فيه التاريخ والموضوع، وده بيوفر وقت البحث.",
-    "en": "The file name carries the date and the subject, which saves search time."
+    "en": "The file name carries the date and the subject, which saves search time.",
+    "plain": "خلي اسم الملف فيه التاريخ والموضوع، وهتوفر وقت كبير في البحث بعدين.",
    },
    {
     "ar": "(المجلد) المنظم بيسهل الرجوع للملفات القديمة.",
-    "en": "An organised folder makes old files easy to find."
+    "en": "An organised folder makes old files easy to find.",
+    "plain": "المجلد المنظم بيرجّعك للملفات القديمة بسرعة بدل ما تدور.",
    },
    {
     "ar": "(النسخ) المتعددة بتحتاج تسمية واضحة وإلا هتتلخبط.",
-    "en": "Several copies need clear naming or they get confused."
+    "en": "Several copies need clear naming or they get confused.",
+    "plain": "لو عندك نسخ كتير، سمّيها بوضوح وإلا هتتلخبط في النسخة الصح.",
    },
    {
     "ar": "(المراجعة) النهائية على الورق بتكشف أخطاء الشاشة.",
-    "en": "A final paper read catches what the screen hides."
+    "en": "A final paper read catches what the screen hides.",
+    "plain": "المراجعة النهائية على الورق بتكشف أخطاء مش بتبان على الشاشة.",
    },
    {
     "ar": "(التسليم) بيشمل الملف الأصلي والـ PDF مع بعض.",
-    "en": "Handover includes the source file and the PDF together."
+    "en": "Handover includes the source file and the PDF together.",
+    "plain": "التسليم الصح بيشمل الملف الأصلي والـ PDF مع بعض.",
    }
   ],
   "centre": [
    {
     "ar": "(السيرة الذاتية) بتبدأ بقالب بسيط وبعنوان واضح للاسم.",
-    "en": "A CV starts from a simple template with the name as the clear title."
+    "en": "A CV starts from a simple template with the name as the clear title.",
+    "plain": "السيرة بتبدأ بقالب بسيط وعنوان واضح فيه اسمك.",
    },
    {
     "ar": "(السيرة) بتبقى صفحة أو اتنين للخريج الجديد.",
-    "en": "A new graduate's CV runs to one or two pages."
+    "en": "A new graduate's CV runs to one or two pages.",
+    "plain": "للخريج الجديد السيرة صفحة أو اتنين، مش أكتر.",
    },
    {
     "ar": "(السيرة) بتستخدم عنوان لكل قسم: التعليم، الخبرة، المهارات.",
-    "en": "A CV gives each section a heading: education, experience, skills."
+    "en": "A CV gives each section a heading: education, experience, skills.",
+    "plain": "السيرة بتقسم بعنوان لكل جزء: التعليم والخبرة والمهارات.",
    },
    {
     "ar": "(الخط) في السيرة واضح زي Calibri أو Arial بحجم 11 أو 12.",
-    "en": "CV type is clear, such as Calibri or Arial at 11 or 12 point."
+    "en": "CV type is clear, such as Calibri or Arial at 11 or 12 point.",
+    "plain": "خط واضح زي Calibri أو Arial بحجم 11 أو 12، من غير زخرفة.",
    },
    {
     "ar": "(التنسيق) الموحد أهم من الزخرفة في السيرة.",
-    "en": "Consistent formatting matters more than decoration on a CV."
+    "en": "Consistent formatting matters more than decoration on a CV.",
+    "plain": "التنسيق الموحد في السيرة أهم من أي زخرفة.",
    },
    {
     "ar": "(التاريخ) في السيرة بيتكتب بالشكل المتعارف عليه في البلد.",
-    "en": "Dates on a CV follow the local convention."
+    "en": "Dates on a CV follow the local convention.",
+    "plain": "التاريخ في السيرة بيتكتب بالشكل المتعارف عليه في البلد اللي بتبعت لها.",
    },
    {
     "ar": "(الصورة) مش مطلوبة في كل بلد، فاسأل قبل ما تحطها.",
-    "en": "A photo is not wanted everywhere, so ask before adding one."
+    "en": "A photo is not wanted everywhere, so ask before adding one.",
+    "plain": "الصورة مش مطلوبة في كل بلد، فاسأل قبل ما تحطها.",
    },
    {
     "ar": "(البيانات) في السيرة بتتراجع قبل الإرسال، وخصوصاً رقم التليفون.",
-    "en": "CV details get checked before sending, especially the phone number."
+    "en": "CV details get checked before sending, especially the phone number.",
+    "plain": "راجع البيانات قبل الإرسال، وخصوصاً رقم التليفون.",
    },
    {
     "ar": "(الحفظ) بصيغة PDF بيحمي التنسيق عند الإرسال.",
-    "en": "Saving as PDF protects the layout when you send it."
+    "en": "Saving as PDF protects the layout when you send it.",
+    "plain": "حفظ السيرة بصيغة PDF بيحمي التنسيق لما تبعتها.",
    },
    {
     "ar": "(الخطاب) بيبدأ بالتاريخ ثم اسم الجهة ثم التحية.",
-    "en": "A letter opens with the date, then the recipient, then the greeting."
+    "en": "A letter opens with the date, then the recipient, then the greeting.",
+    "plain": "الخطاب بيبدأ بالتاريخ ثم اسم الجهة ثم التحية.",
    },
    {
     "ar": "(الخطاب) بينتهي بالتوقيع والاسم وبيانات التواصل.",
-    "en": "A letter closes with the signature, the name and the contact details."
+    "en": "A letter closes with the signature, the name and the contact details.",
+    "plain": "الخطاب بينتهي بالتوقيع والاسم وبيانات التواصل.",
    },
    {
     "ar": "(الخطاب) الرسمي بيستخدم لغة واضحة من غير عامية.",
-    "en": "A formal letter uses clear language without slang."
+    "en": "A formal letter uses clear language without slang.",
+    "plain": "الخطاب الرسمي بلغة واضحة من غير عامية، لأن القارئ مش من الشغل.",
    },
    {
     "ar": "(هوامش) الخطاب 2.5 سم تقريباً من كل ناحية.",
-    "en": "Letter margins run about 2.5 cm on every side."
+    "en": "Letter margins run about 2.5 cm on every side.",
+    "plain": "هوامش الخطاب حوالي 2.5 سم من كل ناحية.",
    },
    {
     "ar": "(الخطاب) في صفحة واحدة بيفضل أوضح، ولو طال قسمه لعناوين.",
-    "en": "A one-page letter reads best; a longer one needs headings."
+    "en": "A one-page letter reads best; a longer one needs headings.",
+    "plain": "الخطاب في صفحة واحدة أوضح، ولو طال قسّمه بعناوين.",
    },
    {
     "ar": "(التقرير) بيبدأ بملخص ثم التفاصيل ثم التوصيات.",
-    "en": "A report opens with a summary, then the detail, then the recommendations."
+    "en": "A report opens with a summary, then the detail, then the recommendations.",
+    "plain": "التقرير بيبدأ بملخص، بعدين التفاصيل، وبعده التوصيات.",
    },
    {
     "ar": "(التقرير) بيستخدم عناوين مرقمة عشان الفهرس يشتغل.",
-    "en": "A report numbers its headings so the contents page works."
+    "en": "A report numbers its headings so the contents page works.",
+    "plain": "عناوين التقرير مرقمة عشان الفهرس يشتغل عليها.",
    },
    {
     "ar": "(التقرير) بيحتاج جدول محتويات لو أكتر من خمس صفحات.",
-    "en": "A report needs a contents page past five pages."
+    "en": "A report needs a contents page past five pages.",
+    "plain": "التقرير محتاج جدول محتويات لو زاد عن خمس صفحات.",
    },
    {
     "ar": "(التقرير) بيوثق مصادره في الآخر.",
-    "en": "A report lists its sources at the end."
+    "en": "A report lists its sources at the end.",
+    "plain": "التقرير بيوثق مصادره في الآخر عشان الكلام يبقى موثوق.",
    },
    {
     "ar": "(التقرير) بيستخدم جداول للأرقام مش فقرات.",
-    "en": "A report puts figures in tables, not paragraphs."
+    "en": "A report puts figures in tables, not paragraphs.",
+    "plain": "الأرقام في التقرير بتتحط في جداول مش في فقرات.",
    },
    {
     "ar": "(الشهادة) بتتعمل بقالب فيه مكان للاسم والتاريخ والتوقيع.",
-    "en": "A certificate uses a template with room for the name, the date and the signature."
+    "en": "A certificate uses a template with room for the name, the date and the signature.",
+    "plain": "الشهادة بتتعمل بقالب فيه مكان للاسم والتاريخ والتوقيع.",
    },
    {
     "ar": "(الشهادة) بتحتاج دمج مراسلات لو الأسماء كتير.",
-    "en": "Many certificates need mail merge."
+    "en": "Many certificates need mail merge.",
+    "plain": "لو الأسماء كتير، الشهادة بتتعمل بدمج مراسلات.",
    },
    {
     "ar": "(الشهادة) بتتحفظ نسخة لكل اسم لو هتتبعت لوحدها.",
-    "en": "Save one copy per name when each is sent separately."
+    "en": "Save one copy per name when each is sent separately.",
+    "plain": "لو كل شهادة هتتبعت لوحدها، احفظ نسخة لكل اسم.",
    },
    {
     "ar": "(الاستمارة) بتتعمل بجدول بحدود واضحة وخانات واسعة.",
-    "en": "A form is built on a table with clear borders and wide boxes."
+    "en": "A form is built on a table with clear borders and wide boxes.",
+    "plain": "الاستمارة بتتعمل بجدول بحدود واضحة وخانات واسعة.",
    },
    {
     "ar": "(الاستمارة) بتتحمي عشان محدش يعدل الأسئلة.",
-    "en": "A form is protected so nobody edits the questions."
+    "en": "A form is protected so nobody edits the questions.",
+    "plain": "الاستمارة بتتحمي عشان محدش يعدل الأسئلة.",
    },
    {
     "ar": "(الاستمارة) على الورق بتحتاج مسافات كافية للكتابة بالإيد.",
-    "en": "A paper form needs enough space to write by hand."
+    "en": "A paper form needs enough space to write by hand.",
+    "plain": "الاستمارة الورقية محتاجة مسافات كافية للكتابة بالإيد.",
    },
    {
     "ar": "(الملف) اللي بيقفل لوحده بيسأل عن الاسترداد في المرة الجاية.",
-    "en": "A file that closes itself offers recovery next time."
+    "en": "A file that closes itself offers recovery next time.",
+    "plain": "لو الملف قفل لوحده، هيسألك عن الاسترداد في المرة الجاية.",
    },
    {
     "ar": "(الملف) البطيء بيبقى فيه صور كبيرة أو مراجعات كتير.",
-    "en": "A slow file usually holds big pictures or too many tracked changes."
+    "en": "A slow file usually holds big pictures or too many tracked changes.",
+    "plain": "الملف البطيء فيه صور كبيرة أو مراجعات كتير، وده اللي بيبطّأه.",
    },
    {
     "ar": "(الملف) اللي مش بيفتح ممكن يتصلح بـ (فتح وإصلاح).",
-    "en": "A file that will not open can often be repaired with Open and Repair."
+    "en": "A file that will not open can often be repaired with Open and Repair.",
+    "plain": "الملف اللي مش بيفتح ممكن يتصلح من فتح وإصلاح.",
    },
    {
     "ar": "(الخطوط) الناقصة بتظهر بخط تاني، وده بيغير الشكل.",
-    "en": "Missing fonts fall back to another face, which changes the look."
+    "en": "Missing fonts fall back to another face, which changes the look.",
+    "plain": "لو الخط مش موجود، النص بيظهر بخط تاني والشكل بيتغير.",
    },
    {
     "ar": "(الطباعة) بتطلع صفحات زيادة لو فيه فواصل أقسام كتير.",
-    "en": "Extra blank pages come from too many section breaks."
+    "en": "Extra blank pages come from too many section breaks.",
+    "plain": "فواصل الأقسام الكتير بتطلع صفحات زيادة في الطباعة.",
    },
    {
     "ar": "(الطباعة) الغلط في مقاس الورق بيقطع الهوامش.",
-    "en": "The wrong paper size cuts the margins."
+    "en": "The wrong paper size cuts the margins.",
+    "plain": "لو مقاس الورق غلط، الطباعة بتقطع الهوامش.",
    },
    {
     "ar": "(الطباعة) على A4 من ملف Letter بتغير تقسيم الصفحات.",
-    "en": "Printing a Letter file on A4 changes the page breaks."
+    "en": "Printing a Letter file on A4 changes the page breaks.",
+    "plain": "لو طبعت ملف Letter على A4، تقسيم الصفحات بيتغير.",
    },
    {
     "ar": "(التعاون) بيحتاج حفظ على OneDrive أو SharePoint.",
-    "en": "Collaboration needs the file saved on OneDrive or SharePoint."
+    "en": "Collaboration needs the file saved on OneDrive or SharePoint.",
+    "plain": "التعاون محتاج الملف محفوظ على OneDrive أو SharePoint.",
    },
    {
     "ar": "(التعليقات) في الوقت الحقيقي بتظهر للكل فوراً.",
-    "en": "Comments appear for everyone at once in real-time editing."
+    "en": "Comments appear for everyone at once in real-time editing.",
+    "plain": "التعليقات في الوقت الحقيقي بتظهر للكل فوراً.",
    },
    {
     "ar": "(التعديل) المتزامن بيحصل من غير تعارض لو الملف على السحابة.",
-    "en": "Simultaneous editing works without conflict on a cloud file."
+    "en": "Simultaneous editing works without conflict on a cloud file.",
+    "plain": "التعديل المتزامن بيمشي من غير تعارض لو الملف على السحابة.",
    },
    {
     "ar": "(النسخة) المحلية بتعمل تعارض لو اتعدلت في نفس الوقت.",
-    "en": "A local copy creates a conflict when edited at the same time."
+    "en": "A local copy creates a conflict when edited at the same time.",
+    "plain": "النسخة المحلية بتعمل تعارض لو اتعدلت في نفس الوقت مع حد تاني.",
    },
    {
     "ar": "(التعارض) بيتحل باختيار نسخة، والأفضل تتفقوا على توزيع الأجزاء.",
-    "en": "A conflict is resolved by picking a copy; agreeing who edits what is better."
+    "en": "A conflict is resolved by picking a copy; agreeing who edits what is better.",
+    "plain": "التعارض بيتحل باختيار نسخة، والأفضل تتفقوا على توزيع الأجزاء من الأول.",
    },
    {
     "ar": "(المراجعة) بتتم على نسخة واحدة معتمدة.",
-    "en": "Review happens on one agreed copy."
+    "en": "Review happens on one agreed copy.",
+    "plain": "المراجعة بتتم على نسخة واحدة معتمدة، مش على كذا نسخة.",
    },
    {
     "ar": "(التعليمات) للقارئ بتتكتب في تعليق على الفقرة نفسها.",
-    "en": "Instructions for the reader go in a comment on that paragraph."
+    "en": "Instructions for the reader go in a comment on that paragraph.",
+    "plain": "التعليمات بتتكتب في تعليق على الفقرة نفسها، فالقارئ يشوفها في مكانها.",
    },
    {
     "ar": "(الأنماط) بتوفر وقت في المستندات الطويلة.",
-    "en": "Styles save time in long documents."
+    "en": "Styles save time in long documents.",
+    "plain": "الأنماط بتوفر وقت كبير في المستندات الطويلة.",
    },
    {
     "ar": "(العنوان) بمستوى واحد بيتكرر في الفهرس وفي شريط التنقل.",
-    "en": "One heading level feeds both the contents page and the navigation pane."
+    "en": "One heading level feeds both the contents page and the navigation pane.",
+    "plain": "العنوان بمستوى واحد بيتكرر في الفهرس وفي شريط التنقل زي ما هو.",
    },
    {
     "ar": "(الفقرة) الجديدة بتاخد نمط اللي قبلها افتراضياً.",
-    "en": "A new paragraph takes the previous paragraph's style by default."
+    "en": "A new paragraph takes the previous paragraph's style by default.",
+    "plain": "الفقرة الجديدة بتاخد نمط اللي قبلها افتراضياً، فلو مش عايز غيّره.",
    },
    {
     "ar": "(الفهرس) بيعتمد على الأنماط، فالتنسيق اليدوي مش هيتقرا.",
-    "en": "The contents page reads styles, so hand formatting is invisible to it."
+    "en": "The contents page reads styles, so hand formatting is invisible to it.",
+    "plain": "الفهرس بيقرا الأنماط، فالتنسيق اليدوي مش هيتقرا.",
    },
    {
     "ar": "(العنوان) اليدوي مش بيظهر في الفهرس، وده سبب شائع لفهرس ناقص.",
-    "en": "A hand-formatted title does not appear in the contents, a common reason it comes out short."
+    "en": "A hand-formatted title does not appear in the contents, a common reason it comes out short.",
+    "plain": "العنوان اللي منسق بإيدك مش بيظهر في الفهرس، وده سبب شائع لفهرس ناقص.",
    },
    {
     "ar": "(الأقسام) بتسمح بترقيم وهوامش مختلفة لكل جزء.",
-    "en": "Sections allow different numbering and margins per part."
+    "en": "Sections allow different numbering and margins per part.",
+    "plain": "الأقسام بتسمح بترقيم وهوامش مختلفة لكل جزء من المستند.",
    },
    {
     "ar": "(رأس الصفحة) لكل قسم بيتظبط لوحده.",
-    "en": "Each section's header is set separately."
+    "en": "Each section's header is set separately.",
+    "plain": "رأس الصفحة بيتظبط لكل قسم لوحده.",
    },
    {
     "ar": "(ربط بالحقل السابق) في الترويسة بيمنع الاتصال بالقسم اللي قبله.",
-    "en": "Link to Previous in a header detaches it from the section before."
+    "en": "Link to Previous in a header detaches it from the section before.",
+    "plain": "لما تلغي ربط بالحقل السابق، الترويسة تبقى مستقلة عن القسم اللي قبله.",
    },
    {
     "ar": "(الترقيم) في الأقسام بيتابع أو يبدأ من جديد حسب الاختيار.",
-    "en": "Numbering across sections continues or restarts by your choice."
+    "en": "Numbering across sections continues or restarts by your choice.",
+    "plain": "ترقيم الأقسام بيكمل من اللي قبله أو يبدأ من جديد، على حسب اختيارك.",
    },
    {
     "ar": "(الغلاف) من غير ترقيم بيحتاج قسم منفصل.",
-    "en": "A cover without a page number needs its own section."
+    "en": "A cover without a page number needs its own section.",
+    "plain": "الغلاف من غير ترقيم محتاج قسم منفصل.",
    },
    {
     "ar": "(المستند) الطويل بيتوثق بشيت غلاف وفهرس ومقدمة.",
-    "en": "A long document gets a cover, a contents page and an introduction."
+    "en": "A long document gets a cover, a contents page and an introduction.",
+    "plain": "المستند الطويل بيتوثق بشيت غلاف وفهرس ومقدمة.",
    },
    {
     "ar": "(المستند) الطويل بيتراجع على مراحل مش مرة واحدة.",
-    "en": "A long document is reviewed in stages, not all at once."
+    "en": "A long document is reviewed in stages, not all at once.",
+    "plain": "المستند الطويل بيتراجع على مراحل، مش مرة واحدة في الآخر.",
    },
    {
     "ar": "(النسخ) بين المراجعين بتتسمى بوضوح.",
-    "en": "Copies between reviewers are named clearly."
+    "en": "Copies between reviewers are named clearly.",
+    "plain": "النسخ بين المراجعين بتتسمى بوضوح عشان تعرف مين عدل إيه.",
    },
    {
     "ar": "(التغييرات) المتتبعة بتتقبل أو تترفض قبل النشر.",
-    "en": "Tracked changes are accepted or rejected before publishing."
+    "en": "Tracked changes are accepted or rejected before publishing.",
+    "plain": "التغييرات المتتبعة بتتقبل أو تترفض قبل النشر.",
    },
    {
     "ar": "(الحقول) زي اسم الملف والتاريخ بتتحدث تلقائي.",
-    "en": "Fields such as the file name and the date update themselves."
+    "en": "Fields such as the file name and the date update themselves.",
+    "plain": "الحقول زي اسم الملف والتاريخ بتتحدث تلقائي لما تفتح المستند.",
    },
    {
     "ar": "(الحقل) بيتحدث عند الطباعة لو الخيار مفعّل.",
-    "en": "A field updates when printing if the option is on."
+    "en": "A field updates when printing if the option is on.",
+    "plain": "الحقل بيتحدث عند الطباعة لو الخيار بتاعه مفعّل.",
    },
    {
     "ar": "(الفهرس) بيتحدث قبل الطباعة دايماً.",
-    "en": "The contents page is updated before printing, always."
+    "en": "The contents page is updated before printing, always.",
+    "plain": "الفهرس بيتحدث قبل الطباعة دايماً عشان الأرقام تبقى صح.",
    },
    {
     "ar": "(الطباعة) النهائية بتتراجع صفحة صفحة في المعاينة.",
-    "en": "The final print is checked page by page in preview."
+    "en": "The final print is checked page by page in preview.",
+    "plain": "الطباعة النهائية بتتراجع صفحة صفحة في المعاينة.",
    },
    {
     "ar": "(النسخة) المطبوعة بتتراجع بالإيد قبل التوقيع.",
-    "en": "The printed copy is checked by hand before signing."
+    "en": "The printed copy is checked by hand before signing.",
+    "plain": "النسخة المطبوعة بتتراجع بالإيد قبل التوقيع عليها.",
    },
    {
     "ar": "(التوقيع) في المستندات الرسمية بيتحط في المكان المخصص.",
-    "en": "A signature on an official document goes in its place."
+    "en": "A signature on an official document goes in its place.",
+    "plain": "التوقيع في المستندات الرسمية بيتحط في المكان المخصص له.",
    },
    {
     "ar": "(الختم) بيتحط من غير ما يغطي النص.",
-    "en": "A stamp goes on without covering the text."
+    "en": "A stamp goes on without covering the text.",
+    "plain": "الختم بيتحط من غير ما يغطي نص، عشان الكلام يفضل مقروء.",
    },
    {
     "ar": "(المستند) بيتحفظ بصيغة PDF بعد التوقيع عشان ميتعدلش.",
-    "en": "After signing, the document is saved as PDF so it cannot change."
+    "en": "After signing, the document is saved as PDF so it cannot change.",
+    "plain": "بعد التوقيع المستند بيتحفظ PDF عشان ميتعدلش.",
    },
    {
     "ar": "(الاسم) على الملف بيوصف المحتوى والتاريخ.",
-    "en": "The file name describes the content and the date."
+    "en": "The file name describes the content and the date.",
+    "plain": "اسم الملف بيوصف المحتوى والتاريخ، وده بيخلي الترتيب أسهل.",
    },
    {
     "ar": "(المجلد) بيتقسم بالمشروع أو السنة.",
-    "en": "Folders split by project or year."
+    "en": "Folders split by project or year.",
+    "plain": "المجلد بيتقسم بالمشروع أو بالسنة، عشان تلاقي الملف بسرعة.",
    },
    {
     "ar": "(النسخة) الاحتياطية على السحابة بتنجي من تلف الجهاز.",
-    "en": "A cloud copy survives a broken machine."
+    "en": "A cloud copy survives a broken machine.",
+    "plain": "النسخة الاحتياطية على السحابة بتنجي الشغل لو الجهاز اتلف.",
    },
    {
     "ar": "(الطباعة) المزدوجة بتوفر الورق في المستندات الطويلة.",
-    "en": "Duplex printing saves paper on long documents."
+    "en": "Duplex printing saves paper on long documents.",
+    "plain": "الطباعة المزدوجة بتوفر ورق في المستندات الطويلة.",
    },
    {
     "ar": "(الطابعة) المشتركة بتحتاج طابور، فاطبع في وقت هادي.",
