@@ -847,11 +847,22 @@ jobs:
           # generator says COULD-NOT-RUN and names the reset time, and that line has to survive into this
           # step's verdict instead of being replaced by "did not report". On 2026-12-12 three runs died
           # with the generator's summary as their last line and no reason anywhere.
-          if grep -q "COULD-NOT-RUN" /tmp/gen.txt; then
-            echo "FAIL: $(grep -m1 'COULD-NOT-RUN' /tmp/gen.txt)"
-            echo "FAIL: nothing was generated, so this run says nothing about any release - wait for the reset time above, do not retry into a spent quota"
-            exit 3
-          fi
+          # THE READER ANSWERS "COULD THIS BE READ", AND THE GREP BELOW ANSWERS "DID IT PRODUCE THE THING".
+          # The first of those was a grep for the literal COULD-NOT-RUN, which finds the family this generator
+          # writes and nothing else - a generator that died on an unreadable input and said so in another
+          # word read as "it reported", and the step went on to the positive check with a log nobody could
+          # read. tools/ci/log-verdict.mjs answers both halves of the negative case: COULD-NOT-RUN when
+          # something it needed could not be read, FAILED when a line says it failed.
+          LINE=$(node tools/ci/log-verdict.mjs --log /tmp/gen.txt --exit 0 --oneline 2>/dev/null || true)
+          case "$LINE" in
+            COULD-NOT-RUN:*)
+              echo "FAIL: $LINE"
+              echo "FAIL: nothing was generated, so this run says nothing about any release - wait for the reset time above, do not retry into a spent quota"
+              exit 3 ;;
+            FAIL:*)
+              echo "FAIL: the generator printed a line that says it failed: $LINE"
+              exit 1 ;;
+          esac
           grep -q "platform(s) resolved" /tmp/gen.txt || {
             echo "FAIL: the generator did not report. Its last lines were:"
             tail -5 /tmp/gen.txt
