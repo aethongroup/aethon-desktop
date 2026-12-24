@@ -415,14 +415,13 @@ jobs:
           # The web dir is the one products.json names, but it is read from the worktree the served commit
           # was materialised into (/tmp/served-tree/prism/desk-src/app), while DESKDIR is the same tree's
           # repository-relative name (prism/desk-src). The two describe one directory and are never the same
-          # string, so the test is whether the web dir ENDS at the desktop tree - which is the fact the step
-          # is asking about - not whether one absolute path contains the other.
-          WEBDIR_ABS=$(realpath -m "$WEBDIR")
-          DESKDIR_ABS=$(realpath -m "$DESKDIR")
-          case "$WEBDIR_ABS" in
-            "$DESKDIR_ABS"|"$DESKDIR_ABS"/*|"$DESKDIR"|"$DESKDIR"/*|*/"$DESKDIR"|*/"$DESKDIR"/*) ;;
-            *) echo "the page is not inside the desktop source ($WEBDIR_ABS vs $DESKDIR_ABS), so it is packed as it stands"; exit 0 ;;
-          esac
+          # string. The question is answered by tools/release/payload-tree-match.sh, which carries the cases
+          # that make it fail - a tree that ends at the desktop path, and one that does not - so the next
+          # product cannot inherit a comparison that never happened and still printed a verdict.
+          bash tools/release/payload-tree-match.sh --self-test
+          if ! bash tools/release/payload-tree-match.sh "$WEBDIR" "$DESKDIR"; then
+            echo "the page is not inside the desktop source ($WEBDIR vs $DESKDIR), so it is packed as it stands"; exit 0
+          fi
           OUT="$RUNNER_TEMP/served"
           rm -rf "$OUT"
           node tools/release/stamp-build.mjs --src "$WEBDIR" --out "$OUT" --version-from "$DESKDIR/package.json"
