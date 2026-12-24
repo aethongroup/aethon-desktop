@@ -184,20 +184,34 @@ jobs:
           launch_and_shoot update-available 45
 
       - name: Stop it, then point the feed host at nowhere
+        env:
+          # BOTH HOSTS, BECAUSE THE FEED ANSWERS ON BOTH. The download Worker serves the same /version path
+          # shapes as the Pages host, and the app's updater may ask either. Blocking only the Pages host left
+          # a state that looked forced and was not: the app could still reach the Worker and paint "update
+          # available", and the third picture would then be a picture of a working feed. The Worker's host is
+          # the repository variable, and an unset one stops the run rather than blocking a host named "".
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -euo pipefail
           . "$RUNNER_TEMP/mac-states.sh"
           quit_app
-          sudo sh -c 'echo "127.0.0.1 datum-dl.pages.dev" >> /etc/hosts'
+          WORKER_HOST_ONLY="${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable so this run knows the second host the feed answers on}"
+          WORKER_HOST_ONLY="${WORKER_HOST_ONLY#https://}"; WORKER_HOST_ONLY="${WORKER_HOST_ONLY%%/*}"
+          sudo sh -c "echo '127.0.0.1 datum-dl.pages.dev' >> /etc/hosts"
+          sudo sh -c "echo '127.0.0.1 $WORKER_HOST_ONLY' >> /etc/hosts"
           sudo dscacheutil -flushcache || true
-          grep datum-dl /etc/hosts
+          grep -E 'datum-dl' /etc/hosts
+          grep -F "$WORKER_HOST_ONLY" /etc/hosts
           # The state has to be FORCED, not hoped for: if the feed still answers from this machine then the
-          # third picture would be a picture of a working feed and would prove nothing.
-          if curl -sS -m 8 "https://datum-dl.pages.dev/version/lucid/mac-intel" -o /dev/null 2>/tmp/curl.err; then
-            echo "FAIL: the feed answered while this run believed it was unreachable, so state 3 was not forced"
-            exit 1
-          fi
-          echo "the feed does not answer from this machine ($(sed -n '1,2p' /tmp/curl.err)): state 3 is forced"
+          # third picture would be a picture of a working feed and would prove nothing. Both hosts are asked,
+          # because either one answering means the app has a feed.
+          for host in https://datum-dl.pages.dev "$DL_WORKER_HOST"; do
+            if curl -sS -m 8 "$host/version/lucid/mac-intel" -o /dev/null 2>/tmp/curl.err; then
+              echo "FAIL: $host answered while this run believed the feed was unreachable, so state 3 was not forced"
+              exit 1
+            fi
+          done
+          echo "neither host answers from this machine ($(sed -n '1,2p' /tmp/curl.err)): state 3 is forced"
 
       - name: 'State 3 - feed unreachable: the check cannot be answered'
         run: |
@@ -223,6 +237,9 @@ jobs:
           . "$RUNNER_TEMP/mac-states.sh" || true
           quit_app || true
           sudo sed -i '' '/datum-dl\.pages\.dev/d' /etc/hosts || true
+          WORKER_HOST_ONLY="${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable so this run can unblock the second host it blocked}"
+          WORKER_HOST_ONLY="${WORKER_HOST_ONLY#https://}"; WORKER_HOST_ONLY="${WORKER_HOST_ONLY%%/*}"
+          sudo sed -i '' "/${WORKER_HOST_ONLY}/d" /etc/hosts || true
           sudo dscacheutil -flushcache || true
           grep datum-dl /etc/hosts || echo "the hosts file no longer names the feed host"
 

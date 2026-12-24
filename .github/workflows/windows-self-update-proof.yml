@@ -282,6 +282,12 @@ jobs:
         shell: bash
         env:
           WAIT_SECONDS: ${{ inputs.feed_wait_seconds }}
+          # THE FEED'S HOST IS A VARIABLE, NOT A LITERAL, AND AN EMPTY ONE STOPS THE RUN. The address this
+          # step waits on was typed as the Pages host; the same path shape is served by the Worker, whose
+          # host is the repository variable, so a literal here is a second copy of a fact that has one home.
+          # The shell uses ${DL_WORKER_HOST:?...} below, which names the variable when it is unset instead of
+          # building a URL on an empty host and reporting a network failure.
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -uo pipefail
           TO="${{ inputs.to_version }}"
@@ -305,7 +311,7 @@ jobs:
             # than stopping the run: the label is the name the app calls itself, and the router is one address
             # for every product. The run says which of the two answers it used, so a row can be read knowing it.
             SLUG=$(printf '%s' "${{ inputs.label }}" | tr 'A-Z' 'a-z')
-            URL="https://datum-dl.pages.dev/version/$SLUG/windows"
+            URL="${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can read the feed}/version/$SLUG/windows"
             SOURCE="derived from the label '${{ inputs.label }}', because the installed build does not say which feed it asks"
           fi
           echo "the feed this run waits on: $URL ($SOURCE)"

@@ -2862,7 +2862,7 @@ jobs:
                  exit 1 ;;
             esac
             case "$loc" in
-              ""|*aethon-dl.aethongroup.workers.dev*)
+              ""|*"${DL_WORKER_HOST#https://}"*)
                 echo "FAIL: $SITE/dl/$pair answers $code to '${loc:-no Location}'. That is the /dl/* catch-all onto the Worker, not a static rule: the held list exists so a saved click works with no Function in the path, and the Worker's allowance has run out before."
                 exit 1 ;;
             esac
