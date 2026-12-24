@@ -52,5 +52,42 @@ for (const q of questions) {
   const k = classify(q).kind;
   if (k === 'task') { console.log(`FAIL: a question became a task - ${JSON.stringify(q)}`); fail++; }
 }
+/* WHAT GOES ON THE WIRE, because a correct route with the wrong field name is a plan that never comes.
+ * Seven Windows runs ended that way: the page sent {text:...} and the agent reads msg.instruction, so
+ * the agent returned early and the client's success envelope carried nothing. This stub is the bridge
+ * the page sees, and it records the op and payload it is handed. */
+{
+  const seen = [];
+  global.window = {
+    aethonDesktop: {
+      agent: {
+        state: () => ({ connected: true, started: true }),
+        start: () => ({ ok: true }),
+        request: (op, payload) => {
+          seen.push({ op, payload });
+          if (op === 'task') return { ok: true, id: 'c1', event: 'plan', planId: 'pl1', steps: [{ kind: 'screenshot' }] };
+          return { ok: true };
+        }
+      }
+    }
+  };
+  const api = require('../lucid-web/lucid-desk-agent.js');
+  const t = api.run('صوّر الشاشة');
+  if (!t || t.kind !== 'task') { console.log('FAIL: the wire stub was not reached - the sentence did not route'); fail++; }
+  else {
+    const r = await t.ask();
+    const task = seen.find((x) => x.op === 'task');
+    if (!task) { console.log('FAIL: no task op reached the bridge'); fail++; }
+    else if (task.payload.instruction !== 'صوّر الشاشة') {
+      console.log(`FAIL: the task carries no instruction - payload was ${JSON.stringify(task.payload)}`); fail++;
+    } else if (task.payload.text !== undefined) {
+      console.log(`FAIL: the task still carries the alias text: ${JSON.stringify(task.payload)}`); fail++;
+    } else if (!r.ok || r.planId !== 'pl1') {
+      console.log(`FAIL: a plan that came back was not reported: ${JSON.stringify(r)}`); fail++;
+    } else console.log('ok   the task on the wire carries instruction, and a plan is reported');
+  }
+  delete global.window;
+}
+
 if (fail) { console.log(`FAIL: ${fail} case(s)`); process.exit(1); }
 console.log(`passed: ${cases.length} sentences, none of them starting anything`);

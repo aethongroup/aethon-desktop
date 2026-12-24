@@ -165,7 +165,12 @@
   function askUntilAnswered(b, text, trace) {
     var n = 0, last = null;
     function one() {
-      return Promise.resolve(b.request('task', { text: text }, 20000)).then(function (plan) {
+      /* THE FIELD IS `instruction`, WHICH IS THE ONE THE AGENT READS. Seven Windows runs typed the sentence,
+         routed it correctly, started the agent and got {result:{}} back with no plan, because this line sent
+         {text:...} and agent.js onTask reads msg.instruction: an empty instruction returns early and the
+         reply is a success envelope carrying nothing. The harness in the same runs sent instruction and got
+         a plan (pl89622a49). One wrong key name, seven builds. */
+      return Promise.resolve(b.request('task', { instruction: String(text == null ? '' : text) }, 20000)).then(function (plan) {
         last = plan;
         var notUp = !plan || plan.ok !== true || !plan.planId;
         /* RETRY ON ANY ANSWER THAT IS NOT A PLAN. Narrowing this to the error string 'agent_not_running'
@@ -234,7 +239,7 @@
           .then(function (u) { trace.up = u; return askUntilAnswered(b, String(text == null ? '' : text), trace); })
           .then(function (plan) {
             trace.request = plan;
-            if (!plan || plan.ok !== true || !plan.planId) return { ok: false, text: s('notRunning') + ' [' + JSON.stringify(trace).slice(0, 1400) + ']', raw: plan };
+            if (!plan || plan.ok !== true || !plan.planId) return { ok: false, text: s('notRunning') + ' [' + JSON.stringify(trace) + ']', raw: plan };
             return { ok: true, planId: plan.planId, steps: plan.steps || c.steps, raw: plan };
           })
           .catch(function (e) { return { ok: false, text: s('notRunning'), error: String(e && e.message || e) }; });

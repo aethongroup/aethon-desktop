@@ -129,7 +129,10 @@ class Agent {
       return;
     }
     const instruction = String(msg.instruction || '').trim();
-    if (!instruction) return;
+    // AN EMPTY INSTRUCTION IS A REFUSAL, NOT SILENCE. Returning nothing here is how a caller that sent the
+    // wrong key name (the page sent {text:...} for seven Windows runs) got {ok:true, result:{}} back and read
+    // it as success while no plan was ever made. The refusal names the field the contract expects.
+    if (!instruction) return { accepted: false, error: 'no_instruction', field: 'instruction' };
 
     this.stopFlag = false;
     this.state = 'planning';

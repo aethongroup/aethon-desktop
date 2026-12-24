@@ -216,3 +216,17 @@ test('a failed step names itself and stops the plan instead of improvising', asy
   assert.strictEqual(res.failed_step.kind, 'open_app');
   assert.match(res.message_ar, /مش لاقي البرنامج/);
 });
+
+// THE WIRE FIELD, NOT THE READER'S MOOD. Seven Windows runs (51471574538 .. 51504628237) typed the
+// sentence, routed it as a task, started the agent, and got {ok:true, result:{}} back with no plan,
+// because the page sent {text:...} while onTask reads msg.instruction. An empty instruction used to
+// `return` - no plan, no error, and a success envelope around nothing, which reads exactly like a
+// command that ran. It answers a refusal now, naming the field the contract expects.
+test('a task carrying no instruction refuses and names the field', async () => {
+  const h = new Harness();
+  const wrongKey = await h.agent.handle({ v: 1, op: 'task', text: 'صوّر الشاشة' });
+  assert.strictEqual(wrongKey && wrongKey.accepted, false, 'the wrong key must not look like success: ' + JSON.stringify(wrongKey));
+  assert.strictEqual(wrongKey.error, 'no_instruction');
+  assert.strictEqual(wrongKey.field, 'instruction');
+  assert.strictEqual(h.events.filter((e) => e.event === 'plan').length, 0, 'and no plan was made');
+});
