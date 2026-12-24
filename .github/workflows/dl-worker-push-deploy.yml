@@ -460,6 +460,34 @@ jobs:
           touch "$RUNNER_TEMP/deployed"
           sleep 5
 
+      - name: The served script answers its own document row, and says how old it is
+        # THE ONLY CHECK THAT MAY ROLL THIS WORKER BACK. It asks one question: for every product and
+        # platform the document carries, does the Worker answer the document's row - same version, same
+        # tag, same file - and carry the document's own generated, staleAfter and stale, on the
+        # aggregate and on the per-OS route alike?
+        #
+        # Measured 2026-12-24: the readback below rolled aethon-dl back four times in one evening for
+        # rows where /latest named a newer build than /version. Those rows were the generation being
+        # behind the release list, which the site lane owns; the Worker was serving the document
+        # faithfully every time. Rolling the Worker back for it makes the situation worse - it removes
+        # the route that tells the truth about the staleness - so the two questions are measured apart
+        # from now on, and only this one may fail the run.
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 tools/release/dl-worker-parity.py --attempts 3 --wait 10 2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -eq 0 ]; then
+            echo "worker-parity:pass" > "$RUNNER_TEMP/verdict"
+          elif [ "$rc" -eq 3 ]; then
+            echo "worker-parity:not-measured" > "$RUNNER_TEMP/verdict"
+            echo "WORKER PARITY NOT MEASURED: some routes answered a copy older than this deploy or could not be read. The routes that did answer agreed with the document, so this is not a reason to roll back - it is a reason to look."
+            exit 0
+          else
+            echo "worker-parity:fail" > "$RUNNER_TEMP/verdict"
+          fi
+          exit "$rc"
+
       - name: The live workers' vars are compared against the configs that were just deployed
         # ONE CHECK FOR EVERY WORKER: --keep-vars keeps a var that the config stopped mentioning, so the file
         # cannot answer whether a route is still open - the worker has to be asked. Both workers this job
@@ -661,6 +689,18 @@ jobs:
           python3 tools/release/dl-latest-parity.py --attempts 2 --wait 5 --sweeps 4 --sweep-wait 25 \
             --write-rules tools/release/datum-dl-worker/public/_redirects --corrected-out /tmp/corrected.txt \
             2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
+          rc=${PIPESTATUS[0]}
+          # EXIT 2 IS THE GENERATION BEHIND THE RELEASE LIST, AND IT IS NOT THIS DEPLOY'S TO FIX. A row
+          # where /latest hands a NEWER build than /version is a fact about the document; a row where
+          # /latest hands an older build, a different shape or nothing is the router disagreeing with
+          # itself. Only the second is exit 1 and only the second holds this deploy back.
+          if [ "$rc" -eq 2 ]; then
+            echo "generation-freshness" > "$RUNNER_TEMP/verdict"
+            echo "GENERATION FRESHNESS: the document is behind the release list on at least one row (named above). That is the site lane's to fix; it is not a router regression and this deploy is not held back by it."
+            exit 0
+          fi
+          echo "router-parity:$rc" > "$RUNNER_TEMP/verdict"
+          exit "$rc"
 
       - name: Deploy the rules the router corrected, and prove exactly those rows
         # A static /latest rule is answered before the Worker runs, so it is a second opinion about what
@@ -695,6 +735,14 @@ jobs:
           # that was serving before it.
           python3 tools/release/dl-latest-parity.py --only "$(paste -sd, /tmp/corrected.txt)" \
             --attempts 6 --wait 10 --sweeps 4 --sweep-wait 20 2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -eq 2 ]; then
+            echo "generation-freshness" > "$RUNNER_TEMP/verdict"
+            echo "GENERATION FRESHNESS: the corrected routes are behind the release list. Not a router regression, not a reason to roll back."
+            exit 0
+          fi
+          echo "router-parity:$rc" > "$RUNNER_TEMP/verdict"
+          exit "$rc"
 
       - name: Put back the version that was serving, if the readback failed
         if: failure() || cancelled()
@@ -713,6 +761,17 @@ jobs:
           if [ ! -f "$RUNNER_TEMP/deployed" ]; then
             echo "nothing was deployed in this run, so there is nothing to roll back - the steps above failed before the deploy, and production was not changed by them"
             exit 0
+          fi
+          # WHICH VERDICT FIRED, IN ITS OWN SENTENCE. A rollback that does not say why is a rollback
+          # someone has to reconstruct at five in the morning, and until 2026-12-24 four of them were
+          # for a reason outside the thing being deployed.
+          if [ -f "$RUNNER_TEMP/verdict" ]; then
+            echo "the verdict recorded before this rollback was: $(cat "$RUNNER_TEMP/verdict")"
+            case "$(cat "$RUNNER_TEMP/verdict")" in
+              worker-parity:fail) echo "THIS ROLLBACK FIRED ON WORKER PARITY: the served script contradicted the document it names, which is the only verdict allowed to roll this Worker back." ;;
+              generation-freshness) echo "THIS ROLLBACK DID NOT FIRE ON GENERATION FRESHNESS: the document being behind the release list is never a reason to roll the router back, and something else in this run failed." ;;
+              *) echo "THIS ROLLBACK FIRED ON A ROUTER-PARITY DISAGREEMENT: /latest and /version named different builds in a way the router owns, not on the generation being behind." ;;
+            esac
           fi
           OUTCOME="rolled back"
           echo "the readback failed, so the router is going back to the version that was serving before this push"

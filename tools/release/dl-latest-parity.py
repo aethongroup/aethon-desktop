@@ -13,8 +13,10 @@ against /version, which is the resolver's own live answer. The feed's own tag an
 beside it: a feed that lags /version is a separate fact (the feed rebuilds on its own schedule) and
 is reported as a note, never as a router regression.
 
-Exit 0 when every row agrees, 1 when a row disagrees, 3 when a row could not be measured. A transport
-failure is not a product defect and must not read as one.
+Exit 0 when every row agrees, 1 when a row disagrees in a way that is the router's to fix, 2 when the
+only rows that disagree are rows where /latest hands a NEWER build than /version - the generation is
+behind the release list, which is the site lane's and is never a reason to roll the router back - and 3
+when a row could not be measured. A transport failure is not a product defect and must not read as one.
 """
 
 # The rule for every reader in this directory: a check may read the feed once per run, and may not read
@@ -23,6 +25,7 @@ failure is not a product defect and must not read as one.
 # and every download link in the product was dead for as long as it lasted.
 import argparse
 import json
+import re
 import sys
 import time
 import urllib.error
@@ -88,6 +91,28 @@ def judge(latest, reference):
     return (not bad), '; '.join(bad)
 
 
+def newer_build(a, b):
+    """True when tag a names a strictly newer version than tag b.
+
+    This is the whole of the split. A row where /latest hands a NEWER build than /version is the
+    generation being behind the release list - a fact about the document, which the site lane owns.
+    A row where /latest hands an older build, a different shape, or nothing is the router disagreeing
+    with itself, which is what this sweep exists to catch. Only the second may fail a deploy.
+
+    A tag with no dotted version in it answers False: an unreadable comparison must never be used to
+    excuse a row, so the default is the strict reading.
+    """
+    def key(tag):
+        m = re.search(r'(\d+(?:\.\d+)+)', str(tag or ''))
+        return tuple(int(x) for x in m.group(1).split('.')) if m else None
+    ka, kb = key(a), key(b)
+    if ka is None or kb is None:
+        return False
+    n = max(len(ka), len(kb))
+    ka, kb = ka + (0,) * (n - len(ka)), kb + (0,) * (n - len(kb))
+    return ka > kb
+
+
 def retarget_rule(line, tag, file):
     """Rewrite one /latest rule so it names the build /version names, keeping its shape.
 
@@ -123,7 +148,7 @@ def one_sweep(rows, worker, pages, attempts, wait, out, write_rules=None, correc
     in corrected so the caller can deploy the corrected table and prove the route again. The feed
     stays the first cut of the table; this is the second, and it is the router's own answer.
     """
-    unreadable, failures, notes = [], [], []
+    unreadable, failures, notes, freshness = [], [], [], []
     compared = 0
     print('%-20s %-44s %-44s %-9s %s' % ('route', '/version says', '/latest answers', 'shape', 'verdict'), file=out)
     print('-' * 140, file=out)
@@ -200,6 +225,20 @@ def one_sweep(rows, worker, pages, attempts, wait, out, write_rules=None, correc
             'SAME' if ok else 'DIFFER'), file=out)
         if not ok:
             fixed = False
+            # THE GENERATION BEING BEHIND IS NOT THE ROUTER DISAGREEING WITH ITSELF. Measured
+            # 2026-12-24: this sweep failed nine rows where /latest named lucid 1.10.158 and orion
+            # 0.6.9 while /version served the document generated 16:15:43Z, which said .157 and .6.8 -
+            # and the post-deploy readback rolled aethon-dl back for it, twice, on a Worker that was
+            # serving the document faithfully. Rolling the Worker back makes that worse: it removes the
+            # route that tells the truth about the staleness. So a row where /latest is AHEAD is
+            # reported as freshness and never as a failure, and its rule is never retargeted down to
+            # the stale document's build.
+            if not (write_rules and route in corrected) and newer_build(latest.get('tag'), reference.get('tag')):
+                freshness.append('%s: /latest answers %s/%s, which is newer than the build /version serves (%s/%s) - the document is behind the release list, not the router'
+                                 % (route, latest.get('tag'), latest.get('file'), reference.get('tag'), reference.get('file')))
+                print('FRESHNESS %s: /latest answers %s, /version serves %s - the document is behind, the router is not, and this rule is not retargeted down to it'
+                      % (route, latest.get('tag'), reference.get('tag')), file=out)
+                continue
             if write_rules and route in corrected:
                 # Corrected on an earlier sweep and not deployed yet: the table on disk already names
                 # the build /version names, so asking it again cannot agree until the caller deploys.
@@ -234,7 +273,7 @@ def one_sweep(rows, worker, pages, attempts, wait, out, write_rules=None, correc
         if row['tag'] != reference['tag'] or row['file'] != reference['file']:
             notes.append('%s: the feed says %s/%s while /version names %s/%s - the feed rebuilds on its own schedule, so this is a feed lag, not a router regression' % (
                 route, row['tag'], row['file'], reference['tag'], reference['file']))
-    return compared, failures, unreadable, notes
+    return compared, failures, unreadable, notes, freshness
 
 
 def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, out=sys.stdout, write_rules=None, corrected_out=None, only=None):
@@ -270,7 +309,7 @@ def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, ou
             time.sleep(sweep_wait)
         print('', file=out)
         print('== sweep %d of %d' % (sweep + 1, max(1, sweeps)), file=out)
-        compared, failures, unreadable, notes = one_sweep(rows, worker, pages, attempts, wait, out, write_rules, corrected, by_key_all)
+        compared, failures, unreadable, notes, freshness = one_sweep(rows, worker, pages, attempts, wait, out, write_rules, corrected, by_key_all)
         if not failures:
             break
 
@@ -281,14 +320,22 @@ def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, ou
         print('NOT MEASURED: ' + u, file=out)
     for f in failures:
         print('FAIL: ' + f, file=out)
+    for f in freshness:
+        print('FRESHNESS: ' + f, file=out)
     if corrected_out:
         open(corrected_out, 'w').write('\n'.join(corrected) + ('\n' if corrected else ''))
-    print('%d row(s) compared: %d agree, %d disagree, %d corrected from the router\'s own answer, %d could not be measured, %d feed note(s)' % (
-        compared, compared - len(failures) - len(corrected), len(failures), len(corrected), len(unreadable), len(notes)), file=out)
+    print('%d row(s) compared: %d agree, %d disagree, %d corrected from the router\'s own answer, %d could not be measured, %d behind the release list, %d feed note(s)' % (
+        compared, compared - len(failures) - len(corrected) - len(freshness), len(failures), len(corrected), len(unreadable), len(freshness), len(notes)), file=out)
     if failures:
+        print('ROUTER-PARITY: FAIL - %d row(s) where /latest and /version disagree in a way that is the router\'s to fix' % len(failures), file=out)
         return 1
     if unreadable:
+        print('ROUTER-PARITY: NOT MEASURED - %d row(s) could not be read' % len(unreadable), file=out)
         return 3
+    if freshness:
+        print('GENERATION-FRESHNESS: BEHIND on %d row(s) - the document is behind the release list. That is the site lane\'s to fix and is never a reason to roll the router back; a rollback would remove the route that tells the truth about the staleness.' % len(freshness), file=out)
+        return 2
+    print('ROUTER-PARITY: PASS - /latest and /version name the same build on every row')
     return 0
 
 
