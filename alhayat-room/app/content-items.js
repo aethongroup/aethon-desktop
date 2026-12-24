@@ -722,143 +722,178 @@ window.CONTENT_ITEMS = {
    },
    {
     "ar": "(معاينة النتائج) في دمج المراسلات بتوريك الشكل قبل الطباعة.",
-    "en": "Preview Results shows the merged look before printing."
+    "en": "Preview Results shows the merged look before printing.",
+    "plain": "لما تدوس معاينة النتائج بتشوف المستند بشكل الرسالة النهائية قبل ما تطبع، وبترجع لوضع التحرير بتدوس عليها تاني.",
    },
    {
     "ar": "(إنهاء ودمج) ثم (تحرير المستندات الفردية) بيعمل ملف لكل شخص.",
-    "en": "Finish and Merge then Edit Individual Documents makes one file per person."
+    "en": "Finish and Merge then Edit Individual Documents makes one file per person.",
+    "plain": "إنهاء ودمج وبعدها تحرير المستندات الفردية بيطلع ملف منفصل لكل شخص في القايمة، مش ملف واحد فيه الكل.",
    },
    {
     "ar": "(الحقول) زي MERGEFIELD بتتحدث بـ F9 أو لما تختار (تحديث).",
-    "en": "Fields such as MERGEFIELD update with F9 or when you choose Update."
+    "en": "Fields such as MERGEFIELD update with F9 or when you choose Update.",
+    "plain": "الحقول زي MERGEFIELD بتتحدث بـ F9، أو من زرار تحديث في تبويب المراسلات، عشان تاخد القيم الجديدة.",
    },
    {
     "ar": "(الترويسة) و(التذييل) بيتظبطوا من (إدراج) وبيظهروا في كل الصفحات.",
-    "en": "Header and Footer come from Insert and appear on every page."
+    "en": "Header and Footer come from Insert and appear on every page.",
+    "plain": "الترويسة والتذييل بيتحطوا من تبويب إدراج، وأي حاجة تكتبها فيهم بتتكرر في كل صفحة من المستند.",
    },
    {
     "ar": "(رقم الصفحة) من (إدراج) ثم (رقم الصفحة) وبيتحط في الترويسة أو التذييل.",
-    "en": "Page Number on the Insert tab goes into the header or footer."
+    "en": "Page Number on the Insert tab goes into the header or footer.",
+    "plain": "رقم الصفحة من إدراج ثم رقم الصفحة، وتقدر تختار مكانه في الترويسة أو في التذييل.",
    },
    {
     "ar": "(الترويسة) بتظهر باهتة وانت شغال، وبتبان عادي في المعاينة والطباعة.",
-    "en": "A header looks faded while you work and normal in preview and print."
+    "en": "A header looks faded while you work and normal in preview and print.",
+    "plain": "الترويسة بتفضل باهتة وانت بتكتب عشان تفرقها عن نص المستند، وبترجع طبيعية في معاينة الطباعة.",
    },
    {
     "ar": "(إغلاق الترويسة) بـ Esc أو بالضغط على النص.",
-    "en": "Esc closes the header and returns to the body."
+    "en": "Esc closes the header and returns to the body.",
+    "plain": "دوس Esc أو اضغط على نص المستند عشان تقفل الترويسة وترجع تكتب في الجسم تاني.",
    },
    {
     "ar": "(فاصل صفحات) مش بيعمل صفحة جديدة لو فيه فاصل قسم قبله.",
-    "en": "A page break does not add a page when a section break already ends the page."
+    "en": "A page break does not add a page when a section break already ends the page.",
+    "plain": "فاصل الصفحات مش هيضيف صفحة لو اللي قبله مقفول بفاصل قسم، لأن القسم بيبدأ صفحة جديدة أصلاً.",
    },
    {
     "ar": "(ترقيم تلقائي) للقوائم من (الصفحة الرئيسية) ثم (ترقيم).",
-    "en": "Automatic numbering for lists comes from Home then Numbering."
+    "en": "Automatic numbering for lists comes from Home then Numbering.",
+    "plain": "ترقيم القوايم التلقائي في تبويب الصفحة الرئيسية، ومنه تختار ترقيم وتبدأ قايمة مرقمة.",
    },
    {
     "ar": "(قائمة متعددة المستويات) بتربط المستويات بالعناوين وبتعمل ترقيم زي 1.1 و1.2.",
-    "en": "A multilevel list ties levels to headings and numbers them 1.1, 1.2."
+    "en": "A multilevel list ties levels to headings and numbers them 1.1, 1.2.",
+    "plain": "القايمة متعددة المستويات بتربط كل مستوى بعنوان، فالترقيم يطلع 1.1 و1.2 مرتب مع العناوين.",
    },
    {
     "ar": "لو الترقيم بدأ من رقم غلط، (تعيين قيمة الترقيم) بترجّعه من 1.",
-    "en": "If numbering starts at the wrong number, Set Numbering Value resets it to 1."
+    "en": "If numbering starts at the wrong number, Set Numbering Value resets it to 1.",
+    "plain": "لو الترقيم بدأ من رقم غلط، تعيين قيمة الترقيم بيرجّعه يبدأ من 1 من جديد.",
    },
    {
     "ar": "(نقطة) بدل الرقم من (قائمة نقطية) وبتختار شكل النقطة.",
-    "en": "Bullets replace numbers from Bulleted List, where you pick the bullet."
+    "en": "Bullets replace numbers from Bulleted List, where you pick the bullet.",
+    "plain": "لو مش عايز أرقام، قائمة نقطية بتحط نقط بدالها وتقدر تختار شكل النقطة نفسها.",
    },
    {
     "ar": "(المسافة البادئة) للقائمة بتتظبط من المسطرة أو من (فقرة).",
-    "en": "List indentation is set on the ruler or in Paragraph."
+    "en": "List indentation is set on the ruler or in Paragraph.",
+    "plain": "المسافة البادئة للقايمة بتتظبط بسحب العلامة على المسطرة أو من إعدادات فقرة.",
    },
    {
     "ar": "(جدول) بـ (إدراج) ثم (جدول) وبتختار عدد الصفوف والأعمدة.",
-    "en": "A table comes from Insert then Table, where you pick rows and columns."
+    "en": "A table comes from Insert then Table, where you pick rows and columns.",
+    "plain": "الجدول بيتحط من إدراج ثم جدول، وتحدد عدد الصفوف والأعمدة قبل ما يتعمل.",
    },
    {
     "ar": "(إضافة صف) في الجدول من (تخطيط) ثم (إدراج أعلى/أسفل).",
-    "en": "Add a table row from Layout then Insert Above or Below."
+    "en": "Add a table row from Layout then Insert Above or Below.",
+    "plain": "صف جديد في الجدول من تبويب تخطيط، إدراج أعلى أو إدراج أسفل حسب مكانه.",
    },
    {
     "ar": "(دمج الخلايا) من (تخطيط) ثم (دمج الخلايا).",
-    "en": "Merge cells from Layout then Merge Cells."
+    "en": "Merge cells from Layout then Merge Cells.",
+    "plain": "دمج الخلايا من تبويب تخطيط بيخلي خليتين أو أكتر خلية واحدة واسعة.",
    },
    {
     "ar": "(تقسيم الخلايا) من (تخطيط) ثم (تقسيم الخلايا).",
-    "en": "Split cells from Layout then Split Cells."
+    "en": "Split cells from Layout then Split Cells.",
+    "plain": "تقسيم الخلايا من تخطيط بيقسم الخلية الواسعة لأعمدة أو صفوف تانية.",
    },
    {
     "ar": "(توزيع الأعمدة) بالتساوي من (تخطيط) ثم (توزيع الأعمدة).",
-    "en": "Distribute Columns Evenly from Layout equalises the widths."
+    "en": "Distribute Columns Evenly from Layout equalises the widths.",
+    "plain": "توزيع الأعمدة بالتساوي بيخلي عرض كل عمود في الجدول زي التاني بالظبط.",
    },
    {
     "ar": "(اتجاه النص) في الجدول من (تخطيط) ثم (اتجاه النص).",
-    "en": "Text direction in a table comes from Layout then Text Direction."
+    "en": "Text direction in a table comes from Layout then Text Direction.",
+    "plain": "اتجاه النص في الجدول من تخطيط بيقلب الكتابة في الخلية من يمين لشمال أو العكس.",
    },
    {
     "ar": "(محاذاة رأسية) في الخلية من (تخطيط) ثم (محاذاة).",
-    "en": "Vertical alignment in a cell comes from Layout then Align."
+    "en": "Vertical alignment in a cell comes from Layout then Align.",
+    "plain": "المحاذاة الرأسية في تخطيط بتحط نص الخلية في أعلى الخلية أو وسطها أو آخرها.",
    },
    {
     "ar": "(ظل الجدول) و(حدوده) من (تصميم الجدول).",
-    "en": "Table shading and borders live on Table Design."
+    "en": "Table shading and borders live on Table Design.",
+    "plain": "ظل الجدول وحدوده بيتظبطوا من تصميم الجدول، مش من تخطيط.",
    },
    {
     "ar": "(الجدول) بياخد نمط جاهز من (تصميم الجدول) وده أسرع من التنسيق اليدوي.",
-    "en": "Table Design gives a ready style, faster than formatting by hand."
+    "en": "Table Design gives a ready style, faster than formatting by hand.",
+    "plain": "تصميم الجدول فيه أنماط جاهزة بتلوّن الجدول كله بضغطة، أسرع من تنسيق كل خلية لوحدها.",
    },
    {
     "ar": "(تحويل الجدول لنص) من (تخطيط) ثم (تحويل إلى نص).",
-    "en": "Convert Table to Text is on Layout."
+    "en": "Convert Table to Text is on Layout.",
+    "plain": "تحويل الجدول لنص من تخطيط بيفك الجدول ويسيب المحتوى نص عادي بفواصل.",
    },
    {
     "ar": "(ترتيب الجدول) من (تخطيط) ثم (فرز) وبيشتغل على عمود واحد أو أكتر.",
-    "en": "Sort on the Table Layout tab works on one column or several."
+    "en": "Sort on the Table Layout tab works on one column or several.",
+    "plain": "فرز في تخطيط بيرتب صفوف الجدول على عمود واحد أو أكتر، بالحروف أو بالأرقام.",
    },
    {
     "ar": "(تكرار صف العنوان) بيشتغل لما الجدول يتقسم على صفحتين.",
-    "en": "Repeat Header Rows works when the table runs over two pages."
+    "en": "Repeat Header Rows works when the table runs over two pages.",
+    "plain": "تكرار صف العنوان بيخلي رأس الجدول يظهر تاني في أعلى الصفحة اللي بعدها.",
    },
    {
     "ar": "(إدراج صورة) من (إدراج) ثم (صور) ومن (هذا الجهاز) أو (صور Stock).",
-    "en": "Insert a picture from Insert then Pictures, from This Device or Stock Images."
+    "en": "Insert a picture from Insert then Pictures, from This Device or Stock Images.",
+    "plain": "الصورة بتتحط من إدراج ثم صور، وتختار من هذا الجهاز أو من صور Stock الجاهزة.",
    },
    {
     "ar": "(التفاف النص) حوالين الصورة من (تنسيق الصورة) ثم (التفاف النص).",
-    "en": "Text wrapping around a picture is on Picture Format then Wrap Text."
+    "en": "Text wrapping around a picture is on Picture Format then Wrap Text.",
+    "plain": "التفاف النص من تنسيق الصورة بيحدد إذا النص يلف حوالين الصورة ولا يعديها.",
    },
    {
     "ar": "(محاذاة الصورة) بالسحب مع Alt بتخليها تتحرك بحرية أكتر.",
-    "en": "Dragging a picture with Alt lets it move more freely."
+    "en": "Dragging a picture with Alt lets it move more freely.",
+    "plain": "لما تسحب الصورة وانت دايس Alt بتتحرك حر أكتر وبتفصل عن شبكة المحاذاة.",
    },
    {
     "ar": "(قص الصورة) من (تنسيق الصورة) ثم (قص).",
-    "en": "Crop a picture from Picture Format then Crop."
+    "en": "Crop a picture from Picture Format then Crop.",
+    "plain": "قص الصورة من تنسيق الصورة بيشيل الأجزاء الزيادة من غير ما تحذف الصورة نفسها.",
    },
    {
     "ar": "(ضغط الصور) بيصغّر الملف من غير ما تشيل الصور.",
-    "en": "Compress Pictures shrinks the file without removing the pictures."
+    "en": "Compress Pictures shrinks the file without removing the pictures.",
+    "plain": "ضغط الصور بيصغّر حجم الملف وبيسيب الصور مكانها، بس بجودة أقل شوية.",
    },
    {
     "ar": "(إدراج رمز) من (إدراج) ثم (رمز) للعلامات اللي مش على الكيبورد.",
-    "en": "Insert then Symbol adds marks that are not on the keyboard."
+    "en": "Insert then Symbol adds marks that are not on the keyboard.",
+    "plain": "الرموز اللي مش على الكيبورد زي علامة الحماية والأسهم بتتحط من إدراج ثم رمز.",
    },
    {
     "ar": "(معادلة) من (إدراج) ثم (معادلة) وبتتكتب بالكيبورد أو من القوالب.",
-    "en": "An equation comes from Insert then Equation, typed or from a template."
+    "en": "An equation comes from Insert then Equation, typed or from a template.",
+    "plain": "المعادلة من إدراج ثم معادلة، وتكتبها بالكيبورد أو تختار قالب جاهز.",
    },
    {
     "ar": "(رسم) من (إدراج) ثم (أشكال) وبعدها (تنسيق الشكل).",
-    "en": "Shapes come from Insert then Shapes, styled from Shape Format."
+    "en": "Shapes come from Insert then Shapes, styled from Shape Format.",
+    "plain": "الأشكال من إدراج ثم أشكال، وبعدها تنسيق الشكل بيظبط لونها وحدودها.",
    },
    {
     "ar": "(مربع نص) من (إدراج) ثم (مربع نص) بيتحرك بحرية أكتر من النص العادي.",
-    "en": "A text box from Insert moves more freely than ordinary text."
+    "en": "A text box from Insert moves more freely than ordinary text.",
+    "plain": "مربع النص من إدراج بيتحرك في الصفحة حر، مش زي النص العادي اللي بيمشي في السطور.",
    },
    {
     "ar": "(الارتباط التشعبي) بـ Ctrl+K وبيشاور على موقع أو ملف أو مكان في نفس المستند.",
-    "en": "A hyperlink with Ctrl+K can point at a site, a file, or a place in the same document."
+    "en": "A hyperlink with Ctrl+K can point at a site, a file, or a place in the same document.",
+    "plain": "الارتباط التشعبي بـ Ctrl+K بيوصّل لموقع أو ملف أو مكان جوه نفس المستند.",
    },
    {
     "ar": "(إشارة مرجعية) بـ Ctrl+Shift+F5 وبتنط ليها من Ctrl+K أو F5.",
