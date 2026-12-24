@@ -39,6 +39,10 @@ while [ $# -gt 0 ]; do case "$1" in --repo) REPO=${2:-}; shift 2 ;; *) shift ;; 
 # what it announced. This is that shape, and the backstop is 200 pages (20,000 releases) rather than 3.
 list_releases() {
   if [ -n "${RELEASES_LIST_CMD:-}" ]; then $RELEASES_LIST_CMD; return; fi
+  # The page walk reads a count out of python3 and a body out of curl, so both are asserted here rather than
+  # assumed: a missing interpreter would otherwise swallow into "no last page" and the walk would carry on.
+  command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: python3 is not on this machine, so the releases listing cannot be read and whether $TAG is free was not measured" >&2; return 3; }
+  command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: curl is not on this machine, so the releases listing cannot be read and whether $TAG is free was not measured" >&2; return 3; }
   local page=1 last="" backstop=200 body hdrs
   while [ "$page" -le "$backstop" ]; do
     hdrs=$(mktemp) || return 1
