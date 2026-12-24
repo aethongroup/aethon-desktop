@@ -20,8 +20,12 @@
 #   exit 4  it looked and found two equally filled ones, so it cannot say which is the send button
 set -uo pipefail
 FRAME=${1:?usage: find-send-point.sh FRAME TOP BOTTOM [DPR]}
-TOP=${2:?top}
-BOT=${3:?bottom}
+# --at and --frame-mean carry their own arguments; the band's two are required only for a find.
+TOP=""; BOT=""
+case "$FRAME" in
+  --at|--frame-mean) ;;
+  *) TOP=${2:?top}; BOT=${3:?bottom} ;;
+esac
 DPR=${4:-2.628}
 MAGICK=$(command -v magick || command -v convert || true)
 if [ -z "$MAGICK" ]; then
@@ -34,6 +38,15 @@ fi
 # The gate asks this about the point the PAGE gave for its own send control: the page cannot be wrong about
 # its geometry, and this says whether a lit control is drawn there or the screen holds background. The colour
 # rule lives here alone so the frame finder and this agree by construction rather than by two copies.
+# THE WHOLE FRAME IN ONE NUMBER, so a frame that is a repaint can be named as one. usage: --frame-mean FRAME
+#   prints the mean channel value 0..1 (a blank white frame is near 1.0), or exits 3 naming what it could not read.
+if [ "${1:-}" = "--frame-mean" ]; then
+  _f=${2:?frame}
+  [ -s "$_f" ] || { echo "COULD-NOT-RUN: the frame at $_f is missing or empty" >&2; exit 3; }
+  _m=$("$MAGICK" "$_f" -colorspace Gray -format "%[fx:mean]" info: 2>/dev/null || true)
+  [ -n "$_m" ] || { echo "COULD-NOT-RUN: the frame at $_f could not be reduced to a mean" >&2; exit 3; }
+  echo "$_m"; exit 0
+fi
 if [ "${1:-}" = "--at" ]; then
   _f=${2:?frame}; _x=${3:?x}; _y=${4:?y}
   [ -s "$_f" ] || { echo "COULD-NOT-RUN: the frame at $_f is missing or empty, so the point was not sampled" >&2; exit 3; }

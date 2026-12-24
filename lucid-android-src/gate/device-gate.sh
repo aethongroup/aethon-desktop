@@ -737,9 +737,30 @@ EOF
   note "the page says its own send control is at device ${xy}, inside the box ${_box} CSS px (its own DOM rect)"
   # THE FRAME'S SECOND OPINION, ABOUT THE POINT AND NOT ABOUT WHERE THE CONTROL IS. A page and a screen that
   # disagree are a finding; they are not a licence to tap where the screen suggests instead.
-  if ! _at=$("$(dirname "$0")/find-send-point.sh" --at "$OUT/_send-point.png" $(( _pt_x + ${OX:-0} )) $(( _pt_y + ${OY:-0} )) 2>"$OUT/_send-point.err"); then
+  # A FRAME TAKEN MID-REPAINT IS NOT A READING. Run 51586594978 (2026-12-24) sampled the page's own point on a
+  # frame captured while the keyboard was still going away and read rgb 255,255,255 - a blank frame - then
+  # reported that "the page and the screen disagree" about a control the page had placed exactly right (device
+  # 262 1599, which is where the button is in the settled frame). So the frame is retaken up to three times, a
+  # blank frame is named as blank rather than as a disagreement, and only a settled frame can refuse.
+  _lit=0; _at=""
+  for _try in 1 2 3; do
+    adb_t exec-out screencap -p > "$OUT/_send-point.png" 2>/dev/null
+    if _at=$("$(dirname "$0")/find-send-point.sh" --at "$OUT/_send-point.png" $(( _pt_x + ${OX:-0} )) $(( _pt_y + ${OY:-0} )) 2>"$OUT/_send-point.err"); then _lit=1; break; fi
+    _mean=$("$(dirname "$0")/find-send-point.sh" --frame-mean "$OUT/_send-point.png" 2>/dev/null || true)
+    note "attempt ${_try}: the frame at the point the page named reads ${_at:-no reading}; the whole frame's mean is ${_mean:-unreadable}"
+    sleep 2
+  done
+  if [ "$_lit" != 1 ]; then
     echo "  $(cat "$OUT/_send-point.err" 2>/dev/null || true)"
-    echo "COULD-NOT-RUN: the point the page named for its own send control (device ${xy}) is not a lit control in the frame (${_at:-no reading}), so the page and the screen disagree about where the control is; nothing below is evidence about the build"
+    case "${_mean:-}" in
+      ''|*[!0-9.]*) _blank="" ;;
+      *) _blank=$(awk -v m="${_mean:-0}" 'BEGIN{print (m > 0.90) ? "blank" : ""}') ;;
+    esac
+    if [ "$_blank" = blank ]; then
+      echo "COULD-NOT-RUN: three frames in a row were blank at the point the page named for its own send control (device ${xy}, whole-frame mean ${_mean}), so what is drawn there was not measured - a frame mid-repaint is not the app; nothing below is evidence about the build"
+    else
+      echo "COULD-NOT-RUN: the point the page named for its own send control (device ${xy}) is not a lit control in three settled frames (${_at:-no reading}, whole-frame mean ${_mean:-unreadable}), so the page and the screen disagree about where the control is; nothing below is evidence about the build"
+    fi
     HARNESS=1
     return 1
   fi
