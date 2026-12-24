@@ -1476,6 +1476,7 @@ function textOut(body, status) {
     headers: {
       "content-type": "text/plain; charset=utf-8",
       "cache-control": "public, max-age=300",
+      "etag": etagOf(String(body)),
       "access-control-allow-origin": "*"
     }
   });
@@ -1641,6 +1642,58 @@ async function hashHex(env, product, os, refresh) {
   return m ? m[1].toLowerCase() : null;
 }
 
+/* A CONDITIONAL ANSWER, AND WHAT IT CAN AND CANNOT SAVE.
+
+   Measured 2026-12-24: the account is on course to spend its 100,000 free daily requests again, and most of
+   it is the floor of apps asking /version the same question. Those answers carry an edge-cache lifetime, but
+   nothing on them lets a client say "I already have that": no validator, so every poll is a full answer.
+
+   This adds one. The validator is derived from the bytes rather than from the document's stamp, because the
+   bytes ARE the answer: two generations that produce the same row should not invalidate a client's copy.
+   The Worker honours If-None-Match itself, and the header rides on the response so anything that does cache
+   it - a CDN in front of a custom domain, a proxy, the app's own store - can revalidate from its copy.
+
+   WHAT THIS DOES NOT DO, said here because the comment above cdnCache records the measurement: on
+   workers.dev there is no cache in front of this Worker (2026-12-16 22:54, three reads of
+   /version/prism/android two seconds apart carried no cf-cache-status and no age), so a 304 from here still
+   costs one Worker request. It saves the body and the client's parse, not the invocation. Making a poll cost
+   nothing needs a cache that answers before this Worker runs, which is a custom domain with a cache rule -
+   not something this file can turn on. */
+function etagOf(text) {
+  var h = 0x811c9dc5;
+  for (var i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+  }
+  return '"' + text.length.toString(16) + '-' + h.toString(16) + '"';
+}
+
+function ifNoneMatchHits(request, etag) {
+  var inm = request.headers.get("if-none-match");
+  if (!inm || !etag) return false;
+  return inm.split(",").map(function (s) { return s.trim().replace(/^W\//, ""); })
+    .some(function (t) { return t === etag || t === "*"; });
+}
+
+/* The comparison, on the way out. Only a 200 GET or HEAD with a validator is conditional: a refusal is a
+   fact about now and is never answered from a copy, and a redirect carries no body to validate. */
+function conditionalAnswer(request, res) {
+  try {
+    if (!res || (request.method !== "GET" && request.method !== "HEAD")) return res;
+    if (res.status !== 200) return res;
+    if (/no-store/.test(res.headers.get("cache-control") || "")) return res;
+    var etag = res.headers.get("etag");
+    if (!etag || !ifNoneMatchHits(request, etag)) return res;
+    var h = new Headers(res.headers);
+    h.delete("content-length");
+    h.delete("content-type");
+    h.delete("content-encoding");
+    return new Response(null, { status: 304, statusText: "Not Modified", headers: h });
+  } catch (e) {
+    return res;
+  }
+}
+
 function jsonOut(obj, status, cacheControl) {
   /* A REFUSAL MUST NOT BE CACHEABLE. main's decision, 2026-12-23 16:16: the edge kept serving a 200 for
      /sha256/alhayat/windows for 56 hours after the product was retired and the origin had begun refusing it.
@@ -1648,7 +1701,8 @@ function jsonOut(obj, status, cacheControl) {
      the answer had changed - a refusal that arrives with a lifetime is an answer the edge is invited to keep.
      Every 4xx and 5xx from this Worker now says no-store, whatever the caller passed. */
   const refusal = (status || 200) >= 400;
-  return new Response(JSON.stringify(obj, null, 2), {
+  var text = JSON.stringify(obj, null, 2);
+  return new Response(text, {
     status: status || 200,
     headers: {
       "content-type": "application/json; charset=utf-8",
@@ -1669,6 +1723,7 @@ function jsonOut(obj, status, cacheControl) {
          exists. A read that must not come from the cache passes ?refresh=1 - and note that a ?cb= random
          query parameter does NOT bypass this cache, because the cache key is the origin and pathname. */
       "cache-control": refusal ? "no-store" : (cacheControl || "public, max-age=30, s-maxage=900"),
+      "etag": etagOf(text),
       "access-control-allow-origin": "*"
     }
   });
@@ -3167,6 +3222,7 @@ export default {
     var res = oldName ? await compatibilityResponse(request, env)
       : await edgeCached(request, ctx, env, function () { return handle(request, env); });
     try { res = cdnCache(new URL(request.url).pathname, res, request.method); } catch (e) {}
+    try { res = conditionalAnswer(request, res); } catch (e) {}
     try { countRequest(env, request, res, started); } catch (e) {}
     if (trace) {
       /* The trace rides on the answer rather than in a log nobody on this side can read: a cold
