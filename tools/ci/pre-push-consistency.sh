@@ -494,6 +494,18 @@ while IFS= read -r line; do
   # The tracked bytes are snapshotted without touching the worktree (git stash create writes a commit), and
   # whatever a rule changed is put back from that snapshot. A developer's own uncommitted edits survive,
   # because they are in the snapshot instead of being checked out over.
+  # REFRESH THE INDEX FIRST, because the snapshot below is only as honest as the stat cache. Measured
+  # 2026-12-24: two gates run back to back on one base, same tree, gave FAIL then PASS. The first accused
+  # `parses` of rewriting `.github/actions/android-emu/action.yml` and `.github/workflows/prism-build-desktop.yml`,
+  # files a checkout had just written; the second accused `name-transliterations` of rewriting eighteen Java
+  # sources and a shell script while that rule's own verdict line said "ok: no listed spelling of a product
+  # name appears in any value". Three content snapshots - before gate one, after gate one, after gate two -
+  # were byte-identical and `git status` was empty after both. The rules were innocent and the detector was
+  # lying: the snapshot read an index whose stat data was stale from a checkout, and the runner blamed
+  # whichever rule happened to be running. `git update-index --refresh` clears stale stat data without
+  # touching content, so the snapshot that follows describes bytes, not the last time the filesystem said
+  # they changed.
+  git update-index --refresh -q >/dev/null 2>&1 || true
   before_tree=$(git stash create 2>/dev/null || true)
   [ -n "$before_tree" ] || before_tree=$(git rev-parse HEAD 2>/dev/null || true)
   timeout 300 bash -c "$cmd" > "$TMP/out" 2>&1; rule_rc=$?
