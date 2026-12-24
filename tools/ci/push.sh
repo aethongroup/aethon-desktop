@@ -82,7 +82,13 @@ _terminated_without_verdict() {
   echo "push.sh: COULD-NOT-RUN - the gate was terminated by a signal after $(( $(date +%s) - GATE_STARTED_AT ))s with no verdict, so nothing was measured and nothing was pushed. A caller's ceiling is not a result: run it detached and poll it, or give it a longer one, and do not read this run as a pass."
   exit 3
 }
-trap _terminated_without_verdict INT TERM
+# ONLY THE CALLER'S OWN GATE, NOT THE DETACHED CHILD. A detached gate is started with GATE_FOREGROUND=1 and its
+# parent's contract is the signal: rc=143 is the gate being killed, and the parent turns that into COULD-NOT-RUN
+# itself. Trapping inside the child turned that 143 into a 3, so the parent read a killed gate as a refusal -
+# measured 2026-12-24, push-regate.test.sh cases 3 and 3 went red for exactly that.
+if [ "${GATE_FOREGROUND:-}" != "1" ]; then
+  trap _terminated_without_verdict INT TERM
+fi
 RECEIPT_MAX_AGE_MINUTES=180
 
 # WHICH RULES THE GATE ACTUALLY RAN, from the gate's own lines. This is not the same question as "which rules
