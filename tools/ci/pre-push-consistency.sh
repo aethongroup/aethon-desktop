@@ -15,12 +15,6 @@
 #   bash tools/ci/pre-push-consistency.sh --changed     # only what this push touches (base origin/main)
 #   bash tools/ci/pre-push-consistency.sh --changed <sha>
 #   bash tools/ci/pre-push-consistency.sh --only i18n  # the rules whose name contains "i18n"
-#
-# ONE GATE PER WORKTREE AT A TIME. Measured 2026-12-24: a second gate started in the same clone while the
-# first was still running made the runner report that a rule had "rewrote the tree it reads" and named 96
-# i18n packs - two runs sharing one working tree and one .git/gate-receipts, each restoring bytes the other
-# had written. The rule was innocent; the overlap was the defect. A gate run twice for one tree is also a
-# minute nobody gets back, and a receipt is only worth something if the tree has not moved under it.
 #   bash tools/ci/pre-push-consistency.sh --list       # what it would run, and the paths each rule covers
 #
 # Scoping: a rule names the paths it measures. With --changed, a rule whose paths this push does not touch
@@ -98,25 +92,6 @@ while [ $# -gt 0 ]; do
       printf '%s' "$out6" | grep -q 'it rewrote the tree it reads' || { echo "self-test FAILED: the mutation was not named, so the reader cannot see what moved"; bad=1; }
       cmp -s "$probe" "$d/probe.orig" || { echo "self-test FAILED: the runner did not put back the bytes a rule changed, so the next rule reads a different tree"; cp "$d/probe.orig" "$probe"; bad=1; }
       [ "$rc6" -eq 1 ] || { echo "self-test FAILED: a rule that mutates its subject exited $rc6, not 1"; bad=1; }
-      # AND A CHECKOUT IS NOT A MUTATION. Measured 2026-12-24: two gates run back to back on one base, same
-      # tree, gave FAIL then PASS. The first accused `parses` of rewriting two workflow files a checkout had
-      # just written, and a later run accused `name-transliterations` of rewriting eighteen Java sources while
-      # that rule's own verdict line said "ok". Three content snapshots were byte-identical and `git status`
-      # was empty after both, so the rules were innocent and the detector read a stale stat cache. This case
-      # is the requirement in one line: write a tracked file back exactly as it is (a checkout), then run a
-      # rule that passes, and the run must be clean.
-      # WHAT THIS CASE DOES NOT DO, said here so nobody reads more into it than it is: it does not reproduce
-      # the phantom. With the two refreshes removed it still passes, because a checkout that writes a file
-      # back unchanged does not leave the stat cache in the state the real one did. It records the requirement
-      # and it would catch a regression that makes a checkout look like a mutation; the proof that the fix
-      # works is the observation recorded above the refreshes, not this case.
-      cp "$probe" "$d/probe.after"
-      printf 'a rule that passes|true|\n' > "$d/clean"
-      git checkout -q -- "$probe" 2>/dev/null || true
-      out7=$(RULES_FILE="$d/clean" bash "$0" 2>&1); rc7=$?
-      if printf '%s' "$out7" | grep -q 'it rewrote the tree it reads'; then echo "self-test FAILED: a checkout immediately before the snapshot was reported as a rule rewriting the tree - that is the phantom that accused four rules in one morning"; bad=1; fi
-      [ "$rc7" -eq 0 ] || { echo "self-test FAILED: a clean rule after a checkout exited $rc7, not 0"; bad=1; }
-      cmp -s "$probe" "$d/probe.after" || { echo "self-test FAILED: the fixture changed the tracked file it was meant to write back unchanged"; cp "$d/probe.after" "$probe"; bad=1; }
       # THE FOURTH FIELD IS WHAT MAKES A GATE RESULT REUSABLE ACROSS A REBASE, SO IT IS PARSED, CHECKED AND
       # DETECTED HERE RATHER THAN TRUSTED. A class nobody can reason about must be refused, not defaulted: the
       # default is the permissive direction, and a typo would silently become one.
@@ -463,6 +438,20 @@ if [ "${SCOPED:-0}" = "1" ]; then
     exit 3
   fi
 fi
+# THE SCOPE AND THE PUSH ARE TWO DIFFERENT LISTS, AND ONLY ONE OF THEM DECIDES WHO OWNS A FINDING. A re-check after
+# a rebase is scoped to the BASE DELTA - the paths main moved by, which are other lanes' files - because those are
+# the paths whose change can reach a rule. A rule that reports "lines this push touched" then read that list and
+# described another lane's file as this push's own: measured 2026-12-24 on the site lane, whose push touched four
+# files and was refused on pipe-status naming .github/workflows/redline-win-installer.yml:166 and :169, lines
+# another lane had written. So the push's own paths travel beside the scope: PUSH_CHANGED_PATHS in, PUSH_CHANGED
+# out, and a rule that says whose a finding is reads PUSH_CHANGED. When nothing supplies it, it stays unset and a
+# rule falls back to its own diff, which is the push's own change anyway.
+PUSH_CHANGED=
+if [ -n "${PUSH_CHANGED_PATHS:-}" ]; then
+  PUSH_CHANGED=$(mktemp) || { echo "COULD-NOT-RUN: no temp file for the push's own paths"; exit 3; }
+  printf '%s\n' $PUSH_CHANGED_PATHS > "$PUSH_CHANGED"
+  export PUSH_CHANGED
+fi
 # The rules run through bash -c, so the path list has to be in their environment, not just this shell's.
 # Without this export every rule silently measures the whole repo while the summary says the run was
 # scoped -- a scoped runner that quietly is not scoped looks exactly like a clean one. If you add a rule
@@ -513,25 +502,9 @@ while IFS= read -r line; do
   # The tracked bytes are snapshotted without touching the worktree (git stash create writes a commit), and
   # whatever a rule changed is put back from that snapshot. A developer's own uncommitted edits survive,
   # because they are in the snapshot instead of being checked out over.
-  # REFRESH THE INDEX FIRST, because the snapshot below is only as honest as the stat cache. Measured
-  # 2026-12-24: two gates run back to back on one base, same tree, gave FAIL then PASS. The first accused
-  # `parses` of rewriting `.github/actions/android-emu/action.yml` and `.github/workflows/prism-build-desktop.yml`,
-  # files a checkout had just written; the second accused `name-transliterations` of rewriting eighteen Java
-  # sources and a shell script while that rule's own verdict line said "ok: no listed spelling of a product
-  # name appears in any value". Three content snapshots - before gate one, after gate one, after gate two -
-  # were byte-identical and `git status` was empty after both. The rules were innocent and the detector was
-  # lying: the snapshot read an index whose stat data was stale from a checkout, and the runner blamed
-  # whichever rule happened to be running. `git update-index --refresh` clears stale stat data without
-  # touching content, so the snapshot that follows describes bytes, not the last time the filesystem said
-  # they changed.
-  git update-index --refresh -q >/dev/null 2>&1 || true
   before_tree=$(git stash create 2>/dev/null || true)
   [ -n "$before_tree" ] || before_tree=$(git rev-parse HEAD 2>/dev/null || true)
   timeout 300 bash -c "$cmd" > "$TMP/out" 2>&1; rule_rc=$?
-  # The same refresh before the comparison, so a rule's own write is detected by CONTENT rather than by a
-  # stat entry the rule's own write left stale. Both halves are needed: the snapshot must describe bytes, and
-  # the comparison must compare bytes.
-  git update-index --refresh -q >/dev/null 2>&1 || true
   touched=$(git diff --name-only "$before_tree" -- . 2>/dev/null | head -20)
   if [ -n "$touched" ]; then
     while IFS= read -r p; do

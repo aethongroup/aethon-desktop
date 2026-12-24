@@ -456,15 +456,20 @@ trap 'report_unpushed "interrupted"; exit 130' INT TERM
 # recheck_after_rebase, unchanged: pass one runs the rules the delta is scoped to plus every unscoped rule, pass two
 # runs each base-reading rule that also has a scope, by name. Both report through gate-baseline.sh, so a rule that
 # was already red on main does not refuse a lane that did not break it.
-recheck_body() { # <delta-file> <scoped-base-rules-file> <out-file>
-  local df=$1 rf=$2 out=$3 ok=1 r rrc
+recheck_body() { # <delta-file> <scoped-base-rules-file> <out-file> <own-paths-file>
+  local df=$1 rf=$2 out=$3 op=$4 ok=1 r rrc
   # THE RUNNER'S OWN EXIT CODE, READ FROM PIPESTATUS AND NOT FROM THE PIPELINE. This body runs inside the detached
   # child, and `set -o pipefail` is an option of the shell that sets it: the child is a `bash -c` that does not
   # always inherit it, so a pipeline ending in `tee` reported tee's 0 and a rule that failed read as a rule that
   # passed. Measured 2026-12-24 by the landing lane: the re-check ran alpha, alpha failed four times in the log,
   # and push.sh pushed anyway - "the re-check finished and every rule the base can reach passed". A pass that is
   # really a failure is the worst reading this script can print, so the code is taken from the command itself.
-  CHANGED_PATHS=$(cat "$df") bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$out"; rrc=${PIPESTATUS[0]}
+  # THE SCOPE IS THE DELTA, THE ATTRIBUTION IS THE PUSH. CHANGED_PATHS decides which rules must run, because the
+  # base delta is what can have changed their answers. PUSH_CHANGED_PATHS says which files are this push's own, so
+  # a rule reporting a line does not charge this lane for another lane's file. Measured 2026-12-24: the site lane's
+  # four-file push was refused on pipe-status naming redline-win-installer.yml:166 and :169, written by another
+  # lane, because both questions were being answered by one variable.
+  CHANGED_PATHS=$(cat "$df") PUSH_CHANGED_PATHS=$(cat "$op" 2>/dev/null) bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$out"; rrc=${PIPESTATUS[0]}
   if [ "$rrc" -ne 0 ]; then
     bash tools/ci/gate-baseline.sh --compare "$out" || ok=0
   fi
@@ -473,7 +478,7 @@ recheck_body() { # <delta-file> <scoped-base-rules-file> <out-file>
   # exits 0. Measured 2026-12-24: the runner log of the reuse fixture shows eleven such invocations for two rules.
   while IFS= read -r r; do
     [ -n "$r" ] || continue
-    bash tools/ci/pre-push-consistency.sh --only "$r" 2>&1 | tee -a "$out"; rrc=${PIPESTATUS[0]}
+    PUSH_CHANGED_PATHS=$(cat "$op" 2>/dev/null) bash tools/ci/pre-push-consistency.sh --only "$r" 2>&1 | tee -a "$out"; rrc=${PIPESTATUS[0]}
     if [ "$rrc" -ne 0 ]; then
       bash tools/ci/gate-baseline.sh --compare "$out" || ok=0
     fi
@@ -488,8 +493,8 @@ export -f recheck_body
 # a base delta that touches tools/ci/ makes it reachable, and the inline re-check then ran the whole fixture suite -
 # 100 to 200 seconds - inside the caller's process, where a lane with a 120-second limit is killed and the ceiling
 # that decided was the lane's, not the gate's. That is the original defect one branch over.
-recheck_detached_here() { # <tree> <delta-file> <scoped-base-rules-file> <out-file>; 0 pass, 1 fail, 3 nothing measured
-  local tree=$1 df=$2 rf=$3 out=$4 log started budget end
+recheck_detached_here() { # <tree> <delta-file> <scoped-base-rules-file> <out-file> <own-paths-file>; 0 pass, 1 fail, 3 nothing measured
+  local tree=$1 df=$2 rf=$3 out=$4 op=$5 log started budget end
   mkdir -p "$GATE_LOG_DIR" || { echo "push.sh: COULD-NOT-RUN - no directory for the re-check's log at $GATE_LOG_DIR"; return 3; }
   log="$GATE_LOG_DIR/$tree.recheck.log"
   : > "$log"
@@ -504,6 +509,8 @@ recheck_detached_here() { # <tree> <delta-file> <scoped-base-rules-file> <out-fi
     fi
     echo "recheck: the delta it is checking against:"
     sed 's/^/recheck:   /' "$df" 2>/dev/null | head -50
+    echo "recheck: the push's own paths, which own any finding (PUSH_CHANGED_PATHS):"
+    sed 's/^/recheck:   /' "$op" 2>/dev/null | head -50
   } >> "$log"
   started=$(date +%s)
   # THE ENDING IS A FILE, NOT A LINE IN A LOG THE CHILD AND THE PARENT BOTH WRITE. A line can be lost to a
@@ -522,8 +529,8 @@ recheck_detached_here() { # <tree> <delta-file> <scoped-base-rules-file> <out-fi
   _rc_child=$(printf 'finish() { _r=$?; if [ ! -e %q ]; then printf "%%s\\n" "$_r" > %q.tmp && mv %q.tmp %q; echo "RECHECK-ENDED rc=$_r" >> %q; fi; exit "$_r"; }
 trap finish EXIT INT TERM
 set -uo pipefail
-recheck_body %q %q %q
-' "$log.done" "$log.done" "$log.done" "$log.done" "$log" "$df" "$rf" "$out")
+recheck_body %q %q %q %q
+' "$log.done" "$log.done" "$log.done" "$log.done" "$log" "$df" "$rf" "$out" "$op")
   GATE_FOREGROUND=1 setsid nohup bash -c "$_rc_child" >>"$log" 2>&1 </dev/null &
   echo "push.sh: the re-check for tree $tree is running in its own session, so a caller killed at its command limit does not kill it; its output is $log"
   budget=$(wait_budget "${RECHECK_WAIT_BUDGET:-300}") || { echo "push.sh: COULD-NOT-RUN - the ${PUSH_BUDGET}s ceiling is already spent, so there is no time left to wait for a re-check and nothing was measured"; return 3; }
@@ -580,37 +587,42 @@ recheck_after_rebase() { # <new base sha> <tree sha now>
       reread=$(printf '%s\n' "$dec" | sed -n 's/^VERDICT=RECHECK .*REREAD=//p' | head -1)
       echo "push.sh: re-checking only the rule(s) the base can reach - $(printf '%s' "$reread" | tr ',' '\n' | sed '/^$/d' | paste -sd ', ' -) - and not the whole gate"
       g2=$(mktemp) || { echo "push.sh: COULD-NOT-RUN - no temp file for the re-check's output"; return 3; }
-      # PASS ONE: every rule the delta is scoped to, plus every unscoped rule - the runner always runs those,
-      # because an unscoped rule is one whose answer does not depend on which paths moved.
-      # TWO LISTS, TWO QUESTIONS. `delta` is what main moved by, which is what decides which rules must re-run.
-      # The files THIS push touches are what decides whose finding it is, and they were being read off the same
-      # variable - so a rule reporting "lines this push touched" charged another lane's file to this push.
-      if ! PUSH_CHANGED_PATHS=$(git diff --name-only "$new_base" HEAD 2>/dev/null || true) \
-           CHANGED_PATHS=$(printf '%s\n' "$delta") bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$g2"; then
-        bash tools/ci/gate-baseline.sh --compare "$g2" || ok=0
-      fi
-      # PASS TWO: a base-reading rule that also has a scope was skipped by pass one when the delta missed that
-      # scope, and its answer does not depend on the scope at all - it depends on the base. Named by the
-      # decision, run by name, and reported through the same baseline as everything else.
-      # A RULE NAME IS A SENTENCE ("alpha: measures the lucid-web tree"), so it is read one per line and never
-      # word-split. Splitting on whitespace turned one rule into five names that match nothing and exit 0, which
-      # is a green push from a rule that never ran - the defect patch 15 found in this file. The joined
-      # SCOPED-BASE-RULES line is still accepted for a decision written before the split.
+      # THE RE-CHECK RUNS IN ITS OWN SESSION, WITH THE RULE LIST WRITTEN DOWN FIRST. See recheck_detached_here: the
+      # rules are named by the decision, the cost is real, and the caller's limit must not be the clock.
+      dfile=$(mktemp) && rfile=$(mktemp) && ofile=$(mktemp) || { echo "push.sh: COULD-NOT-RUN - no temp files for the re-check"; return 3; }
+      # THE PUSH'S OWN PATHS: the commits being pushed, diffed against the tip they were rebased onto. Two dots,
+      # not three: after the rebase HEAD descends from the fetched tip, so this is exactly this push's change and
+      # nothing the base moved.
+      git diff --name-only "$new_base..HEAD" > "$ofile" 2>/dev/null || : > "$ofile"
+      # EXPORTED, NOT ONLY PREFIXED. gate-baseline.sh is run by this script on the lines below, not by the runner,
+      # so a value that lives only as a command prefix on the runner line never reaches it: measured 2026-12-24 in
+      # 8701ec1, which set PUSH_CHANGED_PATHS on the runner line and then read it in gate-baseline.sh two lines
+      # later, in a different process, where it was empty and the attribution fell back to the merge-base diff.
+      export PUSH_CHANGED_PATHS="$(cat "$ofile" 2>/dev/null)"
+      printf '%s\n' "$delta" > "$dfile"
+      # THE BY-NAME PASS RUNS ONLY THE BASE-READING RULES THAT ALSO HAVE A SCOPE, and the decision prints them one
+      # per line because a rule name is a sentence ("alpha: measures the lucid-web tree"). Two defects came from
+      # getting this list wrong on 2026-12-24: joined on spaces and split again, one rule became five names that
+      # match nothing and exit 0; and this file appended the whole REREAD list, so pass two ran rules by name that
+      # pass one had already covered - which is an extra unscoped invocation for a rule the delta-scoped pass
+      # handles, and the reuse fixture counts that as "the whole gate ran again".
+      # THE BY-NAME LIST IS READ THE WAY MAIN READS IT (4e7fe8faf), VERBATIM: the per-line list first, and the
+      # older joined form still accepted for a decision written before the split. This file only writes the result
+      # to a file, because the re-check now runs in its own session and takes the list as a path.
       {
         printf '%s\n' "$dec" | sed -n 's/^SCOPED-BASE-RULE: //p'
         printf '%s\n' "$dec" | sed -n 's/^SCOPED-BASE-RULES: //p' | tr ',' '\n'
-      } | sed 's/^ *//; s/ *$//' | while IFS= read -r r; do
-        [ -n "$r" ] || continue
-        if ! bash tools/ci/pre-push-consistency.sh --only "$r" 2>&1 | tee -a "$g2"; then
-          bash tools/ci/gate-baseline.sh --compare "$g2" || echo "RECHECK-FAILED $r" >> "$g2"
-        fi
-      done
-      if grep -q '^RECHECK-FAILED ' "$g2" 2>/dev/null; then ok=0; fi
+      } | sed 's/^ *//; s/ *$//' > "$rfile"
+      recheck_detached_here "$tree_now" "$dfile" "$rfile" "$g2" "$ofile"; _rr2=$?
+      rm -f "$dfile" "$rfile" "$ofile"
+      case $_rr2 in
+        0) ;;
+        3) rm -f "$g2"; return 3 ;;
+        *) rm -f "$g2"
+           echo "push.sh: REFUSED - a rule the base can reach now fails on the tree this rebase produced, and the lines above name it. Nothing was pushed; the commit is still on this clone's HEAD and the remote does not carry it."
+           return 1 ;;
+      esac
       rm -f "$g2"
-      if [ "$ok" != "1" ]; then
-        echo "push.sh: REFUSED - a rule the base can reach now fails on the tree this rebase produced, and the lines above name it. Nothing was pushed; the commit is still on this clone's HEAD and the remote does not carry it."
-        return 1
-      fi
       line="RECHECK delta=$(printf '%s\n' "$delta" | grep -c . ) reread=$reread"
       python3 tools/ci/gate-receipt-reuse.py --successor --receipt "$_gated_receipt" \
         --to "$RECEIPT_DIR/$tree_now.json" --tree "$tree_now" --commit "$(git rev-parse HEAD)" \

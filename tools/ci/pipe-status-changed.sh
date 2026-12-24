@@ -30,6 +30,16 @@ if [ ${#files[@]} -eq 0 ]; then
   exit 0
 fi
 
+# WHOSE FILE IS THIS FINDING IN. `LIST` is the scope - the paths whose change can reach this rule, which after a
+# rebase is the base delta and therefore other lanes' files. `OWN` is the push's own paths. A finding in a file the
+# push does not touch is INHERITED by file, whatever line it is on: measured 2026-12-24, the site lane was refused
+# on redline-win-installer.yml:166 and :169, which its four-file push never touched.
+OWN=${PUSH_CHANGED:-}
+own_has() { # <path>
+  [ -n "$OWN" ] && [ -r "$OWN" ] || return 0
+  grep -qx "$1" "$OWN"
+}
+
 BASE=$(git merge-base HEAD origin/main 2>/dev/null || true)
 [ -n "$BASE" ] || BASE=$(git rev-parse HEAD~1 2>/dev/null || true)
 
@@ -65,7 +75,7 @@ while IFS= read -r line; do
   file=$(printf '%s' "$line" | sed -E 's/^FAIL ([^:]+):([0-9]+).*/\1/')
   ln=$(printf '%s' "$line" | sed -E 's/^FAIL ([^:]+):([0-9]+).*/\2/')
   case "$ln" in ''|*[!0-9]*) echo "NEW  $line"; mine=$((mine + 1)); continue ;; esac
-  if awk -v f="$file" -v n="$ln" '$1 == f && n >= $2 && n <= $3 { found = 1 } END { exit !found }' "$TMPD/touched"; then
+  if own_has "$file" && awk -v f="$file" -v n="$ln" '$1 == f && n >= $2 && n <= $3 { found = 1 } END { exit !found }' "$TMPD/touched"; then
     echo "NEW  $line"
     mine=$((mine + 1))
   else
