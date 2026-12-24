@@ -253,19 +253,6 @@ jobs:
           # where they are measured, not re-derived later: a second reading of the site would describe the
           # page as it is at publish time rather than the page that went into these bytes.
           printf 'shell_stamp=%s\npack_tag=%s\n' "$SHELL_STAMP" "$PACK" >> "$GITHUB_OUTPUT"
-          # THE DOCUMENT IS WRITTEN WHERE THE PAGE IS MEASURED, AND IT TRAVELS WITH THE ARTIFACT.
-          # It used to be written in the publish job from the installers job's outputs, and that shape only
-          # works when one run both builds and publishes. FORGE's cuts are two runs - one builds, one publishes
-          # the bytes that passed the run check - so on 2026-12-23 the publish job found no stamp, said
-          # "COULD-NOT-RUN: this run did not build", and forge-desktop-v1.0.59 published with no document at
-          # all: the exact state the document exists to prevent, arrived at by following the rule. out/ is what
-          # the artifact carries, so a carry publish now gets the document with the bytes it describes.
-          C='${{ matrix.name }}'
-          node tools/release/desk-identity.mjs --product forge --container "$C" \
-            --build "$SHELL_STAMP" --version "$VER" --commit "$GITHUB_SHA" --harness-commit "$GITHUB_SHA" \
-            --payload "$PACK" --out "build-identity-$C.json" \
-            || { echo "FAIL: the identity document for $C could not be written"; exit 1; }
-          cat "build-identity-$C.json"
           printf '{"site":"%s","stamp":"%s","index_sha256":"%s","index_bytes":%s,"fetched_at":"%s"}\n' "$SITE" "$SHELL_STAMP" "$SHELL_SHA" "$SHELL_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > work/app/BUILD-STAMP.json
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version=process.env.VER;j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2));console.log('packaging version '+j.version)"
@@ -351,6 +338,22 @@ jobs:
           # <file>.sha256 and the release gate requires one as part of what a platform is, so forge-desktop was
           # the one family judged on whether a file exists. Written from the files themselves, in the same
           # format the other lanes write (the digest alone), so a reader that knows one family knows this one.
+          # THE DOCUMENT IS WRITTEN WHERE THE PAGE WAS MEASURED, AND IT RIDES WITH THE ARTIFACT.
+          # It used to be written in the publish job from the installers job's outputs, and that shape only
+          # works when one run both builds and publishes. FORGE's cuts are two runs - one builds, one publishes
+          # the bytes that passed the run check - so on 2026-12-23 the publish job found no stamp, said
+          # "COULD-NOT-RUN: this run did not build", and forge-desktop-v1.0.59 published with no document at
+          # all: the exact state the document exists to prevent, arrived at by following the rule.
+          # Written into out/ rather than beside it, and inside the single `out/*` artifact path rather than as a
+          # second path entry: two path entries move the archive's root to their common parent, so the carry
+          # publish would unpack out/out/*.exe and find no installer. SHELL_STAMP and PACK are the values this
+          # step measured from the page it packaged, still in scope here.
+          C='${{ matrix.name }}'
+          node tools/release/desk-identity.mjs --product forge --container "$C" \
+            --build "$SHELL_STAMP" --version "$VER" --commit "$GITHUB_SHA" --harness-commit "$GITHUB_SHA" \
+            --payload "$PACK" --out "out/build-identity-$C.json" \
+            || { echo "FAIL: the identity document for $C could not be written"; exit 1; }
+          cat "out/build-identity-$C.json"
           for f in out/*; do
             case "$f" in *.sha256|*SHA256SUMS.txt) continue ;; esac
             sha256sum "$f" | awk '{print $1}' > "$f.sha256"
@@ -481,12 +484,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: forge2-${{ matrix.name }}
-          # The identity document is part of what this leg measured, so it is part of what the leg hands on.
-          # A carry publish downloads these artifacts and nothing else, and a document left outside them is a
-          # document that exists only in the run that will be garbage-collected.
-          path: |
-            out/*
-            build-identity-*.json
+          path: out/*
           compression-level: 0
           retention-days: 3
   publish:
