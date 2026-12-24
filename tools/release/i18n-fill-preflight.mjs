@@ -44,6 +44,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
+import { defaultRecordPath } from './i18n-fill-report.mjs';
 const opt = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const has = (k) => process.argv.includes('--' + k);
 const TODAY = opt('today', new Date().toISOString().slice(0, 10));
@@ -234,8 +235,12 @@ export function checkLanding(ctx) {
 /* 6. The record the fill writes as it goes. A code that does not clear until the day turns was already refused
    today: asking again buys nothing, because the door will refuse it again. */
 export function checkRecord(ctx) {
-  const rec = ctx.recordFile && fs.existsSync(ctx.recordFile) ? JSON.parse(fs.readFileSync(ctx.recordFile, 'utf8')) : null;
-  if (!rec) return { ok: null, code: 'record', line: `no record at ${ctx.recordFile || '(none named)'}, so this run has no memory of what was already refused today` };
+  /* THE SAME PATH THE FILL WRITES. Measured 2026-12-24: the first nightly run passed this check with "no record at
+     (none named)" while the fill it guards wrote ident-web/i18n-fill-record.json. A guard reading a different file
+     from the one the run writes cannot answer the question it asks. */
+  const file = ctx.recordFile || (ctx.dir ? defaultRecordPath(ctx.dir) : '');
+  const rec = file && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  if (!rec) return { ok: null, code: 'record', line: `no record at ${file || '(none named)'}, so this run has no memory of what was already refused today` };
   const hits = [];
   for (const [loc, keys] of Object.entries(rec)) {
     if (loc.startsWith('_') || !keys || typeof keys !== 'object') continue;
@@ -375,14 +380,21 @@ function main() {
     ['record', () => checkRecord(ctx)],
     ['repeat', () => checkRepeat(ctx)],
   ];
+  /* A CHECK THAT COULD NOT LOOK IS NOT A CHECK THAT PASSED, and the summary must not say it was. Measured
+     2026-12-24: a preflight printed "gate could not look ... not a pass" and then "every check that can refuse this
+     fill passed" on the next line, so the run read as green with its product gate unread. The names of the blind
+     checks travel into the OK line, where the person about to spend money reads them. */
+  const blind = [];
   for (const [name, fn] of checks) {
     const r = guard(name, fn);
     console.log(`preflight: ${name} ${r.ok === true ? 'ok' : r.ok === null ? 'could not look' : 'REFUSED'} - ${r.line}`);
     if (r.ok === false) { console.error(`REFUSED-BEFORE-SPEND ${r.code}: ${r.line} (nothing was sent; nothing was spent)`); process.exit(3); }
+    if (r.ok === null) blind.push(name);
   }
   if (queue) console.log(`preflight: queue ${queue.cells} cell(s) across ${queue.locales} locale(s), which is the list the fill is handed`);
   if (ctx.land === 'patch') console.log(`preflight: landing mode patch - this run must write ${ctx.patchOut} and end by printing that path with the ${queue ? queue.cells : 0} cell(s) it bought, so the spend is traceable to the file it produced`);
-  console.log(`PREFLIGHT OK: ${ctx.product} at ${ctx.dir}, route ${ctx.route}, every check that can refuse this fill passed before the first model call`);
+  console.log(`PREFLIGHT OK: ${ctx.product} at ${ctx.dir}, route ${ctx.route}, every check that can refuse this fill passed before the first model call`
+    + (blind.length ? `, with ${blind.length} check(s) that could not look: ${blind.join(', ')} - each said why on its own line above, and none of them is a pass` : ''));
   process.exit(0);
 }
 
@@ -448,6 +460,10 @@ function selfTest() {
   /* 7. the record: today's non-clearing code refuses, yesterday's does not */
   const rec = mk('rec/i18n-fill-record.json', JSON.stringify({ de: { Hello: { source: 'refused', code: 'product_cap_reached', at: TODAY } } }));
   const c12 = checkRecord({ recordFile: rec });
+  /* the record check reads the file the fill writes when nobody names one, or the guard and the run look at
+     different files and the run keeps no memory */
+  const c12b = checkRecord({ dir: path.join(tmp, 'rec-prod', 'i18n') });
+  t('with no record named, the check looks where the fill writes', c12b.ok === null && c12b.line.includes('rec-prod/i18n-fill-record.json'), JSON.stringify(c12b));
   t('a cap reached today refuses the fill', c12.ok === false && c12.code === 'record', JSON.stringify(c12));
   const rec2 = mk('rec2/i18n-fill-record.json', JSON.stringify({ de: { Hello: { source: 'refused', code: 'product_cap_reached', at: '2020-01-01' } } }));
   t('a cap reached on another day does not refuse today', checkRecord({ recordFile: rec2 }).ok === true, 'refused a stale day');
