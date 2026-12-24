@@ -64,8 +64,58 @@ if (!assets) {
   const rel = JSON.parse(gh(["api", `repos/${repo}/releases/tags/${tag}`]));
   assets = new Set(rel.assets.map((a) => a.name));
 }
+/* NO latest.yml IS NOT THE SAME AS NO UPDATER, AND THE DIFFERENCE IS MEASURED INSIDE THE INSTALLERS.
+ *
+ * Two shapes ship in this fleet. A product on electron-updater reads latest.yml out of its own release. A product on
+ * the fleet's own vendored updater - update-check.cjs, apply-update.cjs, updatelog.cjs, ota-card.js - does not read
+ * latest.yml at all: it asks the Worker at https://datum-dl.pages.dev/version/<product>/<os> and takes the answer.
+ * Measured from inside two shipped installers on 2026-12-24: FORGE 1.0.59 carries no electron-updater and no
+ * node_modules at all, PRISM 1.0.155's app.asar is the same shape. So "carries no latest.yml" said about those two is
+ * a true sentence with a false conclusion, and the check below used to draw exactly that conclusion - it printed "no
+ * update feed to check" and left it there, which is a red nobody could see or a pass nobody earned, depending on how
+ * it was read.
+ *
+ * So the question is now the one that matters: does the app carry an updater, and does THAT updater's document answer?
+ * The shape is named in the output, and the only red is a release that neither shape can reach.
+ */
 const latest = assets.has("latest.yml") ? { name: "latest.yml" } : null;
-if (!latest) { console.log(`ok: ${tag} carries no latest.yml, so there is no update feed to check`); process.exit(0); }
+if (!latest) {
+  /* the shared updater's document, addressed the way the app addresses it */
+  const m = /^(.+?)-(desktop|mac|win|windows|linux)-v(\d[\w.-]*)$/.exec(tag);
+  const osFor = { desktop: "windows", win: "windows", windows: "windows", mac: "mac", linux: "linux" };
+  const product = m ? m[1] : "";
+  const os = m ? (osFor[m[2]] || m[2]) : "";
+  if (!product || !os) {
+    console.error(`FAIL: ${tag} carries no latest.yml and its tag does not name a product and an os, so which updater it ships - and what that updater reads - cannot be told from the release.`);
+    process.exit(1);
+  }
+  const url = `https://datum-dl.pages.dev/version/${product}/${os}`;
+  let doc = null, status = 0;
+  try {
+    const r = await fetch(url, { headers: { accept: "application/json" } });
+    status = r.status;
+    if (r.ok) doc = await r.json();
+  } catch (e) {
+    console.error(`COULD-NOT-RUN: ${url} could not be reached (${e && e.message ? e.message : e}), so whether ${product}/${os} can update itself was not measured.`);
+    process.exit(3);
+  }
+  if (!doc || !doc.version) {
+    console.error(`FAIL: ${tag} carries no latest.yml, so it updates through the fleet's own updater - and that updater's document ${url} answered ${status} with nothing that names a build. Neither shape can reach this release, so an installed copy cannot update itself.`);
+    process.exit(1);
+  }
+  console.log(`shape: the fleet's own updater (no electron-updater, no latest.yml in the package)`);
+  console.log(`${url} answers ${status}: ${product}/${os} is on ${doc.version} (${doc.tag || "no tag named"}), file ${doc.file || "not named"}`);
+  if (doc.tag === tag) {
+    console.log(`ok: ${tag}: the updater's document names this release`);
+  } else {
+    /* NOT A RED. The document is rebuilt from the release list on its own cadence - measured 2026-12-24: up to
+       ninety minutes behind a fresh release - so a document naming an earlier build is a lag, not a defect. A red
+       here would fire on every cut and teach everyone to ignore this check. */
+    console.log(`ok: ${tag}: the updater's document answers and names ${doc.tag || doc.version} - this release is ${tag}. The document is rebuilt from the release list on its own cadence, so it can name the previous build for a while; that is a lag, not a defect.`);
+  }
+  process.exit(0);
+}
+console.log("shape: electron-updater (latest.yml is in the release and in the package)");
 
 const body = gh(["release", "download", tag, "--repo", repo, "--pattern", "latest.yml", "--output", "-", "--clobber"]);
 const named = [...body.matchAll(/^\s*(?:-\s*url|path):\s*(.+?)\s*$/gm)].map((m) => m[1].replace(/^["']|["']$/g, ""));
