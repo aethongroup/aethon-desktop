@@ -204,14 +204,19 @@ Two things are NOT done, and neither should be read as complete:
   answers 404, so even a wired updater has nothing to offer. Publishing a build is a separate step.
 - The download and checksum path is unproven end to end; a stub cannot exercise shell.openPath.
 
-## Source of truth (added 2026-12-08 03:52)
-- The tree you deploy from is ~/cortex-src, not /tmp/merge. /tmp is wiped by sandbox restarts.
-- Remote: https://github.com/aethongroup/cortex (private, branch main). Push by URL with the vault
-  PAT "GitHub PAT (AETHON CI agent)" at push time and shred the file straight after; never write the
-  token into the tree, a bundle or a commit message, and never add a named remote.
-- Proof of a push is a fresh clone into a different path that builds to the same content fingerprint
-  as the live site, not the push output. 20261208: clone of 05a801f built fingerprint 1920853f…,
-  identical to the live build.
+## Source of truth (added 2026-12-08 03:52, corrected 2026-12-24)
+- The source is committed here, at cortex/site-src in aethongroup/aethon-desktop. Production is deployed by
+  .github/workflows/cortex-web-deploy.yml on a push to main that touches this path - the workflow runs the stamp
+  guard, the served-API assertion and the site gate. Nothing deploys from a sandbox.
+- There is no push-by-URL step and no vault PAT. Until 2026-12-24 this section told a lane to push ~/cortex-src to
+  aethongroup/cortex with the vault item "GitHub PAT (AETHON CI agent)". That item is now a pointer rather than a
+  credential and the classic PAT it held is retired, so a lane that follows the old instruction gets a text
+  pointer where a token used to be and fails at the push. The instruction is gone for that reason, not because
+  the push ever reached this tree.
+- The old remote aethongroup/cortex is not where the site is built from, and it answers 404 to this fleet's
+  tooling. Do not push to it, and do not add a named remote.
+- Proof of a deploy is the cortex-web-deploy run and the served page, not a sandbox's local build and not a
+  fingerprint comparison against a clone.
 - Re-tar to /downloads after every change: tar -czf cortex-source-<stamp>.tar.gz --exclude=node_modules.
 
 ## Deploy truth (added 2026-12-08 04:08)
