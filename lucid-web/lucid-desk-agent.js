@@ -174,13 +174,18 @@
           .then(function (st) {
             var up = !!(st && (st.running === true || st.started === true || st.connected === true));
             if (up || !b.start) return null;
-            return b.start();
+            /* A start() THAT THROWS MUST NOT SKIP THE WAIT. Measured on run 51482377810 (1.10.146): the
+               page printed the notRunning refusal half a second after the sentence, and the harness's own
+               request one second later got a plan back with planId pl89622a49 - so the agent was coming up
+               and the page had already given up. The chain's single catch turned a rejected start() into
+               "not running" without ever polling. */
+            return Promise.resolve().then(function () { return b.start(); }).catch(function () { return null; });
           })
           /* AND THEN WAIT FOR IT. start() returns as soon as the spawn is asked for, not when the pipe is
              connected, and the first request after it answered "The agent is not running, so nothing was
              started" on run 51476892295 even though start() had been called - the shell starts the agent on
              app ready (main.js:560) and the pipe takes a moment. Asking once is asking too early. */
-          .then(function () { return waitUp(b, 20, 500); })
+          .then(function () { return waitUp(b, 40, 500); })
           .then(function () { return b.request('task', { text: String(text == null ? '' : text) }, 20000); })
           .then(function (plan) {
             if (!plan || plan.ok !== true || !plan.planId) return { ok: false, text: s('notRunning'), raw: plan };
