@@ -222,7 +222,7 @@ jobs:
               rc=3; return
             fi
             echo "== $dir" | tee -a "$LOG"
-            python3 tools/android/page-nodes-verdict.py --dir "$dir" --require "$*" 2>&1 | tee -a "$LOG"
+            python3 tools/android/page-nodes-verdict.py --dir "$dir" --require "$*" --pre-app ui-ready.xml 2>&1 | tee -a "$LOG"
             p=${PIPESTATUS[0]}
             [ "$p" -eq 0 ] || rc=$p
           }

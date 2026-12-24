@@ -125,7 +125,7 @@ def verdict(dump_text, expect=None):
     return result
 
 
-def verdict_for_dir(directory, required):
+def verdict_for_dir(directory, required, pre_app=()):
     """Answer for a gate's evidence directory: the dumps it names are judged, the rest are named and skipped.
 
     A device gate writes more than one dump: the unlock check, the home check, the page it opened. Judging
@@ -153,16 +153,22 @@ def verdict_for_dir(directory, required):
             # answered PASS with "every one of the 6 named page dump(s) carries page nodes with text" -
             # a green over six gaps, which is the exact defect the tool exists to catch.
             unmeasured.append(name)
-    out_of_scope = [f for f in present if f not in required]
+    # A DUMP TAKEN BEFORE THE APP IS ON SCREEN IS OUT OF SCOPE BY ITS NATURE, AND IT SAYS SO. ui-ready.xml in
+    # each CORTEX phase carries 5 shell nodes and 31 with no WebView content, because it is taken before the app
+    # has drawn anything: judging it would fail a phone that is working. Naming it with its own reason is not
+    # the same as leaving it unnamed - the next reader has to be able to tell "this file cannot answer" from
+    # "this file was not asked", and a check that cannot tell those apart reds every build for the wrong reason.
+    pre = [f for f in pre_app if f in present]
+    out_of_scope = [f for f in present if f not in required and f not in pre]
     if not judged:
-        return {"verdict": COULD_NOT_RUN, "reason": "none of the dumps this gate names as page dumps is in %s, so whether the page exposed nodes was not measured" % directory, "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
+        return {"verdict": COULD_NOT_RUN, "reason": "none of the dumps this gate names as page dumps is in %s, so whether the page exposed nodes was not measured" % directory, "judged": judged, "out_of_scope": out_of_scope, "pre_app": pre, "missing": missing}
     if failed:
-        return {"verdict": FAILED, "reason": "%d of %d page dump(s) carry no node with text" % (failed, len(judged)), "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
+        return {"verdict": FAILED, "reason": "%d of %d page dump(s) carry no node with text" % (failed, len(judged)), "judged": judged, "out_of_scope": out_of_scope, "pre_app": pre, "missing": missing}
     if unmeasured:
-        return {"verdict": COULD_NOT_RUN, "reason": "%d of %d page dump(s) could not be judged at all (%s), so whether the page exposed nodes was not measured" % (len(unmeasured), len(judged), ", ".join(unmeasured)), "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
+        return {"verdict": COULD_NOT_RUN, "reason": "%d of %d page dump(s) could not be judged at all (%s), so whether the page exposed nodes was not measured" % (len(unmeasured), len(judged), ", ".join(unmeasured)), "judged": judged, "out_of_scope": out_of_scope, "pre_app": pre, "missing": missing}
     if missing:
-        return {"verdict": COULD_NOT_RUN, "reason": "%d named page dump(s) are not in %s (%s), so the page was not measured in those phases" % (len(missing), directory, ", ".join(missing)), "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
-    return {"verdict": PASS, "reason": "every one of the %d named page dump(s) carries page nodes with text" % len(judged), "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
+        return {"verdict": COULD_NOT_RUN, "reason": "%d named page dump(s) are not in %s (%s), so the page was not measured in those phases" % (len(missing), directory, ", ".join(missing)), "judged": judged, "out_of_scope": out_of_scope, "pre_app": pre, "missing": missing}
+    return {"verdict": PASS, "reason": "every one of the %d named page dump(s) carries page nodes with text" % len(judged), "judged": judged, "out_of_scope": out_of_scope, "pre_app": pre, "missing": missing}
 
 
 SHELL_ONLY_DUMP = """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
@@ -259,8 +265,11 @@ def main(argv):
         req = []
         if "--require" in argv:
             req = [x.strip() for x in argv[argv.index("--require") + 1].split(",") if x.strip()]
+        pre = []
+        if "--pre-app" in argv:
+            pre = [x.strip() for x in argv[argv.index("--pre-app") + 1].split(",") if x.strip()]
         if not req:
-            print("usage: page-nodes-verdict.py --dir EV --require ui-open.xml,ui-front.xml [--json]", file=sys.stderr)
+            print("usage: page-nodes-verdict.py --dir EV --require ui-open.xml,ui-front.xml [--pre-app ui-ready.xml] [--json]", file=sys.stderr)
             return 3
         r = verdict_for_dir(d, req)
         if "--json" in argv:
@@ -268,6 +277,8 @@ def main(argv):
         else:
             for j in r["judged"]:
                 print("%-8s %s  %s" % (j["verdict"], j["dump"], j["reason"]))
+            for f in r.get("pre_app", []):
+                print("SKIPPED  %s  taken before the app is on screen, so it cannot show what the page exposes" % f)
             for f in r["out_of_scope"]:
                 print("SKIPPED  %s  not named as a page dump by this gate, so it is not judged" % f)
             print("VERDICT: %s" % r["verdict"])
