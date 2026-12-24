@@ -248,6 +248,17 @@ jobs:
           test -n "$STAMP" || { echo "FAIL: the manifest names no build stamp, so the package cannot be checked against it"; exit 1; }
           python3 tools/release/check-www-refs.py nur-android-src/app/src/main/assets/www \
             --manifest nur-desktop/nur-files.json --expect-stamp "$STAMP"
+      # The census in this package described a different tree. Nour-1.0.20 shipped "keys": 0 for 92 of its
+      # 93 packs while every one of them held 329 cells, and 92 packs "unfilled" while 7 carried 565
+      # translated strings. Every other check compared the package to the manifest, and the manifest
+      # described the deployment the package was pinned to, so all of them passed and the number a person
+      # reads to decide whether a language is finished was wrong. This asks the census about the packs
+      # beside it, which is the only question that cannot be answered by the manifest.
+      - name: The census in the package describes the packs in the package
+        shell: bash
+        run: |
+          set -e
+          python3 tools/release/check-nur-census.py nur-android-src/app/src/main/assets/www
       - name: Build the icon and the opening mark from the site's own artwork
         shell: bash
         run: |
