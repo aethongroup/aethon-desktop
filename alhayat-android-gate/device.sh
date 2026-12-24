@@ -175,7 +175,9 @@ type_field() { # n text what
   # A field keeps whatever was in it. On 24 December a blind tap had left "36" in the PIN field, the pass
   # typed after it, and the PIN read "481636" - so the field is emptied first, and what the dump says it
   # holds afterwards is printed so the log carries the value the app will actually read.
-  adb shell input keyevent KEYCODE_MOVE_END >/dev/null 2>&1 || true
+  # 123 is KEYCODE_MOVE_END and 67 is KEYCODE_DEL. The named form did not take: the cursor stayed where
+  # the tap put it, the deletes removed nothing, and the text went in ahead of the old value ("481636").
+  adb shell input keyevent 123 >/dev/null 2>&1 || true
   adb shell input keyevent 67 67 67 67 67 67 67 67 67 67 >/dev/null 2>&1 || true
   sleep 1
   adb shell input text "$text" >/dev/null 2>&1 || true
@@ -384,8 +386,20 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
     note "the entry stopped before the room control: see the row above for what disagreed"
   elif tap_button 'sign in|تسجيل الدخول' "Sign in with the gate account $GATE_NAME" 03b-named 03c-signin; then
     clear_permission_dialog
-    shot 03d-after-dialog
-    ocr 03d-after-dialog
+    # The server's answer is not on the screen the instant the tap lands. The pass read it too early on
+    # 24 December and took the cautious branch on a screen that had not spoken yet, so it reads the
+    # screen until it says something it can act on, and the frame it keeps is the one it decided on.
+    SIGNIN_TRY=1
+    while : ; do
+      sleep 2
+      shot 03d-after-dialog
+      ocr 03d-after-dialog
+      if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then break; fi
+      if grep -qiE 'no account with that name|لا يوجد حساب' "ev/03d-after-dialog.txt" 2>/dev/null; then break; fi
+      if [ "$SIGNIN_TRY" -ge 5 ]; then break; fi
+      SIGNIN_TRY=$((SIGNIN_TRY+1))
+      note "the screen has not answered the sign-in yet (read $SIGNIN_TRY of 5); reading it again"
+    done
     if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then
       MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt
       note "the gate account $GATE_NAME signed in"
