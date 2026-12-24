@@ -499,43 +499,16 @@ jobs:
           # shell was at fetch time. Record which shell went in, so a regression in three
           # weeks can be traced to the shell that shipped with the package that shows it.
           SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
-          if [ -z "$SHELL_BUILD" ]; then
-            echo "FAIL: $SITE answered, but its page carries no <meta name=\"build\"> - this is not an unreachable site, it is a page this build cannot identify, so the package could not say which shell it carries. The page begins:"
-            head -c 400 work/renderer/index.html; echo; exit 1
-          fi
-          # THE PAGE IN THE PACKAGE MUST BE THE PAGE THE SITE NAMES NOW, not the one its edge was still
-          # holding a moment ago. Measured 2026-12-23: desktop 1.5.80 wrapped the page 1.5.146 (2,559 bytes)
-          # while the site served 1.5.147 (2,463 bytes) - the cut was dispatched four minutes after the web
-          # deploy was queued and its fetch read the edge's older copy - and the parity check then refused the
-          # release after it had published, as a disagreement nobody could act on. The deploy writes the
-          # version document, so reading it without a cache answers what the site says now; a page older than
-          # that is a race, and a race must fail here rather than ship.
-          # A PRODUCT WITH NO SITE HAS NOTHING TO COMPARE AGAINST. FERRY passes site: '' because its page is
-          # committed and copied in, and ferry/tools/release/fetch-page.py records that origin as
-          # committed:<path> in source.txt. This check then asked a hostless "$SITE/version.json" for a
-          # version document - a question that cannot have an answer - and every FERRY desktop cut died here
-          # with "COULD-NOT-RUN: /version.json could not be read, so whether the page this cut fetched is the
-          # page the site names now was not measured (exit 3)": run 51354732192, linux leg, 14:22:37.988Z.
-          # A product that names no site is not a product whose page could not be verified; it is a product
-          # with nothing to verify against, and it says so instead of failing.
-          if [ -z "${SITE:-}" ]; then
-            echo "page: this product names no site - its origin is the committed tree recorded in source.txt - so there is no live page to compare this cut against"
-          else
-            VJSON=$(curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" 2>/dev/null || true)
-            if [ -z "$VJSON" ]; then
-              echo "COULD-NOT-RUN: $SITE/version.json could not be read, so whether the page this cut fetched is the page the site names now was not measured (exit 3)."
-              exit 3
-            fi
-            SITE_PAGE=$(printf '%s' "$VJSON" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('webVersion') or d.get('version') or '')")
-            if [ -z "$SITE_PAGE" ]; then
-              echo "COULD-NOT-RUN: $SITE/version.json names no version, so the page this cut fetched cannot be compared with it (exit 3)."
-              exit 3
-            fi
-            case "$SHELL_BUILD" in
-              *"$SITE_PAGE"*) echo "page: the site names $SITE_PAGE and the page this cut fetched is $SHELL_BUILD" ;;
-              *) echo "FAIL: this cut fetched the page $SHELL_BUILD and the site names $SITE_PAGE now. A package carrying the older page shows what the deployment has already replaced; cut again once the deploy has landed, rather than publishing this one."; exit 1 ;;
-            esac
-          fi
+          # ONE QUESTION, ONE IMPLEMENTATION, ALL THREE LEGS. This step used to exist in three copies and only
+          # one of them asked whether the page this cut fetched is the page the site names now: the other two
+          # passed by never asking, and the copy that asked compared a content id with a semver - so for a
+          # product whose shell identity is the page's 12-hex build id it failed by construction on a healthy
+          # site (ORION 0.6.9, runs 51615332309 and 51616407684, linux leg, exit 1). The comparison now lives
+          # in tools/release/page-vs-site.py, it picks the identity to compare by the product's shell kind, and
+          # every leg calls it. A guard in one of three legs is the same defect as a fix in one of two copies,
+          # so tools/release/page-vs-site.test.sh fails if any leg stops calling it.
+          python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" \
+            --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" || exit $?
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
           # THE STAMP IS HANDED ON WHERE IT IS MEASURED. The identity document says which page a release carries,
           # and this leg is the only place in the run that knows it: the publish job reads it from here rather
@@ -1099,7 +1072,16 @@ jobs:
           # shell was at fetch time. Record which shell went in, so a regression in three
           # weeks can be traced to the shell that shipped with the package that shows it.
           SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
-          test -n "$SHELL_BUILD" || { echo "FAIL: the fetched page carries no build identity, so the package could not say which shell it carries"; exit 1; }
+          # ONE QUESTION, ONE IMPLEMENTATION, ALL THREE LEGS. This step used to exist in three copies and only
+          # one of them asked whether the page this cut fetched is the page the site names now: the other two
+          # passed by never asking, and the copy that asked compared a content id with a semver - so for a
+          # product whose shell identity is the page's 12-hex build id it failed by construction on a healthy
+          # site (ORION 0.6.9, runs 51615332309 and 51616407684, linux leg, exit 1). The comparison now lives
+          # in tools/release/page-vs-site.py, it picks the identity to compare by the product's shell kind, and
+          # every leg calls it. A guard in one of three legs is the same defect as a fix in one of two copies,
+          # so tools/release/page-vs-site.test.sh fails if any leg stops calling it.
+          python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" \
+            --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" || exit $?
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
           # THE STAMP IS HANDED ON WHERE IT IS MEASURED. The identity document says which page a release carries,
           # and this leg is the only place in the run that knows it: the publish job reads it from here rather
@@ -1535,7 +1517,16 @@ jobs:
           # shell was at fetch time. Record which shell went in, so a regression in three
           # weeks can be traced to the shell that shipped with the package that shows it.
           SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
-          test -n "$SHELL_BUILD" || { echo "FAIL: the fetched page carries no build identity, so the package could not say which shell it carries"; exit 1; }
+          # ONE QUESTION, ONE IMPLEMENTATION, ALL THREE LEGS. This step used to exist in three copies and only
+          # one of them asked whether the page this cut fetched is the page the site names now: the other two
+          # passed by never asking, and the copy that asked compared a content id with a semver - so for a
+          # product whose shell identity is the page's 12-hex build id it failed by construction on a healthy
+          # site (ORION 0.6.9, runs 51615332309 and 51616407684, linux leg, exit 1). The comparison now lives
+          # in tools/release/page-vs-site.py, it picks the identity to compare by the product's shell kind, and
+          # every leg calls it. A guard in one of three legs is the same defect as a fix in one of two copies,
+          # so tools/release/page-vs-site.test.sh fails if any leg stops calling it.
+          python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" \
+            --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" || exit $?
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
           # THE STAMP IS HANDED ON WHERE IT IS MEASURED. The identity document says which page a release carries,
           # and this leg is the only place in the run that knows it: the publish job reads it from here rather
