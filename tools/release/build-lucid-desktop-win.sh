@@ -540,7 +540,12 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     if (clicked !== 'ok') { console.log('FAIL: the plan card has no approve control'); process.exit(1); }
     let after = JSON.parse(await readDesk());
     let w2 = 0;
-    while ((!after.text || after.text.length < 2) && w2 < 30000) { await sleep(500); w2 += 500; after = JSON.parse(await readDesk()); }
+    /* NINETY SECONDS, NOT THIRTY. The plan that ran on 51514935928 emitted a step event and then an
+       'agent' event and nothing else inside thirty seconds - a screen capture and its OCR on a runner
+       can take longer than that, and a row that gives up early reports "no sentence" for a plan that was
+       still working. The wait is bounded and the trace says what arrived, so a real hang still fails. */
+    while ((!after.text || after.text.length < 2) && w2 < 90000) { await sleep(500); w2 += 500; after = JSON.parse(await readDesk()); }
+    console.log('waited after approval: ' + w2 + 'ms');
     console.log('after approval: ' + (after.text || '(nothing)').replace(/\s+/g, ' ').slice(0, 300));
     console.log('TRACE after approval: ' + await ev('JSON.stringify(window.__lucidDeskTrace || null)'));
     if (!after.text || after.text.length < 2) { console.log('FAIL: approving the plan produced no sentence from the agent'); process.exit(1); }

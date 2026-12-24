@@ -1787,7 +1787,11 @@ async function sendMessage(text, attachments) {
       const plan = await d.ask();
       if (!plan.ok) { dm.content = plan.text; dm.desk = 'refuse'; saveNow(); renderAll(); scrollBottom(true); return; }
       window.__lucidDeskTrace.plan = plan;
-      const stepName = (st) => (st && (st.title || st.title_ar || st.label || st.summary_ar || st.kind)) || String(st);
+      /* THE AGENT'S STEPS ARE ARABIC LABELS. Measured on run 51514935928 (1.10.152): the card printed
+         "screenshot" because this list named title, title_ar, label, summary_ar and kind - and the step
+         the agent sends is {kind:'screenshot', label_ar:'قراءة الشاشة'}. The person reads Arabic, so the
+         Arabic label comes first. */
+      const stepName = (st) => (st && (st.label_ar || st.title_ar || st.label || st.title || st.summary_ar || st.kind)) || String(st);
       steps.textContent = (plan.steps || []).map(stepName).join(' · ');
       no.onclick = () => { dm.content = d.denyPlan().text; dm.desk = 'denied'; saveNow(); renderAll(); scrollBottom(true); };
       /* A GATED STEP IS A QUESTION THE PERSON ANSWERS, IN HIS OWN LANGUAGE, WITH THE ANSWER RECORDED.
@@ -1836,7 +1840,10 @@ async function sendMessage(text, attachments) {
         const stop = d.onEvent((ev) => {
           if (!ev) return;
           const tr = window.__lucidDeskTrace;
-          if (tr && tr.events.length < 40) tr.events.push(ev.event || '?');
+          /* THE PAYLOAD, NOT THE NAME. Run 51514935928 printed events ['state','agent','step','agent'] and
+             could not say what any of them carried, which is the same blind instrument again: a step that
+             ran and a step that hung look identical in a list of names. */
+          if (tr && tr.events.length < 40) tr.events.push({ e: ev.event || '?', t: Date.now(), body: (() => { try { return JSON.stringify(ev).slice(0, 300); } catch (x) { return ''; } })() });
           if (ev.event === 'permission') { askPermission(dm, d, ev); return; }
           if (ev.event === 'step' && ev.summary_ar) { dm.content = ev.summary_ar; saveNow(); renderAll(); }
           if (ev.event === 'result') { dm.content = (ev.summary_ar || dm.content || ''); dm.desk = 'done'; saveNow(); renderAll(); }
