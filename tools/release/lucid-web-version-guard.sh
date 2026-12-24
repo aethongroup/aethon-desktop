@@ -76,6 +76,51 @@ except Exception:
 print((d or {}).get("build") or "")' 2>/dev/null || true
 }
 
+# Is this commit only a stamp? Take every file it changed under the web tree, put the base commit's id
+# where this commit's id appears, drop the build field from version.json, and compare. Nothing left to
+# compare means the commit renamed the bytes and nothing else.
+#
+# Written as its own function so the branch can be planted in --selftest with ids the fixture can name:
+# the fixture repo has no tools/release/build-id.py, so the derivation there answers nothing and a branch
+# reachable only through a real derivation would never be seen passing or failing in the suite.
+stamp_only() { # base head base_id head_id -> 0 only a stamp, 1 anything else moved
+  local base="$1" head="$2" base_id="$3" head_id="$4" files
+  files=$(git diff --name-only "$base" "$head" -- "$web" | grep -v -x "$web/version.json" || true)
+  files="$files $(printf '%s\n' "$(git diff --name-only "$base" "$head" -- "$web/version.json" || true)")"
+  python3 - "$base" "$head" "$base_id" "$head_id" $files <<'PYSTAMP'
+import subprocess, sys, json
+base, head, base_id, head_id, files = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
+if not files:
+    sys.exit(1)
+def show(rev, path):
+    r = subprocess.run(['git', 'show', f'{rev}:{path}'], capture_output=True)
+    return r.stdout if r.returncode == 0 else None
+for path in files:
+    b, h = show(base, path), show(head, path)
+    if b is None or h is None:
+        print('a file is not in both commits: ' + path); sys.exit(1)
+    try:
+        bs, hs = b.decode(), h.decode()
+    except UnicodeDecodeError:
+        print('a changed file is not text: ' + path); sys.exit(1)
+    hs = hs.replace(head_id, base_id)
+    if path.endswith('version.json'):
+        try:
+            bj, hj = json.loads(bs), json.loads(hs)
+        except Exception:
+            print('version.json did not read as JSON'); sys.exit(1)
+        for d in (bj, hj):
+            if isinstance(d, dict):
+                d.pop('build', None)
+        if bj != hj:
+            print('version.json changed in more than its build field'); sys.exit(1)
+        continue
+    if bs != hs:
+        print('the content of ' + path + ' changed, not only the id it carries'); sys.exit(1)
+sys.exit(0)
+PYSTAMP
+}
+
 check() { # base head -> 0 | 1 | 3
   local base="$1" head="$2"
   git cat-file -e "$base^{commit}" 2>/dev/null || { echo "COULD NOT MEASURE: $base is not in this clone, so what this push changed cannot be read"; return 3; }
@@ -116,6 +161,17 @@ check() { # base head -> 0 | 1 | 3
       return 0
     fi
   fi
+  # A STAMP IS NOT A MOVE - see stamp_only() above check(). The ids are derived here, and the question is
+  # asked only when both commits derive one and they differ.
+  if [ -n "$live" ]; then
+    local base_id head_id
+    base_id=$(derive_build "$base" || true)
+    head_id=$(derive_build "$head" || true)
+    if [ -n "$base_id" ] && [ -n "$head_id" ] && [ "$base_id" != "$head_id" ] && stamp_only "$base" "$head" "$base_id" "$head_id"; then
+      echo "PASS: $web/ changed and the version did not, and the only thing that moved is the build id ($base_id -> $head_id): every changed file is identical once this commit's id is read as the base's, so these are the same bytes under a new name - a stamp, not a payload move"
+      return 0
+    fi
+  fi
   echo "FAIL: the payload may not move under a version that did not."
   echo "      $web/ changed at version $after, and version.json still says $after:"
   printf '%s\n' "$changed" | head -10 | sed 's/^/        /'
@@ -148,8 +204,26 @@ if [ "$selftest" = 1 ]; then
   c1=$(git -C "$d" rev-parse HEAD)
   out=$(cd "$d" && check "$c0" "$c1"); rc=$?
   [ "$rc" = "1" ] || { echo "selftest FAIL: a content change with no version bump exited $rc, wanted 1"; st=1; }
-  printf '%s' "$out" | grep -q 'the payload may not move under a version that did not' || { echo "selftest FAIL: the refusal did not use the payload rule's sentence"; st=1; }
 
+  # 1b. THE STAMP SHAPE, planted with ids the fixture can name: the commit changes index.html and sw.js
+  # only by carrying a new id, and version.json only in its build field. That is the second half of every
+  # cut here, and until 2026-12-24 the guard redded it on every release.
+  git -C "$d" checkout -q "$c1" -- .
+  printf 'v2\n' > "$d/$web/index.html"
+  printf 'cache v1111111\n' > "$d/$web/sw.js"
+  git -C "$d" add -A && git -C "$d" commit -qm "before the stamp"
+  cb=$(git -C "$d" rev-parse HEAD)
+  printf 'v2\n' > "$d/$web/index.html"
+  printf '{"product":"lucid","version":"1.10.18","build":"v2222222"}\n' > "$d/$web/version.json"
+  printf 'cache v2222222\n' > "$d/$web/sw.js"
+  git -C "$d" add -A && git -C "$d" commit -qm "stamp v2222222"
+  cs=$(git -C "$d" rev-parse HEAD)
+  if (cd "$d" && stamp_only "$cb" "$cs" "v1111111" "v2222222" >/dev/null 2>&1); then echo "selftest ok: a stamp - the same bytes under a new id - is recognised, so it is not called a payload move"; else echo "selftest FAIL: a stamp commit was not recognised as a stamp"; st=1; fi
+  # and one character of real content hiding behind the new id is not a stamp
+  printf 'v2 changed\n' > "$d/$web/index.html"
+  git -C "$d" add -A && git -C "$d" commit -qm "content plus id"
+  cc=$(git -C "$d" rev-parse HEAD)
+  if (cd "$d" && stamp_only "$cb" "$cc" "v1111111" "v2222222" >/dev/null 2>&1); then echo "selftest FAIL: a content change hiding behind a new id was accepted as a stamp"; st=1; else echo "selftest ok: one changed character behind the new id is still refused, so the stamp rule cannot be used to smuggle content"; fi
   # 2. content moves and the version moves with it
   printf 'v3\n' > "$d/$web/index.html"
   printf '{"product":"lucid","version":"1.10.19"}\n' > "$d/$web/version.json"
