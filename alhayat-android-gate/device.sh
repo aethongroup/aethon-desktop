@@ -376,8 +376,41 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
   note "the screen after both fields were typed:"
   printf '%s\n' "$(readtext 03b-named)" | head -8 | sed 's/^/    /'
   MOVED=0
+  # The gate account: one name, created once, signed in with by every pass after. It holds nothing.
+  # The server is the authority on whether it exists - a pass signs in and only creates the account when
+  # the server itself says there is no such name, so no run after the first can make an account.
+  GATE_NAME="AethonPass"; GATE_PIN="4816"
   if [ "${ENTRY_STOPPED:-0}" = "1" ]; then
     note "the entry stopped before the room control: see the row above for what disagreed"
+  elif tap_button 'sign in|تسجيل الدخول' "Sign in with the gate account $GATE_NAME" 03b-named 03c-signin; then
+    clear_permission_dialog
+    shot 03d-after-dialog
+    ocr 03d-after-dialog
+    if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then
+      MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt
+      note "the gate account $GATE_NAME signed in"
+    elif grep -qiE 'no account with that name|لا يوجد حساب' "ev/03d-after-dialog.txt" 2>/dev/null; then
+      note "the server says there is no account named $GATE_NAME, so it is created once now, with PIN $GATE_PIN, and signed in with on every pass after"
+      if tap_button 'new account|حساب جديد' "New account, creating the gate account once" 03d-after-dialog 03e-created; then
+        clear_permission_dialog
+        shot 03f-created
+        ocr 03f-created
+        if grep -qiE 'no account|cannot|خطأ|error' "ev/03f-created.txt" 2>/dev/null; then
+          note "after New account the screen says: $(head -3 ev/03f-created.txt | tr '\n' ' ')"
+        fi
+        if tap_button 'enter the room|ادخل الغرفة|متابعة|دخول' "Enter the room" 03f-created 03d-after-dialog; then
+          clear_permission_dialog
+          shot 03d-after-dialog
+          ocr 03d-after-dialog
+          if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then
+            MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt
+          fi
+        fi
+      fi
+    else
+      unmeasured "the gate account cannot sign in: the screen after Sign in says '$(head -3 ev/03d-after-dialog.txt 2>/dev/null | tr '\n' ' ')' - the pass stops here rather than creating an account to get past it"
+      ENTRY_STOPPED=1
+    fi
   elif tap_button 'enter the room|ادخل الغرفة|ابدأ|متابعة|دخول' "the control the screen shows" 03b-named 03c-continued; then
     clear_permission_dialog
     shot 03d-after-dialog

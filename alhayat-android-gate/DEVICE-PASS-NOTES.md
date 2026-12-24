@@ -3,6 +3,18 @@
 Kept here because the gate touches a live server, and a side effect nobody wrote down is a side effect
 nobody can undo.
 
+## The gate account (decided 24 December)
+
+- name `AethonPass`, PIN `4816`. One account, created once, signed in with by every pass after. It holds
+  nothing, and it exists so a pass can enter a room at all: the room entry is behind an account on the
+  server, and a pass that cannot enter a room measures nothing about the room.
+- A pass signs in first. It creates the account only when the server itself answers "No account with that
+  name", so no run after the first can create anything.
+- When signing in fails for any other reason, the pass says "the gate account cannot sign in", prints what
+  the screen said, and stops. It does not fall back to creating an account to get past a refusal.
+- Fields are emptied before they are typed into: a blind tap once left "36" in the PIN field and the PIN
+  the app read was "481636".
+
 ## An account that may exist on the room server (24 December)
 
 - name `AethonPass`, PIN `4816`
