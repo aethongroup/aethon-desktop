@@ -567,6 +567,11 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     console.log('after approval: ' + (after.text || '(nothing)').replace(/\s+/g, ' ').slice(0, 300));
     console.log('TRACE after approval: ' + await ev('JSON.stringify(window.__lucidDeskTrace || null)'));
     if (!after.text || after.text.length < 2) { console.log('FAIL: approving the plan produced no sentence from the agent'); process.exit(1); }
+    /* THE PICTURE OF THE MOMENT IT WORKS. The row photographed the UI before the sentence, so the artifact
+       never showed the plan card or the agent's own sentence - the one frame a person should see. Taken
+       here, after the answer, and uploaded beside ev/ui.png. */
+    try { const shot2 = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync('ev/desk.png', Buffer.from(shot2.result.data, 'base64')); console.log('screenshot: ev/desk.png'); }
+    catch (e2) { console.log('desk screenshot skipped: ' + e2.message); }
     console.log('PASS: a sentence typed in the chat became a plan, the plan was approved, and the agent answered in its own words');
   }
   console.log('PASS desktop UI');process.exit(0);

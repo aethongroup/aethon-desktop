@@ -387,6 +387,7 @@ jobs:
             # it, so a red row photographed the screen it was about and the picture never left the
             # runner, which left the person who owns the layout with a number and nothing to look at.
             ev/ui.png
+            ev/desk.png
           compression-level: 0
 
           retention-days: 3

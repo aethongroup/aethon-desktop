@@ -397,10 +397,29 @@ if out=$(gh release create "$tag" --repo "$repo" "$@" 2>&1); then
     exit 3
   fi
   got=""; rid=""
-  for _ in 1 2 3 4 5; do
+  # A DRAFT'S untagged-<hash> PATH CAN 404 FOR A FEW SECONDS AFTER THE CREATE, and a 404 read as "no tag"
+  # answers could-not-run about a release whose tag_name was right all along. Measured 2026-12-24, run
+  # 51533180950 (1.10.155): the whole proof row passed - sentence, plan, approval, the agent's own Arabic
+  # sentence, the installer - and the cut died here with COULD-NOT-RUN, while a listing ten minutes later
+  # showed id 495773360 tag=lucid-desktop-v1.10.155. So: ask by the name the create printed, fall back to
+  # the release list by tag_name, and retry longer. The parse also has to read compact JSON: gh prints
+  # `"tag_name": "x"` when it pretty-prints and `"tag_name":"x"` when a body arrives compact, and the old
+  # pattern required the space.
+  for _ in 1 2 3 4 5 6 7 8; do
     readback=$(gh api "/repos/$repo/releases/tags/$made" 2>/dev/null || true)
-    got=$(printf '%s' "$readback" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)
-    rid=$(printf '%s' "$readback" | sed -n 's/.*"id": *\([0-9]*\).*/\1/p' | head -1)
+    got=$(printf '%s' "$readback" | sed -n 's/.*"tag_name":* *"\([^"]*\)".*/\1/p' | head -1)
+    rid=$(printf '%s' "$readback" | sed -n 's/.*"id":* *\([0-9]*\).*/\1/p' | head -1)
+    if [ -z "$got" ]; then
+      readback=$(gh api "/repos/$repo/releases?per_page=100" 2>/dev/null || true)
+      if [ -n "$readback" ]; then
+        hit=$(printf '%s' "$readback" | tr '{' '\n' | grep -F "\"tag_name\": \"$tag\"" | head -1 || true)
+        [ -n "$hit" ] || hit=$(printf '%s' "$readback" | tr '{' '\n' | grep -F "\"tag_name\":\"$tag\"" | head -1 || true)
+        if [ -n "$hit" ]; then
+          got=$(printf '%s' "$hit" | sed -n 's/.*"tag_name":* *"\([^"]*\)".*/\1/p' | head -1)
+          rid=$(printf '%s' "$hit" | sed -n 's/.*"id":* *\([0-9]*\).*/\1/p' | head -1)
+        fi
+      fi
+    fi
     [ -n "$got" ] && break
     sleep "${RELEASE_GUARD_RECHECK_DELAY:-0.2}"
   done
