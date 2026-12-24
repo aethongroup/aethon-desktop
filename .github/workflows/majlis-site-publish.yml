@@ -43,6 +43,16 @@ jobs:
           token: ${{ secrets.RELEASE_TOKEN }}
           ref: ${{ inputs.source_ref || '' }}
           path: majlis
+      - name: This repository's tools, in the job that runs them
+        # THE DEPLOY STEP RUNS A FILE THAT IS NOT IN THE SITE TREE. It calls
+        # $GITHUB_WORKSPACE/tools/release/wrangler3.sh, which lives in this repository, while the only
+        # checkout in this job put aethongroup/majlis at majlis/ - so the path it named did not exist and
+        # the publish would have stopped at "No such file or directory". Measured 2026-12-24: majlis
+        # carries no tools/release/wrangler3.sh (404 on its contents API). A second checkout makes the
+        # dependency visible in the job instead of leaving it in a path that happens to work elsewhere.
+        uses: actions/checkout@v4
+        with:
+          path: .tools
       - name: The page in the tree is the page its version file describes
         id: stamp
         working-directory: majlis
@@ -89,7 +99,7 @@ jobs:
             # pipefail inside the function too: the subshell that runs it does not inherit the step's, and
             # without it the pipeline's status is tail's, so a refused deploy would read as success.
             set -o pipefail
-            bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy public \
+            bash "$GITHUB_WORKSPACE/.tools/tools/release/wrangler3.sh" pages deploy public \
               --project-name majlisrooms \
               --branch "$BRANCH" \
               --commit-hash "$SHA" \
