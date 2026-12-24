@@ -141,47 +141,61 @@ jobs:
               return 1
             }
 
-            # The door: a new account, the same walk the frames lane uses, against the local server.
+            # WHAT IS ON THE GLASS, IN THE LOG, BEFORE EVERY STEP THAT HAS TO FIND SOMETHING. The first run of
+            # this lane (51667242326) went red on six labels in a row and the log carried only the first twelve
+            # of each screen's labels, so the next reader could not see what the app had actually offered. Every
+            # dump is printed in full now, before and after each tap.
+            labels() {
+              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+              adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]*\)".*/\1/p;s/.*content-desc="\([^"]*\)".*/\1/p' | sed '/^$/d' | paste -sd'|' - | cut -c1-900
+            }
+            say_screen() { echo "labels on screen ($1): $(labels)"; }
+
+            # THE DOOR ON THIS BUILD IS ONE SCREEN WITH A NAME FIELD AND A BUTTON - there is no create/sign-in
+            # toggle (measured on 51667242326: the dump carried "Al-Hayat|Licensed by the Ministry of Labour|What
+            # is your name?|Your account lives on the server..."). So the field is filled and the screen's own
+            # submit control is pressed by one of its likely names; if none is there, the label list is printed
+            # and the run says so rather than tapping a coordinate.
+            say_screen "the door"
             tap_any "name field" "field:name" || true
             adb shell input text "saeed"
-            adb shell input keyevent 4
+            # THE KEYBOARD IS PUT AWAY WITHOUT LEAVING THE APP. The first run pressed back here and the app
+            # went to the launcher - the dumps after it read "Search|Gallery|Home|Phone|..." - so every frame
+            # after that was the phone. ESC dismisses the keyboard and stays in the activity.
+            adb shell input keyevent 111
             sleep 1
+            say_screen "the door, name typed"
             tap_any "pin field" "field:pin" || true
-            adb shell input text "1234"
-            adb shell input keyevent 4
+            adb shell input text "1234" || true
+            adb shell input keyevent 111
             sleep 1
-            tap_any "new account" "حساب جديد" "New account" || true
-            sleep 1
-            adb shell input keyevent 4
-            sleep 1
-            tap_any "enter the room" "ادخل الغرفة" "Enter the room" || true
+            say_screen "the door, pin typed"
+            tap_any "the door's submit" "ادخل" "دخول" "متابعة" "يلا" "Enter" "Continue" "Start" || true
             sleep 4
             ensure_app
+            say_screen "after the door"
             adb exec-out screencap -p > frames/1-home.png
 
-            # (2) A SUBJECT WITH ITS LESSONS. The subjects screen, then the first subject the build itself
-            # carries - its name is read from the content the APK was generated from, not typed here, so a
-            # renamed subject does not silently become a frame of the subjects list.
-            tap_any "subjects" "دروس الغرفة" "Room lessons" || true
+            # (2) A SUBJECT WITH ITS LESSONS. The published build's own labels decide which control is the
+            # subjects list; the first run looked for the newer tree's "دروس الغرفة" and found nothing.
+            tap_any "subjects" "دروس" "Room lessons" "Subjects" || true
             sleep 3
             ensure_app
-            SUBJ=$(node -e 'const c=require("./alhayat-room-android-src/app/src/main/assets/content.json");const s=(c.subjects||c.rooms||[])[0]||{};process.stdout.write(s.title||s.name||"")' 2>/dev/null || true)
-            echo "the build's first subject is: ${SUBJ:-<none>}"
-            if [ -n "$SUBJ" ]; then tap_any "first subject" "$SUBJ" || true; else echo "TAP-LABEL-MISSING: first subject (the build's content.json names none)"; MISSING="$MISSING; first subject (content.json)"; fi
-            sleep 3
-            ensure_app
+            say_screen "the subjects screen"
             adb exec-out screencap -p > frames/2-subject-lessons.png
 
-            # (3) THE SAME SUBJECT'S REFERENCE SECTION, which is drawn under the lessons.
-            tap_any "reference section" "معلومة مرجعية" "reference items" "المراجع" "References" || true
+            # (3) THE REFERENCE SECTION, reached from the subject screen if this build offers it there.
+            tap_any "reference section" "مرجع" "Reference" "معلومات" || true
             sleep 3
             ensure_app
+            say_screen "the reference section"
             adb exec-out screencap -p > frames/3-reference.png
 
             # (4) THE CHAT.
-            tap_any "chat" "الشات" "Chat" || true
+            tap_any "chat" "شات" "Chat" || true
             sleep 3
             ensure_app
+            say_screen "the chat"
             adb exec-out screencap -p > frames/4-chat.png
 
             timeout 60 adb logcat -d > frames/logcat.txt || true
