@@ -1,4 +1,6 @@
 {
   "product": "lucid",
-  "version": "1.10.158"
+  "version": "1.10.158",
+  "build": "vb5d264c",
+  "web": "vb5d264c"
 }
