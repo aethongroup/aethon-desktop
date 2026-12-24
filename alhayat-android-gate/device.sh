@@ -394,6 +394,14 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
   # The server is the authority on whether it exists - a pass signs in and only creates the account when
   # the server itself says there is no such name, so no run after the first can make an account.
   GATE_NAME="AethonPass"; GATE_PIN="4816"
+  # THREE SCREENS, NAMED ONCE. The entry form asks for a name and a PIN; the LOBBY greets the signed-in account
+  # and offers "Open the room"; the ROOM is what that control opens, and it is the only one of the three that has
+  # a Copy control, a lesson or a message box. Measured 2026-12-24 on run 51636096102: the pass reached the lobby,
+  # read it as a failed sign-in because it was looking for the old web room's words, and never tapped the one
+  # control that opens the room. A screen is named by what it prints, and these are the words these three print.
+  LOBBY_RE='Open the room|افتح الغرفة'
+  ROOM_RE='Write a message|اكتب رسالة'
+  REACHED_RE="$ROOM_RE"
   if [ "${ENTRY_STOPPED:-0}" = "1" ]; then
     note "the entry stopped before the room control: see the row above for what disagreed"
   # The app answers on its submit control, not on Sign in: Sign in with an unknown name shows nothing at all
@@ -412,13 +420,14 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
       sleep 3
       shot 03d-after-dialog
       ocr 03d-after-dialog
-      if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then break; fi
+      if grep -qE "$REACHED_RE" "ev/03d-after-dialog.txt" 2>/dev/null; then break; fi
+      if grep -qE "$LOBBY_RE" "ev/03d-after-dialog.txt" 2>/dev/null; then break; fi
       if grep -qiE 'no account with that name|لا يوجد حساب' "ev/03d-after-dialog.txt" 2>/dev/null; then break; fi
       if [ "$SIGNIN_TRY" -ge 8 ]; then break; fi
       SIGNIN_TRY=$((SIGNIN_TRY+1))
       note "the screen has not answered the sign-in yet (read $SIGNIN_TRY of 8); reading it again"
     done
-    if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then
+    if grep -qE "$REACHED_RE" "ev/03d-after-dialog.txt" 2>/dev/null; then
       MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt
       note "the gate account $GATE_NAME signed in"
     elif grep -qiE 'no account with that name|لا يوجد حساب' "ev/03d-after-dialog.txt" 2>/dev/null; then
@@ -434,20 +443,36 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
           clear_permission_dialog
           shot 03d-after-dialog
           ocr 03d-after-dialog
-          if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then
+          if grep -qE "$REACHED_RE" "ev/03d-after-dialog.txt" 2>/dev/null; then
             MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt
           fi
         fi
       fi
+    elif grep -qE "$LOBBY_RE" "ev/03d-after-dialog.txt" 2>/dev/null; then
+      # THE LOBBY IS NOT A FAILED SIGN-IN. It greets the signed-in account by name and offers one control. The
+      # account is in; the room is one tap further, and that tap is the step this pass used to skip.
+      note "the gate account $GATE_NAME is signed in: the screen greets it and offers 'Open the room', so this is the lobby, not the room"
+      if tap_button 'open the room|افتح الغرفة' "Open the room" 03d-after-dialog 03-room; then
+        clear_permission_dialog
+        sleep 2
+        shot 03-room
+        ocr 03-room
+        if grep -qE "$REACHED_RE" "ev/03-room.txt" 2>/dev/null; then
+          MOVED=1
+          note "the room is open after the lobby's own control"
+        else
+          note "after Open the room the screen says: $(head -3 ev/03-room.txt 2>/dev/null | tr '\n' ' ')"
+        fi
+      fi
     else
-      unmeasured "the gate account cannot sign in: the screen after Sign in says '$(head -3 ev/03d-after-dialog.txt 2>/dev/null | tr '\n' ' ')' - the pass stops here rather than creating an account to get past it"
+      unmeasured "the gate account cannot sign in: the screen after Sign in says '$(head -3 ev/03d-after-dialog.txt 2>/dev/null | tr '\n' ' ')' - it is neither the lobby nor the room, and the pass stops here rather than creating an account to get past it"
       ENTRY_STOPPED=1
     fi
   elif tap_button 'enter the room|ادخل الغرفة|ابدأ|متابعة|دخول' "the control the screen shows" 03b-named 03c-continued; then
     clear_permission_dialog
     shot 03d-after-dialog
     ocr 03d-after-dialog
-    if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt; fi
+    if grep -qE "$REACHED_RE" "ev/03d-after-dialog.txt" 2>/dev/null; then MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt; fi
   fi
   if [ "$MOVED" = "0" ]; then
     # The fractions stay only to photograph what the screen holds when the label path finds nothing. The
@@ -459,7 +484,7 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
       clear_permission_dialog
       shot 03d-after-dialog
       ocr 03d-after-dialog
-      if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt; break; fi
+      if grep -qE "$REACHED_RE" "ev/03d-after-dialog.txt" 2>/dev/null; then MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt; break; fi
     done
   fi
   if [ "$MOVED" = "1" ]; then
@@ -476,12 +501,18 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
   fi
 fi
 ID1=$(room_identity "$ROOM1")
+# THE MARKERS ARE THE ROOM'S OWN WORDS. Connected, Run and Explain belong to the old web room and were never on
+# this screen: a check looking for them could only ever report that a room it had reached was not a room. These
+# three are printed by RoomScreen.java - the message box, the send control and the code control - and the row
+# below names the ones it actually found rather than asserting a list from memory.
 MARK1=''
-for m in Connected Run Explain; do printf '%s' "$ROOM1" | grep -qF "$m" && MARK1="${MARK1}${MARK1:+,}$m"; done
+for m in 'Write a message|اكتب رسالة' 'Send|ابعت' 'Code|الكود'; do
+  printf '%s' "$ROOM1" | grep -qE "$m" && MARK1="${MARK1}${MARK1:+,}$(printf '%s' "$m" | cut -d'|' -f1)"
+done
 if [ -z "$ROOM1" ]; then
   unmeasured "OCR read nothing from the room screen, so the room's identity cannot be compared (screenshot attached)"
-elif [ "$MARK1" != "Connected,Run,Explain" ]; then
-  unmeasured "the room screen carries only [$MARK1] of the three markers Connected, Run and Explain, so it is not established that a room was reached (screenshots attached)"
+elif [ "$MARK1" != "Write a message,Send,Code" ]; then
+  unmeasured "the screen carries only [$MARK1] of the room's three markers (Write a message, Send, Code), so it is not established that the room was opened (screenshots attached)"
 else
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
