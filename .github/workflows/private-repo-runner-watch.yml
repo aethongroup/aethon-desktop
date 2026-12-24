@@ -1,0 +1,50 @@
+name: private repo runner watch
+
+# WHY THIS LIVES IN A PUBLIC REPOSITORY. Measured 2026-12-24, same organisation, same workflow file, same two
+# minutes:
+#
+#   forge (private), dispatched 07:24:29Z: run 51535535180 - failure, runner_name "", 0 steps, no log blob
+#   eon   (public),  dispatched 07:26:11Z: run 51535848389 - success, runner "GitHub Actions 1000170677", 8 steps
+#
+# A runner never arrives for a private repository, so forge, overdrive, prism and lucid have run no check at all
+# since 9 December. Nothing inside those repositories can report it: the workflow that would complain cannot
+# start either, and their newest green is the last thing they recorded rather than something happening now.
+# This repository always gets a runner, so the asking happens here.
+#
+# It reads tools/release/private-repo-runner-watch.tsv, which is the list of private repositories that must run
+# checks and the ones that are off on purpose, and it names the last run that ACTUALLY HAD A RUNNER - not the
+# newest run, which is a no-runner failure and would read as "it ran and failed".
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * *'
+  push:
+    branches: [main]
+    paths:
+      - tools/release/private-repo-runner-watch.mjs
+      - tools/release/private-repo-runner-watch.tsv
+      - .github/workflows/private-repo-runner-watch.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: private-repo-runner-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The watch catches the shapes it was written for, before it judges the fleet
+        run: node tools/release/private-repo-runner-watch.mjs --selftest
+      - name: The token this job needs, read before it is used
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "reading the run history of the fleet's private repositories, which the job token cannot see"
+      - name: Every watched private repository has actually run a check
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: node tools/release/private-repo-runner-watch.mjs

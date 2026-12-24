@@ -1,0 +1,17 @@
+# Private repositories whose checks must actually run, and the ones that are off on purpose.
+#
+# WHY THIS FILE EXISTS. On 2026-12-24 the fleet's private repos had run no job at all since 9 December: every
+# run was created and then failed in three seconds with no runner and no steps, so each repository's newest
+# green was the last thing it recorded rather than something happening now. A check that cannot run must never
+# read as a pass, and at repository scale nothing inside the repo can say it - a repo with no runner cannot run
+# the workflow that would complain. So a public repo watches them instead.
+#
+# repo	expect	note
+# expect=checks  this repository runs workflows and must have had a runner recently
+# expect=off     this repository is deliberately not running checks; the note says why, and it is printed as
+#                its own line rather than as darkness
+repo	expect	note
+forge	checks	web, functions and the asset guards; checks ran here until 2026-12-09
+overdrive	checks	desktop and android lanes, asset guards; last runner 2026-12-09
+prism	checks	desktop and web lanes; last runner 2026-12-09
+lucid	off	no .github/workflows in the repository at all (404 on the contents endpoint on 2026-12-24), so it has no check of its own to run; its desktop releases are cut from aethon-desktop
