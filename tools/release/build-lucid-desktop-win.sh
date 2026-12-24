@@ -520,10 +520,13 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   if (!desk.card && !sawCard) {
     /* No plan card: the reader called this a chat sentence, or the branch fell through. Say which, with
        the sentence, and do not pretend it was a pass or a failure of the agent. */
-    console.log('ROUTE: chat - the sentence did not become a task; the last message reads: ' + desk.text.replace(/\s+/g, ' ').slice(0, 200));
+    console.log('ROUTE: chat - the sentence did not become a task; the last message reads: ' + desk.text.replace(/\s+/g, ' '));
     console.log('NOT PROVED: the sentence-to-plan path, because this sentence was not routed to the agent');
   } else if (!desk.card) {
-    console.log('ROUTE: task - the plan card opened and was replaced without a plan; it now reads: ' + (desk.text || '(nothing)').replace(/\s+/g, ' ').slice(0, 240));
+    /* THE WHOLE SENTENCE, NOT 240 CHARACTERS OF IT. The trace is appended to this message and the answer
+       that matters is at its end: on run 51500790241 the log stopped inside the state object and the request
+       answer - the one thing the trace was added for - was past the cut. */
+    console.log('ROUTE: task - the plan card opened and was replaced without a plan; it now reads: ' + (desk.text || '(nothing)').replace(/\s+/g, ' '));
     console.log('FAIL: the sentence reached the agent path but no plan came back, so the agent answered with a refusal instead of a plan');
     process.exit(1);
   } else {

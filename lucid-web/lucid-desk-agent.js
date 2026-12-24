@@ -168,8 +168,12 @@
       return Promise.resolve(b.request('task', { text: text }, 20000)).then(function (plan) {
         last = plan;
         var notUp = !plan || plan.ok !== true || !plan.planId;
-        var saysNotRunning = !!(plan && (plan.error === 'agent_not_running' || (plan.result && plan.result.error === 'agent_not_running') || plan.reason === 'not_running'));
-        if (!notUp || !saysNotRunning || ++n >= 40) return plan;
+        /* RETRY ON ANY ANSWER THAT IS NOT A PLAN. Narrowing this to the error string 'agent_not_running'
+           was a guess at a shape nobody had seen: run 51500790241 (1.10.149) still refused in 0.9 s, so the
+           answer did not carry the field the guess looked for. A plan is the only success, so anything else
+           is asked again for the same twenty seconds, and every distinct answer is kept in the trace. */
+        if (!notUp || ++n >= 40) return plan;
+        if (trace) { trace.retries = n; (trace.answers = trace.answers || []).push(String(JSON.stringify(plan)).slice(0, 200)); }
         if (trace) trace.retries = n;
         return new Promise(function (r) { setTimeout(r, 500); }).then(one);
       }).catch(function (e) {
