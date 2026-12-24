@@ -67,12 +67,34 @@ jobs:
           # carries no x64 installer to test" while the installer was sitting on the draft. A draft is
           # exactly what a release should be measured before: so fall back to the release list, find the
           # draft by tag name, and download the asset by id.
+          #
+          # AND THE LIST IS NOT ORDERED NEWEST-FIRST. Measured 2026-12-24: alhayat-room-desktop-v1.5.177,
+          # created 22:26:33Z, was on PAGE 2 while page 1's newest entry was 20:16:51Z. This step read page 1
+          # only, so a draft that landed past page 1 read as "no release or draft named <tag>" - a false
+          # absence about a release that exists. The by-name read is the existence question; the list is only
+          # asked, after it, to tell a draft apart from a tag that is not there at all, and a miss on page 1
+          # is now reported as what it is: not measured, rather than not present.
           $ok = $true
           try { gh release download $env:TAG --repo "${{ github.repository }}" --pattern 'EON-*-x64.exe' --dir "$env:RUNNER_TEMP\dl" } catch { $ok = $false }
           if (-not (Get-ChildItem "$env:RUNNER_TEMP\dl\*.exe" -ErrorAction SilentlyContinue)) {
-            $json = gh api "repos/${{ github.repository }}/releases?per_page=100"
-            $rel = ($json | ConvertFrom-Json) | Where-Object { $_.tag_name -eq $env:TAG } | Select-Object -First 1
-            if (-not $rel) { Write-Error "FAIL: no release or draft named $env:TAG, so there is no installer to test"; exit 1 }
+            # BY NAME FIRST: the tag endpoint answers for any published release, whatever page of the list
+            # it happens to sit on. A 404 here means the tag is not a published release - it does not mean
+            # the release does not exist, because a draft is invisible to this endpoint by design.
+            $rel = $null
+            try {
+              $byName = gh api "repos/${{ github.repository }}/releases/tags/$env:TAG" 2>$null
+              if ($byName) { $rel = $byName | ConvertFrom-Json }
+            } catch { $rel = $null }
+            if (-not $rel) {
+              # Only now the list, and only to find a DRAFT. Page 1 is all this asks for, so a miss is
+              # reported as not measured - a draft past page 1 would look exactly the same.
+              $json = gh api "repos/${{ github.repository }}/releases?per_page=100"
+              $rel = ($json | ConvertFrom-Json) | Where-Object { $_.tag_name -eq $env:TAG } | Select-Object -First 1
+              if (-not $rel) {
+                Write-Error "COULD-NOT-RUN: $env:TAG is not a published release (the tag endpoint answered 404) and page 1 of the release list does not name it either. That is not evidence that it does not exist: the list is not ordered newest-first, so a draft can sit on a later page. Read it by tag, or name the page."
+                exit 3
+              }
+            }
             $asset = $rel.assets | Where-Object { $_.name -like '*.exe' } | Select-Object -First 1
             if (-not $asset) { Write-Error "FAIL: $env:TAG (draft=$($rel.draft)) carries no .exe, so there is no installer to test"; exit 1 }
             "note: $env:TAG is a draft (id $($rel.id)); downloading $($asset.name) by asset id" | Write-Host
