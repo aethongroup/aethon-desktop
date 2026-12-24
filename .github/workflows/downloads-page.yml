@@ -317,7 +317,17 @@ concurrency:
   # cancelled is a DIFFERENT generation, and a commit is the unit of "the same generation". A full-release read
   # stays its own key because it is a different job, and a manual dispatch keeps its key so two people asking
   # are still two rebuilds. Two arrivals for one commit are one rebuild.
-  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || format('{0}-{1}', github.event_name == 'workflow_dispatch' && 'manual' || 'commit', github.sha) }}
+  # ONE GROUP FOR THE DOCUMENT, WHATEVER STARTED THE RUN. The group used to be keyed on the event and the
+  # commit - "...-manual" for a dispatch, "...-commit-<sha>" for a push, a release or the schedule - so two
+  # generations of the same document could run at once and BOTH ended in a deploy. Whichever finished last won,
+  # regardless of which had seen the newest release, so a generation that started before a release could deploy
+  # over one that already had it. Measured 2026-12-24: a scheduled generation and a dispatched one were live
+  # together for the same document. A guard that refuses to deploy when its generation is older has to be right
+  # every time; one group makes the wrong order impossible, and there is only ever one document.
+  #
+  # cancel-in-progress stays false on purpose: a generation that is running finishes and deploys rather than
+  # being killed mid-write, and the next one queues behind it.
+  group: ${{ github.workflow }}-document
   cancel-in-progress: false
 
 env:
@@ -963,12 +973,22 @@ jobs:
             exit 0
           fi
           python3 - "$GITHUB_OUTPUT" <<'PY'
-          import json, re, sys
+          import json, os, re, sys
           out = sys.argv[1]
           def note(line, same):
               print(line)
               with open(out, 'a') as f:
                   f.write('same=%s\n' % ('yes' if same else 'no'))
+              # AND ON THE RUN'S OWN PAGE. The decision lives in this job's log, and on 2026-12-24 a reader
+              # looking at the run saw only "deploy: skipped" with nothing beside it - which is why a correct
+              # generation that deployed nothing looked like a pipeline that had stopped. One line, at the top,
+              # saying what the run decided and why.
+              summary = os.environ.get('GITHUB_STEP_SUMMARY')
+              if summary:
+                  import io
+                  with io.open(summary, 'a', encoding='utf-8') as s:
+                      s.write('\n**%s**\n\n' % ('NOT DEPLOYED' if same else 'DEPLOYED'))
+                      s.write('%s\n' % line)
           live_feed = json.load(open('/tmp/live-feed.json'))
           mine_feed = json.load(open('downloads/versions.json'))
           live_page = open('/tmp/live-page.html', encoding='utf-8', errors='replace').read()
