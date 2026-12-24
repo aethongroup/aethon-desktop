@@ -1769,6 +1769,12 @@ async function sendMessage(text, attachments) {
       c.messages.push(dm); c.updatedAt = Date.now(); saveNow(); renderAll();
       const dnode = $('#messages').lastElementChild; const dmd = dnode.querySelector('.md');
       if (d.kind === 'refuse') { dm.content = d.text; saveNow(); renderAll(); scrollBottom(true); return; }
+      /* WHAT THE ROW CAN PRINT, AND WHAT A PERSON SEES. Run 51510092478 printed the card as
+         "[object Object]" because the plan's steps are objects and this file joined them into a string;
+         it also had nothing to say about the approve click, so thirty silent seconds could have been a
+         refusal, a permission ask, or a run that said nothing. The trace carries the plan, the approve
+         answer and the last events, and the row prints it as JSON. */
+      window.__lucidDeskTrace = { plan: null, approve: null, events: [], permissions: [] };
       const card = el('div', 'desk-plan');
       card.style.cssText = 'border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px 16px;max-width:560px';
       const head = el('div'); head.style.cssText = 'font-weight:600;margin-bottom:6px'; head.textContent = d.planTitle;
@@ -1780,16 +1786,63 @@ async function sendMessage(text, attachments) {
       dmd.innerHTML = ''; dmd.appendChild(card); scrollBottom(true);
       const plan = await d.ask();
       if (!plan.ok) { dm.content = plan.text; dm.desk = 'refuse'; saveNow(); renderAll(); scrollBottom(true); return; }
-      steps.textContent = (plan.steps || []).join(' · ');
+      window.__lucidDeskTrace.plan = plan;
+      const stepName = (st) => (st && (st.title || st.title_ar || st.label || st.summary_ar || st.kind)) || String(st);
+      steps.textContent = (plan.steps || []).map(stepName).join(' · ');
       no.onclick = () => { dm.content = d.denyPlan().text; dm.desk = 'denied'; saveNow(); renderAll(); scrollBottom(true); };
+      /* A GATED STEP IS A QUESTION THE PERSON ANSWERS, IN HIS OWN LANGUAGE, WITH THE ANSWER RECORDED.
+         The agent stops and asks before it does anything that needs permission, and it waits. A page with
+         no card for that ask does not lose a sentence - it turns "the agent asked first" into "the agent
+         did nothing", and the day it stops asking nobody notices, because the surface never showed the
+         question. So: what it wants to do, in Arabic, three answers, and both the ask and the answer in
+         the trace the row prints. */
+      const askPermission = (dm, d, ev) => {
+        const tr = window.__lucidDeskTrace;
+        if (tr) tr.permissions.push({ requestId: ev.requestId, kind: ev.kind, asked_ar: ev.title_ar || '' });
+        const lines = (ev.lines_ar || []).filter(Boolean);
+        dm.content = (ev.title_ar || window.LucidDesk.strings('permissionTitle')) + (lines.length ? '\n' + lines.map((l) => '• ' + l).join('\n') : '');
+        dm.desk = 'permission';
+        saveNow(); renderAll(); scrollBottom(true);
+        const node = $('#messages').lastElementChild;
+        const md = node && node.querySelector('.md');
+        if (!md) return;
+        const pcard = el('div', 'desk-permission');
+        pcard.style.cssText = 'border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px 16px;max-width:560px;margin-top:10px';
+        const prow = el('div'); prow.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap';
+        const decide = async (decision) => {
+          if (tr) tr.permissions.push({ requestId: ev.requestId, decision });
+          pcard.remove();
+          const ans = await d.answerPermission(ev.requestId, decision);
+          if (tr) tr.permissionAnswer = ans;
+          dm.content = (dm.content || '') + '\n' + window.LucidDesk.strings('permissionSent');
+          saveNow(); renderAll(); scrollBottom(true);
+        };
+        const buttons = [
+          [ev.confirm_label_ar || window.LucidDesk.strings('allowOnce'), 'once'],
+          [window.LucidDesk.strings('allowAlways'), 'always'],
+          [ev.cancel_label_ar || window.LucidDesk.strings('deny'), 'deny']
+        ];
+        buttons.forEach(([label, decision]) => {
+          const b = el('button', decision === 'deny' ? 'btn' : 'btn primary');
+          b.textContent = label;
+          b.onclick = () => decide(decision);
+          prow.appendChild(b);
+        });
+        pcard.appendChild(prow); md.appendChild(pcard); scrollBottom(true);
+      };
       yes.onclick = async () => {
         yes.disabled = true; no.disabled = true; steps.textContent = d.running;
+        if (window.__lucidDeskTrace) window.__lucidDeskTrace.approveSent = { op: 'approve', planId: plan.planId };
         const stop = d.onEvent((ev) => {
           if (!ev) return;
+          const tr = window.__lucidDeskTrace;
+          if (tr && tr.events.length < 40) tr.events.push(ev.event || '?');
+          if (ev.event === 'permission') { askPermission(dm, d, ev); return; }
           if (ev.event === 'step' && ev.summary_ar) { dm.content = ev.summary_ar; saveNow(); renderAll(); }
           if (ev.event === 'result') { dm.content = (ev.summary_ar || dm.content || ''); dm.desk = 'done'; saveNow(); renderAll(); }
         });
         const r = await d.approvePlan(plan.planId);
+        if (window.__lucidDeskTrace) window.__lucidDeskTrace.approve = r;
         if (typeof stop === 'function') setTimeout(stop, 1000);
         if (!r.ok) { dm.content = d.running; dm.desk = 'refuse'; }
         else { dm.desk = 'done'; }

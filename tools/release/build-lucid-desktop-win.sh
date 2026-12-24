@@ -530,13 +530,19 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     console.log('FAIL: the sentence reached the agent path but no plan came back, so the agent answered with a refusal instead of a plan');
     process.exit(1);
   } else {
+    /* THE PLAN AS DATA, NOT "[object Object]". The card now shows each step by its readable name, so
+       desk.steps is the person's line; the row also prints the trace - the plan, what the approve click
+       sent, what came back, every event, and each permission ask with the answer given - so a red row
+       names which of those was missing instead of reporting thirty seconds of silence. */
     console.log('ROUTE: task - the plan came back as: ' + desk.steps.replace(/\s+/g, ' '));
+    console.log('TRACE: ' + await ev('JSON.stringify(window.__lucidDeskTrace || null)'));
     const clicked = await ev('(function(){var b=document.querySelector(".desk-plan .btn.primary")||document.querySelector(".desk-plan button");if(!b)return "nobutton";b.click();return "ok"})()');
     if (clicked !== 'ok') { console.log('FAIL: the plan card has no approve control'); process.exit(1); }
     let after = JSON.parse(await readDesk());
     let w2 = 0;
     while ((!after.text || after.text.length < 2) && w2 < 30000) { await sleep(500); w2 += 500; after = JSON.parse(await readDesk()); }
     console.log('after approval: ' + (after.text || '(nothing)').replace(/\s+/g, ' ').slice(0, 300));
+    console.log('TRACE after approval: ' + await ev('JSON.stringify(window.__lucidDeskTrace || null)'));
     if (!after.text || after.text.length < 2) { console.log('FAIL: approving the plan produced no sentence from the agent'); process.exit(1); }
     console.log('PASS: a sentence typed in the chat became a plan, the plan was approved, and the agent answered in its own words');
   }

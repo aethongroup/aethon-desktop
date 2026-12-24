@@ -66,7 +66,7 @@ for (const q of questions) {
         request: (op, payload) => {
           seen.push({ op, payload });
           if (op === 'task') return { ok: true, id: 'c1', event: 'plan', planId: 'pl1', steps: [{ kind: 'screenshot' }] };
-          return { ok: true };
+          return { ok: true, id: 'c2', result: {} };
         }
       }
     }
@@ -85,6 +85,16 @@ for (const q of questions) {
     } else if (!r.ok || r.planId !== 'pl1') {
       console.log(`FAIL: a plan that came back was not reported: ${JSON.stringify(r)}`); fail++;
     } else console.log('ok   the task on the wire carries instruction, and a plan is reported');
+    /* A PERMISSION ASK IS ANSWERED ON THE WIRE THE WAY THE AGENT READS IT: op 'permission', the requestId
+       it sent, and one of deny/once/always. The agent answers nothing else, and a page that sent
+       {id:...} or {answer:...} would stall the plan exactly as the wrong task key did. */
+    const ans = await t.answerPermission('rq1', 'once');
+    const perm = seen.find((x) => x.op === 'permission');
+    if (!perm) { console.log('FAIL: no permission op reached the bridge'); fail++; }
+    else if (perm.payload.requestId !== 'rq1' || perm.payload.decision !== 'once') {
+      console.log(`FAIL: the permission answer is not the shape the agent reads - payload was ${JSON.stringify(perm.payload)}`); fail++;
+    } else if (!ans.ok) { console.log('FAIL: an accepted permission answer was reported as a refusal: ' + JSON.stringify(ans)); fail++; }
+    else console.log('ok   the permission answer carries requestId and decision');
   }
   delete global.window;
 }

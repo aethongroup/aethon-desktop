@@ -37,7 +37,11 @@
       deskOnly: 'That works in the LUCID desktop app only.',
       noBridge: 'This build of the app has no computer-control bridge, so nothing was started.',
       notRunning: 'The agent is not running, so nothing was started.',
-      denied: 'Cancelled. Nothing was done.'
+      denied: 'Cancelled. Nothing was done.',
+      permissionTitle: 'Before I do this, you decide',
+      allowOnce: 'Allow once',
+      allowAlways: 'Always allow this',
+      permissionSent: 'Answered.'
     },
     ar: {
       planTitle: 'ما سيفعله LUCID',
@@ -48,7 +52,11 @@
       deskOnly: 'هذا يعمل في تطبيق LUCID على الكمبيوتر فقط.',
       noBridge: 'هذه النسخة من التطبيق لا تحتوي على جسر التحكم بالكمبيوتر، لذلك لم يبدأ شيء.',
       notRunning: 'الوكيل لا يعمل، لذلك لم يبدأ شيء.',
-      denied: 'أُلغي. لم يُفعل شيء.'
+      denied: 'أُلغي. لم يُفعل شيء.',
+      permissionTitle: 'قبل أن أفعل هذا، القرار لك',
+      allowOnce: 'اسمح مرة واحدة',
+      allowAlways: 'اسمح دائمًا',
+      permissionSent: 'تم الرد.'
     }
   };
 
@@ -243,6 +251,15 @@
             return { ok: true, planId: plan.planId, steps: plan.steps || c.steps, raw: plan };
           })
           .catch(function (e) { return { ok: false, text: s('notRunning'), error: String(e && e.message || e) }; });
+      },
+      /* A GATED STEP IS A QUESTION, AND A QUESTION NOBODY ANSWERS IS A PLAN THAT STOPS. The agent answers
+         a step that needs permission with a 'permission' event carrying requestId, title_ar, lines_ar and
+         the three answers it accepts, and then waits. On run 51510092478 the approve click was followed by
+         thirty seconds of nothing: the page had no way to say once, always or no. */
+      answerPermission: function (requestId, decision) {
+        return Promise.resolve(b.request('permission', { requestId: requestId, decision: decision }, 20000))
+          .then(function (r) { return { ok: !!(r && r.ok === true), raw: r }; })
+          .catch(function (e) { return { ok: false, error: String(e && e.message || e) }; });
       },
       approvePlan: function (planId) {
         return Promise.resolve(b.request('approve', { planId: planId }, 20000))
