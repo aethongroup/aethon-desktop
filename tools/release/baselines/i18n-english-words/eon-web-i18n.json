@@ -1,0 +1,10 @@
+{
+ "note": "Known half-translated strings: English function words inside a non-English pack. This file only shrinks on its own; growing it needs --accept-new, which prints every entry it accepts.",
+ "at": "2026-12-24",
+ "entries": [
+  "zh\u0000Nothing kept yet. Facts it is told about itself and its world are kept here."
+ ],
+ "reasons": {
+  "zh\u0000Nothing kept yet. Facts it is told about itself and its world are kept here.": "a Chinese pack carries an English sentence; awaiting translation, not accepted as correct"
+ }
+}

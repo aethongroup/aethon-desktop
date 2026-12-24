@@ -184,8 +184,13 @@ i18n-plurals: no locale carries one form where its language needs several|node t
 # it (ht and la) and nobody noticed because nothing compared the two. A cache nobody compares to its source is
 # a second truth waiting to be wrong.
 i18n-plural-card: the plural category card agrees with Intl.PluralRules|node tools/release/i18n_plural_forms.mjs --check-card|tools/release/ cortex/ prism/ ident-web/ ident-console/ lucid-web/ eon-web/
-i18n-half-strings: eon pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir eon-android-src/www/i18n --by-count --ext js|eon-android-src/
-i18n-half-strings: eon packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir eon-android-src/www/i18n|eon-android-src/
+# THE SUBJECT IS THE SOURCE, NOT THE COPY. These two read eon-android-src/www/i18n until 2026-12-24,
+# and that tree is generated at build time - eon-android-src carries GENERATED-www.md and no www - so in a
+# checkout the rule could only answer COULD-NOT-RUN, and the gate refuses a rule that could not run. It
+# was a permanent lock on every push whose base moved inside eon-android-src, and it hid one real defect
+# in the packs it was meant to read. eon-web/i18n is where the packs live.
+i18n-half-strings: eon pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir eon-web/i18n --by-count --ext js|eon-web/
+i18n-half-strings: eon packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir eon-web/i18n|eon-web/
 brand-names: lucid packs translate no brand name outside the recorded debt|node tools/i18n-pack-gate.mjs --web lucid-web --all --brands|lucid-web/
 # A product name is not a translation decision: it stays Latin in every pack of every product. Nine values
 # had translated one into a different meaning on 2026-12-14 - PRISM's Arabic said "حساب التاريخ" for "DATUM
