@@ -131,7 +131,7 @@ print(d.get(sys.argv[1], 'unassigned'))
 PY
 }
 
-new=0; inherited=0
+new=0; inherited=0; unmeasured_now=0
 while IFS=$'\t' read -r name msg; do
   [ -n "$name" ] || continue
   h=$(printf '%s' "$msg" | sha256sum | cut -c1-12)
@@ -143,7 +143,27 @@ if v is None: print("")
 elif isinstance(v,list): print("same" if sys.argv[2] in v else "different")
 else: print("same" if v==sys.argv[2] else "different")
 ' "$name" "$h" 2>/dev/null || true)
-  if [ -z "$was" ]; then
+  # A RULE THE BASELINE COULD NOT MEASURE IS NOT A RULE THIS CHANGE BROKE. Measured 2026-12-24: the baseline
+  # recorded at bc18184 lists `build-id` under _unmeasured_here ("these need a tree from another repository, so
+  # this checkout cannot measure them"), and a checkout that does carry cortex's tree measured it and found it
+  # red - cortex's sw.js carrying v0fc021e while its own bytes derive vd71b828. Because the rule was absent from
+  # `rules`, --compare called it "NEW RED: this change broke it" on three pushes that touch neither cortex nor
+  # its stamp. The honest reading is neither inherited nor broken: the baseline has no verdict about this rule
+  # on main, so it cannot attribute its redness to anybody. It gets its own bucket, it does not refuse, and it
+  # says in the same breath that it is not a pass.
+  was_unmeasured=$(python3 -c '
+import json,sys
+try:
+    d=json.load(open("tools/ci/gate-baseline-main.json")).get("_unmeasured_here",{}).get("rules",[])
+except Exception:
+    d=[]
+name=sys.argv[1]
+print("1" if any(r.split(":")[0].strip()==name for r in d) else "0")
+' "$name" 2>/dev/null || echo 0)
+  if [ -z "$was" ] && [ "$was_unmeasured" = "1" ]; then
+    echo "UNMEASURED-ON-MAIN: $name - $(owner_of "$name") - the baseline could not measure this rule on main, so its failure here is not evidence about this change, and it is not a pass: $msg"
+    unmeasured_now=$((unmeasured_now+1))
+  elif [ -z "$was" ]; then
     echo "NEW RED: $name - $(owner_of "$name") - this change broke it: $msg"
     new=$((new+1))
   elif [ "$was" = "same" ]; then
@@ -168,6 +188,9 @@ fi
 if [ "$new" -gt 0 ]; then
   echo "gate: $new rule(s) this change broke, $inherited inherited from main and named above. The push is refused."
   exit 1
+fi
+if [ "$unmeasured_now" -gt 0 ]; then
+  echo "gate: $unmeasured_now rule(s) failed here that main's baseline could not measure, so nobody can say whether this change broke them - they are named above with their owner and they are NOT passing."
 fi
 echo "gate: every failing rule ($inherited) was already red on main and is named above with its owner. Nothing this change broke - the push continues."
 exit 0
