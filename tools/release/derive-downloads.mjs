@@ -1620,6 +1620,25 @@ if (process.argv.includes('--self-test')) {
       failures.push('a row whose version could not be read stated ' + JSON.stringify(unreadable.version)
         + ' - it must state none and be refused, never fall back to the app and never print "unknown"');
     }
+    /* THE EXIT CODE IS LOAD-BEARING, SO IT GETS ITS OWN FIXTURE. The row-level cases above prove a row is
+       refused; they say nothing about the run that drops it. This drives refusalExit directly, both ways,
+       with the console captured so the fixture does not print in the verdict's voice. */
+    {
+      const realErr = console.error;
+      const lines = [];
+      console.error = (m) => lines.push(String(m));
+      let clean; let dirty;
+      try {
+        clean = refusalExit([]);
+        dirty = refusalExit([{ what: 'a web row states no version', product: 'prism',
+                               tag: 'prism-web-v33b5197', file: 'prism-v33b5197-web.zip', note: 'x' }]);
+      } finally { console.error = realErr; }
+      if (clean !== 0) failures.push('a generation with nothing refused exited ' + clean + ', not 0');
+      if (dirty !== 1) failures.push('a generation with a refused row exited ' + dirty + ', not 1');
+      if (!lines.some((l) => /prism-web-v33b5197/.test(l)) || !lines.some((l) => /^FAIL:/.test(l))) {
+        failures.push('the refusal did not name the tag and the fault: ' + JSON.stringify(lines));
+      }
+    }
     if (!/could not be read: the zip answered 404/.test(String(unreadable.versionNote))) {
       failures.push('an unreadable zip was not explained on the row: ' + JSON.stringify(unreadable.versionNote));
     }
@@ -2750,6 +2769,19 @@ function versionInName(text) {
      app say instead. */
   const m = String(text || '').match(/(\d+\.\d+(?:\.\d+)*)/);
   return m ? m[1] : null;
+}
+
+/* The refusal, in one place so a fixture can make it fail: 0 when every row stated a version, 1 when one
+   could not, with the reason printed. The rows that could not are already left out of the feed by the caller. */
+function refusalExit(rows) {
+  if (!rows.length) return 0;
+  for (const r of rows) {
+    console.error('FAIL: ' + r.what + ': product ' + (r.product || '?') + ', tag ' + (r.tag || 'none')
+      + ', file ' + (r.file || 'none') + '. ' + r.note);
+  }
+  console.error('FAIL: ' + rows.length + ' row(s) could not state a version and were left out of this '
+    + 'generation; the feed is written without them and this run is red.');
+  return 1;
 }
 
 function webRowVersion({ assetV, declared, fromAsset, file, tag }) {
@@ -6121,15 +6153,7 @@ if (ASSETS_OUT) {
        so the row is not written at all - but refusing the whole generation would take every other product's
        feed down over one product's tag, and a stale feed is its own outage. So the feed is written without
        the row and this run fails, naming what could not be stated. */
-    if (refusals.length) {
-      for (const r of refusals) {
-        console.error('FAIL: ' + r.what + ': product ' + (r.product || '?') + ', tag ' + (r.tag || 'none')
-          + ', file ' + (r.file || 'none') + '. ' + r.note);
-      }
-      console.error('FAIL: ' + refusals.length + ' row(s) could not state a version and were left out of this '
-        + 'generation; the feed is written without them and this run is red.');
-      process.exit(1);
-    }
+    if (refusalExit(refusals)) process.exit(1);
     /* The page was rendered before the Worker was asked, so it offered rows the feed had not judged yet:
        on 2026-12-12 one generation's page advertised the FORGE 1.0.38 installer eleven times while its
        own versions.json withheld windows, linux and linux-deb for that product. Two projections of one
