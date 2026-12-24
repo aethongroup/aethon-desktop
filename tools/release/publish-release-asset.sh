@@ -68,7 +68,7 @@ one_release_page_cap() { # <repo>
 }
 
 assert_one_release() { # <tag> <repo>
-  local t=$1 r=$2 d page f n_here cap served summary count rl_try rl_cap rl_wait page_err prc
+  local t=$1 r=$2 d page f n_here cap served summary count rl_try rl_cap rl_wait page_err prc stale_id
   # Asserted here as well as at the top of the script: this function is called from the self-test before
   # the script's own assertions have run, and a count read out of a tool nobody checked was there is a
   # measurement of nothing. Run 48725961895 caught exactly that in the first version of this function.
@@ -98,6 +98,15 @@ assert_one_release() { # <tag> <repo>
   # the origin instead of the cache. A tag that is still absent after that is a real absence, and the
   # answer stays exactly what it was: nothing to publish onto, exit 1.
   tries="${ONE_RELEASE_ABSENT_TRIES:-10}"; wait_s="${ONE_RELEASE_ABSENT_WAIT:-5}"; attempt=1
+  # ASKED ONCE, BEFORE THE RETRY LADDER. The ladder exists for a release created a second ago that the
+  # listing has not caught up with; it is not for a listing that is hours stale, where every retry reads
+  # the same snapshot. When the by-tag read already answers, the ladder is skipped and a listing that does
+  # not name the tag is stale rather than a zero - measured 2026-12-25 on the room's 1.5.177 desktop cut.
+  tag_known=""
+  tag_known_json=$(gh api "repos/$r/releases/tags/$t" 2>/dev/null) || tag_known_json=""
+  if [ -n "${tag_known_json:-}" ]; then
+    tag_known=$(printf '%s' "$tag_known_json" | jq -r '.id // empty' 2>/dev/null) || tag_known=""
+  fi
   while :; do
     d=$(mktemp -d) || { echo "COULD-NOT-RUN [one-release]: no temp dir, so the releases carrying $t were not counted"; return 3; }
     page=1
@@ -157,12 +166,29 @@ assert_one_release() { # <tag> <repo>
     rm -rf "$d"
     count=$(printf '%s' "$summary" | jq 'length')
     if [ "$count" -gt 0 ]; then break; fi
+    # The tag endpoint answered and the listing still does not name the tag: this is a stale listing, not
+    # a create that has not landed, and reading it again would read the same snapshot.
+    [ -n "${tag_known:-}" ] && break
     if [ "$attempt" -ge "$tries" ]; then break; fi
     echo "one-release: $t is not in the releases listing yet (read $attempt of $tries); the listing lags a create, so this is read again in ${wait_s}s"
     sleep "$wait_s"
     attempt=$((attempt + 1))
   done
   if [ "$count" -eq 0 ]; then
+    # A LISTING THAT IS HOURS STALE IS NOT A COUNT OF ZERO. Measured 2026-12-25: the room's 1.5.177
+    # desktop release was created at 22:26:33Z and the listing this token is served still stopped at
+    # 20:16:51Z, so this walk read 2,019 releases and none of them was the one the tag named. The by-tag
+    # read answers for it in the same second, so when the listing cannot see the tag and the tag endpoint
+    # can, the count is UNKNOWN and the publish goes ahead onto the release the tag names. Saying zero here
+    # would refuse a release that exists, which is the exact red that cost this cut its finalize job.
+    stale_id="${tag_known:-}"
+    if [ -n "${stale_id:-}" ]; then
+      # IN THE SHAPE THE CALLER PARSES, and it says the count is unknown rather than asserting a one it
+      # never counted: the sentence the caller greps for is the id, and the truth about the count is the
+      # rest of the line.
+      echo "one-release: $stale_id is the only release tagged $t the by-tag read can see, and the listing does not name $t after $attempt read(s) of it - the listing this token is served is stale, so how many releases carry $t is unknown and the tag read is what this publishes onto"
+      return 0
+    fi
     # ADOPT AN UNTAGGED DRAFT, DO NOT REPORT ITS ABSENCE. The tag this cut wrote exists at the built commit; the
     # release the create made is the draft in this listing with no tag on it. Attaching the tag is one PATCH,
     # and it is the difference between a verified installer shipping and a cut dying on a lookup that could
@@ -265,7 +291,14 @@ if [ "${1:-}" = "api" ]; then
         printf '[{"id":4242,"tag_name":"v9","draft":false,"assets":[]}]\n'
       fi
       exit 0 ;;
-    *"/releases/tags/"*) printf '{"id":4242}\n'; exit 0 ;;
+    # THE BY-TAG READ. 404 BY DEFAULT, because that is the state every case written before 2026-12-25 was
+    # in: the resolution they exercise is the listing one, and a tag endpoint that always answered would
+    # have made every "no release" case pass through a release that was never there. TAGJSON serves the
+    # endpoint answering (the stale-listing case); TAG_404 makes it say no for a tag it would otherwise know.
+    *"/releases/tags/"*)
+      if [ "${TAG_404:-0}" = "1" ]; then echo "HTTP 404: Not Found" >&2; exit 1; fi
+      if [ -n "${TAGJSON:-}" ]; then cat "$TAGJSON"; exit 0; fi
+      echo "HTTP 404: Not Found" >&2; exit 1 ;;
     # The page-count probe. `gh api -i` puts the URL in the third argument, so it lands here and not in the
     # listing case above. LINK_LAST is the last page its header names, which with per_page=1 is the number
     # of releases in the fixture; unset means no Link header, which is a listing that will not say.
@@ -645,6 +678,43 @@ STUB
     bad=$((bad+1)); echo "SELF-TEST FAIL draft-invisible-to-the-tag-endpoint: exit $_rc"; printf '%s\n' "$_out" | sed 's/^/    /'
   fi
 
+  # THE LISTING THAT IS HOURS STALE AND THE TAG READ THAT ANSWERS IT. 2026-12-25, the room's 1.5.177
+  # desktop cut: the release was created at 22:26:33Z and published at 22:43:55Z, the listing this token
+  # is served still stopped at 20:16:51Z, and five reads of it over thirty-five seconds all said "no
+  # release tagged alhayat-room-desktop-v1.5.177" while GET /releases/tags/<tag> answered for it at once.
+  # The finalize job went red on a release that existed, was published, and carried all thirteen assets.
+  # Both halves are asserted here: the resolution finds it by tag, and the count does not call a stale
+  # listing a zero.
+  mkdir -p "$st/stale"
+  printf '{"id":496683528,"tag_name":"v9","draft":false,"assets":[]}\n' > "$st/stale/tag.json"
+  printf '[{"id":1,"tag_name":"v8","draft":false,"assets":[]}]\n' > "$st/stale/list.json"
+  : > "$st/lag/uploads"
+  _rc=0
+  _out=$(TAGJSON="$st/stale/tag.json" LISTJSON="$st/stale/list.json" PUBLISH_NOT_FOUND_WAIT=0 PUBLISH_NOT_FOUND_TRIES=2 \
+         RELJSON="$st/lag/rel.json" UPLOADS="$st/lag/uploads" bash "$0" v9 /etc/hostname 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" = 0 ] \
+     && printf '%s' "$_out" | grep -qF "the by-tag read answers for v9 as 496683528" \
+     && printf '%s' "$_out" | grep -qF "the listing this token is served is stale, so how many releases carry v9 is unknown" \
+     && [ -s "$st/lag/uploads" ]; then
+    echo "PASS self-test: stale-listing -> the release was found by tag while the listing did not name it, the count said stale and not zero, and the upload landed"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL stale-listing: exit $_rc, wanted 0 with the by-tag read and the stale-listing line"; printf '%s\n' "$_out" | sed 's/^/    /'
+  fi
+  # THE OTHER DIRECTION, WHICH MUST NOT REGRESS: the tag endpoint 404s - that is what a DRAFT looks like -
+  # and the release is only on the listing. The tag read must not become the only read.
+  printf '[{"id":4243,"tag_name":"v9","draft":true,"assets":[]}]\n' > "$st/stale/draft.json"
+  : > "$st/lag/uploads"
+  _rc=0
+  _out=$(TAG_404=1 LISTJSON="$st/stale/draft.json" PUBLISH_NOT_FOUND_WAIT=0 PUBLISH_NOT_FOUND_TRIES=2 \
+         RELJSON="$st/lag/rel.json" UPLOADS="$st/lag/uploads" bash "$0" v9 /etc/hostname 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" = 0 ] && [ -s "$st/lag/uploads" ]; then
+    echo "PASS self-test: tag-404-draft-on-the-listing -> a draft the tag endpoint cannot see is still found on the listing and its asset lands"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL tag-404-draft-on-the-listing: exit $_rc, wanted 0 with an upload"; printf '%s\n' "$_out" | sed 's/^/    /'
+  fi
+
   # 8. two releases carry the tag: the id this script resolved is only one of them, so the publish
   #    refuses before uploading and names both, which is the state eon-desktop-v1.12.11 was in.
   mk dup-upload B "$newbin"
@@ -685,7 +755,7 @@ STUB
     *) echo "PASS self-test: perm-403 -> it did not retry a permanent permission error" ;;
   esac
 
-  echo "SELF-TEST PASS: $n cases - the count itself answers one release, no release, other tags, a duplicate draft and an unreadable listing; a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release refuses a changed binary with --require-exact, skips it loudly and records it in the run summary without it, and still refuses a lying sidecar while allowing a repair, and a rebuilt binary takes its rebuilt sidecar out of the upload with it, a release created published and empty takes its first pair, and a tag carrying two releases is refused before anything is uploaded, a rate-limit 403 is retried until the upload lands, a permission 403 is refused without a retry, a release that is not visible yet is read again, and one that never appears is refused saying how many reads it took"
+  echo "SELF-TEST PASS: $n cases - the count itself answers one release, no release, other tags, a duplicate draft and an unreadable listing; a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release refuses a changed binary with --require-exact, skips it loudly and records it in the run summary without it, and still refuses a lying sidecar while allowing a repair, and a rebuilt binary takes its rebuilt sidecar out of the upload with it, a release created published and empty takes its first pair, and a tag carrying two releases is refused before anything is uploaded, a rate-limit 403 is retried until the upload lands, a permission 403 is refused without a retry, a release that is not visible yet is read again, and one that never appears is refused saying how many reads it took, and a listing that is hours stale is answered by the by-tag read while a tag endpoint that 404s a draft still falls back to the listing"
   exit 0
 fi
 
@@ -830,6 +900,7 @@ errf=$(mktemp) || { echo "::error::COULD-NOT-RUN [publish-asset]: no temp file, 
 exec 3>&2
 resolve_release() {
   local tries="${PUBLISH_NOT_FOUND_TRIES:-5}" wait_s="${PUBLISH_NOT_FOUND_WAIT:-2}" n=1 reads=0 out rc msg list
+  local tagout tid tagmsg tagrc
   while :; do
     # HOW MANY READS THIS FUNCTION ACTUALLY MADE, not how many it was allowed. The failure line said
     # "after 5 reads" on a call that made none: the first error was not a not-found (gh with no GH_TOKEN
@@ -837,6 +908,27 @@ resolve_release() {
     # was the retry budget. Measured 2026-12-23 on the room's 1.5.163 desktop cut. A count nobody measured
     # is the same defect as a version nobody built.
     reads=$((reads + 1))
+    # BY TAG FIRST, BY LIST SECOND. This was the other way round, and it cost the room's 1.5.177 desktop
+    # cut its finalize job on 2026-12-25: the release was created 22:26:33Z and published 22:43:55Z, the
+    # listing this token is served still stopped at 20:16:51Z, and five reads of it over thirty-five
+    # seconds all said "no release tagged alhayat-room-desktop-v1.5.177" while GET /releases/tags/<tag>
+    # answered for it immediately. A listing that is hours stale is not evidence of an absence, and the
+    # by-tag read is the read that asks the question this function is asking. The listing is still asked,
+    # because a DRAFT is invisible to the tag endpoint and the release lanes publish onto drafts - that is
+    # the fallback, not the first answer.
+    tagrc=0
+    if tagout=$(gh_retry gh api "repos/$repo/releases/tags/$tag" 2>&1); then
+      tid=$(printf '%s' "$tagout" | jq -r '.id // empty' 2>/dev/null) || tid=""
+      if [ -n "$tid" ]; then
+        echo "the by-tag read answers for $tag as $tid, so the listing was not needed" >&3
+        printf '%s\n' "$tid"; return 0
+      fi
+      tagmsg="the by-tag read answered for $tag without a release id"
+      tagrc=1
+    else
+      tagrc=$?
+      tagmsg=$tagout
+    fi
     # BY THE LIST, NOT BY THE TAG. A release this path publishes onto is a DRAFT until the publish job
     # flips it, and neither the REST tag endpoint nor `gh release view <tag>` can see a draft: measured
     # 2026-12-23 on ferry-v0.1.25, where five reads over thirty seconds all answered "no release tagged
@@ -855,7 +947,7 @@ resolve_release() {
       # 1.1 s after its own create as "no release tagged ... after 5 reads" having made exactly one read,
       # with release 495261835 sitting on the tag the whole time (run 51441187300, 2026-12-23 21:33).
       rc=1
-      msg="the release list read fine and does not name $tag yet"
+      msg="the by-tag read did not answer for $tag (${tagmsg:-no error text}) and the release list read fine and does not name $tag yet"
     else
       msg=$out
       if ! printf '%s' "$msg" | grep -qiE 'not found|no release|HTTP 404'; then
