@@ -6331,6 +6331,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "فعل be في المضارع ليه تلات صور بس: am مع I، وis مع he/she/it، وare مع you/we/they.",
     "en": "I am · you are · he/she/it is · we are · they are.",
+    "plain": "لو بتتكلم عن نفسك استخدم am، ولو عن شخص واحد استخدم is، ولو عن أكتر من واحد أو بتكلم حد استخدم are. مفيش شكل رابع للفعل ده.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -6338,6 +6339,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التعريف بالنفس بترتيب ثابت: الاسم، بعدين الشغل، بعدين البلد.",
     "en": "I am Ahmed. I am a technician from Cairo.",
+    "plain": "لما تعرّف نفسك قول اسمك الأول، بعدين شغلك، بعدين البلد. الترتيب ده ثابت ومش بيتغير لو غيّرت الكلام.",
     "kind": "example",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -6345,6 +6347,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاختصار في الكلام والكتابة العادية: I'm وhe's وshe's وit's وyou're وwe're وthey're.",
     "en": "I'm a student. She's a teacher. They're from Fayoum.",
+    "plain": "الاختصار مش كلمة جديدة، هو نفس الكلام بس أقصر: I am بتبقى I'm. في الكلام الرسمي أو الامتحان الأفضل تكتبها كاملة.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -6352,6 +6355,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "النفي بنحط not بعد be على طول، والاختصار isn't وaren't.",
     "en": "He is not here. = He isn't here. We are not late. = We aren't late.",
+    "plain": "عشان تنفي جملة فيها be، حط not بعده على طول: He is not here. ولو عايز تختصر: isn't وaren't.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -6359,6 +6363,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "سؤال be بيتقدّم على الفاعل: Are you…? Is he…? والإجابة القصيرة بتعيد الضمير مع be.",
     "en": "Are you a student? — Yes, I am. / No, I'm not.",
+    "plain": "في السؤال بنقدّم be على الفاعل: Are you…? Is he…? والإجابة القصيرة بترجّع الضمير مع be.",
     "kind": "example",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -6366,6 +6371,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الإجابة القصيرة بالإيجاب مبنختصرش: Yes, I am (مش Yes, I'm).",
     "en": "Yes, I am. · Yes, she is. · No, they aren't.",
+    "plain": "لما ترد بـ yes متختصرش: Yes, I am. كلمة Yes, I'm غلط وهي من أشهر الأخطاء.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -6373,6 +6379,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ضمائر الفاعل: I, you, he, she, it, we, they. هي اللي بتبدأ الجملة وبتحل محل الاسم.",
     "en": "I, you, he, she, it, we, they — the subject of the sentence.",
+    "plain": "الضمير بيقف مكان الاسم عشان متكررش: Ahmed is here بتبقى He is here.",
     "kind": "def",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -6380,6 +6387,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الضمير it بنستخدمه للمكان والحاجة والحيوان، مش بس للجماد: It is a big centre.",
     "en": "it = a thing, a place, an animal, or the weather/time: It is hot today.",
+    "plain": "it مش للجماد بس: بنستخدمها للمكان والحاجة والحيوان والجو والوقت. يعني It is hot النهاردة.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -6387,6 +6395,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "صفات الملكية بتيجي قبل الاسم: my, your, his, her, its, our, their.",
     "en": "my book · your phone · his car · her name · our centre · their class.",
+    "plain": "صفة الملكية بتقول الحاجة لمين، وبتيجي قبل الاسم على طول: my book، مش book my.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -6394,6 +6403,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "her معناها ملكية لبنت، وhis ملكية لولد. الاسم اللي بعدها مش بيتغير.",
     "en": "Ahmed and his sister Mona and her bag.",
+    "plain": "his للولد وher للبنت. الاسم اللي بعدها مش بيتغير ومش بياخد s.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -6401,6 +6411,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ملكية الأسماء بـ 's: الاسم + 's + الحاجة المملوكة.",
     "en": "Ahmed's phone · the teacher's room · my sister's car.",
+    "plain": "عشان تقول إن حاجة لحد: الاسم وبعده 's وبعده الحاجة. يعني Ahmed's phone تليفون أحمد.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -6408,6 +6419,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الجمع اللي بياخد ' بره الـ s: the students' books (كتب الطلبة كلهم).",
     "en": "the student's book (book of one student) / the students' books (books of all students).",
+    "plain": "لو الأصحاب أكتر من واحد، الشرطة بتيجي بعد الـ s: the students' books كتب الطلبة كلهم.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -6415,6 +6427,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "a قبل الكلمة اللي بتبدأ بصوت ساكن، وan قبل الصوت المتحرك (a, e, i, o, u).",
     "en": "a table, a car, a job / an apple, an engineer, an hour.",
+    "plain": "a قبل الكلمة اللي بتبدأ بصوت ساكن، وan قبل اللي بتبدأ بصوت متحرك. الحكم على الصوت مش على الحرف.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -6422,6 +6435,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "an بتيجي حسب الصوت مش الحرف: an hour (الـ h ساكنة)، وa university (بتبدأ بصوت /ju/).",
     "en": "an hour, an honest man / a university, a European city.",
+    "plain": "السمع هو الحكم: hour بتبدأ بصوت متحرك فبتاخد an، وuniversity بتبدأ بصوت يو فبتاخد a.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -6429,6 +6443,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "the لما الحاجة معروفة أو اتكلمنا عنها قبل كده أو في الدنيا واحدة.",
     "en": "Close the door. The sun is hot. The teacher is here.",
+    "plain": "the لما الحاجة معروفة بينك وبين اللي بتكلمه، أو لما تكون واحدة في الدنيا زي الشمس والباب اللي قدامك.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -6436,6 +6451,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بنستخدم a/an أول مرة نتكلم عن حاجة، وthe تاني مرة.",
     "en": "I have a phone. The phone is new.",
+    "plain": "أول مرة تتكلم عن حاجة استخدم a، وتاني مرة استخدم the، لأن اللي بيكلمك بقى عارف هي إيه.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -6443,6 +6459,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مفيش أداة قبل الجمع العام واللامعدود العام.",
     "en": "I like books. Water is important. Students work hard.",
+    "plain": "لما تتكلم عن الجنس كله مش عن حاجات معينة، مفيش أداة أصلاً: I like books يعني أنا بحب الكتب عموماً.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -6450,6 +6467,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مفيش أداة قبل أسماء البلدان والمدن والشوارع والوجبات.",
     "en": "in Egypt, in Cairo, on Tahrir Street, after lunch.",
+    "plain": "أسماء البلدان والمدن والشوارع والوجبات بتيجي من غير a أو the: in Egypt، after lunch.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -6457,6 +6475,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الجمع العادي بـ s، وبعد ch, sh, s, x, o بنحط es.",
     "en": "books, chairs / watches, boxes, buses, tomatoes.",
+    "plain": "الجمع العادي بياخد s، لكن بعد ch وsh وs وx وo بنحط es عشان النطق يبقى أسهل.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -6464,6 +6483,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الحرف الساكن + y بيتحول ies: city → cities. لكن متحرك + y بيفضل زي ما هو: boy → boys.",
     "en": "city → cities, family → families / boy → boys, day → days.",
+    "plain": "لو قبل الـ y حرف ساكن، الـ y بتتحول ies زي city بتبقى cities. لو قبلها حرف متحرك تفضل زي ما هي: boy تبقى boys.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
