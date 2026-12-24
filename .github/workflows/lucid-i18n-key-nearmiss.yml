@@ -46,6 +46,9 @@ jobs:
         shell: bash
         run: |
           set +e
+          # PIPEfail, for the same reason: without it this step's status is tee's, and the self-test's
+          # verdict could only ever be read from the variable below. Named by tools/ci/lint-pipe-status.py.
+          set -o pipefail
           node tools/release/i18n-key-nearmiss.mjs lucid-web | tee /tmp/keys.txt
           rc=${PIPESTATUS[0]}
           set -e

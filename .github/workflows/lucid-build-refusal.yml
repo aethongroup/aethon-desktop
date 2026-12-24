@@ -117,6 +117,10 @@ jobs:
         shell: bash
         run: |
           set +e
+          # PIPEfail, so the step's status is the probe's and not tee's. The verdict is still taken from
+          # PIPESTATUS[0] below, but a step whose status belongs to a filter cannot fail the row no matter
+          # what it captures - tools/ci/lint-pipe-status.py names this exact line.
+          set -o pipefail
           # --marker is the surface proof: the copy stamps this run's id into its headers, and a probe that
           # does not see it says COULD-NOT-RUN instead of calling the refusal missing. Run 49091992191 graded
           # an HTML page that no worker had answered, and read it as "the refusal did not fire".
