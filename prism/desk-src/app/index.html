@@ -2534,6 +2534,72 @@ function subst(str,key,value){
   const val=(typeof value==="string"&&RTL_LANGS.includes(LANG)&&/[\u2066\u2069]/.test(str))?"\u2066"+value+"\u2069":value;
   return str.replace(re,val);
 }
+/* A count is a phrase in several states, and the states belong to the language. Every count in this app
+   was one sentence with {n} substituted into it, so a Russian pack could only ever say "1 клипов
+   удалено": the pack has one form because the source offers one. The templates below are ICU plural
+   syntax, one template per phrase, evaluated with Intl.PluralRules for the language in use, carrying the
+   categories that language actually has - Russian and Polish one/few/many, Arabic zero/one/two/few/many.
+   A language with no template here keeps its pack string exactly as it is, so nothing that reads
+   correctly today changes. Follow-up for the language lane: these templates belong in the packs as
+   keys; they live here because moving them is a pack migration, not a fix. */
+const PLURAL = {
+  t_deletedN: {
+    en: '{n, plural, one {# clip deleted} other {# clips deleted}}',
+    ru: '{n, plural, one {# клип удалён} few {# клипа удалено} many {# клипов удалено} other {# клипа удалено}}',
+    pl: '{n, plural, one {Usunięto # klip} few {Usunięto # klipy} many {Usunięto # klipów} other {Usunięto # klipu}}',
+    ar: '{n, plural, zero {لم تُحذف مقاطع} one {حُذف مقطع واحد} two {حُذف مقطعان} few {حُذفت # مقاطع} many {حُذف # مقطعًا} other {حُذف # مقطع}}'
+  },
+  t_dupN: {
+    en: '{n, plural, one {# clip duplicated} other {# clips duplicated}}',
+    ru: '{n, plural, one {# клип дублирован} few {# клипа дублировано} many {# клипов дублировано} other {# клипа дублировано}}',
+    pl: '{n, plural, one {Zduplikowano # klip} few {Zduplikowano # klipy} many {Zduplikowano # klipów} other {Zduplikowano # klipu}}',
+    ar: '{n, plural, zero {لم يُستنسخ أي مقطع} one {استُنسخ مقطع واحد} two {استُنسخ مقطعان} few {استُنسخت # مقاطع} many {استُنسخ # مقطعًا} other {استُنسخ # مقطع}}'
+  },
+  autoCapDone: {
+    en: '{n, plural, one {# caption added} other {# captions added}}',
+    ru: '{n, plural, one {Добавлена # подпись} few {Добавлено # подписи} many {Добавлено # подписей} other {Добавлено # подписи}}',
+    pl: '{n, plural, one {Dodano # napis} few {Dodano # napisy} many {Dodano # napisów} other {Dodano # napisu}}',
+    ar: '{n, plural, zero {لم تُضف تسميات} one {أُضيفت تسمية واحدة} two {أُضيفت تسميتان} few {أُضيفت # تسميات} many {أُضيفت # تسمية} other {أُضيفت # تسمية}}'
+  },
+  t_beats: {
+    en: '{n, plural, one {# beat marker added} other {# beat markers added}}',
+    ru: '{n, plural, one {Добавлен # маркер долей} few {Добавлено # маркера долей} many {Добавлено # маркеров долей} other {Добавлено # маркера долей}}',
+    pl: '{n, plural, one {Dodano # znacznik rytmu} few {Dodano # znaczniki rytmu} many {Dodano # znaczników rytmu} other {Dodano # znacznika rytmu}}',
+    ar: '{n, plural, zero {لم تُضف علامات إيقاع} one {أُضيفت علامة إيقاع واحدة} two {أُضيفت علامتا إيقاع} few {أُضيفت # علامات إيقاع} many {أُضيفت # علامة إيقاع} other {أُضيفت # علامة إيقاع}}'
+  }
+};
+/* One evaluator for all four: pick the branch the language's own rules name, and put the number where the
+   branch puts '#'. A template that does not parse falls back to the old substitution, so a malformed
+   string shows the pack's sentence rather than a literal {n, plural, ...} to the reader. */
+function pluralOf(tpl, n){
+  const head=/^\s*\{\s*n\s*,\s*plural\s*,/.exec(tpl);
+  if(!head) return subst(tpl,'n',String(n));
+  let cat='other';
+  try{ cat=new Intl.PluralRules(String(LANG).replace('_','-')).select(Number(n)); }catch(e){}
+  const bodies={}; let i=head[0].length;
+  while(i<tpl.length){
+    while(i<tpl.length&&/[\s,]/.test(tpl[i]))i++;
+    if(i>=tpl.length||tpl[i]==='}')break;
+    let j=i; while(j<tpl.length&&/[A-Za-z]/.test(tpl[j]))j++;
+    const name=tpl.slice(i,j);
+    while(j<tpl.length&&/\s/.test(tpl[j]))j++;
+    if(tpl[j]!=='{')break;
+    let depth=0,k=j;
+    for(;k<tpl.length;k++){ if(tpl[k]==='{')depth++; else if(tpl[k]==='}'){depth--; if(depth===0)break;} }
+    bodies[name]=tpl.slice(j+1,k); i=k+1;
+  }
+  const body=(bodies[cat]!==undefined)?bodies[cat]:bodies.other;
+  if(body===undefined) return subst(tpl,'n',String(n));
+  const num=(typeof bidiNum==='function')?bidiNum(String(n)):String(n);
+  return body.split('#').join(num);
+}
+function TP(id,n){
+  const table=PLURAL[id];
+  const tpl=table&&(table[LANG]||table[String(LANG).split('-')[0]]||table.en);
+  if(tpl) return pluralOf(tpl,n);
+  return subst(T(id),'n',String(n));
+}
+window.__TP=TP;
 window.__TCMP=Tcmp;window.__SUBST=subst;
 window.__BIDINUM=bidiNum;
 /* Bidi isolate marks are invisible characters that T() and bidiNum() wrap around a value. Comparing a
@@ -2870,7 +2936,7 @@ function dupSelected(){
       if(!trackRoom(f.tr,cp.start,cp.dur))cp.start=projectEnd()+0.05;
       f.tr.clips.push(cp);sortTrack(f.tr);newSel.push(cp.id);n++;}
     S.msel=newSel;S.sel=newSel.length?{clipId:newSel[0]}:null;
-    toast(subst(T("t_dupN"),"n",n));
+    toast(TP("t_dupN",n));
     renderTimeline();buildTabs();drawPreview();saveProject(true);return;
   }
   const{tr,c}=sc;const n=JSON.parse(JSON.stringify(c));n.id=uid();
@@ -2902,7 +2968,7 @@ function delSelected(){
       f.tr.clips=f.tr.clips.filter(x=>x.id!==id);n++;}
     S.tracks=S.tracks.filter(x=>x.clips.length);
     S.sel=null;S.msel=[];
-    toast(subst(T("t_deletedN"),"n",n));
+    toast(TP("t_deletedN",n));
     renderTimeline();buildTabs();drawPreview();saveProject(true);return;
   }
   const{tr,c}=sc;
@@ -4174,7 +4240,7 @@ function tabEdit(body,sc){
       let n=0;for(const bt of b){const at=c.start+bt;
         if(!(S.markers||[]).some(mk=>Math.abs(mk-at)<0.12)){S.markers.push(at);n++;}}
       S.markers.sort((x,y)=>x-y);
-      toast(subst(T("t_beats"),"n",n));renderTimeline();saveProject(true);};
+      toast(TP("t_beats",n));renderTimeline();saveProject(true);};
     br.appendChild(bs);
   }
   if(c.kind==="video"){
@@ -7340,7 +7406,7 @@ function capWords(){
         if(aborted){fail("autoCapCancelled");return;}
         if(!segs.length){fail("autoCapNoSpeech");return;}
         const got=await addTrack(segs,m.id,{pcm:pcm});
-        stage(subst(T("autoCapDone"),"n",String(got.n)),null);
+        stage(TP("autoCapDone",got.n),null);
       }catch(e){
         /* Three different things used to arrive here as "could not reach the caption service": a dropped
            connection, a server that failed, and audio the browser could not decode at all. The last one
