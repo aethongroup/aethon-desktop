@@ -141,15 +141,18 @@ jobs:
             # which is exactly that tree. A run that fails after its deploy has still deployed. So the served
             # commit is asked for, quoted, and compared with the commit this guard is measuring.
             SITE=https://lucid-aethon.pages.dev
-            SERVED_BUILD=""
-            SERVED_WHOLE=$(curl -fsS --max-time 30 "$SITE/version.json?cb=$(date +%s)" 2>/dev/null) || SERVED_WHOLE=""
-            if [ -n "$SERVED_WHOLE" ]; then
-              SERVED_BUILD=$(printf '%s' "$SERVED_WHOLE" | jq -r '.build // ""' 2>/dev/null || echo "")
-              echo "the site serves build $SERVED_BUILD (version $(printf '%s' "$SERVED_WHOLE" | jq -r '.version // "?"' 2>/dev/null), commit $(printf '%s' "$SERVED_WHOLE" | jq -r '.commit // "?"' 2>/dev/null), generated $(printf '%s' "$SERVED_WHOLE" | jq -r '.generated // "?"' 2>/dev/null)); this tree derives $BUILD"
-            fi
+            # THE SITE IS READ AFTER THE DEPLOY HAS CONCLUDED, NOT BEFORE IT. Measured 2026-12-24, run
+            # 51503748650: the site was read while the deploy was still writing it (v2b3ae60), the guard then
+            # waited 12m39s for that deploy, and compared the reading it took BEFORE the wait against this
+            # tree. The deploy landed 40 seconds after the wait expired and the red said "the site serves
+            # build v2b3ae60 and this tree derives v2e90520". The reading was true; the verdict was not. It
+            # was a measurement of the previous tree, taken at the wrong end of the wait. The same shape
+            # happened three times tonight, so the order is the defect and this is the fix: conclude first,
+            # read once after.
+            DEPLOY_UNFINISHED=0
             case "$DEPLOY_CONC" in
-              success)
-                echo "the deploy for this tree ($DEPLOY_ID) finished green" ;;
+              success|failure|cancelled|timed_out|skipped|action_required|neutral|stale)
+                echo "the deploy for this tree ($DEPLOY_ID) finished $DEPLOY_CONC - the site it published is read below" ;;
               null|'')
                 # A guard that measures the site while the deploy is still writing it measures the PREVIOUS
                 # tree, and then reports three failures that are one fact: not yet. Measured 2026-12-14
@@ -164,13 +167,50 @@ jobs:
                   STATE=$(gh run view "$DEPLOY_ID" --repo "${{ github.repository }}" --json status,conclusion --jq '(.status) + "/" + (.conclusion // "none")' 2>/dev/null || echo "unknown/unknown")
                   case "$STATE" in
                     completed/success) echo "the deploy finished green; measuring the site it published" ;;
-                    *)
+                    completed/*)
                       echo "the deploy for this tree ($DEPLOY_ID) finished $STATE - whether the site serves this tree is read below, from the site itself, because a failed run may still have deployed" ;;
+                    *)
+                      echo "the deploy for this tree ($DEPLOY_ID) had not concluded when this guard stopped waiting: $STATE"
+                      DEPLOY_UNFINISHED=1 ;;
                   esac
                 fi ;;
               *)
-                echo "the newest deploy for this tree ($DEPLOY_ID) finished $DEPLOY_CONC - whether the site serves this tree is read below, from the site itself" ;;
+                echo "the newest deploy for this tree ($DEPLOY_ID) finished $DEPLOY_CONC - the site it published is read below, from the site itself" ;;
             esac
+            # A DEPLOY SLOWER THAN THE CEILING IS NOT EVIDENCE ABOUT BYTES. When the run has not concluded
+            # after the wait, nothing has been measured: the site is not read, and this exits as
+            # COULD-NOT-RUN rather than as a red that means "not yet". A guard whose failure mode is "the
+            # deploy was a minute slower than my timer" teaches its readers to ignore it.
+            if [ "${DEPLOY_UNFINISHED:-0}" = "1" ]; then
+              echo "COULD-NOT-RUN: the deploy for this tree ($DEPLOY_ID) had not concluded when this guard stopped waiting, so the site was not read and nothing here is a verdict about the site or about this tree's bytes."
+              exit 3
+            fi
+            # READ THE HOST ONCE IT HAS CONCLUDED, with a window for the propagation that follows an upload.
+            # One read is impatient in the other direction - Pages answers the previous document for a few
+            # seconds after a deploy lands - so the read is repeated for up to 90 seconds and every attempt
+            # is printed, which is the difference between a window and a guess.
+            SERVED_BUILD=""
+            SERVED_WHOLE=""
+            attempt=1
+            while [ "$attempt" -le 6 ]; do
+              SERVED_WHOLE=$(curl -fsS --max-time 30 "$SITE/version.json?cb=$(date +%s)-$attempt" 2>/dev/null) || SERVED_WHOLE=""
+              SERVED_BUILD=""
+              if [ -n "$SERVED_WHOLE" ]; then
+                SERVED_BUILD=$(printf '%s' "$SERVED_WHOLE" | jq -r '.build // ""' 2>/dev/null || echo "")
+              fi
+              if [ "$SERVED_BUILD" = "$BUILD" ]; then
+                break
+              fi
+              if [ "$attempt" -ge 6 ]; then
+                break
+              fi
+              echo "read $attempt: the site answers ${SERVED_BUILD:-nothing} and this tree derives $BUILD; a deploy that has just concluded may still be propagating, so it is read again in 15s"
+              sleep 15
+              attempt=$((attempt + 1))
+            done
+            if [ -n "$SERVED_WHOLE" ]; then
+              echo "the site serves build ${SERVED_BUILD:-nothing} (version $(printf '%s' "$SERVED_WHOLE" | jq -r '.version // "?"' 2>/dev/null), commit $(printf '%s' "$SERVED_WHOLE" | jq -r '.commit // "?"' 2>/dev/null), generated $(printf '%s' "$SERVED_WHOLE" | jq -r '.generated // "?"' 2>/dev/null)); this tree derives $BUILD"
+            fi
             # THE ONE FACT THAT DECIDES IT. The run's conclusion is evidence about the run; this is evidence
             # about the bytes. A guard that refuses on the conclusion turns a deploy that landed into a red
             # that says the opposite of the truth.
