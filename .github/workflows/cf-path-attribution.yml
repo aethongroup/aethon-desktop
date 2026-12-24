@@ -24,6 +24,11 @@ on:
         required: false
         default: '40'
         type: string
+      host:
+        description: 'one host to read by the hour instead of the day table (e.g. aethon-dl.aethongroup.workers.dev); empty = the day table'
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
 jobs:
@@ -118,6 +123,59 @@ jobs:
           if by_status:
               print('5xx by host: ' + ', '.join(f'{h} {c}' for h, c in sorted(by_status.items(), key=lambda x: -x[1])))
           PY
+      - name: The shape of one host's day, by hour
+        # A DAY TOTAL SAYS WHAT WAS SPENT AND NOT WHEN. On 2026-12-23 aethon-dl took 167,041 requests and one
+        # path took 1,816 of them; whether that is a clock (flat across the day) or the repository's own
+        # pushes (spiky, tracking run times) is the difference between a sweep to slow down and a loop to
+        # fix. This step answers that and nothing else: one host, one day, grouped by hour, user agent, path
+        # and status. Dispatch with host=<the host> and it prints instead of the day table.
+        if: ${{ inputs.host != '' }}
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          TOKEN_B: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT_A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ACCOUNT_B: ${{ secrets.CF_ACCOUNT_ID }}
+          DAY: ${{ inputs.day }}
+          HOST: ${{ inputs.host }}
+        run: |
+          set -uo pipefail
+          CF_API_TOKEN="${CF_API_TOKEN:-${TOKEN_B:-}}"
+          ACCOUNT="${ACCOUNT_A:-${ACCOUNT_B:-}}"
+          DAY="${DAY:-$(date -u -d 'yesterday' +%F)}"
+          FROM="${DAY}T00:00:00Z"; TO="${DAY}T23:59:59Z"
+          echo "reading the shape of $HOST on $DAY"
+          cat > /tmp/hq.json <<JSON
+          {"query":"query { viewer { accounts(filter:{accountTag:\"${ACCOUNT}\"}) { httpRequestsAdaptiveGroups(limit:10000, filter:{datetime_geq:\"${FROM}\", datetime_leq:\"${TO}\", clientRequestHTTPHost:\"${HOST}\"}, orderBy:[count_DESC]) { count dimensions { datetimeHour userAgent clientRequestPath edgeResponseStatus } } } } }"}
+          JSON
+          CODE=$(curl -sS -o /tmp/hout.json -w '%{http_code}' --max-time 90 \
+            -H "Authorization: Bearer ${CF_API_TOKEN}" -H 'content-type: application/json' \
+            --data @/tmp/hq.json https://api.cloudflare.com/client/v4/graphql || echo 000)
+          echo "graphql answered $CODE"
+          [ "$CODE" = "200" ] || { echo 'COULD-NOT-RUN: the hourly query did not answer 200'; head -c 400 /tmp/hout.json; exit 3; }
+          python3 - "$HOST" <<'PY'
+          import json, sys, collections
+          d = json.load(open('/tmp/hout.json'))
+          if d.get('errors'):
+              print('COULD-NOT-RUN: the dataset answered with errors'); print(json.dumps(d['errors'])[:600]); raise SystemExit(3)
+          accts = ((d.get('data') or {}).get('viewer') or {}).get('accounts') or []
+          rows = (accts[0].get('httpRequestsAdaptiveGroups') if accts else []) or []
+          if not rows:
+              print('COULD-NOT-RUN: no rows for that host and day'); raise SystemExit(3)
+          hours = collections.defaultdict(lambda: {'total':0,'ua':collections.Counter(),'path':collections.Counter(),'st':collections.Counter()})
+          for g in rows:
+              dim = g['dimensions']; h = str(dim.get('datetimeHour') or '')[:13]
+              c = g['count']; hours[h]['total'] += c
+              hours[h]['ua'][dim.get('userAgent') or '-'] += c
+              hours[h]['path'][dim.get('clientRequestPath') or '-'] += c
+              hours[h]['st'][dim.get('edgeResponseStatus')] += c
+          print('| hour (UTC) | requests | node | no UA | top path | statuses |')
+          print('|---|---:|---:|---:|---|---|')
+          for h in sorted(hours):
+              r = hours[h]; top = r['path'].most_common(1)[0]
+              sts = ' '.join('%s:%d' % (k, v) for k, v in r['st'].most_common(4))
+              print('| %s | %d | %d | %d | %s (%d) | %s |' % (h, r['total'], r['ua'].get('node',0), r['ua'].get('-',0), top[0], top[1], sts))
+          PY
+
       - name: Write the table to the run summary
         if: always()
         run: |
