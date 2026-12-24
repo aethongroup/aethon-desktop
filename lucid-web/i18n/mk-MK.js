@@ -316,5 +316,6 @@ window.LUCIDTR["mk-MK"] = {
  "The new version is not available yet. What you have still works.": "Новата верзија сè уште не е достапна. она што го имате сè уште работи.",
  "This build cannot open a name field here": "Оваа конструкција не може да отвори име поле тука",
  "OK": "OK",
- "Download": "Преземи"
+ "Download": "Преземи",
+ "The update service is answering with old information. Try again shortly.": "Службата за ажурирање одговара со старите информации. Обидете се повторно наскоро."
 };

@@ -316,5 +316,6 @@ window.LUCIDTR["th-TH"] = {
  "The new version is not available yet. What you have still works.": "เวอร์ชันใหม่ยังไม่สามารถใช้ได้ สิ่งที่คุณมียังคงทํางาน",
  "OK": "OK",
  "This build cannot open a name field here": "การสร้างนี้ไม่สามารถเปิดช่องสำหรับชื่อในตำแหน่งนี้",
- "Download": "ดาวน์โหลด"
+ "Download": "ดาวน์โหลด",
+ "The update service is answering with old information. Try again shortly.": "บริการอัปเดตตอบสนองด้วยข้อมูลเก่า ลองอีกครั้งเร็ว ๆ นี้"
 };

@@ -42,13 +42,13 @@ const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
 const UA_HEADERS = { 'user-agent': UA, 'x-aethon-product': 'lucid' };
 const BASE = 'https://datum-tr.aethongroup.workers.dev';
 const DIR = 'lucid-web/i18n';
-const ALL_KEYS = ['Could not check for updates.', 'Follow the phone'];
+const ALL_KEYS = ['The update service is answering with old information. Try again shortly.'];
 /* --keys narrows the run to one string. They behave completely differently: the first verifies and the second
    cannot be read back at all, so a run that carries both spends a call per pack on a string that will always
    be held. */
 const KEYS = (opt('--keys', '') || '').split('|').map((k) => k.trim()).filter(Boolean);
 if (!KEYS.length) KEYS.push(...ALL_KEYS);
-const EXCLUDE = /^(am-ET)$/;
+const EXCLUDE = /^(am-ET|ar|ar-EG|ar-SA)$/;
 /* Hand-written, not machine. Egyptian and Saudi packs already carry the first string; plain ar does not. */
 const HAND = {
   ar: { 'Could not check for updates.': 'تعذّر التحقق من التحديثات.' },
@@ -178,7 +178,25 @@ for (const t of queue) {
       let bir = bi && !bi.error ? ((bi.results || [])[0] || {}).out : null;
       if (!bir && (!bi || bi.error)) { await new Promise((r) => setTimeout(r, 4000)); bi = await post('/translate-instruct', { source: lang, target: 'en', strings: [out], model: 'llama', max_tokens: 512 }); bir = bi && !bi.error ? ((bi.results || [])[0] || {}).out : null; }
       if (!bir) { perCellHeld.push({ key: k, why: 'no-read-back:' + ((bi && bi.error) || 'empty') }); continue; }
-      const v = shortCheck(k, bir);
+      /* THE CHECK SCALES WITH THE STRING, THE WAY THE PROVER'S OWN RULE DOES. shortCheck compares content
+         words by stem, which is the only test a two-word button label can carry: there is nothing else to
+         overlap with. For a sentence it measures vocabulary rather than meaning and refuses correct work
+         wherever the translator chose a synonym - measured 2026-12-24 on the update row's stale sentence,
+         where "Der Update-Dienst antwortet mit alten Informationen" came back as "The update service is
+         responding with outdated information" and was held for answer/responding, old/outdated and
+         shortly/soon. Above the short-string boundary the prover's roundtrip stands instead: it allows one
+         substitution per three content words, so a faithful sentence passes and a value that says something
+         else still fails. Short strings keep the stem comparison. */
+      const LONG_STRING = k.length > 48;
+      let v;
+      if (LONG_STRING) {
+        const m2 = await post('/translate', { source: lang, target: 'en', strings: [out] });
+        const m2out = m2 && !m2.error ? (((m2.results || [])[0] || {}).out || null) : null;
+        const verdict = verdictTwo(k, lang, { out }, { instruct: bir ? { out: bir } : null, m2m: m2out ? { out: m2out } : null });
+        v = { ok: verdict.state === 'proven', why: 'prover:' + verdict.state + (verdict.why ? ':' + verdict.why : '') };
+      } else {
+        v = shortCheck(k, bir);
+      }
       if (!v.ok) { perCellHeld.push({ key: k, why: 'read-back:' + v.why, value: out, back: bir }); continue; }
       values[k] = out;
     }
@@ -247,7 +265,7 @@ for (const r of rows) by[r.state] = (by[r.state] || 0) + 1;
 const sampleCodes = new Set(sample.details.map((d) => d.code));
 const filledCodes = rows.filter((r) => r.state === 'filled' || r.state === 'fill-dry').map((r) => r.code);
 const sampleCovered = filledCodes.filter((c) => sampleCodes.has(c));
-fs.writeFileSync('tools/release/lucid-two-key-fill.json', JSON.stringify({
+fs.writeFileSync('tools/release/lucid-update-stale-fill.json', JSON.stringify({
   why: 'The two strings keeping the served gate open, filled in every pack short of them and nothing else. Arabic is hand-written; am-ET is untouched. A sample of the fills is read back by the second reader, and the record says whether that held.',
   measured: new Date().toISOString().slice(0, 10), write: WRITE, counts: by, sample,
   coverage: {

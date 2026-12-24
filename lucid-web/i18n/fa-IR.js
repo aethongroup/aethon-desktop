@@ -340,5 +340,6 @@ window.LUCIDTR["fa-IR"] = {
  "The new version is not available yet. What you have still works.": "نسخه جدید هنوز در دسترس نیست. آنچه شما دارید هنوز کار می کند.",
  "This build cannot open a name field here": "این ساختمان نمی تواند یک زمینه نام را در اینجا باز کند.",
  "OK": "OK",
- "Download": "دانلود"
+ "Download": "دانلود",
+ "The update service is answering with old information. Try again shortly.": "سرویس به روز رسانی با اطلاعات قدیمی پاسخ می دهد. سعی کنید به زودی دوباره."
 };

@@ -338,5 +338,6 @@ window.LUCIDTR["is-IS"] = {
  "The new version is not available yet. What you have still works.": "Nýja útgáfan er ekki ennþá í boði. Það sem þú hefur virkar enn.",
  "This build cannot open a name field here": "Þessi bygging getur ekki opnað nafnfelli hér",
  "OK": "OK",
- "Download": "Sækja"
+ "Download": "Sækja",
+ "The update service is answering with old information. Try again shortly.": "Uppfærsluþjónustan svarar með gömlu upplýsingum. Reyndu aftur fljótlega."
 };

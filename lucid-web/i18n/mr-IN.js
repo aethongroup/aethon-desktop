@@ -316,5 +316,6 @@ window.LUCIDTR["mr-IN"] = {
  "The new version is not available yet. What you have still works.": "नवीन संस्करण अजूनही उपलब्ध नाही.",
  "OK": "OK",
  "This build cannot open a name field here": "या बिल्डमध्ये इथे नाव फील्ड उघडत नाही",
- "Download": "डाउनलोड"
+ "Download": "डाउनलोड",
+ "The update service is answering with old information. Try again shortly.": "अद्यतन सेवा जुन्या माहितीसह उत्तर देत आहे. लवकरच पुन्हा प्रयत्न करा."
 };

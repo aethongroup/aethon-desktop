@@ -316,5 +316,6 @@ window.LUCIDTR["ms-MY"] = {
  "The new version is not available yet. What you have still works.": "Versi baru belum tersedia. apa yang anda mempunyai masih berfungsi.",
  "This build cannot open a name field here": "Build ini tidak boleh membuka medan nama di sini",
  "OK": "OK",
- "Download": "Muat turun"
+ "Download": "Muat turun",
+ "The update service is answering with old information. Try again shortly.": "Perkhidmatan kemas kini bertindak balas dengan maklumat lama. cuba lagi sebentar lagi."
 };

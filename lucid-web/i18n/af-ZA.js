@@ -338,5 +338,6 @@ window.LUCIDTR["af-ZA"] = {
  "The new version is not available yet. What you have still works.": "Die nuwe weergawe is nog nie beskikbaar nie. wat jy het, werk nog.",
  "This build cannot open a name field here": "Hierdie bou kan nie 'n naamveld hier oopmaak nie",
  "OK": "OK",
- "Download": "Laai af"
+ "Download": "Laai af",
+ "The update service is answering with old information. Try again shortly.": "Die update diens reageer met ou inligting. probeer gou weer."
 };

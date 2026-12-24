@@ -338,5 +338,6 @@ window.LUCIDTR["bs-BA"] = {
  "The new version is not available yet. What you have still works.": "Nova verzija još nije dostupna. Ono što imate još uvijek radi.",
  "This build cannot open a name field here": "Ovaj build ne može otvoriti ime polja ovde",
  "OK": "OK",
- "Download": "Preuzmi"
+ "Download": "Preuzmi",
+ "The update service is answering with old information. Try again shortly.": "Služba za ažuriranje odgovara starim informacijama. Pokušajte ponovo uskoro."
 };

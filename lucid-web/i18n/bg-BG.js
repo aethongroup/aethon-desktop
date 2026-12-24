@@ -336,5 +336,6 @@ window.LUCIDTR["bg-BG"] = {
  "The new version is not available yet. What you have still works.": "Новата версия все още не е налична.Това, което имате все още работи.",
  "This build cannot open a name field here": "Тази конструкция не може да отвори име на поле тук",
  "OK": "OK",
- "Download": "Изтегляне"
+ "Download": "Изтегляне",
+ "The update service is answering with old information. Try again shortly.": "Службата за актуализация отговаря със старата информация.Опитайте отново скоро."
 };

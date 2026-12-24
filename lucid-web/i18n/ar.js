@@ -3,7 +3,7 @@
    a key that is absent falls back to English, so this file degrades one string at a time. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ar"] = {
- "_meta": {"date": "2026-12-21", "date_source": "the pack's last change", "hand": ["*"], "hand_all_at": 337, "machine": ""},
+ "_meta": {"date": "2026-12-21", "date_source": "the pack's last change", "hand": ["*", "The update service is answering with old information. Try again shortly."], "hand_all_at": 337, "machine": "", "note": "hand: the update row's stale sentence was written by hand on 2026-12-24, not by the route; the rest of this pack is machine and unreviewed."},
 
  "I can't answer right now. I'll be back at {time}.": "مش قادر أرد دلوقتي. هرجع تاني الساعة {time}.", "New chat": "محادثة جديدة",
  "All": "الكل",

@@ -7,7 +7,7 @@
    native speaker, so a native may well prefer other wording. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["id-ID"] = {
- "_meta": {"date": "2026-12-08", "date_source": "named in the pack's header", "hand": [], "machine": "", "machine_source": "the header does not name the engine"},
+ "_meta": {"date": "2026-12-08", "date_source": "named in the pack's header", "hand": ["The update service is answering with old information. Try again shortly."], "machine": "", "machine_source": "the header does not name the engine", "note": "hand: the update row's stale sentence was written by hand on 2026-12-24, not by the route; the rest of this pack is machine and unreviewed."},
  "Machine translated, not yet read by a speaker.": "Diterjemahkan mesin, belum dibaca oleh orang.",
  "New chat": "Chat baru",
  "All": "Semua",

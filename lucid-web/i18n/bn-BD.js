@@ -335,5 +335,6 @@ window.LUCIDTR["bn-BD"] = {
  "The new version is not available yet. What you have still works.": "নতুন সংস্করণটি এখনও উপলব্ধ নয়. আপনার যা আছে তা এখনও কাজ করে।",
  "OK": "OK",
  "This build cannot open a name field here": "এই বিল্ড এখানে একটি নাম ক্ষেত্র খুলতে পারে না",
- "Download": "ডাউনলোড"
+ "Download": "ডাউনলোড",
+ "The update service is answering with old information. Try again shortly.": "আপডেট পরিষেবা পুরনো তথ্য দিয়ে উত্তর দেয়. শীঘ্রই আবার চেষ্টা করুন।"
 };

@@ -316,5 +316,6 @@ window.LUCIDTR["lv-LV"] = {
  "The new version is not available yet. What you have still works.": "Jaunā versija vēl nav pieejama. tas, kas jums ir, joprojām darbojas.",
  "This build cannot open a name field here": "Šis build nevar atvērt vārdu lauku šeit",
  "OK": "OK",
- "Download": "Lejupielādēt"
+ "Download": "Lejupielādēt",
+ "The update service is answering with old information. Try again shortly.": "Atjaunināšanas pakalpojums atbild ar veco informāciju. mēģiniet vēlreiz drīz."
 };

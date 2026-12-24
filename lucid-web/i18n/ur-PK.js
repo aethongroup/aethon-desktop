@@ -315,5 +315,6 @@ window.LUCIDTR['ur-PK'] = {
  "The new version is not available yet. What you have still works.": "نئے ورژن ابھی تک دستیاب نہیں ہے. آپ کے پاس کیا ہے اب بھی کام کرتا ہے.",
  "OK": "OK",
  "This build cannot open a name field here": "یہ بنائی یہاں نام کا فیلڈ نہیں کھول سکتی",
-  "Download": "ڈاؤن لوڈ"
+  "Download": "ڈاؤن لوڈ",
+ "The update service is answering with old information. Try again shortly.": "اپ ڈیٹ سروس پرانے معلومات کے ساتھ جواب دیتا ہے. جلد ہی دوبارہ کوشش کریں."
 };

@@ -314,5 +314,6 @@ window.LUCIDTR["sw-KE"] = {
  "The new version is not available yet. What you have still works.": "Toleo jipya haipatikani. kile unachokifanya bado hufanya kazi.",
  "OK": "OK",
  "This build cannot open a name field here": "Ujenzi huu hauwezi kufungua uwanja wa jina hapa",
- "Download": "Pakua"
+ "Download": "Pakua",
+ "The update service is answering with old information. Try again shortly.": "Huduma ya update ni kujibu na habari ya zamani. jaribu tena hivi karibuni."
 };

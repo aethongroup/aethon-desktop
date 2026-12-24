@@ -339,5 +339,6 @@ window.LUCIDTR["hr-HR"] = {
  "The new version is not available yet. What you have still works.": "Nova verzija još nije dostupna.Što imate još uvijek radi.",
  "This build cannot open a name field here": "Ovaj graditelj ne može otvoriti polje imena ovdje",
  "OK": "OK",
- "Download": "Preuzmi"
+ "Download": "Preuzmi",
+ "The update service is answering with old information. Try again shortly.": "Služba za ažuriranje odgovara starim informacijama. pokušajte ponovno uskoro."
 };

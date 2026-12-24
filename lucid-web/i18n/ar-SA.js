@@ -7,7 +7,7 @@
    after the file has been rendered and read back on a phone. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ar-SA"] = {
- "_meta": {"date": "2026-12-21", "date_source": "the pack's last change", "hand": ["*"], "hand_all_at": 337, "machine": ""},
+ "_meta": {"date": "2026-12-21", "date_source": "the pack's last change", "hand": ["*", "The update service is answering with old information. Try again shortly."], "hand_all_at": 337, "machine": "", "note": "hand: the update row's stale sentence was written by hand on 2026-12-24, not by the route; the rest of this pack is machine and unreviewed."},
 
  "I can't answer right now. I'll be back at {time}.": "لا أستطيع الإجابة الآن. سأعود الساعة {time}.",
  "New chat": "محادثة جديدة",
@@ -345,5 +345,6 @@ window.LUCIDTR["ar-SA"] = {
  "The preview did not open. Try again.": "لم تُفتح المعاينة. حاول مرة أخرى.",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "Download": "نزّل",
- "Machine translated, not yet read by a speaker.": "مترجمة آليًا، ولم يقرأها متحدث باللغة بعد."
+ "Machine translated, not yet read by a speaker.": "مترجمة آليًا، ولم يقرأها متحدث باللغة بعد.",
+ "The update service is answering with old information. Try again shortly.": "تُرجع خدمة التحديث معلومات قديمة. أعد المحاولة بعد قليل."
 };

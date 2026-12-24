@@ -339,5 +339,6 @@ window.LUCIDTR["et-EE"] = {
  "The new version is not available yet. What you have still works.": "Uus versioon pole veel saadaval.See, mis teil on, töötab ikka veel.",
  "This build cannot open a name field here": "See ülesehitus ei saa siin avada nime",
  "OK": "OK",
- "Download": "Laadi alla"
+ "Download": "Laadi alla",
+ "The update service is answering with old information. Try again shortly.": "Uuendusteenus vastab vana teabega. proovige uuesti lühikese aja jooksul."
 };
