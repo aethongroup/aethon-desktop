@@ -1838,7 +1838,7 @@ jobs:
             no) echo "newest=yes" >> "$GITHUB_OUTPUT"
                 echo "no newer generation is queued, so this run reads the live site back" ;;
             yes) echo "newest=no" >> "$GITHUB_OUTPUT"
-                echo "a newer generation is queued: this run publishes and then stands down, and that run does the live read-back" ;;
+                echo "a newer generation is queued: the live link-versus-feed check stands down, and this run still reads back what it published, because publishing is the event the read-back measures" ;;
             *) echo "newest=yes" >> "$GITHUB_OUTPUT"
                 echo "COULD-NOT-MEASURE: whether a newer generation is queued could not be read, so this run does the read-back rather than skipping it" ;;
           esac
