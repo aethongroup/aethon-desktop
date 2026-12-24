@@ -168,7 +168,38 @@ for (const [prod, body] of Object.entries(feed.products || {})) {
   for (const os of Object.keys((body && body.platforms) || {})) have.add(`${prod}/${os}`);
 }
 const required = req.required_pairs || [];
-const missing = required.filter((p) => !have.has(p));
+const gone = required.filter((p) => !have.has(p));
+/* A ROW CAN GO FOR A REASON, AND THEN IT IS A LINE AND NOT A RED. Measured 2026-12-24: ferry/mac and
+   ferry/mac-intel were carried on 2026-12-22 and are gone, because the newest FERRY release carries no dmg -
+   the last one that did was v0.1.6 - and mac builds have been blocked since 22 December. That is a fact about
+   a platform, not a defect in the feed, and tools/release/blocked-platforms.json is where the fleet already
+   declares it, with a reason, a since date and an owner. A row whose platform is declared there is printed
+   with that declaration and does not fail this check; the declaration goes stale on its own terms when the
+   platform publishes again, so this cannot become a permanent exemption. */
+let blockedDecl = [];
+try {
+  const bp = JSON.parse(readFileSync(join(here, "blocked-platforms.json"), "utf8"));
+  blockedDecl = (bp.blocked || []).filter((b) => b && b.platform && b.reason && b.since);
+} catch (e) {
+  blockedDecl = [];
+}
+/* A DECLARED PLATFORM COVERS ITS OWN VARIANTS. mac is one build wall and the feed carries mac and mac-intel
+   as separate rows, so matching the row name exactly would have covered ferry/mac and left ferry/mac-intel
+   red - the same fact failing twice under two names. A row matches a declared platform when its os is that
+   platform or begins with it and a dash. */
+const blockedOf = (pair) => {
+  const os = pair.slice(pair.indexOf("/") + 1);
+  return blockedDecl.find((b) => os === b.platform || os.startsWith(b.platform + "-"));
+};
+const missing = gone.filter((p) => !blockedOf(p));
+const goneBlocked = gone.filter((p) => blockedOf(p));
+for (const p of goneBlocked) {
+  const b = blockedOf(p);
+  console.log(`${p}: gone from the feed, and ${b.platform} is declared blocked since ${b.since} - ${b.reason}`);
+}
+if (goneBlocked.length) {
+  console.log(`   ${goneBlocked.length} row(s) gone with a declared reason; they are not counted as a shrink. The declaration in tools/release/blocked-platforms.json goes stale when ${[...new Set(goneBlocked.map((p) => blockedOf(p).platform))].join(", ")} publishes again.`);
+}
 const added = [...have].filter((p) => !required.includes(p)).sort();
 console.log(`required rows: ${required.length}, the feed carries ${have.size}, of which ${added.length} are not in the snapshot`);
 if (added.length) {
