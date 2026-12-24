@@ -173,35 +173,81 @@ jobs:
             tap_any "the door's submit" "ادخل" "دخول" "متابعة" "يلا" "Enter" "Continue" "Start" || true
             sleep 4
             ensure_app
-            say_screen "after the door"
-            adb exec-out screencap -p > frames/1-home.png
+            # EVERY FRAME CARRIES ITS OWN IDENTITY. A frame is named for a screen; the name is only true if
+            # something on the glass says so. `capture` takes the picture, prints the whole screen's labels, and
+            # prints the one label that was not on the screen before it - so a frame that did not move says so in
+            # the log instead of being filed under the next name. Measured 2026-12-24 on run 51672004068:
+            # 3-reference.png and 4-chat.png were the same 98,576-byte picture of the subjects screen.
+            SCREEN=""
+            capture() {
+              what="$1"; file="$2"; prev="${3:-}"
+              SCREEN=$(labels)
+              echo "labels on screen ($what): $SCREEN"
+              adb exec-out screencap -p > "$file"
+              ident=$(printf '%s' "$SCREEN" | tr '|' '\n' | while IFS= read -r lab; do
+                        case "|$prev|" in *"|$lab|"*) ;; *) printf '%s\n' "$lab"; break ;; esac
+                      done)
+              if [ -n "$ident" ]; then
+                echo "frame $file identity: \"$ident\" is on this screen and was not on the screen before it"
+              else
+                echo "COULD-NOT-RUN: $what - nothing on this screen is absent from the screen before it, so $file is not evidence of a different screen and is not sent as one"
+                MISSING="$MISSING; $what (no label new to this screen)"
+              fi
+            }
+            # A LABEL THE BUILD PUTS ON ONE SCREEN ONLY, so "the label was found somewhere" cannot pass a frame.
+            require_label() {
+              case "$SCREEN" in
+                *"$1"*) echo "frame $2 carries \"$1\", which this build puts only on that screen" ;;
+                *) echo "::error::FAIL: $2 does not carry \"$1\", so it is not the screen it is named for"; MISSING="$MISSING; $2 ($1)" ;;
+              esac
+            }
 
-            # (2) A SUBJECT WITH ITS LESSONS. The published build's own labels decide which control is the
-            # subjects list; the first run looked for the newer tree's "دروس الغرفة" and found nothing.
-            tap_any "subjects" "دروس" "Room lessons" "Subjects" || true
+            capture "home" frames/1-home.png ""
+            HOME_LABELS="$SCREEN"
+            require_label "Open the room" "home"
+
+            # (2) THE ROOM'S CHAT, reached by the row this build puts on its home screen - not by a tab bar it
+            # does not have. The 1.5.176 home dump reads "Nobody in the room|Open the room|Room lessons|Classroom|
+            # Pick up from here", so the chat is the "Open the room" row and nothing else on that screen is it.
+            tap_any "the room's chat" "Open the room" "افتح الغرفة" || true
             sleep 3
             ensure_app
-            say_screen "the subjects screen"
-            adb exec-out screencap -p > frames/2-subject-lessons.png
+            capture "the room's chat" frames/2-room-chat.png "$HOME_LABELS"
 
-            # (3) THE REFERENCE SECTION, reached from the subject screen if this build offers it there.
-            tap_any "reference section" "مرجع" "Reference" "معلومات" || true
+            # Back to home by the app's own control. The system back key is never pressed: on this build it
+            # leaves the activity, and every frame after it was the phone.
+            tap_any "back to home" "Back" "رجوع" || true
+            sleep 2
+            ensure_app
+
+            # (3) THE SUBJECTS LIST, by the row the home screen offers.
+            tap_any "subjects" "Room lessons" "دروس الغرفة" "دروس" "Subjects" || true
             sleep 3
             ensure_app
-            say_screen "the reference section"
-            adb exec-out screencap -p > frames/3-reference.png
+            capture "the subjects list" frames/3-subjects.png "$HOME_LABELS"
+            require_label "six subjects" "the subjects list"
 
-            # (4) THE CHAT.
-            tap_any "chat" "شات" "Chat" || true
+            # (4) A SUBJECT, THEN A LESSON - the screen the reference list draws on. The subject screen's own
+            # dump is the baseline for the lesson frame's identity, so a lesson frame that did not open is named
+            # rather than photographed twice.
+            tap_any "a subject" "English" "الإنجليزية" "انجليزي" || true
             sleep 3
             ensure_app
-            say_screen "the chat"
-            adb exec-out screencap -p > frames/4-chat.png
+            SUBJ_LABELS=$(labels)
+            echo "labels on screen (the subject): $SUBJ_LABELS"
+            tap_any "a lesson" "Hello, I am" "Hello" "الدرس" || true
+            sleep 3
+            ensure_app
+            capture "the lesson and its reference list" frames/4-lesson-reference.png "$SUBJ_LABELS"
 
             timeout 60 adb logcat -d > frames/logcat.txt || true
             ls -l frames
+            # NO TWO FRAMES MAY BE THE SAME PICTURE. A duplicate is one frame and a claim about a screen nobody
+            # looked at, and it fails here rather than reaching the owner as "here are the reference and chat
+            # screens". Proved red on the two files this lane actually produced on 51672004068.
+            bash tools/android/frames-distinct.sh frames/*.png || MISSING="$MISSING; duplicate frames (see the hashes above)"
             if [ -n "$MISSING" ]; then
-              echo "::error::FAIL: the app did not offer these labels, so these frames are not of the screen they are named for:$MISSING"
+              echo "::error::FAIL: these frames are not of the screens they are named for:$MISSING"
               exit 1
             fi
 
