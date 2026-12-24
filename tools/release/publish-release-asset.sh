@@ -36,6 +36,24 @@ set -euo pipefail
 # It reads the releases listing, not the tag endpoint, because the tag endpoint answers for one release
 # and cannot see a twin. Prints one line and returns 0 (one release, its id on the line), 1 (zero or two,
 # naming what it found) or 3 (the listing could not be read, which is not a count of zero).
+# How many pages the releases listing has, as the listing itself says it.
+#
+# Read with per_page=1, the last page the Link header names IS the number of releases in the repo, and the
+# pages this scan needs is that divided by 100. Two are added, so that a release created while the scan is
+# running cannot turn the bound into the failure. Prints the page count and returns 0, or returns 1 when no
+# Link header was served - which is a listing that will not say how long it is, not a listing of one page.
+one_release_page_cap() { # <repo>
+  local r=$1 out total
+  out=$(gh api -i "repos/$r/releases?per_page=1&page=1&_=$RANDOM$$" 2>/dev/null) || return 1
+  # [^>]* after the page number: gh keeps the cache-buster query this call adds inside the URLs it hands
+  # back in the header ("page=2002&_=7>; rel=\"last\""), so a pattern that expects ">" straight after the
+  # number reads no page count at all and the bound falls back - which is the same silent miss in a
+  # different coat.
+  total=$(printf '%s' "$out" | sed -n 's/^[Ll]ink:.*[?&]page=\([0-9][0-9]*\)[^>]*>; rel="last".*/\1/p' | tail -1)
+  [ -n "$total" ] || return 1
+  printf '%s\n' $(( (total + 99) / 100 + 2 ))
+}
+
 assert_one_release() { # <tag> <repo>
   local t=$1 r=$2 d page f n_here cap served summary count rl_try rl_cap rl_wait page_err
   # Asserted here as well as at the top of the script: this function is called from the self-test before
@@ -43,7 +61,16 @@ assert_one_release() { # <tag> <repo>
   # measurement of nothing. Run 48725961895 caught exactly that in the first version of this function.
   command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN [one-release]: gh is not on PATH, so the releases carrying $t were not counted"; return 3; }
   command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN [one-release]: jq is not on PATH, so the releases carrying $t were not counted"; return 3; }
-  cap="${ONE_RELEASE_PAGES:-20}"
+  # HOW MANY PAGES TO READ IS THE LISTING'S OWN ANSWER, NOT A CONSTANT.
+  #
+  # This was `cap=20`, and on 2026-12-24 that was one page too few. The repo held 2002 releases, so page 20
+  # came back full, the count came back unknown, and LUCID 1.10.158's Windows installer was left on its
+  # draft without the sidecar that names it - a publish refused by a bound that had nothing to do with the
+  # release it was publishing. A number someone has to raise as the repo grows is a check that fails on a
+  # calendar rather than on a defect. So the bound is read from the API when the first page comes back full
+  # (one_release_page_cap below), and only a listing that will not say how long it is falls back to a plain
+  # upper bound. ONE_RELEASE_PAGES still overrides both, for a test that wants a small bound on purpose.
+  cap="${ONE_RELEASE_PAGES:-0}"
   # A zero from this listing is not a count until the listing has had a moment to catch up.
   #
   # The listing is read within a second of the caller's `gh release create`, and GitHub serves it through
@@ -85,6 +112,14 @@ assert_one_release() { # <tag> <repo>
       fi
       [ "$n_here" -lt 100 ] && break
       page=$((page + 1))
+      if [ "$cap" -eq 0 ]; then
+        if cap=$(one_release_page_cap "$r"); then
+          echo "one-release: the listing in $r is longer than one page, so this reads to its end (up to $cap pages)"
+        else
+          cap="${ONE_RELEASE_PAGES:-200}"
+          echo "one-release: the listing in $r did not say how many pages it has, so this reads up to $cap pages"
+        fi
+      fi
       if [ "$page" -gt "$cap" ]; then
         rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: the listing reached the $cap-page cap with a full page, so this would be a count of part of the releases (raise ONE_RELEASE_PAGES)"; return 3
       fi
@@ -155,6 +190,23 @@ if [ "${1:-}" = "api" ]; then
     # the releases listing the one-release assertion reads. RELDUP=1 answers with the twin that
     # eon-desktop-v1.12.11 had on 2026-12-09, so the refusal is exercised and not just written down.
     *"releases?"*)
+      # A LISTING LONGER THAN THE OLD 20-PAGE BOUND. The repo passed 2000 releases on 2026-12-24 and the
+      # count came back COULD-NOT-RUN at page 20, refusing a real Windows publish. LIST_PAGES serves that
+      # shape: full pages up to the last one, a short last page, and the tagged release on the last page.
+      if [ -n "${LIST_PAGES:-}" ]; then
+        pg=$(printf '%s' "$2" | sed -n 's/.*[?&]page=\([0-9][0-9]*\).*/\1/p'); pg=${pg:-1}
+        n_items=100
+        [ "$pg" -ge "$LIST_PAGES" ] && n_items=2
+        out='['; i=0
+        while [ "$i" -lt "$n_items" ]; do
+          i=$((i + 1))
+          tag='v8'
+          if [ "$pg" -ge "$LIST_PAGES" ] && [ "$i" -eq 1 ]; then tag='v9'; fi
+          [ "$i" -gt 1 ] && out="$out,"
+          out="$out{\"id\":$((pg * 1000 + i)),\"tag_name\":\"$tag\",\"draft\":false,\"assets\":[]}"
+        done
+        printf '%s]\n' "$out"; exit 0
+      fi
       # THE RELEASE THAT IS NOT VISIBLE YET, and one that never is. The resolution reads this list
       # because a draft is invisible to the tag endpoint; planted here so the retry and the refusal
       # are both exercised.
@@ -195,6 +247,17 @@ if [ "${1:-}" = "api" ]; then
       fi
       exit 0 ;;
     *"/releases/tags/"*) printf '{"id":4242}\n'; exit 0 ;;
+    # The page-count probe. `gh api -i` puts the URL in the third argument, so it lands here and not in the
+    # listing case above. LINK_LAST is the last page its header names, which with per_page=1 is the number
+    # of releases in the fixture; unset means no Link header, which is a listing that will not say.
+    -i)
+      case "${3:-}" in
+        *"releases?"*)
+          if [ -n "${LINK_LAST:-}" ]; then
+            printf 'HTTP/2.0 200 OK\nLink: <https://api.github.com/repositories/1/releases?per_page=1&page=%s>; rel="last"\n\n[{"id":1}]\n' "$LINK_LAST"; exit 0
+          fi
+          printf 'HTTP/2.0 200 OK\n\n[{"id":1}]\n'; exit 0 ;;
+      esac ;;
     # The adoption attaches a tag to an untagged draft with a PATCH on the release id.
     -X) case "$*" in *PATCH*"/releases/"*) printf '{"id":7777,"tag_name":"v9"}\n'; exit 0 ;; esac ;;
   esac
@@ -421,6 +484,31 @@ STUB
     '[{"id":474917758,"tag_name":"v9","draft":false,"assets":[{"name":"a"}]},{"id":474917763,"tag_name":"v9","draft":true,"assets":[]}]' \
     1 "474917763 (draft, 0 asset(s))"
   one_case unreadable-listing - 3 "COULD-NOT-RUN"
+  # A LISTING LONGER THAN THE OLD 20-PAGE BOUND, which is the fault this bound was fixed for: on 2026-12-24
+  # the repo held 2002 releases, page 20 came back full, and the count came back COULD-NOT-RUN - which
+  # refused LUCID 1.10.158's Windows publish and left its installer on a draft with no sidecar. The count
+  # has to read to the end of the listing whatever its length, and find the release on the last page.
+  _rc=0
+  _out=$(LIST_PAGES=25 LINK_LAST=2500 ONE_RELEASE_ABSENT_TRIES=1 \
+         assert_one_release v9 aethongroup/aethon-desktop 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" = 0 ] && printf '%s' "$_out" | grep -qF "one-release: 25001 is the only release tagged v9" \
+     && printf '%s' "$_out" | grep -qF "reads to its end"; then
+    echo "PASS self-test: one-release-long-listing -> read 25 pages of a 2500-release listing and found the one release on the last of them"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL one-release-long-listing: exit $_rc, wanted 0 with the release found on page 25"; printf '%s\n' "$_out" | sed 's/^/    /'
+  fi
+  # AND THE BOUND STILL FAILS LOUDLY when the listing grows past what it said it had: three pages announced,
+  # pages that keep coming back full. A count of part of the listing must never pass as a count.
+  _rc=0
+  _out=$(LIST_PAGES=99 LINK_LAST=300 ONE_RELEASE_ABSENT_TRIES=1 \
+         assert_one_release v9 aethongroup/aethon-desktop 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" = 3 ] && printf '%s' "$_out" | grep -qF "reached the 5-page cap with a full page"; then
+    echo "PASS self-test: one-release-listing-grew -> a listing that outran its own page count is a COULD-NOT-RUN, not a count"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL one-release-listing-grew: exit $_rc, wanted 3 with the cap named"; printf '%s\n' "$_out" | sed 's/^/    /'
+  fi
   # The listing read is rate limited, once and then always. Until 2026-12-22 the first of these was not
   # retried at all: LUCID 1.10.120's mac leg lost its build to it at 07:15:39Z.
   mkdir -p "$st/rate"; rm -f "$st/rate/listed.done"
