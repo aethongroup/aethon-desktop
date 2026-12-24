@@ -15,3 +15,16 @@ alhayat-room-android-src/app/src/main/assets/app.html -text
 ferry/page/index.html -text
 redline-site/index.html -text
 tools/release/datum-auth-page.html -text
+ident-console/provenance.json -text
+tools/release/served-bytes.mjs -text
+tools/ci/child-failure-baseline.json -text
+tools/release/guard-release-assets.mjs -text
+tools/release/served-files.mjs -text
+tools/release/products.json -text
+redline-android-gate/signer-sha256.txt -text
+sentrix-engine/deployed/worker.mjs -text
+tools/release/frame-provenance.mjs -text
+tools/release/datum-oauth.pin.json -text
+tests/open-mark-embedded-regression.mjs -text
+cortex/site-src/public/app.js -text
+tools/release/handoff-guard.mjs -text

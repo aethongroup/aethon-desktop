@@ -105,6 +105,29 @@ jobs:
         shell: bash
         run: bash tools/ci/run-rule-fixtures.sh
 
+  # A HASH IS ONLY WORTH SOMETHING IF THE BYTES IT NAMES ARE THE BYTES THAT WERE CHECKED OUT. On 2026-12-24 a
+  # Windows desktop leg refused to build because the vendored classroom page hashed to 3b0b4200 in the checkout
+  # and 94bc030c in the tree - git held the right bytes and the checkout rewrote the line endings. The build's
+  # own hash check caught it on the first run, but nothing here would have caught it before a cut. This job runs
+  # the check that would: every tracked file a build hashes must be marked -text in .gitattributes.
+  hash-guarded-binary:
+    name: Every hash-guarded file is checked out byte for byte
+    concurrency:
+      group: hash-guarded-binary-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The check refuses when it should
+        shell: bash
+        run: node tools/ci/hash-guarded-files-are-binary.mjs --self-test
+      - name: Every hash-guarded file is checked out byte for byte
+        shell: bash
+        run: node tools/ci/hash-guarded-files-are-binary.mjs
+
   # A PAGE THAT CALLS prompt(), confirm() OR alert() CANNOT SHIP. prompt() returns null in the Android
   # shell and is unsupported in Electron, so the button does nothing on the platforms people install while
   # looking fine in a browser. This job runs the gate rather than describing it: the completeness guard
