@@ -114,11 +114,13 @@ test('a refusal envelope is an answer, and it is not a success', async () => {
 // On 10 Dec a Windows run printed {started:true, connected:true, handshake:null, lastError:'connect
 // ENOENT \\.\pipe\lucid-agent-v1'} and a reader could take three different meanings from it: a live pipe
 // with a stale error, a pipe that never came up, or a handshake nobody looked for. The facts are separate
-// now: connected is the pipe accepting a connection, handshakeReceived is the agent having introduced
-// itself. The clearing of a previous error on connect is NOT covered here: with a live pipe on the first
-// attempt there is no earlier error to clear, so a planted fault in that line does not move this test. What
-// this holds is what a reader of a state line may conclude: connected is the pipe accepting a connection,
-// handshakeReceived is the agent having introduced itself, and neither is inferred from the other.
+// now: connected is ONE COMMAND THAT CAME BACK over the pipe, with the time it came back; pipeExists and
+// pipeConnected are the cheaper facts, named for what they measure; handshakeReceived is the agent having
+// introduced itself. Run 51500790241 (1.10.149) is why the word moved: it printed {started:true,
+// connected:true} while the last error was 'connect ENOENT \\.\pipe\lucid-agent-v1', and a reader took
+// health from it that nothing had tested. The clearing of a previous error on connect is NOT covered here:
+// with a live pipe on the first attempt there is no earlier error to clear, so a planted fault in that
+// line does not move this test. What this holds is what a reader of a state line may conclude.
 test('a live connection says whether a handshake arrived, and carries no stale error', async () => {
   const agent = fakeAgent((msg, reply) => { if (msg.op === 'state') reply({ event: 'state', state: 'idle' }); });
   await agent.listen();
@@ -135,7 +137,16 @@ test('a live connection says whether a handshake arrived, and carries no stale e
     await new Promise((r) => setTimeout(r, 20));
   }
   const st = client.state();
-  assert.strictEqual(st.connected, true, 'connected means the pipe accepted the connection');
+  // A socket is not health: connected stays false until a command's answer comes back.
+  assert.strictEqual(st.pipeConnected, true, 'the socket is recorded under its own name');
+  assert.strictEqual(st.connected, false, 'a connection alone is not connected: ' + JSON.stringify(st));
+  assert.strictEqual(st.roundTrips, 0, 'and no round-trip has happened yet');
+  const answered = await client.request('state', {}, 4000);
+  const after = client.state();
+  assert.strictEqual(answered.ok, true, 'the state op is answered: ' + JSON.stringify(answered));
+  assert.strictEqual(after.connected, true, 'connected means a command came back over the pipe: ' + JSON.stringify(after));
+  assert.ok(after.roundTrips >= 1, 'and that round-trip is counted');
+  assert.match(String(after.lastRoundTripAt), /^\d{4}-\d{2}-\d{2}T/, 'and timed: ' + after.lastRoundTripAt);
   assert.strictEqual(st.lastError, '', 'a live connection carries no error beside connected:true');
   assert.strictEqual(st.handshakeReceived, true, 'the handshake the agent sends on connect is recorded');
   assert.ok(st.handshake, 'and what it said is carried');

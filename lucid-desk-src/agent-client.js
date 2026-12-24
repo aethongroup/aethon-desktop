@@ -66,16 +66,28 @@ function createAgentClient(opts) {
   let nextId = 1;
   const waiting = new Map();   // id -> { resolve, timer }
   const events = [];           // bounded: a client that grows a list per keystroke is a leak
-  // `connected` means the pipe accepted a connection - that is the pipe answering, not an intent. What it
-  // does NOT mean is that a handshake was received, so the two are separate fields: on 10 Dec a run
-  // reported {connected:true, handshake:null, lastError:'connect ENOENT ...'} and a reader could take any
-  // of three different meanings from it. lastError is cleared on a successful connect (a stale ENOENT from
-  // an earlier attempt is kept as lastErrorBeforeConnect), and handshake is an object that says whether one
-  // arrived rather than a null that could mean either "no" or "not looked for".
-  const state = { started: false, connected: false, handshake: null, handshakeReceived: false,
+  // WHAT `connected` MEANS, because a word that answers a different question than it implies is how run
+  // 51500790241 (1.10.149) reported health it never tested: it printed {started:true, connected:true} while
+  // the last error was 'connect ENOENT \\.\pipe\lucid-agent-v1'. `connected` is now ONE COMMAND THAT CAME
+  // BACK - a request written to the pipe and an answer read from it - with the time of that round-trip.
+  // The two cheaper facts are recorded separately and named for what they measure: pipeExists is the pipe
+  // path being there (fs), pipeConnected is the socket accepting a connection (net). Neither is health, and
+  // neither is called connected. A missing pipe says the pipe is missing, which is a sentence somebody can
+  // act on. handshake stays its own field: an object when one arrived, null when none has.
+  const state = { started: false, pipeExists: false, pipeConnected: false,
+                  connected: false, roundTrips: 0, lastRoundTripAt: '',
+                  handshake: null, handshakeReceived: false,
                   lastError: '', lastErrorBeforeConnect: '', commands: 0 };
 
   function note(err) { state.lastError = String((err && err.message) || err || ''); }
+
+  // The only place `connected` is set true: an answer actually came back over the pipe. The timestamp is
+  // the fact a reader can judge age by - "connected" with no time is what let a stale ENOENT sit beside it.
+  function markRoundTrip() {
+    state.connected = true;
+    state.roundTrips++;
+    state.lastRoundTripAt = new Date().toISOString();
+  }
 
   function connectOnce() {
     return new Promise((resolve) => {
@@ -84,7 +96,7 @@ function createAgentClient(opts) {
       const finish = (ok) => { if (!settled) { settled = true; resolve(ok ? s : null); } };
       s.setEncoding('utf8');
       s.on('connect', () => {
-        state.connected = true;
+        state.pipeConnected = true;
         // A connect that succeeds ends the error it followed. Keeping the old string beside connected:true
         // is how "connect ENOENT" sat next to "connected: true" in a report and read as a contradiction.
         if (state.lastError) { state.lastErrorBeforeConnect = state.lastError; state.lastError = ''; }
@@ -112,6 +124,7 @@ function createAgentClient(opts) {
             // The same rule on the id path as on the event path: a reply that says the command was not
             // accepted is an answer, and it is not a success.
             const refusedById = msg.event === 'error' || (msg.result && msg.result.accepted === false);
+            markRoundTrip();
             w.resolve(Object.assign({ ok: !refusedById }, msg));
             continue;
           }
@@ -125,6 +138,7 @@ function createAgentClient(opts) {
                 // {result:{accepted:false,error:'unknown_op'}}, and calling that ok would be the silent
                 // success this client exists to avoid (run 48575486575).
                 const refused = msg.event === 'error' || (msg.result && msg.result.accepted === false);
+                markRoundTrip();
                 w.resolve(Object.assign({ ok: !refused }, msg));
                 break;
               }
@@ -135,14 +149,14 @@ function createAgentClient(opts) {
         }
       });
       s.on('error', (e) => { note(e); finish(false); });
-      s.on('close', () => { state.connected = false; if (sock === s) sock = null; finish(false); });
+      s.on('close', () => { state.pipeConnected = false; state.connected = false; if (sock === s) sock = null; finish(false); });
     });
   }
 
   async function start() {
-    if (state.connected) return { ok: true, already: true, pipe, handshake: state.handshake };
-    if (!entry) return { ok: false, reason: 'agent_not_found', detail: 'no agent entry point beside the app and none in the repo' };
-    if (!child) {
+    if (state.connected) return { ok: true, already: true, pipe, handshake: state.handshake, lastRoundTripAt: state.lastRoundTripAt };
+    if (!entry && o.spawn !== false) return { ok: false, reason: 'agent_not_found', detail: 'no agent entry point beside the app and none in the repo' };
+    if (!child && o.spawn !== false) {
       // ELECTRON_RUN_AS_NODE: the app's own binary is the runtime, so shipping the agent does not mean
       // shipping a second Node, and a packaged app does not need `node` on PATH.
       child = spawn(process.execPath, [entry], {
@@ -152,25 +166,39 @@ function createAgentClient(opts) {
       });
       child.stdout.on('data', (d) => { if (process.env.LUCID_AGENT_DEBUG) process.stdout.write('[agent] ' + d); });
       child.stderr.on('data', (d) => { note(d); if (process.env.LUCID_AGENT_DEBUG) process.stderr.write('[agent] ' + d); });
-      child.on('exit', (code) => { state.connected = false; sock = null; note('agent exited code=' + code); });
+      child.on('exit', (code) => { state.pipeConnected = false; state.connected = false; sock = null; note('agent exited code=' + code); });
       state.started = true;
     }
-    const deadline = Date.now() + START_TIMEOUT_MS;
+    const deadline = Date.now() + (o.startTimeoutMs || START_TIMEOUT_MS);
     while (Date.now() < deadline) {
+      state.pipeExists = fs.existsSync(pipe);
       const s = await connectOnce();
       if (s) {
         sock = s;
-        return { ok: true, pipe, handshake: state.handshake, started: true };
+        // THE PIPE ACCEPTED A CONNECTION. That is the socket answering, not the agent working, so the answer
+        // says exactly that: pipeConnected true, connected FALSE with no round-trip time, because no command
+        // has come back yet. The first command that does come back sets connected and stamps the time. No
+        // probe is sent here on purpose: a probe would spend a command's slot in the events a caller reads.
+        return { ok: true, pipe, handshake: state.handshake, started: true,
+                 pipeExists: true, pipeConnected: true, connected: false,
+                 roundTrips: 0, lastRoundTripAt: '',
+                 note: 'the pipe accepted a connection; connected turns true only when a command comes back' };
       }
       await new Promise((r) => setTimeout(r, 250));
     }
-    return { ok: false, reason: 'agent_not_running', detail: state.lastError || 'the pipe did not accept a connection' };
+    state.pipeExists = fs.existsSync(pipe);
+    return { ok: false, reason: 'agent_not_running', pipe, started: state.started,
+             pipeExists: state.pipeExists, pipeConnected: false, connected: false,
+             detail: state.pipeExists
+               ? (state.lastError || 'the pipe is there and did not accept a connection')
+               : 'there is no pipe at ' + pipe,
+             lastError: state.lastError };
   }
 
   // One request, one answer. A command that cannot be written is reported, never swallowed.
   function request(op, payload, timeoutMs) {
     return new Promise((resolve) => {
-      if (!sock || !state.connected) return resolve({ ok: false, reason: 'agent_not_running' });
+      if (!sock || !state.pipeConnected) return resolve({ ok: false, reason: 'agent_not_running', pipeConnected: state.pipeConnected, pipeExists: state.pipeExists });
       const id = 'c' + (nextId++);
       const timer = setTimeout(() => {
         waiting.delete(id);
@@ -202,7 +230,7 @@ function createAgentClient(opts) {
     stop() {
       try { if (sock) sock.destroy(); } catch {}
       try { if (child) child.kill(); } catch {}
-      child = null; sock = null; state.connected = false;
+      child = null; sock = null; state.connected = false; state.pipeConnected = false;
     },
     pipe
   };
