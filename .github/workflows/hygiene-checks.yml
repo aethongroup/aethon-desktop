@@ -168,6 +168,16 @@ jobs:
       - name: No script carries its own list of product names
         if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-product-lists.py
+      # Every fetcher that reaches the Worker names itself. Measured 2026-12-24: after a Cloudflare address,
+      # the second largest bucket on the Worker host was "node" - 310 distinct runner IPs - and the third was
+      # "curl/x.y". Neither names a script, so an hour of traffic could not be attributed to the check that
+      # caused it. Five files were found by hand; this is what stops a sixth arriving unnamed.
+      - name: The unnamed-fetcher rule still catches a planted fetch and a planted curl
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/lint-worker-fetchers-name-themselves.py --self-test
+      - name: Every fetcher that reaches the Worker names itself
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/lint-worker-fetchers-name-themselves.py
       # The fan-out guard. On 2026-12-20 one release started six workflows and cost 1,329 runner-seconds plus
       # about 21 minutes of cancelled duplicates; they were folded into downloads-page.yml's release job, and this
       # is what stops a seventh arriving unnoticed.

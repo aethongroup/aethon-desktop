@@ -1060,7 +1060,7 @@ echo "== 6/6 route"
 # answer, and only fail when the bound expires - a route that is genuinely stale still fails, later, with the
 # attempts in the log.
 route_read() {
-  curl -s -m 20 --connect-timeout 10 "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1"
+  curl -s -m 20 --connect-timeout 10 -A 'aethon-deploy-prism/1' "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1"
 }
 ROUTE_WAIT_SECONDS="${ROUTE_WAIT_SECONDS:-120}"
 route_ready() {
