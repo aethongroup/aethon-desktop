@@ -215,6 +215,18 @@ export const fixtures = [
     line: '2 replaced-asset failure(s)',
   },
   {
+    name: '22. a line that says in plain words that nothing disagreed',
+    // Measured 2026-12-24, run 51619546158: the download generator's summary of a held-out part. It frames
+    // itself as absence - "This is absence, not a mismatch" - and the reader refused it because the words
+    // mismatch and "does not match" appear inside the sentence that denies them.
+    log: [
+      'HELD OUT: 2 part(s) are not in this generation; every other row was published normally. This is absence, not a mismatch: a published part that does not match its record still refuses the whole generation.',
+    ].join('\n'),
+    exitCode: 0,
+    expect: PASS,
+    line: null,
+  },
+  {
     name: '15. the exit code recorded only inside the log',
     // When the step's exit code is not passed in, a log that records it is still evidence.
     log: ['[test] running', 'Process completed with exit code 1'].join('\n'),

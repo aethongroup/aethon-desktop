@@ -157,9 +157,18 @@ function countForms(lines) {
   return { positive, unnumbered, stripped };
 }
 
+// A LINE THAT SAYS WHAT IT IS NOT IS NOT THE THING IT DENIES. Measured 2026-12-24, run 51619546158: the download
+// generator's own summary of a held-out part reads "This is absence, not a mismatch: a published part that does
+// not match its record still refuses the whole generation." It says in plain words that nothing disagreed, and
+// the reader graded it FAILED because the words "mismatch" and "does not match" appear in it. The sentence exists
+// to tell a reader which case this is, so the reader has to read it: a line that frames itself as absence is not
+// a disagreement, and the phrases that do the framing are listed here rather than guessed at.
+const ABSENCE_STATEMENT = /\babsence,?\s+not\s+a\s+mismatch\b|\bnot\s+a\s+mismatch\b|\bno\s+mismatches?\b|\bnothing\s+(?:here\s+)?disagrees\b/i;
+
 function firstMatch(lines, patterns) {
   for (const line of lines) {
     if (ZERO_COUNTER.test(line)) continue;
+    if (patterns === DISAGREEMENT && ABSENCE_STATEMENT.test(line)) continue;
     for (const re of patterns) {
       if (re.test(line)) return line.trim();
     }
