@@ -15,9 +15,19 @@ name: Al-Hayat Android device pass - install over the existing build, open cold,
 on:
   workflow_dispatch:
     inputs:
+      build_run_id:
+        description: 'The build run whose own artifact is installed. The bytes come from that run and from nowhere else - not a release tag, not whatever is already on the device. On 23 and 24 December every pass installed a published baseline first, quoted its Success, and measured the retired 2.7.14 package.'
+        required: true
+        type: string
+      artifact_name:
+        description: 'Artifact name inside that run, uploaded by the build workflow'
+        required: false
+        default: 'alhayat-room-apk'
+        type: string
       apk_url:
         description: 'URL of the candidate APK (unpublished bytes are fine; this URL is the only source)'
-        required: true
+        required: false
+        default: ''
         type: string
       apk_commit:
         description: 'The commit sha the apk_url must be pinned to; the job fails if the URL does not carry it, so nothing pushed later can change what was installed'
@@ -106,44 +116,58 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ara
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ara aapt
           tesseract --list-langs 2>&1 | tr '\n' ' '; echo
+          aapt version 2>&1 | head -1
 
-      - name: Fetch the candidate and the build a phone already has
+      - name: The gate refuses the right things, proved before an emulator is spent
+        shell: bash
+        run: bash alhayat-android-gate/install-gate-test.sh
+
+      - name: The APK in this run's artifact is the build this pass was asked for
         shell: bash
         run: |
           set -euo pipefail
-          echo "candidate commit: ${{ inputs.apk_commit }}"
-          # Two ways to pin, and one of them has to hold. A candidate URL names a commit, so a later push cannot
-          # change what gets installed. A PUBLISHED asset cannot: its URL is .../releases/download/<tag>/<file> and
-          # can never contain a sha, which meant this gate refused every published release - the normal case - while
-          # claiming to protect against the abnormal one. For those the pin is the sha256, compared below against
-          # the file that was actually downloaded and printed, because a declared hash that is never compared is
-          # not a pin at all.
-          WANT="${{ inputs.want_sha256 }}"
-          case "${{ inputs.apk_url }}" in
-            *"${{ inputs.apk_commit }}"*) echo "PASS: the URL is pinned to that commit, not to a branch name" ;;
-            *) if [ -n "$WANT" ]; then
-                 echo "PIN: the URL names no commit (a published asset cannot), so the sha256 is the pin and it is compared below"
-               else
-                 echo "FAIL: the apk_url carries neither the commit sha ${{ inputs.apk_commit }} nor an expected sha256, so nothing pins what gets installed"; exit 1
-               fi ;;
-          esac
-          CODE=$(curl -sSL -o candidate.apk -w '%{http_code}' "${{ inputs.apk_url }}" || true)
-          echo "candidate: HTTP $CODE from ${{ inputs.apk_url }}"
-          [ "$CODE" = "200" ] || { echo "FAIL: the candidate URL answered $CODE, so there is nothing to install"; exit 1; }
-          GOT=$(sha256sum candidate.apk | cut -d' ' -f1)
-          echo "candidate: $(stat -c%s candidate.apk) bytes sha256 $GOT"
-          if [ -n "$WANT" ]; then
-            case "$GOT" in "$WANT"*) echo "PASS: the file downloaded is the build asked for - sha256 $GOT, read from candidate.apk before anything is installed" ;;
-              *) echo "FAIL: the file downloaded is $GOT, not $WANT - this is the pin, so nothing is installed"; exit 1 ;; esac
-          else
-            echo "COULD-NOT-RUN: no expected sha256 was passed, so the candidate's bytes are reported and not held to anything"
+          # Read before anything is installed, and again off the device afterwards by device.sh.
+          IDENT=$(bash alhayat-android-gate/install-gate.sh apk candidate.apk) || {
+            echo "COULD-NOT-RUN: the APK's identity could not be read, so nothing is installed"; exit 3; }
+          echo "the APK: $IDENT"
+          AVC=$(printf '%s' "$IDENT" | cut -d' ' -f2)
+          WANT="${{ inputs.expect_vcode }}"
+          [ -n "$WANT" ] || { echo "COULD-NOT-RUN: this pass named no expected versionCode"; exit 3; }
+          if [ "$AVC" != "$WANT" ]; then
+            echo "FAIL: the APK in run ${{ inputs.build_run_id }} is versionCode $AVC and this pass was asked for $WANT - nothing is installed"
+            exit 1
           fi
-          BC=$(curl -sSL -o AlHayat-baseline.apk -w '%{http_code}' "${{ inputs.baseline_url }}" || true)
-          echo "baseline: HTTP $BC from ${{ inputs.baseline_url }}"
-          [ "$BC" = "200" ] || { echo "FAIL: the baseline URL answered $BC, so 'install over the existing build' has no existing build"; exit 1; }
-          echo "baseline: $(stat -c%s AlHayat-baseline.apk) bytes sha256 $(sha256sum AlHayat-baseline.apk | cut -d' ' -f1)"
+          echo "PASS: the APK is versionCode $AVC, which is the build this pass was asked for"
+
+      - name: The bytes come from this build run's own artifact, by id
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RUN="${{ inputs.build_run_id }}"
+          NAME="${{ inputs.artifact_name }}"
+          echo "build run: $RUN  artifact: $NAME"
+          # The run has to exist, belong to this repository, and have finished - a queued run has no
+          # artifact and a run from another repository is not this tree's build.
+          STATE=$(gh run view "$RUN" --repo "${{ github.repository }}" --json status,conclusion,headSha \
+                  -q '.status + " " + (.conclusion // "-") + " " + .headSha' 2>/dev/null || true)
+          [ -n "$STATE" ] || { echo "FAIL: no run $RUN in ${{ github.repository }}, so there are no bytes to install"; exit 1; }
+          echo "run $RUN: $STATE"
+          case "$STATE" in
+            "completed success "*) echo "PASS: the build run finished green" ;;
+            *) echo "FAIL: run $RUN is not a finished, successful build ($STATE) - nothing is installed"; exit 1 ;;
+          esac
+          rm -rf cand && mkdir -p cand
+          gh run download "$RUN" --repo "${{ github.repository }}" -n "$NAME" -D cand \
+            || { echo "FAIL: run $RUN carries no artifact named $NAME, so this pass has no build to install"; exit 1; }
+          APK=$(find cand -name '*.apk' | head -1)
+          [ -n "$APK" ] || { echo "FAIL: the artifact $NAME carries no .apk"; exit 1; }
+          cp "$APK" ./candidate.apk
+          echo "candidate: $(stat -c%s candidate.apk) bytes sha256 $(sha256sum candidate.apk | cut -d' ' -f1)"
+          echo "candidate came from run $RUN (${STATE##* })"
 
       - name: The payload inside the candidate can cancel a link
         shell: bash

@@ -128,12 +128,15 @@ tap_frac() { # x_frac y_frac label before_png after_png
 # plausible number that nobody chose.
 : "${SETTLE_SECONDS:?the gate needs the settle time passed in; it does not default to one}"
 [ -n "${GITHUB_WORKSPACE-}" ] || { echo "FAIL: GITHUB_WORKSPACE is not set, so there is no directory to look for the APKs in"; exit 1; }
-APK=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.apk' ! -name 'AlHayat-baseline.apk' | head -1)
-BASE="$GITHUB_WORKSPACE/AlHayat-baseline.apk"
+# THE CANDIDATE IS THE ONLY APK THIS GATE INSTALLS. There used to be a baseline fetched from a
+# published URL and installed first, so that "install over the existing build" had something to go
+# over - and that baseline is what every 23 and 24 December pass ended up measuring, because the
+# candidate could not replace it and the run quoted the baseline's Success. A pass now installs the
+# bytes from its own build run and nothing else; what the device carried before is measured and
+# reported, not installed.
+APK=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.apk' | head -1)
 [ -n "$APK" ] || { echo "FAIL: no candidate APK to install in $GITHUB_WORKSPACE"; exit 1; }
 note "candidate: $(basename "$APK"), $(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
-[ -s "$BASE" ] || { echo "FAIL: no baseline APK in $GITHUB_WORKSPACE, so 'install over the existing build' has no existing build to install over"; exit 1; }
-note "baseline: $(stat -c%s "$BASE") bytes, sha256 $(sha256sum "$BASE" | cut -d' ' -f1)"
 adb wait-for-device
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
 DISP=$(adb shell wm size 2>/dev/null | tr -d '\r' | head -1)
@@ -143,54 +146,57 @@ note "display: ${DISP-}"
 [ -n "$W" ] && [ -n "$H" ] || { echo "FAIL: the device did not report a display size, so no tap can be placed and no frame can be held against it"; exit 1; }
 note "display read as ${W}x${H}"
 
-# ---- 1. the existing build is on the phone, 2.5 goes over it, and the phone says what it is ----
-echo "=== 1. install over the existing build, and read versionCode/versionName"
-PKGS_BEFORE=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sort)
-[ -n "$PKGS_BEFORE" ] || { echo "FAIL: the device returned no package list, so the package name cannot be measured and nothing here can run"; exit 1; }
-OUT=$(adb install -r -t "$BASE" 2>&1 | tail -1); echo "  baseline install: $OUT"
-case "$OUT" in *Success*) note "PASS: the baseline build installed" ;;
-  *) fail "the baseline build did not install, so there is nothing for 2.5 to go over: $OUT" ;; esac
-PKGS_AFTER=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sort)
-NEW=$(comm -13 <(printf '%s\n' "$PKGS_BEFORE") <(printf '%s\n' "$PKGS_AFTER") | sed 's/^package://' | grep . || true)
-NEWN=$(printf '%s\n' "$NEW" | grep -c . || true)
-note "packages the baseline install added: $NEWN${NEW:+ ($(printf '%s' "$NEW" | tr '\n' ' '))}"
-if [ "$NEWN" -ne 1 ]; then
-  unmeasured "the baseline install added $NEWN package(s) to the device, so the package this app installs as was not measured - the rest of this gate needs it and does not guess it"
-  PKG=""
-else
-  PKG="$NEW"
-  note "the app's package, measured: $PKG"
+# ---- 1. what is on the phone is the build this pass was asked for, or the pass does not run ----
+# The order here is the fix for the two days of void phone evidence: the version is read out of the
+# APK and held against the number the pass was asked for BEFORE anything is installed, and the
+# device is read again afterwards and must agree with the APK. The old order installed a baseline
+# from a published URL first, quoted its "Success", and then measured it.
+echo "=== 1. the APK is the build asked for, and the phone carries it"
+# shellcheck source=install-gate.sh
+. "$HERE/install-gate.sh"
+IDENT=$(apk_identity "$APK"); IRC=$?
+if [ "$IRC" -ne 0 ]; then
+  echo "COULD-NOT-RUN: the APK's identity could not be read, so nothing is installed and no frame here is evidence"
+  exit 3
 fi
-[ -n "$PKG" ] || { # The accessibility tree is taken last, once, because instrumentation in front of this app is not
-# free: run 48471307392 lost the app to the launcher between the first capture and the second, and
-# the dump was the only thing that ran in between. It is a second opinion and it does not get to
-# cost the primary evidence.
-TREE=$(screen_text final)
-note "the accessibility tree, read last: $(printf '%s' "$TREE" | grep -c . || true) text line(s)"
-printf '%s\n' "$TREE" | head -20 > ev/final-tree.txt 2>/dev/null || true
-
-echo "=== summary: the gate could not measure the package name, so no check ran"; exit 3; }
-BV=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -oE 'versionCode=[0-9]+' | cut -d= -f2)
-BN=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -oE 'versionName=[^ ]+' | cut -d= -f2)
-note "before: versionCode=${BV-} versionName=${BN-}"
-OUT=$(adb install -r -t "$APK" 2>&1 | tail -1); echo "  2.5 install: $OUT"
-case "$OUT" in *Success*) note "PASS: 2.5 installed over the existing build without an uninstall" ;;
-  *) fail "2.5 did not install over the existing build: $OUT" ;; esac
-INSTALLED_SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-note "the bytes this run installed: $(stat -c%s "$APK") bytes sha256 $INSTALLED_SHA"
-PKGD=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r')
-VCODE=$(printf '%s\n' "$PKGD" | grep -m1 -oE 'versionCode=[0-9]+' | cut -d= -f2)
-VNAME=$(printf '%s\n' "$PKGD" | grep -m1 -oE 'versionName=[^ ]+' | cut -d= -f2)
-note "after: versionCode=${VCODE-} versionName=${VNAME-}"
-if [ -z "$VCODE" ]; then
-  fail "the device named no versionCode for $PKG, so what is installed is unknown"
-elif [ -n "${EXPECT_VCODE-}" ] && [ "$VCODE" != "$EXPECT_VCODE" ]; then
-  fail "the installed build is versionCode $VCODE, not the $EXPECT_VCODE this pass was asked for"
-elif [ -n "$BV" ] && [ "$VCODE" -le "$BV" ]; then
-  fail "the installed build is versionCode $VCODE and the one it went over was $BV, so this was not an upgrade"
-else
-  note "PASS: the phone reports versionCode $VCODE versionName ${VNAME-}, installed over versionCode ${BV-} without an uninstall"
+APKG=$(printf '%s' "$IDENT" | cut -d' ' -f1)
+AVC=$(printf '%s' "$IDENT" | cut -d' ' -f2)
+AVN=$(printf '%s' "$IDENT" | cut -d' ' -f3)
+PKG="$APKG"
+note "the APK: package $APKG versionCode $AVC versionName ${AVN-}"
+note "this pass was asked for versionCode ${EXPECT_VCODE:-<none>}"
+if [ -z "${EXPECT_VCODE-}" ]; then
+  echo "COULD-NOT-RUN: this pass named no expected versionCode, so the APK is not held to anything"; exit 3
 fi
+if [ "$AVC" != "$EXPECT_VCODE" ]; then
+  echo "FAIL: the APK is versionCode $AVC and this pass was asked for $EXPECT_VCODE - nothing is installed"
+  exit 1
+fi
+note "PASS: the APK is versionCode $AVC, which is the build this pass was asked for"
+# -d because the device may carry a newer build and a pass must be able to test an older one; the
+# check above is what decides whether that is allowed, not adb's own downgrade rule.
+OUT=$(adb install -r -t -d "$APK" 2>&1 | tail -1); echo "  install: $OUT"
+case "$OUT" in *Success*) note "PASS: the APK installed" ;;
+  *) echo "FAIL: the APK did not install: $OUT"; exit 1 ;; esac
+DIDENT=$(device_identity "$PKG"); DRC=$?
+DVC=$(printf '%s' "$DIDENT" | cut -d' ' -f1)
+DVN=$(printf '%s' "$DIDENT" | cut -d' ' -f2)
+note "the device: package $PKG versionCode ${DVC-} versionName ${DVN-}"
+PULLED_SHA=""
+P=$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r' | head -1 | sed 's/^package://')
+if [ -n "$P" ]; then
+  adb pull "$P" /tmp/installed.apk >/dev/null 2>&1 && PULLED_SHA=$(sha256sum /tmp/installed.apk | cut -d' ' -f1)
+fi
+CAND_SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+note "the bytes installed:   $CAND_SHA"
+note "the bytes on the device: ${PULLED_SHA:-<could not pull>}"
+VERDICT=$(install_verdict "$APKG" "$AVC" "$EXPECT_VCODE" "$PKG" "$DVC" "$CAND_SHA" "$PULLED_SHA"); VRC=$?
+printf '%s\n' "$VERDICT" | sed 's/^/  /'
+case "$VRC" in
+  0) : ;;
+  3) echo "COULD-NOT-RUN: the device could not be measured, so no frame here is evidence"; exit 3 ;;
+  *) FAILS=$((FAILS+1)) ;;
+esac
 
 # ---- 2. cold open, settle, screenshot the first screen -------------------------------------
 echo "=== 2. cold open, settle, screenshot"

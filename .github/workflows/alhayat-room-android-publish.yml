@@ -33,6 +33,11 @@ on:
         required: false
         default: false
         type: boolean
+      build_only:
+        description: 'build, sign and keep the APK as this run''s artifact, and publish nothing. This is the run a device pass names by id: on 23 and 24 December every phone pass measured the retired 2.7.14 package because it installed a baseline from a published URL first and quoted that install''s Success.'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -352,8 +357,17 @@ jobs:
           ref: ${{ github.sha }}
           path: harness
 
-      - name: A device takes the APK this run would publish
+      - name: The APK this run built is this run's artifact, so a device pass can name it by id
         if: ${{ inputs.feed_only != true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-apk
+          path: alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: A device takes the APK this run would publish
+        if: ${{ inputs.feed_only != true && inputs.build_only != true }}
         uses: ./.github/actions/android-emu
         with:
           app-id: com.alhayat.room
@@ -381,7 +395,7 @@ jobs:
 
           logcat-declared: none
       - name: Publish the APK on its own tag
-        if: ${{ inputs.feed_only != true }}
+        if: ${{ inputs.feed_only != true && inputs.build_only != true }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           VERSION: ${{ inputs.version }}
@@ -428,7 +442,7 @@ jobs:
       # step that would write it used to live behind the publish gate - so a run whose gate refused left a
       # public release with nothing on it (nur-android-v1.0.14). This runs whatever the publish step did.
       - name: Say what the release was built from
-        if: always()
+        if: always() && inputs.build_only != true
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
@@ -449,6 +463,7 @@ jobs:
       # pushes nothing and dispatches nothing. It reads the pointer back and asserts it names the build and
       # the bytes this run put on the release, and it reads the host until the row it names is served.
       - name: The pointer names this build, and this run did not write it
+        if: ${{ inputs.build_only != true }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           VERSION: ${{ inputs.version }}
@@ -535,6 +550,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Ask the room's site to carry what this cut just published
+        if: ${{ inputs.build_only != true }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
