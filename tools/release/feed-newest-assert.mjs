@@ -38,6 +38,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
 import { tagIsInFamily, doubledPrefix } from './tag-family.mjs';
+import { readRepoReleases as readReleaseList } from './release-list.mjs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -286,45 +287,10 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
   return { failures, late, skipped, unseen, unservable, superseded, unmeasured, unjudged, regressions: out.regressions };
 }
 
+/* The paging lives in release-list.mjs, with its own fixture, so every reader that walks releases can
+   share one answer to "where does the list end" instead of each carrying its own number. */
 async function readRepoReleases(repo) {
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(`invalid recorded repository: ${repo}`);
-  const out = [];
-  /* THE PAGE COUNT IS THE API'S, NOT OURS. This read used to stop at forty pages of a hundred - four
-     thousand releases - and that is a ceiling the repository can permanently exceed: it was ten pages on
-     2026-12-24 morning, aethon-desktop passed a thousand and the check went to COULD-NOT-RUN on every run
-     (run 51555138731), and forty only moves the same wall further out. A ceiling that is merely large is
-     the same defect as one that is small, because both stop the read from seeing the world and neither
-     says so until it is already too late to be useful. The first response names the last page in its Link
-     header, and this reads exactly those pages. A short page still ends the list, and a run that reaches
-     the backstop without either refuses loudly rather than calling what it saw the whole list. */
-  const BACKSTOP = 500;
-  let lastPage = 0;
-  let page = 1;
-  for (; page <= BACKSTOP; page++) {
-    const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`, {
-      headers: { accept: 'application/vnd.github+json', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) },
-      signal: AbortSignal.timeout(60000)
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      const err = new Error(`the release list for ${repo} answered ${res.status}: ${body.slice(0, 300)}`);
-      err.status = res.status;
-      throw err;
-    }
-    if (page === 1) {
-      const link = res.headers.get('link') || '';
-      const m = /[?&]page=(\d+)[^>]*>;\s*rel="last"/.exec(link);
-      lastPage = m ? Number(m[1]) : 0;
-    }
-    const batch = await res.json();
-    out.push(...batch);
-    if (batch.length < 100) break;
-    if (lastPage && page >= lastPage) break;
-  }
-  if (page > BACKSTOP) {
-    throw new Error(`${repo}: ${BACKSTOP} pages of 100 releases and the API never named a last page, so the newest release cannot be named from a list this reader cannot see the end of`);
-  }
-  return out;
+  return readReleaseList(repo, { token: TOKEN });
 }
 
 /* CAN THIS ZIP SERVE A WEB ROW. Read from the artifact's own central directory: the row hands out the site

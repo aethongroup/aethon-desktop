@@ -374,6 +374,7 @@
   "tools/release/redline-publish-install.sh",
   "tools/release/refuse-existing-release.sh",
   "tools/release/release-exists.sh",
+  "tools/release/release-list.test.mjs",
   "tools/release/release-window.mjs",
   "tools/release/require-gate-store-run.sh",
   "tools/release/resolve-release.sh",
