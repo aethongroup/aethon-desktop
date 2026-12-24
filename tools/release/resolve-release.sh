@@ -50,6 +50,10 @@ case "$*" in
     case "$mode" in
       tag-404-list-draft) emit '[{"id":4243,"tag_name":"v9","draft":true,"assets":[{"name":"a.apk"}]}]'; exit 0 ;;
       tag-404-late) if [ "$n" -ge 2 ]; then emit '[{"id":4244,"tag_name":"v9","draft":true,"assets":[]}]'; else emit '[]'; fi; exit 0 ;;
+      # A RELEASE ONE PAGE AWAY. The listing's first page does not name it and the paginated read does,
+      # which is the shape measured on 2026-12-25: page 1 stopped at 20:16:51Z and the release created at
+      # 22:26:33Z was on page 2. A reader that only ever reads page 1 calls that release absent.
+      tag-404-page2) case " $* " in *" --paginate "*) emit '[{"id":4245,"tag_name":"v9","draft":true,"assets":[]}]' ;; *) emit '[]' ;; esac; exit 0 ;;
       broken) echo "HTTP 500: server error" >&2; exit 1 ;;
       *) emit '[]'; exit 0 ;;
     esac ;;
@@ -69,10 +73,11 @@ STUB
   run_case "the tag endpoint answers: the release is found without listing" tag-200 0 "id=4242 draft=true"
   run_case "the tag endpoint 404s and the listing carries the draft: found" tag-404-list-draft 0 "id=4243 draft=true assets=1"
   run_case "the release appears in the listing on a later try: found, not called absent" tag-404-late 0 "id=4244"
+  run_case "the release is on a page past the first: the second read pages the listing and finds it" tag-404-page2 0 "id=4245"
   run_case "no release carries the tag: exit 1 and says so" nothing 1 "no release carries the tag"
   run_case "the API cannot be read: exit 3, never reported as absent" broken 3 "could not all be read"
   [ "$fails" = 0 ] || { echo "SELF-TEST FAILED: $fails case(s)"; exit 1; }
-  echo "SELF-TEST PASSED: 5 case(s)"
+  echo "SELF-TEST PASSED: 6 case(s)"
   exit 0
 fi
 
@@ -90,10 +95,15 @@ while [ "$n" -lt "$tries" ]; do
   fi
   # The tag endpoint 404s for a draft. A draft is exactly what a publish reads back, so the listing is
   # asked as well - the authenticated listing includes drafts.
-  # The first page is the hundred newest releases, and a release created a moment ago is on it. Paging the
-  # whole history on every try made an absent tag take fifty seconds to answer, which is a wait dressed as a
-  # check; --deep pages it when the caller is looking for an older tag.
-  paginate=""; [ "$deep" = 1 ] && paginate="--paginate"
+  #
+  # THE FIRST PAGE IS NOT THE HUNDRED NEWEST RELEASES, and this file said it was until 2026-12-25. Measured
+  # that night in aethongroup/aethon-desktop: page 1 held releases created between 2026-12-03 and
+  # 2026-12-24T20:16:51Z, and the release created at 22:26:33Z - the room's 1.5.177 desktop cut - was on
+  # PAGE 2. So a single page-1 read reports "no release carries the tag" for a release that exists and is
+  # one page away. The first try still reads page 1 because it is one call and answers most of the time;
+  # every try after it pages the listing, so an absent tag costs one extra read rather than a wrong answer.
+  paginate=""
+  if [ "$deep" = 1 ] || [ "$n" -gt 1 ]; then paginate="--paginate"; fi
   if listed=$(gh api "repos/$repo/releases?per_page=100" $paginate \
         --jq "[.[] | select(.tag_name == \"$tag\")] | .[0] | if . == null then empty else \"id=\\(.id) draft=\\(.draft) assets=\\((.assets // []) | length)\" end" 2>/dev/null); then
     if [ -n "$listed" ]; then echo "$listed" | head -1; exit 0; fi
