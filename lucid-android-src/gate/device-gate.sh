@@ -846,6 +846,42 @@ EOF
 # guest that never finishes booting. A real run never sets this, so nothing about a real run changes.
 if [ "${GATE_LIB_ONLY:-}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
+# EVERY PROGRAM THIS GATE SHELLS OUT TO IS ASSERTED BEFORE ANYTHING IS MEASURED.
+#
+# python3 and awk were asserted here on 2026-12-23, after two calls swallowed their failure and supplied an
+# invented number (a "?" for the keyboard's top edge, 4000 px for a frame's height). The rest were not: adb,
+# unzip, sha256sum, sed, grep, cut, tr, sort, tail, head, wc, stat, find, mktemp, sleep and cat were all called
+# bare, and a runner image without one answers "command not found" from inside a measurement - which reads
+# exactly like a finding about the app, one layer down. A missing program is a fact about the MACHINE: exit 3,
+# its own name in the sentence, so the run is "could not measure" and never a verdict on LUCID.
+#
+# The list is the programs this script itself calls, each with what it is for, so a reader who meets the
+# sentence knows what went unmeasured rather than only what was absent.
+need() { # <program> <what this gate uses it for>
+  command -v "$1" >/dev/null 2>&1 && return 0
+  echo "COULD-NOT-RUN: $1 is not on PATH, and this gate uses it $2. A program missing from the machine is not a finding about the app, so nothing after this line would be evidence about the build."
+  exit 3
+}
+need python3 "to read the frames, the page's own rects and the changed region between two of them"
+need adb "to drive the device: install, launch, tap, screenshot and read the log"
+need awk "to compare boxes and shares"
+need sed "to read the page's own lines out of the log"
+need grep "to find the page's own lines in the log"
+need cut "to split coordinates and boxes"
+need tr "to normalise what the device prints"
+need sort "to order the rows it compares"
+need tail "to take the newest of them"
+need head "to take the first of them"
+need wc "to count the lines it prints"
+need unzip "to open the artifact and read the package inside it"
+need sha256sum "to record the digest of the file it installs"
+need stat "to record its size"
+need find "to locate the package inside the artifact"
+need mktemp "to hold the gate script it runs"
+need sleep "to wait between a tap and the frame that follows it"
+need cat "to read back what a step wrote"
+if [ "${1:-}" = "--tools-check" ]; then echo "PASS: every program this gate calls is on PATH"; exit 0; fi
+
 # A BIGGER LOG BUFFER BEFORE ANYTHING IS DRIVEN. The artifact this gate uploads is a `logcat -d` taken at the
 # end, and on 2026-12-23 it held 299 lines for a three and a half minute run: Chromium is chatty enough to roll
 # the default buffer, so the evidence a reader downloads was mostly gone. 16M holds the whole run.
