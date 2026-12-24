@@ -99,13 +99,27 @@ const check = (name, got, want) => {
   check('a failing insert is swallowed', threw, null);
 }
 
-/* 4. every route that can spend a neuron passes a count through this one function */
+/* 4. every route that can spend a neuron passes the response's own count through this one function.
+   THE COUNT IS THE TOKENS NOW. Workers AI returns prompt and completion token counts and no neuron field,
+   so a call site hands over what the response said and usage() derives the neurons from the published
+   rate. The check follows the contract rather than one function's name: a response's count reaches
+   usage() at more than one call site, the number written is derived rather than read, and no call site
+   still reads a field the response does not carry. */
 {
   const calls = (src.match(/usage\(env, ctx, /g) || []).length;
-  const withNeurons = (src.match(/neuronsOf\(r\)\)/g) || []).length;
-  check('the worker records neurons at more than one call site', withNeurons >= 6, true);
-  console.log('     (' + withNeurons + ' of ' + calls + ' usage call sites pass a response count; the rest are');
+  const withTokens = (src.match(/tokensOf\(r\)/g) || []).length;
+  const derives = /const neuronsFor = \(model, tokens\) =>/.test(src)
+    && /const neurons = tokens \? neuronsFor\(model, tokens\)/.test(src);
+  const readsInstead = (src.match(/neuronsOf\(r\)\)/g) || []).length;
+  check('the worker passes what the response said at more than one call site', withTokens >= 6, true);
+  check('the neuron count is derived from those tokens, not read off the response', derives, true);
+  check('no call site still reads a neuron field the response does not carry', readsInstead, 0);
+  console.log('     (' + withTokens + ' of ' + calls + ' usage call sites pass the response\'s own count; the rest are');
   console.log('      streamed or raw-response paths with no JSON body, or non-AI routes)');
+  /* PLANTED FAULT: the same predicate over a worker whose call sites were put back to reading a neuron
+     field. If that still passed, the check above would be a comment rather than a check. */
+  const planted = src.replace(/tokensOf\(r\)/g, 'neuronsOf(r)');
+  check('the planted fault is caught', (planted.match(/tokensOf\(r\)/g) || []).length >= 6, false);
 }
 
 if (bad) { console.log('\nFAIL: ' + bad + ' case(s) wrong'); process.exit(1); }
