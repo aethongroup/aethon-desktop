@@ -60,7 +60,7 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 
-READS_CLASSES = ("scope", "base")
+READS_CLASSES = ("scope", "base", "paths")
 
 
 def die(code, message):
@@ -113,7 +113,7 @@ def write_receipt(path, tree, commit, base, ran, verdict, rules):
             missing.append(n)
             continue
         recorded.append({"name": n, "scope": r.get("scope", ""), "reads": r.get("reads", "scope"),
-                         "base_tokens": r.get("base_tokens", "")})
+                         "base_tokens": r.get("base_tokens", ""), "read_paths": r.get("read_paths", "")})
     body = {
         "tree": tree,
         "commit": commit,
@@ -205,7 +205,7 @@ def decide(receipt_path, new_base, repo):
     for p in delta:
         print("DELTA-PATH: %s" % p)
 
-    reread, why = [], []
+    reread, why, why_kept = [], [], []
     for rule in rules:
         name = rule.get("name", "")
         reads = rule.get("reads", "scope")
@@ -220,6 +220,24 @@ def decide(receipt_path, new_base, repo):
             reread.append(name)
             why.append("  %s re-runs: it reads the base itself (%s), and any commit on main can move its"
                        " answer" % (name, rule.get("base_tokens") or "declared reads=base"))
+            continue
+        if reads == "paths":
+            # THE RULE NAMED WHAT IT READS, SO THE DELTA IS TESTED AGAINST THAT RATHER THAN THE WHOLE TREE.
+            # A delta outside those paths cannot move the answer; one inside them can, and re-runs.
+            read_paths = (rule.get("read_paths") or "").strip()
+            if not read_paths:
+                print("VERDICT=REGATE WHY=paths-without-paths:%s" % name)
+                print("  rule %s declares reads=paths and names no path, so nothing could ever re-run it."
+                      " The whole gate runs." % name)
+                return 5
+            hits = scope_hits(read_paths, delta)
+            if hits:
+                reread.append(name)
+                why.append("  %s re-runs: it reads %s and the base moved %s"
+                           % (name, read_paths, ", ".join(sorted(set(hits))[:4])))
+            else:
+                why_kept.append("  %s stands: it reads %s and the base moved none of that"
+                                % (name, read_paths))
             continue
         scope = rule.get("scope", "").strip()
         if not scope:
@@ -242,8 +260,9 @@ def decide(receipt_path, new_base, repo):
         print("  the base moved in %d path(s) and none of the %d rule(s) this receipt covers measures any of"
               " them, so their answers cannot have changed:" % (len(delta), len(rules)))
         for rule in rules:
-            print("    %-34s reads=%-8s scope=%s" % (rule.get("name", ""), rule.get("reads", ""),
-                                                     rule.get("scope", "").strip() or "(whole repo)"))
+            print("    %-34s reads=%-8s %s" % (rule.get("name", ""), rule.get("reads", ""),
+                                               ("paths=" + rule["read_paths"]) if rule.get("read_paths")
+                                               else "scope=" + (rule.get("scope", "").strip() or "(whole repo)")))
         return 0
     # A BASE-READING RULE THAT ALSO HAS A SCOPE IS THE ONE THE DELTA-SCOPED PASS CAN MISS: the runner skips a
     # scoped rule whose paths the delta does not touch, and this rule's answer does not depend on those paths at
@@ -255,6 +274,8 @@ def decide(receipt_path, new_base, repo):
     print("  the base moved in %d path(s); %d of the %d rule(s) this receipt covers can answer differently"
           " and re-run, the other %d stand:" % (len(delta), len(reread), len(rules), len(rules) - len(reread)))
     for line in why:
+        print(line)
+    for line in why_kept:
         print(line)
     return 4
 

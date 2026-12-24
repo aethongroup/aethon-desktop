@@ -141,7 +141,7 @@ rules() {
 # that touched .github/workflows/, so it never saw it, and GitHub answered every push that matched that
 # workflow's paths with a run that had no jobs at all - 0.0s, failure, and a lane that had stopped existing
 # while looking like it had simply not fired. 545 files cost 6.6s here, which is less than one wasted run.
-workflow-yaml: a workflow GitHub would refuse|python3 tools/ci/check-workflows.py
+workflow-yaml: a workflow GitHub would refuse|python3 tools/ci/check-workflows.py|reads=paths:.github/workflows/ tools/ci/check-workflows.py
 # A REDLINE desktop cut died on a refused macOS runner at 12:41 on 2026-12-23 (run 51331866997): linux and
 # win green, mac never acquired a runner, release skipped. The ORION-family cut had carried allow_missing for a
 # week and this workflow never got it. The fixture fails if the tolerant condition, the guard, the conditional
@@ -319,8 +319,18 @@ BASE_TOKENS='origin/|--base[ =]|--range[ =]|@\{upstream\}|merge-base|rev-list|HE
 split_rule() {
   local line=$1
   R_READS=
+  R_READ_PATHS=
   case $line in
     *'|reads='*) R_READS=${line##*|reads=}; line=${line%|reads=*} ;;
+  esac
+  # reads=paths:<path> [<path>] IS THE CLASS FOR A RULE WHOSE ANSWER DEPENDS ON SOME OF THE TREE AND NOT THE REST.
+  # Measured 2026-12-24: workflow-yaml was declared unscoped - "it measures the whole repository" - so every commit
+  # anywhere re-ran it, and on a rebase it was one of the rules that cost a lane its receipt window. What it
+  # actually parses is .github/workflows/*.yml and the checker itself. A rule that says "I read everything" when
+  # it reads three paths is not being cautious; it makes the gate unrunnable exactly when the repository is
+  # busiest. The paths are checked against the base delta, so a delta outside them cannot move the answer.
+  case ${R_READS:-} in
+    paths:*) R_READ_PATHS=${R_READS#paths:}; R_READS=paths ;;
   esac
   R_NAME=${line%%|*}; local rest=${line#*|}; local maybe_scope=${rest##*|}; local maybe_cmd=${rest%|*}
   local ok=1 t
@@ -342,7 +352,7 @@ if [ "${LIST:-}" = "1" ]; then
   # comments carry the why; the runner skips them, so the list must too
   rules | while IFS= read -r line; do case $line in ''|'#'*) continue ;; esac
     split_rule "$line"
-    if [ -n "$R_SCOPE" ]; then echo "$R_NAME  [$R_SCOPE] ${R_READS:+reads=$R_READS}"; else echo "$R_NAME  [whole repo] ${R_READS:+reads=$R_READS}"; fi; done
+    if [ -n "$R_SCOPE" ]; then echo "$R_NAME  [$R_SCOPE] ${R_READS:+reads=$R_READS${R_READ_PATHS:+:}}${R_READ_PATHS}"; else echo "$R_NAME  [whole repo] ${R_READS:+reads=$R_READS${R_READ_PATHS:+:}}${R_READ_PATHS}"; fi; done
   exit 0
 fi
 
@@ -360,9 +370,15 @@ rules_tsv() { # <outfile>
     split_rule "$line"
     case ${R_READS:-} in
       ''|scope|base) ;;
-      *) echo "FAIL: rule $R_NAME declares reads=$R_READS, which is not scope or base - a class this runner cannot reason about is refused rather than defaulted" >&2; return 2 ;;
+      paths)
+        # AN EMPTY PATH LIST IS THE CLAIM THAT NOTHING CAN MOVE THE ANSWER, which is the one claim this class
+        # exists to stop anybody making by accident.
+        if [ -z "${R_READ_PATHS:-}" ]; then
+          echo "FAIL: rule $R_NAME declares reads=paths with no paths, so nothing could ever re-run it - name the paths it reads or declare the class it really has" >&2; return 2
+        fi ;;
+      *) echo "FAIL: rule $R_NAME declares reads=$R_READS, which is not scope, base or paths - a class this runner cannot reason about is refused rather than defaulted" >&2; return 2 ;;
     esac
-    printf '%s\t%s\t%s\t%s\n' "$R_NAME" "${R_READS:-}" "$R_SCOPE" "$(printf '%s' "$R_CMD" | grep -oE "$BASE_TOKENS" | sort -u | tr '\n' ' ')" >> "$out"
+    printf '%s\t%s\t%s\t%s\t%s\n' "$R_NAME" "${R_READS:-}" "$R_SCOPE" "$(printf '%s' "$R_CMD" | grep -oE "$BASE_TOKENS" | sort -u | tr '\n' ' ')" "${R_READ_PATHS:-}" >> "$out"
   done < <(rules)
 }
 
@@ -381,12 +397,15 @@ for line in sys.stdin:
         continue
     name, declared, scope = parts[0], parts[1], parts[2]
     tokens = (parts[3] if len(parts) > 3 else "").strip()
+    # the paths a reads=paths rule says it reads, so the reuse decision can test the base delta against them
+    read_paths = (parts[4] if len(parts) > 4 else "").strip()
     # THE DECLARATION WINS WHERE IT IS MORE CAREFUL THAN THE DETECTOR, AND THE DETECTOR WINS WHERE THE
     # DECLARATION IS ABSENT. A rule may declare reads=base with no base ref in its command (the ref is an
     # argument inside a script); a rule may not declare content or scope while naming a base ref, because
     # --check-base-reads refuses that.
     reads = declared or ("base" if tokens else "scope")
-    out.append({"name": name, "reads": reads, "declared": declared, "scope": scope, "base_tokens": tokens})
+    out.append({"name": name, "reads": reads, "declared": declared, "scope": scope, "base_tokens": tokens,
+                "read_paths": read_paths})
 json.dump(out, sys.stdout, indent=1)
 print()
 ' < "$RT"
