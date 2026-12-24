@@ -488,18 +488,14 @@ jobs:
           # same comparison: the version in the packed bytes, against the version this payload would claim.
           INFO=""
           if [ "${FROM_RUN:-false}" = "true" ]; then INFO="--site-information-only"; fi
-          # WHICH FILE HOLDS THE NUMBER: the copy the pack wrote when it wrote one, otherwise the tree it packs.
-          # The stamped copy exists only for a product whose page lives inside the desktop source; for LUCID it
-          # never does, and reading a path nothing wrote refused the pack with "the stamped copy this pack
-          # wrote has no version file" (run 51556931543) - a check reporting a missing file as if it were a
-          # missing version.
-          if [ -f "$RUNNER_TEMP/served/version.json" ]; then
-            VARG="--stamped-version-file $RUNNER_TEMP/served/version.json"
-          else
-            VARG="--tree-version-file $WEBDIR/version.json"
-            echo "no stamped copy was written for this product, so the number is read from the packed tree at $WEBDIR/version.json"
-          fi
-          bash tools/release/payload-version-check.sh $VARG \
+          # BOTH NAMES GO IN AND THE SCRIPT DECIDES, because the step that writes the stamped copy runs only for
+          # a product whose page lives inside its desktop source. The resolution - stamped copy when it exists,
+          # the packed tree's own version.json otherwise, both missing is a refusal naming both - lives in
+          # tools/release/payload-version-check.sh, so every product calls one implementation rather than a
+          # variant of it.
+          bash tools/release/payload-version-check.sh \
+            --stamped-version-file "$RUNNER_TEMP/served/version.json" \
+            --tree-version-file "$WEBDIR/version.json" \
             --site-version "${SERVED_VERSION:-}" \
             --want-version "${{ inputs.version }}" $INFO
 

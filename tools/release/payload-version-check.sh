@@ -35,24 +35,22 @@ done
 # "unstamped" on purpose, products.json stamped_in_tree false). --tree-version-file is the older name and
 # still works for a product whose source tree carries its own number; when neither is given, the check says
 # so rather than comparing nothing.
-if [ -n "$STAMPED_VERSION_FILE" ]; then
+# THE ONE PLACE THIS IS DECIDED, FOR EVERY PRODUCT. The step that writes the stamped copy runs only when a
+# product's page lives inside its desktop source (PRISM), and a reader that assumed it ran everywhere refused
+# LUCID's pack with "the stamped copy this pack wrote has no version file" about a path nothing had written -
+# two lanes, one root cause, on 2026-12-24. So the caller hands over BOTH names and this script decides:
+# the stamped copy when that file exists, the packed tree's own version.json otherwise, and it says which one
+# it used. NEITHER existing is a refusal that names both paths - never a silent fall back to a number.
+if [ -n "$STAMPED_VERSION_FILE" ] && [ -f "$STAMPED_VERSION_FILE" ]; then
   TREE_VERSION_FILE=$STAMPED_VERSION_FILE
   VERSION_SOURCE="the stamped copy this pack wrote"
-else
+elif [ -n "$TREE_VERSION_FILE" ] && [ -f "$TREE_VERSION_FILE" ]; then
   VERSION_SOURCE="the packed tree"
-fi
-
-# A version of "unstamped" is not a version. A tree stamped at deploy says this word on purpose; comparing
-# it with a real number produces a disagreement that describes nothing about the tree. So it is refused as
-# unreadable, and the sentence names the file it could not read.
-if [ -z "$TREE_VERSION_FILE" ]; then
-  echo "COULD-NOT-RUN: neither --stamped-version-file nor --tree-version-file was given, so which bytes this payload holds was never named"
+else
+  echo "COULD-NOT-RUN: neither the stamped copy (${STAMPED_VERSION_FILE:-not given}) nor the packed tree's version file (${TREE_VERSION_FILE:-not given}) exists, so the version this payload would claim cannot be read from the bytes it holds. Nothing was compared and nothing may be packed."
   exit 3
 fi
-if [ ! -f "$TREE_VERSION_FILE" ]; then
-  echo "COULD-NOT-RUN: $VERSION_SOURCE has no version file at $TREE_VERSION_FILE, so the version it would claim cannot be read from the bytes it holds"
-  exit 3
-fi
+echo "the version is read from $VERSION_SOURCE at $TREE_VERSION_FILE"
 TREE_VERSION=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$TREE_VERSION_FILE" | head -1)
 if [ -z "$TREE_VERSION" ]; then
   echo "COULD-NOT-RUN: $TREE_VERSION_FILE carries no readable \"version\" field, so this run cannot say which cut it packed"
