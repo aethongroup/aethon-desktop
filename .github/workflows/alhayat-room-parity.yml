@@ -56,7 +56,7 @@ jobs:
           set -uo pipefail
           v=""; w=""
           for i in $(seq 1 40); do
-            doc=$(curl -sS -m 20 https://alhayat-room.aethongroup.workers.dev/version.json || true)
+            doc=$(curl -A 'aethon-alhayat-room-parity/1' -sS -m 20 https://alhayat-room.aethongroup.workers.dev/version.json || true)
             w=$(printf '%s' "$doc" | jq -r '.version // empty' 2>/dev/null || true)
             v=$(printf '%s' "$doc" | jq -r '.versionName // empty' 2>/dev/null || true)
             echo "wait $i: page $w / app $v"
@@ -84,7 +84,7 @@ jobs:
           # 08:40Z. So for up to ninety minutes after every deploy the check compared the live site with a mirror
           # that had not caught up yet and called the gap DRIFT. The site's own document names the artifact a phone
           # actually updates from, and it moves within minutes of the release; that is the thing to measure.
-          apk=$(curl -sS -m 30 https://alhayat-room.aethongroup.workers.dev/version.json | jq -r '.apk // empty')
+          apk=$(curl -A 'aethon-alhayat-room-parity/1' -sS -m 30 https://alhayat-room.aethongroup.workers.dev/version.json | jq -r '.apk // empty')
           if [ -z "$apk" ]; then
             echo "::warning title=COULD-NOT-RUN::the site's own document names no APK, so there was nothing to compare with it."
             exit 0

@@ -70,7 +70,7 @@ jobs:
           sleep 6
           for H in aethon-dl datum-dl; do
             for P in /version/forge/mac /version/sentrix/android; do
-              body=$(curl -sS "https://$H.aethongroup.workers.dev$P?refresh=1")
+              body=$(curl -A 'aethon-dl-worker-token/1' -sS "https://$H.aethongroup.workers.dev$P?refresh=1")
               V=$(printf '%s' "$body" | jq -r '.version // empty' 2>/dev/null || true)
               E=$(printf '%s' "$body" | jq -r '.error // empty' 2>/dev/null || true)
               echo "== $H$P -> version=${V:-none} error=${E:-none}"
@@ -86,7 +86,7 @@ jobs:
           set -euo pipefail
           for H in aethon-dl datum-dl; do
             for P in /latest/forge/mac /latest/sentrix/android; do
-              loc=$(curl -sS -o /dev/null -D - "https://$H.aethongroup.workers.dev$P" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}')
+              loc=$(curl -A 'aethon-dl-worker-token/1' -sS -o /dev/null -D - "https://$H.aethongroup.workers.dev$P" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}')
               echo "== $H$P -> ${loc:-(no location)}"
               case "$loc" in
                 */gh/*) ;;

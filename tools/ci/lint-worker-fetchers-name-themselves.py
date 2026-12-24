@@ -31,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 FIXTURES = os.path.join(HERE, 'fixtures', 'worker-fetchers')
 SCAN_ROOT = os.path.join(ROOT, 'tools')
+WORKFLOW_ROOT = os.path.join(ROOT, '.github', 'workflows')
 SKIP_DIRS = {'node_modules', '.git'}
 HOST = 'workers.dev'
 
@@ -69,7 +70,12 @@ def fetch_lines(path, text):
         stripped = ln.strip()
         if stripped.startswith('#') or stripped.startswith('//') or stripped.startswith('*'):
             continue
-        if path.endswith('.sh'):
+        if path.endswith(('.yml', '.yaml')):
+            # A workflow asks the Worker with an inline curl, and those calls send curl/x.y - the third
+            # largest bucket on the host. Same rule, same marker (-A), different file type.
+            if not re.search(r'\bcurl\b', ln):
+                continue
+        elif path.endswith('.sh'):
             if not re.search(r'\bcurl\b', ln):
                 continue
         elif 'fetch(' not in ln:
@@ -80,7 +86,7 @@ def fetch_lines(path, text):
 
 
 def names_itself(path, text):
-    if path.endswith('.sh'):
+    if path.endswith(('.sh', '.yml', '.yaml')):
         return bool(re.search(r'(?:^|\s)(?:-A\s|--user-agent\s)', text))
     return bool(re.search(r'user-agent', text, re.I))
 
@@ -97,10 +103,10 @@ def scan(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith('.')]
         for fn in filenames:
             path = os.path.join(dirpath, fn)
-            rel = os.path.relpath(path, ROOT) if root == SCAN_ROOT else os.path.relpath(path, FIXTURES)
+            rel = os.path.relpath(path, ROOT) if root in (SCAN_ROOT, WORKFLOW_ROOT) else os.path.relpath(path, FIXTURES)
             if path.endswith('.py'):
                 continue  # exempt: urllib names itself
-            if not path.endswith(('.mjs', '.js', '.sh')):
+            if not path.endswith(('.mjs', '.js', '.sh', '.yml', '.yaml')):
                 continue
             try:
                 text = open(path, encoding='utf-8', errors='replace').read()
@@ -127,6 +133,8 @@ def self_test():
         'unnamed-curl.sh': 'violation',
         'named-curl.sh': 'clean',
         'python-fetcher.py': 'clean',
+        'unnamed-curl-workflow.yml': 'violation',
+        'named-curl-workflow.yml': 'clean',
     }
     failures = 0
     checked, violations = scan(FIXTURES)
@@ -156,6 +164,9 @@ def main():
     if '--self-test' in sys.argv:
         return self_test()
     checked, violations = scan(SCAN_ROOT)
+    wchecked, wviolations = scan(WORKFLOW_ROOT)
+    checked += wchecked
+    violations += wviolations
     if not checked:
         print('COULD-NOT-RUN: no file under tools/ names a workers.dev host and fetches, so this rule judged nothing')
         return 3

@@ -90,7 +90,7 @@ jobs:
         run: |
           set -uo pipefail
           for i in 1 2 3 4 5 6; do
-            BODY=$(curl -sS "https://majlis-rooms-live.aethongroup.workers.dev/version/web.json" || true)
+            BODY=$(curl -A 'aethon-majlis-pages-deploy/1' -sS "https://majlis-rooms-live.aethongroup.workers.dev/version/web.json" || true)
             case "$BODY" in
               *'"build"'*) echo "$BODY" | cut -c1-400; echo; echo "PASS: the host serves the version document"; exit 0 ;;
             esac

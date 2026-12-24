@@ -30,7 +30,7 @@ jobs:
           sleep 8
           echo "--- sending the failing request"
           for path in /v1/auth/session /v1/auditor/auth/session; do
-            code=$(curl -s -o /tmp/resp.json -w '%{http_code}' -X POST "https://cortex-cloud-api.aethongroup.workers.dev$path" \
+            code=$(curl -A 'aethon-cortex-live-exception/1' -s -o /tmp/resp.json -w '%{http_code}' -X POST "https://cortex-cloud-api.aethongroup.workers.dev$path" \
               -H 'content-type: application/json' \
               --data '{"email":"nobody-here-20261217@example.com","password":"whatever-long-enough","deviceId":"6f1c2f7e-9f2a-4b6c-8d1e-2a3b4c5d6e7f"}')
             echo "$path -> $code $(head -c 120 /tmp/resp.json)"

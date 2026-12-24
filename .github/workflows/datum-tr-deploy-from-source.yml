@@ -84,7 +84,7 @@ jobs:
           PLACE=(table desk shelf)
           PROBE="The notebook is on the ${PLACE[$RANDOM % 3]}"
           BODY=$(python3 -c 'import json,sys; print(json.dumps({"source":"en","target":"fr","strings":[sys.argv[1]],"product":"deploy-probe","purpose":"background"}))' "$PROBE")
-          CODE=$(curl -sS -o /tmp/tr.json -w '%{http_code}' -X POST "https://$WORKER.aethongroup.workers.dev/translate" \
+          CODE=$(curl -A 'aethon-datum-tr-deploy-from-source/1' -sS -o /tmp/tr.json -w '%{http_code}' -X POST "https://$WORKER.aethongroup.workers.dev/translate" \
             -H 'content-type: application/json' -H 'x-aethon-product: deploy-probe' --data "$BODY" || echo 000)
           echo "translate: http $CODE $(head -c 400 /tmp/tr.json)"
           [ "$CODE" = "200" ] || { echo "FAIL: the deployed door answered $CODE to a real translation"; exit 1; }
@@ -99,6 +99,6 @@ jobs:
           assert out != probe, 'the door returned the input unchanged: %r' % (out,)
           print('the door answered with a translation:', repr(out))
           PY
-          H=$(curl -sS -o /dev/null -w '%{http_code}' "https://$WORKER.aethongroup.workers.dev/health")
+          H=$(curl -A 'aethon-datum-tr-deploy-from-source/1' -sS -o /dev/null -w '%{http_code}' "https://$WORKER.aethongroup.workers.dev/health")
           [ "$H" = "200" ] || { echo "FAIL: /health answered $H after a good translation"; exit 1; }
           echo "health: $H, translation: ok - the deployed door is serving"

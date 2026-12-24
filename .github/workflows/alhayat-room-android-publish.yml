@@ -87,7 +87,7 @@ jobs:
           V="${{ inputs.version }}"
           DEADLINE=$(( $(date -u +%s) + 600 ))
           while :; do
-            SERVED=$(curl -fsS -m 20 "https://alhayat-room.aethongroup.workers.dev/version.json" 2>/dev/null \
+            SERVED=$(curl -A 'aethon-alhayat-room-android-publish/1' -fsS -m 20 "https://alhayat-room.aethongroup.workers.dev/version.json" 2>/dev/null \
               | jq -r '.webVersion // .version // empty' 2>/dev/null || true)
             if [ "$SERVED" = "$V" ]; then
               echo "the site serves $V, so this cut builds a package around a page that is live"
@@ -216,7 +216,7 @@ jobs:
       - name: This tree can build a pointer, and the pointer can only move forward
         run: |
           set -euo pipefail
-          SERVED=$(curl -fsS -m 20 "https://alhayat-room.aethongroup.workers.dev/version.json" 2>/dev/null || echo '{}')
+          SERVED=$(curl -A 'aethon-alhayat-room-android-publish/1' -fsS -m 20 "https://alhayat-room.aethongroup.workers.dev/version.json" 2>/dev/null || echo '{}')
           echo "the host currently serves: ${SERVED}"
           node tools/release/cut-preflight.mjs \
             --version-file alhayat-room/app/version.json \
