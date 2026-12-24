@@ -19,6 +19,13 @@ name: Job log digest
 # Every digest names the run, the head sha, the job and the step each row came
 # from, so a row quoted from it can be checked against the run without asking
 # anyone.
+#
+# Note for anyone editing this file: GitHub runs every run step as bash -e, and
+# setting -uo pipefail inside the step does not clear it. A grep that legitimately
+# finds nothing then ends the whole script with no output at all - four dispatches
+# died that way, three seconds each, no issue and no message, which reads exactly
+# like a dispatch that never happened. The step turns errexit off itself. Keep
+# that line, and check any change here under bash -e, not under your own shell.
 
 on:
   workflow_dispatch:
@@ -203,15 +210,16 @@ jobs:
 
           print_rows() {
             f=$1
+            what=${2:-step}
             total=$(wc -l < "$f" | tr -d ' ')
             shown=$total
             if [ "$total" -gt "$MAX_LINES" ]; then shown=$MAX_LINES; fi
             if [ "$total" -eq 0 ]; then
-              say "The step file is present and holds 0 line(s): an empty step, not a missing one."
+              say "The $what file is present and holds 0 line(s): an empty $what, not a missing one."
               say ""
               return 0
             fi
-            say "$total line(s) in this step's log, showing the last $shown:"
+            say "$total line(s) in this $what's log, showing the last $shown:"
             say ""
             say '```'
             tail -n "$shown" "$f" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ?//' >> "$body"
@@ -226,6 +234,20 @@ jobs:
             want=$(norm "$STEP_FILTER")
             match=$(awk -F'\t' -v w="$want" '{ n=tolower($2); gsub(/[^a-z0-9]+/," ",n); gsub(/^ +| +$/,"",n); if (index(n, w) > 0) { print $0; exit } }' "$steps_tsv")
             if [ -z "$match" ]; then
+              for jf in $(find /tmp/logs -type f -name '*.txt' 2>/dev/null); do
+                if grep -qi -- "$STEP_FILTER" "$jf" 2>/dev/null; then
+                  say "### The step \"$STEP_FILTER\" is not a file in this run's archive, but its name appears inside one job's log"
+                  say ""
+                  say "This run's archive holds one file per job, not one per step. The rows below are that job's whole log, and they contain the step you asked for - read them as the job's rows, not as the step's."
+                  say ""
+                  say "file: $(basename "$jf")"
+                  say ""
+                  print_rows "$jf" job
+                  jf_hit=1
+                  break
+                fi
+              done
+              if [ "${jf_hit:-0}" = "1" ]; then :; else
               say "### The step \"$STEP_FILTER\" is not in this run"
               say ""
               say "The log archive holds $files step file(s) and none of their names contains \"$STEP_FILTER\". Nothing is quoted in its place. The steps this run does have are:"
@@ -237,13 +259,14 @@ jobs:
               title="Job log digest: run $RUN_ID - $wf_name - step not found"
               gh issue create --repo "$REPO" --title "$title" --body-file "$body" || echo "::error::could not open the issue - nothing was published"
               exit 1
+              fi
             fi
             job=$(printf '%s' "$match" | cut -f1)
             step=$(printf '%s' "$match" | cut -f2)
             f=$(printf '%s' "$match" | cut -f3)
             say "### job \"$job\" step \"$step\""
             say ""
-            print_rows "$f"
+            print_rows "$f" step
           else
             if [ ! -s "$failing" ]; then
               say "No step was named and the run has no failing step, so there is nothing to quote. Name a step with the step input to quote one from this run. The steps this run has are:"
@@ -267,8 +290,15 @@ jobs:
                 say "### job \"$job\" step $num \"$sname\""
                 say ""
                 if [ -z "$match" ]; then
-                  say "The archive holds $files step file(s) and none of them is this step by name. Nothing is quoted in its place. The steps this run has are listed at the end of this digest."
-                  say ""
+                  jobfile=$(find /tmp/logs -type f -name "$job.txt" 2>/dev/null | head -1)
+                  if [ -n "$jobfile" ]; then
+                    say "This run's archive holds one file per job, not one per step, so these rows are the whole job's log. This step's rows are inside them, but the file is not cut at the step's boundary - read the rows below as the job's, not as the step's."
+                    say ""
+                    print_rows "$jobfile" job
+                  else
+                    say "The archive holds $files step file(s) and none of them is this step by name, and there is no file named after the job either. Nothing is quoted in its place. The steps this run has are listed at the end of this digest."
+                    say ""
+                  fi
                   continue
                 fi
                 print_rows "$(printf '%s' "$match" | cut -f3)"
