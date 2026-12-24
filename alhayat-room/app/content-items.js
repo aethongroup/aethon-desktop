@@ -2832,6 +2832,510 @@ window.CONTENT_ITEMS = {
                 "ar": "(النسخة) الاحتياطية على سحابة أو فلاشة.",
                 "en": "A backup copy goes to cloud storage or a stick."
           }
+    ],
+    discipline: [
+          {
+                "ar": "(العمود) بيعرض قيمته بعنوان واضح، والوحدة في العنوان.",
+                "en": "A column shows one value with a clear header, and the unit in the header."
+          },
+          {
+                "ar": "(الصف) للعنصر الواحد، والعمود للحقل الواحد، وده أساس الجدول الصح.",
+                "en": "A row is one record and a column one field; that is the basis of a sound table."
+          },
+          {
+                "ar": "(الجدول) لازم يبقى مستطيل كامل من غير صفوف أو أعمدة فاضية.",
+                "en": "A table is a complete rectangle with no blank rows or columns."
+          },
+          {
+                "ar": "(العنوان) في صف واحد بس، والدمج مش مستحسن فوق البيانات.",
+                "en": "One header row only, and merged cells above data are a bad idea."
+          },
+          {
+                "ar": "(البيانات) بتبدأ من صف واحد تحت العنوان على طول.",
+                "en": "Data starts on the row directly under the header."
+          },
+          {
+                "ar": "(الخلايا المدمجة) في البيانات بتمنع الفرز والفلتر.",
+                "en": "Merged cells in data block sorting and filtering."
+          },
+          {
+                "ar": "(التنسيق) بيتطبق على العمود كله مش على خلية واحدة.",
+                "en": "Formatting applies to the whole column, not one cell."
+          },
+          {
+                "ar": "(الأرقام) بتتنسق بفاصل الآلاف عشان تتقري.",
+                "en": "Numbers take a thousands separator so they can be read."
+          },
+          {
+                "ar": "(التاريخ) بتنسيق واحد في العمود كله.",
+                "en": "Dates use one format down the column."
+          },
+          {
+                "ar": "(النصوص) بتتظبط على اليمين لو عربي، والرقم على الشمال أو اليمين حسب الإعداد.",
+                "en": "Text aligns right in Arabic, and numbers follow the sheet's direction setting."
+          },
+          {
+                "ar": "(العناوين) بتتنسق بغامق وخلفية مختلفة عن البيانات.",
+                "en": "Headers are bold with a different fill from the data."
+          },
+          {
+                "ar": "(الصفوف) بتتبادل الألوان لو الجدول طويل، وده بيسهل القراءة.",
+                "en": "Alternating row colour helps on a long table."
+          },
+          {
+                "ar": "(الحدود) بتفصل الجدول عن باقي الشيت.",
+                "en": "Borders separate the table from the rest of the sheet."
+          },
+          {
+                "ar": "(التجميد) للعنوان بيمنع اللخبطة وانت بتنزل.",
+                "en": "Freezing the header stops confusion as you scroll."
+          },
+          {
+                "ar": "(الفلتر) في العنوان بيسهل الوصول لصف معين.",
+                "en": "A filter on the header makes one row easy to reach."
+          },
+          {
+                "ar": "(الفرز) بيتأكد قبل تطبيقه لأنه بيغير ترتيب الصفوف.",
+                "en": "Sorting deserves a check first because it reorders the rows."
+          },
+          {
+                "ar": "(الفرز) على عمود واحد بس لو مش متأكد من العلاقات.",
+                "en": "Sort on one column only unless you are sure of the relationships."
+          },
+          {
+                "ar": "(النسخ) قبل الفرز بيحمي من الترتيب الغلط.",
+                "en": "A copy before sorting protects against the wrong order."
+          },
+          {
+                "ar": "(التكرار) بيتشال بـ (إزالة التكرارات) أو بيتكشف بـ COUNTIF.",
+                "en": "Duplicates are removed with Remove Duplicates or found with COUNTIF."
+          },
+          {
+                "ar": "(القيم الشاذة) بتتكشف بالرسم أو بالانحراف المعياري.",
+                "en": "Outliers show up in a chart or by the standard deviation."
+          },
+          {
+                "ar": "(الفجوات) في البيانات بتتكشف بالفلتر على (فارغ).",
+                "en": "Gaps in data are found by filtering for blanks."
+          },
+          {
+                "ar": "(التحقق) من المدخلات بيوفر وقت التصحيح.",
+                "en": "Validating the input saves correction time later."
+          },
+          {
+                "ar": "(القوائم) المنسدلة بتمنع الأخطاء في الأسماء.",
+                "en": "Drop-down lists stop names being typed wrongly."
+          },
+          {
+                "ar": "(الأسماء) بتتوحد في جدول مرجعي وبتتنادى بـ VLOOKUP.",
+                "en": "Names are kept in one reference table and looked up."
+          },
+          {
+                "ar": "(المراجع) بين الشيتات بتتوثق في شيت فهرس.",
+                "en": "References between sheets are documented on an index sheet."
+          },
+          {
+                "ar": "(الألوان) في التنسيق الشرطي بتوضح الحالة: أحمر متأخر، أخضر مكتمل.",
+                "en": "Conditional colours show status: red late, green done."
+          },
+          {
+                "ar": "(التنسيق الشرطي) على صف كامل بمعادلة على عمود واحد.",
+                "en": "A whole row can be coloured from a formula on one column."
+          },
+          {
+                "ar": "(الطباعة) بتحتاج منطقة محددة وعناوين متكررة.",
+                "en": "Printing needs a set area and repeated headers."
+          },
+          {
+                "ar": "(المراجعة) بالعين على الورق بتكشف الأخطاء أسرع.",
+                "en": "A paper review catches mistakes faster."
+          },
+          {
+                "ar": "(التوثيق) في شيت منفصل بيشرح كل عمود ومصدره.",
+                "en": "A separate sheet documents each column and where it came from."
+          },
+          {
+                "ar": "(النسخة) النهائية بتتقفل ومتتعدلش.",
+                "en": "The final copy is locked and not edited."
+          },
+          {
+                "ar": "(الأرشفة) باسم وتاريخ في مجلد منظم.",
+                "en": "Archiving uses a name and a date in an organised folder."
+          },
+          {
+                "ar": "(الملف) بيتحفظ على السحابة كنسخة احتياطية.",
+                "en": "The file is saved to the cloud as a backup."
+          },
+          {
+                "ar": "(المشاركة) بصلاحية قراءة للتقارير وكتابة للبيانات.",
+                "en": "Sharing gives read access to reports and write access to data."
+          },
+          {
+                "ar": "(التحديث) من المصدر بيتم قبل أي تقرير.",
+                "en": "Refresh from the source before any report."
+          },
+          {
+                "ar": "(الأرقام) في التقرير بتتراجع مع المصدر.",
+                "en": "Report figures are checked against the source."
+          },
+          {
+                "ar": "(الفرق) بين الخطتين بيتحسب بمعادلة واضحة.",
+                "en": "The difference between two plans is a clear formula."
+          },
+          {
+                "ar": "(السيناريوهات) بتتحسب في أعمدة منفصلة عشان المقارنة.",
+                "en": "Scenarios sit in separate columns for comparison."
+          },
+          {
+                "ar": "(الحساسية) بتتحسب بتغيير قيمة واحدة ومشاهدة الأثر.",
+                "en": "Sensitivity is tested by changing one value and watching the effect."
+          },
+          {
+                "ar": "(التحقق) من الإجمالي بمجموع الأجزاء.",
+                "en": "Check the total against the sum of the parts."
+          },
+          {
+                "ar": "(الفروق) الصغيرة في التقريب بتتجمع، فاستخدم ROUND قبل الجمع.",
+                "en": "Small rounding differences accumulate, so ROUND before summing."
+          },
+          {
+                "ar": "(المعادلة) الواحدة أسهل في المراجعة من عشرة أعمدة.",
+                "en": "One clear formula is easier to review than ten columns."
+          },
+          {
+                "ar": "(الأعمدة المساعدة) بتتحط على جنب وبتتشال بعد المراجعة.",
+                "en": "Helper columns sit to one side and come out after review."
+          },
+          {
+                "ar": "(الأخطاء) بتتكشف بـ (تقييم المعادلة) و(تدقيق المعادلات).",
+                "en": "Errors are found with Evaluate Formula and Trace Precedents."
+          },
+          {
+                "ar": "(المراجع) المكسورة بتطلع #REF!، وبتصلح بالبحث عن المصدر.",
+                "en": "#REF! means a broken reference, fixed by finding the source."
+          },
+          {
+                "ar": "(الصيغ) بتبان بـ Ctrl+` قبل التسليم.",
+                "en": "Formulas are shown with Ctrl+` before handover."
+          },
+          {
+                "ar": "(الحماية) بتمنع التعديل الغلط في التقارير النهائية.",
+                "en": "Protection prevents wrong edits on final reports."
+          },
+          {
+                "ar": "(التوقيع) أو الختم على التقرير المطبوع حسب سياسة المركز.",
+                "en": "The printed report carries a signature or stamp per the centre's policy."
+          },
+          {
+                "ar": "(التسليم) بيشمل الملف والنسخة المطبوعة لو مطلوب.",
+                "en": "Handover includes the file and a printed copy when asked."
+          },
+          {
+                "ar": "(الاسم) الواضح للملف بيسهل الرجوع له بعد شهور.",
+                "en": "A clear file name makes it findable months later."
+          },
+          {
+                "ar": "(النسخة) الورقية بتتراجع قبل التوقيع.",
+                "en": "The paper copy is checked before signing."
+          },
+          {
+                "ar": "(التاريخ) على الملف والطبعة لازم يتطابقوا.",
+                "en": "The date on the file and the print must match."
+          },
+          {
+                "ar": "(المسودة) بتتميز بوضوح عن النهائية.",
+                "en": "A draft is clearly marked apart from the final."
+          },
+          {
+                "ar": "(المراجعة) مع الزميل بتكشف العمى الوظيفي.",
+                "en": "A colleague's read catches what you cannot see."
+          },
+          {
+                "ar": "(التعديل) بعد التسليم بيتوثق في سجل تغييرات.",
+                "en": "Changes after handover go in a change log."
+          },
+          {
+                "ar": "(السجل) بيسهل معرفة مين غير إيه وامتى.",
+                "en": "The log shows who changed what and when."
+          },
+          {
+                "ar": "(النسخ) القديمة بتتحفظ في مجلد أرشيف.",
+                "en": "Old copies stay in an archive folder."
+          },
+          {
+                "ar": "(الخصوصية) في الملفات اللي فيها بيانات طلاب لازم تتحمي.",
+                "en": "Files holding student data need protecting."
+          },
+          {
+                "ar": "(كلمة السر) بتتبعت في قناة تانية غير الملف.",
+                "en": "A password goes through a different channel than the file."
+          },
+          {
+                "ar": "(البيانات) الحساسة بتتشال قبل مشاركة الملف خارج المركز.",
+                "en": "Sensitive data comes out before the file leaves the centre."
+          },
+          {
+                "ar": "(الملف) بيتفتح على جهاز تاني للتأكد من التنسيق.",
+                "en": "The file is opened on another machine to check the layout."
+          },
+          {
+                "ar": "(الطباعة) بتتراجع أول صفحة قبل طباعة الباقي.",
+                "en": "The first page is checked before printing the rest."
+          },
+          {
+                "ar": "(الحبر) والورق بيتحسبوا في خطة العمل.",
+                "en": "Ink and paper count in the work plan."
+          },
+          {
+                "ar": "(النسخ) الاحتياطية بتتراجع كل فترة عشان تتأكد إنها تفتح.",
+                "en": "Backups are checked periodically to make sure they open."
+          },
+          {
+                "ar": "(الملف) التالف بيتصلح بـ (فتح وإصلاح).",
+                "en": "A damaged file is repaired with Open and Repair."
+          },
+          {
+                "ar": "(النسخة) الاحتياطية بتنجي في حالة التلف.",
+                "en": "The backup is what saves you when a file is damaged."
+          },
+          {
+                "ar": "(الأرشفة) السنوية بتنقل الملفات القديمة لمجلد منفصل.",
+                "en": "An annual archive moves old files to their own folder."
+          },
+          {
+                "ar": "(الأسماء) في الملفات بتتبع قاعدة واحدة زي السنة_الشهر_الموضوع.",
+                "en": "File names follow one rule, such as year_month_subject."
+          },
+          {
+                "ar": "(المجلدات) بتنظم بالمشروع أو السنة مش بالشخص.",
+                "en": "Folders organise by project or year, not by person."
+          },
+          {
+                "ar": "(البحث) بيلاقي الملف أسرع لو الاسم واضح.",
+                "en": "Search finds a file faster when the name is clear."
+          },
+          {
+                "ar": "(النسخ) المتعددة بتتشال بعد الدمج عشان مفيش لبس.",
+                "en": "Duplicate copies are removed after merging so nothing is ambiguous."
+          },
+          {
+                "ar": "(المراجعة) الأخيرة على الورق هي اللي بتكشف الأخطاء المطبعية.",
+                "en": "The final paper read is what catches the typos."
+          },
+          {
+                "ar": "(التسليم) في الميعاد أهم من الكمال في التفاصيل.",
+                "en": "Delivering on time matters more than perfecting the details."
+          },
+          {
+                "ar": "(النسخة) اللي بتتسلم لازم تكون اللي اتراجعت.",
+                "en": "The copy handed over must be the one that was checked."
+          },
+          {
+                "ar": "(الأرشفة) بتوفر وقت كبير لما تحتاج ترجع لشغل قديم.",
+                "en": "Archiving saves hours when you need old work again."
+          },
+          {
+                "ar": "(الملف) المفتوح على جهازين بيسبب تعارض، فاتأكد مين شغال.",
+                "en": "A file open on two machines conflicts, so check who is working."
+          },
+          {
+                "ar": "(التعاون) بيحتاج اتفاق على الأعمدة قبل الشغل.",
+                "en": "Co-authoring needs the columns agreed before work starts."
+          },
+          {
+                "ar": "(المراجعة) المشتركة بتحتاج نسخة واحدة معتمدة.",
+                "en": "A shared review needs one agreed copy."
+          },
+          {
+                "ar": "(التغييرات) بتتوثق باسم الشخص والتاريخ.",
+                "en": "Changes carry the person's name and the date."
+          },
+          {
+                "ar": "(المسؤولية) واضحة لما كل عمود له مالك.",
+                "en": "Ownership is clear when each column has an owner."
+          },
+          {
+                "ar": "(الجودة) بتتحقق بالمراجعة المزدوجة.",
+                "en": "Quality comes from a double review."
+          },
+          {
+                "ar": "(السرعة) مش بديل عن الدقة في الأرقام.",
+                "en": "Speed is no substitute for accuracy in numbers."
+          },
+          {
+                "ar": "(الملف) الصح بيوفر ساعات، والملف الغلط بيكلف أيام.",
+                "en": "The right file saves hours; the wrong one costs days."
+          }
+    ],
+    basics: [
+          {
+                "ar": "(الخلية النشطة) هي اللي المؤشر عليها، والكتابة بتروحلها.",
+                "en": "The active cell is the one the cursor is on, and typing goes there."
+          },
+          {
+                "ar": "(شريط الصيغة) بيعرض محتوى الخلية، والمعادلة بتظهر كاملة فيه.",
+                "en": "The formula bar shows the cell's content, and a formula shows in full there."
+          },
+          {
+                "ar": "(مربع الاسم) بيعرض عنوان الخلية، وبتكتب فيه للانتقال السريع.",
+                "en": "The Name Box shows the address and accepts a typed jump."
+          },
+          {
+                "ar": "(ورقة العمل) = الشيت، والمصنف = الملف اللي فيه شيتات.",
+                "en": "A worksheet is one sheet; a workbook is the file that holds them."
+          },
+          {
+                "ar": "(الصف) بيتحدد بالضغط على رقمه، والعمود بحرفه.",
+                "en": "A row is selected by its number and a column by its letter."
+          },
+          {
+                "ar": "(نطاق) بيتحدد بالسحب أو بكتابة A1:C10 في مربع الاسم.",
+                "en": "A range is selected by dragging or by typing A1:C10 in the Name Box."
+          },
+          {
+                "ar": "(الخلية) ممكن تحتوي رقم أو نص أو تاريخ أو معادلة، ومش أكتر من نوع.",
+                "en": "A cell holds a number, text, a date or a formula, one of them."
+          },
+          {
+                "ar": "(المحتوى) بيظهر في شريط الصيغة، والقيمة المعروضة ممكن تكون مختلفة.",
+                "en": "The content shows in the formula bar, and the displayed value can differ."
+          },
+          {
+                "ar": "(تنسيق الخلية) بيغير العرض مش القيمة.",
+                "en": "Cell formatting changes the display, not the value."
+          },
+          {
+                "ar": "(التاريخ) بيتحول لرقم لو غيرت التنسيق لرقم.",
+                "en": "A date becomes a number when you switch the format to number."
+          },
+          {
+                "ar": "(النص) الطويل بيمتد على الخلية اللي جنبها لو فاضية.",
+                "en": "Long text spills into the next cell when that cell is empty."
+          },
+          {
+                "ar": "(التفاف النص) من (تنسيق الخلايا) ثم (محاذاة).",
+                "en": "Wrap text is in Format Cells then Alignment."
+          },
+          {
+                "ar": "(دمج وتوسيط) بيوسع الخلية على كذا عمود، وبيصعّب الفرز.",
+                "en": "Merge and Centre spans several columns and makes sorting harder."
+          },
+          {
+                "ar": "(الحدود) بتظهر في الطباعة، والخلفية كذلك.",
+                "en": "Borders and fills both print."
+          },
+          {
+                "ar": "(التعبئة) بالسحب بتنسخ القيمة أو تكمل السلسلة.",
+                "en": "Fill by dragging copies the value or continues a series."
+          },
+          {
+                "ar": "(السلسلة) بتتكمل لو الرقمين متتاليين، زي 1 و2.",
+                "en": "A series continues when the first two numbers step by one."
+          },
+          {
+                "ar": "(التعبئة) بتكمل الشهور والأيام لو كتبت واحد وشديت.",
+                "en": "Fill continues months and weekdays from one entry."
+          },
+          {
+                "ar": "(مقبض التعبئة) هو المربع الصغير في زاوية الخلية.",
+                "en": "The fill handle is the small square at the cell's corner."
+          },
+          {
+                "ar": "(النسخ) بالسحب بيسأل لو عايز تنسخ أو تكمل السلسلة.",
+                "en": "Dragging asks whether to copy or continue the series."
+          },
+          {
+                "ar": "(Alt) مع السحب بيفتح خيارات التعبئة.",
+                "en": "Alt while dragging opens the fill options."
+          },
+          {
+                "ar": "(الحذف) بـ Delete بيمسح المحتوى ويسيب التنسيق.",
+                "en": "Delete clears the content and keeps the formatting."
+          },
+          {
+                "ar": "(مسح الكل) بيمسح المحتوى والتنسيق والتعليقات.",
+                "en": "Clear All removes content, formatting and comments."
+          },
+          {
+                "ar": "(إدراج صف) بيدفع اللي تحته لتحت.",
+                "en": "Inserting a row pushes what is below it down."
+          },
+          {
+                "ar": "(حذف صف) بيقرب اللي تحته لفوق.",
+                "en": "Deleting a row pulls what is below it up."
+          },
+          {
+                "ar": "(إدراج عمود) بيدفع اللي على اليمين.",
+                "en": "Inserting a column pushes what is to the right."
+          },
+          {
+                "ar": "(اختصار الإدراج) بـ Ctrl+Shift+= لإدراج خلايا.",
+                "en": "Ctrl+Shift+= inserts cells."
+          },
+          {
+                "ar": "(اختصار الحذف) بـ Ctrl+- لحذف خلايا.",
+                "en": "Ctrl+- deletes cells."
+          },
+          {
+                "ar": "(نسخ الشيت) بالسحب مع Ctrl.",
+                "en": "Copying a sheet is a drag with Ctrl."
+          },
+          {
+                "ar": "(نقل الشيت) بالسحب في التبويبات.",
+                "en": "Sheets move by dragging their tabs."
+          },
+          {
+                "ar": "(تبويب الشيت) بيتلون من (لون التبويب).",
+                "en": "A sheet tab takes a colour from Tab Color."
+          },
+          {
+                "ar": "(إخفاء الشيت) من (الشيت) ثم (إخفاء).",
+                "en": "Hide a sheet from the Sheet menu."
+          },
+          {
+                "ar": "(حماية الشيت) بتمنع التعديل وبتسمح بالقراءة.",
+                "en": "Protecting a sheet blocks edits and allows reading."
+          },
+          {
+                "ar": "(النافذة) ممكن تتقسم لعرض جزء ثابت.",
+                "en": "The window can split to keep part of the sheet in view."
+          },
+          {
+                "ar": "(التكبير) بيتم من شريط الحالة أو بـ Ctrl+عجلة الماوس.",
+                "en": "Zoom is on the status bar or with Ctrl+wheel."
+          },
+          {
+                "ar": "(شريط الحالة) بيوري المجموع والمتوسط للخلايا المحددة.",
+                "en": "The status bar shows the sum and average of the selection."
+          },
+          {
+                "ar": "(التحديد) بالسهم مع Shift بيمدد النطاق.",
+                "en": "Shift with the arrow keys extends the selection."
+          },
+          {
+                "ar": "(الانتقال) لآخر خلية مستخدمة بـ Ctrl+End.",
+                "en": "Ctrl+End jumps to the last used cell."
+          },
+          {
+                "ar": "(الصفوف المخفية) بتظهر مع (تحديد الكل) ثم (إظهار).",
+                "en": "Hidden rows return with Select All then Unhide."
+          },
+          {
+                "ar": "(العمود المخفي) بيتظهر من (تنسيق) ثم (إظهار).",
+                "en": "A hidden column returns from Format then Unhide."
+          },
+          {
+                "ar": "(العرض التلقائي) للعمود بالدبل كليك على حدوده.",
+                "en": "Double-clicking the column edge autofits the width."
+          },
+          {
+                "ar": "(الارتفاع التلقائي) للصف من (تنسيق) ثم (ارتفاع تلقائي).",
+                "en": "Row height autofits from Format then AutoFit."
+          },
+          {
+                "ar": "(الخلايا) اللي فيها خطأ بتظهر بمثلث أخضر في الزاوية.",
+                "en": "Cells with a problem show a green triangle in the corner."
+          }
     ]
   },
   powerpoint: {
