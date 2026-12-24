@@ -22,11 +22,14 @@
     node tools/checkout-completeness.mjs              # check HEAD against the disk
     node tools/checkout-completeness.mjs --rev origin/main
     node tools/checkout-completeness.mjs --quiet      # only print problems
+    node tools/checkout-completeness.mjs --list-product-dirs   # one tree per line, for other gates
+    node tools/checkout-completeness.mjs --selftest   # prove the refusal, on a repository built to fail
 
   Exit: 0 complete, 1 something declared is missing, 2 could not read the tree.
 */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const argv = process.argv.slice(2);
@@ -55,38 +58,69 @@ let root;
 try { root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim(); }
 catch (e) { console.error('checkout-completeness: not inside a git work tree'); process.exit(2); }
 
-let dirs;
-try {
+function productDirs(root, rev) {
+  const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
   /* One ls-tree with modes, not one cat-file per entry: this runs before every gate invocation and a
      per-entry subprocess turned a 30-second review into a 60-second one. Mode 040000 is a tree. */
-  dirs = git('ls-tree', rev).split('\n').filter(Boolean)
+  const dirs = git('ls-tree', rev).split('\n').filter(Boolean)
     .map((line) => line.split('\t'))
     .filter(([meta, name]) => name && meta.startsWith('040000'))
     .map(([, name]) => name);
-} catch (e) {
-  console.error(`checkout-completeness: cannot read ${rev}: ${e.message.split('\n')[0]}`);
-  process.exit(2);
+  return dirs.filter((d) => !NOT_PRODUCT.has(d) && !NOT_PRODUCT_PREFIX.some((re) => re.test(d)));
 }
 
-const product = dirs.filter((d) => !NOT_PRODUCT.has(d) && !NOT_PRODUCT_PREFIX.some((re) => re.test(d)));
+function inspect(root, rev) {
+  const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const missing = [];
+  for (const d of productDirs(root, rev)) {
+    const p = join(root, d);
+    let present = false;
+    if (existsSync(p) && statSync(p).isDirectory()) {
+      try { present = readdirSync(p).length > 0; } catch { present = false; }
+    }
+    if (!present) {
+      let files = '?';
+      try { files = git('ls-tree', '-r', '--name-only', rev, '--', d).split('\n').filter(Boolean).length; }
+      catch { files = '?'; }
+      missing.push({ dir: d, files });
+    }
+  }
+  return missing;
+}
+
+if (argv.includes('--selftest')) {
+  /* Prove the refusal on a repository built to fail: two product trees, one deleted from the disk.
+     A guard that has only ever been seen passing is a guard nobody has tested. */
+  const tmp = mkdtempSync(join(tmpdir(), 'checkout-completeness-'));
+  const sh = (...a) => execFileSync('git', ['-C', tmp, ...a], { encoding: 'utf8' });
+  try {
+    sh('init', '-q'); sh('config', 'user.email', 't@t'); sh('config', 'user.name', 't');
+    mkdirSync(join(tmp, 'alpha'), { recursive: true }); mkdirSync(join(tmp, 'beta'), { recursive: true });
+    mkdirSync(join(tmp, 'docs'), { recursive: true });
+    writeFileSync(join(tmp, 'alpha', 'page.html'), '<b>x</b>'); writeFileSync(join(tmp, 'beta', 'app.js'), 'var x=1;');
+    writeFileSync(join(tmp, 'docs', 'note.md'), 'x');
+    sh('add', '-A'); sh('commit', '-qm', 'two products, one docs tree');
+    const complete = inspect(tmp, 'HEAD');
+    rmSync(join(tmp, 'beta'), { recursive: true, force: true });
+    const narrowed = inspect(tmp, 'HEAD');
+    const ok = complete.length === 0 && narrowed.length === 1 && narrowed[0].dir === 'beta' && narrowed[0].files === 1;
+    console.log(`selftest: complete repository -> ${complete.length} missing (expected 0)`);
+    console.log(`selftest: one product tree removed -> ${narrowed.map((m) => m.dir + ' (' + m.files + ' file)').join(', ') || 'nothing'} (expected beta (1 file))`);
+    console.log(`selftest: docs/ is not a product tree and is not reported`);
+    console.log(ok ? 'selftest PASS' : 'selftest FAIL');
+    process.exit(ok ? 0 : 1);
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+}
+
+if (argv.includes('--list-product-dirs')) {
+  for (const d of productDirs(root, rev)) console.log(d);
+  process.exit(0);
+}
+
+const missing = inspect(root, rev);
 
 let sparse = '';
-try { sparse = git('config', '--get', 'core.sparseCheckout').trim(); } catch { sparse = ''; }
-
-const missing = [];
-for (const d of product) {
-  const p = join(root, d);
-  let present = false;
-  if (existsSync(p) && statSync(p).isDirectory()) {
-    try { present = readdirSync(p).length > 0; } catch { present = false; }
-  }
-  if (!present) {
-    let files = '?';
-    try { files = git('ls-tree', '-r', '--name-only', rev, '--', d).split('\n').filter(Boolean).length; }
-    catch { files = '?'; }
-    missing.push({ dir: d, files });
-  }
-}
+try { sparse = execFileSync('git', ['-C', root, 'config', '--get', 'core.sparseCheckout'], { encoding: 'utf8' }).trim(); } catch { sparse = ''; }
 
 if (missing.length) {
   console.error(`checkout-completeness: ${missing.length} declared product tree(s) missing from ${root} at ${rev}`);
@@ -98,5 +132,5 @@ if (missing.length) {
   process.exit(1);
 }
 
-if (!quiet) console.log(`checkout-completeness: ${product.length} product tree(s) present at ${rev}${sparse === 'true' ? ' (sparse checkout on, nothing missing today)' : ''}`);
+if (!quiet) console.log(`checkout-completeness: ${productDirs(root, rev).length} product tree(s) present at ${rev}${sparse === 'true' ? ' (sparse checkout on, nothing missing today)' : ''}`);
 process.exit(0);

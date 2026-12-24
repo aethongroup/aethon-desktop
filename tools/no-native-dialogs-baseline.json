@@ -1,0 +1,9 @@
+{
+  "_note": "Known debt, measured by the gate on main at 98159d7e. A ratchet: a surface may not exceed its count, an unlisted surface may not have any, and an improvement is printed so this file shrinks. When SENTRIX's three surfaces reach zero, delete their entries and the gate becomes a hard fail everywhere.",
+  "android": { "confirm": 3 },
+  "alhayat-room": { "prompt": 1 },
+  "alhayat-trials": { "prompt": 2 },
+  "sentrix-desk-src": { "confirm": 7, "prompt": 7 },
+  "sentrix-engine": { "confirm": 18, "prompt": 14 },
+  "site.html": { "confirm": 1 }
+}

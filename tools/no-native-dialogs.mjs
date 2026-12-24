@@ -148,7 +148,25 @@ if (!args.includes('--no-completeness')) {
 let surfaces = multi('dir');
 const named = opt('surfaces', '');
 if (named) surfaces = surfaces.concat(named.split(',').map((s) => s.trim()).filter(Boolean));
-if (!surfaces.length) { console.error('need --surfaces a,b,c or --dir <path> (or --selftest)'); process.exit(2); }
+/* With no surface named, the fleet is the surface: every product tree the repository declares, from the
+   same list the completeness guard uses. This is what CI runs, so a product added tomorrow is covered
+   without anyone remembering to add it here. */
+if (!surfaces.length) {
+  try {
+    surfaces = execFileSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'checkout-completeness.mjs'), '--list-product-dirs'], { encoding: 'utf8' })
+      .split('\n').map((x) => x.trim()).filter(Boolean);
+    /* A shipped page can also sit at the top level of the repository (site.html is one), so the fleet is
+       the product trees plus the page files beside them. */
+    try {
+      const top = execFileSync('git', ['ls-tree', '--name-only', 'HEAD'], { encoding: 'utf8' }).split('\n').filter((x) => /\.html?$/i.test(x));
+      if (top.length) surfaces = surfaces.concat(top);
+    } catch { /* not a work tree: the trees above are all we can name */ }
+    console.log(`surfaces: ${surfaces.length} product tree(s) and top-level page(s) from the repository`);
+  } catch (e) {
+    console.error('need --surfaces a,b,c or --dir <path>, and the product list could not be read');
+    process.exit(2);
+  }
+}
 
 /* A surface that defines its own prompt/confirm/alert is not calling the browser's. IDENT's console has
    `async function alert(env, msg)` - a webhook sender, called from its routes - and counting those as
@@ -191,4 +209,30 @@ for (const [s, hits] of perSurface) {
   for (const h of hits) console.log(`   ${h.file}:${h.line}  ${h.kind}(`);
 }
 console.log(`\ntotal ${total} call(s) across ${perSurface.length} surface(s)` + (missing ? `; ${missing} surface(s) NOT CHECKED` : ''));
+
+/* A baseline is a ratchet, not a permission. Each surface may not exceed the count recorded for it, a
+   surface that is not recorded may not have any, and a surface that improved is printed so the baseline
+   can be tightened. Without a baseline every call fails, which is what a surface with no debt gets. */
+const baselinePath = opt('baseline', '');
+if (baselinePath) {
+  let base = {};
+  try { base = JSON.parse(readFileSync(baselinePath, 'utf8')); }
+  catch (e) { console.error(`no-native-dialogs: cannot read baseline ${baselinePath}: ${e.message}`); process.exit(2); }
+  const worse = [], better = [];
+  for (const [s, hits] of perSurface) {
+    const now = hits.reduce((a, h) => (a[h.kind] = (a[h.kind] || 0) + 1, a), {});
+    const was = base[s] || {};
+    for (const kind of ['prompt', 'confirm', 'alert']) {
+      const n = now[kind] || 0, b = was[kind] || 0;
+      if (n > b) worse.push(`${s}: ${kind} ${b} -> ${n}`);
+      if (n < b) better.push(`${s}: ${kind} ${b} -> ${n}`);
+    }
+    for (const kind of Object.keys(was)) if (!(kind in now) && was[kind] > 0) better.push(`${s}: ${kind} ${was[kind]} -> 0`);
+  }
+  for (const b of better) console.log(`improved: ${b} - tighten the baseline`);
+  if (worse.length) { console.error('regressed against the baseline:'); for (const w of worse) console.error(`  ${w}`); process.exit(1); }
+  console.log(`baseline: no surface is worse than ${baselinePath}${missing ? `; ${missing} surface(s) NOT CHECKED` : ''}`);
+  process.exit(missing ? 1 : 0);
+}
+
 process.exit(total || missing ? 1 : 0);
