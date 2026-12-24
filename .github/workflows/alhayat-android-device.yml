@@ -124,23 +124,6 @@ jobs:
         shell: bash
         run: bash alhayat-android-gate/install-gate-test.sh
 
-      - name: The APK in this run's artifact is the build this pass was asked for
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Read before anything is installed, and again off the device afterwards by device.sh.
-          IDENT=$(bash alhayat-android-gate/install-gate.sh apk candidate.apk) || {
-            echo "COULD-NOT-RUN: the APK's identity could not be read, so nothing is installed"; exit 3; }
-          echo "the APK: $IDENT"
-          AVC=$(printf '%s' "$IDENT" | cut -d' ' -f2)
-          WANT="${{ inputs.expect_vcode }}"
-          [ -n "$WANT" ] || { echo "COULD-NOT-RUN: this pass named no expected versionCode"; exit 3; }
-          if [ "$AVC" != "$WANT" ]; then
-            echo "FAIL: the APK in run ${{ inputs.build_run_id }} is versionCode $AVC and this pass was asked for $WANT - nothing is installed"
-            exit 1
-          fi
-          echo "PASS: the APK is versionCode $AVC, which is the build this pass was asked for"
-
       - name: The bytes come from this build run's own artifact, by id
         shell: bash
         env:
@@ -168,6 +151,23 @@ jobs:
           cp "$APK" ./candidate.apk
           echo "candidate: $(stat -c%s candidate.apk) bytes sha256 $(sha256sum candidate.apk | cut -d' ' -f1)"
           echo "candidate came from run $RUN (${STATE##* })"
+
+      - name: The APK in this run's artifact is the build this pass was asked for
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Read before anything is installed, and again off the device afterwards by device.sh.
+          IDENT=$(bash alhayat-android-gate/install-gate.sh apk candidate.apk) || {
+            echo "COULD-NOT-RUN: the APK's identity could not be read, so nothing is installed"; exit 3; }
+          echo "the APK: $IDENT"
+          AVC=$(printf '%s' "$IDENT" | cut -d' ' -f2)
+          WANT="${{ inputs.expect_vcode }}"
+          [ -n "$WANT" ] || { echo "COULD-NOT-RUN: this pass named no expected versionCode"; exit 3; }
+          if [ "$AVC" != "$WANT" ]; then
+            echo "FAIL: the APK in run ${{ inputs.build_run_id }} is versionCode $AVC and this pass was asked for $WANT - nothing is installed"
+            exit 1
+          fi
+          echo "PASS: the APK is versionCode $AVC, which is the build this pass was asked for"
 
       - name: The payload inside the candidate can cancel a link
         shell: bash
