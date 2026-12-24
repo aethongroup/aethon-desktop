@@ -18,10 +18,21 @@ lesson we learned twice tonight. A line whose output nobody reads is not a findi
 am force-stop ... || true` swallows a failure nobody measures, which is a different (and acceptable)
 thing.
 
+A FINDING OUTSIDE THE DECLARED SCOPE IS INHERITED, NOT A REFUSAL. The rule in
+pre-push-consistency.sh declares itself scoped to tools/ and .github/workflows/, but this script used to
+scan the whole tree regardless - so two findings in cortex-android-src/gate/keyguard.sh:18 and
+lucid-android-src/gate/device-gate.sh:857 refused every push in the fleet, whoever made it, for reds that
+belong to two other lanes and that no lane passing through could fix. Measured 2026-12-24: 508 scripts
+read, 2 findings, neither in the pushing commit's diff. A rule that refuses on somebody else's red is a
+rule the next lane learns to bypass, so the findings are printed with their file, line and owning lane,
+they are counted, and only the ones inside the scope decide the exit code.
+
 Usage:
-  python3 tools/ci/lint-tool-absence.py              # report, exit 1 on findings
-  python3 tools/ci/lint-tool-absence.py --count      # print the counts only, exit 0
-  python3 tools/ci/lint-tool-absence.py --self-test  # prove the check still catches a planted case
+  python3 tools/ci/lint-tool-absence.py                          # whole tree; every finding decides
+  python3 tools/ci/lint-tool-absence.py --scope tools/ .github/workflows/
+                                                                 # findings outside the scope are INHERITED
+  python3 tools/ci/lint-tool-absence.py --count                  # print the counts only, exit 0
+  python3 tools/ci/lint-tool-absence.py --self-test              # prove the check still catches a planted case
 """
 import glob
 import os
@@ -129,6 +140,32 @@ def _rel(path):
     return os.path.relpath(path, ROOT).replace(os.sep, '/')
 
 
+def in_scope(rel, scopes):
+    """True when the file sits under one of the declared scopes. No scopes means the whole tree, which is
+    the old behaviour and stays available for a lane that wants the full list."""
+    if not scopes:
+        return True
+    for scope in scopes:
+        s = scope.strip().strip('/')
+        if rel == s or rel.startswith(s + '/'):
+            return True
+    return False
+
+
+def owner_of(rel):
+    """The lane a path belongs to, for the line that tells a reader who can fix it. A finding nobody can
+    attribute is a finding nobody fixes."""
+    for marker in ('-android-src/', '-web/', '-desk-src/', '-console/', '-src/'):
+        if marker in rel:
+            return rel.split('/')[0]
+    head = rel.split('/')[0]
+    if head in ('.github',):
+        return 'ci'
+    if head == 'tools':
+        return 'tools/ci'
+    return head
+
+
 def self_test():
     root = tempfile.mkdtemp(prefix='tool-absence-')
     d = os.path.join(root, 'gate')
@@ -173,32 +210,64 @@ def self_test():
         for p in problems:
             print('  ' + p)
         return 1
+    # An out-of-scope finding is inherited: printed, counted, and not a refusal. Without this the rule
+    # refused every push in the fleet for two reds in two other lanes' trees (measured 2026-12-24).
+    if in_scope('tools/ci/x.sh', ['tools/', '.github/workflows/']) is not True:
+        problems.append('a file inside the declared scope was not read as in scope')
+    if in_scope('lucid-android-src/gate/device-gate.sh', ['tools/', '.github/workflows/']) is not False:
+        problems.append('a file outside the declared scope was read as in scope')
+    if owner_of('lucid-android-src/gate/device-gate.sh') != 'lucid-android-src':
+        problems.append('an out-of-scope finding was not given its owning lane')
+    if in_scope('tools/ci/x.sh', []) is not True:
+        problems.append('no declared scope stopped reading as the whole tree')
+    if problems:
+        print('FAIL: the tool-absence check no longer works:')
+        for p in problems:
+            print('  ' + p)
+        return 1
     print('PASS: the check still catches a count read out of a tool nobody asserted, and still ignores '
-          'an asserted tool, a swallowed failure nobody reads, and a require-binaries call')
+          'an asserted tool, a swallowed failure nobody reads, and a require-binaries call; a finding '
+          'outside the declared scope is inherited with its lane and does not refuse')
     return 0
 
 
 def main(argv):
     if '--self-test' in argv:
         return self_test()
-    bad = findings(targets())
+    scopes = []
+    if '--scope' in argv:
+        i = argv.index('--scope') + 1
+        while i < len(argv) and not argv[i].startswith('--'):
+            scopes.append(argv[i])
+            i += 1
+    read = targets()
+    bad = findings(read)
+    mine = [f for f in bad if in_scope(_rel(f[0]), scopes)]
+    inherited = [f for f in bad if not in_scope(_rel(f[0]), scopes)]
     by_tool = {}
     for path, n, tool, line in bad:
         by_tool.setdefault(tool, []).append((path, n, line))
-    print(f'tool-absence: {len(targets())} script(s) read, {len(bad)} finding(s) in '
-          f'{len({p for p, _, _, _ in bad})} file(s)')
+    where = ' '.join(scopes) if scopes else 'the whole tree'
+    print(f'tool-absence: {len(read)} script(s) read, {len(bad)} finding(s) in '
+          f'{len({p for p, _, _, _ in bad})} file(s): {len(mine)} in scope ({where}), {len(inherited)} INHERITED')
     for tool in sorted(by_tool):
         print(f'  {tool}: {len(by_tool[tool])}')
     if '--count' in argv:
         return 0
-    for path, n, tool, line in bad:
+    for path, n, tool, line in inherited:
+        rel = _rel(path)
+        print(f'  INHERITED  {rel}:{n}  {tool}  owner: {owner_of(rel)}  {line}')
+    for path, n, tool, line in mine:
         print(f'  {_rel(path)}:{n}  {tool}  {line}')
-    if bad:
+    if mine:
         print('FAIL: a count or a verdict is read out of a tool this script never checked was there.')
         print('      Assert it first (command -v X, or tools/ci/require-binaries.sh X), or stop reading '
               'a number out of a call whose failure is swallowed.')
         return 1
-    print('PASS: every count or verdict in these scripts comes from a tool the script asserted first')
+    if inherited:
+        print('INHERITED: the finding(s) above are outside the declared scope (%s) and belong to the lane '
+              'named beside each one; they are counted here and do not refuse this push.' % where)
+    print('PASS: every count or verdict in scope comes from a tool the script asserted first')
     return 0
 
 

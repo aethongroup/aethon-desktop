@@ -268,7 +268,13 @@ parses: every .mjs and .js under tools/ is a module node can load|bash tools/ci/
 # unzip or the rest must assert the tool first, and its absence must exit 3. The 149 findings it named on
 # 2026-12-22 are all fixed in the same commit that adds this line - a rule that arrives red is a rule the next
 # lane learns to bypass.
-tool-absence: no count or a verdict is read out of a tool the script never asserted|python3 tools/ci/lint-tool-absence.py|tools/ .github/workflows/
+# THE SCOPE ON THE RIGHT IS PASSED, NOT MERELY DECLARED. Measured 2026-12-24: the command ran the lint with no
+# arguments, the lint scanned the whole tree, and two findings in cortex-android-src/gate/keyguard.sh:18 and
+# lucid-android-src/gate/device-gate.sh:857 - neither in the pushing commit's diff - refused every push in the
+# fleet. A rule that refuses on another lane's red is the rule the next lane learns to bypass, so the paths go
+# on the command line: in scope decides the verdict, out of scope is printed as INHERITED with its file, line
+# and owning lane.
+tool-absence: no count or a verdict is read out of a tool the script never asserted|python3 tools/ci/lint-tool-absence.py --scope tools/ .github/workflows/|tools/ .github/workflows/
 # A SHELL SCRIPT THAT DOES NOT PARSE IS NOT A CHECK EITHER, and `node --check` cannot see one. On 2026-12-21
 # push.sh itself was edited to re-run the gate after a rebase, and the only thing that proved the edit was a
 # person remembering to type `bash -n`. That is the same defect as the apostrophe that broke verify-site.mjs,
