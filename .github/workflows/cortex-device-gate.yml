@@ -201,6 +201,35 @@ jobs:
           # kept for the adapter to read the sentence out of, and the adapter turns 0/1/3 into the step's
           # conclusion instead of letting the runner read 3 as a red.
           script: bash -c 'bash tools/release/in-app-update-step.sh 2>&1 | tee /tmp/in-app-update.log; rc=${PIPESTATUS[0]}; bash tools/release/gate-exit.sh "the app updates itself in place" "$rc" /tmp/in-app-update.log'
+      - name: The page the app opened carries nodes a screen reader can read
+        if: always()
+        shell: bash
+        run: |
+          # THE DUMP IS THE EVIDENCE, AND ONLY THE APP'S PAGE IS JUDGED. A device gate writes several dumps:
+          # ui-ready.xml is the unlock check and ui-hint.xml the home check, both taken before the app is on
+          # screen. Judging those would fail on a working phone, so the page dumps are named here and every
+          # other dump in the directory is printed as out of scope, by name - a check that fails on the wrong
+          # file teaches everyone to ignore it.
+          #
+          # The defect this exists for, measured 2026-12-23: CORTEX's dump carried five or six nodes, all
+          # shell, none from the page, so a text lookup found nothing and a screen reader had nothing to read.
+          LOG=/tmp/page-nodes.log; : > "$LOG"
+          rc=0
+          run_phase() {
+            dir=$1; shift
+            if [ ! -d "$dir" ]; then
+              echo "COULD-NOT-RUN: $dir is not in this run's evidence, so the page was not measured in that phase" | tee -a "$LOG"
+              rc=3; return
+            fi
+            echo "== $dir" | tee -a "$LOG"
+            python3 tools/android/page-nodes-verdict.py --dir "$dir" --require "$*" 2>&1 | tee -a "$LOG"
+            p=${PIPESTATUS[0]}
+            [ "$p" -eq 0 ] || rc=$p
+          }
+          run_phase ev-perms ui-open.xml,ui-settings.xml,ui-nav-settings.xml
+          run_phase ev-fullscreen ui-front.xml,ui-360.xml
+          bash tools/release/gate-exit.sh "the page the app opened, read from its accessibility dump" "$rc" "$LOG"
+
       - name: The frames and the logs, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

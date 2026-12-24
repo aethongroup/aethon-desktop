@@ -125,6 +125,38 @@ def verdict(dump_text, expect=None):
     return result
 
 
+def verdict_for_dir(directory, required):
+    """Answer for a gate's evidence directory: the dumps it names are judged, the rest are named and skipped.
+
+    A device gate writes more than one dump: the unlock check, the home check, the page it opened. Judging
+    ui-ready.xml - taken before the app is on screen - would fail on a phone that is working, and a check
+    that fails on the wrong file teaches everyone to ignore it. So the gate names the dumps that are page
+    dumps, and every other file in the directory is printed as out of scope with the reason, by name.
+    """
+    import os
+    present = sorted(f for f in os.listdir(directory) if f.endswith(".xml")) if os.path.isdir(directory) else []
+    judged, failed, missing = [], 0, []
+    for name in required:
+        path = os.path.join(directory, name)
+        if not os.path.isfile(path):
+            missing.append(name)
+            continue
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            r = verdict(fh.read())
+        r["dump"] = name
+        judged.append(r)
+        if r["verdict"] == FAILED:
+            failed += 1
+    out_of_scope = [f for f in present if f not in required]
+    if not judged:
+        return {"verdict": COULD_NOT_RUN, "reason": "none of the dumps this gate names as page dumps is in %s, so whether the page exposed nodes was not measured" % directory, "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
+    if failed:
+        return {"verdict": FAILED, "reason": "%d of %d page dump(s) carry no node with text" % (failed, len(judged)), "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
+    if missing:
+        return {"verdict": COULD_NOT_RUN, "reason": "%d named page dump(s) are not in %s (%s), so the page was not measured in those phases" % (len(missing), directory, ", ".join(missing)), "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
+    return {"verdict": PASS, "reason": "every one of the %d named page dump(s) carries page nodes with text" % len(judged), "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
+
+
 SHELL_ONLY_DUMP = """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 <hierarchy rotation="0">
   <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.aethon.omniverse" content-desc="" bounds="[0,0][1080,2400]">
@@ -179,13 +211,55 @@ def self_test():
         print("FAIL  no fixture expects anything but PASS, so the suite cannot catch a reader that always passes")
     else:
         print("ok    a reader that always answers PASS fails all %d fixtures that must not be a pass" % len(not_pass))
-    print("\n%d fixtures, %s" % (len(FIXTURES), "all correct" if failures == 0 else "%d failing" % failures))
+    # The directory mode, on the shape a device gate actually writes: a page dump that is judged, a dump
+    # taken before the app was on screen that must be named and skipped, and a named dump that is missing.
+    import os as _os, tempfile as _tf
+    d = _tf.mkdtemp()
+    with open(_os.path.join(d, "ui-open.xml"), "w", encoding="utf-8") as fh:
+        fh.write(PAGE_DUMP)
+    with open(_os.path.join(d, "ui-ready.xml"), "w", encoding="utf-8") as fh:
+        fh.write(SHELL_ONLY_DUMP)
+    cases = [
+        ("dir: the page dump passes and the pre-app dump is named out of scope", ["ui-open.xml"], PASS),
+        ("dir: a page dump with no page nodes fails", ["ui-ready.xml"], FAILED),
+        ("dir: a named dump that is not there is could-not-run", ["ui-missing.xml"], COULD_NOT_RUN),
+    ]
+    for name, req, want in cases:
+        r = verdict_for_dir(d, req)
+        # The first case also has to name the file it did not judge, or "out of scope" is a comment rather
+        # than something the check says out loud.
+        named = (want != PASS) or ("ui-ready.xml" in r["out_of_scope"])
+        if r["verdict"] == want and named:
+            print("ok    %s -> %s" % (name, r["verdict"]))
+        else:
+            failures += 1
+            print("FAIL  %s: expected %s, got %s (%s)" % (name, want, r["verdict"], r["reason"]))
+    print("\n%d fixtures, %s" % (len(FIXTURES) + 3, "all correct" if failures == 0 else "%d failing" % failures))
     return 0 if failures == 0 else 1
 
 
 def main(argv):
     if "--self-test" in argv:
         return self_test()
+    if "--dir" in argv:
+        d = argv[argv.index("--dir") + 1]
+        req = []
+        if "--require" in argv:
+            req = [x.strip() for x in argv[argv.index("--require") + 1].split(",") if x.strip()]
+        if not req:
+            print("usage: page-nodes-verdict.py --dir EV --require ui-open.xml,ui-front.xml [--json]", file=sys.stderr)
+            return 3
+        r = verdict_for_dir(d, req)
+        if "--json" in argv:
+            print(json.dumps(r))
+        else:
+            for j in r["judged"]:
+                print("%-8s %s  %s" % (j["verdict"], j["dump"], j["reason"]))
+            for f in r["out_of_scope"]:
+                print("SKIPPED  %s  not named as a page dump by this gate, so it is not judged" % f)
+            print("VERDICT: %s" % r["verdict"])
+            print("reason: %s" % r["reason"])
+        return EXIT[r["verdict"]]
     dump_path = None
     expect = None
     as_json = "--json" in argv
