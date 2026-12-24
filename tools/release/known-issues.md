@@ -2112,3 +2112,54 @@ Read shell inside YAML by joining backslash continuations into one command first
 arguments against what the generator itself refuses without. This is the same family as the
 page-shaped assumption in a release-list lookup: the tool answers confidently about a unit that is
 not the unit the question was about.
+
+## A check that runs after an answer and writes a verdict it did not take (audited 2026-12-24)
+
+Five desktop update paths were read for one question: when a cadence skip comes back, can it erase an answer a
+person was already given? LUCID could, and it is fixed in 1.10.158. The other four cannot, and each for a reason
+worth copying rather than re-inventing.
+
+The defect, measured twice on the real feed, on a fresh 1.10.157 install, with nothing forced or planted
+(windows-self-update-from-feed.yml runs 51639116704 and 51640216714):
+
+    17:58:41.106Z  check: available version 1.10.158 document generated 2026-12-24T17:41:00.230Z
+    17:58:41.709Z  check: asking https://datum-dl.pages.dev/versions.json as version 1.10.157 (startup, cadence applies)
+    17:58:41.710Z  check: the policy returned skipped (checked-recently)
+    17:58:41.729Z  check: skipped by the cadence (checked-recently), so nothing was measured and the previous answer stands
+
+The log line says the previous answer stands. The code, lucid-desk-src/main.js at tag lucid-desktop-v1.10.157
+lines 361-363, cannot do it:
+
+    if (v.status === 'skipped') {
+      updLog('check: skipped by the cadence (' + v.why + '), so nothing was measured and the previous answer stands');
+      upd.status = upd.status === 'checking' ? 'idle' : upd.status;
+
+The status was set to 'checking' on entry to the check, so that ternary is always 'idle', and the offer the
+person had just been shown is gone. The page then carried no update control and the proof found nothing to
+press. Because 1.10.158 is the build that fixes this, the broken updater was the only thing that could deliver
+the fix - which is why this is a known issue and not a footnote.
+
+THE FIVE PATHS, AS READ ON 2026-12-24:
+
+- LUCID - HAD IT. Fixed in 1.10.158 by stateAfterSkip (lucid-desk-src/update-doc.cjs), which restores the
+  status, version, url, sha256Url, error and errorKind the check found before it started.
+- CORTEX - SAFE. cortex/site-src/src/ota.js keeps its own `state` and `check(payload)` sets 'available' only
+  from a payload that carries a version; the shell pushes only an available answer, so a skip never reaches the
+  card.
+- FERRY - SAFE. ferry/desktop/main.js `rowOf(r)` returns `(r && r.row) || rememberedRow(app) || verifiedRow`,
+  so a skipped check hands the page the row the last real read left behind: an answer to compare against, not a
+  claim of freshness.
+- alhayat-room and every product built on tools/desktop/shell/main.js - SAFE. A skip becomes state 'quiet'
+  ("this build checked for updates <why> and will not ask again yet"), a state of its own and not 'none'
+  ("the feed lists no build"), so it cannot claim the feed is empty.
+- PRISM, FORGE, SENTRIX - SAFE, and they are safe for the other reason: the card asks MANUAL and paints only on
+  an available answer. sentrix-desk-src/public/ota.js carries the measurement that made this a rule - "the app's
+  log said 'offering 2.2.86' twice while the proof found no visible control for 120 s" on sweep 51281462289 -
+  and prism/desk-src/app/ota.js says the same line was copied into every card in the fleet.
+
+WHAT TO CHECK IN THE NEXT CUT, in one line: a check that runs AFTER an answer must not write a verdict it did
+not take. Two shapes pass - keep the answer (FERRY's fallback, the shell's 'quiet', CORTEX's stored state), or
+ask manual so the person's own question cannot be answered by a cadence skip (PRISM, FORGE, SENTRIX). LUCID had
+neither, and its startup check ran after the person's ask rather than before it. A product built on the shared
+shell that inverts that order will have LUCID's defect without LUCID's code, and a sweep row will not catch it,
+because the card still asks manual.
