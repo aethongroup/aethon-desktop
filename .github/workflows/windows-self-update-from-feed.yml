@@ -57,6 +57,7 @@ on:
         options:
           - worker
           - static
+          - static-aggregate
       load_workers:
         description: 'How many concurrent readers to point at the route while the app updates (0 = a single polite request, which is what the older row does)'
         required: false
@@ -84,36 +85,80 @@ jobs:
         id: feed
         shell: pwsh
         run: |
-          # WHICH ROUTE THIS ROW IS ABOUT. The Worker route answers one platform; the static file answers every
-          # platform and carries the document's own generated/staleAfter stamp. Measured 2026-12-24: the Worker
-          # route 504s at the edge under a burst (13 in five minutes) while the static file answered 120 of 120 at
-          # 40-way. The app's own log names the URL it asked, so this row can say which route was proved.
+          # WHICH ROUTE THIS ROW IS ABOUT. Three of them, and a row is about one:
+          #   worker            /version/<product>/windows - the Worker route. It 504s at the edge under a burst
+          #                     (13 in five minutes on 2026-12-24 while the Worker's own tail showed zero).
+          #   static            /version/<product>.json - one product's platforms, with generated and staleAfter.
+          #   static-aggregate  /versions.json - every product's platforms, which is the document LUCID reads.
+          # The app's own log names the URL it asked, so this row can say which route was proved rather than
+          # which route was hoped for.
           $route = "${{ inputs.route }}"
-          $url = if ($route -eq 'static') { "https://datum-dl.pages.dev/version/${{ inputs.product }}.json" } else { "https://datum-dl.pages.dev/version/${{ inputs.product }}/windows" }
+          $product = "${{ inputs.product }}"
+          $url = switch ($route) {
+            'static'           { "https://datum-dl.pages.dev/version/$product.json" }
+            'static-aggregate' { "https://datum-dl.pages.dev/versions.json" }
+            default            { "https://datum-dl.pages.dev/version/$product/windows" }
+          }
           Write-Host ("this row is about the {0} route: {1}" -f $route, $url)
+
+          # ONE PLATFORM ROW OUT OF WHATEVER SHAPE THE ROUTE ANSWERS. The Worker route IS the platform row; the
+          # static files carry every platform, and the aggregate carries every product as well (as an object
+          # today, as an array once before). A shape this row does not know is not an empty answer.
+          function Get-ProductEntry($doc, $product) {
+            if (-not $doc -or -not $doc.products) { return $null }
+            if ($doc.products -is [array]) { return @($doc.products | Where-Object { $_.product -eq $product }) | Select-Object -First 1 }
+            return $doc.products.$product
+          }
+          function Get-PlatformRow($doc, $route, $product) {
+            if (-not $doc) { return $null }
+            if ($route -eq 'static') { return $doc.platforms.windows }
+            if ($route -eq 'static-aggregate') { $p = Get-ProductEntry $doc $product; if (-not $p) { return $null }; return $p.platforms.windows }
+            return $doc
+          }
+          function Get-Stamp($doc, $route, $product, $which) {
+            if (-not $doc) { return $null }
+            if ($route -eq 'worker') { if ($which -eq 'generated') { return $doc.generated } else { return $null } }
+            if ($route -eq 'static') { if ($which -eq 'generated') { return $doc.generated } else { return $doc.staleAfter } }
+            $p = Get-ProductEntry $doc $product
+            if ($which -eq 'generated') { if ($p -and $p.generated) { return $p.generated } else { return $doc.generated } }
+            if ($p -and $p.staleAfter) { return $p.staleAfter }
+            return $doc.staleAfter
+          }
+
           $deadline = (Get-Date).AddSeconds([int]"${{ inputs.feed_wait_seconds }}")
           $row = $null
           while ((Get-Date) -lt $deadline) {
             try { $row = Invoke-RestMethod -Uri $url -TimeoutSec 20 -Headers @{ 'cache-control' = 'no-cache' } } catch { $row = $null }
-            # THE ROW FOR THIS PLATFORM, whichever shape the route answers: the Worker route IS the platform row,
-            # the static file carries every platform under .platforms. Read here, inside the loop, because the
-            # break has to see it - the first version of this patch tested a variable the loop had not set yet,
-            # and the row sat in the wait for the full ten minutes while the feed already named the version.
-            $cur = if ($row -and $route -eq 'static') { $row.platforms.windows } else { $row }
+            # THE ROW FOR THIS PLATFORM, read on every pass, because the break has to see it - the first version
+            # of this patch tested a variable the loop had not set yet, and the row sat in the wait for the full
+            # ten minutes while the feed already named the version.
+            $cur = Get-PlatformRow $row $route $product
             if ($cur -and ("$($cur.version)" -eq "${{ inputs.to_version }}")) { break }
             Start-Sleep -Seconds 15
           }
-          # A STATIC DOCUMENT SAYS WHEN IT WAS MADE AND WHEN IT GOES STALE. A row that cannot read that stamp
-          # cannot tell a fresh answer from a two-hour-old one, and proving an update against a stale document
-          # proves the staleness. So the stamp is read first, and a stale document refuses the row.
-          $gen = $null; $stale = $null
-          $win = if ($row -and $route -eq 'static') { $row.platforms.windows } else { $row }
-          if ($row -and $route -eq 'static') {
-            if ($row.generated) { try { $gen = [datetime]::Parse($row.generated, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal) } catch { $gen = $null } }
-            if ($row.staleAfter) { try { $stale = [datetime]::Parse($row.staleAfter, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal) } catch { $stale = $null } }
+          if (-not $row) {
+            Write-Host "COULD-NOT-RUN: the live feed at $url never answered, so this row measured nothing. It does not fall back to a planted document."
+            Write-Host "::error::COULD-NOT-RUN: the live feed never answered"
+            "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 3
+          }
+
+          # THE DOCUMENT'S OWN STAMP IS JUDGED, NOT PRINTED. A static document says when it was made and when it
+          # goes stale, and a row that cannot tell a two-hour-old answer from a fresh one is proving the
+          # staleness. Measured 2026-12-24: the document was frozen at generated 14:15:56Z / staleAfter
+          # 15:45:56Z for two hours because the generator was refusing, and both routes served it identically.
+          # The Worker route carries generated but no staleAfter, so a worker row reports the age and does not
+          # refuse on it - it cannot judge what the document does not say.
+          $win = Get-PlatformRow $row $route $product
+          if ($route -ne 'worker') {
+            $genRaw = Get-Stamp $row $route $product 'generated'
+            $staleRaw = Get-Stamp $row $route $product 'staleAfter'
+            $gen = $null; $stale = $null
+            if ($genRaw) { try { $gen = [datetime]::Parse([string]$genRaw, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal) } catch { $gen = $null } }
+            if ($staleRaw) { try { $stale = [datetime]::Parse([string]$staleRaw, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal) } catch { $stale = $null } }
             $nowUtc = (Get-Date).ToUniversalTime()
             if (-not $gen -or -not $stale) {
-              Write-Host "COULD-NOT-RUN: the static document carries no generated/staleAfter stamp this row can read, so it cannot tell a fresh answer from a stale one - and an updater that cannot tell either has not fixed the problem the move is for."
+              Write-Host ("COULD-NOT-RUN: the document carries no generated/staleAfter stamp this row can read (generated '{0}', staleAfter '{1}'), so it cannot tell a fresh answer from a stale one - and an updater that cannot tell either has not gained anything by moving off the Worker." -f $genRaw, $staleRaw)
               Write-Host "::error::COULD-NOT-RUN: the document has no stamp to judge staleness by"
               "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
               exit 3
@@ -127,10 +172,12 @@ jobs:
               exit 3
             }
             Write-Host ("FRESH: the document is {0} minutes old and not stale until {1}" -f $ageMin, $stale.ToString('o'))
+          } elseif ($row.generated) {
+            Write-Host ("the Worker route's row says it was generated {0}" -f $row.generated)
           }
-          if (-not $row) {
-            Write-Host "COULD-NOT-RUN: the live feed at $url never answered, so this row measured nothing. It does not fall back to a planted document."
-            Write-Host "::error::COULD-NOT-RUN: the live feed never answered"
+          if (-not $win) {
+            Write-Host ("COULD-NOT-RUN: the document at {0} carries no windows row for {1}, so there is nothing here to prove." -f $url, $product)
+            Write-Host "::error::COULD-NOT-RUN: the document carries no row for this product and platform"
             "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 3
           }
@@ -206,37 +253,23 @@ jobs:
           # THE PROFILE IS LEFT EXACTLY AS THE INSTALLER LEFT IT. No dismissal planted, no check window
           # cleared, no second instance. What this launch does is what a person's first launch does.
           # THE ROUTE UNDER LOAD WHILE THE APP UPDATES. A single polite request is what every row before this one
-          # made, and a single polite request is exactly what the Worker answered while 504ing 13 times in five
-          # minutes under a burst (2026-12-24). So the load runs while the app is launched, checking and
-          # downloading, and its own counts are reported whether the update works or not.
+          # made, and a single polite request is exactly what the Worker answered while it was 504ing 13 times in
+          # five minutes under a burst (2026-12-24). The load runs while the app launches, checks and downloads,
+          # and its counts are reported whether the update works or not.
           $loadWorkers = [int]"${{ inputs.load_workers }}"
           $loadUrl = "${{ steps.feed.outputs.route_url }}"
-          $loadJobs = @()
+          $loadOut = Join-Path $env:TEMP 'feed-load.json'
+          $loadProc = $null
           if ($loadWorkers -gt 0) {
-            for ($i = 0; $i -lt $loadWorkers; $i++) {
-              $loadJobs += Start-Job -ScriptBlock {
-                param($u, $seconds)
-                $ok = 0; $bad = 0; $codes = @{}
-                $end = (Get-Date).AddSeconds($seconds)
-                while ((Get-Date) -lt $end) {
-                  try { $null = Invoke-WebRequest -Uri $u -TimeoutSec 20 -UseBasicParsing; $ok++ }
-                  catch {
-                    $bad++
-                    $c = ''
-                    try { $c = [string]$_.Exception.Response.StatusCode.value__ } catch { $c = '' }
-                    if (-not $c) { $c = 'no-response' }
-                    if ($codes.ContainsKey($c)) { $codes[$c]++ } else { $codes[$c] = 1 }
-                  }
-                }
-                [pscustomobject]@{ ok = $ok; bad = $bad; codes = $codes }
-              } -ArgumentList $loadUrl, 240
-            }
-            Start-Sleep -Seconds 10
-            Write-Host ("{0} readers are hitting {1} while this app updates" -f $loadJobs.Count, $loadUrl)
+            $loadScript = Join-Path $env:TEMP 'feed-load.mjs'
+            $loadJs = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('Ci8qIFRIRSBST1VURSBVTkRFUiBMT0FELCBGUk9NIE9ORSBQUk9DRVNTIFRIQVQgS0VFUFMgSVRTIENPTk5FQ1RJT05TLgogICBNZWFzdXJlZCAyMDI2LTEyLTI0OiBhIGxvYWQgbWFkZSBvZiA0MCBQb3dlclNoZWxsIGpvYnMgb24gYSBXaW5kb3dzIHJ1bm5lciByZXBvcnRlZCA4MjExOCAiZmFpbHVyZXMiIHdpdGggbm8KICAgc3RhdHVzIGNvZGUgYXQgYWxsLCB3aGlsZSB0aGUgc2FtZSByb3V0ZSBhbnN3ZXJlZCA2NTg4IG9mIDY1ODggYXQgNDAtd2F5IGZyb20gYSBtYWNoaW5lIHdpdGggYSByZWFsIGNsaWVudC4KICAgQSBjbGllbnQgdGhhdCBjYW5ub3Qgc2F5IHdoYXQgaGFwcGVuZWQgaXMgbm90IG1lYXN1cmluZyB0aGUgc2VydmVyLCBzbyB0aGlzIHJlY29yZHMgdGhlIEhUVFAgc3RhdHVzIHRoZSByb3V0ZQogICBnYXZlIGFuZCwgc2VwYXJhdGVseSwgdGhlIG5ldHdvcmsgZXJyb3Iga2luZCAtIGEgNTA0IGFuZCBhIGJ1c3kgcnVubmVyIGFyZSBkaWZmZXJlbnQgZmFjdHMuICovCmltcG9ydCB7IHdyaXRlRmlsZVN5bmMgfSBmcm9tICdub2RlOmZzJzsKY29uc3QgW3VybCwgd29ya2Vycywgc2Vjb25kcywgb3V0XSA9IHByb2Nlc3MuYXJndi5zbGljZSgyKTsKY29uc3QgbiA9IE51bWJlcih3b3JrZXJzKSwgc2VjcyA9IE51bWJlcihzZWNvbmRzKTsKY29uc3QgY29kZXMgPSB7fSwgZXJycyA9IHt9LCBsYXQgPSBbXTsKY29uc3QgZW5kID0gRGF0ZS5ub3coKSArIHNlY3MgKiAxMDAwOwphc3luYyBmdW5jdGlvbiB3b3JrZXIoKSB7CiAgd2hpbGUgKERhdGUubm93KCkgPCBlbmQpIHsKICAgIGNvbnN0IHQwID0gRGF0ZS5ub3coKTsKICAgIHRyeSB7CiAgICAgIGNvbnN0IHIgPSBhd2FpdCBmZXRjaCh1cmwsIHsgaGVhZGVyczogeyAnY2FjaGUtY29udHJvbCc6ICduby1jYWNoZScgfSB9KTsKICAgICAgYXdhaXQgci5hcnJheUJ1ZmZlcigpOwogICAgICBjb2Rlc1tyLnN0YXR1c10gPSAoY29kZXNbci5zdGF0dXNdIHx8IDApICsgMTsKICAgIH0gY2F0Y2ggKGUpIHsKICAgICAgY29uc3QgayA9IChlICYmIGUuY2F1c2UgJiYgZS5jYXVzZS5jb2RlKSB8fCAoZSAmJiBlLm5hbWUpIHx8ICdlcnJvcic7CiAgICAgIGVycnNba10gPSAoZXJyc1trXSB8fCAwKSArIDE7CiAgICB9CiAgICBsYXQucHVzaChEYXRlLm5vdygpIC0gdDApOwogIH0KfQphd2FpdCBQcm9taXNlLmFsbChBcnJheS5mcm9tKHsgbGVuZ3RoOiBuIH0sIHdvcmtlcikpOwpsYXQuc29ydCgoYSwgYikgPT4gYSAtIGIpOwp3cml0ZUZpbGVTeW5jKG91dCwgSlNPTi5zdHJpbmdpZnkoeyB1cmwsIHdvcmtlcnM6IG4sIHNlY29uZHM6IHNlY3MsIGNvZGVzLCBlcnJzLCB0b3RhbDogbGF0Lmxlbmd0aCwKICBwNTA6IGxhdC5sZW5ndGggPyBsYXRbTWF0aC5mbG9vcihsYXQubGVuZ3RoICogMC41KV0gOiBudWxsLCBwOTU6IGxhdC5sZW5ndGggPyBsYXRbTWF0aC5mbG9vcihsYXQubGVuZ3RoICogMC45NSldIDogbnVsbCB9KSk7Cg=='))
+            [IO.File]::WriteAllText($loadScript, $loadJs, (New-Object Text.UTF8Encoding($false)))
+            $loadProc = Start-Process -FilePath 'node' -ArgumentList @($loadScript, $loadUrl, "$loadWorkers", '240', $loadOut) -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP 'feed-load.out') -RedirectStandardError (Join-Path $env:TEMP 'feed-load.err')
+            Start-Sleep -Seconds 5
+            Write-Host ("{0} readers are hitting {1} while this app updates, each keeping its connection" -f $loadWorkers, $loadUrl)
           } else {
             Write-Host "no load: this row makes the single request the older rows made"
           }
-          $logBefore = if ($env:UPDATELOG -and (Test-Path -LiteralPath $env:UPDATELOG)) { @(Get-Content -LiteralPath $env:UPDATELOG).Count } else { 0 }
           Write-Host ("the app's log holds {0} line(s) before this launch" -f $logBefore)
           $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru
           Write-Host ("launched pid {0}; nothing in its profile is planted, cleared or forced" -f $p.Id)
@@ -255,24 +288,26 @@ jobs:
           if (-not $p.HasExited) {
             if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" } else { Write-Host "the app exited" }
           } else { Write-Host "the app had already exited" }
-          # THE LOAD'S OWN COUNTS, whether the update worked or not: how many answers, how many failures, and of
-          # which kind. A route that drops requests under load is the finding even when the app happened to win.
-          if ($loadJobs.Count) {
-            $null = $loadJobs | Wait-Job -Timeout 260
-            $results = @($loadJobs | Receive-Job)
-            $loadJobs | Remove-Job -Force -ErrorAction SilentlyContinue
-            $ok = 0; $bad = 0; $codes = @{}
-            foreach ($r in $results) {
-              if (-not $r) { continue }
-              $ok += [int]$r.ok; $bad += [int]$r.bad
-              foreach ($k in $r.codes.Keys) { if ($codes.ContainsKey($k)) { $codes[$k] += $r.codes[$k] } else { $codes[$k] = $r.codes[$k] } }
-            }
-            $summary = if ($codes.Count) { ($codes.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ', ' } else { 'none' }
-            Write-Host ("THE ROUTE UNDER LOAD: {0} answers, {1} failures ({2}) from {3} readers against {4}" -f $ok, $bad, $summary, $loadWorkers, $loadUrl)
-            "load_ok=$ok" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-            "load_bad=$bad" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-            if ($bad -gt 0) {
-              Write-Host ("::warning::the route failed {0} request(s) under load while this app updated" -f $bad)
+          # THE LOAD'S OWN COUNTS, whether the update worked or not: how many requests, how many the route
+          # answered, which statuses it gave, and which network errors happened. A route that drops requests
+          # under load is the finding even when the app happened to win.
+          if ($loadProc) {
+            $null = $loadProc.WaitForExit(280000)
+            $load = $null
+            try { $load = Get-Content -LiteralPath $loadOut -Raw | ConvertFrom-Json } catch { $load = $null }
+            if ($load) {
+              $codes = ($load.codes.PSObject.Properties | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ', '
+              $errs = ($load.errs.PSObject.Properties | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ', '
+              $ok = [int]($load.codes.'200')
+              $bad = [int]$load.total - $ok
+              Write-Host ("THE ROUTE UNDER LOAD: {0} request(s), {1} answered 200, {2} did not - statuses {3}; network errors {4}; p50 {5}ms, p95 {6}ms, {7} readers for {8}s against {9}" -f $load.total, $ok, $bad, ($codes ? $codes : 'none'), ($errs ? $errs : 'none'), $load.p50, $load.p95, $load.workers, $load.seconds, $load.url)
+              "load_ok=$ok" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              "load_bad=$bad" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              if ($bad -gt 0) { Write-Host ("::warning::the route did not answer {0} of {1} request(s) under load while this app updated" -f $bad, $load.total) }
+            } else {
+              Write-Host "the load wrote no counts, so this row has no measurement of the route under load"
+              "load_ok=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              "load_bad=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             }
           }
           exit 0
@@ -312,7 +347,11 @@ jobs:
           # only shipped when the build under test asks the new route, and that is the difference between a change
           # on main and a user having it.
           $wantRoute = "${{ inputs.route }}"
-          $wantPath = if ($wantRoute -eq 'static') { "/version/${{ inputs.product }}.json" } else { "/version/${{ inputs.product }}/windows" }
+          $wantPath = switch ($wantRoute) {
+            'static'           { "/version/${{ inputs.product }}.json" }
+            'static-aggregate' { "/versions.json" }
+            default            { "/version/${{ inputs.product }}/windows" }
+          }
           $asked = @($allLines | Where-Object { $_ -match 'https?://\S+' } | ForEach-Object { [regex]::Match($_, 'https?://\S+').Value })
           $askedPath = @($asked | Where-Object { $_ -like "*$wantPath*" })
           Write-Host ("the app asked {0} URL(s); {1} of them are the {2} route this row is about" -f $asked.Count, $askedPath.Count, $wantRoute)

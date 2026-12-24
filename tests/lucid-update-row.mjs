@@ -23,6 +23,10 @@ ok(/st === 'current'/.test(row), 'the row has a current branch');
 ok(/tt\('Version'\) \+ ' ' \+ \(\(s && s\.current\) \|\| ''\)/.test(row), 'current renders the version the updater reported rather than a claim that it is the newest');
 ok(!/tt\('Up to date'\)/.test(row), 'the row invents no "up to date" sentence that ninety-six packs would have to translate');
 ok(/st === 'unknown' \|\| st === 'error'/.test(row) && /Could not check for updates\./.test(row), 'a check that could not be answered renders the failure sentence, not good news');
+/* A stale document is the service answering with something old, which is not the same failure as a network that
+   did not answer - and the row must say which one happened. */
+ok(/s\.errorKind === 'stale'/.test(row) && /answering with old information/.test(row), 'a stale document renders the old-information sentence rather than the network failure one');
+ok(row.indexOf("errorKind === 'stale'") < row.indexOf("Could not check for updates."), 'and the stale branch is read before the generic one, so it cannot be swallowed by it');
 ok(/return null;/.test(row), 'every other status (checking, idle, not yet asked) returns no text');
 ok(/if \(!l\) \{ row\.hidden = true;/.test(row), 'and no text means the row is hidden, so a check nobody ran shows nothing');
 ok(/b\.hidden = true/.test(row), 'the row starts hidden, before any state has arrived');
