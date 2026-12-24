@@ -336,10 +336,57 @@ $out"
   fi
 fi
 
+# =====================================================================================================
+# CASES 10-12: A RULE THAT NAMES THE PATHS IT READS IS RE-RUN ONLY WHEN THE BASE MOVED INSIDE THEM.
+# Measured 2026-12-24: workflow-yaml was declared unscoped - "it measures the whole repository" - so every
+# commit anywhere re-ran it, and on a rebase it was one of the rules that cost a lane its window. What it
+# parses is .github/workflows/*.yml and the checker. A rule that says it reads everything when it reads three
+# paths is not being cautious; it makes the gate unrunnable when the repository is busiest.
+# =====================================================================================================
+mkdir -p "$D/repo/.github/workflows"
+printf 'name: ci\n' > "$D/repo/.github/workflows/ci.yml"
+git -C "$D/repo" add -A; git -C "$D/repo" commit -qm 'a workflow'
+B3=$(git -C "$D/repo" rev-parse HEAD)
+paths_receipt() { # <file>
+  printf '{"tree":"t","commit":"c","at":"now","verdict":"pass","base":"%s","ran":1,"rules":[{"name":"workflow-yaml: a workflow GitHub would refuse","scope":"","reads":"paths","read_paths":".github/workflows/ tools/ci/check-workflows.py"}]}\n' "$B0" > "$1"
+}
+# 10: the base moved tools/release, which this rule does not read -> REUSE
+paths_receipt "$D/paths.json"
+out=$(python3 "$DECIDE" --decide --repo "$D/repo" --receipt "$D/paths.json" --new-base "$B1" 2>&1); rc=$?
+if [ "$rc" = "0" ] && printf '%s' "$out" | grep -q '^VERDICT=REUSE'; then
+  pass "case 10: a delta outside the paths a rule reads is a REUSE, even though the rule is unscoped for running"
+else
+  fail "case 10: a delta outside the paths a rule reads is a REUSE" "exit $rc
+$out"
+fi
+# 11: the base moved .github/workflows, which it does read -> RECHECK, naming the rule and the path
+out=$(python3 "$DECIDE" --decide --repo "$D/repo" --receipt "$D/paths.json" --new-base "$B3" 2>&1); rc=$?
+if [ "$rc" = "4" ] && printf '%s' "$out" | grep -q '^VERDICT=RECHECK.*workflow-yaml' && printf '%s' "$out" | grep -q '.github/workflows/'; then
+  pass "case 11: a delta inside the paths it reads re-runs it, and names the path that met it"
+else
+  fail "case 11: a delta inside the paths it reads re-runs it" "exit $rc
+$out"
+fi
+# 12: THE MECHANISM, REMOVED. A copy whose path test never matches must call case 11 a REUSE.
+python3 - "$DECIDE" "$D/mutant-paths.py" <<'CUTP'
+import sys
+src = open(sys.argv[1]).read()
+old = "            hits = scope_hits(read_paths, delta)"
+assert src.count(old) == 1
+open(sys.argv[2], "w").write(src.replace(old, "            hits = []"))
+CUTP
+out=$(python3 "$D/mutant-paths.py" --decide --repo "$D/repo" --receipt "$D/paths.json" --new-base "$B3" 2>&1); rc=$?
+if [ "$rc" = "0" ] && printf '%s' "$out" | grep -q '^VERDICT=REUSE'; then
+  pass "case 12: with the path test cut out, a delta inside the paths reads as a REUSE again - the test is what re-runs it"
+else
+  fail "case 12: with the path test cut out the delta inside reads as a REUSE again" "exit $rc
+$out"
+fi
+
 # A SUITE THAT LOSES A CASE MUST NOT GO QUIETER. The count is written down so deleting a case is a failure
 # rather than a smaller green.
-if [ "$cases" -ne 18 ]; then
-  echo "FAIL case count :: $cases case(s) ran and 18 are written down - a case was removed or never ran"
+if [ "$cases" -ne 21 ]; then
+  echo "FAIL case count :: $cases case(s) ran and 21 are written down - a case was removed or never ran"
   fails=$((fails + 1))
 fi
 if [ "$fails" -ne 0 ]; then
