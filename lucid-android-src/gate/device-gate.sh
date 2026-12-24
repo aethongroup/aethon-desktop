@@ -824,7 +824,7 @@ EOF
     fail "the page held ${_n_before} message(s) before the tap and holds ${_n_after} after it, so no message went out (the screen changed ${d:-0}%, which is not a message)"
     return 1
   fi
-  note "the page holds ${_n_after} message(s) after the tap, one more than the ${_n_before} before it"
+  note "the page holds ${_n_after} message(s) after the tap, against ${_n_before} before it (a reply that arrives in the same breath is counted here too)"
   # THE BUBBLE CARRIES THE TEXT THAT WAS TYPED, from the page's own count lines rather than from a reply that
   # happened to arrive. The gate typed "gate check" into this composer a few steps ago.
   _echo=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count msgs=[0-9]* last=[^ ]*.*' | grep -F 'last=gate check' | tail -1 || true)
