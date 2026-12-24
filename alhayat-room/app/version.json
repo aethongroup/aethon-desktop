@@ -1,9 +1,9 @@
 {
-  "version": "1.5.175",
-  "webVersion": "1.5.175",
+  "version": "1.5.176",
+  "webVersion": "1.5.176",
   "date": "2026-12-24",
   "notes": {
-    "ar": "الست مواد كلها فوق الحد: وورد وإكسل وبوربوينت وإنجليزي وأكسس وأوتلوك، 3243 معلومة، وكل مادة ليها قائمتها وبحثها.",
-    "en": "All six subjects are over the floor: Word, Excel, PowerPoint, English, Access and Outlook, 3,243 items, each subject with its own list and search."
+    "ar": "قائمة المعلومات المرجعية بقت تظهر جوه كل مادة: معلومة في كل سطر، العربي وتحته الإنجليزي، وفوقها البحث والعدد. 3243 معلومة في الست مواد.",
+    "en": "The reference list now draws inside every subject: one item per row, the Arabic with the English beneath it, the search and the count above. 3,243 items across the six subjects."
   }
 }
