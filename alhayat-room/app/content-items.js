@@ -16,287 +16,357 @@ window.CONTENT_ITEMS = {
   "shortcuts": [
    {
     "ar": "Ctrl+N يفتح مستند جديد فارغ.",
-    "en": "Ctrl+N opens a new blank document."
+    "en": "Ctrl+N opens a new blank document.",
+    "plain": "لو دوست Ctrl+N هيفتح لك مستند جديد فاضي على طول، من غير ما تدور في قايمة File.",
    },
    {
     "ar": "Ctrl+O يفتح الملفات الموجودة على الجهاز أو على OneDrive.",
-    "en": "Ctrl+O opens the files on the device or on OneDrive."
+    "en": "Ctrl+O opens the files on the device or on OneDrive.",
+    "plain": "لو دوست Ctrl+O هتفتح لك شاشة فيها «الملفات الموجودة على الجهاز أو على OneDrive»، تختار منها اللي عايزه بدل ما تدور في الفولدرات.",
    },
    {
     "ar": "Ctrl+S يحفظ، ولو الملف جديد يفتح شاشة الحفظ.",
-    "en": "Ctrl+S saves; on a new file it opens the save screen."
+    "en": "Ctrl+S saves; on a new file it opens the save screen.",
+    "plain": "Ctrl+S بيحفظ اللي كتبته. لو المستند جديد لسه مش متسجل، هيفتح لك شاشة تحدد فيها الاسم والمكان.",
    },
    {
     "ar": "F12 يفتح (حفظ باسم) حتى لو الملف محفوظ قبل كده.",
-    "en": "F12 opens Save As even when the file has been saved before."
+    "en": "F12 opens Save As even when the file has been saved before.",
+    "plain": "F12 بيفتح شاشة حفظ باسم، وده اللي تستخدمه لو عايز تحفظ نسخة تانية من نفس المستند باسم مختلف.",
    },
    {
     "ar": "Ctrl+P يفتح المعاينة قبل الطباعة.",
-    "en": "Ctrl+P opens print preview."
+    "en": "Ctrl+P opens print preview.",
+    "plain": "Ctrl+P بيعمل «المعاينة قبل الطباعة»: بتشوف الورق هيطلع شكله إيه قبل ما تطبع، وتعرف لو فيه صفحة زيادة أو سطر اتقطع.",
    },
    {
     "ar": "Ctrl+Z يرجّع آخر خطوة، وCtrl+Y يرجّعها تاني.",
-    "en": "Ctrl+Z undoes the last step, and Ctrl+Y redoes it."
+    "en": "Ctrl+Z undoes the last step, and Ctrl+Y redoes it.",
+    "plain": "Ctrl+Z بيرجّع آخر حاجة عملتها لو غلطت، ولو رجعت زيادة عن اللزوم Ctrl+Y بيرجّعها تاني.",
    },
    {
     "ar": "Ctrl+C وCtrl+V ينسخوا ويلزقوا، وCtrl+X يقص.",
-    "en": "Ctrl+C and Ctrl+V copy and paste, and Ctrl+X cuts."
+    "en": "Ctrl+C and Ctrl+V copy and paste, and Ctrl+X cuts.",
+    "plain": "Ctrl+C بينسخ اللي محددته، وCtrl+V بيلزقه في مكان تاني، وCtrl+X بيشيله من مكانه وينسخه في نفس الوقت.",
    },
    {
     "ar": "Ctrl+Shift+C ينسخ تنسيق النص المحدد من غير النص نفسه.",
-    "en": "Ctrl+Shift+C copies the formatting of the selection without the text."
+    "en": "Ctrl+Shift+C copies the formatting of the selection without the text.",
+    "plain": "Ctrl+Shift+C بينسخ شكل النص بس - الخط واللون والحجم - من غير الكلام نفسه، عشان تطبقه على نص تاني.",
    },
    {
     "ar": "Ctrl+Shift+V يلزق النص من غير تنسيقه.",
-    "en": "Ctrl+Shift+V pastes text without its formatting."
+    "en": "Ctrl+Shift+V pastes text without its formatting.",
+    "plain": "Ctrl+Shift+V بيلزق الكلام بس من غير ألوانه وخطوطه، وده اللي ينفع لما تنسخ من موقع وتيجي تلزق في مستندك.",
    },
    {
     "ar": "Ctrl+B يخلي النص عريض، وCtrl+I مائل، وCtrl+U تحته خط.",
-    "en": "Ctrl+B makes text bold, Ctrl+I italic, and Ctrl+U underlined."
+    "en": "Ctrl+B makes text bold, Ctrl+I italic, and Ctrl+U underlined.",
+    "plain": "Ctrl+B بيخلي النص عريض، وCtrl+I مايل، وCtrl+U تحته خط. دوستهم تاني؟ التنسيق بيتشال.",
    },
    {
     "ar": "Ctrl+E يوسّط الفقرة، وCtrl+R يخليها لليمين، وCtrl+L للشمال.",
-    "en": "Ctrl+E centres the paragraph, Ctrl+R aligns it right, and Ctrl+L aligns it left."
+    "en": "Ctrl+E centres the paragraph, Ctrl+R aligns it right, and Ctrl+L aligns it left.",
+    "plain": "Ctrl+E بيوسّط الفقرة في نص الصفحة، وCtrl+R بيخليها لليمين، وCtrl+L للشمال.",
    },
    {
     "ar": "Ctrl+J يضبط الفقرة من الناحيتين.",
-    "en": "Ctrl+J justifies the paragraph on both sides."
+    "en": "Ctrl+J justifies the paragraph on both sides.",
+    "plain": "Ctrl+J بيمد الفقرة من اليمين للشمال بحيث تبقى الأطراف مستقيمة زي الجرايد.",
    },
    {
     "ar": "Ctrl+F يفتح البحث، وCtrl+H يفتح الاستبدال.",
-    "en": "Ctrl+F opens Find, and Ctrl+H opens Replace."
+    "en": "Ctrl+F opens Find, and Ctrl+H opens Replace.",
+    "plain": "Ctrl+F بيفتح خانة تدور بيها على كلمة في المستند، وCtrl+H بيدور ويستبدلها بكلمة تانية في نفس الوقت.",
    },
    {
     "ar": "Ctrl+A يحدد كل المستند.",
-    "en": "Ctrl+A selects the whole document."
+    "en": "Ctrl+A selects the whole document.",
+    "plain": "Ctrl+A بيحدد المستند كله مرة واحدة، عشان تغير الخط أو تنسخ كل حاجة من غير ما تسحب بالماوس.",
    },
    {
     "ar": "Ctrl+Enter يحط فاصل صفحة في مكان المؤشر.",
-    "en": "Ctrl+Enter inserts a page break at the cursor."
+    "en": "Ctrl+Enter inserts a page break at the cursor.",
+    "plain": "Ctrl+Enter بينزّلك صفحة جديدة من غير ما تضغط Enter كتير، والمؤشر بيروح أول الصفحة الجديدة.",
    },
    {
     "ar": "Shift+Enter ينزل سطر جديد من غير ما يبدأ فقرة جديدة.",
-    "en": "Shift+Enter starts a new line without starting a new paragraph."
+    "en": "Shift+Enter starts a new line without starting a new paragraph.",
+    "plain": "Shift+Enter بينزل سطر جديد جوه نفس الفقرة، فالمسافة بين السطور اللي ظبطتها بتفضل زي ما هي.",
    },
    {
     "ar": "Ctrl+Home يروح لأول المستند، وCtrl+End لآخره.",
-    "en": "Ctrl+Home goes to the start of the document and Ctrl+End to the end."
+    "en": "Ctrl+Home goes to the start of the document and Ctrl+End to the end.",
+    "plain": "Ctrl+Home بيروح بيك لأول المستند على طول، وCtrl+End لآخره، مهما كان طويل.",
    },
    {
     "ar": "Ctrl+السهم يمين أو شمال بينقل المؤشر كلمة كلمة.",
-    "en": "Ctrl+Right or Ctrl+Left moves the cursor one word at a time."
+    "en": "Ctrl+Right or Ctrl+Left moves the cursor one word at a time.",
+    "plain": "Ctrl مع السهم بيمشي بالمؤشر كلمة كلمة بدل حرف حرف، وده أسرع لما تعدل في نص طويل.",
    },
    {
     "ar": "Shift مع أي سهم بيحدد نص.",
-    "en": "Shift with any arrow key selects text."
+    "en": "Shift with any arrow key selects text.",
+    "plain": "لو ضغطت Shift مع أي سهم، بتحدد الكلام اللي عديت عليه بالسهم، من غير ما تمسك الماوس.",
    },
    {
     "ar": "Ctrl+Shift+السهم بيحدد كلمة كلمة.",
-    "en": "Ctrl+Shift+Arrow selects a word at a time."
+    "en": "Ctrl+Shift+Arrow selects a word at a time.",
+    "plain": "Ctrl+Shift مع السهم بيحدد كلمة كلمة، عشان تنسخ أو تمسح جملة بسرعة.",
    },
    {
     "ar": "F7 يشغّل التدقيق الإملائي والنحوي.",
-    "en": "F7 runs the spelling and grammar check."
+    "en": "F7 runs the spelling and grammar check.",
+    "plain": "F7 بيبدأ التدقيق الإملائي والنحوي على المستند، وبيوريك الكلمات اللي شايف إن فيها مشكلة.",
    },
    {
     "ar": "Shift+F7 يفتح المترادفات للكلمة المحددة.",
-    "en": "Shift+F7 opens the thesaurus for the selected word."
+    "en": "Shift+F7 opens the thesaurus for the selected word.",
+    "plain": "Shift+F7 بيفتح المترادفات للكلمة اللي محدداها، يعني بدايل ليها بنفس المعنى لو مش عايز تكررها.",
    },
    {
     "ar": "Ctrl+Shift+8 يظهر علامات التنسيق زي المسافات وعلامات الفقرة.",
-    "en": "Ctrl+Shift+8 shows formatting marks such as spaces and paragraph marks."
+    "en": "Ctrl+Shift+8 shows formatting marks such as spaces and paragraph marks.",
+    "plain": "Ctrl+Shift+8 بيوريك علامات التنسيق المخفية: المسافات وعلامة نهاية كل فقرة، عشان تفهم ليه الشكل مظبوط كده.",
    },
    {
     "ar": "Ctrl+K يحوّل النص المحدد إلى رابط.",
-    "en": "Ctrl+K turns the selected text into a link."
+    "en": "Ctrl+K turns the selected text into a link.",
+    "plain": "Ctrl+K بيحوّل «النص المحدد» لرابط، وبيفتح لك خانة تحط فيها العنوان اللي الرابط يروح له.",
    },
    {
     "ar": "Ctrl+Alt+M يحط تعليق في الهامش.",
-    "en": "Ctrl+Alt+M inserts a comment in the margin."
+    "en": "Ctrl+Alt+M inserts a comment in the margin.",
+    "plain": "Ctrl+Alt+M بيحط تعليق في الهامش جنب الكلام، عشان حد يقرا ويرد من غير ما يعدل في النص.",
    },
    {
     "ar": "Alt+Ctrl+S يقسّم الشاشة لنافذتين على نفس المستند.",
-    "en": "Alt+Ctrl+S splits the window into two panes on the same document."
+    "en": "Alt+Ctrl+S splits the window into two panes on the same document.",
+    "plain": "Alt+Ctrl+S بيقسّم الشاشة نافذتين لنفس المستند، تشتغل في حتة وتقرا حتة تانية في نفس الوقت.",
    },
    {
     "ar": "Ctrl+D يفتح شاشة الخط لتغيير نوعه وحجمه.",
-    "en": "Ctrl+D opens the Font dialog to change typeface and size."
+    "en": "Ctrl+D opens the Font dialog to change typeface and size.",
+    "plain": "Ctrl+D بيفتح شاشة الخط، تغير منها نوع الخط وحجمه وشكله للكلام المحدد.",
    },
    {
     "ar": "Ctrl+Shift+F يفتح شاشة الخط، وCtrl+Shift+P شاشة حجم الخط.",
-    "en": "Ctrl+Shift+F opens the Font dialog and Ctrl+Shift+P the font size."
+    "en": "Ctrl+Shift+F opens the Font dialog and Ctrl+Shift+P the font size.",
+    "plain": "Ctrl+Shift+F بيفتح شاشة الخط، وCtrl+Shift+P شاشة حجم الخط لوحده، لو عايز تغير المقاس بس.",
    },
    {
     "ar": "Ctrl+M بينزل الفقرة مسافة من الشمال.",
-    "en": "Ctrl+M indents the paragraph from the left."
+    "en": "Ctrl+M indents the paragraph from the left.",
+    "plain": "Ctrl+M بينزّل الفقرة مسافة من ناحية الشمال، عشان تبان جوه الفقرة اللي قبلها.",
    },
    {
     "ar": "Ctrl+Shift+M بيرجّع المسافة.",
-    "en": "Ctrl+Shift+M removes that indent."
+    "en": "Ctrl+Shift+M removes that indent.",
+    "plain": "Ctrl+Shift+M بيشيل المسافة اللي Ctrl+M حطها، ويرجّع الفقرة لمكانها الأصلي.",
    },
    {
     "ar": "Ctrl+1 بيخلي المسافة بين السطور واحدة، وCtrl+2 الاتنين، وCtrl+5 الواحد ونص.",
-    "en": "Ctrl+1 sets single line spacing, Ctrl+2 double, and Ctrl+5 one and a half."
+    "en": "Ctrl+1 sets single line spacing, Ctrl+2 double, and Ctrl+5 one and a half.",
+    "plain": "Ctrl+1 بيخلي المسافة بين السطور واحدة، وCtrl+2 الاتنين، وCtrl+5 واحدة ونص.",
    },
    {
     "ar": "Ctrl+Shift+N بيرجّع الفقرة لتنسيق Normal.",
-    "en": "Ctrl+Shift+N returns the paragraph to the Normal style."
+    "en": "Ctrl+Shift+N returns the paragraph to the Normal style.",
+    "plain": "Ctrl+Shift+N بيرجّع الفقرة لتنسيق Normal العادي، لو التنسيق اتلخبط وعايز تبدأ من جديد.",
    },
    {
     "ar": "Alt+Shift+السهم لفوق أو لتحت بينقل الفقرة كاملة.",
-    "en": "Alt+Shift+Up or Down moves the whole paragraph."
+    "en": "Alt+Shift+Up or Down moves the whole paragraph.",
+    "plain": "Alt+Shift مع السهم لفوق أو لتحت بينقل الفقرة كلها مكانها، من غير ما تقص وتلزق.",
    },
    {
     "ar": "Ctrl+Alt+1 أو 2 أو 3 يخلي الفقرة عنوان بمستوى 1 أو 2 أو 3.",
-    "en": "Ctrl+Alt+1, 2 or 3 makes the paragraph a Heading 1, 2 or 3."
+    "en": "Ctrl+Alt+1, 2 or 3 makes the paragraph a Heading 1, 2 or 3.",
+    "plain": "Ctrl+Alt مع 1 أو 2 أو 3 بيخلي الفقرة عنوان بمستوى أول أو تاني أو تالت، وده اللي يبني فهرس المستند.",
    },
    {
     "ar": "F5 يفتح (الانتقال إلى) للتنقل لصفحة معينة.",
-    "en": "F5 opens Go To so you can jump to a page."
+    "en": "F5 opens Go To so you can jump to a page.",
+    "plain": "F5 بيفتح شاشة الانتقال إلى، تكتب فيها رقم صفحة أو عنوان ويروح لك على طول.",
    },
    {
     "ar": "Ctrl+G نفس (الانتقال إلى).",
-    "en": "Ctrl+G does the same as Go To."
+    "en": "Ctrl+G does the same as Go To.",
+    "plain": "Ctrl+G بيعمل نفس شغل F5: يفتح الانتقال إلى، تروح منه لصفحة معينة في المستند.",
    },
    {
     "ar": "Alt+Ctrl+P رقم صفحة، وAlt+Ctrl+D التاريخ الحالي.",
-    "en": "Alt+Ctrl+P inserts a page number, and Alt+Ctrl+D the current date."
+    "en": "Alt+Ctrl+P inserts a page number, and Alt+Ctrl+D the current date.",
+    "plain": "Alt+Ctrl+P بيحط رقم الصفحة في مكان المؤشر، وAlt+Ctrl+D بيحط تاريخ النهاردة.",
    },
    {
     "ar": "Ctrl+W يقفل المستند من غير ما يقفل البرنامج.",
-    "en": "Ctrl+W closes the document without closing the program."
+    "en": "Ctrl+W closes the document without closing the program.",
+    "plain": "Ctrl+W بيقفل المستند اللي شغال عليه بس، والبرنامج نفسه بيفضل مفتوح عشان تفتح غيره.",
    },
    {
     "ar": "F1 يفتح المساعدة.",
-    "en": "F1 opens Help."
+    "en": "F1 opens Help.",
+    "plain": "F1 بيفتح المساعدة بتاعة البرنامج، تدور فيها على أي حاجة مش عارفها.",
    },
    {
     "ar": "Esc بيقفل أي شاشة مفتوحة زي البحث أو الخط.",
-    "en": "Esc closes any open dialog such as Find or Font."
+    "en": "Esc closes any open dialog such as Find or Font.",
+    "plain": "Esc بيقفل أي شاشة صغيرة فتحتها زي البحث أو شاشة الخط، ويرجّعك للمستند.",
    },
    {
     "ar": "Ctrl+Alt+V يفتح (لصق خاص) عشان تلزق كنص غير منسق أو كصورة.",
-    "en": "Ctrl+Alt+V opens Paste Special to paste as plain text or as a picture."
+    "en": "Ctrl+Alt+V opens Paste Special to paste as plain text or as a picture.",
+    "plain": "Ctrl+Alt+V بيفتح لصق خاص، تختار منه تلزق كنص عادي أو صورة أو جدول، حسب اللي محتاجه.",
    },
    {
     "ar": "Ctrl+Shift+E يفعّل تتبع التغييرات.",
-    "en": "Ctrl+Shift+E turns Track Changes on."
+    "en": "Ctrl+Shift+E turns Track Changes on.",
+    "plain": "Ctrl+Shift+E بيفعّل تتبع التغييرات، فكل تعديل بيتسجل باسم صاحبه ويبان بلون.",
    },
    {
     "ar": "Ctrl+Shift+G يفتح عدد الكلمات.",
-    "en": "Ctrl+Shift+G opens the word count."
+    "en": "Ctrl+Shift+G opens the word count.",
+    "plain": "Ctrl+Shift+G بيفتح شاشة عدد الكلمات، تعرف منها عدد الكلمات والصفحات والفقرة اللي كتبتها.",
    },
    {
     "ar": "Ctrl+F1 يخفي أو يظهر الشريط العلوي.",
-    "en": "Ctrl+F1 hides or shows the ribbon."
+    "en": "Ctrl+F1 hides or shows the ribbon.",
+    "plain": "Ctrl+F1 بيخفي الشريط العلوي عشان تكسب مساحة أكبر للكتابة، ودوسه تاني يرجّعه.",
    },
    {
     "ar": "Ctrl+Alt+F يضيف حاشية سفلية.",
-    "en": "Ctrl+Alt+F inserts a footnote."
+    "en": "Ctrl+Alt+F inserts a footnote.",
+    "plain": "Ctrl+Alt+F بيحط حاشية سفلية تحت الصفحة، بتشرح حاجة في النص وبتترقّم لوحدها.",
    },
    {
     "ar": "Ctrl+Alt+H يفتح الحاشية الجانبية للشرح.",
-    "en": "Ctrl+Alt+H inserts a side comment for explanation."
+    "en": "Ctrl+Alt+H inserts a side comment for explanation.",
+    "plain": "Ctrl+Alt+H بيفتح الحاشية الجانبية اللي بتشرح نقطة في النص وتفضل جنبها.",
    },
    {
     "ar": "Tab في بداية السطر بينزل مسافة، وShift+Tab بيرجّعها.",
-    "en": "Tab at the start of a line indents it, and Shift+Tab removes the indent."
+    "en": "Tab at the start of a line indents it, and Shift+Tab removes the indent.",
+    "plain": "Tab في أول السطر بينزّل مسافة، وShift+Tab بيرجّع المسافة دي لو زودتها بالغلط.",
    },
    {
     "ar": "Alt+Shift+D يحط التاريخ، وAlt+Shift+T يحط الوقت.",
-    "en": "Alt+Shift+D inserts the date, and Alt+Shift+T the time."
+    "en": "Alt+Shift+D inserts the date, and Alt+Shift+T the time.",
+    "plain": "Alt+Shift+D بيحط تاريخ النهاردة، وAlt+Shift+T بيحط الوقت الحالي في مكان المؤشر.",
    },
    {
     "ar": "Ctrl+Shift+> بيكبّر الخط، وCtrl+Shift+< بيصغّره.",
-    "en": "Ctrl+Shift+> grows the font, and Ctrl+Shift+< shrinks it."
+    "en": "Ctrl+Shift+> grows the font, and Ctrl+Shift+< shrinks it.",
+    "plain": "Ctrl+Shift+> بيكبّر الخط درجة، وCtrl+Shift+< بيصغّره، من غير ما تفتح شاشة الخط.",
    }
   ],
   "typing": [
    {
     "ar": "علامة الفقرة ¶ مخفية افتراضياً، وبتظهر من Ctrl+Shift+8 عشان تشوف نهاية كل فقرة.",
-    "en": "The paragraph mark is hidden by default; Ctrl+Shift+8 shows it so you can see where each paragraph ends."
+    "en": "The paragraph mark is hidden by default; Ctrl+Shift+8 shows it so you can see where each paragraph ends.",
+    "plain": "علامة الفقرة مخفية في العادي، وCtrl+Shift+8 بيوريها عشان تعرف كل فقرة بتنتهي فين.",
    },
    {
     "ar": "المسافة بعد الفقرة بتتظبط من تنسيق الفقرة، مش بضغط Enter مرتين.",
-    "en": "Space after a paragraph is set in paragraph formatting, not by pressing Enter twice."
+    "en": "Space after a paragraph is set in paragraph formatting, not by pressing Enter twice.",
+    "plain": "المسافة بعد الفقرة بتتظبط من تنسيق الفقرة نفسها، ومش صح إنك تدوس Enter مرتين عشان تعمل مسافة.",
    },
    {
     "ar": "لو الكلمة اتقسمت نصين في آخر السطر، Ctrl+Shift+Space بيمنع القسمة.",
-    "en": "If a word splits across a line, Ctrl+Shift+Space keeps it together."
+    "en": "If a word splits across a line, Ctrl+Shift+Space keeps it together.",
+    "plain": "لو كلمة اتقسمت نصين آخر السطر، Ctrl+Shift+Space بيخليها تفضل كلمة واحدة وتنزل كلها للسطر اللي بعده.",
    },
    {
     "ar": "الشرطة الطويلة — بتتكتب من Alt+Ctrl+شرطة ناقص على لوحة الأرقام.",
-    "en": "The em dash — is typed with Alt+Ctrl+minus on the number pad."
+    "en": "The em dash — is typed with Alt+Ctrl+minus on the number pad.",
+    "plain": "الشرطة الطويلة اللي بتستخدم في الكتابة بتتكتب بـ Alt+Ctrl وشرطة ناقص على لوحة الأرقام، مش بالشرطة العادية.",
    }
   ],
   "more": [
    {
     "ar": "Ctrl+Shift+K بيحوّل الحروف لصغيرة (small caps) من شاشة الخط.",
-    "en": "Ctrl+Shift+K switches to small caps from the Font dialog."
+    "en": "Ctrl+Shift+K switches to small caps from the Font dialog.",
+    "plain": "Ctrl+Shift+K بيحوّل الحروف لشكل صغير الكابيتال، وبيتظبط من شاشة الخط نفسها.",
    },
    {
     "ar": "Ctrl+= بيعمل خط سفلي (subscript)، وCtrl+Shift+= خط علوي (superscript).",
-    "en": "Ctrl+= makes subscript, and Ctrl+Shift+= superscript."
+    "en": "Ctrl+= makes subscript, and Ctrl+Shift+= superscript.",
+    "plain": "Ctrl+= بينزّل النص تحت السطر (subscript)، وCtrl+Shift+= بيرفعه فوق السطر (superscript).",
    },
    {
     "ar": "Ctrl+Shift+W بيحوّل النص المحدد لخط تحتيه خط من غير ما يشيل النص.",
-    "en": "Ctrl+Shift+W underlines words only, not the spaces between them."
+    "en": "Ctrl+Shift+W underlines words only, not the spaces between them.",
+    "plain": "Ctrl+Shift+W بيحوّل النص المحدد لخط تحته خط، من غير ما يغيّر الكلام نفسه.",
    },
    {
     "ar": "Ctrl+Shift+D بيعمل خط مزدوج تحت النص.",
-    "en": "Ctrl+Shift+D applies double underline."
+    "en": "Ctrl+Shift+D applies double underline.",
+    "plain": "Ctrl+Shift+D بيعمل خط مزدوج تحت النص المحدد، وده شكل تاني غير الخط العادي.",
    },
    {
     "ar": "Ctrl+Shift+A بيحوّل النص لحروف كابيتال من غير ما تغير الكتابة نفسها.",
-    "en": "Ctrl+Shift+A switches the selection to capitals without retyping it."
+    "en": "Ctrl+Shift+A switches the selection to capitals without retyping it.",
+    "plain": "Ctrl+Shift+A بيخلي النص كله حروف كابيتال في الشكل، لكن اللي مكتوب في الملف بيفضل زي ما هو.",
    },
    {
     "ar": "Ctrl+Alt+F في Word بيحط حاشية سفلية مرقّمة.",
-    "en": "Ctrl+Alt+F inserts a numbered footnote."
+    "en": "Ctrl+Alt+F inserts a numbered footnote.",
+    "plain": "Ctrl+Alt+F في Word بيحط حاشية سفلية مرقّمة آخر الصفحة، وبتترقّم لوحدها مع كل صفحة.",
    },
    {
     "ar": "Ctrl+Alt+D في Word بيحط حاشية نهائية في آخر المستند.",
-    "en": "Ctrl+Alt+D inserts an endnote at the end of the document."
+    "en": "Ctrl+Alt+D inserts an endnote at the end of the document.",
+    "plain": "Ctrl+Alt+D في Word بيحط حاشية نهائية في آخر المستند كله، مش آخر الصفحة.",
    },
    {
     "ar": "Alt+Ctrl+M بيفتح تعليق في الهامش على النص المحدد.",
-    "en": "Alt+Ctrl+M opens a margin comment on the selection."
+    "en": "Alt+Ctrl+M opens a margin comment on the selection.",
+    "plain": "Alt+Ctrl+M بيفتح تعليق في الهامش على الكلام اللي محدده، عشان تعلّق من غير ما تعدل النص.",
    },
    {
     "ar": "Ctrl+Shift+C بينسخ التنسيق، وCtrl+Shift+V بيلزقه على نص تاني.",
-    "en": "Ctrl+Shift+C copies formatting, and Ctrl+Shift+V applies it to other text."
+    "en": "Ctrl+Shift+C copies formatting, and Ctrl+Shift+V applies it to other text.",
+    "plain": "Ctrl+Shift+C بينسخ تنسيق نص، وCtrl+Shift+V بيلزق نفس التنسيق على نص تاني بضغطة.",
    },
    {
     "ar": "Alt+Shift+السهم لتحت بينقل الفقرة تحت اللي بعدها.",
-    "en": "Alt+Shift+Down moves the paragraph below the next one."
+    "en": "Alt+Shift+Down moves the paragraph below the next one.",
+    "plain": "Alt+Shift مع السهم لتحت بينقل الفقرة تحت الفقرة اللي بعدها، خطوة خطوة.",
    },
    {
     "ar": "Alt+Shift+السهم لفوق بينقل الفقرة فوق اللي قبلها.",
-    "en": "Alt+Shift+Up moves the paragraph above the one before it."
+    "en": "Alt+Shift+Up moves the paragraph above the one before it.",
+    "plain": "Alt+Shift مع السهم لفوق بينقل الفقرة فوق اللي قبلها، من غير قص ولزق.",
    },
    {
     "ar": "Ctrl+Shift+S يفتح (حفظ باسم) في بعض النسخ، وF12 في كل النسخ.",
-    "en": "Ctrl+Shift+S opens Save As in some versions; F12 works in all of them."
+    "en": "Ctrl+Shift+S opens Save As in some versions; F12 works in all of them.",
+    "plain": "Ctrl+Shift+S بيفتح حفظ باسم في بعض نسخ Word، لكن F12 هو اللي بيفتحها في كل النسخ.",
    },
    {
     "ar": "Ctrl+Alt+S بيقسّم النافذة لنصين فوق بعض.",
-    "en": "Ctrl+Alt+S splits the window into two panes."
+    "en": "Ctrl+Alt+S splits the window into two panes.",
+    "plain": "Ctrl+Alt+S بيقسّم النافذة نصين فوق بعض، تشتغل في نص وتشوف نص تاني في نفس المستند.",
    },
    {
     "ar": "Alt+Ctrl+P بيحط رقم الصفحة في مكان المؤشر.",
-    "en": "Alt+Ctrl+P inserts the page number at the cursor."
+    "en": "Alt+Ctrl+P inserts the page number at the cursor.",
+    "plain": "Alt+Ctrl+P بيحط رقم الصفحة في المكان اللي المؤشر واقف فيه، مش لازم آخر الصفحة.",
    },
    {
     "ar": "Ctrl+F9 بيحط قوسين حقل فارغ، وF9 بيحدّث الحقول المحددة.",
-    "en": "Ctrl+F9 inserts an empty field brace, and F9 updates the selected fields."
+    "en": "Ctrl+F9 inserts an empty field brace, and F9 updates the selected fields.",
+    "plain": "Ctrl+F9 بيحط قوسين فاضيين بتوع حقل، وF9 بيحدّث الحقول اللي محدداها وتطلع النتيجة.",
    },
    {
     "ar": "Alt+F9 بيوري كود الحقول بدل نتايجها.",
-    "en": "Alt+F9 shows field codes instead of their results."
+    "en": "Alt+F9 shows field codes instead of their results.",
+    "plain": "Alt+F9 بيوريك كود الحقل نفسه بدل نتيجته، عشان تعرف الحقل ده محسوب إزاي.",
    },
    {
     "ar": "Shift+F5 بيرجّعك لمكان آخر تعديل في المستند.",
-    "en": "Shift+F5 takes you back to where you last edited."
+    "en": "Shift+F5 takes you back to where you last edited.",
+    "plain": "Shift+F5 بيرجّعك لمكان آخر تعديل عملته في المستند، حتى لو قافل الملف وفتحته تاني.",
    },
    {
     "ar": "Ctrl+Alt+Z بيروح لآخر مكان اتنقلت منه أربع مرات.",
@@ -2064,243 +2134,303 @@ window.CONTENT_ITEMS = {
   "shortcuts": [
    {
     "ar": "Ctrl+N يفتح مصنف جديد.",
-    "en": "Ctrl+N opens a new workbook."
+    "en": "Ctrl+N opens a new workbook.",
+    "plain": "لو دوست Ctrl+N هيفتح لك مصنف جديد فاضي بشيت واحد، تبدأ فيه من الأول.",
    },
    {
     "ar": "Ctrl+O يفتح ملف موجود.",
-    "en": "Ctrl+O opens an existing file."
+    "en": "Ctrl+O opens an existing file.",
+    "plain": "Ctrl+O بيفتح لك شاشة تختار منها ملف موجود على جهازك أو على OneDrive، بدل ما تدور عليه.",
    },
    {
     "ar": "Ctrl+S يحفظ، وF12 يفتح (حفظ باسم).",
-    "en": "Ctrl+S saves, and F12 opens Save As."
+    "en": "Ctrl+S saves, and F12 opens Save As.",
+    "plain": "Ctrl+S بيحفظ المصنف، ولو عايز تحفظ نسخة تانية باسم مختلف استخدم F12 اللي بيفتح حفظ باسم.",
    },
    {
     "ar": "Ctrl+P يفتح الطباعة مع المعاينة.",
-    "en": "Ctrl+P opens print with preview."
+    "en": "Ctrl+P opens print with preview.",
+    "plain": "Ctrl+P بيفتح الطباعة ومعاها معاينة، تشوف الصفحات هتطلع شكلها إيه قبل ما الورق يتصرف.",
    },
    {
     "ar": "Ctrl+Z يرجّع آخر خطوة، وCtrl+Y يرجّعها تاني.",
-    "en": "Ctrl+Z undoes the last step, and Ctrl+Y redoes it."
+    "en": "Ctrl+Z undoes the last step, and Ctrl+Y redoes it.",
+    "plain": "Ctrl+Z بيرجّع آخر خطوة عملتها، ولو رجعت زيادة Ctrl+Y بيرجّع الخطوة تاني.",
    },
    {
     "ar": "Ctrl+C وCtrl+V ينسخوا ويلزقوا، وCtrl+X يقص.",
-    "en": "Ctrl+C and Ctrl+V copy and paste, and Ctrl+X cuts."
+    "en": "Ctrl+C and Ctrl+V copy and paste, and Ctrl+X cuts.",
+    "plain": "Ctrl+C بينسخ الخلية اللي محدداها، وCtrl+V بيلزقها في مكان تاني، وCtrl+X بيشيلها من مكانها وينسخها.",
    },
    {
     "ar": "Ctrl+Alt+V يفتح (لصق خاص) واختيار (قيم) بيلزق الأرقام من غير المعادلات.",
-    "en": "Ctrl+Alt+V opens Paste Special, and Values pastes the numbers without the formulas."
+    "en": "Ctrl+Alt+V opens Paste Special, and Values pastes the numbers without the formulas.",
+    "plain": "Ctrl+Alt+V بيفتح لصق خاص، ولو اخترت «قيم» هيلزق الأرقام الناتجة بس من غير المعادلات اللي جابتها.",
    },
    {
     "ar": "Ctrl+F يفتح البحث، وCtrl+H الاستبدال.",
-    "en": "Ctrl+F opens Find, and Ctrl+H Replace."
+    "en": "Ctrl+F opens Find, and Ctrl+H Replace.",
+    "plain": "Ctrl+F بيفتح خانة تدور بيها على نص أو رقم في الشيت، وCtrl+H بيدور ويستبدل بكلمة تانية.",
    },
    {
     "ar": "Ctrl+G أو F5 يفتح (الانتقال إلى) للوصول لخلية أو نطاق.",
-    "en": "Ctrl+G or F5 opens Go To for a cell or a range."
+    "en": "Ctrl+G or F5 opens Go To for a cell or a range.",
+    "plain": "Ctrl+G أو F5 بيفتح «الانتقال إلى»، تكتب فيه اسم خلية أو نطاق ويروح لك عليه على طول.",
    },
    {
     "ar": "Ctrl+A يحدد المنطقة الحالية، ومرة تانية يحدد الشيت كله.",
-    "en": "Ctrl+A selects the current region, and a second press selects the whole sheet."
+    "en": "Ctrl+A selects the current region, and a second press selects the whole sheet.",
+    "plain": "Ctrl+A بيحدد المنطقة المتصلة بالخلية اللي واقف فيها، ولو دوسته تاني بيحدد الشيت كله.",
    },
    {
     "ar": "Ctrl+Space يحدد العمود كله، وShift+Space الصف كله.",
-    "en": "Ctrl+Space selects the whole column, and Shift+Space the whole row."
+    "en": "Ctrl+Space selects the whole column, and Shift+Space the whole row.",
+    "plain": "Ctrl+Space بيحدد العمود كله اللي فيه الخلية، وShift+Space بيحدد الصف كله.",
    },
    {
     "ar": "Ctrl+Shift+* يحدد المنطقة المتصلة حوالين الخلية.",
-    "en": "Ctrl+Shift+* selects the region around the active cell."
+    "en": "Ctrl+Shift+* selects the region around the active cell.",
+    "plain": "Ctrl+Shift+* بيحدد المنطقة المتصلة حوالين الخلية، يعني الجدول اللي هي جزء منه.",
    },
    {
     "ar": "Ctrl+Home بيروح للخلية A1، وCtrl+End لآخر خلية مستخدمة.",
-    "en": "Ctrl+Home goes to A1, and Ctrl+End to the last used cell."
+    "en": "Ctrl+Home goes to A1, and Ctrl+End to the last used cell.",
+    "plain": "Ctrl+Home بيرجعك للخلية A1 أول الشيت، وCtrl+End بيروح لآخر خلية فيها بيانات.",
    },
    {
     "ar": "Ctrl+السهم بينط لآخر خلية فيها بيانات في الاتجاه ده.",
-    "en": "Ctrl+Arrow jumps to the last cell with data in that direction."
+    "en": "Ctrl+Arrow jumps to the last cell with data in that direction.",
+    "plain": "Ctrl مع السهم بينط على طول لآخر خلية فيها بيانات في الاتجاه ده، بدل ما تنزل سطر سطر.",
    },
    {
     "ar": "Ctrl+Shift+السهم بيحدد لحد آخر البيانات في الاتجاه.",
-    "en": "Ctrl+Shift+Arrow selects to the end of the data in that direction."
+    "en": "Ctrl+Shift+Arrow selects to the end of the data in that direction.",
+    "plain": "Ctrl+Shift مع السهم بيحدد كل البيانات من الخلية لحد آخر حاجة في الاتجاه ده.",
    },
    {
     "ar": "Alt+= بيحط معادلة جمع تلقائي تحت أو جنب الأرقام المحددة.",
-    "en": "Alt+= inserts AutoSum below or beside the selected numbers."
+    "en": "Alt+= inserts AutoSum below or beside the selected numbers.",
+    "plain": "Alt+= بيحط معادلة جمع تلقائي تحت أو جنب الأرقام اللي محدداها، وتقدر تعدلها بعدين.",
    },
    {
     "ar": "F2 يفتح الخلية للتعديل من غير ما تمسحها.",
-    "en": "F2 opens the cell for editing without clearing it."
+    "en": "F2 opens the cell for editing without clearing it.",
+    "plain": "F2 بيخليك تعدل في الخلية من جوه من غير ما تمسح اللي فيها وتكتبه من الأول.",
    },
    {
     "ar": "F4 بعد تحديد مرجع بيلف بين $A$1 وA$1 و$A1 وA1.",
-    "en": "F4 after selecting a reference cycles between $A$1, A$1, $A1 and A1."
+    "en": "F4 after selecting a reference cycles between $A$1, A$1, $A1 and A1.",
+    "plain": "F4 بعد ما تحدد مرجع خلية بيلف بين $A$1 وA$1 و$A1 وA1، عشان تثبت الصف أو العمود اللي عايزه.",
    },
    {
     "ar": "F4 لو مش في معادلة بيكرر آخر أمر عملته.",
-    "en": "F4 outside a formula repeats the last action."
+    "en": "F4 outside a formula repeats the last action.",
+    "plain": "F4 لو مش واقف جوه معادلة بيكرر آخر أمر عملته، مفيد لما تعمل نفس الحركة كذا مرة.",
    },
    {
     "ar": "Ctrl+1 يفتح (تنسيق الخلايا).",
-    "en": "Ctrl+1 opens Format Cells."
+    "en": "Ctrl+1 opens Format Cells.",
+    "plain": "Ctrl+1 بيفتح شاشة تنسيق الخلايا، تغير منها الأرقام واللون والحدود والمحاذاة.",
    },
    {
     "ar": "Ctrl+B عريض، وCtrl+I مائل، وCtrl+U تحته خط.",
-    "en": "Ctrl+B bold, Ctrl+I italic, and Ctrl+U underline."
+    "en": "Ctrl+B bold, Ctrl+I italic, and Ctrl+U underline.",
+    "plain": "Ctrl+B بيخلي الخط عريض، وCtrl+I مايل، وCtrl+U تحته خط، على الخلية أو النص المحدد.",
    },
    {
     "ar": "Ctrl+Shift+1 بيحول لأرقام بفاصلتين عشريتين.",
-    "en": "Ctrl+Shift+1 formats as a number with two decimals."
+    "en": "Ctrl+Shift+1 formats as a number with two decimals.",
+    "plain": "Ctrl+Shift+1 بيحوّل الأرقام لشكل فيه فاصلتين عشريتين وفاصل للألوف، زي 1,234.00.",
    },
    {
     "ar": "Ctrl+Shift+4 بيحول لعملة، وCtrl+Shift+5 لنسبة مئوية.",
-    "en": "Ctrl+Shift+4 formats as currency, and Ctrl+Shift+5 as a percentage."
+    "en": "Ctrl+Shift+4 formats as currency, and Ctrl+Shift+5 as a percentage.",
+    "plain": "Ctrl+Shift+4 بيحوّل الرقم لعملة، وCtrl+Shift+5 بيحوّله لنسبة مئوية بعلامة %.",
    },
    {
     "ar": "Ctrl+Shift+3 بيحول لتاريخ، وCtrl+Shift+2 للوقت.",
-    "en": "Ctrl+Shift+3 formats as a date, and Ctrl+Shift+2 as time."
+    "en": "Ctrl+Shift+3 formats as a date, and Ctrl+Shift+2 as time.",
+    "plain": "Ctrl+Shift+3 بيحوّل الرقم لتاريخ، وCtrl+Shift+2 بيحوّله لوقت بالساعة والدقيقة.",
    },
    {
     "ar": "Ctrl+; بيحط تاريخ النهاردة كقيمة ثابتة، وCtrl+Shift+; الوقت.",
-    "en": "Ctrl+; inserts today's date as a fixed value, and Ctrl+Shift+; the time."
+    "en": "Ctrl+; inserts today's date as a fixed value, and Ctrl+Shift+; the time.",
+    "plain": "Ctrl+; بيحط تاريخ النهاردة كقيمة ثابتة مش بتتغير، وCtrl+Shift+; بيحط الوقت بنفس الطريقة.",
    },
    {
     "ar": "Ctrl+D بيملا لتحت من الخلية اللي فوق.",
-    "en": "Ctrl+D fills down from the cell above."
+    "en": "Ctrl+D fills down from the cell above.",
+    "plain": "Ctrl+D بينسخ محتوى الخلية اللي فوق وينزّله في الخلية اللي تحتها، مفيد في التعبئة.",
    },
    {
     "ar": "Ctrl+R بيملا لليمين من الخلية اللي على الشمال.",
-    "en": "Ctrl+R fills right from the cell to the left."
+    "en": "Ctrl+R fills right from the cell to the left.",
+    "plain": "Ctrl+R بينسخ الخلية اللي على الشمال ويملاها ناحية اليمين، عكس Ctrl+D.",
    },
    {
     "ar": "Ctrl+E بيشغّل (التعبئة السريعة) اللي بتتعلم النمط من الأمثلة.",
-    "en": "Ctrl+E runs Flash Fill, which learns the pattern from your examples."
+    "en": "Ctrl+E runs Flash Fill, which learns the pattern from your examples.",
+    "plain": "Ctrl+E بيشغّل التعبئة السريعة: بتكتب مثال أو اتنين والإكسل يكمل الباقي على نفس النمط.",
    },
    {
     "ar": "Ctrl+T بيحول النطاق لجدول.",
-    "en": "Ctrl+T turns the range into a table."
+    "en": "Ctrl+T turns the range into a table.",
+    "plain": "Ctrl+T بيحوّل النطاق اللي محدده لجدول، وده اللي بيخلي الفلتر والعناوين جزء من الجدول.",
    },
    {
     "ar": "Ctrl+Shift+L بيشغّل أو يقفل الفلتر.",
-    "en": "Ctrl+Shift+L turns the filter on or off."
+    "en": "Ctrl+Shift+L turns the filter on or off.",
+    "plain": "Ctrl+Shift+L بيشغّل الفلتر على العناوين أو بيقفله، وبيظهر سهم صغير جنب كل عنوان.",
    },
    {
     "ar": "Alt+السهم لتحت بيفتح قائمة الفلتر في عنوان العمود.",
-    "en": "Alt+Down opens the filter list on a column header."
+    "en": "Alt+Down opens the filter list on a column header.",
+    "plain": "Alt مع السهم لتحت بيفتح قايمة الفلتر في عنوان العمود اللي واقف فيه، تختار منها اللي تشوفه.",
    },
    {
     "ar": "Alt+Enter بينزل سطر جديد جوه نفس الخلية.",
-    "en": "Alt+Enter starts a new line inside the same cell."
+    "en": "Alt+Enter starts a new line inside the same cell.",
+    "plain": "Alt+Enter بينزل سطر جديد جوه نفس الخلية، عشان تكتب أكتر من سطر في خلية واحدة.",
    },
    {
     "ar": "Ctrl+Enter بيكتب نفس القيمة في كل الخلايا المحددة مرة واحدة.",
-    "en": "Ctrl+Enter enters the same value in every selected cell at once."
+    "en": "Ctrl+Enter enters the same value in every selected cell at once.",
+    "plain": "Ctrl+Enter بيكتب نفس القيمة في كل الخلايا اللي محدداها مرة واحدة، من غير نسخ ولزق.",
    },
    {
     "ar": "Shift+F11 بيضيف شيت جديد.",
-    "en": "Shift+F11 adds a new sheet."
+    "en": "Shift+F11 adds a new sheet.",
+    "plain": "Shift+F11 بيضيف شيت جديد للمصنف على طول، وتلاقيه في شريط الشيتات تحت.",
    },
    {
     "ar": "Ctrl+PageDown وCtrl+PageUp بينقلوا بين الشيتات.",
-    "en": "Ctrl+PageDown and Ctrl+PageUp move between sheets."
+    "en": "Ctrl+PageDown and Ctrl+PageUp move between sheets.",
+    "plain": "Ctrl+PageDown بيروح للشيت اللي بعده، وCtrl+PageUp بيرجعك للشيت اللي قبله.",
    },
    {
     "ar": "Ctrl+Shift+PageDown بيحدد أكتر من شيت مع بعض.",
-    "en": "Ctrl+Shift+PageDown selects more than one sheet together."
+    "en": "Ctrl+Shift+PageDown selects more than one sheet together.",
+    "plain": "Ctrl+Shift+PageDown بيحدد أكتر من شيت مع بعض، عشان تطبعهم أو تنسخهم في مرة.",
    },
    {
     "ar": "F9 بيحسب كل المعادلات في الملف، وShift+F9 الشيت الحالي بس.",
-    "en": "F9 recalculates the whole workbook, and Shift+F9 only the current sheet."
+    "en": "F9 recalculates the whole workbook, and Shift+F9 only the current sheet.",
+    "plain": "F9 بيحسب كل المعادلات في المصنف، وShift+F9 بيحسب الشيت اللي انت واقف فيه بس.",
    },
    {
     "ar": "Ctrl+` بيظهر المعادلات بدل نتايجها، ونفس المفتاح بيرجّع النتايج.",
-    "en": "Ctrl+` shows formulas instead of results, and the same key brings the results back."
+    "en": "Ctrl+` shows formulas instead of results, and the same key brings the results back.",
+    "plain": "Ctrl+` بيوريك المعادلات نفسها بدل نتايجها، ودوسه تاني ترجع النتايج زي ما كانت.",
    },
    {
     "ar": "Ctrl+' بينسخ المعادلة من الخلية اللي فوق زي ما هي.",
-    "en": "Ctrl+' copies the formula from the cell above as it is."
+    "en": "Ctrl+' copies the formula from the cell above as it is.",
+    "plain": "Ctrl+' بينسخ المعادلة من الخلية اللي فوق زي ما هي بالظبط، من غير ما تعدلها.",
    },
    {
     "ar": "Ctrl+Shift+\" بينسخ القيمة من الخلية اللي فوق.",
-    "en": "Ctrl+Shift+\" copies the value from the cell above."
+    "en": "Ctrl+Shift+\" copies the value from the cell above.",
+    "plain": "Ctrl+Shift+' بينسخ القيمة اللي طلعت من الخلية اللي فوق، مش المعادلة اللي وراها.",
    },
    {
     "ar": "Ctrl+K بيحط رابط في الخلية.",
-    "en": "Ctrl+K inserts a link in the cell."
+    "en": "Ctrl+K inserts a link in the cell.",
+    "plain": "Ctrl+K بيحط رابط في الخلية، يوديك لصفحة أو ملف تاني لما تدوس عليه.",
    },
    {
     "ar": "Ctrl+9 بيخفي الصفوف المحددة، وCtrl+Shift+9 بيرجّعها.",
-    "en": "Ctrl+9 hides the selected rows, and Ctrl+Shift+9 unhides them."
+    "en": "Ctrl+9 hides the selected rows, and Ctrl+Shift+9 unhides them.",
+    "plain": "Ctrl+9 بيخفي الصفوف اللي محدداها، وCtrl+Shift+9 بيرجّعها تظهر تاني.",
    },
    {
     "ar": "Ctrl+0 بيخفي الأعمدة المحددة، وCtrl+Shift+0 بيرجّعها لو الويندوز سامح.",
-    "en": "Ctrl+0 hides the selected columns, and Ctrl+Shift+0 unhides them where Windows allows it."
+    "en": "Ctrl+0 hides the selected columns, and Ctrl+Shift+0 unhides them where Windows allows it.",
+    "plain": "Ctrl+0 بيخفي الأعمدة المحددة، وCtrl+Shift+0 بيرجّعها لو إعدادات الويندوز سامحة.",
    },
    {
     "ar": "Alt+; بيحدد الخلايا الظاهرة بس من غير المخفية.",
-    "en": "Alt+; selects only the visible cells, not the hidden ones."
+    "en": "Alt+; selects only the visible cells, not the hidden ones.",
+    "plain": "Alt+; بيحدد الخلايا الظاهرة بس، ويسيب المخفية بره التحديد، مفيد لما تنسخ من جدول مفلتر.",
    },
    {
     "ar": "Ctrl+[ بينط للخلية اللي بتغذي المعادلة، وCtrl+] للخلايا اللي بتعتمد عليها.",
-    "en": "Ctrl+[ jumps to the cells a formula uses, and Ctrl+] to the cells that depend on it."
+    "en": "Ctrl+[ jumps to the cells a formula uses, and Ctrl+] to the cells that depend on it.",
+    "plain": "Ctrl+[ بينط للخلية اللي بتغذي المعادلة، وCtrl+] بيروح للخلايا اللي بتعتمد على الخلية دي.",
    },
    {
     "ar": "Alt+F1 بيحط رسم بياني في نفس الشيت، وF11 في شيت لوحده.",
-    "en": "Alt+F1 inserts a chart in the same sheet, and F11 on its own sheet."
+    "en": "Alt+F1 inserts a chart in the same sheet, and F11 on its own sheet.",
+    "plain": "Alt+F1 بيحط رسم بياني جوه نفس الشيت، وF11 بيحطه في شيت لوحده.",
    },
    {
     "ar": "Ctrl+Shift+$ بيحول لعملة بفاصلتين، وCtrl+Shift+% لنسبة مئوية من غير علامة الضرب.",
-    "en": "Ctrl+Shift+$ formats as currency with two decimals, and Ctrl+Shift+% as a percentage without typing the sign."
+    "en": "Ctrl+Shift+$ formats as currency with two decimals, and Ctrl+Shift+% as a percentage without typing the sign.",
+    "plain": "Ctrl+Shift+$ بيحوّل لعملة بفاصلتين، وCtrl+Shift+% لنسبة مئوية من غير ما تكتب علامة الضرب.",
    },
    {
     "ar": "Ctrl+Shift+~ بيرجّع التنسيق العام (General).",
-    "en": "Ctrl+Shift+~ returns the cell to General format."
+    "en": "Ctrl+Shift+~ returns the cell to General format.",
+    "plain": "Ctrl+Shift+~ بيرجّع تنسيق الخلية للعام (General)، يعني الأرقام ترجع زي ما كتبتها.",
    },
    {
     "ar": "Alt+H+O+I بيظبط عرض العمود على قد المحتوى.",
-    "en": "Alt+H+O+I autofits the column width to its content."
+    "en": "Alt+H+O+I autofits the column width to its content.",
+    "plain": "Alt+H+O+I بيظبط عرض العمود على قد أوسع محتوى فيه، من غير ما تسحب بالماوس.",
    },
    {
     "ar": "Alt+H+B+A بيحط حدود على الخلايا المحددة.",
-    "en": "Alt+H+B+A applies borders to the selected cells."
+    "en": "Alt+H+B+A applies borders to the selected cells.",
+    "plain": "Alt+H+B+A بيحط حدود على الخلايا اللي محدداها، وده اختصار من شريط الصفحة الرئيسية.",
    },
    {
     "ar": "Ctrl+Shift+F يفتح تنسيق الخط زي Ctrl+D في الوورد مش هنا؛ هنا Ctrl+1.",
-    "en": "There is no separate font dialog in Excel: Ctrl+1 opens Format Cells and the font tab lives there."
+    "en": "There is no separate font dialog in Excel: Ctrl+1 opens Format Cells and the font tab lives there.",
+    "plain": "في الإكسل Ctrl+1 هو اللي بيفتح تنسيق الخلايا، مش Ctrl+D اللي بيعمل حاجة تانية خالص هنا.",
    },
    {
     "ar": "Shift+Enter بينقل المؤشر لفوق، وTab لليمين، وEnter لتحت.",
-    "en": "Shift+Enter moves the cursor up, Tab to the right, and Enter down."
+    "en": "Shift+Enter moves the cursor up, Tab to the right, and Enter down.",
+    "plain": "Shift+Enter بينقل المؤشر لفوق، وTab بيروح لليمين، وEnter بينزل لتحت، جوه الخلايا المحددة.",
    },
    {
     "ar": "Ctrl+Shift+Enter كان بيعمل معادلة صفيف، ودلوقتي Excel 365 بيعملها لوحده.",
-    "en": "Ctrl+Shift+Enter used to make an array formula; Excel 365 does it on its own."
+    "en": "Ctrl+Shift+Enter used to make an array formula; Excel 365 does it on its own.",
+    "plain": "Ctrl+Shift+Enter كان بيعمل معادلة صفيف في النسخ القديمة، وExcel 365 بيعملها لوحده من غير الاختصار.",
    },
    {
     "ar": "Esc بيلغي التعديل جوه الخلية ويرجّع القيمة القديمة.",
-    "en": "Esc cancels the edit inside a cell and restores the old value."
+    "en": "Esc cancels the edit inside a cell and restores the old value.",
+    "plain": "Esc بيلغي التعديل اللي جوه الخلية ويرجّع القيمة القديمة زي ما كانت قبل ما تبدأ تكتب.",
    },
    {
     "ar": "Ctrl+Shift+U بيفتح أو يقفل شريط المعادلة الكبير.",
-    "en": "Ctrl+Shift+U expands or collapses the formula bar."
+    "en": "Ctrl+Shift+U expands or collapses the formula bar.",
+    "plain": "Ctrl+Shift+U بيفتح شريط المعادلة الكبير أو بيقفله، عشان تشوف معادلة طويلة كاملة.",
    },
    {
     "ar": "Ctrl+F1 بيخفي أو يظهر الشريط العلوي.",
-    "en": "Ctrl+F1 hides or shows the ribbon."
+    "en": "Ctrl+F1 hides or shows the ribbon.",
+    "plain": "Ctrl+F1 بيخفي الشريط العلوي عشان تكسب مساحة، ودوسه تاني يرجّعه.",
    },
    {
     "ar": "Alt+Space بيفتح قائمة النافذة، وCtrl+F4 بيقفل الملف.",
-    "en": "Alt+Space opens the window menu, and Ctrl+F4 closes the file."
+    "en": "Alt+Space opens the window menu, and Ctrl+F4 closes the file.",
+    "plain": "Alt+Space بيفتح قايمة النافذة (تصغير وتكبير وقفل)، وCtrl+F4 بيقفل الملف اللي شغال عليه.",
    },
    {
     "ar": "Ctrl+Shift+P بيغير حجم الخط من شاشة تنسيق الخلايا.",
-    "en": "Ctrl+Shift+P opens the font size box in Format Cells."
+    "en": "Ctrl+Shift+P opens the font size box in Format Cells.",
+    "plain": "Ctrl+Shift+P بيغيّر حجم الخط من شاشة تنسيق الخلايا، مش من شريط الأدوات.",
    },
    {
     "ar": "F7 بيشغّل التدقيق الإملائي في الشيت.",
-    "en": "F7 runs the spelling check on the sheet."
+    "en": "F7 runs the spelling check on the sheet.",
+    "plain": "F7 بيشغّل التدقيق الإملائي في الشيت، ويوريك الكلمات اللي شايف إن فيها غلطة.",
    },
    {
     "ar": "Ctrl+Shift+E بيفتح (تعبئة سريعة) من الشريط في النسخ الأقدم.",
-    "en": "Ctrl+Shift+E opens Flash Fill from the ribbon in older builds."
+    "en": "Ctrl+Shift+E opens Flash Fill from the ribbon in older builds.",
+    "plain": "Ctrl+Shift+E بيفتح التعبئة السريعة من الشريط في النسخ الأقدم من الإكسل، زي Ctrl+E في الجديد.",
    }
   ],
   "rules": [
