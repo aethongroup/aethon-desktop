@@ -19,6 +19,8 @@
      node tools/release/i18n_pack_add_missing.mjs --selftest
 */
 import fs from 'node:fs';
+import { proveCell, Refusals } from './i18n-prove-gate.mjs';
+const refusedCells = new Refusals('tools/release/i18n-pack-add-refusals.json');
 import path from 'node:path';
 import http from 'node:http';
 
@@ -95,7 +97,16 @@ function loadPack(web, code) {
 /* Insert before the closing brace of the pack object, keeping the file's own shape: the packs indent their
    keys with one space and put a comma after every entry but the last. A tool that rewrites a file it did not
    author has to leave the parts it did not touch exactly as it found them. */
-function addCell(web, code, key, value) {
+/* THE GATE IS IN THE WRITER. This tool fills keys a pack never got from the route, which is exactly the shape
+   that put unrelated text into packs on 2026-12-24, so a value reaches the file only when the prover can read
+   it back to the English source. A refusal is recorded with its value and back-translation and the cell is not
+   written at all, which is the honest state: the key stays missing rather than wrong. */
+async function addCell(web, code, key, value) {
+  const proven = await proveCell({ source: key, lang: code, value });
+  if (!proven.ok) {
+    refusedCells.add({ code, key, value, why: proven.why, back: proven.back });
+    return false;
+  }
   const p = packPath(web, code);
   const txt = fs.readFileSync(p, 'utf8');
   const at = txt.lastIndexOf('};');
@@ -226,7 +237,7 @@ async function run() {
         prov[item.code] = prov[item.code] || {};
         prov[item.code][src] = { source: 'machine', route, model: route === 'instruct' ? 'llama' : 'm2m100', at: today, added: true };
         provSave(prov);
-        if (addCell(web, item.code, src, got.out)) { written++; console.log('  ' + item.code + ' ' + JSON.stringify(src) + ' -> ' + JSON.stringify(got.out)); }
+        if (await addCell(web, item.code, src, got.out)) { written++; console.log('  ' + item.code + ' ' + JSON.stringify(src) + ' -> ' + JSON.stringify(got.out)); }
         else { console.log('  ' + item.code + ' ' + JSON.stringify(src) + ' -> insert failed'); kept++; }
       }
       state.log.push({ at: new Date().toISOString(), code: item.code, route, target, batch: batch.length, status: r.status, ms: r.ms });

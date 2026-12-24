@@ -26,6 +26,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { spend, tokensFromText } from './ai-spend.mjs';
+import { proveCell, Refusals } from './i18n-prove-gate.mjs';
+const refusedCells = new Refusals('tools/release/prism-fill-keys-refusals.json');
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -251,6 +253,17 @@ for (const r of results) {
   const file = path.join(DIR, r.code + '.json');
   const text = fs.readFileSync(file, 'utf8');
   if (r.out) {
+    /* THE PROVER DECIDES. This tool writes one route answer into every pack, and a route answer is exactly what
+       returned unrelated text for the update sentence on 2026-12-24. A cell is written only when the prover can
+       read it back to the English source; a refusal is recorded with its value and back-translation and the pack
+       keeps what it had, which is better than a confident wrong sentence. */
+    const proven = WRITE ? await proveCell({ source: KEY, lang: r.code, value: r.out }) : { ok: true, back: '' };
+    if (!proven.ok) {
+      refusedCells.add({ code: r.code, key: KEY, value: r.out, why: proven.why, back: proven.back });
+      refused++;
+      console.log(`${r.code.padEnd(7)} refused: ${proven.why}`);
+      continue;
+    }
     if (WRITE) fs.writeFileSync(file, writeValue(text, KEY, r.out));
     filled++;
     console.log(`${r.code.padEnd(7)} ${r.out}`);
@@ -272,6 +285,7 @@ for (const r of fallbacks) {
   sidecar[r.code] = { ...(sidecar[r.code] || {}), [KEY]: { source: 'fallback', reason: `the worker produced no value after three attempts (${r.why})`, at: AT } };
 }
 if (WRITE) fs.writeFileSync(SIDECAR, JSON.stringify(sidecar, null, 1) + '\n');
+if (refusedCells.save({ why: 'cells the route answered and the prover could not prove, recorded instead of written' })) console.log('refused and recorded: ' + refusedCells.rows.length + ' cell(s)');
 console.log(`\nasked ${pending.length} in ${requests} request(s): ${filled} filled, ${refused} declared fallback` + (refusedList.length ? `\n  ${refusedList.join(' | ')}` : ''));
 
 if (VERIFY && WRITE) {
