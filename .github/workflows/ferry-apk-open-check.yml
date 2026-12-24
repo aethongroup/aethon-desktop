@@ -70,10 +70,18 @@ jobs:
         shell: bash
         run: |
           set -e
-          command -v adb >/dev/null 2>&1 && { adb version | head -1; exit 0; }
+          # THE PIPELINE READ head's STATUS, NOT adb's: `adb version | head -1` under `set -e` exits 0
+          # even when adb itself failed, so a broken adb would have looked installed. Capture the status,
+          # then print the first line - two statements instead of one pipeline.
+          if command -v adb >/dev/null 2>&1; then
+            adb version > /tmp/adb-version.txt 2>&1 || { cat /tmp/adb-version.txt; echo "FAIL: adb is on PATH but 'adb version' failed"; exit 1; }
+            head -1 /tmp/adb-version.txt
+            exit 0
+          fi
           sudo apt-get update -qq
           sudo apt-get install -y -qq android-tools-adb
-          adb version | head -1
+          adb version > /tmp/adb-version.txt 2>&1 || { cat /tmp/adb-version.txt; echo "FAIL: android-tools-adb installed but 'adb version' failed"; exit 1; }
+          head -1 /tmp/adb-version.txt
 
       - name: The open check's own cases, before it is trusted to judge a download
         # Eight cases, each one isolating the rule it names: removing any of the six rules and running this

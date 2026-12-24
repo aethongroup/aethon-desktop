@@ -176,12 +176,6 @@
    "why": "the pipeline reads tee's status, not sha256sum's"
   },
   {
-   "file": ".github/workflows/lucid-build-refusal.yml",
-   "line": 113,
-   "text": "node tools/release/build-refusal-probe.mjs --base \"$SITE\" --marker \"$GITHUB_RUN_ID\" | tee /tmp/probe.txt",
-   "why": "the pipeline reads tee's status, not node's"
-  },
-  {
    "file": ".github/workflows/lucid-gate-tests.yml",
    "line": 111,
    "text": "node tests/lucid-upd-card.mjs . 2>&1 | tee /tmp/upd-card.txt",
