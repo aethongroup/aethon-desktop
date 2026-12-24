@@ -37,3 +37,25 @@ nobody can undo.
   to 8 digits`, which the frame shows.
 - 51582160520: the dump listed one editable field on a screen whose frame shows a second one. The dump was
   incomplete. A pass now reconciles the two and stops when they disagree.
+
+## The WebView devtools socket does not appear on this emulator (24 December)
+
+`am start --ez webdebug true` is the documented way in (MainActivity.java reads the extra and calls
+`WebView.setWebContentsDebuggingEnabled(true)`), and on this emulator it does not produce a
+`webview_devtools_remote_*` socket. Measured three times on 24 December:
+
+- 51606892294: the extra after `-n COMP` - no socket
+- 51608365175: the extra before `-n COMP`, two launch attempts, the app's pid alive both times - no socket
+- 51610143414: the accessibility route found no Copy control, fell back to the socket - no socket
+
+So a check that needs to drive the page inside the release app has no door here. Do not spend another run on the
+launch form: both forms were tried with the process confirmed alive.
+
+What is left is the route that needs no socket: find the control in the accessibility tree, tap its centre, and
+read the line the app prints itself (`copy-verify: wrote=N read=N same=true|false`). That route works only when
+the app is on the code screen, which is behind the room entry, which is behind the account.
+
+## Why the copy check found no Copy control (51610143414)
+
+Not a missing control: the app was on the entry form. No account means no room, no room means no code screen, and
+the Copy button lives on the code screen. The copy check and the room measurement are the same wall.
