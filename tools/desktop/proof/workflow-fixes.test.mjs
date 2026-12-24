@@ -301,6 +301,26 @@ const read = (rel) => {
     s2 === null ? 'the workflow is gone' : 'the image fallback is gone: a product that writes no start line can only ever report not-measured');
 }
 
+// N+11. The row that proves the promise compares the bytes to the feed's own row, and forces nothing.
+//    Added 2026-12-24. windows-self-update-from-feed.yml is the row where a person installs the build they
+//    are given, opens it, and the app offers the newer one and updates itself. Its three assertions are the
+//    whole point: the offer names the version under test, the downloaded file's name, size and sha256 equal
+//    the live feed's row, and the version on disk afterwards is that version. It must also stay unforced: no
+//    planted dismissal, no cleared check window. A row that compares the bytes only to what the app says
+//    about itself is not the same claim, and a row that clears the check window measures the harness.
+{
+  const rel = '.github/workflows/windows-self-update-from-feed.yml';
+  const s2 = read(rel);
+  const ps = read('tools/desktop/proof/press-update.ps1');
+  ok(rel + ' - the row compares the bytes to the feed row and forces nothing (2026-12-24)',
+    s2 !== null && /steps\.feed\.outputs\.feed_sha/.test(s2) && /steps\.feed\.outputs\.feed_size/.test(s2)
+      && /-NoCadenceRetry/.test(s2) && /NO STUB, NO PLANTED DOCUMENT, NO FORCED CHECK/.test(s2),
+    s2 === null ? 'the from-feed row is gone' : 'the row no longer holds its three assertions');
+  ok('tools/desktop/proof/press-update.ps1 - a row can ask for no cadence retry (2026-12-24)',
+    ps !== null && /\[switch\]\$NoCadenceRetry/.test(ps) && /NOT FORCED: this row does not clear the check window/.test(ps),
+    ps === null ? 'the press script is gone' : 'the unforced switch is gone: every row would clear the check window');
+}
+
 if (failures) {
   console.log('\n' + failures + ' fix(es) are gone from the tree. Each line above names the commit that put it there and why it exists; restore it rather than deleting the check.');
   process.exit(1);

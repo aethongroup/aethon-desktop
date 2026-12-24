@@ -38,6 +38,10 @@ param(
   [string]$AppExe = '',
   # The log's line count taken by the caller BEFORE it started the app. -1 means it was not given.
   [int]$LogBase = -1,
+  # A ROW ABOUT WHAT A PERSON GETS ON THEIR FIRST LAUNCH MUST NOT FORCE THE CHECK. The cadence retry below
+  # clears the check window and relaunches, which is right for a row that is about the press, and wrong for a
+  # row that is about the app's own startup check: forcing the window makes the row measure the harness.
+  [switch]$NoCadenceRetry,
   [int]$WaitOfferSeconds = 120,
   [int]$WaitHandoffSeconds = 300,
   [string]$ControlsPath = '',
@@ -843,7 +847,10 @@ while ((-not $keyboardPressed) -and ((Get-Date) -lt $deadline)) {
   # One retry, and only when the app's own log says the check was skipped: a cadence skip is not an offer that
   # never came, and a row that reports the first as the second is wrong about the product.
   $lostOffer = (-not $cadenceRetried -and $PressMode -ne 'later' -and -not $pressed -and -not $pagePressedAt -and (Test-OfferLostToRestart $LogPath))
-  if (-not $cadenceRetried -and $PressMode -ne 'later' -and -not $pressed -and -not $pagePressedAt -and ((Test-CheckSkipped $LogPath) -or $lostOffer)) {
+  if ($NoCadenceRetry -and -not $pressed -and -not $pagePressedAt -and (Test-CheckSkipped $LogPath)) {
+    Write-Host "NOT FORCED: this row does not clear the check window or relaunch, so the app's own startup check is what it measures. The app said it skipped its check this launch; a person launching it now would see the same thing, and that is the finding."
+  }
+  if (-not $NoCadenceRetry -and -not $cadenceRetried -and $PressMode -ne 'later' -and -not $pressed -and -not $pagePressedAt -and ((Test-CheckSkipped $LogPath) -or $lostOffer)) {
     $why = if ($lostOffer) { 'the app offered an update and then started again, so the offer belonged to an instance that no longer exists' } else { 'the app skipped its check (checked-recently), so it never had an offer' }
     $cadenceRetried = $true
     $newPid = Restart-ForFreshCheck -port $Port -exe $AppExe -logPath $LogPath -processId $ProcessId -why $why

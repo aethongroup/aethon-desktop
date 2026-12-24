@@ -1,0 +1,256 @@
+name: Windows self-update - a build one version behind updates itself from the live feed
+# The run says which product and which pair, so a row can be found by reading it rather than by timestamp.
+run-name: Windows self-update from the feed ${{ inputs.label }} ${{ inputs.from_version }} -> ${{ inputs.to_version }}${{ inputs.press != 'auto' && format(' [{0}]', inputs.press) || '' }}
+
+# WHAT THIS ROW PROVES, AND WHY IT IS NOT windows-self-update-proof.yml.
+#
+# The other row starts two instances - one to read the dialog, one to press - and it clears the check window
+# between them so the press gets a fresh ask. That is the right instrument for a question about the press.
+# It is the wrong instrument for the question a person actually asks: I install the build I am given, I open
+# it, and it offers me the newer one and updates itself.
+#
+# So this row starts ONE instance, touches nothing in its profile, and asserts the three things the promise
+# rests on:
+#   1. the app's own startup check was offered the version under test;
+#   2. the bytes it downloaded are the asset the live feed names - the same file name, the same size and the
+#      same sha256 as that feed row, read here and compared here;
+#   3. the version on disk afterwards is the version under test.
+#
+# NO STUB, NO PLANTED DOCUMENT, NO FORCED CHECK. If the runner cannot reach the feed this row says
+# COULD-NOT-RUN with the reason. It never substitutes a fake feed: a proof of the real feed that uses a fake
+# feed proves nothing, and a planted dismissal or a cleared check window would make the row measure the
+# harness instead of the app.
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: 'Product label as the app writes it in its own log (e.g. LUCID, FERRY, alhayat-room)'
+        required: true
+      product:
+        description: 'Feed slug, the product segment of /version/<product>/windows'
+        required: true
+      from_url:
+        description: 'The published installer of the build one version behind'
+        required: true
+      from_sha256:
+        description: 'sha256 of those bytes'
+        required: true
+      from_version:
+        description: 'The version that installer carries'
+        required: true
+      to_version:
+        description: 'The version under test, which the live feed must name'
+        required: true
+      press:
+        description: 'auto: the native dialog if it appears, else the page. page: the in-page control and the confirmation it raises.'
+        required: false
+        default: 'auto'
+      feed_wait_seconds:
+        description: 'How long to wait for the live feed to name the version under test before refusing'
+        required: false
+        default: '600'
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The token this job needs, read before it is used
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this row installs"
+
+      - name: The live feed names the version under test, and this is its row
+        id: feed
+        shell: pwsh
+        run: |
+          $url = "https://datum-dl.pages.dev/version/${{ inputs.product }}/windows"
+          $deadline = (Get-Date).AddSeconds([int]"${{ inputs.feed_wait_seconds }}")
+          $row = $null
+          while ((Get-Date) -lt $deadline) {
+            try { $row = Invoke-RestMethod -Uri $url -TimeoutSec 20 -Headers @{ 'cache-control' = 'no-cache' } } catch { $row = $null }
+            if ($row -and ("$($row.version)" -eq "${{ inputs.to_version }}")) { break }
+            Start-Sleep -Seconds 15
+          }
+          if (-not $row) {
+            Write-Host "COULD-NOT-RUN: the live feed at $url never answered, so this row measured nothing. It does not fall back to a planted document."
+            Write-Host "::error::COULD-NOT-RUN: the live feed never answered"
+            "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 3
+          }
+          if ("$($row.version)" -ne "${{ inputs.to_version }}") {
+            Write-Host ("COULD-NOT-RUN: the feed names {0} and this row proves {1}, so the app would be offered {0} and the version afterwards would not be the one this row names." -f $row.version, "${{ inputs.to_version }}")
+            Write-Host "               Nothing was installed and nothing was launched. This is the queue, not the product."
+            Write-Host "::error::COULD-NOT-RUN: the feed names a version this row does not prove"
+            "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 3
+          }
+          Write-Host ("the feed names {0}: {1} bytes, sha256 {2}, file {3}" -f $row.version, $row.size, $row.sha256, $row.file)
+          "feed_file=$($row.file)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "feed_size=$($row.size)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "feed_sha=$($row.sha256)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Install the build one version behind
+        shell: pwsh
+        run: |
+          $url = "${{ inputs.from_url }}"
+          $out = Join-Path $env:RUNNER_TEMP ([IO.Path]::GetFileName(([uri]$url).AbsolutePath))
+          $h = @{ Authorization = "Bearer $($env:GH_TOKEN)" }
+          Invoke-WebRequest $url -Headers $h -OutFile $out -MaximumRedirection 10
+          $got = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+          Write-Host ("installer: {0} ({1} bytes), sha256 {2}" -f (Split-Path -Leaf $out), (Get-Item $out).Length, $got)
+          if ($got -ne "${{ inputs.from_sha256 }}".ToLower()) { throw "the bytes are not the ones this row was told to install" }
+          $before = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+          "APPDATA_BEFORE=$($before -join ';')" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $p = Start-Process -FilePath $out -ArgumentList '/S' -PassThru -Wait
+          Write-Host ("installer exit: {0}" -f $p.ExitCode)
+          Start-Sleep -Seconds 5
+
+      - name: The installed build is the one this row starts from
+        shell: pwsh
+        run: |
+          . ./tools/release/resolve-install.ps1
+          $r = Resolve-Install -Product "${{ inputs.label }}"
+          if (-not $r.Found) { throw ("no install found for {0} - looked at {1}" -f "${{ inputs.label }}", ($r.Looked -join ', ')) }
+          Write-Host ("installed: " + $r.Exe)
+          Write-Host ("layout: {0}; packaged version: '{1}'; agrees with the exe: {2}" -f $r.Layout, $r.PackagedVersion, $r.Agree)
+          $v = $r.FileVersion
+          if (-not $v) { throw "the installed exe carries no FileVersion resource, so there is no version to compare" }
+          Write-Host ("version before: '{0}'" -f $v)
+          if (-not (Test-VersionSame $v "${{ inputs.from_version }}")) { throw ("the installer was {0} and the installed exe reads '{1}'" -f "${{ inputs.from_version }}", $v) }
+          "APPEXE=$($r.Exe)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "APPREAD=$($r.Dir)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $log = Join-Path $env:APPDATA ((Split-Path -Leaf (Split-Path -Parent $r.Exe)) + "\update.log")
+          "UPDATELOG=$log" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: One launch, and the app's own startup check
+        id: press
+        shell: pwsh
+        run: |
+          # THE PROFILE IS LEFT EXACTLY AS THE INSTALLER LEFT IT. No dismissal planted, no check window
+          # cleared, no second instance. What this launch does is what a person's first launch does.
+          $logBefore = if ($env:UPDATELOG -and (Test-Path -LiteralPath $env:UPDATELOG)) { @(Get-Content -LiteralPath $env:UPDATELOG).Count } else { 0 }
+          Write-Host ("the app's log holds {0} line(s) before this launch" -f $logBefore)
+          $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru
+          Write-Host ("launched pid {0}; nothing in its profile is planted, cleared or forced" -f $p.Id)
+          pwsh -NoProfile -File tools/desktop/proof/press-update.ps1 -Port 9222 -ProcessId $p.Id -LogBase $logBefore -Label "${{ inputs.label }}" -LogPath "" -AppExe "$env:APPEXE" -PressMode "${{ inputs.press }}" -NoCadenceRetry
+          $rc = $LASTEXITCODE
+          if ($rc -ne 0) {
+            Write-Host ("the press script exited {0} without pressing, so the app this row launched is stopped rather than waited on" -f $rc)
+            if (-not $p.HasExited) { try { $p.Kill() } catch { Write-Host ("could not stop pid {0}: {1}" -f $p.Id, $_.Exception.Message) } }
+            Write-Host "::error::NOT MEASURED: nothing was pressed for ${{ inputs.label }} - this is not a verdict about the product"
+            "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 3
+          }
+          if (-not $p.HasExited) {
+            if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" } else { Write-Host "the app exited" }
+          } else { Write-Host "the app had already exited" }
+
+      - name: The three things the promise rests on
+        id: verify
+        shell: pwsh
+        run: |
+          $log = $env:UPDATELOG
+          if (-not (Test-Path -LiteralPath $log)) {
+            $found = Get-ChildItem $env:APPDATA -Filter 'update.log' -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $log = $found.FullName }
+          }
+          if (-not $log -or -not (Test-Path -LiteralPath $log)) {
+            Write-Host "COULD-NOT-RUN: this build keeps no update.log, so the offer and the downloaded bytes cannot be read. The version on disk below is still printed, and it is not a verdict about the updater."
+            Write-Host "::error::NOT MEASURED: no app log to read"
+            "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 3
+          }
+          Write-Host "--- the app's own log, $log"
+          Get-Content -LiteralPath $log | ForEach-Object { Write-Host ("  " + $_) }
+
+          # 1. IT WAS OFFERED THE VERSION UNDER TEST, in the app's own words.
+          $to = "${{ inputs.to_version }}"
+          $offerLines = @(Get-Content -LiteralPath $log | Where-Object { $_ -match [regex]::Escape($to) -and $_ -match '(offering|lists|available version)' })
+          if (-not $offerLines.Count) {
+            Write-Host ("FAIL: the app never wrote a line offering {0}, so a person opening this build was not offered the update. The log above is the whole of what it said." -f $to)
+            "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 1
+          }
+          Write-Host ("OFFERED: " + $offerLines[-1].Trim())
+
+          # 2. THE BYTES ARE THE FEED'S ASSET - file name, size and sha256, against the feed row read at the
+          #    top of this run. The app reports what it downloaded; this compares it to what the feed published
+          #    rather than to what the app says about itself.
+          $dl = @(Get-Content -LiteralPath $log | Where-Object { $_ -match 'sha256 matches\s+([0-9a-fA-F]{64})\s*\(([^,]+),\s*(\d+)\s*bytes\)' })
+          if (-not $dl.Count) {
+            Write-Host "COULD-NOT-RUN: the app wrote no line with the sha256 and size of what it downloaded, so the bytes it took were not measured against the feed's row."
+            Write-Host "::error::NOT MEASURED: the download was not described by the app"
+            "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 3
+          }
+          $m = [regex]::Match($dl[-1], 'sha256 matches\s+([0-9a-fA-F]{64})\s*\(([^,]+),\s*(\d+)\s*bytes\)')
+          $gotSha = $m.Groups[1].Value.ToLower()
+          $gotFile = $m.Groups[2].Value.Trim()
+          $gotSize = [int64]$m.Groups[3].Value
+          $feedSha = "${{ steps.feed.outputs.feed_sha }}".ToLower()
+          $feedSize = [int64]"${{ steps.feed.outputs.feed_size }}"
+          $feedFile = "${{ steps.feed.outputs.feed_file }}"
+          Write-Host ("the app downloaded: {0}, {1} bytes, sha256 {2}" -f $gotFile, $gotSize, $gotSha)
+          Write-Host ("the feed publishes: {0}, {1} bytes, sha256 {2}" -f $feedFile, $feedSize, $feedSha)
+          $bad = @()
+          if ($gotSha -ne $feedSha) { $bad += ("sha256: the app took {0} and the feed publishes {1}" -f $gotSha, $feedSha) }
+          if ($gotSize -ne $feedSize) { $bad += ("size: the app took {0} bytes and the feed publishes {1}" -f $gotSize, $feedSize) }
+          if ($gotFile -ne $feedFile) { $bad += ("file: the app took '{0}' and the feed publishes '{1}'" -f $gotFile, $feedFile) }
+          if ($bad.Count) {
+            Write-Host ("FAIL: the bytes this app took are not the asset the feed names - " + ($bad -join '; '))
+            "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 1
+          }
+          Write-Host "THE FEED'S ASSET: the file name, the size and the sha256 all match the feed row for $to"
+
+          # 3. THE VERSION ON DISK AFTERWARDS IS THE VERSION UNDER TEST, and the process that is running is it.
+          . ./tools/release/resolve-install.ps1
+          $r2 = Resolve-Install -Product "${{ inputs.label }}"
+          $after = $r2.FileVersion
+          Write-Host ("version after: '{0}' (layout {1}, package '{2}')" -f $after, $r2.Layout, $r2.PackagedVersion)
+          if (-not $after) { Write-Host "FAIL: there is no installed exe where the resolver looks, so nothing is installed after the update"; "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append; exit 1 }
+          if (-not (Test-VersionSame $after $to)) {
+            Write-Host ("FAIL: pressing Update now did not reach {0} from {1} - the exe on disk is '{2}'" -f $to, "${{ inputs.from_version }}", $after)
+            "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 1
+          }
+          $running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:APPEXE }
+          if (-not $running) {
+            Write-Host "FAIL: the version moved but the app is not running again, so the update did not reopen it"
+            "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 1
+          }
+          $imgVer = ''
+          try { $imgVer = [string]($running | Select-Object -First 1).MainModule.FileVersionInfo.FileVersion } catch { $imgVer = '' }
+          Write-Host ("the process that came back: pid {0} running {1} reports '{2}'" -f ($running | Select-Object -First 1).Id, $env:APPEXE, $imgVer)
+          if ($imgVer -and -not (Test-VersionSame $imgVer $to)) {
+            Write-Host ("FAIL: the file on disk is {0} but the running process is '{1}'" -f $after, $imgVer)
+            "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 1
+          }
+          "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host ("PASS: a person installed {0}, opened it, was offered {1} by the live feed, and the app came back as {1}" -f "${{ inputs.from_version }}", $to)
+
+      - name: Say in the run list what this row did
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if ("${{ steps.verify.outputs.measured }}" -eq 'false') {
+            $name = "NOT MEASURED - " + "${{ github.event.repository.name }} Windows self-update from the feed ${{ inputs.label }} ${{ inputs.from_version }} -> ${{ inputs.to_version }}"
+            try { gh run rename $env:GITHUB_RUN_ID --name $name } catch { Write-Host "could not rename the run: $($_.Exception.Message)" }
+          }
+
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
