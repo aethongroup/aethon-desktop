@@ -4996,6 +4996,484 @@ window.CONTENT_ITEMS = {
                 "ar": "(الملاحظات) بتتحمل الكلام اللي هتقوله، والشريحة بتحمل الفكرة.",
                 "en": "The notes hold what you will say; the slide holds the idea."
           }
+    ],
+    presenting: [
+          {
+                "ar": "(الشريحة) الواحدة فكرة واحدة، ولو فيها فكرتين اتقسمت.",
+                "en": "One slide, one idea; two ideas belong on two slides."
+          },
+          {
+                "ar": "(العنوان) بيقول الفكرة مش الموضوع العام.",
+                "en": "The title states the idea, not the general topic."
+          },
+          {
+                "ar": "(الخط) في العنوان أكبر من النص بمرتين تقريباً.",
+                "en": "Title type runs about twice the body size."
+          },
+          {
+                "ar": "(النص) أقل من 6 أسطر في الشريحة.",
+                "en": "Body text stays under six lines a slide."
+          },
+          {
+                "ar": "(السطر) أقل من 8 كلمات في المتوسط.",
+                "en": "A line averages under eight words."
+          },
+          {
+                "ar": "(القراءة) من آخر القاعة هي الاختبار الحقيقي للحجم.",
+                "en": "Reading from the back of the room is the real size test."
+          },
+          {
+                "ar": "(الصور) بتوضح الفكرة أسرع من النص.",
+                "en": "Pictures carry an idea faster than text."
+          },
+          {
+                "ar": "(الصورة) الضعيفة أسوأ من عدمها.",
+                "en": "A weak picture is worse than none."
+          },
+          {
+                "ar": "(الرسم) للأرقام والاتجاه، والجدول للتفاصيل الدقيقة.",
+                "en": "A chart suits numbers and trends, a table suits exact detail."
+          },
+          {
+                "ar": "(الألوان) بتقل عن أربعة في الشريحة.",
+                "en": "Keep to fewer than four colours a slide."
+          },
+          {
+                "ar": "(التباين) بين النص والخلفية لازم يكون واضح على البروجكتور.",
+                "en": "Contrast between text and background must hold on a projector."
+          },
+          {
+                "ar": "(الخلفية) الفاتحة مع نص غامق تنفع في قاعة منورة.",
+                "en": "A light background with dark text suits a bright room."
+          },
+          {
+                "ar": "(الخلفية) الغامقة مع نص فاتح تنفع في قاعة معتمة.",
+                "en": "A dark background with light text suits a dim room."
+          },
+          {
+                "ar": "(الصور) الخلفية الكاملة بتشتت لو النص فوقها.",
+                "en": "A full-bleed background image distracts when text sits on it."
+          },
+          {
+                "ar": "(الشعار) صغير في زاوية ثابتة في كل الشرائح.",
+                "en": "The logo is small, in a fixed corner, on every slide."
+          },
+          {
+                "ar": "(الترقيم) بيساعد اللي بيرجع لشريحة معينة.",
+                "en": "Slide numbers help anyone referring back to a slide."
+          },
+          {
+                "ar": "(التاريخ) على الغلاف بيوري حداثة العرض.",
+                "en": "The date on the cover shows how current the deck is."
+          },
+          {
+                "ar": "(الغلاف) فيه عنوان واضح واسم المتحدث.",
+                "en": "The cover carries a clear title and the speaker's name."
+          },
+          {
+                "ar": "(شريحة الأجندة) بتوري هيكل العرض.",
+                "en": "An agenda slide shows the shape of the talk."
+          },
+          {
+                "ar": "(شريحة الخلاصة) بتلخص النقاط في الآخر.",
+                "en": "A summary slide collects the points at the end."
+          },
+          {
+                "ar": "(شريحة الأسئلة) بتفتح المجال للنقاش.",
+                "en": "A questions slide opens the discussion."
+          },
+          {
+                "ar": "(الانتقالات) واحدة لكل الشرائح، وخفيفة.",
+                "en": "One light transition across the deck."
+          },
+          {
+                "ar": "(الحركة) على عنصر واحد بس في الشريحة عادة.",
+                "en": "One animation an object is usually enough."
+          },
+          {
+                "ar": "(الحركة) بتخدم الشرح مش العكس.",
+                "en": "Animation serves the explanation, not the reverse."
+          },
+          {
+                "ar": "(الحركة) الزايدة بتخلي العرض بطيء.",
+                "en": "Too much motion makes the talk slow."
+          },
+          {
+                "ar": "(العرض) بيمشي بسرعة مناسبة، والشريحة مش سكريبت.",
+                "en": "The talk keeps a steady pace; the slide is not a script."
+          },
+          {
+                "ar": "(المتحدث) بيبص للجمهور مش للشاشة.",
+                "en": "The speaker looks at the room, not the screen."
+          },
+          {
+                "ar": "(الصوت) بيوصل لآخر القاعة، والميكروفون لو القاعة كبيرة.",
+                "en": "The voice reaches the back, with a microphone in a big room."
+          },
+          {
+                "ar": "(الوقت) لكل شريحة دقيقة تقريباً في عرض عادي.",
+                "en": "About a minute a slide suits an ordinary talk."
+          },
+          {
+                "ar": "(التدريب) مرة على الأقل قبل اليوم.",
+                "en": "Rehearse at least once before the day."
+          },
+          {
+                "ar": "(التدريب) بصوت عالي بيكشف الجمل الطويلة.",
+                "en": "Rehearsing aloud exposes long sentences."
+          },
+          {
+                "ar": "(الأسئلة) بتتجاوب باختصار وبدون جدال.",
+                "en": "Questions get short answers, without argument."
+          },
+          {
+                "ar": "(الوقت) بيخلص قبله بخمس دقايق كاحتياط.",
+                "en": "Finish five minutes early as a buffer."
+          },
+          {
+                "ar": "(الملف) بيتحفظ على فلاشة وعلى السحابة.",
+                "en": "The file is saved on a stick and in the cloud."
+          },
+          {
+                "ar": "(الملف) بيتصدّر PDF كنسخة احتياطية.",
+                "en": "The deck is exported to PDF as a backup."
+          },
+          {
+                "ar": "(الملف) بيتفتح على جهاز القاعة قبل الوقت.",
+                "en": "The file is opened on the room's machine beforehand."
+          },
+          {
+                "ar": "(الخطوط) الغريبة بتتغير على الأجهزة التانية.",
+                "en": "Unusual fonts change on other machines."
+          },
+          {
+                "ar": "(الفيديو) بيتضمن جوه الملف لو النت مش مضمون.",
+                "en": "Video is embedded when the network is not guaranteed."
+          },
+          {
+                "ar": "(الصوت) بيتظبط على مكبر القاعة قبل العرض.",
+                "en": "The sound is checked on the room's speaker beforehand."
+          },
+          {
+                "ar": "(الريموت) بيتجرب قبل البدء.",
+                "en": "The clicker is tested before starting."
+          },
+          {
+                "ar": "(الشاشة) الممتدة بتخلي عرض الحاضر يشتغل.",
+                "en": "Extended display is what makes Presenter View work."
+          },
+          {
+                "ar": "(عرض الحاضر) بيوري الملاحظات والوقت.",
+                "en": "Presenter View shows the notes and the clock."
+          },
+          {
+                "ar": "(القلم) أثناء العرض للتوضيح على الشريحة.",
+                "en": "The pen during a show marks up the slide."
+          },
+          {
+                "ar": "(الشاشة السوداء) بتستخدم لما تسأل الجمهور.",
+                "en": "The black screen is for when you ask the room a question."
+          },
+          {
+                "ar": "(النط) لشريحة معينة بالرقم أثناء العرض.",
+                "en": "Jump to a slide by its number during the show."
+          },
+          {
+                "ar": "(الشرائح المخفية) بتحتفظ بالتفاصيل اللي مش هتتعرض.",
+                "en": "Hidden slides keep detail you will not show."
+          },
+          {
+                "ar": "(عرض مخصص) بيختار شرائح لجمهور مختلف.",
+                "en": "A custom show picks slides for a different audience."
+          },
+          {
+                "ar": "(الطباعة) كمذكرات بتدي الجمهور نسخة.",
+                "en": "Printing notes pages gives the room a copy."
+          },
+          {
+                "ar": "(الطباعة) 3 شرائح في الصفحة مع مساحة للكتابة.",
+                "en": "Three slides a page leaves room for notes."
+          },
+          {
+                "ar": "(المذكرات) للمتحدث مش للجمهور.",
+                "en": "Notes pages are for the speaker, not the room."
+          },
+          {
+                "ar": "(الملف) بيتشارك كرابط للمراجعة.",
+                "en": "The deck is shared as a link for review."
+          },
+          {
+                "ar": "(التعليقات) بتتجمع قبل الاعتماد.",
+                "en": "Comments gather before sign-off."
+          },
+          {
+                "ar": "(التعاون) بيحتاج اتفاق على الأقسام.",
+                "en": "Co-authoring needs the sections agreed."
+          },
+          {
+                "ar": "(سجل الإصدارات) بيرجّع نسخة قبل أي تعديل كبير.",
+                "en": "Version history restores a copy before a big edit."
+          },
+          {
+                "ar": "(الأرشفة) باسم وتاريخ في مجلد المشروع.",
+                "en": "Archiving uses a name and date in the project folder."
+          },
+          {
+                "ar": "(الشريحة) الفاضية بتدي وقفة للتنفس.",
+                "en": "A blank slide gives the room a pause."
+          },
+          {
+                "ar": "(النص) الغامق بيتحط على الكلمات المفتاحية بس.",
+                "en": "Bold marks the key words only."
+          },
+          {
+                "ar": "(الخط) المائل بيتقلل، لأنه بيتقري أصعب على البروجكتور.",
+                "en": "Italic is used sparingly; it reads worse on a projector."
+          },
+          {
+                "ar": "(الخط) التحته خط بيتقلل، لأنه بيتلخبط مع الروابط.",
+                "en": "Underline is used sparingly; it reads like a link."
+          },
+          {
+                "ar": "(الحروف) الكابيتال الكتير بتصعب القراءة.",
+                "en": "Long runs of capitals are hard to read."
+          },
+          {
+                "ar": "(المحاذاة) لليسار للعربي ولليمين للإنجليزي حسب اللغة.",
+                "en": "Alignment follows the language: right for Arabic, left for English."
+          },
+          {
+                "ar": "(النص) المختلط عربي وإنجليزي بيتظبط اتجاهه لكل مربع.",
+                "en": "Mixed Arabic and English needs the direction set per text box."
+          },
+          {
+                "ar": "(الأرقام) العربية والهندية بتتوحد في العرض كله.",
+                "en": "Arabic and Hindi digits stay consistent across the deck."
+          },
+          {
+                "ar": "(الخط) العربي الكبير بيحتاج مساحة أكبر بين السطور.",
+                "en": "Large Arabic type needs more line spacing."
+          },
+          {
+                "ar": "(الخط) المزخرف بيتحط في العنوان بس.",
+                "en": "A decorative face belongs in the title only."
+          },
+          {
+                "ar": "(الترجمة) للعرض بتتم قبل اليوم مش فيه.",
+                "en": "Translating a deck happens before the day, not during it."
+          },
+          {
+                "ar": "(الشرائح) العربية بتتقرا من اليمين للشمال في التخطيط.",
+                "en": "Arabic slides read right to left in the layout."
+          },
+          {
+                "ar": "(الجدول) العربي بيعكس ترتيب الأعمدة.",
+                "en": "An Arabic table reverses the column order."
+          },
+          {
+                "ar": "(الرسم) العربي بيحتاج تسميات واضحة.",
+                "en": "An Arabic chart needs clear labels."
+          },
+          {
+                "ar": "(المصدر) تحت الرسم أو الجدول في كل شريحة.",
+                "en": "The source sits under the chart or table on every slide."
+          },
+          {
+                "ar": "(الأرقام) بتتقرب لخانتين في العرض.",
+                "en": "Figures round to two decimals on a slide."
+          },
+          {
+                "ar": "(الوحدة) بتتكتب جنب الرقم في العرض.",
+                "en": "The unit goes beside the number on a slide."
+          },
+          {
+                "ar": "(اللون) الأحمر للتحذير والأخضر للإيجابي في العرض كله.",
+                "en": "Red warns and green confirms, across the whole deck."
+          },
+          {
+                "ar": "(الأيقونات) بسيطة ومتسقة في الحجم.",
+                "en": "Icons stay simple and the same size."
+          },
+          {
+                "ar": "(الصور) بنفس النسبة عشان متتشوهش.",
+                "en": "Pictures keep their aspect ratio so they do not distort."
+          },
+          {
+                "ar": "(الصور) بجودة كافية للطباعة لو هتتطبع.",
+                "en": "Images carry enough resolution if the deck will be printed."
+          },
+          {
+                "ar": "(الخلفية) البسيطة بتخلي النص أوضح.",
+                "en": "A plain background makes the text clearer."
+          },
+          {
+                "ar": "(التصميم) المتسق أهم من الزخرفة.",
+                "en": "A consistent design matters more than decoration."
+          },
+          {
+                "ar": "(الشريحة) الأولى بتحدد التوقع، فخليها واضحة.",
+                "en": "The first slide sets the expectation, so keep it clear."
+          },
+          {
+                "ar": "(الشريحة) الأخيرة بتسيب انطباع، فخليها خلاصة.",
+                "en": "The last slide leaves the impression, so make it a summary."
+          },
+          {
+                "ar": "(العرض) القصير بيفضل على الطويل في التدريب.",
+                "en": "In training, a short deck beats a long one."
+          },
+          {
+                "ar": "(الشرح) بيتم في الكلام مش في الشريحة.",
+                "en": "The explanation happens in speech, not on the slide."
+          },
+          {
+                "ar": "(الشريحة) اللي فيها كلام كتير بتتحول لمذكرة.",
+                "en": "A slide with too much text becomes a handout instead."
+          },
+          {
+                "ar": "(المذكرة) بتتطبع وتتوزع بعد العرض.",
+                "en": "The handout prints and goes out after the talk."
+          },
+          {
+                "ar": "(الأسئلة) الشائعة بتتحضر في المذكرة.",
+                "en": "Common questions are prepared in the notes."
+          },
+          {
+                "ar": "(التغذية) الراجعة بتتجمع بعد العرض للتحسين.",
+                "en": "Feedback is gathered after the talk to improve it."
+          },
+          {
+                "ar": "(العرض) بيتحدث كل ترم بالبيانات الجديدة.",
+                "en": "The deck is updated each term with the new numbers."
+          },
+          {
+                "ar": "(القالب) الموحد للمركز بيوفر وقت كل عرض.",
+                "en": "The centre's own template saves time on every deck."
+          },
+          {
+                "ar": "(القالب) فيه الغلاف والخطوط والألوان.",
+                "en": "The template carries the cover, the fonts and the colours."
+          },
+          {
+                "ar": "(القالب) بيتحدث مرة ويتطبق على الكل.",
+                "en": "The template is updated once and applies everywhere."
+          },
+          {
+                "ar": "(الطباعة) بالأبيض والأسود بتغير الألوان، فاختبر قبلها.",
+                "en": "Black and white printing changes the colours, so test it first."
+          },
+          {
+                "ar": "(الطباعة) على ورق عادي بتوفر في المسودات.",
+                "en": "Plain paper saves money on drafts."
+          },
+          {
+                "ar": "(الملف) الكبير بيتقسم لو المحتوى كتير.",
+                "en": "A big deck splits when there is too much content."
+          },
+          {
+                "ar": "(الوقت) بيتوزع على الأقسام قبل الكتابة.",
+                "en": "Time is allocated to sections before writing."
+          },
+          {
+                "ar": "(الأقسام) بتخلي التنقل أسهل في العرض الطويل.",
+                "en": "Sections make a long deck easier to navigate."
+          },
+          {
+                "ar": "(الملاحظات) بتتكتب لكل شريحة قبل اليوم.",
+                "en": "Notes are written for every slide before the day."
+          },
+          {
+                "ar": "(التدريب) قدام شخص بيوري المشاكل الحقيقية.",
+                "en": "Rehearsing to a person exposes the real problems."
+          },
+          {
+                "ar": "(الأسئلة) الصعبة بتتحضر بإجابة مختصرة.",
+                "en": "Hard questions get a short prepared answer."
+          },
+          {
+                "ar": "(الخطأ) في الشريحة بيتصلح قبل العرض مش فيه.",
+                "en": "A mistake on a slide is fixed before the talk, not during it."
+          },
+          {
+                "ar": "(الملف) بيتفتح من المسار الصحيح مش من الإيميل.",
+                "en": "The file opens from its own folder, not from an email."
+          },
+          {
+                "ar": "(النسخة) الاحتياطية بتتحط على الفلاشة قبل الخروج.",
+                "en": "The backup copy goes on the stick before leaving."
+          },
+          {
+                "ar": "(الشاشة) بتتجرب قبل بداية العرض بعشر دقايق.",
+                "en": "The display is tested ten minutes before the talk."
+          },
+          {
+                "ar": "(الصوت) بيبان على الشاشة إن كان شغال.",
+                "en": "The screen shows whether the sound is working."
+          },
+          {
+                "ar": "(التسجيل) للعرض بيفيد اللي غاب.",
+                "en": "Recording the talk helps whoever missed it."
+          },
+          {
+                "ar": "(الفيديو) المسجل بيتشارك بعد العرض.",
+                "en": "The recorded video is shared after the talk."
+          },
+          {
+                "ar": "(الملف) بيتصدّر كـ PDF للمشاركة الواسعة.",
+                "en": "The deck exports to PDF for wide sharing."
+          },
+          {
+                "ar": "(الرابط) للمشاركة بيحدد صلاحية القراءة.",
+                "en": "A sharing link sets read permission."
+          },
+          {
+                "ar": "(الملف) بيتحفظ باسم فيه الموضوع والتاريخ.",
+                "en": "The file is saved with the subject and the date in its name."
+          },
+          {
+                "ar": "(المجلد) بيتقسم بالفصل أو المشروع.",
+                "en": "Folders split by term or project."
+          },
+          {
+                "ar": "(المراجعة) بتتم مع مدرس تاني قبل العرض.",
+                "en": "A second teacher reviews the deck before the talk."
+          },
+          {
+                "ar": "(التحديث) للبيانات بيتعمل قبل كل عرض.",
+                "en": "The data is refreshed before every talk."
+          },
+          {
+                "ar": "(الأرقام) في الشرائح بتتراجع مع المصدر.",
+                "en": "Figures on the slides are checked against the source."
+          },
+          {
+                "ar": "(الملف) النهائي بيتأرشف بعد العرض.",
+                "en": "The final file is archived after the talk."
+          },
+          {
+                "ar": "(الملاحظات) من الجمهور بتتوثق للتحسين.",
+                "en": "Audience notes are recorded for improvement."
+          },
+          {
+                "ar": "(النسخة) الجاية من العرض بتبدأ من الملاحظات دي.",
+                "en": "The next version starts from those notes."
+          },
+          {
+                "ar": "(الشرائح) اللي فيها صور بس بتوصل أسرع من النص.",
+                "en": "Slides of pictures alone land faster than text."
+          },
+          {
+                "ar": "(العرض) التفاعلي بيسأل الجمهور في النص.",
+                "en": "An interactive talk asks the room questions along the way."
+          },
+          {
+                "ar": "(السؤال) في الشريحة بيفتح نقاش.",
+                "en": "A question on the slide opens the discussion."
+          },
+          {
+                "ar": "(الشريحة) اللي فيها سؤال واحد أوضح من اللي فيها عشرة.",
+                "en": "One question a slide reads clearer than ten."
+          }
     ]
   },
 };
