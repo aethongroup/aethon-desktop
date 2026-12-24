@@ -210,6 +210,13 @@ const CHECK_LINKS = !NO_CHECK_LINKS;
 console.log(`link check: ${CHECK_LINKS ? 'on - every row that names a file is fetched and the bytes hashed' : 'OFF - this generation publishes nothing (--no-check-links with --allow-dropped-fields)'}`);
 import { carryDisagreement, classifyCarriedLong, carryComparison, staleComparisons, COMPARISON_FIELDS } from './carry-verdict.mjs';
 const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : null;
+/* THIS COMMAND'S OUTPUT WILL BE PUBLISHED. A flag on the command line is the only thing that distinguishes a
+ * tree that is about to be deployed from a tree a check built to compare against - both pass --publishes-nothing,
+ * because neither of them publishes, and the job around them does. Measured 2026-12-24: inferring the
+ * difference from --publishes-nothing put the refusal on every probe (Update feeds stay fresh, Release tools
+ * guard) while the deploy job's own regeneration, which is the path that actually published three unversioned
+ * rows at 03:13:19Z, still went through. So the publisher says so, by name, in the workflow file. */
+const REFUSE_UNVERSIONED = process.argv.includes('--refuse-unversioned');
 // Whether this run writes a tree somebody will serve, and which of the two trees it is. The answer
 // decides one thing below: whether a missing /latest family is a warning or a refusal. On the page a
 // missing family is a 404, because nothing runs behind the edge there; on the Worker host the same
@@ -1639,6 +1646,22 @@ if (process.argv.includes('--self-test')) {
         failures.push('the refusal did not name the tag and the fault: ' + JSON.stringify(lines));
       }
     }
+    /* THE DISPOSITION, DRIVEN ALL THREE WAYS. e5d11fa80 disclosed that nothing drove the generation-level
+       refusal; this is the part of it that decides a run's verdict, so it is driven here rather than left to
+       a real run. The last case is the 2026-12-24 shape: a probe with unversioned rows must not fail, and it
+       must not pass silently either. */
+    {
+      const cases = [
+        [{ refuseUnversioned: false, writesServedTree: false, count: 0 }, 'none'],
+        [{ refuseUnversioned: true, writesServedTree: false, count: 3 }, 'refuse'],
+        [{ refuseUnversioned: false, writesServedTree: true, count: 3 }, 'refuse'],
+        [{ refuseUnversioned: false, writesServedTree: false, count: 3 }, 'say-only'],
+      ];
+      for (const [input, want] of cases) {
+        const got = refusalDisposition(input);
+        if (got !== want) failures.push('refusalDisposition(' + JSON.stringify(input) + ') said ' + got + ', expected ' + want);
+      }
+    }
     if (!/could not be read: the zip answered 404/.test(String(unreadable.versionNote))) {
       failures.push('an unreadable zip was not explained on the row: ' + JSON.stringify(unreadable.versionNote));
     }
@@ -2773,6 +2796,21 @@ function versionInName(text) {
 
 /* The refusal, in one place so a fixture can make it fail: 0 when every row stated a version, 1 when one
    could not, with the reason printed. The rows that could not are already left out of the feed by the caller. */
+/* WHAT TO DO ABOUT A ROW THAT COULD NOT STATE A VERSION, as a decision the self-test can drive.
+ *   'refuse'    - this tree will be published, so the run fails: a published row that says nothing is worse
+ *                 than a missing one.
+ *   'say-only'  - this tree is a probe. The row is dropped from the feed it writes and the run says so in
+ *                 one line, because a silent pass on a probe is how the next reader concludes the rows are
+ *                 fine. It does not fail, because this command has no power over what is published.
+ *   'none'      - nothing to say.
+ * A tree that writes the served surface is refused even without the flag, so a future command that forgets
+ * to declare itself still cannot publish one. */
+function refusalDisposition({ refuseUnversioned, writesServedTree, count }) {
+  if (!count) return 'none';
+  if (refuseUnversioned || writesServedTree) return 'refuse';
+  return 'say-only';
+}
+
 function refusalExit(rows) {
   if (!rows.length) return 0;
   for (const r of rows) {
@@ -7082,10 +7120,23 @@ console.log(compatDocs
 const siblings = writeExtensionlessSiblings();
 console.log(`extensionless documents: ${siblings} written beside their .json and .txt twins, so the host answers them without a rule`);
 
-/* THE ROW IS DROPPED AND THE RUN GOES RED, AFTER THE WRITE, ON EVERY PATH. A feed that says "unknown" reads
-   as checked, so the row is not written at all - but refusing the whole generation would take every other
+/* THE ROW IS DROPPED AND THE RUN FAILS WHERE IT WILL BE PUBLISHED. A feed that says "unknown" reads as
+   checked, so the row is not written at all - but refusing the whole generation would take every other
    product's feed down over one product's tag, and a stale feed is its own outage. So the tree is written
-   without the row and this run fails, naming what could not be stated. This call sits at the end of the
-   program rather than inside the edge branch, because the branch is the defect: two commands write this
-   tree and only one of them ran the refusal. */
-if (refusalExit(refusals)) process.exit(1);
+   without the row, and the verdict depends on what this command's output is for: refused where it will be
+   published, one line of warning where it will not. See refusalDisposition for the three states. */
+const disposition = refusalDisposition({
+  refuseUnversioned: REFUSE_UNVERSIONED,
+  /* THE PAGE, NOT THE ROUTER TABLE. --assets writes the Worker's /latest table, which carries tags and no
+     version a person reads, so an unversioned web row cannot mislead anyone there; refusing that deploy
+     would stop the download router over a row it does not print. The page tree is the one that carries the
+     rows, and that is --edge-from-worker. */
+  writesServedTree: EDGE_FROM_WORKER,
+  count: refusals.length,
+});
+if (disposition === 'refuse') process.exit(refusalExit(refusals) || 1);
+if (disposition === 'say-only') {
+  console.error('NOT REFUSED: this tree carries ' + refusals.length + ' unversioned web row(s) and would be '
+    + 'refused if this command published it; it publishes nothing, so the row(s) are dropped from the feed it '
+    + 'wrote and this run does not fail. Pass --refuse-unversioned where the output is deployed.');
+}

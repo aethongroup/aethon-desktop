@@ -807,7 +807,7 @@ jobs:
           # 2026-12-10 one row held every product's door for hours because the whole generation stopped
           # here.
           rc=0
-          node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --check-links --edge-from-worker --quarantine-out quarantine.json | tee /tmp/gen.txt || rc=$?
+          node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --refuse-unversioned --check-links --edge-from-worker --quarantine-out quarantine.json | tee /tmp/gen.txt || rc=$?
           # A run that cannot say what it failed on is its own defect. When the releases API cannot be
           # read - the account's quota is one bucket shared by every workflow in a release wave - the
           # generator says COULD-NOT-RUN and names the reset time, and that line has to survive into this
@@ -1869,7 +1869,7 @@ jobs:
               ;;
             10)
               echo "regenerating through the same generator, so the tree that deploys carries its receipt"
-              node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --publishes-nothing --no-check-links | tail -5
+              node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --refuse-unversioned --publishes-nothing --no-check-links | tail -5
               echo "regenerated; generated is now $(jq -r '.generated' downloads/versions.json)"
               # A FULL READ'S TWO FILES CARRY ONE STAMP. A windowed generation carries the last full read
               # forward, so its duplicate report is legitimately older than the feed; a full read has
@@ -1968,7 +1968,7 @@ jobs:
               echo "three rounds and the feed is still behind; the gate below decides, and its red will name the row"
               exit 0
             fi
-            node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --publishes-nothing --no-check-links | tail -3
+            node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --refuse-unversioned --publishes-nothing --no-check-links | tail -3
             node tools/release/mirror-version-redirects.mjs --dir downloads >/dev/null 2>&1 || true
             sleep 20
           done
