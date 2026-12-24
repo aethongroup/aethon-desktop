@@ -1,0 +1,294 @@
+{
+ "cortex-desk-511.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui",
+   "publish"
+  ],
+  "containers": []
+ },
+ "cortex-desk-512.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui",
+   "publish"
+  ],
+  "containers": []
+ },
+ "cortex-desk-578.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "publish"
+  ],
+  "containers": []
+ },
+ "cortex-desk-579.yml": {
+  "inputs": [
+   "expected_app_md5"
+  ],
+  "jobs": [
+   "build",
+   "publish"
+  ],
+  "containers": []
+ },
+ "cortex-desk-581.yml": {
+  "inputs": [
+   "expected_app_md5"
+  ],
+  "jobs": [
+   "build",
+   "publish"
+  ],
+  "containers": []
+ },
+ "cortex-desk-584.yml": {
+  "inputs": [
+   "expected_app_md5",
+   "publish"
+  ],
+  "jobs": [
+   "web",
+   "build",
+   "evidence",
+   "publish"
+  ],
+  "containers": [
+   "win"
+  ]
+ },
+ "prism-desk-1035.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui",
+   "publish"
+  ],
+  "containers": []
+ },
+ "prism-desk-1037.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui",
+   "publish"
+  ],
+  "containers": []
+ },
+ "prism-desk-1038.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui",
+   "publish"
+  ],
+  "containers": []
+ },
+ "prism-desk-1040.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui"
+  ],
+  "containers": [],
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+ },
+ "prism-desk-1042.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui"
+  ],
+  "containers": [],
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+ },
+ "prism-desk-1043.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui"
+  ],
+  "containers": [],
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+ },
+ "prism-desk-1044.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui"
+  ],
+  "containers": [],
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+ },
+ "prism-desk-1045.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui"
+  ],
+  "containers": [],
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+ },
+ "prism-desk-1047.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui"
+  ],
+  "containers": [],
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+ },
+ "prism-desk-1048.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui"
+  ],
+  "containers": [],
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+ },
+ "prism-desk-1054.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui",
+   "publish"
+  ],
+  "containers": []
+ },
+ "prism-desk-1055.yml": {
+  "inputs": [
+   "expected_index_md5"
+  ],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui",
+   "publish"
+  ],
+  "containers": []
+ },
+ "prism-desk-1060.yml": {
+  "inputs": [
+   "expected_index_md5"
+  ],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui",
+   "publish"
+  ],
+  "containers": [
+   "win",
+   "linux"
+  ]
+ },
+ "prism-desk-1061.yml": {
+  "inputs": [
+   "expected_index_md5"
+  ],
+  "jobs": [
+   "build",
+   "linux",
+   "linux-ui",
+   "publish"
+  ],
+  "containers": [
+   "win",
+   "linux"
+  ]
+ },
+ "sentrix-desk-213.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "publish"
+  ],
+  "containers": []
+ },
+ "sentrix-desk-214.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "publish"
+  ],
+  "containers": []
+ },
+ "sentrix-desk-2210.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "publish"
+  ],
+  "containers": []
+ },
+ "sentrix-desk-2211.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "publish"
+  ],
+  "containers": []
+ },
+ "sentrix-desk-2212.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "publish"
+  ],
+  "containers": []
+ },
+ "sentrix-desk-2213.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "publish"
+  ],
+  "containers": []
+ },
+ "sentrix-desk-2216.yml": {
+  "inputs": [
+   "publish",
+   "expect_payload_sha",
+   "kit_asset_override",
+   "builder_override"
+  ],
+  "jobs": [
+   "build",
+   "linux",
+   "publish"
+  ],
+  "containers": []
+ },
+ "sentrix-desk-229.yml": {
+  "inputs": [],
+  "jobs": [
+   "build",
+   "linux",
+   "publish"
+  ],
+  "containers": []
+ }
+}

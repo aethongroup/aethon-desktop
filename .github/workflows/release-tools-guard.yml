@@ -73,6 +73,16 @@ jobs:
           node tools/release/derive-downloads.mjs --self-test
           node tools/release/version-parity.mjs --self-test
           python3 tools/release/dl-hub-route-check.py --self-test
+      - name: Every cut file is the shape its spec says it is
+        # Added 2026-12-24. The fleet carried 32 per-cut workflow files and nothing compared them to each
+        # other or to anything: seven prism cuts have no publish job at all, the step count climbs 15 -> 39,
+        # and the identity step exists only in the six files created after it was written. The spec records
+        # the shape each cut claims, the check holds the file to it, and the self-test proves the check still
+        # fails when a cut file loses an input - a guard that only ever passes is a deleted guard.
+        run: |
+          set -eu
+          node tools/release/check-cut-specs.mjs --self-test
+          node tools/release/check-cut-specs.mjs
       - name: A dry generation, because a syntax pass cannot see a binding that is not there
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
