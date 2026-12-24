@@ -842,7 +842,7 @@ jobs:
           # agree only when they happen to be the same commit - which is exactly the case where nobody notices.
           [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
           printf '{"product":"%s","container":"linux","build":"%s","version":"%s","source_commit":"%s"}\n' \
-            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:-$GITHUB_SHA}" > "$PRODUCT-$VERSION.build-identity-linux.json"
+            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" > "$PRODUCT-$VERSION.build-identity-linux.json"
           cat "$PRODUCT-$VERSION.build-identity-linux.json"
           sha256sum *.AppImage *.deb "$PRODUCT-$VERSION.build-identity-linux.json" > "$PRODUCT-$VERSION-linux.sha256"
           cat "$PRODUCT-$VERSION-linux.sha256"
@@ -1318,7 +1318,7 @@ jobs:
           # download route would serve a digest nobody could check. The build.txt is written first now,
           # because a file is hashed after it exists, not before.
           # the commit this leg built, not the commit the dispatch came from: see the BUILT_SHA export above
-          printf '# built on %s at commit %s\n' "${IMAGE_BUILD:-unknown}" "${BUILT_SHA:-$GITHUB_SHA}" \
+          printf '# built on %s at commit %s\n' "${IMAGE_BUILD:-unknown}" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" \
             > "$PRODUCT-$VERSION-windows.build.txt"
           cat "$PRODUCT-$VERSION-windows.build.txt"
           # no space-to-dot rewrite: the sidecar has to name the file that is actually uploaded (see the
@@ -1328,7 +1328,7 @@ jobs:
           # the fetched page in this job; an empty one is a failure, not a document claiming a build it cannot name.
           [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
           printf '{"product":"%s","container":"windows","build":"%s","version":"%s","source_commit":"%s"}\n' \
-            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:-$GITHUB_SHA}" > "$PRODUCT-$VERSION.build-identity-windows.json"
+            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" > "$PRODUCT-$VERSION.build-identity-windows.json"
           cat "$PRODUCT-$VERSION.build-identity-windows.json"
           sha256sum *.exe latest.yml "$PRODUCT-$VERSION-windows.build.txt" "$PRODUCT-$VERSION.build-identity-windows.json" > "$PRODUCT-$VERSION-windows.sha256"
           cat "$PRODUCT-$VERSION-windows.sha256"
@@ -1751,7 +1751,7 @@ jobs:
           # the fetched page in this job; an empty one is a failure, not a document claiming a build it cannot name.
           [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
           printf '{"product":"%s","container":"mac","build":"%s","version":"%s","source_commit":"%s"}\n' \
-            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:-$GITHUB_SHA}" > "$PRODUCT-$VERSION.build-identity-mac.json"
+            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" > "$PRODUCT-$VERSION.build-identity-mac.json"
           cat "$PRODUCT-$VERSION.build-identity-mac.json"
           sha256sum *.dmg "$PRODUCT-$VERSION.build-identity-mac.json" > "$PRODUCT-$VERSION-mac.sha256"
           cat "$PRODUCT-$VERSION-mac.sha256"

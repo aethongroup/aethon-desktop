@@ -107,6 +107,11 @@ jobs:
           # next run printed PASS and reported the job as a failure. This turns that red on the push
           # instead of three runs later.
           node tools/desktop/proof/workflow-fixes.test.mjs
+          # The third way a release describes a tree it did not build: the dispatch's commit written into
+          # the build record. The writer was fixed; the `:-$GITHUB_SHA` fallback it kept means the record
+          # reads the right value today and writes the caller's commit the first time the export is
+          # renamed or moved below the writer. This fails on the push that puts it back.
+          node tools/desktop/proof/build-record-commit.test.mjs
           bash tools/tests/desktop-updater-assets.sh
 
       # Every refusal in assemble.mjs, fired. The file carried seven of them with no case at all until
