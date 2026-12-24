@@ -411,10 +411,15 @@ jobs:
           # exited at its first line for prism: the page WAS inside the desktop source, and it was packed
           # unstamped instead of built. The stamped tree is where the version the payload claims comes from,
           # so that early exit is what left every PRISM payload carrying the placeholder.
+          # The web dir is the one products.json names, but it is read from the worktree the served commit
+          # was materialised into (/tmp/served-tree/prism/desk-src/app), while DESKDIR is the same tree's
+          # repository-relative name (prism/desk-src). The two describe one directory and are never the same
+          # string, so the test is whether the web dir ENDS at the desktop tree - which is the fact the step
+          # is asking about - not whether one absolute path contains the other.
           WEBDIR_ABS=$(realpath -m "$WEBDIR")
           DESKDIR_ABS=$(realpath -m "$DESKDIR")
           case "$WEBDIR_ABS" in
-            "$DESKDIR_ABS"|"$DESKDIR_ABS"/*) ;;
+            "$DESKDIR_ABS"|"$DESKDIR_ABS"/*|"$DESKDIR"|"$DESKDIR"/*|*/"$DESKDIR"|*/"$DESKDIR"/*) ;;
             *) echo "the page is not inside the desktop source ($WEBDIR_ABS vs $DESKDIR_ABS), so it is packed as it stands"; exit 0 ;;
           esac
           OUT="$RUNNER_TEMP/served"
