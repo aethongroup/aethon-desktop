@@ -1,0 +1,9 @@
+# FAMILIES WITH NO IDENTITY WRITER, AND WHY - a declared class, so the check can say it once instead of
+# reporting the same release forever. A family listed here that cuts again still has to be decided: this file
+# is the record of the decision, not a permanent exemption.
+#
+# family	why there is no writer
+sentrix-mac	no workflow in this repository cuts this family; its newest release is 2026-12-08 and nothing has been cut since
+omniverse-desktop	retired as a product; the only references left are old-installer fixtures in the cortex upgrade tests
+lucid-desktop-mac	the lucid desktop mac leg is built by lucid-build-mac.yml, which writes build-identity-mac.json and publishes it on the lucid-mac family; this row is the tsv's alias, not a separate cut
+untagged-e8aa6f3b7a052f1fe565	a tag the tsv carries with no family workflow behind it; nothing cuts it

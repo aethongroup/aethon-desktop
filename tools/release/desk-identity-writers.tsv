@@ -1,0 +1,27 @@
+# WHEN EACH FAMILY'S IDENTITY WRITER LANDED - the comparison that decides whether a release without a
+# document is a defect or history.
+#
+# Measured 2026-12-25 by the lane, per family: the workflow that writes build-identity-<container>.json for
+# that family, and the commit that first put the write there (git log -1 -S, the commit's own committer
+# date). The date is what desk-identity-present.sh compares a release's published_at against:
+#   release published AFTER  this date -> the family could have written a document, so a release without
+#                                        one is a finding;
+#   release published BEFORE this date -> the document did not exist yet; history, said as one line.
+# A family with no row here and no row in desk-identity-no-writer.tsv is UNDECIDED and fails: the check will
+# not declare a class it was never told about.
+#
+# family	workflow that writes it	commit	committer date (ISO)
+forge-desktop	.github/workflows/forge-desktop2.yml	0a9833826a	2026-12-24T06:57:55+02:00
+forge-mac	.github/workflows/forge-mac-1017.yml	5c60055473	2026-12-24T02:49:23+02:00
+ident-mac	.github/workflows/ident-mac-release.yml	5c60055473	2026-12-24T02:49:23+02:00
+lucid-mac	.github/workflows/lucid-build-mac.yml	5c60055473	2026-12-24T02:49:23+02:00
+lucid-desktop	.github/workflows/lucid-build-linux.yml	5c60055473	2026-12-24T02:49:23+02:00
+prism-mac	.github/workflows/prism-build-desktop.yml	5c60055473	2026-12-24T02:49:23+02:00
+prism-desktop	.github/workflows/prism-build-desktop.yml	5c60055473	2026-12-24T02:49:23+02:00
+cortex-desktop	.github/workflows/cortex-desk-linux.yml	5c60055473	2026-12-24T02:49:23+02:00
+nur-desktop	.github/workflows/desktop-release.yml	5c60055473	2026-12-24T02:49:23+02:00
+eon-desktop	.github/workflows/desktop-release.yml	5c60055473	2026-12-24T02:49:23+02:00
+eon-mac	.github/workflows/desktop-release.yml	5c60055473	2026-12-24T02:49:23+02:00
+alhayat-desktop	.github/workflows/desktop-release.yml	5c60055473	2026-12-24T02:49:23+02:00
+alhayat-room-desktop	.github/workflows/desktop-release.yml	5c60055473	2026-12-24T02:49:23+02:00
+orion-desktop	.github/workflows/desktop-release.yml	5c60055473	2026-12-24T02:49:23+02:00

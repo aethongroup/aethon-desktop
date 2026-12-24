@@ -60,6 +60,32 @@ newest_release() { # <family> -> the newest published tag of that family
   fi
 }
 
+# THE DATE A FAMILY'S WRITER LANDED, and whether it has one at all. A release without a document is only a
+# defect if the family could have written one; before that it is history. Measured 2026-12-25, and the two
+# tables carry the measurement with the commit that proves it, so the next reader does not redo it by hand.
+writer_date() { # <family> -> ISO date, or empty
+  local f=$HERE/desk-identity-writers.tsv
+  [ -r "$f" ] || return 0
+  awk -F'\t' -v fam="$1" '!/^#/ && NF>=4 && $1==fam {print $4; exit}' "$f"
+}
+writer_file() { # <family> -> the workflow that writes it
+  local f=$HERE/desk-identity-writers.tsv
+  [ -r "$f" ] || return 0
+  awk -F'\t' -v fam="$1" '!/^#/ && NF>=4 && $1==fam {print $2; exit}' "$f"
+}
+no_writer_reason() { # <family> -> the declared reason it has no writer, or empty
+  local f=$HERE/desk-identity-no-writer.tsv
+  [ -r "$f" ] || return 0
+  awk -F'\t' -v fam="$1" '!/^#/ && NF>=2 && $1==fam {print $2; exit}' "$f"
+}
+published_at() { # <tag> -> ISO published time, or empty; 3 when it could not be read
+  if [ -n "$RELEASES_FILE" ]; then
+    jq -r --arg t "$1" '[.[] | select(.tag_name==$t) | .published_at] | first // ""' "$RELEASES_FILE" 2>/dev/null
+  else
+    timeout -k 10 45 gh api "repos/$REPO/releases/tags/$1" 2>/dev/null | jq -r '.published_at // ""' 2>/dev/null
+  fi
+}
+
 identity_of() { # <tag> -> the identity asset name, or empty; 3 when the release itself could not be read
   # A release that cannot be read is not a release without a document. Both are silent as an empty string, so the
   # two are separated here: on 2026-12-22 this function ran without a token in the environment and every family in
@@ -144,7 +170,25 @@ check_all() {
     # reason the newest published release is not the newest tag.
     note=""; [ -n "$skipped" ] && note=" (newer tag(s)$skipped have no published release yet)"
     if [ -n "$id" ]; then echo "ok   $fam: $tag carries $id$note"
-    else echo "MISSING: $fam's newest published release $tag carries no build-identity-*.json, so which web build it packaged cannot be read from the release$note"; bad=1; fi
+    else
+      # A RELEASE WITHOUT A DOCUMENT IS ONLY A DEFECT IF THE FAMILY COULD HAVE WRITTEN ONE. Three answers, and
+      # the third fails rather than guessing: a family this check was never told about is UNDECIDED, not exempt.
+      wd=$(writer_date "$fam"); wf=$(writer_file "$fam"); nw=$(no_writer_reason "$fam")
+      when=$(published_at "$tag")
+      if [ -n "$wd" ]; then
+        if [ -z "$when" ]; then
+          echo "COULD-NOT-RUN: $fam's $tag carries no document and its published date could not be read, so whether the cut predates this family's writer ($wf, $wd) was not measured"; unmeasured=1
+        elif [ "$(printf '%s\n%s\n' "$when" "$wd" | sort | tail -1)" = "$wd" ] || [ "$when" = "$wd" ]; then
+          echo "PREDATES: $fam's newest published release $tag was cut $when, before this family's writer landed in $wf ($wd) - history, not a defect$note"
+        else
+          echo "MISSING: $fam's newest published release $tag carries no build-identity-*.json, and it was cut $when, after this family's writer landed in $wf ($wd), so this cut could have carried one$note"; bad=1
+        fi
+      elif [ -n "$nw" ]; then
+        echo "DECLARED: $fam has no identity writer ($nw); its newest published release $tag was cut ${when:-at an unread date} and no document is expected until this family cuts again$note"
+      else
+        echo "UNDECIDED: $fam's newest published release $tag carries no build-identity-*.json, and this check has no writer row and no declared no-writer reason for $fam - add one to tools/release/desk-identity-writers.tsv or desk-identity-no-writer.tsv"; bad=1
+      fi
+    fi
     seen="$seen $fam"
   done
   [ "$bad" -eq 1 ] && return 1
@@ -158,11 +202,18 @@ if [ "$SELFTEST" = yes ]; then
 lucid-desktop-v1.10.120
 forge-desktop-v1.0.57
 forge-desktop-v1.0.56
+eon-mac-v1.11.8
+sentrix-mac-v2.2.16
 unwatched-desktop-v9.9.9
 T
+  # published_at IS PART OF THE FIXTURE NOW, because the decision turns on it: forge-desktop-v1.0.56 was cut
+  # after its writer landed (so its missing document is a finding), eon-mac-v1.11.8 was cut in December before
+  # any writer existed (history), and sentrix-mac has no writer at all (a declared class).
   cat > "$tmp/rel.json" <<'J'
-[{"tag_name":"lucid-desktop-v1.10.120","draft":false,"assets":[{"name":"build-identity-linux.json"},{"name":"LUCID.AppImage"}]},
- {"tag_name":"forge-desktop-v1.0.56","draft":false,"assets":[{"name":"FORGE-Setup.exe"}]}]
+[{"tag_name":"lucid-desktop-v1.10.120","draft":false,"published_at":"2026-12-25T00:00:00Z","assets":[{"name":"build-identity-linux.json"},{"name":"LUCID.AppImage"}]},
+ {"tag_name":"forge-desktop-v1.0.56","draft":false,"published_at":"2026-12-25T00:00:00Z","assets":[{"name":"FORGE-Setup.exe"}]},
+ {"tag_name":"eon-mac-v1.11.8","draft":false,"published_at":"2026-12-06T00:18:50Z","assets":[{"name":"EON.dmg"}]},
+ {"tag_name":"sentrix-mac-v2.2.16","draft":false,"published_at":"2026-12-08T11:04:06Z","assets":[{"name":"SENTRIX.dmg"}]}]
 J
   case_run() { local name=$1 want=$2; local got; TAGS_FILE="$tmp/tags.txt" RELEASES_FILE="$tmp/rel.json" check_all >/tmp/dip.out 2>&1; got=$?;
     if [ "$got" != "$want" ]; then echo "FAIL $name -> exit $got wanted $want: $(tail -1 /tmp/dip.out)"; bad=$((bad+1)); else echo "ok   $name"; fi; }
@@ -177,6 +228,19 @@ J
     || { echo "FAIL the tag with no published release is not named"; bad=$((bad+1)); }
   grep -q 'UNWATCHED: unwatched-desktop' /tmp/dip.out || { echo "FAIL a publishing family with no tsv row is not named unwatched"; bad=$((bad+1)); }
   grep -q 'ok   lucid-desktop' /tmp/dip.out || { echo "FAIL a family that does carry the document is not reported ok"; bad=$((bad+1)); }
+  # THE DATE DECIDES, NOT THE FAMILY NAME. Same shape of release, three verdicts.
+  grep -q 'MISSING: forge-desktop.*after this family.s writer landed' /tmp/dip.out \
+    || { echo "FAIL a cut AFTER its family's writer landed is not reported as a finding"; bad=$((bad+1)); }
+  grep -q 'PREDATES: eon-mac.*before this family.s writer landed' /tmp/dip.out \
+    || { echo "FAIL a cut BEFORE its family's writer landed is not declared history"; bad=$((bad+1)); }
+  grep -q 'DECLARED: sentrix-mac has no identity writer' /tmp/dip.out \
+    || { echo "FAIL a family with no writer is not declared as such"; bad=$((bad+1)); }
+  # And the same eon-mac release, cut after the writer, must flip to a finding - otherwise the comparison is
+  # decoration and any release would pass.
+  sed 's/2026-12-06T00:18:50Z/2026-12-25T00:00:00Z/' "$tmp/rel.json" > "$tmp/rel-late.json"
+  TAGS_FILE="$tmp/tags.txt" RELEASES_FILE="$tmp/rel-late.json" check_all >/tmp/dip3.out 2>&1
+  grep -q 'MISSING: eon-mac.*after this family.s writer landed' /tmp/dip3.out \
+    || { echo "FAIL the same release cut AFTER the writer did not flip to a finding"; bad=$((bad+1)); }
   # The fourth case is the instrument, not the fleet: an unreadable release is could-not-look, never MISSING.
   if RELEASES_FILE=/nonexistent/rel.json identity_of some-tag >/dev/null 2>&1; then
     echo "FAIL an unreadable release reported success instead of could-not-look"; bad=$((bad+1)); else
@@ -191,7 +255,7 @@ J
     rc=$?; [ "$rc" = 3 ] || { echo "FAIL an unreadable release list exited $rc instead of 3"; bad=$((bad+1)); }
   fi
   rm -rf "$tmp"
-  [ "$bad" -eq 0 ] && { echo 'SELF-TEST OK: 8 assertions - the document present passes, a release without it is refused by name, a publishing family with no tsv row is named unwatched, and an unreadable release or release list is could-not-look rather than a finding'; exit 0; }
+  [ "$bad" -eq 0 ] && { echo 'SELF-TEST OK: 12 assertions - the document present passes, a release without it is refused by name, a publishing family with no tsv row is named unwatched, and an unreadable release or release list is could-not-look rather than a finding'; exit 0; }
   echo "selftest FAILED: $bad"; exit 1
 fi
 
