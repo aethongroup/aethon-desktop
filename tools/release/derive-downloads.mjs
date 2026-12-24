@@ -1608,17 +1608,29 @@ if (process.argv.includes('--self-test')) {
     if (!String(named.versionSource).startsWith('tag:')) {
       failures.push('a row named by its tag did not credit the tag: ' + JSON.stringify(named.versionSource));
     }
-    // THE PRISM SHAPE: the tag and the file carry no version, and the bytes carry one nothing else agrees with.
-    const unnamed = webRowVersion({ assetV: '1.0.156', declared: '1.0.155', fromAsset: { ok: true },
-                                    file: 'prism-vaadcf95-web.zip', tag: 'prism-web-vaadcf95' });
-    if (unnamed.version !== null || !unnamed.unreadable) {
-      failures.push('a row whose name carries no version stated ' + JSON.stringify(unnamed.version)
-        + ' - it must be refused and state nothing, never take the number from its bytes');
+    /* THE NAMELESS SHAPES, FOUR WAYS, after main's 2026-12-24 07:00 rule: agreement is never a refusal. The
+       fixture that used to be here asserted the 03:18 behaviour - a zip declaring 1.0.156 against an app
+       reporting 1.0.156 was refused - and that refusal is what froze the feed for two hours. */
+    const bothAgree = webRowVersion({ assetV: '1.0.156', declared: '1.0.156', fromAsset: { ok: true },
+                                      file: 'prism-v33b5197-web.zip', tag: 'prism-web-v33b5197' });
+    if (bothAgree.version !== '1.0.156' || bothAgree.unreadable) {
+      failures.push('a nameless row whose zip and app both say 1.0.156 did not state it - agreement is never a refusal: ' + JSON.stringify(bothAgree));
     }
-    if (!/tag \(prism-web-vaadcf95\) nor the file/.test(String(unnamed.versionNote))
-        || !/zip declares 1\.0\.156/.test(String(unnamed.versionNote))
-        || !/app reports 1\.0\.155/.test(String(unnamed.versionNote))) {
-      failures.push('an unnamed row did not record both numbers and the reason: ' + JSON.stringify(unnamed.versionNote));
+    const bothDiffer = webRowVersion({ assetV: '1.0.156', declared: '1.0.155', fromAsset: { ok: true },
+                                       file: 'prism-vaadcf95-web.zip', tag: 'prism-web-vaadcf95' });
+    if (bothDiffer.version !== '1.0.156' || bothDiffer.unreadable) {
+      failures.push('a nameless row whose zip and app disagree did not state the artifact\'s number: ' + JSON.stringify(bothDiffer));
+    }
+    if (!/live app reports 1\.0\.155/.test(String(bothDiffer.versionNote))) {
+      failures.push('a nameless row that stated the artifact number did not record the app\'s beside it: ' + JSON.stringify(bothDiffer.versionNote));
+    }
+    const buildId = webRowVersion({ assetV: '2.2.89', declared: '70e850a27fdf', fromAsset: { ok: true },
+                                    file: 'ident-v2181d62-web.zip', tag: 'ident-web-v2181d62-s4ee37d3' });
+    if (buildId.version !== '2.2.89' || buildId.unreadable) {
+      failures.push('a nameless row whose app reports a build id did not state the artifact\'s version: ' + JSON.stringify(buildId));
+    }
+    if (!/build id rather than a version/.test(String(buildId.versionNote))) {
+      failures.push('a build id was compared as a version instead of being recorded as a build id: ' + JSON.stringify(buildId.versionNote));
     }
     const unreadable = webRowVersion({ assetV: null, declared: '1.0.45',
                                        fromAsset: { ok: false, why: 'the zip answered 404' },
@@ -1626,6 +1638,11 @@ if (process.argv.includes('--self-test')) {
     if (unreadable.version !== null || !unreadable.unreadable) {
       failures.push('a row whose version could not be read stated ' + JSON.stringify(unreadable.version)
         + ' - it must state none and be refused, never fall back to the app and never print "unknown"');
+    }
+    const noArtifactVersion = webRowVersion({ assetV: null, declared: '1.0.45', fromAsset: { ok: true },
+                                              file: 'y.zip', tag: 'y-v1' });
+    if (noArtifactVersion.version !== null || !noArtifactVersion.unreadable) {
+      failures.push('a row whose artifact declares no version took the app\'s number: ' + JSON.stringify(noArtifactVersion));
     }
     /* THE EXIT CODE IS LOAD-BEARING, SO IT GETS ITS OWN FIXTURE. The row-level cases above prove a row is
        refused; they say nothing about the run that drops it. This drives refusalExit directly, both ways,
@@ -1662,7 +1679,7 @@ if (process.argv.includes('--self-test')) {
         if (got !== want) failures.push('refusalDisposition(' + JSON.stringify(input) + ') said ' + got + ', expected ' + want);
       }
     }
-    if (!/could not be read: the zip answered 404/.test(String(unreadable.versionNote))) {
+    if (!/could not be read \(the zip answered 404\)/.test(String(unreadable.versionNote))) {
       failures.push('an unreadable zip was not explained on the row: ' + JSON.stringify(unreadable.versionNote));
     }
     const agreeing = webRowVersion({ assetV: '1.12.29', declared: '1.12.29', fromAsset: { ok: true },
@@ -1676,7 +1693,7 @@ if (process.argv.includes('--self-test')) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it; and since the served tree writes /latest as one splat, every build row is asked on its own - a route that answers an older build is a note on the row, a route ahead of it is the feed lagging a release, and a route that answers no redirect is a missing route, and none of the three writes a /latest rule; and a web row states the version its tag or file name carries, a row whose name carries none states none and records what the zip and the live app claim, and a name and bytes that agree carry no note');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it; and since the served tree writes /latest as one splat, every build row is asked on its own - a route that answers an older build is a note on the row, a route ahead of it is the feed lagging a release, and a route that answers no redirect is a missing route, and none of the three writes a /latest rule; and a web row states the version its tag or file name carries, a name and bytes that agree carry no note, and a nameless row states the artifact\'s version whether the live app agrees, differs, or reports a build id - agreement is never a refusal - while an unreadable zip and an artifact with no version are still refused and named');
   process.exit(0);
 }
 
@@ -2848,18 +2865,65 @@ function webRowVersion({ assetV, declared, fromAsset, file, tag }) {
         : null,
     };
   }
-  /* A ROW THAT CANNOT STATE A VERSION IS REFUSED, NOT PUBLISHED AS "unknown".
+  /* WHEN THE NAME CARRIES NO VERSION, THE ARTIFACT AND THE LIVE APP ARE READ - AND AGREEMENT IS NEVER A
+   * REFUSAL.
    *
-   * main's rule, 2026-12-24 03:18: products.prism.platforms.web read {"version":"unknown","tag":
-   * "prism-web-v33b5197"} - a row a person reads to decide whether their app is current, holding a word that
-   * cannot be compared with anything. A reader assumes a row that is present was checked, so a missing row is
-   * better than a row that says "unknown": the feed goes red and names the product instead of going quiet.
-   * The caller turns this marker into a refusal; nothing is written with it. */
-  return {
+   * main's rule, 2026-12-24 07:00, replacing the blanket refusal he had ruled at 03:18. That rule fired on
+   * products.prism.platforms.web whose zip declared 1.0.156 and whose live app reported 1.0.156 - it refused
+   * a row for AGREEING - and it fired on ident's, whose live app reports 70e850a27fdf, a build id compared as
+   * though it were a version and called a mismatch. A refusal that fires on agreement is not enforcing
+   * anything, and it froze the whole feed for every product while three content-addressed web zips sorted
+   * themselves out.
+   *
+   *   artifact and app agree, both versions -> the row states that number
+   *   both are versions and they differ    -> the row states the artifact's and records the app's beside it
+   *   the app reports a build id           -> recorded as a build id, never compared as a version
+   *   the artifact cannot be read          -> refused, red, named
+   *   the artifact carries no version      -> refused, red, named; the app may not supply one
+   *
+   * The last two keep the 03:18 rule's real point: a row that states nothing is worse than no row, because a
+   * reader assumes a row that is present was checked. What it no longer does is call a number it can see a
+   * refusal. */
+  const looksVersion = (v) => typeof v === 'string' && /^\d+(\.\d+){1,3}([-+][0-9A-Za-z.-]+)?$/.test(v.trim());
+  const assetUnreadable = Boolean(fromAsset && fromAsset.ok === false);
+  const refuse = (why) => ({
     version: null,
     versionSource: null,
     unreadable: { tag: tag || null, file: file || null, assetV: assetV || null, declared: declared || null },
-    versionNote: `Neither the tag (${tag || 'none'}) nor the file (${file || 'none'}) carries a version, so this row states none. The published zip declares ${assetV || 'no version'}${(fromAsset && fromAsset.ok === false) ? ' (and could not be read: ' + fromAsset.why + ')' : ''} and the live app reports ${declared || 'no version'}; a row may not take a number from either, because a version nothing else in the product agrees with reads as a release that exists.`,
+    versionNote: `Neither the tag (${tag || 'none'}) nor the file (${file || 'none'}) carries a version, and `
+      + why,
+  });
+  if (assetUnreadable) {
+    return refuse(`the published zip could not be read (${fromAsset.why}), so the row cannot state one.`);
+  }
+  if (!assetV) {
+    return refuse(`the published zip declares no version of its own${declared ? ` (the live app reports ${declared}, and a row may not take its number from the app alone)` : ''}, so the row cannot state one.`);
+  }
+  if (!declared) {
+    return {
+      version: assetV,
+      versionSource: `artifact:${tag || file}`,
+      versionNote: `The row states ${assetV}, the version its published zip declares. The live app reported no version.`,
+    };
+  }
+  if (looksVersion(declared)) {
+    if (declared === assetV) {
+      return {
+        version: assetV,
+        versionSource: `artifact:${tag || file}`,
+        versionNote: `The row states ${assetV}, and the published zip and the live app both say it.`,
+      };
+    }
+    return {
+      version: assetV,
+      versionSource: `artifact:${tag || file}`,
+      versionNote: `The row states ${assetV}, the version its published zip declares. The live app reports ${declared}; both are recorded and neither is refused.`,
+    };
+  }
+  return {
+    version: assetV,
+    versionSource: `artifact:${tag || file}`,
+    versionNote: `The row states ${assetV}, the version its published zip declares. The live app reports ${declared}, which is a build id rather than a version, so it is recorded as a build id.`,
   };
 }
 
