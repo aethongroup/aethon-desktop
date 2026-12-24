@@ -534,6 +534,25 @@ while IFS= read -r line; do
       failed=$((failed + 1)); failed_names="$failed_names
   - $name"
       printf 'FAIL  %s\n' "$name"
+      # WHAT FAILED INSIDE THE RULE, NOT ONLY WHICH RULE FAILED. Measured 2026-12-24: the FAIL line carries the
+      # rule's description, so its message is the same on every run and a baseline keyed on it can only ever say
+      # "red the same way". A new fixture added under rule-fixtures failed, and the gate inherited it from main
+      # and issued a receipt - a receipt that said the tree had been measured. The identity of a failure is the
+      # fixture path and the case that failed, so those travel with the verdict, on their own line, in the form
+      # a rule that runs fixtures prints them (run-rule-fixtures.sh prints "FAIL: <path>" and then the fixture's
+      # own failing case lines indented by four). A rule whose output names nothing still prints no FAIL-AT line,
+      # and gate-baseline.sh falls back to the message for it rather than inventing an identity.
+      _ident=$(awk '
+        # a line that names a file, not the runner summary: the summary carries a count that moves whenever
+        # any fixture anywhere changes, and an identity that moves on its own would make every red look new
+        /^FAIL: /   { p=substr($0,7); gsub(/^[ \t]+|[ \t]+$/,"",p)
+                      if (p !~ /\// && p !~ /\.(sh|mjs|js|py|json)$/) next
+                      path=p; print p; next }
+        /^    FAIL/ { if (path != "") { c=$0; gsub(/^[ \t]+|[ \t]+$/,"",c); print path " :: " c } }
+      ' "$TMP/out" 2>/dev/null | awk '!seen[$0]++' | paste -sd';' - 2>/dev/null)
+      if [ -n "${_ident:-}" ]; then
+        printf 'FAIL-AT  %s  %s\n' "$name" "$_ident"
+      fi
       # Exit 97 is this runner's own code for "the rule rewrote the tree it reads". It is a failure and not a
       # could-not-run: the rule measured something, and what it measured was a tree it had already changed.
       if [ "$rc" -eq 97 ]; then
