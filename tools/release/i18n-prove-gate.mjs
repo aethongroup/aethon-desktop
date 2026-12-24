@@ -18,6 +18,7 @@
      if (await proveCell({ source, lang, value })) { write it } else { refusals.add({ code, key: source, value, ... }) }
 */
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { verdictTwo } from './i18n_roundtrip_prover.mjs';
 
 const DOOR = process.env.I18N_DOOR || 'https://datum-tr.aethongroup.workers.dev';
@@ -71,4 +72,36 @@ export class Refusals {
     fs.writeFileSync(this.file, JSON.stringify({ why: extra.why || 'cells a fill tool refused because the prover could not prove them', kept: rows.length, dropped, rows }, null, 1) + '\n');
     return this.rows.length;
   }
+}
+
+/* THE RESTAMP BELONGS TO THE FILL, NOT TO THE COMMIT AFTER IT.
+
+   A tool that writes pack bytes changes what the build id derives from, so a fill that does not restamp leaves
+   a tree whose carriers describe a tree that no longer exists. Measured 2026-12-24: the stale-update sentence
+   landed in 50 packs, the parity gate went green, and the deploy then refused at "The tree carries the id its
+   own bytes derive" - derived v24fe1e5 against carried v3b6acd1. Two gates, one green and one red, about the
+   same commit, because the restamp was treated as housekeeping that follows a fill rather than the last step
+   of one.
+
+   So it is the last step here. A fill cannot finish without restamping what it changed, and the red arrives at
+   commit time rather than at deploy time. Products whose stamp tool differs are named in STAMPERS; a product
+   with no entry is stamped by the shared tool, which refuses rather than writing a half stamp. */
+const STAMPERS = {
+  lucid: { tool: 'tools/release/lucid-stamp.mjs', args: (dir, build) => ['--dir', dir, '--build', build] },
+};
+
+export function restampAfterWrite({ product, dir }) {
+  const build = require_build_id(product, dir);
+  if (!build) return { ok: false, why: 'no build id could be derived, so nothing was stamped' };
+  const s = STAMPERS[product] || { tool: 'tools/release/stamp-build.mjs', args: (d, b) => ['--src', d, '--build', b, '--version-authority-is-this-tree'] };
+  const r = spawnSync(process.execPath, [s.tool, ...s.args(dir, build)], { encoding: 'utf8' });
+  if (r.status !== 0) return { ok: false, why: 'the stamp tool refused: ' + String(r.stderr || r.stdout).trim().split('\n').pop(), build };
+  return { ok: true, build, out: String(r.stdout || '').trim() };
+}
+
+function require_build_id(product, dir) {
+  const r = spawnSync('python3', ['tools/release/build-id.py', product, '--from-tree', dir], { encoding: 'utf8' });
+  /* The tool prints a line about what it derived before the id itself; the id is the token, not the last line. */
+  const m = String(r.stdout || '').match(/v[0-9a-f]{6,12}/);
+  return m ? m[0] : null;
 }

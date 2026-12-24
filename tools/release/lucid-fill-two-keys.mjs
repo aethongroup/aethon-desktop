@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import { spend, tokensFromText } from './ai-spend.mjs';
 import { spawnSync } from 'node:child_process';
 import { verdictTwo } from './i18n_roundtrip_prover.mjs';
+import { restampAfterWrite } from './i18n-prove-gate.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
@@ -231,6 +232,16 @@ for (const t of queue) {
   if (partial >= 0) rows[partial] = { ...rows[partial], ...row };
   else rows.push(row);
   console.log(`  ${code(t.code)} ${t.missing.length} cell(s) ${fromHand.length ? '(one hand-written)' : ''}`);
+  /* THE RESTAMP IS THE LAST STEP OF THE FILL, NOT THE COMMIT AFTER IT. A pack write changes the bytes the build
+     id derives from, so a fill that stops at the write leaves carriers describing a tree that no longer exists.
+     Measured 2026-12-24: 50 packs were filled, the parity gate went green, and the deploy then refused at "The
+     tree carries the id its own bytes derive" - derived v24fe1e5 against carried v3b6acd1. The restamp belongs
+     here so the red arrives at commit time rather than at deploy time. */
+  if (WRITE) {
+    const stamped = restampAfterWrite({ product: 'lucid', dir: 'lucid-web' });
+    if (!stamped.ok) { console.error('  the fill wrote packs but could not restamp: ' + stamped.why); process.exitCode = 4; }
+    else console.log('  restamped to ' + stamped.build + '; commit the carriers with the packs');
+  }
 }
 function code(c) { return c.padEnd(8); }
 
