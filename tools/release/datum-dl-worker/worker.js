@@ -1017,6 +1017,19 @@ function rebuildOf(tag) {
 
 function releases(env, repo, refresh, maxPages) {
   var key = "https://dl.edge-cache/" + CACHE_VERSION + "/" + repo + "/releases";
+  /* THE WALK LEAVES ITS PAGES BEHIND. Measured 2026-12-23 from the account's own request table: 44,015
+     GraphQL requests in a day with 42,210 of them ending 499 - the client closing the connection - and
+     36,998 504s on this cache key. Each page carries an 8-second ceiling and the put happens once, after
+     the whole walk, so a walk that dies on page 40 cached nothing at all and the next request started
+     again from page 1. The failures fed themselves: the cache was cold because the walk failed, and the
+     walk failed because it was cold.
+
+     So each page is written to a partial key as it arrives, carrying the cursor it reached and everything
+     read so far, and the next walk resumes from that cursor instead of from the beginning. A walk that
+     dies on page 40 now leaves 39 pages behind and the attempt after it starts at 40, which is the
+     difference between a loop and a slow success. The partial expires in two minutes, so a burst of
+     retries shares one walk while a fresh read two minutes later still sees what GitHub carries today. */
+  var partialKey = key + "/partial";
   var cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
   return Promise.resolve(refresh || !cache ? null : cache.match(key)).then(function (hit) {
     if (hit) return hit.json();
@@ -1072,12 +1085,27 @@ function releases(env, repo, refresh, maxPages) {
           }
           if (conn.pageInfo && conn.pageInfo.hasNextPage) {
             if (n >= RUNAWAY_PAGES) throw new Error("the release list for " + repo + " did not end after " + RUNAWAY_PAGES + " pages (" + (RUNAWAY_PAGES * 100) + " releases), so this read stopped short of the whole list rather than answering from part of it");
+            if (cache) {
+              /* Fire and forget: a partial write that fails must not fail the page that produced it, and the
+                 write is not on the path of the answer. */
+              try {
+                cache.put(partialKey, new Response(JSON.stringify({ cursor: conn.pageInfo.endCursor, pages: n, all: all }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=120" } })).catch(function () {});
+              } catch (e) {}
+            }
             return page(conn.pageInfo.endCursor, n + 1);
           }
           return null;
         });
     }
-    return page(null, 1).then(function () {
+    return Promise.resolve(refresh || !cache ? null : cache.match(partialKey).then(function (h) { return h ? h.json() : null; }).catch(function () { return null; })).then(function (part) {
+      var resumeCursor = null, resumePage = 1;
+      if (part && part.cursor && Array.isArray(part.all) && part.all.length) {
+        all = part.all;
+        resumeCursor = part.cursor;
+        resumePage = (Number(part.pages) || 0) + 1;
+      }
+      return page(resumeCursor, resumePage).then(function () {
+      if (cache) { try { cache.delete(partialKey).catch(function () {}); } catch (e) {} }
       var list = all
         .filter(function (r) { return !r.draft && !r.prerelease; })
         .map(function (r) {
@@ -1106,6 +1134,7 @@ function releases(env, repo, refresh, maxPages) {
       var body = new Response(JSON.stringify(list), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60" } });
       if (cache) return cache.put(key, body.clone()).catch(function () {}).then(function () { return list; });
       return list;
+      });
     });
   });
 }
@@ -1914,6 +1943,43 @@ async function withheldFromDocument(env, key, os, repo) {
    So the document is asked first, for every cell, and a withheld answer is returned as it stands. A cell
    the document carries a build for falls through to the releases walk unchanged, so nothing else moves.
    The document read is the same edge-cached copy the other routes use, not an extra request per call. */
+/* A MISS IN THE DOCUMENT IS RECORDED, NOT PAGINATED.
+
+   Measured 2026-12-23 from the account's own request table: 44,015 GitHub GraphQL requests in a day, 42,210
+   of them abandoned at the eight-second ceiling, and 36,998 504s on one cache key. The caller was this
+   worker, and the route that paid was /version: when the document did not carry a row, or could not be
+   read, the request walked the release list - up to sixty pages, each with its own eight-second ceiling -
+   inside a request that wanted one row. The edge gave up before the walk did, so the caller got a 504 and
+   GitHub got a closed connection.
+
+   The document carries the tag for every product and platform; that is what it is for, and the job that
+   writes it is the one that reads the release list. So a row the document does not answer is a fact to
+   report, not work to do here. What is served instead is the last complete answer this location holds,
+   with its age on it, because a slightly old version row is better than no answer and an age makes it
+   honest - and when there is no last answer, the miss is named (document_missing, with which of the two
+   things happened) rather than dressed up as "nothing is published". */
+function documentMiss(env, product, os, repo, why) {
+  return readLastGood("os", product + "/" + os).then(function (lg) {
+    if (lg) {
+      var ageS = lg.saved_at ? Math.max(0, Math.round((Date.now() - Date.parse(lg.saved_at)) / 1000)) : null;
+      var body = Object.assign({}, lg, {
+        age_seconds: ageS,
+        document_miss: why,
+        document_miss_note: "the generated document does not answer this row (" + why + "), so this is the last complete answer this location holds" + (ageS === null ? "" : ", " + ageS + " seconds old") + ". It is served stale and says so rather than spending the request walking the release list."
+      });
+      return staleJson(body, "the document does not answer this row (" + why + "); serving the last complete answer");
+    }
+    return jsonOut({
+      error: "document_missing",
+      product: product,
+      os: os,
+      repo: repo,
+      reason: why,
+      message: "The generated document does not answer this row (" + why + "), and this route answers from the document. A miss is recorded rather than filled by walking the release list inside a request: the walk belongs to the job that writes the document."
+    }, 404);
+  });
+}
+
 async function describe(product, os, env, origin, refresh, memo, light) {
   var key = canonical(product);
   if (PRODUCTS[key] && !retiredFor(key, os)) {
@@ -1957,7 +2023,13 @@ function describeFromReleases(product, os, env, origin, refresh, memo, light) {
      build is published, and nothing about the answer looks wrong. That is why the document is trusted
      only while it names the newest tag the family has, and why a fallback that reads the tags themselves
      is kept rather than deleted as an optimisation nobody needed. */
-  if (light) return walkAnswer(env, repo, product, os, prefixes, refresh, memo, true, origin);
+  if (light) {
+    return traced(env, "document", documentRows(env, refresh)).then(function (read) {
+      var row = read.ok ? rowFromDocument(read.doc, key, os, repo) : null;
+      if (row) return jsonOut(Object.assign({}, row, { cross_check: "not_run", cross_check_note: "this route answers the row the feed serves; the release list is read by the generator that writes the document, not by a request" }), 200);
+      return documentMiss(env, product, os, repo, read.ok ? "walk_document_missing" : "walk_document_unreadable");
+    });
+  }
   return traced(env, "document", documentRows(env, refresh)).then(function (read) {
     var row = read.ok ? rowFromDocument(read.doc, key, os, repo) : null;
     if (!row) {
@@ -1965,7 +2037,7 @@ function describeFromReleases(product, os, env, origin, refresh, memo, light) {
          cannot be read is an outage to fix, and a document that does not carry the product is a gap to
          fill. Both used to look like the same silence. */
       var why = read.ok ? "walk_document_missing" : "walk_document_unreadable";
-      return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin, why);
+      return documentMiss(env, product, os, repo, why);
     }
     /* THE SECOND OPINION IS NOT TAKEN ON THE REQUEST PATH ANY MORE. This route used to ask GitHub for the
        family's newest tag on every /version request, bounded at 400 ms, to annotate whether the document was
