@@ -59,6 +59,7 @@ jobs:
   # So the filter is applied to the matrix itself, and the matrix comes from the pair list it was given.
   plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     outputs:
       matrix: ${{ steps.pick.outputs.matrix }}
     steps:
@@ -135,6 +136,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify the pair the lane named, against what is actually published
+        shell: bash
         id: pair
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -196,6 +198,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "$LABEL: pair verified, $FROM_TAG (${REF:0:7}) -> $TO_TAG"
       - name: Dispatch the proof and wait for its own conclusion
+        shell: bash
         id: proof
         if: steps.pair.outputs.could-pair == 'true'
         env:
@@ -279,6 +282,7 @@ jobs:
             echo "detail=$DETAIL"
           } >> "$GITHUB_OUTPUT"
       - name: One line for this product
+        shell: bash
         run: |
           set -euo pipefail
           L="${{ matrix.label }}"

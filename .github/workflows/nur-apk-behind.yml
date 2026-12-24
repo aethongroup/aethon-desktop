@@ -53,6 +53,7 @@ jobs:
   fill-at-the-pool-reset:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       actions: write
       contents: read
