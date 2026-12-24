@@ -1808,8 +1808,9 @@ jobs:
           # minutes and a deploy takes about six. A guard that waits to be the newest run on a repository
           # that generates this often is a guard that almost never fires, and the measurement it holds is
           # the only one that says what the site answers. So the read-back now hangs on whether THIS run
-          # published (steps.publish.outcome), which is the event it measures. This answer still decides
-          # the live link-versus-feed check below, and it is still printed and recorded here.
+          # published (steps.publish.outcome), which is the event it measures, and the live
+          # link-versus-feed check moved with it on 2026-12-24. So no step decides on this answer now: it
+          # is printed and recorded here as a fact about the queue, which is what it always was.
           # The duration trade is real and named: a publishing run now adds the read-back's minutes to a
           # job that holds the deploy slot, and on 2026-12-16 four generations were displaced that way. If
           # that starts starving the queue again, the fix is to move the measurement into its own job, not
@@ -2680,12 +2681,15 @@ jobs:
         # without propagation, so the alias question is answered there and the route is read as the second proof -
         # what a person actually receives. When the two disagree, that is its own verdict about the alias, not a
         # failure of the deploy or of the link.
+        # IT HANGS ON WHETHER THIS RUN PUBLISHED, for the same reason the read-back below does: it compares a live
+        # route against the feed this run wrote, and both sides of that comparison are facts about this run's
+        # deployment. Gated on "is a newer generation queued" it was skipped on every run that published - run
+        # 51562925184 published at 10:23:20Z, was superseded in the queue at 10:20:41Z, and skipped this step - so
+        # the one check that reads the link a person actually receives had not run in a deploy either.
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
-        # Skipped on a run a newer generation has already superseded: it published, which is the part
-        # the feed needs, and the newest run is the one that reads the live site back.
-        if: steps.queue.outputs.newest != 'no' && env.ALREADY_COVERED != '1'
+        if: steps.publish.outcome == 'success' && env.ALREADY_COVERED != '1'
         # A release that does not update the feed is not finished, and a feed that is updated while the link
         # still points at the previous build is worse. On 2026-12-13 the feed was regenerated at 00:07:58Z
         # naming nur-android-v1.0.7, and /latest/nur/android still answered v1.0.6 - nothing said so, because
