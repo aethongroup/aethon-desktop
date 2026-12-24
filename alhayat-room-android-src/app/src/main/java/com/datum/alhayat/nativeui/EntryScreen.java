@@ -16,7 +16,6 @@ import org.json.JSONObject;
    are the page's own words, so a person who has used the browser sees the same question here. */
 final class EntryScreen implements NativeRoot.Screen {
     private final NativeRoot root;
-    private boolean create = false;
 
     EntryScreen(NativeRoot r) { this.root = r; }
 
@@ -100,49 +99,20 @@ final class EntryScreen implements NativeRoot.Screen {
            nothing on it is cut - the rule is that nothing is cut, not that the focused field is visible. */
         r.body(col, root.t("أول دخول محتاج نت عشان الحساب بيتعمل على السيرفر. بعد كده الدروس والمحرر بيفتحوا من غير نت.","The first sign-in needs a connection, because the account is made on the server. After that the lessons and the editor open without one."));
 
-        /* THE MODE SWITCH IS A SWITCH AND THE ACTION IS THE ACTION, AND THEY SIT IN DIFFERENT PLACES.
-           Measured 2026-12-23: "Sign in" and "New account" read as the thing to press - the drive pressed one,
-           I read the run as a silent failure, and a student will read it the same way - while the button that
-           actually does the work, "Enter the room", was the one the keyboard covered.
-           So: the two modes are one segmented control (a track with the selected half filled), the action is a
-           single accent button, and both live in a footer OUTSIDE the ScrollView. NativeRoot counts the IME as
-           an inset, so the footer sits above the keyboard and the action stays whole and pressable while a
-           field is being typed into - on every screen that uses this shape, not only this one. */
-        LinearLayout seg = new LinearLayout(r.act);
-        seg.setOrientation(LinearLayout.HORIZONTAL);
-        seg.setBackground(p.rounded(p.ground, 14, r.act));
-        int sp = Palette.dp(r.act, 4);
-        seg.setPadding(sp, sp, sp, sp);
-        final Button signIn = pill(r, root.t("دخول","Sign in"), true);
-        final Button newAcc = pill(r, root.t("حساب جديد","New account"), false);
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, Palette.dp(r.act, 44), 1f);
-        seg.addView(signIn, half);
-        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, Palette.dp(r.act, 44), 1f);
-        half2.setMarginStart(Palette.dp(r.act, 4));
-        seg.addView(newAcc, half2);
-
+        /* ONE CONTROL, NOT THREE. Measured across nine device passes on 24 Dec: the screen offered "Sign in",
+           "New account" and "Enter the room", the drive pressed Enter the room, the server answered
+           "No account with that name. Make a new one.", and the room was never entered - in every pass, the
+           same way. Two of those controls chose a mode and one did the work, and a person reading the screen
+           cannot tell which is which. So the mode switch is gone: there is one action, and it does the whole
+           job. It signs in when the name exists, and when the server says there is no such account it creates
+           one with the PIN already typed and opens the room. The trade is stated rather than hidden: a name
+           typed wrongly makes a new account instead of signing in to the old one, which is why the PIN is
+           carried through unchanged and why the room that opens is empty of the other account's lessons -
+           visible immediately, not silently. */
         final Button go = pill(r, root.t("ادخل الغرفة","Enter the room"), true);
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, Palette.dp(r.act, 52));
         glp.topMargin = Palette.dp(r.act, 10);
-
-        final Runnable paint = new Runnable() {
-            @Override public void run() {
-                // The selected half is filled and the other is the track: a selector you can read at a glance,
-                // rather than two buttons that both look pressable.
-                signIn.setBackground(p.rounded(create ? p.ground : p.accent, 12, r.act));
-                signIn.setTextColor(create ? p.textDim : p.accentInk);
-                newAcc.setBackground(p.rounded(create ? p.accent : p.ground, 12, r.act));
-                newAcc.setTextColor(create ? p.accentInk : p.textDim);
-            }
-        };
-        paint.run();
-        signIn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { create = false; paint.run(); }
-        });
-        newAcc.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { create = true; paint.run(); }
-        });
 
         go.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -160,8 +130,18 @@ final class EntryScreen implements NativeRoot.Screen {
                             JSONObject body = new JSONObject();
                             body.put("name", nm);
                             body.put("pin", pin);
-                            body.put("mode", create ? "create" : "login");
+                            body.put("mode", "login");
                             JSONObject d = r.api.post("/account", body);
+                            /* The name is unknown: make the account now, with the PIN the person already
+                               typed, and open the room. This is the whole of "one control": the screen does
+                               not ask the person to know which of two controls creates an account. */
+                            if (!d.optBoolean("ok") && "no_account".equals(d.optString("error", ""))) {
+                                JSONObject made = new JSONObject();
+                                made.put("name", nm);
+                                made.put("pin", pin);
+                                made.put("mode", "create");
+                                d = r.api.post("/account", made);
+                            }
                             if (d.optBoolean("ok")) {
                                 r.signIn(d.optString("token", ""), d.optString("name", nm));
                                 r.act.runOnUiThread(new Runnable() {
@@ -195,8 +175,6 @@ final class EntryScreen implements NativeRoot.Screen {
         int fp = Palette.dp(r.act, 8);
         foot.setPadding(pad, fp, pad, fp);
         // (the refusal is inside the card, under the fields - see below)
-        foot.addView(seg, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         foot.addView(go, glp);
 
         /* THE CARD AND ITS ACTION ARE ONE BLOCK, NOT A CARD, A VOID AND A FOOTER. Measured on the same frame:
