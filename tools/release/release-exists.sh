@@ -39,6 +39,18 @@ if [ "${1:-}" = "--self-test" ]; then
 #!/usr/bin/env bash
 set -u
 printf '%s\n' "$*" >> "${CALLS:?}"
+# A LISTING READ IS ANSWERED SEPARATELY, because it is a different question: the tag endpoint hides a
+# draft, and the listing is where a draft carrying the tag can be seen. LISTING: draft | empty | unreadable.
+if [ "${1:-}" = "api" ]; then
+  case "$*" in
+    *"releases?"*)
+      case "${LISTING:-empty}" in
+        draft) echo '[{"id":4242,"tag_name":"v1","draft":true,"assets":[]}]'; exit 0 ;;
+        unreadable) echo "HTTP 403: API rate limit exceeded for installation (https://api.github.com)" >&2; exit 1 ;;
+        *) echo '[]'; exit 0 ;;
+      esac ;;
+  esac
+fi
 case "${ANSWER:?}" in
   exists)  echo '{"tagName":"v1"}'; exit 0 ;;
   absent)  echo "release not found" >&2; exit 1 ;;
@@ -54,7 +66,7 @@ STUB
     local name=$1 answer=$2 want_rc=$3 want_text=$4 want_calls=${5:-}
     local calls="$st/$name.calls"; : > "$calls"
     local out rc
-    out=$(ANSWER="$answer" CALLS="$calls" RELEASE_GUARD_TRIES=3 RELEASE_GUARD_DELAY=0 \
+    out=$(ANSWER="$answer" CALLS="$calls" LISTING="${LISTING:-empty}" RELEASE_GUARD_TRIES=3 RELEASE_GUARD_DELAY=0 \
           bash "$0" v1 aethongroup/aethon-desktop 2>&1) && rc=0 || rc=$?
     n=$((n+1))
     local got_calls; got_calls=$(wc -l < "$calls")
@@ -69,7 +81,11 @@ STUB
     fi
   }
   run exists        exists    0 "release v1 exists"          1
-  run absent        absent    4 "release v1 does not exist"  1
+  # A NOT-FOUND FROM THE TAG ENDPOINT IS NOT THE WHOLE ANSWER: it is also what a DRAFT carrying the tag
+  # looks like, so the listing is asked before this script says a caller may create. Two reads, not one.
+  run absent        absent    4 "release v1 does not exist"  2
+  LISTING=draft run absent-draft-on-the-listing absent 0 "release v1 exists" 2
+  LISTING=unreadable run absent-listing-unreadable absent 3 "the listing that would show a draft carrying it could not be read" 2
   # The planted case the whole helper exists for: a 403 must NOT be read as "absent", and it must be
   # retried before it gives up.
   run forbidden     forbidden 3 "could not read whether release v1 exists" 3
@@ -81,7 +97,7 @@ STUB
   fi
   n=$((n+1))
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; fi
-  echo "SELF-TEST PASS: $n cases - exists, absent, and a 403 or a 502 retried then could-not-run, which is the only case a 403 could ever have been mistaken for"
+  echo "SELF-TEST PASS: $n cases - exists, absent after the listing is asked too, a draft the tag endpoint answers not-found for, a listing that cannot be read, and a 403 or a 502 retried then could-not-run, which is the only case a 403 could ever have been mistaken for"
   exit 0
 fi
 
@@ -91,6 +107,7 @@ tries="${RELEASE_GUARD_TRIES:-5}"
 delay="${RELEASE_GUARD_DELAY:-2}"
 
 command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: gh is not on PATH, so whether release $tag exists is unknown, and creating it could make a second release carrying the same tag"; exit 3; }
+command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: jq is not on PATH, so a draft carrying $tag could not be seen in the listing, and creating it could make a second release carrying the same tag"; exit 3; }
 
 errf=$(mktemp) || { echo "COULD-NOT-RUN: no temp file, so whether release $tag exists is unknown"; exit 3; }
 trap 'rm -f "$errf"' EXIT
@@ -104,6 +121,22 @@ while :; do
   reason=$(tail -1 "$errf" 2>/dev/null)
   # Only a literal not-found means the tag is not there. Everything else is a failure to read.
   if printf '%s' "$reason" | grep -qiE 'not found|release not found|HTTP 404'; then
+    # A DRAFT ANSWERS NOT-FOUND AT THE TAG ENDPOINT, and a caller that reads that as "may create" makes a
+    # second release carrying one tag - the twin this whole file exists to prevent. So the listing is asked
+    # before the only exit that lets anything be created. It is paged: page 1 is not the newest hundred
+    # releases (measured 2026-12-25), so a single-page read can miss the draft entirely.
+    # PARSED HERE, NOT BY gh --jq: a stub or a wrapper that does not apply --jq hands back the array, and a
+    # comparison against an array reads as zero - which is the answer that lets a duplicate be created.
+    if listing=$(gh api "repos/$repo/releases?per_page=100" --paginate 2>"$errf"); then
+      listed=$(printf '%s' "$listing" | jq -s --arg t "$tag" 'add | map(select(.tag_name == $t)) | length' 2>/dev/null) || listed=""
+      if [ "${listed:-0}" -gt 0 ] 2>/dev/null; then
+        echo "release $tag exists in $repo as a draft, which the tag endpoint answers not-found for - the listing carries it"
+        exit 0
+      fi
+    else
+      echo "COULD-NOT-RUN: release $tag answers not-found at the tag endpoint, and the listing that would show a draft carrying it could not be read ($(tail -1 "$errf" 2>/dev/null)) - creating it could make a second release carrying the same tag."
+      exit 3
+    fi
     echo "release $tag does not exist in $repo"
     exit 4
   fi
