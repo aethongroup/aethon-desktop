@@ -25,6 +25,7 @@ Usage:
 import argparse
 import hashlib
 import json
+import re
 from urllib.parse import quote
 import os
 import sys
@@ -39,6 +40,17 @@ def fetch(url, token=None, timeout=60):
         req.add_header('Authorization', 'Bearer %s' % token)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
+
+
+def fetch_with_link(url, token=None, timeout=60):
+    """The body and the Link header, because the header is the only place a paginated list says how long it is.
+    Without it a reader has to guess a ceiling, and a guessed ceiling is a silent truncation waiting for the
+    history to grow past it."""
+    req = urllib.request.Request(url, headers={'User-Agent': 'instinct-update-pointer-check'})
+    if token:
+        req.add_header('Authorization', 'Bearer %s' % token)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read(), (r.headers.get('Link') or '')
 
 
 def sha256_of_bytes(data):
@@ -75,12 +87,19 @@ def release_by_tag(repo, tag, token):
 def published_releases(repo, tag_prefix, token):
     out = []
     page = 1
-    # TWENTY PAGES, NOT FIVE, for the callers that still want a list: five pages is five hundred releases and
-    # this repository has passed eighteen hundred. The exact-tag read above is what the pointer check uses;
-    # this stays correct for anything that genuinely needs the history.
-    while page <= 20:
+    # THE PAGE COUNT IS THE API'S, NOT OURS. This loop used to stop at twenty pages of a hundred, which was
+    # two thousand releases - enough on 2026-12-24, when the repository held 1,991, and not enough the next
+    # time it cut. A ceiling that is merely large is the same defect as one that is small; it is silent
+    # either way. The first response names the last page in its Link header and this reads exactly those,
+    # refusing loudly if the header ever stops naming one and the history outruns the backstop.
+    last_page = 0
+    while page <= 500:
         url = '%s/repos/%s/releases?per_page=100&page=%d' % (API, repo, page)
-        data = json.loads(fetch(url, token).decode('utf-8'))
+        body, link = fetch_with_link(url, token)
+        data = json.loads(body.decode('utf-8'))
+        if page == 1 and link:
+            m = re.search(r'[?&]page=(\d+)[^>]*>;\s*rel="last"', link)
+            last_page = int(m.group(1)) if m else 0
         if not data:
             break
         for rel in data:
@@ -90,6 +109,11 @@ def published_releases(repo, tag_prefix, token):
             if tag_prefix and not tag.startswith(tag_prefix):
                 continue
             out.append(rel)
+        if last_page and page >= last_page:
+            break
+        if page >= 500:
+            raise SystemExit('COULD-NOT-RUN: five hundred pages of 100 releases and the list is still not '
+                             'read to the end, so nothing is claimed about the releases this read did not see')
         page += 1
     return out
 

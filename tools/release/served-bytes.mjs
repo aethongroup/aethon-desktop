@@ -6,6 +6,7 @@ const BASE = process.argv[2] && process.argv[2].startsWith('http') ? process.arg
 const HASH = process.argv.includes('--hash');
 const ONLY = (() => { const i = process.argv.indexOf('--only'); return i > -1 ? process.argv[i + 1] : null; })();
 const { createHash } = await import('node:crypto');
+const { default: fs } = await import('node:fs');
 // The edge's own table on 2026-12-22 could not name 79% of the requests it served. This reads the feed and
 // then every served row, so it names itself: an unattributable request is a request nobody can fix.
 const UA = 'aethon-dl-served-bytes/1 (+https://github.com/aethongroup/aethon-desktop)';
@@ -30,13 +31,33 @@ if (!ROUTER) {
 const GH = process.env.GITHUB_TOKEN || '';
 const REL = [];
 {
-  let pagedToEnd = false;
-  // pagination-cap-ok: the read ends on a short page, and reaching this ceiling with a full last page is loud - it names the truncated history and refuses to report a total - so a longer list cannot pass as the whole list
-  for (let page = 1; page <= 12; page++) {
+  /* THE LIST IS AS LONG AS THE REPOSITORY'S HISTORY, AND THE CEILING WAS OURS. This read used to stop at
+     twelve pages of a hundred; with 1,991 releases that is twenty pages, so on 2026-12-24 it either passed
+     on a truncated list (silently, until b99221011 made the ceiling loud) or refused. Either way it was
+     making a claim about a list it had not read. The bound is now the API's own: the first page says how
+     many pages there are in its Link header, and this reads exactly those. Nothing here grows with history
+     except the number of calls, and a page the API says exists is a page this will read. */
+  let lastPage = 0;
+  for (let page = 1; page <= 500; page++) {
     /* Through the shared reader, so a spent account budget refuses here instead of spending the call the
        router needs. It refuses rather than falling back: this check compares a route against the release
        list, and the document is exactly the thing it was written to stop trusting. */
     let r;
+    if (process.env.SERVED_BYTES_PAGES_DIR) {
+      /* THE FIXTURE SEAM, and the only reason this file can be tested at all: a directory of page files and a
+         link.txt, so a truncated list can be planted and the reader's refusal can be watched instead of
+         argued about. It is read only when the variable is set, and it is named here so nobody has to guess
+         what it is for. See tools/release/served-bytes-truncation.test.mjs. */
+      const dir = process.env.SERVED_BYTES_PAGES_DIR;
+      const f = `${dir}/page-${page}.json`;
+      if (!fs.existsSync(f)) {
+        console.log(`COULD-NOT-RUN: page ${page} was not there to read, and the list was not read to its end, so no route was compared and nothing is claimed about the bytes being served`);
+        process.exit(3);
+      }
+      const body = fs.readFileSync(f, 'utf8');
+      const link = fs.existsSync(`${dir}/link.txt`) ? fs.readFileSync(`${dir}/link.txt`, 'utf8') : '';
+      r = { ok: true, headers: { get: (k) => (String(k).toLowerCase() === 'link' ? link : null) }, json: async () => JSON.parse(body) };
+    } else {
     try {
       /* allowAnonymous: this check is run by hand without a token as often as it is run in CI, and a
          tokenless read spends the anonymous sixty-an-hour bucket rather than the account's. Saying so here
@@ -46,19 +67,27 @@ const REL = [];
       if (e && e.name === 'BudgetSpent') { console.log(e.message); process.exit(3); }
       throw e;
     }
+    }
     if (!r.ok) {
       console.log(`COULD-NOT-RUN: the release list could not be read (page ${page} answered ${r.status}), so no route was compared and nothing is claimed about the bytes being served`);
       process.exit(3);
     }
+    if (page === 1) {
+      const link = r.headers.get('link') || '';
+      const m = /[?&]page=(\d+)[^>]*>;\s*rel="last"/.exec(link);
+      lastPage = m ? Number(m[1]) : 0;
+    }
     const batch = await r.json();
     REL.push(...batch);
-    if (batch.length < 100) { pagedToEnd = true; break; }
+    /* A short page is the end when the host did not say. A full page is never the end on its own. */
+    if (batch.length < 100) break;
+    if (lastPage && page >= lastPage) break;
+    if (page >= 500) {
+      console.log('COULD-NOT-RUN: five hundred pages of 100 releases and the list is still not read to the end, so no route was compared and nothing is claimed about the bytes being served');
+      process.exit(3);
+    }
   }
-  /* A FULL LAST PAGE IS NOT THE END OF THE LIST. This read pages until a page comes back short; the
-     ceiling of 12 exists only so a host that always answers a full page cannot spin here forever. Reaching
-     it with a full last page means the history is longer than this reader can see, and saying nothing would
-     turn the oldest releases into ones that do not exist. */
-  if (!pagedToEnd) console.log('COULD-NOT-RUN: twelve full pages of 100 releases and the list is still not read to the end, so no route was compared and nothing is claimed about the bytes being served'); process.exit(3);
+  console.log(`release list read to the end: ${REL.length} release(s)${lastPage ? ` across ${lastPage} page(s) the API named` : ''}`);
 }
 const newest = (prefix) => REL.filter((r) => !r.draft && !r.prerelease && String(r.tag_name).startsWith(prefix))
   .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0] || null;
