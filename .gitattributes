@@ -10,3 +10,8 @@ android/sentrix/assets/**     -text
 # phone carries (measured 2026-12-14: 473388 derived on Windows against 472930 committed).
 android/sentrix/phone-layer/** -text
 alhayat-room/classroom/classroom.html -text
+alhayat-handout/index.html -text
+alhayat-room-android-src/app/src/main/assets/app.html -text
+ferry/page/index.html -text
+redline-site/index.html -text
+tools/release/datum-auth-page.html -text
