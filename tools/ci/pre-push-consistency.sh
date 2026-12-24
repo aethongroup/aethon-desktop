@@ -276,6 +276,12 @@ shell-parses: every .sh under tools/ parses|bash tools/ci/shell-check-all.sh|too
 # which is the quiet skip this whole mechanism is supposed to make impossible. This checks the declarations
 # against the commands, so the two cannot drift apart without a red.
 rule-base-reads: every rule that reads the base says so, because a receipt is reused by that claim|bash tools/ci/pre-push-consistency.sh --check-base-reads|tools/ci/
+# A SCRIPT NOBODY RUNS IS DECORATION, AND THIS ONE PROVED THE STAMPER'S METHOD. tools/release/tests/stamp-upstream-probe.sh
+# was written on 2026-12-15 to prove the three git facts the stamper's "does the remote hold this commit" guard
+# rests on, and nothing invoked it - so when the guard grew a second way to be defeated (2026-12-24: a reachable
+# remote answering "not our ref" for the unpushed commit the gate is running on, which reddened
+# prism-label-from-feed on every lane), the proof that would have shown it sat unread. It is a rule now.
+stamp-upstream: the stamper can tell a commit the remote lacks from a remote that cannot be asked|sh tools/release/tests/stamp-upstream-probe.sh|tools/release/
 # A rule with a fixture that proves both directions is a rule; one without is a hope. This runs every
 # tools/ci/*.test.sh, so the next person wires a fixture by writing one file beside the rule it proves.
 rule-fixtures: every rule's own test passes, and each one proves its rule refuses as well as passes|bash tools/ci/run-rule-fixtures.sh|tools/ci/
