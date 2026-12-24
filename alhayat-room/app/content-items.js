@@ -370,285 +370,355 @@ window.CONTENT_ITEMS = {
    },
    {
     "ar": "Ctrl+Alt+Z بيروح لآخر مكان اتنقلت منه أربع مرات.",
-    "en": "Ctrl+Alt+Z cycles back through the last four places you edited."
+    "en": "Ctrl+Alt+Z cycles back through the last four places you edited.",
+    "plain": "Ctrl+Alt+Z بيرجعك للمكان اللي كنت بتعدل فيه قبل كده، وأربع مرات ورا بعض عشان تختار أبعد نقطة.",
    },
    {
     "ar": "Ctrl+Shift+F5 بيحط إشارة مرجعية في المستند.",
-    "en": "Ctrl+Shift+F5 inserts a bookmark."
+    "en": "Ctrl+Shift+F5 inserts a bookmark.",
+    "plain": "Ctrl+Shift+F5 بيحط إشارة مرجعية في المستند، تقدر ترجع لها بعدين بالانتقال إلى.",
    },
    {
     "ar": "F5 ثم (الانتقال إلى) بيخليك تنط لصفحة أو قسم أو إشارة.",
-    "en": "F5 then Go To jumps to a page, a section or a bookmark."
+    "en": "F5 then Go To jumps to a page, a section or a bookmark.",
+    "plain": "F5 بيفتح الانتقال إلى، تختار منه صفحة أو قسم أو إشارة مرجعية ويروح لك عليها.",
    },
    {
     "ar": "Ctrl+Shift+N بيرجّع التنسيق العادي وبيشيل العناوين.",
-    "en": "Ctrl+Shift+N returns the text to Normal style and removes heading levels."
+    "en": "Ctrl+Shift+N returns the text to Normal style and removes heading levels.",
+    "plain": "Ctrl+Shift+N بيرجّع الفقرة للتنسيق العادي، وبيشيل منها العناوين اللي كانت متطبقة عليها.",
    },
    {
     "ar": "Ctrl+Alt+Shift+S بيفتح جزء الأنماط.",
-    "en": "Ctrl+Alt+Shift+S opens the Styles pane."
+    "en": "Ctrl+Alt+Shift+S opens the Styles pane.",
+    "plain": "Ctrl+Alt+Shift+S بيفتح جزء الأنماط على الجنب، تختار منه النمط اللي تطبقه على الفقرة.",
    },
    {
     "ar": "Alt+Ctrl+1 أو 2 أو 3 بيدّي عنوان بمستوى 1 أو 2 أو 3 وبيظهر في فهرس المحتويات.",
-    "en": "Alt+Ctrl+1, 2 or 3 applies Heading 1, 2 or 3, which feeds the table of contents."
+    "en": "Alt+Ctrl+1, 2 or 3 applies Heading 1, 2 or 3, which feeds the table of contents.",
+    "plain": "Alt+Ctrl مع 1 أو 2 أو 3 بيدّي عنوان بمستوى أول أو تاني أو تالت، والعنوان ده هو اللي بيظهر في فهرس المحتويات.",
    },
    {
     "ar": "لو ضفت عنوان جديد، فهرس المحتويات بيتحدث بـ F9 عليه.",
-    "en": "After adding a heading, update the table of contents with F9 on it."
+    "en": "After adding a heading, update the table of contents with F9 on it.",
+    "plain": "لو ضفت عنوان جديد وفهرس المحتويات مش متحدث، دوس عليه F9 والفهرس بيتجدد بالعناوين الجديدة.",
    },
    {
     "ar": "Ctrl+Enter بيبدأ صفحة جديدة فوراً من غير مسافات.",
-    "en": "Ctrl+Enter starts a new page at once, without stray empty lines."
+    "en": "Ctrl+Enter starts a new page at once, without stray empty lines.",
+    "plain": "Ctrl+Enter بيبدأ صفحة جديدة فوراً، من غير ما تسيب مسافات فاضية آخر الصفحة القديمة.",
    },
    {
     "ar": "Ctrl+Shift+Enter بيقسّم المستند لقسم جديد، وده اللي بيسمح بأرقام صفحات مختلفة.",
-    "en": "Ctrl+Shift+Enter starts a new section, which is what allows different page numbering."
+    "en": "Ctrl+Shift+Enter starts a new section, which is what allows different page numbering.",
+    "plain": "Ctrl+Shift+Enter بيقسّم المستند لقسم جديد، والقسم هو اللي بيسمح بأرقام صفحات مختلفة أو ترويسة مختلفة.",
    },
    {
     "ar": "Ctrl+Shift+8 بيوري علامات الفقرات والمسافات والجدولة.",
-    "en": "Ctrl+Shift+8 shows paragraph marks, spaces and tabs."
+    "en": "Ctrl+Shift+8 shows paragraph marks, spaces and tabs.",
+    "plain": "Ctrl+Shift+8 بيوري علامات الفقرات والمسافات والجدولة، عشان تشوف الشكل مبني إزاي.",
    },
    {
     "ar": "لو المسافات بين السطور مش مظبوطة، التنسيق بيبان من (فقرة) مش من ضغط Enter.",
-    "en": "If line spacing looks wrong, fix it in Paragraph settings, not by pressing Enter."
+    "en": "If line spacing looks wrong, fix it in Paragraph settings, not by pressing Enter.",
+    "plain": "لو المسافات بين السطور مش مظبوطة، صلّحها من تنسيق الفقرة نفسها، مش بدوس Enter زيادة.",
    },
    {
     "ar": "(لا تفصل) في تنسيق الفقرة بيمنع الصفحة تقطع الفقرة نصين.",
-    "en": "Keep Lines Together stops a paragraph being split across pages."
+    "en": "Keep Lines Together stops a paragraph being split across pages.",
+    "plain": "خيار «لا تفصل» في تنسيق الفقرة بيمنع الصفحة إنها تقطع الفقرة نصين بين صفحتين.",
    },
    {
     "ar": "(لا تفصل مع التالي) بيخلي العنوان ملزوق بالفقرة اللي تحته.",
-    "en": "Keep With Next keeps a heading on the same page as the paragraph under it."
+    "en": "Keep With Next keeps a heading on the same page as the paragraph under it.",
+    "plain": "«لا تفصل مع التالي» بيخلي العنوان ملزوق بالفقرة اللي تحته، فمش بيفضل لوحده آخر الصفحة.",
    },
    {
     "ar": "Ctrl+D بيفتح شاشة الخط، ومنها (افتراضي) بيغير الخط لكل مستند جديد.",
-    "en": "Ctrl+D opens the Font dialog, where Set As Default changes the font for new documents."
+    "en": "Ctrl+D opens the Font dialog, where Set As Default changes the font for new documents.",
+    "plain": "Ctrl+D بيفتح شاشة الخط، ومنها تقدر تخلي الخط ده هو الافتراضي لكل مستند جديد تفتحه.",
    },
    {
     "ar": "(قواعد سطر جديدة) بتمنع الكلمات المفردة في آخر الصفحة.",
-    "en": "Widow and orphan control stops single words landing alone on a page."
+    "en": "Widow and orphan control stops single words landing alone on a page.",
+    "plain": "«قواعد سطر جديدة» بتمنع كلمة واحدة تفضل لوحدها آخر الصفحة أو أول السطر اللي بعده.",
    },
    {
     "ar": "المسافة قبل الفقرة وبعدها أحسن من أسطر فاضية، وبتتحفظ لما تنسخ المستند.",
-    "en": "Space before and after a paragraph is better than empty lines and survives copying."
+    "en": "Space before and after a paragraph is better than empty lines and survives copying.",
+    "plain": "المسافة قبل الفقرة وبعدها أحسن من أسطر فاضية، وبتتحفظ مع المستند لما تنسخه أو تنقله.",
    },
    {
     "ar": "Ctrl+Shift+M بيشيل المسافة الزيادة من أول الفقرة.",
-    "en": "Ctrl+Shift+M removes the extra indent at the start of a paragraph."
+    "en": "Ctrl+Shift+M removes the extra indent at the start of a paragraph.",
+    "plain": "Ctrl+Shift+M بيشيل المسافة الزيادة اللي في أول الفقرة، ويرجّعها على الهامش على طول.",
    },
    {
     "ar": "Alt+Shift+F بيحط رقم الصفحة في الترويسة.",
-    "en": "Alt+Shift+F inserts a page number in the header."
+    "en": "Alt+Shift+F inserts a page number in the header.",
+    "plain": "Alt+Shift+F بيحط رقم الصفحة في الترويسة، يعني فوق في كل صفحة من المستند.",
    },
    {
     "ar": "لو الجدول واسع على الورق، (اتجاه النص) أو (حجم الورق) في تخطيط الصفحة بيحلها.",
-    "en": "If a table is too wide for the page, orientation or paper size in Page Layout solves it."
+    "en": "If a table is too wide for the page, orientation or paper size in Page Layout solves it.",
+    "plain": "لو الجدول واسع على الورق، غيّر اتجاه النص أو حجم الورق من تخطيط الصفحة، والجدول هيدخل في العرض.",
    },
    {
     "ar": "(تكرار صف العنوان) في الجدول بيخلي العنوان يطلع في كل صفحة.",
-    "en": "Repeat Header Rows in a table keeps the header on every page."
+    "en": "Repeat Header Rows in a table keeps the header on every page.",
+    "plain": "«تكرار صف العنوان» في الجدول بيخلي سطر العناوين يطلع فوق في كل صفحة، فالجدول يفضل مفهوم.",
    },
    {
     "ar": "(منع تقسيم الصف) بيخلي صف الجدول مايتقطعش بين صفحتين.",
-    "en": "Prevent Row From Breaking keeps a table row from splitting across pages."
+    "en": "Prevent Row From Breaking keeps a table row from splitting across pages.",
+    "plain": "«منع تقسيم الصف» بيخلي صف الجدول ما يتقطعش بين صفحتين، ويفضل كامل في صفحة واحدة.",
    },
    {
     "ar": "Ctrl+Tab جوه الجدول بينقل للخلية اللي بعدها من غير ما يطلع منها.",
-    "en": "Ctrl+Tab moves to the next cell inside a table without leaving it."
+    "en": "Ctrl+Tab moves to the next cell inside a table without leaving it.",
+    "plain": "Ctrl+Tab جوه الجدول بينقلك للخلية اللي بعدها، من غير ما المؤشر يطلع بره الجدول.",
    },
    {
     "ar": "Shift+Tab جوه الجدول بيرجّعك للخلية اللي قبلها.",
-    "en": "Shift+Tab moves back to the previous cell inside a table."
+    "en": "Shift+Tab moves back to the previous cell inside a table.",
+    "plain": "Shift+Tab جوه الجدول بيرجّعك للخلية اللي قبلها، عكس Ctrl+Tab بالظبط.",
    },
    {
     "ar": "(إدراج) ثم (جدول) ثم (تحويل النص إلى جدول) بيحوّل نص مفصول بفواصل لجدول.",
-    "en": "Insert then Table then Convert Text to Table turns comma-separated text into a table."
+    "en": "Insert then Table then Convert Text to Table turns comma-separated text into a table.",
+    "plain": "«تحويل النص إلى جدول» بياخد نص مفصول بفواصل ويحوله لجدول بعواميد، من غير ما ترسمه بإيدك.",
    },
    {
     "ar": "(تخطيط) ثم (بيانات) ثم (فرز) بيرتب الجدول بأكتر من عمود.",
-    "en": "Sort on the Table Layout tab orders a table by more than one column."
+    "en": "Sort on the Table Layout tab orders a table by more than one column.",
+    "plain": "الفرز من تخطيط ثم بيانات بيرتب الجدول بأكتر من عمود، وتعرف تحدد لكل عمود ترتيب تصاعدي أو تنازلي.",
    },
    {
     "ar": "(إدراج صورة) ثم (التفاف النص) بيمنع الصورة من إنها تدفع النص بعيد.",
-    "en": "After inserting a picture, set Text Wrapping so it does not shove the text away."
+    "en": "After inserting a picture, set Text Wrapping so it does not shove the text away.",
+    "plain": "«التفاف النص» حوالين الصورة بيمنعها من إنها تدفع النص بعيد وتسيبه فراغ كبير.",
    },
    {
     "ar": "(ضغط الصور) في (تنسيق الصورة) بيقلل حجم الملف من غير ما تغير الصورة.",
-    "en": "Compress Pictures in Picture Format shrinks the file without changing the picture."
+    "en": "Compress Pictures in Picture Format shrinks the file without changing the picture.",
+    "plain": "«ضغط الصور» بيقلل حجم ملف المستند من غير ما تغيّر الصورة نفسها، وده اللي يخلي الملف يتبعت بسهولة.",
    },
    {
     "ar": "Ctrl+Shift+G في Word بيفتح عدد الكلمات والصفحات.",
-    "en": "Ctrl+Shift+G opens the word and page count in Word."
+    "en": "Ctrl+Shift+G opens the word and page count in Word.",
+    "plain": "Ctrl+Shift+G في Word بيفتح عدد الكلمات والصفحات والفقرات، تعرف منه حجم الشغل اللي كتبته.",
    },
    {
     "ar": "لو المستند بطيء، (الخيارات) ثم (متقدم) ثم إلغاء (الخلفية المتحركة) بيسرّعه.",
-    "en": "If a document is slow, turn off animations in Options, Advanced."
+    "en": "If a document is slow, turn off animations in Options, Advanced.",
+    "plain": "لو المستند بطيء، اقفل «الخلفية المتحركة» من الخيارات ثم متقدم، والبرنامج هيسرّع معاك.",
    },
    {
     "ar": "(إصدارات) في OneDrive بيوريك نسخة قديمة من الملف وتقدر ترجعها.",
-    "en": "Version history in OneDrive shows older copies of the file and lets you restore one."
+    "en": "Version history in OneDrive shows older copies of the file and lets you restore one.",
+    "plain": "«إصدارات» في OneDrive بيوريك نسخة قديمة من الملف، وتقدر ترجعها لو التعديل الجديد وحش.",
    },
    {
     "ar": "Ctrl+S على OneDrive بيحفظ ويطلع (محفوظ) جنب العنوان.",
-    "en": "Ctrl+S on a OneDrive file saves and shows Saved next to the title."
+    "en": "Ctrl+S on a OneDrive file saves and shows Saved next to the title.",
+    "plain": "لما تحفظ على OneDrive، Ctrl+S بيكتب «محفوظ» جنب عنوان المستند، تعرف منه إن الشغل اتحفظ فعلاً.",
    },
    {
     "ar": "(مشاركة) من أعلى النافذة بتبعت رابط بدل ما تبعت الملف نفسه.",
-    "en": "Share at the top of the window sends a link instead of the file itself."
+    "en": "Share at the top of the window sends a link instead of the file itself.",
+    "plain": "«مشاركة» من أعلى النافذة بتبعت رابط للملف بدل ما تبعته هو نفسه، والتعديل بيوصل للكل.",
    },
    {
     "ar": "(مراجعة) ثم (مقارنة) بيوريك الفرق بين نسختين من نفس المستند.",
-    "en": "Review then Compare shows the difference between two versions of a document."
+    "en": "Review then Compare shows the difference between two versions of a document.",
+    "plain": "«مقارنة» في مراجعة بيوريك الفرق بين نسختين من نفس المستند، تعديل ورا تعديل.",
    },
    {
     "ar": "(قبول كل التغييرات) بيقفل تتبع التغييرات ويخلي النص نهائي.",
-    "en": "Accept All Changes ends tracked changes and makes the text final."
+    "en": "Accept All Changes ends tracked changes and makes the text final.",
+    "plain": "«قبول كل التغييرات» بيقفل تتبع التغييرات ويحوّل النص لنهائي، مفيش تعديلات معلقة تاني.",
    },
    {
     "ar": "(تعليقات) ثم (حذف الكل) بيشيل كل التعليقات قبل الطباعة.",
-    "en": "Delete All Comments removes every comment before printing."
+    "en": "Delete All Comments removes every comment before printing.",
+    "plain": "«حذف الكل» في التعليقات بيشيل كل التعليقات قبل الطباعة، فالمستند يطلع نضيف.",
    },
    {
     "ar": "(حماية المستند) ثم (تقييد التحرير) بيمنع التعديل ويسيب القراءة.",
-    "en": "Restrict Editing under Protect Document blocks edits and leaves the file readable."
+    "en": "Restrict Editing under Protect Document blocks edits and leaves the file readable.",
+    "plain": "«تقييد التحرير» في حماية المستند بيمنع حد يعدل، ويسيبه يقرا بس.",
    },
    {
     "ar": "(علامة مائية) من (تصميم) بتطلع على كل صفحة وانت مطبوع.",
-    "en": "A watermark set from Design appears on every printed page."
+    "en": "A watermark set from Design appears on every printed page.",
+    "plain": "«علامة مائية» من تصميم بتطلع على كل صفحة وانت مطبوع، زي كلمة مسودة أو اسم المركز.",
    },
    {
     "ar": "(فاصل أسطر) ثم (فاصل عمود) بينقل النص للعمود اللي بعده.",
-    "en": "Column Break moves the text to the next column."
+    "en": "Column Break moves the text to the next column.",
+    "plain": "«فاصل عمود» بينقل النص للعمود اللي بعده، وده اللي تستخدمه لو الصفحة مقسومة أعمدة.",
    },
    {
     "ar": "(أعمدة) من (تخطيط) بتخلي الصفحة عمودين أو تلاتة.",
-    "en": "Columns on the Layout tab splits the page into two or three."
+    "en": "Columns on the Layout tab splits the page into two or three.",
+    "plain": "«أعمدة» من تخطيط بتخلي الصفحة عمودين أو تلاتة، زي الجرايد والمجلات.",
    },
    {
     "ar": "(ترقيم الصفحات) ثم (تنسيق أرقام الصفحات) بيبدأ الترقيم من رقم تختاره.",
-    "en": "Page Number then Format Page Numbers starts numbering at the number you choose."
+    "en": "Page Number then Format Page Numbers starts numbering at the number you choose.",
+    "plain": "«تنسيق أرقام الصفحات» بيخليك تبدأ الترقيم من رقم تختاره، مش لازم من واحد.",
    },
    {
     "ar": "(رأس وتذييل مختلف للصفحة الأولى) بيمنع الغلاف من إنه ياخد ترويسة.",
-    "en": "Different First Page keeps the cover free of the header."
+    "en": "Different First Page keeps the cover free of the header.",
+    "plain": "«رأس وتذييل مختلف للصفحة الأولى» بيمنع صفحة الغلاف من إنها تاخد الترويسة ورقم الصفحة.",
    },
    {
     "ar": "(مخطط المستند) في تبويب عرض بيوريك كل العناوين وتنط لأي واحد.",
-    "en": "The Navigation Pane on the View tab lists every heading and jumps to it."
+    "en": "The Navigation Pane on the View tab lists every heading and jumps to it.",
+    "plain": "«مخطط المستند» في تبويب عرض بيوريك كل العناوين في قايمة، وتنط لأي عنوان بضغطة.",
    },
    {
     "ar": "(قراءة بصوت عالي) في (مراجعة) بتقرا النص، ومفيدة للمراجعة السريعة.",
-    "en": "Read Aloud on the Review tab reads the text, which helps a quick check."
+    "en": "Read Aloud on the Review tab reads the text, which helps a quick check.",
+    "plain": "«قراءة بصوت عالي» في مراجعة بتقرا النص لك، مفيدة لما تراجع شغلك بأذنك بدل عينك.",
    },
    {
     "ar": "(حفظ كـ PDF) من (تصدير) بيثبت الشكل ويمنع التعديل.",
-    "en": "Save as PDF from Export fixes the layout and stops editing."
+    "en": "Save as PDF from Export fixes the layout and stops editing.",
+    "plain": "«حفظ كـ PDF» من تصدير بيثبت شكل المستند، ومحدش يقدر يعدل فيه بعد كده.",
    },
    {
     "ar": "(أنماط) بدل التنسيق اليدوي: لو غيرت النمط، كل الفقرات بتتغير معاه.",
-    "en": "Use styles instead of hand formatting: change the style and every paragraph follows."
+    "en": "Use styles instead of hand formatting: change the style and every paragraph follows.",
+    "plain": "الأنماط بدل التنسيق اليدوي: لو غيّرت النمط، كل الفقرات اللي عليه بتتغير معاه مرة واحدة.",
    },
    {
     "ar": "(مسافة بين السطور) 1.15 هي الافتراضي في النسخ الجديدة، وبتتغير من (فقرة).",
-    "en": "Line spacing of 1.15 is the default in newer versions and is changed in Paragraph."
+    "en": "Line spacing of 1.15 is the default in newer versions and is changed in Paragraph.",
+    "plain": "مسافة السطور 1.15 هي الافتراضي في النسخ الجديدة، ولو عايز تغيرها تظبطها من فقرة.",
    },
    {
     "ar": "لو النص العربي اتقلب، (اتجاه النص من اليمين للشمال) في (فقرة) بيرجّعه.",
-    "en": "If Arabic text runs the wrong way, Right-to-Left in Paragraph puts it back."
+    "en": "If Arabic text runs the wrong way, Right-to-Left in Paragraph puts it back.",
+    "plain": "لو النص العربي اتقلب وطلع بالعكس، ظبط «اتجاه النص من اليمين للشمال» من فقرة ويرجع طبيعي.",
    },
    {
     "ar": "(لغة التحرير) في (مراجعة) بتخلي التدقيق الإملائي يتعامل مع العربي صح.",
-    "en": "Set Editing Language on the Review tab so the spell check handles Arabic correctly."
+    "en": "Set Editing Language on the Review tab so the spell check handles Arabic correctly.",
+    "plain": "«لغة التحرير» في مراجعة بتخلي التدقيق الإملائي يعرف إن النص عربي، فميش خطّط كلمات صح.",
    },
    {
     "ar": "(ترجمة) في (مراجعة) بتفتح مترجم مايكروسوفت على النص المحدد.",
-    "en": "Translate on the Review tab opens Microsoft Translator on the selection."
+    "en": "Translate on the Review tab opens Microsoft Translator on the selection.",
+    "plain": "«ترجمة» في مراجعة بتفتح مترجم مايكروسوفت على الكلام اللي محدده، من غير ما تسيب المستند.",
    },
    {
     "ar": "(بحث) بـ Ctrl+F بيلاقي الكلمة في المستند كله، و(البحث المتقدم) بيلاقي التنسيق كمان.",
-    "en": "Ctrl+F finds a word anywhere; Advanced Find can look for formatting too."
+    "en": "Ctrl+F finds a word anywhere; Advanced Find can look for formatting too.",
+    "plain": "Ctrl+F بيلاقي الكلمة في المستند كله، والبحث المتقدم بيلاقي كمان تنسيق معين أو شكل خط.",
    },
    {
     "ar": "(استبدال) بـ Ctrl+H بيقدر يشيل سطرين فاضيين ورا بعض.",
-    "en": "Replace with Ctrl+H can remove two blank lines in a row."
+    "en": "Replace with Ctrl+H can remove two blank lines in a row.",
+    "plain": "Ctrl+H للاستبدال بيقدر يشيل السطور الفاضية اللي ورا بعضها، تحددها وتستبدلها بحاجة فاضية.",
    },
    {
     "ar": "لو عايز تحافظ على التنسيق وانت بتلزق، (لصق) ثم (الاحتفاظ بتنسيق المصدر).",
-    "en": "To keep the source formatting when pasting, choose Keep Source Formatting."
+    "en": "To keep the source formatting when pasting, choose Keep Source Formatting.",
+    "plain": "لو عايز تحافظ على التنسيق وانت بتلزق، اختار «الاحتفاظ بتنسيق المصدر» من خيارات اللصق.",
    },
    {
     "ar": "(خيارات اللصق) في (متقدم) بتخلي اللصق الافتراضي (نص فقط) وده أنضف للنص المنسوخ من الويب.",
-    "en": "Default paste options in Advanced can be set to Keep Text Only, which is cleaner for text from the web."
+    "en": "Default paste options in Advanced can be set to Keep Text Only, which is cleaner for text from the web.",
+    "plain": "«خيارات اللصق» في متقدم بتخلي اللصق الافتراضي نص فقط، وده أنضف للنص اللي بتنسخه من الويب.",
    },
    {
     "ar": "(علامة تبويب) بتتظبط من المسطرة أو من (فقرة) ثم (علامات الجدولة).",
-    "en": "Tab stops are set on the ruler or in Paragraph, Tabs."
+    "en": "Tab stops are set on the ruler or in Paragraph, Tabs.",
+    "plain": "علامة التبويب بتتظبط من المسطرة أو من فقرة ثم علامات الجدولة، وتحدد عند أنهي مسافة يقف النص.",
    },
    {
     "ar": "(إزالة كل التنسيق) بـ Ctrl+Space بترجّع النص لأصله من غير ما تمسحه.",
-    "en": "Clear All Formatting with Ctrl+Space returns text to plain without deleting it."
+    "en": "Clear All Formatting with Ctrl+Space returns text to plain without deleting it.",
+    "plain": "Ctrl+Space بيمسح كل التنسيق ويرجّع النص لأصله، من غير ما يمسح الكلام نفسه.",
    },
    {
     "ar": "Ctrl+Q بيشيل تنسيق الفقرة ويرجّعها للنمط العادي.",
-    "en": "Ctrl+Q removes paragraph formatting and returns it to Normal."
+    "en": "Ctrl+Q removes paragraph formatting and returns it to Normal.",
+    "plain": "Ctrl+Q بيشيل تنسيق الفقرة كلها ويرجّعها للنمط العادي، أسرع من إنك تصلح كل حاجة بإيدك.",
    },
    {
     "ar": "(فاصل صفحات) من (إدراج) زي Ctrl+Enter بالظبط.",
-    "en": "Page Break on the Insert tab does exactly what Ctrl+Enter does."
+    "en": "Page Break on the Insert tab does exactly what Ctrl+Enter does.",
+    "plain": "فاصل الصفحات من إدراج بيعمل نفس شغل Ctrl+Enter: صفحة جديدة من غير مسافات.",
    },
    {
     "ar": "(نص مخفي) بيطلع في الطباعة لو (طباعة النص المخفي) اتفعّلت، وغير كده مخفي.",
-    "en": "Hidden text prints only when Print Hidden Text is turned on."
+    "en": "Hidden text prints only when Print Hidden Text is turned on.",
+    "plain": "النص المخفي بيبان في الطباعة بس لو فعّلت «طباعة النص المخفي»، وغير كده محدش بيشوفه.",
    },
    {
     "ar": "(مسودة) في (عرض) بتشيل الصور وتسرّع المستند الكبير.",
-    "en": "Draft view on the View tab hides images and speeds up a large document."
+    "en": "Draft view on the View tab hides images and speeds up a large document.",
+    "plain": "«مسودة» في عرض بتشيل الصور وتخفف المستند الكبير، فالصفحات تتحرك أسرع وانت بتكتب.",
    },
    {
     "ar": "(حفظ تلقائي) على OneDrive بيمنع فقد الشغل، لكن (استرداد المستندات) بيلاقي نسخة لو البرنامج قفل.",
-    "en": "AutoSave on OneDrive prevents lost work, and Recover Unsaved Documents finds a copy if the program closed."
+    "en": "AutoSave on OneDrive prevents lost work, and Recover Unsaved Documents finds a copy if the program closed.",
+    "plain": "الحفظ التلقائي على OneDrive بيمنع فقد الشغل، ولو البرنامج قفل فجأة «استرداد المستندات» بيلاقي نسخة.",
    },
    {
     "ar": "(إصدار) ثم (مقارنة) بيوريك بالظبط إيه اللي اتغير بين ملفين.",
-    "en": "Compare shows exactly what changed between two files."
+    "en": "Compare shows exactly what changed between two files.",
+    "plain": "«مقارنة» بين إصدارين بتوريك بالظبط إيه اللي اتغير، كلمة كلمة، بين ملف وملف.",
    },
    {
     "ar": "(تحرير) ثم (تحديد الكل) ثم (الخط) بيغير الخط للمستند كله مرة واحدة.",
-    "en": "Select All then Font changes the typeface for the whole document at once."
+    "en": "Select All then Font changes the typeface for the whole document at once.",
+    "plain": "لو عايز تغيّر الخط للمستند كله مرة واحدة، حدد الكل من تحرير وبعدين اختار الخط.",
    },
    {
     "ar": "(جدول محتويات) بيتعمل من (مراجع) ثم (جدول المحتويات) وبيقرا العناوين.",
-    "en": "A table of contents comes from References then Table of Contents and reads the headings."
+    "en": "A table of contents comes from References then Table of Contents and reads the headings.",
+    "plain": "جدول المحتويات بيتعمل من مراجع ثم جدول المحتويات، وبيقرا العناوين اللي في المستند ويبني الفهرس منها.",
    },
    {
     "ar": "(مراجع) ثم (إدراج استشهاد) بيمسك مصادرك ويرتّبها في آخر المستند.",
-    "en": "References then Insert Citation keeps your sources and lists them at the end."
+    "en": "References then Insert Citation keeps your sources and lists them at the end.",
+    "plain": "«إدراج استشهاد» بيمسك مصادرك ويرتّبها في آخر المستند، فمش بتكتب المراجع بإيدك.",
    },
    {
     "ar": "(تدقيق) ثم (إحصاءات) بيوريك عدد الكلمات والحروف والفقرات.",
-    "en": "Word Count shows words, characters and paragraphs."
+    "en": "Word Count shows words, characters and paragraphs.",
+    "plain": "«إحصاءات» في تدقيق بيوريك عدد الكلمات والحروف والفقرات، تعرف منه حجم الشغل بدقة.",
    },
    {
     "ar": "(تحويل لأحرف كبيرة) من (تغيير حالة الأحرف) بيغير شكل النص من غير إعادة كتابة.",
-    "en": "Change Case switches capitals without retyping."
+    "en": "Change Case switches capitals without retyping.",
+    "plain": "«تغيير حالة الأحرف» بيغيّر شكل النص لكابيتال أو صغير، من غير ما تعيد كتابته.",
    },
    {
     "ar": "(تتبع التغييرات) بـ Ctrl+Shift+E بيوري كل تعديل ومين عمله.",
-    "en": "Track Changes with Ctrl+Shift+E shows every edit and who made it."
+    "en": "Track Changes with Ctrl+Shift+E shows every edit and who made it.",
+    "plain": "Ctrl+Shift+E بيفعّل تتبع التغييرات، وكل تعديل بيتسجل باسم صاحبه وبيبان بلون.",
    },
    {
     "ar": "(وضع التركيز) في (عرض) بيخفي كل حاجة إلا الصفحة.",
-    "en": "Focus mode on the View tab hides everything but the page."
+    "en": "Focus mode on the View tab hides everything but the page.",
+    "plain": "«وضع التركيز» في عرض بيخفي كل حاجة إلا الصفحة اللي بتكتب فيها، فمفيش حاجة تشتتك.",
    }
   ],
   "documents": [
    {
     "ar": "(دمج المراسلات) من (مراجعة) ثم (بدء دمج المراسلات) بياخد الأسماء من Excel.",
-    "en": "Mail Merge on the Review tab takes the names from Excel."
+    "en": "Mail Merge on the Review tab takes the names from Excel.",
+    "plain": "«بدء دمج المراسلات» بياخد الأسماء من ملف Excel ويعمل لكل اسم خطاب، بدل ما تكتبهم واحد واحد.",
    },
    {
     "ar": "(دمج المراسلات) بيحتاج ملف بيانات فيه عمود للاسم على الأقل.",
-    "en": "Mail Merge needs a data file with at least a column for the name."
+    "en": "Mail Merge needs a data file with at least a column for the name.",
+    "plain": "دمج المراسلات محتاج ملف بيانات فيه عمود للاسم على الأقل، وباقي الأعمدة تختارها انت.",
    },
    {
     "ar": "(معاينة النتائج) في دمج المراسلات بتوريك الشكل قبل الطباعة.",
