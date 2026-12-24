@@ -35,22 +35,23 @@ python3 "$HERE/tools/asset-scripts.py" --page "$PAGE" --src "$(cd "$HERE/../alha
 python3 "$HERE/tools/page-insets.py" --page "$PAGE" \
   || { echo "FAIL: the packaged page cannot clear the status bar on a WebView that reports no inset"; exit 1; }
 
-# The classroom page, fetched at build time and never copied from the tree: the tree copy is stamped
-# 2.7.5 while the live page is 2.7.7, so a build from the tree would ship a stale classroom inside a
-# current app. The stamp is read back out of the bytes and the build stops if it is not a classroom.
+# The classroom page comes from THIS TREE, not from a host. It used to be fetched at build time from
+# https://alhayat-789.pages.dev/ - the retired classroom host - so a product build depended on a retired app
+# staying published, and closing that host on 2026-12-24 broke this build. It is vendored at
+# alhayat-room/classroom/classroom.html with its provenance and sha256, and the copy is refused when it does
+# not match the hash the tree records. The stamp is still read back out of the bytes.
 CLASSROOM="$ASSETS/classroom.html"
 # The classroom page comes from the override, or from tools/release/product-hosts.json, or the build stops.
 # It used to default to the live page here, which the defaulted-inputs check refuses: a missing input that
 # becomes a plausible production host is invisible to the run that then verifies it.
-CLASSROOM_URL="${AH_CLASSROOM_URL:-}"
-if [ -z "$CLASSROOM_URL" ]; then
-  CLASSROOM_URL="$(bash "$(dirname "$0")/../tools/release/host-from-config.sh" alhayat-room-classroom)" \
-    || { echo "COULD-NOT-RUN: AH_CLASSROOM_URL is not set and the classroom host could not be read from product-hosts.json"; exit 3; }
-fi
-if [ "${AH_SKIP_CLASSROOM_FETCH:-0}" != "1" ]; then
-  curl -fsSL --max-time 120 "$CLASSROOM_URL" -o "$CLASSROOM" \
-    || { echo "FAIL: could not fetch the classroom page from $CLASSROOM_URL"; exit 1; }
-fi
+CLASSROOM_SRC="$(dirname "$0")/../alhayat-room/classroom/classroom.html"
+CLASSROOM_SHA_FILE="$(dirname "$0")/../alhayat-room/classroom/classroom.html.sha256"
+[ -f "$CLASSROOM_SRC" ] || { echo "FAIL: no classroom page at $CLASSROOM_SRC - it is vendored in this repository, not fetched from a host"; exit 1; }
+WANT_SHA="$(tr -d ' \n' < "$CLASSROOM_SHA_FILE" 2>/dev/null || true)"
+GOT_SHA="$(sha256sum "$CLASSROOM_SRC" | cut -d' ' -f1)"
+[ -n "$WANT_SHA" ] && [ "$WANT_SHA" = "$GOT_SHA" ] \
+  || { echo "FAIL: the vendored classroom page hashes to $GOT_SHA and its record says ${WANT_SHA:-nothing} - refusing to pack a file nobody vouched for"; exit 1; }
+cp "$CLASSROOM_SRC" "$CLASSROOM"
 [ -f "$CLASSROOM" ] || { echo "FAIL: no classroom page at $CLASSROOM"; exit 1; }
 STAMP="$(grep -o 'alhayat-web-[0-9][0-9.]*' "$CLASSROOM" | sort -u | tail -1)"
 case "$STAMP" in
