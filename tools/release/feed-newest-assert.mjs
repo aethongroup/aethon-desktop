@@ -289,9 +289,18 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
 async function readRepoReleases(repo) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(`invalid recorded repository: ${repo}`);
   const out = [];
-  let pagedToEnd = false;
-  // pagination-cap-ok: the read ends on a short page, and reaching this ceiling with a full last page is loud - it names the truncated history and refuses to report a total - so a longer list cannot pass as the whole list
-  for (let page = 1; page <= 40; page++) {
+  /* THE PAGE COUNT IS THE API'S, NOT OURS. This read used to stop at forty pages of a hundred - four
+     thousand releases - and that is a ceiling the repository can permanently exceed: it was ten pages on
+     2026-12-24 morning, aethon-desktop passed a thousand and the check went to COULD-NOT-RUN on every run
+     (run 51555138731), and forty only moves the same wall further out. A ceiling that is merely large is
+     the same defect as one that is small, because both stop the read from seeing the world and neither
+     says so until it is already too late to be useful. The first response names the last page in its Link
+     header, and this reads exactly those pages. A short page still ends the list, and a run that reaches
+     the backstop without either refuses loudly rather than calling what it saw the whole list. */
+  const BACKSTOP = 500;
+  let lastPage = 0;
+  let page = 1;
+  for (; page <= BACKSTOP; page++) {
     const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`, {
       headers: { accept: 'application/vnd.github+json', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) },
       signal: AbortSignal.timeout(60000)
@@ -302,15 +311,19 @@ async function readRepoReleases(repo) {
       err.status = res.status;
       throw err;
     }
+    if (page === 1) {
+      const link = res.headers.get('link') || '';
+      const m = /[?&]page=(\d+)[^>]*>;\s*rel="last"/.exec(link);
+      lastPage = m ? Number(m[1]) : 0;
+    }
     const batch = await res.json();
     out.push(...batch);
-    if (batch.length < 100) { pagedToEnd = true; break; }
+    if (batch.length < 100) break;
+    if (lastPage && page >= lastPage) break;
   }
-  /* A FULL LAST PAGE IS NOT THE END OF THE LIST. This read pages until a page comes back short; the
-     ceiling of 40 exists only so a host that always answers a full page cannot spin here forever. Reaching
-     it with a full last page means the history is longer than this reader can see, and saying nothing would
-     turn the oldest releases into ones that do not exist. */
-  if (!pagedToEnd) throw new Error(`${repo}: 40 full pages of 100 releases and the list is still not read to the end, so the newest release cannot be named from a truncated history`);
+  if (page > BACKSTOP) {
+    throw new Error(`${repo}: ${BACKSTOP} pages of 100 releases and the API never named a last page, so the newest release cannot be named from a list this reader cannot see the end of`);
+  }
   return out;
 }
 
