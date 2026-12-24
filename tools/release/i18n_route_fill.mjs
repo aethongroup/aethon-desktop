@@ -607,7 +607,7 @@ const refuses = (k, out) => k.length < 2 || !/[A-Za-z]/.test(k) || (k.length <= 
 function splitFillable(keys, allSources, code) {
   const fillable = [], refused = [];
   for (const k of keys) {
-    const r = fillRefusal(k, allSources, code);
+    const r = fillRefusal(k, allSources, code, keys);
     if (r) refused.push({ key: k, ...r }); else fillable.push(k);
   }
   return { fillable, refused };
