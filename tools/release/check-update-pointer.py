@@ -101,6 +101,16 @@ def version_agrees(tag_ver, pointer_ver):
     return False
 
 
+
+
+def _pointer_version(pointer):
+    """The version the pointer names, for the sentence above. Never a second fetch: the body is parsed."""
+    for key in ('versionName', 'version', 'tag', 'name'):
+        v = pointer.get(key) if isinstance(pointer, dict) else None
+        if isinstance(v, str) and v.strip():
+            return '%s %s' % (key, v.strip())
+    return 'a version it does not name'
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('--pointer', required=True)
@@ -162,8 +172,18 @@ def main(argv):
         print('NO CHECK: the releases of %s could not be listed: %s' % (args.repo, exc))
         return 2
     if not releases:
-        print('NO CHECK: %s lists no published release with a tag starting %r, so there is nothing '
-              'to compare the pointer against' % (args.repo, args.tag_prefix))
+        # THE POINTER NAMES A BUILD THAT DOES NOT EXIST, and the sentence has to say so. It used to read
+        # "there is nothing to compare the pointer against", which describes the checker's problem and not
+        # the product's: an app whose pointer says 2.7.14 while no release carries that version tells its
+        # users an update is available and then has nothing to give them. Measured 2026-12-24 on
+        # alhayat-789.pages.dev/version.json: versionName 2.7.14, versionCode 20714, and no
+        # alhayat-android-v release at all. The verdict is the same exit (2, a red) because the colour was
+        # already right; only the words were wrong.
+        print('NO CHECK: the pointer names %s %s, and %s has no published release with a tag starting %r - '
+              'so this pointer names a build that does not exist. An app reading it tells its users an '
+              'update is available and there is nothing to download: publish the release that carries this '
+              'version, or move the pointer back to the version that is published.'
+              % (args.pointer, _pointer_version(pointer), args.repo, args.tag_prefix))
         return 2
 
     print('compared against %d published %s release(s) in %s:' % (len(releases), args.tag_prefix or '', args.repo))
