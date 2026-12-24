@@ -200,6 +200,15 @@ jobs:
           Get-Content -LiteralPath $log | ForEach-Object { Write-Host ("  " + $_) }
 
           # 1. IT WAS OFFERED THE VERSION UNDER TEST, in the app's own words.
+          #
+          # A SECOND ASK INSIDE ONE LAUNCH CAN ANSWER 304, AND THAT IS NOT A RETRY BY THIS ROW. Measured on
+          # IDENT 2.2.89 -> 2.2.90, run 51549250529: the app's first check logged "offering 2.2.90 (Update now
+          # / Later, in the app)" at 08:51:15.612Z, its second logged "offering 2.2.90 from the remembered row
+          # (304)" at 08:51:18.244Z. Both lines are the app talking to the feed on its own schedule, and the
+          # 304 is its own cache answering - nothing here cleared a check window, planted a row or asked
+          # twice. The row takes the LAST offer line only because it is the most recent thing the app said
+          # before the press; any of them is the same offer. If this row ever starts forcing a check, that is
+          # the day the line below stops meaning what it says.
           $to = "${{ inputs.to_version }}"
           $offerLines = @(Get-Content -LiteralPath $log | Where-Object { $_ -match [regex]::Escape($to) -and $_ -match '(offering|lists|available version)' })
           if (-not $offerLines.Count) {
