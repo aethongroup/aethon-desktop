@@ -316,6 +316,14 @@ jobs:
           V=$(jq -r .version datum-tv/android/VERSION.json)
           TAG="datum-tv-android-v$V"
           gh release view "$TAG" >/dev/null 2>&1 && { echo "FAIL: $TAG already exists; a published release is never renamed"; exit 1; }
-          gh release create "$TAG" datum-tv-release.apk --title "DATUM TV $V" \
+          # A DRAFT UNTIL THE APK IS ON IT, then public. `gh release create <tag> <file>` makes the tag public
+          # first and uploads after, so for a window the release exists with no asset - and an updater that
+          # reads the tag finds a release it cannot download.
+          gh release create "$TAG" datum-tv-release.apk --draft --title "DATUM TV $V" \
             --notes "DATUM TV $V. The shell is CORTEX's updater over this repository's bundled site; the identity document is at assets/version.json."
-          echo "published $TAG"
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF datum-tv-release.apk \
+            || { echo "FAIL: datum-tv-release.apk is not on draft $TAG, so the release stays a draft"; exit 1; }
+          gh release edit "$TAG" --draft=false
+          STATE=$(gh release view "$TAG" --json isDraft --jq .isDraft)
+          test "$STATE" = "false" || { echo "FAIL: $TAG is still a draft (isDraft=$STATE) after the publish step"; exit 1; }
+          echo "published $TAG, with the APK verified on the draft first"

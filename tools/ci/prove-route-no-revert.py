@@ -86,12 +86,31 @@ def run_fixture():
 
     # 3 first: the revert must not be in the code at all. This is the assertion that survives someone
     # restoring it in a place where the message would still read correctly.
-    if re.search(r'gh\s+release\s+edit\b[^\n]*--draft', code):
+    #
+    # COMMENTS ARE NOT CODE. This step carries a comment that says the fixture "asserts ... no `gh release
+    # edit --draft` appears anywhere in this step", and a rule that greps the raw text reads that sentence as
+    # the thing it forbids - so the fixture went red on its own documentation and stayed red, which is the
+    # shape that teaches people a red means nothing. The prose is stripped first; a command in the code is
+    # still caught.
+    code_only = '\n'.join(re.sub(r'(^|\s)#.*$', '', line) for line in code.splitlines())
+    if re.search(r'gh\s+release\s+edit\b[^\n]*--draft', code_only):
         print('FIXTURE FAIL: the route step contains a `gh release edit ... --draft` - the revert is back, '
               'and a correct release can be un-published again')
         ok = False
     else:
         print('PASS fixture: the route step carries no `gh release edit --draft`, so it cannot un-publish')
+
+    # AND THE RULE STILL BITES. Stripping comments is exactly the kind of change that can turn a check off
+    # without turning it red, so the planted case proves the matcher still finds a real command - and that a
+    # comment about the command is still not one.
+    planted = 'gh release edit "$TAG" --repo x --draft=true\n'
+    stripped_planted = '\n'.join(re.sub(r'(^|\s)#.*$', '', line) for line in planted.splitlines())
+    if not re.search(r'gh\s+release\s+edit\b[^\n]*--draft', stripped_planted):
+        print('FIXTURE FAIL: a real `gh release edit --draft` is no longer caught, so this fixture cannot prove '
+              'the revert stayed out')
+        ok = False
+    else:
+        print('PASS fixture: a planted `gh release edit --draft` is still caught')
 
     httpd = socketserver.TCPServer(('127.0.0.1', 0), Handler)
     port = httpd.server_address[1]

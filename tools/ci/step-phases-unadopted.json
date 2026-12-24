@@ -8,7 +8,8 @@
    "Attach the Windows build to the version's tag, as a draft"
   ],
   "desktop-release.yml": [
-   "Create the release once, and attach every leg"
+   "Create the release once, and attach every leg",
+   "Publish only when every platform's assets are on the release"
   ],
   "ferry-android-release.yml": [
    "Publish the audited file"

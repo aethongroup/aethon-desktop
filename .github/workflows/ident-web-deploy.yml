@@ -535,10 +535,24 @@ jobs:
             echo "release $TAG already carries build $BUILD; nothing to publish"
             exit 0
           fi
-          gh release create "$TAG" "$OUT" "$OUT.sha256" --repo "$GITHUB_REPOSITORY" \
+          # A DRAFT UNTIL ITS ASSETS ARE THERE, then public in one step. `gh release create <tag> <files>`
+          # creates the tag first and uploads after, so for a window the release is public with a partial
+          # asset list - FORGE's mac 1.0.39 was public at 15:08:51Z while its dmgs were still being written at
+          # 15:09:16, and every hash anyone had recorded for that tag was wrong. The router resolves
+          # /latest/ident/web to a file, so a window like that hands out a name that does not answer yet.
+          gh release create "$TAG" "$OUT" "$OUT.sha256" --repo "$GITHUB_REPOSITORY" --draft \
             --title "IDENT web $VERSION" \
             --notes "The IDENT web build this deploy served. Version $VERSION, build $BUILD, server $SERVER, built from $GITHUB_SHA. It is the same tree the site serves, packaged so the download router can hand it out as a file."
-          echo "published $TAG"
+          # Read the draft back by name before it becomes public: an upload that exited 0 is the client's word,
+          # and the count is against what this step meant to attach rather than against whatever landed.
+          for want in "$(basename "$OUT")" "$(basename "$OUT").sha256"; do
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qxF "$want" \
+              || { echo "FAIL: $want is not on draft $TAG, so the release stays a draft"; exit 1; }
+          done
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          STATE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+          test "$STATE" = "false" || { echo "FAIL: $TAG is still a draft (isDraft=$STATE) after the publish step"; exit 1; }
+          echo "published $TAG, with both assets verified on the draft first"
 
       - name: What this deploy served
         run: |
