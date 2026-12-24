@@ -81,6 +81,30 @@ def main():
         print("%d %d\t%s" % (b[0], b[1], label(fields[want - 1])))
         return 0
 
+    if mode == "--reconcile":
+        # Two accounts of one screen. The dump can be incomplete - on 24 December it listed one editable
+        # field on a screen whose frame shows a second one labelled "PIN, 4 to 8 digits" - so when the
+        # frame names a field the dump does not expose, the pair disagrees and the caller must stop
+        # rather than improvise a different flow.
+        ocr = arg
+        n = sum(1 for x in walk(root) if (x.get("class") or "").lower().endswith("edittext"))
+        try:
+            lines = open(ocr, encoding="utf-8", errors="replace").read()
+        except OSError as e:
+            print("COULD-NOT-RUN: the frame's text could not be read: %s" % e)
+            return 3
+        hint = re.search(r"pin|[0-9] to [0-9] digits|\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064a", lines, re.I)
+        if hint and n < 2:
+            print("the frame reads '%s' and the dump exposes %d editable field(s)" % (hint.group(0), n))
+            return 1
+        print("the dump exposes %d editable field(s) and the frame names %s" % (n, "a field" if hint else "none"))
+        return 0
+
+    if mode == "--count":
+        n = sum(1 for x in walk(root) if (x.get("class") or "").lower().endswith("edittext"))
+        print(n)
+        return 0
+
     if mode == "--button":
         try:
             rx = re.compile(arg, re.I)

@@ -153,6 +153,10 @@ tap_button() { # regex label before after
   return 0
 }
 
+field_count() { # dump -> number of editable fields it exposes, or COULD-NOT-RUN
+  python3 "$(dirname "$0")/ui-node.py" "$1" --count 2>/dev/null
+}
+
 type_field() { # n text what
   local n="$1" text="$2" what="$3" dump xy try=1
   while : ; do
@@ -330,28 +334,40 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
   # taken from a dump with the keyboard up lands where the control was, not where it is.
   adb shell input keyevent 4 >/dev/null 2>&1 || true
   sleep 2
-  PIN_TYPED=0
-  if type_field 2 "4816" "the PIN field"; then PIN_TYPED=1; else note "the screen offers no second field yet"; fi
-  adb shell input keyevent 4 >/dev/null 2>&1 || true
-  sleep 2
-  # The screen names two ways forward, 'Sign in' and 'New account', and the PIN belongs to the account.
-  # A fresh account is the one that cannot already belong to somebody else, so that is the control used
-  # when the PIN field has not appeared on its own.
-  if [ "$PIN_TYPED" = "0" ]; then
-    if tap_button 'new account|حساب جديد' "the new-account control" 03b-named 03c-account; then
-      type_field 2 "4816" "the PIN field after choosing a new account" && PIN_TYPED=1
+  shot 03b-named
+  ocr 03b-named
+  ENTRY_STOPPED=0
+  ENTRY_DUMP=$(ui_dump final-entry 2>/dev/null || true)
+  if [ -z "$ENTRY_DUMP" ]; then
+    unmeasured "the entry screen's dump could not be read, so the form's fields are not established"
+    ENTRY_STOPPED=1
+  else
+    REC=$(python3 "$(dirname "$0")/ui-node.py" "$ENTRY_DUMP" --reconcile "ev/03b-named.txt" 2>&1); REC_RC=$?
+    note "the dump and the frame, reconciled: $REC"
+    if [ "$REC_RC" = "3" ]; then
+      unmeasured "the dump and the frame could not be reconciled ($REC), so the form is not established"
+      ENTRY_STOPPED=1
+    elif [ "$REC_RC" = "1" ]; then
+      # The frame says there is a field; the dump does not expose it. Nothing is typed into a field the
+      # gate cannot see, and no control is tapped on the strength of a dump that disagrees with the
+      # screen: the dump is incomplete, and an improvised flow is how a pass measures the wrong thing.
+      unmeasured "the frame shows a field the dump does not expose: $REC. The dump is incomplete, not the form, so nothing was typed into that field and nothing was tapped from this dump (kept at $ENTRY_DUMP)"
+      ENTRY_STOPPED=1
+    else
+      PIN_TYPED=0
+      if type_field 2 "4816" "the PIN field"; then PIN_TYPED=1; else note "the dump and the frame agree there is no second field to type into"; fi
       adb shell input keyevent 4 >/dev/null 2>&1 || true
       sleep 2
-    else
-      note "no control on the screen reads 'new account', so the PIN was never typed"
+      shot 03b-named
     fi
   fi
-  shot 03b-named
   ocr 03b-named
   note "the screen after both fields were typed:"
   printf '%s\n' "$(readtext 03b-named)" | head -8 | sed 's/^/    /'
   MOVED=0
-  if tap_button 'enter the room|ادخل الغرفة|ابدأ|متابعة|دخول' "the control the screen shows" 03b-named 03c-continued; then
+  if [ "${ENTRY_STOPPED:-0}" = "1" ]; then
+    note "the entry stopped before the room control: see the row above for what disagreed"
+  elif tap_button 'enter the room|ادخل الغرفة|ابدأ|متابعة|دخول' "the control the screen shows" 03b-named 03c-continued; then
     clear_permission_dialog
     shot 03d-after-dialog
     ocr 03d-after-dialog

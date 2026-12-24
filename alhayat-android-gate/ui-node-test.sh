@@ -39,5 +39,19 @@ else
 fi
 rm -f "$BROKEN"
 
+# The case main asked for: a dump missing a field the frame shows. This pair is not invented - it is the
+# real dump and the real frame from run 51582160520, where the dump listed one editable field on a screen
+# that plainly shows a second one labelled "PIN, 4 to 8 digits".
+OUT=$(python3 "$NODE" "$FIX/dump-missing-a-field.xml" --reconcile "$FIX/frame-with-a-pin-hint.txt" 2>&1); RC=$?
+if [ "$RC" = "1" ] && printf '%s' "$OUT" | grep -q 'editable field'; then
+  ok "a dump missing a field the frame shows is a disagreement, and both accounts are printed -> '$OUT'"
+else
+  no "the missing-field case gave rc=$RC and '$OUT'"
+fi
+OUT=$(python3 "$NODE" "$FIX/entry-screen.xml" --reconcile "$FIX/frame-with-a-pin-hint.txt" 2>&1); RC=$?
+if [ "$RC" = "0" ]; then ok "a dump that exposes both fields agrees with the frame"; else no "the agreeing case gave rc=$RC and '$OUT'"; fi
+OUT=$(python3 "$NODE" "$FIX/dump-missing-a-field.xml" --reconcile "$FIX/frame-room-screen.txt" 2>&1); RC=$?
+if [ "$RC" = "0" ]; then ok "a frame that names no field agrees with a dump of one field"; else no "the no-hint case gave rc=$RC and '$OUT'"; fi
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
