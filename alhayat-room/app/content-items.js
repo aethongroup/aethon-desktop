@@ -19429,6 +19429,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدور في المرسل: sent:last month.",
     "en": "sent: filters by send date.",
+    "plain": "sent: بيدور في تاريخ الإرسال، وlast month أو last week بيديك فترة جاهزة.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19436,6 +19437,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تجمع شرطين: from:ahmed AND subject:تقرير، والـ AND مش لازم تتكتب، لأنها ضمنية.",
     "en": "Conditions are ANDed by default.",
+    "plain": "الشرطين بيتكتبوا مع بعض والـ AND ضمنية، فالنتيجة لازم تحقق الاتنين.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19443,6 +19445,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدور على واحد من اتنين: from:ahmed OR from:mona، والـ OR لازم تكون حروف كبيرة.",
     "en": "OR must be in capitals.",
+    "plain": "OR لازم تكون حروف كبيرة، لأن أوتلوك بيفهمها كشرط مش كلمة عادية.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19450,6 +19453,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تستبعد حاجة: NOT كلمة، أو -كلمة.",
     "en": "NOT or a minus sign excludes a term.",
+    "plain": "NOT أو شرطة قبل الكلمة بتستبعد النتايج اللي فيها الكلمة دي.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19457,6 +19461,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدور على جملة بالظبط: حطها بين علامتي تنصيص \"تقرير الحضور الشهري\".",
     "en": "Quotes search an exact phrase.",
+    "plain": "الجملة بين علامتي تنصيص بتدور على النص بالظبط بالترتيب، مش على الكلمات متفرقة.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19464,6 +19469,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدور على رسالة عليها تصنيف: category:Red، أو اسم التصنيف اللي انت عملته.",
     "en": "category: filters by colour category.",
+    "plain": "category: مع اسم التصنيف بتلاقي رسايل الفئة، بشرط تكون مستخدمة على الرسايل فعلاً.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19471,6 +19477,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي الرسايل المهمة: importance:high.",
     "en": "importance:high filters by priority.",
+    "plain": "importance:high بيطلع الرسايل اللي اتبعتت بأهمية عالية بس.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19478,6 +19485,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي اللي عليه علامة: followupflag:followup.",
     "en": "followupflag:followup finds flagged mail.",
+    "plain": "followupflag:followup بيلاقي كل اللي عليه علامة متابعة، وده أسرع من تدور في القايمة.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19485,6 +19493,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Search tab فيه أزرار Refine: From وSubject وHas Attachments وCc وCategory.",
     "en": "The Refine group builds the query for you.",
+    "plain": "أزرار Refine بتضيف شروط بضغطة بدل ما تكتب صيغة البحث.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5",
@@ -19493,6 +19502,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "زر This Week أو This Month في Refine بيضيف شرط تاريخ بسرعة.",
     "en": "Refine adds date conditions.",
+    "plain": "زر الفترة الزمنية بضيف شرط تاريخ، وده بيقلل النتايج بسرعة.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19500,6 +19510,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمسح البحث وترجع للقائمة: Esc، أو علامة X في خانة البحث.",
     "en": "Esc clears the search.",
+    "plain": "Esc أو علامة X بترجعك للقائمة، ومش بتقفل البحث بس بتلغي الشرط.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5",
@@ -19508,6 +19519,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نتايج البحث بتظهر في نفس القائمة، وبتقدر تفرزها وتجمعها زي أي مجلد.",
     "en": "Results sort and group like any list.",
+    "plain": "نتايج البحث في نفس القائمة، فتقدر تفرزها زي أي مجلد من غير ما تحفظها.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19515,6 +19527,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحفظ بحث بتكرره: بعد البحث > Search tab > Search Folder.",
     "en": "Search > Search Folder saves the query.",
+    "plain": "حفظ البحث كمجلد بيخليه موجود في لوحة المجلدات، فمش بتعيد كتابة الشرط.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5",
@@ -19523,6 +19536,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف آخر عمليات بحث: اضغط في خانة البحث الفاضية، وبتظهر قائمة Recent Searches.",
     "en": "Recent Searches appears in the empty search box.",
+    "plain": "الضغط في خانة البحث الفاضية بيوري آخر عمليات البحث، فترجع لواحد منها بضغطة.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19530,6 +19544,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تبحث بحث متقدم: Ctrl+Shift+F، وبتفتح نافذة Advanced Find بتبويبات.",
     "en": "Ctrl+Shift+F opens Advanced Find.",
+    "plain": "البحث المتقدم من Advanced Find بيفتح نافذة فيها تبويبات للشروط.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5",
@@ -19538,6 +19553,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في Advanced Find، تبويب Messages فيه From وSent To وSubject وBody.",
     "en": "Advanced Find has Messages, More Choices and Advanced tabs.",
+    "plain": "تبويب الرسايل فيه المرسل والمستلم والموضوع والنص، وده أشمل من البحث السريع.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19545,6 +19561,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تبويب More Choices فيه Size وOnly items with attachments وCategory.",
     "en": "More Choices filters size and attachments.",
+    "plain": "خيارات أكتر فيها الحجم ووجود مرفق والتصنيف، فتقدر تدور بمرفق أو بحجم.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19552,6 +19569,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تبويب Advanced بيسمح بشرط زي contains \"تقرير\" على حقل معين.",
     "en": "The Advanced tab builds field conditions.",
+    "plain": "تبويب المتقدم بيسمح بشرط زي contains على حقل معين، وده للحالات الدقيقة.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19559,6 +19577,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو محتاج wildcard، استخدم Advanced Find مش البحث السريع.",
     "en": "Use Advanced Find when you need wildcards.",
+    "plain": "الـ wildcard في البحث المتقدم بس، والبحث السريع مش بيفهمه.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19566,6 +19585,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدور في التقويم: روح لتبويب التقويم واكتب في خانة البحث، وبيبحث في المواعيد.",
     "en": "Calendar has its own search box.",
+    "plain": "البحث في التقويم بيدور في المواعيد، فلازم تكون في تبويب التقويم الأول.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19573,6 +19593,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدور في جهات الاتصال: تبويب People > خانة البحث.",
     "en": "People has its own search box.",
+    "plain": "البحث في الأشخاص بيدور في الأسماء والإيميلات والتليفونات.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19580,6 +19601,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو بتدور في أكتر من حساب، اتأكد إن النطاق All Mailboxes أو All Outlook Items.",
     "en": "Choose All Mailboxes to search every account.",
+    "plain": "لو بتدور في أكتر من حساب، وسّع النطاق لكل الصناديق، وإلا النتيجة ناقصة.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19587,6 +19609,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "البحث بيعتمد على فهرس ويندوز، فلو النتيجة ناقصة ممكن الفهرس محتاج إعادة بناء.",
     "en": "Search uses the Windows index.",
+    "plain": "البحث بيعتمد على فهرس ويندوز، فلو النتيجة ناقصة الفهرس ممكن يكون ناقص.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19594,6 +19617,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تراجع إعدادات الفهرس: File > Options > Search > Indexing Options.",
     "en": "File > Options > Search > Indexing Options.",
+    "plain": "إعدادات البحث بتوريك الفهرس بيعمل على إيه، ومنها تعرف لو البريد مش متضمن.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5",
@@ -19602,6 +19626,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في Indexing Options > Advanced، فيه Rebuild لإعادة بناء الفهرس، وبياخد وقت.",
     "en": "Rebuild restarts indexing and takes time.",
+    "plain": "إعادة بناء الفهرس بتاخد وقت، بس بتحل مشاكل البحث الناقص.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19609,6 +19634,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان البحث يشمل محتوى المرفقات: في Indexing Options، تأكد إن Outlook ومكان البريد متحددين.",
     "en": "Include Outlook in the indexed locations.",
+    "plain": "لو محتوى المرفقات مش داخل في البحث، تأكد إن Outlook ومكان البريد متحددين في الفهرس.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19616,6 +19642,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو رسالة جديدة مش بتظهر في البحث، استنى دقايق لحد ما الفهرس يتحدث.",
     "en": "New mail appears in search after indexing catches up.",
+    "plain": "الرسالة الجديدة بتظهر في البحث بعد ما الفهرس يتحدث، فاستنى دقايق.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19623,6 +19650,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدور على رسالة بعتها: افتح Sent Items أو استخدم sent: في البحث.",
     "en": "Search Sent Items with sent:.",
+    "plain": "Sent Items أو sent: في البحث، وده أسرع من تنزل في المجلد.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19630,6 +19658,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي رسالة في المحذوفات: لازم تفتح مجلد Deleted Items وتبحث جوّاه.",
     "en": "Search inside Deleted Items explicitly.",
+    "plain": "البحث بيدور في المجلد المفتوح، فالمحذوفات محتاجة تفتحها الأول.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19637,6 +19666,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي رسالة في الأرشيف: افتح مجلد Archive وابحث، أو استخدم All Outlook Items.",
     "en": "Search the Archive folder or All Outlook Items.",
+    "plain": "الأرشيف مجلد زي أي مجلد، فابحث جوّاه أو وسّع النطاق لكل العناصر.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19644,6 +19674,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي رسايل بمرفق PDF: hasattachment:yes pdf.",
     "en": "hasattachment:yes pdf.",
+    "plain": "hasattachment:yes مع pdf بيلاقي الرسايل اللي فيها PDF بس.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19651,6 +19682,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي رسايل أكبر من حجم معين: استخدم Advanced Find > Size > greater than.",
     "en": "Advanced Find filters by size.",
+    "plain": "حجم الرسالة بيتحدد من البحث المتقدم، لأن البحث السريع مش بيفهم الحجم.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19658,6 +19690,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي كل رسايل موضوع معين، اكتب كلمة من الموضوع، وبعدها فعّل Show as Conversations.",
     "en": "Combine search with conversation view.",
+    "plain": "لما تلاقي الموضوع، فعّل عرض المحادثات عشان تشوف الردود كلها مع بعض.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19665,6 +19698,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو البحث بيرجع نتايج كتير، ضيف شرط تاريخ أو مرسل بدل ما تدور بكلمة عامة.",
     "en": "Add a sender or date condition to narrow results.",
+    "plain": "النتايج الكتير بتقل بشرط تاريخ أو مرسل، لأن الكلمة العامة بتجيب كل حاجة.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19672,6 +19706,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو البحث مش بيرجع حاجة خالص، جرّب كلمة واحدة بس، لأن الجملة الطويلة بتضيّق النتيجة.",
     "en": "Start with one word, then narrow.",
+    "plain": "لو مفيش نتايج، جرب كلمة واحدة، لأن الشرط الطويل بيضيّق النتيجة على الفاضي.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19679,6 +19714,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "البحث مش حساس لحالة الحروف، فـ Ahmed وahmed زي بعض.",
     "en": "Search ignores case.",
+    "plain": "البحث مش بيفرق بين الحروف الكبيرة والصغيرة، فمش محتاج تضبط الحالة.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19686,6 +19722,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدور على رقم فاتورة: اكتب الرقم كامل بين علامتي تنصيص، لأن الأرقام ممكن تتقسم.",
     "en": "Quote an invoice number.",
+    "plain": "رقم الفاتورة بين علامتي تنصيص بيتلاقي كوحدة واحدة، لأن الأرقام ممكن تتقسم.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19693,6 +19730,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في التقويم، البحث بيشتغل على الموضوع والمكان والأشخاص.",
     "en": "Calendar search covers subject, location and people.",
+    "plain": "في التقويم البحث بيدور في الموضوع والمكان والأشخاص، مش في الملاحظات بس.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19700,6 +19738,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي ميعاد فات: غيّر عرض التقويم لفترة أوسع قبل البحث، أو استخدم All Outlook Items.",
     "en": "Widen the calendar range before searching.",
+    "plain": "لو الموعد قديم، وسّع فترة العرض أو ابحث في كل العناصر.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19707,6 +19746,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنقل نتيجة بحث لمجلد: علم على النتايج > Ctrl+Shift+V، واختار المجلد.",
     "en": "Select results and move them.",
+    "plain": "نقل نتايج البحث لمجلد بيتعمل بتحديد النتايج وCtrl+Shift+V.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19714,6 +19754,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Search Folder أسرع من البحث المتكرر، لأنه بيفضل موجود في لوحة المجلدات.",
     "en": "A search folder saves repeated searching.",
+    "plain": "مجلد البحث بيفضل موجود، فمش بتعيد البحث كل مرة تحتاج نفس الحاجة.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19721,6 +19762,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خلي أسماء المرفقات واضحة من الأول (فاتورة_مايو.pdf)، عشان البحث بعدين يبقى سهل.",
     "en": "Clear attachment names make search easier later.",
+    "plain": "أسماء المرفقات الواضحة بتخلي البحث بعدين سهل، والاسم الغامض بيضيّع الملف.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19728,6 +19770,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو بتدور على رسالة مهمة وضاعت، اسأل نفسك: مين المرسل؟ إمتى تقريباً؟ فيه مرفق؟ وابحث بالثلاثة.",
     "en": "Search by sender, rough date and attachment.",
+    "plain": "لو الرسالة ضاعت، ابحث بالمرسل والتاريخ والمرفق مع بعض، لأن الشرط الواحد بيجيب كتير.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19737,6 +19780,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "كل الإعدادات في مكان واحد: File > Options، وكل قسم فيه تبويب.",
     "en": "File > Options holds every setting.",
+    "plain": "كل الإعدادات في نافذة واحدة من File > Options، وكل قسم فيه تبويب.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19745,6 +19789,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغيّر خط الرسايل الجديدة: File > Options > Mail > Stationery and Fonts.",
     "en": "File > Options > Mail > Stationery and Fonts.",
+    "plain": "خط الرسايل الجديدة بيتظبط من Stationery and Fonts، وبيطبق على اللي تكتبه منك.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19753,6 +19798,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمسح قائمة الاقتراحات اللي بتظهر وانت بتكتب إيميل: Options > Mail > Empty Auto-Complete List.",
     "en": "Empty Auto-Complete List clears the suggestions.",
+    "plain": "قائمة الاقتراحات القديمة بتعمل أخطاء إرسال، ومسحها من خيارات البريد.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19761,6 +19807,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو بعتت لحد غلط بسبب اقتراح قديم، امسح الاقتراح من نفس القائمة.",
     "en": "An old suggestion is a common cause of wrong recipients.",
+    "plain": "لو بعتت لحد غلط بسبب اقتراح قديم، امسح الاقتراح من نفس القائمة.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19768,6 +19815,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدد إن الرسالة تتبعت فوراً لما تضغط Send: Options > Mail > Send messages immediately when connected.",
     "en": "Send immediately when connected.",
+    "plain": "لو الخيار مفعّل، الرسالة بتتبعت أول ما تضغط Send من غير ما تفضل في Outbox.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19776,6 +19824,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفرّغ المحذوفات عند الخروج: Options > Advanced > Empty Deleted Items folders when exiting Outlook.",
     "en": "Empty Deleted Items on exit.",
+    "plain": "تفريغ المحذوفات عند الخروج بيمنع تراكمها، بس معناه إن الاسترجاع بيبقى أصعب.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19784,6 +19833,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان توقف تنبيهات سطح المكتب: Options > Mail > Message arrival، وشيل علامة Desktop Alert.",
     "en": "Turn desktop alerts off in Message arrival.",
+    "plain": "تنبيهات سطح المكتب بتلفت النظر لكل رسالة، فقفلها لو بقت مزعجة.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19792,6 +19842,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان الرسالة تتحول مقروءة بعد ثواني من العرض: Options > Mail > Reading Pane > Mark items as read.",
     "en": "Reading Pane marks items read after a delay.",
+    "plain": "الرسالة بتتحول مقروءة بعد ثواني من عرضها، والوقت بيتحدد من الخيارات.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19800,6 +19851,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو مش عايز الرسالة تتحول مقروءة بمجرد ما تحددها، خلي الخيار على \"بعد العرض\" مش \"عند التحديد\".",
     "en": "Choose after display, not on selection.",
+    "plain": "لو الخيار على عند التحديد، مجرد ما تحدد الرسالة بتتحول مقروءة وانت مش قريتها.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19807,6 +19859,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تختار إن الردود تفتح في نافذة منفصلة: Options > Mail > Replies and forwards > Open replies in a new window.",
     "en": "Open replies in a new window.",
+    "plain": "الردود في نافذة منفصلة بتسهل الكتابة الطويلة، ومش بتقفل قائمة الرسايل.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19815,6 +19868,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحفظ نسخة من كل رسالة في Sent Items: Options > Mail > Save messages > Save copies of messages in the Sent Items folder.",
     "en": "Save copies in Sent Items.",
+    "plain": "حفظ نسخة في Sent Items بيحفظ سجل اللي بعتّه، ولو قفلته مش هتلاقي نسخة.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19823,6 +19877,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدد الأهمية الافتراضية: Normal أفضل من High دايماً، لأن High المتكرر بيفقد معناه.",
     "en": "Keep Normal as the default importance.",
+    "plain": "الأهمية العالية المتكررة بتفقد معناها، فخليها للحاجات اللي فعلاً مستعجلة.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19830,6 +19885,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطلب إشعار قراءة لكل الرسايل: Options > Mail > Tracking، بس الأفضل تطلبه لما تحتاجه بس.",
     "en": "Request read receipts only when needed.",
+    "plain": "إشعار القراءة لكل الرسايل بيضايق الناس، فاطلبه لما تحتاجه بس.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19838,6 +19894,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تختار إن أوتلوك يسألك تأكيد قبل الحذف النهائي: Options > Advanced > Confirm before deleting.",
     "en": "Confirm before deleting.",
+    "plain": "تأكيد الحذف بيمنع المسح بالغلط، خصوصاً لو بتشتغل بسرعة.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19846,6 +19903,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغيّر ساعات العمل والتنبيهات: File > Options > Calendar.",
     "en": "File > Options > Calendar.",
+    "plain": "ساعات العمل والتنبيهات بتتظبط من خيارات التقويم، وبتأثر على كل مواعيدك.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19854,6 +19912,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف أرقام الأسابيع: Options > Calendar > Show week numbers in the month view.",
     "en": "Show week numbers.",
+    "plain": "أرقام الأسابيع مفيدة لو شغلك بيتحسب بالأسابيع، زي خطط التدريب.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19862,6 +19921,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغيّر لغة الواجهة للعربي: File > Options > Language > Office display language.",
     "en": "File > Options > Language sets the UI language.",
+    "plain": "لغة الواجهة العربية بتغير القوايم بس، مش محتوى الرسايل.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19870,6 +19930,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف لغة تحرير عربية: نفس النافذة > Office authoring languages > Add a Language.",
     "en": "Add Arabic as an authoring language.",
+    "plain": "لغة التحرير العربية ضرورية للتدقيق العربي، وإلا الأخطاء مش هتتلم.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19877,6 +19938,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغيّر شكل أوفيس كله (فاتح أو غامق): File > Options > General > Office Theme.",
     "en": "Office Theme sets light or dark.",
+    "plain": "شكل أوفيس الفاتح أو الغامق بيأثر على كل البرامج، ومريح للعين في الإضاءة المختلفة.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19885,6 +19947,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف مساحة الصندوق: File > Info، ولو قربت تمتلئ امسح المرفقات الكبيرة.",
     "en": "File > Info shows mailbox usage.",
+    "plain": "مساحة الصندوق من File > Info، ولو قربت تمتلئ امسح المرفقات الكبيرة الأول.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19893,6 +19956,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشتغل على نسخة محلية أسرع: Account Settings > Change > Use Cached Exchange Mode.",
     "en": "Cached Exchange Mode keeps a local copy.",
+    "plain": "الوضع المخزن بيخلي الشغل أسرع محلياً، بس التزامن ممكن يتأخر شوية.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19901,6 +19965,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان توقف التحميل للعمل أوفلاين: Send/Receive > Work Offline، وترجع بنفس الزر.",
     "en": "Work Offline toggles offline mode.",
+    "plain": "الشغل أوفلاين بيوقف التزامن، وترجع بنفس الزر لما النت يرجع.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19909,6 +19974,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تتحكم في الإضافات: File > Options > Add-ins، وشيل أي إضافة مش محتاجها لأنها بت slows أوتلوك.",
     "en": "File > Options > Add-ins manages add-ins.",
+    "plain": "الإضافات بتقلل سرعة أوتلوك، فشيل اللي مش محتاجه منها.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19917,6 +19983,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمنع الماكرو من ملفات خارجية: File > Options > Trust Center > Trust Center Settings.",
     "en": "Trust Center controls macros and links.",
+    "plain": "مركز الثقة بيمنع الماكرو من ملفات خارجية، وده حماية من الملفات الخطرة.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8",
@@ -19925,6 +19992,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل بروفايل جديد لو الحساب باظ: Control Panel > Mail > Show Profiles.",
     "en": "Control Panel > Mail manages profiles.",
+    "plain": "بروفايل جديد بيفيد لما الحساب باظ، لأنك بتبدأ بإعدادات نضيفة.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19932,6 +20000,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تغير إعدادات كتير، اعرف إن أوتلوك بيحفظها للحساب، فالتغيير بيأثر على كل الرسايل.",
     "en": "Settings apply to the whole account.",
+    "plain": "إعدادات أوتلوك بتتحفظ للحساب، فالتغيير بيمشي على كل الرسايل والمواعيد.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19939,6 +20008,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أدب البريد الأول: الرد في خلال 24 ساعة، ولو مش هتقدر، ابعت سطر واحد يقول إنك هترد.",
     "en": "Reply within a day, or acknowledge.",
+    "plain": "الرد في 24 ساعة عادة مقبولة، وسطر واحد بيمنع الطرف التاني إنه يفتكرك مهمل.",
     "kind": "rule",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19946,6 +20016,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ماتكتبش بالحروف الكبيرة كلها، لأنها بتتقري كصراخ.",
     "en": "Avoid writing in all capitals.",
+    "plain": "الحروف الكبيرة كلها بتتقري كصراخ، فاستخدمها للعناوين بس.",
     "kind": "rule",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19953,6 +20024,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الموضوع المحدد بيوفر وقت الطرف التاني: \"موعد تدريب الخميس 5/12\" أوضح من \"سؤال\".",
     "en": "A specific subject saves the reader time.",
+    "plain": "الموضوع المحدد بيوفر وقت الطرف التاني، والموضوع العام بيخلي الرسالة تتوه.",
     "kind": "rule",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19960,6 +20032,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في المجموعات الكبيرة حط العناوين في Bcc، عشان ماتكشفش إيميلات الناس.",
     "en": "Use Bcc for large groups.",
+    "plain": "Bcc في المجموعات الكبيرة بيحمي عناوين الناس، وده متعارف عليه.",
     "kind": "rule",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19967,6 +20040,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل Reply All، اسأل: كل الناس دي محتاجة الرد فعلاً؟",
     "en": "Ask whether everyone needs your reply.",
+    "plain": "قبل الرد على الكل، اسأل لو كل الناس دي محتاجة الرد، لأن الزيادة بتزحم البريد.",
     "kind": "rule",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19974,6 +20048,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "سمّي المرفق باسم واضح، واذكره في نص الرسالة، عشان المستلم يلاقيه بسرعة.",
     "en": "Name attachments clearly and mention them in the text.",
+    "plain": "اسم المرفق الواضح وذكره في النص بيخلي المستلم يلاقيه بسرعة.",
     "kind": "rule",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19981,6 +20056,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الرسالة الرسمية: تحية، سبب، طلب، شكر، توقيع. وماتكتبش فقرة طويلة واحدة.",
     "en": "Greeting, reason, request, thanks, signature.",
+    "plain": "الرسالة الرسمية خمسة أجزاء، والفقرة الطويلة بتخلي الطلب يضيع.",
     "kind": "rule",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19988,6 +20064,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الشكوى، اكتب الحقائق والتواريخ، وسيب المشاعر بره الرسالة.",
     "en": "Complaints carry facts and dates, not feelings.",
+    "plain": "في الشكوى، الحقائق والتواريخ أهم من المشاعر، وده بيوصل النتيجة أسرع.",
     "kind": "rule",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -19995,6 +20072,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ماتفتحش مرفقات مش متوقعها من مرسل غريب، حتى لو الرسالة بتبان رسمية.",
     "en": "Do not open unexpected attachments from strangers.",
+    "plain": "مرفقات من مرسل غريب خطر، حتى لو الرسالة بتبان رسمية.",
     "kind": "rule",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -20002,6 +20080,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الرسالة بتطلب كلمة سر أو بيانات بنكية، ده غالباً تصيّد؛ تحقق بالتليفون مش بالرد.",
     "en": "Never send passwords or bank details by email.",
+    "plain": "طلب كلمة سر أو بيانات بنكية في إيميل غالباً تصيّد، فتحقق بالتليفون.",
     "kind": "rule",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -20009,6 +20088,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خلي التوقيع قصير: الاسم والوظيفة والتليفون، من غير صور كبيرة.",
     "en": "Keep signatures short.",
+    "plain": "التوقيع القصير أوضح، والصور الكبيرة بتكبر الرسالة وبتلخبط العرض.",
     "kind": "rule",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -20016,6 +20096,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الرسالة طويلة، ابدأ بملخص سطرين في الأول، وبعدها التفاصيل.",
     "en": "Put a two-line summary at the top of a long email.",
+    "plain": "الملخص في الأول بيساعد القارئ يعرف الرسالة عن إيه من غير ما يقرا كل حاجة.",
     "kind": "rule",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -20023,6 +20104,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل الإرسال، اقرا الرسالة مرة واحدة كأنك المستلم: هل الطلب واضح؟",
     "en": "Read it once as the recipient would.",
+    "plain": "اقرا الرسالة كأنك المستلم، وهتلاقي الطلب مش واضح في معظم المرات.",
     "kind": "rule",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -20032,6 +20114,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مشاركة التقويم: Home > Share Calendar، وتختار الشخص وصلاحية العرض.",
     "en": "Home > Share Calendar.",
+    "plain": "مشاركة التقويم بتتظبط من Home > Share Calendar، وبتحدد الشخص والصلاحية.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20040,6 +20123,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "صلاحيات التقويم: Free/Busy للوقت بس، Reviewer للقراءة، Author للإضافة، Editor للتعديل الكامل.",
     "en": "Calendar permissions: Free/Busy, Reviewer, Author, Editor.",
+    "plain": "الصلاحيات بتفرق: Free/Busy للوقت بس، وEditor بيعدل كل حاجة.",
     "kind": "def",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20047,6 +20131,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغير صلاحية حد على تقويمك: كليك يمين على التقويم > Properties > Permissions.",
     "en": "Right-click the calendar > Properties > Permissions.",
+    "plain": "الصلاحية بتتغير من خصائص التقويم، ولو مش موجودة يبقى انت مش المالك.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20055,6 +20140,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفتح تقويم زميل: Open Calendar > From Address Book، وبتشوفه جنب تقويمك.",
     "en": "Open Calendar > From Address Book.",
+    "plain": "تقويم الزميل بيتفتح جنب تقويمك، فتقارن الأوقات من غير ما تسأل.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20063,6 +20149,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو مش شايف تفاصيل المواعيد، ده لأن الصلاحية Free/Busy مش Reviewer.",
     "en": "Free/Busy hides the details.",
+    "plain": "لو التفاصيل مش باينة، الصلاحية على Free/Busy، وبتتغير من عنده.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20070,6 +20157,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشارك جهات اتصال: People > كليك يمين على المجلد > Share > Share Contacts.",
     "en": "Share a contacts folder from People.",
+    "plain": "مشاركة جهات الاتصال بتخلي الفريق يشتغل من نفس القائمة.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20078,6 +20166,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "صندوق بريد مشترك: File > Add Account > اكتب إيميل الصندوق، وبيفتح في لوحة المجلدات.",
     "en": "File > Add Account with the shared mailbox address.",
+    "plain": "الصندوق المشترك بيتضاف كحساب، وبيظهر في لوحة المجلدات زي أي صندوق.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20086,6 +20175,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو ماعندكش صلاحية على الصندوق المشترك، هيظهر خطأ؛ الصلاحية بتتحدد من مسؤول النظام.",
     "en": "A missing permission is set by the administrator.",
+    "plain": "الصلاحية على الصندوق المشترك بتتحدد من مسؤول النظام، مش منك.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20093,6 +20183,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تبعت من الصندوق المشترك: في الرسالة الجديدة > From > Other E-mail Address > اسم الصندوق.",
     "en": "From > Other E-mail Address sends as the shared mailbox.",
+    "plain": "الإرسال من الصندوق المشترك بيتظبط من خانة From، وإلا الرسالة تطلع منك انت.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20101,6 +20192,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التفويض (Delegate Access): File > Account Settings > Delegate Access، وبتدي حد حق إدارة بريدك أو تقويمك.",
     "en": "File > Account Settings > Delegate Access.",
+    "plain": "التفويض بيدي شخص تاني يشتغل على بريدك، وده مختلف عن المشاركة.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20109,6 +20201,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفرق: التفويض بيدي شخص تاني يشتغل على صندوقك، والمشاركة بتدي قراءة أو تعديل على مجلد معين.",
     "en": "Delegation works on your mailbox; sharing works on a folder.",
+    "plain": "التفويض على الصندوق كله، والمشاركة على مجلد معين، فاختار حسب الحاجة.",
     "kind": "def",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20116,6 +20209,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في التفويض، تقدر تحدد لكل مجلد صلاحية: None وReviewer وAuthor وEditor.",
     "en": "Each folder gets its own delegate permission.",
+    "plain": "صلاحية كل مجلد بتتحدد لوحده، فممكن حد يقرا بس وميعدلش.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20123,6 +20217,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Send on behalf معناها الرسالة بتتبعت باسمك وبتوضح إن حد بعتها بدلاً منك.",
     "en": "Send on behalf shows both names.",
+    "plain": "Send on behalf بتبين إن الرسالة منك بالنيابة عن حد، والرد بيرجع للاتنين.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20130,6 +20225,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Send as معناها الرسالة بتبان منك انت، ودي صلاحية أقوى بتتحدد من المسؤول.",
     "en": "Send as hides the sender's own name.",
+    "plain": "Send as بتخلي الرسالة تبان من الشخص التاني، ودي صلاحية قوية.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20137,6 +20233,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفتح مجلد حد تاني عندك: File > Open & Export > Other User's Folder.",
     "en": "File > Open & Export > Other User's Folder.",
+    "plain": "فتح مجلد حد تاني بيشتغل لو عندك صلاحية، وإلا بيطلع خطأ.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20145,6 +20242,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو محتاج تشتغل على بريد زميل في أجازة، التفويض أسهل من مشاركة كل مجلد لوحده.",
     "en": "Delegation suits holiday cover.",
+    "plain": "التفويض في الأجازة أسهل من مشاركة كل مجلد، لأن بيغطي الصندوق والتقويم.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20152,6 +20250,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تفوّض حد، حدد بالظبط إيه اللي يقدر يعمله، وخصوصاً الحذف والإرسال.",
     "en": "Decide what a delegate may delete and send.",
+    "plain": "قبل التفويض، حدد إيه اللي مسموح، وخصوصاً الحذف والإرسال.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20159,6 +20258,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الاجتماعات، Rooms بتخليك تحجز قاعة، وبتشوف متاحة إمتى.",
     "en": "Rooms books a meeting room.",
+    "plain": "القاعات بتتحجز من Attendees، وبتشوف متاحة امتى من الجدول.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20167,6 +20267,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو القاعة بترفض الحجز، ده معناه إنها محجوزة في نفس الوقت أو مش مسموح لك تحجزها.",
     "en": "A refused room is booked or restricted.",
+    "plain": "رفض الحجز معناه إن القاعة محجوزة أو مش مسموح لك تحجزها.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20174,6 +20275,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف كل اللي بيشتغل معاك في وقت واحد: Schedule View في التقويم.",
     "en": "Schedule View lines up the team.",
+    "plain": "عرض الجدول بيحط تقاويم الفريق جنب بعض، فتلاقي وقت مشترك.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20182,6 +20284,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل مجموعة تقويمات للفريق: Calendar Groups > Create New Calendar Group.",
     "en": "Calendar Groups collect the team.",
+    "plain": "مجموعة تقويمات للفريق بتخليك تفتحهم كلهم بضغطة.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20190,6 +20293,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الصندوق المشترك، كل واحد بيرد من نفس العنوان، وده بيخلي المتابعة أسهل للعميل.",
     "en": "A shared mailbox keeps one address for replies.",
+    "plain": "الرد من الصندوق المشترك بيمشي من نفس العنوان، فالمتابعة تبقى أوضح للعميل.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20197,6 +20301,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الرسالة جاية لصندوق مشترك وانت مش متأكد مين المسؤول، حطها في مجلد Follow-up وسيب ملاحظة.",
     "en": "Flag it for the team instead of guessing.",
+    "plain": "لو مش متأكد مين المسؤول عن رسالة، حطها في مجلد متابعة بدل ما تسيبها.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20204,6 +20309,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل مجلد في الصندوق المشترك: كليك يمين على الصندوق > New Folder، وكل الفريق بيشوفه.",
     "en": "Folders inside a shared mailbox are shared.",
+    "plain": "المجلد الجديد في الصندوق المشترك بيظهر لكل الفريق، فسمّيه باسم واضح.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20212,6 +20318,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "القواعد في الصندوق المشترك بتتظبط لكل مستخدم على حدة، مش لكل الفريق.",
     "en": "Rules in a shared mailbox are per user.",
+    "plain": "القواعد بتتظبط لكل مستخدم لوحده، فقاعدة حد مش بتشتغل عند حد تاني.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20219,6 +20326,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تبعت دعوة تقويم لفريق كامل: اكتب اسم مجموعة جهات الاتصال في Attendees.",
     "en": "A contact group in Attendees invites the team.",
+    "plain": "دعوة لفريق كامل بتتعمل بمجموعة جهات الاتصال في Attendees.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20226,6 +20334,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تشارك تقويمك مع حد بره الشركة، اتأكد من سياسة الشركة، لأن ده بيكشف مواعيدك.",
     "en": "Sharing outside the company exposes your schedule.",
+    "plain": "مشاركة التقويم خارج الشركة بتكشف مواعيدك، فراجع السياسة الأول.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20233,6 +20342,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان توقف مشاركة: Properties > Permissions > Remove، أو من نافذة Share Calendar.",
     "en": "Remove the permission to stop sharing.",
+    "plain": "إيقاف المشاركة بيتعمل من الصلاحيات، والتقويم بيتشال من عند الطرف التاني.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20241,6 +20351,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو شاركت تقويم وحد مش شايفه، اسأله يفتح Open Calendar > From Address Book.",
     "en": "They may need to open it manually.",
+    "plain": "لو حد مش شايف التقويم، يفتحه من From Address Book، مش من الإكمال التلقائي.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9",
@@ -20249,6 +20360,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خلي رسايل الفريق في صندوق مشترك بدل إيميل شخصي، عشان الشغل مايضيعش لو حد ساب الشركة.",
     "en": "Team mail belongs in a shared mailbox, not a personal one.",
+    "plain": "الصندوق المشترك بيحمي شغل الفريق، لأن الإيميل مش مربوط بشخص واحد.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20256,6 +20368,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو بتشتغل على نفس صندوق مشترك مع كذا شخص، اتفقوا على قاعدة: مين بيرد على إيه.",
     "en": "Agree who answers what in a shared mailbox.",
+    "plain": "لو أكتر من واحد بيرد، اتفقوا مين مسؤول عن إيه، وإلا فيه ردود مكررة.",
     "kind": "step",
     "topic": "المشاركة والعمل مع فريق",
     "lesson": "o9"
@@ -20265,6 +20378,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+1 بيرجعك للبريد من أي وحدة.",
     "en": "Switch to Mail.",
+    "plain": "Ctrl+1 بيرجعك للبريد من أي وحدة تانية بضغطة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
@@ -20274,6 +20388,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+2 بيفتح التقويم.",
     "en": "Switch to Calendar.",
+    "plain": "Ctrl+2 بينقلك للتقويم على طول، وده أسرع من الماوس.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20283,6 +20398,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+4 بيفتح الأشخاص (People).",
     "en": "Switch to People.",
+    "plain": "Ctrl+4 بيفتح الأشخاص، ومنه تدور على جهة اتصال.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o7",
@@ -20292,6 +20408,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+5 بيفتح To Do، وCtrl+8 بيفتح Tasks.",
     "en": "Ctrl+5 To Do, Ctrl+8 Tasks.",
+    "plain": "Ctrl+5 وCtrl+8 بيفتحوا قائمة المهام، والفرق في الشكل بس.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o7",
@@ -20301,6 +20418,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+N بيعمل عنصر جديد من نوع الوحدة اللي انت فيها: رسالة في البريد، موعد في التقويم.",
     "en": "Ctrl+N creates an item of the current type.",
+    "plain": "Ctrl+N بيعمل عنصر من نوع الوحدة اللي انت فيها، فخد بالك انت فين.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o2",
@@ -20310,6 +20428,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+M بيفتح رسالة جديدة من أي وحدة.",
     "en": "New message from anywhere.",
+    "plain": "Ctrl+Shift+M بيفتح رسالة جديدة من أي وحدة، وده اللي بتستخدمه في التقويم.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o2",
@@ -20319,6 +20438,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+A بيعمل موعد جديد.",
     "en": "New appointment.",
+    "plain": "Ctrl+Shift+A بيعمل موعد على التاريخ اللي انت واقف عليه.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20328,6 +20448,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+Q بيعمل اجتماع جديد بدعوات.",
     "en": "New meeting request.",
+    "plain": "Ctrl+Shift+Q بيعمل اجتماع، وخانة Attendees هي اللي بتبعت الدعوات.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20337,6 +20458,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+C بيعمل جهة اتصال جديدة.",
     "en": "New contact.",
+    "plain": "Ctrl+Shift+C بيعمل جهة اتصال جديدة، وبعدها تكتب الاسم والإيميل.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o7",
@@ -20346,6 +20468,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+L بيعمل مجموعة جهات اتصال.",
     "en": "New contact group.",
+    "plain": "Ctrl+Shift+L بيعمل مجموعة، وبعدها تضيف الأعضاء.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o7",
@@ -20355,6 +20478,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+K بيعمل مهمة جديدة.",
     "en": "New task.",
+    "plain": "Ctrl+Shift+K بيعمل مهمة، وبتحدد لها تاريخ استحقاق.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o7",
@@ -20364,6 +20488,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+E بيعمل مجلد جديد.",
     "en": "New folder.",
+    "plain": "Ctrl+Shift+E بيعمل مجلد جوه اللي انت فيه، فخد بالك من المكان.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o3",
@@ -20373,6 +20498,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+P بيعمل Search Folder من بحث محفوظ.",
     "en": "New search folder.",
+    "plain": "Search Folder من بحث محفوظ بيفضل موجود في لوحة المجلدات.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o5",
@@ -20382,6 +20508,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+R بيرد على الرسالة، وCtrl+Shift+R بيرد على الكل.",
     "en": "Reply and Reply All.",
+    "plain": "Ctrl+R بيرد على المرسل، وCtrl+Shift+R بيرد على كل اللي في الرسالة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o2",
@@ -20391,6 +20518,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+F بيحوّل الرسالة، وده الاختصار الصح مش Ctrl+Shift+F.",
     "en": "Forward a message.",
+    "plain": "التحويل بـ Ctrl+F، والبحث المتقدم بـ Ctrl+Shift+F، فمتخلطهمش.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o2",
@@ -20400,6 +20528,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Alt+F بيحوّل الرسالة كمرفق بدل نص.",
     "en": "Forward as attachment.",
+    "plain": "التحويل كمرفق بيبعت الرسالة الأصلية كاملة، وده أنفع للأرشفة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o2",
@@ -20409,6 +20538,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Alt+R بيرد على دعوة اجتماع بموعد جديد.",
     "en": "Reply with a meeting request.",
+    "plain": "رد بدعوة بموعد جديد بيروح للمنظّم كاقتراح، مش بيغير الموعد لوحده.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20418,6 +20548,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+S بيبعت الرسالة، وCtrl+Enter بيبعت كمان لو الخيار مفعّل.",
     "en": "Send the message.",
+    "plain": "Alt+S أو Ctrl+Enter بيبعتوا، ولو الخيار مش مفعّل Ctrl+Enter ممكن ميعملش حاجة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o2",
@@ -20427,6 +20558,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+K بيتحقق من الأسماء ويحوّل الاسم لعنوان بريد صحيح.",
     "en": "Check names.",
+    "plain": "Ctrl+K بيتحقق من الاسم ويحوله لعنوان، وبيمنع الأخطاء في العناوين.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o2",
@@ -20436,6 +20568,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Q بيعلّم الرسالة مقروءة، وCtrl+U غير مقروءة.",
     "en": "Mark read / unread.",
+    "plain": "Ctrl+Q وCtrl+U بيغيروا حالة القراءة، وده بيفيد في المتابعة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o3",
@@ -20445,6 +20578,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+G بيفتح Flag for Follow Up، وبتحدد التاريخ والتنبيه.",
     "en": "Open the flag dialog.",
+    "plain": "علامة المتابعة بتخلي الرسالة في قائمة المهام، وبتفتكرها بعدين.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o3",
@@ -20454,6 +20588,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Insert بيحط علامة متابعة سريعة على رسالة مش مفتوحة.",
     "en": "Quick flag on a closed message.",
+    "plain": "Insert بيحط علامة متابعة على رسالة من غير ما تفتحها، وده أسرع.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o3",
@@ -20463,6 +20598,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+V بينقل الرسالة لمجلد، وبتختار المجلد من قائمة.",
     "en": "Move to folder.",
+    "plain": "Ctrl+Shift+V بينقل الرسالة، وبيفتح قايمة المجلدات للاختيار.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o3",
@@ -20472,6 +20608,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+I بيروح لـ Inbox، وCtrl+Shift+O لـ Outbox.",
     "en": "Jump to Inbox or Outbox.",
+    "plain": "Ctrl+Shift+I بيروح للصندوق، وCtrl+Shift+O للصندوق الصادر.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
@@ -20481,6 +20618,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Y بيفتح قائمة المجلدات عشان تنتقل لمجلد معين.",
     "en": "Go to folder.",
+    "plain": "Ctrl+Y بيفتح قايمة المجلدات، ومنها تتنقل لأي مجلد.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o3",
@@ -20490,6 +20628,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F2 بيغيّر اسم المجلد المحدد في لوحة المجلدات.",
     "en": "Rename the selected folder.",
+    "plain": "F2 بيغير اسم المجلد المحدد، والقواعد اللي بتشاور عليه بتتحدث.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o3",
@@ -20499,6 +20638,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+M أو F9 بيبعت ويستقبل، وده أسرع من تدوير على Send/Receive.",
     "en": "Check for new messages.",
+    "plain": "F9 بيبعت ويستقبل على طول، وده أسرع من تستنى الدورة الجاية.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
@@ -20508,6 +20648,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+E أو F3 بيروح لخانة البحث.",
     "en": "Go to the search box.",
+    "plain": "Ctrl+E أو F3 بينقلك لخانة البحث في الوحدة الحالية.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o5",
@@ -20517,6 +20658,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Esc بيمسح نتيجة البحث ويرجعك للقائمة العادية.",
     "en": "Clear the search.",
+    "plain": "Esc بيلغي البحث ويرجعك للقائمة، ومش بيقفل الوحدة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o5",
@@ -20526,6 +20668,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+F بيفتح Advanced Find، وده غير التحويل.",
     "en": "Advanced Find.",
+    "plain": "Advanced Find غير التحويل، وده بيفتح نافذة شروط متقدمة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o5",
@@ -20535,6 +20678,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Alt+K بيوسّع البحث للمجلد الحالي، وCtrl+Alt+Z للمجلدات الفرعية.",
     "en": "Widen the search scope.",
+    "plain": "الاختصارين بيوسّعوا البحث للمجلد الحالي أو للمجلدات الفرعية.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o5",
@@ -20544,6 +20688,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F4 بيدور على نص جوّا رسالة مفتوحة، وShift+F4 بيدور على النتيجة اللي بعدها.",
     "en": "Find inside an open item.",
+    "plain": "F4 بيدور جوه الرسالة المفتوحة، وShift+F4 بينقل للنتيجة اللي بعدها.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o5",
@@ -20553,6 +20698,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+P بيطبع، وF12 بيفتح Save As، وCtrl+S بيحفظ العنصر.",
     "en": "Print, Save As, Save.",
+    "plain": "Ctrl+P للطباعة، وF12 لحفظ باسم، وCtrl+S بيحفظ العنصر في مكانه.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o2",
@@ -20562,6 +20708,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+Enter بيفتح خصائص العنصر المحدد، وفيها وقت الإرسال والاستلام.",
     "en": "Show item properties.",
+    "plain": "خصائص العنصر بتوريك وقت الإرسال والاستلام بالظبط، وده بيفيد في التحقق.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o2",
@@ -20571,6 +20718,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+D بيمسح المحادثة ويتجاهلها، فكل ردودها الجديدة بتروح للمحذوفات.",
     "en": "Delete and ignore the conversation.",
+    "plain": "تجاهل المحادثة بيبعت الردود الجديدة للمحذوفات، فخد بالك لو الموضوع مهم.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o3",
@@ -20580,6 +20728,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+B بيفتح دفتر العناوين.",
     "en": "Open the address book.",
+    "plain": "دفتر العناوين بيشمل جهات الاتصال والجالوبال ليست، فمش محتاج تفتح People.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o7",
@@ -20589,6 +20738,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+السهم الشمال بيرجع للعرض السابق، واليمين للعرض التالي.",
     "en": "Back and forward between views.",
+    "plain": "التنقل بين العروض بالأسهم بيرجعك للشاشة اللي كنت فيها، مش بيغير المجلد.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
