@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# The attribution fixture: the same failing rule must refuse when the finding is in a file this change touched,
+# and pass as INHERITED when every file it names is one this change does not touch.
+#
+# WHY BOTH WAYS. Measured 2026-12-24 14:41: this lane's stack touched six files, none of them LUCID's, and
+# `tool-absence` failed on lucid-android-src/gate/device-gate.sh:822 - a file byte-identical to main's - so the
+# push was refused for another lane's line. A fix for that which passes a finding in a file the lane DID touch
+# would be worse than the defect: it would hide the break the rule exists to catch.
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/../.." && pwd)
+cd "$repo" || exit 3
+
+out=$(mktemp "${TMPDIR:-/tmp}/gate-attribution-XXXXXX.txt")
+trap 'rm -f "$out"' EXIT
+cat > "$out" <<'GATE'
+PASS  shell-parses: every .sh under tools/ parses
+FAIL  tool-absence: no count or a verdict is read out of a tool the script never asserted
+      tool-absence: 502 script(s) read, 1 finding(s) in 1 file(s)
+        python3: 1
+        lucid-android-src/gate/device-gate.sh:822  python3  _region=$(python3 "$(dirname "$0")/changed-region.py")
+      FAIL: a count or a verdict is read out of a tool this script never checked was there.
+PASS  pipe-status: a pipeline used as a verdict reads the command it means to read
+GATE
+
+failed=0
+theirs=$(CHANGED_PATHS="tools/ci/push.sh
+tools/no-native-dialogs.mjs" bash "$here/gate-baseline.sh" --compare "$out" 2>&1); rc=$?
+if [ "$rc" -ne 0 ]; then
+  failed=$((failed+1)); echo "FAIL: a finding in a file this change does not touch refused the push (rc=$rc)"
+  printf '%s\n' "$theirs" | sed 's/^/    /'
+elif ! printf '%s\n' "$theirs" | grep -q "INHERITED RED: tool-absence"; then
+  failed=$((failed+1)); echo "FAIL: the finding was not named as INHERITED"; printf '%s\n' "$theirs" | sed 's/^/    /'
+elif ! printf '%s\n' "$theirs" | grep -q "lucid-android-src/gate/device-gate.sh"; then
+  failed=$((failed+1)); echo "FAIL: the inherited line does not name the file it inherited"
+elif ! printf '%s\n' "$theirs" | grep -q "1 inherited by file"; then
+  failed=$((failed+1)); echo "FAIL: the inherited finding was not counted in the summary"
+else
+  echo "PASS: a finding in a file this change does not touch is INHERITED, named with its file and counted"
+fi
+
+mine=$(CHANGED_PATHS="lucid-android-src/gate/device-gate.sh" bash "$here/gate-baseline.sh" --compare "$out" 2>&1); rc=$?
+if [ "$rc" -eq 0 ]; then
+  failed=$((failed+1)); echo "FAIL: the same finding passed when this change DID touch the file"
+  printf '%s\n' "$mine" | sed 's/^/    /'
+elif ! printf '%s\n' "$mine" | grep -q "NEW RED: tool-absence"; then
+  failed=$((failed+1)); echo "FAIL: the finding in a touched file was not refused as this change's"
+else
+  echo "PASS: the same finding refuses when this change touched the file it names"
+fi
+
+if [ "$failed" -gt 0 ]; then echo "$failed FAILED"; exit 1; fi
+echo "the attribution rule holds in both directions"

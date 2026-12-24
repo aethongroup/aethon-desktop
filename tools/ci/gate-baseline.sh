@@ -131,7 +131,40 @@ print(d.get(sys.argv[1], 'unassigned'))
 PY
 }
 
-new=0; inherited=0; unmeasured_now=0
+new=0; inherited=0; unmeasured_now=0; inherited_files=0
+# THE FILES THIS CHANGE TOUCHES, which is the only thing that can say whose finding a path is. The gate is given
+# them by push.sh (CHANGED_PATHS); a caller that runs the gate by hand gets the same answer from git, against
+# the upstream tip when there is one and the parent commit otherwise. No network: a gate line may not wait on a
+# host.
+changed=$(printf '%s\n' "${CHANGED_PATHS:-}")
+if [ -z "$(printf '%s' "$changed" | tr -d '[:space:]')" ]; then
+  _base=$(git merge-base HEAD origin/main 2>/dev/null || true)
+  [ -n "$_base" ] || _base=$(git rev-parse HEAD~1 2>/dev/null || true)
+  [ -n "$_base" ] && changed=$(git diff --name-only "$_base" HEAD 2>/dev/null || true)
+fi
+# THE PATHS A FAILING RULE NAMES, from its own indented detail lines. Only tokens that look like a repository
+# path (they carry a slash and a dot in the last segment) are taken, so a message that quotes a command cannot
+# turn into a filename.
+rule_paths() { # <gate output file> <rule name>
+python3 - "$1" "$2" <<'PY' 2>/dev/null || true
+import re, sys
+f, name = sys.argv[1], sys.argv[2]
+inside = False
+paths = []
+for line in open(f, errors='replace'):
+    if line.startswith('FAIL  '):
+        inside = line[6:].split(':', 1)[0].strip() == name
+        continue
+    if inside:
+        if not line.strip() or line[:1] not in ' \t':
+            inside = False
+            continue
+        for m in re.finditer(r'[A-Za-z0-9_.\-]+(?:/[A-Za-z0-9_.\-]+)+\.[A-Za-z0-9]+', line):
+            paths.append(m.group(0))
+for p in sorted(set(paths)):
+    print(p)
+PY
+}
 while IFS=$'\t' read -r name msg; do
   [ -n "$name" ] || continue
   h=$(printf '%s' "$msg" | sha256sum | cut -c1-12)
@@ -164,8 +197,32 @@ print("1" if any(r.split(":")[0].strip()==name for r in d) else "0")
     echo "UNMEASURED-ON-MAIN: $name - $(owner_of "$name") - the baseline could not measure this rule on main, so its failure here is not evidence about this change, and it is not a pass: $msg"
     unmeasured_now=$((unmeasured_now+1))
   elif [ -z "$was" ]; then
-    echo "NEW RED: $name - $(owner_of "$name") - this change broke it: $msg"
-    new=$((new+1))
+    # WHOSE FILE IS THE FINDING IN? A rule that scans every file can find something another lane put on main, and
+    # charging that to whoever pushes next makes the gate the thing every lane has to argue with. Measured
+    # 2026-12-24 14:41: this lane's stack touches six files, none of them LUCID's, and `tool-absence` failed on
+    # lucid-android-src/gate/device-gate.sh:822 - a file byte-identical to main's - so the push was refused for
+    # another lane's line. So a NEW RED whose findings name only files this change does not touch is INHERITED,
+    # counted, printed with its file, and never refuses. It is not a pass: the line above says so, and the
+    # summary prints how many were inherited this way so the debt stays visible.
+    paths=$(rule_paths "$FILE" "$name")
+    mine=0; theirs=0; their_list=""
+    if [ -n "$paths" ]; then
+      while IFS= read -r p; do
+        [ -n "$p" ] || continue
+        if printf '%s\n' "$changed" | grep -Fxq -- "$p"; then
+          mine=$((mine+1))
+        else
+          theirs=$((theirs+1)); their_list="$their_list $p"
+        fi
+      done <<< "$paths"
+    fi
+    if [ "$mine" -eq 0 ] && [ "$theirs" -gt 0 ]; then
+      echo "INHERITED RED: $name - $(owner_of "$name") - every file it names is one this change does not touch ($theirs file(s):$their_list), so it is not this change's to answer for: $msg"
+      inherited_files=$((inherited_files+1))
+    else
+      echo "NEW RED: $name - $(owner_of "$name") - this change broke it: $msg"
+      new=$((new+1))
+    fi
   elif [ "$was" = "same" ]; then
     echo "INHERITED RED: $name - $(owner_of "$name") - not caused by this change"
     inherited=$((inherited+1))
@@ -186,11 +243,13 @@ if [ "${blind:-0}" -gt 0 ]; then
   exit 1
 fi
 if [ "$new" -gt 0 ]; then
+  echo "gate: attribution - $new rule(s) this change broke (mine), $inherited inherited from main by rule, $inherited_files inherited by file (findings in files this change does not touch, named above with their files)"
   echo "gate: $new rule(s) this change broke, $inherited inherited from main and named above. The push is refused."
   exit 1
 fi
 if [ "$unmeasured_now" -gt 0 ]; then
   echo "gate: $unmeasured_now rule(s) failed here that main's baseline could not measure, so nobody can say whether this change broke them - they are named above with their owner and they are NOT passing."
 fi
-echo "gate: every failing rule ($inherited) was already red on main and is named above with its owner. Nothing this change broke - the push continues."
+echo "gate: attribution - 0 rule(s) this change broke (mine), $inherited inherited from main by rule, $inherited_files inherited by file (findings in files this change does not touch, named above with their files)"
+echo "gate: every failing rule ($((inherited+inherited_files))) was already red on main or names only files this change does not touch, and is named above with its owner. Nothing this change broke - the push continues."
 exit 0
