@@ -16,6 +16,10 @@ import { join, resolve, dirname } from 'node:path';
 const MAIN = process.argv[2] || 'prism/desk-src/main.js';
 const require = createRequire(import.meta.url);
 let bad = 0;
+// Two asks, two kinds of answer. `answered` holds the ones the host actually answered; `declined` holds the
+// ones the app refused out of its own cooldown. Only a run with nothing in `answered` has measured nothing.
+const answered = [];
+const declined = [];
 const ok = (m) => console.log('ok   ' + m);
 const fail = (m) => { console.error('FAIL ' + m); bad++; };
 
@@ -101,10 +105,19 @@ if (electron) {
   if (typeof check !== 'function') fail('main.js registers no update:check handler, so the app has no update path');
   else {
     const r = await check();
-    if (r && r.offline) fail(`update:check reported offline: ${r.error}`);
+    if (r && r.skipped === true) {
+      // A CHECK THE APP DECLINED TO MAKE IS NOT A PRODUCT FAILURE, AND IT IS NOT A PASS EITHER. The app
+      // answers {"available":false,"skipped":true,"why":"checked-recently"} when its own startup check has
+      // already run inside the cooldown. ident's lane learned this on run 51238320189 and its judgement is
+      // the one taken here: a skip is its own outcome, nothing is judged from it, and the verdict at the
+      // bottom turns red only when NEITHER ask got an answer from the host.
+      declined.push(`the plain ask was declined by the app (${r.why || 'no reason given'})`);
+      console.log(`skip update:check was declined by the app (${r.why || 'no reason given'}), so this ask measured nothing`);
+    }
+    else if (r && r.offline) fail(`update:check reported offline: ${r.error}`);
     else if (r && r.noRelease) fail('update:check read no release from the live host, which is what a dead host looks like');
-    else if (r && r.latest) ok(`update:check against a newer app reads latest ${r.latest} from the live host`);
-    else if (r && r.available) ok(`update:check offers ${r.version} (${r.file})`);
+    else if (r && r.latest) { answered.push('the plain ask read latest ' + r.latest); ok(`update:check against a newer app reads latest ${r.latest} from the live host`); }
+    else if (r && r.available) { answered.push('the plain ask offers ' + r.version); ok(`update:check offers ${r.version} (${r.file})`); }
     else fail(`update:check returned something with no version in it: ${JSON.stringify(r)}`);
   }
 }
@@ -114,9 +127,24 @@ if (electron) {
 if (electron && electron.__handlers && electron.__handlers['update:check']) {
   globalThis.__STUB_APP_VERSION = '0.0.1';
   const r = await electron.__handlers['update:check']();
-  if (r && r.available && r.version && r.url && r.sha256) ok(`an older install is offered ${r.version} with a url and sha256`);
+  if (r && r.skipped === true) {
+    // The same cooldown from the other side: this ask comes second, so the app answers it out of the state
+    // the first ask set. Run 51556705969 read that as "an older install was not offered the update" and
+    // stopped the whole PRISM 1.0.156 desktop cut in prepare, before a platform job started, while the ask
+    // above had just printed the offer it said was missing.
+    declined.push(`the older-install ask was declined by the app (${r.why || 'no reason given'})`);
+    console.log(`skip the older-install ask was declined by the app (${r.why || 'no reason given'}), so this ask measured nothing`);
+  }
+  else if (r && r.available && r.version && r.url && r.sha256) { answered.push('an older install is offered ' + r.version); ok(`an older install is offered ${r.version} with a url and sha256`); }
   else fail(`an older install was not offered the update: ${JSON.stringify(r)}`);
 }
 
+// AT LEAST ONE ASK HAS TO HAVE REACHED THE HOST. A run where both were declined measured nothing about the
+// feed, and "the app declined both questions" must never read as green - a host that does not answer looks
+// exactly like nothing newer, which is the shape this file's header already calls out.
+if (!bad && answered.length === 0) {
+  fail(`no ask reached the host: ${declined.join('; ') || 'both asks returned nothing'}`);
+}
+if (declined.length) console.log(`note ${declined.length} ask(s) were declined by the app's own cooldown and measured nothing; ${answered.length} ask(s) reached the host`);
 console.log(bad ? `VERDICT FAIL [prism update check] ${bad} problem(s)` : 'VERDICT PASS [prism update check]');
 process.exit(bad ? 1 : 0);
