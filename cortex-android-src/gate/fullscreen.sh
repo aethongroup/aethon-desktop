@@ -189,14 +189,19 @@ device_ready() {
   # display is still drawing the lock screen: runs 48012173656 and 48013268947 photographed "Swipe up to
   # unlock" with the app already focused. So the swipe is issued and the screen itself is asked, not the
   # window manager: a dump that still says "Swipe up to unlock" is a locked phone, whatever the flags say.
-  local i
+  local i swipe
+  # Derived from the size the device reports; see kg-swipe.sh. A literal here is a gesture for one screen.
+  . "$(dirname "${BASH_SOURCE[0]}")/kg-swipe.sh"
+  swipe=$(adb shell wm size 2>/dev/null | tr -d '\r' | kg_swipe_from_size) || swipe=""
+  [ -n "$swipe" ] && note "the unlock swipe is derived from the size the device reports: $swipe"
   for i in 1 2 3 4 5; do
     adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
     adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
     adb shell input keyevent 82 >/dev/null 2>&1 || true
-    adb shell input swipe 540 1800 540 600 250 >/dev/null 2>&1 || true
+    [ -n "$swipe" ] && adb shell input swipe $swipe >/dev/null 2>&1 || true
     sleep 2
     ui_dump ready
+    kg_record_state "$i" "${swipe:-none}"
     if grep -qiE 'swipe up to unlock|slide up to unlock' ev/ui-ready.xml 2>/dev/null; then
       note "the lock screen is still up (attempt $i), swiping again"
       continue

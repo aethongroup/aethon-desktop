@@ -51,24 +51,15 @@ trap restore EXIT
 
 # Awake, unlocked, out of Android's own overlays, and awake for the whole run. A lock screen photographs as
 # a lock screen and every verdict after it is a verdict about a phone.
-adb shell svc power stayon true >/dev/null 2>&1 || true
-adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
-adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
-adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
-for i in 1 2 3 4 5; do
-  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
-  adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-  adb shell input keyevent 82 >/dev/null 2>&1 || true
-  adb shell input swipe 540 1800 540 600 250 >/dev/null 2>&1 || true
-  sleep 2
-  adb shell uiautomator dump /sdcard/ready.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/ready.xml > ev/ui-ready.xml 2>/dev/null || true
-  if ! grep -qiE 'swipe up to unlock|slide up to unlock' ev/ui-ready.xml 2>/dev/null; then
-    note "device out of its lock screen after $i attempt(s)"
-    break
-  fi
-  if [ "$i" = 5 ]; then fail "the lock screen was still up after five unlocks, so this run photographs a locked phone"; fi
-done
+#
+# The gesture and the evidence live in keyguard-ready.sh: it derives the swipe from the size the device
+# reports instead of a literal 1080-wide coordinate, records what the emulator said at each attempt, keeps
+# the dump that read as locked, and tells a re-lock apart from a swipe that never landed. Four runs in a row
+# on 2026-12-24 failed this loop while the same gate was green ten hours earlier, and nothing in the log
+# said what the phone looked like - which is what that helper now writes down.
+if ! bash "$HERE/keyguard-ready.sh" ev; then
+  fail "the lock screen was still up after five unlocks, so this run photographs a locked phone"
+fi
 
 echo "=== a fresh install, so the launch below is a real cold start"
 adb uninstall "$PKG" >/dev/null 2>&1 || true

@@ -30,20 +30,11 @@ ls -l "$APK" || { echo "FAIL: no APK in the workspace"; exit 1; }
 sha256sum "$APK"
 
 # The phone has to be a phone: awake, unlocked, and out of Android's own overlays before anything is shot.
-adb shell svc power stayon true >/dev/null 2>&1 || true
-adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
-adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
-for i in 1 2 3 4 5; do
-  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
-  adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-  adb shell input keyevent 82 >/dev/null 2>&1 || true
-  adb shell input swipe 540 1800 540 600 250 >/dev/null 2>&1 || true
-  sleep 2
-  adb shell uiautomator dump /sdcard/ready.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/ready.xml > "$OUT/ui-ready.xml" 2>/dev/null || true
-  if ! grep -qiE 'swipe up to unlock|slide up to unlock' "$OUT/ui-ready.xml" 2>/dev/null; then break; fi
-  if [ "$i" = 5 ]; then fail "the lock screen was still up after five unlocks, so this run records a locked phone"; fi
-done
+# keyguard-ready.sh does the unlocking and writes down what it saw; see the comment there for why the gesture
+# is derived from `wm size` and not a literal, and why a re-lock is reported differently from a failed swipe.
+if ! bash "$(cd "$(dirname "$0")" && pwd)/keyguard-ready.sh" "$OUT"; then
+  fail "the lock screen was still up after five unlocks, so this run records a locked phone"
+fi
 
 echo "=== a fresh install, so the launch below is a cold start"
 adb uninstall "$PKG" >/dev/null 2>&1 || true

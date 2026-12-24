@@ -11,20 +11,30 @@
 # keyguard_settle uses the caller's adb, ui_dump, note and fail. It returns 0 as soon as the screen is out of
 # the lock screen, and calls fail (so the run exits non-zero through verdict_exit) after five attempts.
 keyguard_settle() {
-  local i kg_out kg_rc dump=${KG_DUMP:-ev/ui-ready.xml}
+  local i kg_out kg_rc dump=${KG_DUMP:-ev/ui-ready.xml} swipe ready=0
+  # The gesture comes from the size the device reports, not from a literal that only makes sense on a
+  # 1080-wide screen - see kg-swipe.sh, and its self-test, for why.
+  . "$(dirname "${BASH_SOURCE[0]}")/kg-swipe.sh"
+  swipe=$(adb shell wm size 2>/dev/null | tr -d '\r' | kg_swipe_from_size) || swipe=""
+  if [ -z "$swipe" ]; then
+    note "the device did not answer wm size with a size, so the unlock swipe was not derived and only the key events are sent"
+  else
+    note "the unlock swipe is derived from the size the device reports: $swipe"
+  fi
   for i in 1 2 3 4 5; do
     adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
     adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
     adb shell input keyevent 82 >/dev/null 2>&1 || true
-    adb shell input swipe 540 1800 540 600 250 >/dev/null 2>&1 || true
+    [ -n "$swipe" ] && adb shell input swipe $swipe >/dev/null 2>&1 || true
     sleep "${KG_SLEEP:-2}"
     ui_dump ready
+    kg_record_state "$i" "${swipe:-none}"
     # Contract 4: the screen is asked, not the window manager. A dump that still says "Swipe up to unlock" is
     # a locked phone whatever the flags say; a dump that cannot be read is not an unlocked one either.
     kg_out=$(python3 "$(dirname "${BASH_SOURCE[0]}")/keyguard-verdict.py" "$dump" 2>&1); kg_rc=$?
     case "$kg_rc" in
-      0) note "the lock screen is still up (attempt $i): $kg_out"; continue ;;
-      1) note "the device is out of its lock screen after $i attempt(s)"; return 0 ;;
+      0) if [ "$ready" = "1" ]; then note "the keyguard came back after it had been dismissed (attempt $i) - a re-lock, not a swipe that missed: $kg_out"; else note "the lock screen is still up (attempt $i): $kg_out"; fi; continue ;;
+      1) note "the device is out of its lock screen after $i attempt(s)"; ready=1; return 0 ;;
       *) note "the screen could not be read (attempt $i): $kg_out"; continue ;;
     esac
   done
