@@ -256,6 +256,12 @@ else
   esac
 fi
 if dump_ui; then
+  # THE ONE DUMP WHOSE SUBJECT IS NAMED. dump_ui writes $EV/ui.xml on every call - nineteen of them in this
+  # gate - so the file that survives a run is whatever screen was dumped last: a permission dialog, the island
+  # overlay, or the page, depending on where the run ended. This copy is taken at the one moment the app's own
+  # page is on screen and the row below is about to count its labels, and it is named page.xml so a check can
+  # judge a file whose subject is known rather than guessing from the last thing dumped.
+  cp "$EV/ui.xml" "$EV/page.xml" 2>/dev/null || true
   texts=$(python3 - "$EV/ui.xml" <<'PY'
 import sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()

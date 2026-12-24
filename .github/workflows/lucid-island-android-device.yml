@@ -130,6 +130,26 @@ jobs:
           api-level: ${{ inputs.api_level }}
 
           logcat-declared: none
+      - name: The page the app opened carries nodes a screen reader can read
+        if: always()
+        shell: bash
+        run: |
+          # THE NAMED DUMP, NOT THE ROLLING ONE. lucid-android-gate/device.sh writes $EV/ui.xml on every dump -
+          # nineteen times - so the surviving file is whatever screen was dumped last. It now copies the dump
+          # taken at the moment the app's page is on screen to ev/page.xml, and that is the file judged here.
+          # Every other file in ev/ is printed as out of scope by name.
+          #
+          # The defect this exists for, measured 2026-12-23 on CORTEX: a dump carrying only shell nodes, so a
+          # text lookup finds nothing and a screen reader has nothing to read.
+          LOG=/tmp/lucid-page-nodes.log; : > "$LOG"
+          if [ ! -d ev ]; then
+            echo "COULD-NOT-RUN: there is no ev directory, so the page was not measured at all" | tee -a "$LOG"
+            bash tools/release/gate-exit.sh "the page LUCID opened, read from its accessibility dump" 3 "$LOG"
+          fi
+          python3 tools/android/page-nodes-verdict.py --dir ev --require page.xml 2>&1 | tee -a "$LOG"
+          rc=${PIPESTATUS[0]}
+          bash tools/release/gate-exit.sh "the page LUCID opened, read from its accessibility dump" "$rc" "$LOG"
+
       # The frames are the evidence for rows 4, 5, 7 and 8: what the pill looked like over another app,
       # and what it did during a countdown. An artifact in a public repository is downloadable by anyone,
       # so this is a 90-day artifact on a candidate run and nothing is published from it.
