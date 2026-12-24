@@ -256,17 +256,32 @@ jobs:
           GOT=$(python3 tools/release/build-id.py ident --from-tree ident-web)
           test "$GOT" = "$BUILD" || { echo "FAIL: writing the commit stamp moved the build id from $BUILD to $GOT, so version.json is inside the hashed tree"; exit 1; }
 
-      - name: Whether a build already carries this version, said out loud and not used as a gate
-        # A label that runs ahead of an installable build is a claim nobody can act on, and 2.2.60 has no
-        # published desktop or APK behind it yet - the desktop cut is the next step and the release lane owns
-        # its order. Informational, so the web surface is not held behind a build it does not depend on, and
-        # not silent, so nobody has to discover it later.
+      - name: A build carries the version this tree would serve, and this decides it
+        # A label that runs ahead of an installable build is a claim nobody can act on. This step used to say
+        # that out loud and decide nothing, which made the rule a sentence in a comment: measured 2026-12-24,
+        # the ident-web tree carried 2.2.90 while the download page's ident row still served 2.2.89 and no
+        # release carried 2.2.90, so the deploy would have advertised a number nobody could install. The
+        # script this runs opens with the opposite principle - "a site may not serve a version no build exists
+        # for" - and the deploy now agrees with it.
+        #
+        # Its three endings, and each one is its own sentence rather than a shared "not 0":
+        #   0 a published release carries this tree's version -> the site may serve it;
+        #   1 nothing published carries it -> FAIL, named with the version and the script's own words;
+        #   3 the release list could not be read -> COULD-NOT-RUN, exit 3, so a deploy never runs on a guess
+        #     and a rate limit never reads as a missing release.
+        # LUCID's web deploy (lucid-web-deploy.yml:593) carries the same informational wiring and the same
+        # rule is owed there; that file belongs to the LUCID lane and this change does not touch it.
         run: |
           set +e
           OUT=$(bash tools/release/deploy-version-has-release.sh ident-web --repo "$GITHUB_REPOSITORY" --tag-prefix ident-v 2>&1); RC=$?
           set -e
           printf '%s\n' "$OUT"
-          echo "informational: exit $RC (0 a build carries this version, 1 nothing published yet, 3 could not measure). This does not gate the deploy."
+          case "$RC" in
+            0) echo "a published release carries the version this tree would serve, so the site may serve it" ;;
+            1) echo "FAIL: no published release carries the version this tree would serve - $(printf '%s' "$OUT" | tail -1) A site that advertises a number nobody can install is the claim this refuses; publish the release, then deploy."; exit 1 ;;
+            3) echo "COULD-NOT-RUN: whether a published release carries this tree's version could not be measured, so this deploy is not run on a guess"; exit 3 ;;
+            *) echo "COULD-NOT-RUN: the release check ended $RC, which is not one of its documented endings (0 a build carries this version, 1 nothing published yet, 3 could not measure), so nothing about the version was decided"; exit 3 ;;
+          esac
 
       - name: No page in this tree is an empty file, before any of it is uploaded
         run: node tools/release/check-deploy.mjs ident-web
