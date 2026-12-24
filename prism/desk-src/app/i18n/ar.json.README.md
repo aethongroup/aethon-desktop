@@ -33,11 +33,30 @@ Until those are done, this file is a dead record that says it is dead, kept beca
 provenance are the only machine Arabic written for PRISM and a later reader should not have to redo it to find
 out what it was.
 
-## Languages that stay English, and why
+## What the other packs carry, language by language
 
-Eight Latin-script languages in this fleet - Kurdish, Latin, Malagasy, Esperanto, Cebuano, Shona, Hawaiian and Maori - have no curated interface vocabulary in either free source this lane could reach: the Wikipedia interlanguage links give them concrete nouns but not interface words, and Microsoft's terminology archive ships no file for them. Two machine passes disagreed with each other in those languages more than anywhere else (lb 63%, ku 58%, la 53% of sampled cells).
+No language in PRISM is designated to stay English. The eight Latin-script languages this lane has the
+least curated material for - Kurdish, Latin, Malagasy, Esperanto, Cebuano, Shona, Hawaiian and Maori -
+each carry a translation, measured on this tree on 2026-12-24 against the 644 English keys in
+`en.json`, counting a cell as translated when the pack carries it with a non-empty value that differs
+from the English:
 
-So the interface words stay English in those languages, and that is a decision rather than an unfinished pack. The evidence and the list live in `tools/release/i18n-glossary/README.md` and `tools/release/i18n-glossary/curated-nouns.json`.
+| pack | keys it carries | translated | byte-identical to English | English key it does not carry |
+| --- | --- | --- | --- | --- |
+| ku | 644 | 616 (95.7%) | 28 | 0 |
+| la | 644 | 619 (96.1%) | 25 | 0 |
+| mg | 644 | 599 (93.0%) | 45 | 0 |
+| eo | 644 | 630 (97.8%) | 14 | 0 |
+| ceb | 644 | 616 (95.7%) | 28 | 0 |
+| sn | 644 | 533 (82.8%) | 111 | 0 |
+| haw | 644 | 614 (95.3%) | 30 | 0 |
+| mi | no pack | - | - | 644 |
+
+The cells byte-identical to the English are the untranslated ones: 111 in Shona is the largest here.
+The one "stays English" decision in this fleet is about terms, not languages. The twenty interface
+nouns (Padding, Card, Section, Heading, Admin and the rest) that no free curated source carries stay
+English in every language, and that is recorded with its evidence in
+`tools/release/i18n-glossary/README.md` and `tools/release/i18n-glossary/curated-nouns.json`.
 
 ## Counted by the rename sweep, never served
 
