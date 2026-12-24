@@ -157,6 +157,20 @@ def main():
     if not tok:
         print('COULD-NOT-RUN: no GitHub token found (GH_TOKEN, GITHUB_TOKEN or ~/.git-credentials)', file=sys.stderr)
         return 2
+    # WHO THE TOKEN IS, BEFORE IT IS USED. A 401 on every repository and an empty repository produce the same
+    # silence, and on 2026-12-24 this scan was handed a string that was not a token at all (a shell cut of the
+    # clone's origin URL, which kept the rest of the URL after it): every read answered 401, the scan reported
+    # COULD-NOT-RUN over zero runs, and the reader had to work out by hand whether the credential was dead or
+    # the extraction was wrong. One request answers that: the login the token identifies, or the refusal.
+    try:
+        who = get('https://api.github.com/user', tok)
+        print('credential: %s (token identifies a user, so a 401 below is a repository or a scope, not the token)'
+              % (who.get('login') or 'a user with no login field'), flush=True)
+    except urllib.error.HTTPError as e:
+        print('credential: REFUSED with HTTP %d - this token identifies nobody, so every read below will be 401 '
+              'and that is the credential, not an empty repository.' % e.code, flush=True)
+    except Exception as e:
+        print('credential: could not be identified (%s); the scan continues and says what each read answered' % e, flush=True)
     cutoff = datetime.datetime.utcnow() - datetime.timedelta(hours=hours)
     scanned, candidates, errors, fast_failures = 0, [], [], []
     for repo in repos:
