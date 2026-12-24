@@ -1604,9 +1604,9 @@ if (process.argv.includes('--self-test')) {
     // THE PRISM SHAPE: the tag and the file carry no version, and the bytes carry one nothing else agrees with.
     const unnamed = webRowVersion({ assetV: '1.0.156', declared: '1.0.155', fromAsset: { ok: true },
                                     file: 'prism-vaadcf95-web.zip', tag: 'prism-web-vaadcf95' });
-    if (unnamed.version !== 'unknown') {
+    if (unnamed.version !== null || !unnamed.unreadable) {
       failures.push('a row whose name carries no version stated ' + JSON.stringify(unnamed.version)
-        + ' - the number came from its bytes, which is the prism case');
+        + ' - it must be refused and state nothing, never take the number from its bytes');
     }
     if (!/tag \(prism-web-vaadcf95\) nor the file/.test(String(unnamed.versionNote))
         || !/zip declares 1\.0\.156/.test(String(unnamed.versionNote))
@@ -1616,9 +1616,9 @@ if (process.argv.includes('--self-test')) {
     const unreadable = webRowVersion({ assetV: null, declared: '1.0.45',
                                        fromAsset: { ok: false, why: 'the zip answered 404' },
                                        file: 'x.zip', tag: 'x-v1' });
-    if (unreadable.version !== 'unknown') {
-      failures.push('a row whose zip could not be read stated ' + JSON.stringify(unreadable.version)
-        + ' - it must state none rather than fall back to the app');
+    if (unreadable.version !== null || !unreadable.unreadable) {
+      failures.push('a row whose version could not be read stated ' + JSON.stringify(unreadable.version)
+        + ' - it must state none and be refused, never fall back to the app and never print "unknown"');
     }
     if (!/could not be read: the zip answered 404/.test(String(unreadable.versionNote))) {
       failures.push('an unreadable zip was not explained on the row: ' + JSON.stringify(unreadable.versionNote));
@@ -2730,6 +2730,9 @@ async function webAppVersion(app) {
 }
 
 const webLines = {};
+/* Rows the generator refused to write. Empty is the only state that may be published: a row it cannot state
+   a version for is dropped and the run goes red, because a feed that says "unknown" reads as checked. */
+const refusals = [];
 /* The row's version is a promise about the file the row hands out, so it comes from that file and never
    from the live app. Extracted on 2026-12-17 so the self-test can make it fail: forge/web stated 1.0.45
    while the only file behind it was the 1.0.37 zip, and a client told 1.0.45 that can only fetch 1.0.37
@@ -2775,9 +2778,17 @@ function webRowVersion({ assetV, declared, fromAsset, file, tag }) {
         : null,
     };
   }
+  /* A ROW THAT CANNOT STATE A VERSION IS REFUSED, NOT PUBLISHED AS "unknown".
+   *
+   * main's rule, 2026-12-24 03:18: products.prism.platforms.web read {"version":"unknown","tag":
+   * "prism-web-v33b5197"} - a row a person reads to decide whether their app is current, holding a word that
+   * cannot be compared with anything. A reader assumes a row that is present was checked, so a missing row is
+   * better than a row that says "unknown": the feed goes red and names the product instead of going quiet.
+   * The caller turns this marker into a refusal; nothing is written with it. */
   return {
-    version: 'unknown',
+    version: null,
     versionSource: null,
+    unreadable: { tag: tag || null, file: file || null, assetV: assetV || null, declared: declared || null },
     versionNote: `Neither the tag (${tag || 'none'}) nor the file (${file || 'none'}) carries a version, so this row states none. The published zip declares ${assetV || 'no version'}${(fromAsset && fromAsset.ok === false) ? ' (and could not be read: ' + fromAsset.why + ')' : ''} and the live app reports ${declared || 'no version'}; a row may not take a number from either, because a version nothing else in the product agrees with reads as a release that exists.`,
   };
 }
@@ -2850,6 +2861,10 @@ for (const product of Object.keys(WEB_APPS)) {
        `app` side of assetCompare - but it is no longer the row's version, because the app and the zip are
        different objects and only one of them is the file a visitor downloads. */
     const decided = webRowVersion({ assetV, declared, fromAsset, file: w.file, tag: w.tag });
+    if (decided.unreadable) {
+      refusals.push({ what: 'a web row states no version', product, ...decided.unreadable, note: decided.versionNote });
+      continue;
+    }
     w.version = decided.version;
     w.versionSource = decided.versionSource;
     if (decided.versionNote) w.versionNote = decided.versionNote; else delete w.versionNote;
@@ -6100,6 +6115,16 @@ if (ASSETS_OUT) {
        the artifact; both write the same body now. */
     addAliasRows();
     attachRetiredRecord(parity, all);
+    /* A ROW THAT COULD NOT STATE A VERSION STOPS THE GENERATION. Nothing is written: the previous feed stays
+       as it was, which is stale but true, and this run goes red naming the product and the tag. */
+    if (refusals.length) {
+      for (const r of refusals) {
+        console.error('FAIL: ' + r.what + ': product ' + (r.product || '?') + ', tag ' + (r.tag || 'none')
+          + ', file ' + (r.file || 'none') + '. ' + r.note);
+      }
+      console.error('FAIL: ' + refusals.length + ' row(s) could not state a version, so no feed was written.');
+      process.exit(1);
+    }
     writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n');
     /* The page was rendered before the Worker was asked, so it offered rows the feed had not judged yet:
        on 2026-12-12 one generation's page advertised the FORGE 1.0.38 installer eleven times while its
