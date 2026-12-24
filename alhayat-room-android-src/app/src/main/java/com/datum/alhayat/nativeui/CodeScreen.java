@@ -1,5 +1,9 @@
 package com.datum.alhayat.nativeui;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.WebSettings;
@@ -8,6 +12,9 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONTokener;
 
 /* الكود: the room's own code section, which lives in the room page and stays there - the page carries
    eighteen languages and a runner, and rewriting that natively would lose the in-page ones. So it is
@@ -51,6 +58,22 @@ final class CodeScreen implements NativeRoot.Screen {
         r.headTitle(head, root.t("الكود", "Code"), 22f);
         head.addView(new TextView(r.act), new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        /* «لما ادوس على حاجة اقدر انسخ اي كود» - his words on 2026-12-23, and on this screen the code lives inside a
+           WebView, so the control that copies it has to be native and has to prove itself. This button asks the page
+           for the ACTIVE FILE's bytes, writes them with the same ClipboardManager the JS bridge uses, then reads the
+           clipboard back through that same manager and logs what it got - so a device run can tap this control and
+           see the clipboard's contents rather than a toast that says it probably worked. */
+        Button copyBtn = new Button(r.act);
+        copyBtn.setText(root.t("نسخ", "Copy"));
+        copyBtn.setAllCaps(false);
+        copyBtn.setTextSize(13f);
+        copyBtn.setTextColor(root.p.accentInk);
+        copyBtn.setBackground(root.p.rounded(root.p.accent, 12, r.act));
+        copyBtn.setStateListAnimator(null);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        clp.setMarginEnd(Palette.dp(r.act, 8));
+        head.addView(copyBtn, clp);
         Button backBtn = new Button(r.act);
         backBtn.setText(root.t("رجوع", "Back"));
         backBtn.setAllCaps(false);
@@ -78,7 +101,51 @@ final class CodeScreen implements NativeRoot.Screen {
         wlp.topMargin = Palette.dp(r.act, 8);
         col.addView(web, wlp);
 
+        copyBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { copyActiveFile(r); }
+        });
+
         web.loadUrl(r.localUrl("/app.html#/code"));
         return col;
+    }
+
+    /* THE COPY IS PROVED BY READING IT BACK, NOT BY ASSERTING IT. The page is asked for the active file's text, the
+       text goes to the clipboard through ClipboardManager, and the clipboard is then read through the same manager and
+       compared with what was written. The result goes to logcat as one line a device run can assert on:
+           copy-verify: wrote=<chars> read=<chars> same=true|false
+       A shell that only shows a toast cannot be checked by anything, and this is the control the owner asked for. */
+    private void copyActiveFile(final NativeRoot r) {
+        if (web == null) return;
+        web.evaluateJavascript(
+                "(function(){try{var s=window.WS&&WS.state?WS.state():null;if(!s||!s.active)return '';"
+              + "var n=null;for(var i=0;i<(s.nodes||[]).length;i++){if(s.nodes[i].p===s.active)n=s.nodes[i];}"
+              + "return n&&n.t?n.t:'';}catch(e){return '';}})()",
+                new android.webkit.ValueCallback<String>() {
+                    @Override public void onReceiveValue(String value) {
+                        String text = "";
+                        try {
+                            Object o = new JSONTokener(value == null ? "null" : value).nextValue();
+                            if (o instanceof String) text = (String) o;
+                        } catch (Exception e) { Log.w("AlHayat", "copy: unquote " + e); }
+                        if (text.isEmpty()) {
+                            Log.i("AlHayat", "copy-verify: wrote=0 read=0 same=false (no file open)");
+                            Toast.makeText(r.act, root.t("مفيش ملف مفتوح", "No file is open"), Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        ClipboardManager cm = (ClipboardManager) r.act.getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (cm == null) { Log.i("AlHayat", "copy-verify: wrote=" + text.length() + " read=0 same=false (no clipboard)"); return; }
+                        try { cm.setPrimaryClip(ClipData.newPlainText("Al-Hayat", text)); }
+                        catch (Exception e) { Log.w("AlHayat", "copy: set " + e); }
+                        String back = "";
+                        try {
+                            ClipData clip = cm.getPrimaryClip();
+                            if (clip != null && clip.getItemCount() > 0) back = String.valueOf(clip.getItemAt(0).coerceToText(r.act));
+                        } catch (Exception e) { Log.w("AlHayat", "copy: read back " + e); }
+                        boolean same = back.equals(text);
+                        Log.i("AlHayat", "copy-verify: wrote=" + text.length() + " read=" + back.length() + " same=" + same);
+                        Toast.makeText(r.act, same ? root.t("اتنسخ", "Copied") : root.t("مش اتنسخ", "Copy failed"),
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
     }
 }

@@ -1,9 +1,9 @@
 {
-  "version": "1.5.170",
-  "webVersion": "1.5.170",
+  "version": "1.5.171",
+  "webVersion": "1.5.171",
   "date": "2026-12-24",
   "notes": {
-    "ar": "شريط التنقل على الكمبيوتر بقى زي بتاع التليفون بالظبط: كبسولة عايمة بحواف مدورة في النص تحت. وكل الأزرار في البرنامج بقى ليها شكل واحد.",
-    "en": "On a computer the navigation bar is now the phone's bar exactly: a floating capsule with rounded corners, centred above the bottom edge. And every button in the program shares one shape."
+    "ar": "زرار «نسخ» في شاشة الكود على الموبايل بينسخ الملف المفتوح، وبنتأكد إنه اتنسخ فعلاً بقراءته تاني من الحافظة.",
+    "en": "The code screen has a native Copy button on the phone: it copies the open file and reads the clipboard back to prove the bytes landed."
   }
 }
