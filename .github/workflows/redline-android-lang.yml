@@ -219,18 +219,28 @@ jobs:
             exit 0
           fi
           echo "frames on the runner: ${#FRAMES[@]}"
-          PICK=""
+          PICK=""; PICK_NAME=""
           for pair in "PRIVATE_EVIDENCE_TOKEN:${TOKEN_PRIMARY:-}" "RELEASE_TOKEN:${TOKEN_RELEASE:-}"; do
             NAME="${pair%%:*}"; TOK="${pair#*:}"
             if [ -z "$TOK" ]; then echo "  $NAME: not set"; continue; fi
             CAN=$(GH_TOKEN="$TOK" gh api "repos/$EVIDENCE_REPO" --jq '.permissions.push' 2>/tmp/evidence-$NAME.err || echo "")
-            if [ "$CAN" = "true" ]; then echo "  $NAME: can write to $EVIDENCE_REPO"; PICK="$TOK"; break; fi
+            if [ "$CAN" = "true" ]; then echo "  $NAME: can write to $EVIDENCE_REPO"; PICK="$TOK"; PICK_NAME="$NAME"; break; fi
             echo "  $NAME: cannot write to $EVIDENCE_REPO (push=$CAN, $(head -1 /tmp/evidence-$NAME.err 2>/dev/null || echo no reason given))"
           done
           if [ -z "$PICK" ]; then
             echo "NOT DELIVERED: no secret this workflow holds can write to $EVIDENCE_REPO, so the frames stayed on the runner."
             echo "  What is missing: one fine-grained token with contents:write on $EVIDENCE_REPO, stored as PRIVATE_EVIDENCE_TOKEN."
             exit 0
+          fi
+          # A RUN THAT USES A DIFFERENT CREDENTIAL THAN THE ONE IT NAMES SAYS SO OUT LOUD. Measured 2026-12-24:
+          # the loop above printed "not set" and "cannot write" per candidate, so a reader could work out which
+          # token was used, but the run never said it in one line and the job summary said nothing at all. A
+          # quiet swap that reports success for a path nobody configured is the defect this step exists to avoid.
+          if [ "$PICK_NAME" != "PRIVATE_EVIDENCE_TOKEN" ]; then
+            echo "SUBSTITUTED CREDENTIAL: this workflow names PRIVATE_EVIDENCE_TOKEN, which is absent by decision (2026-12-22); this run delivers with $PICK_NAME instead."
+            echo "SUBSTITUTED CREDENTIAL: names PRIVATE_EVIDENCE_TOKEN, delivered with $PICK_NAME (run $GITHUB_RUN_ID)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "DELIVERING WITH: PRIVATE_EVIDENCE_TOKEN, the credential this step names."
           fi
           TAG="redline-lang-$GITHUB_RUN_ID"
           if ! GH_TOKEN="$PICK" gh release create "$TAG" -R "$EVIDENCE_REPO" \
