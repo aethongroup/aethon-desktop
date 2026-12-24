@@ -181,11 +181,20 @@ jobs:
             7z x -so "$inst" "$inner" > "$payload" 2>/dev/null && break
           done
           7z l "$payload" > /tmp/redline-installer-list.txt 2>/dev/null || { echo "FAIL: could not list the installer's payload"; exit 1; }
-          named=$(grep -ao 'native/[A-Za-z0-9._-]*\.exe' dist/win-unpacked/resources/app.asar | sort -u || true)
-          [ -n "$named" ] || { echo "COULD-NOT-RUN: the packaged app names no native helper, so there is nothing to check"; exit 3; }
+          # The app names its helper by bare file name and looks for it at resources/native/<name>
+          # (src/main.js, fpscapPath). So the names to check are the .exe files the product actually
+          # carries as helpers - the things under native/ - and each one the packaged app mentions
+          # must be in the installer. A helper the app names and the package lacks is a feature the
+          # page offers and the installer does not carry, which is what 0.8.59 shipped.
+          named=""
+          for helper in $(find native -name '*.exe' -type f 2>/dev/null | xargs -r -n1 basename | sort -u); do
+            if grep -aq "$helper" dist/win-unpacked/resources/app.asar; then named="$named $helper"; fi
+          done
+          named=$(echo "$named" | tr ' ' '\n' | sed '/^$/d')
+          [ -n "$named" ] || { echo "COULD-NOT-RUN: the packaged app names no helper that the product carries under native/, so there is nothing to check"; exit 3; }
           missing=0
           for ref in $named; do
-            if grep -qi "resources/$ref" /tmp/redline-installer-list.txt; then
+            if grep -qi "resources/native/$ref" /tmp/redline-installer-list.txt; then
               echo "ok  $ref is named by the app and carried by the installer"
             else
               echo "FAIL: the app names $ref and the installer does not carry it"; missing=1
