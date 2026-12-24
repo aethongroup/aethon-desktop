@@ -221,6 +221,12 @@ jobs:
           python3 orion-android-src/gate/fetch-web.py "$SITE" "$WWW"
           test -f "$WWW/index.html" || { echo "FAIL: the site served no index.html"; exit 1; }
           python3 orion-android-src/gate/viewport.py "$WWW/index.html"
+          # A package may only carry a page that names the version it is cut at. Measured 2026-12-24 on
+          # the published 0.6.9 APK: assets/build-identity.json said 0.6.9 and assets/www/version.json said
+          # 0.5.77, so one package carried two numbers and nothing compared them. The selftest runs first:
+          # a check that cannot be shown to refuse is not a check.
+          python3 orion-android-src/gate/page-version.py --selftest
+          python3 orion-android-src/gate/page-version.py "$WWW" "$VERSION"
           grep -qi 'ORION' "$WWW/index.html" || { echo "FAIL: the fetched page is not ORION"; exit 1; }
           echo "index.html is $(stat -c%s "$WWW/index.html") bytes"
           # Which site build an APK carries is a property of the artifact, not of the log: fetch-web
