@@ -232,28 +232,6 @@ jobs:
           echo "PACKED_COMMIT=$SERVED_COMMIT" >> "$GITHUB_ENV"
           echo "PACKED_BUILD=$SERVED_BUILD" >> "$GITHUB_ENV"
 
-      - name: The packed tree is the version this payload will claim
-        shell: bash
-        # THE COMPARISON HAS TO HAPPEN BEFORE THE TAG EXISTS. On 2026-12-22 LUCID's payload was dispatched
-        # thirty seconds after the cut was committed, so the run checked out the commit before it and packed
-        # the PREVIOUS version's tree - and the tag, which is version-plus-site-build, named it
-        # lucide-payload-v1.10.124-vfa9d58a. Every number in that name was derived correctly and the
-        # artifact was still wrong: it claimed 1.10.124 and held 1.10.123. A wrong name is undetectable
-        # later; anyone who reads the tag will trust it and build the previous tree under the new number.
-        # So the version the payload is about to claim is read out of the tree it actually packed, and the
-        # pack stops here when they disagree - before a release exists, not after one has been published.
-        run: |
-          set -e
-          # A product packed from its run's own tree (payload_from_run_tree) does not need the site's number,
-          # so that read is information for it and a requirement for everyone else. Everything else is the
-          # same comparison: the version read out of the tree that was packed, against the version this
-          # payload would claim.
-          INFO=""
-          if [ "${FROM_RUN:-false}" = "true" ]; then INFO="--site-information-only"; fi
-          bash tools/release/payload-version-check.sh \
-            --tree-version-file "$WEBDIR/version.json" \
-            --site-version "${SERVED_VERSION:-}" \
-            --want-version "${{ inputs.version }}" $INFO
 
       - name: The tag names the tree this payload will hold, and it is derived rather than typed
         shell: bash
@@ -468,6 +446,35 @@ jobs:
           # tree"). My first attempt required a manifest-files.json in the output, which this stamper does
           # not write - so the run failed on a file I had assumed rather than checked.
           echo "BUILD_ID_FILELIST=$WEBDIR" >> "$GITHUB_ENV"
+
+      - name: The packed tree is the version this payload will claim
+        shell: bash
+        # THE COMPARISON HAS TO HAPPEN BEFORE THE RELEASE EXISTS, AND IT READS THE NUMBER THE PACK WROTE.
+        # On 2026-12-22 LUCID's payload was dispatched thirty seconds after the cut was committed, so the run
+        # checked out the commit before it and packed the PREVIOUS version's tree - and the tag, which is
+        # version-plus-site-build, named it lucide-payload-v1.10.124-vfa9d58a. Every number in that name was
+        # derived correctly and the artifact was still wrong: it claimed 1.10.124 and held 1.10.123. A wrong
+        # name is undetectable later, so the version the payload is about to claim is compared with the tree
+        # it actually packed, and the pack stops here when they disagree.
+        #
+        # IT USED TO READ $WEBDIR/version.json, THE SOURCE TREE, AND THAT CAN NEVER NAME A VERSION FOR A
+        # PRODUCT STAMPED AT DEPLOY. prism 1.0.156 on 2026-12-24: the source tree carries the placeholder
+        # (build/version/source_commit all "unstamped", products.json stamped_in_tree false), so the check
+        # refused every PRISM payload with "cannot tell which cut it packed" while the pack had already
+        # written the real number into the tree it was about to ship. The step now reads that written tree -
+        # the same bytes the release will hold - and the served-commit rule above is untouched: the pack still
+        # materialises the commit the site was built from.
+        run: |
+          set -e
+          # A product packed from its run's own tree (payload_from_run_tree) does not need the site's number,
+          # so that read is information for it and a requirement for everyone else. Everything else is the
+          # same comparison: the version in the packed bytes, against the version this payload would claim.
+          INFO=""
+          if [ "${FROM_RUN:-false}" = "true" ]; then INFO="--site-information-only"; fi
+          bash tools/release/payload-version-check.sh \
+            --stamped-version-file "$RUNNER_TEMP/served/version.json" \
+            --site-version "${SERVED_VERSION:-}" \
+            --want-version "${{ inputs.version }}" $INFO
           echo "the id for this built tree takes its file list from the source tree ($WEBDIR)"
           echo "WEBDIR=$OUT" >> "$GITHUB_ENV"
           echo "the served tree was built from $WEBDIR into $OUT, the way the deploy builds it, so the payload carries the bytes the site will serve and no copy of them is committed"

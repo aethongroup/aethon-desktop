@@ -15,12 +15,14 @@
 set -uo pipefail
 
 TREE_VERSION_FILE=""
+STAMPED_VERSION_FILE=""
 SITE_VERSION=""
 WANT_VERSION=""
 SITE_INFO_ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --tree-version-file) TREE_VERSION_FILE=${2:-}; shift 2 ;;
+    --stamped-version-file) STAMPED_VERSION_FILE=${2:-}; shift 2 ;;
     --site-version)      SITE_VERSION=${2:-};      shift 2 ;;
     --want-version)      WANT_VERSION=${2:-};      shift 2 ;;
     --site-information-only) SITE_INFO_ONLY=1;     shift ;;
@@ -28,15 +30,27 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# A version of "unstamped" is not a version. PRISM's page is stamped at deploy (products.json declares
-# stamped_in_tree: false), so its tree says this word on purpose; comparing it with a real number produces
-# a disagreement that describes nothing about the tree.
+# WHICH FILE THE NUMBER COMES FROM. --stamped-version-file names the copy the pack wrote, which is the only
+# file that describes the bytes being shipped for a product stamped at deploy (prism's source tree says
+# "unstamped" on purpose, products.json stamped_in_tree false). --tree-version-file is the older name and
+# still works for a product whose source tree carries its own number; when neither is given, the check says
+# so rather than comparing nothing.
+if [ -n "$STAMPED_VERSION_FILE" ]; then
+  TREE_VERSION_FILE=$STAMPED_VERSION_FILE
+  VERSION_SOURCE="the stamped copy this pack wrote"
+else
+  VERSION_SOURCE="the packed tree"
+fi
+
+# A version of "unstamped" is not a version. A tree stamped at deploy says this word on purpose; comparing
+# it with a real number produces a disagreement that describes nothing about the tree. So it is refused as
+# unreadable, and the sentence names the file it could not read.
 if [ -z "$TREE_VERSION_FILE" ]; then
-  echo "COULD-NOT-RUN: no --tree-version-file was given, so which tree this payload holds was never named"
+  echo "COULD-NOT-RUN: neither --stamped-version-file nor --tree-version-file was given, so which bytes this payload holds was never named"
   exit 3
 fi
 if [ ! -f "$TREE_VERSION_FILE" ]; then
-  echo "COULD-NOT-RUN: the packed tree has no version file at $TREE_VERSION_FILE, so the version it would claim cannot be read from the tree it holds"
+  echo "COULD-NOT-RUN: $VERSION_SOURCE has no version file at $TREE_VERSION_FILE, so the version it would claim cannot be read from the bytes it holds"
   exit 3
 fi
 TREE_VERSION=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$TREE_VERSION_FILE" | head -1)
@@ -45,7 +59,7 @@ if [ -z "$TREE_VERSION" ]; then
   exit 3
 fi
 if [ "$TREE_VERSION" = "unstamped" ]; then
-  echo "COULD-NOT-RUN: the packed tree at $TREE_VERSION_FILE says its version is \"unstamped\", which is what a tree stamped at deploy says on purpose. This run cannot tell which cut it packed, and it will not compare that word with a number."
+  echo "COULD-NOT-RUN: $VERSION_SOURCE at $TREE_VERSION_FILE says its version is \"unstamped\", so this run cannot tell which cut it packed, and it will not compare that word with a number."
   exit 3
 fi
 
