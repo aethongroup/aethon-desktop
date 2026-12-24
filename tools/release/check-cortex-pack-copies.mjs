@@ -17,19 +17,56 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 
 const A = 'cortex/site-src/public/i18n';
 const B = 'cortex/desk-src/app/i18n';
 
+/* THE TRACKED FILES, RECURSIVELY - not whatever the machine happens to hold.
+ *
+ * Two defects in the first version, both found by running it on a working clone rather than a fresh one:
+ *
+ * 1. readdirSync is one level deep. Both directories hold subdirectories (the app packs), so the check compared
+ *    the top level of each and called the rest equal by never looking at it. That is the "a glob one level deep"
+ *    shape this repository keeps paying for.
+ * 2. It read the working tree, and cortex/site-src/public/i18n carries generated .js packs that are gitignored
+ *    and emitted by the build. A clone that has built once therefore compares 211 files against 108 and reports
+ *    104 differences that are a property of the machine, not of the commit - the same defect as the generated
+ *    copies rule earlier the same day.
+ *
+ * So the file list comes from git, which is the committed set, and the bytes come from the working tree, which
+ * is what would ship. Outside a git checkout it falls back to a recursive walk and says so, because a package
+ * unpacked from an artifact has no index and the comparison is still worth making there.
+ */
+function tracked(dir) {
+  try {
+    const out = execFileSync('git', ['ls-files', '-z', '--', dir], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    return out.split('\0').filter(Boolean).map((f) => f.slice(dir.length + 1)).filter((f) => f && !f.endsWith('/'));
+  } catch { return null; }
+}
+
+function walk(dir, base = '') {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name))) {
+    const rel = base ? base + '/' + e.name : e.name;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...walk(p, rel));
+    else if (e.isFile()) out.push(rel);
+  }
+  return out;
+}
+
 function sig(dir) {
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return null;
+  const listed = tracked(dir);
+  const files = listed || walk(dir);
   const out = new Map();
-  for (const f of fs.readdirSync(dir).sort()) {
+  for (const f of files) {
     const p = path.join(dir, f);
-    if (!fs.statSync(p).isFile()) continue;
+    if (!fs.existsSync(p)) continue;
     out.set(f, crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'));
   }
-  return out.size ? out : null;
+  return out.size ? { files: out, from: listed ? 'git ls-files' : 'a directory walk' } : null;
 }
 
 function compare(a, b) {
@@ -45,8 +82,8 @@ function check() {
      version of a rule like this reported "0 differences" against two directories it had not found. */
   if (!a) { console.error('COULD-NOT-RUN: ' + A + ' does not exist or holds no files, so nothing was compared'); process.exit(3); }
   if (!b) { console.error('COULD-NOT-RUN: ' + B + ' does not exist or holds no files, so nothing was compared'); process.exit(3); }
-  const { onlyA, onlyB, differ } = compare(a, b);
-  console.log('check-cortex-pack-copies: read ' + a.size + ' file(s) in ' + A + ' and ' + b.size + ' in ' + B);
+  const { onlyA, onlyB, differ } = compare(a.files, b.files);
+  console.log('check-cortex-pack-copies: read ' + a.files.size + ' tracked file(s) in ' + A + ' and ' + b.files.size + ' in ' + B + ' (from ' + a.from + ' and ' + b.from + ')');
   if (!onlyA.length && !onlyB.length && !differ.length) {
     console.log('check-cortex-pack-copies: the two copies are identical, file for file - one set, committed twice; the gap figures count it once');
     return 0;
