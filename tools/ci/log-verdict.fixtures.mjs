@@ -157,6 +157,45 @@ export const fixtures = [
     line: null,
   },
   {
+    name: '16. a count of zero, in the fleet\'s own count form, on a line that reads like a failure',
+    // Measured 2026-12-24, run 51607151216: this exact line was graded FAILED on the word "mismatch" and
+    // took the download page's deploy down with it, while the generation it described was clean. A count
+    // is a measurement, and the reader has to read the number rather than the noun.
+    log: [
+      'platform(s) resolved: 1755',
+      'link check: 94 row(s) checked, 0 transient retry(ies), 0 mismatch(es), 0 quarantined, 0 could not be fetched',
+      'both shapes proved: 3 row(s) through the router, 91 row(s) through github.com directly, 4 404(s) cross-checked',
+    ].join('\n'),
+    exitCode: 0,
+    expect: PASS,
+    line: null,
+  },
+  {
+    name: '17. the same shape with a count above zero',
+    // The half that must never be lost to the repair above: three mismatches is three broken links, and a
+    // reader that drops the counted phrase instead of parsing it would call this a pass.
+    log: ['link check: 94 row(s) checked, 3 mismatch(es), 0 quarantined, 0 could not be fetched'].join('\n'),
+    exitCode: 0,
+    expect: FAILED,
+    line: '3 mismatch(es)',
+  },
+  {
+    name: '18. a mismatch in prose, carrying no count at all',
+    log: ['link check: a mismatch on row 12 - the bytes at the URL are not the bytes the row names'].join('\n'),
+    exitCode: 0,
+    expect: FAILED,
+    line: 'a mismatch on row 12',
+  },
+  {
+    name: '19. a count form with no number beside it',
+    // "some mismatch(es)" is not zero and it is not a number: the reader refuses to guess in the direction
+    // that looks like a pass.
+    log: ['link check: some mismatch(es) were seen, the count did not print'].join('\n'),
+    exitCode: 0,
+    expect: FAILED,
+    line: 'some mismatch(es)',
+  },
+  {
     name: '15. the exit code recorded only inside the log',
     // When the step's exit code is not passed in, a log that records it is still evidence.
     log: ['[test] running', 'Process completed with exit code 1'].join('\n'),

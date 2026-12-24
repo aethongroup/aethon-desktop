@@ -112,6 +112,45 @@ const TRUNCATION = [
 // list stays as it is. Fixture 14 is the case; it passes only because this line reads the count.
 const ZERO_COUNTER = /(^|\s)0\s+(failed|failures|errors)\b|\b(failed|failures|errors)\s*[:=]\s*0\b|\bno failures\b/i;
 
+// A COUNT IS A MEASUREMENT, AND A CHECKER MUST READ THE NUMBER RATHER THAN THE NOUN.
+//
+// The fleet writes its counts in one shape: "<n> <word>(s)", as in "0 mismatch(es)". Reading that word
+// without its number turned a clean generation into a red on this reader's first two runs (b21412d,
+// 2026-12-24): "link check: 94 row(s) checked, 0 transient retry(ies), 0 mismatch(es), 0 quarantined, 0
+// could not be fetched" was graded FAILED on the word "mismatch". Dropping the phrase instead is the
+// worse repair, because "3 mismatch(es)" would then read as a pass and ship the broken link this reader
+// exists to refuse. So the number is parsed and it decides: zero is nothing to report, above zero is a
+// failure that names its count, and a count nobody wrote down ("some mismatch(es)") is a failure rather
+// than a guess. The FAILURE list above is untouched: a line that says FAIL: is a failure whatever
+// numbers it carries.
+const COUNT_NOUNS = String.raw`mismatch|disagreement|quarantined|unfetchable|regression|failure`;
+const COUNT_WITH_NUMBER = new RegExp(String.raw`(?:^|\s)(\d+)\s+(${COUNT_NOUNS})\(([a-z]{1,3})\)`, 'gi');
+const COUNT_NO_NUMBER = new RegExp(String.raw`(?:^|[^A-Za-z0-9])(?:${COUNT_NOUNS})\([a-z]{1,3}\)`, 'i');
+
+// Read every count form in the log once. What comes back is what the reader needs to answer with a
+// number instead of a word: the first count above zero, the first count form that carries no number at
+// all, and the lines with the counted phrases removed so a bare noun left in prose still matches.
+function countForms(lines) {
+  const stripped = [];
+  let positive = null;
+  let unnumbered = null;
+  for (const line of lines) {
+    let number = null;
+    let noun = null;
+    const without = line.replace(COUNT_WITH_NUMBER, (_m, num, word, suffix) => {
+      if (number === null && Number(num) > 0) {
+        number = Number(num);
+        noun = `${word}(${suffix})`;
+      }
+      return ' ';
+    });
+    if (number !== null && positive === null) positive = { line: line.trim(), number, noun };
+    if (unnumbered === null && COUNT_NO_NUMBER.test(without)) unnumbered = line.trim();
+    stripped.push(without);
+  }
+  return { positive, unnumbered, stripped };
+}
+
 function firstMatch(lines, patterns) {
   for (const line of lines) {
     if (ZERO_COUNTER.test(line)) continue;
@@ -155,8 +194,9 @@ export function logVerdict(logText, opts = {}) {
   }
 
   const lines = logText.split(/\r?\n/);
+  const counts = countForms(lines);
   const failure = firstMatch(lines, FAILURE);
-  const disagreement = firstMatch(lines, DISAGREEMENT);
+  const disagreement = firstMatch(counts.stripped, DISAGREEMENT);
   const skipped = firstMatch(lines, SKIP);
   const unreadable = firstMatch(lines, UNREADABLE);
   const truncation = firstMatch(lines, TRUNCATION);
@@ -168,22 +208,43 @@ export function logVerdict(logText, opts = {}) {
     return { verdict: FAILED, line: failure, reason: 'a line in the log says the work failed', exitCode, truncated };
   }
 
-  // 2. A readback that disagrees with the claim is a failure even though the step exited 0.
+  // 2. A count the log wrote down, read as a number. Above zero is a failure that says how many; a count
+  //    form with no number beside it is a failure too, because the reader will not guess which it is.
+  if (counts.positive) {
+    return {
+      verdict: FAILED,
+      line: `the log reported ${counts.positive.number} ${counts.positive.noun}`,
+      reason: `the log's own count is above zero: ${counts.positive.number} ${counts.positive.noun}`,
+      exitCode,
+      truncated,
+    };
+  }
+  if (counts.unnumbered) {
+    return {
+      verdict: FAILED,
+      line: counts.unnumbered,
+      reason: 'the log names a count in the fleet\'s (s) form with no number beside it, so the count cannot be read and is not assumed to be zero',
+      exitCode,
+      truncated,
+    };
+  }
+
+  // 3. A readback that disagrees with the claim is a failure even though the step exited 0.
   if (disagreement) {
     return { verdict: FAILED, line: disagreement, reason: 'a readback in the log disagrees with what the step claimed', exitCode, truncated };
   }
 
-  // 3. A required step that did not run. A green job is not evidence that the step ran.
+  // 4. A required step that did not run. A green job is not evidence that the step ran.
   if (skipped) {
     return { verdict: SKIPPED, line: skipped, reason: 'a step that had to run was skipped', exitCode, truncated };
   }
 
-  // 4. Something the step needed could not be read.
+  // 5. Something the step needed could not be read.
   if (unreadable) {
     return { verdict: COULD_NOT_RUN, line: unreadable, reason: 'the log says something it needed could not be read', exitCode, truncated };
   }
 
-  // 5. A non-zero exit with no failure sentence of its own. 3 and 124 are the fleet's "could not run"
+  // 6. A non-zero exit with no failure sentence of its own. 3 and 124 are the fleet's "could not run"
   //    and "timed out", so they are gaps rather than failures.
   if (exitCode !== null && exitCode !== 0) {
     if (exitCode === 3 || exitCode === 124) {
@@ -192,7 +253,7 @@ export function logVerdict(logText, opts = {}) {
     return { verdict: FAILED, line: null, reason: `the step exited ${exitCode} and wrote no line saying why`, exitCode, truncated };
   }
 
-  // 6. No exit code at all. A truncated log with no exit code says nothing about the work, so it is a
+  // 7. No exit code at all. A truncated log with no exit code says nothing about the work, so it is a
   //    gap: reading the missing lines as a hang is how a healthy build was called hung.
   if (exitCode === null) {
     if (truncated) {
@@ -201,16 +262,18 @@ export function logVerdict(logText, opts = {}) {
     return { verdict: COULD_NOT_RUN, line: null, reason: 'no exit code was recorded and no line says it failed, so nothing in the log says the work happened', exitCode, truncated };
   }
 
-  // 7. Exit 0, no failure sentence, nothing unreadable: the one shape that is a pass.
+  // 8. Exit 0, no failure sentence, nothing unreadable: the one shape that is a pass.
   return { verdict: PASS, line: null, reason: 'the step exited 0 and nothing in the log contradicts it', exitCode, truncated };
 }
 
 /** Every line in the log that the instrument read as a signal, for a report that has to show its work. */
 export function logSignals(logText) {
   const lines = typeof logText === 'string' ? logText.split(/\r?\n/) : [];
+  const counts = countForms(lines);
   return {
     failure: allMatches(lines, FAILURE),
-    disagreement: allMatches(lines, DISAGREEMENT),
+    counted: counts.positive ? [counts.positive.line] : (counts.unnumbered ? [counts.unnumbered] : []),
+    disagreement: allMatches(counts.stripped, DISAGREEMENT),
     skipped: allMatches(lines, SKIP),
     unreadable: allMatches(lines, UNREADABLE),
     truncation: allMatches(lines, TRUNCATION),
