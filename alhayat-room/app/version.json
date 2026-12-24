@@ -1,9 +1,9 @@
 {
-  "version": "1.5.176",
-  "webVersion": "1.5.176",
-  "date": "2026-12-24",
+  "version": "1.5.177",
+  "webVersion": "1.5.177",
+  "date": "2026-12-25",
   "notes": {
-    "ar": "قائمة المعلومات المرجعية بقت تظهر جوه كل مادة: معلومة في كل سطر، العربي وتحته الإنجليزي، وفوقها البحث والعدد. 3243 معلومة في الست مواد.",
-    "en": "The reference list now draws inside every subject: one item per row, the Arabic with the English beneath it, the search and the count above. 3,243 items across the six subjects."
+    "ar": "كل معلومة في البرنامج بقى ليها شرح مكتوب تحتيها بالعامية، من غير أي زر: تقرا المعلومة، وتحتها سطر بيقول معناها. 3243 معلومة في الست مواد كلهم ليهم شرح. وكمان ملفات الكود بقت صفحات فوق جمب بعضها، تقدر تقفلها وترجع لها، وزر التشغيل بقى جنب اختيار اللغة.",
+    "en": "Every item now carries a plain-words explanation written under it, with nothing to press: the item, and the line beneath it that says what it means. All 3,243 items across the six subjects have one. The code screen's open files are tabs across the top that can be closed and reopened, with the run button beside the language picker."
   }
 }
