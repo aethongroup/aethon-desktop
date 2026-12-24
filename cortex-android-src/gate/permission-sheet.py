@@ -59,7 +59,11 @@ if sys.argv[1] == 'screen':
     nodes = list(root.iter('node'))
     if any(n.get('package') in CONTROLLERS and rect(n) for n in nodes):
         sys.exit(3)
-    app = app_package(root)
+    # WHOSE SCREEN IS IT. Without this argument the answer was self-referential: app_package() returns the
+    # first package in the dump, so a dump of Android Settings' own "Permissions" page for CORTEX satisfied
+    # "a Permissions heading in the app's package" and the check answered yes about a screen the app did not
+    # draw. The caller knows which package it installed, so it says so, and the heading has to be in that one.
+    app = sys.argv[3] if len(sys.argv) > 3 else app_package(root)
     visible = any(n.get('package') == app and rect(n)
                   and labels(n) & {'permissions', 'الأذونات', 'الاذونات'} for n in nodes)
     sys.exit(0 if visible else 1)

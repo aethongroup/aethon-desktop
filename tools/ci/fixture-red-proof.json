@@ -60,6 +60,77 @@
    "expected_failure": "2 legs creating at once leave 1 create and 1 winner",
    "observed": "SELF-TEST FAIL concurrent: 2 leg(s) said they created it and 2 create(s) actually happened, wanted 1 and 1",
    "planted": "the lock was removed, so the race twin appears"
+  },
+  {
+   "gate": "cortex-android-src/gate/permission-sheet.py",
+   "case": "a screen whose Permissions heading is visible is refused",
+   "date": "2026-12-24",
+   "run_id": null,
+   "method": "mutation",
+   "planted": "app_package() returned the literal 'com.aethon.omniverse' instead of reading the package from the dump",
+   "expected_failure": "the Full edition's own Permissions screen is not recognised",
+   "observed": "FAIL: the Full edition's own Permissions screen was not recognised (exit 1) - this is the 2026-12-19 defect"
+  },
+  {
+   "gate": "cortex-android-src/gate/screen-state.py",
+   "case": "the system's not-responding dialog is recognised",
+   "date": "2026-12-24",
+   "run_id": null,
+   "method": "mutation",
+   "planted": "the dialog branch returned 1 (not a dialog) instead of 0",
+   "expected_failure": "the dialog is not recognised",
+   "observed": "FAIL: the dialog answered 1, wanted 0"
+  },
+  {
+   "gate": "cortex-android-src/gate/action-onscreen.py",
+   "case": "a fifteen-pixel clipped control is refused",
+   "date": "2026-12-24",
+   "run_id": null,
+   "method": "mutation",
+   "planted": "the clipped/thin refusal was removed (if height < MIN_HEIGHT or clipped -> if False)",
+   "expected_failure": "the clipped control is pressed instead of refused",
+   "observed": "FAIL: the clipped control answered 0, wanted 1"
+  },
+  {
+   "gate": "cortex-android-src/gate/apk-component.sh",
+   "case": "the launchable class is read from the badging",
+   "date": "2026-12-24",
+   "run_id": null,
+   "method": "mutation",
+   "planted": "the sed that reads launchable-activity was pointed at a line that never matches",
+   "expected_failure": "the fixture self-test exits non-zero",
+   "observed": "FAIL: the fixture self-test exited non-zero"
+  },
+  {
+   "gate": "cortex-android-src/gate/paint-verdict.py",
+   "case": "the launcher's grid is not the app's page (contract 6)",
+   "date": "2026-12-24",
+   "run_id": null,
+   "method": "mutation",
+   "planted": "the package clause was removed, so any 31-node tree counted as the app's page",
+   "expected_failure": "a dump whose package is com.google.android.apps.nexuslauncher is refused",
+   "observed": "FAIL: the launcher's grid is not the app's page answered 0, wanted 1"
+  },
+  {
+   "gate": "cortex-android-src/gate/permission-sheet.py",
+   "case": "a Permissions heading drawn by another package is not the app's screen",
+   "date": "2026-12-24",
+   "run_id": null,
+   "method": "mutation",
+   "planted": "the expected-package argument was ignored and app_package() used instead, which is the self-referential form the clause was added to replace",
+   "expected_failure": "a com.android.settings Permissions page is refused when the gate installed com.aethon.omniverse.full",
+   "observed": "FAIL: another package's Permissions heading answered 0, wanted 1"
+  },
+  {
+   "gate": "cortex-android-src/gate/focus-verdict.py",
+   "case": "another installation whose id contains this one is not this app (contract 7)",
+   "date": "2026-12-24",
+   "run_id": null,
+   "method": "mutation",
+   "planted": "the package token comparison was replaced by a substring test, which is the form perms.sh used",
+   "expected_failure": "com.aethon.omniverse.full is refused when the gate installed com.aethon.omniverse",
+   "observed": "FAIL: another installation whose id contains this one is not this app answered 0, wanted 1"
   }
- ]
+ ],
+ "mutation_proofs_note": "Proved on 2026-12-24 by mutation on the tree, not by a CI run: each rule was broken, its own fixture was run, the refusal was read, and the rule was restored. No run id is recorded because there is no CI run yet - the step that fires these fixtures was added in the same change, and the first green CI run of it is what turns these into run-backed proofs."
 }

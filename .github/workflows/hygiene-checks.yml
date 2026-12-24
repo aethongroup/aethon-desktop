@@ -94,6 +94,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: Every rule's own fixture passes, and each one refuses when its rule is broken
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: bash tools/ci/run-rule-fixtures.sh
       - name: The tree is the commit this run was created for
         if: ${{ !cancelled() }}
         shell: bash

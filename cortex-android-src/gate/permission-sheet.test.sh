@@ -24,13 +24,23 @@ plant "$T/perms.xml" "com.aethon.omniverse.full" \
 plant "$T/home.xml" "com.aethon.omniverse.full" \
   '<node index="0" text="Browser" class="android.widget.TextView" package="com.aethon.omniverse.full" bounds="[42,456][1015,522]" />'
 
-python3 "$HERE/permission-sheet.py" screen "$T/perms.xml"; rc=$?
+python3 "$HERE/permission-sheet.py" screen "$T/perms.xml" com.aethon.omniverse.full; rc=$?
 [ "$rc" = 0 ] && echo "PASS: a Permissions screen in the Full edition's package is recognised" \
   || { echo "FAIL: the Full edition's own Permissions screen was not recognised (exit $rc) - this is the 2026-12-19 defect"; bad=$((bad+1)); }
 
-python3 "$HERE/permission-sheet.py" screen "$T/home.xml"; rc=$?
+python3 "$HERE/permission-sheet.py" screen "$T/home.xml" com.aethon.omniverse.full; rc=$?
 [ "$rc" = 1 ] && echo "PASS: a screen without a Permissions heading is still refused" \
   || { echo "FAIL: a screen with no Permissions heading answered $rc, wanted 1"; bad=$((bad+1)); }
+
+# THE HEADING HAS TO BE THE APP'S. The clause n.get('package') == app had no case: removing it left this
+# fixture green, because the dump above has no Permissions text at all, so the package test never mattered.
+# The shape it protects against is real - Android's own Settings app draws a "Permissions" heading for CORTEX,
+# and that screen is not the app's permission list. Planted here so the clause refuses when it is removed.
+plant "$T/settings.xml" "com.android.settings" \
+  '<node index="0" text="Permissions" class="android.widget.TextView" package="com.android.settings" bounds="[42,456][1015,522]" />'
+python3 "$HERE/permission-sheet.py" screen "$T/settings.xml" com.aethon.omniverse.full; rc=$?
+[ "$rc" = 1 ] && echo "PASS: a Permissions heading drawn by another package is not the app's screen" \
+  || { echo "FAIL: another package's Permissions heading answered $rc, wanted 1"; bad=$((bad+1)); }
 
 if [ "$bad" -gt 0 ]; then echo "SELF-TEST FAILED: $bad case(s)"; exit 1; fi
 echo "self-test: the app's package is read from the dump, so the check names the app that is on the device"

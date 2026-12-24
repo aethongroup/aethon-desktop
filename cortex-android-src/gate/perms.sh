@@ -258,9 +258,10 @@ for i in $(seq 1 30); do
   # package="com.google.android.apps.nexuslauncher" - the launcher's icon grid, counted as the app's page, while
   # the focus check two lines later correctly said the launcher was in front. A node count and a brightness are
   # properties of whatever is on the glass; only the package attribute says whose it is.
-  if [ "${NODES:-0}" -ge 15 ] && [ "${PREV:-0}" -ge 15 ] && [ $(( NODES - PREV )) -le 2 ] && [ $(( PREV - NODES )) -le 2 ] \
-     && grep -q "package=\"$PKG\"" ev/ui-open.xml 2>/dev/null \
-     && ! grep -qiE 'swipe up to unlock|slide up to unlock' ev/ui-open.xml 2>/dev/null; then
+  # The decision itself lives in paint-verdict.py, beside its own fixture (paint-verdict.test.sh): a compound
+  # shell condition can only be exercised by running the whole gate on a device, so it could never be seen to
+  # refuse. The helper applies the same clauses in the same order and names the one that refused.
+  if python3 "$(dirname "$0")/paint-verdict.py" ev/ui-open.xml "${PREV:-0}" "$PKG" >/dev/null 2>&1; then
     note "the page is painted: ${NODES} nodes in the tree, ${LIT}% of the frame lit (brightness is a note, not a verdict), $(( i * 2 ))s after the probe"
     PAINTED=yes; break
   fi
@@ -277,16 +278,19 @@ sleep 1; shot 02-page
 am start -n "$ACT" >/dev/null 2>&1 || true
 sleep 2
 FOCUS=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 "mCurrentFocus" || true)
-case "$FOCUS" in
-  *"$PKG"*) note "the app is the focused window: $FOCUS" ;;
-  *)
-    # Named before the generic refusal: a chooser in front is a gate fault, not an app fault, and saying which
-    # one it is decides who fixes it. Run 50333677740 spent an hour reading "the page never ran its own JS" as
-    # a product defect while the screen said "Select a Home app".
-    ui_dump focus
-    gate_home_assert "ev/ui-focus.xml" || true
-    fail "the app is not the focused window after the start, so what follows is not the app: $FOCUS" ;;
-esac
+# The decision lives in focus-verdict.py, beside its own fixture (focus-verdict.test.sh). It names which
+# window IS in front - a chooser is a gate fault and a launcher is a lost foreground - because run 50333677740
+# spent an hour reading "the page never ran its own JS" as a product defect while the screen said "Select a
+# Home app". It also compares the package as a token: the old *"$PKG"* case accepted com.aethon.omniverse.full
+# for com.aethon.omniverse, which is a different installation.
+FOCUS_MSG=$(python3 "$(dirname "$0")/focus-verdict.py" "$FOCUS" "$PKG"); FOCUS_RC=$?
+if [ "$FOCUS_RC" = 0 ]; then
+  note "$FOCUS_MSG"
+else
+  ui_dump focus
+  gate_home_assert "ev/ui-focus.xml" || true
+  fail "$FOCUS_MSG"
+fi
 if system_sheet_up; then
   fail "a system permission dialog was up before anything was tapped: the app is asking for permissions at open instead of when a feature needs them"
 else
@@ -355,13 +359,13 @@ open_permissions() { # $1 = label for the dumps
   }
   sleep 2; ui_dump "$label"
   for try in 1 2 3 4; do
-    python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-$label.xml"; [ $? = 0 ] && return 0
+    python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-$label.xml" "$PKG"; [ $? = 0 ] && return 0
     grep -qiE 'permission|الأذونات|الاذونات|أذونات|اذونات' "ev/ui-$label.xml" && break
     adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1 || true
     sleep 1; ui_dump "$label"
     note "scrolled the app's settings (attempt $try) looking for its Permissions section"
   done
-  python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-$label.xml"
+  python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-$label.xml" "$PKG"
 }
 
 # The permission rows are not on the dashboard: the dashboard's "Camera" tile opens a camera. They live in
@@ -398,7 +402,7 @@ fi
     continue
   fi
   screen_rc=0
-  python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-before-$perm.xml" || screen_rc=$?
+  python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-before-$perm.xml" "$PKG" || screen_rc=$?
   if [ "$screen_rc" = 3 ]; then
     unmeasured "$perm was not driven: Android's previous permission dialog still covers CORTEX"
     continue
@@ -409,7 +413,7 @@ fi
     if open_permissions "before-$perm" && adb shell uiautomator dump /sdcard/cortex-before.xml >/dev/null 2>&1 \
         && adb pull /sdcard/cortex-before.xml "ev/ui-before-$perm.xml" >/dev/null 2>&1; then
       screen_rc=0
-      python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-before-$perm.xml" || screen_rc=$?
+      python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-before-$perm.xml" "$PKG" || screen_rc=$?
     fi
     if [ "$screen_rc" != 0 ]; then
       unmeasured "$perm was not driven: CORTEX's own Permissions screen was not on the glass even after going back for it (ev/ui-before-$perm.xml, ev/ui-nav-before-$perm.xml)"
@@ -488,7 +492,7 @@ fi
     # means the sheet never opened - a tap that did not land - which is a different fact from a sheet whose
     # control could not be identified, and the two sent the reader to different places on 2026-12-19.
     sheet_rc=0
-    python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-sheet-$perm.xml" || sheet_rc=$?
+    python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-sheet-$perm.xml" "$PKG" || sheet_rc=$?
     if [ "$sheet_rc" = 0 ]; then
       note "the system sheet never opened: the dump after the tap is still CORTEX's own Permissions screen; pressing the row once more"
       set -- $out; adb shell input tap "$1" "$2"; sleep 3; shot "05-$perm-after-tap-2"

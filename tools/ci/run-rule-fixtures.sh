@@ -11,6 +11,13 @@
 set -uo pipefail
 shopt -s nullglob
 files=(tools/ci/*.test.sh)
+# A product's device gate keeps its rule tests beside the rules, in <product>-android-src/gate/*.test.sh. They
+# were written and then never run by anything: four fixtures, one per rule, each with a must-refuse case, and no
+# lane that fired them. A fixture nobody fires is decoration, so they are collected here, where the push hook
+# already runs everything else. Add a product by adding its directory to this list.
+for d in cortex-android-src/gate; do
+  for f in "$d"/*.test.sh; do [ -f "$f" ] && files+=("$f"); done
+done
 if [ ${#files[@]} -eq 0 ]; then
   echo "COULD-NOT-RUN: no tools/ci/*.test.sh exists, so this rule measured nothing. A rule with no fixture is a rule nobody has seen refuse."
   exit 3
