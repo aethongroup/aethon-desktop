@@ -57,6 +57,11 @@ jobs:
     environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # WHETHER THE APP WAS MEASURED AT ALL, carried out of this job so the promote can refuse to publish on a run
+    # that measured nothing. The emulator can fail its own health probe before the app is launched; that is not a
+    # verdict on the APK, and it must not read like one - but it also must not publish. See the step that sets it.
+    outputs:
+      measured: ${{ steps.measured.outputs.measured }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -604,6 +609,14 @@ jobs:
           source-manifest: prism-android-src/app/src/main/AndroidManifest.xml
 
       - name: The APK must open and draw a first frame
+        # NOT THE DECIDER ANY MORE. This step can end non-zero for a machine fault the gate names in its own words
+        # ("NOT MEASURED: the emulator cannot be trusted to measure ... nothing about the app was measured"), and
+        # a red step named "the APK must open and draw a first frame" reads to any human as a verdict on the APK.
+        # So the step reports and the next one judges: it passes when the machine said it could not measure, fails
+        # when the step failed without saying that, and carries `measured` to the promote, which may not publish
+        # from a run that measured nothing.
+        id: opens
+        continue-on-error: true
         uses: ./.github/actions/android-emu
         env:
           APK: ${{ github.workspace }}/PRISM-Android-${{ inputs.version }}-release.apk
@@ -612,6 +625,34 @@ jobs:
           script: bash tools/release/gate/android-opens.sh
 
           logcat-declared: none
+      - name: Whether the app was measured, which decides whether anything may publish
+        id: measured
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          NOT_MEASURED="${{ steps.opens.outputs.not_measured }}"
+          OUTCOME="${{ steps.opens.outcome }}"
+          if [ "$NOT_MEASURED" = "1" ]; then
+            # The machine could not measure. An outcome, not a pass: nothing publishes and the run says what it was.
+            echo "measured=false" >> "$GITHUB_OUTPUT"
+            echo "NOT MEASURED: the emulator could not be trusted to measure before the app was launched, so nothing about this APK was measured. This run is not a verdict on the APK and it publishes nothing."
+            {
+              echo "## PRISM android: NOT MEASURED"
+              echo ""
+              echo "The emulator failed its own health probe before the app was launched, so nothing about the APK was measured and nothing is published from this run. Not a defect in the APK; the gate's rows above name the drawing failures it saw on the machine."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=NOT MEASURED - nothing published::the emulator could not measure before the app was launched, so this run publishes nothing. Not a verdict on the APK."
+            exit 0
+          fi
+          if [ "$OUTCOME" != "success" ]; then
+            echo "measured=true" >> "$GITHUB_OUTPUT"
+            echo "FAIL: the emulator step failed and it did not say the machine could not measure, so this is a verdict about the app or about the gate itself: read its rows above."
+            exit 1
+          fi
+          echo "measured=true" >> "$GITHUB_OUTPUT"
+          echo "measured: the app opened and drew a first frame, so this run may publish"
+
       - name: Keep the opening evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -809,7 +850,9 @@ jobs:
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
   promote:
     needs: android
-    if: ${{ inputs.publish == 'true' }}
+    # A RUN THAT MEASURED NOTHING PUBLISHES NOTHING. The condition is here as well as in the android job, so a
+    # future edit to that job cannot publish an unmeasured APK by forgetting to fail.
+    if: ${{ inputs.publish == 'true' && needs.android.outputs.measured == 'true' }}
     runs-on: ubuntu-latest
     # What the publish could not do has to outlive the step that said it. promote-release.sh prints COULD-NOT-RUN and
     # carries on - the release is public and the door check still has work to do - and records the state here. The

@@ -132,6 +132,13 @@ inputs:
       found would bury the one lane that does declare.
     required: false
     default: ''
+outputs:
+  not_measured:
+    description: >-
+      "1" when the emulator's own health probe stopped this run BEFORE the app was launched, so nothing about the
+      app was measured. A caller that publishes reads this: a not-measured run may not publish, and it must not
+      read as a verdict on the app either. Empty when the gate ran and measured what it could.
+    value: ${{ steps.emu.outputs.not_measured }}
 runs:
   using: composite
   steps:
@@ -345,6 +352,7 @@ runs:
         exit 1
 
     - name: Install, launch and drive the app on an emulator
+      id: emu
       uses: reactivecircus/android-emulator-runner@v2
       env:
         # The shape this action declares, for emulator-state.sh to read back from the guest: cores are
@@ -468,7 +476,7 @@ runs:
           # cannot be trusted to measure, the one reading that stops a run. Until 2026-12-24 the probe answered
           # "flags ignored" with 3 as well, so a first attempt at this stop would have halted every android lane
           # on every image that does not read the file. That is why drawing and flags are separate exits now.
-          PROBE_RC=0; bash tools/ci/webview-tile-probe.sh || PROBE_RC=$?; if [ "$PROBE_RC" = "3" ]; then echo "NOT MEASURED: the emulator cannot be trusted to measure (webview-tile-probe.sh exit 3) before the app was launched, so nothing about the app was measured and no row here names it. The probe's own output is above."; echo "::warning title=NOT MEASURED - the emulator cannot measure::the machine's renderer reported drawing failures before the app was launched, so this run measured nothing about the app. Not a defect in the APK."; exit 3; fi; if [ "$PROBE_RC" = "4" ]; then echo "=== the image does not read the WebView command-line file (probe exit 4): a fact about the image, not a fault, so the app is measured as before"; fi
+          PROBE_RC=0; bash tools/ci/webview-tile-probe.sh || PROBE_RC=$?; if [ "$PROBE_RC" = "3" ]; then echo "not_measured=1" >> "$GITHUB_OUTPUT"; echo "NOT MEASURED: the emulator cannot be trusted to measure (webview-tile-probe.sh exit 3) before the app was launched, so nothing about the app was measured and no row here names it. The probe's own output is above."; echo "::warning title=NOT MEASURED - the emulator cannot measure::the machine's renderer reported drawing failures before the app was launched, so this run measured nothing about the app. Not a defect in the APK."; exit 3; fi; if [ "$PROBE_RC" = "4" ]; then echo "=== the image does not read the WebView command-line file (probe exit 4): a fact about the image, not a fault, so the app is measured as before"; fi
           # The panel, when a caller asked for one: same dp, fewer pixels, so the renderer draws less and
           # the layout rows measure the same layout. Printed with the reading so no log claims a panel it
           # did not get.

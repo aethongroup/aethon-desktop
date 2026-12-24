@@ -77,9 +77,17 @@ fi
 # 3. THE GATE DECIDES. Its refusal is the backstop and this script never goes around it: --allow-missing is
 #    passed only for the platforms the dispatcher named, and the gate re-checks that the assets really lack
 #    exactly those and that the body says so.
-ALLOW=()
-for p in "${MISSING[@]:-}"; do [ -n "$p" ] && ALLOW+=(--allow-missing "$p"); done
-PROMOTE_OUT=$(bash "$HERE/promote-release.sh" "$TAG" "${REPOARG[@]}" --draft=false "${ALLOW[@]:-}" "${EXTRA[@]:-}" 2>&1) && PROMOTE_RC=0 || PROMOTE_RC=$?
+# THE ARGUMENT LIST IS BUILT, NOT INTERPOLATED. `${ARR[@]:-}` expands to one EMPTY argument when the array is
+# empty, not to nothing, so the first version of this line handed the promote an empty extra flag and the gate's
+# own wrapper refused it - "api-flags.sh does not know how to pass '' to gh api" - on a release that was already
+# public. That refusal looked like a bug in the gate; it was a bug here, and an empty string is exactly the kind
+# of argument that turns into a mystery in someone else's error message.
+PROMOTE_ARGS=("$TAG")
+[ -z "$REPO" ] || PROMOTE_ARGS+=(--repo "$REPO")
+PROMOTE_ARGS+=(--draft=false)
+for p in ${MISSING[@]+"${MISSING[@]}"}; do PROMOTE_ARGS+=(--allow-missing "$p"); done
+for f in ${EXTRA[@]+"${EXTRA[@]}"}; do PROMOTE_ARGS+=("$f"); done
+PROMOTE_OUT=$(bash "$HERE/promote-release.sh" "${PROMOTE_ARGS[@]}" 2>&1) && PROMOTE_RC=0 || PROMOTE_RC=$?
 printf '%s\n' "$PROMOTE_OUT"
 if [ "$PROMOTE_RC" != "0" ]; then
   # ALREADY PUBLIC IS NOT A REFUSAL ABOUT THIS RELEASE. Re-running a publisher on a release that is already
