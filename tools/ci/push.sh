@@ -447,14 +447,20 @@ while : ; do
         printf '%s\n' "$DIRTY" | sed 's/^/  /'
         exit 1
       fi
-      if ! git rebase "$UPSTREAM" >/dev/null 2>&1; then
+      # GIT'S OWN WORDS ARE KEPT. The refusal below used to say "the reason is the line above" while the
+      # rebase ran with its output discarded, so on a CI runner (2026-12-24, hygiene run 51474184115) the
+      # line above was push.sh's own message and the actual reason - a rebase that never started - was
+      # gone. A failure that names a reason it threw away sends the next reader to the wrong place.
+      REBASE_OUT="${RUNNER_TEMP:-/tmp}/push-rebase.out"
+      if ! git rebase "$UPSTREAM" >"$REBASE_OUT" 2>&1; then
         CONFLICTED=$(git status --porcelain 2>/dev/null | awk '$1 ~ /^(UU|AA|DU|UD|AU|UA|DD)$/ {print "  " $2}' | head -20)
         git rebase --abort >/dev/null 2>&1 || true
         if [ -n "$CONFLICTED" ]; then
           echo "push.sh: FAIL: rebasing onto $UPSTREAM hit a content conflict in these path(s), so this is a decision and not a race. The rebase was aborted; this clone is as it was before it. Resolve it by hand:"
           printf '%s\n' "$CONFLICTED"
         else
-          echo "push.sh: FAIL: the rebase onto $UPSTREAM did not complete and git named no conflicting path, so this was a refusal to start rather than a merge conflict - the reason is the line above. The rebase was aborted; this clone is as it was before it."
+          echo "push.sh: FAIL: the rebase onto $UPSTREAM did not complete and git named no conflicting path, so this was a refusal to start rather than a merge conflict. The rebase was aborted; this clone is as it was before it. git said:"
+          sed 's/^/  /' "$REBASE_OUT" 2>/dev/null | head -20 || echo "  (git wrote nothing to its own output, which is itself the finding)"
         fi
         exit 1
       fi
