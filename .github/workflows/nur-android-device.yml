@@ -145,6 +145,27 @@ jobs:
           api-level: '33'
 
           logcat-declared: none
+      - name: The page the app opened carries nodes a screen reader can read
+        if: always()
+        shell: bash
+        run: |
+          # THE GATE'S OWN "THE PAGE NEVER DREW" PATH IS A DROP, NOT A VERDICT. nur-android-gate/screens.sh
+          # prints "DROPPED <name>: the page never drew - four looks and still nothing labelled on the glass"
+          # and returns 0, so a page that exposed nothing a screen reader can read reads as a screen that was
+          # skipped. This judges the launch dump the gate already writes, and a dump with no page node carrying
+          # text is FAILED rather than dropped.
+          #
+          # The dumps named here are the ones taken with the app's page on screen. Everything else in ev/ is
+          # printed as out of scope by name: the permission dialogs and the home screen are not the app.
+          LOG=/tmp/nur-page-nodes.log; : > "$LOG"
+          if [ ! -d ev ]; then
+            echo "COULD-NOT-RUN: there is no ev directory, so the page was not measured at all" | tee -a "$LOG"
+            bash tools/release/gate-exit.sh "the page NUR opened, read from its accessibility dump" 3 "$LOG"
+          fi
+          python3 tools/android/page-nodes-verdict.py --dir ev --require 00-launch.xml 2>&1 | tee -a "$LOG"
+          rc=${PIPESTATUS[0]}
+          bash tools/release/gate-exit.sh "the page NUR opened, read from its accessibility dump" "$rc" "$LOG"
+
       # The evidence is not uploaded. Nur is not on the public site, and its frames show the library that is the
       # part worth keeping quiet until it launches; an artifact in a public repository is downloadable by anyone.
       # The gate's own assertions decide pass or fail and print the frame names; the frames stay on the runner.
