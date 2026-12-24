@@ -245,27 +245,39 @@ weborigin() {
 
 # The composer's bottom edge in device pixels, from its own rect: the check that the composer sits on the
 # keyboard needs to know whether the row it cannot see is behind the keys or above them.
+page_rect_line() {
+  adb_t logcat -d 2>/dev/null | grep -o 'probe=rect send=[^ ]* composer=[^ ]* vw=[0-9]* vh=[0-9]*' | tail -1 || true
+}
 composer_bottom_px() {
-  # Same file, same shape: the width object IS the composer rect (see composer_top_px).
-  python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PYEOF'
-import json, sys
-path, width, dens = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160)
-rects = json.load(open(path))
-r = None
-for k, v in rects.items():
-    if k.isdigit() and abs(int(k) - width) <= 2:
-        r = v
-        break
-if not r or "bottom" not in r:
-    print(""); raise SystemExit
-print(int(round(r["bottom"] * (dens / 160.0))))
-PYEOF
+  # THE PAGE'S LIVE RECT, NOT THE FILE. composer-rect.json records the composer with the keyboard DOWN, at the
+  # bottom of the screen; the keyboard check compares against a frame with the keyboard UP, where the composer
+  # has been lifted. Run 51604523721 (2026-12-24) proved the difference: reading the file here reported "the
+  # composer is UNDER the keyboard - its own rect ends at device y 1628, below the keyboard's top edge at 1048"
+  # over a frame where the composer was plainly above the keys. Nothing is printed when the page has not said,
+  # and the check then falls back to reading the frame itself, which is what it did before and is honest.
+  local line oy
+  line=$(page_rect_line)
+  [ -n "$line" ] || { echo ""; return 0; }
+  read -r _ox oy <<EOF
+$(weborigin)
+EOF
+  python3 "$(dirname "$0")/composer-edge.py" "$line" "${DENS:-160}" bottom "${oy:-0}" 2>/dev/null || echo ""
 }
 composer_top_px() {
-  # THE COMPOSER RECT IS THE WIDTH OBJECT ITSELF. composer-rect.json carries { "412": { top, bottom, w, send },
-  # "360": {...} } - top and bottom are the composer's, and only the send button has a nested object. This read
-  # v.get("composer") and so found nothing, ever: run 51600137854 (2026-12-24) reported "no composer rect is
-  # recorded for 411 CSS px" about a file that has one, and the side the message appeared on went unmeasured.
+  # THE PAGE FIRST, THE FILE SECOND. The page reports its live composer rect, which is the right number whether
+  # the keyboard is up or down; the recorded file is a keyboard-down measurement and is used only when the page
+  # has said nothing. It is read from the width object, because that object IS the composer's rect - this asked
+  # for v["composer"] and found nothing, ever, which is how run 51600137854 reported "no composer rect is
+  # recorded for 411 CSS px" about a file that records one.
+  local line oy top
+  line=$(page_rect_line)
+  if [ -n "$line" ]; then
+    read -r _ox oy <<EOF
+$(weborigin)
+EOF
+    top=$(python3 "$(dirname "$0")/composer-edge.py" "$line" "${DENS:-160}" top "${oy:-0}" 2>/dev/null || true)
+    if [ -n "$top" ]; then echo "$top"; return 0; fi
+  fi
   python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PYTOP'
 import json, sys
 path, width, dens = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160)
