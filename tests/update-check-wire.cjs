@@ -31,6 +31,10 @@ const srv = http.createServer((req, res) => {
   if (p === '/refused') { n429++; res.writeHead(429, {'content-type':'text/plain'}); return res.end('error code: 1027'); }
   if (p === '/flaky') { n503++; res.writeHead(503); return res.end('no'); }
   if (p === '/moved') { res.writeHead(302, {location:'/version/lucid/windows'}); return res.end(); }
+  /* The two documents this reader must refuse rather than answer: one that says it has gone stale, and one
+     whose rows are per platform so there is no top-level version to read. */
+  if (p === '/stale') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ version:'1.10.121', generated:'2026-12-24T14:15:56.763Z', staleAfter:'2026-12-24T15:45:56.763Z' })); }
+  if (p === '/platforms') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ product:'lucid', generated:'2026-12-24T16:10:10.667Z', staleAfter:'2099-01-01T00:00:00.000Z', platforms:{ windows:{ version:'1.10.157' } } })); }
   res.writeHead(404); res.end('nope');
 });
 /* The vendored copies first: a copy that has drifted is a second policy nobody reviewed. */
@@ -67,6 +71,14 @@ srv.listen(0, '127.0.0.1', async () => {
   try { fs.rmSync(dir2, {recursive:true, force:true}); } catch(e){}
   const g = await uc.check({ app: { getPath: () => dir2 }, url: base + '/moved', manual: true });
   out.push(['a 302 is followed to the document', g.kind === 'ok' && JSON.parse(g.body).version === '1.10.121']);
+  const dir3 = '/tmp/uc-wire-userdata3';
+  try { fs.rmSync(dir3, {recursive:true, force:true}); } catch(e){}
+  const st = await uc.check({ app: { getPath: () => dir3 }, url: base + '/stale', manual: true, now: () => Date.parse('2026-12-24T16:11:00Z') });
+  out.push(['a document past its staleAfter cannot answer, and says why', st.kind === 'stale' && /went stale at/.test(st.message) && st.staleAfter === '2026-12-24T15:45:56.763Z']);
+  const st2 = await uc.check({ app: { getPath: () => dir3 }, url: base + '/stale', manual: true, now: () => Date.parse('2026-12-24T15:00:00Z') });
+  out.push(['the same document before its staleAfter answers normally', st2.kind === 'ok' && JSON.parse(st2.body).version === '1.10.121']);
+  const pl = await uc.check({ app: { getPath: () => dir3 }, url: base + '/platforms', manual: true });
+  out.push(['a per-platform document is a refusal with the platforms named, not an empty answer', pl.kind === 'unreadable' && /per-platform rows \(windows\)/.test(pl.message)]);
   const h = await uc.check({ app, url: base + '/nothing', manual: true });
   out.push(['a 404 is refused with its status', h.kind === 'refused' && h.status === 404]);
   let pass = 0;
