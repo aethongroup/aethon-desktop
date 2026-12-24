@@ -6,7 +6,7 @@
  * guessing), and a host that answers a full page forever and never names a last one - which must make the
  * reader refuse rather than stop at its own backstop and call what it saw the whole list.
  */
-import { readRepoReleases, BACKSTOP_PAGES } from './release-list.mjs';
+import { readRepoReleases, readRepoReleasesUntil, BACKSTOP_PAGES } from './release-list.mjs';
 
 const PER = 100;
 const rel = (i) => ({ tag_name: `v1.0.${i}`, draft: false, assets: [] });
@@ -85,6 +85,44 @@ const check = (name, cond, detail) => {
   let err = null;
   try { await readRepoReleases('aethongroup/aethon-desktop', { fetchImpl }); } catch (e) { err = e; }
   check('an HTTP failure throws rather than returning an empty list', Boolean(err) && err.status === 500);
+}
+
+/* 7. THE BOUND IS THE DEEPEST FAMILY-NEWEST, NOT THE HEAD OF THE LIST. A wanted tag sits on page two
+      while the repository's own newest release is on page one; a reader that answered from the head would
+      pass a test that only asked "is this the newest release here" and be wrong for that family. */
+{
+  const p1 = [rel(999), ...full(PER - 1, 0)];
+  const p2 = [rel(200), ...full(PER - 1, 300)];
+  const { fetchImpl, calls } = stub([p1, p2, full(PER, 400)], { linkFor: (p) => (p === 1 ? linkHeader(3) : '') });
+  const r = await readRepoReleasesUntil('aethongroup/aethon-desktop', { want: ['v1.0.999', 'v1.0.200'], fetchImpl });
+  check('a family whose newest release is not the repository\'s newest is still found',
+    r.seen.has('v1.0.200') && r.missing.length === 0 && calls.length === 2, `seen ${r.seen.size}, missing ${r.missing.length}, ${calls.length} call(s)`);
+}
+
+/* 8. IT STOPS AS SOON AS EVERY FAMILY HAS ANSWERED, even though more pages exist. */
+{
+  const { fetchImpl, calls } = stub([full(PER), full(PER, 100), full(PER, 200)], { linkFor: (p) => (p === 1 ? linkHeader(3) : '') });
+  const r = await readRepoReleasesUntil('aethongroup/aethon-desktop', { want: ['v1.0.0', 'v1.0.150'], fetchImpl });
+  check('the read stops when every named family has answered, not at the end of the list',
+    calls.length === 2 && r.pages === 2, `stopped after ${calls.length} call(s)`);
+}
+
+/* 9. A TAG THAT NEVER APPEARS IS MISSING, NOT ABSENT FROM THE WORLD. The caller must be able to look it up
+      by tag; a reader that simply ended would report "no such release" for a release it never saw. */
+{
+  const { fetchImpl, calls } = stub([full(30)]);
+  const r = await readRepoReleasesUntil('aethongroup/aethon-desktop', { want: ['v1.0.0', 'v1.0.999'], fetchImpl });
+  check('a tag the pages did not contain comes back as missing, so it can be looked up by tag',
+    r.missing.length === 1 && r.missing[0] === 'v1.0.999' && calls.length === 1, `missing ${JSON.stringify(r.missing)}`);
+}
+
+/* 10. AND AN ENDLESS LIST WITH A TAG THAT NEVER APPEARS STILL REFUSES AT THE BACKSTOP. */
+{
+  const { fetchImpl, calls } = stub(Array.from({ length: BACKSTOP_PAGES + 5 }, (_, i) => full(PER, i * PER)));
+  let err = null;
+  try { await readRepoReleasesUntil('aethongroup/aethon-desktop', { want: ['v9.9.9'], fetchImpl }); } catch (e) { err = e; }
+  check('an endless list with an unseen family refuses rather than reporting the tag missing',
+    Boolean(err) && /cannot be named/.test(String(err.message)) && calls.length === BACKSTOP_PAGES, err ? `after ${calls.length} call(s)` : 'no error');
 }
 
 console.log(bad === 0 ? 'release-list: every case passes' : `release-list: ${bad} case(s) FAILED`);
