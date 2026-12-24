@@ -35,21 +35,24 @@ python3 "$HERE/tools/asset-scripts.py" --page "$PAGE" --src "$(cd "$HERE/../alha
 python3 "$HERE/tools/page-insets.py" --page "$PAGE" \
   || { echo "FAIL: the packaged page cannot clear the status bar on a WebView that reports no inset"; exit 1; }
 
-# The classroom page, fetched at build time and never copied from the tree: the tree copy is stamped
-# 2.7.5 while the live page is 2.7.7, so a build from the tree would ship a stale classroom inside a
-# current app. The stamp is read back out of the bytes and the build stops if it is not a classroom.
+# THE CLASSROOM PAGE COMES FROM THE TREE, NOT FROM A HOST. Until 2026-12-24 this fetched the page at
+# build time from https://alhayat-789.pages.dev/ - an ad-hoc Pages project with no repository - so the
+# surface a student reads lessons on inside a client's app had no source of record, could not be
+# diffed, and could be replaced by whoever uploaded last. The snapshot in alhayat-classroom/index.html
+# is that source of record now: it is the bytes the host was serving when it was taken (903,277 bytes,
+# sha256 a5586fde74121d7d8ebf36efa41186af69a8ac006b888e5606a4ccd3f3dc96db, alhayat-web-2.7.14).
+# A deliberate refresh is still possible - AH_CLASSROOM_URL names a host to fetch from - but it is a
+# choice, and the fetched bytes then have to be committed before a build can ship them.
 CLASSROOM="$ASSETS/classroom.html"
-# The classroom page comes from the override, or from tools/release/product-hosts.json, or the build stops.
-# It used to default to the live page here, which the defaulted-inputs check refuses: a missing input that
-# becomes a plausible production host is invisible to the run that then verifies it.
+CLASSROOM_SRC="$(cd "$(dirname "$0")/.." && pwd)/alhayat-classroom/index.html"
 CLASSROOM_URL="${AH_CLASSROOM_URL:-}"
-if [ -z "$CLASSROOM_URL" ]; then
-  CLASSROOM_URL="$(bash "$(dirname "$0")/../tools/release/host-from-config.sh" alhayat-room-classroom)" \
-    || { echo "COULD-NOT-RUN: AH_CLASSROOM_URL is not set and the classroom host could not be read from product-hosts.json"; exit 3; }
-fi
-if [ "${AH_SKIP_CLASSROOM_FETCH:-0}" != "1" ]; then
+if [ -n "$CLASSROOM_URL" ]; then
   curl -fsSL --max-time 120 "$CLASSROOM_URL" -o "$CLASSROOM" \
     || { echo "FAIL: could not fetch the classroom page from $CLASSROOM_URL"; exit 1; }
+  echo "classroom page: fetched from $CLASSROOM_URL (a deliberate refresh; commit the bytes before shipping)"
+else
+  [ -f "$CLASSROOM_SRC" ] || { echo "FAIL: no classroom page at $CLASSROOM_SRC, and no AH_CLASSROOM_URL was named, so there is nothing to package"; exit 1; }
+  cp "$CLASSROOM_SRC" "$CLASSROOM"
 fi
 [ -f "$CLASSROOM" ] || { echo "FAIL: no classroom page at $CLASSROOM"; exit 1; }
 STAMP="$(grep -o 'alhayat-web-[0-9][0-9.]*' "$CLASSROOM" | sort -u | tail -1)"
