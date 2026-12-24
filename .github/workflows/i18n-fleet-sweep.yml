@@ -47,33 +47,35 @@ jobs:
       - name: The read token is present
         id: tok
         env:
-          ORG: ${{ secrets.FORGE_ORG_READ_TOKEN }}
           REL: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -eu
           umask 077
-          # A TOKEN THAT IS SET IS NOT A TOKEN THAT WORKS. Measured 2026-12-22: FORGE_ORG_READ_TOKEN is present in
-          # this repository's secrets and answers HTTP 401 to GitHub (fleet credential probe 50981486313, and every
-          # ledger row since 2026-12-21), while RELEASE_TOKEN reads the org. The old line preferred the org token on
-          # its being non-empty, so this sweep wrote the dead token to read-token and every clone failed - which
-          # surfaced as a coverage guard failing, three repositories unread, and no line saying why. So the org
-          # token is proved before it is used, and a token that is not accepted is named and stepped over rather
-          # than allowed to decide the run.
-          use_org=no
-          if [ -n "${ORG:-}" ]; then
-            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
-              -H "Authorization: Bearer $ORG" https://api.github.com/orgs/aethongroup)
-            if [ "$CODE" = "200" ]; then use_org=yes
-            else echo "FORGE_ORG_READ_TOKEN answered HTTP $CODE on the org, so it cannot read the product repositories; falling back"; fi
-          fi
-          if [ "$use_org" = yes ]; then echo "using FORGE_ORG_READ_TOKEN"; printf '%s' "$ORG" > "$RUNNER_TEMP/read-token"
-          elif [ -n "${REL:-}" ]; then echo "using RELEASE_TOKEN"; printf '%s' "$REL" > "$RUNNER_TEMP/read-token"
-          else
-            echo "COULD-NOT-RUN: neither FORGE_ORG_READ_TOKEN nor RELEASE_TOKEN is set."
-            echo "Without one of them the private product repositories cannot be read, and a sweep that"
-            echo "cannot read them is the exact run this workflow exists to stop reporting as a fleet result."
+          # ONE CREDENTIAL READS THE FLEET, AND THIS STEP NAMES IT. Until 2026-12-24 this step tried
+          # FORGE_ORG_READ_TOKEN first and stepped over it when GitHub refused it - it has answered 401 since
+          # 2026-12-21 (fleet credential probe 50981486313 and every ledger row after it). A fallback that
+          # prints one line and carries on is how a dead credential stays in a repository for a month: the
+          # sweep kept succeeding, so nobody read the line. The fallback is retired, deliberately, and this
+          # step now fails by name instead. A sweep that cannot read the private product repositories is not
+          # a fleet result and must not be reported as one.
+          if [ -z "${REL:-}" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is not set in this repository's Actions secrets."
+            echo "RELEASE_TOKEN is the fleet publisher and the only credential this sweep reads with."
+            echo "There is no fallback. Restore the secret using the rotation procedure in"
+            echo "tools/release/rotation-release-token.md and dispatch this workflow again."
             exit 3
           fi
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
+            -H "Authorization: Bearer $REL" https://api.github.com/orgs/aethongroup)
+          if [ "$CODE" != "200" ]; then
+            echo "FAIL: RELEASE_TOKEN answered HTTP $CODE on the org, so this sweep cannot read the product"
+            echo "repositories. Nothing was swept and nothing below this step ran. There is no second"
+            echo "credential to fall back to: RELEASE_TOKEN is the fleet publisher, and it is the secret to fix."
+            echo "Rotation procedure: tools/release/rotation-release-token.md"
+            exit 3
+          fi
+          echo "using RELEASE_TOKEN (HTTP 200 on the org)"
+          printf '%s' "$REL" > "$RUNNER_TEMP/read-token"
           echo "TOK=$RUNNER_TEMP/read-token" >> "$GITHUB_ENV"
 
       - name: Clone every product repository, and write down which ones were read
