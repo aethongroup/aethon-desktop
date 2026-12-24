@@ -524,6 +524,13 @@ jobs:
             --live-id "$LIVEID" --deployed "$DEPLOYED" --commit "${{ steps.forge.outputs.sha }}" \
             --history "$HIST" --elapsed "$ELAPSED"
 
+      - name: An /api/ path answers JSON, never the site
+        shell: bash
+        # A client that asks /api/<anything> for JSON and gets the site's HTML reads a parse error as a broken
+        # product rather than as a missing route. The contract is held by the test; this step is where it runs,
+        # beside the check that the deployment's API answers at all.
+        run: node tests/forge-api-answers-json.mjs
+
       - name: The deployment serves the bytes that were named, and its API answers
         if: inputs.publish == 'true'
         shell: bash
