@@ -172,8 +172,19 @@ type_field() { # n text what
   note "$what is at $(printf '%s' "$xy" | awk '{print $1}'),$(printf '%s' "$xy" | awk '{print $2}') and the dump labels it '$(printf '%s' "$xy" | cut -f2)'"
   adb shell input tap "$(printf '%s' "$xy" | awk '{print $1}')" "$(printf '%s' "$xy" | awk '{print $2}')" >/dev/null 2>&1 || true
   sleep 1
+  # A field keeps whatever was in it. On 24 December a blind tap had left "36" in the PIN field, the pass
+  # typed after it, and the PIN read "481636" - so the field is emptied first, and what the dump says it
+  # holds afterwards is printed so the log carries the value the app will actually read.
+  adb shell input keyevent KEYCODE_MOVE_END >/dev/null 2>&1 || true
+  adb shell input keyevent 67 67 67 67 67 67 67 67 67 67 >/dev/null 2>&1 || true
+  sleep 1
   adb shell input text "$text" >/dev/null 2>&1 || true
   sleep 1
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui.xml "ev/ui-$n-after.xml" >/dev/null 2>&1 || true
+  if [ -s "ev/ui-$n-after.xml" ]; then
+    note "after typing, field $n holds: $(python3 "$(dirname "$0")/ui-node.py" "ev/ui-$n-after.xml" --edit "$n" 2>/dev/null | cut -f2)"
+  fi
 }
 
 # Every input this gate needs is passed in. A missing one stops the run here rather than becoming a
