@@ -170,11 +170,22 @@ const published = releases.filter((r) => !r.draft && !r.prerelease)
    question the router answers, so a route that agrees with it is not behind. A tag with no fitting asset
    is not a newer build for this platform, and calling it one is how a sweep reports thirteen defects
    where there are three. */
+/* A BARE v-PREFIX IS NOT A FAMILY. Measured 2026-12-24: redline and majlis publish into their own repositories
+   with plain v<version> tags, so their family prefixes here are the bare "v" - and read against this repository
+   that matched the umbrella release "Desktop apps v1.8.5" for five rows of each product. Eleven of fourteen
+   route-behind rows were that one mistake, which is worse than no table: a table believed once and disbelieved
+   after is ignored for a month, and the three genuine rows go with it. A tag belongs to a family only if the
+   family's own name is in it; when nothing can be attributed, the row says so instead of naming another
+   product's version. */
+const BARE_FAMILY = (f) => f === 'v' || f === '';
+const UNATTRIBUTABLE = 'the newest release in this family could not be identified';
 const newestFor = (p, os) => {
   const fams = familiesFor(p, os);
   if (!fams) return null;
+  const named = fams.filter((f) => !BARE_FAMILY(f));
+  if (!named.length) return UNATTRIBUTABLE;
   for (const r of published) {
-    if (!fams.some((f) => belongs(r.tag_name, f))) continue;
+    if (!named.some((f) => belongs(r.tag_name, f))) continue;
     const names = (r.assets || []).map((a) => a.name);
     if (bestAsset(names, os)) return r.tag_name;
   }
@@ -194,7 +205,8 @@ for (const [product, p] of Object.entries(doc.products || {})) {
     const liveTag = version.error ? '' : String(version.tag || '');
     const newest = newestFor(product, os);
     const flags = [];
-    if (newest && liveTag && liveTag !== newest) flags.push('ROUTE-BEHIND');
+    if (newest === UNATTRIBUTABLE) flags.push('NEWEST-UNKNOWN');
+    else if (newest && liveTag && liveTag !== newest) flags.push('ROUTE-BEHIND');
     if (liveTag && row.tag && row.tag !== liveTag) flags.push('DOC-BEHIND');
     if (liveTag && latestTag && latestTag !== liveTag) flags.push('LATEST-DISAGREES');
     rows.push({ product, os, liveTag, latestTag, newest, docTag: row.tag || '', stale: version.stale === true, savedAt: version.saved_at || '', flags });
@@ -205,9 +217,9 @@ console.log(`document generated ${doc.generated || 'unknown'} (staleAfter ${doc.
 console.log('product/os'.padEnd(26), 'route'.padEnd(34), 'newest published'.padEnd(34), 'latest'.padEnd(34), 'flags');
 for (const r of rows) {
   console.log(
-    `${(r.product + '/' + r.os).padEnd(26)} ${(r.liveTag || '-').padEnd(34)} ${(r.newest || '-').padEnd(34)} ${(r.latestTag || '-').padEnd(34)} ${r.flags.join(',') || 'ok'}${r.stale ? '  LAST-GOOD since ' + (r.savedAt || '?') : ''}`,
+    `${(r.product + '/' + r.os).padEnd(26)} ${(r.liveTag || '-').padEnd(34)} ${(r.newest === UNATTRIBUTABLE ? 'unattributable' : (r.newest || '-')).padEnd(34)} ${(r.latestTag || '-').padEnd(34)} ${r.flags.join(',') || 'ok'}${r.stale ? '  LAST-GOOD since ' + (r.savedAt || '?') : ''}`,
   );
 }
 const count = (f) => rows.filter((r) => r.flags.includes(f)).length;
 const stale = rows.filter((r) => r.stale).length;
-console.log(`\n${rows.length} row(s): ${rows.filter((r) => !r.flags.length).length} ok, ${count('ROUTE-BEHIND')} route behind the newest published tag, ${count('DOC-BEHIND')} document behind the route, ${count('LATEST-DISAGREES')} /latest disagreeing with /version, ${stale} served from the router's own cache`);
+console.log(`\n${rows.length} row(s): ${rows.filter((r) => !r.flags.length).length} ok, ${count('ROUTE-BEHIND')} route behind the newest published tag, ${count('NEWEST-UNKNOWN')} whose newest release could not be attributed to its family, ${count('DOC-BEHIND')} document behind the route, ${count('LATEST-DISAGREES')} /latest disagreeing with /version, ${stale} served from the router's own cache`);
