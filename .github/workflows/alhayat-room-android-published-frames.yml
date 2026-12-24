@@ -269,7 +269,10 @@ jobs:
             sleep 3
             ensure_app
             capture "the reference list" frames/3-code-reference.png "$CHAT_LABELS"
-            require_label "Pick a language" "the reference list"
+            # The code screen's own labels, measured on run 51676103775: "Code|Copy|Back|The room's code
+            # section". "Pick a language" is the hint the editor shows in another state, so the identity this
+            # frame is held to is the section's own name.
+            require_label "The room's code section" "the reference list"
 
             # Back to the room, then back to home, by the app's own controls. The system back key is never
             # pressed: on this build it leaves the activity, and every frame after it was the phone.
