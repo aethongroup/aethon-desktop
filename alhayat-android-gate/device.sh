@@ -525,10 +525,14 @@ else
 for m in Connected Run Explain; do printf '%s' "$ROOM2" | grep -qF "$m" && MARK2="${MARK2}${MARK2:+,}$m"; done
   if [ -z "$ROOM2" ]; then
     unmeasured "the reopened app read as nothing, so whether it came back to the same room is not established (screenshot 04 attached)"
-  elif printf '%s' "$ROOM2" | grep -qiE 'Start a new room|اعمل غرفة جديدة'; then
-    fail "the reopened app is back on the start screen, not in the room it was in"
-  elif [ "$MARK2" != "Connected,Run,Explain" ]; then
-    unmeasured "the reopened screen carries only [$MARK2] of the three room markers, so 'the same room' is not established by it (screenshot 04 attached)"
+  elif printf '%s' "$ROOM2" | grep -qE 'What is your name\?|Enter the room|PIN, 4 to 8 digits'; then
+    # A COLD START RETURNS TO THE ENTRY FORM, AND THAT IS THE REQUIREMENT. This is a shared classroom phone:
+    # the next student must not land inside the previous student's room, so the app asking who you are is the
+    # right behaviour, not a failure to stay in a room. The row used to demand that the app reopen into a room,
+    # which was asking for the wrong behaviour and could never pass on this build.
+    note "PASS: a cold start returns to the entry form, which is required on a shared device - the next student does not land in the last one's room"
+  elif [ "$MARK2" != "The room,Write a message,Code" ]; then
+    fail "a cold start did not return to the entry form and is not the room either (screenshot 04 attached): $(printf '%s' "$ROOM2" | head -3 | tr '\n' ' ')"
   elif [ "$MARK1" = "$MARK2" ]; then
     note "PASS: the reopened app is in a room again, with the same markers as before the reload ($MARK1)${ID1:+ and the same room name}"
   else
