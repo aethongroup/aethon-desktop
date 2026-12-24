@@ -1034,6 +1034,32 @@ if (process.argv.includes('--self-test')) {
     const agree = parityFromRows({ forge: { windows: { version: '1.0.27' }, mac: { version: '1.0.27' }, android: { version: '1.0.27' } } });
     if (agree.count !== 0) failures.push('a product that agrees on one version was reported as drift: ' + JSON.stringify(agree.problems));
   }
+  // 3e. THE ROW SAYS IT IS BEHIND ITS OWN PRODUCT'S NEWEST BUILD. Measured 2026-12-24: ORION's android row
+  // served 0.6.9 while five desktop rows served 0.6.8, and every desktop row was honest and silent about it.
+  // The verdict comes from the parity the file already computes, so the newest is only ever something this
+  // product published on one of its own rows.
+  {
+    const products = {
+      orion: { platforms: {
+        windows: { version: '0.6.8' }, linux: { version: '0.6.8' }, 'linux-deb': { version: '0.6.8' },
+        mac: { version: '0.6.8' }, 'mac-intel': { version: '0.6.8' }, android: { version: '0.6.9' },
+      } },
+      forge: { platforms: { windows: { version: '1.0.59' }, android: { version: '1.0.59' } } },
+    };
+    const parity = parityFromRows({ orion: products.orion.platforms, forge: products.forge.platforms });
+    annotateRowsBehindProduct(products, parity, '2026-12-24T15:00:00Z');
+    const win = products.orion.platforms.windows.behindProduct;
+    if (!win || win.row !== '0.6.8' || win.newest !== '0.6.9' || win.newestPlatform !== 'android') {
+      failures.push('a row behind its product\'s newest build did not say so: ' + JSON.stringify(win));
+    }
+    if (products.orion.platforms.android.behindProduct) {
+      failures.push('the row that carries the newest build was marked behind: ' + JSON.stringify(products.orion.platforms.android.behindProduct));
+    }
+    if (products.forge.platforms.windows.behindProduct) {
+      failures.push('a product whose rows agree was marked behind');
+    }
+  }
+
   // 12. the build stamp: a commit named anywhere is used, and a run that cannot name one is refused
   // rather than writing "unknown". An uncheckable stamp is how a day-old build sat in public unnoticed.
   const stampCases = [
@@ -4979,6 +5005,54 @@ const parity = parityFromRows(parityRows);
    block that read `state` where the parity count is computed saw no retired row at all and published
    retired_record: null over a product that is retired end to end. Measured 2026-12-23 16:21 on the generation
    built from 0e6e01374: the block was absent, because every row still said state: build at that point. */
+/* A ROW THAT IS BEHIND ITS OWN PRODUCT'S NEWEST PUBLISHED BUILD, SAID ON THE ROW.
+ *
+ * 2026-12-24: ORION's android row served 0.6.9 while its five desktop rows served 0.6.8, because no desktop
+ * 0.6.9 was ever built - the desktop release does not exist, so the rows were pointing at the newest build
+ * that platform has. Every one of them was honest and every one of them was behind, and a person choosing
+ * "Linux .deb" was told nothing about it. version_parity already computed the fact and put it in the document;
+ * the row, which is the only place a person reads before choosing, did not carry it.
+ *
+ * This copies the verdict the file already computes onto the row: no product-level version is introduced here,
+ * because the reason that refusal exists has not changed - the desktop, Android and web lines move
+ * independently, and a bare number answered whichever line published last (LUCID's rows served 1.10.121 while
+ * its site said 1.10.126). The newest is found among the product's own rows, so a row can only be behind
+ * something that was actually published for this product.
+ */
+function annotateRowsBehindProduct(products, parity, measuredAt = null) {
+  const newestOf = (rows) => {
+    let best = null;
+    for (const os of Object.keys(rows)) {
+      const row = rows[os];
+      if (!row || !row.version) continue;
+      if (!best) { best = { os, version: row.version }; continue; }
+      const cmp = compareVersions(row.version, best.version);
+      if (cmp !== 'unparsed' && cmp > 0) best = { os, version: row.version };
+    }
+    return best;
+  };
+  for (const pr of parity.problems || []) {
+    const product = products[pr.product];
+    const rows = product && product.platforms;
+    if (!rows) continue;
+    const newest = newestOf(rows);
+    if (!newest) continue;
+    for (const lag of pr.lagging || []) {
+      const row = rows[lag.os];
+      if (!row || !row.version) continue;
+      const cmp = compareVersions(row.version, newest.version);
+      if (cmp === 'unparsed' || cmp >= 0) continue;
+      row.behindProduct = {
+        row: row.version,
+        newest: newest.version,
+        newestPlatform: newest.os,
+        why: 'this platform was not built for the newest published release of this product, so the row serves the newest build that platform has',
+        ...(measuredAt ? { measuredAt } : {}),
+      };
+    }
+  }
+}
+
 function attachRetiredRecord(parity, all) {
   const retiredRecord = [];
   for (const pr of parity.problems || []) {
@@ -5360,6 +5434,7 @@ const freshness = {
 };
 addAliasRows();
 attachRetiredRecord(parity, all);
+annotateRowsBehindProduct(all, parity, generated);
 const versionsBody = JSON.stringify({ generated, staleAfter, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n';
 // A windowed generation cannot write the served report, but the tree it deploys must still carry one:
 // the last full read travels with it, or the site answers 404 for /duplicate-names.json (measured
