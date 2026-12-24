@@ -6,11 +6,11 @@
  "_not_a_version": "A hold names the version the store is standing on. It is not a version to cut against anything else, and it is not a promise about the product's next version.",
  "holds": {
   "almahdy": {
-   "version": "1.0.50",
-   "since": "2026-12-22T12:00:00+02:00",
-   "reason": "1.0.50 is the version that ships the bundled offline page and the fixes the gate asked for. 1.0.49 was abandoned rather than published: it cannot pass its own gate without a page change, and a page change cannot land inside a held version, so it was a version that never ships. Its own feature is proved - in run 51016997151 row B went green for the first time (a first launch with no signal painted the shell the APK carries, almahdy-1.0.49, 730 colours) and in run 51022692145 both airplane rows went green ('painted: almahdy-1.0.49 (733 colours; radio: airplane-mode=1 ...; bundled shell served 1 time(s))') - and that shell is in 1.0.50. The one red that stopped 1.0.49 is fixed here: a request that never answers now has an 8 s ceiling with a visible failure and a retry, and the cover lifts at shell ready instead of at the state. The store stands here while this package is verified against it.",
-   "release_when": "the emulator install-and-open check passes for 1.0.50 - every row, including 'the data marker' - and the gate-store run for 1.0.50 is green, and the 1.0.50 APK is published, and the store serves 1.0.50's page",
-   "waiting_on": "the 1.0.50 gate run against the gate store, with prev_version 1.0.48 because 1.0.48 is what a person actually has on his phone"
+   "version": "1.0.48",
+   "since": "2026-12-24T08:00:00+02:00",
+   "reason": "The tree is back on the published version. 1.0.49 and 1.0.50 exist as trees and neither has a release, so a store deploying either would hand a phone a version the download route cannot serve - and this app is being given away as a finished thing, so a phone that installs a version nothing can update is the opposite of that. The freshness gate said it plainly (run 51522529957 on 38a455bc2: 'the tree carries 1.0.50 (versionCode 10050) and no release named almahdy-android-v1.0.50 exists'). Both are preserved on branch almahdy-1.0.50-pending; neither is abandoned. The store stands here, and the tree now carries the version that is actually published, which is the one rule: the store and the route agree before anything is published.",
+   "release_when": "a version is cut whose gate is green on every row - including the opening-pre12 speed row that is currently red - and its release exists with its .sha256 sidecar, and the store serves that version's page",
+   "waiting_on": "the opening-pre12 row for 1.0.50: 'materially slower than the previous one (the page number, tolerance 1.25x): 1793 ms against 1393 ms' in run 51032438837, both sides inside the app's own 2500 ms ceiling; the android job of that run was verdict=PASS, 38 passed, 0 failed"
   }
  }
 }
