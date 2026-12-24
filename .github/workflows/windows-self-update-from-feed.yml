@@ -98,6 +98,21 @@ jobs:
           "feed_size=$($row.size)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "feed_sha=$($row.sha256)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
+      - name: This pair can prove something
+        shell: pwsh
+        run: |
+          # A ROW THAT STARTS WHERE IT ENDS PROVES NOTHING AND READS GREEN. If the build this row installs is
+          # already the version under test there is no update to take, and every assertion below would pass
+          # over an app that never updated. That is the row's fault, not the product's, and it fails here.
+          $from = "${{ inputs.from_version }}"
+          $to = "${{ inputs.to_version }}"
+          if ($from -eq $to) {
+            Write-Host ("FAIL (the row, not the product): this row installs {0} and proves {1}, so there is no update to take and nothing here could have been proved." -f $from, $to)
+            Write-Host "::error::FAIL: the row installs the version it proves"
+            exit 1
+          }
+          Write-Host ("the pair is {0} -> {1}: a real build behind, and a real one to reach" -f $from, $to)
+
       - name: Install the build one version behind
         shell: pwsh
         run: |
@@ -146,18 +161,30 @@ jobs:
           if ($rc -ne 0) {
             Write-Host ("the press script exited {0} without pressing, so the app this row launched is stopped rather than waited on" -f $rc)
             if (-not $p.HasExited) { try { $p.Kill() } catch { Write-Host ("could not stop pid {0}: {1}" -f $p.Id, $_.Exception.Message) } }
-            Write-Host "::error::NOT MEASURED: nothing was pressed for ${{ inputs.label }} - this is not a verdict about the product"
-            "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            # NO VERDICT HERE. Whether this is the product or the instrument depends on what the app's own log
+            # says, and that is the next step's job: an app that never offered the version under test failed the
+            # promise, and only an app that offered it and could not be pressed is the instrument's fault.
+            "pressed=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 3
           }
+          "pressed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           if (-not $p.HasExited) {
             if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" } else { Write-Host "the app exited" }
           } else { Write-Host "the app had already exited" }
 
       - name: The three things the promise rests on
         id: verify
+        if: always()
         shell: pwsh
         run: |
+          # NOTHING TO READ IF THE ROW NEVER GOT AS FAR AS A LAUNCH. An install that failed is the row's own
+          # problem, and reporting it as an app that never offered the update would blame the product for it.
+          if (-not $env:APPEXE) {
+            Write-Host "COULD-NOT-RUN: this row never installed a build, so there was nothing to launch and nothing to measure."
+            Write-Host "::error::NOT MEASURED: no build was installed"
+            "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 3
+          }
           $log = $env:UPDATELOG
           if (-not (Test-Path -LiteralPath $log)) {
             $found = Get-ChildItem $env:APPDATA -Filter 'update.log' -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -176,11 +203,20 @@ jobs:
           $to = "${{ inputs.to_version }}"
           $offerLines = @(Get-Content -LiteralPath $log | Where-Object { $_ -match [regex]::Escape($to) -and $_ -match '(offering|lists|available version)' })
           if (-not $offerLines.Count) {
-            Write-Host ("FAIL: the app never wrote a line offering {0}, so a person opening this build was not offered the update. The log above is the whole of what it said." -f $to)
+            # NOT A WAIT AND NOT A RETRY. A person who opens this build is offered whatever the app's own check
+            # found, and if it did not offer the version under test the promise is broken. That is the product,
+            # whatever the press step then managed to do.
+            Write-Host ("FAIL: the app never wrote a line offering {0}, so a person opening this build was not offered the update. The log above is the whole of what it said. This is the product, not the press." -f $to)
             "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 1
           }
           Write-Host ("OFFERED: " + $offerLines[-1].Trim())
+          if ("${{ steps.press.outputs.pressed }}" -ne 'true') {
+            Write-Host "COULD-NOT-RUN: the app offered the update and the press did not happen, so the download and the version after were never asked for. Nothing here is a verdict about the product."
+            Write-Host "::error::NOT MEASURED: the offer was there and the press was not"
+            "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 3
+          }
 
           # 2. THE BYTES ARE THE FEED'S ASSET - file name, size and sha256, against the feed row read at the
           #    top of this run. The app reports what it downloaded; this compares it to what the feed published

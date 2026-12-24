@@ -316,6 +316,14 @@ const read = (rel) => {
     s2 !== null && /steps\.feed\.outputs\.feed_sha/.test(s2) && /steps\.feed\.outputs\.feed_size/.test(s2)
       && /-NoCadenceRetry/.test(s2) && /NO STUB, NO PLANTED DOCUMENT, NO FORCED CHECK/.test(s2),
     s2 === null ? 'the from-feed row is gone' : 'the row no longer holds its three assertions');
+  // Two ways this row could pass without proving anything, both named by Main on 2026-12-24:
+  //   - it starts where it ends (install the version under test and "update" to it);
+  //   - the offer never appears and the row waits instead of failing, when a person opening the app and not
+  //     being offered the update is exactly the failure they experience.
+  ok(rel + ' - a row that starts where it ends fails, and a missing offer fails rather than waiting (2026-12-24)',
+    s2 !== null && /This pair can prove something/.test(s2) && /the row installs the version it proves/.test(s2)
+      && /never wrote a line offering/.test(s2) && /This is the product, not the press/.test(s2),
+    s2 === null ? 'the from-feed row is gone' : 'one of the two empty-proof guards is gone');
   ok('tools/desktop/proof/press-update.ps1 - a row can ask for no cadence retry (2026-12-24)',
     ps !== null && /\[switch\]\$NoCadenceRetry/.test(ps) && /NOT FORCED: this row does not clear the check window/.test(ps),
     ps === null ? 'the press script is gone' : 'the unforced switch is gone: every row would clear the check window');
