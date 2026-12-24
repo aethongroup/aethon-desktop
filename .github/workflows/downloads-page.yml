@@ -2943,6 +2943,13 @@ jobs:
         # made at the origin, with a buster. tools/release/stable-key-refusals.py holds the whole set of
         # stable keys and asserts that each one refuses at the origin, because a read of one row only ever
         # tells you about that row.
+        # WHICH READ MAY STOP A DEPLOY, in one sentence: a missing or wrong document at the address this
+        # tree WRITES is fatal; what an address this tree NO LONGER writes contains is not a question,
+        # because that read is never evidence. The contradiction this replaced: on run 51574759663 the
+        # mirror-versus-Worker step read /sha256/eon/windows plain and called the "Not found" page a
+        # finding, and twelve attempts later the digest step read the same address plain and refused the
+        # deploy on it - same address, same wrong instrument, two verdicts, and neither about the
+        # deployment. A check should be able to stop a deploy only for something the deployment did wrong.
         # THE EVENT THIS STEP MEASURES IS PUBLISHING, SO THAT IS WHAT IT WAITS FOR - not this run still
         # being the newest. Measured 2026-12-24: run 51558737452 published at 10:01-10:07Z and skipped this
         # step because a newer generation was queued at 10:01:10Z, and that was true of every run that
