@@ -34,7 +34,22 @@ def fake_fetch(url, token=None):
         return json.dumps(RECENT if url.endswith('page=1') else []).encode()
     return b'{}'
 
+def fake_fetch_with_link(url, token=None):
+    seen.append(url)
+    if '/releases?' in url:
+        if url.endswith('page=1'):
+            # The list says how long it is in the Link header, and this one says one page.
+            return json.dumps(RECENT).encode(), '<https://api.github.com/repos/x/releases?per_page=100&page=1>; rel="last"'
+        return b'[]', ''
+    return b'{}', ''
+
+# BOTH READERS ARE STUBBED. The listing reads fetch_with_link (the Link header is the only place a
+# paginated list says how long it is) and the tag read reads fetch. Patching only fetch left the
+# listing talking to api.github.com, so the fixture was measuring the network: it failed with
+# HTTP 401 in the lane and inside the gate, and it would have passed on a machine with a token -
+# a fixture whose verdict depends on the machine is not a fixture.
 cup.fetch = fake_fetch
+cup.fetch_with_link = fake_fetch_with_link
 rel = cup.release_by_tag('aethongroup/aethon-desktop', 'alhayat-android-v2.7.14', 'x')
 if not rel or rel.get('tag_name') != 'alhayat-android-v2.7.14':
     print('FAIL: the tag read did not find a release the listing cannot see - this is the 2026-12-24 false red')
@@ -43,9 +58,28 @@ if not any('/releases/tags/alhayat-android-v2.7.14' in u for u in seen):
     print('FAIL: the tag read did not ask for the tag itself, so it is still reading a window: %r' % (seen[:3],))
     sys.exit(1)
 # and the listing, on its own, does NOT contain it - the case this fixture exists for
-listed = cup.published_releases('aethongroup/aethon-desktop', 'alhayat-android-v', 'x')
+listed = cup.published_releases('aethongroup/aethon-desktop', 'alhayat-android-v-', 'x')
 if any(r.get('tag_name') == 'alhayat-android-v2.7.14' for r in listed):
     print('FAIL: the fixture is not testing what it claims - the stubbed listing already holds the old release')
     sys.exit(1)
 print('PASS: a release the listing cannot see is found by its tag, which is what makes an old pointer true')
+
+# THE PLANTED TRUNCATION. A list that never names a last page and never runs out is the case the
+# backstop exists for: the reader must refuse loudly rather than stop at its own ceiling and call
+# what it saw the whole list. This plants exactly that and requires the refusal.
+calls = {'n': 0}
+def endless(url, token=None):
+    calls['n'] += 1
+    return json.dumps(RECENT).encode(), ''
+cup.fetch_with_link = endless
+try:
+    cup.published_releases('aethongroup/aethon-desktop', 'alhayat-android-v-', 'x')
+except SystemExit as e:
+    if 'COULD-NOT-RUN' not in str(e):
+        print('FAIL: an endless list refused without saying COULD-NOT-RUN: %s' % e)
+        sys.exit(1)
+    print('PASS: an endless list refuses at the backstop after %d page(s) instead of calling a window the world' % calls['n'])
+else:
+    print('FAIL: an endless list was read to the end and reported as complete - the ceiling is silent again')
+    sys.exit(1)
 PY
