@@ -4,7 +4,7 @@
    as if it were. Keys are the English source strings from i18n-src.json. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["be-BY"] = {
- "_meta": {"date": "2026-12-19", "date_source": "the pack's last change, not the date of the translation", "hand": [], "machine": "", "machine_source": "the header does not name the engine"},
+ "_meta": {"date": "2026-12-19", "date_source": "the pack's last change, not the date of the translation", "hand": ["The update service is answering with old information. Try again shortly."], "machine": "", "machine_source": "the header does not name the engine", "note": "hand: the update row's stale sentence was written by hand on 2026-12-24 after the route answered this locale with text from an unrelated document (a pedestrian hazard for be-BY, a caving society for ga-IE, repeated parents for kk-KZ); the rest of this pack is machine and unreviewed."},
  "Machine translated, not yet read by a speaker.": "Перакладзена машынна, яшчэ не прачытана чалавекам.",
  "New chat": "Новы чат",
  "All": "Усе",
@@ -337,5 +337,6 @@ window.LUCIDTR["be-BY"] = {
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "This build cannot open a name field here": "Гэтая будынак не можа адкрыць назву поля тут",
  "OK": "OK",
- "Download": "Спампаваць"
+ "Download": "Спампаваць",
+ "The update service is answering with old information. Try again shortly.": "Сэрвіс абнаўлення адказвае састарэлымі звесткамі. Паспрабуйце яшчэ раз крыху пазней."
 };

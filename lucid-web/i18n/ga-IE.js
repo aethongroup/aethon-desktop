@@ -5,7 +5,7 @@
    from i18n-src.json. Every key the app asks for is here. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ga-IE"] = {
- "_meta": {"date": "2026-12-08", "date_source": "named in the pack's header", "hand": [], "machine": "", "machine_source": "the header does not name the engine"},
+ "_meta": {"date": "2026-12-08", "date_source": "named in the pack's header", "hand": ["The update service is answering with old information. Try again shortly."], "machine": "", "machine_source": "the header does not name the engine", "note": "hand: the update row's stale sentence was written by hand on 2026-12-24 after the route answered this locale with text from an unrelated document (a pedestrian hazard for be-BY, a caving society for ga-IE, repeated parents for kk-KZ); the rest of this pack is machine and unreviewed."},
  "Machine translated, not yet read by a speaker.": "Aistrithe go huathoibríoch, gan é a léamh ag duine fós.",
  "New chat": "Comhrá nua",
  "All": "Gach rud",
@@ -337,5 +337,6 @@ window.LUCIDTR["ga-IE"] = {
 ,"Follow the phone":"Lean an fón","Could not check for updates.":"Níorbh fhéidir nuashonruithe a sheiceáil.",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "OK": "OK",
- "Download": "Íoslódáil"
+ "Download": "Íoslódáil",
+ "The update service is answering with old information. Try again shortly.": "Tá an tseirbhís nuashonraithe ag freagairt le seanfhaisnéis. Bain triail as arís gan mhoill."
 };

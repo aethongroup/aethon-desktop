@@ -5,7 +5,7 @@
    from i18n-src.json. Every key the app asks for is here. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["kk-KZ"] = {
- "_meta": {"date": "2026-12-08", "date_source": "named in the pack's header", "hand": [], "machine": "", "machine_source": "the header does not name the engine"},
+ "_meta": {"date": "2026-12-08", "date_source": "named in the pack's header", "hand": ["The update service is answering with old information. Try again shortly."], "machine": "", "machine_source": "the header does not name the engine", "note": "hand: the update row's stale sentence was written by hand on 2026-12-24 after the route answered this locale with text from an unrelated document (a pedestrian hazard for be-BY, a caving society for ga-IE, repeated parents for kk-KZ); the rest of this pack is machine and unreviewed."},
  "Machine translated, not yet read by a speaker.": "Машинамен аударылған, әлі адам оқымаған.",
  "New chat": "Жаңа әңгіме",
  "All": "Барлығы",
@@ -337,5 +337,6 @@ window.LUCIDTR["kk-KZ"] = {
 ,"Follow the phone":"Телефонды қадағалаңыз","Could not check for updates.":"Жаңартуларды тексеру мүмкін болмады.",
  "The new version is not available yet. What you have still works.": "Жаңа нұсқа әлі қолжетімді емес. Сізде бар нұсқа әлі күні бүгін де жұмыс істейді.",
  "OK": "OK",
- "Download": "Жүктеу"
+ "Download": "Жүктеу",
+ "The update service is answering with old information. Try again shortly.": "Жаңарту қызметі ескірген ақпаратпен жауап беріп отыр. Сәлден кейін қайталап көріңіз."
 };
