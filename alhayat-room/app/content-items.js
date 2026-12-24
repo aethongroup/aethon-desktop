@@ -412,6 +412,456 @@ window.CONTENT_ITEMS = {
                 "ar": "(وضع التركيز) في (عرض) بيخفي كل حاجة إلا الصفحة.",
                 "en": "Focus mode on the View tab hides everything but the page."
           }
+    ],
+    documents: [
+          {
+                "ar": "(دمج المراسلات) من (مراجعة) ثم (بدء دمج المراسلات) بياخد الأسماء من Excel.",
+                "en": "Mail Merge on the Review tab takes the names from Excel."
+          },
+          {
+                "ar": "(دمج المراسلات) بيحتاج ملف بيانات فيه عمود للاسم على الأقل.",
+                "en": "Mail Merge needs a data file with at least a column for the name."
+          },
+          {
+                "ar": "(معاينة النتائج) في دمج المراسلات بتوريك الشكل قبل الطباعة.",
+                "en": "Preview Results shows the merged look before printing."
+          },
+          {
+                "ar": "(إنهاء ودمج) ثم (تحرير المستندات الفردية) بيعمل ملف لكل شخص.",
+                "en": "Finish and Merge then Edit Individual Documents makes one file per person."
+          },
+          {
+                "ar": "(الحقول) زي MERGEFIELD بتتحدث بـ F9 أو لما تختار (تحديث).",
+                "en": "Fields such as MERGEFIELD update with F9 or when you choose Update."
+          },
+          {
+                "ar": "(الترويسة) و(التذييل) بيتظبطوا من (إدراج) وبيظهروا في كل الصفحات.",
+                "en": "Header and Footer come from Insert and appear on every page."
+          },
+          {
+                "ar": "(رقم الصفحة) من (إدراج) ثم (رقم الصفحة) وبيتحط في الترويسة أو التذييل.",
+                "en": "Page Number on the Insert tab goes into the header or footer."
+          },
+          {
+                "ar": "(الترويسة) بتظهر باهتة وانت شغال، وبتبان عادي في المعاينة والطباعة.",
+                "en": "A header looks faded while you work and normal in preview and print."
+          },
+          {
+                "ar": "(إغلاق الترويسة) بـ Esc أو بالضغط على النص.",
+                "en": "Esc closes the header and returns to the body."
+          },
+          {
+                "ar": "(فاصل صفحات) مش بيعمل صفحة جديدة لو فيه فاصل قسم قبله.",
+                "en": "A page break does not add a page when a section break already ends the page."
+          },
+          {
+                "ar": "(ترقيم تلقائي) للقوائم من (الصفحة الرئيسية) ثم (ترقيم).",
+                "en": "Automatic numbering for lists comes from Home then Numbering."
+          },
+          {
+                "ar": "(قائمة متعددة المستويات) بتربط المستويات بالعناوين وبتعمل ترقيم زي 1.1 و1.2.",
+                "en": "A multilevel list ties levels to headings and numbers them 1.1, 1.2."
+          },
+          {
+                "ar": "لو الترقيم بدأ من رقم غلط، (تعيين قيمة الترقيم) بترجّعه من 1.",
+                "en": "If numbering starts at the wrong number, Set Numbering Value resets it to 1."
+          },
+          {
+                "ar": "(نقطة) بدل الرقم من (قائمة نقطية) وبتختار شكل النقطة.",
+                "en": "Bullets replace numbers from Bulleted List, where you pick the bullet."
+          },
+          {
+                "ar": "(المسافة البادئة) للقائمة بتتظبط من المسطرة أو من (فقرة).",
+                "en": "List indentation is set on the ruler or in Paragraph."
+          },
+          {
+                "ar": "(جدول) بـ (إدراج) ثم (جدول) وبتختار عدد الصفوف والأعمدة.",
+                "en": "A table comes from Insert then Table, where you pick rows and columns."
+          },
+          {
+                "ar": "(إضافة صف) في الجدول من (تخطيط) ثم (إدراج أعلى/أسفل).",
+                "en": "Add a table row from Layout then Insert Above or Below."
+          },
+          {
+                "ar": "(دمج الخلايا) من (تخطيط) ثم (دمج الخلايا).",
+                "en": "Merge cells from Layout then Merge Cells."
+          },
+          {
+                "ar": "(تقسيم الخلايا) من (تخطيط) ثم (تقسيم الخلايا).",
+                "en": "Split cells from Layout then Split Cells."
+          },
+          {
+                "ar": "(توزيع الأعمدة) بالتساوي من (تخطيط) ثم (توزيع الأعمدة).",
+                "en": "Distribute Columns Evenly from Layout equalises the widths."
+          },
+          {
+                "ar": "(اتجاه النص) في الجدول من (تخطيط) ثم (اتجاه النص).",
+                "en": "Text direction in a table comes from Layout then Text Direction."
+          },
+          {
+                "ar": "(محاذاة رأسية) في الخلية من (تخطيط) ثم (محاذاة).",
+                "en": "Vertical alignment in a cell comes from Layout then Align."
+          },
+          {
+                "ar": "(ظل الجدول) و(حدوده) من (تصميم الجدول).",
+                "en": "Table shading and borders live on Table Design."
+          },
+          {
+                "ar": "(الجدول) بياخد نمط جاهز من (تصميم الجدول) وده أسرع من التنسيق اليدوي.",
+                "en": "Table Design gives a ready style, faster than formatting by hand."
+          },
+          {
+                "ar": "(تحويل الجدول لنص) من (تخطيط) ثم (تحويل إلى نص).",
+                "en": "Convert Table to Text is on Layout."
+          },
+          {
+                "ar": "(ترتيب الجدول) من (تخطيط) ثم (فرز) وبيشتغل على عمود واحد أو أكتر.",
+                "en": "Sort on the Table Layout tab works on one column or several."
+          },
+          {
+                "ar": "(تكرار صف العنوان) بيشتغل لما الجدول يتقسم على صفحتين.",
+                "en": "Repeat Header Rows works when the table runs over two pages."
+          },
+          {
+                "ar": "(إدراج صورة) من (إدراج) ثم (صور) ومن (هذا الجهاز) أو (صور Stock).",
+                "en": "Insert a picture from Insert then Pictures, from This Device or Stock Images."
+          },
+          {
+                "ar": "(التفاف النص) حوالين الصورة من (تنسيق الصورة) ثم (التفاف النص).",
+                "en": "Text wrapping around a picture is on Picture Format then Wrap Text."
+          },
+          {
+                "ar": "(محاذاة الصورة) بالسحب مع Alt بتخليها تتحرك بحرية أكتر.",
+                "en": "Dragging a picture with Alt lets it move more freely."
+          },
+          {
+                "ar": "(قص الصورة) من (تنسيق الصورة) ثم (قص).",
+                "en": "Crop a picture from Picture Format then Crop."
+          },
+          {
+                "ar": "(ضغط الصور) بيصغّر الملف من غير ما تشيل الصور.",
+                "en": "Compress Pictures shrinks the file without removing the pictures."
+          },
+          {
+                "ar": "(إدراج رمز) من (إدراج) ثم (رمز) للعلامات اللي مش على الكيبورد.",
+                "en": "Insert then Symbol adds marks that are not on the keyboard."
+          },
+          {
+                "ar": "(معادلة) من (إدراج) ثم (معادلة) وبتتكتب بالكيبورد أو من القوالب.",
+                "en": "An equation comes from Insert then Equation, typed or from a template."
+          },
+          {
+                "ar": "(رسم) من (إدراج) ثم (أشكال) وبعدها (تنسيق الشكل).",
+                "en": "Shapes come from Insert then Shapes, styled from Shape Format."
+          },
+          {
+                "ar": "(مربع نص) من (إدراج) ثم (مربع نص) بيتحرك بحرية أكتر من النص العادي.",
+                "en": "A text box from Insert moves more freely than ordinary text."
+          },
+          {
+                "ar": "(الارتباط التشعبي) بـ Ctrl+K وبيشاور على موقع أو ملف أو مكان في نفس المستند.",
+                "en": "A hyperlink with Ctrl+K can point at a site, a file, or a place in the same document."
+          },
+          {
+                "ar": "(إشارة مرجعية) بـ Ctrl+Shift+F5 وبتنط ليها من Ctrl+K أو F5.",
+                "en": "A bookmark with Ctrl+Shift+F5 is reachable from Ctrl+K or F5."
+          },
+          {
+                "ar": "(المستند الرئيسي) و(المستندات الفرعية) بيتعملوا من (عرض) ثم (مخطط تفصيلي).",
+                "en": "Master and subdocuments are made from View then Outline."
+          },
+          {
+                "ar": "(مخطط تفصيلي) بيوريك العناوين بس وبتنقلها بالأسهم.",
+                "en": "Outline view shows only the headings and moves them with arrows."
+          },
+          {
+                "ar": "(مستند للطباعة على الوشين) من (تخطيط) ثم (هوامش) ثم (هوامش مخصصة).",
+                "en": "Two-sided printing is set in Layout then Margins then Custom Margins."
+          },
+          {
+                "ar": "(الهوامش) بتتظبط من (تخطيط) ثم (هوامش) وبتنفع لكل المستند.",
+                "en": "Margins are set in Layout and apply to the whole document."
+          },
+          {
+                "ar": "(اتجاه الصفحة) أفقي أو رأسي من (تخطيط) ثم (اتجاه).",
+                "en": "Page orientation is on Layout then Orientation."
+          },
+          {
+                "ar": "(مقاس الورق) من (تخطيط) ثم (حجم) وA4 هو المتعارف في مصر.",
+                "en": "Paper size is on Layout then Size; A4 is the usual choice in Egypt."
+          },
+          {
+                "ar": "(فاصل أعمدة) من (تخطيط) ثم (فواصل) ثم (عمود).",
+                "en": "A column break is on Layout then Breaks then Column."
+          },
+          {
+                "ar": "(أرقام الأسطر) في المستندات القانونية من (تخطيط) ثم (أرقام الأسطر).",
+                "en": "Line numbers for legal documents are on Layout then Line Numbers."
+          },
+          {
+                "ar": "(وضع الحماية) بكلمة سر من (ملف) ثم (معلومات) ثم (حماية المستند).",
+                "en": "Password protection is on File then Info then Protect Document."
+          },
+          {
+                "ar": "(قراءة فقط) بيخلي الملف يتفتح للقراءة بس، وده مش تشفير.",
+                "en": "Read Only opens the file for reading only; it is not encryption."
+          },
+          {
+                "ar": "(تشفير بكلمة سر) بيقفل الملف نفسه ومحدش يفتحه من غيرها.",
+                "en": "Encrypt with Password locks the file so nobody opens it without the password."
+          },
+          {
+                "ar": "(إزالة كلمة السر) من نفس المكان، ولو نسيتها مفيش استرجاع.",
+                "en": "Remove the password from the same place; if you forget it there is no recovery."
+          },
+          {
+                "ar": "(التحرير المقيّد) بيسمح بتعديل أجزاء معينة بس.",
+                "en": "Restrict Editing allows edits in chosen parts only."
+          },
+          {
+                "ar": "(علامة مائية) بتتشال من (تصميم) ثم (علامة مائية) ثم (إزالة).",
+                "en": "A watermark is removed from Design then Watermark then Remove."
+          },
+          {
+                "ar": "(لون الصفحة) بيتظبط من (تصميم) ثم (لون الصفحة).",
+                "en": "Page colour is on Design then Page Colour."
+          },
+          {
+                "ar": "(حدود الصفحة) من (تصميم) ثم (حدود الصفحة).",
+                "en": "Page borders are on Design then Page Borders."
+          },
+          {
+                "ar": "(السمة) بتغير الخطوط والألوان مع بعض من (تصميم) ثم (سمات).",
+                "en": "A theme changes fonts and colours together, from Design then Themes."
+          },
+          {
+                "ar": "(مجموعة الأنماط) بتغير شكل العناوين والنص العادي مع بعض.",
+                "en": "A style set changes headings and body text together."
+          },
+          {
+                "ar": "(تحديث النمط) بعد تغييره من (أنماط) ثم (تعديل) بيسألك تحدّث كل الفقرات.",
+                "en": "After editing a style, Word asks whether to update every paragraph that uses it."
+          },
+          {
+                "ar": "(نمط جديد) من (أنماط) ثم (إنشاء نمط) وده أسرع من التنسيق المتكرر.",
+                "en": "Create a new style from the Styles pane instead of formatting the same way repeatedly."
+          },
+          {
+                "ar": "(مسح التنسيق) بـ Ctrl+Space بيرجّع النص للنمط العادي.",
+                "en": "Ctrl+Space clears the formatting back to Normal style."
+          },
+          {
+                "ar": "(الغامق) بيبان على الشاشة أوضح من الطباعة، فاختبر قبل التسليم.",
+                "en": "Bold looks stronger on screen than on paper; check before handing over."
+          },
+          {
+                "ar": "(الخطوط العربية) زي Traditional Arabic وSimplified Arabic مناسبة للنص الطويل.",
+                "en": "Arabic faces such as Traditional Arabic and Simplified Arabic suit long text."
+          },
+          {
+                "ar": "(حجم الخط) 12 للنص العادي و14 للقراءة من بعيد.",
+                "en": "Twelve point suits body text, fourteen for reading at a distance."
+          },
+          {
+                "ar": "(المسافة بين السطور) 1.5 بتخلي النص أسهل في القراءة.",
+                "en": "Line spacing of 1.5 makes text easier to read."
+          },
+          {
+                "ar": "(المحاذاة من الناحيتين) بتخلي النص العربي أحياناً فيه فراغات غريبة، واليسار أنضف.",
+                "en": "Justified Arabic can leave odd gaps; left alignment is often cleaner."
+          },
+          {
+                "ar": "(الكشيدة) بتتمدد تلقائي في بعض الخطوط، ومش كل الخطوط بتدعمها.",
+                "en": "Kashida stretches automatically in some fonts and is unsupported in others."
+          },
+          {
+                "ar": "(الاتجاه) من اليمين للشمال لازم يتظبط لكل قسم لو المستند مختلط.",
+                "en": "Right-to-left must be set per section in a mixed document."
+          },
+          {
+                "ar": "(الأرقام) العربية والهندية بتتغير من (إدراج) ثم (رقم) أو من إعدادات الخط.",
+                "en": "Arabic and Hindi digits are chosen in Insert then Number, or in the font settings."
+          },
+          {
+                "ar": "(التدقيق) العربي بيحتاج (لغة التحرير) عربي في (مراجعة).",
+                "en": "Arabic proofing needs Editing Language set to Arabic on the Review tab."
+          },
+          {
+                "ar": "(المترادفات) العربي مش مدعوم زي الإنجليزي في كل النسخ.",
+                "en": "The thesaurus is not supported for Arabic in every version."
+          },
+          {
+                "ar": "(الترجمة) في (مراجعة) بتفتح مترجم على الإنترنت.",
+                "en": "Translate on the Review tab opens an online translator."
+          },
+          {
+                "ar": "(العدّاد) في (مراجعة) ثم (عدد الكلمات) بيعرض الكلمات بالعربي والإنجليزي.",
+                "en": "Word Count shows counts that include Arabic and English text."
+          },
+          {
+                "ar": "(التشكيل) بيتكتب من لوحة المفاتيح العربية بـ Shift مع أزرار معينة.",
+                "en": "Arabic diacritics are typed from the Arabic keyboard with Shift plus certain keys."
+          },
+          {
+                "ar": "(علامة الاستفهام) العربية بتتقلب لو الاتجاه غلط، وظبط الفقرة بيحلها.",
+                "en": "An Arabic question mark flips when the direction is wrong; setting the paragraph fixes it."
+          },
+          {
+                "ar": "(القوسين) بيتقلبوا في النص المختلط، والحل إدخالهم بالاتجاه الصح.",
+                "en": "Brackets flip in mixed text; typing them in the right direction fixes it."
+          },
+          {
+                "ar": "(الجدول) العربي بيبدأ من اليمين لو المستند من اليمين للشمال.",
+                "en": "A table starts from the right when the document runs right to left."
+          },
+          {
+                "ar": "(الطباعة على الوشين) بتوفر الورق، وبتتظبط من إعدادات الطابعة.",
+                "en": "Two-sided printing saves paper and is set in the printer settings."
+          },
+          {
+                "ar": "(طباعة النطاق) من (طباعة) ثم (الصفحات) بتكتب من 3 لـ 7.",
+                "en": "Print a range by typing 3-7 in the Pages box."
+          },
+          {
+                "ar": "(طباعة التعليقات) من (طباعة) ثم (طباعة العلامات) بتحطها في الهامش.",
+                "en": "Printing markup puts comments in the margin."
+          },
+          {
+                "ar": "(طباعة المسودة) أسرع وأوفر حبر، ومش للنسخة النهائية.",
+                "en": "Draft quality prints faster and uses less ink; it is not for the final copy."
+          },
+          {
+                "ar": "(معاينة قبل الطباعة) بـ Ctrl+F2 أو Ctrl+P.",
+                "en": "Print preview is Ctrl+F2 or Ctrl+P."
+          },
+          {
+                "ar": "(حفظ كـ PDF) من (ملف) ثم (تصدير) وبيحافظ على التنسيق.",
+                "en": "Save as PDF from File then Export keeps the formatting."
+          },
+          {
+                "ar": "(PDF قابل للتعديل) بيتفتح في Word ويترجم لنص، والتنسيق ممكن يتغير.",
+                "en": "An editable PDF opens in Word as text, and the layout may shift."
+          },
+          {
+                "ar": "(حفظ كصفحة ويب) مش مستحسن، وبيطلع ملفات كتير.",
+                "en": "Saving as a web page is not advisable; it produces several files."
+          },
+          {
+                "ar": "(الاسترداد التلقائي) بيلاقي نسخة لو البرنامج قفل فجأة.",
+                "en": "AutoRecover finds a copy when the program closes suddenly."
+          },
+          {
+                "ar": "(إصدارات الملف) في OneDrive بترجّع نسخة قديمة.",
+                "en": "Version history in OneDrive restores an older copy."
+          },
+          {
+                "ar": "(نسخة احتياطية) قبل أي تعديل كبير: Save As باسم جديد.",
+                "en": "Before a big edit, Save As under a new name."
+          },
+          {
+                "ar": "(التعليقات) بتتحول لملاحظات في النسخ الجديدة، والاتنين بيتشالوا من (مراجعة).",
+                "en": "Comments became notes in newer builds; both are removed from Review."
+          },
+          {
+                "ar": "(تتبع التغييرات) بيوري الإضافة بلون والحذف بخط على النص.",
+                "en": "Track Changes shows additions in colour and deletions struck through."
+          },
+          {
+                "ar": "(قبول تغيير واحد) من (مراجعة) ثم (قبول) وبيتنقل للي بعده.",
+                "en": "Accept one change from Review and it moves to the next."
+          },
+          {
+                "ar": "(رفض كل التغييرات) بيرجّع المستند لحالته قبل التعديلات.",
+                "en": "Reject All returns the document to its state before the edits."
+          },
+          {
+                "ar": "(مقارنة النسخ) بتعمل مستند تالت بيوري الفرق بين الاتنين.",
+                "en": "Compare makes a third document showing the differences between two."
+          },
+          {
+                "ar": "(دمج نسختين) من (مراجعة) ثم (دمج) لما يكون فيه تعديلين على نفس الملف.",
+                "en": "Combine on the Review tab merges two sets of edits to the same file."
+          },
+          {
+                "ar": "(حماية القسم) بتمنع التعديل في جزء وتسيب الباقي.",
+                "en": "Protecting a section blocks edits there and leaves the rest open."
+          },
+          {
+                "ar": "(الفهرس) بيتحدث بـ F9، ولو ضفت عنوان جديد لازم تحدّثه.",
+                "en": "The table of contents updates with F9, and a new heading needs an update."
+          },
+          {
+                "ar": "(فهرس الصور) من (مراجع) ثم (إدراج جدول أشكال).",
+                "en": "A table of figures comes from References then Insert Table of Figures."
+          },
+          {
+                "ar": "(المراجع) ثم (نمط) بيثبت شكل الاستشهاد في المستند كله.",
+                "en": "A citation style on the References tab fixes the format across the document."
+          },
+          {
+                "ar": "(قائمة المراجع) بتتعمل في الآخر من (مراجع) ثم (قائمة المراجع).",
+                "en": "The bibliography is made at the end from References then Bibliography."
+          },
+          {
+                "ar": "(حاشية سفلية) بترقّم في كل صفحة أو في المستند كله حسب الاختيار.",
+                "en": "Footnotes number per page or across the document, by your choice."
+          },
+          {
+                "ar": "(حاشية نهائية) بتتجمع في آخر المستند أو آخر القسم.",
+                "en": "Endnotes gather at the end of the document or the section."
+          },
+          {
+                "ar": "(العلامات المرجعية) مفيدة في المستندات الطويلة للتنقل السريع.",
+                "en": "Bookmarks are useful in long documents for quick navigation."
+          },
+          {
+                "ar": "(النص المخفي) بيطلع في الطباعة لو الخيار اتفعّل.",
+                "en": "Hidden text prints only when the option is on."
+          },
+          {
+                "ar": "(الرموز) غير المدعومة في الخط بتظهر كمربعات، وغيّر الخط لو ده حصل.",
+                "en": "Unsupported characters show as boxes; change the font when that happens."
+          },
+          {
+                "ar": "(الخطوط) المضمنة في الملف بتخلي الشكل ثابت على أي جهاز.",
+                "en": "Embedded fonts keep the look the same on any machine."
+          },
+          {
+                "ar": "(حجم الملف) بيكبر بالصور غير المضغوطة، و(ضغط الصور) بيحلها.",
+                "en": "Uncompressed pictures make the file big; Compress Pictures fixes it."
+          },
+          {
+                "ar": "(مسح البيانات الشخصية) من (ملف) ثم (معلومات) قبل المشاركة.",
+                "en": "Remove personal information from File then Info before sharing."
+          },
+          {
+                "ar": "(مدقق التوافق) بيوري الميزات اللي النسخ القديمة مش هتعرضها.",
+                "en": "The Compatibility Checker shows features older versions will not show."
+          },
+          {
+                "ar": "(حفظ بصيغة doc) بيتطلب لما الجهاز التاني قديم، وبيضيع بعض الميزات.",
+                "en": "Saving as .doc is needed for old machines and loses some features."
+          },
+          {
+                "ar": "(وضع التوافق) بيقلل الميزات الحديثة عشان الملف يتفتح في كل مكان.",
+                "en": "Compatibility Mode limits modern features so the file opens anywhere."
+          },
+          {
+                "ar": "(الوصف البديل) للصور من (تنسيق الصورة) ثم (نص بديل).",
+                "en": "Alt text for pictures is on Picture Format then Alt Text."
+          },
+          {
+                "ar": "(مدقق التسهيل) في (مراجعة) بيلاقي الصور من غير وصف.",
+                "en": "The Accessibility Checker on the Review tab finds pictures without alt text."
+          },
+          {
+                "ar": "(العناوين) الحقيقية أهم من التنسيق اليدوي لقارئ الشاشة وللفهرس.",
+                "en": "Real heading styles matter for screen readers and the table of contents."
+          },
+          {
+                "ar": "(اللغة) لكل جزء من النص بتخلي التدقيق صح في المستند المختلط.",
+                "en": "Setting the language per run keeps proofing right in a mixed document."
+          }
     ]
   },
   excel: {
