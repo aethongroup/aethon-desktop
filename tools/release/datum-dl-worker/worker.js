@@ -88,7 +88,16 @@ function documentRows(env, refresh) {
     var doorBound = DOC_MAX_AGE_MS;
     var stated = Number(doc && doc.doorMaxAgeSeconds);
     if (isFinite(stated) && stated > 0) doorBound = Math.max(DOC_MAX_AGE_MS, Math.min(6 * 60 * 60 * 1000, stated * 1000));
-    if (!refresh && isFinite(gen) && (Date.now() - gen) > doorBound) {
+    /* AN ABSENT OR UNREADABLE STAMP IS STALE, NOT FRESH. Until 2026-12-24 the test below required a readable
+       `generated` before it would re-read, so a copy whose stamp could not be parsed was trusted for as long as
+       it stayed cached - the one direction an absent input must never fail in. Measured that afternoon: the
+       document served from datum-dl carried no doorMaxAgeSeconds at all (its generator is not this repo's, see
+       the note below), the row for prism/web answered v33b5197 for 29 minutes after versions.json carried
+       v1a3b2d5, and the identity check in downloads-page.yml called the generation identical because it compares
+       the origin, which was right. A missing stamp now means "read the origin", and the copy answers only if the
+       origin cannot be read at that moment. */
+    var stale = !isFinite(gen) || (Date.now() - gen) > doorBound;
+    if (!refresh && stale) {
       return documentRows(env, true).then(function (fresh) {
         return fresh.ok ? fresh : { ok: true, doc: doc, refresh_error: fresh.error };
       });
