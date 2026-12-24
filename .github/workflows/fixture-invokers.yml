@@ -1,0 +1,25 @@
+name: Fixture invokers - every fixture is run by something, or a person is told to run it
+# A FIXTURE NOBODY RUNS IS DECORATION. tools/release/tests/stamp-upstream-probe.sh was written on 2026-12-15 to
+# prove the git facts the stamper's "does the remote hold this commit" guard rests on, and nothing invoked it. On
+# 2026-12-24 that guard grew a second way to be defeated, prism-label-from-feed reddened on every unpushed tree,
+# and the proof that would have shown the shape of it had been sitting unread for nine days.
+#
+# IT RUNS HERE AND NOT IN THE PRE-PUSH GATE. The gate has a wall - a lane's command limit is 120 seconds and the
+# rules already spend most of it - and a check that reads a tree is the wrong shape for that budget however fast
+# it is made. Here a minute would not matter; in a lane it would be the first rule somebody removes.
+#
+# It is read-only: it names what nothing runs and exits 1. The fix is either to invoke the fixture or to declare
+# it run-by-hand in tools/ci/fixture-invokers.json with the reason a person would reach for it.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  invokers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: every fixture is accounted for
+        run: python3 tools/ci/fixture-invokers.py --root .

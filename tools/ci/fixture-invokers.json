@@ -1,0 +1,17 @@
+{
+ "what": "Fixtures nothing invokes, and why a person would still run one. Read by tools/ci/fixture-invokers.py, which runs in CI on every push and not inside the pre-push gate: a file matching *.test.sh or *-probe.sh that is neither collected by a glob below, nor named anywhere else in the tree, nor declared here is refused by name. A declaration that goes stale (the file is gone) or false (something invokes it after all) is refused too.",
+ "collected_by": [
+  "tools/ci/*.test.sh",
+  "cortex-android-src/gate/*.test.sh"
+ ],
+ "run_by_hand": {
+  "tools/release/door-read.test.sh": "proves door-read.sh, which is not a pre-push rule; run it after changing how a download door is read, because its cases are the door states (not published, other bytes, unreachable) and they must not read the same",
+  "tools/release/gate-allowance.test.sh": "proves gate-allowance.sh, which is not a pre-push rule; run it after touching the allowance that lets a release out with unmeasured rows",
+  "tools/release/lane-url.test.sh": "proves lane_url, which is not a pre-push rule; run it after changing how a lane's host is built from a scheme, a host and a path",
+  "tools/release/not-measured-streak.test.sh": "proves not-measured-streak.sh, which is not a pre-push rule; run it after changing what counts as a declared miss, because its subject is the quiet green",
+  "tools/release/payload-version-check.test.sh": "proves the payload version check, which is not a pre-push rule; run it after touching that check, because its case is two unread values compared as if they disagreed",
+  "tools/release/probe-with-budget.test.sh": "proves probe-with-budget.sh, which is not a pre-push rule; run it after changing how a probe's retries are counted",
+  "tools/release/publish-gate.test.sh": "proves publish-gate.sh, which is not a pre-push rule; run it after changing what may go out as a release, because its six cases are the four ways a release must not",
+  "tools/release/push-with-retry.test.sh": "proves tools/release/push-with-retry.sh, which nothing on the landing path calls; run it before putting that script back in a lane's path"
+ }
+}
