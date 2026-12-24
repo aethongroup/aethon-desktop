@@ -8,8 +8,8 @@ android {
         applicationId "com.aethon.orion"
         minSdk 23
         targetSdk 34
-        versionCode 609
-        versionName "0.6.9"
+        versionCode 611
+        versionName "0.6.11"
     }
 
     buildFeatures {

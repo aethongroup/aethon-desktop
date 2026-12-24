@@ -44,9 +44,13 @@ on:
         required: false
         default: ''
       version:
-        description: versionName the APK must carry
-        required: true
-        default: '0.4.0'
+        # NO DEFAULT, ON PURPOSE. It used to default to 0.4.0, a leftover from an earlier cut, so a bare
+        # dispatch asked for 0.4.0 while the tree said 0.6.9 and the run refused at the version step
+        # (2026-12-24, run 51477613915). The tree is the source; an input is only a second opinion, and a
+        # second opinion with a stale default is a third number for one product.
+        description: versionName the APK must carry - leave empty to take the tree's
+        required: false
+        default: ''
         type: string
       version_code:
         description: versionCode the APK must carry (a whole number, higher than the last published)
