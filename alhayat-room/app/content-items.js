@@ -5927,637 +5927,795 @@ window.CONTENT_ITEMS = {
    },
    {
     "ar": "(شريحة مخفية) مش بتتشال من الملف، وبتتخطى في العرض.",
-    "en": "A hidden slide stays in the file and is skipped in the show."
+    "en": "A hidden slide stays in the file and is skipped in the show.",
+    "plain": "الشريحة المخفية بتفضل في الملف، بس العرض بيتخطاها، فبتنفع للتفاصيل اللي مش هتعرضها.",
    },
    {
     "ar": "(تكرار الشريحة) بياخد التنسيق كله معاه.",
-    "en": "Duplicating a slide brings the whole format with it."
+    "en": "Duplicating a slide brings the whole format with it.",
+    "plain": "لما تكرر شريحة، التنسيق كله بيمشي معاها، فتبدأ من نفس الشكل وتغير المحتوى.",
    },
    {
     "ar": "(نسخ التنسيق) من شريحة لشريحة بـ (نسخ التنسيق).",
-    "en": "Format Painter copies the look from one slide to another."
+    "en": "Format Painter copies the look from one slide to another.",
+    "plain": "نسخ التنسيق بينقل الشكل من عنصر لعنصر، وده أسرع من تظبط كل عنصر بإيدك.",
    },
    {
     "ar": "(النص) بيتحط في مربع نص أو عنصر نائب، والفرق في السلوك.",
-    "en": "Text lives in a text box or a placeholder, and they behave differently."
+    "en": "Text lives in a text box or a placeholder, and they behave differently.",
+    "plain": "مربع النص بيتحرك بحرية، والعنصر النائب ملزوم بمكانه في التخطيط، فاختار حسب حالتك.",
    },
    {
     "ar": "(حجم النص) التلقائي بيصغّر النص لو زاد عن الإطار.",
-    "en": "AutoFit shrinks the text when it outgrows the box."
+    "en": "AutoFit shrinks the text when it outgrows the box.",
+    "plain": "لو النص زاد عن الإطار، الضبط التلقائي بيصغّره، وده بيمنع النص يطلع برة الشريحة.",
    },
    {
     "ar": "(خيارات الضبط التلقائي) من (تنسيق الشكل) ثم (حجم النص).",
-    "en": "AutoFit options are in Shape Format then Text Size."
+    "en": "AutoFit options are in Shape Format then Text Size.",
+    "plain": "خيارات الضبط التلقائي من تنسيق الشكل ثم حجم النص، وتقدر تختار تصغير النص أو تصغير الإطار.",
    },
    {
     "ar": "(النقاط) بتتظبط من (الصفحة الرئيسية) ثم (قائمة نقطية).",
-    "en": "Bullets are set from Home then Bulleted List."
+    "en": "Bullets are set from Home then Bulleted List.",
+    "plain": "النقاط من الصفحة الرئيسية ثم قائمة نقطية، وبتختار شكل النقطة ومسافتها.",
    },
    {
     "ar": "(مستوى النص) بيتغير بـ Tab وShift+Tab جوه العنصر.",
-    "en": "Text level changes with Tab and Shift+Tab inside the placeholder."
+    "en": "Text level changes with Tab and Shift+Tab inside the placeholder.",
+    "plain": "Tab بينزل مستوى النص جوه العنصر، وShift+Tab بيطلعه مستوى.",
    },
    {
     "ar": "(المسافة بين الأسطر) من (فقرة) وبتأثر على قراءة الشريحة.",
-    "en": "Line spacing is in Paragraph and affects how the slide reads."
+    "en": "Line spacing is in Paragraph and affects how the slide reads.",
+    "plain": "المسافة بين الأسطر من فقرة، ولو ضيقة الشريحة تبقى صعبة في القراءة.",
    },
    {
     "ar": "(المحاذاة) من (الصفحة الرئيسية) أو من (فقرة).",
-    "en": "Alignment is on Home or in Paragraph."
+    "en": "Alignment is on Home or in Paragraph.",
+    "plain": "المحاذاة من الصفحة الرئيسية أو من فقرة، والمحاذاة من الناحيتين بتبان مرتبة في العربي.",
    },
    {
     "ar": "(الاتجاه من اليمين للشمال) بيتظبط لكل مربع نص عربي.",
-    "en": "Right-to-left is set per Arabic text box."
+    "en": "Right-to-left is set per Arabic text box.",
+    "plain": "كل مربع نص عربي محتاج اتجاه من اليمين للشمال لوحده، لأن التخطيط مش بيورثه.",
    },
    {
     "ar": "(الخط العربي) حجمه أكبر من اللاتيني عشان يتقري من آخر القاعة.",
-    "en": "Arabic type needs a larger size than Latin to read from the back."
+    "en": "Arabic type needs a larger size than Latin to read from the back.",
+    "plain": "الخط العربي بيحتاج حجم أكبر من اللاتيني، لأن الحروف أدق من بعيد.",
    },
    {
     "ar": "(الشرائح) لازم تبان بسيطة، والعنوان هو أهم عنصر.",
-    "en": "Slides should read simply, and the title is the most important element."
+    "en": "Slides should read simply, and the title is the most important element.",
+    "plain": "الشريحة المزدحمة بتضيع الفكرة، والعنوان هو اللي الجمهور بياخد منه الرسالة.",
    },
    {
     "ar": "(التباين) بين النص والخلفية ضروري للقراءة على البروجكتور.",
-    "en": "Contrast between text and background is essential on a projector."
+    "en": "Contrast between text and background is essential on a projector.",
+    "plain": "التباين بين النص والخلفية هو اللي بيخلي الكلام يبان على البروجكتور، مش جمال الألوان.",
    },
    {
     "ar": "(الخلفية الغامقة) مع نص فاتح بتشتغل في قاعة مظلمة.",
-    "en": "A dark background with light text works in a dark room."
+    "en": "A dark background with light text works in a dark room.",
+    "plain": "في قاعة مظلمة، خلفية غامقة ونص فاتح بيشتغلوا أحسن من العكس.",
    },
    {
     "ar": "(الخلفية الفاتحة) مع نص غامق بتشتغل في قاعة منورة.",
-    "en": "A light background with dark text works in a bright room."
+    "en": "A light background with dark text works in a bright room.",
+    "plain": "في قاعة منورة، خلفية فاتحة ونص غامق بيقلل الإبهار على الشاشة.",
    },
    {
     "ar": "(الخطوط) الغريبة مش موجودة على كل الأجهزة، فاختار خط شائع.",
-    "en": "Unusual fonts are not on every machine; pick a common one."
+    "en": "Unusual fonts are not on every machine; pick a common one.",
+    "plain": "الخط الغريب مش موجود على كل الأجهزة، فاختار خط شائع عشان الشكل ميتغيرش.",
    },
    {
     "ar": "(تضمين الخطوط) من (خيارات) ثم (حفظ) بيثبت الشكل.",
-    "en": "Embedding fonts in Options, Save, fixes the look."
+    "en": "Embedding fonts in Options, Save, fixes the look.",
+    "plain": "تضمين الخطوط من خيارات ثم حفظ بيثبت الشكل على أي جهاز يفتح الملف.",
    },
    {
     "ar": "(الشرائح) من 10 لـ 15 للعرض النص ساعة، وأقل لو العرض قصير.",
-    "en": "Ten to fifteen slides suit a half-hour talk, fewer for a short one."
+    "en": "Ten to fifteen slides suit a half-hour talk, fewer for a short one.",
+    "plain": "العرض النص ساعة محتاج من 10 لـ 15 شريحة، ولو أقصر من كده الشريحة بتبقى مزدحمة.",
    },
    {
     "ar": "(الشريحة الأولى) عنوان واسم المتحدث والتاريخ.",
-    "en": "The first slide carries the title, the speaker and the date."
+    "en": "The first slide carries the title, the speaker and the date.",
+    "plain": "الغلاف فيه عنوان العرض واسم المتحدث والتاريخ، ومن غير زخرفة.",
    },
    {
     "ar": "(الشريحة الأخيرة) خلاصة أو دعوة لسؤال.",
-    "en": "The last slide is a summary or an invitation to questions."
+    "en": "The last slide is a summary or an invitation to questions.",
+    "plain": "الشريحة الأخيرة خلاصة أو دعوة لسؤال، فبتقفل العرض على حاجة مفهومة.",
    },
    {
     "ar": "(الانتقالات) من (انتقالات) وبتختار انتقال واحد لكل الشرائح.",
-    "en": "Transitions are on the Transitions tab, one for all slides."
+    "en": "Transitions are on the Transitions tab, one for all slides.",
+    "plain": "الانتقال من تبويب انتقالات، والأفضل انتقال واحد على كل الشرائح عشان يبان منظم.",
    },
    {
     "ar": "(مدة الانتقال) بتتظبط بالثواني في نفس التاب.",
-    "en": "Transition duration is set in seconds on the same tab."
+    "en": "Transition duration is set in seconds on the same tab.",
+    "plain": "مدة الانتقال بتتظبط بالثواني في نفس التاب، والنصف ثانية عادة كافية.",
    },
    {
     "ar": "(الحركات) من (حركات) وبتتظبط لكل عنصر لوحده.",
-    "en": "Animations are on the Animations tab, per object."
+    "en": "Animations are on the Animations tab, per object.",
+    "plain": "الحركات من تبويب حركات، وبتتظبط لكل عنصر لوحده مش للشريحة كلها.",
    },
    {
     "ar": "(جزء الحركة) بيوريك الترتيب وبيسمح بالسحب.",
-    "en": "The Animation Pane shows the order and allows dragging."
+    "en": "The Animation Pane shows the order and allows dragging.",
+    "plain": "جزء الحركة بيوريك ترتيب الحركات، وتقدر تسحب حركة وتقدمها أو تأخرها.",
    },
    {
     "ar": "(بدء عند النقر) أو (مع السابق) أو (بعد السابق) خيارات البداية.",
-    "en": "Start On Click, With Previous and After Previous are the start options."
+    "en": "Start On Click, With Previous and After Previous are the start options.",
+    "plain": "خيارات البداية تحدد الحركة تبدأ بنقرة ولا مع اللي قبلها ولا بعده.",
    },
    {
     "ar": "(مدة الحركة) الطويلة بتبطأ العرض، والقصيرة أنضف.",
-    "en": "Long animations slow a talk; short ones read cleaner."
+    "en": "Long animations slow a talk; short ones read cleaner.",
+    "plain": "المدة الطويلة بتبطأ العرض، والقصيرة بتخلي الإيقاع أنضف.",
    },
    {
     "ar": "(الحركة) مش ضرورية، والمحتوى هو اللي بيقنع.",
-    "en": "Animation is optional; the content is what convinces."
+    "en": "Animation is optional; the content is what convinces.",
+    "plain": "مش لازم حركة أصلاً، والمحتوى هو اللي بيقنع الجمهور.",
    },
    {
     "ar": "(عرض الشرائح) بـ F5 من الأول، وShift+F5 من الحالية.",
-    "en": "F5 starts from the beginning and Shift+F5 from the current slide."
+    "en": "F5 starts from the beginning and Shift+F5 from the current slide.",
+    "plain": "F5 بيعرض من الأول، وShift+F5 من الشريحة اللي انت واقف عليها.",
    },
    {
     "ar": "(عرض الحاضر) من (عرض الشرائح) ثم (عرض الحاضر).",
-    "en": "Presenter View is on the Slide Show tab."
+    "en": "Presenter View is on the Slide Show tab.",
+    "plain": "عرض الحاضر من عرض الشرائح، وبيوريك الملاحظات وانت بتعرض.",
    },
    {
     "ar": "(الملاحظات) بتظهر في عرض الحاضر بس، مش للجمهور.",
-    "en": "Notes appear in Presenter View only, not to the audience."
+    "en": "Notes appear in Presenter View only, not to the audience.",
+    "plain": "الملاحظات بتظهر لك انت بس في عرض الحاضر، والجمهور مش بيشوفها.",
    },
    {
     "ar": "(القلم) أثناء العرض بـ Ctrl+P، و(الممحاة) بـ Ctrl+E.",
-    "en": "The pen during a show is Ctrl+P, and the eraser Ctrl+E."
+    "en": "The pen during a show is Ctrl+P, and the eraser Ctrl+E.",
+    "plain": "القلم بـ Ctrl+P للتوضيح، والممحاة بـ Ctrl+E بتمسح اللي رسمته.",
    },
    {
     "ar": "(الشاشة السوداء) بـ B بتخلي الجمهور يركز عليك.",
-    "en": "B blanks the screen so the room looks at you."
+    "en": "B blanks the screen so the room looks at you.",
+    "plain": "الشاشة السوداء بـ B بتخلي الجمهور يبص عليك بدل الشريحة.",
    },
    {
     "ar": "(النط لشريحة) بالرقم ثم Enter أثناء العرض.",
-    "en": "Jump to a slide by typing its number then Enter during a show."
+    "en": "Jump to a slide by typing its number then Enter during a show.",
+    "plain": "اكتب رقم الشريحة ودوس Enter أثناء العرض، وتروح لها على طول.",
    },
    {
     "ar": "(إنهاء العرض) بـ Esc أو Ctrl+Break.",
-    "en": "Esc or Ctrl+Break ends the show."
+    "en": "Esc or Ctrl+Break ends the show.",
+    "plain": "Esc أو Ctrl+Break بينهي العرض ويرجعك للتحرير.",
    },
    {
     "ar": "(عرض مخصص) بيختار شرائح معينة لجمهور معين.",
-    "en": "A custom show picks slides for a particular audience."
+    "en": "A custom show picks slides for a particular audience.",
+    "plain": "العرض المخصص بيختار شرائح معينة، فتعرض لجمهور معين من نفس الملف.",
    },
    {
     "ar": "(تكرار) من (إعداد عرض الشرائح) بيفضل يدور.",
-    "en": "Loop from Slide Show Setup keeps it running."
+    "en": "Loop from Slide Show Setup keeps it running.",
+    "plain": "خيار التكرار في إعداد عرض الشرائح بيخلي العرض يدور لحد ما حد يوقفه.",
    },
    {
     "ar": "(الوقت التلقائي) من (انتقالات) ثم (بعد) بيمشي لوحده.",
-    "en": "Timing under Transitions advances on its own."
+    "en": "Timing under Transitions advances on its own.",
+    "plain": "الوقت التلقائي من انتقالات ثم بعد، والعرض بيمشي لوحده من غير نقرة.",
    },
    {
     "ar": "(تسجيل) العرض بيحفظ الصوت والتوقيت.",
-    "en": "Recording the show saves narration and timing."
+    "en": "Recording the show saves narration and timing.",
+    "plain": "تسجيل العرض بيحفظ الصوت والتوقيت، فتقدر تبعته كفيديو.",
    },
    {
     "ar": "(تصدير فيديو) من (ملف) ثم (تصدير) ثم (إنشاء فيديو).",
-    "en": "Export a video from File then Export then Create a Video."
+    "en": "Export a video from File then Export then Create a Video.",
+    "plain": "إنشاء فيديو من ملف ثم تصدير، وبيتشغل على أي جهاز.",
    },
    {
     "ar": "(حفظ كـ PDF) بيثبت الشكل ومش بيتعدل.",
-    "en": "Save as PDF fixes the layout and stops editing."
+    "en": "Save as PDF fixes the layout and stops editing.",
+    "plain": "الـ PDF بيثبت الشكل، وحد ما يقدر يعدل الشرائح.",
    },
    {
     "ar": "(طباعة) ثم (شرائح) بتطبع شريحة في صفحة.",
-    "en": "Printing slides puts one per page."
+    "en": "Printing slides puts one per page.",
+    "plain": "طباعة الشرائح بتطلع شريحة في صفحة، وده مناسب للتوزيع.",
    },
    {
     "ar": "(طباعة) ثم (مذكرات) بتطبع الشريحة مع الملاحظات.",
-    "en": "Printing notes puts each slide with its notes."
+    "en": "Printing notes puts each slide with its notes.",
+    "plain": "طباعة المذكرات بتطلع الشريحة مع الملاحظات، وده أنفع للمتحدث.",
    },
    {
     "ar": "(طباعة) ثم (مخطط تفصيلي) بتطبع النص بس.",
-    "en": "Printing the outline puts the text only."
+    "en": "Printing the outline puts the text only.",
+    "plain": "المخطط التفصيلي بيطبع النص بس، وده أسرع مراجعة للمحتوى.",
    },
    {
     "ar": "(حجم الورق) و(الاتجاه) من (تصميم) ثم (حجم الشريحة).",
-    "en": "Paper size and orientation come from Design then Slide Size."
+    "en": "Paper size and orientation come from Design then Slide Size.",
+    "plain": "حجم الورق والاتجاه من تصميم ثم حجم الشريحة، وده بيغير مساحة العمل كلها.",
    },
    {
     "ar": "(16:9) هو الافتراضي الحديث، و(4:3) للشاشات القديمة.",
-    "en": "16:9 is the modern default and 4:3 suits old screens."
+    "en": "16:9 is the modern default and 4:3 suits old screens.",
+    "plain": "16:9 هو المقاس الحديث، و4:3 للشاشات القديمة، والغلط بيخلي الشرائح مضغوطة.",
    },
    {
     "ar": "(حجم الشريحة) بيتغير من (تصميم) وبيسألك تكبّر المحتوى.",
-    "en": "Slide Size is on Design and asks whether to scale the content."
+    "en": "Slide Size is on Design and asks whether to scale the content.",
+    "plain": "لما تغير حجم الشريحة، البرنامج بيسألك تكبّر المحتوى، ولو قلت لا العناصر تفضل صغيرة.",
    },
    {
     "ar": "(النسخة الرئيسية) من (عرض) ثم (النسخة الرئيسية للشرائح).",
-    "en": "The Slide Master is on the View tab."
+    "en": "The Slide Master is on the View tab.",
+    "plain": "النسخة الرئيسية من عرض ثم النسخة الرئيسية للشرائح، وده مكان تعديل الشكل العام.",
    },
    {
     "ar": "(النسخة الرئيسية) بتمسك الخطوط والألوان لكل الشرائح.",
-    "en": "The master holds the fonts and colours for every slide."
+    "en": "The master holds the fonts and colours for every slide.",
+    "plain": "النسخة الرئيسية بتمسك الخطوط والألوان، فتعدل مرة وتتطبق على كل الشرائح.",
    },
    {
     "ar": "(تخطيطات متعددة) في النسخة الرئيسية بتسمح بأشكال مختلفة.",
-    "en": "Several layouts in the master allow different shapes."
+    "en": "Several layouts in the master allow different shapes.",
+    "plain": "التخطيطات المتعددة بتسمح بأشكال مختلفة للشرائح، زي شريحة عنوان وشريحة محتوى.",
    },
    {
     "ar": "(الشعار) بيتحط في النسخة الرئيسية عشان يظهر في كل شريحة.",
-    "en": "The logo goes in the master so it shows on every slide."
+    "en": "The logo goes in the master so it shows on every slide.",
+    "plain": "الشعار في النسخة الرئيسية بيظهر في كل شريحة، فمش محتاج تحطه شريحة شريحة.",
    },
    {
     "ar": "(إخفاء عناصر النسخة الرئيسية) في شريحة معينة من (خلفية) ثم (إخفاء رسومات الخلفية).",
-    "en": "Hide Background Graphics hides the master's items on one slide."
+    "en": "Hide Background Graphics hides the master's items on one slide.",
+    "plain": "لو عايز تشيل عناصر النسخة الرئيسية من شريحة واحدة، استخدم إخفاء رسومات الخلفية.",
    },
    {
     "ar": "(السمات) من (تصميم) بتغير الخطوط والألوان مع بعض.",
-    "en": "Themes on Design change fonts and colours together."
+    "en": "Themes on Design change fonts and colours together.",
+    "plain": "السمات من تصميم بتغير الخطوط والألوان مع بعض، فالشكل يتوحد بضغطة.",
    },
    {
     "ar": "(تعديل السمة) بيسمح بتغيير الخطوط والألوان لوحدهم.",
-    "en": "Editing the theme lets you change the fonts and colours separately."
+    "en": "Editing the theme lets you change the fonts and colours separately.",
+    "plain": "تعديل السمة بيخليك تغير الخطوط والألوان لوحدهم من غير ما تغير كل حاجة.",
    },
    {
     "ar": "(الألوان) في السمة بتتغير من (تنويعات).",
-    "en": "Theme colours change from the Variants list."
+    "en": "Theme colours change from the Variants list.",
+    "plain": "ألوان السمة بتتغير من تنويعات، والاختيار بيأثر على كل الشرائح.",
    },
    {
     "ar": "(الخطوط) في السمة من (خطوط) ثم (تخصيص الخطوط).",
-    "en": "Theme fonts are set from Fonts then Customize Fonts."
+    "en": "Theme fonts are set from Fonts then Customize Fonts.",
+    "plain": "خطوط السمة من خطوط ثم تخصيص الخطوط، وبتختار خط للعناوين وخط للنص.",
    },
    {
     "ar": "(النمط السريع) للشكل من (تنسيق الشكل).",
-    "en": "Quick Styles for a shape are in Shape Format."
+    "en": "Quick Styles for a shape are in Shape Format.",
+    "plain": "النمط السريع للشكل من تنسيق الشكل، وبيطبق مجموعة تنسيقات مرة واحدة.",
    },
    {
     "ar": "(SmartArt) من (إدراج) وبيتحول من قائمة لهيكل.",
-    "en": "SmartArt comes from Insert and turns a list into a structure."
+    "en": "SmartArt comes from Insert and turns a list into a structure.",
+    "plain": "SmartArt من إدراج، وبيحول القايمة لهيكل مرئي زي دائرة أو هرم.",
    },
    {
     "ar": "(جزء نص SmartArt) بيتيح الكتابة بالترتيب.",
-    "en": "The SmartArt Text Pane lets you type in order."
+    "en": "The SmartArt Text Pane lets you type in order.",
+    "plain": "جزء نص SmartArt بيتيح لك الكتابة بالترتيب من غير ما تدور على المربعات.",
    },
    {
     "ar": "(تحويل قائمة لـ SmartArt) من (تحويل إلى SmartArt).",
-    "en": "Convert to SmartArt turns a bullet list into a diagram."
+    "en": "Convert to SmartArt turns a bullet list into a diagram.",
+    "plain": "تحويل قائمة لـ SmartArt من تحويل إلى SmartArt، فالنص الموجود يبقى هيكل.",
    },
    {
     "ar": "(الجدول) من (إدراج) ثم (جدول) وبيتنسق من (تصميم الجدول).",
-    "en": "A table comes from Insert and is styled from Table Design."
+    "en": "A table comes from Insert and is styled from Table Design.",
+    "plain": "الجدول من إدراج ثم جدول، وبيتنسق من تصميم الجدول زي أي جدول.",
    },
    {
     "ar": "(دمج خلايا) في جدول العرض من (تخطيط) ثم (دمج).",
-    "en": "Merging cells in a slide table is on Layout."
+    "en": "Merging cells in a slide table is on Layout.",
+    "plain": "دمج الخلايا في جدول العرض من تخطيط ثم دمج، وده بيوسع خانة على كذا عمود.",
    },
    {
     "ar": "(الرسم البياني) من (إدراج) ثم (رسم بياني) وبياخد البيانات من نافذة صغيرة.",
-    "en": "A chart comes from Insert and takes data from a small window."
+    "en": "A chart comes from Insert and takes data from a small window.",
+    "plain": "الرسم البياني من إدراج، وبياخد البيانات من نافذة صغيرة جوه PowerPoint.",
    },
    {
     "ar": "(تحرير البيانات) في الرسم بيفتح النافذة أو Excel.",
-    "en": "Edit Data in a chart opens the window or Excel."
+    "en": "Edit Data in a chart opens the window or Excel.",
+    "plain": "تحرير البيانات بيفتح النافذة الصغيرة أو ملف Excel لو البيانات مرتبطة بيه.",
    },
    {
     "ar": "(تحديث الرسم) من Excel بيتعمل من (تحرير البيانات) كمان.",
-    "en": "A chart linked to Excel refreshes through Edit Data as well."
+    "en": "A chart linked to Excel refreshes through Edit Data as well.",
+    "plain": "لو البيانات في Excel، تحرير البيانات بيفتح الملف وبعد التحديث الرسم يمشي وراه.",
    },
    {
     "ar": "(نوع الرسم) الأعمدة للمقارنة والخط للزمن والدائري للنسب.",
-    "en": "Columns compare, lines show time, pies show shares."
+    "en": "Columns compare, lines show time, pies show shares.",
+    "plain": "الأعمدة بتقارن قيم، والخط بيوري الزمن، والدائري بيوري النسب.",
    },
    {
     "ar": "(تسميات البيانات) من (إضافة عنصر رسم).",
-    "en": "Data labels are in Chart Elements."
+    "en": "Data labels are in Chart Elements.",
+    "plain": "تسميات البيانات من إضافة عنصر رسم، وبتخلي الرقم يبان على العمود.",
    },
    {
     "ar": "(شبكة) الرسم بتتشال من (إضافة عنصر رسم).",
-    "en": "Chart gridlines are removed from Chart Elements."
+    "en": "Chart gridlines are removed from Chart Elements.",
+    "plain": "شبكة الرسم بتشوش، فشيلها من إضافة عنصر رسم لو الأرقام مكتوبة.",
    },
    {
     "ar": "(الوسائط) من (إدراج) ثم (فيديو) ومن (هذا الجهاز) أو (على الإنترنت).",
-    "en": "Media comes from Insert then Video, from This Device or Online."
+    "en": "Media comes from Insert then Video, from This Device or Online.",
+    "plain": "الفيديو من إدراج ثم فيديو، وتختار من هذا الجهاز أو من رابط على الإنترنت.",
    },
    {
     "ar": "(فيديو على الإنترنت) بيفشل من غير نت، فالأفضل تضمينه.",
-    "en": "Online video fails without internet, so embedding is safer."
+    "en": "Online video fails without internet, so embedding is safer.",
+    "plain": "فيديو على الإنترنت بيفشل من غير نت، فالأفضل تضمينه في الملف.",
    },
    {
     "ar": "(ضغط الوسائط) من (ملف) ثم (معلومات) بيصغّر الفيديو.",
-    "en": "Compress Media under File then Info shrinks the video."
+    "en": "Compress Media under File then Info shrinks the video.",
+    "plain": "ضغط الوسائط من ملف ثم معلومات بيصغّر الفيديو من غير ما تشيله.",
    },
    {
     "ar": "(التشغيل التلقائي) للفيديو من (تشغيل) ثم (تلقائي).",
-    "en": "Video starts automatically from Playback then Automatically."
+    "en": "Video starts automatically from Playback then Automatically.",
+    "plain": "التشغيل التلقائي من تشغيل ثم تلقائي، وده بيمنع نقرة زيادة في العرض.",
    },
    {
     "ar": "(الصوت) بيتسجل من (إدراج) ثم (صوت) ثم (تسجيل الصوت).",
-    "en": "Audio is recorded from Insert then Audio then Record Sound."
+    "en": "Audio is recorded from Insert then Audio then Record Sound.",
+    "plain": "الصوت بيتسجل من إدراج ثم صوت ثم تسجيل الصوت، وبيتحفظ جوه الشريحة.",
    },
    {
     "ar": "(التعليقات) من (مراجعة) ثم (تعليق جديد).",
-    "en": "Comments come from Review then New Comment."
+    "en": "Comments come from Review then New Comment.",
+    "plain": "التعليق الجديد من مراجعة، وده بيبعت ملاحظتك للي بيراجع معاك.",
    },
    {
     "ar": "(حذف كل التعليقات) قبل العرض من (مراجعة).",
-    "en": "Delete all comments before presenting, from Review."
+    "en": "Delete all comments before presenting, from Review.",
+    "plain": "قبل العرض، حذف كل التعليقات من مراجعة عشان متبانش للجمهور.",
    },
    {
     "ar": "(مقارنة) بين نسختين من (مراجعة) ثم (مقارنة).",
-    "en": "Compare two versions from Review."
+    "en": "Compare two versions from Review.",
+    "plain": "المقارنة بين نسختين من مراجعة، وبتوريك إيه اللي اتغير.",
    },
    {
     "ar": "(التعاون) في OneDrive بيسمح بتعديل نفس الملف.",
-    "en": "Co-authoring in OneDrive lets several people edit the same file."
+    "en": "Co-authoring in OneDrive lets several people edit the same file.",
+    "plain": "التعاون على OneDrive بيسمح بتعديل نفس الملف من أكتر من شخص.",
    },
    {
     "ar": "(سجل الإصدارات) بيرجّع نسخة قديمة.",
-    "en": "Version history restores an older copy."
+    "en": "Version history restores an older copy.",
+    "plain": "سجل الإصدارات بيرجّع نسخة قديمة لو التعديل الأخير ضاع الشغل.",
    },
    {
     "ar": "(حماية بكلمة سر) من (ملف) ثم (معلومات).",
-    "en": "Password protection is under File then Info."
+    "en": "Password protection is under File then Info.",
+    "plain": "حماية بكلمة سر من ملف ثم معلومات بتمنع حد يفتح العرض من غير إذن.",
    },
    {
     "ar": "(علامة المسودة) قبل التسليم من (عرض) ثم (رأس وتذييل).",
-    "en": "A draft mark goes in View then Header and Footer."
+    "en": "A draft mark goes in View then Header and Footer.",
+    "plain": "علامة المسودة من عرض ثم رأس وتذييل، وبتقول للناس دي نسخة مش نهائية.",
    },
    {
     "ar": "(ترقيم الشرائح) من (إدراج) ثم (رقم الشريحة).",
-    "en": "Slide numbers come from Insert then Slide Number."
+    "en": "Slide numbers come from Insert then Slide Number.",
+    "plain": "ترقيم الشرائح من إدراج ثم رقم الشريحة، وبيتحط في المكان اللي تختاره.",
    },
    {
     "ar": "(التاريخ) في التذييل من (إدراج) ثم (رأس وتذييل).",
-    "en": "The date in the footer is set from Insert then Header and Footer."
+    "en": "The date in the footer is set from Insert then Header and Footer.",
+    "plain": "التاريخ في التذييل من إدراج ثم رأس وتذييل، وبيتحدث لوحده لو اخترت.",
    },
    {
     "ar": "(الملاحظات) بتتطبع من (طباعة) ثم (مذكرات).",
-    "en": "Notes print from Print then Notes Pages."
+    "en": "Notes print from Print then Notes Pages.",
+    "plain": "الملاحظات بتتطبع من طباعة ثم مذكرات، وبتدي المتحدث نسخة مكتوبة.",
    },
    {
     "ar": "(الترويسة) في المذكرات بتتحط من (عرض) ثم (النسخة الرئيسية للمذكرات).",
-    "en": "The notes header is set from View then Notes Master."
+    "en": "The notes header is set from View then Notes Master.",
+    "plain": "ترويسة المذكرات بتتحط من عرض ثم النسخة الرئيسية للمذكرات.",
    },
    {
     "ar": "(المستند) بيتصدّر كـ (PDF) وبيتبعت قبل اليوم عشان المراجعة.",
-    "en": "Export to PDF and send it ahead of the day for review."
+    "en": "Export to PDF and send it ahead of the day for review.",
+    "plain": "صدّر PDF وابعته قبل اليوم عشان المراجعة، لأن الملف بيتفتح على أي جهاز.",
    },
    {
     "ar": "(النسخة الاحتياطية) على فلاشة بتنجي العرض لو النت أو الجهاز فشل.",
-    "en": "A copy on a stick saves the talk when the network or the machine fails."
+    "en": "A copy on a stick saves the talk when the network or the machine fails.",
+    "plain": "نسخة على فلاشة بتنجي العرض لو النت قطع أو الجهاز اتأخر في الفتح.",
    },
    {
     "ar": "(اختبار) العرض على شاشة القاعة قبل الوقت بيوري الألوان الحقيقية.",
-    "en": "Testing on the room's own screen beforehand shows the real colours."
+    "en": "Testing on the room's own screen beforehand shows the real colours.",
+    "plain": "اختبر العرض على شاشة القاعة، لأن الألوان على شاشتك مش زي البروجكتور.",
    },
    {
     "ar": "(الوقت) لكل شريحة بيساعد في التدريب، وأقل من دقيقة للشريحة عادة.",
-    "en": "Per-slide timing helps rehearsal, and under a minute a slide is usual."
+    "en": "Per-slide timing helps rehearsal, and under a minute a slide is usual.",
+    "plain": "خلي لكل شريحة وقت في التدريب، وأقل من دقيقة للشريحة عادة.",
    },
    {
     "ar": "(التدريب) بصوت عالي بيكشف الجمل الطويلة في الشرائح.",
-    "en": "Rehearsing out loud exposes long sentences on the slides."
+    "en": "Rehearsing out loud exposes long sentences on the slides.",
+    "plain": "التدريب بصوت عالي بيكشف الجمل الطويلة اللي بتبقى صعبة في الكلام.",
    },
    {
     "ar": "(الأسئلة) آخر العرض محتاجة شريحة فاضية أو كلمة شكر.",
-    "en": "Questions at the end need a blank slide or a word of thanks."
+    "en": "Questions at the end need a blank slide or a word of thanks.",
+    "plain": "شريحة فاضية أو كلمة شكر في الآخر بتفتح مجال الأسئلة.",
    },
    {
     "ar": "(الطباعة الورقية) للملاحظات أفضل من الشاشة أثناء التقديم في قاعة صغيرة.",
-    "en": "Printed notes beat a screen during a small-room talk."
+    "en": "Printed notes beat a screen during a small-room talk.",
+    "plain": "في قاعة صغيرة، الطباعة الورقية للملاحظات أسهل من الشاشة.",
    },
    {
     "ar": "(الشرائح) اللي فيها جدول كبير لازم تتقسم على شريحتين.",
-    "en": "A slide with a big table belongs on two slides."
+    "en": "A slide with a big table belongs on two slides.",
+    "plain": "الجدول الكبير بيتقسم على شريحتين، لأن تصغيره بيخلي الأرقام مش مقروءة.",
    },
    {
     "ar": "(الصور) الكبيرة بتكبر الملف، والضغط بيقلل الحجم.",
-    "en": "Large pictures grow the file, and compressing reduces it."
+    "en": "Large pictures grow the file, and compressing reduces it.",
+    "plain": "الصور الكبيرة بتكبر الملف، والضغط بيقلل الحجم من غير ما تشيلها.",
    },
    {
     "ar": "(الرسم) بيوضح الأرقام أسرع من الجدول.",
-    "en": "A chart explains numbers faster than a table."
+    "en": "A chart explains numbers faster than a table.",
+    "plain": "الرسم بيوصل الأرقام أسرع من الجدول، لأن العين بتشوف الاتجاه على طول.",
    },
    {
     "ar": "(الجدول) للتفاصيل الدقيقة، والرسم للاتجاه.",
-    "en": "Tables suit exact detail and charts suit the trend."
+    "en": "Tables suit exact detail and charts suit the trend.",
+    "plain": "الجدول للتفاصيل الدقيقة، والرسم للاتجاه العام، فمتخلطهمش.",
    },
    {
     "ar": "(الخط) أقل من 18 صغير جداً في القاعة، فكبره.",
-    "en": "Type under 18 point is too small in a room; enlarge it."
+    "en": "Type under 18 point is too small in a room; enlarge it.",
+    "plain": "الخط أقل من 18 صغير في القاعة، والناس في آخر الصف مش هتقراه.",
    },
    {
     "ar": "(الألوان) الدالة على معنى واحد بتتكرر بنفس اللون في كل الشرائح.",
-    "en": "A colour that means one thing stays that colour on every slide."
+    "en": "A colour that means one thing stays that colour on every slide.",
+    "plain": "لو لون معناه حاجة، كرره بنفس اللون في كل الشرائح عشان المعنى ميتلخبطش.",
    },
    {
     "ar": "(الأيقونات) بتساعد الفهم لو بسيطة ومتسقة.",
-    "en": "Icons help understanding when they are simple and consistent."
+    "en": "Icons help understanding when they are simple and consistent.",
+    "plain": "الأيقونات البسيطة المتسقة بتساعد الفهم، والكتير منها بيشتت.",
    },
    {
     "ar": "(الرسوم) المتحركة الكتير بتشتت، والحركة الواحدة كفاية.",
-    "en": "Too much motion distracts; one animation is enough."
+    "en": "Too much motion distracts; one animation is enough.",
+    "plain": "الرسوم المتحركة الكتير بتشتت، وحركة واحدة على العنصر المهم كفاية.",
    },
    {
     "ar": "(العرض) من غير قراءة من الشريحة بيبقى أقوى.",
-    "en": "Presenting without reading the slide is stronger."
+    "en": "Presenting without reading the slide is stronger.",
+    "plain": "لما تتكلم من غير ما تقرا الشريحة، العرض بيبقى أقوى.",
    },
    {
     "ar": "(الملاحظات) بتتحمل الكلام اللي هتقوله، والشريحة بتحمل الفكرة.",
-    "en": "The notes hold what you will say; the slide holds the idea."
+    "en": "The notes hold what you will say; the slide holds the idea.",
+    "plain": "الملاحظات بتشيل الكلام اللي هتقوله، والشريحة بتشيل الفكرة بس.",
    }
   ],
   "presenting": [
    {
     "ar": "(الشريحة) الواحدة فكرة واحدة، ولو فيها فكرتين اتقسمت.",
-    "en": "One slide, one idea; two ideas belong on two slides."
+    "en": "One slide, one idea; two ideas belong on two slides.",
+    "plain": "الفكرة الواحدة في الشريحة بتخلي الجمهور يفتكرها، والاتنين بيتلخبطوا.",
    },
    {
     "ar": "(العنوان) بيقول الفكرة مش الموضوع العام.",
-    "en": "The title states the idea, not the general topic."
+    "en": "The title states the idea, not the general topic.",
+    "plain": "العنوان بيقول الفكرة مش الموضوع، فبدل شغلنا النهاردة اكتب إيه اللي اتغير.",
    },
    {
     "ar": "(الخط) في العنوان أكبر من النص بمرتين تقريباً.",
-    "en": "Title type runs about twice the body size."
+    "en": "Title type runs about twice the body size.",
+    "plain": "خط العنوان أكبر من النص بمرتين تقريباً، فالعين تلاقي العنوان الأول.",
    },
    {
     "ar": "(النص) أقل من 6 أسطر في الشريحة.",
-    "en": "Body text stays under six lines a slide."
+    "en": "Body text stays under six lines a slide.",
+    "plain": "أكتر من ست أسطر في الشريحة بيخلي الناس تقرا بدل ما تسمعك.",
    },
    {
     "ar": "(السطر) أقل من 8 كلمات في المتوسط.",
-    "en": "A line averages under eight words."
+    "en": "A line averages under eight words.",
+    "plain": "لو السطر أطول من 8 كلمات، اختصره أو قسمه على سطرين.",
    },
    {
     "ar": "(القراءة) من آخر القاعة هي الاختبار الحقيقي للحجم.",
-    "en": "Reading from the back of the room is the real size test."
+    "en": "Reading from the back of the room is the real size test.",
+    "plain": "اقرا الشريحة من آخر القاعة، وده الاختبار الحقيقي لحجم الخط.",
    },
    {
     "ar": "(الصور) بتوضح الفكرة أسرع من النص.",
-    "en": "Pictures carry an idea faster than text."
+    "en": "Pictures carry an idea faster than text.",
+    "plain": "الصورة بتوصل الفكرة أسرع من النص، بس لازم تكون واضحة من بعيد.",
    },
    {
     "ar": "(الصورة) الضعيفة أسوأ من عدمها.",
-    "en": "A weak picture is worse than none."
+    "en": "A weak picture is worse than none.",
+    "plain": "الصورة الضعيفة أسوأ من عدمها، لأنها بتاخد مساحة وتشوش.",
    },
    {
     "ar": "(الرسم) للأرقام والاتجاه، والجدول للتفاصيل الدقيقة.",
-    "en": "A chart suits numbers and trends, a table suits exact detail."
+    "en": "A chart suits numbers and trends, a table suits exact detail.",
+    "plain": "الأرقام الكتير بتبان في رسم، والتفاصيل الدقيقة في جدول صغير.",
    },
    {
     "ar": "(الألوان) بتقل عن أربعة في الشريحة.",
-    "en": "Keep to fewer than four colours a slide."
+    "en": "Keep to fewer than four colours a slide.",
+    "plain": "أكتر من أربع ألوان في الشريحة بيبقى مزعج، وثلاثة كفاية.",
    },
    {
     "ar": "(التباين) بين النص والخلفية لازم يكون واضح على البروجكتور.",
-    "en": "Contrast between text and background must hold on a projector."
+    "en": "Contrast between text and background must hold on a projector.",
+    "plain": "اختبر التباين على البروجكتور، لأن الشاشة بتوري أكتر من البروجكتور.",
    },
    {
     "ar": "(الخلفية) الفاتحة مع نص غامق تنفع في قاعة منورة.",
-    "en": "A light background with dark text suits a bright room."
+    "en": "A light background with dark text suits a bright room.",
+    "plain": "في قاعة منورة، الخلفية الفاتحة والنص الغامق بيقللوا الإبهار.",
    },
    {
     "ar": "(الخلفية) الغامقة مع نص فاتح تنفع في قاعة معتمة.",
-    "en": "A dark background with light text suits a dim room."
+    "en": "A dark background with light text suits a dim room.",
+    "plain": "في قاعة معتمة، الخلفية الغامقة والنص الفاتح بيشتغلوا أحسن.",
    },
    {
     "ar": "(الصور) الخلفية الكاملة بتشتت لو النص فوقها.",
-    "en": "A full-bleed background image distracts when text sits on it."
+    "en": "A full-bleed background image distracts when text sits on it.",
+    "plain": "صورة كاملة كخلفية بتشتت النص فوقها، فاستخدمها بس لو النص قليل.",
    },
    {
     "ar": "(الشعار) صغير في زاوية ثابتة في كل الشرائح.",
-    "en": "The logo is small, in a fixed corner, on every slide."
+    "en": "The logo is small, in a fixed corner, on every slide.",
+    "plain": "الشعار صغير في زاوية ثابتة في كل الشرائح، مش كبير في كل واحدة.",
    },
    {
     "ar": "(الترقيم) بيساعد اللي بيرجع لشريحة معينة.",
-    "en": "Slide numbers help anyone referring back to a slide."
+    "en": "Slide numbers help anyone referring back to a slide.",
+    "plain": "رقم الشريحة بيساعد اللي بيرجع لشريحة معينة بعد العرض.",
    },
    {
     "ar": "(التاريخ) على الغلاف بيوري حداثة العرض.",
-    "en": "The date on the cover shows how current the deck is."
+    "en": "The date on the cover shows how current the deck is.",
+    "plain": "التاريخ على الغلاف بيقول للناس العرض ده حديث ولا قديم.",
    },
    {
     "ar": "(الغلاف) فيه عنوان واضح واسم المتحدث.",
-    "en": "The cover carries a clear title and the speaker's name."
+    "en": "The cover carries a clear title and the speaker's name.",
+    "plain": "الغلاف بعنوان واضح واسم المتحدث، وبلا زخرفة.",
    },
    {
     "ar": "(شريحة الأجندة) بتوري هيكل العرض.",
-    "en": "An agenda slide shows the shape of the talk."
+    "en": "An agenda slide shows the shape of the talk.",
+    "plain": "شريحة الأجندة بتوري هيكل العرض، فالجمهور يعرف هو رايح فين.",
    },
    {
     "ar": "(شريحة الخلاصة) بتلخص النقاط في الآخر.",
-    "en": "A summary slide collects the points at the end."
+    "en": "A summary slide collects the points at the end.",
+    "plain": "شريحة الخلاصة بتعيد النقاط الأساسية قبل ما تسيب الجمهور.",
    },
    {
     "ar": "(شريحة الأسئلة) بتفتح المجال للنقاش.",
-    "en": "A questions slide opens the discussion."
+    "en": "A questions slide opens the discussion.",
+    "plain": "شريحة الأسئلة بتفتح النقاش، وبتخلي الناس تعرف إنك خلصت.",
    },
    {
     "ar": "(الانتقالات) واحدة لكل الشرائح، وخفيفة.",
-    "en": "One light transition across the deck."
+    "en": "One light transition across the deck.",
+    "plain": "انتقال واحد خفيف على كل الشرائح، والتنويع بيبان غير منظم.",
    },
    {
     "ar": "(الحركة) على عنصر واحد بس في الشريحة عادة.",
-    "en": "One animation an object is usually enough."
+    "en": "One animation an object is usually enough.",
+    "plain": "حركة على عنصر واحد في الشريحة عادة كفاية، والباقي بيشتت.",
    },
    {
     "ar": "(الحركة) بتخدم الشرح مش العكس.",
-    "en": "Animation serves the explanation, not the reverse."
+    "en": "Animation serves the explanation, not the reverse.",
+    "plain": "الحركة بتخدم الشرح، ولو مش بتضيف معنى شيلها.",
    },
    {
     "ar": "(الحركة) الزايدة بتخلي العرض بطيء.",
-    "en": "Too much motion makes the talk slow."
+    "en": "Too much motion makes the talk slow.",
+    "plain": "الحركة الزايدة بتطوّل العرض وبتخلي الجمهور يستنى بدل ما يسمع.",
    },
    {
     "ar": "(العرض) بيمشي بسرعة مناسبة، والشريحة مش سكريبت.",
-    "en": "The talk keeps a steady pace; the slide is not a script."
+    "en": "The talk keeps a steady pace; the slide is not a script.",
+    "plain": "الشريحة مش سكريبت، فالكلام يجي منك مش من الشاشة.",
    },
    {
     "ar": "(المتحدث) بيبص للجمهور مش للشاشة.",
-    "en": "The speaker looks at the room, not the screen."
+    "en": "The speaker looks at the room, not the screen.",
+    "plain": "بص للجمهور مش للشاشة، لأن الشاشة مش بتسمعك.",
    },
    {
     "ar": "(الصوت) بيوصل لآخر القاعة، والميكروفون لو القاعة كبيرة.",
-    "en": "The voice reaches the back, with a microphone in a big room."
+    "en": "The voice reaches the back, with a microphone in a big room.",
+    "plain": "لو القاعة كبيرة، استخدم ميكروفون، لأن الصوت مش بيوصل لوحده.",
    },
    {
     "ar": "(الوقت) لكل شريحة دقيقة تقريباً في عرض عادي.",
-    "en": "About a minute a slide suits an ordinary talk."
+    "en": "About a minute a slide suits an ordinary talk.",
+    "plain": "دقيقة للشريحة تقريباً في عرض عادي، والزيادة بتطوّل من غير فايدة.",
    },
    {
     "ar": "(التدريب) مرة على الأقل قبل اليوم.",
-    "en": "Rehearse at least once before the day."
+    "en": "Rehearse at least once before the day.",
+    "plain": "اتدرب مرة على الأقل قبل اليوم، عشان تعرف إيقاعك.",
    },
    {
     "ar": "(التدريب) بصوت عالي بيكشف الجمل الطويلة.",
-    "en": "Rehearsing aloud exposes long sentences."
+    "en": "Rehearsing aloud exposes long sentences.",
+    "plain": "التدريب بصوت عالي بيكشف الجمل اللي بتتلخبط فيها.",
    },
    {
     "ar": "(الأسئلة) بتتجاوب باختصار وبدون جدال.",
-    "en": "Questions get short answers, without argument."
+    "en": "Questions get short answers, without argument.",
+    "plain": "جاوب الأسئلة باختصار، ولو السؤال محتاج تفصيل قول هبعته بعدين.",
    },
    {
     "ar": "(الوقت) بيخلص قبله بخمس دقايق كاحتياط.",
-    "en": "Finish five minutes early as a buffer."
+    "en": "Finish five minutes early as a buffer.",
+    "plain": "سيب خمس دقايق احتياط في الآخر، لأن الأسئلة بتاخد وقت.",
    },
    {
     "ar": "(الملف) بيتحفظ على فلاشة وعلى السحابة.",
-    "en": "The file is saved on a stick and in the cloud."
+    "en": "The file is saved on a stick and in the cloud.",
+    "plain": "خلي الملف على فلاشة وعلى السحابة، لأن الفلاشة بتضيع والسحابة محتاجة نت.",
    },
    {
     "ar": "(الملف) بيتصدّر PDF كنسخة احتياطية.",
-    "en": "The deck is exported to PDF as a backup."
+    "en": "The deck is exported to PDF as a backup.",
+    "plain": "صدّر PDF كنسخة احتياطية، لأن الشكل بيتفتح على أي جهاز.",
    },
    {
     "ar": "(الملف) بيتفتح على جهاز القاعة قبل الوقت.",
-    "en": "The file is opened on the room's machine beforehand."
+    "en": "The file is opened on the room's machine beforehand.",
+    "plain": "افتح الملف على جهاز القاعة قبل الوقت، لأن النسخ والخطوط بتختلف.",
    },
    {
     "ar": "(الخطوط) الغريبة بتتغير على الأجهزة التانية.",
-    "en": "Unusual fonts change on other machines."
+    "en": "Unusual fonts change on other machines.",
+    "plain": "لو الخط مش موجود على جهاز القاعة، الشكل بيتغير، فتأكد أو ضمّن الخطوط.",
    },
    {
     "ar": "(الفيديو) بيتضمن جوه الملف لو النت مش مضمون.",
-    "en": "Video is embedded when the network is not guaranteed."
+    "en": "Video is embedded when the network is not guaranteed.",
+    "plain": "ضمّن الفيديو جوه الملف، لأن النت في القاعات مش مضمون.",
    },
    {
     "ar": "(الصوت) بيتظبط على مكبر القاعة قبل العرض.",
-    "en": "The sound is checked on the room's speaker beforehand."
+    "en": "The sound is checked on the room's speaker beforehand.",
+    "plain": "ظبط الصوت على مكبر القاعة قبل العرض، لأن مستوى اللابتوب مش هو.",
    },
    {
     "ar": "(الريموت) بيتجرب قبل البدء.",
-    "en": "The clicker is tested before starting."
+    "en": "The clicker is tested before starting.",
+    "plain": "جرب الريموت قبل البدء، لأنه بيخلص بطارية في أسوأ وقت.",
    },
    {
     "ar": "(الشاشة) الممتدة بتخلي عرض الحاضر يشتغل.",
-    "en": "Extended display is what makes Presenter View work."
+    "en": "Extended display is what makes Presenter View work.",
+    "plain": "الشاشة الممتدة ضرورية لعرض الحاضر، وإلا الملاحظات هتبان للجمهور.",
    },
    {
     "ar": "(عرض الحاضر) بيوري الملاحظات والوقت.",
-    "en": "Presenter View shows the notes and the clock."
+    "en": "Presenter View shows the notes and the clock.",
+    "plain": "عرض الحاضر بيوريك الملاحظات والوقت وانت بتعرض.",
    },
    {
     "ar": "(القلم) أثناء العرض للتوضيح على الشريحة.",
-    "en": "The pen during a show marks up the slide."
+    "en": "The pen during a show marks up the slide.",
+    "plain": "القلم أثناء العرض للتوضيح، وCtrl+E بيمسح اللي رسمته.",
    },
    {
     "ar": "(الشاشة السوداء) بتستخدم لما تسأل الجمهور.",
-    "en": "The black screen is for when you ask the room a question."
+    "en": "The black screen is for when you ask the room a question.",
+    "plain": "الشاشة السوداء بتستخدم لما تسأل الجمهور أو تشرح من غير شريحة.",
    },
    {
     "ar": "(النط) لشريحة معينة بالرقم أثناء العرض.",
-    "en": "Jump to a slide by its number during the show."
+    "en": "Jump to a slide by its number during the show.",
+    "plain": "اكتب رقم الشريحة ودوس Enter للانتقال، وده أسرع من التالي والتالي.",
    },
    {
     "ar": "(الشرائح المخفية) بتحتفظ بالتفاصيل اللي مش هتتعرض.",
-    "en": "Hidden slides keep detail you will not show."
+    "en": "Hidden slides keep detail you will not show.",
+    "plain": "الشرائح المخفية بتحتفظ بالتفاصيل اللي مش هتعرضها، ومش بتتشال من الملف.",
    },
    {
     "ar": "(عرض مخصص) بيختار شرائح لجمهور مختلف.",
-    "en": "A custom show picks slides for a different audience."
+    "en": "A custom show picks slides for a different audience.",
+    "plain": "العرض المخصص بيجمع شرائح لجمهور مختلف، فمش محتاج ملف تاني.",
    },
    {
     "ar": "(الطباعة) كمذكرات بتدي الجمهور نسخة.",
-    "en": "Printing notes pages gives the room a copy."
+    "en": "Printing notes pages gives the room a copy.",
+    "plain": "طباعة المذكرات بتدي الجمهور نسخة من الشرائح والملاحظات.",
    },
    {
     "ar": "(الطباعة) 3 شرائح في الصفحة مع مساحة للكتابة.",
-    "en": "Three slides a page leaves room for notes."
+    "en": "Three slides a page leaves room for notes.",
+    "plain": "ثلاث شرائح في الصفحة مع مساحة للكتابة بتخلي الجمهور يكتب ملاحظاته.",
    },
    {
     "ar": "(المذكرات) للمتحدث مش للجمهور.",
-    "en": "Notes pages are for the speaker, not the room."
+    "en": "Notes pages are for the speaker, not the room.",
+    "plain": "المذكرات للمتحدث مش للجمهور، فمتوزعهاش عليهم.",
    },
    {
     "ar": "(الملف) بيتشارك كرابط للمراجعة.",
-    "en": "The deck is shared as a link for review."
+    "en": "The deck is shared as a link for review.",
+    "plain": "شارك الملف كرابط للمراجعة، فالتعليقات بتتجمع في مكان واحد.",
    },
    {
     "ar": "(التعليقات) بتتجمع قبل الاعتماد.",
-    "en": "Comments gather before sign-off."
+    "en": "Comments gather before sign-off.",
+    "plain": "قبل الاعتماد، اجمع التعليقات كلها ورد عليها، وإلا بتضيع.",
    },
    {
     "ar": "(التعاون) بيحتاج اتفاق على الأقسام.",
-    "en": "Co-authoring needs the sections agreed."
+    "en": "Co-authoring needs the sections agreed.",
+    "plain": "التعاون محتاج اتفاق على الأقسام، عشان كل واحد يشتغل في جزء.",
    },
    {
     "ar": "(سجل الإصدارات) بيرجّع نسخة قبل أي تعديل كبير.",
-    "en": "Version history restores a copy before a big edit."
+    "en": "Version history restores a copy before a big edit.",
+    "plain": "قبل أي تعديل كبير، خد نسخة من سجل الإصدارات عشان ترجع لها.",
    },
    {
     "ar": "(الأرشفة) باسم وتاريخ في مجلد المشروع.",
-    "en": "Archiving uses a name and date in the project folder."
+    "en": "Archiving uses a name and date in the project folder.",
+    "plain": "الأرشفة باسم وتاريخ في مجلد المشروع، فتلاقي النسخة الصح بعدين.",
    },
    {
     "ar": "(الشريحة) الفاضية بتدي وقفة للتنفس.",
-    "en": "A blank slide gives the room a pause."
+    "en": "A blank slide gives the room a pause.",
+    "plain": "الشريحة الفاضية بتدي وقفة للتنفس، وبتخلي الجمهور يستوعب اللي قبله.",
    },
    {
     "ar": "(النص) الغامق بيتحط على الكلمات المفتاحية بس.",
-    "en": "Bold marks the key words only."
+    "en": "Bold marks the key words only.",
+    "plain": "لو العرض طويل، قسمه أقسام، فالأقسام بتنظم الانتقال بين الأجزاء.",
    },
    {
     "ar": "(الخط) المائل بيتقلل، لأنه بيتقري أصعب على البروجكتور.",
