@@ -2502,6 +2502,336 @@ window.CONTENT_ITEMS = {
                 "ar": "(النسخة) النهائية بتتحفظ باسم فيه التاريخ، وده بيحمي من التعديل الغلط.",
                 "en": "The final copy is saved with the date in its name, which protects against wrong edits."
           }
+    ],
+    practice: [
+          {
+                "ar": "(الرصيد التراكمي) بمعادلة =SUM($E$2:E2) وبيزيد مع كل صف.",
+                "en": "A running balance uses =SUM($E$2:E2) and grows row by row."
+          },
+          {
+                "ar": "(الميزانية) بتتقسم لبنود وأرقام فعلية وفرق بمعادلة.",
+                "en": "A budget splits into lines, actuals and a difference formula."
+          },
+          {
+                "ar": "(الفرق) بمعادلة =B2-C2 وبيتلون بالأحمر لو سالب.",
+                "en": "The difference is =B2-C2, coloured red when negative."
+          },
+          {
+                "ar": "(النسبة) بمعادلة =B2/$B$10 وبتتنسق كنسبة مئوية.",
+                "en": "A share is =B2/$B$10, formatted as a percentage."
+          },
+          {
+                "ar": "(الحصة) من الإجمالي محتاجة مرجع مطلق عشان السحب.",
+                "en": "A share of the total needs an absolute reference to drag correctly."
+          },
+          {
+                "ar": "(المتوسط) بيتحسب بـ AVERAGE وبيتجاهل الخلايا الفاضية.",
+                "en": "The mean comes from AVERAGE and ignores empty cells."
+          },
+          {
+                "ar": "(الوسيط) بـ MEDIAN وبيقلل تأثير الأرقام الشاذة.",
+                "en": "MEDIAN reduces the pull of outliers."
+          },
+          {
+                "ar": "(الانحراف) بـ STDEV.P للبيانات الكاملة وSTDEV.S للعينة.",
+                "en": "STDEV.P suits a full set and STDEV.S a sample."
+          },
+          {
+                "ar": "(الترتيب) بـ RANK أو RANK.EQ لترتيب رقم بين مجموعة.",
+                "en": "RANK or RANK.EQ orders a number within a set."
+          },
+          {
+                "ar": "(النسبة المئوية للترتيب) بـ PERCENTRANK بتوري موقع الرقم.",
+                "en": "PERCENTRANK shows where a number sits in the set."
+          },
+          {
+                "ar": "(الربع) بـ QUARTILE لتقسيم البيانات لأربعة.",
+                "en": "QUARTILE splits the data into four parts."
+          },
+          {
+                "ar": "(التوقع) بـ FORECAST.LINEAR بيحسب قيمة متوقعة من اتجاه.",
+                "en": "FORECAST.LINEAR estimates a value from a trend."
+          },
+          {
+                "ar": "(البحث عن أقرب قيمة) بـ INDEX وMATCH مع 1 أو -1.",
+                "en": "The nearest value uses INDEX and MATCH with 1 or -1."
+          },
+          {
+                "ar": "(البحث الجزئي) بـ MATCH مع * بيلاقي أول تطابق جزئي.",
+                "en": "A partial match uses MATCH with a wildcard."
+          },
+          {
+                "ar": "(VLOOKUP) بيرجع أول تطابق بس، ولو فيه تكرار هياخد الأول.",
+                "en": "VLOOKUP returns the first match only."
+          },
+          {
+                "ar": "(XLOOKUP) بيرجع آخر تطابق لو ظبطت (من الآخر).",
+                "en": "XLOOKUP can return the last match when set to search from the end."
+          },
+          {
+                "ar": "(IF) المتداخلة بتبقى صعبة القراءة، وIFS بيحلها.",
+                "en": "Nested IFs get hard to read, and IFS fixes that."
+          },
+          {
+                "ar": "(SWITCH) أنضف من IF المتداخلة لما تقارن قيمة واحدة.",
+                "en": "SWITCH reads cleaner than nested IFs when comparing one value."
+          },
+          {
+                "ar": "(LET) بيخلي المعادلة أقصر وأسرع.",
+                "en": "LET makes a formula shorter and faster."
+          },
+          {
+                "ar": "(LAMBDA) بيعمل دالة باسم، وبتتحفظ في مدير الأسماء.",
+                "en": "LAMBDA makes a named function you save in Name Manager."
+          },
+          {
+                "ar": "(المصفوفة الديناميكية) بترجع نطاق وبيتمدد لوحده.",
+                "en": "A dynamic array returns a range that spills on its own."
+          },
+          {
+                "ar": "(#) بعد مرجع المصفوفة بيشاور على النتيجة كلها.",
+                "en": "The # after a spill reference points at the whole result."
+          },
+          {
+                "ar": "(الخلية الممتدة) لو فيه حاجة في طريقها بتطلع #SPILL!.",
+                "en": "#SPILL! appears when something blocks the spilled range."
+          },
+          {
+                "ar": "(التحقق) من الأخطاء بـ ISERROR قبل ما تعمل حسابات.",
+                "en": "Check for errors with ISERROR before calculating."
+          },
+          {
+                "ar": "(IFERROR) بيغطي كل الأخطاء، وIFNA بيغطي #N/A بس.",
+                "en": "IFERROR covers every error; IFNA covers only #N/A."
+          },
+          {
+                "ar": "(الصيغة النصية) بتتحول برقم بـ VALUE أو بضربها في 1.",
+                "en": "Text numbers convert with VALUE or by multiplying by 1."
+          },
+          {
+                "ar": "(المسافات) الزيادة بتتشال بـ TRIM، والمشاهد غير المرئية بـ CLEAN.",
+                "en": "TRIM removes extra spaces, and CLEAN removes non-printing characters."
+          },
+          {
+                "ar": "(الرموز) غير المرئية زي ALT+160 بتظهر كمسافة عادية، وCLEAN بيشيلها.",
+                "en": "Invisible characters like ALT+160 look like spaces and CLEAN removes them."
+          },
+          {
+                "ar": "(التاريخ) ممكن يكون نص، وISNUMBER بتكشفه.",
+                "en": "A date may be text, and ISNUMBER reveals it."
+          },
+          {
+                "ar": "(الوقت) بيتحسب ككسر من اليوم، و24 ساعة = 1.",
+                "en": "Time is a fraction of a day, and 24 hours equals 1."
+          },
+          {
+                "ar": "(الوقت اللي بيعدي) أكتر من 24 ساعة بيتنسق بـ [h]:mm.",
+                "en": "Elapsed time over 24 hours needs the [h]:mm format."
+          },
+          {
+                "ar": "(أيام العمل) بتتحسب بـ NETWORKDAYS مع قائمة العطلات.",
+                "en": "Working days use NETWORKDAYS with a list of holidays."
+          },
+          {
+                "ar": "(العطلات) بتتحط في نطاق وبتتضاف للمعادلة.",
+                "en": "Holidays go in a range and are added to the formula."
+          },
+          {
+                "ar": "(الأعمار) بتتحسب بـ DATEDIF بالسنين أو الشهور.",
+                "en": "Ages come from DATEDIF in years or months."
+          },
+          {
+                "ar": "(الاستحقاق) بيتحسب بـ EDATE لإضافة شهور.",
+                "en": "A due date uses EDATE to add months."
+          },
+          {
+                "ar": "(آخر يوم في الشهر) بـ EOMONTH ومفيد في الفواتير.",
+                "en": "EOMONTH gives the month end, useful on invoices."
+          },
+          {
+                "ar": "(التقريب لأقرب 5) بـ MROUND.",
+                "en": "MROUND rounds to the nearest five."
+          },
+          {
+                "ar": "(التقريب لأسفل) بـ FLOOR، ولأعلى بـ CEILING.",
+                "en": "FLOOR rounds down and CEILING rounds up."
+          },
+          {
+                "ar": "(الأرقام العشوائية) بـ RANDBETWEEN للاختيار العشوائي.",
+                "en": "RANDBETWEEN gives random numbers."
+          },
+          {
+                "ar": "(الترقيم العشوائي) بيثبت بـ (لصق قيم) بعد التوليد.",
+                "en": "Random numbers freeze when pasted as values."
+          },
+          {
+                "ar": "(الفرز العشوائي) بـ RAND في عمود مساعد ثم فرز.",
+                "en": "A random order uses RAND in a helper column, then sort."
+          },
+          {
+                "ar": "(الاختيار العشوائي) من قائمة بـ INDEX وRANDBETWEEN.",
+                "en": "A random pick from a list uses INDEX and RANDBETWEEN."
+          },
+          {
+                "ar": "(المطابقة التقريبية) في VLOOKUP بتحتاج ترتيب تصاعدي.",
+                "en": "Approximate match in VLOOKUP needs ascending order."
+          },
+          {
+                "ar": "(نطاق البحث) لازم يكون في أقصى الشمال لـ VLOOKUP.",
+                "en": "VLOOKUP's search range must be the leftmost column."
+          },
+          {
+                "ar": "(المرجع) لو غلط بيطلع #REF! وده معناه خلية اتشالت.",
+                "en": "A broken reference gives #REF!, which means a cell was deleted."
+          },
+          {
+                "ar": "(النسخ مع الإشارات) بيحافظ على المراجع، والقص بيغيرها.",
+                "en": "Copy keeps the references and cut changes them."
+          },
+          {
+                "ar": "(التراجع) بـ Ctrl+Z بيشتغل بعد الحفظ كمان قبل الإغلاق.",
+                "en": "Ctrl+Z still works after saving, until the file closes."
+          },
+          {
+                "ar": "(الحفظ) بـ Ctrl+S بيحفظ التغييرات بس، وSave As بيعمل نسخة.",
+                "en": "Ctrl+S saves the changes; Save As makes a copy."
+          },
+          {
+                "ar": "(الاستعادة) من (ملف) ثم (معلومات) لو الملف اتلف.",
+                "en": "Recover a damaged file from File then Info."
+          },
+          {
+                "ar": "(فتح وإصلاح) بيحاول يصلح الملف التالف.",
+                "en": "Open and Repair tries to fix a damaged file."
+          },
+          {
+                "ar": "(النسخ الاحتياطي التلقائي) من OneDrive بيحمي من الفقد.",
+                "en": "OneDrive's automatic copy protects against loss."
+          },
+          {
+                "ar": "(المشاركة) مع زميل بتحتاج صلاحية تعديل مش قراءة.",
+                "en": "Sharing with a colleague needs edit permission, not view."
+          },
+          {
+                "ar": "(القفل) بيظهر لما حد تاني شغال على نفس الملف.",
+                "en": "A lock shows when someone else has the file open."
+          },
+          {
+                "ar": "(الدمج) بين نسختين بيتعمل بـ (مقارنة ودمج المصنفات).",
+                "en": "Two versions merge through Compare and Merge Workbooks."
+          },
+          {
+                "ar": "(التعليقات) بتتحول لملاحظات، والملاحظات مش بتظهر في الطباعة افتراضياً.",
+                "en": "Comments became notes, and notes do not print by default."
+          },
+          {
+                "ar": "(الطباعة) بتحتاج تحديد منطقة عشان متطلعش صفحات فاضية.",
+                "en": "Printing needs a print area or it produces blank pages."
+          },
+          {
+                "ar": "(الصفحات الفاضية) بتيجي من خلايا فيها مسافات بعيدة، وامسحها.",
+                "en": "Blank pages come from distant cells holding spaces; clear them."
+          },
+          {
+                "ar": "(الخلايا الفاضية) بتمدد الطباعة، و(مسح الكل) بيمنعها.",
+                "en": "Empty-looking cells stretch the print; Clear All stops it."
+          },
+          {
+                "ar": "(الأعمدة المخفية) بتطبع مخفية في بعض الإعدادات، فاتأكد.",
+                "en": "Hidden columns can still print in some settings, so check."
+          },
+          {
+                "ar": "(الورق) A4 هو المتعارف في مصر، وLetter في أمريكا.",
+                "en": "A4 is usual in Egypt and Letter in the US."
+          },
+          {
+                "ar": "(الاتجاه) أفقي للجداول الواسعة.",
+                "en": "Landscape suits wide tables."
+          },
+          {
+                "ar": "(التكرار) للعناوين في الطباعة ضروري للجداول الطويلة.",
+                "en": "Repeating headers is essential for long tables on paper."
+          },
+          {
+                "ar": "(الملف) النهائي بيتحفظ باسم فيه التاريخ والموضوع.",
+                "en": "The final file is saved with the date and subject in its name."
+          },
+          {
+                "ar": "(المراجعة) على الورق بتكشف أخطاء الأرقام أسرع.",
+                "en": "A paper review catches number errors faster."
+          },
+          {
+                "ar": "(المعادلات) بتتوثق بتعليق يشرح الغرض منها.",
+                "en": "Formulas are documented with a comment explaining their purpose."
+          },
+          {
+                "ar": "(الأعمدة المساعدة) بتتشال بعد التأكد من النتيجة.",
+                "en": "Helper columns are removed once the result is verified."
+          },
+          {
+                "ar": "(النسخة) النهائية بتتقفل بكلمة سر عشان محدش يعدل.",
+                "en": "The final copy is locked with a password so nobody edits it."
+          },
+          {
+                "ar": "(التسليم) بيشمل ملف البيانات وملف التقارير.",
+                "en": "Handover includes the data file and the report file."
+          },
+          {
+                "ar": "(المصنف) اللي فيه شيتات كتير بيتوثق بشيت فهرس.",
+                "en": "A workbook with many sheets gets an index sheet."
+          },
+          {
+                "ar": "(أسماء الشيتات) بتتوضح بالغرض مش برقم.",
+                "en": "Sheet names state the purpose, not a number."
+          },
+          {
+                "ar": "(الألوان) في التبويبات بتساعد في التنقل.",
+                "en": "Colour on the sheet tabs helps navigation."
+          },
+          {
+                "ar": "(التجميع) في التبويبات بيعمل مجموعة قابلة للطي.",
+                "en": "Grouping sheet tabs makes a collapsible set."
+          },
+          {
+                "ar": "(النوافذ) المتعددة بتسمح بمقارنة شيتين.",
+                "en": "Several windows let you compare two sheets."
+          },
+          {
+                "ar": "(عرض الصفحات) بيفيد في مراجعة الشكل قبل الطباعة.",
+                "en": "Page Layout view helps check the look before printing."
+          },
+          {
+                "ar": "(الرسم) الواحد أوضح من عشرة في التقرير.",
+                "en": "One chart reads clearer than ten in a report."
+          },
+          {
+                "ar": "(الألوان) في التقرير بتعني معنى واحد ثابت.",
+                "en": "Colours in a report keep one fixed meaning."
+          },
+          {
+                "ar": "(الوحدات) لازم تكون مكتوبة في العنوان أو الترويسة.",
+                "en": "Units belong in the title or the header."
+          },
+          {
+                "ar": "(الأرقام) بتتقرب لخانتين عشريتين في التقرير.",
+                "en": "Report figures round to two decimals."
+          },
+          {
+                "ar": "(المصدر) بيتكتب تحت الجدول.",
+                "en": "The source goes under the table."
+          },
+          {
+                "ar": "(التاريخ) على التقرير ضروري لمعرفة الحداثة.",
+                "en": "The date on a report is essential to know how current it is."
+          },
+          {
+                "ar": "(المراجعة) من شخص تاني قبل التسليم بتكشف الأخطاء.",
+                "en": "A second reader before handover catches the mistakes."
+          },
+          {
+                "ar": "(النسخة) الاحتياطية على سحابة أو فلاشة.",
+                "en": "A backup copy goes to cloud storage or a stick."
+          }
     ]
   },
   powerpoint: {
