@@ -37,9 +37,45 @@ async function post(route, body, tries = 2) {
   return null;
 }
 
+/* THE QUOTA IS A LIVE CONSTRAINT, so a run's cost is bounded where the cost is spent rather than in each
+   tool's own budget arithmetic. One cell is two Worker calls (/translate-instruct and /translate), so a
+   full-fleet pass over ten thousand cells is twenty thousand calls - one run, and the day's allocation is
+   gone. Two limits, both counted per process (= per run):
+
+     above 200 cells a run refuses unless --bulk is passed, because a bulk pass is a decision and a decision
+     should be typed; with --bulk it prints the call count it is about to spend.
+     above 5,000 cells it refuses with no flag, because a mistake should cost a run and not a day of quota.
+
+   The counter lives in the prover, so every writer that asks for a verdict is bounded without remembering to
+   ask - the same reason the verdict itself lives here. */
+export const BULK = process.argv.includes('--bulk');
+const SOFT_CELLS = 200;
+const HARD_CELLS = 5000;
+let SPENT = 0;
+export function charge() {
+  if (SPENT >= HARD_CELLS) {
+    throw new Error('refused: this run has asked the prover about ' + SPENT + ' cells, past the hard ceiling of '
+      + HARD_CELLS + ' cells a run (' + (HARD_CELLS * 2) + ' Worker calls). No flag lifts this one - split the work '
+      + 'across runs, because a mistake should cost a run and not a day of quota.');
+  }
+  if (SPENT >= SOFT_CELLS && !BULK) {
+    throw new Error('refused: this run is past ' + SOFT_CELLS + ' cells (' + SPENT + ' so far), and each cell is two '
+      + 'Worker calls. Pass --bulk to say the bulk pass is intended; it prints what it is about to spend, and '
+      + 'the hard ceiling of ' + HARD_CELLS + ' cells still applies.');
+  }
+  SPENT += 1;
+  if (BULK && SPENT === SOFT_CELLS + 1) {
+    console.log('prover budget: bulk mode, ' + SPENT + ' cell(s) so far, 2 Worker calls each (' + (SPENT * 2)
+      + ' calls spent); hard ceiling ' + HARD_CELLS + ' cells = ' + (HARD_CELLS * 2) + ' calls for this run.');
+  }
+  return SPENT;
+}
+export const spent = () => SPENT;
+
 /* One cell, one verdict. `lang` is the pack's code; the reader is asked for English back, which is the only
    direction the prover trusts. Returns null when the cell may not be written, and the caller records why. */
 export async function proveCell({ source, lang, value }) {
+  charge();
   const base = String(lang).split('-')[0];
   const fwd = await post('/translate-instruct', { source: base, target: 'en', strings: [value], model: 'llama', max_tokens: 512 });
   const m2m = await post('/translate', { source: base, target: 'en', strings: [value] });
