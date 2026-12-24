@@ -137,9 +137,14 @@ export function checkFamily(code, values, forms) {
 export function checkIcu(code, sourceValue, localeValue) {
   const need = CATS_OF(code) || ['other'];
   if (!hasIcu(sourceValue)) return null;
+  /* AN ABSENT KEY IS NOT A DROPPED PLURAL. Measured 2026-12-24 on ident-web: converting one source sentence to an
+     ICU template made 83 locales report "dropped-icu" when not one of them carries that key at all - the packs
+     split the sentence into fragments. A missing cell is a coverage gap and is counted as one; naming it a
+     dropped plural names a cause this check cannot see. */
+  if (localeValue === undefined || localeValue === null) return null;
   if (hasIcu(localeValue)) return null;
   if (need.length <= 1) return null;
-  return { code, kind: 'dropped-icu', needed: need.length, example: String(localeValue ?? '').slice(0, 40) };
+  return { code, kind: 'dropped-icu', needed: need.length, example: String(localeValue).slice(0, 40) };
 }
 
 /* The selector, as a reference every runtime can copy. Six lines, no state, no cache: given the pack, the base
@@ -351,6 +356,7 @@ function selftest() {
   ok(checkIcu('ar', icu, icu) === null, 'a locale keeping the ICU plural must pass');
   ok(checkIcu('ar', icu, '{n} محادثات')?.kind === 'dropped-icu', 'dropping the plural for Arabic must be a finding');
   ok(checkIcu('ja', icu, '{n}件') === null, 'a one-category language may write the value plainly');
+  ok(checkIcu('ar', icu, undefined) === null, 'a locale that does not carry the key at all has a coverage gap, not a dropped plural');
   ok(icuCategories(icu).join(',') === 'zero,one,two,few,many,other', 'the categories an ICU string carries must be read from its own syntax, got ' + icuCategories(icu).join(','));
   ok(icuCategories('{n, plural, one {# chat} other {# chats}}').join(',') === 'one,other', 'an English-shaped ICU template carries two categories');
 
