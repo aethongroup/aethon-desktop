@@ -104,8 +104,14 @@ if (!latest && assets.size === 0) {
 }
 if (!latest) {
   /* the shared updater's document, addressed the way the app addresses it */
-  const m = /^(.+?)-(desktop|mac|win|windows|linux)-v(\d[\w.-]*)$/.exec(tag);
-  const osFor = { desktop: "windows", win: "windows", windows: "windows", mac: "mac", linux: "linux" };
+  /* ANDROID IS AN OPERATING SYSTEM THIS FLEET SHIPS, AND ITS RELEASES CARRY NO latest.yml BY DESIGN: the phone
+     app updates by reading the APK URL, not an electron-updater manifest. Measured 2026-12-24 on
+     alhayat-room-android-v1.5.176, published with the APK and its sha256 and nothing else: this check called it a
+     failure because the tag grammar below did not know the word android, and its message blamed the release for a
+     file an Android release is not supposed to have. The question the check asks is the right one - does the
+     updater the app actually carries answer - and /version/alhayat-room/android answers. */
+  const m = /^(.+?)-(desktop|mac|win|windows|linux|android)-v(\d[\w.-]*)$/.exec(tag);
+  const osFor = { desktop: "windows", win: "windows", windows: "windows", mac: "mac", linux: "linux", android: "android" };
   const product = m ? m[1] : "";
   const os = m ? (osFor[m[2]] || m[2]) : "";
   if (!product || !os) {
