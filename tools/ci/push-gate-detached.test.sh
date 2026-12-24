@@ -22,6 +22,18 @@
 # Usage: bash tools/ci/push-gate-detached.test.sh
 set -uo pipefail
 
+# A FIXTURE THAT RUNS ITSELF IS A SUITE THAT NEVER FINISHES. Measured 2026-12-24: this file was seen running for
+# more than four minutes inside rule-fixtures, on a tree where it measures fourteen seconds. Whether the inner
+# path is a real gate or a stub, nothing here should ever be able to start the suite that contains it, so the
+# marker below is set for everything this fixture spawns and the first line of this file refuses when it is
+# already set. That is a check rather than a reading of the code, which is the only kind that survives the next
+# edit.
+if [ -n "${GATE_FIXTURE_INNER:-}" ]; then
+  echo "COULD-NOT-RUN: this fixture is already running (GATE_FIXTURE_INNER is set in the environment), and a fixture that starts itself is a suite that never finishes. Nothing was measured."
+  exit 3
+fi
+export GATE_FIXTURE_INNER=1
+
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 PUSH="$ROOT/tools/ci/push.sh"
@@ -106,7 +118,9 @@ else
   fail "case 1: the gate starts in its own session" "$(cat "$WORK/caller.out" 2>/dev/null)"
 fi
 kill -KILL -"$CALLER" 2>/dev/null || kill -KILL "$CALLER" 2>/dev/null
-wait "$CALLER" 2>/dev/null
+# AND THE WAIT IS BOUNDED. `wait` on a caller whose own `sleep 30` survived the group kill blocks for thirty
+# seconds, which is the same "cost is a function of state" defect one layer down.
+for _ in $(seq 1 100); do kill -0 "$CALLER" 2>/dev/null || break; sleep 0.1; done
 if kill -0 "$CALLER" 2>/dev/null; then
   fail "case 1: the caller was killed" "the caller is still alive, so this case would prove nothing about a kill"
 else
@@ -306,9 +320,30 @@ else
   fail "case 8: and the sidecar carries the rule's own words" "$(cat "$SIDE" 2>/dev/null | head -5)"
 fi
 
+# =====================================================================================================
+# CASE 9: the inner gate cannot reach the real suite. The clone's rule runner is a stub, and the marker makes a
+# nested invocation of this file impossible even if something in the tree changed underneath it.
+# =====================================================================================================
+D="$WORK/inner"
+lane "$D" 0 || fail "case 9 setup" "the clone could not be made"
+if grep -q 'a stub rule that says what it measured' "$D/tools/ci/pre-push-consistency.sh" 2>/dev/null \
+   && [ ! -e "$D/tools/ci/run-rule-fixtures.sh" ]; then
+  pass "case 9: the clone's rule runner is the stub, and the suite's runner is not in the clone at all"
+else
+  fail "case 9: the clone's rule runner is the stub" "$(cat "$D/tools/ci/pre-push-consistency.sh" 2>/dev/null | head -3)
+$(ls "$D/tools/ci" 2>/dev/null)"
+fi
+OUT=$(cd "$ROOT" && GATE_FIXTURE_INNER=1 bash tools/ci/push-gate-detached.test.sh 2>&1); rc=$?
+if [ "$rc" = "3" ] && printf '%s' "$OUT" | grep -q 'already running'; then
+  pass "case 9: and a nested invocation of this file refuses before it runs anything"
+else
+  fail "case 9: and a nested invocation of this file refuses before it runs anything" "exit $rc
+$OUT"
+fi
+
 # A SUITE THAT LOSES A CASE MUST NOT GO QUIETER.
-if [ "$cases" -ne 21 ]; then
-  echo "FAIL case count :: $cases case(s) ran and 21 are written down - a case was removed or never ran"
+if [ "$cases" -ne 23 ]; then
+  echo "FAIL case count :: $cases case(s) ran and 23 are written down - a case was removed or never ran"
   fails=$((fails + 1))
 fi
 if [ "$fails" -ne 0 ]; then
