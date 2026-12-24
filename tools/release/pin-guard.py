@@ -312,8 +312,9 @@ def judge(product, pin, row, ver, side, state, retired_of=None, door=None, side_
             # to these paths - the page carries no sha256 link at all, _redirects has no rule for one, and
             # versions.json, build.json and the /version bodies name none.
             stale_path = "/sha256/%s/android" % product
-            stale_text = ("EDGE-STALE - the origin answers 404 for %s (correct for a retired row), and the"
-                          " plain request still answers 200 with Age %s s against max-age %s s"
+            stale_text = ("EDGE-STALE - the origin answers 404 for %s (correct since 2026-12-24, when the stable"
+                          " key was removed for every product and the document moved to /sha256/<product>/<os>/<digest>),"
+                          " and the plain request still answers 200 with Age %s s against max-age %s s"
                           % (stale_path, side_cache.get("age"), side_cache.get("max_age")))
             linked = (advertised_fn or advertised)(stale_path)
             if linked is None:
@@ -704,10 +705,47 @@ def main():
         except Exception as e:
             errors.append("%s/android: /version could not be read: %s" % (product, e))
             continue
-        try:
-            side = get("%s/sha256/%s/android" % (HOST, product), as_json=False).strip()
-        except Exception as e:
-            errors.append("%s/android: the sidecar could not be read: %s" % (product, e))
+        # THE DIGEST DOCUMENT'S ADDRESS CARRIES THE DIGEST NOW. main's ruling, 2026-12-24 09:46: the stable key
+        # /sha256/<product>/<os> was removed on purpose, because any node that still holds it answers it and no
+        # deploy evicts it (measured 2026-12-23: 200 from the edge at Age 32,208 s against max-age 60 while the
+        # origin answered 404). So the address is built from the digest the route itself names, and a route that
+        # names none has nothing to ask for - which is a defect in the document, not in this guard.
+        #
+        # A DIGEST FROM A CACHED FEED CAN NAME AN OBJECT THE CURRENT TREE DOES NOT WRITE, and that is not a fault.
+        # The sweep this guard shares keeps a feed answer for up to 45 minutes; the key now carries the digest, so
+        # a feed from before the last generation names the PREVIOUS digest, whose object the new tree rightly does
+        # not carry. Measured on the first run after the change: alhayat-room/android asked for 1.5.167's digest and
+        # got 404 while the live feed and the route both named 1.5.169 and its object answered 200. So a 404 here
+        # re-reads the route fresh and rebuilds the address once, and only a 404 against the FRESH digest is a fault.
+        sha = str((row or {}).get("sha256") or (ver or {}).get("sha256") or "").strip()
+        if not sha:
+            errors.append("%s/android: neither the feed row nor /version names a sha256, so the digest"
+                          " document's address (/sha256/%s/android/<digest>) cannot be built" % (product, product))
+            continue
+        side, side_err = None, None
+        for attempt in (1, 2):
+            try:
+                side = get("%s/sha256/%s/android/%s" % (HOST, product, sha), as_json=False).strip()
+                side_err = None
+                break
+            except Exception as e:
+                side_err = e
+                if attempt == 1:
+                    try:
+                        fresh_ver = get("%s/version/%s/android" % (HOST, product), fresh=True)
+                        fresh_sha = str((fresh_ver or {}).get("sha256") or "").strip()
+                        if fresh_sha and fresh_sha != sha:
+                            print("%s/android: the digest document for %s answered 404; the route now names %s, so"
+                                  " this is a cached feed naming an older digest and not a missing object - asking"
+                                  " again at the current one" % (product, sha[:12], fresh_sha[:12]))
+                            sha, ver = fresh_sha, fresh_ver
+                            continue
+                    except Exception:
+                        pass
+                break
+        if side is None:
+            errors.append("%s/android: the digest document at /sha256/%s/android/%s could not be read: %s"
+                          % (product, product, sha, side_err))
             continue
         # A ROUTE ANSWER READ BEFORE THIS GENERATION EXISTED IS NOT THIS GENERATION'S ROUTE. The sweep keeps
         # one for up to 45 minutes so three checks share a read; a worker deploy inside that window changes

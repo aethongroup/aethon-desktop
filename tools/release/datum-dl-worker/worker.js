@@ -2057,7 +2057,19 @@ function walkAnswer(env, repo, product, os, prefixes, refresh, memo, light, orig
       // Worker's.
       url: githubAssetUrl(repo, r.rel.tag, r.asset),
       sha256: hex,
-      sha256_url: hs ? origin + "/sha256/" + product + "/" + os : null,
+      /* THE ADDRESS CARRIES THE DIGEST, AND IT NAMES THE HOST THAT ACTUALLY HOLDS THE DOCUMENT. main's ruling,
+         2026-12-24: a stable key (/sha256/<product>/<os>) can be answered by any node that still holds it, for as
+         long as it holds it, and no deploy evicts it - measured 2026-12-23, /sha256/alhayat/android answered 200
+         from the edge with an Age of 32,208 s against a max-age of 60 while the origin answered 404. A key that
+         carries the digest cannot do that.
+
+         The document is a STATIC OBJECT ON THE PAGES HOST (derive-downloads.mjs writes it at
+         downloads/sha256/<product>/<os>/<digest>), so the address is built from DOC_ORIGIN rather than from this
+         request's own origin. Naming the Worker's host here would be a document pointing at a path this Worker
+         does not serve - and a client that followed it would get a 404 from the very answer that named it.
+         Where the digest is not known (the light/aggregate path deliberately skips the hash) the field is null:
+         a document that says it does not know is better than one that names a key nobody serves. */
+      sha256_url: hs && hex ? DOC_ORIGIN + "/sha256/" + product + "/" + os + "/" + hex : null,
       sha256_source: hs ? hs.kind : "none",
       sha256_asset: hs ? hs.name : null,
       published_at: new Date(r.rel.at).toISOString(),

@@ -137,7 +137,7 @@ async function rows() {
       /* The retired flag travels with the row: a retired product owes a refusal on /sha256 (it owns no
          download to digest) and a 302 on /latest and /dl (it hands the successor's file), so this check has
          to know which kind of row it is looking at. */
-      out.push({ product, os, tag: row.tag, file: row.file || '', url: row.url || '',
+      out.push({ product, os, tag: row.tag, file: row.file || '', url: row.url || '', sha256: row.sha256 || '',
                  retired: Boolean(row.retired || row.state === 'retired') });
     }
   }
@@ -227,7 +227,7 @@ if (!feed.rows.length) { console.log('COULD-NOT-RUN: the feed resolved no build 
 const selected = sampleRows(feed.rows, has('all'));
 console.log(`one feed read: ${FEED} (generation ${feed.generated || 'unknown'}); user-agent ${UA}`);
 
-async function checkHost(BASE) {
+async function checkHost(BASE, isOrigin = false) {
   const before = routeRequests;
   const anomalies = [];
   const unansweredRoutes = [];
@@ -244,9 +244,17 @@ async function checkHost(BASE) {
       for (const shape of SHAPES) {
         if (quotaRefusal) break;
         const deadline = row === selected[0] && shape === SHAPES[0] ? SLOW_ROUTE_DEADLINE_MS : DEADLINE_MS;
+        /* THE DIGEST DOCUMENT'S KEY CARRIES THE DIGEST, AND ONLY THE ORIGIN SERVES IT. main's ruling, 2026-12-24
+           09:46: the stable key /sha256/<product>/<os> was removed on purpose at the origin, because a node that
+           still holds it answers it and no deploy evicts it. A retired row keeps the OLD path here on purpose - it
+           owns no digest, and the probe of that path is what catches the edge still handing out a withdrawn one.
+           The Worker keeps its own 2-segment route (it computes the digest from the release it serves, so its
+           answer cannot go stale), which is why the new key is asked of the origin only. */
         const r = shape === 'version'
           ? await headFollowing(`${BASE}/${shape}/${row.product}/${row.os}`, deadline)
-          : await head(`${BASE}/${shape}/${row.product}/${row.os}`, deadline);
+          : shape === 'sha256' && !row.retired && row.sha256 && isOrigin
+            ? await head(`${BASE}/sha256/${row.product}/${row.os}/${row.sha256}`, deadline)
+            : await head(`${BASE}/${shape}/${row.product}/${row.os}`, deadline);
         perShape[shape].checked += 1;
         /* A RETIRED ROW OWES A REFUSAL ON /sha256, NOT A DIGEST. main's decision, 2026-12-23 08:40: /sha256 is
            a download-layer route, a retired product owns no download, and naming its file is the same lie /dl
@@ -279,7 +287,24 @@ async function checkHost(BASE) {
        form is not a route it answers (measured 2026-12-16: /sha256/lucid 404s on the Worker while /sha256/lucid/web
        answers). Asserting a shape the router never had would report a loss that never happened. */
     const shaRow = feed.rows.find((r) => r.product === p);
-    const sha = await head(`${BASE}/sha256/${p}/${shaRow.os}`, SLOW_ROUTE_DEADLINE_MS);
+    /* THE NEW KEY, AND THE OLD ONE ASSERTED GONE. Two probes per product, and the second is the one main asked
+       for on 2026-12-24: the stable key was removed on purpose, so a 200 there is either the edge's memory of a
+       withdrawn object (EDGE-STALE, with the age) or a real regression that put the file back. A 404 is the
+       answer the removal wants, and the sentence below says so once per product rather than leaving the first
+       person who sees the 404 to read it as a break. */
+    const shaUrl = isOrigin && shaRow && shaRow.sha256 ? `${BASE}/sha256/${p}/${shaRow.os}/${shaRow.sha256}` : null;
+    /* THE STABLE KEY IS ASSERTED GONE AT THE ORIGIN, NOT AT THE ROUTER. The Worker computes a digest from the
+       release it serves, so its answer on that path cannot go stale and nothing was removed there - asserting a
+       404 on it would report a working route as a regression. The removal was of the STATIC OBJECT on the Pages
+       host, so the assertion belongs to that host only (isOrigin). */
+    const oldKey = isOrigin && shaRow ? await head(`${BASE}/sha256/${p}/${shaRow.os}`, SLOW_ROUTE_DEADLINE_MS) : null;
+    /* THE ROUTER'S OWN 2-SEGMENT ROUTE IS STILL ASKED ON THE ROUTER'S HOST. It computes the digest from the release
+       it serves, so it cannot go stale, and nothing was removed there - the change is about the static object. A
+       probe that demanded the new key of the Worker would report a working route as a regression, which is the same
+       mistake this file has already paid for twice. */
+    const sha = shaUrl
+      ? await head(shaUrl, SLOW_ROUTE_DEADLINE_MS)
+      : (shaRow ? await head(`${BASE}/sha256/${p}/${shaRow.os}`, SLOW_ROUTE_DEADLINE_MS) : null);
     /* A RETIRED PRODUCT OWES A REFUSAL HERE, NOT A DIGEST. main's decision, 2026-12-23 08:40: /sha256 is a
        download-layer route, a retired product owns no download, and the router now answers 404 no_asset with
        retired:true. Measured 2026-12-23 07:29 on run 51274681187: this line reported "/sha256/alhayat/windows
@@ -290,18 +315,36 @@ async function checkHost(BASE) {
          16:13: asserting a route that should not exist and then reporting the assertion as a defect in the
          deployment is two mistakes in one line. What is still worth reporting is a person receiving a digest
          for a product that owns no download - and when that comes from the edge's memory rather than from
-         the origin, it is EDGE-STALE, with the age, not a failure of the deployment. */
-      if (sha.code === 200) {
-        if (sha.cache === 'HIT' && Number.isFinite(sha.age) && sha.age > 60) {
-          edgeStale.push(`EDGE-STALE: /sha256/${p}/${shaRow.os} answered 200 from the edge, age ${sha.age}s (${Math.round(sha.age / 3600)}h) against the origin's max-age 60. The origin and the worker both refuse it; the deployment is clean and this is a cached object that is not decaying.`);
+         the origin, it is EDGE-STALE, with the age, not a failure of the deployment. The OLD key is the probe
+         here on purpose: it is the withdrawn path, and a 200 on it is the cache. */
+      const probe = oldKey;
+      if (probe && probe.code === 200) {
+        if (probe.cache === 'HIT' && Number.isFinite(probe.age) && probe.age > 60) {
+          edgeStale.push(`EDGE-STALE: /sha256/${p}/${shaRow.os} answered 200 from the edge, age ${probe.age}s (${Math.round(probe.age / 3600)}h) against the origin's max-age 60. The origin and the worker both refuse it; the deployment is clean and this is a cached object that is not decaying.`);
         } else {
-          anomalies.push(`sha256: /sha256/${p}/${shaRow.os} answered 200 where a retired product owns no digest, and not from cache (cf-cache-status '${sha.cache || 'none'}', age ${sha.age})`);
+          anomalies.push(`sha256: /sha256/${p}/${shaRow.os} answered 200 where a retired product owns no digest, and not from cache (cf-cache-status '${probe.cache || 'none'}', age ${probe.age})`);
         }
-      } else if (sha.code !== 404 && unanswered(sha)) {
-        unansweredRoutes.push(`sha256: /sha256/${p}/${shaRow.os} answered ${answerOf(sha)} and a retired product owes a refusal here`);
+      } else if (probe && probe.code !== 404 && unanswered(probe)) {
+        unansweredRoutes.push(`sha256: /sha256/${p}/${shaRow.os} answered ${answerOf(probe)} and a retired product owes a refusal here`);
       }
-    } else if (sha.code !== 200 && sha.code !== 302) (unanswered(sha) ? unansweredRoutes : anomalies).push(`sha256: /sha256/${p}/${shaRow.os} answered ${answerOf(sha)} where the digest document should be`);
-    else if (sha.ms >= SLOW_ROUTE_MS) slowRoutes.push(`sha256: /sha256/${p}/${shaRow.os} answered ${sha.code} after ${secs(sha.ms)} s, which a person clicking it also waits`);
+    } else if (!shaUrl && isOrigin) {
+      unansweredRoutes.push(`sha256: ${p} carries no digest in the feed, so /sha256/${p}/<os>/<digest> was not asked - the key now carries the digest, so there is nothing to ask for`);
+    } else if (sha.code !== 200 && sha.code !== 302) (unanswered(sha) ? unansweredRoutes : anomalies).push(`sha256: /sha256/${p}/${shaRow.os}${shaUrl ? '/' + shaRow.sha256.slice(0, 12) : ''} answered ${answerOf(sha)} where the digest document should be`);
+    else if (shaUrl) {
+      if (sha.ms >= SLOW_ROUTE_MS) slowRoutes.push(`sha256: /sha256/${p}/${shaRow.os}/${shaRow.sha256.slice(0, 12)} answered ${sha.code} after ${secs(sha.ms)} s, which a person clicking it also waits`);
+      /* AND THE STABLE KEY MUST BE GONE. Removed on purpose on 2026-12-24 (main's ruling): a stable key is
+         answered by any node that still holds it and no deploy evicts it. A 200 here is the edge's memory of a
+         withdrawn object, or a regression that put the file back - and the two are told apart by the age. */
+      if (oldKey && oldKey.code === 200) {
+        if (oldKey.cache === 'HIT' && Number.isFinite(oldKey.age) && oldKey.age > 60) {
+          edgeStale.push(`EDGE-STALE: /sha256/${p}/${shaRow.os} answered 200 from the edge, age ${oldKey.age}s (${Math.round(oldKey.age / 3600)}h) against the origin's max-age 60. The stable key was removed on purpose on 2026-12-24 and the origin answers 404 for it; this is a cached object that is not decaying, not a failure of the deployment.`);
+        } else {
+          anomalies.push(`sha256: /sha256/${p}/${shaRow.os} answered 200 where the stable key was removed on purpose on 2026-12-24 (cf-cache-status '${oldKey.cache || 'none'}', age ${oldKey.age}) - the digest document lives at /sha256/<product>/<os>/<digest> now, so either a node is answering a withdrawn key or the file was put back`);
+        }
+      } else if (oldKey && oldKey.code !== 404 && unanswered(oldKey)) {
+        unansweredRoutes.push(`sha256: /sha256/${p}/${shaRow.os} answered ${answerOf(oldKey)} and the removed stable key owes a 404 here`);
+      }
+    }
     if (quotaRefusal) break;
     const row = feed.rows.find((r) => r.product === p && r.url);
     if (row) {
@@ -356,13 +399,12 @@ async function checkHost(BASE) {
 }
 
 let overall = 0;
-for (const host of new Set([BASE, PEER].filter(Boolean))) {
-  if (quotaRefusal) {
+for (const host of new Set([BASE, PEER].filter(Boolean))) {  if (quotaRefusal) {
     console.log(`COULD-NOT-RUN: ${host} was not probed after HTTP 429 from ${quotaRefusal}`);
     if (!overall) overall = 3;
     break;
   }
-  const result = await checkHost(host);
+  const result = await checkHost(host, host === BASE);
   if (result === 1 || (result === 3 && !overall)) overall = result;
 }
 process.exitCode = overall;

@@ -5412,15 +5412,35 @@ for (const product of Object.keys(PRODUCTS)) {
     if (!r || !r.ok || !r.sha256) continue;
     const d = join(shaDir, product);
     mkdirSync(d, { recursive: true });
-    /* The two-field sha256sum line, digest then two spaces then the file name - the same document the
-       Worker serves for this path. Two consumers asking the same path must get the same bytes: the moment
-       a comparison has to pick a field out of two differently shaped documents, it stops answering "are
-       these the same thing" and starts answering "do they agree on the part I chose to look at", which is
-       where a real difference hides. The file name is also what makes the file usable - `sha256sum -c`
-       needs it, and a .sha256 a person cannot check their download with exists to satisfy a checker
-       rather than a user. Measured 2026-12-14: the mirror served the digest alone while the Worker served
+    /* THE DOCUMENT IS WRITTEN AT A KEY THAT CARRIES ITS OWN DIGEST, AND NOWHERE ELSE. main's ruling,
+       2026-12-24 09:46: a stable key (/sha256/<product>/<os>) can be answered by any node that still holds it,
+       for as long as it holds it, and no deploy evicts it - /sha256/alhayat/android answered 200 from the edge
+       with an Age of 32,208 s against a max-age of 60 while the origin answered 404, and pages.dev is
+       Cloudflare's own zone, so a purge is not available to us. A key that carries the digest cannot do that:
+       a withdrawal is a new key, the old key answers nothing at the origin, and a node that misses it asks the
+       origin.
+
+       WHY THE OLD KEY IS NOT ALSO WRITTEN, WHICH IS THE PART THAT COST A DEPLOY TO LEARN. It cannot be. The old
+       key was served by an extensionless sibling file (writeExtensionlessSiblings below, which copies a .txt to
+       the path without the extension), and that sibling wants the name <product>/<os> - which this directory
+       now takes. Measured 2026-12-24 09:45 on the generation 3ffae5036 published: the new key answered 200
+       text/plain with the right document, and /sha256/forge/android answered 404 because the sibling was
+       skipped with "a directory already holds that name". One name cannot be a file and a directory, so the
+       two keys cannot overlap for even one generation; main ruled the rollover be collapsed rather than
+       stretched, on the ground that nothing in the clients reads this path at all (they take the hash from the
+       feed) and the readers are our own checks, which move in the same commit.
+
+       THE SHAPE IS THE sha256sum LINE, digest then two spaces then the file name - the same document the Worker
+       serves for this path. Two consumers asking the same path must get the same bytes: the moment a comparison
+       has to pick a field out of two differently shaped documents, it stops answering "are these the same
+       thing" and starts answering "do they agree on the part I chose to look at", which is where a real
+       difference hides. The file name is also what makes the file usable - `sha256sum -c` needs it, and a
+       .sha256 a person cannot check their download with exists to satisfy a checker rather than a user.
+       Measured 2026-12-14: the mirror served the digest alone while the Worker served
        'b1510df9...  EON-1.12.21-x64.exe'. */
-    writeFileSync(join(d, `${os}.txt`), `${r.sha256}  ${r.file}\n`);
+    const caDir = join(d, os);
+    mkdirSync(caDir, { recursive: true });
+    writeFileSync(join(caDir, r.sha256), `${r.sha256}  ${r.file}\n`);
     shaFiles++;
   }
 }
