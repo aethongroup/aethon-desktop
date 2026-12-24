@@ -147,7 +147,10 @@ export const fixtures = [
   {
     name: '14. a counter that says nothing failed',
     // "0 failed" is not a failure sentence, and a reader that greps for FAILED without reading the count
-    // turns every healthy suite red.
+    // turns every healthy suite red. The repair for that false red is to teach the reader the counter
+    // shape - see ZERO_COUNTER in log-verdict.mjs - and never to loosen the FAILURE patterns, because a
+    // reader that stops matching "FAIL:" lets a refused deploy through. This fixture is the guard on
+    // that: if someone widens ZERO_COUNTER until it swallows real failures, fixture 1 and 8 go red.
     log: ['[test] 128 passed, 0 failed', '[test] failures: 0'].join('\n'),
     exitCode: 0,
     expect: PASS,

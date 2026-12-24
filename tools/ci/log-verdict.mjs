@@ -104,6 +104,12 @@ const TRUNCATION = [
 ];
 
 // A counter that says nothing failed is not a failure: "0 failed", "failures: 0", "expected 0 failures".
+//
+// This is the one place where someone will be tempted to "fix" a false red by loosening the FAILURE
+// patterns above, and that is the wrong repair: a reader that stops matching "FAIL:" turns a refused
+// deploy back into a pass, which is the defect it was built to stop. If a healthy suite is being read as
+// failed, the fix belongs here - teach the reader the counter shape that produced it - and the FAILURE
+// list stays as it is. Fixture 14 is the case; it passes only because this line reads the count.
 const ZERO_COUNTER = /(^|\s)0\s+(failed|failures|errors)\b|\b(failed|failures|errors)\s*[:=]\s*0\b|\bno failures\b/i;
 
 function firstMatch(lines, patterns) {
