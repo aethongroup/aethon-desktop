@@ -98,6 +98,25 @@ while [ $# -gt 0 ]; do
       printf '%s' "$out6" | grep -q 'it rewrote the tree it reads' || { echo "self-test FAILED: the mutation was not named, so the reader cannot see what moved"; bad=1; }
       cmp -s "$probe" "$d/probe.orig" || { echo "self-test FAILED: the runner did not put back the bytes a rule changed, so the next rule reads a different tree"; cp "$d/probe.orig" "$probe"; bad=1; }
       [ "$rc6" -eq 1 ] || { echo "self-test FAILED: a rule that mutates its subject exited $rc6, not 1"; bad=1; }
+      # AND A CHECKOUT IS NOT A MUTATION. Measured 2026-12-24: two gates run back to back on one base, same
+      # tree, gave FAIL then PASS. The first accused `parses` of rewriting two workflow files a checkout had
+      # just written, and a later run accused `name-transliterations` of rewriting eighteen Java sources while
+      # that rule's own verdict line said "ok". Three content snapshots were byte-identical and `git status`
+      # was empty after both, so the rules were innocent and the detector read a stale stat cache. This case
+      # is the requirement in one line: write a tracked file back exactly as it is (a checkout), then run a
+      # rule that passes, and the run must be clean.
+      # WHAT THIS CASE DOES NOT DO, said here so nobody reads more into it than it is: it does not reproduce
+      # the phantom. With the two refreshes removed it still passes, because a checkout that writes a file
+      # back unchanged does not leave the stat cache in the state the real one did. It records the requirement
+      # and it would catch a regression that makes a checkout look like a mutation; the proof that the fix
+      # works is the observation recorded above the refreshes, not this case.
+      cp "$probe" "$d/probe.after"
+      printf 'a rule that passes|true|\n' > "$d/clean"
+      git checkout -q -- "$probe" 2>/dev/null || true
+      out7=$(RULES_FILE="$d/clean" bash "$0" 2>&1); rc7=$?
+      if printf '%s' "$out7" | grep -q 'it rewrote the tree it reads'; then echo "self-test FAILED: a checkout immediately before the snapshot was reported as a rule rewriting the tree - that is the phantom that accused four rules in one morning"; bad=1; fi
+      [ "$rc7" -eq 0 ] || { echo "self-test FAILED: a clean rule after a checkout exited $rc7, not 0"; bad=1; }
+      cmp -s "$probe" "$d/probe.after" || { echo "self-test FAILED: the fixture changed the tracked file it was meant to write back unchanged"; cp "$d/probe.after" "$probe"; bad=1; }
       # THE FOURTH FIELD IS WHAT MAKES A GATE RESULT REUSABLE ACROSS A REBASE, SO IT IS PARSED, CHECKED AND
       # DETECTED HERE RATHER THAN TRUSTED. A class nobody can reason about must be refused, not defaulted: the
       # default is the permissive direction, and a typo would silently become one.
@@ -509,6 +528,10 @@ while IFS= read -r line; do
   before_tree=$(git stash create 2>/dev/null || true)
   [ -n "$before_tree" ] || before_tree=$(git rev-parse HEAD 2>/dev/null || true)
   timeout 300 bash -c "$cmd" > "$TMP/out" 2>&1; rule_rc=$?
+  # The same refresh before the comparison, so a rule's own write is detected by CONTENT rather than by a
+  # stat entry the rule's own write left stale. Both halves are needed: the snapshot must describe bytes, and
+  # the comparison must compare bytes.
+  git update-index --refresh -q >/dev/null 2>&1 || true
   touched=$(git diff --name-only "$before_tree" -- . 2>/dev/null | head -20)
   if [ -n "$touched" ]; then
     while IFS= read -r p; do
