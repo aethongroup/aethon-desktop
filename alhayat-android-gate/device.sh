@@ -601,7 +601,11 @@ printf '%s\n' "$TREE" | head -20 > ev/final-tree.txt 2>/dev/null || true
 # bridge into Android's clipboard, and the reading is the clipboard's, not the page's opinion.
 if [ "${COPY_CHECK:-0}" = "1" ]; then
   echo "=== 7. the copy control: does a tap put the lesson's bytes on the clipboard"
-  PKG="$PKG" bash alhayat-android-gate/copy-check-device.sh
+  # The socket route could not open a WebView devtools socket on two runs (51606892294, 51608365175), so the
+  # check goes by the accessibility tree and the app's own readback line first, and falls back to the socket.
+  if ! PKG="$PKG" sh alhayat-android-gate/copy-check-uia.sh; then
+    PKG="$PKG" bash alhayat-android-gate/copy-check-device.sh
+  fi
   case $? in
     0) note "PASS: the copy check measured the clipboard and it held the lesson's bytes" ;;
     3) unmeasured "the copy check could not measure the clipboard on this device" ;;
