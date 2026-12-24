@@ -204,7 +204,7 @@ function isRetryable(r) {
 
 /* check() is the whole policy: whether to ask, what to send, what to remember. It never throws - an updater
  * that dies on a network error tells nobody anything. */
-async function check({ app, url, manual, maxAgeMs, userAgent, timeoutMs, getOnce: injected, now } = {}) {
+async function check({ app, url, manual, maxAgeMs, userAgent, timeoutMs, getOnce: injected, now, platform } = {}) {
   const clock = typeof now === 'function' ? now : Date.now;
   const state = usableState(readState(app));
   const window = maxAgeMs || MAX_AGE_MS;
@@ -225,16 +225,31 @@ async function check({ app, url, manual, maxAgeMs, userAgent, timeoutMs, getOnce
     let row = null, doc = null;
     try { doc = JSON.parse(r.body); } catch (e) { doc = null; /* a body that is not a document is the caller's to report */ }
     if (doc && doc.version) row = doc;
+    /* A PER-PRODUCT DOCUMENT ANSWERS WITH THE ROW FOR THIS PLATFORM, when the caller says which platform it is.
+       /version/<product>.json carries every platform under .platforms and no top-level version, and the static
+       file is what the update path asks now: the router route it replaced answered 13 edge 504s in five minutes
+       under load on 2026-12-24 while this file answered 120 of 120. A caller that names its platform gets that
+       row; a caller that does not, or one whose platform is absent from the document, still gets a refusal
+       naming what the document carries - "no row" must never reach a person as "you are up to date". */
+    let perPlatform = false;
+    if (!row && doc && doc.platforms && typeof doc.platforms === 'object') {
+      perPlatform = true;
+      const key = String(platform || '').trim();
+      const picked = key && doc.platforms[key] && typeof doc.platforms[key] === 'object' ? doc.platforms[key] : null;
+      if (picked) { row = picked.version ? picked : null; }
+      else {
+        const seen = Object.keys(doc.platforms).join(', ') || 'nothing';
+        return { kind: 'unreadable', body: r.body, etag: r.etag || '',
+          message: key
+            ? 'the document carries per-platform rows (' + seen + ') and none of them is ' + key + ', so this reader cannot tell which row is this app\'s'
+            : 'the document carries per-platform rows (' + seen + ') and no top-level version, so this reader cannot tell which row is this app\'s - it needs the platform',
+          generated: doc.generated || null, staleAfter: doc.staleAfter || null, state };
+      }
+    }
     /* A DOCUMENT WITH PER-PLATFORM ROWS IS NOT ONE THIS READER CAN PICK FROM. /version/<product>.json carries
        every platform under .platforms and no top-level version, so reading it here yields no row - and a
        caller that reports "no row" as "you are current" would tell a person they are up to date because the
        reader could not read. Refuse, with the reason, and name what the document actually carries. */
-    if (!row && doc && doc.platforms && typeof doc.platforms === 'object') {
-      const seen = Object.keys(doc.platforms).join(', ') || 'nothing';
-      return { kind: 'unreadable', body: r.body, etag: r.etag || '',
-        message: 'the document carries per-platform rows (' + seen + ') and no top-level version, so this reader cannot tell which row is this app\'s',
-        generated: doc.generated || null, staleAfter: doc.staleAfter || null, state };
-    }
     /* THE DOCUMENT'S OWN STAMP IS JUDGED, NOT PRINTED. now > staleAfter means the check cannot answer: not that
        it answers with what it has. A stale answer that happens to be right is still a guess, and an app that
        installs an older build because its document was stale is worse off than one that says it could not
@@ -248,7 +263,9 @@ async function check({ app, url, manual, maxAgeMs, userAgent, timeoutMs, getOnce
     }
     /* THE NEWER OF THE TWO READS IS THE ANSWER. A stale copy anywhere between the generator and this
        process would otherwise walk the app's own memory backwards - see newerOf() above. */
-    const kept = newerOf(row, state.lastVersion && state.lastRow ? state.lastRow : null);
+    /* A PER-PLATFORM DOCUMENT IS THE WHOLE ANSWER: the remembered row is a copy of an earlier read of the
+       same document, and falling back to it would offer a build this document no longer lists. */
+    const kept = perPlatform ? row : newerOf(row, state.lastVersion && state.lastRow ? state.lastRow : null);
     const disagreed = !!(row && kept && String(kept.version) !== String(row.version));
     writeState(app, {
       lastCheckAt: at, etag: r.etag || '',

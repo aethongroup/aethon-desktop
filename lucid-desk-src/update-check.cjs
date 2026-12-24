@@ -16,6 +16,10 @@
 //      requests to be told no again - the fleet amplifying the outage it is in. Retry only a network error or a
 //      5xx, and when a 429 does arrive, remember when: the cadence window starts from the refusal.
 //   4. One hostname for one document. The callers pass the URL; this file never invents one.
+//   5. A document that says it is stale cannot answer. The static document carries generated and staleAfter;
+//      an updater that reads it and ignores the stamp presents a two-hour-old answer exactly like a fresh one,
+//      which is the Worker problem wearing a different hat. And a document this reader cannot pick a row out of
+//      is a refusal, not an empty answer: "no version field" must never come back as "nothing newer".
 //
 // The state lives beside the update log the shells already write, so a reader looking at an install sees both.
 
@@ -99,6 +103,26 @@ function newerOf(fresh, remembered) {
   return fresh;
 }
 
+/* staleVerdict() is pure and answers one question: does this document say it has gone stale? It is null when
+ * the document carries no stamp this reader can parse - which is not a pass, it is a document that cannot be
+ * judged, and the caller reports the age it does know. A stamp that parses and has passed is a refusal. */
+function staleVerdict(doc, nowMs) {
+  if (!doc || typeof doc !== 'object') return null;
+  const num = (v) => { const n = typeof v === 'number' ? v : Date.parse(String(v || '')); return Number.isFinite(n) ? n : null; };
+  const staleAt = num(doc.staleAfter);
+  const madeAt = num(doc.generated || doc.published);
+  const at = Number(nowMs) || Date.now();
+  if (staleAt === null) return null;
+  if (at <= staleAt) return null;
+  const ageMin = madeAt === null ? null : Math.round((at - madeAt) / 60000);
+  return {
+    staleAt, staleAfter: doc.staleAfter, generated: doc.generated || doc.published || null, ageMs: madeAt === null ? null : at - madeAt,
+    message: 'the document went stale at ' + new Date(staleAt).toISOString() +
+      (madeAt === null ? '' : ' (generated ' + new Date(madeAt).toISOString() + ', ' + ageMin + ' minutes before this read)') +
+      ', so this check cannot answer - it is not a statement that the app is current'
+  };
+}
+
 function statePath(app) {
   try { return path.join(app.getPath('userData'), 'update-check.json'); } catch (e) { return ''; }
 }
@@ -180,7 +204,7 @@ function isRetryable(r) {
 
 /* check() is the whole policy: whether to ask, what to send, what to remember. It never throws - an updater
  * that dies on a network error tells nobody anything. */
-async function check({ app, url, manual, maxAgeMs, userAgent, timeoutMs, getOnce: injected, now } = {}) {
+async function check({ app, url, manual, maxAgeMs, userAgent, timeoutMs, getOnce: injected, now, platform } = {}) {
   const clock = typeof now === 'function' ? now : Date.now;
   const state = usableState(readState(app));
   const window = maxAgeMs || MAX_AGE_MS;
@@ -198,11 +222,50 @@ async function check({ app, url, manual, maxAgeMs, userAgent, timeoutMs, getOnce
   if (r.kind === 'ok') {
     /* THE ROW IS REMEMBERED BESIDE THE ETAG. A row is what the document says: its version, its file, its url.
        Storing the etag alone is what made a 304 answerable only with "nothing". */
-    let row = null;
-    try { const j = JSON.parse(r.body); if (j && j.version) row = j; } catch (e) { /* a body that is not a row is the caller's to report */ }
+    let row = null, doc = null;
+    try { doc = JSON.parse(r.body); } catch (e) { doc = null; /* a body that is not a document is the caller's to report */ }
+    if (doc && doc.version) row = doc;
+    /* A PER-PRODUCT DOCUMENT ANSWERS WITH THE ROW FOR THIS PLATFORM, when the caller says which platform it is.
+       /version/<product>.json carries every platform under .platforms and no top-level version, and the static
+       file is what the update path asks now: the router route it replaced answered 13 edge 504s in five minutes
+       under load on 2026-12-24 while this file answered 120 of 120. A caller that names its platform gets that
+       row; a caller that does not, or one whose platform is absent from the document, still gets a refusal
+       naming what the document carries - "no row" must never reach a person as "you are up to date". */
+    let perPlatform = false;
+    if (!row && doc && doc.platforms && typeof doc.platforms === 'object') {
+      perPlatform = true;
+      const key = String(platform || '').trim();
+      const picked = key && doc.platforms[key] && typeof doc.platforms[key] === 'object' ? doc.platforms[key] : null;
+      if (picked) { row = picked.version ? picked : null; }
+      else {
+        const seen = Object.keys(doc.platforms).join(', ') || 'nothing';
+        return { kind: 'unreadable', body: r.body, etag: r.etag || '',
+          message: key
+            ? 'the document carries per-platform rows (' + seen + ') and none of them is ' + key + ', so this reader cannot tell which row is this app\'s'
+            : 'the document carries per-platform rows (' + seen + ') and no top-level version, so this reader cannot tell which row is this app\'s - it needs the platform',
+          generated: doc.generated || null, staleAfter: doc.staleAfter || null, state };
+      }
+    }
+    /* A DOCUMENT WITH PER-PLATFORM ROWS IS NOT ONE THIS READER CAN PICK FROM. /version/<product>.json carries
+       every platform under .platforms and no top-level version, so reading it here yields no row - and a
+       caller that reports "no row" as "you are current" would tell a person they are up to date because the
+       reader could not read. Refuse, with the reason, and name what the document actually carries. */
+    /* THE DOCUMENT'S OWN STAMP IS JUDGED, NOT PRINTED. now > staleAfter means the check cannot answer: not that
+       it answers with what it has. A stale answer that happens to be right is still a guess, and an app that
+       installs an older build because its document was stale is worse off than one that says it could not
+       check. The read is still a read for the cadence, so the window starts here and a fleet does not spend the
+       allowance re-reading a document that has already said it is stale. */
+    const staleV = staleVerdict(doc, clock());
+    if (staleV) {
+      writeState(app, { ...state, lastCheckAt: at, staleAt: staleV.staleAt || 0, staleGenerated: staleV.generated || '' });
+      return { kind: 'stale', status: r.status, body: r.body, etag: r.etag || '', message: staleV.message,
+        generated: staleV.generated || null, staleAfter: staleV.staleAfter || null, ageMs: staleV.ageMs, state };
+    }
     /* THE NEWER OF THE TWO READS IS THE ANSWER. A stale copy anywhere between the generator and this
        process would otherwise walk the app's own memory backwards - see newerOf() above. */
-    const kept = newerOf(row, state.lastVersion && state.lastRow ? state.lastRow : null);
+    /* A PER-PLATFORM DOCUMENT IS THE WHOLE ANSWER: the remembered row is a copy of an earlier read of the
+       same document, and falling back to it would offer a build this document no longer lists. */
+    const kept = perPlatform ? row : newerOf(row, state.lastVersion && state.lastRow ? state.lastRow : null);
     const disagreed = !!(row && kept && String(kept.version) !== String(row.version));
     writeState(app, {
       lastCheckAt: at, etag: r.etag || '',
@@ -243,6 +306,13 @@ function selfTest() {
   };
   const H = HOUR;
   t('a fresh install asks', decide({}, 1000, 4 * H, false), { go: true, why: 'due' });
+  /* The stamp: a document that has gone stale is a refusal, and one that has not is not. Fixed timestamps, so
+     the test cannot pass by running on a lucky day. */
+  const STALE = { generated: '2026-12-24T14:15:56.763Z', staleAfter: '2026-12-24T15:45:56.763Z' };
+  t('a document past its staleAfter is refused', (staleVerdict(STALE, Date.parse('2026-12-24T16:11:00Z')) || {}).staleAt, Date.parse('2026-12-24T15:45:56.763Z'));
+  t('a document before its staleAfter is not', staleVerdict(STALE, Date.parse('2026-12-24T15:00:00Z')), null);
+  t('a document with no stamp cannot be judged, and is not called stale', staleVerdict({ version: '1.0.0' }, Date.parse('2027-01-01T00:00:00Z')), null);
+  t('the refusal names the age it was made', /generated .* minutes before this read/.test(staleVerdict(STALE, Date.parse('2026-12-24T16:11:00Z')).message), true);
   t('a check an hour ago does not ask', decide({ lastCheckAt: 1000 }, 1000 + H, 4 * H, false), { go: false, why: 'checked-recently', ageMs: H });
   t('a check five hours ago asks', decide({ lastCheckAt: 1000 }, 1000 + 5 * H, 4 * H, false), { go: true, why: 'due' });
   t('a manual check always asks', decide({ lastCheckAt: 1000 }, 1000 + 1, 4 * H, true), { go: true, why: 'manual' });
@@ -316,4 +386,4 @@ if (require.main === module) {
   })();
 }
 
-module.exports = { check, decide, isRetryable, getOnce, readState, writeState, rememberedRow, usableState, newerOf, versionParts, MAX_AGE_MS };
+module.exports = { check, decide, isRetryable, getOnce, readState, writeState, rememberedRow, usableState, newerOf, versionParts, staleVerdict, MAX_AGE_MS };

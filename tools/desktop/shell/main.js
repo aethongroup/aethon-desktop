@@ -724,14 +724,18 @@ function rememberDismissed(v) {
    no feed, 'none' when the feed lists nothing for this platform, 'uptodate' with the number it compared,
    'available' with the row, 'error' with the instrument that failed and the address it asked. */
 async function fetchFeedRow(manual) {
-  const checkUrl = UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY;
+  // THE STATIC PER-PRODUCT DOCUMENT, NOT THE WORKER ROUTE. /version/<slug>/<platform> is a Worker route that
+  // returned 13 edge 504s in five minutes under load on 2026-12-24 while the static file answered 120 of 120
+  // at 40-way with a 0.94s mean (a real client: 6,588 of 6,588). The document carries generated and
+  // staleAfter, which the per-platform route does not, and the reader refuses a document past its stamp.
+  const checkUrl = UPDATE_BASE + '/version/' + SLUG + '.json';
   // The URL is recorded BEFORE it is asked, so a check that never gets an answer still leaves the
   // address on disk - that is the line that tells a reader which host the package was asking.
   ulog('check ' + checkUrl);
   try {
     // One row, not a document to walk: the router answers product, os, version, tag, repo, file, url,
     // sha256. It carries no notes, so the dialog's detail line falls back to its own default sentence.
-    const r = await sharedCheck.check({ app, url: checkUrl, manual: !!manual, userAgent: PRODUCT + '/' + app.getVersion(), timeoutMs: CHECK_TIMEOUT_MS });
+    const r = await sharedCheck.check({ app, url: checkUrl, manual: !!manual, userAgent: PRODUCT + '/' + app.getVersion(), timeoutMs: CHECK_TIMEOUT_MS, platform: PLATFORM_KEY });
     // Three answers that are not rows and are not failures: the cadence window said not to ask, the feed
     // said nothing changed (304), or the host refused the check (429 included, which is a quota answer and
     // is never retried). None of them may read as "the feed lists no build".
@@ -746,8 +750,11 @@ async function fetchFeedRow(manual) {
       ulog('check failed: ' + r.message + ' asking ' + checkUrl);
       return { ok: false, checkUrl, error: { message: r.message }, body: '' };
     }
-    let row = null;
-    try { row = JSON.parse(r.body); } catch (e) {
+    /* THE READER'S ROW FIRST. For the per-product document it is the one row for this platform, picked by the
+       reader that also judged the document's stamp; the body itself is the whole document, and reading it here
+       as if it were a row is the mistake that tells a person they are current because the shape was not read. */
+    let row = (r.row && r.row.version) ? r.row : null;
+    if (!row) try { row = JSON.parse(r.body); } catch (e) {
       ulog('check answered with something that is not a version document: ' + String((e && e.message) || e));
       return { ok: false, checkUrl, error: { message: 'the answer was not a version document' }, body: String(r.body || '').slice(0, 200) };
     }
