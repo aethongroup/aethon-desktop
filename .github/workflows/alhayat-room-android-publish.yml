@@ -370,6 +370,15 @@ jobs:
         if: ${{ inputs.feed_only != true && inputs.build_only != true }}
         uses: ./.github/actions/android-emu
         with:
+          # THE SAME IMAGE THE FRAMES GATE BOOTS, BECAUSE THE ONE WITH GOOGLE APPS WEDGED ITSELF. Measured
+          # 2026-12-24 on run 51668409282: the app was resumed, its window drawn, visible and unobscured, and
+          # this gate could not bring it forward because the guest's launcher had thrown "Application Not
+          # Responding - Input dispatching timed out (Application does not have a focused window)". A gate that
+          # cannot measure because its own emulator is wedged is a harness problem, and the answer is a harness
+          # that boots: the frames workflow has run the AOSP image (target: default) all evening, where there is
+          # no Google launcher to take the focus, and the room app needs no Play Services. The proof itself is
+          # unchanged and still blocking - exit 3 still publishes nothing.
+          target: default
           app-id: com.alhayat.room
           script: |
             set -uo pipefail
