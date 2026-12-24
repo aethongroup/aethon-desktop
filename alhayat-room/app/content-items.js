@@ -12130,6 +12130,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قاعدة البيانات مجموعة بيانات منظمة في جداول مترابطة، بتتخزن في ملف واحد بامتداد .accdb.",
     "en": "A database is related data stored in one file: .accdb.",
+    "plain": "قاعدة بيانات أكسس ملف واحد بامتداد accdb فيه الجداول والاستعلامات والنماذج والتقارير.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12138,6 +12139,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الجدول (Table) هو المكان الوحيد اللي البيانات بتتخزن فيه فعلياً. كل حاجة تانية بتقرأ منه.",
     "en": "A table is where the data actually lives.",
+    "plain": "كل البيانات بتتخزن في الجدول بس، والاستعلام والنموذج والتقرير بيقروا منه ومابيخزنوش.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12145,6 +12147,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاستعلام (Query) سؤال للبيانات بيرجع نتيجة، ومابيخزنش بيانات بنفسه.",
     "en": "A query asks a question of the data and returns a result set.",
+    "plain": "الاستعلام سؤال بيتكتب مرة وبيشتغل كل مرة على البيانات الحالية، فمابيتخزنش نتيجة.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12152,6 +12155,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "النموذج (Form) شاشة لإدخال البيانات ومراجعتها، بيعرض صف واحد أو أكتر بشكل مريح.",
     "en": "A form is a screen for entering and reviewing records.",
+    "plain": "النموذج بيخلي الإدخال أسهل، لأنك بتشوف حقول السجل الواحد في شاشة مرتبة مش في صف طويل.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12159,6 +12163,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التقرير (Report) ورقة منسقة للطباعة أو التصدير، مش للكتابة فيها.",
     "en": "A report is a formatted page for printing or export.",
+    "plain": "التقرير للطباعة والتوزيع، ولو حاولت تكتب فيه مش هيتحفظ.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12166,6 +12171,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الماكرو (Macro) خطوات بتتنفذ بأمر واحد، والوحدة (Module) كود VBA للمهام المعقدة.",
     "en": "A macro runs a series of actions; a module holds VBA code.",
+    "plain": "الماكرو للمهام البسيطة، والوحدة لما تحتاج كود VBA بتحكم كامل.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12173,6 +12179,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "السجل (Record) صف كامل في الجدول، والحقل (Field) عمود فيه.",
     "en": "A record is one row; a field is one column.",
+    "plain": "السجل صف كامل عن حاجة واحدة، والحقل عمود فيه نوع واحد من البيانات.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12180,6 +12187,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "شاشة أكسس: شريط العنوان، الشريط السريع، التبويبات (File, Home, Create, External Data, Database Tools)، ولوحة التنقل.",
     "en": "Ribbon tabs: File, Home, Create, External Data, Database Tools.",
+    "plain": "الشاشة فيها تبويبات ثابتة: إنشاء وإضافة بيانات خارجية وأدوات، ولوحة التنقل على الشمال.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12188,6 +12196,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لوحة التنقل (Navigation Pane) على الشمال فيها كل الكائنات، ومجمعة حسب النوع.",
     "en": "The Navigation Pane lists every object, grouped by type.",
+    "plain": "لوحة التنقل بتجمع الكائنات حسب النوع، فتلاقي الجداول مع بعض والاستعلامات مع بعض.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12196,6 +12205,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تغيير شكل لوحة التنقل: من السهم الصغير في عنوانها تختار Object Type أو Tables and Related Views.",
     "en": "Change the pane grouping from the drop-down at its top.",
+    "plain": "تغيير تجميع لوحة التنقل بيساعدك تلاقي الجداول المرتبطة ببعض في نفس المكان.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12204,6 +12214,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفتح كائن: دبل كليك عليه في لوحة التنقل، أو كليك يمين > Open.",
     "en": "Double-click an object to open it.",
+    "plain": "الدبل كليك بيفتح الكائن في وضعه العادي: الجدول بيفتح بيانات، والاستعلام بنتيجة.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12212,6 +12223,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعدل تصميم كائن: كليك يمين > Design View، مش Open.",
     "en": "Right-click > Design View to change the design.",
+    "plain": "عرض التصميم هو اللي بيغير الهيكل، والعرض العادي للبيانات بس.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12220,6 +12232,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل قاعدة بيانات جديدة: File > New > Blank database، وتختار الاسم والمكان قبل Create.",
     "en": "File > New > Blank database.",
+    "plain": "اسم القاعدة ومكانها بيتحددوا قبل الإنشاء، وتغييرهم بعد كده بيحتاج نسخة جديدة.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12228,6 +12241,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "شريط الحالة تحت بيقولك إنت في أي عرض (Datasheet أو Design)، وعدد السجلات.",
     "en": "The status bar shows the current view and record count.",
+    "plain": "شريط الحالة بيقولك انت في تصميم ولا بيانات، وده بيمنع التعديل بالغلط.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12236,6 +12250,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Access مابيحفظش تلقائياً زي Word: لازم Ctrl+S بعد كل تعديل في التصميم.",
     "en": "Save the design with Ctrl+S; Access does not autosave design changes.",
+    "plain": "أكسس مابيحفظش لوحده زي وورد، فأي تعديل في التصميم محتاج Ctrl+S.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12244,6 +12259,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو حاولت تقفل وفيه تغيير مش محفوظ، بيسألك Save؛ اختار Yes لو عايز تحتفظ بالتعديل.",
     "en": "Access asks to save unsaved design changes on close.",
+    "plain": "لو قفلت من غير حفظ، التعديل بيروح، فاختار Save قبل الإغلاق.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12252,6 +12268,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اسم الكائن بيتغير من لوحة التنقل: كليك يمين > Rename، أو F2.",
     "en": "Rename an object from the Navigation Pane.",
+    "plain": "إعادة التسمية من لوحة التنقل أو F2، والكائنات اللي بتشاور عليه ممكن تتأثر.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12260,6 +12277,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تمسح كائن، شوف مين بيستخدمه: Tools > Object Dependencies في تبويب Database Tools.",
     "en": "Database Tools > Object Dependencies shows what uses an object.",
+    "plain": "قبل مسح كائن، شوف الكائنات التانية اللي بتستخدمه، وإلا الاستعلامات هتتكسر.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12268,6 +12286,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مسح كائن: كليك يمين > Delete، وبيسألك تأكيد، وممكن يتلغي لو الكائن مربوط بعلاقة.",
     "en": "Delete with right-click > Delete; a related object can block it.",
+    "plain": "المسح بيحتاج تأكيد، والكائن المربوط بعلاقة ممكن يرفض المسح.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12276,6 +12295,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنسخ كائن: Ctrl+C وCtrl+V في لوحة التنقل، وبيسألك عن الاسم الجديد.",
     "en": "Copy and paste an object in the Navigation Pane.",
+    "plain": "النسخ بيسألك عن اسم جديد، وممكن تنسخ الهيكل بس من غير البيانات.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12284,6 +12304,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "البحث عن كائن بالاسم: صندوق البحث فوق لوحة التنقل.",
     "en": "Type in the search box above the Navigation Pane.",
+    "plain": "صندوق البحث بيلاقي الكائن بالاسم، وده أسرع من تنزل في القايمة.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12292,6 +12313,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التبويب Create فيه كل أوامر الإنشاء: Table, Table Design, Query Design, Form, Report, Macro, Module.",
     "en": "The Create tab holds every New Object command.",
+    "plain": "تبويب الإنشاء فيه كل أنواع الكائنات، ومنه تبدأ أي حاجة جديدة.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12300,6 +12322,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التبويب External Data للاستيراد والربط والتصدير، ومكانه ثابت في كل الإصدارات الحديثة.",
     "en": "External Data tab: import, link, export.",
+    "plain": "الاستيراد والربط والتصدير كلهم في تبويب البيانات الخارجية.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12308,6 +12331,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التبويب Database Tools فيه Relationships وCompact and Repair وObject Dependencies.",
     "en": "Database Tools tab: Relationships, Compact and Repair.",
+    "plain": "أدوات القاعدة فيها العلاقات والضغط والإصلاح وتبعية الكائنات.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12316,6 +12340,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "زر Tell me (أو Alt+Q) بيدور على أي أمر في البرنامج من غير ما تدور في التبويبات.",
     "en": "Tell me finds any command by name.",
+    "plain": "Tell me بيدور على الأمر بالاسم، وده أسرع من تدور في التبويبات.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12324,6 +12349,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو ضغطت Alt مرة واحدة، بيظهر مفاتيح التبويبات (KeyTips) على الشريط، وبعدها حرف التبويب.",
     "en": "Press Alt to show KeyTips on the ribbon.",
+    "plain": "مفاتيح التبويبات بتظهر بالضغط على Alt، وبعدها حرف التبويب.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12332,6 +12358,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الملف .accde نسخة مقفولة من التطبيق: بيشتغل ومابيتعدلش تصميمه.",
     "en": ".accde is a locked-down copy for users.",
+    "plain": "ملف accde بيحمي التصميم، بس مابيتعدلش، فخليه للنسخة اللي بتتوزع.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12339,6 +12366,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الملف .accdb بيجمع كل الكائنات، والجداول المترابطة (Linked) بتفضل في ملف تاني.",
     "en": ".accdb holds the objects; linked tables stay in another file.",
+    "plain": "الجداول المترابطة بتفضل في ملف تاني، والقاعدة بتشاور عليها.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12346,6 +12374,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل نسخة احتياطية: File > Save As > Save Database As > Back Up Database، وبتحط التاريخ في الاسم.",
     "en": "File > Save As > Back Up Database.",
+    "plain": "النسخة الاحتياطية باسم فيه التاريخ بتخليك ترجع لو حصل تلف.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12354,6 +12383,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Compact and Repair بيصغّر الملف ويصلح التلف البسيط؛ اعملها بعد مسح كتير من السجلات.",
     "en": "Compact and Repair shrinks and repairs the file.",
+    "plain": "الضغط والإصلاح بيصغّر الملف وبيصلح التلف البسيط، والأفضل بعد مسح سجلات كتير.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12362,6 +12392,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشتغل على ملف حد تاني: File > Open > Browse، واختار الملف؛ ولو مقفول بيفتح للقراءة بس.",
     "en": "File > Open to work on another database file.",
+    "plain": "لو الملف مقفول بحد تاني، بيفتح للقراءة بس، وده بيحمي من التعارض.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12370,6 +12401,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خيارات القاعدة: File > Options، وفيها سلوك لوحة التنقل ووضع التحرير والتحقق.",
     "en": "File > Options changes how the database behaves.",
+    "plain": "خيارات القاعدة بتتحكم في سلوك البرنامج مع الملف ده، مش في كل الملفات.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12378,6 +12410,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Trust Center بيمنع الماكرو في ملف جاي من نت؛ لو الملف بتاعك، ضيف مكانه في Trusted Locations.",
     "en": "Trust Center controls macros in downloaded files.",
+    "plain": "مركز الثقة بيمنع الماكرو من ملف جاي من نت، والمكان الموثوق بيسمح بالتشغيل.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12386,6 +12419,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مفتاح قاعدة البيانات (Database Key) بيشفر الملف، وبيتظبط من File > Info > Encrypt with Password.",
     "en": "Encrypt with Password protects the whole file.",
+    "plain": "التشفير بكلمة سر بيحمي الملف، ولو نسيتها مفيش استرجاع.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12394,6 +12428,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تقسّم القاعدة: Database Tools > Move Data > Access Database، فيبقى فيه ملف بيانات وملف واجهة.",
     "en": "Split a database into data and front end.",
+    "plain": "تقسيم القاعدة بيحط البيانات في ملف والواجهة في ملف تاني، فالتحديث يبقى أسهل.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12402,6 +12437,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الكائن اللي بيبدأ بحرف A أو رقم في لوحة التنقل بيترتب قبله في القائمة، فسمّي بالعربي أو الإنجليزي بترتيب مفهوم.",
     "en": "Objects are listed alphabetically; name them so the order makes sense.",
+    "plain": "أسماء الكائنات بترتب أبجدياً، فسمّيها بترتيب يسهل تلاقيه.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12409,6 +12445,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطبع مخطط العلاقات: Relationships > Database Tools > Relationship Report.",
     "en": "Database Tools > Relationship Report.",
+    "plain": "تقرير العلاقات بيطبع مخطط العلاقات، وده أنفع للمراجعة على ورق.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12417,6 +12454,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "كل الكائنات بتتفتح في نوافذ تاب (Tabbed Documents)، وممكن تخليها نوافذ عائمة من File > Options > Current Database.",
     "en": "Objects open in tabs by default.",
+    "plain": "النوافذ التاب بتخلي كل كائن في تبويب، والنوافذ العائمة بتخليك تشوف أكتر من كائن.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12425,6 +12463,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "فيه نوعين من الجداول: محلي (في نفس الملف) ومربوط (Linked) بيشاور على جدول في ملف تاني أو سيرفر.",
     "en": "Local tables live in the file; linked tables point elsewhere.",
+    "plain": "الجدول المربوط بيشاور على مصدر خارجي، والتعديل فيه بيأثر على المصدر.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12432,6 +12471,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدد نوع الحقل في وضع التصميم: من عمود Data Type، وبتظهر قائمة أنواع جاهزة.",
     "en": "Pick the field type from the Data Type column.",
+    "plain": "نوع الحقل هو اللي بيحدد إيه اللي ينفع يتخزن، فاختاره قبل الإدخال.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12440,6 +12480,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Access مابيسمحش بمسافات زيادة في أسماء الحقول لو عايز تستخدمها في تعبيرات؛ استخدم _ بدل المسافة.",
     "en": "Avoid spaces in field names used in expressions.",
+    "plain": "المسافات في أسماء الحقول بتصعّب التعبيرات، فاستخدم شرطة سفلية.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12447,6 +12488,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "البيانات في أكسس بتتحفظ أول ما تسيب السجل (Record)، مش لما تضغط Save.",
     "en": "Record data is saved when you leave the record, not with Save.",
+    "plain": "السجل بيتحفظ أول ما تسيبه، فمش محتاج زر حفظ للبيانات.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12454,6 +12496,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو غلطت في سجل وانت بتكتب، Esc مرة واحدة بترجع الحقل، ومرتين بترجع السجل كله.",
     "en": "Esc reverts the field; Esc twice reverts the whole record.",
+    "plain": "Esc مرة بترجع الحقل، ومرتين بترجع السجل كله قبل الحفظ.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12462,6 +12505,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مؤشر السجل في ورقة البيانات على الشمال: مثلث صغير معناه السجل الحالي، ونجمة معناها سجل جديد.",
     "en": "The record selector shows the current record or a new one.",
+    "plain": "المثلث بيقولك السجل الحالي، والنجمة معناها سجل جديد لسه مكتوبش.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12469,6 +12513,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف عدد السجلات: آخر ورقة البيانات فيه مربع Record، أو شريط الحالة.",
     "en": "The record navigation box shows the count.",
+    "plain": "مربع السجل في آخر الشريط بيقولك عدد السجلات وانت في أنهي سجل.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12477,6 +12522,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنسخ سجل كامل: حدد السجل من مربع الاختيار على الشمال، Ctrl+C، وبعدها Paste.",
     "en": "Select the row, copy, paste to duplicate a record.",
+    "plain": "نسخ السجل من مربع الاختيار بياخد الصف كله، وبعدها تلزقه كسجل جديد.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12485,6 +12531,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفرز في ورقة البيانات: كليك يمين على العمود > Sort A to Z أو Sort Z to A.",
     "en": "Right-click a column to sort it.",
+    "plain": "الفرز من كليك يمين بيمشي على العمود اللي انت واقف عليه.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12493,6 +12540,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التصفية في ورقة البيانات: كليك يمين على القيمة > Filter by Selection، أو Filter by Form للشروط المركبة.",
     "en": "Filter by Selection, or Filter by Form for combined conditions.",
+    "plain": "التصفية بالاختيار بتاخد القيمة من البيانات نفسها، وبدون كتابة شرط.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12501,6 +12549,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلغي التصفية: Home > Sort & Filter > Toggle Filter، أو Remove Filter/Sort.",
     "en": "Home > Sort & Filter > Toggle Filter.",
+    "plain": "إلغاء التصفية بيرجع كل السجلات، والفلتر مش بيمسح حاجة.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12509,6 +12558,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغير عرض العمود: اسحب حد العمود، أو كليك يمين > Field Width.",
     "en": "Drag the column edge or use Field Width.",
+    "plain": "عرض العمود بيتغير بالسحب، وده بيأثر على الشكل مش على البيانات.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12517,6 +12567,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تخفي عمود: كليك يمين > Hide Fields، ولإرجاعه كليك يمين > Unhide Fields.",
     "en": "Hide and unhide columns from the right-click menu.",
+    "plain": "إخفاء الأعمدة بيسهل القراءة، والبيانات لسه موجودة وبتظهر بـ Unhide.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12525,6 +12576,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تجميد عمود عشان يفضل ظاهر وانت بتسكرول: كليك يمين > Freeze Fields.",
     "en": "Freeze a column so it stays visible.",
+    "plain": "تجميد العمود بيخليه ظاهر وانت بتسكرول، وده مفيد في الجداول العريضة.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12533,6 +12585,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الورقة البياناتية (Datasheet) بتعرض البيانات في صفوف وأعمدة، وده أسرع عرض للإدخال الجماعي.",
     "en": "Datasheet view shows rows and columns for fast entry.",
+    "plain": "ورقة البيانات أسرع عرض للإدخال الجماعي، لكن النموذج أنفع لسجل واحد.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12540,6 +12593,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف حقل جديد من ورقة البيانات: كليك يمين على رأس العمود > Insert Field، وبعدين سميه.",
     "en": "Right-click a column header > Insert Field.",
+    "plain": "الحقل الجديد بيتضاف من ورقة البيانات، وبعدها تسميه وتختار نوعه.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12548,6 +12602,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "إجمالي سريع في ورقة البيانات: Home > Records > Totals، وبعدها تختار Sum أو Count من صف Total تحت.",
     "en": "Home > Records > Totals adds a totals row.",
+    "plain": "صف الإجمالي بيحسب من غير استعلام، وده سريع للمجاميع البسيطة.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12556,6 +12611,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تصدّر الجدول لإكسل: External Data > Export > Excel، وتختار اسم الملف وتحدد Save export steps لو بتكررها.",
     "en": "External Data > Export > Excel.",
+    "plain": "التصدير لإكسل بيعمل ملف خارجي، وحفظ خطوات التصدير بيسهل التكرار.",
     "kind": "step",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1",
@@ -12564,6 +12620,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو ظهر جدول اسمه Paste Errors أو Import Errors، ده معناه إن فيه صفوف فشلت في الاستيراد ومحتاجة مراجعة.",
     "en": "A Paste Errors or Import Errors table holds rows that failed.",
+    "plain": "جدول الأخطاء بيجمع الصفوف اللي فشلت، فراجعه قبل ما تمسحه.",
     "kind": "def",
     "topic": "قاعدة البيانات وكائناتها",
     "lesson": "a1"
@@ -12573,6 +12630,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل جدول جديد: Create > Table، بيفتح ورقة بيانات فاضية باسم Table1، وبعدين Ctrl+S وتسميه.",
     "en": "Create > Table opens an empty datasheet named Table1.",
+    "plain": "الجدول الجديد بيتعمل من تبويب الإنشاء، وبعد التسمية بيبقى كائن دائم.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12581,6 +12639,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدد أنواع الحقول من الأول: Create > Table Design، بتكتب اسم الحقل وتختار نوعه قبل أي بيانات.",
     "en": "Create > Table Design sets the fields before any data.",
+    "plain": "تصميم الجدول من الأول بيوفر تعديل الأنواع بعد ما البيانات تتخزن.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12589,6 +12648,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في وضع التصميم: عمود Field Name للاسم، وعمود Data Type للنوع، وعمود Description لشرح يظهر في شريط الحالة.",
     "en": "Design view columns: Field Name, Data Type, Description.",
+    "plain": "عمود الوصف بيظهر في شريط الحالة، فبيفكرك الحقل معناه إيه.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12597,6 +12657,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خصائص الحقل بتتظبط في اللوحة اللي تحت (Field Properties)، وبتختلف حسب النوع المختار.",
     "en": "Field properties appear in the lower pane.",
+    "plain": "خصائص الحقل بتختلف حسب النوع، فمش كل خاصية متاحة لكل حقل.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12605,6 +12666,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف حقل في النص: علم على الصف > Design tab > Insert Rows.",
     "en": "Insert Rows adds a field above the selected row.",
+    "plain": "إدراج صف بيضيف حقل جديد، والترتيب بيتحدد بالسحب.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12613,6 +12675,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمسح حقل: علم على الصف > Design > Delete Rows، وبيسألك تأكيد لأن البيانات بتتمسح معاه.",
     "en": "Delete Rows removes the field and its data.",
+    "plain": "مسح الحقل بيمسح بياناته، فخد نسخة قبل المسح.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12621,6 +12684,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترتب الحقول: حدد الصف واسحبه من مربع الاختيار على الشمال لفوق أو تحت.",
     "en": "Drag a row by its selector to reorder fields.",
+    "plain": "ترتيب الحقول بالسحب بيأثر على شكل الإدخال، مش على البيانات.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12629,6 +12693,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Short Text للنص لحد 255 حرف: أسماء، أرقام تليفون، أكواد.",
     "en": "Short Text: up to 255 characters.",
+    "plain": "النص القصير لحد 255 حرف، وأرقام التليفون والأكواد بتتحط فيه.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12637,6 +12702,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Long Text للنص الطويل: ملاحظات، وصف، عنوان طويل — أكتر من 255 حرف.",
     "en": "Long Text: longer than 255 characters.",
+    "plain": "النص الطويل للملاحظات والوصف، وبيفتح نافذة كتابة أوسع.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12645,6 +12711,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Number للأرقام اللي هتتحسب: كميات، أعمار، درجات. مش لأرقام التليفون.",
     "en": "Number: numeric values you calculate with.",
+    "plain": "الأرقام اللي هتتحسب بتتخزن Number، وأرقام التليفون لأ.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12653,6 +12720,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Currency للفلوس: بياخد 4 أرقام عشرية وبيمنع أخطاء التقريب في الحسابات المالية.",
     "en": "Currency: money with 4 decimals and no rounding drift.",
+    "plain": "العملة بتمنع أخطاء التقريب في الحسابات المالية، وبتظهر بعلامة العملة.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12661,6 +12729,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Date/Time للتواريخ والأوقات، وبيدعم الحساب بين تاريخين.",
     "en": "Date/Time: dates and times.",
+    "plain": "التاريخ والوقت بيدعموا الحساب بين تاريخين، زي المدة أو العمر.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12669,6 +12738,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Yes/No للحاجة اللي ليها قيمتين بس: حاضر/غايب، مدفوع/مش مدفوع.",
     "en": "Yes/No: two states only.",
+    "plain": "نعم/لا للحاجات اللي ليها قيمتين، وبيفيد في الفلترة السريعة.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12677,6 +12747,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "AutoNumber رقم بيتولد تلقائياً ومابيتكررش، وبيستخدم غالباً كمفتاح أساسي.",
     "en": "AutoNumber: a unique number generated automatically.",
+    "plain": "الترقيم التلقائي بيتولد لوحده ومابيتكررش، فبيبقى مفتاح أساسي مريح.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12685,6 +12756,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Attachment لتخزين ملفات جوّا السجل نفسه: صور، PDF، مستندات، وأكتر من ملف في نفس الحقل.",
     "en": "Attachment: store files inside the record.",
+    "plain": "المرفقات بتتخزن جوه السجل، والملف بيبقى في القاعدة مش في مكان تاني.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12693,6 +12765,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Hyperlink لتخزين عنوان موقع أو إيميل كرابط بيفتح بالضغط عليه.",
     "en": "Hyperlink: a clickable address.",
+    "plain": "الرابط بيخزن عنوان ويفتحه بالضغط، زي موقع أو إيميل.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12701,6 +12774,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Calculated حقل بيحسب نفسه من حقول تانية بنفس الجدول، زي الإجمالي = السعر × الكمية.",
     "en": "Calculated: a field computed from other fields.",
+    "plain": "الحقل المحسوب بيحسب من حقول نفس الجدول، ومابيتخزنش القيمة.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12709,6 +12783,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Lookup Wizard بيخلي الحقل يختار من قائمة، وبيعمل علاقة بجدول تاني في نفس الوقت.",
     "en": "Lookup Wizard makes the field pick from a list.",
+    "plain": "معالج البحث بيعمل قائمة اختيار، وبيعمل علاقة بالجدول اللي فيه القيم.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12717,6 +12792,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "OLE Object قديم لتخزين صور ومستندات، والأنسب دلوقتي Attachment.",
     "en": "OLE Object is the older way; use Attachment.",
+    "plain": "كائن OLE قديم، والمرفقات أنسب لتخزين الملفات.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12725,6 +12801,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حجم حقل الرقم بيتحدد من Field Size: Byte، Integer، Long Integer، Single، Double، Decimal.",
     "en": "Field Size decides the range of a Number field.",
+    "plain": "حجم الرقم بيحدد أكبر قيمة ممكنة، واختيار صغير بيوفر مساحة.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12733,6 +12810,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Byte من 0 لـ 255، وInteger من -32,768 لـ 32,767، وLong Integer لحد حوالي 2.1 مليار.",
     "en": "Byte 0-255 · Integer ±32,767 · Long Integer ±2.1 billion.",
+    "plain": "لو اخترت Byte ومحتاج رقم أكبر، Access هيرفض الإدخال، فكبر الحجم.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -12740,6 +12818,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الرقم أكبر من الحد، Access بيرفض الإدخال وبيقولك القيمة خارج النطاق؛ كبّر Field Size لـ Long Integer أو Double.",
     "en": "A value outside the field size is rejected.",
+    "plain": "رسالة خارج النطاق معناها إن الحجم صغير على القيمة، كبّره.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12748,6 +12827,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حقل النص: Field Size بيحدد أقصى عدد حروف؛ خليه مناسب مش 255 على طول.",
     "en": "Short Text Field Size caps the characters stored.",
+    "plain": "حجم النص بيحدد أقصى عدد حروف، و255 على طول بيهدر مساحة.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12756,6 +12836,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تنسيق التاريخ: Format = Short Date يعرض 5/12/2026، أو تختار Long Date.",
     "en": "Format controls how a date displays.",
+    "plain": "تنسيق التاريخ بيغير العرض بس، والقيمة متخزنة كتاريخ حقيقي.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12764,6 +12845,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تنسيق مخصص للتاريخ: yyyy-mm-dd بيرتب صح وبيوافق المعايير الدولية.",
     "en": "Custom date format: yyyy-mm-dd.",
+    "plain": "التنسيق yyyy-mm-dd بيرتب صح وبيوافق المعايير، وده أنفع في التقارير.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12772,6 +12854,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تنسيق الفلوس: Format = Currency، وDecimal Places = 2.",
     "en": "Currency format with two decimals.",
+    "plain": "تنسيق العملة مع منزلتين بيظهر المبلغ زي الفواتير.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12780,6 +12863,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تنسيق النسبة: Format = Percent، وبتحط الرقم 0.15 فيظهر 15%.",
     "en": "Percent format shows 0.15 as 15%.",
+    "plain": "النسبة بتتخزن كسر، فـ 0.15 بيظهر 15%، وده اللي بيلخبط الناس.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12788,6 +12872,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تنسيق رقم بمنزلتين: Format = Fixed وDecimal Places = 2.",
     "en": "Fixed format with two decimals.",
+    "plain": "الرقم بمنزلتين بيتحكم في عدد الخانات العشرية المعروضة.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12796,6 +12881,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Input Mask بتفرض شكل الإدخال، زي 00000 لخمس أرقام بس.",
     "en": "An input mask forces a pattern.",
+    "plain": "قناع الإدخال بيفرض الشكل، فمحدش يقدر يكتب حروف في خانة أرقام.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12804,6 +12890,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل قناع إدخال جاهز: اضغط النقط الثلاثة جنب Input Mask واختار من المعالج.",
     "en": "The Input Mask Wizard offers ready patterns.",
+    "plain": "المعالج بيبني القناع بدل ما تحفظ الرموز، وده أسهل للأرقام والتواريخ.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12812,6 +12899,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "رموز قناع الإدخال: 0 رقم لازم، 9 رقم اختياري، L حرف لازم، ? حرف اختياري، > يحول لحروف كبيرة.",
     "en": "Mask symbols: 0 required digit, 9 optional digit, L required letter, > uppercase.",
+    "plain": "الرموز بتحدد الحرف لازم ولا اختياري، وشكل الإدخال كله.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -12819,6 +12907,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Caption بيغير الاسم اللي بيظهر في النماذج والتقارير من غير ما تغير اسم الحقل نفسه.",
     "en": "Caption changes the label shown, not the field name.",
+    "plain": "التسمية التوضيحية بتغير الاسم الظاهر، واسم الحقل نفسه بيفضل زي ما هو.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12827,6 +12916,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Default Value بيحط قيمة جاهزة في السجل الجديد، زي =\"Cairo\" أو =Date().",
     "en": "Default Value fills a new record.",
+    "plain": "القيمة الافتراضية بتوفر كتابة متكررة، زي المدينة أو تاريخ النهاردة.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12835,6 +12925,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Validation Rule بيحدد الشروط المقبولة، زي >0 أو <=100.",
     "en": "Validation Rule restricts accepted values.",
+    "plain": "قاعدة التحقق بتمنع القيم الغلط من الأول، وده أنضف من التصحيح بعدين.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3",
@@ -12843,6 +12934,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Validation Text هي الرسالة اللي بتظهر للمستخدم لما يخالف القاعدة، فاكتبها بالعربي المفهوم.",
     "en": "Validation Text is the message the user sees.",
+    "plain": "رسالة الخطأ بتتكتب بلغة المستخدم، وإلا مش هيفهم إيه المطلوب.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3",
@@ -12851,6 +12943,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قاعدة نطاق: >=0 And <=100 بتقبل من صفر لمية بس.",
     "en": "Range rule: >=0 And <=100.",
+    "plain": "القاعدة بتحط حد أدنى وأعلى، والقيم برة النطاق بتترفض.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3",
@@ -12859,6 +12952,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قاعدة نص: Like \"A*\" بتقبل اللي بيبدأ بحرف A.",
     "en": "Text rule: Like \"A*\".",
+    "plain": "القاعدة بتمنع أي نص مش بيبدأ بالحرف المطلوب.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3"
@@ -12866,6 +12960,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قاعدة اختيار: In(\"مدفوع\";\"غير مدفوع\") بتقبل القيمتين دول بس.",
     "en": "In(\"Paid\";\"Unpaid\") limits the choices.",
+    "plain": "القاعدة بتحصر الاختيار في قيم محددة، وده بيمنع الأخطاء الإملائية.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3"
@@ -12873,6 +12968,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قاعدة تاريخ: <=Date() بتمنع أي تاريخ في المستقبل.",
     "en": "<=Date() blocks future dates.",
+    "plain": "القاعدة بتمنع التواريخ المستقبلية، زي تاريخ الميلاد أو التسليم.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3",
@@ -12881,6 +12977,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الحقل مسموح يكون فاضي: Is Null Or >0.",
     "en": "Allow empty: Is Null Or >0.",
+    "plain": "السماح بالفراغ مع شرط بيمنع الحقل الفاضي من إنه يبقى إدخال غلط.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3"
@@ -12888,6 +12985,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Required = Yes بيمنع حفظ السجل من غير قيمة في الحقل.",
     "en": "Required = Yes forbids an empty field.",
+    "plain": "الحقل المطلوب لازم يتكتب، وإلا السجل مش بيتحفظ.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3",
@@ -12896,6 +12994,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Allow Zero Length بيسمح بسلسلة فاضية \"\" في حقل النص، وده مختلف عن Null.",
     "en": "Allow Zero Length allows an empty string, which is not Null.",
+    "plain": "السلسلة الفاضية مش زي Null، والفرق بيفرق في الاستعلامات.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3",
@@ -12904,6 +13003,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Indexed = Yes (Duplicates OK) بيسرّع البحث والفرز، وYes (No Duplicates) بيمنع التكرار.",
     "en": "Indexed speeds search; No Duplicates blocks repeats.",
+    "plain": "الفهرس بيسرّع البحث، ومنع التكرار بيمنع تسجيل نفس الحاجة مرتين.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3",
@@ -12912,6 +13012,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المفتاح الأساسي: علم على الحقل > Design tab > Primary Key، وبتظهر علامة مفتاح جنبه.",
     "en": "Design > Primary Key marks the key field.",
+    "plain": "المفتاح الأساسي بيعرّف السجل بشكل وحيد، وبيمنع التكرار.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3",
@@ -12920,6 +13021,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المفتاح الأساسي بيمنع التكرار وبيعرف كل سجل بشكل وحيد، ومابيقبلش Null.",
     "en": "The primary key is unique and never Null.",
+    "plain": "المفتاح الأساسي مابيقبلش فراغ، وده اللي بيخلي كل سجل معروف.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3"
@@ -12927,6 +13029,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مفتاح مركب من أكتر من حقل: علم على الصفين بـ Ctrl وبعدها Primary Key.",
     "en": "Ctrl+click rows, then Primary Key, for a composite key.",
+    "plain": "المفتاح المركب من أكتر من حقل، زي رقم الطالب مع رقم المادة.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3",
@@ -12935,6 +13038,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الجدول فيه بيانات مكررة، Access بيرفض تحويل الحقل لمفتاح أساسي ويقولك يعمل Compact and Repair الأول.",
     "en": "Duplicates block setting a primary key; compact first.",
+    "plain": "لو فيه تكرار، Access بيرفض المفتاح، والضغط والإصلاح بيساعد في الحالة دي.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3",
@@ -12943,6 +13047,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "AutoNumber أسهل مفتاح أساسي: بياخد رقم جديد لكل سجل لوحده.",
     "en": "AutoNumber is the simplest primary key.",
+    "plain": "الترقيم التلقائي أسهل مفتاح، لأنك مش محتاج تدخل قيمة.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3",
@@ -12951,6 +13056,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفهرس (Index) جدول مساعد بيرتب القيم، فالبحث بيبقى أسرع في الجداول الكبيرة.",
     "en": "An index speeds up searching large tables.",
+    "plain": "الفهرس بيسرّع البحث في الجداول الكبيرة، وبيبطّأ الإدخال شوية.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3"
@@ -12958,6 +13064,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف الفهارس: Design tab > Indexes، وبتظهر كل الفهارس وأسماؤها.",
     "en": "Design > Indexes lists the indexes.",
+    "plain": "شاشة الفهارس بتوريك الفهارس الموجودة، فتتأكد إن حقل البحث مفهرس.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3",
@@ -12966,6 +13073,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "العلاقة بين جدولين بتحتاج عمود مشترك، والمفتاح الأجنبي (Foreign Key) هو العمود اللي بيشاور على المفتاح الأساسي في الجدول التاني.",
     "en": "A foreign key points at the other table's primary key.",
+    "plain": "المفتاح الأجنبي بيربط الجدولين، وده أساس العلاقات في أكسس.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3"
@@ -12973,6 +13081,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الجدول كبير جداً في الحقول، قسّمه: بيانات الطالب في جدول، وبيانات الاتصال في جدول تاني مرتبط بيه.",
     "en": "Split very wide tables into related ones.",
+    "plain": "تقسيم الجدول بيقلل التكرار، وكل جزء بيتكرر فيه بس اللي محتاج.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a3"
@@ -12980,6 +13089,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحول جدول موجود لتصميم: كليك يمين على الجدول > Design View.",
     "en": "Right-click the table > Design View.",
+    "plain": "عرض التصميم هو اللي بيغير الهيكل، والبيانات بتفضل موجودة.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12988,6 +13098,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو غيرت نوع الحقل، Access بيحذرك إن البيانات ممكن تتفقد؛ خد نسخة احتياطية قبل التغيير في جدول فيه بيانات حقيقية.",
     "en": "Changing a field type can lose data; back up first.",
+    "plain": "تغيير النوع ممكن يضيع بيانات، فالنسخة الاحتياطية قبل التغيير ضرورية.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -12996,6 +13107,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنسخ هيكل جدول من غير بيانات: Ctrl+C على الجدول، Ctrl+V، واختار Structure Only.",
     "en": "Paste Table As > Structure Only.",
+    "plain": "نسخ الهيكل بس بيفيد لما عايز جدول جديد بنفس الحقول من غير بيانات.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13004,6 +13116,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Paste Table As فيه تلات اختيارات: الهيكل بس، الهيكل والبيانات، أو الإضافة لجدول موجود.",
     "en": "Paste Table As: structure, structure and data, or append.",
+    "plain": "الاختيارات التلاتة بتحدد إذا كنت بتنسخ الهيكل أو البيانات أو تضيف لجدول موجود.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13011,6 +13124,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خصائص الجدول نفسه (مش الحقل): Design tab > Property Sheet، وفيها Validation Rule على مستوى الجدول وOrder By.",
     "en": "Table properties hold a table-level validation rule.",
+    "plain": "خصائص الجدول بتتحكم في التحقق على مستوى السجل، وترتيب الفتح.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13019,6 +13133,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حقل Attachment: في ورقة البيانات بتبان خانة فيها عدد الملفات، ودبل كليك بتفتح نافذة الإضافة.",
     "en": "Double-click an Attachment field to add files.",
+    "plain": "المرفقات بتتضاف من نافذة مستقلة، وبتشوف عدد الملفات في الخانة.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13027,6 +13142,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حقل Yes/No بيظهر مربع اختيار، وتقدر تغير شكله من Display Control لـ Text Box أو Combo Box.",
     "en": "Display Control changes how Yes/No looks.",
+    "plain": "حقل نعم/لا ممكن يظهر كمربع أو كقائمة، حسب اللي أنسب للشاشة.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13035,6 +13151,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حقل Calculated: اختار Calculated، وبعدها اكتب التعبير في Expression، زي [Price]*[Qty].",
     "en": "Calculated field: set the Expression property.",
+    "plain": "التعبير في الحقل المحسوب بيستخدم أسماء الحقول بين أقواس مربعة.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13043,6 +13160,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Expression Builder بيساعدك تختار الحقول والدوال بدل ما تكتبها، وبيتفتح من زر ... جنب Expression.",
     "en": "Expression Builder helps you write expressions.",
+    "plain": "باني التعبير بيساعدك تختار الحقل أو الدالة، وبيقلل الأخطاء.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13051,6 +13169,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو هتحسب في الاستعلام بدل الجدول، الحساب بيبقى وقت التشغيل ومابيتخزنش — وده أفضل لو الأرقام بتتغير.",
     "en": "Calculating in a query avoids stored results.",
+    "plain": "الحساب في الاستعلام بيتم وقت التشغيل، فبيتحدث لو الأرقام اتغيرت.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13058,6 +13177,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أسماء الحقول: بلاش مسافات وبلاش كلمات محجوزة زي Date أو Name أو Value.",
     "en": "Avoid spaces and reserved words in field names.",
+    "plain": "أسماء الحقول المحجوزة بتعمل أخطاء في التعبيرات، فتجنبها.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13065,6 +13185,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو لازم مسافة، استخدم [الاسم بين أقواس مربعة] في التعبيرات.",
     "en": "Wrap names with spaces in square brackets in expressions.",
+    "plain": "الأقواس المربعة بتخلي الاسم بمسافة يشتغل في التعبير.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13072,6 +13193,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدوّر وتستبدل في البيانات: Ctrl+H، وبتقدر تستبدل في الحقل الحالي أو في الجدول كله.",
     "en": "Ctrl+H opens Find and Replace.",
+    "plain": "البحث والاستبدال بيشتغل في الحقل أو الجدول كله، فخد بالك من النطاق.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13080,6 +13202,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل جدول من قالب جاهز: Create > Table Templates، وفيه Comments وContacts وIssues وTasks.",
     "en": "Create > Table Templates offers ready tables.",
+    "plain": "القوالب بتوفر بداية جاهزة، وبتعدل عليها بدل ما تبدأ من الصفر.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13088,6 +13211,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تستورد جدول من إكسل: External Data > New Data Source > From File > Excel، وتحدد الورقة والصف الأول كعناوين.",
     "en": "External Data > From File > Excel imports a sheet.",
+    "plain": "الاستيراد من إكسل بيسألك عن الورقة والصف الأول، وده اللي بيحدد العناوين.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13096,6 +13220,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في معالج الاستيراد: First Row Contains Column Headings بيخلي الصف الأول أسماء حقول.",
     "en": "Tick First Row Contains Column Headings when the sheet has headers.",
+    "plain": "لو الصف الأول مش عناوين، مافيش علامة، وأكسس هيسمي الحقول حقل1 وحقل2.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13103,6 +13228,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاستيراد بيعمل نسخة من البيانات؛ لو عايز البيانات تفضل مربوطة بالملف الأصلي اختار Link بدل Import.",
     "en": "Import copies the data; Link keeps it live.",
+    "plain": "الاستيراد بيعمل نسخة، والربط بيخلي البيانات تفضل في الملف الأصلي.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13111,6 +13237,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل جدول من نص CSV: External Data > From File > Text File، واختار Delimited وحدد الفاصل (Comma).",
     "en": "Import a text file with Delimited and Comma.",
+    "plain": "ملف النص المحدد بيتقسم بفاصل، والفاصل لازم يكون مضبوط زي الفاصلة.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13119,6 +13246,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بعد الاستيراد راجع الأنواع: أكسس بيخمن، وممكن يحول رقم التليفون لرقم فيضيع الصفر الأول.",
     "en": "Check field types after import; leading zeros are easily lost.",
+    "plain": "أكسس بيخمن الأنواع، وأرقام التليفون بتتحول رقم وبيضيع الصفر الأول.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13126,6 +13254,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خلي أرقام التليفون Short Text دايماً، عشان الصفر الأول والمقدمة الدولية ميتحولوش لرقم.",
     "en": "Store phone numbers as Short Text.",
+    "plain": "أرقام التليفون نص دايماً، عشان الصفر والمقدمة الدولية ميتحولوش.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13133,6 +13262,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترتب بيانات في الجدول نفسه بشكل ثابت: Property Sheet > Order By، وده بيحدد ترتيب الفتح.",
     "en": "Table Order By sets the default sort.",
+    "plain": "الترتيب في خصائص الجدول بيخلي البيانات تفتح مرتبة، مش عشوائية.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13141,6 +13271,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعرض عمود بمقاس ثابت: ورقة البيانات > كليك يمين على العمود > Field Width، واكتب الرقم.",
     "en": "Field Width sets a fixed column width.",
+    "plain": "عرض العمود الرقمي بيخلي الأعمدة تبان بنفس العرض في كل مرة.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13149,6 +13280,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لون وحجم الخط في ورقة البيانات: Home > Text Formatting.",
     "en": "Home > Text Formatting changes the datasheet font.",
+    "plain": "تنسيق الخط بيأثر على القراءة على الشاشة، مش على البيانات.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13157,6 +13289,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنسخ البيانات لبرنامج تاني: حدد الصفوف > Ctrl+C، وبعدها الصق في إكسل.",
     "en": "Select rows, copy, paste into Excel.",
+    "plain": "النسخ لإكسل بيمشي على الصفوف المحددة، فحدد اللي محتاجه بس.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13165,6 +13298,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تسلم قاعدة بيانات: Compact and Repair، وبعدها نسخة احتياطية باسم فيه التاريخ.",
     "en": "Compact, then back up with the date in the name.",
+    "plain": "الضغط والنسخة الاحتياطية قبل التسليم بيحمي من التلف وبيصغّر الملف.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13173,6 +13307,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمسح سجلات كلها مرة واحدة: حدد السجلات > Delete، أو استخدم استعلام حذف لو الشرط معقد.",
     "en": "Select and Delete, or use a delete query for a condition.",
+    "plain": "المسح المباشر للكتير من السجلات مابيرجعش، فاستخدم استعلام حذف بشرط واضح.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13181,6 +13316,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الجدول اللي فيه مفتاح أساسي AutoNumber أسهل في الربط، لأن الرقم مابيتغيرش لو الاسم اتغير.",
     "en": "An AutoNumber key is stable when names change.",
+    "plain": "الترقيم التلقائي مابيتغيرش لو الاسم اتعدل، فبيربط البيانات صح.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13188,6 +13324,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل حقل بيحسب العمر من تاريخ الميلاد: DateDiff(\"yyyy\";[BirthDate];Date()).",
     "en": "Age: DateDiff(\"yyyy\";[BirthDate];Date()).",
+    "plain": "حساب العمر من تاريخ الميلاد بيتعمل بدالة فرق التاريخ بالسنين.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13196,6 +13333,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو حقل Calculated بيعتمد على حقل تاني، الحقل التاني لازم يكون موجود في نفس الجدول.",
     "en": "A calculated field can only use fields in the same table.",
+    "plain": "الحقل المحسوب بيعتمد على حقول نفس الجدول بس، مش على جدول تاني.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13203,6 +13341,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حقل Attachment بيزود حجم الملف بسرعة؛ لو الملفات كبيرة، خزّن مسارها (Hyperlink أو Short Text) بدل الملف نفسه.",
     "en": "Attachments grow the file fast; store a path instead for big files.",
+    "plain": "المرفقات بتكبر الملف بسرعة، والمسار النصي أخف لو الملفات كبيرة.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13210,6 +13349,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما توزع القاعدة، شيل السجلات التجريبية بس ماتشيلش الجداول اللي عليها علاقات.",
     "en": "Remove test records, not related tables, before delivery.",
+    "plain": "شيل السجلات التجريبية بس، والجداول اللي عليها علاقات بتفضل.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13217,6 +13357,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو ظهرت رسالة إن الحقل مطلوب، معناها Required = Yes ومفيش قيمة؛ املأ الحقل أو غيّر الخاصية.",
     "en": "A required-field message means Required = Yes and the value is empty.",
+    "plain": "رسالة الحقل المطلوب بتيجي من خاصية Required، فاملأ الحقل أو غيّرها.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13225,6 +13366,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو ظهرت رسالة إن القيمة مش مسموحة، معناها Validation Rule؛ اقرا Validation Text وعدّل الإدخال.",
     "en": "An invalid-value message comes from the Validation Rule.",
+    "plain": "رسالة القيمة غير المسموحة بتيجي من قاعدة التحقق، ورسالة الخطأ بتشرح المطلوب.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13233,6 +13375,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حقل التاريخ بيقبل اليوم بس لو الإدخال مطابق لإعدادات التاريخ في ويندوز؛ Ctrl+; بيحط تاريخ النهاردة بالشكل الصح.",
     "en": "Ctrl+; inserts today's date in the right format.",
+    "plain": "إدخال التاريخ بيتأثر بإعدادات ويندوز، وCtrl+; بيحط تاريخ النهاردة صح.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13241,6 +13384,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف حقل بسرعة في ورقة البيانات: اضغط على رأس العمود الأخير باسم Add New Field واكتب الاسم.",
     "en": "Click Add New Field at the end of the datasheet.",
+    "plain": "الحقل الجديد بيتضاف من رأس العمود الأخير، وبعدها تكتب اسمه.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13249,6 +13393,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الجدول مش بيسمح بالإضافة، ممكن يكون فاضي من غير مفتاح أساسي؛ ضيف AutoNumber وبعدها الإدخال هيمشي.",
     "en": "A table without a primary key can refuse new rows; add AutoNumber.",
+    "plain": "الجدول من غير مفتاح أساسي بيصعّب الإدخال، فضيف ترقيم تلقائي.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13257,6 +13402,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "جدول الحضور محتاج: رقم الطالب، التاريخ، الحالة (حاضر/غايب)، والملاحظات؛ وكلهم أنواعهم مختلفة.",
     "en": "An attendance table needs student id, date, status, notes.",
+    "plain": "جدول الحضور بيجمع رقم الطالب والتاريخ والحالة، وكل واحد نوعه مختلف.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13264,6 +13410,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الحقل اللي بيتكرر فيه نفس القيمة كتير (زي اسم المادة) أحسن يتحول جدول لوحده ويرتبط برقم.",
     "en": "A repeated text value belongs in its own table with an id.",
+    "plain": "القيمة اللي بتتكرر كتير بتتحول جدول لوحدها، والربط بيبقى برقم.",
     "kind": "def",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13271,6 +13418,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تصمم جدول، اكتب الحقول على ورق وقسّمها: بيانات ثابتة عن الطالب، وبيانات متغيرة عن الحضور.",
     "en": "Plan fields on paper: fixed student data vs changing attendance data.",
+    "plain": "التخطيط على ورق قبل التصميم بيمنع إعادة بناء الجدول بعد الإدخال.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13278,6 +13426,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغير اسم الجدول: كليك يمين في لوحة التنقل > Rename، وبيسألك يحدّث الأسماء في الكائنات المرتبطة.",
     "en": "Renaming a table offers to update related objects.",
+    "plain": "إعادة التسمية بتسألك تحدّث الأسماء في الكائنات، وده بيحمي العلاقات.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13286,6 +13435,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو رفضت تحديث الأسماء وقت التغيير، العلاقات والاستعلامات هتتكسر؛ اختار Yes.",
     "en": "Choose Yes when Access offers to update related names.",
+    "plain": "لو رفضت التحديث، الاستعلامات والعلاقات هتتكسر، فاختار Yes.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13293,6 +13443,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "جدول بلا مفتاح أساسي بيسمح بصفوف متكررة تماماً، وده بيصعّب الحذف والتعديل.",
     "en": "Without a key, identical duplicate rows are allowed.",
+    "plain": "الجدول من غير مفتاح أساسي بيسمح بصفوف مكررة تماماً، وده بيصعّب التعديل.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13300,6 +13451,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف حجم البيانات: Home > Records > Totals بيعرض عدد السجلات، أو استعلام Count.",
     "en": "The totals row shows the record count.",
+    "plain": "عدد السجلات بيتعرف من صف الإجمالي أو من استعلام عد، وده أسرع من العد بالإيد.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13308,6 +13460,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حقل النص الطويل (Long Text) بيقبل أكتر من 255 حرف، وبيفتح نافذة Zoom بـ Shift+F2 للكتابة المريحة.",
     "en": "Shift+F2 zooms a Long Text field.",
+    "plain": "النص الطويل بيفتح نافذة كتابة أوسع بـ Shift+F2، وده أنفع للملاحظات.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13316,6 +13469,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل حقل بيجمع اسمين: [FirstName] & \" \" & [LastName].",
     "en": "Concatenate: [FirstName] & \" \" & [LastName].",
+    "plain": "جمع الاسم الأول والأخير بيتعمل بـ & مع مسافة بينهم.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13324,6 +13478,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علامة & بتوصل النصوص وبتتعامل مع Null كأنها فاضي، و+ ممكن ترجع Null لو فيه Null.",
     "en": "& treats Null as empty; + can return Null.",
+    "plain": "علامة & بتوصل النصوص وبتتعامل مع الفراغ كأنه فاضي، و+ ممكن ترجع فراغ.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
