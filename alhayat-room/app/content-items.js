@@ -1067,143 +1067,178 @@ window.CONTENT_ITEMS = {
    },
    {
     "ar": "(التشكيل) بيتكتب من لوحة المفاتيح العربية بـ Shift مع أزرار معينة.",
-    "en": "Arabic diacritics are typed from the Arabic keyboard with Shift plus certain keys."
+    "en": "Arabic diacritics are typed from the Arabic keyboard with Shift plus certain keys.",
+    "plain": "التشكيل بيتكتب من لوحة المفاتيح العربية بـ Shift مع أزرار معينة، زي الفتحة والضمة والكسرة.",
    },
    {
     "ar": "(علامة الاستفهام) العربية بتتقلب لو الاتجاه غلط، وظبط الفقرة بيحلها.",
-    "en": "An Arabic question mark flips when the direction is wrong; setting the paragraph fixes it."
+    "en": "An Arabic question mark flips when the direction is wrong; setting the paragraph fixes it.",
+    "plain": "علامة الاستفهام العربية بتتقلب لو اتجاه الفقرة غلط، وبترجع صح لما تظبط الفقرة من اليمين للشمال.",
    },
    {
     "ar": "(القوسين) بيتقلبوا في النص المختلط، والحل إدخالهم بالاتجاه الصح.",
-    "en": "Brackets flip in mixed text; typing them in the right direction fixes it."
+    "en": "Brackets flip in mixed text; typing them in the right direction fixes it.",
+    "plain": "القوسين بيتقلبوا في النص المختلط، والحل إنك تدخلهم وانت في الاتجاه الصح.",
    },
    {
     "ar": "(الجدول) العربي بيبدأ من اليمين لو المستند من اليمين للشمال.",
-    "en": "A table starts from the right when the document runs right to left."
+    "en": "A table starts from the right when the document runs right to left.",
+    "plain": "الجدول العربي بيبدأ من اليمين لو المستند اتجاهه من اليمين للشمال، فالأول يبقى على اليمين.",
    },
    {
     "ar": "(الطباعة على الوشين) بتوفر الورق، وبتتظبط من إعدادات الطابعة.",
-    "en": "Two-sided printing saves paper and is set in the printer settings."
+    "en": "Two-sided printing saves paper and is set in the printer settings.",
+    "plain": "الطباعة على الوشين بتوفر ورق، وبتتظبط من إعدادات الطابعة نفسها مش من وورد.",
    },
    {
     "ar": "(طباعة النطاق) من (طباعة) ثم (الصفحات) بتكتب من 3 لـ 7.",
-    "en": "Print a range by typing 3-7 in the Pages box."
+    "en": "Print a range by typing 3-7 in the Pages box.",
+    "plain": "لو عايز تطبع جزء بس، في خانة الصفحات اكتب من 3 لـ 7 وهيطلع النطاق ده.",
    },
    {
     "ar": "(طباعة التعليقات) من (طباعة) ثم (طباعة العلامات) بتحطها في الهامش.",
-    "en": "Printing markup puts comments in the margin."
+    "en": "Printing markup puts comments in the margin.",
+    "plain": "طباعة العلامات بتحط التعليقات في الهامش، فتقدر تقراها على الورق.",
    },
    {
     "ar": "(طباعة المسودة) أسرع وأوفر حبر، ومش للنسخة النهائية.",
-    "en": "Draft quality prints faster and uses less ink; it is not for the final copy."
+    "en": "Draft quality prints faster and uses less ink; it is not for the final copy.",
+    "plain": "طباعة المسودة أسرع وبتاكل حبر أقل، وبتطلع أخف، فمش تنفع للنسخة النهائية.",
    },
    {
     "ar": "(معاينة قبل الطباعة) بـ Ctrl+F2 أو Ctrl+P.",
-    "en": "Print preview is Ctrl+F2 or Ctrl+P."
+    "en": "Print preview is Ctrl+F2 or Ctrl+P.",
+    "plain": "معاينة قبل الطباعة بـ Ctrl+F2 أو Ctrl+P، وتشوف الشكل النهائي قبل ما تطبع.",
    },
    {
     "ar": "(حفظ كـ PDF) من (ملف) ثم (تصدير) وبيحافظ على التنسيق.",
-    "en": "Save as PDF from File then Export keeps the formatting."
+    "en": "Save as PDF from File then Export keeps the formatting.",
+    "plain": "حفظ كـ PDF من ملف ثم تصدير، والتنسيق بيفضل زي ما هو على أي جهاز.",
    },
    {
     "ar": "(PDF قابل للتعديل) بيتفتح في Word ويترجم لنص، والتنسيق ممكن يتغير.",
-    "en": "An editable PDF opens in Word as text, and the layout may shift."
+    "en": "An editable PDF opens in Word as text, and the layout may shift.",
+    "plain": "الـ PDF القابل للتعديل بيتفتح في Word وينزل نص، بس التنسيق ممكن يتغير.",
    },
    {
     "ar": "(حفظ كصفحة ويب) مش مستحسن، وبيطلع ملفات كتير.",
-    "en": "Saving as a web page is not advisable; it produces several files."
+    "en": "Saving as a web page is not advisable; it produces several files.",
+    "plain": "حفظ كصفحة ويب مش مستحسن، لأنه بيطلع ملف ومجلد مليان ملفات تانية.",
    },
    {
     "ar": "(الاسترداد التلقائي) بيلاقي نسخة لو البرنامج قفل فجأة.",
-    "en": "AutoRecover finds a copy when the program closes suddenly."
+    "en": "AutoRecover finds a copy when the program closes suddenly.",
+    "plain": "الاسترداد التلقائي بيلاقي نسخة من الملف لو البرنامج قفل فجأة قبل ما تحفظ.",
    },
    {
     "ar": "(إصدارات الملف) في OneDrive بترجّع نسخة قديمة.",
-    "en": "Version history in OneDrive restores an older copy."
+    "en": "Version history in OneDrive restores an older copy.",
+    "plain": "إصدارات الملف في OneDrive بترجّع نسخة قديمة من المستند لو عدلت غلط.",
    },
    {
     "ar": "(نسخة احتياطية) قبل أي تعديل كبير: Save As باسم جديد.",
-    "en": "Before a big edit, Save As under a new name."
+    "en": "Before a big edit, Save As under a new name.",
+    "plain": "قبل أي تعديل كبير اعمل نسخة احتياطية بـ Save As باسم جديد، عشان ترجع لها.",
    },
    {
     "ar": "(التعليقات) بتتحول لملاحظات في النسخ الجديدة، والاتنين بيتشالوا من (مراجعة).",
-    "en": "Comments became notes in newer builds; both are removed from Review."
+    "en": "Comments became notes in newer builds; both are removed from Review.",
+    "plain": "التعليقات بقت اسمها ملاحظات في النسخ الجديدة، والاتنين بيتشالوا من تبويب مراجعة.",
    },
    {
     "ar": "(تتبع التغييرات) بيوري الإضافة بلون والحذف بخط على النص.",
-    "en": "Track Changes shows additions in colour and deletions struck through."
+    "en": "Track Changes shows additions in colour and deletions struck through.",
+    "plain": "تتبع التغييرات بيوري الإضافة بلون والحذف بخط على النص، فتشوف كل تعديل.",
    },
    {
     "ar": "(قبول تغيير واحد) من (مراجعة) ثم (قبول) وبيتنقل للي بعده.",
-    "en": "Accept one change from Review and it moves to the next."
+    "en": "Accept one change from Review and it moves to the next.",
+    "plain": "قبول تغيير واحد من مراجعة بيقبله وينقلك على التغيير اللي بعده.",
    },
    {
     "ar": "(رفض كل التغييرات) بيرجّع المستند لحالته قبل التعديلات.",
-    "en": "Reject All returns the document to its state before the edits."
+    "en": "Reject All returns the document to its state before the edits.",
+    "plain": "رفض كل التغييرات بيرجّع المستند لحالته قبل أي تعديل اتعمل.",
    },
    {
     "ar": "(مقارنة النسخ) بتعمل مستند تالت بيوري الفرق بين الاتنين.",
-    "en": "Compare makes a third document showing the differences between two."
+    "en": "Compare makes a third document showing the differences between two.",
+    "plain": "مقارنة النسخ بتعمل مستند تالت بيوري الفرق بين النسختين جنب بعض.",
    },
    {
     "ar": "(دمج نسختين) من (مراجعة) ثم (دمج) لما يكون فيه تعديلين على نفس الملف.",
-    "en": "Combine on the Review tab merges two sets of edits to the same file."
+    "en": "Combine on the Review tab merges two sets of edits to the same file.",
+    "plain": "دمج نسختين من مراجعة بيجمع تعديلين اتعملوا على نفس الملف في مستند واحد.",
    },
    {
     "ar": "(حماية القسم) بتمنع التعديل في جزء وتسيب الباقي.",
-    "en": "Protecting a section blocks edits there and leaves the rest open."
+    "en": "Protecting a section blocks edits there and leaves the rest open.",
+    "plain": "حماية القسم بتمنع التعديل في جزء معين وتسيب باقي المستند مفتوح.",
    },
    {
     "ar": "(الفهرس) بيتحدث بـ F9، ولو ضفت عنوان جديد لازم تحدّثه.",
-    "en": "The table of contents updates with F9, and a new heading needs an update."
+    "en": "The table of contents updates with F9, and a new heading needs an update.",
+    "plain": "الفهرس بيتحدث بـ F9، ولو ضفت عنوان جديد لازم تحدّثه عشان يظهر.",
    },
    {
     "ar": "(فهرس الصور) من (مراجع) ثم (إدراج جدول أشكال).",
-    "en": "A table of figures comes from References then Insert Table of Figures."
+    "en": "A table of figures comes from References then Insert Table of Figures.",
+    "plain": "فهرس الصور من مراجع ثم إدراج جدول أشكال، وبيجمع الصور بأرقامها.",
    },
    {
     "ar": "(المراجع) ثم (نمط) بيثبت شكل الاستشهاد في المستند كله.",
-    "en": "A citation style on the References tab fixes the format across the document."
+    "en": "A citation style on the References tab fixes the format across the document.",
+    "plain": "نمط الاستشهاد من تبويب مراجع بيثبت شكل الاستشهاد في المستند كله مرة واحدة.",
    },
    {
     "ar": "(قائمة المراجع) بتتعمل في الآخر من (مراجع) ثم (قائمة المراجع).",
-    "en": "The bibliography is made at the end from References then Bibliography."
+    "en": "The bibliography is made at the end from References then Bibliography.",
+    "plain": "قائمة المراجع بتتعمل في آخر المستند من مراجع ثم قائمة المراجع.",
    },
    {
     "ar": "(حاشية سفلية) بترقّم في كل صفحة أو في المستند كله حسب الاختيار.",
-    "en": "Footnotes number per page or across the document, by your choice."
+    "en": "Footnotes number per page or across the document, by your choice.",
+    "plain": "الحاشية السفلية بترقّم في كل صفحة أو في المستند كله، على حسب اللي تختاره.",
    },
    {
     "ar": "(حاشية نهائية) بتتجمع في آخر المستند أو آخر القسم.",
-    "en": "Endnotes gather at the end of the document or the section."
+    "en": "Endnotes gather at the end of the document or the section.",
+    "plain": "الحاشية النهائية بتتجمع في آخر المستند أو آخر القسم، مش تحت الصفحة.",
    },
    {
     "ar": "(العلامات المرجعية) مفيدة في المستندات الطويلة للتنقل السريع.",
-    "en": "Bookmarks are useful in long documents for quick navigation."
+    "en": "Bookmarks are useful in long documents for quick navigation.",
+    "plain": "العلامات المرجعية مفيدة في المستندات الطويلة عشان تنقل بسرعة بين الأجزاء.",
    },
    {
     "ar": "(النص المخفي) بيطلع في الطباعة لو الخيار اتفعّل.",
-    "en": "Hidden text prints only when the option is on."
+    "en": "Hidden text prints only when the option is on.",
+    "plain": "النص المخفي مش بيطلع في الطباعة إلا لو الخيار بتاعه اتفعّل.",
    },
    {
     "ar": "(الرموز) غير المدعومة في الخط بتظهر كمربعات، وغيّر الخط لو ده حصل.",
-    "en": "Unsupported characters show as boxes; change the font when that happens."
+    "en": "Unsupported characters show as boxes; change the font when that happens.",
+    "plain": "الرموز اللي الخط مش بيدعمها بتظهر كمربعات، ولو ده حصل غيّر الخط.",
    },
    {
     "ar": "(الخطوط) المضمنة في الملف بتخلي الشكل ثابت على أي جهاز.",
-    "en": "Embedded fonts keep the look the same on any machine."
+    "en": "Embedded fonts keep the look the same on any machine.",
+    "plain": "الخطوط المضمنة في الملف بتخلي الشكل زي ما هو على أي جهاز يفتحه.",
    },
    {
     "ar": "(حجم الملف) بيكبر بالصور غير المضغوطة، و(ضغط الصور) بيحلها.",
-    "en": "Uncompressed pictures make the file big; Compress Pictures fixes it."
+    "en": "Uncompressed pictures make the file big; Compress Pictures fixes it.",
+    "plain": "حجم الملف بيكبر من الصور غير المضغوطة، وضغط الصور بيصغّره من غير ما تشيلها.",
    },
    {
     "ar": "(مسح البيانات الشخصية) من (ملف) ثم (معلومات) قبل المشاركة.",
-    "en": "Remove personal information from File then Info before sharing."
+    "en": "Remove personal information from File then Info before sharing.",
+    "plain": "قبل ما تشارك الملف، امسح البيانات الشخصية من ملف ثم معلومات.",
    },
    {
     "ar": "(مدقق التوافق) بيوري الميزات اللي النسخ القديمة مش هتعرضها.",
-    "en": "The Compatibility Checker shows features older versions will not show."
+    "en": "The Compatibility Checker shows features older versions will not show.",
+    "plain": "مدقق التوافق بيوري الميزات اللي النسخ القديمة من وورد مش هتعرضها صح.",
    },
    {
     "ar": "(حفظ بصيغة doc) بيتطلب لما الجهاز التاني قديم، وبيضيع بعض الميزات.",
