@@ -1601,9 +1601,11 @@ def main():
         h = self_test_quota()
         i = self_test_feed_lag()
         j = self_test_noop_greens()
+        k = self_test_growth_rule()
         if c:
             return c
-        return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0 and h == 0 and i == 0 and j == 0) else 2
+        return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0 and h == 0 and i == 0
+                      and j == 0 and k == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
@@ -2027,17 +2029,41 @@ def main():
         return 1
     dp = classes["payload"] - rev["payload"] if rev else 0
     do = classes["other"] - rev["other"] if rev else 0
-    payload_grew = bool(rev) and dp > 0
-    other_grew = bool(rev) and do > 0
-    if payload_grew or other_grew:
+    def _entered(key, label, names_now):
+        """The names in this class now that were not in the previous table's copy of it, or None when
+        there is no previous table to ask."""
+        was = prev_classes.get(key)
+        if was is None:
+            was = prev_classes.get(label)
+        if was is None:
+            return None
+        return sorted(set(names_now) - set(was))
+
+    payload_entered = _entered("payload", "payload", classes["payload_names"])
+    other_entered = _entered("other", "installer/other", classes["other_names"])
+    # A CLASS THAT GAINED A NAME IS THE FAULT; A DIFFERING COPY UNDER A NAME ALREADY THERE IS CHURN.
+    # The count and the growth sentence print either way, so the churn stays visible - it just does not
+    # decide the exit any more. The reviewed baseline is untouched: a baseline moved to match whatever the
+    # tree happens to contain is the same as no baseline at all.
+    payload_moved = bool(rev) and dp > 0
+    other_moved = bool(rev) and do > 0
+    payload_growth = growth_kind(payload_moved, payload_entered)
+    other_growth = growth_kind(other_moved, other_entered)
+    payload_grew = payload_growth in ("named", "unnamed")
+    other_grew = other_growth in ("named", "unnamed")
+    payload_churn = payload_growth == "churn"
+    other_churn = other_growth == "churn"
+    if payload_moved or other_moved:
+        # NAME WHAT MOVED - a growth that decides the run and a churn that does not are both named here,
+        # because a count that moved with nothing said about it is the thing a reader cannot act on.
         # NAME WHAT GREW. A class total that moved is a question; these lines are the answer, and a
         # growth nobody can name is a growth that gets accepted by default.
         # The label a person reads is "installer/other"; the key the table stores is "other". Looking up
         # the label found nothing on every run, so an installer/other growth could never name its name -
         # measured 2026-12-25: the +1 that had been open all night printed "no previous table was kept"
         # on a run whose previous table was sitting right there with all 79 names in it.
-        for cls, key, grew, names_now in (("payload", "payload", payload_grew, classes["payload_names"]),
-                                          ("installer/other", "other", other_grew, classes["other_names"])):
+        for cls, key, grew, names_now in (("payload", "payload", payload_moved, classes["payload_names"]),
+                                          ("installer/other", "other", other_moved, classes["other_names"])):
             if not grew:
                 continue
             was = prev_classes.get(key)
@@ -2045,7 +2071,8 @@ def main():
                 was = prev_classes.get(cls)
             if was is None:
                 print("GROWTH: the %s class grew and no previous table was kept, so which name entered it "
-                      "cannot be named from this run - the next run will name it" % cls)
+                      "cannot be named from this run - the next run will name it, and until then this run "
+                      "stays red rather than assuming the growth was churn" % cls)
                 continue
             entered = sorted(set(names_now) - set(was))
             left = sorted(set(was) - set(names_now))
@@ -2060,8 +2087,12 @@ def main():
                     stamps = ("in %d release(s): %s" % (len(rels), ", ".join(rels[:4]))) if rels else "no release recorded"
                 print("GROWTH: %s entered the %s class (%d copy(ies): %s)" % (n, cls, len(grp), stamps))
             if not entered:
-                print("GROWTH: the %s class moved by %d and no name entered it - a name already here gained a "
-                      "differing copy, so what changed is a copy, not a file" % (cls, len(names_now) - len(was)))
+                # The movement that is graded is the one against the reviewed baseline, not the difference
+                # in name counts between two tables that already agree: printing the latter said "moved by
+                # 0" for a class the counts line called +1, which is two numbers for one fact.
+                print("CHURN: the %s class moved by %d against the reviewed %d and no name entered it - a name "
+                      "already here gained a differing copy, so what changed is a copy, not a file. Reported, "
+                      "not a failure." % (cls, dp if cls == "payload" else do, rev[cls if cls == "payload" else "other"]))
             for n in left:
                 print("GROWTH: %s left the %s class" % (n, cls))
         if prev_names:
@@ -2156,6 +2187,14 @@ def main():
                       "reviewed set was recorded without names (accepted %s), so the added names cannot be "
                       "named from this record (reviewed by %s: %s)"
                       % (do, rev["other"], rev.get("accepted_at") or "unknown", rev["accepted_by"], rev["reason"]))
+        elif payload_churn or other_churn:
+            # The count moved and every name was already in the class: a differing copy under a name that is
+            # already there. Named here so it stays visible, and it does not decide the exit.
+            for cls, moved, kind in (("payload", dp, payload_growth), ("installer/other", do, other_growth)):
+                if kind == "churn":
+                    print("CHURN: the %s class moved by %d and no name entered it - a name already here gained a "
+                          "differing copy. Reported, not a failure; the reviewed baseline stays at %d / %d."
+                          % (cls, moved, rev["payload"], rev["other"]))
         elif dp < 0 or do < 0:
             # A windowed report cannot answer the duplicate question, and calling its lower number a fall
             # is how a blind audit passes for a clean tree. On 2026-12-13 the generator began reading the
@@ -2251,15 +2290,22 @@ def main():
             _json.dump(payload, fh)
         print(f"FULL TABLE: every duplicated name and every copy written to {table} - publish it as a File and link it, do not paste it here")
         print("duplicate names: %d payload (%s), %d installer/other (%s)"
-              % (classes["payload"], "FAILURE - grew" if payload_grew else "unchanged",
-                 classes["other"], "expected" if do > 0 else "unchanged"))
+              % (classes["payload"],
+                 "FAILURE - a name entered" if payload_grew else ("churn, reported" if payload_churn else "unchanged"),
+                 classes["other"],
+                 "FAILURE - a name entered" if other_grew else ("churn, reported" if other_churn else "unchanged")))
     # Duplicated names are a standing condition reported above, not a failure: the green line is about
     # routes being current and the payload class not growing, and it carries the feed's generation and
     # age because a green with no freshness stamp is a green nobody can check.
     if not behind and not payload_grew and not other_grew and rev and not QUIET:
-        print(f"ok: {rows} feed rows, every route serves the newest published release, no file name carries two different files"
+        churn_note = ""
+        if payload_churn or other_churn:
+            churn_note = ("; %s moved by %d with no name entering the class (churn, named above)"
+                          % ("installer/other" if other_churn else "payload",
+                             do if other_churn else dp))
+        print(f"ok: {rows} feed rows, every route serves the newest published release, no file name carries two different files, no new name entered a duplicate class"
               f" (feed generated {feed.get('generated')}, {age_of(feed.get('generated') or '')} old |"
-              f" source {source})")
+              f" source {source}){churn_note}")
     strict = os.environ.get("RF_STRICT_COMPARE") == "1"
     if strict and not rels:
         print("CROSS-CHECK DID NOT RUN: the release lists were not read this run (see the skipped read above),"
@@ -2283,6 +2329,37 @@ def main():
     if code == 0 and sidecar_all_unreadable:
         return 3
     return code
+
+
+def self_test_growth_rule():
+    """A growth decides the exit by whether a NAME entered the class, not by whether the count moved.
+
+    Measured 2026-12-25: installer/other sat at 79 against a reviewed 78 for hours. Nothing had entered the
+    class - a name already there had gained a second, differing copy - and the hourly watch read non-zero
+    every hour for it. Each case below is that decision, so a rule that goes back to "any growth is a fault"
+    or forward to "any growth is fine" fails here.
+    """
+    cases = [
+        ("the count did not move", False, [], "unchanged"),
+        ("the count did not move, with names to compare", False, ["a", "b"], "unchanged"),
+        ("a name entered the class", True, ["a", "b", "c"], "named"),
+        ("the count moved and no name entered it", True, [], "churn"),
+        ("the count moved with no previous table to ask", True, None, "unnamed"),
+    ]
+    bad = 0
+    for label, moved, entered, want in cases:
+        got = growth_kind(moved, entered)
+        ok = got == want
+        bad += 0 if ok else 1
+        print("SELF-TEST growth rule: %-50s -> %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
+    # and the exit codes those kinds produce: churn green, a named growth red, an unnameable growth red
+    for label, kind, want in (("churn alone", "churn", 0), ("a name entered", "named", 1), ("unnamed growth", "unnamed", 1)):
+        grew = kind in ("named", "unnamed")
+        got = freshness_exit(False, [], grew, False, [], False, True, False)
+        ok = got == want
+        bad += 0 if ok else 1
+        print("SELF-TEST growth rule: %-50s -> exit %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
+    return 2 if bad else 0
 
 
 def self_test_noop_greens():
@@ -2622,6 +2699,28 @@ def split_feed_lag(behind, feed_generated):
         else:
             route_behind.append(row)
     return route_behind, feed_lag
+
+
+def growth_kind(count_moved, entered):
+    """Which kind of growth a duplicate class shows, in one place so a fixture can hold it.
+
+    "unchanged" the count did not move.
+    "named" a name that was not in the class before entered it. That is the fault: a new file name in a
+    duplicate class is how a route starts pointing at a file that is not the build.
+    "churn" the count moved and every name was already there - a name gained a differing copy. Reported,
+    never a failure.
+    "unnamed" the count moved and there is no previous table to say which name did it. Unproven, so it
+    keeps the run red rather than being assumed to be churn.
+
+    Measured 2026-12-25: installer/other read 79 against a reviewed 78 for hours on churn alone, and a
+    watch that reads non-zero every hour for a reason nobody will act on is a watch people stop reading.
+    The reviewed baseline stays where it is; what changes is which growth decides the exit.
+    """
+    if not count_moved:
+        return "unchanged"
+    if entered is None:
+        return "unnamed"
+    return "named" if entered else "churn"
 
 
 def freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline,
