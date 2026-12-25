@@ -32,8 +32,20 @@ sha256sum "$APK"
 # The phone has to be a phone: awake, unlocked, and out of Android's own overlays before anything is shot.
 # keyguard-ready.sh does the unlocking and writes down what it saw; see the comment there for why the gesture
 # is derived from `wm size` and not a literal, and why a re-lock is reported differently from a failed swipe.
-if ! bash "$(cd "$(dirname "$0")" && pwd)/keyguard-ready.sh" "$OUT"; then
-  fail "the lock screen was still up after five unlocks, so this run records a locked phone"
+# A LOCKED PHONE STOPS THE RUN, IT DOES NOT BECOME ONE FINDING AMONG MANY. fail() counts and carries on, and
+# everything below installs, launches and reads the app - on a locked device each of those measures the lock
+# screen, and an app that never reaches the foreground is ANR'd by the system and then reported as a second,
+# independent failure. Measured 2026-12-25 on the CORTEX device gate (run 51805287594): both sentences in one
+# log, one cause, no way to tell them apart afterwards.
+KG_RC=0
+bash "$(cd "$(dirname "$0")" && pwd)/keyguard-ready.sh" "$OUT" || KG_RC=$?
+if [ "$KG_RC" -eq 3 ]; then
+  echo "NOT MEASURED: the device could not be asked to leave its lock screen, so the app's opening was not measured and nothing below this line ran"
+  exit 3
+fi
+if [ "$KG_RC" -ne 0 ]; then
+  echo "FAIL: the lock screen was still up after five unlocks, so this run measures a locked phone - the app was never launched and nothing below this line ran"
+  exit 1
 fi
 
 echo "=== a fresh install, so the launch below is a cold start"

@@ -57,8 +57,26 @@ trap restore EXIT
 # the dump that read as locked, and tells a re-lock apart from a swipe that never landed. Four runs in a row
 # on 2026-12-24 failed this loop while the same gate was green ten hours earlier, and nothing in the log
 # said what the phone looked like - which is what that helper now writes down.
-if ! bash "$HERE/keyguard-ready.sh" ev; then
-  fail "the lock screen was still up after five unlocks, so this run photographs a locked phone"
+# A LOCKED PHONE IS NOT ONE FINDING AMONG MANY, AND THIS IS WHERE THAT WAS LEARNED. fail() counts and carries
+# on, which is right for checks that each measure their own subject - and wrong for this one, because every
+# step below installs, launches and reads the app, and on a locked device each of them measures the lock
+# screen. Measured 2026-12-25 on the CORTEX device gate, run 51805287594: this check failed, the run went on
+# anyway, and the app - never reaching the foreground - was ANR'd by the system and reported as a second,
+# independent finding: "the log carries a crash or an ANR in com.aethon.omniverse". Two verdicts, one cause,
+# and no way from the log to tell which was which. So the run stops here.
+# Exit 3 from the helper is not a locked phone: it is a device that could not be asked (no adb, or wm size
+# unreadable), and that is NOT MEASURED, not a failure of the app.
+KG_RC=0
+bash "$HERE/keyguard-ready.sh" ev || KG_RC=$?
+if [ "$KG_RC" -eq 3 ]; then
+  unmeasured "the device could not be asked to leave its lock screen, so the app's opening was not measured and nothing below this line ran"
+  echo "RESULT: the lock screen could not be measured, so no verdict about the app was reached"
+  exit 3
+fi
+if [ "$KG_RC" -ne 0 ]; then
+  fail "the lock screen was still up after five unlocks, so this run measures a locked phone - the app was never launched and nothing below this line ran"
+  echo "RESULT: the device never left its lock screen, so no verdict about the app was reached"
+  exit 1
 fi
 
 echo "=== a fresh install, so the launch below is a real cold start"

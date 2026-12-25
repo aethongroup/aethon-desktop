@@ -67,7 +67,13 @@ fi
 record_state() {
   local attempt=$1
   {
-    echo "attempt $attempt"
+    # A TIMESTAMP ON EVERY ATTEMPT, because the question this file exists to answer is not only "was the
+    # phone locked" but "was it locked when the app ANR'd". Measured 2026-12-25 on the CORTEX device gate
+    # (run 51805287594): the run reported both "the lock screen was still up after five unlocks" and "the log
+    # carries a crash or an ANR in com.aethon.omniverse", and with no clock on these lines nobody could read
+    # whether the ANR was the app or the lock screen it could not get past. UTC, so it lines up with the
+    # device log, which is stamped in the emulator's own clock.
+    echo "attempt $attempt at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "  wm size: $(adb shell wm size 2>/dev/null | tr -d '\r' | paste -sd' ' -)"
     echo "  wm density: $(adb shell wm density 2>/dev/null | tr -d '\r' | paste -sd' ' -)"
     echo "  keyguard: $(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -iE 'mDreamingLockscreen|KeyguardShowing|mShowingLockscreen|mKeyguardOccluded' | head -3 | paste -sd' ' -)"

@@ -55,6 +55,19 @@ classify_gate_log() {
   fails=$(grep -aE 'FAIL: ' "$log" | grep -avE '^[0-9:.Z -]*##\[debug\]' | _strip | tail -1 || true)
   unmeasured=$(grep -aiE 'COULD-NOT-RUN|GATE: NOT RUN|could not be measured|not measured: *[1-9]' "$log" | _strip | tail -1 || true)
   chatter=$(grep -aiE 'Unable to connect to adb|adb.*failed with exit code|adb daemon|no devices?|device offline' "$log" | _strip | tail -1 || true)
+  # A LOCKED PHONE IS NOT A VERDICT ON THE APP, AND IT IS CHECKED BEFORE THE FAIL LINE ON PURPOSE. On
+  # 2026-12-25 (gate run 51805287594) the log carried both "the lock screen was still up after five unlocks"
+  # and "the log carries a crash or an ANR in com.aethon.omniverse". The second is what a locked device
+  # produces: the app never reaches the foreground, the system ANRs it, and the gate then reports that as a
+  # finding about the app. Two sentences, one cause, and the FAIL branch below would have picked the app one.
+  # The gate itself now stops at the lock screen (opening.sh and opening-ms.sh exit instead of counting it),
+  # and this line makes sure that an older gate, or a later phase that re-locks the device, still cannot turn
+  # a locked phone into an APK verdict.
+  locked=$(grep -aiE 'the lock screen was still up|measures a locked phone|the device never left its lock screen' "$log" | _strip | tail -1 || true)
+  if [ -n "$locked" ]; then
+    printf 'COULD-NOT-MEASURE: the device never left its lock screen, so nothing about this APK was measured: %s\n' "$locked"
+    return 3
+  fi
   if [ -n "$fails" ]; then
     printf 'FAIL: the device gate judged this APK and refused it: %s\n' "$fails"
     return 1
@@ -101,6 +114,19 @@ FIXTURE
   case "$got:$out" in
     3:*"not measured: 3"*) echo "PASS self-test: the gate's own 'not measured: 3' reads as could-not-measure" ;;
     *) echo "FAIL self-test: a not-measured gate ($got) came back as: $out"; rc=1 ;;
+  esac
+  # The real 2026-12-25 log: a locked device AND an ANR in one run. The lock line wins, because the ANR is
+  # what a locked device produces, and a run that reports it as the app's fault is a coin flip.
+  cat > "$st_dir/locked.log" <<'FIXTURE'
+2026-12-25T15:16:20.0000000Z   the lock screen is still up (attempt 5): locked: the screen still says "password" (31 node(s) read)
+2026-12-25T15:16:20.1000000Z FAIL: the lock screen was still up after five unlocks, so what this step exists to measure was not measured: 
+2026-12-25T15:16:31.7560000Z 4149:12-25 15:16:31.756   520  5538 E ActivityManager: ANR in com.aethon.omniverse (com.aethon.omniverse/.MainActivity)
+2026-12-25T15:16:40.0000000Z FAIL: the log carries a crash or an ANR in com.aethon.omniverse
+FIXTURE
+  got=0; out=$(classify_gate_log "$st_dir/locked.log") || got=$?
+  case "$got:$out" in
+    3:*"never left its lock screen"*) echo "PASS self-test: a locked device that also logged an ANR reads as could-not-measure, not as an APK verdict" ;;
+    *) echo "FAIL self-test: a locked device ($got) came back as: $out"; rc=1 ;;
   esac
   got=0; out=$(classify_gate_log /dev/null) || got=$?
   case "$got" in 3) echo "PASS self-test: a log with nothing in it is could-not-measure, not a pass" ;; *) echo "FAIL self-test: an empty log returned $got"; rc=1 ;; esac
