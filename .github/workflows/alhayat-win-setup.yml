@@ -151,9 +151,20 @@ jobs:
           )
           echo "payload asset id $ID"
           mkdir -p work
-          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" \
-            "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/$ID" -o work/payload.exe
-          echo "payload: $(stat -c%s work/payload.exe) bytes sha256 $(sha256sum work/payload.exe | cut -d' ' -f1)"
+          # THE ASSET OF A DRAFT NEEDS THE SAME TOKEN THE LISTING NEEDED. Run 51767887432 found the release
+          # ("draft=True, 9 assets") and then died on curl exit 22: an anonymous fetch of an asset attached to an
+          # unpublished draft answers 404, which -f turns into exit 22 with nothing said. So the bytes are fetched
+          # with RELEASE_TOKEN, and the status code and byte count are printed whatever happens.
+          code=$(curl -sSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/octet-stream" \
+            -o work/payload.exe -w '%{http_code}' \
+            "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/$ID") || true
+          bytes=$(stat -c%s work/payload.exe 2>/dev/null || echo 0)
+          echo "payload asset $ID: HTTP ${code:-000}, $bytes bytes"
+          if [ "${code:-000}" != "200" ] || [ "$bytes" -lt 1000000 ]; then
+            echo "FAIL: the payload did not arrive (HTTP ${code:-000}, $bytes bytes). A draft's asset needs an authenticated fetch, and RELEASE_TOKEN is what carries one."
+            exit 1
+          fi
+          echo "payload: $bytes bytes sha256 $(sha256sum work/payload.exe | cut -d' ' -f1)"
           # What the payload itself says it is. The company name is printed because a DATUM line on an Al-Hayat
           # installer is the mistake this product's lane must not make, and the file is the only place it would show.
           powershell -NoProfile -Command "\$v=(Get-Item 'work/payload.exe').VersionInfo; 'ProductName=[' + \$v.ProductName + '] FileDescription=[' + \$v.FileDescription + '] CompanyName=[' + \$v.CompanyName + '] FileVersion=[' + \$v.FileVersion + ']'" | tee work/payload-version.txt
