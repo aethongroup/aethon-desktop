@@ -103,9 +103,20 @@ public final class Updater {
 
     /* The feed is read here rather than in the page: the page lives on a loopback origin, and a
        cross origin fetch would depend on CORS headers the host may never send. The body is handed
-       to the page as a string and parsed there, so the page still owns the decision. */
+       to the page as a string and parsed there, so the page still owns the decision.
+
+       EVERY OUTCOME SAYS SO, WITH THE URL IT ASKED. This method is the one the page's own check goes
+       through, and it used to report only into the page: a run whose check could not reach the feed, or
+       reached the wrong one, left no line in logcat at all, so a harness reading the log could not tell
+       "the check never ran" from "it ran and found nothing" from "it asked another host". The URL is in
+       every line for that reason - the native build hands this app a test feed on the command line, and
+       a line naming the real host is how a walk finds out its feed never arrived. */
     static void check(final Activity act, final String feedUrl) {
-        if (feedUrl == null || feedUrl.isEmpty()) return;
+        if (feedUrl == null || feedUrl.isEmpty()) {
+            android.util.Log.i("AlHayatUpdate", "check skipped: no feed url");
+            return;
+        }
+        android.util.Log.i("AlHayatUpdate", "check start feed=" + feedUrl);
         new Thread(new Runnable() {
             @Override public void run() {
                 HttpURLConnection c = null;
@@ -117,6 +128,7 @@ public final class Updater {
                     c.setInstanceFollowRedirects(true);
                     int code = c.getResponseCode();
                     if (code < 200 || code >= 300) {
+                        android.util.Log.i("AlHayatUpdate", "check feed=" + feedUrl + " HTTP " + code + " - no offer");
                         MainActivity.js("window.__upd&&window.__upd('nofeed','HTTP " + code + "')");
                         note("nofeed", "", "");
                         return;
@@ -136,14 +148,17 @@ public final class Updater {
                        nothing, because a banner that leads a phone to nothing is worse than no
                        banner. */
                     if (!publishedAsset(act, body)) {
+                        android.util.Log.i("AlHayatUpdate", "check feed=" + feedUrl + " answered " + body.length() + " bytes but the pointer names no published build - no offer");
                         MainActivity.js("window.__upd&&window.__upd('nofeed','pointer names no published build')");
                         note("nofeed", "", "");
                         return;
                     }
+                    android.util.Log.i("AlHayatUpdate", "check feed=" + feedUrl + " answered " + body.length() + " bytes, handed to the page");
                     MainActivity.js("window.__upd&&window.__upd('feed'," + JSONObject.quote(body) + ")");
                     note("feed", body, "");
                 } catch (Throwable e) {
                     String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                    android.util.Log.i("AlHayatUpdate", "check feed=" + feedUrl + " failed: " + m);
                     MainActivity.js("window.__upd&&window.__upd('nofeed','" + esc(m) + "')");
                     note("nofeed", "", "");
                 } finally {

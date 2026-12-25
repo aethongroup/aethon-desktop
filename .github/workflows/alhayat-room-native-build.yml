@@ -386,7 +386,14 @@ jobs:
           shot 2-rooms
           T=$(texts); TRC=$?
           [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
-          if grep -qE "افتح الغرفة|الدروس|Open the room|Lessons" <<< "$T"; then
+          # THE ROOMS SCREEN IS NAMED BY WHAT ONLY IT HAS. This line used to accept "الدروس|Lessons", and the
+          # entry screen's own sentence carries that word ("بعد كده الدروس والمحرر بيفتحوا من غير نت"), so run
+          # 51792506600 called rooms up while the guest stood on the entry screen: the picture shows حسابك,
+          # اسمك إيه؟, the two empty fields and حساب جديد / دخول. Every row after it was then judged against a
+          # screen the walk never reached, and a green there would have meant nothing. The room view's own
+          # empty sentences exist nowhere else, and the entry screen's own words have to be gone.
+          if grep -qE "مفيش رسايل لسه|مفيش حد في الغرفة|No messages yet|Nobody in the room" <<< "$T" \
+             && ! grep -qE "أنشئ الحساب وادخل|Create the account and enter|اسمك إيه؟|What is your name" <<< "$T"; then
             GOT="$GOT rooms"; say "the rooms screen is up"
           else
             BAD="$BAD rooms"
