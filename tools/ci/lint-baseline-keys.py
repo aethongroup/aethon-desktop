@@ -440,12 +440,11 @@ def sweep(root, table):
     present = sorted({os.path.basename(p) for p in
                       glob.glob(os.path.join(ci, '*.json')) + glob.glob(os.path.join(ci, '*.txt'))})
     fails, reviews, lines = [], [], []
+    unclassified = []
     for name in present:
         path = os.path.join(ci, name)
         if name not in table:
-            fails.append(('%s: not classified in BASELINES - answer the question at the top of this file '
-                          'about its key, then add a line for it: does the key name the thing, or where the '
-                          'thing currently sits?' % path, 1))
+            unclassified.append(name)
             continue
         spec = table[name]
         f, r, n = scan_file(path, spec)
@@ -453,10 +452,19 @@ def sweep(root, table):
         reviews.extend(r)
         lines.append('  %-6s %s  %d key(s): %s' % ('FAIL' if f else ('review' if r else 'ok'),
                                                    os.path.relpath(path, root), n, spec['note']))
-    return fails, reviews, lines
+    # ONE RED, NOT FIFTEEN. Measured 2026-12-25: fifteen baseline files were unclassified, and the check
+    # printed fifteen failures that all said the same sentence. A gate that fails for one reason fifteen
+    # times reads like fifteen problems and costs everyone a pass to find out it is one, so the whole set
+    # is reported once, with the count and the list, and the annotation says the same thing.
+    if unclassified:
+        fails.append(('%d baseline file(s) in tools/ci are not classified in BASELINES, so their keys were '
+                      'never read: %s - answer the question at the top of this file about each one (does the '
+                      'key name the thing, or where the thing currently sits?) and add a line for it.'
+                      % (len(unclassified), ', '.join(unclassified)), 1))
+    return fails, reviews, lines, unclassified
 
 
-def report(fails, reviews, lines):
+def report(fails, reviews, lines, unclassified=()):
     print('baseline-keys: does the key name the thing, or where the thing currently sits?')
     for ln in lines:
         print(ln)
@@ -466,8 +474,11 @@ def report(fails, reviews, lines):
         print(('COULD NOT MEASURE: ' if code == 3 else 'FAIL: ') + msg)
         # An annotation per bad key, so a phone shows which key is wrong rather than an exit code.
         annotate_error('baseline-keys', ('COULD NOT MEASURE: ' if code == 3 else 'FAIL: ') + msg)
-    print('baseline-keys: %d file(s) examined, %d key(s) bad, %d count map(s) reviewed'
-          % (len(lines), len(fails), len(reviews)))
+    # The summary counts the unclassified files as examined and as their own number, so "1 key bad" can
+    # never stand in for "15 files nobody classified" - the two are different debts.
+    bad = sum(1 for _, code in fails if code != 3) - (1 if unclassified else 0)
+    print('baseline-keys: %d file(s) examined, %d bad key(s), %d unclassified file(s), %d count map(s) reviewed'
+          % (len(lines) + len(unclassified), max(bad, 0), len(unclassified), len(reviews)))
     if any(code == 3 for _, code in fails):
         return 3
     return 1 if fails else 0
@@ -581,7 +592,7 @@ def self_test():
             for fname, body in files.items():
                 with open(os.path.join(tmp, 'tools', 'ci', fname), 'w', encoding='utf-8') as fh:
                     fh.write(body if isinstance(body, str) else json.dumps(body))
-            fails, reviews, lines = sweep(tmp, table)
+            fails, reviews, lines, _unc = sweep(tmp, table)
             got = 3 if any(c == 3 for _, c in fails) else (1 if fails else 0)
             if got != want:
                 bad += 1
@@ -593,8 +604,8 @@ def self_test():
 def main():
     if '--self-test' in sys.argv:
         return self_test()
-    fails, reviews, lines = sweep(ROOT, BASELINES)
-    return report(fails, reviews, lines)
+    fails, reviews, lines, unclassified = sweep(ROOT, BASELINES)
+    return report(fails, reviews, lines, unclassified)
 
 
 if __name__ == '__main__':
