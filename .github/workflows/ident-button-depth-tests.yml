@@ -16,6 +16,8 @@ on:
       - 'tools/release/ident-button-depth.test.mjs'
       - '.github/workflows/ident-button-depth-tests.yml'
 
+permissions:
+  contents: read
 jobs:
   depth:
     runs-on: ubuntu-latest

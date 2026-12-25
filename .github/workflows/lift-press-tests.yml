@@ -26,6 +26,8 @@ on:
       - 'tools/release/lift-*.test.mjs'
       - '.github/workflows/lift-press-tests.yml'
 
+permissions:
+  contents: read
 jobs:
   lift:
     runs-on: ubuntu-latest

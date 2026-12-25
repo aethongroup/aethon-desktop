@@ -33,6 +33,9 @@ concurrency:
   group: redline-site-deploy
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  # Cloudflare is reached with CLOUDFLARE_API_TOKEN / FORGE_CF_API_TOKEN; the repository token only reads.
 jobs:
   deploy:
     name: Name the bytes, publish them, then read the host back

@@ -26,6 +26,10 @@ concurrency:
   group: lang-claims
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  # The clone of the repositories the spec names goes through tools/release/git-auth.sh with
+  # secrets.RELEASE_TOKEN, a PAT that carries its own scopes - nothing here writes with this token.
 jobs:
   claims:
     runs-on: ubuntu-24.04

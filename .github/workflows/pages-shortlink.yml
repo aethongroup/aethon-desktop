@@ -22,6 +22,9 @@ concurrency:
   group: pages-shortlink-${{ inputs.project }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  # Cloudflare is reached with CF_API_TOKEN; the repository token only reads this tree.
 jobs:
   publish:
     runs-on: ubuntu-latest
