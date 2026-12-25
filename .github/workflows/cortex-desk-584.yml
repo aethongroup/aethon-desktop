@@ -267,11 +267,21 @@ jobs:
         run: |
           set -e
           # The kit is pinned twice - the id says which file was asked for, the hash says what arrived - and
-          # this line used to point at setup-kit-v2 (asset 839052604) while v3..v9 existed. v13 is the newest kit;
-          # its host is v9's unchanged, so it still reads the payload's aethon-dform= key and passes the /D form
-          # that payload actually parses, and a build made here cannot install with a form the payload would misread.
-          KIT_ASSET=939885161
-          KIT_SHA=d8ac97c299044b5f95d86b1e87082a69212301aa0f8d45fad41177a314ffac78
+          # this line used to point at setup-kit-v2 (asset 839052604) while v3..v9 existed. v15 is the newest kit;
+          # its host still reads the payload's aethon-dform= key and passes the /D form that payload actually
+          # parses, and a build made here cannot install with a form the payload would misread.
+          #
+          # v13 -> v15 on 2026-12-25, and the reason is a hang, not a feature. v13's host read meta["lang"] and
+          # meta["langs"] through a dictionary indexer that throws; this lane's meta.json carries neither key, so
+          # the host threw inside the wizard's message handler - a WinForms thread exception, which shows a dialog
+          # and keeps the process alive. Every wizard install in run 51777627432 (IDENT's lane) sat until its 180 s
+          # timeout with no error of its own, on a plain ASCII path as well as an Arabic one. v14 fixed the class:
+          # "" for a missing key, the exception written to aethon-setup-error.txt with a non-zero exit, a wrapped
+          # message handler, and a 30 s watchdog for a page that never loads. v15 closes the last throwing read
+          # (size), drops the stray host/Program.cs.orig-826902814 from the artifact, and writes the contract down.
+          # Pinning v13 here is pinning the hang.
+          KIT_ASSET=941007135
+          KIT_SHA=aa49bc9b2a4f1342488ab5a4eb8be7072b0332aab59d17880befcd0fc3bebbea
           curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/$KIT_ASSET" -o kit.tgz
           got=$(sha256sum kit.tgz | cut -d' ' -f1)
           echo "kit asset $KIT_ASSET sha256 $got"

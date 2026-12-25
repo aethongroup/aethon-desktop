@@ -425,15 +425,18 @@ jobs:
           # (sentrix-desk-2216.yml pins asset 863448804) - so this lane embeds the host that is known to install,
           # plus the two restyled wizard directions and the host-language opening. A lane on an older kit than the
           # one already shipped silently changes what a person downloads; the sha below is what makes it visible.
-          # kit-v14, not v13: v13's host read meta["lang"] and meta["langs"] with the dictionary indexer,
-          # which throws on a key that is not there, and this lane's meta.json carries neither. The host
-          # threw inside its own WebView2 message handler before it posted the wizard, so no install was
-          # ever asked for and every unattended run hung until it was killed (run 51777627432: four
-          # odd-path installs TIMED OUT, the payload driven directly installed in 14 s). v14's host answers
-          # "" for a key the lane did not write, fails instead of showing a dialog, and has a handshake
-          # watchdog. Its only difference from v13 is host/SetupForm.cs, host/Program.cs and KIT-NOTES.md.
-          KIT_URL="${{ vars.DL_WORKER_HOST }}/gh/aethongroup/aethon-desktop/setup-kit-v14/kit-v14.tgz"
-          KIT_SHA="1b7a54a423282a7e24a0d0c47789757d4597432a417a53882a9be680b99ebffa"
+          # kit-v15. The move off v13 is the hang, and it is worth keeping here because it is the reason
+          # the odd-path steps exist at all: v13's host read meta["lang"] and meta["langs"] with the
+          # dictionary indexer, which throws on a key that is not there, and this lane's meta.json carries
+          # neither. The host threw inside its own WebView2 message handler before it posted the wizard, so
+          # no install was ever asked for and every unattended run hung until it was killed (run 51777627432:
+          # four odd-path installs TIMED OUT, the payload driven directly installed in 14 s).
+          # v14 fixed the class - "" for a key the lane did not write, a thread exception written down and
+          # exited non-zero instead of a dialog, and a 30 s handshake watchdog. v15 is v14 with the last
+          # throwing read closed (size), the stray host/Program.cs.orig-826902814 removed from the artifact,
+          # and the host's contract written into KIT-NOTES.md.
+          KIT_URL="${{ vars.DL_WORKER_HOST }}/gh/aethongroup/aethon-desktop/setup-kit-v15/kit-v15.tgz"
+          KIT_SHA="aa49bc9b2a4f1342488ab5a4eb8be7072b0332aab59d17880befcd0fc3bebbea"
           # The download host is flaky, measured twice on 14 December: run 49240591370 got a 302 with a
           # 0-byte body, and run 49242035411 got 85141 bytes with curl reporting HTTP 000 (a transfer that
           # died mid-body). Neither is a missing kit. The sha256 pin is what guarantees the bytes - it is

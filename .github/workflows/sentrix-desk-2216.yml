@@ -54,8 +54,17 @@ jobs:
       PYTHONUTF8: '1'
       # The kit this release builds its setup host from. The id and the hash are pinned, and the step
       # "The kit this run pins is the newest kit" refuses a pin that is no longer the head of the kit line.
-      KIT_ASSET_PIN: '939885161'
-      KIT_SHA_PIN: 'd8ac97c299044b5f95d86b1e87082a69212301aa0f8d45fad41177a314ffac78'
+      # v13 -> v15 on 2026-12-25, adopted deliberately as the guard below asks, because v15 is the head of the
+      # kit line. The reason is a hang: v13's host read meta["lang"] and meta["langs"] through a dictionary
+      # indexer that throws, this lane's meta.json carries neither key, and the throw landed in the wizard's
+      # message handler - a WinForms thread exception, which shows a dialog and keeps the process alive. Every
+      # wizard install in run 51777627432 sat until its 180 s timeout with no error of its own, on a plain ASCII
+      # path as well as an Arabic one. v14 fixed the class (a missing key reads "", a thread exception is written
+      # to aethon-setup-error.txt and exits non-zero, the message handler is wrapped, a page that never says
+      # "styled" fails in 30 s); v15 closes the last throwing read (size), drops the stray
+      # host/Program.cs.orig-826902814, and writes the contract into KIT-NOTES.md.
+      KIT_ASSET_PIN: '941007135'
+      KIT_SHA_PIN: 'aa49bc9b2a4f1342488ab5a4eb8be7072b0332aab59d17880befcd0fc3bebbea'
     steps:
       - uses: actions/checkout@v4
         with:
