@@ -245,6 +245,35 @@ for node in re.findall(r'<node[^>]*>', xml):
 PYINNER
 }
 
+edittext_report() { # $1 = dump; one line per EditText: bounds and whether it is on the glass
+  python3 - "$1" <<'PYINNER'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    print('%s was not read, so it says nothing' % sys.argv[1])
+    raise SystemExit
+found = 0
+for node in re.findall(r'<node[^>]*>', xml):
+    cls = (re.search(r'class="([^"]*)"', node) or [None, ''])[1] or ''
+    if 'EditText' not in cls:
+        continue
+    found += 1
+    rid = (re.search(r'resource-id="([^"]*)"', node) or [None, ''])[1] or '(no id)'
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        print('%s: no bounds attribute' % rid)
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        print('%s: present but not on the glass, bounds [%d,%d][%d,%d]' % (rid, x1, y1, x2, y2))
+    else:
+        print('%s: on the glass, bounds [%d,%d][%d,%d]' % (rid, x1, y1, x2, y2))
+if not found:
+    print('no EditText at all in this dump')
+PYINNER
+}
+
 edittext_center() { # $1 = dump; prints "x y" for the largest visible EditText, nothing if there is none
   python3 - "$1" <<'PYINNER'
 import re, sys
@@ -483,12 +512,32 @@ if launch_and_wait; then
   # needle matched the launcher's Messages tile, tapped it, and failed the keyboard case on a tap that never
   # reached a text field. An EditText is the only thing a keyboard answers.
   xy=""
+  # A FIELD SCROLLED OFF THE TOP IS NOT A FIELD THAT IS ABSENT. The dashboard's search field can be pushed out
+  # of the viewport by a scroll, and a dump of that state reports it with zero bounds - which an earlier version
+  # of this check read as "the app has no composer". So the page is put back at the top first and the dump is
+  # taken there, and every EditText it holds is printed with its bounds whatever the outcome.
+  if [ "$ANR360" = no ]; then
+    adb shell input swipe 540 600 540 1600 300 >/dev/null 2>&1 || true
+    sleep 1
+    ui_dump 360
+  fi
   [ "$ANR360" = no ] && xy=$(edittext_center ev/ui-360.xml)
+  if [ "$ANR360" = no ]; then
+    while IFS= read -r line; do note "EditText in ev/ui-360.xml: $line"; done < <(edittext_report ev/ui-360.xml)
+  fi
   if [ "$ANR360" = no ] && [ -z "${xy:-}" ]; then
     # No input on the dashboard. Open the app that has one (Notes) through the app's own tree and look again.
     if tap_text ev/ui-360.xml "notes" "ملاحظات"; then
-      sleep 2; ui_dump 360-notes; xy=$(edittext_center ev/ui-360.xml)
-      [ -n "${xy:-}" ] && note "the composer is in the Notes app (ev/ui-360-notes.xml)"
+      sleep 2; ui_dump 360-notes; xy=$(edittext_center ev/ui-360-notes.xml)
+      # THE DUMP THAT WAS WRITTEN IS THE ONE READ. This line used to dump ev/ui-360-notes.xml and then read
+      # ev/ui-360.xml - the dashboard's own dump - so a field found here was a field on the dashboard, and the
+      # note named a file whose content had never been looked at. Measured 2026-12-25, run 51815388372: the
+      # failure sentence named ev/ui-360-notes.xml and no such file was in the run's artifact at all.
+      if [ -n "${xy:-}" ]; then
+        note "the composer is in the Notes app (ev/ui-360-notes.xml)"
+      else
+        while IFS= read -r line; do note "EditText in ev/ui-360-notes.xml: $line"; done < <(edittext_report ev/ui-360-notes.xml)
+      fi
     fi
   fi
   if [ -n "${xy:-}" ]; then
@@ -540,7 +589,11 @@ if launch_and_wait; then
   elif [ "$ANR360" = yes ]; then
     note "the composer was not looked for: the app was not responding, which is the finding above"
   else
-    unmeasured "no EditText composer was in the accessibility tree at 360, on the dashboard or in Notes (ev/ui-360.xml, ev/ui-360-notes.xml), and no dialog was on the glass either, so the keyboard case was not measured"
+    # A VERDICT CITES ONLY WHAT IT READ. The sentence below names each dump it actually opened, and says which
+    # surface was never reached instead of naming a file that does not exist.
+    READ=""
+    for f in ev/ui-360.xml ev/ui-360-notes.xml; do [ -f "$f" ] && READ="$READ $f"; done
+    unmeasured "no EditText composer that is on the glass was in the accessibility tree at 360 (read:${READ:- none}), and no dialog was on the glass either, so the keyboard case was not measured"
   fi
 else
   fail "the page never ran its own JS at 360, so the keyboard case was not measured"
