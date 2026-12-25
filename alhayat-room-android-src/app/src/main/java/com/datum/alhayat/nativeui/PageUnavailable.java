@@ -23,7 +23,12 @@ import android.widget.TextView;
    and it never becomes a screen a student can land on by choice - the only way in is the catch that calls it. */
 public final class PageUnavailable extends FrameLayout {
 
-    public PageUnavailable(Context c) {
+    public PageUnavailable(Context c) { this(c, false); }
+
+    /* portHeld: the app could not take its own port back, and a different port would be a different origin - a new
+       empty account. That is not a network problem and it is not an unreadable package, so it is not given the same
+       words: it says the app could not start, that it will not start as somebody else, and offers the retry. */
+    public PageUnavailable(Context c, boolean portHeld) {
         super(c);
         final Palette p = Palette.of(c);
         setBackgroundColor(p.ground);
@@ -45,21 +50,25 @@ public final class PageUnavailable extends FrameLayout {
         card.setPadding(cp, cp, cp, cp);
 
         TextView head = new TextView(c);
-        head.setText("البرنامج مش قادر يفتح صفحته");
+        head.setText(portHeld ? "البرنامج مش قادر يبدأ" : "البرنامج مش قادر يفتح صفحته");
         head.setTextColor(p.text);
         head.setTextSize(19f);
         head.setTypeface(Typeface.DEFAULT_BOLD);
         head.setGravity(Gravity.START);
 
         TextView body = new TextView(c);
-        body.setText("الملفات اللي جوّه النسخة دي مش مقروءة، فالصفحة مش هتفتح. دوس حاول تاني، ولو فضلت واقفة نزّل النسخة تاني.");
+        body.setText(portHeld
+                ? "فيه نسخة تانية من البرنامج لسه شغالة. اقفلها ودوس حاول تاني - البرنامج مش هيفتح بحساب جديد مكان حسابك."
+                : "الملفات اللي جوّه النسخة دي مش مقروءة، فالصفحة مش هتفتح. دوس حاول تاني، ولو فضلت واقفة نزّل النسخة تاني.");
         body.setTextColor(p.textDim);
         body.setTextSize(14f);
         body.setLineSpacing(Palette.dp(c, 3), 1f);
         body.setPadding(0, Palette.dp(c, 10), 0, Palette.dp(c, 18));
 
         TextView en = new TextView(c);
-        en.setText("The page this build carries could not be read.");
+        en.setText(portHeld
+                ? "Another copy of the app is still running. Close it and try again - it will not open as a new account in place of yours."
+                : "The page this build carries could not be read.");
         en.setTextColor(p.textDim);
         en.setTextSize(12f);
         en.setPadding(0, Palette.dp(c, 12), 0, 0);

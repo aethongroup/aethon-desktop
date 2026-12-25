@@ -89,6 +89,8 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingCapture;
     private ServerSocket server;
     private int port;
+    /* why the page could not be served, so the one screen that is not the page can say the true reason */
+    private boolean portHeld = false;
     private String room = "";
     /* the last insets handed to the page, so a listener that fires on every layout pass does
        not keep calling into JavaScript with the same four numbers */
@@ -155,7 +157,7 @@ public class MainActivity extends Activity {
                the same accent action, one line that says what happened and the retry. Not a browser error page, and
                not the native screens: a second composition is the thing this build exists to remove. */
             edgeToEdge();
-            setContentView(new com.datum.alhayat.nativeui.PageUnavailable(this));
+            setContentView(new com.datum.alhayat.nativeui.PageUnavailable(this, portHeld));
             return;
         }
         /* The device probe's gate. Everything worth asserting in this app is page content - does
@@ -713,9 +715,14 @@ public class MainActivity extends Activity {
                 break;
             } catch (IOException busy) {
                 if (System.currentTimeMillis() > deadline) {
-                    android.util.Log.w("AlHayatPort", "8731 still held after 3s; the page's storage is per origin and this launch gets a different one");
-                    server = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"));
-                    break;
+                    /* A DIFFERENT PORT IS NOT A FALLBACK, IT IS A NEW EMPTY ACCOUNT. The page's storage belongs to its
+                       origin and the origin carries the port, so starting on another port is starting as somebody who has
+                       never registered - the exact thing he told us never to do. So there is no fallback: the app says on
+                       the screen that it cannot start its own page, and offers the retry. Loud and stuck beats quiet and
+                       wrong. */
+                    android.util.Log.w("AlHayatPort", "8731 is held after 3s; refusing to start on another port, which would be a new origin and an empty account");
+                    portHeld = true;
+                    throw new IOException("127.0.0.1:8731 is held");
                 }
                 try { Thread.sleep(120); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
             }
