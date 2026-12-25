@@ -15,7 +15,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          # THIS RUN'S OWN COMMIT. This was `ref: main`, and the steps below run tools/ out of this checkout
+          # (prism_1060_gate_run.sh, promote-release.sh, provenance-step.sh), so a run dispatched from a
+          # candidate branch judged its own tree with main's scripts. The payload itself comes from the
+          # release, and the harness checkout below is the same commit at path harness/.
+          ref: ${{ github.sha }}
       - uses: actions/checkout@v4
         with:
           # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take

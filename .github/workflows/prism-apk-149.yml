@@ -17,7 +17,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: gate-prism-android-149
+          # THE PAYLOAD'S OWN TREE, BY SHA. This was `ref: gate-prism-android-149`, a branch: a branch is a
+          # place, not a tree. dbe6eda1 is that branch as it stood on 2026-12-25, and the payload this
+          # workflow copies is the one that tree carries.
+          ref: dbe6eda114f005d71ef639bb603d53d2952c1abf
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}

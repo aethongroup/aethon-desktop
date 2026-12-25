@@ -1,3 +1,4 @@
 {
-  "moving_ref_build_checkouts": 103
+  "moving_ref_build_checkouts": 101,
+  "note": "A ref that moves is not a pin. Lowered from 103 on 2026-12-25, when the three named checkouts were fixed rather than counted: prism-android-1052-gate.yml and prism-apk-149.yml now name their payload branch by sha (b9fcc51b, dbe6eda1 - the branch as it stood that day), and prism-android-1060-gate.yml now takes this run's own commit instead of main, because the steps below run tools/ out of that checkout. The number may only fall from here; a new moving ref fails the build the day it is written."
 }

@@ -29,7 +29,12 @@ jobs:
           DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
-          ref: gate-prism-android-1052
+          # THE PAYLOAD'S OWN TREE, BY SHA. This was `ref: gate-prism-android-1052`, a branch - a branch is
+          # a place, not a tree, and a run dispatched today would have gated whatever the branch held then
+          # while its own log named this commit. b9fcc51b is that branch as it stood on 2026-12-25; the
+          # header above says a new payload gets a new workflow rather than a quiet edit to this one, and the
+          # APK's sha256 below is checked against the bytes this tree carries.
+          ref: b9fcc51b578f429dd1fecb10c28460080a99acf6
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
