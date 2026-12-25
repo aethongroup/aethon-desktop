@@ -1122,89 +1122,6 @@ jobs:
           echo "FAIL: the feed never carried this run's pin, so the updater proof would measure a feed that never offered this build"
           echo "      route called: https://datum-dl.pages.dev/versions.json"
           echo "      last body: $(printf '%s' "$BODY" | head -c 2000)"
-      - name: The published build must be the version the feed offers
-        # The pin step above proves the worker route advertises a temporary pin. It does not prove the
-        # file the app actually reads names this build: the app fetches
-        # https://datum-dl.pages.dev/versions.json and reads products.orion.platforms.android.version
-        # (orion-android-src/app/src/main/java/com/aethon/orion/Updater.java, VERSIONS and PLATFORM),
-        # and until now nothing in this workflow asserted that number after a publish.
-        # On 2026-12-12 the release published while that number stayed 0.5.1, because this workflow's
-        # own `gh workflow run downloads-page.yml` answered 403 - it declared actions: read, and a
-        # dispatch needs write - and the step's failure was swallowed by a wait that then failed for
-        # the pin instead. The phone read 0.5.1, correctly said there was nothing new, and the run's
-        # shape looked like an updater problem rather than a feed that never moved.
-        # So: bounded, and it names both numbers on every round. Ten minutes is two feed rebuilds. A
-        # release that ships a file nobody can find is the failure this asserts against.
-        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -e
-          # THE TEST IS THE GENERATION, NOT THE CLOCK. A fixed ten-minute bound is shorter than the feed's
-          # own cadence when a release lands just after a generation, and on 2026-12-21 that read a correct
-          # publish as a failure: run 50845067402 published orion-android-v0.6.7 at 16:54:41Z while the
-          # feed's last generation was 16:46:51Z, and forty rounds of fifteen seconds could not find a
-          # generation that did not exist yet. So the wait passes when the feed's own `generated` stamp is
-          # newer than the release's published_at AND the row carries this version; ten minutes stays as the
-          # cap. A failure names the generation it last read and the publish it was waiting on, so the next
-          # reader can tell "the feed never rebuilt" from "it rebuilt and still serves the old number".
-          BOUND=40   # 40 rounds x 15 s = 10 minutes, the cap rather than the test
-          TAG="orion-android-v$VERSION"
-          # THE BY-TAG ENDPOINT CANNOT SEE A DRAFT, and this step runs while the release is still one: the
-          # android job builds and leaves it a draft, the release-gate job publishes it. Measured 2026-12-25
-          # on run 51761984808: by-tag answered {"message":"Not Found"} for orion-android-v0.6.36, the guard
-          # below did not recognise a JSON error body as "no publish time", and the step compared the feed's
-          # generation against that sentence for all 40 rounds - ten minutes spent on a question it had
-          # already answered wrongly, and then a red that named a publish time that was a 404 body.
-          LIST="https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=100"
-          REL=$( { for pg in 1 2 3; do
-                     gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100&page=$pg" 2>/dev/null || true
-                   done; } \
-                 | jq -c -s --arg t "$TAG" '[.[][]? | select(.tag_name==$t)] | first // empty' 2>/dev/null || true)
-          DRAFTED=$(printf '%s' "$REL" | jq -r 'if .tag_name then (.draft|tostring) else empty end' 2>/dev/null || true)
-          PUB=$(printf '%s' "$REL" | jq -r '.published_at // empty' 2>/dev/null || true)
-          if [ -z "$DRAFTED" ]; then
-            echo "COULD-NOT-RUN: $TAG is on none of the first three pages of $LIST, so there is no publish time to compare a feed generation against. Nothing is guessed from a missing release."
-            exit 3
-          fi
-          if [ -z "$PUB" ] || [ "$PUB" = "null" ]; then
-            echo "COULD-NOT-RUN: $TAG exists with draft=$DRAFTED and no published_at yet - the release-gate job publishes it - so there is no publish time to compare a feed generation against. Not a failure of this build."
-            exit 3
-          fi
-          echo "this run published $TAG at $PUB; the feed generation must be newer than that"
-          i=0
-          GEN=""; SEEN=""
-          while [ "$i" -lt "$BOUND" ]; do
-            i=$((i + 1))
-            FEED=$(curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" 2>/dev/null || echo "")
-            if [ -n "$FEED" ]; then
-              read -r GEN SEEN <<<"$(printf '%s' "$FEED" | python3 -c 'import json,sys
-          d=json.load(sys.stdin)
-          o=(d.get("products") or {}).get("orion") or {}
-          row=((o.get("platforms") or {}).get("android") or {}).get("version") or ""
-          print(d.get("generated") or "unreadable", row or "unreadable")' 2>/dev/null || echo "unreadable unreadable")"
-            else
-              GEN="unreadable"; SEEN="unreadable"
-            fi
-            echo "feed round $i/$BOUND: generated='${GEN:-unreadable}' (must be after $PUB) products.orion.platforms.android.version='${SEEN:-unreadable}' wanted='$VERSION'"
-            if [ "$SEEN" = "$VERSION" ] && [ "$GEN" != "unreadable" ] && python3 -c 'import sys
-          from datetime import datetime
-          f=lambda s: datetime.fromisoformat(s.replace("Z","+00:00"))
-          sys.exit(0 if f(sys.argv[1]) > f(sys.argv[2]) else 1)' "$GEN" "$PUB" 2>/dev/null; then
-              echo "PASS: the feed generation $GEN is newer than the publish at $PUB and it offers $VERSION, which is what this run published"
-              exit 0
-            fi
-            sleep 15
-          done
-          # The rounds are asserted in their own statement with their own message, so a loop that never ran
-          # cannot read as a wait that found nothing.
-          if [ "$i" -ne "$BOUND" ]; then
-            echo "FAIL: the feed wait ran $i of $BOUND round(s), so it did not wait the ten minutes it says."
-            exit 1
-          fi
-          echo "::error::orion-android-v$VERSION published at $PUB and no feed generation newer than that offered it within ten minutes: the last generation read was '${GEN:-unreadable}' and products.orion.platforms.android.version read '${SEEN:-unreadable}'. The phone will correctly report that there is nothing new, because the number it reads never changed. The feed rebuild is downloads-page.yml, and this workflow's dispatch of it is the step above."
-
       - name: A build asked to publish must have published, and a tag must have a release
         # The defect this closes is run 48911928535: dispatched publish=true, prove_update_from=0.5.1, the
         # build ran, and the APK came out debug-signed because no keystore reached the step - so the
@@ -1910,6 +1827,49 @@ jobs:
           echo "FAIL: $ROUTE never named $VERSION at this run's sha256, so what a person would be offered is not what this run made"
           echo "      route called: $ROUTE"
           echo "      last body: $(printf '%s' "$BODY" | head -c 2000)"
+          exit 1
+      - name: The feed a person's app reads names the build this release published
+        # THIS RUNS AFTER THE PROMOTION, and that is the whole point. The same assertion used to live in the
+        # android job, which runs before release-gate publishes: the release is a draft there by design, so
+        # there is no publish time to compare against and the step could never pass on a real cut. It spent
+        # ten minutes comparing the feed's generation against a {"message":"Not Found"} body and then named
+        # that 404 as the publish time (run 51761984808); once it was made to read the release list it said
+        # COULD-NOT-RUN on the draft every time (run 51775895260). A guard that cannot pass is not a guard,
+        # it teaches everyone to ignore the job. The feed can only be judged once the release is public.
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          TAG="orion-android-v$VERSION"
+          FEED="https://datum-dl.pages.dev/versions.json"
+          ROUNDS=40
+          i=0; LAST=""
+          while [ "$i" -lt "$ROUNDS" ]; do
+            i=$((i + 1))
+            if ! BODY=$(curl -fsS "$FEED?cb=$RANDOM" 2>/dev/null); then
+              LAST="unreadable"
+              echo "feed round $i/$ROUNDS: $FEED could not be read, which is not a feed that says no"
+              sleep 15
+              continue
+            fi
+            LAST=$(printf '%s' "$BODY" | python3 -c "import json,sys; d=json.load(sys.stdin); o=(d.get('products') or {}).get('orion') or {}; print((((o.get('platforms') or {}).get('android') or {}).get('version')) or '')" 2>/dev/null || echo "unreadable")
+            echo "feed round $i/$ROUNDS: the document says orion android ${LAST:-nothing} (want $VERSION)"
+            if [ "$LAST" = "$VERSION" ]; then
+              echo "PASS: $FEED names orion android $VERSION, the version $TAG published"
+              exit 0
+            fi
+            sleep 15
+          done
+          if [ "$LAST" = "unreadable" ]; then
+            echo "COULD-NOT-RUN: $FEED could not be read for $ROUNDS round(s), so whether it names $VERSION was not measured"
+            exit 3
+          fi
+          echo "::error::$TAG is published and stays published; what has not caught up is the feed: $FEED still says orion android ${LAST:-nothing} after $((ROUNDS * 15))s. The release is untouched."
+          echo "FAIL: $FEED does not name $VERSION, so a person's app would not be offered the build this run published"
+          echo "      feed called: $FEED"
+          echo "      last value: ${LAST:-nothing}"
           exit 1
       - name: Every secret this job needed was read through the guard
         working-directory: harness
