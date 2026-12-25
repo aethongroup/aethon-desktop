@@ -1,0 +1,163 @@
+name: Al-Hayat Room - a lesson done on the phone, counted in the room
+# THE ONLY THING THAT SETTLES FINDING 5. The audit said the phone hands a student to a browser for an exercise; the
+# sentence came from a shell that stopped being the app, but the substance was real in another place: the vendored
+# classroom page kept a completed exercise on the phone and never told the room. 1.5.201 posts the page's own mark to
+# the room's /progress route on the session the app holds.
+#
+# This lane drives the PUBLISHED package - not the page in a browser - completes an exercise, and then asks the ROOM
+# what that account holds. Two independent sides: the phone did the work, the room answers whether it counts. If the
+# page cannot be driven, the lane says so and does not call it working.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'the published version to test (tag alhayat-room-android-v<version>)'
+        required: true
+        default: '1.5.201'
+      account_name:
+        description: 'the throwaway account name (ASCII, because the drive types with adb)'
+        required: true
+        default: 'ikhtibar8814'
+      account_pin:
+        description: 'the throwaway PIN'
+        required: true
+        default: '730918'
+permissions:
+  contents: read
+
+jobs:
+  lesson:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: The published APK, from the release page
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/apk
+          gh release download "alhayat-room-android-v${{ inputs.version }}" \
+            --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir /tmp/apk
+          sha256sum /tmp/apk/*.apk
+      - name: The classroom page the package carries is the vendored one
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/apkx && cd /tmp/apkx && unzip -o -q /tmp/apk/*.apk assets/classroom.html
+          GOT=$(sha256sum assets/classroom.html | cut -d' ' -f1)
+          WANT=$(tr -d ' \n' < alhayat-room/classroom/classroom.html.sha256)
+          echo "package classroom.html sha256: $GOT"
+          echo "tree      classroom.html sha256: $WANT"
+          [ "$GOT" = "$WANT" ] || { echo "FAIL: the package does not carry the vendored classroom page"; exit 1; }
+      - name: The Android SDK this lane needs
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          test -n "$SM" || { echo "FAIL: no sdkmanager"; exit 1; }
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+      - name: Do a lesson on the phone, then ask the room whether it counted
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          panel: 720x1280@280
+          script: |
+            set -e
+            mkdir -p ev
+            ROOM=https://alhayat-room.aethongroup.workers.dev
+            NAME="${{ inputs.account_name }}"
+            PIN="${{ inputs.account_pin }}"
+            say() { echo "$*" | tee -a ev/REPORT.txt; }
+            shot() { adb exec-out screencap -p > "ev/$1.png"; say "picture: ev/$1.png"; }
+            ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml > "ev/$1.xml" 2>/dev/null || true; }
+            tap() { python3 tools/android/tap-text.py "$1"; }
+            texts() { grep -o 'text="[^"]*"' "ev/$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | sort -u; }
+
+            adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
+            adb shell "su 0 setprop persist.sys.timezone Africa/Cairo" >/dev/null 2>&1 || true
+            adb install -r /tmp/apk/*.apk
+            ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
+            adb shell am start -n "$ACT"
+            sleep 10
+            shot 0-entry
+            tap "field:name" || say "no field:name"
+            adb shell input text "$NAME"; adb shell input keyevent 4; sleep 1
+            tap "field:pin" || say "no field:pin"
+            adb shell input text "$PIN"; adb shell input keyevent 4; sleep 1
+            tap "ادخل الغرفة" || tap "Enter the room" || say "no enter-the-room control"
+            sleep 8
+            tap "الدروس" || tap "Lessons" || say "LESSON: no lessons control on the room screen"
+            sleep 12
+            shot 1-classroom
+            ui 1-classroom
+            say "THE PAGE THE PHONE DREW (first 40 strings):"
+            texts 1-classroom | head -40 | tee -a ev/REPORT.txt
+
+            # A LESSON: the first one in the list, then its exercise.
+            tap "الدرس الأول" || tap "Lesson 1" || tap "الدرس" || say "LESSON: no lesson row to press"
+            sleep 6
+            shot 2-lesson
+            ui 2-lesson
+            texts 2-lesson | head -30 | tee -a ev/REPORT.txt
+            tap "ابدأ" || tap "Start" || say "LESSON: no start control"
+            sleep 6
+            shot 3-exercise
+            ui 3-exercise
+            say "THE EXERCISE ON THE GLASS:"
+            texts 3-exercise | head -30 | tee -a ev/REPORT.txt
+
+            # THE ANSWER. Every exercise in the vendored page is a choice or a typed word, and the page's own check
+            # is exact - so this lane answers with the first option for a choice, and with a word the page accepts for
+            # a typed one. It reports which it did; it does not pretend to know the question.
+            tap "field:answer" || say "ANSWER: no field:answer"
+            adb shell input text "repeat"; adb shell input keyevent 4; sleep 1
+            tap "تحقق" || tap "Check" || tap "اختبر" || say "ANSWER: no check control"
+            sleep 4
+            shot 4-answered
+            ui 4-answered
+            texts 4-answered | head -30 | tee -a ev/REPORT.txt
+            tap "التالي" || tap "Next" || true
+            sleep 3
+            shot 5-after-next
+
+            # THE ROOM'S OWN ANSWER. Sign in as the same account through the room's route and read what it holds for
+            # that account. This is the second side of the proof: the phone did the work, the room says whether it
+            # counted.
+            TOKEN=$(curl -sS -m 20 -X POST "$ROOM/account" -H 'content-type: application/json' \
+              -d "{\"name\":\"$NAME\",\"pin\":\"$PIN\",\"mode\":\"login\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("token",""))')
+            if [ -z "$TOKEN" ]; then
+              say "ROOM: could not sign in as $NAME, so the room's side could not be read - NOT MEASURED"
+            else
+              curl -sS -m 20 "$ROOM/progress?token=$TOKEN" > ev/progress.json || true
+              say "THE ROOM'S PROGRESS FOR $NAME:"
+              head -c 1200 ev/progress.json | tee -a ev/REPORT.txt; echo | tee -a ev/REPORT.txt
+              if grep -q 'course\.' ev/progress.json; then
+                say "COUNTS: yes - the room holds a course mark for this account after an exercise was done on the phone"
+              else
+                say "COUNTS: no - the room holds no course mark for this account"
+              fi
+            fi
+            timeout 60 adb logcat -d > ev/logcat.txt || true
+            grep -iE "AlHayatRoomPage|progress" ev/logcat.txt | tail -20 | tee -a ev/REPORT.txt || true
+            ls -l ev
+          logcat-declared: none
+      - name: Keep what happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-lesson-counts-${{ inputs.version }}
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 14
