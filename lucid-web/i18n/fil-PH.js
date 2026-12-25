@@ -316,5 +316,6 @@ window.LUCIDTR["fil-PH"] = {
  "The new version is not available yet. What you have still works.": "Ang bagong bersyon ay hindi na magagamit na ngayon. Ang iyong mga ito ay hindi pa rin gumagana.",
  "This build cannot open a name field here": "Ang build na ito ay hindi maaaring mag-open ng isang field ng pangalan dito",
  "OK": "OK",
- "Download": "I-download"
+ "Download": "I-download",
+ "The update service is answering with old information. Try again shortly.": "Ang serbisyo ng update ay tumutugon ng lumang impormasyon. Subukang muli mamaya."
 };

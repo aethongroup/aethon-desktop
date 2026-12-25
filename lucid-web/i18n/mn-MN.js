@@ -316,5 +316,6 @@ window.LUCIDTR["mn-MN"] = {
  "The new version is not available yet. What you have still works.": "Шинэ хувилбар одоогоор бэлэн байхгүй байна. Танай эзэмшдэг нь одоо ч үйлчилж байна.",
  "OK": "OK",
  "This build cannot open a name field here": "Энэ хувилбар энд нэр оронд нээж чадахгүй байна",
- "Download": "Татах"
+ "Download": "Татах",
+ "The update service is answering with old information. Try again shortly.": "Шинэчлэлийн үйлчилгээ хуучин мэдээлэл буцааж байна. Хэсэг хугацааны дараа дахин оролдоно уу."
 };

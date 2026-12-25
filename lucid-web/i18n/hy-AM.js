@@ -316,5 +316,6 @@ window.LUCIDTR["hy-AM"] = {
  "The new version is not available yet. What you have still works.": "Նոր տարբերակը դեռ չի հասանելի. Դուք ունեք այն, ինչ դեռ աշխատում է.",
  "OK": "OK",
  "This build cannot open a name field here": "Այս կառուցվածքը անուն դաշտ չի կարող բացել այստեղ",
- "Download": "Ներբեռնել"
+ "Download": "Ներբեռնել",
+ "The update service is answering with old information. Try again shortly.": "Թարմացման ծառայությունը հին տեղեկություն է վերադարձնում։ Փորձեք կրկին քիչ անց։"
 };

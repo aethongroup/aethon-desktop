@@ -316,5 +316,6 @@ window.LUCIDTR["kn-IN"] = {
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "OK": "OK",
  "This build cannot open a name field here": "ಈ ನಿರ್ಮಾಣವು ಇಲ್ಲಿ ಹೆಸರು ಕ್ಷೇತ್ರವನ್ನು ತೆರೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ",
- "Download": "ಡೌನ್‌ಲೋಡ್"
+ "Download": "ಡೌನ್‌ಲೋಡ್",
+ "The update service is answering with old information. Try again shortly.": "ನವೀಕರಣ ಸೇವೆಯು ಹಳೆಯ ಮಾಹಿತಿಯನ್ನು ನೀಡುತ್ತಿದೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
 };

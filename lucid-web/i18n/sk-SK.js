@@ -316,5 +316,6 @@ window.LUCIDTR["sk-SK"] = {
  "The new version is not available yet. What you have still works.": "Nová verzia ešte nie je k dispozícii. Čo máte stále funguje.",
  "OK": "OK",
  "This build cannot open a name field here": "Táto verzia nemôže tu otvoriť pole mena",
- "Download": "Stiahnuť"
+ "Download": "Stiahnuť",
+ "The update service is answering with old information. Try again shortly.": "Aktualizačná služba odpovedá starými informáciami. Skúste to znova o chvíľu."
 };

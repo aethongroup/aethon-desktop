@@ -338,5 +338,6 @@ window.LUCIDTR["gu-IN"] = {
  "The new version is not available yet. What you have still works.": "નવી આવૃત્તિ હજુ ઉપલબ્ધ નથી. તમારી પાસે જે છે તે હજુ કામ કરે છે.",
  "OK": "OK",
  "This build cannot open a name field here": "આ બિલ્ડ અહીં નામ ફીલ્ડ ખોલી શકતું નથી",
- "Download": "ડાઉનલોડ"
+ "Download": "ડાઉનલોડ",
+ "The update service is answering with old information. Try again shortly.": "અપડેટ સેવા જૂની માહિતી આપી રહી છે. થોડી વારમાં ફરી પ્રયાસ કરો."
 };

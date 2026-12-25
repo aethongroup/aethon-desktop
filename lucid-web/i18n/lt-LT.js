@@ -316,5 +316,6 @@ window.LUCIDTR["lt-LT"] = {
  "The new version is not available yet. What you have still works.": "Nauja versija dar nepasiekiama.Tai, ką turite, vis dar veikia.",
  "This build cannot open a name field here": "Šis statinys negali atidaryti pavadinimo lauko čia",
  "OK": "OK",
- "Download": "Atsisiųsti"
+ "Download": "Atsisiųsti",
+ "The update service is answering with old information. Try again shortly.": "Atnaujinimo tarnyba pateikia pasenusią informaciją. Netrukus bandykite dar kartą."
 };

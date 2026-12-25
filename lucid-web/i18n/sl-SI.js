@@ -313,5 +313,6 @@ window.LUCIDTR["sl-SI"] = {
  "The new version is not available yet. What you have still works.": "Nova različica še ni na voljo. kar imate še vedno deluje.",
  "This build cannot open a name field here": "Ta gradnja ne more odpreti polja z imenom tukaj",
  "OK": "OK",
- "Download": "Prenesi"
+ "Download": "Prenesi",
+ "The update service is answering with old information. Try again shortly.": "Storitev posodabljanja odgovarja s starimi podatki. Poskusite znova kmalu."
 };

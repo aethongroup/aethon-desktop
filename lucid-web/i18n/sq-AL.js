@@ -316,5 +316,6 @@ window.LUCIDTR["sq-AL"] = {
  "The new version is not available yet. What you have still works.": "Versioni i ri nuk është në dispozicion ende. ajo që ju keni ende punon.",
  "This build cannot open a name field here": "Ky ndërtim nuk mund të hapë një fushë emri këtu",
  "OK": "OK",
- "Download": "Shkarko"
+ "Download": "Shkarko",
+ "The update service is answering with old information. Try again shortly.": "Shërbimi i përditësimit po përgjigjet me informacion të vjetër. Provo përsëri pas pak."
 };

@@ -316,5 +316,6 @@ window.LUCIDTR["nb-NO"] = {
  "The new version is not available yet. What you have still works.": "Den nye versjonen er ikke tilgjengelig ennå.",
  "This build cannot open a name field here": "Denne bygningen kan ikke åpne et navnfelt her",
  "OK": "OK",
- "Download": "Last ned"
+ "Download": "Last ned",
+ "The update service is answering with old information. Try again shortly.": "Oppdateringstjenesten svarer med gammel informasjon. Prøv igjen om litt."
 };

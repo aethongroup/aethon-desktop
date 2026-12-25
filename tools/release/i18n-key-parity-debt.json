@@ -464,9 +464,9 @@
    "expires": "2027-01-31"
   },
   "The update service is answering with old information. Try again shortly.": {
-   "packs": 54,
+   "packs": 24,
    "class": "decision",
-   "why": "the translation route returns text from unrelated documents for this sentence in these locales - measured 2026-12-24: Azerbaijani news headlines, a Belarusian pedestrian-hazard sentence, an Irish caving society entry and degenerate Kazakh repetition - so it cannot be machine-filled here and is owed to a person. 50 packs carry it: 29 hand-written and 18 route-filled and verified by the prover, plus the three written by hand after their route answers were refused. Count may only shrink.",
+   "why": "the translation route returns text from unrelated documents for this sentence in these locales - measured 2026-12-24: Azerbaijani news headlines, a Belarusian pedestrian-hazard sentence, an Irish caving society entry and degenerate Kazakh repetition - so it cannot be machine-filled here and is owed to a person. On 2026-12-25 the remaining cells were written by hand, in each pack's own register, in every locale this lane can write and read: 30 packs, which took the shortfall from 54 to 24. What is left is am-ET, ceb-PH, ha-NG, haw-US, ig-NG, km-KH, ku-TR, la, lo-LA, my-MM, ny-MW, ps-AF, rw-RW, sd-PK, si-LK, sm-WS, sn-ZW, so-SO, su-ID, ug-CN, xh-ZA, yi, yo-NG, zu-ZA - languages where this lane cannot ground what an update service is called, how a stale answer is described, or the word for 'shortly', so they stay English and stay on this record rather than carry a sentence nobody wrote. Count may only shrink.",
    "expires": "2027-01-31"
   }
  }

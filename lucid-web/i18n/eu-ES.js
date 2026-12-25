@@ -338,5 +338,6 @@ window.LUCIDTR["eu-ES"] = {
  "The new version is not available yet. What you have still works.": "Bertsio berria oraindik ez dago eskuragarri. Zuena oraindik funtzionatzen du.",
  "OK": "OK",
  "This build cannot open a name field here": "Eraikitze honek ezin du izen eremurik ireki hemen",
- "Download": "Deskargatu"
+ "Download": "Deskargatu",
+ "The update service is answering with old information. Try again shortly.": "Eguneraketa-zerbitzuak informazio zaharra ematen du. Saiatu berriro laster."
 };

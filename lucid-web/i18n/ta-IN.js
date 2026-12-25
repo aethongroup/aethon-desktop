@@ -313,5 +313,6 @@ window.LUCIDTR["ta-IN"] = {
  "The new version is not available yet. What you have still works.": "புதிய பதிப்பு இன்னும் கிடைக்கவில்லை.நீங்கள் உள்ள என்ன இன்னும் வேலை செய்கிறது.",
  "OK": "OK",
  "This build cannot open a name field here": "இந்த கட்டமைப்பு இங்கு ஒரு பெயர் துறையைத் திறக்க முடியாது",
- "Download": "பதிவிறக்கு"
+ "Download": "பதிவிறக்கு",
+ "The update service is answering with old information. Try again shortly.": "புதுப்பிப்புச் சேவை பழைய தகவலைத் தருகிறது. சிறிது நேரத்தில் மீண்டும் முயலவும்."
 };

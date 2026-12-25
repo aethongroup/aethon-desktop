@@ -316,5 +316,6 @@ window.LUCIDTR["ml-IN"] = {
  "The new version is not available yet. What you have still works.": "പുതിയ പതിപ്പ് ഇതുവരെ ലഭ്യമല്ല. നിങ്ങൾക്ക് ഇപ്പോഴുള്ളത് ഇപ്പോഴും പ്രവർത്തിക്കുന്നു.",
  "OK": "OK",
  "This build cannot open a name field here": "ഈ ബിൽഡ് ഇവിടെ ഒരു പേര് ഫീൽഡ് തുറക്കില്ല",
- "Download": "ഡൗൺലോഡ്"
+ "Download": "ഡൗൺലോഡ്",
+ "The update service is answering with old information. Try again shortly.": "അപ്ഡേറ്റ് സേവനം പഴയ വിവരങ്ങൾ നൽകുന്നു. അൽപ്പസമയത്തിന് ശേഷം വീണ്ടും ശ്രമിക്കുക."
 };

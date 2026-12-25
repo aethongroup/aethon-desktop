@@ -253,5 +253,6 @@ window.LUCIDTR["fy-NL"] = {
  "{n} chats": "{n} chats"
 ,"Follow the phone":"Folgje de telefoan","Could not check for updates.":"Koe net kontrolearje op updates.",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "Download": "Download"
+ "Download": "Download",
+ "The update service is answering with old information. Try again shortly.": "De fernijingstsjinst antwurdet mei âlde ynformaasje. Probearje it oare eefkes op 'e nij."
 };

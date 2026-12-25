@@ -316,5 +316,6 @@ window.LUCIDTR["mt-MT"] = {
  "The new version is not available yet. What you have still works.": "Il-verżjoni l-ġdida għadha ma tiġix disponibbli. Dak li għandek xorta jwettaq.",
  "OK": "OK",
  "This build cannot open a name field here": "Dan il-build ma jiftaħx kamp ta' isem hawn",
- "Download": "Niżżel"
+ "Download": "Niżżel",
+ "The update service is answering with old information. Try again shortly.": "Is-servizz tal-aġġornament qed iwieġeb b'informazzjoni qadima. Erġa' pprova dalwaqt."
 };
