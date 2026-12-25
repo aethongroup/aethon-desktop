@@ -33,13 +33,11 @@ dl-route-watch.yml:watch
 door-reconcile.yml:door
 downloads-page.yml:decide
 downloads-page.yml:page
-downloads-page.yml:site
 downloads-page.yml:quarantine
 eon-android-build.yml:android
 eon-desktop.yml:guard
 eon-windows-install-check.yml:install
 feed-freshness.yml:fresh
-feed-on-release.yml:refresh
 forge-android.yml:android
 forge-desktop2.yml:installers
 forge-mac-1017.yml:mac
@@ -109,9 +107,6 @@ omniverse-desktop17.yml:installers
 omniverse-desktop18.yml:installers
 omniverse-desktop2.yml:installers
 omniverse-desktop20.yml:mac
-omniverse-desktop21.yml:mac
-omniverse-desktop22.yml:mac
-omniverse-desktop23.yml:mac
 omniverse-desktop3.yml:installers
 omniverse-desktop4.yml:installers
 omniverse-desktop5.yml:installers
@@ -268,8 +263,6 @@ styled-eon-192.yml:build
 styled-eon-192.yml:linux
 styled-eon-193.yml:build
 styled-eon-193.yml:linux
-styled-lucid-sentrix.yml:build
-styled-lucid-sentrix.yml:linux
 styled-omniverse-510.yml:build
 styled-omniverse-510.yml:linux
 styled-omniverse-520.yml:build
@@ -309,3 +302,33 @@ styled-sentrix-212.yml:linux
 web-drift.yml:drift
 web-drift.yml:tree-drift
 win-readback.yml:readback
+#
+# Added 2026-12-25. These jobs hold a write and carry a neutral name. They are NOT renamed: a job's
+# display name is part of its check-run name, which is what branch protection matches, so a rename can
+# quietly drop a required check. Each line says what the job writes instead, and the lint prints the
+# entry on every run, so the count stays visible.
+ai-day-total.yml:total                                    # git push: records the day's total in the record file
+alhayat-room-android-publish.yml:follow-up                # gh api write: the row that follows the publish
+alhayat-room-pointer.yml:pointer                          # git push and gh api write: the pointer and its row
+cortex-gate-verdict.yml:verdict                           # gh workflow run: dispatches cortex-device-gate.yml
+datum-tv-android.yml:build                                # gh release: creates the release its build is for
+desk-behind-site.yml:desktop-behind                       # gh issue write: files the behind-the-site issue
+desktop-release.yml:mac-requeue                           # gh api write: re-queues the mac leg once
+downloads-page.yml:ask-main                               # gh workflow run: asks the page build to run
+downloads-page.yml:edge                                   # gh workflow run: asks the router deploy to run
+eon-web-manifest-follows-the-host.yml:follow              # git push: commits the manifest the host answered
+i18n-route-fill.yml:fill                                  # git push and gh pr: fills the packs and opens the PR
+job-log-digest.yml:digest                                 # gh issue write: files the digest as an issue
+lucid-desktop-release.yml:record                          # gh release: records the release body
+lucid-device-gate.yml:device                              # gh release: writes the verdict onto the release
+majlis-rooms-release.yml:sign                             # gh release: publishes the signed rooms build
+majlis-rooms-sign.yml:sign                                # gh release: publishes the signed rooms build
+nur-apk-behind.yml:fill-at-the-pool-reset                 # gh workflow run: refills the pool when it resets
+patch-derive-graphql.yml:patch                            # git push: commits the derived graphql patch
+record-fold.yml:fold                                      # git push: folds the record files
+redline-desktop-release.yml:linux                         # a called script hands the packages to the release job
+redline-desktop-release.yml:mac                           # a called script hands the images to the release job
+redline-desktop-release.yml:win                           # a called script hands the installer to the release job
+router-deploy-resent.yml:resent                           # gh workflow run: re-sends the router deploy
+windows-self-update-proof.yml:update                      # gh api write: renames this run when it measured nothing
+windows-updater-sweep.yml:sweep                           # gh workflow run: dispatches the updater sweep

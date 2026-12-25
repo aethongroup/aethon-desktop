@@ -3743,6 +3743,9 @@ jobs:
           echo "dispatched by the release mechanism for $TAG, asked for by run $FROM_RUN"
 
   edge:
+    permissions:
+      actions: write   # it asks the router to deploy
+      contents: read   # the contents: write it inherited was unused
     # A generation is not finished until the edge answers what the feed says.
     #
     # /latest is answered by STATIC rules that dl-worker-deploy.yml generates from the feed into the

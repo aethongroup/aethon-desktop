@@ -37,6 +37,9 @@ concurrency:
 
 jobs:
   verdict:
+    permissions:
+      actions: write   # it dispatches cortex-device-gate.yml
+      contents: read   # the release reads are GETs; the contents: write it held was unused
     runs-on: ubuntu-latest
     # A job with no timeout can sit in progress forever, and a run in progress looks exactly like a run
     # that is working. This one waits on a device gate it dispatches, so the ceiling is the gate's own

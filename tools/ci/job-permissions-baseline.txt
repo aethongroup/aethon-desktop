@@ -31,7 +31,6 @@ omniverse-flow.yml:test
 omniverse-flow2.yml:test
 omniverse-flow3.yml:test
 omniverse-flow52.yml:test
-orion-android.yml:release-gate
 prism-android-1051-gate.yml:gate
 prism-android-1052-gate.yml:gate
 prism-android-1060-gate.yml:gate

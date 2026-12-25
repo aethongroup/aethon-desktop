@@ -197,10 +197,19 @@ def self_test():
 
 
 def load_baseline(path=BASELINE):
+    """One `<workflow>:<job>` per line, with an optional `# reason` after it.
+
+    The reason is where the honest name goes: a job whose display name is a required check's identity
+    cannot be renamed to satisfy a lint without risking branch protection, so the file says what the job
+    writes instead and the entry stays visible on every run."""
     if not path.exists():
         return set()
-    return {ln.strip() for ln in path.read_text().splitlines()
-            if ln.strip() and not ln.strip().startswith("#")}
+    out = set()
+    for ln in path.read_text().splitlines():
+        ln = ln.split("#", 1)[0].strip()
+        if ln:
+            out.add(ln)
+    return out
 
 
 def st_case_no_yaml():
