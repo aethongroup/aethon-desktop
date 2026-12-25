@@ -461,6 +461,73 @@ export class Room {
   }
 
   /* his picture belongs to the account: one small square, replaced only when it is newer */
+  /* ---------- FILES IN THE CHAT ----------
+     Measured 2026-12-25: the owner asked for files, images, the camera and voice notes in the group chat, and the room
+     had no place to put a byte - /send carries text, and there was no upload route and no bucket. A paperclip with
+     nowhere to put the file is worse than no paperclip, so the room keeps the bytes itself, in its own Durable Object
+     storage, in 64 KiB chunks (a chunk is under every per-value limit there is), and serves them back only to a caller
+     whose token is a member of the group the file was sent to.
+
+     THE LIMITS ARE STATED HERE AND ENFORCED HERE: 2 MiB, and this list of types. The app shows the same numbers, so a
+     student who is refused is refused with the reason rather than a silent drop. */
+  async upload(request) {
+    const cors = this.cors({ "content-type": "application/json" });
+    const reply = (o, code) => new Response(JSON.stringify(o), { status: code || 200, headers: cors });
+    let body = {};
+    try { body = await request.json(); } catch { return reply({ ok: false, error: "bad_json" }, 400); }
+    const name = await this.ctx.storage.get("tok:" + String(body.token || ""));
+    if (!name) return reply({ ok: false, error: "no_account" }, 401);
+    const MAX = 2 * 1024 * 1024;
+    const TYPES = ["image/jpeg", "image/png", "image/webp", "audio/webm", "audio/mp4", "audio/mpeg", "audio/ogg",
+                   "application/pdf", "text/plain"];
+    const type = String(body.type || "").toLowerCase();
+    if (TYPES.indexOf(type) < 0) return reply({ ok: false, error: "bad_type", allowed: TYPES, max: MAX }, 415);
+    const data = String(body.data || "").replace(/^data:[^,]*,/, "");
+    if (!data) return reply({ ok: false, error: "empty", max: MAX }, 400);
+    const size = Math.floor(data.length * 3 / 4);
+    if (size > MAX) return reply({ ok: false, error: "too_big", max: MAX, size }, 413);
+    const gid = String(body.group || "");
+    if (gid) {
+      const g = await this.ctx.storage.get("group:" + gid);
+      if (!g) return reply({ ok: false, error: "no_group" }, 404);
+      if ((g.members || []).indexOf(name) < 0) return reply({ ok: false, error: "not_member" }, 403);
+    }
+    const id = "f" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
+    const CH = 64 * 1024;
+    let n = 0;
+    for (let i = 0; i < data.length; i += CH) {
+      await this.ctx.storage.put("att:" + id + ":" + n, data.slice(i, i + CH));
+      n++;
+    }
+    await this.ctx.storage.put("att:" + id, { id, from: name, group: gid || null, type, size, chunks: n,
+                                              name: String(body.name || "").slice(0, 120), at: Date.now() });
+    return reply({ ok: true, id, size, type, max: MAX });
+  }
+
+  /* THE BYTES COME BACK ONLY TO THE CLASS. The caller's token has to be an account, and that account has to be a member
+     of the group the file was sent to - the same membership test /send uses. A URL alone is not enough, which is the
+     difference between this and an open bucket. */
+  async attach(request, url) {
+    const id = String(url.searchParams.get("id") || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
+    const name = await this.ctx.storage.get("tok:" + String(url.searchParams.get("token") || ""));
+    if (!name) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
+      { status: 401, headers: this.cors({ "content-type": "application/json" }) });
+    const meta = id ? await this.ctx.storage.get("att:" + id) : null;
+    if (!meta) return new Response("not found", { status: 404, headers: this.cors() });
+    if (meta.group) {
+      const g = await this.ctx.storage.get("group:" + meta.group);
+      if (!g || (g.members || []).indexOf(name) < 0) return new Response("forbidden", { status: 403, headers: this.cors() });
+    }
+    let out = "";
+    for (let i = 0; i < meta.chunks; i++) out += (await this.ctx.storage.get("att:" + id + ":" + i)) || "";
+    const bytes = Uint8Array.from(atob(out), (c) => c.charCodeAt(0));
+    return new Response(bytes, { status: 200, headers: this.cors({
+      "content-type": meta.type,
+      "content-disposition": 'inline; filename="' + String(meta.name || id).replace(/[^\w.\- ]/g, "_") + '"',
+      "cache-control": "private, no-store"
+    }) });
+  }
+
   async pic(request) {
     const json = { "content-type": "application/json" };
     let body = {};
