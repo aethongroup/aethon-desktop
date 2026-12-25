@@ -223,9 +223,12 @@ jobs:
 
       - name: The seal is on the file, and it is not the default icon
         shell: bash
+        # Pillow is not on the runner: run 51768320628 built the host (89,607,680 bytes, sha256 bae54713...dbc18) and
+        # then died here with ModuleNotFoundError: No module named 'PIL'. The comparison needs it, so it is installed.
         run: |
           set -e
           powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; \$i=[System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path 'AlHayat-Setup.exe').Path); \$b=\$i.ToBitmap(); \$b.Save((Join-Path (Get-Location) 'extracted-icon.png'), [System.Drawing.Imaging.ImageFormat]::Png); 'extracted ' + \$b.Width + 'x' + \$b.Height"
+          python -m pip install -q pillow
           python - <<'PY'
           from PIL import Image, ImageChops
           ref = Image.open('brand/alhayat.ico').convert('RGB')
