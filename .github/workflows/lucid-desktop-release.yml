@@ -308,11 +308,51 @@ jobs:
             [ "$(date +%s)" -lt "$deadline" ] || { echo "NOT SERVED: generation run $RUN had not finished after 29 minutes. The release is public and nothing here claims a route serves it."; exit 1; }
             sleep 30
           done
-          if [ "${S#completed }" != "success" ]; then
-            echo "NOT SERVED: generation run $RUN finished '${S#completed }', so the download document was not rewritten from this release. The release is public; the routes are still on the previous build."
-            exit 1
-          fi
-          echo "generation run $RUN finished success"
+          # A CANCELLED GENERATION IS A CONCURRENCY LOSS, NOT A VERDICT ON THE RELEASE. On 2026-12-25 run
+          # 51763300935 was cancelled while ten generations were in flight, and this job answered NOT SERVED
+          # for a release that was public and complete: the rows for windows and linux were never written,
+          # not suppressed. So a generation that ends cancelled or failed is asked for again, a stated number
+          # of times, and when the attempts run out this still stops loudly. When the retry path is taken the
+          # release body says so in plain words, because a retry that only shows in a log hides the
+          # concurrency problem it is papering over.
+          ATTEMPTS=3
+          N=1
+          LASTBAD=""
+          NOTE=""
+          while :; do
+            if [ "${S#completed }" = "success" ]; then
+              echo "generation run $RUN finished success"
+              if [ "$N" -gt 1 ]; then
+                NOTE="The download document's generation was lost to concurrency $((N-1)) time(s) before one finished for this release (last loss: run $LASTBAD). Attempt $N of $ATTEMPTS produced the document the routes read. That is a retry, not a clean generation: the concurrency that cancelled it is still there."
+              fi
+              break
+            fi
+            LASTBAD="$RUN '${S#completed }'"
+            if [ "$N" -ge "$ATTEMPTS" ]; then
+              echo "NOT SERVED: after $ATTEMPTS generations the last one ($RUN) finished '${S#completed }', so the download document was not rewritten from this release. The release is public; the routes are still on the previous build."
+              NOTE="The download document was never generated for this release: $ATTEMPTS generations were asked for and the last finished '${S#completed }'. The release is public and no route serves it."
+              printf '%s\n' "$NOTE" > /tmp/feed-note.txt
+              exit 1
+            fi
+            N=$((N+1))
+            echo "generation run $RUN finished '${S#completed }' - asking for another generation (attempt $N of $ATTEMPTS)"
+            gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main \
+              || { echo "NOT SERVED: attempt $N could not be dispatched, so whether $TAG is in the document is not measured."; printf '%s\n' "The download document's generation was lost and attempt $N could not be dispatched." > /tmp/feed-note.txt; exit 1; }
+            sleep 15
+            RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --limit 1 --json databaseId -q '.[0].databaseId // empty')
+            [ -n "$RUN" ] || { echo "NOT SERVED: attempt $N produced no identifiable generation run."; printf '%s\n' "The download document's generation was lost and attempt $N produced no run." > /tmp/feed-note.txt; exit 1; }
+            echo "waiting for generation run $RUN (attempt $N of $ATTEMPTS)"
+            deadline=$(( $(date +%s) + 1740 ))
+            while :; do
+              S=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json status,conclusion -q '.status+" "+(.conclusion // "")' 2>/dev/null || echo "unknown ")
+              case "$S" in
+                completed*) break ;;
+              esac
+              [ "$(date +%s)" -lt "$deadline" ] || { echo "NOT SERVED: generation run $RUN (attempt $N) had not finished after 29 minutes."; printf '%s\n' "The download document's generation (attempt $N) had not finished after 29 minutes." > /tmp/feed-note.txt; exit 1; }
+              sleep 30
+            done
+          done
+          if [ -n "$NOTE" ]; then printf '%s\n' "$NOTE" > /tmp/feed-note.txt; fi
 
       - name: "Announce: the feed names this version, or this is not shipped"
         # A STEP THAT CAN BE CANCELLED IS NOT A GATE. On 2026-12-23 this step was cancelled by this job's own
@@ -380,3 +420,95 @@ jobs:
             exit 1
           fi
           echo "SHIPPED: $TAG is public, published by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}, and the feed was read back naming it on every platform it carries ($CARRIED) before this job reported success." >> "$GITHUB_STEP_SUMMARY"
+
+      # THE NOTE THE BODY NEEDS, UPLOADED WHERE THE RECORD JOB CAN READ IT. The publish job is the only job
+      # that knows whether a generation had to be asked for more than once; the record job runs after it and
+      # writes the release body. A file between them is cheaper than a second read of anyone's log, and it
+      # survives the log expiring.
+      - name: Keep the feed note for the record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-feed-note
+          path: /tmp/feed-note.txt
+          if-no-files-found: ignore
+
+  # WHAT THIS RUN'S JOBS DID, WRITTEN WHERE IT OUTLIVES THE LOG. On 2026-12-25 the mac leg was cancelled at
+  # 15m37s and its job log answered BlobNotFound by the time anyone looked, so nobody could say which step it
+  # died in - and a person reading "cancelled" reasonably concluded a person cancelled it. The API still knows
+  # the job list, each job's conclusion and each step's name after the log is gone, so this job reads them and
+  # writes them onto the release body. It runs with `always()`, so a cancelled leg does not skip it, and it
+  # needs publish so it cannot race the publish job's own body writes.
+  record:
+    needs: [win, linux, mac, publish]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The note the publisher left, if it left one
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: lucid-feed-note
+          path: /tmp/note
+
+      - name: Write this run's jobs, their conclusions and their steps onto the release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          RUN: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          # THE MAC CLOCK, WRITTEN DOWN SO NOBODY INVENTS ONE. This workflow's mac leg is bounded by 35
+          # minutes (lucid-build-mac.yml, `timeout-minutes: 35`). A mac job that ends 'cancelled' before that
+          # is not that clock, and GitHub reports a job-clock kill as 'cancelled' too - so the conclusion
+          # alone never names the cause. Measured from the workflow files on 2026-12-25.
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" --paginate \
+            -q '.jobs[] | "| \(.name) | \(.conclusion // "running") | \(.started_at // "-") | \(.completed_at // "-") |"' > /tmp/jobs.md 2>/dev/null || : > /tmp/jobs.md
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" --paginate \
+            -q '.jobs[] | .name as $j | (.steps // [])[] | select(.conclusion != "success") | "\($j): \(.conclusion // "none") - \(.name)"' > /tmp/steps.md 2>/dev/null || : > /tmp/steps.md
+          NOTE=""
+          if [ -f /tmp/note/feed-note.txt ]; then NOTE=$(cat /tmp/note/feed-note.txt); fi
+          {
+            echo "<!-- run-record:start -->"
+            echo "### What run $RUN did"
+            echo ""
+            if [ -n "$NOTE" ]; then echo "**The feed needed a retry.** $NOTE"; echo ""; fi
+            echo "| job | conclusion | started | completed |"
+            echo "| --- | --- | --- | --- |"
+            cat /tmp/jobs.md
+            echo ""
+            if [ -s /tmp/steps.md ]; then
+              echo "Steps that did not pass:"
+              echo ""
+              sed 's/^/- /' /tmp/steps.md
+            else
+              echo "Every step in every job that ran passed, or the API returned no steps for this run."
+            fi
+            echo ""
+            echo "The mac leg's own clock is 35 minutes (\`lucid-build-mac.yml\`). A mac job that ends \`cancelled\` before 35 minutes is not that clock; GitHub reports a job-clock kill as \`cancelled\` as well, so the conclusion alone does not name the cause."
+            echo ""
+            echo "A gate that ends NOT RUN because a machine would not start is not a build failure. It has no verdict about the app, and the answer is another run."
+            echo "<!-- run-record:end -->"
+          } > /tmp/block.md
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body > /tmp/body.md 2>/dev/null || : > /tmp/body.md
+          python3 - <<'PY'
+          import re
+          block = open('/tmp/block.md').read()
+          try:
+              body = open('/tmp/body.md').read()
+          except FileNotFoundError:
+              body = ''
+          pat = re.compile(r'<!-- run-record:start -->.*?<!-- run-record:end -->\n?', re.S)
+          new = pat.sub('', body).rstrip() + '\n\n' + block
+          open('/tmp/newbody.md', 'w').write(new)
+          print('record block written, %d bytes' % len(new))
+          PY
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file /tmp/newbody.md \
+            || { echo "COULD-NOT-WRITE: the release body could not be updated with this run's record. The run's own conclusions are above in this log; the release is unaffected."; exit 0; }
+          echo "the release body carries this run's job list, conclusions and failing steps"
