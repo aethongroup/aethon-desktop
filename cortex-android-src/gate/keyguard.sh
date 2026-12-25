@@ -12,6 +12,29 @@
 # the lock screen, and calls fail (so the run exits non-zero through verdict_exit) after five attempts.
 keyguard_settle() {
   local i kg_out kg_rc dump=${KG_DUMP:-ev/ui-ready.xml} swipe ready=0
+  # THE PHASE THAT RUNS FIRST RUNS BEFORE THE DEVICE IS READY, AND UNTIL IT IS, THE LOCK IS A COIN FLIP.
+  # Measured 2026-12-25 (runs 51805287594, 51806669598, 51807543635): in the first phase the same emulator
+  # failed all five unlocks, three runs in a row, and one phase later cleared on the FIRST attempt. The first
+  # phase starts within seconds of the emulator booting, which is why its dumps all read the same credential
+  # screen. So the phase waits, bounded, for boot to complete AND for the screen to be out of its lock before
+  # it attempts anything: a bounded wait costs nothing against a five-minute run, and it replaces a guess with
+  # a precondition. It falls through rather than failing: a device still locked after the budget gets the
+  # ordinary five attempts, and those say what they see.
+  local waited=0 budget=${KG_READY_BUDGET:-120} boot=""
+  while [ "$waited" -lt "$budget" ]; do
+    boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d ' \r')
+    if [ "$boot" = "1" ]; then
+      ui_dump ready
+      kg_out=$(python3 "$(dirname "${BASH_SOURCE[0]}")/keyguard-verdict.py" "$dump" 2>&1); kg_rc=$?
+      if [ "$kg_rc" = "1" ]; then
+        note "the device was ready before any swipe: boot completed and out of its lock screen after ${waited}s"
+        return 0
+      fi
+    fi
+    sleep 5
+    waited=$((waited + 5))
+  done
+  note "the device was not ready after ${budget}s (sys.boot_completed=${boot:-unreadable}), so the swipe loop below runs"
   # The gesture comes from the size the device reports, not from a literal that only makes sense on a
   # 1080-wide screen - see kg-swipe.sh, and its self-test, for why.
   . "$(dirname "${BASH_SOURCE[0]}")/kg-swipe.sh"
