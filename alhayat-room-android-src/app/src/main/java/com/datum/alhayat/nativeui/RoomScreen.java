@@ -114,14 +114,7 @@ final class RoomScreen implements NativeRoot.Screen {
         /* AN EMPTY ROOM SAYS SO. Measured 2026-12-25: a room with no messages drew a thin empty pane under the header
            and nothing else - no sentence, no reason, nothing to do - which reads as a screen with a hole in it. The
            pane keeps its height and the sentence goes away the moment a message arrives. */
-        emptyHint = new TextView(r.act);
-        emptyHint.setText(root.t("لسه مفيش رسائل هنا. اكتب أول رسالة تحت.", "No messages here yet. Write the first one below."));
-        emptyHint.setTextSize(14f);
-        emptyHint.setTextColor(r.p.textDim);
-        emptyHint.setGravity(Gravity.CENTER);
-        emptyHint.setPadding(mp, Palette.dp(r.act, 22), mp, Palette.dp(r.act, 22));
-        msgs.addView(emptyHint, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, Palette.dp(r.act, 120)));
+        showEmptyHint();
         scroll.addView(msgs);
 
         LinearLayout row = new LinearLayout(r.act);
@@ -212,10 +205,12 @@ final class RoomScreen implements NativeRoot.Screen {
                 root.act.runOnUiThread(new Runnable() {
                     @Override public void run() {
                         msgs.removeAllViews();
+                        emptyHint = null;
                         if (history != null) for (int i = 0; i < history.length(); i++) {
                             JSONObject m = history.optJSONObject(i);
                             if (m != null) bubble(m);
                         }
+                        showEmptyHint();
                         setCount(people == null ? 0 : people.length());
                         toBottom();
                     }
@@ -237,6 +232,23 @@ final class RoomScreen implements NativeRoot.Screen {
                 });
             } catch (Exception ignored) { }
         }
+    }
+
+    /* THE SENTENCE AN EMPTY ROOM SHOWS, AND WHY IT IS A METHOD. Measured 2026-12-25: the first frame of the room
+       arrives with an empty history, and that handler clears the pane before it adds anything - so a sentence put
+       there at build time was cleared with the rest and the room went back to being a thin empty bar. The pane says
+       it is empty every time it ends up empty, not only on the first paint. */
+    private void showEmptyHint() {
+        if (msgs == null || msgs.getChildCount() > 0) return;
+        emptyHint = new TextView(root.act);
+        emptyHint.setText(root.t("لسه مفيش رسائل هنا. اكتب أول رسالة تحت.", "No messages here yet. Write the first one below."));
+        emptyHint.setTextSize(14f);
+        emptyHint.setTextColor(root.p.textDim);
+        emptyHint.setGravity(Gravity.CENTER);
+        int pad = Palette.dp(root.act, 10);
+        emptyHint.setPadding(pad, Palette.dp(root.act, 22), pad, Palette.dp(root.act, 22));
+        msgs.addView(emptyHint, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Palette.dp(root.act, 120)));
     }
 
     private void bubble(JSONObject m) {
