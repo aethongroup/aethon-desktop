@@ -101,6 +101,51 @@ final class RoomScreen implements NativeRoot.Screen {
         codeBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { root.go(new CodeScreen(root)); }
         });
+        /* THE CALL LIVES HERE NOW. Measured 2026-12-25: the owner named the mic and the screen recording as unsolved,
+           and they were nowhere on this screen - the page's room has both (getUserMedia, getDisplayMedia, /signal on the
+           room service) and the phone draws the native room. These two open the page's own room on the session the app
+           already holds, asking for the microphone or the screen on the way in, so a student on the phone is in the same
+           room as a student on the web rather than a room that looks like it.
+           The microphone is the primary action and carries the Lift: a top-to-bottom gradient from the accent to a
+           darker accent, which is the native shape of the same treatment the page paints in CSS. The share is the glass
+           pane the app already uses for a surface you look through. */
+        Button micBtn = new Button(r.act);
+        micBtn.setText(root.t("المايك", "Mic"));
+        micBtn.setAllCaps(false);
+        micBtn.setTextSize(13f);
+        micBtn.setTextColor(r.p.accentInk);
+        {
+            int a = r.p.accent;
+            int dark = android.graphics.Color.rgb(
+                    (int) (android.graphics.Color.red(a) * 0.74),
+                    (int) (android.graphics.Color.green(a) * 0.74),
+                    (int) (android.graphics.Color.blue(a) * 0.74));
+            android.graphics.drawable.GradientDrawable lift =
+                    new android.graphics.drawable.GradientDrawable(
+                            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                            new int[]{ a, a, dark });
+            lift.setCornerRadius(Palette.dp(r.act, 12));
+            micBtn.setBackground(lift);
+        }
+        micBtn.setStateListAnimator(null);
+        micBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { root.go(new CallScreen(root, "mic")); }
+        });
+        LinearLayout.LayoutParams mblp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        mblp.setMarginEnd(Palette.dp(r.act, 8));
+        Button shareBtn = new Button(r.act);
+        shareBtn.setText(root.t("الشاشة", "Screen"));
+        shareBtn.setAllCaps(false);
+        shareBtn.setTextSize(13f);
+        shareBtn.setTextColor(r.p.text);
+        shareBtn.setBackground(r.p.glassPane(12, r.act));
+        shareBtn.setStateListAnimator(null);
+        shareBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { root.go(new CallScreen(root, "share")); }
+        });
+        head.addView(micBtn, mblp);
+        head.addView(shareBtn, mblp);
         head.addView(codeBtn, cblp);
         head.addView(backBtn);
         outer.addView(head);

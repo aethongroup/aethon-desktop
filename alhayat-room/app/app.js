@@ -2529,7 +2529,14 @@ const needsContent = (r) => String(r || "").split("/")[0] !== "welcome";
 /* ---------- boot ---------- */
 function boot() {
   if (location.hash) state.route = location.hash.replace(/^#\//, "") || "room";
-  clock(); setInterval(clock, 20000);
+  /* THE PHONE'S CALL OPENS THE PAGE'S OWN ROOM, AND ASKS FOR THE MIC OR THE SCREEN ON THE WAY IN. Measured 2026-12-25:
+   the native room has no mic and no screen share, so the two controls there open this page with ?mic=1 or ?share=1 and
+   the page presses its own control once it is up. The prompt, the refusal and the words are the page's own, and the
+   capture stops with the page because the screen that hosts it stops it on the way out. */
+const AUTO_MEDIA = (QS.get("mic") ? "micBtn" : QS.get("share") ? "startShare" : "");
+if (AUTO_MEDIA) setTimeout(function () { const b = document.getElementById(AUTO_MEDIA); if (b) b.click(); }, 1600);
+
+clock(); setInterval(clock, 20000);
   battery(); setInterval(battery, 60000);
   askPermissionsAtFirstOpen();
   probeClassroom();
