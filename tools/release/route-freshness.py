@@ -1314,15 +1314,25 @@ def read_sidecar(sidecar_name, tag):
 def classify_name(name, tags):
     """payload / checksum / installer, the same rule the feed writes.
 
-    Checksum first: a file of sums or a manifest says nothing about which build is served, and calling
-    SHA256SUMS.txt an installer name is how a count of checksum files reads as installer churn.
+    A manifest or a file of sums that describes a payload belongs with that payload. payload.json,
+    payload.stamp.txt, <product>-payload-manifest.json and SHA256SUMS all name and sum the payload chain,
+    travel with it and change when it changes, so counting them as a class of their own splits one
+    release's artifacts across two classes. Measured 2026-12-25 at generation 2026-12-25T00:09:38.524Z:
+    the generator's duplicate-names.json buckets exactly those five as payload and this function called
+    them checksum, which was the whole of a five-name disagreement between the two instruments.
+
+    A sums or manifest file that is not payload - one published under a release whose tag says nothing
+    about a payload - stays checksum: a file of sums over an installer says nothing about which build is
+    served, and calling SHA256SUMS.txt an installer name is how a count of checksum files reads as
+    installer churn.
     """
     low = name.lower()
+    all_payload_tags = bool(tags) and all("-payload-" in (t or "") for t in tags)
     if "sha256sums" in low or low.endswith("manifest.json") or low == "manifest.json":
-        return "checksum"
+        return "payload" if ("payload" in low or all_payload_tags) else "checksum"
     if low.endswith("-web.zip"):
         return "payload"
-    if tags and all("-payload-" in (t or "") for t in tags):
+    if all_payload_tags:
         return "payload"
     return "installer"
 
