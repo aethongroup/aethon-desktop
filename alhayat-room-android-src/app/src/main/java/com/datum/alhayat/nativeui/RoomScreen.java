@@ -75,7 +75,7 @@ final class RoomScreen implements NativeRoot.Screen {
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         clp.setMarginStart(Palette.dp(r.act, 10));
-        clp.setMarginTop(Palette.dp(r.act, 2));
+        clp.topMargin = Palette.dp(r.act, 2);
         Button backBtn = new Button(r.act);
         backBtn.setText(root.t("رجوع","Back"));
         backBtn.setAllCaps(false);
