@@ -1,14 +1,12 @@
 {
  "locale": "ha",
  "pack": "ha.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1156,
- "translated": 1065,
- "echoed": 91,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1154,
+ "translated": 1064,
+ "echoed": 90,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "51d32b731571ee936f4c8b7900b179495e19790bb47d6a8a493229b3682bbc36",
+ "pack_bytes": 76348
 }

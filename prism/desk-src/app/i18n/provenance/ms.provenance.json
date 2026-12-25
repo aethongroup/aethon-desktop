@@ -1,14 +1,12 @@
 {
  "locale": "ms",
  "pack": "ms.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 594,
  "echoed": 50,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "6208f00bfd26723c8ceb389ac1fd4ef50e12c6a158ebca00e515643dfda4d3df",
+ "pack_bytes": 29469
 }

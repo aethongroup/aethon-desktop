@@ -1,14 +1,12 @@
 {
  "locale": "ur",
  "pack": "ur.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 622,
  "echoed": 22,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "ddd9860367a777a5a3fa4e85b673c175ade0b8f94613e36cabb7c1df0e7e42f9",
+ "pack_bytes": 38162
 }

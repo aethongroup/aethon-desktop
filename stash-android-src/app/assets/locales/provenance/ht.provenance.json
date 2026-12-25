@@ -1,14 +1,12 @@
 {
  "locale": "ht",
  "pack": "ht.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 96,
- "echoed": 32,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "1af542b14e31a349c16fd772a852cff4dad8b29466f87884606c24c02bdc4ab3",
+ "pack_bytes": 5012
 }

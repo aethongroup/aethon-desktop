@@ -1,14 +1,12 @@
 {
  "locale": "zu",
  "pack": "zu.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1157,
- "translated": 1136,
- "echoed": 21,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1155,
+ "translated": 1135,
+ "echoed": 20,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "3e14f8d2276237622faa015b8c0862ead35c7530ae59733418e3f7ce443fe00c",
+ "pack_bytes": 81241
 }

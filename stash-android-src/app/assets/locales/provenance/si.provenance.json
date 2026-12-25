@@ -1,14 +1,12 @@
 {
  "locale": "si",
  "pack": "si.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 103,
- "echoed": 25,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "cdcb18cc04047645e1ae9e4703c7aba27c931ae0660a59ac6036d41e291cf453",
+ "pack_bytes": 9220
 }

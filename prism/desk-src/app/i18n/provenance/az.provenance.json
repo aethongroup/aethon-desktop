@@ -1,14 +1,12 @@
 {
  "locale": "az",
  "pack": "az.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 588,
  "echoed": 56,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "95a84549e6c805dbc35bbe81822cdf603968dae660b5ef867f28f057c4a11f6d",
+ "pack_bytes": 31108
 }

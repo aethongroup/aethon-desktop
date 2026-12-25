@@ -1,14 +1,12 @@
 {
  "locale": "ig",
  "pack": "ig.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 628,
  "echoed": 16,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "d94cb8607fa99538b27ffcbe8239adcaf7f421e55afffad148f7f61d2a402059",
+ "pack_bytes": 30797
 }

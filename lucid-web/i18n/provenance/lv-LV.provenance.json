@@ -1,14 +1,15 @@
 {
  "locale": "lv-LV",
  "pack": "lv-LV.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 327,
+ "keys": 339,
+ "translated": 332,
  "echoed": 7,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "968d3a88b9f69f65e171f72e2971cb03ddd559b85f0e62bba7d1e35c840c4f8e",
+ "pack_bytes": 20715,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

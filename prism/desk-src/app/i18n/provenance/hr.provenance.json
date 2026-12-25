@@ -1,14 +1,12 @@
 {
  "locale": "hr",
  "pack": "hr.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 603,
  "echoed": 41,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "c0a5f5b8a7e9337cd6011628ea70f00f9dd6c592a8445974c70ccd204da4f04a",
+ "pack_bytes": 29605
 }

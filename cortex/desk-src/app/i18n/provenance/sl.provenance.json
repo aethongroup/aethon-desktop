@@ -1,14 +1,12 @@
 {
  "locale": "sl",
  "pack": "sl.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1162,
- "translated": 1109,
- "echoed": 53,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1160,
+ "translated": 1108,
+ "echoed": 52,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "5f0789fb943bd2ca9bc4cadbc178463f567dd86a84fdc6bf2cc0fe05bb1d4669",
+ "pack_bytes": 77904
 }

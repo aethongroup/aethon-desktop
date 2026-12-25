@@ -1,14 +1,15 @@
 {
  "locale": "hi-IN",
  "pack": "hi-IN.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 330,
+ "keys": 340,
+ "translated": 336,
  "echoed": 4,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "d4c544f6a81a83a89e6926bbccfbff03c6e0c380e29de4e0ecdd858b8108d3cc",
+ "pack_bytes": 32562,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

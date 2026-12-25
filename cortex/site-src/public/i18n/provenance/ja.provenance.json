@@ -1,14 +1,12 @@
 {
  "locale": "ja",
  "pack": "ja.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1156,
- "translated": 1148,
- "echoed": 8,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1154,
+ "translated": 1147,
+ "echoed": 7,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "eabf0a8af21ec5161f224ee727930e00a69b81f951ba1b444cdab2781db10d29",
+ "pack_bytes": 93014
 }

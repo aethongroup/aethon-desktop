@@ -1,14 +1,12 @@
 {
  "locale": "lb",
  "pack": "lb.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 90,
- "echoed": 38,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "446a2eefdcf0ea84d23e070ff0ca82bcd8f1a87b022f3e7bd41bbb6f36aa2f75",
+ "pack_bytes": 5269
 }

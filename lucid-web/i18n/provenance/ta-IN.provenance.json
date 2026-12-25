@@ -1,14 +1,15 @@
 {
  "locale": "ta-IN",
  "pack": "ta-IN.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 330,
+ "keys": 338,
+ "translated": 334,
  "echoed": 4,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "d9a36ce6523fbfd996a68224a14274acd6c8d40594aee67fbbe4f8448a0e07f7",
+ "pack_bytes": 39304,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

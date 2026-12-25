@@ -1,14 +1,15 @@
 {
  "locale": "ar-EG",
  "pack": "ar-EG.js",
- "source": "authored-by-hand",
- "engine": null,
  "reviewed": false,
- "keys": 336,
- "translated": 334,
+ "keys": 342,
+ "translated": 340,
  "echoed": 2,
- "evidence": "the pack's own header comment",
- "origin_default": "authored",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "e4ab282de824a8fb408a95694d5f665971d46164f712aac07d384172c5028162",
+ "pack_bytes": 23706,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

@@ -1,14 +1,12 @@
 {
  "locale": "af",
  "pack": "af.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1163,
- "translated": 1105,
- "echoed": 58,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1161,
+ "translated": 1104,
+ "echoed": 57,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "36aa7143543c704728c173dc80a89dcbd21c8bef70684d7e57f3dfa1eac2f29a",
+ "pack_bytes": 76788
 }

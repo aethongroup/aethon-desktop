@@ -1,14 +1,12 @@
 {
  "locale": "sv",
  "pack": "sv.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1156,
- "translated": 1084,
- "echoed": 72,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1154,
+ "translated": 1083,
+ "echoed": 71,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "cb95e74ae3dbe6c0a8c11a3fbfdc29032c0e9d3045a34ac55a9df31ac043843d",
+ "pack_bytes": 76496
 }

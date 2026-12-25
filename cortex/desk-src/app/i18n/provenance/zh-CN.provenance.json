@@ -1,14 +1,12 @@
 {
  "locale": "zh-CN",
  "pack": "zh-CN.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1159,
- "translated": 1156,
+ "keys": 1157,
+ "translated": 1154,
  "echoed": 3,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "253fb230012a8f8bfae1669017576ed248c9a971070263d35553a81ac38ebe36",
+ "pack_bytes": 72645
 }

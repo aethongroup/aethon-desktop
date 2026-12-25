@@ -1,14 +1,15 @@
 {
  "locale": "lo-LA",
  "pack": "lo-LA.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 325,
+ "keys": 337,
+ "translated": 329,
  "echoed": 8,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "f98ec0df7d982033ef3d5c3c50d8af2183c5bd6b85605536d288601d606122aa",
+ "pack_bytes": 31509,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

@@ -1,14 +1,12 @@
 {
  "locale": "jw",
  "pack": "jw.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1154,
- "translated": 1106,
- "echoed": 48,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1152,
+ "translated": 1105,
+ "echoed": 47,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "f20f332dfb6a2851eb01cadf0ee6747c7a061938a26f5442a58f9ac9511edbeb",
+ "pack_bytes": 74172
 }

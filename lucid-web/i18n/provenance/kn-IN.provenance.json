@@ -1,14 +1,15 @@
 {
  "locale": "kn-IN",
  "pack": "kn-IN.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 327,
+ "keys": 338,
+ "translated": 331,
  "echoed": 7,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "cb0816dff1c5f5dd95d477e4c3ac0874f31b2918db370ca12fd71dfe5c94c5b8",
+ "pack_bytes": 35109,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

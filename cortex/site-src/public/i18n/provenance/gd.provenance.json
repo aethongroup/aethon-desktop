@@ -1,14 +1,12 @@
 {
  "locale": "gd",
  "pack": "gd.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1155,
- "translated": 1093,
- "echoed": 62,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1153,
+ "translated": 1092,
+ "echoed": 61,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "f748f0b48cd1fdc67ca4ad280662a9abd1cb7b65bfbbf82f3f3fc0ff134d0954",
+ "pack_bytes": 84434
 }

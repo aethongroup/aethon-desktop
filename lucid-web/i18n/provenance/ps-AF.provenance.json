@@ -1,14 +1,15 @@
 {
  "locale": "ps-AF",
  "pack": "ps-AF.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 328,
+ "keys": 337,
+ "translated": 332,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "2ad5e69aa0d1ae43f629eee1d277cae134624ffbbadf23d3f60069253d4f3bd8",
+ "pack_bytes": 25363,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

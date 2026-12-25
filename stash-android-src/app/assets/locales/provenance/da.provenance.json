@@ -1,14 +1,12 @@
 {
  "locale": "da",
  "pack": "da.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 97,
- "echoed": 31,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "e952b2ddde18d9429b9b24a951337256fec391740fa572ed1698763d3f88a564",
+ "pack_bytes": 4966
 }

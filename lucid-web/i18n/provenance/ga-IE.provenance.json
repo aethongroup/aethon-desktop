@@ -1,14 +1,15 @@
 {
  "locale": "ga-IE",
  "pack": "ga-IE.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 324,
+ "keys": 339,
+ "translated": 330,
  "echoed": 9,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "27b61e393233fb9e47a7531c16375d779ddeafe2a1a5c558b267f187e2ca01a5",
+ "pack_bytes": 21978,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

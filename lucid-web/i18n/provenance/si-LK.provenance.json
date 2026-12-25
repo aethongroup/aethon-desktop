@@ -1,14 +1,15 @@
 {
  "locale": "si-LK",
  "pack": "si-LK.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 328,
+ "keys": 337,
+ "translated": 332,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "178ccd74aeef00f76b024ec937e551759d36fefec93379c7182a65b50d1f4a12",
+ "pack_bytes": 33588,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

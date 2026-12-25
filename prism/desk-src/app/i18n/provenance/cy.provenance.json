@@ -1,14 +1,12 @@
 {
  "locale": "cy",
  "pack": "cy.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 602,
  "echoed": 42,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "6b552612bc5307b81f502451aabcaaf36bd561e731dda98dd9ceebacc56c995b",
+ "pack_bytes": 29960
 }

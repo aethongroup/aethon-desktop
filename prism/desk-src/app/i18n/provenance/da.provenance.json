@@ -1,14 +1,12 @@
 {
  "locale": "da",
  "pack": "da.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 610,
  "echoed": 34,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "2b35aaca76b5f3514b8bcc7c00f267c67fa6d940f578f4baf00e2e0e9a7dd6e8",
+ "pack_bytes": 29037
 }

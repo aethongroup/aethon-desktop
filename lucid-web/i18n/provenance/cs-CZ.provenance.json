@@ -1,14 +1,15 @@
 {
  "locale": "cs-CZ",
  "pack": "cs-CZ.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 321,
+ "keys": 340,
+ "translated": 327,
  "echoed": 13,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "25d04b23546c5f66700c19c52cca2aadaf3bbc361a31fd157b6a841c9ababd80",
+ "pack_bytes": 20829,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

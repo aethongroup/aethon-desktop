@@ -1,14 +1,12 @@
 {
  "locale": "yo",
  "pack": "yo.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 95,
- "echoed": 33,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "ce02f69c8fbd4453d3b63c43ebc2b416f91cb4d7c869381db7159a3a1eca2d8a",
+ "pack_bytes": 5578
 }

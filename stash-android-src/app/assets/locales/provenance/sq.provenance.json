@@ -1,14 +1,12 @@
 {
  "locale": "sq",
  "pack": "sq.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 101,
- "echoed": 27,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "3212b778d42e5e3b45ad182926bddf66d0d0cee169b0c75cb24a34b7ce3b9b8b",
+ "pack_bytes": 5341
 }

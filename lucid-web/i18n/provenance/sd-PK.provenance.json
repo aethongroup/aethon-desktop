@@ -1,14 +1,15 @@
 {
  "locale": "sd-PK",
  "pack": "sd-PK.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 332,
- "translated": 326,
+ "keys": 336,
+ "translated": 330,
  "echoed": 6,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "f8a74de985dea6980bbba7cb05d2e9819da9e02bd6a183f1b1a8e6d8541564cc",
+ "pack_bytes": 25520,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

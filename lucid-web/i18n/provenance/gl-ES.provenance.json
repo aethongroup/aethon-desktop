@@ -1,14 +1,15 @@
 {
  "locale": "gl-ES",
  "pack": "gl-ES.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 322,
+ "keys": 338,
+ "translated": 326,
  "echoed": 12,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "6e2759f03ad76ab300ad6cf3d38c3effc82bfc4327f3ffaef8bc9f7b8ca4d61d",
+ "pack_bytes": 20439,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

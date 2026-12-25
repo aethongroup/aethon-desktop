@@ -1,14 +1,12 @@
 {
  "locale": "hu",
  "pack": "hu.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1164,
- "translated": 1100,
- "echoed": 64,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1162,
+ "translated": 1099,
+ "echoed": 63,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "81c413fef2732dad3038341f2ccafb95e5e576c1d742e80f6c5b5de6ac7b70a7",
+ "pack_bytes": 84222
 }

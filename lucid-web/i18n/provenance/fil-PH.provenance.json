@@ -1,14 +1,15 @@
 {
  "locale": "fil-PH",
  "pack": "fil-PH.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 307,
+ "keys": 337,
+ "translated": 311,
  "echoed": 26,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "7b328ab8f276f2b21bf5ab7d124527c4f0f001b7446737c72376f64f08eb6761",
+ "pack_bytes": 20596,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

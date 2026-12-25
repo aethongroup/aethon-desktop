@@ -1,14 +1,15 @@
 {
  "locale": "ru-RU",
  "pack": "ru-RU.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 331,
+ "keys": 340,
+ "translated": 337,
  "echoed": 3,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "a8e68b94ca33a52425be700f9fcf5dd5660154fbb7235f384249d7db351993e8",
+ "pack_bytes": 28082,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

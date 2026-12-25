@@ -1,14 +1,15 @@
 {
  "locale": "te-IN",
  "pack": "te-IN.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 329,
+ "keys": 337,
+ "translated": 333,
  "echoed": 4,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "ee716bf563cfbba434ea7dbd36e76f55e09cb9e7a01d60e200bc72decc958174",
+ "pack_bytes": 36179,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

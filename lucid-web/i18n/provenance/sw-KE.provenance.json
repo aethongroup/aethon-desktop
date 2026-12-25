@@ -1,14 +1,15 @@
 {
  "locale": "sw-KE",
  "pack": "sw-KE.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 326,
+ "keys": 339,
+ "translated": 331,
  "echoed": 8,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "47a48a4cfca337d398e89449bf13251c90fab91f8e32da716253800efedd6d3b",
+ "pack_bytes": 20505,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

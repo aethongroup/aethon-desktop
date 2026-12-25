@@ -1,14 +1,15 @@
 {
  "locale": "bs-BA",
  "pack": "bs-BA.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 325,
+ "keys": 339,
+ "translated": 330,
  "echoed": 9,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "31b4f70d843688345929ea69319bf780a08dcf7b90c555106b2578eeaa856330",
+ "pack_bytes": 20626,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

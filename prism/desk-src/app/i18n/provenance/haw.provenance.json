@@ -1,14 +1,12 @@
 {
  "locale": "haw",
  "pack": "haw.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 614,
  "echoed": 30,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "521d9990db8797536c33d437ac3cef34be42ab162b211b99169bbb0a2e33f304",
+ "pack_bytes": 32033
 }

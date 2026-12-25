@@ -1,14 +1,12 @@
 {
  "locale": "ko",
  "pack": "ko.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1158,
- "translated": 1152,
+ "keys": 1156,
+ "translated": 1150,
  "echoed": 6,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "6fc1b1a82cb6ab578c6bd4c435152d62ee66297c06715cbafbc4de2b0db3febf",
+ "pack_bytes": 81923
 }

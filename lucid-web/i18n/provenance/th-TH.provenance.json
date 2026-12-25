@@ -1,14 +1,15 @@
 {
  "locale": "th-TH",
  "pack": "th-TH.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 330,
+ "keys": 339,
+ "translated": 335,
  "echoed": 4,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "2c545728bd1ee31cf8449ce5691bc2610496b0d848e23735545e11a8395d9d95",
+ "pack_bytes": 33868,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

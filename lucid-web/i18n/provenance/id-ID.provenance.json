@@ -1,14 +1,15 @@
 {
  "locale": "id-ID",
  "pack": "id-ID.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 318,
+ "keys": 340,
+ "translated": 324,
  "echoed": 16,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "912544845b2725b9f860cc390c0f2c06dac1315fe4e06b796397b959444e8f4d",
+ "pack_bytes": 20395,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

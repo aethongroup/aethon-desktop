@@ -1,14 +1,15 @@
 {
  "locale": "lb-LU",
  "pack": "lb-LU.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 317,
+ "keys": 337,
+ "translated": 321,
  "echoed": 16,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "5974a6d5c87a7817d762d069fc804a5e08644c0d2b68b74281ac7e667efcddfc",
+ "pack_bytes": 20756,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

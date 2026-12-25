@@ -1,14 +1,12 @@
 {
  "locale": "th",
  "pack": "th.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 624,
  "echoed": 20,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "aa6c1b9d644a3d0fbd82ae98c8afe7c1423819480556ae47512ef6c883c4989a",
+ "pack_bytes": 47257
 }

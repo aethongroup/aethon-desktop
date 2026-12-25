@@ -1,14 +1,15 @@
 {
  "locale": "uk-UA",
  "pack": "uk-UA.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 330,
+ "keys": 340,
+ "translated": 336,
  "echoed": 4,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "0b7b886956abedbcd54416603d6e2f6a4c243a9a22b06e6709140add14112db4",
+ "pack_bytes": 27667,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

@@ -1,14 +1,12 @@
 {
  "locale": "hy",
  "pack": "hy.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 614,
  "echoed": 30,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "70040c0b100306379ee0e1c3fb1b54ac6c99d548f557b70e7a4fcf83bb1a42ed",
+ "pack_bytes": 40881
 }

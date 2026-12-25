@@ -1,14 +1,12 @@
 {
  "locale": "ta",
  "pack": "ta.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1157,
- "translated": 1149,
+ "keys": 1155,
+ "translated": 1147,
  "echoed": 8,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "54d67a2e45ad857e1f1fc99fd07e897e6633c24ba6b85042cd4b82a4f3198c74",
+ "pack_bytes": 151850
 }

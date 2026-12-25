@@ -1,14 +1,12 @@
 {
  "locale": "ru",
  "pack": "ru.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 630,
  "echoed": 14,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "f002ce6195c0ea43544e87b548a552c5843f87f303d1590e86dc65a52d17ff03",
+ "pack_bytes": 41686
 }

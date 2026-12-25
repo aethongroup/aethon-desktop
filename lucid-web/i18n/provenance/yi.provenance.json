@@ -1,14 +1,15 @@
 {
  "locale": "yi",
  "pack": "yi.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 331,
- "translated": 324,
+ "keys": 335,
+ "translated": 328,
  "echoed": 7,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "6c0e8f82ba5926dbfe03dc84c8b4a85ab64d1973e6cc3d9505d429bc7c3073f8",
+ "pack_bytes": 26326,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

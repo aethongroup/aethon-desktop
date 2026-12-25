@@ -1,14 +1,12 @@
 {
  "locale": "eo",
  "pack": "eo.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 630,
  "echoed": 14,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "3d3572768a897675838181bd1e42789a98fe52c9ef6ad3e3ce795bfeb6df6bc0",
+ "pack_bytes": 29534
 }

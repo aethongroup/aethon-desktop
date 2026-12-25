@@ -1,14 +1,15 @@
 {
  "locale": "mg-MG",
  "pack": "mg-MG.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 330,
- "translated": 325,
+ "keys": 335,
+ "translated": 330,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "9eda02e4733b555305024a4822c106c0e2342144088a2b4886790c2a2cce5621",
+ "pack_bytes": 21216,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

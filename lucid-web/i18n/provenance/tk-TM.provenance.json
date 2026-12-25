@@ -1,14 +1,15 @@
 {
  "locale": "tk-TM",
  "pack": "tk-TM.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 332,
- "translated": 320,
+ "keys": 336,
+ "translated": 324,
  "echoed": 12,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "9d6ca540028ff1c892ba7007c67a6189903df270ccf9bb69d23ef5948d0a19ed",
+ "pack_bytes": 20377,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

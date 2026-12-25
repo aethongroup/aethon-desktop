@@ -1,14 +1,12 @@
 {
  "locale": "bs",
  "pack": "bs.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1164,
- "translated": 1016,
- "echoed": 148,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1162,
+ "translated": 1015,
+ "echoed": 147,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "f71d7558f1f4aa101e7b16309e837c445b26ddcf429a53ed53f216cab5b1b08c",
+ "pack_bytes": 78544
 }

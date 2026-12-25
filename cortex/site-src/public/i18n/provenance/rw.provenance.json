@@ -1,14 +1,12 @@
 {
  "locale": "rw",
  "pack": "rw.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1155,
- "translated": 1081,
- "echoed": 74,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1153,
+ "translated": 1080,
+ "echoed": 73,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "929d2cdcdb95ad985e965e77d73257b9f0003ff15497014dd321d2b28c2329f9",
+ "pack_bytes": 76111
 }

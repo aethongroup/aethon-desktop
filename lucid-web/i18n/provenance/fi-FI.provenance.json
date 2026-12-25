@@ -1,14 +1,15 @@
 {
  "locale": "fi-FI",
  "pack": "fi-FI.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 329,
+ "keys": 340,
+ "translated": 335,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "34d9b01be10796827204deb3daa3a145575d419ed5534ee6012ee2c44755b532",
+ "pack_bytes": 20937,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

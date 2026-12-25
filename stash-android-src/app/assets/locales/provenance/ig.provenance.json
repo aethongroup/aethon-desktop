@@ -1,14 +1,12 @@
 {
  "locale": "ig",
  "pack": "ig.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 95,
- "echoed": 33,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "41c711f91ad360e987f8a0fd1ccdcd9ab11e945b72e2d8f6b58db395572d3b4f",
+ "pack_bytes": 5348
 }

@@ -1,14 +1,15 @@
 {
  "locale": "ceb-PH",
  "pack": "ceb-PH.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 331,
- "translated": 305,
+ "keys": 335,
+ "translated": 309,
  "echoed": 26,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "695cc5812ff05a06605250e8c890e529ae468bfe8f48a0221c6cb7906ae83b59",
+ "pack_bytes": 20470,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

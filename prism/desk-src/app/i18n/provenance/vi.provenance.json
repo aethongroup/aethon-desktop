@@ -1,14 +1,12 @@
 {
  "locale": "vi",
  "pack": "vi.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 620,
  "echoed": 24,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "dd08d136c60c8e87acb261fd3ec419be9960e30500c48510f27c6cbd783c0bf8",
+ "pack_bytes": 33139
 }

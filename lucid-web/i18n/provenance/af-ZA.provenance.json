@@ -1,14 +1,15 @@
 {
  "locale": "af-ZA",
  "pack": "af-ZA.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 325,
+ "keys": 339,
+ "translated": 330,
  "echoed": 9,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "a470bfbe6bcba4d3d737516c44d80bb4df7c97dd0330791d122ccb95c3934044",
+ "pack_bytes": 20257,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

@@ -1,14 +1,12 @@
 {
  "locale": "gu",
  "pack": "gu.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 621,
  "echoed": 23,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "c8e6cc82e52129a30e127f4cfbce3a7deaec4f7b8414164a9fbd276d123980c0",
+ "pack_bytes": 47023
 }

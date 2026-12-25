@@ -1,14 +1,15 @@
 {
  "locale": "sr-RS",
  "pack": "sr-RS.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 332,
- "translated": 327,
+ "keys": 336,
+ "translated": 331,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "2487aee28d9af0f96efc71ab194e1e516fbc5f58aa0b989867ff06721274caf0",
+ "pack_bytes": 26048,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

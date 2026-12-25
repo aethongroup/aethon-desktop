@@ -1,14 +1,15 @@
 {
  "locale": "xh-ZA",
  "pack": "xh-ZA.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 332,
- "translated": 322,
+ "keys": 336,
+ "translated": 326,
  "echoed": 10,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "f71bf2ea281c022dedf3bedadf0e77661999eb033f945903b469cab9369570d1",
+ "pack_bytes": 20587,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

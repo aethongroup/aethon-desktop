@@ -1,14 +1,12 @@
 {
  "locale": "ky",
  "pack": "ky.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 624,
  "echoed": 20,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "fa7b3e9ff069c77206943b1839ed0b584802c46401ff60a10f0d145ee393050e",
+ "pack_bytes": 40131
 }

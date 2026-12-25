@@ -1,14 +1,12 @@
 {
  "locale": "tl",
  "pack": "tl.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1158,
- "translated": 1007,
- "echoed": 151,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1156,
+ "translated": 1006,
+ "echoed": 150,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "d2b12477b09cd05cfb0a095642fe50900b974195fec45a282d18af0c72b65753",
+ "pack_bytes": 81721
 }

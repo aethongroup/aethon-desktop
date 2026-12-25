@@ -1,14 +1,12 @@
 {
  "locale": "ku",
  "pack": "ku.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1155,
- "translated": 1127,
- "echoed": 28,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1153,
+ "translated": 1126,
+ "echoed": 27,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "417465ffb867f6edb0af214c2522a4ed3f850936f83624dbf89f26063fd9bec2",
+ "pack_bytes": 78782
 }

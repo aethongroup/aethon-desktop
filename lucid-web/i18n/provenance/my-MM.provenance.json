@@ -1,14 +1,15 @@
 {
  "locale": "my-MM",
  "pack": "my-MM.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 328,
+ "keys": 338,
+ "translated": 332,
  "echoed": 6,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "d09a86983edff840aa87c38c5f428f48dd1013df2e1ac1a936084b376e97122f",
+ "pack_bytes": 39670,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

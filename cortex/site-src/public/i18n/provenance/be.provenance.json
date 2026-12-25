@@ -1,14 +1,12 @@
 {
  "locale": "be",
  "pack": "be.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1163,
- "translated": 1154,
- "echoed": 9,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1161,
+ "translated": 1153,
+ "echoed": 8,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "b2704b503651ba2a6ad1a9d472db95baa28ed60c6fdeb4dfbf5f9af0b3f418a5",
+ "pack_bytes": 108566
 }

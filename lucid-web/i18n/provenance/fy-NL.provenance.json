@@ -1,14 +1,15 @@
 {
  "locale": "fy-NL",
  "pack": "fy-NL.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 250,
- "translated": 245,
+ "keys": 254,
+ "translated": 249,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "1c0ef1c17343a0cbdf44b1e38d925ef913c2df164b1a24509f3ac2533af65107",
+ "pack_bytes": 13458,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

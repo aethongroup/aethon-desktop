@@ -1,14 +1,15 @@
 {
  "locale": "hy-AM",
  "pack": "hy-AM.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 328,
+ "keys": 338,
+ "translated": 332,
  "echoed": 6,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "d09f7d742467b08f40a333c4e972dcf9f5ca59fdf7b08ec388989a13967983bf",
+ "pack_bytes": 27281,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

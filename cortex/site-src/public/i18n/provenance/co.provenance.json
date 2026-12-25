@@ -1,14 +1,12 @@
 {
  "locale": "co",
  "pack": "co.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1163,
- "translated": 1026,
- "echoed": 137,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1161,
+ "translated": 1025,
+ "echoed": 136,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "bdd6f67d48cdce887f0b160d62b10e079a1b3c4ef0aac2920e98de4b384afc60",
+ "pack_bytes": 80107
 }

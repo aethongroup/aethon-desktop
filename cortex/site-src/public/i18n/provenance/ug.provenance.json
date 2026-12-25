@@ -1,14 +1,12 @@
 {
  "locale": "ug",
  "pack": "ug.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1155,
- "translated": 1048,
+ "keys": 1153,
+ "translated": 1046,
  "echoed": 107,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "77b428c6378a80eb096f1f5e12a5711b885c12faa057810b8591d59eb6b46a5e",
+ "pack_bytes": 103271
 }

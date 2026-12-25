@@ -1,14 +1,12 @@
 {
  "locale": "pl",
  "pack": "pl.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 608,
  "echoed": 36,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "3b30324a6cc6d60054a036797ed2b4e5fddeb76133f3c13d84c92351fb6a53fb",
+ "pack_bytes": 30571
 }

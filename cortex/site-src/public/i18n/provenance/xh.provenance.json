@@ -1,14 +1,12 @@
 {
  "locale": "xh",
  "pack": "xh.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1156,
- "translated": 1125,
- "echoed": 31,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1154,
+ "translated": 1124,
+ "echoed": 30,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "5756aadb2b229b48eaf28055deb713ca2795bc068684b4a7a21b02e49f46fd7b",
+ "pack_bytes": 79550
 }

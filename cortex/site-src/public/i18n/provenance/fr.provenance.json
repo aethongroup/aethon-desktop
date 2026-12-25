@@ -1,14 +1,12 @@
 {
  "locale": "fr",
  "pack": "fr.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1164,
- "translated": 1113,
- "echoed": 51,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1162,
+ "translated": 1112,
+ "echoed": 50,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "c657be312469129d7b3d0e3a4dd6a319dea66644b1aa8d3a5a93cae6b0566b85",
+ "pack_bytes": 84462
 }

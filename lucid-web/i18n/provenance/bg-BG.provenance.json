@@ -1,14 +1,15 @@
 {
  "locale": "bg-BG",
  "pack": "bg-BG.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 329,
+ "keys": 339,
+ "translated": 334,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "fd9989ca419c26d4d7e805b732bda0748f3ad9e460c64b331eedf7fc94ed7ba2",
+ "pack_bytes": 27928,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

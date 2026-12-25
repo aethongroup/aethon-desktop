@@ -1,14 +1,15 @@
 {
  "locale": "ms-MY",
  "pack": "ms-MY.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 317,
+ "keys": 339,
+ "translated": 322,
  "echoed": 17,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "411a45ac6033ed4b651471407bb80f1405452e9aae4eb5833f8e3d8bd00c4fac",
+ "pack_bytes": 20192,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

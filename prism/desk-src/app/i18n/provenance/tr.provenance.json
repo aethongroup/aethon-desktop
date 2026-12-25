@@ -1,14 +1,12 @@
 {
  "locale": "tr",
  "pack": "tr.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 619,
  "echoed": 25,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "f6d1c56d85c73d5980e8dc6a9e38449f24b0a8373dbcf3b32e24cbafd478c0d5",
+ "pack_bytes": 30467
 }

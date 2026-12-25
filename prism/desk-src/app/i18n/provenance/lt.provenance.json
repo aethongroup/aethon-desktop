@@ -1,14 +1,12 @@
 {
  "locale": "lt",
  "pack": "lt.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 620,
  "echoed": 24,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "75d1d48747f3495a19c543221f2fb74ca80adce5517733d7671ff8ed3dc9f20d",
+ "pack_bytes": 31286
 }

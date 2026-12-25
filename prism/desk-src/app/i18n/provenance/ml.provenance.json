@@ -1,14 +1,12 @@
 {
  "locale": "ml",
  "pack": "ml.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 622,
  "echoed": 22,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "0bec884c32df511df4e9e983dd924f81827ff068e163ba3d7289b11df5b5c295",
+ "pack_bytes": 55634
 }

@@ -1,14 +1,12 @@
 {
  "locale": "ka",
  "pack": "ka.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 611,
  "echoed": 33,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "37751e160747eca25ccd91256e7d718dd12a182c3c54f8fdd47f2c2200b4c6d9",
+ "pack_bytes": 50404
 }

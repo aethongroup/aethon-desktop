@@ -1,14 +1,12 @@
 {
  "locale": "so",
  "pack": "so.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1155,
- "translated": 1077,
- "echoed": 78,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1153,
+ "translated": 1076,
+ "echoed": 77,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "0b6c4228c08fedfc02d46d17e8343d26dfac0382566084f1694be1f075a4e24a",
+ "pack_bytes": 78284
 }

@@ -1,14 +1,15 @@
 {
  "locale": "sq-AL",
  "pack": "sq-AL.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 323,
+ "keys": 338,
+ "translated": 327,
  "echoed": 11,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "0e208b470498032534448a78871f0afcf801d2b2855f25389b3c653f02ee2920",
+ "pack_bytes": 20579,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

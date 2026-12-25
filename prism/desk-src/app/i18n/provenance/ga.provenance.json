@@ -1,14 +1,12 @@
 {
  "locale": "ga",
  "pack": "ga.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 602,
  "echoed": 42,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "0edf926ba364457afef10694860ad8e60876e09b61f3c9e202d55a7c24cf78d4",
+ "pack_bytes": 31260
 }

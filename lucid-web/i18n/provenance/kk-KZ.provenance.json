@@ -1,14 +1,15 @@
 {
  "locale": "kk-KZ",
  "pack": "kk-KZ.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 329,
+ "keys": 339,
+ "translated": 335,
  "echoed": 4,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "9674905d68203b587f46fd902afb3b68cadc6ab5fa9c1ce27167938c429f9c99",
+ "pack_bytes": 27627,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

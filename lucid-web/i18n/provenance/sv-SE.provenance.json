@@ -1,14 +1,15 @@
 {
  "locale": "sv-SE",
  "pack": "sv-SE.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 335,
- "translated": 322,
+ "keys": 341,
+ "translated": 328,
  "echoed": 13,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "10c08bd8454e7abdba57c1d6d963ab78d355c6bbe12bca2a8af64fa19d455f8f",
+ "pack_bytes": 20890,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

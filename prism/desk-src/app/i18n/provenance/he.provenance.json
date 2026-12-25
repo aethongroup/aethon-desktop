@@ -1,14 +1,12 @@
 {
  "locale": "he",
  "pack": "he.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 626,
  "echoed": 18,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "998d2a4c8ef9af104c20a95ff8baf7150dcf6dcca4fd91b74d272f751b83dfde",
+ "pack_bytes": 33557
 }

@@ -1,14 +1,15 @@
 {
  "locale": "bn-BD",
  "pack": "bn-BD.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 331,
+ "keys": 339,
+ "translated": 336,
  "echoed": 3,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "2b0b6ae481488e54de66db285bbc8aa36749b9cb9b57f9eae5ff37d0e0c5d75f",
+ "pack_bytes": 34158,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

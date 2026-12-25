@@ -1,14 +1,15 @@
 {
  "locale": "su-ID",
  "pack": "su-ID.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 331,
- "translated": 313,
+ "keys": 335,
+ "translated": 317,
  "echoed": 18,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "c6e2b76fd656d5570931065ee938a342139dc6124082de970fa88330a4ca8371",
+ "pack_bytes": 19551,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

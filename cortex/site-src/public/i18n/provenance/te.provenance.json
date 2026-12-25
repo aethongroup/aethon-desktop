@@ -1,14 +1,12 @@
 {
  "locale": "te",
  "pack": "te.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1155,
- "translated": 1151,
+ "keys": 1153,
+ "translated": 1149,
  "echoed": 4,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "a5dcbdbc3906fcebaa0c3627a48c5c525f8398613081e6cc4684a68fdb00a9e9",
+ "pack_bytes": 140183
 }

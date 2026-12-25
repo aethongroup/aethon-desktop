@@ -1,14 +1,15 @@
 {
  "locale": "el-GR",
  "pack": "el-GR.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 330,
+ "keys": 340,
+ "translated": 336,
  "echoed": 4,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "e1f3709d1bdb1e4baa0babe55c427f4203c0ad86b9e5287ff1227391587e4050",
+ "pack_bytes": 29211,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

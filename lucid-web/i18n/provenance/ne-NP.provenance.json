@@ -1,14 +1,15 @@
 {
  "locale": "ne-NP",
  "pack": "ne-NP.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 326,
+ "keys": 337,
+ "translated": 330,
  "echoed": 7,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "7b720efd8b83d0e6e3fa7237382f22e0c8290bbcd63282caa4956402eeee49c0",
+ "pack_bytes": 34372,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

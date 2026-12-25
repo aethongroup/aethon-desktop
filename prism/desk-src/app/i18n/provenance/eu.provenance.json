@@ -1,14 +1,12 @@
 {
  "locale": "eu",
  "pack": "eu.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 624,
  "echoed": 20,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "2c305048a90063873b5e269da6d5bb35a821606da929e580f76a43961eca268b",
+ "pack_bytes": 30544
 }

@@ -1,14 +1,15 @@
 {
  "locale": "pt-BR",
  "pack": "pt-BR.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 335,
- "translated": 325,
+ "keys": 341,
+ "translated": 331,
  "echoed": 10,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "82cb3db7f2b8cbf2bb80f62c52a67438ac410f9d4696e9f6bf019d9387fc4bb6",
+ "pack_bytes": 21041,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

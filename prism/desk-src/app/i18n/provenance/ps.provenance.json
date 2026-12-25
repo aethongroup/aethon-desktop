@@ -1,14 +1,12 @@
 {
  "locale": "ps",
  "pack": "ps.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 622,
  "echoed": 22,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "3d9c80e28095fa7234742e79775d9ccf25b98990a302262a9baf863bdaa2aded",
+ "pack_bytes": 36716
 }

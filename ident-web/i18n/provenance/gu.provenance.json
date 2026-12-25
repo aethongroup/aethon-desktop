@@ -6,5 +6,7 @@
  "translated": 365,
  "echoed": 9,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "33fa0cb942be60df6740965161da1819bf26e61430de2866d70e9ec7b06abf4d",
+ "pack_bytes": 31911
 }

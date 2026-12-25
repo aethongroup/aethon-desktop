@@ -1,14 +1,12 @@
 {
  "locale": "gl",
  "pack": "gl.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 601,
  "echoed": 43,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "d08f43069293c87d19523337dcb27e19fe7e720edae343158fda8f0843a10aa7",
+ "pack_bytes": 30593
 }

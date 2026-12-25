@@ -1,14 +1,15 @@
 {
  "locale": "ky-KG",
  "pack": "ky-KG.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 328,
+ "keys": 337,
+ "translated": 332,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "6dc61dc32cf42db1b42e35da0314089886507e457f737542adcd76dd24c0c0fe",
+ "pack_bytes": 26972,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

@@ -1,14 +1,12 @@
 {
  "locale": "ceb",
  "pack": "ceb.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 616,
  "echoed": 28,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "71d2c4d4d1835157380a41e887ab1f4504d5d0fcd0f904870832fd7347c05433",
+ "pack_bytes": 30492
 }

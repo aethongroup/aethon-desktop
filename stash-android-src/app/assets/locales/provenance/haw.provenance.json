@@ -1,14 +1,12 @@
 {
  "locale": "haw",
  "pack": "haw.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 97,
- "echoed": 31,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "8788494640ce25d8b7b0233d001a070cc142252512c76d5a78045514a7597b45",
+ "pack_bytes": 5702
 }

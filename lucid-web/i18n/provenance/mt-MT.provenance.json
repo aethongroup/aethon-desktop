@@ -1,14 +1,15 @@
 {
  "locale": "mt-MT",
  "pack": "mt-MT.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 317,
+ "keys": 337,
+ "translated": 321,
  "echoed": 16,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "76c91083aedb901f903df3c9f380ca52c7f500b06a332f69d392785432469dd3",
+ "pack_bytes": 20352,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

@@ -1,14 +1,12 @@
 {
  "locale": "ny",
  "pack": "ny.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 94,
- "echoed": 34,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "aa80a94249e75117a96104da37b409ecc6675f7b3e9e13f55de37cfa9ff65867",
+ "pack_bytes": 5251
 }

@@ -1,14 +1,12 @@
 {
  "locale": "sr",
  "pack": "sr.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 614,
  "echoed": 30,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "e1bcdf9d408df086c9f0a04a42f4c8a71cacb28bda643f711ad6726b613914a0",
+ "pack_bytes": 38913
 }

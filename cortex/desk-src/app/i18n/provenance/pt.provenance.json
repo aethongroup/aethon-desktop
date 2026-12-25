@@ -1,14 +1,12 @@
 {
  "locale": "pt",
  "pack": "pt.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1165,
- "translated": 1127,
- "echoed": 38,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1163,
+ "translated": 1126,
+ "echoed": 37,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "5230e2d867149b4c8d4d0fdda250b014e95583f3ab90199b4a66298d03bf54b8",
+ "pack_bytes": 81145
 }

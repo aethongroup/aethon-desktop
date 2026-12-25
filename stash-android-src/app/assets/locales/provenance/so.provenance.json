@@ -1,14 +1,12 @@
 {
  "locale": "so",
  "pack": "so.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 94,
- "echoed": 34,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "40aef702eb742e1e0f1c697daf216eb175d542e67f8bbfefc76ac56eaace6a43",
+ "pack_bytes": 5275
 }

@@ -1,14 +1,12 @@
 {
  "locale": "sk",
  "pack": "sk.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 589,
  "echoed": 55,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "d617a8ec8b074c786d328fe60a523749578da014f9ef13dfc9d10d2129ae60c6",
+ "pack_bytes": 30388
 }

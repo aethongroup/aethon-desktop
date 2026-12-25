@@ -1,14 +1,15 @@
 {
  "locale": "nb-NO",
  "pack": "nb-NO.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 322,
+ "keys": 338,
+ "translated": 326,
  "echoed": 12,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "31de9f2fc344c99da04b09b93f363a5b5905a2e3a54d57d49b3737ef16434b0a",
+ "pack_bytes": 19776,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

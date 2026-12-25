@@ -1,14 +1,12 @@
 {
  "locale": "fi",
  "pack": "fi.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 610,
  "echoed": 34,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "c92f0c2e70d5a394e1935ea42115b1905842e1ec0703786501703b59a36eecb4",
+ "pack_bytes": 29872
 }

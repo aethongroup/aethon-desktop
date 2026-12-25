@@ -1,14 +1,15 @@
 {
  "locale": "ku-TR",
  "pack": "ku-TR.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 331,
- "translated": 325,
+ "keys": 335,
+ "translated": 329,
  "echoed": 6,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "b20491de6803afdccd55179d3468655bf308ebfc8d5f8b3f7d883b11d29156bd",
+ "pack_bytes": 20469,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

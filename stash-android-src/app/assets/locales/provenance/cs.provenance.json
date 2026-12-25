@@ -1,14 +1,12 @@
 {
  "locale": "cs",
  "pack": "cs.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 103,
- "echoed": 25,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "78e25fa9d5f4fdbb4f7e63ca5a764e7496d7fb1050615ffe0070f88e473a6359",
+ "pack_bytes": 5282
 }

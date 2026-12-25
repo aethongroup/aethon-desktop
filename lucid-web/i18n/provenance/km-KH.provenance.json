@@ -1,14 +1,15 @@
 {
  "locale": "km-KH",
  "pack": "km-KH.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 328,
+ "keys": 338,
+ "translated": 332,
  "echoed": 6,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "809529fa23f464c9e1eeb39917dc6ac0f9ef6b5157eb5c7a609e638373bdcf1e",
+ "pack_bytes": 34616,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

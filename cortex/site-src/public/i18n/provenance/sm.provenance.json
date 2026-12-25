@@ -1,14 +1,12 @@
 {
  "locale": "sm",
  "pack": "sm.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1155,
- "translated": 1095,
- "echoed": 60,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1153,
+ "translated": 1094,
+ "echoed": 59,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "534056f518b09c4f61a8a00b07915935007c917df94df3b5480841ac6e59cf37",
+ "pack_bytes": 77944
 }

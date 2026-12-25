@@ -1,14 +1,15 @@
 {
  "locale": "et-EE",
  "pack": "et-EE.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 326,
+ "keys": 339,
+ "translated": 331,
  "echoed": 8,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "c03f52c141072cd1823f14927b814e15ff5945aaa8d936f8d0ed7e6c1ad38575",
+ "pack_bytes": 20213,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

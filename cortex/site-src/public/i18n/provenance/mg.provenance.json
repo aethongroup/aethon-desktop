@@ -1,14 +1,12 @@
 {
  "locale": "mg",
  "pack": "mg.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1157,
- "translated": 1047,
- "echoed": 110,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1155,
+ "translated": 1046,
+ "echoed": 109,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "3ac276ce2ebc8e3213ddcedbee6129e1c73176c4110af3a7d45d8e5dd27e9ab6",
+ "pack_bytes": 81462
 }

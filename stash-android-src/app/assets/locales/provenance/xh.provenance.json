@@ -1,14 +1,12 @@
 {
  "locale": "xh",
  "pack": "xh.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 96,
- "echoed": 32,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "3ec9a848a40dc9abf9c80a48ac4b3a812e26f8c53a855649c1d7126d4bc5be84",
+ "pack_bytes": 5300
 }

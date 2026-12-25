@@ -1,14 +1,12 @@
 {
  "locale": "am",
  "pack": "am.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1156,
- "translated": 1146,
+ "keys": 1154,
+ "translated": 1144,
  "echoed": 10,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "5b2120b52c9231508a380960603c0c026d1b6eecd15471f86a698dbb2e79c627",
+ "pack_bytes": 101622
 }

@@ -1,14 +1,15 @@
 {
  "locale": "fa-IR",
  "pack": "fa-IR.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 329,
+ "keys": 339,
+ "translated": 334,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "7935d5c2b32825cd8fc9d2168c71702327549c69fa0405bb9ed11b6cd28e6bd3",
+ "pack_bytes": 25754,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

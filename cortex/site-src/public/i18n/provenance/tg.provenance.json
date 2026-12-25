@@ -1,14 +1,12 @@
 {
  "locale": "tg",
  "pack": "tg.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1155,
- "translated": 1146,
- "echoed": 9,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1153,
+ "translated": 1145,
+ "echoed": 8,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "027832bc5e5e3c3c400e408e33ba98d6cc51156f966a74c663463390cef82c8f",
+ "pack_bytes": 107720
 }

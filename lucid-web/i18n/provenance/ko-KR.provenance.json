@@ -1,14 +1,15 @@
 {
  "locale": "ko-KR",
  "pack": "ko-KR.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 330,
+ "keys": 340,
+ "translated": 336,
  "echoed": 4,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "d0a5fdc62dc725ecf3302316023e06fa71cc4f1af1ec39f97d700bfa616e4908",
+ "pack_bytes": 22698,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

@@ -1,14 +1,12 @@
 {
  "locale": "mk",
  "pack": "mk.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 627,
  "echoed": 17,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "eaa7b0230841a0b2d55a2c4fbe9f19ac023fa906c509a6406ba390711e7db77e",
+ "pack_bytes": 40358
 }

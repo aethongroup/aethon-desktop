@@ -1,14 +1,12 @@
 {
  "locale": "uk",
  "pack": "uk.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 629,
  "echoed": 15,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "9fa83b878e61d74f6073877506303e11f7c7e379ccd1f49fe875b47671e70e8d",
+ "pack_bytes": 40891
 }

@@ -1,14 +1,12 @@
 {
  "locale": "mi",
  "pack": "mi.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 99,
- "echoed": 29,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "ef1d462cae0ce9b5f7a0908f80ce90e3a15afb8cc0d037120f057c55212c2c14",
+ "pack_bytes": 5498
 }

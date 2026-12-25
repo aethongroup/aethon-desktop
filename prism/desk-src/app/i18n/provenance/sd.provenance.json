@@ -1,14 +1,12 @@
 {
  "locale": "sd",
  "pack": "sd.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 624,
  "echoed": 20,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "966727dbad9d6379f6c8f5a0c2107408a3fbf8f8395e5cb51b2228b88329ca43",
+ "pack_bytes": 36136
 }

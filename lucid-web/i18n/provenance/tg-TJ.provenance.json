@@ -1,14 +1,15 @@
 {
  "locale": "tg-TJ",
  "pack": "tg-TJ.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 332,
- "translated": 328,
+ "keys": 336,
+ "translated": 332,
  "echoed": 4,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "0a2d0683b753c1c32dd8f3af3e4769ff51b3edcc87a1ee2e1d7245be86adc561",
+ "pack_bytes": 28602,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

@@ -1,14 +1,15 @@
 {
  "locale": "vi-VN",
  "pack": "vi-VN.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 328,
+ "keys": 340,
+ "translated": 334,
  "echoed": 6,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "5e2d76e96fffd248828b99a3f00935410f97bfa0317ee4511e0cbfbdef1894e4",
+ "pack_bytes": 22958,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

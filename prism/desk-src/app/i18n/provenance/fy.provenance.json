@@ -1,14 +1,12 @@
 {
  "locale": "fy",
  "pack": "fy.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 585,
  "echoed": 59,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "5263551115f6266ed7666bc46187e5cedb5293890f6c65ec8a459b13aa5e0971",
+ "pack_bytes": 29173
 }

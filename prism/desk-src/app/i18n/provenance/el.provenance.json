@@ -1,14 +1,12 @@
 {
  "locale": "el",
  "pack": "el.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 625,
  "echoed": 19,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "bb1a98d29720d76db2b1d670a4ef8dcc250090367855b7428bfd47bd60f673ff",
+ "pack_bytes": 42638
 }

@@ -1,14 +1,15 @@
 {
  "locale": "ha-NG",
  "pack": "ha-NG.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 324,
+ "keys": 337,
+ "translated": 328,
  "echoed": 9,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "14bc6d7af5b4038524f6e976a306ccf6648597df3699995f7e869ace20525aa0",
+ "pack_bytes": 20152,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

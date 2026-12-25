@@ -1,14 +1,12 @@
 {
  "locale": "sn",
  "pack": "sn.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 533,
  "echoed": 111,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "8e3204b70ec55cbab53b5a75c137de5e7549b35027eeb92739073c5289a4a76b",
+ "pack_bytes": 30289
 }

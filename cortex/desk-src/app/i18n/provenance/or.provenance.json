@@ -1,14 +1,12 @@
 {
  "locale": "or",
  "pack": "or.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1155,
- "translated": 1146,
+ "keys": 1153,
+ "translated": 1144,
  "echoed": 9,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "1a3091a82b4c9b588d89b93101c8396f848b7d83fadace589be5510ce7f0b5cb",
+ "pack_bytes": 133674
 }

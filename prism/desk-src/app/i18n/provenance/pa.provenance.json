@@ -1,14 +1,12 @@
 {
  "locale": "pa",
  "pack": "pa.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 622,
  "echoed": 22,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "e991aca9a6898d2e1b321e056ed0dbb948525d1d060f85ad1eedf35d1361b499",
+ "pack_bytes": 47079
 }

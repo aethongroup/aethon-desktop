@@ -1,14 +1,12 @@
 {
  "locale": "lv",
  "pack": "lv.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 612,
  "echoed": 32,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "1ffdf8bdd689f0c9401fe0472a2ea057500756e01a1a4e3e9a2cb377922b07ec",
+ "pack_bytes": 30945
 }

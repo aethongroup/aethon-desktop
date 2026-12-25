@@ -1,14 +1,15 @@
 {
  "locale": "he-IL",
  "pack": "he-IL.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 330,
+ "keys": 340,
+ "translated": 336,
  "echoed": 4,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "fd84c4b4cbd68f7eb97030e29465e8889e3f0aaa86f7478234b475251d4fa6af",
+ "pack_bytes": 23060,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

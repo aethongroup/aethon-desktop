@@ -1,14 +1,12 @@
 {
  "locale": "bn",
  "pack": "bn.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1164,
- "translated": 1157,
+ "keys": 1162,
+ "translated": 1155,
  "echoed": 7,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "a5476d7d7422cc63148c8e1f4c8e538b355e7e430fbeabdb8c13ca55315972a9",
+ "pack_bytes": 133469
 }

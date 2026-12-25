@@ -1,14 +1,15 @@
 {
  "locale": "hr-HR",
  "pack": "hr-HR.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 324,
+ "keys": 339,
+ "translated": 329,
  "echoed": 10,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "ade43bc4415f3ad6bd9ac618e446a939433b78aaad86f8ba46f8a8cace0500ac",
+ "pack_bytes": 20319,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

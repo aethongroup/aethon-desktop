@@ -1,14 +1,12 @@
 {
  "locale": "ar",
  "pack": "ar.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1173,
- "translated": 1169,
+ "keys": 1171,
+ "translated": 1167,
  "echoed": 4,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "4f9fe7194ce8b777e9ee3d5e8fd33e43f5e212a8c2344847a391a42c3c142caf",
+ "pack_bytes": 98958
 }

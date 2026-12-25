@@ -1,14 +1,12 @@
 {
  "locale": "gu",
  "pack": "gu.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 104,
- "echoed": 24,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "31f6345a8d2d4597d9d5fa4c366611982b6345714444eaa8a4edacc08ff6ff18",
+ "pack_bytes": 8711
 }

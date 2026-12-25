@@ -1,14 +1,12 @@
 {
  "locale": "yo",
  "pack": "yo.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1155,
- "translated": 1099,
- "echoed": 56,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1153,
+ "translated": 1098,
+ "echoed": 55,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "907d9a4521456ac01e9f794cf88b93cd36b9ec475772a6c52b88641289a383b7",
+ "pack_bytes": 81404
 }

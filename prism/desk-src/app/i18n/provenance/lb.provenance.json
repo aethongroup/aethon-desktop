@@ -1,14 +1,12 @@
 {
  "locale": "lb",
  "pack": "lb.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 584,
  "echoed": 60,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "5949aa22f252647a3c4829156b88c96c4a0e3e0e02e33a8cae5823f582c0e480",
+ "pack_bytes": 30220
 }

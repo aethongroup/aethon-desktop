@@ -1,14 +1,15 @@
 {
  "locale": "uz-UZ",
  "pack": "uz-UZ.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 317,
+ "keys": 337,
+ "translated": 321,
  "echoed": 16,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "c13c9d0289a3dacffc55d37cc9ab5ab17bb9514fea53b9ea0cd88fd3a3a63d96",
+ "pack_bytes": 20888,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

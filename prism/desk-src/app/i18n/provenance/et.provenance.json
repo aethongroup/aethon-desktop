@@ -1,14 +1,12 @@
 {
  "locale": "et",
  "pack": "et.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 601,
  "echoed": 43,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "343bc5dcd5492a462cdd830b19fe5737db02458fc45b1dc9ba873302312b08c7",
+ "pack_bytes": 29299
 }

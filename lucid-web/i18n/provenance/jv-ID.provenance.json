@@ -1,14 +1,15 @@
 {
  "locale": "jv-ID",
  "pack": "jv-ID.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 331,
- "translated": 319,
+ "keys": 336,
+ "translated": 324,
  "echoed": 12,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "ffb07d460dc9d988ef7f0f0d93e070f5c14b3d80b03e7d0ba5c911d1a28bd537",
+ "pack_bytes": 19796,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

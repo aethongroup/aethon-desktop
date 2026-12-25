@@ -1,14 +1,12 @@
 {
  "locale": "jv",
  "pack": "jv.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 99,
- "echoed": 29,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "546a82028eb5af46343b5eab455e4a6efdbf68c39aa535146aa15c5b44f3066d",
+ "pack_bytes": 4918
 }

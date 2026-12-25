@@ -1,14 +1,15 @@
 {
  "locale": "mr-IN",
  "pack": "mr-IN.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 329,
+ "keys": 339,
+ "translated": 334,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "a058ba09baecbf6f9156801a404ffec545f5b0ba4d80ac7d087ddd02ddb9e64b",
+ "pack_bytes": 31542,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

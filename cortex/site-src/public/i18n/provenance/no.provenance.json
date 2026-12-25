@@ -1,14 +1,12 @@
 {
  "locale": "no",
  "pack": "no.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1163,
- "translated": 1087,
- "echoed": 76,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1161,
+ "translated": 1086,
+ "echoed": 75,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "bf40dc4992067ed9143fc1e512089ca3ad44e3b3cf8b570143b0b44fb6e713e6",
+ "pack_bytes": 75974
 }

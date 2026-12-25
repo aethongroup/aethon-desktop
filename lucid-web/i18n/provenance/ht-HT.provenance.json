@@ -1,14 +1,15 @@
 {
  "locale": "ht-HT",
  "pack": "ht-HT.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 327,
+ "keys": 337,
+ "translated": 331,
  "echoed": 6,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "3d44b94bbdd2e67f1d86eb1872b2a6fa64f269618ed4088d249b81d16086e4b1",
+ "pack_bytes": 19308,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

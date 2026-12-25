@@ -1,14 +1,12 @@
 {
  "locale": "nl",
  "pack": "nl.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 98,
- "echoed": 30,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "0557f713eadbb97ec13e1c73b57615bac9eacaa3bc6799c983e55c5250d1f983",
+ "pack_bytes": 5278
 }

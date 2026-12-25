@@ -1,14 +1,12 @@
 {
  "locale": "kn",
  "pack": "kn.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 624,
  "echoed": 20,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "a51779be8ea4a093e0915fa147f402a84155e65facbbc573fdb0cc29fbbd8f50",
+ "pack_bytes": 52736
 }

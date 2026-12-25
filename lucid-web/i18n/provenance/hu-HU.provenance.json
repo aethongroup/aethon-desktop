@@ -1,14 +1,15 @@
 {
  "locale": "hu-HU",
  "pack": "hu-HU.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 326,
+ "keys": 340,
+ "translated": 332,
  "echoed": 8,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "abca0911fde2b090d9e61993231cabef1e0a65706563a8a5a8dfc68a1b01aa6a",
+ "pack_bytes": 21521,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

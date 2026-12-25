@@ -1,14 +1,15 @@
 {
  "locale": "ur-PK",
  "pack": "ur-PK.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 330,
+ "keys": 339,
+ "translated": 335,
  "echoed": 4,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "91f04bce0204c3226a20d88a457cf7a4bbd639b2153b9b5a98240c25edaabad2",
+ "pack_bytes": 27016,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

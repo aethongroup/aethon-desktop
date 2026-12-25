@@ -1,14 +1,15 @@
 {
  "locale": "be-BY",
  "pack": "be-BY.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 329,
+ "keys": 340,
+ "translated": 335,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "c128b67936a1e2b73f334154747389ac4334cb7e7e6a3e0482e712dddd54a9be",
+ "pack_bytes": 28192,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

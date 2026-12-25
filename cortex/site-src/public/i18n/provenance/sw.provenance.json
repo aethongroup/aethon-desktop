@@ -1,14 +1,12 @@
 {
  "locale": "sw",
  "pack": "sw.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1161,
- "translated": 1105,
- "echoed": 56,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1159,
+ "translated": 1104,
+ "echoed": 55,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "e414c0fec19b64f6f9ab51d55324fe417d4c300d170379f38fa8a0acafcb73b0",
+ "pack_bytes": 79256
 }

@@ -1,14 +1,12 @@
 {
  "locale": "la",
  "pack": "la.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 619,
  "echoed": 25,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "2db7cc9f08646655f7559a26e0596b3039db66440b0a7221490decda3954693b",
+ "pack_bytes": 29016
 }

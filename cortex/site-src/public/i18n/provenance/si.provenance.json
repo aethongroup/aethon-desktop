@@ -1,14 +1,12 @@
 {
  "locale": "si",
  "pack": "si.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1160,
- "translated": 1149,
- "echoed": 11,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1158,
+ "translated": 1148,
+ "echoed": 10,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "30e9c00c141176f8b179b8e8478dbf0c29da75febf9e150888240eb18fc68a1d",
+ "pack_bytes": 129850
 }

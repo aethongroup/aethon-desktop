@@ -1,14 +1,15 @@
 {
  "locale": "zh-CN",
  "pack": "zh-CN.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 328,
+ "keys": 339,
+ "translated": 334,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "10ac28b8733b831b55d3fb4c7797f736fb7149bd61614dec3ade270b1a078e8c",
+ "pack_bytes": 19874,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

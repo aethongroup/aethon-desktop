@@ -1,14 +1,15 @@
 {
  "locale": "it-IT",
  "pack": "it-IT.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 319,
+ "keys": 340,
+ "translated": 325,
  "echoed": 15,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "6994cd1fd74a9ed68eead39785b3758a29bcac44fabf56953f14b2b3158c9cb0",
+ "pack_bytes": 20999,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

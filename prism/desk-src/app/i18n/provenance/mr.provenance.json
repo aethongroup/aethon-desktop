@@ -1,14 +1,12 @@
 {
  "locale": "mr",
  "pack": "mr.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 624,
  "echoed": 20,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "5f0910314df4c04e86e1cb956e7ffdb1a2b538f18618d8fc5d4e8a6a5eac89fa",
+ "pack_bytes": 47134
 }

@@ -1,14 +1,12 @@
 {
  "locale": "ht",
  "pack": "ht.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 582,
  "echoed": 62,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "85e46d8a5866fa791f5fd1444e9d6e47815c3bb0c45cb9eacb49b76d31de81e4",
+ "pack_bytes": 28333
 }

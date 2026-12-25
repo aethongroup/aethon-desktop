@@ -1,14 +1,12 @@
 {
  "locale": "cs",
  "pack": "cs.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 599,
  "echoed": 45,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "a6d8910f7d3230a9ea3855155dab17a15422140ddde1d7e00fed8fcf3b097db9",
+ "pack_bytes": 30244
 }

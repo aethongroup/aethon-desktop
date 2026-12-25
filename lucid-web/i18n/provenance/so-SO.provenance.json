@@ -1,14 +1,15 @@
 {
  "locale": "so-SO",
  "pack": "so-SO.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 331,
- "translated": 311,
+ "keys": 335,
+ "translated": 315,
  "echoed": 20,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "c5bff4a729ce8742ba09e40dbfb7983951f6298b0aa7e8c41fef1bf592753354",
+ "pack_bytes": 20515,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

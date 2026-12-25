@@ -1,14 +1,15 @@
 {
  "locale": "pl-PL",
  "pack": "pl-PL.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 335,
- "translated": 324,
+ "keys": 341,
+ "translated": 330,
  "echoed": 11,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "42c18a578d30733b626abc4d45f0c603689211384aeb0acd16672c0518ba4530",
+ "pack_bytes": 21208,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

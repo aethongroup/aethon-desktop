@@ -1,14 +1,15 @@
 {
  "locale": "sn-ZW",
  "pack": "sn-ZW.js",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 251,
- "translated": 22,
+ "keys": 255,
+ "translated": 26,
  "echoed": 229,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "bc9a5ada14075118a4742d27ce6eb2d7db4cefbe3cc9dcbcd42db2ae0f5aa092",
+ "pack_bytes": 13088,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

@@ -1,14 +1,12 @@
 {
  "locale": "fa",
  "pack": "fa.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1164,
- "translated": 1156,
+ "keys": 1162,
+ "translated": 1154,
  "echoed": 8,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "69fdbde39e26daca091d0f50c3fde995673b47000f47b15d0b8e8fc0df67fd3d",
+ "pack_bytes": 100925
 }

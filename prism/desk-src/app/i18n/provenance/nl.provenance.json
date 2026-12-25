@@ -1,14 +1,12 @@
 {
  "locale": "nl",
  "pack": "nl.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 595,
  "echoed": 49,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "e562faeb95ee2faee355b37bcf9aa0049c93bb0a98f398fe2b5270d76f838025",
+ "pack_bytes": 29920
 }

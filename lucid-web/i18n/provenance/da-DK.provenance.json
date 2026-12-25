@@ -1,14 +1,15 @@
 {
  "locale": "da-DK",
  "pack": "da-DK.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 314,
+ "keys": 340,
+ "translated": 320,
  "echoed": 20,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "9839ecb65db4e8726a5c6ad73cc2ee32f8ee395c329f4bca415ec51735aec8cb",
+ "pack_bytes": 20046,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

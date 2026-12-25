@@ -1,14 +1,15 @@
 {
  "locale": "yo-NG",
  "pack": "yo-NG.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 332,
- "translated": 316,
+ "keys": 336,
+ "translated": 320,
  "echoed": 16,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "9fb415a877a41ad92277e9a637e411307f6ec25b6b5deb63c81942279038e2cd",
+ "pack_bytes": 20759,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

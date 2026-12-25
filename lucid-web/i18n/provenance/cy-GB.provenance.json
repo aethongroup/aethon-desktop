@@ -1,14 +1,15 @@
 {
  "locale": "cy-GB",
  "pack": "cy-GB.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 330,
- "translated": 318,
+ "keys": 336,
+ "translated": 324,
  "echoed": 12,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "c69225a52aa1325daebe141f4b78afd5f199214631ff9d9e13730958a71b8207",
+ "pack_bytes": 20266,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

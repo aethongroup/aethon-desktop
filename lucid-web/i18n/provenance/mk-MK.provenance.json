@@ -1,14 +1,15 @@
 {
  "locale": "mk-MK",
  "pack": "mk-MK.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 329,
+ "keys": 339,
+ "translated": 334,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "220f9064160ef9b2d0646b9b9cbfce938577e602328ef0bb01e8b6b8363c38bd",
+ "pack_bytes": 27174,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

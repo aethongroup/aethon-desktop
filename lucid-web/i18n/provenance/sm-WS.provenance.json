@@ -1,14 +1,15 @@
 {
  "locale": "sm-WS",
  "pack": "sm-WS.js",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 252,
- "translated": 23,
+ "keys": 256,
+ "translated": 27,
  "echoed": 229,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "196f0dd33a85443fc4146bc2f146a1b757c5a4e7b57ef2e4e423ff6c60d26f61",
+ "pack_bytes": 13115,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

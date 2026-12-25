@@ -1,14 +1,12 @@
 {
  "locale": "tg",
  "pack": "tg.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 96,
- "echoed": 32,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "4de43f2db98a7537abec76d7bb9a902e5093a8f2edfa2681e18f80b0cc8ef147",
+ "pack_bytes": 7466
 }

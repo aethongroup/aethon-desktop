@@ -1,14 +1,12 @@
 {
  "locale": "mt",
  "pack": "mt.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 613,
  "echoed": 31,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "75b9430255f54d3b54ed5137c66292b590724ce5039a74383167242a80a0fb6c",
+ "pack_bytes": 30098
 }

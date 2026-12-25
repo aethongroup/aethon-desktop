@@ -1,14 +1,12 @@
 {
  "locale": "su",
  "pack": "su.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1158,
- "translated": 1092,
- "echoed": 66,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1156,
+ "translated": 1091,
+ "echoed": 65,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "1a20deee09dc446d3a88cd7cc050aeadc80a531f38dca6c64ffb55b80eb38bb1",
+ "pack_bytes": 75831
 }

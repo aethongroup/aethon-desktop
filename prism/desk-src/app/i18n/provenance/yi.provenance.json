@@ -1,14 +1,12 @@
 {
  "locale": "yi",
  "pack": "yi.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 619,
  "echoed": 25,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "14ff7088a05b6964a323399ae57e4adc227c24233d723c3efa21f2f2220588ca",
+ "pack_bytes": 40176
 }

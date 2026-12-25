@@ -1,14 +1,12 @@
 {
  "locale": "km",
  "pack": "km.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 619,
  "echoed": 25,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "c78dee959f9021514d6df1bf2ef2112409f9ce14bf6bccaf8615fa5fcde9841b",
+ "pack_bytes": 50140
 }

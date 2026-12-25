@@ -1,14 +1,12 @@
 {
  "locale": "ne",
  "pack": "ne.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1155,
- "translated": 1148,
+ "keys": 1153,
+ "translated": 1146,
  "echoed": 7,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "0b8e9ddc6f2484984ba2f930f55c5bf1afc71c126776f04d272cc85553eede4f",
+ "pack_bytes": 132037
 }

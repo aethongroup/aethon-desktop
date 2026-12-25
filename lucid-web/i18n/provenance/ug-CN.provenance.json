@@ -1,14 +1,15 @@
 {
  "locale": "ug-CN",
  "pack": "ug-CN.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 332,
- "translated": 321,
+ "keys": 336,
+ "translated": 325,
  "echoed": 11,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "f9a3d513548c29926c1fb3e4bd327fb3e046755381b41364d5b0325ba8adfe25",
+ "pack_bytes": 27265,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

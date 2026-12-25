@@ -1,14 +1,12 @@
 {
  "locale": "sq",
  "pack": "sq.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 602,
  "echoed": 42,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "c86730e61af3818b99e89ca0396a519605b10aa4cce605e51781f04ba497a292",
+ "pack_bytes": 30527
 }

@@ -1,14 +1,15 @@
 {
  "locale": "ig-NG",
  "pack": "ig-NG.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 332,
- "translated": 323,
+ "keys": 336,
+ "translated": 327,
  "echoed": 9,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "7da258a54a16d3aa14c9ba4307de6409e416e88c97a7963466be90ed03db62c4",
+ "pack_bytes": 21127,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

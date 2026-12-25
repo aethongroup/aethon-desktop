@@ -1,14 +1,15 @@
 {
  "locale": "ar-SA",
  "pack": "ar-SA.js",
- "source": "authored-by-hand",
- "engine": null,
  "reviewed": false,
- "keys": 336,
- "translated": 334,
+ "keys": 342,
+ "translated": 340,
  "echoed": 2,
- "evidence": "the pack's own header comment",
- "origin_default": "authored",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "0ad50fbe853ed83cf88f2ef5b5ab6734e9f1af699402f6cec436c7471439c184",
+ "pack_bytes": 24522,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

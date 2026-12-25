@@ -1,14 +1,15 @@
 {
  "locale": "is-IS",
  "pack": "is-IS.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 328,
+ "keys": 339,
+ "translated": 333,
  "echoed": 6,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "77c985223d5a0c4188232d45e586da7c110669bf84218dcead9694ac1611360a",
+ "pack_bytes": 20621,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

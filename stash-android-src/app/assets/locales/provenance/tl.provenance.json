@@ -1,14 +1,12 @@
 {
  "locale": "tl",
  "pack": "tl.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 107,
- "echoed": 21,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "210b9a3e81733634e5fbf6216b4f1b9b1b2cfc77517ffbf4afb4d8096f4d1efb",
+ "pack_bytes": 5520
 }

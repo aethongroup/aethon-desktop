@@ -1,14 +1,15 @@
 {
  "locale": "zh-TW",
  "pack": "zh-TW.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 333,
- "translated": 328,
+ "keys": 339,
+ "translated": 334,
  "echoed": 5,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "36a60af80ac77a590d3c0f1ac97dc3bf8e80a74f8431a3689010563002311ebb",
+ "pack_bytes": 19989,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }

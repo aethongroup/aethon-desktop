@@ -1,14 +1,15 @@
 {
  "locale": "eo",
  "pack": "eo.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 331,
- "translated": 328,
+ "keys": 335,
+ "translated": 332,
  "echoed": 3,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "f50d0baafbe61dcb02bbbee0006158af660b2c91c7b10e583c53974db20df9bc",
+ "pack_bytes": 20230,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

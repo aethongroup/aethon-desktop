@@ -1,14 +1,12 @@
 {
  "locale": "uz",
  "pack": "uz.properties",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 128,
- "translated": 101,
- "echoed": 27,
- "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
- "origin_default": "unknown",
+ "translated": 128,
+ "echoed": 0,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "76b0c68a76ac1edcfa28ac8f4e7644fc520df73f2bba71e1fbb132bc11b45628",
+ "pack_bytes": 5408
 }

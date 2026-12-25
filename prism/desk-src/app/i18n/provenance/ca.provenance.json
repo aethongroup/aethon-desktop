@@ -1,14 +1,12 @@
 {
  "locale": "ca",
  "pack": "ca.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 592,
  "echoed": 52,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "f4a20df0e317ebbf6e919e6fc76f8d7535b4c419be8fb72d24943b8f86f29d3c",
+ "pack_bytes": 30945
 }

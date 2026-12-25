@@ -1,14 +1,12 @@
 {
  "locale": "uz",
  "pack": "uz.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
- "keys": 1155,
- "translated": 1111,
- "echoed": 44,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
+ "keys": 1153,
+ "translated": 1110,
+ "echoed": 43,
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "f0312a1ef5f4bda13bbc349a14a661cc408f3d5177a2b9774df42bd3fc590f31",
+ "pack_bytes": 79305
 }

@@ -1,14 +1,12 @@
 {
  "locale": "mn",
  "pack": "mn.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 644,
  "translated": 624,
  "echoed": 20,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "544bdc87076c4f2a75a9593c92dc6ced7a771a2cf646916422ab86c0428fbc8d",
+ "pack_bytes": 40029
 }

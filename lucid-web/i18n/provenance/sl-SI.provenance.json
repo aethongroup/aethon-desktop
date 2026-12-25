@@ -1,14 +1,15 @@
 {
  "locale": "sl-SI",
  "pack": "sl-SI.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 334,
- "translated": 324,
+ "keys": 338,
+ "translated": 328,
  "echoed": 10,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "842655971082a1e06293592765f0ff47af8de87e877d117c19ea713158338e9b",
+ "pack_bytes": 19994,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

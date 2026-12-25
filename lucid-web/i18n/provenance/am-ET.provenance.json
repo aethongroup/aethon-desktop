@@ -1,14 +1,15 @@
 {
  "locale": "am-ET",
  "pack": "am-ET.js",
- "source": "machine",
- "engine": null,
  "reviewed": false,
- "keys": 331,
- "translated": 327,
+ "keys": 335,
+ "translated": 331,
  "echoed": 4,
- "evidence": "the pack's own header comment",
- "origin_default": "machine",
  "origin": {},
- "reviewed_keys": []
+ "reviewed_keys": [],
+ "pack_sha256": "ab2f859eb55880610e8f13baf5f187d896156a095ee8e73ced109a922d29eff4",
+ "pack_bytes": 25799,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }
