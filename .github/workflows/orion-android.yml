@@ -1129,9 +1129,25 @@ jobs:
           # reader can tell "the feed never rebuilt" from "it rebuilt and still serves the old number".
           BOUND=40   # 40 rounds x 15 s = 10 minutes, the cap rather than the test
           TAG="orion-android-v$VERSION"
-          PUB=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .published_at 2>/dev/null || true)
+          # THE BY-TAG ENDPOINT CANNOT SEE A DRAFT, and this step runs while the release is still one: the
+          # android job builds and leaves it a draft, the release-gate job publishes it. Measured 2026-12-25
+          # on run 51761984808: by-tag answered {"message":"Not Found"} for orion-android-v0.6.36, the guard
+          # below did not recognise a JSON error body as "no publish time", and the step compared the feed's
+          # generation against that sentence for all 40 rounds - ten minutes spent on a question it had
+          # already answered wrongly, and then a red that named a publish time that was a 404 body.
+          LIST="https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=100"
+          REL=$( { for pg in 1 2 3; do
+                     gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100&page=$pg" 2>/dev/null || true
+                   done; } \
+                 | jq -c -s --arg t "$TAG" '[.[][]? | select(.tag_name==$t)] | first // empty' 2>/dev/null || true)
+          DRAFTED=$(printf '%s' "$REL" | jq -r 'if .tag_name then (.draft|tostring) else empty end' 2>/dev/null || true)
+          PUB=$(printf '%s' "$REL" | jq -r '.published_at // empty' 2>/dev/null || true)
+          if [ -z "$DRAFTED" ]; then
+            echo "COULD-NOT-RUN: $TAG is on none of the first three pages of $LIST, so there is no publish time to compare a feed generation against. Nothing is guessed from a missing release."
+            exit 3
+          fi
           if [ -z "$PUB" ] || [ "$PUB" = "null" ]; then
-            echo "COULD-NOT-RUN: release $TAG has no published_at, so there is no publish time to compare a feed generation against. The next step asserts that the release exists; this one will not guess a time."
+            echo "COULD-NOT-RUN: $TAG exists with draft=$DRAFTED and no published_at yet - the release-gate job publishes it - so there is no publish time to compare a feed generation against. Not a failure of this build."
             exit 3
           fi
           echo "this run published $TAG at $PUB; the feed generation must be newer than that"
@@ -1434,6 +1450,7 @@ jobs:
           # 32 minutes observed, so the bound is 45 minutes and the failure names the measured worst case.
           ROUNDS=180
           got=0
+          MISSING=0
           for attempt in $(seq 1 $ROUNDS); do
             # THREE PAGES, because one is not enough: measured 2026-12-25 at 00:28Z, orion-android-v0.6.22 was
             # on page TWO of the release list twenty-nine minutes after it published - the fleet creates more
@@ -1470,6 +1487,24 @@ jobs:
                 echo "attempt $attempt of $ROUNDS: orion-android-v$VERSION is a DRAFT (apk=${ANAME:-none}); the release-gate job publishes it, so this waits rather than calling the publish a failure"
               else
                 echo "attempt $attempt of $ROUNDS: the release reads draft=${DRAFT:-missing}, apk=${ANAME:-none}, sha256 asset=$([ -n "$SURL" ] && echo present || echo none) - the release-gate job has not created or published it yet"
+                # A WAIT NEEDS A SUBJECT. If the tag is on none of the three pages, no round of this loop can
+                # succeed: the release object does not exist, so there is nothing for the gate to publish and
+                # nothing for the installed build to find. Measured 2026-12-25 on run 51761984808 - the android
+                # job's own publish check had already read {"message":"Not Found"} for this tag, and this job
+                # then slept its full 45 minutes on an object that was never created. Four rounds is the grace
+                # a release needs to appear after the job that creates it has finished; past that the wait is
+                # blind, and a red that names the tag costs a minute instead of forty-five.
+                MISSING=$((MISSING + 1))
+                if [ "$MISSING" -ge 4 ]; then
+                  echo "FAIL: orion-android-v$VERSION is on none of the first three pages of"
+                  echo "      https://api.github.com/repos/${{ github.repository }}/releases?per_page=100 after $MISSING rounds,"
+                  echo "      so no release object exists for the tag and no round of this wait can succeed."
+                  echo "      Release page: https://github.com/${{ github.repository }}/releases/tag/orion-android-v$VERSION"
+                  echo "      Feed the app reads: https://datum-dl.pages.dev/versions.json"
+                  echo "      The android job's own publish check reported the same Not Found for this tag, so the"
+                  echo "      publish step is what to read - not this wait."
+                  exit 1
+                fi
               fi
             fi
             sleep 15
