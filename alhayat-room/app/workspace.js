@@ -258,7 +258,11 @@ let renaming = null;                   // the path being renamed, while naming =
   }
   const ICON = {
     dir: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
-    file: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>'
+    file: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
+    /* THE WORD GOES, THE DOOR STAYS. «ايوة هي دي شيلها» - his answer on 2026-12-25, on the pill that opens the files.
+       So the control keeps its place in the tab row and its job, and stops printing الملفات: it is the folder mark now,
+       drawn at 18px so it reads as files at a glance, with the word kept where a screen reader and a pointer find it. */
+    files: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l1.8 2h8A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg>'
   };
 
   /* ---- the card ---- */
@@ -351,7 +355,7 @@ let renaming = null;                   // the path being renamed, while naming =
                inside the code window, in the slot main.js used to sit in - not in a strip above the window and not in
                the shell's header. This row was removed when the header drew a copy of it; the header's copy is gone
                with the strip, so the row is back where the tabs belong and it is the only one. -->
-          <div class="ws-tabs" id="wsTabs"><button class="ws-files" data-wsfiles="1" aria-expanded="false">${t("ws_files")}</button>${tabs}</div>
+          <div class="ws-tabs" id="wsTabs"><button class="ws-files" data-wsfiles="1" aria-expanded="false" aria-label="${esc(t("ws_files"))}" title="${esc(t("ws_files"))}">${ICON.files}</button>${tabs}</div>
 
 
           <div class="ws-code" id="wsCode">

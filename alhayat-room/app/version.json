@@ -1,9 +1,9 @@
 {
-  "version": "1.5.203",
-  "webVersion": "1.5.203",
+  "version": "1.5.204",
+  "webVersion": "1.5.204",
   "date": "2026-12-25",
   "notes": {
-    "ar": "رجّعنا زر الملفات مكانه لحد ما تقرر.",
-    "en": "The files control is back where it was until you decide."
+    "ar": "كلمة الملفات بقت أيقونة مجلد في نفس مكانها.",
+    "en": "The files word is a folder mark now, in the same place."
   }
 }
