@@ -72,6 +72,26 @@
    "screen": "installer/the-handoff",
    "spec": null,
    "why": "no page in main; this direction exists only as a built workflow artifact (installer-ui-*-windows)"
+  },
+  {
+   "screen": "installer-alhayat/04 زجاج",
+   "spec": null,
+   "why": "direction recorded 2026-12-25 in ALHAYAT-INSTALLER-DIRECTIONS.md from the four frames; no page in main and no spec, so it is refused and its pictures do not go out"
+  },
+  {
+   "screen": "installer-alhayat/07 ملصق",
+   "spec": null,
+   "why": "direction recorded 2026-12-25 in ALHAYAT-INSTALLER-DIRECTIONS.md from the four frames; no page in main and no spec, so it is refused and its pictures do not go out"
+  },
+  {
+   "screen": "installer-alhayat/08 شريط",
+   "spec": null,
+   "why": "direction recorded 2026-12-25 in ALHAYAT-INSTALLER-DIRECTIONS.md from the four frames; no page in main and no spec, so it is refused and its pictures do not go out"
+  },
+  {
+   "screen": "installer-alhayat/09 طبقات",
+   "spec": null,
+   "why": "direction recorded 2026-12-25 in ALHAYAT-INSTALLER-DIRECTIONS.md from the four frames; no page in main and no spec, so it is refused and its pictures do not go out"
   }
  ]
 }
