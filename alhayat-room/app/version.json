@@ -1,9 +1,9 @@
 {
-  "version": "1.5.198",
-  "webVersion": "1.5.198",
+  "version": "1.5.199",
+  "webVersion": "1.5.199",
   "date": "2026-12-25",
   "notes": {
-    "ar": "الحساب بيتعمل على الجهاز، والغرفة بتفتح من غير نت، والحساب بيتزامن أول ما النت يرجع.",
-    "en": "The account is made on the device, the room opens without a connection, and the account syncs when it returns."
+    "ar": "شيلنا الشاشات القديمة اللي مكنش حد بيوصلها.",
+    "en": "Removed the old screens nobody could reach."
   }
 }

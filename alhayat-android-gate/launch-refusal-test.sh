@@ -39,14 +39,14 @@ esac
 case "$args" in
   *"am start"*)
     if [ "$AETHON_FAKE_STATE" = refuses ]; then
-      echo "Starting: Intent { cmp=com.alhayat.room/.MainActivity }"
+      echo "Starting: Intent { cmp=com.alhayat.room/com.datum.alhayat.MainActivity }"
       echo "Error: java.lang.IllegalStateException: Too early to start activity"
       exit 0
     fi
     echo "Status: ok"; exit 0 ;;
   *"dumpsys window"*)
     if [ "$AETHON_FAKE_STATE" = in-front ]; then
-      echo "  mCurrentFocus=Window{1a2b u0 com.alhayat.room/com.alhayat.room.MainActivity}"
+      echo "  mCurrentFocus=Window{1a2b u0 com.alhayat.room/com.datum.alhayat.MainActivity}"
     else
       echo "  mCurrentFocus=Window{3c4d u0 com.android.launcher3/.Launcher}"
     fi
@@ -68,7 +68,7 @@ case "$out" in *"rc=1"*) ok "a guest that never boots is 1, not a silent pass" ;
 
 # 2. THE SYSTEM REFUSES THE START
 out=$(AETHON_FAKE_STATE=refuses AETHON_REFUSAL_WAITS=1 AETHON_LAUNCH_ATTEMPTS=2 AETHON_FOCUS_POLL_SECONDS=2 \
-  bash -c '. "$1"; aethon_launch com.alhayat.room com.alhayat.room/.MainActivity "$2"; echo "rc=$?"' _ "$LAUNCHER" "$TMP/refused.txt" 2>&1)
+  bash -c '. "$1"; aethon_launch com.alhayat.room com.alhayat.room/com.datum.alhayat.MainActivity "$2"; echo "rc=$?"' _ "$LAUNCHER" "$TMP/refused.txt" 2>&1)
 case "$out" in
   *"rc=2"*) ok "a refused start is 2, so the caller can say COULD-NOT-RUN" ;;
   *) bad "a refused start: expected rc=2, got: $out" ;;
@@ -80,7 +80,7 @@ esac
 
 # 3. THE APP COMES TO THE FRONT
 out=$(AETHON_FAKE_STATE=in-front AETHON_LAUNCH_ATTEMPTS=2 AETHON_FOCUS_POLL_SECONDS=2 \
-  bash -c '. "$1"; aethon_launch com.alhayat.room com.alhayat.room/.MainActivity "$2"; echo "rc=$?"' _ "$LAUNCHER" "$TMP/front.txt" 2>&1)
+  bash -c '. "$1"; aethon_launch com.alhayat.room com.alhayat.room/com.datum.alhayat.MainActivity "$2"; echo "rc=$?"' _ "$LAUNCHER" "$TMP/front.txt" 2>&1)
 case "$out" in *"rc=0"*) ok "an app in front is 0" ;; *) bad "an app in front: expected rc=0, got: $out" ;; esac
 
 # 4. THE GATE IS WIRED TO IT, and maps a refusal to COULD-NOT-RUN rather than to a sentence about the app.
