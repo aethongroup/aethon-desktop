@@ -173,67 +173,7 @@ public class MainActivity extends BridgeActivity {
 
         final View decor = w.getDecorView();
         ViewCompat.setOnApplyWindowInsetsListener(decor, (v, insets) -> {
-            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            Insets kb = insets.getInsets(WindowInsetsCompat.Type.ime());
-            /* With the bars hidden, systemBars() reports zero - and a zero bottom would drop the
-               composer onto the gesture handle, where a tap becomes a swipe. The gesture insets do not
-               go away with the bars, so each edge takes the larger of the two, and the cutout always
-               wins at the top: fullscreen removes the bars, not the padding content needs to stay
-               reachable and unclipped. */
-            Insets g = insets.getInsets(WindowInsetsCompat.Type.systemGestures() | WindowInsetsCompat.Type.displayCutout());
-            /* These numbers go into the page as px, because the page writes them into CSS that way
-               (`--sat: 63px`). They used to be divided by the display density first, so a 420 dpi
-               phone handed the page 24 px for a 63 px status bar and 48 px for a 126 px navigation
-               bar: the page reserved about a third of each bar and drew the rest of its top row
-               underneath. A density is the page's business, and the page never asked for dp. */
-            t = Math.max(bars.top, g.top);
-            b = Math.max(bars.bottom, g.bottom);
-            l = Math.max(bars.left, g.left);
-            r = Math.max(bars.right, g.right);
-            /* THE IME INSET IS NOT THE KEYBOARD. Measured on the device, run 51075601102, from the frames
-               themselves: at 360 CSS px the keyboard's top edge is at y 501 of 800, so it is 299 px tall -
-               and Type.ime() reported 299. At 411 the keyboard's top edge is at y 1048 of 1920, so it is
-               872 px tall - and Type.ime() reported 299 again, the same number for a keyboard nearly three
-               times the height. Type.ime() is documented in pixels, so this is not a unit mistake to
-               divide or multiply away: the number itself is wrong at that density, and 299 * 2.625 = 785
-               is still 87 px short of the 872 the keys occupy. The composer lifted 785 and its input row
-               stayed behind the keys, which is what the 411 frame shows.
-               So the keyboard is measured where it can be seen: the window's visible display frame is what
-               the keyboard takes away, and decor height minus its bottom is the height of the thing on the
-               screen. Both numbers are logged, so the next run says which one was right. */
-            Rect visFrame = new Rect();
-            decor.getWindowVisibleDisplayFrame(visFrame);
-            /* AND THE VISIBLE FRAME CARRIES THE NAVIGATION BAR WITH IT. Measured on run 51146381742, the
-               first run with this measurement in it: the shell pushed decor height minus the visible frame's
-               bottom, which is 1037 px at 411 CSS px, and the gate measured the composer 165 px ABOVE the
-               keyboard's top edge - over-lifted by exactly the navigation bar, because the visible display
-               frame excludes the keyboard and the bar together. At 360 the same arithmetic gave 299 + the
-               bar, and it passed only because that run's bar and rounding happened to land inside the
-               tolerance. So the bar is subtracted here, once, where both numbers are known: the keyboard is
-               what the visible frame takes away minus the bar that is not the keyboard. */
-            /* NO BAR SUBTRACTION. Probe run 51188959207, keyboard up at 411: "ime=872 imeFrame=788
-               decorH=1920 visBottom=1048 navBottom=63 gesture=84". Decor height minus the visible frame's
-               bottom is 872, which is exactly the keyboard the frame shows (top edge at 1048 of 1920);
-               subtracting the 84 px gesture inset made it 788, 84 px short. The over-lift was never here -
-               it is the page padding the composer by the keyboard and by the safe area together. */
-            int imeFromFrame = decor.getHeight() - visFrame.bottom;
-            ime = Math.max(0, imeFromFrame);
-            /* The shared safe-area line, in the shape the gate's parser and android_insets_assert.py
-               already read. This wrapper reserved the insets but never said so, and the gate that
-               reads the app's own claim then fell back to the window frame - which for an edge-to-edge
-               app is the whole screen - and reported that LUCID reserved nothing. An app that reserves
-               the bars has to be able to prove it. */
-            Log.i(TAG, "insets status=" + insets.isVisible(WindowInsetsCompat.Type.statusBars())
-                    + " nav=" + insets.isVisible(WindowInsetsCompat.Type.navigationBars())
-                    + " ime=" + kb.bottom + " imeFrame=" + imeFromFrame + " decorH=" + decor.getHeight() + " visBottom=" + visFrame.bottom
-                    + " navBottom=" + insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-                    + " gesture=" + insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom
-                    + " cutoutTop=" + insets.getInsets(WindowInsetsCompat.Type.displayCutout()).top
-                    + " cutoutLeft=" + insets.getInsets(WindowInsetsCompat.Type.displayCutout()).left
-                    + " cutoutRight=" + insets.getInsets(WindowInsetsCompat.Type.displayCutout()).right
-                    + " statusTop=" + insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
-                    + " padTop=" + (int) t + " padBottom=" + (int) b);
-            push();
+            measureInsets(insets, "listener");
             return insets;
         });
         ViewCompat.requestApplyInsets(decor);
@@ -284,6 +224,11 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        /* The keyboard's inset is re-measured while the app is in front, because a dispatch is not
+           guaranteed when the keyboard opens and the window is not resized. See measureInsets. */
+        if (watchHandler == null) watchHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+        watchHandler.removeCallbacks(imeWatch);
+        watchHandler.postDelayed(imeWatch, 250);
         com.aethon.lucid.update.UpdateAnnouncer.announce(this);
     }
 
@@ -302,6 +247,13 @@ public class MainActivity extends BridgeActivity {
         } catch (Throwable t) {
             Log.w(TAG, "control panel did not open: " + t);
         }
+    }
+
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (watchHandler != null) watchHandler.removeCallbacks(imeWatch);
     }
 
     private void hideBars() {
@@ -424,6 +376,67 @@ public class MainActivity extends BridgeActivity {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile(key + "=(-?\\d+)").matcher(v);
         return m.find() ? Long.parseLong(m.group(1)) : -1;
     }
+
+    /* ONE MEASUREMENT, TWO CALLERS.
+     *
+     * Measured 2026-12-25 on two builds (gate runs 51677766260 and 51684031193, ar-EG): at 360 CSS px this
+     * line is logged and the composer sits 11 dp above the keys; at 411 CSS px NO line is logged at all, so
+     * the page kept the 299 it was last told and lifted by it, and the composer floated 63 dp above a
+     * keyboard nothing had measured. An inset dispatch is not guaranteed when the keyboard opens and the
+     * window is not resized - which is exactly the 411 shape - so the same measurement is repeated while the
+     * app is resumed, and the line says which path spoke (via=listener or via=poll).
+     *
+     * The numbers are the ones this file has always computed, moved here unchanged:
+     * - bars and cutout for the padding, with the gesture insets standing in for hidden bars;
+     * - the IME from the window's visible display frame, because Type.ime() reported 299 for a keyboard 872
+     *   px tall (run 51075601102) and the frame is the thing on the screen.
+     */
+    private void measureInsets(WindowInsetsCompat insets, String via) {
+        if (insets == null) return;
+        View decor = getWindow().getDecorView();
+        Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+        Insets kb = insets.getInsets(WindowInsetsCompat.Type.ime());
+        Insets g = insets.getInsets(WindowInsetsCompat.Type.systemGestures() | WindowInsetsCompat.Type.displayCutout());
+        float nt = Math.max(bars.top, g.top);
+        float nb = Math.max(bars.bottom, g.bottom);
+        float nl = Math.max(bars.left, g.left);
+        float nr = Math.max(bars.right, g.right);
+        Rect visFrame = new Rect();
+        decor.getWindowVisibleDisplayFrame(visFrame);
+        int imeFromFrame = decor.getHeight() - visFrame.bottom;
+        int nime = Math.max(0, imeFromFrame);
+        Log.i(TAG, "insets via=" + via
+                + " status=" + insets.isVisible(WindowInsetsCompat.Type.statusBars())
+                + " nav=" + insets.isVisible(WindowInsetsCompat.Type.navigationBars())
+                + " ime=" + kb.bottom + " imeFrame=" + imeFromFrame + " decorH=" + decor.getHeight() + " visBottom=" + visFrame.bottom
+                + " navBottom=" + insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+                + " gesture=" + insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom
+                + " cutoutTop=" + insets.getInsets(WindowInsetsCompat.Type.displayCutout()).top
+                + " cutoutLeft=" + insets.getInsets(WindowInsetsCompat.Type.displayCutout()).left
+                + " cutoutRight=" + insets.getInsets(WindowInsetsCompat.Type.displayCutout()).right
+                + " statusTop=" + insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+                + " padTop=" + (int) nt + " padBottom=" + (int) nb);
+        if (nt == t && nb == b && nl == l && nr == r && nime == ime) return;
+        t = nt; b = nb; l = nl; r = nr; ime = nime;
+        push();
+    }
+
+    /* The poll that keeps the measurement honest while the keyboard comes and goes. It costs one insets read
+       four times a second while the app is in front, and it pushes to the page only when a number changed -
+       a poll that rewrites the same value would be a JS call every 250 ms for nothing. */
+    private final Runnable imeWatch = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                View decor = getWindow().getDecorView();
+                measureInsets(ViewCompat.getRootWindowInsets(decor), "poll");
+            } catch (Throwable e) {
+                /* A poll that throws must not take the app down; the listener still runs. */
+            }
+            if (watchHandler != null) watchHandler.postDelayed(this, 250);
+        }
+    };
+    private android.os.Handler watchHandler = null;
 
     private void push() {
         if (bridge == null || bridge.getWebView() == null) return;

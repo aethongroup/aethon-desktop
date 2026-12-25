@@ -11,6 +11,11 @@
    before this document exists - leaves the env() value in place instead of zero. */
 window.__lucidPackaged=(function(){try{return location.protocol==='file:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||!!window.Capacitor}catch(e){return false}})();
 window.__aethonInsets=function(i){try{if(!i)return;var r=document.documentElement.style;
+/* WHEN THE SHELL LAST SPOKE. The inset listener does not fire for every keyboard - measured 2026-12-25 on two
+   builds, no insets line at all during the 411 CSS px phase - and a page that keeps using the last number it
+   was told lifts the composer by a keyboard that is no longer there. The timestamp is what lets the page tell
+   a fresh claim from a remembered one. */
+window.__lucidInsetsAt=Date.now();
 if(i.top!=null)r.setProperty('--native-sat',i.top+'px');
 if(i.bottom!=null)r.setProperty('--native-sab',i.bottom+'px');
 if(i.left!=null)r.setProperty('--native-sal',i.left+'px');
