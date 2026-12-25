@@ -104,6 +104,15 @@ jobs:
       - name: Every rule's own fixture passes, and each one refuses when its rule is broken
         shell: bash
         run: bash tools/ci/run-rule-fixtures.sh
+      - name: A comparison reads the host, not a copy of it
+        shell: bash
+        # tools/release/fresh-read.mjs is the one rule for reading a live document: no-store, the revalidation
+        # headers, and a per-read query buster, so no two reads share a cache key. On 2026-12-25
+        # served-vs-committed.mjs sent only the header, and the two reads behind every one of its rows could be
+        # served from a copy nobody had revalidated - the rows being the thing a reader is meant to trust
+        # without re-deriving them. Its cases are offline (fetch is stubbed) except the bound, which is proved
+        # against a local socket that never answers, so they belong in the job that runs on every event.
+        run: node tools/release/fresh-read.test.mjs
 
   # A HASH IS ONLY WORTH SOMETHING IF THE BYTES IT NAMES ARE THE BYTES THAT WERE CHECKED OUT. On 2026-12-24 a
   # Windows desktop leg refused to build because the vendored classroom page hashed to 3b0b4200 in the checkout
