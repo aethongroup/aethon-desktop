@@ -923,7 +923,7 @@ jobs:
               case "$g" in
                 0) ;;
                 3) echo "COULD-NOT-RUN: cortex/site-src was not built in this job - npm ci succeeded and public/version.json, which the build writes, is not here - so the four-way stamp comparison was not measured. It is measured where the tree IS built: build.mjs runs this guard inside every build, and build-id-invariant.yml builds the tree and compares it with the committed one."
-                   if [ "$rc" = 0 ]; then rc=3; fi ;;
+                   ;;
                 *) rc=1 ;;
               esac
               ;;
