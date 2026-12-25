@@ -265,6 +265,9 @@ let renaming = null;                   // the path being renamed, while naming =
     files: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l1.8 2h8A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg>'
   };
 
+  /* one undo stack per file, written by setDoc's callers below */
+  const history = {};
+
   /* ---- the card ---- */
   function card() {
     const s = state();
@@ -761,11 +764,82 @@ let renaming = null;                   // the path being renamed, while naming =
           let end = v.indexOf("\n", b); if (end < 0) end = v.length;
           return { v, start, end, a, b };
         };
-        const setDoc = (value, caret) => {
+        /* undo and redo write the document without touching the stack they are reading, or every undo would clear
+           the redo it just created */
+        const setRaw = (value, caret) => {
           el.ta.value = value;
           el.ta.selectionStart = el.ta.selectionEnd = Math.max(0, Math.min(caret, value.length));
           write(state().active, value); paint(); count(); suggest();
         };
+        const setDoc = (value, caret) => {
+          const p0 = state().active;
+          if (!history[p0]) history[p0] = { past: [], future: [] };
+          history[p0].past.push(el.ta.value);
+          if (history[p0].past.length > 50) history[p0].past.shift();
+          history[p0].future.length = 0;
+          el.ta.value = value;
+          el.ta.selectionStart = el.ta.selectionEnd = Math.max(0, Math.min(caret, value.length));
+          write(state().active, value); paint(); count(); suggest();
+        };
+        /* TAB INDENTS, SHIFT+TAB OUTDENTS - unless the suggestion list is open, where Tab accepts the suggestion.
+           This is the pair a student presses every minute, and it is VS Code's behaviour for a selection: every line
+           it touches moves, and the caret stays with the text it was on. */
+        if (ev.key === "Tab" && el.sug.hidden) {
+          ev.preventDefault();
+          const v = el.ta.value, a = el.ta.selectionStart, b = el.ta.selectionEnd;
+          const first = v.lastIndexOf("\n", a - 1) + 1;
+          let last = v.indexOf("\n", b); if (last < 0) last = v.length;
+          const block = v.slice(first, last);
+          const out = ev.shiftKey
+            ? block.split("\n").map((l) => l.replace(/^ {1,2}|^\t/, "")).join("\n")
+            : block.split("\n").map((l) => INDENT + l).join("\n");
+          setDoc(v.slice(0, first) + out + v.slice(last), first + out.length);
+          return;
+        }
+        /* UNDO AND REDO ARE OURS, because the document is written by this code rather than typed into a native
+           buffer: the browser's own stack does not see a value assigned from script, so Ctrl+Z would do nothing after
+           a comment toggle. One stack per file, bounded, and the same keys VS Code binds. */
+        if (mod && ev.key.toLowerCase() === "z") {
+          ev.preventDefault();
+          const p0 = state().active;
+          if (!history[p0]) history[p0] = { past: [], future: [] };
+          const h = history[p0];
+          if (ev.shiftKey) {
+            const next = h.future.pop();
+            if (next == null) return;
+            h.past.push(el.ta.value);
+            setRaw(next, next.length);
+          } else {
+            const prev = h.past.pop();
+            if (prev == null) return;
+            h.future.push(el.ta.value);
+            setRaw(prev, prev.length);
+          }
+          return;
+        }
+        /* Ctrl/Cmd + D : the next occurrence of what is selected becomes a second selection, as VS Code does. A
+           textarea holds one selection, so the second occurrence is selected and the first is what the find bar
+           remembers - the student sees the same movement of the caret without a claim of multi-cursor that the control
+           cannot keep. */
+        if (mod && ev.key.toLowerCase() === "d") {
+          ev.preventDefault();
+          const v = el.ta.value, a = el.ta.selectionStart, b = el.ta.selectionEnd;
+          const word = v.slice(a, b) || (/[A-Za-z0-9_$]+/.exec(v.slice(a)) || [""])[0];
+          if (!word) return;
+          const from = b > a ? b : a + word.length;
+          let at = v.indexOf(word, from);
+          if (at < 0) at = v.indexOf(word, 0);
+          if (at < 0) return;
+          el.ta.focus(); el.ta.setSelectionRange(at, at + word.length);
+          return;
+        }
+        /* Ctrl/Cmd + H : replace, in the bar that already has the field. */
+        if (mod && ev.key.toLowerCase() === "h") {
+          ev.preventDefault();
+          el.bar.hidden = false;
+          (el.rep || el.find).focus();
+          return;
+        }
         /* Ctrl/Cmd + / : the whole line becomes a comment, or stops being one. One marker per family - // for the
            C-likes and JavaScript, # for Python - because a comment marker that the language does not know is a syntax
            error the student then has to find. */
@@ -828,9 +902,16 @@ let renaming = null;                   // the path being renamed, while naming =
         }
         /* Ctrl/Cmd + S : the file is already saved on every keystroke - that is how this editor works - so the key
            says so instead of doing nothing. Ctrl/Cmd + Enter runs, which is the other half of what a student presses. */
+        /* Ctrl/Cmd + S says the file is saved, quietly: a toast on every press is the loudest thing in a lesson by
+           the third one. The line the card already carries for "where this runs" says it for a moment and goes. */
         if (mod && ev.key.toLowerCase() === "s") {
           ev.preventDefault();
-          toast(t("ws_saved"));
+          const w = document.querySelector(".ws-where");
+          if (w) {
+            const was = w.textContent;
+            w.textContent = t("ws_saved");
+            setTimeout(() => { w.textContent = was; }, 1200);
+          }
           return;
         }
         if (mod && ev.key === "Enter") { ev.preventDefault(); run(); return; }
