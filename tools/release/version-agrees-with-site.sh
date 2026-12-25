@@ -77,6 +77,14 @@ done
 [ -n "$SITE" ] || fail "--site is empty, so the site's number was never read"
 [ -n "$PREFIX" ] || fail "--tag-prefix is empty, so no release could be looked up"
 
+# A TOOL THIS GUARD NEEDS, ASSERTED BEFORE IT IS USED. Both of these were called without a check, and the
+# failure each would have produced on a runner that lacks it is the voice of a different problem: no curl
+# would have read as "the site's version.json could not be fetched", and no gh as "the release list could not
+# be read" - two sentences about a network, when the truth is a tool that is not there. tools/ci/
+# lint-tool-absence.py names both lines, and it is right to.
+command -v curl >/dev/null 2>&1 || cannot "curl is not on this runner, so the site's version.json could not be fetched - the guard did not look, so it does not agree"
+command -v gh >/dev/null 2>&1 || cannot "gh is not on this runner, so the release list could not be read - the guard did not look, so it does not agree"
+
 SITE_JSON=$(curl -sS -m 20 "$SITE/version.json" 2>/dev/null) || cannot "the site's version.json could not be fetched from $SITE - the guard did not look, so it does not agree"
 SITE_VERSION=$(printf '%s' "$SITE_JSON" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
 [ -n "$SITE_VERSION" ] || cannot "$SITE/version.json answered without a version field, so the site's number is unknown"

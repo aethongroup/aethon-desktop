@@ -38,6 +38,10 @@ keyguard_settle() {
   # The gesture comes from the size the device reports, not from a literal that only makes sense on a
   # 1080-wide screen - see kg-swipe.sh, and its self-test, for why.
   . "$(dirname "${BASH_SOURCE[0]}")/kg-swipe.sh"
+  # A TOOL THIS LOOP READS A NUMBER OUT OF, ASSERTED FIRST. The derivation below swallows its failure on
+  # purpose - a device that answers no size is a device the key events still have to unlock - but a runner
+  # with no adb is not that case, and it would have arrived here as "the device did not answer wm size".
+  command -v adb >/dev/null 2>&1 || fail "adb is not on this runner, so the screen size could not be read and the unlock swipe was not derived"
   swipe=$(adb shell wm size 2>/dev/null | tr -d '\r' | kg_swipe_from_size) || swipe=""
   if [ -z "$swipe" ]; then
     note "the device did not answer wm size with a size, so the unlock swipe was not derived and only the key events are sent"

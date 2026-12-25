@@ -275,7 +275,8 @@ composer_top_px() {
     read -r _ox oy <<EOF
 $(weborigin)
 EOF
-    top=$(python3 "$(dirname "$0")/composer-edge.py" "$line" "${DENS:-160}" top "${oy:-0}" 2>/dev/null || true)
+    command -v python3 >/dev/null 2>&1 || fail "python3 is not on this runner, so the composer's edge could not be measured from the dump"
+  top=$(python3 "$(dirname "$0")/composer-edge.py" "$line" "${DENS:-160}" top "${oy:-0}" 2>/dev/null || true)
     if [ -n "$top" ]; then echo "$top"; return 0; fi
   fi
   python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PYTOP'
@@ -866,7 +867,8 @@ EOF
   # moves, this fails and the frame says where it went.
   _above=$(composer_top_px "$CSSW")
   if [ -n "$_above" ]; then
-    _region=$(python3 "$(dirname "$0")/changed-region.py" "$before" "$after" $(( _above + ${OY:-0} )) 2>/dev/null || true)
+    command -v python3 >/dev/null 2>&1 || fail "python3 is not on this runner, so the changed region between the two frames could not be measured"
+  _region=$(python3 "$(dirname "$0")/changed-region.py" "$before" "$after" $(( _above + ${OY:-0} )) 2>/dev/null || true)
     case "$_region" in
       NONE|''|UNREADABLE*)
         echo "COULD-NOT-RUN: the two frames hold no readable change above the composer (${_region:-no reading}), so which side the message appeared on was not measured (the send itself is measured above)"; HARNESS=1 ;;
