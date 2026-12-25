@@ -114,10 +114,21 @@ rule per project: everything answers 301 to https://datumhq.pages.dev, with an i
 the address went for anything that does not follow a redirect. Nothing was reused from the old
 projects; their source is still gone, and this is the one change that does not need it.
 
-**astra-0705b83f.pages.dev is an orphan.** 629 bytes, the "DATUM ASTRA" wordmark, created
-2026-11-29 09:51:23 UTC (11:51 EET), 21 deployments, the last at 2026-12-06 10:33:24 UTC. Nothing links
-to it, the site agent is not its owner, and ASTRA is not a product. It carries an old brand. Left alone
-deliberately: removing it is the owner's decision, not ours.
+**astra-0705b83f.pages.dev is an orphan, and it has no reachable source.** 629 bytes, the "DATUM ASTRA"
+wordmark, created 2026-11-29 09:51:23 UTC (11:51 EET), 21 deployments, the last at 2026-12-06 10:33:24
+UTC. Nothing links to it, the site agent is not its owner, and ASTRA is not a product. It carries an old
+brand. Left alone deliberately: removing it is the owner's decision, not ours.
+
+**Re-read 2026-12-25, because an orphan nobody re-measures is an assumption.** The host still answers:
+200, 629 bytes, `<title>DATUM ASTRA</title>`, `noindex,nofollow`, and no build stamp of any kind - so
+nothing has rebuilt it since the last deployment above, and what it serves is the wordmark and nothing a
+reader could use. Its source is not reachable from this repository or from anywhere the fleet can see: no
+page tree, no deploy workflow of its own, and `aethongroup/astra` is not a repository that exists. The 27
+references to the name in this tree are all release tooling that lists hosts, never a tree that builds
+one. The product itself was stopped on 2026-11-29. So this is a host with no source, no lane that owns
+it and no route pointing at it: a candidate for taking down rather than for rebuilding. Taking it down is
+a Cloudflare-side action on the owner's account, so it waits for main to decide it with him - nothing in
+this repository deletes it, and this note is the record a reader meets first.
 
 **aethonforge.pages.dev is live, not an artifact.** 498,574 bytes, build `forge-v137`, md5
 `3d9adda485c648aabd0d3e369702ff74`, 25 deployments, the most recent at 2026-12-09 01:39:29 UTC. It is
