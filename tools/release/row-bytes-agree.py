@@ -39,6 +39,15 @@ import zipfile
 
 STATE = "/downloads/watch/row-bytes-shape.json"
 
+
+def _rows_state_path():
+    """Where the previous run's per-row categories live, beside the shape state by default."""
+    override = os.environ.get("ROW_BYTES_ROWS_STATE")
+    if override:
+        return override
+    base = globals().get("STATE") or STATE
+    return base.rsplit(".", 1)[0] + "-rows.json"
+
 FEED = "https://datum-dl.pages.dev/versions.json"
 UA = {"User-Agent": "row-bytes-agree", "Cache-Control": "no-cache"}
 # What this check can read today, and why the rest is still uncovered. The uncovered set is not one
@@ -429,6 +438,52 @@ def main(argv):
         print(f"DISAGREE {line}")
     for line in unread:
         print(f"UNREAD   {line}")
+    # WHICH ROWS CHANGED CATEGORY, BY NAME. A count that moves without naming what moved says the shape
+    # changed and leaves the reader to guess whether the change was the good kind: on 2026-12-25 uncovered
+    # fell 30 to 21 and nothing in the output said which nine rows left it. The previous run's per-row list
+    # is kept beside the current one, so every run answers that question itself instead of being asked.
+    cats = {}
+    for cat, lines in (("agree", agree), ("disagree", disagree), ("unread", unread)):
+        for line in lines:
+            key, _, reads = line.partition(": ")
+            cats[key] = {"cat": cat, "reads": reads}
+    for key in uncovered:
+        cats[key] = {"cat": "uncovered", "reads": "no identity this check can read"}
+    for key in retired:
+        cats[key] = {"cat": "retired", "reads": "retired: owns no file, outside the population by rule"}
+    rows_state = _rows_state_path()
+    prev_rows = None
+    try:
+        with open(rows_state, encoding="utf-8") as fh:
+            prev_rows = (json.load(fh) or {}).get("rows") or {}
+    except Exception:
+        prev_rows = None
+    if prev_rows is None:
+        print(f"MOVED: no previous per-row list at {rows_state}, so this run records the baseline and can "
+              f"name nothing that moved - the next run names every row that changes category")
+    else:
+        moved = 0
+        for key in sorted(set(prev_rows) | set(cats)):
+            was = (prev_rows.get(key) or {}).get("cat")
+            now = (cats.get(key) or {}).get("cat")
+            if was == now:
+                continue
+            moved += 1
+            if was is None:
+                print(f"MOVED {key}: new this generation -> {now} ({cats[key]['reads']})")
+            elif now is None:
+                print(f"MOVED {key}: {was} -> not in this generation's population")
+            else:
+                print(f"MOVED {key}: {was} -> {now} ({cats[key]['reads']})")
+        print(f"MOVED {moved} row(s) changed category since the previous run, out of {len(cats)} row(s) "
+              f"read this generation")
+    try:
+        os.makedirs(os.path.dirname(rows_state), exist_ok=True)
+        with open(rows_state, "w") as fh:
+            json.dump({"rows": cats, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "source": gen},
+                      fh, indent=0, sort_keys=True)
+    except Exception as e:
+        print(f"ROWS NOTE: the per-row state could not be written ({e}), so the next run cannot name what moved")
     # The shape is a fact about the payload that can change without any number moving, so a change is
     # printed as its own line: an absence is the hardest thing for a person to notice, and a re-cut that
     # moves the files to the root is exactly the change this check exists to make visible.
