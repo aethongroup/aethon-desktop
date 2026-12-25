@@ -86,11 +86,6 @@ PROSE = {'why', 'reason', 'note', '_comment', '_doc', '_note', 'carried', 'retir
 BASELINES = {
     # FIFTEEN THAT WERE NEVER CLASSIFIED, answered 2026-12-25. Each one had a reader and a key that
     # names a thing; nobody had said which. The question for each is the one at the top of this file.
-    'local-action-inputs-baseline.json': dict(
-        parts=[('map', 'carried')],
-        note='key is <workflow>|<job>|<step>|<key>: the call site and the key it passes to a local action that does '
-             'not declare it, which is the pair the reader (tools/ci/lint-local-action-inputs.py) matches on. The '
-             'value is the decision still owed, and a key that stops appearing is reported stale'),
     'artifact-names-baseline.txt': dict(
         parts=[('lines', None)],
         note='key is "<path> <platform>": the config whose published name carries no ${version} at all, and the '

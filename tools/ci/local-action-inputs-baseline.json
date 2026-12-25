@@ -1,7 +1,0 @@
-{
-  "note": "Keys passed under with: at a local action call that the action does not declare. A file named here is a debt, not an amnesty: the key decides nothing today, so either the action declares it and uses it, or the call site deletes the line - and a line that disappears is reported stale so it gets deleted from here too. Found by tools/ci/lint-local-action-inputs.py on 2026-12-25, its first run: 2 of 312 keys.",
-  "carried": {
-    ".github/workflows/alhayat-room-android-published-frames.yml|frames|Drive the published app and take the four frames|extra-flags": "the action declares no extra-flags input, so the flags this line names reach nothing. Decision owed: declare it in .github/actions/android-emu/action.yml and pass it to the nested emulator call, or delete the line - the frames job was written expecting it to work",
-    ".github/workflows/almahdy-android.yml|airplane|Both airplane rows, on a phone with no signal|arch": "the action declares no arch input and hardcodes arch: x86_64 when it calls its own nested action (action.yml lines 381 and 549), so this line reads as a choice about the ABI and makes none. Decision owed: declare arch in the action and pass it through, or delete the line here"
-  }
-}

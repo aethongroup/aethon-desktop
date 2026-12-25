@@ -88,7 +88,6 @@ jobs:
           # "locale: ar-EG", and the app still opened in English - the WebView had already resolved its
           # language. The emulator's own launch line takes the property at boot, which is the point where the
           # framework and the WebView read it.
-          extra-flags: -prop persist.sys.locale=${{ inputs.locale }}
           script: |
             set -e
             mkdir -p frames
