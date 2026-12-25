@@ -58,6 +58,10 @@ async function buildDocument(page) {
     product: "sentrix",
     surface: "console",
     version: stamp.replace(/^ident-console\//, "") || sha.slice(0, 7),
+    /* The Worker's own bytes, written into the bundle by ident-console/build.mjs. `version` stays the
+     * page's digest so nothing downstream changes meaning; this is the number that moves when only the
+     * Worker's source moves. Absent only if the bundle was hand-joined without the build. */
+    bundle: (typeof IDENT_BUNDLE_SHA === "string" ? IDENT_BUNDLE_SHA : null),
     versionCode: null,
     pageId: "ident-console/" + sha.slice(0, 12),
     pageStamp: stamp || "ident-console/" + sha.slice(0, 12),

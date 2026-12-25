@@ -50,9 +50,22 @@ const source = files.map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n'
  * 180 pixels: tools/brand/icon-set.mjs box-resamples it from icon-512 on premultiplied alpha. */
 const icons = productIcons('sentrix', new URL('../', import.meta.url));
 console.log('icons: %s from brand/icons/sentrix (%s derived at 180)', Object.keys(icons).join(', '), 'apple-touch-icon');
-const body = `const identLanguageAssets = ${JSON.stringify(i18n)};\nvar ICONS = ${JSON.stringify(icons)};\n${source}`;
+/* THE BUNDLE NAMES ITSELF. Until 2026-12-25 this file computed a sha256 of the join and printed it, but
+ * nothing put it inside the Worker: the only identity the console answered with was the PAGE's digest
+ * (/build.json "version"), so a change to a handler, a route or a pack loader shipped a Worker that named
+ * the same version as the one before it - the stale-id defect with a straight face.
+ *
+ * The id is the sha256 of the join taken WITH a fixed-length placeholder where the id will sit, and the
+ * placeholder is then replaced by that digest. That makes the number reproducible from the tree (build
+ * twice, same id) while keeping the file's byte length stable; the file's own sha256 is a different
+ * number, because it contains the digest, and both are printed below so neither is mistaken for the other.
+ * The page's digest keeps meaning exactly what it meant: /build.json reports `version` as the page and
+ * `bundle` as this, and only a src-only change moves one without the other. */
+const BUNDLE_ID_PLACEHOLDER = '0'.repeat(64);
+const body = `var IDENT_BUNDLE_SHA = "${BUNDLE_ID_PLACEHOLDER}";\nconst identLanguageAssets = ${JSON.stringify(i18n)};\nvar ICONS = ${JSON.stringify(icons)};\n${source}`;
 const bytes = Buffer.byteLength(body);
 const sha = createHash('sha256').update(Buffer.from(body, 'utf8')).digest('hex');
+console.log('bundle:  %s (the join with the id placeholder in place; this is what /build.json reports)', sha);
 
 const want = process.argv.includes('--expect') ? process.argv[process.argv.indexOf('--expect') + 1] : prov.worker.sha256;
 const wantBytes = process.argv.includes('--expect') ? null : prov.worker.bytes;
@@ -98,7 +111,7 @@ if (!payload['index.html']) {
   console.error('FAIL: the payload has no index.html, so there is nothing to serve or describe');
   process.exit(1);
 }
-const fullBody = body + '\nvar PAYLOAD_FILES = ' + JSON.stringify(payload) + ';\n';
+const fullBody = body.replace(BUNDLE_ID_PLACEHOLDER, sha) + '\nvar PAYLOAD_FILES = ' + JSON.stringify(payload) + ';\n';
 console.log('payload embedded: %d files, index.html %d bytes; the bundle actually written is %d bytes, sha256 %s',
   Object.keys(payload).length, Buffer.byteLength(payload['index.html'], 'utf8'),
   Buffer.byteLength(fullBody, 'utf8'), createHash('sha256').update(fullBody, 'utf8').digest('hex'));
