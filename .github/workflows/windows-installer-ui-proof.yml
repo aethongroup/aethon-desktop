@@ -39,7 +39,46 @@ concurrency:
   group: ${{ github.workflow }}-${{ inputs.label }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
+  # THE PAGES ARE MEASURED BEFORE ANY FRAME OF THEM CAN BE ATTACHED. On 2026-12-25 four installer frames went to
+  # the owner unmeasured: the check that would have stopped them existed, refused every row, and nothing called
+  # it, because what sends a look round is a message and not a job. This job is the job-shaped half. It takes the
+  # kit the repository says ships (tools/release/setup-kit-shipped.json), verifies its bytes against that record,
+  # unpacks it, serves ui/index.html, and measures every installer screen that has a recorded direction against
+  # that direction. The frames job below NEEDS it, so a red here means no frames are uploaded at all.
+  pages:
+    name: The installer pages measure against their recorded direction
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: The gate is seen refusing before it is trusted
+        # One control moved ten pixels on the real page from the real kit. A gate whose refusal has never fired
+        # is a gate nobody knows, and this one exists because a round went out unmeasured.
+        shell: bash
+        run: bash tools/prescheck/kit-pages.sh --selftest
+      - name: Every recorded installer direction measures on the shipped kit
+        # Exit 1 (a screen moved) and exit 3 (the kit or the page could not be read) fail this job. Exit 2 is a
+        # screen with NO recorded direction: it is printed as an error so it is on the run page, and it does not
+        # fail the screens that did measure - a direction written to match a picture that was already sent would
+        # bless whatever that picture got wrong, so those rows stay refused by name instead.
+        shell: bash
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+        run: |
+          set +e
+          bash tools/prescheck/kit-pages.sh
+          rc=$?
+          set -e
+          if [ "$rc" = "2" ]; then
+            echo "::error::at least one installer screen has no recorded direction; it is named above and its pictures do not go out. The screens with a direction measured green."
+            exit 0
+          fi
+          exit "$rc"
+
   ui:
+    needs: pages
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
