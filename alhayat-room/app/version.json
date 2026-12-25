@@ -1,9 +1,9 @@
 {
-  "version": "1.5.199",
-  "webVersion": "1.5.199",
+  "version": "1.5.200",
+  "webVersion": "1.5.200",
   "date": "2026-12-25",
   "notes": {
-    "ar": "شيلنا الشاشات القديمة اللي مكنش حد بيوصلها.",
-    "en": "Removed the old screens nobody could reach."
+    "ar": "لو الاسم موجود بـ PIN تاني، التطبيق بيقولك، وشغلك على الجهاز بيفضل محفوظ.",
+    "en": "If the name exists with a different PIN, the app says so and your work stays on the device."
   }
 }

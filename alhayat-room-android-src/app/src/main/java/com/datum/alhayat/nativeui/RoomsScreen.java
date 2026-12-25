@@ -236,6 +236,7 @@ final class RoomsScreen implements NativeRoot.Screen {
             @Override public void run() {
                 JSONObject d = null;
                 String msg = null;
+                final String[] settleNote = new String[1];
                 /* A PENDING ACCOUNT SETTLES HERE, before anything asks the room who is in it. The account was made on
                    the device when there was no connection; the first request that reaches the room creates it there
                    with the same name and PIN, and the token it answers with becomes the session. If the name already
@@ -256,6 +257,14 @@ final class RoomsScreen implements NativeRoot.Screen {
                             res = r.api.post("/account", login);
                         }
                         if (res.optBoolean("ok")) r.pendingSettled(res.optString("token", ""));
+                        else if ("wrong_pin".equals(res.optString("error", ""))) {
+                            /* THE NAME IS ALREADY SOMEONE'S, WITH A DIFFERENT PIN. Nothing is merged and nothing is
+                               duplicated: the account stays pending, the work on this device stays with it, and the
+                               student is told which name is in the way. Silently making a second account here is how a
+                               student's work disappears - the two accounts look alike and only one of them is his. */
+                            settleNote[0] = root.t("الاسم ده موجود بالفعل بـ PIN تاني. شغلك على الجهاز محفوظ. ادخل بالـ PIN الصح.",
+                                                   "That name already exists with a different PIN. Your work on this device is safe. Sign in with the right PIN.");
+                        }
                     } catch (Exception ignored) {
                         /* still no connection: the account stays pending and the next open tries again */
                     }
@@ -271,6 +280,7 @@ final class RoomsScreen implements NativeRoot.Screen {
                     @Override public void run() {
                         list.removeAllViews();
                         if (err != null) { status.setText(err); return; }
+                        if (settleNote[0] != null) status.setText(settleNote[0]);
                         int count = st.optInt("count", 0);
                         status.setText(count == 0 ? root.t("مفيش حد في الغرفة","Nobody in the room") : count + root.t(" في الغرفة"," in the room"));
                         JSONArray people = st.optJSONArray("people");
