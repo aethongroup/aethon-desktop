@@ -135,9 +135,13 @@ export class Room {
       const key = c.device || c.id;
       if (seenDev.has(key)) continue;
       seenDev.add(key);
-      let hand = c.hand || null;
-      if (hand && now - hand > Room.HAND_MS) { c.hand = null; hand = null; }
-      out.push({ id: c.device || c.id, name: c.name, pic: c.pic || null, hand: hand || null });
+      /* EXPIRY IS A PREDICATE, NOT A MUTATION. Clearing the mark here as it is read made the read itself a write: two
+         clients and a late joiner reading presence inside the same window meant the first reader took the mark and the
+         second did not see a hand that was still up - the disappearing mark this whole route exists to avoid, arriving by
+         another door. So nothing is written on read. The timestamp is the mechanism, a stale one is simply not reported,
+         and every reader gets the same answer at the same moment. */
+      const hand = c.hand && (now - c.hand) <= Room.HAND_MS ? c.hand : null;
+      out.push({ id: c.device || c.id, name: c.name, pic: c.pic || null, hand });
     }
     return out;
   }
