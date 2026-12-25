@@ -36,6 +36,15 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
+      # THE SHARED EMULATOR ACTION REFUSES A WORKSPACE WHERE ITS OWN CHECKERS WOULD COME FROM THE TREE UNDER TEST
+      # ("this workspace has no harness/tools", run 49636661619 in the other lane). The harness is checked out
+      # beside the tree, which is the shape every Android lane in this repository uses. Measured 2026-12-25 on the
+      # first run of this lane: without it the drive step failed before it took a single frame.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
