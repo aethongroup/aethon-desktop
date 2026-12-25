@@ -69,6 +69,43 @@ API_FIELDS = re.compile(r'(?:^|\s)(-f|--field|-F|--raw-field|--input)[= ]')
 API_GET = re.compile(r'(?:-X|--method)[= ]+GET\b')
 API_MUTATION = re.compile(r'\bgh\s+api\s+graphql\b[^\n]*\bmutation\b')
 
+# A raw API write takes the scope its ENDPOINT names, not contents by default. Measured 2026-12-25:
+# windows-self-update-proof.yml renames its own run with `gh api -X PATCH repos/.../actions/runs/<id>`,
+# which needs actions: write - and the workflow declares actions: write - but this lint asked for
+# contents: write and reported a correct step as an uncovered one.
+API_SCOPE = [
+    (re.compile(r'/actions/(?:runs|workflows)\b'), 'actions'),
+    (re.compile(r'/releases\b|/contents\b|/git/(?:refs|tags|blobs|trees)\b'), 'contents'),
+    (re.compile(r'/issues\b'), 'issues'),
+    (re.compile(r'/pulls\b'), 'pull-requests'),
+    (re.compile(r'/deployments\b'), 'deployments'),
+    (re.compile(r'/packages\b'), 'packages'),
+]
+
+
+def api_scope(line):
+    """The scope the endpoint in this line names, or None when it names none this file knows."""
+    for rx, scope in API_SCOPE:
+        if rx.search(line):
+            return scope
+    return None
+
+
+def api_write_scopes(body):
+    """The scopes the raw API writes in this body need. An endpoint this file cannot place is read as
+    contents, which is what the fleet's release and tag writes need, and the entry says so."""
+    scopes = set()
+    for line in body.splitlines():
+        if not API.search(line) or API_GET.search(line) or API_MUTATION.search(line):
+            continue
+        writes = (API_FIELDS.search(line)
+                  or re.search(r'\s-X\s*(?:POST|PATCH|PUT|DELETE)\b', line)
+                  or re.search(r'--method[= ]\s*(?:POST|PATCH|PUT|DELETE)', line))
+        if not writes:
+            continue
+        scopes.add(api_scope(line) or 'contents')
+    return scopes
+
 # A write performed by a script the step calls. This lint reads YAML, so a job that declares read and
 # runs a script that edits a release looks clean - which is CORTEX's 403 in its original form. When the
 # step names a repo script, the script is read; a write inside it makes the step UNMEASURED rather than
@@ -116,6 +153,9 @@ def write_kinds(text):
                 # A payload with no method is a POST, and with -X GET it is still a read.
                 if 'gh api write' not in kinds:
                     kinds.append('gh api write')
+    if 'gh api write' in kinds:
+        kinds = [k for k in kinds if k != 'gh api write']
+        kinds += ['gh api write:%s' % scope for scope in sorted(api_write_scopes(body))]
     return sorted(set(kinds))
 
 
@@ -144,11 +184,10 @@ def may_write(perms, kinds):
     for k in kinds:
         if k in ('gh release', 'git push', 'action-gh-release'):
             need.add('contents')
-        elif k == 'gh api write':
-            # A raw API write: the endpoint decides the scope, and contents: write is what the fleet's
-            # release and tag writes need. A call that needs another scope shows up as a 403 on the
-            # run, which is the measurement this lint cannot make from the YAML.
-            need.add('contents')
+        elif k == 'gh api write' or k.startswith('gh api write:'):
+            # A raw API write takes the scope its endpoint names. An endpoint this file cannot place
+            # is read as contents, which is what the fleet's release and tag writes need.
+            need.add(k.split(':', 1)[1] if ':' in k else 'contents')
         elif k == 'gh issue write':
             need.add('issues')
         elif k == 'gh workflow run':
@@ -160,31 +199,64 @@ def may_write(perms, kinds):
     return all(perms.get(scope) == 'write' for scope in need)
 
 
-def checkout_token(job):
-    """The token a later `git push` in this job will use, from the checkout step that set it up.
+def checkout_token_of(with_):
+    """('default'|'pat'|'unknown', why) for one actions/checkout step."""
+    tok = str(with_.get('token') or '')
+    persist = str(with_.get('persist-credentials', 'true')).lower()
+    if tok:
+        if DEFAULT_TOKEN.search(tok):
+            return 'default', 'checkout with the default token'
+        m = ANY_SECRET.search(tok)
+        if m and '||' in tok:
+            return 'unknown', 'the checkout token is secrets.%s when set and the default token otherwise, and whether that secret exists cannot be read here' % m.group(1)
+        if m:
+            return 'pat', 'checkout with secrets.%s' % m.group(1)
+        return 'unknown', 'checkout token is %r, which this lint cannot resolve' % tok[:40]
+    if persist == 'false':
+        return 'unknown', 'checkout keeps no credentials, so the push must supply its own'
+    return 'default', 'checkout with no token input, which is the default token'
 
-    actions/checkout defaults to github.token with persist-credentials true, so a job with a plain
-    checkout pushes with the default token. A checkout with `token: ${{ secrets.X }}` leaves THAT
-    token in the git remote instead, which is why a read-declaring job can push perfectly well.
+
+def checkout_token(job, step, run=''):
+    """The token a `git push` in THIS step will use: the checkout that put a remote in the directory the
+    step runs in.
+
+    actions/checkout defaults to github.token with persist-credentials true, so a directory checked out
+    with no token input pushes with the default token. A checkout with `token: ${{ secrets.X }}` leaves
+    THAT token in that directory's remote instead, which is why a read-declaring job can push perfectly
+    well.
+
+    Measured 2026-12-25: pins-follow-releases.yml checks this repository into harness/ with no token,
+    then checks datumhq and site-datum out with RELEASE_TOKEN, and pushes from datumhq/ and
+    site-datum/. Reading the first checkout in the job called both pushes uncovered. A git push runs in
+    a directory, and the credentials that matter are the ones at that directory.
     """
+    wd = str(step.get('working-directory')
+             or ((job.get('defaults') or {}).get('run') or {}).get('working-directory') or '').strip('/')
+    # A step with no working-directory can still `cd` into a checked-out directory before it pushes -
+    # alhayat-pointer-site.yml does exactly that - so the directories the run names are candidates too,
+    # in the order the run names them.
+    wds = [wd] if wd else []
+    wds += [d.strip('/') for d in re.findall(r'^\s*cd\s+([A-Za-z0-9_./-]+)', run or '', re.M)]
+    exact = {}
     for st in job.get('steps') or []:
-        uses = st.get('uses') or ''
-        if 'actions/checkout' in uses:
-            with_ = st.get('with') or {}
-            tok = str(with_.get('token') or '')
-            persist = str(with_.get('persist-credentials', 'true')).lower()
-            if tok:
-                if DEFAULT_TOKEN.search(tok):
-                    return 'default', 'checkout with the default token'
-                m = ANY_SECRET.search(tok)
-                if m and '||' in tok:
-                    return 'unknown', 'the checkout token is secrets.%s when set and the default token otherwise, and whether that secret exists cannot be read here' % m.group(1)
-                if m:
-                    return 'pat', 'checkout with secrets.%s' % m.group(1)
-                return 'unknown', 'checkout token is %r, which this lint cannot resolve' % tok[:40]
-            if persist == 'false':
-                return 'unknown', 'checkout keeps no credentials, so the push must supply its own'
-            return 'default', 'checkout with no token input, which is the default token'
+        if 'actions/checkout' not in str(st.get('uses') or ''):
+            continue
+        with_ = st.get('with') or {}
+        path = str(with_.get('path') or '').strip('/')
+        exact.setdefault(path, with_)
+    # A checkout with a path owns that directory and everything under it; the deepest match wins.
+    for d in wds:
+        deepest = max((p for p in exact if p and (d == p or d.startswith(p + '/'))), key=len, default=None)
+        if deepest:
+            return checkout_token_of(exact[deepest])
+    if '' in exact:
+        # A checkout with no path is the repository root, so it owns every directory inside the tree -
+        # a step that runs in a subdirectory still pushes through that checkout's remote.
+        return checkout_token_of(exact[''])
+    if wds:
+        return 'unknown', ('the step runs in %s/ and no checkout in this job covers that directory, so where '
+                           'git got its credentials is not visible' % wds[0])
     return 'unknown', 'no checkout step in this job, so where git got its credentials is not visible'
 
 
@@ -274,7 +346,7 @@ def classify(workflow, job, step):
 
     # 3. A plain git push inherits whatever the checkout left in the remote.
     if 'git push' in kinds and len(kinds) == 1:
-        kind, why = checkout_token(job)
+        kind, why = checkout_token(job, step, run)
         return kind, why, kinds
 
     return 'unknown', 'no token in the step or the job that this lint can read', kinds
@@ -305,6 +377,88 @@ def check_workflow(path, text):
 
 
 FIXTURES = {
+    # Measured 2026-12-25 on pins-follow-releases.yml: this repository is checked out into harness/ with
+    # no token, and the trees that get pushed are checked out with a PAT. The push runs in the PAT's
+    # directory, so the PAT is the token - reading the job's first checkout called it uncovered.
+    'a push in a directory whose own checkout carries a PAT': (
+        """
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+          sparse-checkout: tools/ci
+      - uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datumhq
+          path: datumhq
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - run: git push origin HEAD:main
+        working-directory: datumhq
+""",
+        'pass',
+    ),
+    'and the same job pushing from the directory that has no token is still red': (
+        """
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+          sparse-checkout: tools/ci
+      - uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datumhq
+          path: datumhq
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - run: git push origin HEAD:main
+        working-directory: harness
+""",
+        'fail',
+    ),
+    # Measured 2026-12-25 on windows-self-update-proof.yml: renaming this run with the API needs
+    # actions: write, which that workflow declares - the rule asked for contents: write instead.
+    'a run rename in a job that declares actions: write': (
+        """
+on: workflow_dispatch
+permissions:
+  contents: read
+  actions: write
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh api -X PATCH "repos/$REPO/actions/runs/$RUN_ID" -f name="measured nothing"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+""",
+        'pass',
+    ),
+    'a run rename in a job that declares only contents: write is still red': (
+        """
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh api -X PATCH "repos/$REPO/actions/runs/$RUN_ID" -f name="measured nothing"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+""",
+        'fail',
+    ),
     'a push with the default token in a read job': (
         """
 on: workflow_dispatch
