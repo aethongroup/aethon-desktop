@@ -14,7 +14,8 @@ import { readFileSync } from 'node:fs';
 
 const manifest = JSON.parse(readFileSync('tools/ci/workflow-steps.json', 'utf8'));
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(manifest.workflows);
-const STEP = /^ {6}- name: (.+)$/;
+// A step is either a `- name:` or a `- uses:` (an action with no name of its own); both count.
+const STEP = /^ {6}- (?:name|uses): (.+)$/;
 
 let bad = 0;
 for (const wf of wanted) {
