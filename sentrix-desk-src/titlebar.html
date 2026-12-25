@@ -22,7 +22,16 @@ html,body{height:36px;overflow:hidden;background:var(--bg);font:600 12.5px/1 sys
 .d:active{filter:brightness(.82);box-shadow:0 0 0 2px rgba(0,0,0,.24)}
 .d:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.26)}
 .blur #t,.blur .d{opacity:.55}
+
+/* HIS FINAL READING (2026-12-25). The order reads minimise, maximise, close on Windows and Linux, and the two
+   end dots exchange their colours: close takes the colour the minimise dot had, minimise takes the colour the
+   close dot had, and the middle dot keeps its own. Colour only, no glyph, nothing on hover or press. macOS
+   keeps its own order and its own colours - none of these rules match a darwin document. */
+html:not([data-os="darwin"]) #dots #m{order:1;background:#6c5bff}
+html:not([data-os="darwin"]) #dots #x{order:2}
+html:not([data-os="darwin"]) #dots #c{order:3;background:#5b8cff}
 </style></head><body><div id="bar"><div id="dots"><button class="d" id="c" aria-label="Close"></button><button class="d" id="m" aria-label="Minimize"></button><button class="d" id="x" aria-label="Maximize"></button></div><div id="t"><img id="ic" alt="" hidden><span id="tt"></span><i></i></div></div>
+<script>(function(){var o=new URLSearchParams(location.search).get('os');if(!o){var p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'';o=/mac/i.test(p)?'darwin':/win/i.test(p)?'win32':'linux'}document.documentElement.dataset.os=o})();</script>
 <script>
 const $=id=>document.getElementById(id);
 $('c').onclick=()=>tb.close();$('m').onclick=()=>tb.minimize();$('x').onclick=()=>tb.toggleMaximize();
