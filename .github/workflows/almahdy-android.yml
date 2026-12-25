@@ -1361,7 +1361,7 @@ jobs:
         shell: bash
         env:
           # Read access to this repository's own runs: this step downloads another run's verdict artifact.
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           GATE_STORE_RUN: ${{ inputs.gate_store_run }}
         run: |
           set -e

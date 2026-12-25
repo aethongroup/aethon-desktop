@@ -310,12 +310,20 @@ jobs:
       - name: Publish the signed package
         if: steps.key.outputs.present == 'true' && inputs.publish
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           V=$(jq -r .version datum-tv/android/VERSION.json)
           TAG="datum-tv-android-v$V"
-          gh release view "$TAG" >/dev/null 2>&1 && { echo "FAIL: $TAG already exists; a published release is never renamed"; exit 1; }
+          # THREE ANSWERS, NOT TWO. `gh release view "$TAG" || create` reads a 403 as "no such release" and
+          # creates a second one under the same tag. release-exists.sh answers 0 exists, 4 absent, 3
+          # could-not-read, and only 4 may create.
+          rc=0; bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" || rc=$?
+          case $rc in
+            0) echo "FAIL: $TAG already exists; a published release is never renamed"; exit 1 ;;
+            4) : ;;
+            *) echo "COULD-NOT-RUN: the release lookup for $TAG answered $rc, so whether it exists is unknown. Nothing was created."; exit 1 ;;
+          esac
           # A DRAFT UNTIL THE APK IS ON IT, then public. `gh release create <tag> <file>` makes the tag public
           # first and uploads after, so for a window the release exists with no asset - and an updater that
           # reads the tag finds a release it cannot download.
