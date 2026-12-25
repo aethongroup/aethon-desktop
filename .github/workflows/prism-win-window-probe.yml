@@ -143,12 +143,24 @@ jobs:
           dots = need('win-dots')
           if dots:
               if 'n=3' not in dots: bad.append('the title bar does not have three dots: ' + dots)
-              if 'order=pbc,pbm,pbx' not in dots: bad.append('order is not close, minimise, maximise: ' + dots)
+              # THE ORDER AND THE COLOURS ARE THE ONES THIS FLEET SETTLED, NOT ANOTHER SYSTEM'S. On
+              # 2026-12-25 e3ddba87f fixed one trio for every program - violet, blue, cyan - because the
+              # buttons are deliberately not an imitation of any other system's palette, and 1cae55b95 put
+              # them in the order minimise, maximise, close. This probe still demanded mac's red, yellow and
+              # green in the order close, minimise, maximise, so on run 51785557253 it failed a title bar that
+              # was correct and would have passed an imitative one. What it asserts now is the look that was
+              # chosen: three dots, that order, that trio, distinct from each other, and NOT mac's palette.
+              if 'order=pbm,pbx,pbc' not in dots: bad.append('order is not minimise, maximise, close: ' + dots)
               if 'glyphs=none' not in dots: bad.append('a glyph is drawn inside a dot: ' + dots)
               m = re.search(r'leftmost_x=(-?\d+)', dots)
               if m and int(m.group(1)) > 40: bad.append('the dots are not at the left edge: x=' + m.group(1))
-              if 'rgb(255, 95, 87)' not in dots or 'rgb(40, 200, 64)' not in dots:
-                  bad.append('the dot colours are not mac red/yellow/green: ' + dots)
+              settled = {'close': 'rgb(108, 91, 255)', 'minimise': 'rgb(91, 140, 255)', 'maximise': 'rgb(91, 206, 255)'}
+              for name, want in settled.items():
+                  if want not in dots: bad.append('the %s dot is not the settled colour %s: %s' % (name, want, dots))
+              seen = re.findall(r'rgb\(\d+, \d+, \d+\)', dots)
+              if len(set(seen)) != 3: bad.append('the three dots are not three distinct colours: ' + dots)
+              if any(c in dots for c in ('rgb(255, 95, 87)', 'rgb(254, 188, 46)', 'rgb(40, 200, 64)')):
+                  bad.append("the dots are wearing another system's palette: " + dots)
           if 'isMinimized=true' not in need('win-minimise'): bad.append('minimise did not minimise the window')
           mx = need('win-maximise')
           if 'isMaximized=true' not in mx: bad.append('maximise did not maximise the window')
