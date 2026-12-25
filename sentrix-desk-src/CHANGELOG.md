@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.93 - 2026-12-25
+- The desktop carries the console page the site serves, including the canvas whose nodes are lit from underneath and whose page id is the one its own generator builds - so what you install and what you read about the product are the same page. // الديسكتوب بقى شايل نفس صفحة الكونسول اللي الموقع بيخدمها، بالكانفس اللي نودزها مضيئة من تحت ومعرّف الصفحة اللي مولدها نفسه بيطلعه — فاللي بتثبته واللي بتقرا عنه بقوا نفس الصفحة.
 ## 2.2.92 - 2026-12-25
 - The console's primary action and the light under the bottom are driven by one clock again, so the page no longer shows a colour the rest of the console does not use, and the console talks to the endpoints the site actually serves. This build also carries the page the previous release left behind: the site was serving bytes from before two console commits, and this is the build that makes the page and the tree agree. // زرار الكونسول الأساسي والنور اللي تحت بقوا ماشيين على ساعة واحدة تاني، فالصفحة مبقاش فيها لون الكونسول مش بيستعمله، والكونسول بقى بيكلم نفس العناوين اللي الموقع بيخدمها. البيلد ده كمان شايل الصفحة اللي الإصدار اللي قبله سابها وراه: الموقع كان بيخدم بايتات من قبل كوميتين في الكونسول، وده البيلد اللي بيخلي الصفحة والشجرة يتفقوا.
 ## 2.2.91 - 2026-12-25
