@@ -49,6 +49,23 @@ SUFFIXES = ('.sh', '.py', '.mjs', '.js')
 MARKER = '--self-test'
 DEFAULT_TIMEOUT = 120
 
+# A SUITE'S BOUND BELONGS TO THE SUITE. One global 120s made the two slowest suites permanently unmeasurable,
+# and a suite that is always could-not-run is a suite that has quietly stopped existing. Measured on
+# 2026-12-25, job 160037596679: "COULD-NOT-RUN tools/release/deploy-prism.sh: did not finish inside 120s" -
+# the suite is 23 cases and two of them run the deploy script itself end to end, one of which waits out a
+# child that holds the pipe. A per-suite number means raising one does not raise the rest, and the reason a
+# suite needs more is written beside it rather than in a commit nobody reads at 2am.
+SUITE_TIMEOUTS = {
+    # 23 cases; the flow test runs the whole script with nothing supplied, and the bounded-call case waits out
+    # a child that holds the pipe. Measured 2026-12-25 with the network reachable: about 160s.
+    'tools/release/deploy-prism.sh': 300,
+}
+
+
+def timeout_for(path):
+    """The bound this suite runs under: its own if it has one, otherwise the default."""
+    return SUITE_TIMEOUTS.get(path, DEFAULT_TIMEOUT)
+
 
 def discover(root):
     """Every script under tools/ that answers --self-test, AND every *.test.mjs beside it.
@@ -237,7 +254,7 @@ def verdict(found, record, timeout, runner=run_suite):
                             % (len(read_now), ', '.join(read_now[:4])))
     failed, couldnot = [], []
     for path in runs:
-        code, said = runner(path, timeout)
+        code, said = runner(path, timeout_for(path))
         if code == 1:
             failed.append((path, said))
         elif code == 3:

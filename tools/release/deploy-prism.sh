@@ -39,6 +39,59 @@ export PYTHONUNBUFFERED=1
 # fire is a refusal that may not work: this file can refuse because wrangler exited non-zero, and it can
 # pass a deploy whose bundle shipped into an account whose Functions are not answering - which is a
 # NOT VERIFIED, not a red, and the difference is decided in deploy-readback.sh.
+# THE STEP'S VERDICT IS NOT WHICHEVER GATE SPOKE LAST. deploy_step asks two gates in a row - what the
+# deployment answers, and whether the host serves the bytes this run uploaded - and until 2026-12-25 the step's
+# exit was the second one's. Measured in this suite on 2026-12-25: a read-back that FAILS (exit 1) followed by a
+# served-bytes check that cannot run (exit 3, because a deploy with no address has no base to ask) ended the step
+# at 3, and the run said "COULD NOT MEASURE" about a deploy whose read-back had been measured and found wrong.
+# Nor can the conclusion depend on whether the caller suppressed errexit: both gates are asked, and the pair is
+# decided here.
+#
+# TWO RULES, because the two gates are not equal:
+#   1. A MEASURED FAILURE OUTRANKS A BLIND INSTRUMENT. If the read-back looked and found the deploy wrong, the
+#      step fails, whatever the byte check could or could not do.
+#   2. AN ADDRESS NOBODY VERIFIED CANNOT CONVICT THE DEPLOY. If the read-back could not measure the address at
+#      all, nothing measured against that address is a verdict about the bytes - so the step is a
+#      could-not-measure even when the byte check answers, and the byte check's own finding is printed anyway.
+#      A silent 3 would be the same defect the other way round: the observation survives in the sentence even
+#      when it does not set the exit code.
+gate_line() {
+  local log="$1" line=""
+  [ -f "$log" ] || { printf ''; return 0; }
+  line=$(grep -aE '^(FAIL|CANNOT MEASURE|COULD NOT LOOK|NOT APPLICABLE)' "$log" 2>/dev/null | tail -1)
+  if [ -z "$line" ]; then line=$(grep -av '^[[:space:]]*$' "$log" 2>/dev/null | tail -1); fi
+  printf '%s' "$line" | cut -c1-300
+}
+
+step_verdict() { # <read-back code> <read-back log> <byte-check code> <byte-check log>
+  local rb="$1" rblog="$2" sf="$3" sflog="$4" verdict=0 note="" rbline sfline
+  rbline=$(gate_line "$rblog")
+  sfline=$(gate_line "$sflog")
+  if [ "$rb" = "3" ]; then
+    verdict=3
+    note="the read-back did not yield a deployment address, so no verdict about the bytes is attributable; the served-bytes check said: ${sfline:-it wrote no line}"
+  elif [ "$rb" = "1" ] || [ "$sf" = "1" ]; then
+    verdict=1
+    if [ "$rb" = "1" ]; then
+      note="the read-back measured the deployment and found it wrong: ${rbline:-it wrote no line}"
+    else
+      note="the host does not serve the bytes this run uploaded: ${sfline:-it wrote no line}"
+    fi
+    if [ "$sf" = "3" ]; then
+      note="$note | and the served-bytes check could not look, in its own words: ${sfline:-it wrote no line}"
+    fi
+  elif [ "$sf" = "3" ]; then
+    verdict=3
+    note="the served-bytes check could not look, and the read-back passed: ${sfline:-it wrote no line}"
+  fi
+  case "$verdict" in
+    1) echo "STEP VERDICT (exit 1): $note" ;;
+    3) echo "STEP VERDICT (exit 3): $note" ;;
+    *) echo "STEP VERDICT (exit 0): both gates measured the deploy and neither found anything wrong" ;;
+  esac
+  return "$verdict"
+}
+
 deploy_step() {
   # The subdomain is resolved and the extractor proved against wrangler's own output shape BEFORE the
   # upload (see the pre-flight below). A deploy whose address cannot be read is a deploy that cannot say
@@ -141,7 +194,10 @@ deploy_step() {
   set -e
   cat /tmp/prism-readback.txt
   # 0/1/3 in, one step conclusion out, in one place for every deploy path.
+  set +e
   bash tools/release/gate-exit.sh "PRISM's deployment read-back" "$RB" /tmp/prism-readback.txt
+  RB_STEP=$?
+  set -e
 
   # THE BYTES, FROM THE HOST. Everything above reads a document the deploy wrote about itself: the stamp, the
   # version, the endpoint. None of them asks the host for a file the deploy changed, so a deploy can succeed,
@@ -162,7 +218,14 @@ deploy_step() {
   SF_RC=$?
   set -e
   cat "$SF_LOG"
+  set +e
   bash tools/release/gate-exit.sh "whether the host serves the bytes this deploy uploaded" "$SF_RC" "$SF_LOG"
+  SF_STEP=$?
+  set -e
+  # Both gates are asked, and the step's conclusion comes from the two rules above: a measured failure wins,
+  # and a read-back that could not measure the address keeps the step a could-not-measure while the byte
+  # check's own finding is still printed in the sentence.
+  step_verdict "$RB_STEP" /tmp/prism-readback.txt "$SF_STEP" "$SF_LOG"
 }
 
 # The two cases, run before anything is built: a wrangler that fails, and a deploy whose bundle shipped
@@ -249,21 +312,50 @@ if [ "${1:-}" = "--self-test" ]; then
   printf 'Uploading Functions bundle\nDeployment complete! Take a peek over at https://abc12345.prism-axd.pages.dev\n' > /tmp/st-ok.txt
   rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev WRANGLER_CMD=false deploy_step ) >/dev/null 2>&1 || rc=$?
   [ "$rc" = "1" ] && st_case "a wrangler that exits non-zero refuses (exit 1)" || st_bad "non-zero wrangler wanted exit 1, got $rc"
-  rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev WRANGLER_CMD='cat /tmp/st-noaddr.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
-  [ "$rc" = "1" ] && st_case "an output with no deployment address refuses (exit 1)" || st_bad "no-address wanted exit 1, got $rc"
-  # abc12345.prism-axd.pages.dev is not a deployment, so the probe gets no answer. This case expected exit 0 -
-  # NOT VERIFIED, "not a red" - and that expectation was overtaken on 2026-12-13 by the ruling recorded in
-  # tools/release/deploy-readback.sh:94: a deploy that cannot be asked whether it answers is exit 3,
-  # could-not-measure, because the alternative (0) is a pass for something nothing measured. The case was not
-  # wrong about the risk - an outage must not red a good deploy - and 3 is not a red: it is the ending that
-  # says so. What was wrong was the code, which now exists.
+  # THE FIXTURE THE PRE-FLIGHT NEEDS. This case predates the address pre-flight, which stops at CANNOT MEASURE
+  # before the deploy when it has no token and no API answer - so the case was measuring the pre-flight, not the
+  # wrangler output it exists for. With the same ok fixture its sibling below uses, what it measures is the pair:
+  # a read-back that FAILS (no address to ask) beside a served-bytes check that cannot run (no base), where the
+  # failure must win. Before 2026-12-25 this case wanted 1 and got 3.
+  rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev CLOUDFLARE_API_TOKEN=fixture-token \
+           PAGES_API_CMD='printf %s {"success":true,"result":{"name":"prism","subdomain":"prism-axd.pages.dev"}}' \
+           WRANGLER_CMD='cat /tmp/st-noaddr.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" = "1" ] && st_case "an output with no deployment address refuses (exit 1), and a failed read-back outranks the check that could not run" || st_bad "no-address wanted exit 1, got $rc"
+  # THE TWO RULES, WATCHED APART FROM THE DEPLOY FLOW. The case above is the pair end to end; these name the
+  # rules themselves, so an edit that puts the step back on "whichever gate spoke last" is caught here too.
+  printf 'FAIL: the read-back looked and the deploy is wrong\n' > /tmp/st-rb-fail.txt
+  printf 'CANNOT MEASURE: the read-back could not ask the address\n' > /tmp/st-rb-cm.txt
+  printf 'PASS: every file matched\n' > /tmp/st-pass.txt
+  printf 'FAIL: every file was absent from the host\n' > /tmp/st-sf-fail.txt
+  printf 'CANNOT MEASURE: no base to ask\n' > /tmp/st-sf-cm.txt
+  pair_case(){ _rb="$1"; _sf="$2"; _want="$3"; _what="$4"; _got=0
+    _rbl=/tmp/st-rb-fail.txt; [ "$_rb" = "3" ] && _rbl=/tmp/st-rb-cm.txt; [ "$_rb" = "0" ] && _rbl=/tmp/st-pass.txt
+    _sfl=/tmp/st-sf-fail.txt; [ "$_sf" = "3" ] && _sfl=/tmp/st-sf-cm.txt; [ "$_sf" = "0" ] && _sfl=/tmp/st-pass.txt
+    _out=$(step_verdict "$_rb" "$_rbl" "$_sf" "$_sfl") || _got=$?
+    if [ "$_got" = "$_want" ]; then st_case "$_what (exit $_want)"; else st_bad "$_what wanted exit $_want, got $_got: $_out"; fi; }
+  pair_case 1 3 1 "a failed read-back outranks a byte check that could not look"
+  pair_case 3 1 3 "a read-back that could not measure the address cannot be convicted by the bytes"
+  pair_case 0 3 3 "a byte check that could not look, with a read-back that passed, is not a pass"
+  pair_case 0 1 1 "a host that does not serve the bytes is a measured failure"
+  pair_case 0 0 0 "both gates measured and found nothing wrong"
+  # THE HOST ANSWERS 404, AND THAT IS A MEASUREMENT. This case used to expect 3, on the reading that a host that
+  # does not answer cannot be asked. Measured 2026-12-25: it does answer - 301 then 404 for both probe paths - and
+  # deploy-readback.sh says so in its own words: "this project has no Functions, so its own pages are the thing
+  # that must answer, and 2 of 2 probe path(s) on the deployment this run made did not". A name that does not
+  # resolve at all is the same ending, not a different one: 000, then the same FAIL. The 3 this case used to see
+  # came from the served-bytes check running last, which is the defect step_verdict now fixes - the case was
+  # passing on the flaw, not on a ruling.
+  # The 2026-12-13 ruling is untouched and lives where it belongs: deploy-readback.sh returns 3 for a FUNCTIONS
+  # project whose probes do not answer as data ("the endpoint's silence is the account's, and it is not a
+  # green"), and its own suite proves that case. PRISM is a static project, so a page that does not answer is a
+  # failure of the deploy - exit 1 - and the sentence carries the byte check's finding beside it.
   # The pre-flight that landed after this case also needs a token and an API answer, or deploy_step stops at
   # CANNOT MEASURE before it deploys at all; the token is a fixture and the answer is the same ok fixture the
   # pre-flight cases below use.
   rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev CLOUDFLARE_API_TOKEN=fixture-token \
            PAGES_API_CMD='printf %s {"success":true,"result":{"name":"prism","subdomain":"prism-axd.pages.dev"}}' \
            WRANGLER_CMD='cat /tmp/st-ok.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
-  [ "$rc" = "3" ] && st_case "a bundle that shipped into an endpoint that does not answer is CANNOT MEASURE (exit 3), the ending deploy-readback.sh records" || st_bad "unreachable-endpoint wanted exit 3, got $rc"
+  [ "$rc" = "1" ] && st_case "a deployment whose own pages answer 404 is a measured failure (exit 1), and the byte check's finding is printed beside it" || st_bad "unreachable-endpoint wanted exit 1, got $rc"
   rm -f /tmp/st-noaddr.txt /tmp/st-ok.txt /tmp/prism-deploy.txt
   # ---- the address pre-flight: six endings, each watched -----------------------------------------------
   # Every one of these refuses BEFORE an upload, which is the point of the pre-flight, so each case is a red
