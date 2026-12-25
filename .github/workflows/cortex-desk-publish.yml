@@ -112,6 +112,20 @@ jobs:
           TAG="${{ inputs.tag }}"
           [ -n "$TAG" ] || TAG="cortex-desktop-v$VERSION"
           echo "$TAG / $VERSION / allow_missing=${ALLOW:-none}"
+          # NO RELEASE AND AN UNREADABLE RELEASE ARE DIFFERENT FACTS, and a reader acts differently on each.
+          # Measured 2026-12-25, run 51758775131: the gate asked about cortex-desktop-v5.162.31, which does
+          # not exist - no tag by that name, draft or published - and said "could not read the assets of
+          # cortex-desktop-v5.162.31", the voice of a broken instrument. The truth was that the legs never
+          # published that version, and the next reader needs to know which of the two it is.
+          read_assets() {  # read_assets <tag> <outfile>; 0 when the list was read, 3 with its own sentence otherwise
+            if gh release view "$1" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name]' > "$2" 2>/tmp/assets.err; then return 0; fi
+            if grep -qi 'release not found\|not found\|HTTP 404' /tmp/assets.err 2>/dev/null; then
+              echo "COULD-NOT-RUN: there is no release $1 - no tag by that name, draft or published - so which platforms it carries was not measured. That is the legs not having published this version, not an instrument that could not look."
+            else
+              echo "COULD-NOT-RUN: the assets of $1 could not be read ($(head -1 /tmp/assets.err 2>/dev/null)), so which platforms it carries was not measured"
+            fi
+            return 3
+          }
           # THE PUBLISHER, NOT A BARE DRAFT FLIP. tools/release/publish-platforms.sh reads the platforms this
           # tag's family declares in tools/release/products.json, reads the release's own assets, and publishes
           # only when every one of them is there with bytes. It replaced tools/release/publish-gate.sh here on
@@ -157,8 +171,7 @@ jobs:
             # says so and the next person reads a clean gate. So the platforms this release does not carry are
             # named on the release body and in this run, from the same products.json declaration the publisher
             # reads. Teaching publish-gate.sh an allow_missing mode is still its own change.
-            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name]' > /tmp/assets.json || {
-              echo "COULD-NOT-RUN: could not read the assets of $TAG, so which platforms it carries was not measured and the absence could not be declared"; exit 3; }
+            read_assets "$TAG" /tmp/assets.json || exit 3
             ABSENT=$(node tools/release/desk-expect.mjs --list-missing --family cortex-desktop --assets /tmp/assets.json) || {
               echo "COULD-NOT-RUN: which platforms are absent from $TAG was not measured, so nothing was declared"; exit 3; }
             echo "declared absence on $TAG: $ABSENT"
@@ -171,8 +184,7 @@ jobs:
             fi
             echo "::warning::allow_missing=${ALLOW}: $TAG goes public with these declared platforms absent: $ABSENT. The identity documents were not asserted on this path, and the release body says so."
           else
-            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name]' > /tmp/assets.json || {
-              echo "COULD-NOT-RUN: could not read the assets of $TAG, so which platforms it carries was not measured and no identity was asserted"; exit 3; }
+            read_assets "$TAG" /tmp/assets.json || exit 3
             node tools/release/desk-expect.mjs --self-test
             node tools/release/desk-expect.mjs --family cortex-desktop --assets /tmp/assets.json --out /tmp/expect.json || {
               echo "::error::FAIL: the expectations file for $TAG could not be built, so its identities were not asserted"; exit 1; }
