@@ -161,4 +161,10 @@ VER
 echo "gradle: -PahVersionCode=$AH_VC -PahVersionName=$AH_VN"
 
 cd "$HERE"
-exec "${GRADLE:-gradle}" --no-daemon -q -PahVersionCode="$AH_VC" -PahVersionName="$AH_VN" assembleRelease "$@"
+# ONE BOUNDED RETRY ON THE FETCH, AND ONLY ON A FETCH. Run 50642556595 died here on 2026-12-20 with
+# "Could not resolve org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.20" and nothing retried it, so the feed stayed a
+# version behind with nobody to notice. The retry lives in tools/ci/fetch-retry.sh, which runs this once, and runs
+# it once more ONLY when the failure names a fetch - printing the url and the attempt either way, and failing with
+# that url when the second attempt fails too. A compile error or a refused guard is not retried.
+bash "$HERE/../tools/ci/fetch-retry.sh" --name 'the room APK build (assembleRelease)' -- \
+  "${GRADLE:-gradle}" --no-daemon -q -PahVersionCode="$AH_VC" -PahVersionName="$AH_VN" assembleRelease "$@"
