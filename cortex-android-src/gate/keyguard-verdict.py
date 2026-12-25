@@ -20,8 +20,15 @@ import sys
 # API 34 images this gate boots.
 LOCK_MARKERS = re.compile(
     r'swipe up to unlock|slide up to unlock|swipe up to dismiss|enter pin|draw pattern|'
-    r'pattern|password|to unlock|unlock to see', re.I)
+    r'password|to unlock|unlock to see', re.I)
 NODE = re.compile(r'<node\b')
+# THE SCREEN'S WORDS, NOT THE DUMP'S ATTRIBUTE NAMES. uiautomator writes password="false" on every node it
+# emits - it is a field of the node, not a word on the glass - and a verdict that searches the whole file reads
+# that as a lock screen. Measured 2026-12-25 (gate run 51813845478): the perms phase reported "locked: the
+# screen still says \"password\"" five times on a device whose dump held no lock screen at all, and the
+# fullscreen phase of the same run unlocked it on the first attempt because it greps for a phrase instead. So
+# only the two attributes that carry words a person can see are read.
+WORD = re.compile(r'\b(?:text|content-desc)="([^"]*)"')
 
 
 def verdict(path):
@@ -36,7 +43,8 @@ def verdict(path):
         print('COULD-NOT-RUN: the dump %s carries no node, so it is not a screen and cannot say the phone is '
               'unlocked' % path)
         return 3
-    m = LOCK_MARKERS.search(text)
+    words = ' '.join(WORD.findall(text))
+    m = LOCK_MARKERS.search(words)
     if m:
         print('locked: the screen still says "%s" (%d node(s) read)' % (m.group(0), nodes))
         return 0

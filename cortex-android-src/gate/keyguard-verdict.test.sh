@@ -33,6 +33,18 @@ cat > "$T/truncated.xml" <<'XML'
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 <hierarchy rotation="0">
 XML
+# THE SHAPE THAT PRODUCED A FALSE LOCK FOR A WHOLE PHASE: uiautomator writes password="false" on every node it
+# emits, and a verdict that searched the file rather than the screen's words read that as a lock screen. Run
+# 51813845478 failed the perms phase on it five times while the fullscreen phase unlocked the same device on its
+# first attempt.
+cat > "$T/attrs.xml" <<'XML'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" package="com.aethon.omniverse" bounds="[0,0][1080,1920]" password="false" checkable="false" scrollable="false">
+  <node index="0" text="Select a Home app" class="android.widget.TextView" package="android" bounds="[40,300][700,360]" password="false" />
+  <node index="1" text="Always" class="android.widget.Button" package="android" bounds="[700,900][1000,960]" password="false" />
+</node></hierarchy>
+XML
+st_case 1 "password=\"false\" on every node is a field of the dump, not a lock screen" "$T/attrs.xml"
 st_case 0 "a frame that says Swipe up to unlock is a locked phone, whatever the flags say" "$T/locked.xml"
 st_case 1 "the app's own screen is out of the lock screen" "$T/unlocked.xml"
 st_case 3 "an empty dump is could-not-read, not an unlocked phone" "$T/empty.xml"
