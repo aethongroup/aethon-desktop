@@ -123,6 +123,16 @@ DEFAULT_TOKEN = re.compile(r'\$\{\{\s*(secrets\.GITHUB_TOKEN|github\.token)\s*\}
 ANY_SECRET = re.compile(r'\$\{\{\s*secrets\.([A-Za-z0-9_]+)\b')
 TOKEN_ENV = ('GH_TOKEN', 'GITHUB_TOKEN')
 
+# A TOKEN PASSED BY NAME. GH_TOKEN="$TOK", where TOK was set a few lines above, is the same token by
+# another name - reading the name and stopping is how three steps sat UNMEASURED over a token the step
+# itself names (measured 2026-12-25: redline-android-lang, i18n-route-fill, stash-android-emu).
+SHELL_ASSIGN = re.compile(r'^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(\S.*)$', re.M)
+VAR_REF = re.compile(r'^\$\{?([A-Za-z_][A-Za-z0-9_]*)(?::-[^}]*)?\}?$')
+
+# git-auth.sh <token> clone <url> <dir>. The token it is handed is the one the clone carries, and every
+# push from that directory uses it - which is the whole evidence-branch shape, fourteen steps of it.
+GIT_AUTH = re.compile(r'git-auth\.sh"?\s+([^\n]*)$', re.M)
+
 
 PRINTING = re.compile(r'^\s*(echo|printf|:\s|#)')
 
@@ -237,7 +247,7 @@ def checkout_token(job, step, run=''):
     # alhayat-pointer-site.yml does exactly that - so the directories the run names are candidates too,
     # in the order the run names them.
     wds = [wd] if wd else []
-    wds += [d.strip('/') for d in re.findall(r'^\s*cd\s+([A-Za-z0-9_./-]+)', run or '', re.M)]
+    wds += [d.strip('/') for d in re.findall(r'(?:^|[\s(&;])cd\s+([A-Za-z0-9_./-]+)', run or '', re.M)]
     exact = {}
     for st in job.get('steps') or []:
         if 'actions/checkout' not in str(st.get('uses') or ''):
@@ -254,13 +264,52 @@ def checkout_token(job, step, run=''):
         # A checkout with no path is the repository root, so it owns every directory inside the tree -
         # a step that runs in a subdirectory still pushes through that checkout's remote.
         return checkout_token_of(exact[''])
+    # A DIRECTORY THE STEP CLONES ITSELF. git-auth.sh is handed a token and clones with it, so the push
+    # from that clone uses that token - the evidence-branch shape, and no checkout covers it.
+    ga = git_auth_clone(run)
+    if ga and (not wds or any(d == ga[1] or d.startswith(ga[1] + '/') for d in wds)):
+        token, _dir = ga
+        kind, why = classify_token(token, shell_vars(run), run)
+        return kind, 'the step clones through git-auth.sh with %s, and the push runs in that clone' % why
     if wds:
         return 'unknown', ('the step runs in %s/ and no checkout in this job covers that directory, so where '
                            'git got its credentials is not visible' % wds[0])
     return 'unknown', 'no checkout step in this job, so where git got its credentials is not visible'
 
 
-def classify_token(expr):
+def shell_vars(*texts):
+    """The shell variables a step or a script assigns, so a token passed by name can be read by value."""
+    out = {}
+    for text in texts:
+        for name, val in SHELL_ASSIGN.findall(text or ''):
+            out.setdefault(name, val.strip().strip('"').strip("'"))
+    return out
+
+
+def git_auth_clone(run):
+    """(token_expr, directory) when the run clones a repository through git-auth.sh, else None."""
+    m = GIT_AUTH.search(run or '')
+    if not m:
+        return None
+    args = [a or b or c for a, b, c in re.findall(r'"([^"]*)"|\'([^\']*)\'|(\S+)', m.group(1))]
+    # `... repo || exit 0` is one command; the operator ends the argument list, and reading past it
+    # made the clone directory '0' on every one of the fourteen evidence steps (2026-12-25).
+    for i, a in enumerate(args):
+        if a in ('||', '&&', ';', '|'):
+            args = args[:i]
+            break
+    if 'clone' not in args:
+        return None
+    i = args.index('clone')
+    if i == 0:
+        return None
+    rest = [a for a in args[i + 1:] if not a.startswith('-')]
+    if len(rest) < 2:
+        return None
+    return args[0], rest[-1].strip('/')
+
+
+def classify_token(expr, vars=None, run=''):
     """One token expression, read once, in one place.
 
     A fallback (secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN) is its own answer: it is a PAT when the
@@ -268,9 +317,21 @@ def classify_token(expr):
     file. That is UNMEASURED, and it is the honest verdict - calling it a PAT would pass a job that
     silently falls back to a token that cannot write.
     """
-    expr = (expr or '').strip()
+    expr = (expr or '').strip().strip('"').strip("'")
     if not expr:
         return 'unknown', 'no token expression'
+    m = VAR_REF.match(expr)
+    if m:
+        name = m.group(1)
+        if vars and name in vars:
+            kind, why = classify_token(vars[name], vars, run)
+            if kind != 'unknown':
+                return kind, why
+        secrets = sorted(set(ANY_SECRET.findall(run or '')))
+        if secrets and not DEFAULT_TOKEN.search(run or ''):
+            return 'pat', ('$%s, and every token this step can put in it is a secret (%s) with no '
+                           'default-token path anywhere in the run' % (name, ', '.join(secrets)))
+        return 'unknown', 'the step passes $%s, and where that variable was set cannot be read here' % name
     if '||' in expr:
         m = ANY_SECRET.search(expr)
         name = ('secrets.%s' % m.group(1)) if m else expr[:40]
@@ -297,7 +358,7 @@ def classify(workflow, job, step):
             # path would call a working step broken.
             dirs = ['', str(step.get('working-directory') or ''),
                     str(((job.get('defaults') or {}).get('run') or {}).get('working-directory') or '')]
-            dirs += re.findall(r'^\s*cd\s+([A-Za-z0-9_./-]+)', run, re.M)
+            dirs += re.findall(r'(?:^|[\s(&;])cd\s+([A-Za-z0-9_./-]+)', run, re.M)
             found = next((os.path.join(d, rel) for d in dirs if os.path.exists(os.path.join(d, rel))), None)
             if found is None:
                 other = [str((st.get('with') or {}).get('repository') or '') for st in (job.get('steps') or [])
@@ -317,6 +378,11 @@ def classify(workflow, job, step):
             shaped = '\n'.join(l for l in body.splitlines() if COMMAND_SHAPED.match(l))
             inner = write_kinds(shaped)
             if inner:
+                # A CALL IS NOT A MENTION, and this is the file that learned it the hard way on
+                # 2026-12-25: inferring the script's token turned two steps red that never reach
+                # the write - one runs the script with --self-test, the other sets a flag the
+                # script's own comment says skips the upload entirely. So the script's writes are
+                # named here and judged by a reader, not guessed from its text.
                 return 'unknown', 'the write is inside %s (%s), which this lint does not execute - read the script to judge the step' % (rel, ', '.join(inner)), inner
         return None
     if 'graphql mutation' in kinds:
@@ -330,18 +396,21 @@ def classify(workflow, job, step):
     # 1. A token written into the command itself: https://x-access-token:${{ secrets.X }}@github.com
     m = re.search(r'x-access-token:([^@]+)@', run)
     if m:
-        kind, why = classify_token(m.group(1))
+        kind, why = classify_token(m.group(1), shell_vars(run), run)
         return kind, 'the command carries %s' % why, kinds
 
     # 2. gh reads GH_TOKEN / GITHUB_TOKEN from the environment and nothing else.
     if any(k in env for k in TOKEN_ENV):
-        kind, why = classify_token(env.get('GH_TOKEN') or env.get('GITHUB_TOKEN') or '')
+        kind, why = classify_token(env.get('GH_TOKEN') or env.get('GITHUB_TOKEN') or '', shell_vars(run), run)
         return kind, 'GH_TOKEN = %s' % why, kinds
 
     # 2b. A step that sets GH_TOKEN in its own script, which is the same token by another name.
+    # The name it passes can be set in the run or in env:, and both are read here.
     m = re.search(r'(?:export\s+)?GH_TOKEN=(\S+)', run)
     if m:
-        kind, why = classify_token(m.group(1))
+        named = shell_vars(run)
+        named.update({k: v for k, v in env.items() if k not in named})
+        kind, why = classify_token(m.group(1), named, run + '\n' + '\n'.join(env.values()))
         return kind, 'the step sets GH_TOKEN = %s' % why, kinds
 
     # 3. A plain git push inherits whatever the checkout left in the remote.
@@ -609,6 +678,73 @@ jobs:
       - run: gh release view v1
 """,
         'clean',
+    ),
+    # Measured 2026-12-25 on fourteen evidence-branch steps (cortex-desk-511 and its siblings): the step
+    # clones the repository itself through git-auth.sh, hands that helper a token, and pushes from inside
+    # the clone. No checkout in the job covers that directory, and reading only the checkouts called all
+    # fourteen unmeasured over a token the step spelled out in its own command line.
+    'a clone through git-auth.sh, pushing inside the clone it made': (
+        """
+on: workflow_dispatch
+permissions: {contents: write}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - run: |
+          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${{ secrets.RELEASE_TOKEN }}" clone --depth 1 https://github.com/aethongroup/aethon-desktop.git repo || exit 0
+          cd repo && git push origin HEAD:main
+""",
+        'pass',
+    ),
+    'and the same clone handed the default token in a read job is still red': (
+        """
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - run: |
+          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${{ secrets.GITHUB_TOKEN }}" clone --depth 1 https://github.com/aethongroup/aethon-desktop.git repo || exit 0
+          cd repo && git push origin HEAD:main
+""",
+        'fail',
+    ),
+    # Measured 2026-12-25 on redline-android-lang and its two siblings: GH_TOKEN="$RELEASE_TOKEN", with
+    # RELEASE_TOKEN set in the step's env. The name is the token, and stopping at the name called the step
+    # unmeasured over a secret it had already declared.
+    'a token passed by name and set in the step env': (
+        """
+on: workflow_dispatch
+permissions: {contents: write}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: GH_TOKEN="$RELEASE_TOKEN" gh release upload v1 x.zip
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+""",
+        'pass',
+    ),
+    'a token passed by a name nothing in the step sets stays unmeasured': (
+        """
+on: workflow_dispatch
+permissions: {contents: write}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: GH_TOKEN="$SOMETHING" gh release upload v1 x.zip
+""",
+        'unmeasured',
     ),
 }
 
