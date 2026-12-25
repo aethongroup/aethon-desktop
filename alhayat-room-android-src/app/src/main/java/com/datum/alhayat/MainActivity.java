@@ -775,6 +775,13 @@ public class MainActivity extends Activity {
        the page reads; the account comes from the shell's own preferences, the room from the caller (which is
        the base the shell itself talks to), and the destination is a path inside this app - never a URL that
        could leave it. */
+    /* Every value the bootstrap carries travels percent-encoded: ASCII only, no quotes and no backslashes to
+       escape into a JavaScript string literal, and decodeURIComponent gives it back byte for byte. */
+    private static String enc(String v) {
+        if (v == null) return "";
+        try { return java.net.URLEncoder.encode(v, "UTF-8"); } catch (Exception e) { return ""; }
+    }
+
     private String sessionDoc(String path) {
         String to = "/app.html";
         String room = BuildConfig.ROOM_BASE;
@@ -798,13 +805,15 @@ public class MainActivity extends Activity {
                 + " name=" + (name == null ? "" : name) + " room=" + room + " to=" + to);
         return "<!doctype html><meta charset=\"utf-8\"><title>session</title><script>"
                 + "(function(){var o=[];try{"
-                + "localStorage.setItem('ah.token'," + org.json.JSONObject.quote(token == null ? "" : token) + ");"
-                + "localStorage.setItem('ah.name'," + org.json.JSONObject.quote(name == null ? "" : name) + ");"
-                + "localStorage.setItem('ah.room'," + org.json.JSONObject.quote(room == null ? "" : room) + ");"
+                + "var t=decodeURIComponent('" + enc(token) + "'),"
+                + "n=decodeURIComponent('" + enc(name) + "'),"
+                + "r=decodeURIComponent('" + enc(room) + "');"
+                + "localStorage.setItem('ah.token',JSON.stringify(t));"
+                + "localStorage.setItem('ah.name',JSON.stringify(n));"
+                + "localStorage.setItem('ah.room',JSON.stringify(r));"
                 + "o.push('w=ok');"
+                + "o.push('p='+(function(){try{return JSON.parse(localStorage.getItem('ah.name'))===n?'json-ok':'json-mismatch';}catch(e){return 'json-throw';}})());"
                 + "o.push('tl='+String(localStorage.getItem('ah.token')||'').length);"
-                + "o.push('n='+(localStorage.getItem('ah.name')===null?'null':'set'));"
-                + "o.push('r='+encodeURIComponent(String(localStorage.getItem('ah.room')||'null')));"
                 + "}catch(e){o.push('err='+(e&&e.name?e.name:'?'));}"
                 + "o.push('u='+encodeURIComponent(location.origin));"
                 + "try{new Image().src='/__beacon?'+o.join('&');}catch(e){}"
