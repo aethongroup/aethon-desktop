@@ -167,6 +167,25 @@ function decideFromCheck(result, cached, current, opts) {
     return Object.assign(applyRow(cached, current, 'cached ', null), { notModified: true });
   }
 
+  /* THE READER REFUSES BEFORE THIS FILE SEES A ROW. tools/desktop/shared/update-check.cjs returns kind 'stale'
+     for a document past its own staleAfter, and kind 'unreadable' for one it cannot pick a row out of. Neither is
+     a network failure: the service answered, and its answer was old (or was a shape this reader cannot read).
+     Without these branches both fell through to the network branch below and the card said "Could not check for
+     updates", which is the wrong thing to tell a person about a document that said, in its own words, that its
+     answer was old. Measured 2026-12-25 by tests/stale-refusal-fixtures.mjs against the shipped modules. */
+  if (r.kind === 'stale') {
+    return { status: 'unknown', version: null, url: null, sha256Url: null, row: null,
+      errorKind: 'stale',
+      error: r.message || 'the document says its own answer is stale, so this check cannot answer - it is not a statement that the app is current',
+      generated: r.generated || null, staleAfter: r.staleAfter || null };
+  }
+  if (r.kind === 'unreadable') {
+    return { status: 'unknown', version: null, url: null, sha256Url: null, row: null,
+      errorKind: 'check',
+      error: r.message || 'the document is a shape this reader cannot read, so nothing was measured',
+      generated: r.generated || null, staleAfter: r.staleAfter || null };
+  }
+
   if (r.kind === 'ok') {
     let doc = null;
     try { doc = JSON.parse(r.body); } catch (e) {
