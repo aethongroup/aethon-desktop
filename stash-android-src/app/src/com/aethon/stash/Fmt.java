@@ -21,11 +21,18 @@ public final class Fmt {
         return String.format(Locale.US, "%d:%02d", m, s);
     }
 
+    /* Dates follow the app's own language, not the phone's: Locale.getDefault() here was the last place
+       STASH still took a language from the device (his rule, 2026-12-25). */
+    private static Locale ui() {
+        String c = L10n.code();
+        return c == null || c.isEmpty() ? Locale.US : Locale.forLanguageTag(c);
+    }
+
     public static String date(long ms) {
-        return new SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(new Date(ms));
+        return new SimpleDateFormat("d MMM yyyy", ui()).format(new Date(ms));
     }
 
     public static String clock(long ms) {
-        return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ms));
+        return new SimpleDateFormat("HH:mm", ui()).format(new Date(ms));
     }
 }

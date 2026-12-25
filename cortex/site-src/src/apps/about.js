@@ -97,7 +97,7 @@ export function renderAbout(body, params = {}) {
     // Composed values (two numbers, a slash, a unit) must be isolated once as a whole, or an RTL
     // paragraph reorders their parts: "1280 x 1024" reads as "x 1024 1280" without this.
     const val = v => isolateValue(v);
-    const rows = [[t('Screen'), val(`${screen.width} x ${screen.height} @${window.devicePixelRatio || 1}x`)], [t('Language'), val(navigator.language || '')], [t('Network'), navigator.onLine ? t('Online') : t('Offline')], [t('Platform'), val((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '')]];
+    const rows = [[t('Screen'), val(`${screen.width} x ${screen.height} @${window.devicePixelRatio || 1}x`)], /* The app's own language, not the device's (his rule, 2026-12-25): this row reports what the interface is in. */ [t('Language'), val(document.documentElement.getAttribute('lang') || 'en')], [t('Network'), navigator.onLine ? t('Online') : t('Offline')], [t('Platform'), val((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '')]];
     try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); rows.push([t('Storage used'), val(`${(e.usage / 1048576).toFixed(1)} MB / ${Math.round(e.quota / 1048576)} MB`)]); } } catch {}
     try { if (navigator.getBattery) { const b = await navigator.getBattery(); rows.push([t('Battery'), val(`${Math.round(b.level * 100)}%` + (b.charging ? mark('bolt') : ''))]); } } catch {}
     if (navigator.hardwareConcurrency) rows.push([t('CPU cores'), val(navigator.hardwareConcurrency)]);

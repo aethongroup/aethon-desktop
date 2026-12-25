@@ -175,11 +175,11 @@ const I18N = {
   },
 };
 
+/* The island opens in LUCID's fixed default, English, and only a pick in its own settings changes that.
+   It used to read navigator.language, which is the Windows display language (his rule, 2026-12-25). */
 function lang() {
   const l = state.settings.language;
-  if (l === 'ar' || l === 'en') return l;
-  const n = String(navigator.language || 'ar').toLowerCase();
-  return n.startsWith('en') ? 'en' : 'ar';
+  return l === 'ar' ? 'ar' : 'en';
 }
 
 function tr(key, vars) {
@@ -623,7 +623,7 @@ const SCHEMA = {
   general: [
     { k: 'visible', label: 'Show the island', ar: 'إظهار الجزيرة', sub: 'Hide it without quitting', subAr: 'إخفاؤها دون إغلاق', type: 'switch' },
     { k: 'mascot', label: 'Character', ar: 'الشخصية', sub: 'The LUCID orb in the notch', subAr: 'كرة لوسيد في الشق', type: 'switch' },
-    { k: 'language', label: 'Language', ar: 'اللغة', sub: 'Text direction follows this', subAr: 'اتجاه النص يتبعها', type: 'select', options: [['ar', 'العربية'], ['en', 'English'], ['auto', 'تلقائي']] },
+    { k: 'language', label: 'Language', ar: 'اللغة', sub: 'Text direction follows this', subAr: 'اتجاه النص يتبعها', type: 'select', options: [['ar', 'العربية'], ['en', 'English']] },
     { k: 'showClock', label: 'Clock in the strip', ar: 'الساعة في الشريط', type: 'switch' },
     { k: 'clock24', label: '24-hour clock', ar: 'ساعة ٢٤', type: 'switch' },
     { k: 'showSeconds', label: 'Show seconds', ar: 'إظهار الثواني', type: 'switch' },

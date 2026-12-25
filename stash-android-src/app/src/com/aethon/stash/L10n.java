@@ -86,24 +86,14 @@ public final class L10n {
 
     public static void init(Context c) {
         en = load(c, "en");
-        /* The phone's own language comes first, then a choice the person made inside the app, then English.
-           2026-12-15: this read only Prefs.lang, which defaults to "en", so an app on an Arabic phone showed
-           English until someone went into Settings and picked a language - the platform was never asked. */
+        /* A choice the person made in Settings, and otherwise STASH's fixed default, English. The phone's
+           language is not read (his rule, 2026-12-25: no app picks its language from the device). */
         String chosen = Prefs.langOrNull(c);
-        set(c, chosen != null ? chosen : systemCode(), false);
+        set(c, chosen != null ? chosen : DEFAULT_LANG, false);
     }
 
-    /* The phone's language as one of the codes this app ships. Region matters for the two that need it:
-       Portuguese in Brazil and Chinese in Taiwan or Hong Kong are different packs from their parents. */
-    public static String systemCode() {
-        Locale l = Locale.getDefault();
-        String lang = l.getLanguage() == null ? "" : l.getLanguage();
-        String region = l.getCountry() == null ? "" : l.getCountry();
-        if ("pt".equals(lang) && "BR".equals(region)) return "pt-BR";
-        if ("zh".equals(lang)) return ("TW".equals(region) || "HK".equals(region)) ? "zh-TW" : "zh-CN";
-        for (int i = 0; i < LANGS.length; i++) if (LANGS[i][0].equals(lang)) return lang;
-        return "en";
-    }
+    /* The app's default interface language. */
+    public static final String DEFAULT_LANG = "en";
 
     public static Properties load(Context c, String cc) {
         Properties p = new Properties();
