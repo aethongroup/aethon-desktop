@@ -42,6 +42,11 @@ on:
         required: false
         default: 'ar'
         type: string
+      langs:
+        description: 'The languages the wizard offers, comma separated. The kit must be v13 or later, where the host sends this to the page.'
+        required: false
+        default: 'ar,en,fr'
+        type: string
 
 permissions:
   contents: read
@@ -145,6 +150,7 @@ jobs:
           EXE_NAME: ${{ inputs.exe_name }}
           DIR_NAME: ${{ inputs.dir_name }}
           LANG: ${{ inputs.lang }}
+          LANGS: ${{ inputs.langs }}
         run: |
           set -e
           cd host
@@ -163,7 +169,7 @@ jobs:
           import json, os
           meta = {"product": os.environ["PRODUCT"], "tagline": "", "publisher": os.environ["PUBLISHER"],
                   "descriptor": "", "exe": os.environ["EXE_NAME"], "dir": os.environ["DIR_NAME"],
-                  "lang": os.environ["LANG"], "size": int(os.environ["PAYLOAD_SIZE"])}
+                  "lang": os.environ["LANG"], "langs": os.environ["LANGS"], "size": int(os.environ["PAYLOAD_SIZE"])}
           open('res/meta.json','w',encoding='utf-8').write(json.dumps(meta, ensure_ascii=False))
           print(open('res/meta.json',encoding='utf-8').read())
           PY
@@ -200,6 +206,45 @@ jobs:
               raise SystemExit("FAIL: the icon on the built setup file is not Al-Hayat's mark (mean difference %.1f). The file must carry the seal before anyone runs it." % mean)
           PY
 
+      - name: The built file carries the page's fields, read back out of it
+        shell: bash
+        env:
+          PRODUCT: ${{ inputs.product }}
+          PUBLISHER: ${{ inputs.publisher }}
+          EXE_NAME: ${{ inputs.exe_name }}
+          DIR_NAME: ${{ inputs.dir_name }}
+          LANG: ${{ inputs.lang }}
+          LANGS: ${{ inputs.langs }}
+        run: |
+          set -euo pipefail
+          # Not the harness, not res/meta.json on disk: the assembly the person runs. A render proves the page and
+          # proves nothing about the host - three times on 2026-12-25 a field was right in a mock and empty in a
+          # built installer. The embedded res/meta.json is what the host reads at run time, so this reads it there.
+          powershell -NoProfile -Command @'
+          $a = [System.Reflection.Assembly]::LoadFrom((Resolve-Path 'AlHayat-Setup.exe').Path)
+          $n = $a.GetManifestResourceNames() | Where-Object { $_ -like '*meta.json' } | Select-Object -First 1
+          if (-not $n) { Write-Output 'FAIL: the built file embeds no meta.json'; exit 1 }
+          $s = $a.GetManifestResourceStream($n)
+          $r = New-Object System.IO.StreamReader($s)
+          $r.ReadToEnd() | Set-Content -Encoding UTF8 built-meta.json
+          Write-Output ("embedded resource: " + $n)
+          '@
+          cat built-meta.json
+          python - <<'PY'
+          import json, os, sys
+          d = json.load(open('built-meta.json', encoding='utf-8-sig'))
+          want = {'product': os.environ['PRODUCT'], 'publisher': os.environ['PUBLISHER'], 'exe': os.environ['EXE_NAME'],
+                  'dir': os.environ['DIR_NAME'], 'lang': os.environ['LANG'], 'langs': os.environ['LANGS']}
+          bad = [f"{k}: the built file says {d.get(k)!r}, this run asked for {v!r}" for k, v in want.items() if d.get(k) != v]
+          if not d.get('size'):
+              bad.append('the built file records no payload size')
+          if bad:
+              print("FAIL: the fields a person's installer carries are not the fields this run asked for")
+              for b in bad: print('  ' + b)
+              sys.exit(1)
+          print('the built file carries: product %s, publisher %s, exe %s, dir %s, lang %s, langs %s, payload %s bytes'
+                % (d['product'], d['publisher'], d['exe'], d['dir'], d['lang'], d['langs'], d['size']))
+          PY
       - name: Nothing on this installer says DATUM
         shell: bash
         run: |
