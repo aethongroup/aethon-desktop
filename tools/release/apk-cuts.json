@@ -40,6 +40,21 @@
       "route": "https://datum-dl.pages.dev/version/cortex/android",
       "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name."
     },
+    "cortex-full": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "cortex-android-build.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/cortex",
+        "workflow": "site-deploy.yml"
+      },
+      "needs": [
+        "site",
+        "edition"
+      ],
+      "note": "CORTEX Full is the parent's Android lane with the full edition, named here so the desktop leg is not the only record of it. It is refused by name like its parent: the cut takes site and edition, which this table does not know, and guessing either would dispatch a build of the wrong edition. Its desktop packages are a different matter - CORTEX cuts those with one bespoke workflow per release (cortex-desk-*.yml), not with a parameterised dispatch, so cortex-full needs its own workflow modelled on cortex-desk-linux.yml before there is anything to dispatch for Linux.",
+      "route": "https://datum-dl.pages.dev/version/cortex-full/android",
+      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name."
+    },
     "lucid": {
       "repo": "aethongroup/aethon-desktop",
       "workflow": "lucid-build-android.yml",
