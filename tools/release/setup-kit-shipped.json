@@ -1,18 +1,18 @@
 {
   "_what": "The setup kit this repository ships from. kit-check.yml reads this file instead of an asset id, so the kit it tests is one a person can name and find on the releases page.",
-  "kit": "kit-v10",
-  "version": 10,
-  "release": "setup-kit-v10",
-  "asset": "kit-v10.tgz",
-  "asset_id": 939733062,
-  "size": 89094,
-  "sha256": "44d949187b17dc20bdb6d37ad3fd04d375ab3811f761fbfdc9403cbec606d21d",
-  "_why_this_one": "v10 is the newest kit: minimal-light and dark-glass restyled, with the wizard's step strip, the language-list fade and each native name set in its own direction, and the window trio drawn inside the frame. Its host is v9's unchanged, so the aethon-dform and prevExe guards every consumer runs still hold. sentrix-desk-2216.yml pins its asset id and cortex-desk-584.yml pins its id and hash; ident-desktop-release.yml prints this sha256 in its own release notes.",
+  "kit": "kit-v11",
+  "version": 11,
+  "release": "setup-kit-v11",
+  "asset": "kit-v11.tgz",
+  "asset_id": 939737402,
+  "size": 424904,
+  "sha256": "5e2f0f91d79ea974d9eab0c54c435c272f71ecfefc4de0b3c30e082e737d706c",
+  "_why_this_one": "v11 is the newest kit: the two restyled styles from v10, plus the wizard opening in the host's language, the window trio pinned left in every direction, and brand/ carrying Al-Hayat's mark and its host config. Its host is v9's unchanged, so the aethon-dform and prevExe guards every consumer runs still hold. sentrix-desk-2216.yml pins its asset id and cortex-desk-584.yml pins its id and hash; ident-desktop-release.yml prints this sha256 in its own release notes.",
   "_consumers": [
     "sentrix-desk-2216.yml",
     "cortex-desk-584.yml",
     "ident-desktop-release.yml"
   ],
-  "_measured": "2026-12-25, from the published asset: HTTP 200, 89094 bytes, sha256 above. The same bytes come back from https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/setup-kit-v10/kit-v10.tgz (89094 bytes, same sha256).",
+  "_measured": "2026-12-25, from the published asset: HTTP 200, 424904 bytes, sha256 above. The same bytes come back from https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/setup-kit-v11/kit-v11.tgz (424904 bytes, same sha256).",
   "_if_this_goes_red": "A 404 means the release or the asset name is gone. A sha256 mismatch means the bytes changed under a name that did not, so either the kit was re-cut or this record is stale; update this file in the same commit that changes the kit."
 }

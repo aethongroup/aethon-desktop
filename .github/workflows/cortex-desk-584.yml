@@ -265,11 +265,11 @@ jobs:
         run: |
           set -e
           # The kit is pinned twice - the id says which file was asked for, the hash says what arrived - and
-          # this line used to point at setup-kit-v2 (asset 839052604) while v3..v9 existed. v10 is the newest kit;
+          # this line used to point at setup-kit-v2 (asset 839052604) while v3..v9 existed. v11 is the newest kit;
           # its host is v9's unchanged, so it still reads the payload's aethon-dform= key and passes the /D form
           # that payload actually parses, and a build made here cannot install with a form the payload would misread.
-          KIT_ASSET=939733062
-          KIT_SHA=44d949187b17dc20bdb6d37ad3fd04d375ab3811f761fbfdc9403cbec606d21d
+          KIT_ASSET=939737402
+          KIT_SHA=5e2f0f91d79ea974d9eab0c54c435c272f71ecfefc4de0b3c30e082e737d706c
           curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/$KIT_ASSET" -o kit.tgz
           got=$(sha256sum kit.tgz | cut -d' ' -f1)
           echo "kit asset $KIT_ASSET sha256 $got"
