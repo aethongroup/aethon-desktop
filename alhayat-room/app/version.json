@@ -1,9 +1,9 @@
 {
-  "version": "1.5.183",
-  "webVersion": "1.5.183",
+  "version": "1.5.184",
+  "webVersion": "1.5.184",
   "date": "2026-12-25",
   "notes": {
-    "ar": "قسم الكود بقى بيفتح على حسابك اللي انت داخل بيه: مفيش شاشة دخول تانية جوه التطبيق، ولا PIN تاني. اللي داخل في البرنامج بيدخل الكود على طول.",
-    "en": "The code section opens on the account you are already signed in with: no second sign-in inside the app, no second PIN. If you are in the app, you are in the code section."
+    "ar": "اسم الغرفة وعدد الناس بقوا في سطرين: العدد مش هيتقطع تحت زر الكود خلاص.",
+    "en": "The room's name and its member count are on two lines now, so the count is never cut off under the Code button."
   }
 }
