@@ -155,6 +155,12 @@ function main(argv) {
       if (r.verdict === 'stuck') {
         stuck++;
         console.log(`STUCK: run ${r.run.id} "${name}" is in_progress since ${started} - ${r.reason}`);
+        /* The same fact as an ANNOTATION, because the run page is where a person looks first and stdout is
+           one click further in. Measured 2026-12-25 on hygiene run 51776689822: the tool named its subject
+           correctly in the log ("STUCK: run 51772429814 ... since 2026-12-25T10:4..."), the check-run
+           annotations carried only "Process completed with exit code 1", and the red was read as a red that
+           names nothing. The verdict was right and unreadable, which is a defect in the surface, not the rule. */
+        console.log(`::error::run ${r.run.id} "${name}" is in_progress since ${started} - ${r.reason}`);
       } else if (r.verdict === 'unjudged') {
         unjudged++;
         console.log(`COULD-NOT-JUDGE: run ${r.run.id} "${name}" - ${r.reason}`);
