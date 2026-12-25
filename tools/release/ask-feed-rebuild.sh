@@ -130,6 +130,12 @@ self_test() {
   [ -z "$fam" ] && ok 0 "an unreadable document names nothing rather than a guess" "$fam" || ok 1 "an unreadable document names nothing rather than a guess" "$fam"
   got=$(rely_decision "902 queued" "" 1)
   [ "$got" = "902" ] && ok 0 "a queued regeneration is relied on when the caller named what it published" "$got" || ok 1 "a queued regeneration is relied on when the caller named what it published" "$got"
+  # THE CASE THAT PRINTED FALSE ARITHMETIC ON 2026-12-25: a pending run AND a running run whose start is
+  # before the publish. The pending run is relied on (it reads the list when it starts) and the running one is
+  # not - so the id returned is the pending one, and the message says exactly that rather than claiming the
+  # running run started after a publish it started before.
+  got=$(rely_decision "906 queued" "50743026027 in_progress 2026-12-21T06:27:16Z" 1 "2026-12-21T06:37:50Z" 1)
+  [ "$got" = "906" ] && ok 0 "a pending arrival is relied on even when a running one started before the publish, and the running one is not" "$got" || ok 1 "a pending arrival is relied on even when a running one started before the publish, and the running one is not" "$got"
   got=$(rely_decision "" "903 in_progress 2026-12-21T06:40:00Z" 1 "2026-12-21T06:37:50Z" 1)
   [ "$got" = "903" ] && ok 0 "a running regeneration that STARTED AFTER the release was published is relied on" "$got" || ok 1 "a running regeneration that STARTED AFTER the release was published is relied on" "$got"
   # The 1.10.103 case, with the numbers read off that run: rebuild 50743026027 created 06:27:16Z, the release
@@ -230,10 +236,25 @@ if [ -n "$rely_on" ]; then
   run_id="$rely_on"
   run_url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id"
   echo "a download feed rebuild is already ${inflight:+$inflight}${inflight:-${running%% *}}: this publish adds no arrival and relies on run $run_id, because a third run in the same group would cancel the pending one"
+  # SAY THE REASON THAT IS TRUE, NOT THE ONE THAT SOUNDS LIKE ONE. On 2026-12-25 this printed "it started at
+  # 2026-12-25T10:06:58Z, which is after lucid-android-v1.10.161 was published at 2026-12-25T10:17:48Z" - 10:06
+  # is not after 10:17. The reliance was real and came from a different rule (a PENDING run reads the release
+  # list when it runs, not when it was created), so the conclusion was right and the sentence was false, and it
+  # was false in the reassuring direction: it told a reader a run can carry a release it cannot. So the reason
+  # is printed as the reason, and any comparison printed is one that was actually made and actually held.
   if [ -n "$inflight" ] && [ -z "$running" ]; then
-    echo "  it is pending, so it reads the releases when it starts and can carry ${FEED_TAG:-this release}."
+    echo "  it is pending, so it reads the releases when it starts, not when it was created, and can carry ${FEED_TAG:-this release}."
+  elif [ -n "$inflight" ] && [ -n "$running" ]; then
+    echo "  it is pending, and this relies on the pending run because a pending run reads the releases when it starts, not when it was created."
+    if [ -n "$published_at" ] && [ -n "$running_started" ] && started_after_publish "$running_started" "$published_at"; then
+      echo "  a generation is also running: it started at $running_started, after ${FEED_TAG:-the release} was published at $published_at, so it can carry it too."
+    elif [ -n "$published_at" ] && [ -n "$running_started" ]; then
+      echo "  the generation that is running started at $running_started, BEFORE ${FEED_TAG:-the release} was published at $published_at, so it cannot carry it and nothing here relies on it."
+    else
+      echo "  a generation is also running and its start could not be compared with the publish time, so nothing here relies on it."
+    fi
   elif [ -n "$running" ]; then
-    echo "  it started at ${running_started:-<unreadable>}, which is after ${FEED_TAG:-the release} was published at ${published_at:-<unreadable>}, so it can carry it."
+    echo "  it started at ${running_started:-<unreadable>}, after ${FEED_TAG:-the release} was published at ${published_at:-<unreadable>}, so it can carry it."
   fi
   out=""
 else
