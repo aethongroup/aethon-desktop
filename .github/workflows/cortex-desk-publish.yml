@@ -230,7 +230,19 @@ jobs:
           # GH_TOKEN environment variable" and measures nothing. Same line as every other publishing path.
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}   # release-guard-ok: reads the release list and annotates a release body; it publishes nothing
         run: |
+          # A CHECK WITH NO SUBJECT ASKS A NONSENSE QUESTION AND ANSWERS IT IN THE SAME VOICE AS A REAL ONE.
+          # Measured 2026-12-25, run 51758775131: this step used $VERSION without ever setting it, so the tag
+          # it asked about was "cortex-desktop-v" - a release that cannot exist - and provenance-step.sh
+          # answered "COULD NOT LOOK: there is no release cortex-desktop-v, draft or published". The next
+          # reader takes that as a missing release rather than as an empty variable here. VERSION is set in
+          # this step rather than inherited: the step above sets its own copy, which is exactly how this one
+          # came to have none.
+          VERSION="${{ inputs.version }}"
           TAG="${{ inputs.tag }}"
+          if [ -z "$VERSION" ] && [ -z "$TAG" ]; then
+            echo "::error::COULD NOT LOOK: this run named neither a version nor a tag, so there is no release whose commit could be checked, and no question was asked. Pass the version the legs built."
+            exit 2
+          fi
           [ -n "$TAG" ] || TAG="cortex-desktop-v$VERSION"
           bash tools/release/provenance-step.sh "$TAG" --repo "$GITHUB_REPOSITORY"
 

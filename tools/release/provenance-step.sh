@@ -59,6 +59,18 @@ if [ -z "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ] && [ "${1:-}" != "--self-test" ] && [
   exit 2
 fi
 
+# A TAG WITH NO VERSION IN IT IS NOT A SUBJECT, and answering it in the same voice as a real answer is how a
+# reader comes to believe a release is missing when the truth is that a variable upstream was empty. Measured
+# 2026-12-25, run 51758775131: a caller built "cortex-desktop-v" from an unset VERSION and this script said
+# "COULD NOT LOOK: there is no release cortex-desktop-v, draft or published". Refuse the question instead of
+# answering it, with the same error shape as the missing-token guard above: this is a defect in the step, not
+# a measurement of the release.
+if [ "${1:-}" != "--self-test" ] && [ "${1:-}" != "--help" ]; then
+  case "${1:-}" in
+    *-v) echo "::error::COULD NOT LOOK: the tag '${1}' carries no version, so there is no release to check - the caller built a tag from an empty value"; exit 2 ;;
+  esac
+fi
+
 # A publish job that goes green on a measurement it never made is the quiet version of the failure this
 # wrapper was written to stop. The job stays green - an instrument outage must not become an outage of its
 # own - but the release itself now says so, where anyone who reads it will see it. Body only: no asset, no
