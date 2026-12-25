@@ -420,6 +420,10 @@ jobs:
         # fifteen minutes and that the live document does not name is red here, naming the release, its
         # publish time and the document's own generation time. Inside the bound is a wait, not a fault.
         if: steps.gate.outputs.skip != 'true'
+        env:
+          # The run list is what tells "behind and being regenerated" from "behind and nobody is coming".
+          # Reading it needs a token; this step reads nothing else with one.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           node tools/release/feed-names-release.mjs --self-test
@@ -427,7 +431,14 @@ jobs:
             echo "COULD-NOT-RUN: the live document was not fetched in the step above, so nothing here is a verdict about the feed"
             exit 3
           fi
-          node tools/release/feed-names-release.mjs --live /tmp/live-versions.json --want downloads/versions.json --max-age-minutes 15
+          # THIRTY MINUTES, NOT FIFTEEN. One generation takes about twelve minutes and the deploys queue
+          # behind each other, so a fifteen-minute bound reded a pipeline that was working: measured
+          # 2026-12-25, lucid-web-v1.10.164 published 16:21:08Z and still not on the edge at 16:52 while two
+          # generations were in flight. The step now asks the run list too, so a feed with a generation
+          # running is a WAIT naming the run, and the red is kept for a feed nobody is regenerating - or a
+          # run that has been in flight past the 45 minutes one generation can possibly take.
+          node tools/release/feed-names-release.mjs --live /tmp/live-versions.json --want downloads/versions.json \
+            --max-age-minutes 30 --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml
 
       - name: Is the edge serving the newest release at all?
         # Freshness, not a second read-back. The read-back answers "did this deploy land", and it only

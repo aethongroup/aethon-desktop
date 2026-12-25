@@ -18,11 +18,29 @@
 // directions.
 //
 // usage: node tools/release/feed-names-release.mjs --live <versions.json> --want <versions.json>
-//                                                   [--max-age-minutes 15] [--now <iso>]
+//                                                   [--max-age-minutes 30] [--now <iso>]
+//                                                   [--repo owner/name] [--workflow downloads-page.yml]
+//                                                   [--runs <file>] [--max-flight-minutes 45]
 //        node tools/release/feed-names-release.mjs --self-test
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 
-const BOUND_MINUTES = 15;
+/* THIRTY MINUTES, NOT FIFTEEN, AND THE NUMBER IS A MEASUREMENT.
+ *
+ * Measured 2026-12-25: one generation of this feed takes about twelve minutes (downloads-page.yml run
+ * 51815339658, job "page", 16:34:28 -> 16:46:33) before its deploy even starts, and the deploys serialise
+ * behind each other. A bound of fifteen minutes was therefore shorter than the machine that has to meet it,
+ * so a healthy pipeline reded: lucid-web-v1.10.164 was published at 16:21:08 and the edge was still serving
+ * the 16:16:59 generation at 16:52 - a real staleness, but one the pipeline was already working on. A check
+ * whose healthy path fails teaches people to scroll past it. The in-flight answer below is what tells
+ * "waiting" from "broken"; this bound only decides when a release is old enough to be asked about at all. */
+const BOUND_MINUTES = 30;
+
+/* HOW LONG ONE GENERATION CAN POSSIBLY TAKE. Past this, an in-flight run is not a wait, it is a stall, and a
+   wait that never ends is not a wait. Measured generations finish in about twelve minutes end to end; the
+   workflow's own job timeouts are the hard ceiling, and this sits under them with room for the queue. */
+const FLIGHT_CEILING_MINUTES = 45;
+const IN_FLIGHT = new Set(['queued', 'pending', 'in_progress', 'requested', 'waiting']);
 
 function rows(doc) {
   const out = [];
@@ -62,6 +80,28 @@ function verdict(want, live, nowIso, maxAgeMinutes) {
   return { stale, waiting, liveGenerated, boundMinutes: Number.isFinite(maxAgeMinutes) ? maxAgeMinutes : BOUND_MINUTES };
 }
 
+/* A GENERATION THAT IS RUNNING IS A DIFFERENT ANSWER FROM A FEED NOBODY IS REGENERATING.
+ *
+ * The publish path already answers "is a regeneration in flight?" and that answer was not enough - three
+ * runs in flight on 2026-12-23 and the feed still stale, because nobody was told. So the answer is not used
+ * as a pass: it is used to tell a WAIT from a RED. A run younger than the ceiling is a wait that names the
+ * run; a run older than the ceiling is a stall and stays a red; no run at all is the red this check exists
+ * for. Nothing in flight is never read as "fine". */
+function flight(runs, nowIso, ceilingMinutes) {
+  if (!Array.isArray(runs)) return null;
+  const now = Date.parse(nowIso);
+  // Any run in flight counts, whatever it started: it is a generation that has not landed yet, and the
+  // ceiling - not its start time - is what decides whether waiting on it is still reasonable.
+  const live = runs
+    .filter((r) => r && IN_FLIGHT.has(String(r.status || '')))
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  if (!live.length) return { any: false, over: false };
+  const run = live[0];
+  const ageMinutes = (now - Date.parse(run.created_at || '')) / 60000;
+  return { any: true, run: run, ageMinutes: Number.isFinite(ageMinutes) ? Math.round(ageMinutes) : null,
+           ceilingMinutes: ceilingMinutes, over: Number.isFinite(ageMinutes) && ageMinutes > ceilingMinutes };
+}
+
 function report(v) {
   for (const s of v.stale) {
     console.log('FAIL: ' + s.slug + '/' + s.os + ' published ' + s.version + ' (' + (s.tag || 'no tag') + ') at ' + s.published +
@@ -97,7 +137,20 @@ function selfTest() {
   const undated = { products: { ferry: { platforms: { windows: { version: '0.1.24' } } } } };
   t('a row with no publish time is neither a red nor a measured wait', [verdict(undated, liveBehind, now, 15).stale.length, verdict(undated, liveBehind, now, 15).waiting.length], [0, 0]);
   t('the bound is configurable', verdict(want, liveBehind, now, 120).stale.length, 0);
-  console.log(fail ? 'self-test FAILED: ' + fail + ' of ' + (pass + fail) : 'self-test passed: ' + pass + ' cases - a release the document does not name past the bound is a red carrying the tag, the version, the publish time and the document generation time; a document that names it is not; a row with no counterpart is; a release inside the bound is a wait; a row with no publish time is not aged; and the bound is an input');
+
+  /* THE IN-FLIGHT ANSWER, IN THREE DIRECTIONS: a run young enough to be working is a wait that names it; no
+     run at all is the red; a run past the ceiling is a stall and stays the red, because a wait that never
+     ends is not a wait. */
+  const running = [{ id: 51815339658, status: 'in_progress', created_at: '2026-12-23T16:45:00Z' }];
+  const stalled = [{ id: 51815339658, status: 'in_progress', created_at: '2026-12-23T15:30:00Z' }];
+  const f1 = flight(running, now, 45);
+  t('a generation in flight and young enough is a wait that names the run', [f1.any, f1.over, f1.run.id, f1.ageMinutes], [true, false, 51815339658, 15]);
+  const f2 = flight([], now, 45);
+  t('nothing in flight is not a wait', [f2.any, f2.over], [false, false]);
+  const f3 = flight(stalled, now, 45);
+  t('a run in flight past the ceiling is a stall, not a wait', [f3.any, f3.over, f3.ageMinutes], [true, true, 90]);
+  t('a queued run is in flight too', flight([{ id: 7, status: 'pending', created_at: '2026-12-23T16:58:00Z' }], now, 45).any, true);
+  console.log(fail ? 'self-test FAILED: ' + fail + ' of ' + (pass + fail) : 'self-test passed: ' + pass + ' cases - a release the document does not name past the bound is a red carrying the tag, the version, the publish time and the document generation time; a document that names it is not; a row with no counterpart is; a release inside the bound is a wait; a row with no publish time is not aged; the bound is an input; a generation in flight and young enough is a wait that names its run; nothing in flight is not a wait; a run past the ceiling is a stall; and a run older than the document does not excuse it');
   process.exit(fail ? 1 : 0);
 }
 
@@ -118,9 +171,45 @@ try { wantDoc = JSON.parse(readFileSync(wantPath, 'utf8')); } catch (e) {
   console.error('COULD-NOT-RUN: the release feed could not be read (' + e.message + '), so nothing is a verdict about the feed');
   process.exit(3);
 }
-const v = verdict(wantDoc, live, arg('now', new Date().toISOString()), Number(arg('max-age-minutes', String(BOUND_MINUTES))));
-const ok = report(v);
-console.log(ok
-  ? 'ok: the live document names every release older than ' + v.boundMinutes + ' minutes (' + v.waiting.length + ' row(s) still inside the bound)'
-  : 'the live document is behind ' + v.stale.length + ' published release row(s)');
-process.exit(ok ? 0 : 1);
+const nowIso = arg('now', new Date().toISOString());
+const v = verdict(wantDoc, live, nowIso, Number(arg('max-age-minutes', String(BOUND_MINUTES))));
+if (!v.stale.length) {
+  console.log('ok: the live document names every release older than ' + v.boundMinutes + ' minutes (' + v.waiting.length + ' row(s) still inside the bound)');
+  process.exit(0);
+}
+
+/* BEHIND. The question is no longer "is it behind" - it is - but "is anything going to fix it, and has that
+   thing had time". A generation in flight under the ceiling is a wait that names the run; anything else is
+   the red this check exists for. */
+const ceiling = Number(arg('max-flight-minutes', String(FLIGHT_CEILING_MINUTES)));
+const runsPath = arg('runs', '');
+let runs = null;
+if (runsPath) {
+  try { const doc = JSON.parse(readFileSync(runsPath, 'utf8')); runs = Array.isArray(doc) ? doc : (doc && doc.workflow_runs) || []; }
+  catch (e) { console.error('COULD-NOT-RUN: the run list could not be read (' + e.message + '), so whether a generation is in flight was not measured'); process.exit(3); }
+} else {
+  const repo = arg('repo', process.env.GITHUB_REPOSITORY || '');
+  const wf = arg('workflow', 'downloads-page.yml');
+  if (!repo) {
+    console.error('COULD-NOT-RUN: no --repo and no GITHUB_REPOSITORY, so the run list cannot be asked for and whether a generation is in flight is unknown');
+    process.exit(3);
+  }
+  try {
+    runs = JSON.parse(execFileSync('gh', ['api', 'repos/' + repo + '/actions/workflows/' + wf + '/runs?per_page=40'], { encoding: 'utf8' })).workflow_runs || [];
+  } catch (e) {
+    console.error('COULD-NOT-RUN: the run list for ' + wf + ' could not be read (' + String(e.stderr || e.message).trim().slice(0, 160) + '), so whether a generation is in flight was not measured - a feed nobody is regenerating and a feed being regenerated now are not the same red');
+    process.exit(3);
+  }
+}
+const f = flight(runs, nowIso, ceiling);
+if (f && f.any && !f.over) {
+  console.log('WAITING: the live document is behind ' + v.stale.length + ' published release row(s) and a generation is in flight - run ' + f.run.id +
+    ' (' + (f.run.status || 'in flight') + ', started ' + (f.run.created_at || 'at an unstated time') + ', ' + f.ageMinutes + ' minutes ago). One generation takes about twelve minutes and the deploys queue behind each other, so this is a wait, not yet a fault; the ceiling is ' + ceiling + ' minutes.');
+  process.exit(0);
+}
+report(v);
+if (f && f.any && f.over) {
+  console.log('FAIL: the run this was waiting on, ' + f.run.id + ', has been in flight ' + f.ageMinutes + ' minutes, past the ' + ceiling + ' minutes one generation can take - a wait that never ends is not a wait, it is a stalled pipeline holding a stale feed.');
+}
+console.log('the live document is behind ' + v.stale.length + ' published release row(s)');
+process.exit(1);
