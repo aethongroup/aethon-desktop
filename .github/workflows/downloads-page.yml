@@ -4604,6 +4604,75 @@ jobs:
             *) echo "CROSS-CHECK DID NOT RUN: route-freshness exited $rc, and nothing here is a green"; exit 3 ;;
           esac
 
+      # THE FEED IS VERIFIED AFTER IT IS PUBLISHED, NOT BEFORE IT. Measured 2026-12-25: run 51784233905 went red
+      # in the edge job on seven rows where the edge answered a tag NEWER than the feed it was reading
+      # (alhayat-room 1.5.222, ferry 0.1.26). Nothing was wrong with the routes: a release had landed after that
+      # generation was built, and the generation the step refused was the one that would have published the
+      # newer feed. A check that runs before the publish and fails on lag holds a stale feed still.
+      #
+      # Two things change, and the second is the one that matters. The edge job no longer fails on that
+      # direction: latest-rules-agree.mjs names it FEED LAG and fails only a route that answers an OLDER tag
+      # than the feed states. And the comparison is made here, after the deploy and the site job have
+      # published, so the feed this reads is the one this run wrote rather than the previous generation's.
+      # What is judged is the direction that is a fault: a route behind the published feed. It waits, because a
+      # router deploy asked for a few minutes ago has not necessarily landed, and only what the last read
+      # inside the budget says is judged. A read that could not be made exits 3; it never passes as a green.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The edge answers the published feed, read after the publish
+        if: always()
+        timeout-minutes: 6
+        env:
+          SITE: https://datum-dl.pages.dev
+          WORKER: ${{ vars.DL_WORKER_HOST }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+        run: |
+          set -uo pipefail
+          if [ "$DEPLOY_RESULT" != "success" ]; then
+            echo "POST-PUBLISH CHECK DID NOT RUN: the deploy job ended $DEPLOY_RESULT, so this run published no feed of its own to read back. The routes were not measured against a generation here, and that is not a green."
+            exit 0
+          fi
+          node tools/release/latest-rules-agree.mjs --self-test
+          ask() {
+            node tools/release/latest-rules-agree.mjs --feed "$SITE/versions.json" --router "$WORKER" | tee /tmp/post-publish.txt
+            return "${PIPESTATUS[0]}"
+          }
+          START=$SECONDS
+          BUDGET=240
+          left() { echo $(( BUDGET - (SECONDS - START) )); }
+          last=1
+          # One budget for the step, not one per read: a wait that outlives the step has no verdict at all.
+          # Both a route behind and a read that could not be made are worth waiting out - the first is a router
+          # deploy in flight, the second is a CDN that has not answered yet - so the loop keeps going on both.
+          for pause in 0 20 30 40 50 60; do
+            if [ "$pause" -gt 0 ]; then
+              if [ "$(left)" -le 60 ]; then break; fi
+              sleep "$pause"
+            fi
+            last=0
+            ask || last=$?
+            [ "$last" = 0 ] && break
+          done
+          if [ -f /tmp/post-publish.txt ]; then
+            grep -E '^FEED LAG:|^BEHIND:|^COULD-NOT-MEASURE:|row\(s\) agree' /tmp/post-publish.txt >> "$GITHUB_STEP_SUMMARY" || true
+          fi
+          case "$last" in
+            0)
+              # A green that does not say how many rows the edge is AHEAD on would read as agreement with a
+              # feed that does not carry them, and that is the number a person needs here.
+              lag=$(grep -c '^FEED LAG:' /tmp/post-publish.txt || true)
+              if [ "${lag:-0}" -gt 0 ]; then
+                echo "POST-PUBLISH: no route is behind the feed this run published (read $(( SECONDS - START ))s after the publish), and ${lag} row(s) are FEED LAG - the edge answers a tag NEWER than this feed states, which is a release published after this generation. That is not a route fault and not a disagreement, but the feed does not name those rows yet."
+              else
+                echo "POST-PUBLISH: the edge answers the feed this run published; no route is behind it and no row is lagging (read $(( SECONDS - START ))s after the publish)"
+              fi ;;
+
+            3) echo "COULD-NOT-MEASURE: the edge or the published feed could not be read for $(( SECONDS - START ))s of waiting, so whether the routes answer this generation was not measured - this is not a green"; exit 3 ;;
+            *) echo "FAIL: after $(( SECONDS - START ))s of waiting the routes still answer an older tag than the feed this run published - the rows are named above"; exit 1 ;;
+          esac
+
       # A GREEN RUN THAT DID NOT REPLACE THE DOCUMENT IS THE DEFECT, NOT A QUIET RUN. Measured 2026-12-25: a
       # generation of this workflow concluded success at 10:39:57Z, and an hour later the document at datum-dl
       # still carried generated 2026-12-25T10:26:31.741Z - while ORION android 0.6.36, published 10:40:03Z,
