@@ -541,10 +541,28 @@ jobs:
               exit 3
             fi
           fi
+          # A LEG CAN READ AN EDGE THAT IS ONE DEPLOY BEHIND. Measured 2026-12-25 on the room's 1.5.222 cut: the windows leg
+          # assembled and packaged, and the linux leg - started at the same second, fetching the same URL - read a page that
+          # was still the previous cut and refused, so the release published without Linux. The deploy is atomic; the edge
+          # is not, and two runners can be answered by two deployments for a few seconds after a ship. A mismatch is
+          # retried three times over ninety seconds, re-reading version.json between attempts, and every attempt prints what
+          # the site said. A site genuinely serving another build still fails, with the last attempt's line - the same
+          # verdict as before, reached after asking more than once instead of once.
           rc=0
-          out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" 2>&1) || rc=$?
-          printf '%s\n' "$out"
-          if [ "$rc" != 0 ]; then echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
+          attempt=0
+          while :; do
+            attempt=$((attempt + 1))
+            out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" 2>&1) || rc=$?
+            printf 'attempt %s: %s\n' "$attempt" "$(printf '%s' "$out" | head -1)"
+            [ "$rc" = 0 ] && break
+            if [ "$attempt" -ge 3 ]; then printf '%s\n' "$out"; echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
+            echo "the site answered with a different build; a deploy can still be reaching this edge, asking again in 30s"
+            sleep 30
+            if [ -n "${SITE:-}" ]; then
+              curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null || true
+            fi
+            rc=0
+          done
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
           # THE STAMP IS HANDED ON WHERE IT IS MEASURED. The identity document says which page a release carries,
           # and this leg is the only place in the run that knows it: the publish job reads it from here rather
@@ -1127,10 +1145,28 @@ jobs:
               exit 3
             fi
           fi
+          # A LEG CAN READ AN EDGE THAT IS ONE DEPLOY BEHIND. Measured 2026-12-25 on the room's 1.5.222 cut: the windows leg
+          # assembled and packaged, and the linux leg - started at the same second, fetching the same URL - read a page that
+          # was still the previous cut and refused, so the release published without Linux. The deploy is atomic; the edge
+          # is not, and two runners can be answered by two deployments for a few seconds after a ship. A mismatch is
+          # retried three times over ninety seconds, re-reading version.json between attempts, and every attempt prints what
+          # the site said. A site genuinely serving another build still fails, with the last attempt's line - the same
+          # verdict as before, reached after asking more than once instead of once.
           rc=0
-          out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" 2>&1) || rc=$?
-          printf '%s\n' "$out"
-          if [ "$rc" != 0 ]; then echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
+          attempt=0
+          while :; do
+            attempt=$((attempt + 1))
+            out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" 2>&1) || rc=$?
+            printf 'attempt %s: %s\n' "$attempt" "$(printf '%s' "$out" | head -1)"
+            [ "$rc" = 0 ] && break
+            if [ "$attempt" -ge 3 ]; then printf '%s\n' "$out"; echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
+            echo "the site answered with a different build; a deploy can still be reaching this edge, asking again in 30s"
+            sleep 30
+            if [ -n "${SITE:-}" ]; then
+              curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null || true
+            fi
+            rc=0
+          done
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
           # THE STAMP IS HANDED ON WHERE IT IS MEASURED. The identity document says which page a release carries,
           # and this leg is the only place in the run that knows it: the publish job reads it from here rather
@@ -1695,10 +1731,28 @@ jobs:
               exit 3
             fi
           fi
+          # A LEG CAN READ AN EDGE THAT IS ONE DEPLOY BEHIND. Measured 2026-12-25 on the room's 1.5.222 cut: the windows leg
+          # assembled and packaged, and the linux leg - started at the same second, fetching the same URL - read a page that
+          # was still the previous cut and refused, so the release published without Linux. The deploy is atomic; the edge
+          # is not, and two runners can be answered by two deployments for a few seconds after a ship. A mismatch is
+          # retried three times over ninety seconds, re-reading version.json between attempts, and every attempt prints what
+          # the site said. A site genuinely serving another build still fails, with the last attempt's line - the same
+          # verdict as before, reached after asking more than once instead of once.
           rc=0
-          out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" 2>&1) || rc=$?
-          printf '%s\n' "$out"
-          if [ "$rc" != 0 ]; then echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
+          attempt=0
+          while :; do
+            attempt=$((attempt + 1))
+            out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" 2>&1) || rc=$?
+            printf 'attempt %s: %s\n' "$attempt" "$(printf '%s' "$out" | head -1)"
+            [ "$rc" = 0 ] && break
+            if [ "$attempt" -ge 3 ]; then printf '%s\n' "$out"; echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
+            echo "the site answered with a different build; a deploy can still be reaching this edge, asking again in 30s"
+            sleep 30
+            if [ -n "${SITE:-}" ]; then
+              curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null || true
+            fi
+            rc=0
+          done
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
           # THE STAMP IS HANDED ON WHERE IT IS MEASURED. The identity document says which page a release carries,
           # and this leg is the only place in the run that knows it: the publish job reads it from here rather
