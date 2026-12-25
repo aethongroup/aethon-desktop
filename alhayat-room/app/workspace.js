@@ -324,10 +324,12 @@ window.WS = (() => {
           <div class="ws-col-f">${files().length} ${files().length === 1 ? t("ws_file_one") : t("ws_file_many")}</div>
         </div>
         <div class="ws-edit">
-          <!-- THE OPEN FILES ARE NOT LISTED TWICE. This row sat inside the panel and the header drew the same three
-               tabs above it, so the screen carried two identical strips for one thing. The header's strip is the one
-               that answers his instruction - «الفيلس تكون جمب بعضها صفحات ... من فوق» - and it stays visible when the
-               panel is folded away, which this row never did. -->
+          <!-- THE OPEN FILES ARE INSIDE THE WINDOW, WHERE main.js WAS. Measured 2026-12-25: he said the pages belong
+               inside the code window, in the slot main.js used to sit in - not in a strip above the window and not in
+               the shell's header. This row was removed when the header drew a copy of it; the header's copy is gone
+               with the strip, so the row is back where the tabs belong and it is the only one. -->
+          <div class="ws-tabs" id="wsTabs">${tabs}</div>
+
 
           <div class="ws-code" id="wsCode">
             <div class="ws-gutter" id="wsGutter"></div>
