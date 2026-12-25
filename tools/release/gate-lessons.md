@@ -6280,3 +6280,29 @@ answer.
   when a check's verdict depends on a remote that changes under you, measure again rather than choosing between trusting
   the reading and ignoring it - and print every reading, with what the remote said each time. A silent retry turns a real
   outage into a slow pass; a printed retry keeps the evidence and still gives the remote its few seconds.
+
+## A guard whose measurement comes from somewhere other than the thing it guards (2026-12-25)
+
+Two of these in one night, on one product, and they are the same fault wearing different clothes: the number the
+guard judges by is declared by something other than the thing it is guarding.
+
+The first is the ceiling. `hygiene-checks.yml` refuses a run that is still going past the ceiling its own workflow
+declares, and it reads that ceiling as the largest `timeout-minutes` in the *caller* file. For
+`alhayat-room-desktop.yml` that was this follow-on job's 10 minutes, while the release itself runs in
+`desktop-release.yml` under its own timeouts. So the gate measured a two-minute job and called it the bound on an
+eleven-minute cut: run 51848025965 was green on every leg it ran and filed "ran 11m24s ... past the 10m ceiling".
+Raising the number satisfied the gate, and it also made the number a declaration about a run that no job in that
+file makes. The honest fix is the gate reading the ceiling from the reusable workflow that does the releasing.
+
+The second is the queue. `alhayat-room-web-deploy.yml` holds `group: alhayat-room-web` with
+`cancel-in-progress: false`, which is right for a deploy - nothing should cancel one half-way. But run 51845968296
+sat inside "Commit the line" for thirteen minutes after it had already deployed the Worker and recorded the
+deployment, and every later deploy of that product queued behind it: the 1.5.237 deploy could not start, the site
+kept serving 1.5.235, and the only way out was a person deciding to cancel a running job. A queue with no drain is
+not a queue.
+
+  before trusting a guard, read where its number comes from: a ceiling declared by a different job than the one it
+  bounds, a group that serialises work nobody is watching, a status read from a proxy. Then ask the question the
+  guard cannot: what does a correct run have to do to pass, and is there a state a correct run can be stuck in
+  where nothing it can do will clear the way. A guard that can be satisfied by editing its input is measuring its
+  input, not the product - and one that needs a human to unblock a machine is a red waiting to be ignored.
