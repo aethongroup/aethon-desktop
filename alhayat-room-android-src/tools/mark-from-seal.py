@@ -56,6 +56,10 @@ OUTPUTS = [
     ('../alhayat-room/app/brand/alhayat-mark.png', 463, 'mark'),
     ('../alhayat-room/app/brand/alhayat-mark-148.png', 148, 'mark'),
     ('../alhayat-room/app/brand/alhayat-mark-96.png', 96, 'mark'),
+    # The trial page is a link the owner opens, so it carries the same mark: a page still showing the old
+    # seal is the same defect wherever it is served.
+    ('../alhayat-trials/dir7/brand/alhayat-mark-148.png', 148, 'mark'),
+    ('../alhayat-trials/dir7/brand/alhayat-mark-96.png', 96, 'mark'),
 ]
 # The launcher set - foreground, monochrome, legacy and round, five densities - is written by
 # tools/brand/make-icons.py from the same master. It used to be written here as well, and two tools writing
