@@ -1930,7 +1930,13 @@ jobs:
     # re-runs the release, it runs at most once per run (a job-level rerun re-runs only the job it names), and when
     # it cannot help it says so in one line instead of leaving the hole unexplained.
     needs: [mac]
-    if: always() && needs.mac.result == 'cancelled' && (inputs.platforms == 'all' || inputs.platforms == 'mac') && inputs.allow_missing != 'mac'
+    # THE SAME THREE STATES finalize's infra() TREATS AS INFRASTRUCTURE, because they are one fact with three
+    # names. Measured 2026-12-25 on run 51784002797: the jobs list reported the mac leg as 'cancelled' while
+    # needs.mac.result inside the workflow was 'abandoned', so this condition compared 'abandoned' against
+    # 'cancelled', did not fire, and the retry the release note promises never ran. finalize waived the leg on all
+    # three, which is why the release published with the hole named while this job stayed skipped. Not a wider
+    # condition: the same three states the waiver already decides on.
+    if: always() && contains(fromJSON('["cancelled","timed_out","abandoned"]'), needs.mac.result) && (inputs.platforms == 'all' || inputs.platforms == 'mac') && inputs.allow_missing != 'mac'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -1958,34 +1964,6 @@ jobs:
             echo "queued fifteen minutes, no runner, and the re-queue was refused - not retried"
           fi
 
-  mac-requeue-why:
-    # A CONDITION THAT LOOKS SATISFIED AND DOES NOT FIRE IS ALMOST ALWAYS A VALUE YOU ASSUMED. mac-requeue was
-    # skipped on run 51777640070 with mac.result reading 'cancelled' in the jobs list and allow_missing=auto on
-    # the dispatch, so all three of its clauses looked true. This job runs unconditionally, prints the values
-    # the condition actually compares, and never changes a verdict: it is a reading, not a rule.
-    # REMOVE THIS JOB IN THE SAME CHANGE THAT FIXES THE CONDITION. A debug job that stays becomes a job nobody
-    # reads, and then a job nobody dares delete.
-    needs: [mac]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - name: What mac-requeue's condition actually saw
-        env:
-          NEEDS_JSON: ${{ toJSON(needs) }}
-          MAC_RESULT: ${{ needs.mac.result }}
-          PLATFORMS: ${{ inputs.platforms }}
-          ALLOW_MISSING: ${{ inputs.allow_missing }}
-          MAC_RETRY: ${{ inputs.mac_retry }}
-        run: |
-          set -e
-          echo "needs.mac.result = '${MAC_RESULT:-<unset>}'"
-          echo "inputs.platforms = '${PLATFORMS:-<unset>}'"
-          echo "inputs.allow_missing = '${ALLOW_MISSING:-<unset>}'"
-          echo "inputs.mac_retry = '${MAC_RETRY:-<unset>}'"
-          echo "the whole needs context:"
-          printf '%s\n' "${NEEDS_JSON:-<unset>}"
-          echo "mac-requeue's condition is: needs.mac.result == 'cancelled' && (platforms == 'all' || platforms == 'mac') && allow_missing != 'mac'"
   finalize:
     needs: [linux, windows, mac]
     # ONE WRITER PER RELEASE FAMILY. This job writes the release body, and so does the Android lane that
