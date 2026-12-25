@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#22305a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Alhayat">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Alhayat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"Hafs";src:url("https://cdn.jsdelivr.net/npm/kfgqpc-uthmanic-script-hafs-regular@1.0.0/arabic.otf") format("opentype");font-display:swap}
+/* VOICE: calm, warm, grown-up study partner; playful only in small rewards.
+   IDEA: a personal mushaf bookmark: each day's portion is a page you open, read, then answer.
+   PICTURE: a ring of 286 small ticks, one per ayah, filling as you read.
+   COLOUR and TYPE: deep teal ink on soft paper-white, sand highlight, one coral accent; Amiri Quran for ayat, Readex Pro for everything else.
+   LAYOUT: modest header, ring + today's stats, then the reading column; quiz takes the column when reading ends. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f5f6f2,#0c1a1d);--card:light-dark(#ffffff,#132a2f);--ink:light-dark(#14282c,#e6eeeb);--mute:light-dark(#5b6d6f,#9fb3b1);
+--teal:light-dark(#0f4c5c,#7cc4c9);--teal2:light-dark(#dbe9e7,#1c3a40);--sand:light-dark(#f4e9d4,#2d3527);--coral:#ff7a59;--line:light-dark(#e3e7e2,#22403f);
+--ok:light-dark(#1f7a55,#6fd3a5);--tick:light-dark(#c9d4cf,#2c4c4e);--bad:light-dark(#b2412b,#ff9a83)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Readex Pro",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:env(safe-area-inset-top) max(4vw,16px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4vw,16px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:12px;padding:16px 0;flex-wrap:wrap}
+.brand{font-weight:600;font-size:17px;display:flex;gap:10px;align-items:center;margin-inline-end:auto}
+.brand b{font-family:"Amiri Quran",serif;font-weight:400;font-size:24px;color:var(--teal);line-height:1}
+nav{display:flex;gap:4px;background:var(--teal2);padding:4px;border-radius:999px}
+nav a{padding:8px 14px;border-radius:999px;text-decoration:none;color:var(--ink);font-size:14px;min-height:36px;display:flex;align-items:center}
+nav a[aria-current=page]{background:var(--card);color:var(--teal);font-weight:600;box-shadow:0 1px 3px #0002}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin:0 0 8px;font-weight:600;text-wrap:balance}
+h2{font-size:22px;margin:0 0 6px;font-weight:600}
+.mute{color:var(--mute)}.small{font-size:14px}
+.btn{border:0;border-radius:14px;padding:12px 20px;min-height:46px;background:var(--teal);color:#fff;font-weight:600}
+:root .btn{color:light-dark(#fff,#0c1a1d)}
+.btn.ghost{background:transparent;color:var(--teal);box-shadow:inset 0 0 0 1.5px var(--teal)}
+.btn.coral{background:var(--coral);color:#1b0d08}
+.btn:disabled{opacity:.45;cursor:default}
+.chip{border:0;border-radius:999px;padding:9px 16px;min-height:44px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line)}
+.chip[aria-pressed=true]{background:var(--teal);color:light-dark(#fff,#0c1a1d);box-shadow:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.card{background:var(--card);border-radius:20px;padding:clamp(18px,3vw,28px);box-shadow:0 1px 2px #0000000d,0 8px 24px -12px #0f4c5c26}
+.hero{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:clamp(16px,4vw,40px);align-items:center;padding:8px 0 24px}
+.ring{position:relative;aspect-ratio:1}
+.ring svg{width:100%;height:100%;display:block}
+.ring .mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .mid b{font-size:clamp(30px,6vw,40px);line-height:1;color:var(--teal)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.stat{background:var(--card);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-size:22px;line-height:1.2;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mute)}
+.bar{height:8px;background:var(--teal2);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--coral);border-radius:9px;transition:width .6s}
+.tools{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tools .sp{margin-inline-start:auto}
+.ayah{background:var(--card);border-radius:20px;padding:18px clamp(16px,3vw,26px) 14px;margin-bottom:14px;transition:background .3s,box-shadow .3s}
+.ayah.playing{background:var(--sand);box-shadow:inset 4px 0 0 var(--coral)}
+.ar{font-family:"Hafs","Amiri Quran",serif;direction:rtl;text-align:right;line-height:2.35;font-size:var(--fs,34px);word-spacing:.08em}
+.w{border:0;background:none;padding:0 .06em;border-radius:8px;font:inherit;line-height:inherit;color:inherit}
+.w:hover{background:var(--teal2)}
+.w.saved{color:var(--teal);text-decoration:underline 2px var(--coral);text-underline-offset:10px}
+.w.on{background:var(--coral);color:#1b0d08}
+.w.fw{background:#f3e2b8;box-shadow:inset 0 -3px 0 var(--sand,#d9b46a)}
+.fl{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:6px 0 2px;font-size:14px}
+.fl .lab{color:var(--mute)}
+.fk{display:inline-flex;align-items:center;gap:6px;background:var(--teal2);border-radius:12px;padding:3px 10px}
+.fk .far{font-family:"Hafs","Amiri Quran",serif;font-size:22px;line-height:1.5;direction:rtl}
+.p1 .tr{font-size:18px;margin-top:0}
+.p1 .step{font-size:13px;color:var(--mute);margin:0 0 8px}
+.end{font-family:"Hafs","Amiri Quran",serif;color:var(--teal);margin-inline:.15em}
+.arow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;border-top:1px dashed var(--line);padding-top:10px}
+.arow .n{font-size:13px;color:var(--mute);margin-inline-end:auto}
+.ib{border:0;background:var(--teal2);border-radius:12px;min-height:40px;padding:6px 12px;font-size:14px}
+.tr{margin:10px 0 2px;font-size:16px;color:var(--ink);border-inline-start:3px solid var(--sand);padding-inline-start:12px}
+.tl{font-size:14px;color:var(--mute);font-style:italic;margin-top:4px}
+.basm{text-align:center;font-family:"Hafs","Amiri Quran",serif;font-size:calc(var(--fs,34px) * .95);color:var(--teal);padding:6px 0 14px}
+.sheet{visibility:hidden;position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translate(-50%,140%);width:min(520px,calc(100% - 24px));background:var(--card);border-radius:20px;padding:16px 18px;box-shadow:0 12px 40px #0004;z-index:20;transition:transform .25s}
+.sheet.open{transform:translate(-50%,0);visibility:visible}
+.sheet .big{font-family:"Hafs","Amiri Quran",serif;font-size:40px;direction:rtl;line-height:1.8}
+.sheet .row{display:flex;gap:12px;align-items:center}
+.q{max-width:640px;margin:0 auto}
+.opts{display:grid;gap:10px;margin-top:16px}
+.opt{text-align:start;border:0;border-radius:14px;padding:14px 16px;min-height:52px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);font-size:16px}
+.opt.arx{font-family:"Hafs","Amiri Quran",serif;font-size:28px;direction:rtl;text-align:right;line-height:1.9}
+.opt.right{box-shadow:inset 0 0 0 2px var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--card))}
+.opt.wrong{box-shadow:inset 0 0 0 2px var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--card))}
+.pop{display:inline-block;color:var(--coral);font-weight:600;animation:up .9s ease-out forwards}
+@keyframes up{from{transform:translateY(6px);opacity:0}30%{opacity:1}to{transform:translateY(-10px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none}.sheet,.ayah,.bar i{transition:none}}
+.qhead{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;font-size:14px;color:var(--mute)}
+.blank{display:inline-block;min-width:2.5em;border-bottom:3px solid var(--coral);margin-inline:.2em}
+.plist{display:grid;gap:8px}
+.prow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:10px 14px;border:0;text-align:start;min-height:52px;width:100%}
+.dot{width:28px;height:28px;border-radius:50%;display:grid;place-content:center;font-size:12px;background:var(--teal2);font-weight:600}
+.prow.done .dot{background:var(--teal);color:light-dark(#fff,#0c1a1d)}
+.prow.cur{box-shadow:inset 0 0 0 2px var(--coral)}
+.field{display:grid;gap:8px;margin:18px 0}
+.field label{font-weight:600}
+input[type=date],input[type=number]{font-size:16px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);min-height:46px}
+.note{background:var(--sand);border-radius:14px;padding:12px 14px;margin:12px 0}
+.wlist{display:grid;gap:8px}
+.witem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--card);border-radius:14px;padding:10px 14px}
+.witem .a{font-family:"Hafs","Amiri Quran",serif;font-size:30px;direction:rtl;line-height:1.9}
+.pic{color:var(--teal);background:var(--sand);border-radius:50%;padding:8px;box-sizing:content-box;flex:none;vertical-align:middle}.fbpic{display:inline-flex;gap:10px;align-items:center;margin-top:8px}
+.heart textarea{width:100%;box-sizing:border-box;margin-top:8px;font:inherit;font-size:17px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:inherit;resize:vertical}
+.fav[aria-pressed=true]{color:var(--coral)}.fav[aria-pressed=true] svg{fill:var(--coral)}.fav{display:inline-flex;align-items:center;gap:4px;margin-inline-start:auto}#navfav{display:inline-flex;align-items:center}
+.tag{display:inline-flex;align-items:center;gap:2px;background:var(--teal2);border-radius:999px;padding:2px 10px;font-size:13px}.tagx{border:0;background:none;color:inherit;font-size:16px;padding:0 2px;cursor:pointer}.tagsel{font:inherit;font-size:13px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:inherit;padding:3px 8px}
+#qbar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(560px,calc(100% - 24px));display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--teal);color:light-dark(#fff,#0c1a1d);border-radius:18px;padding:10px 12px;box-shadow:0 8px 30px #0003;z-index:15;margin-bottom:env(safe-area-inset-bottom)}#qbar .qt{display:flex;flex-direction:column;min-width:0}#qbar .qt b,#qbar .qt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#qbar .qb{display:flex;gap:6px}#qbar .ib{background:#fff3;color:inherit;min-width:40px}body.qon main{padding-bottom:90px}
+.sw{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--teal2);color:inherit;border-radius:999px;padding:6px 12px 6px 8px;font:inherit;font-size:15px;cursor:pointer;white-space:nowrap}.sw .knob{width:36px;height:22px;border-radius:11px;background:var(--line);position:relative;flex:none;transition:background .2s}.sw .knob::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:left .2s}.sw[aria-checked=true] .knob{background:var(--teal)}.sw[aria-checked=true] .knob::after{left:17px}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:16px 0}.theme{border:0;text-align:start;background:var(--card);border-radius:16px;padding:14px 16px;min-height:64px;font-weight:600;box-shadow:inset 0 0 0 1.5px var(--line)}.theme[aria-pressed=true]{background:var(--teal);color:light-dark(#fff,#0c1a1d);box-shadow:none}
+details.card summary{cursor:pointer;font-weight:600;min-height:28px}details.card p{margin:10px 0 0}.ghead{margin:22px 0 8px}.ghead h2{margin:0}
+.lv{display:inline-flex;gap:3px;vertical-align:middle}.lv i{width:8px;height:8px;border-radius:50%;background:var(--tick)}.lv i.f{background:var(--coral)}
+.recap{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0;text-align:center}.recap div{background:var(--bg);border-radius:12px;padding:6px 8px}.recap .a{font-family:"Hafs","Amiri Quran",serif;font-size:26px;line-height:1.9;direction:rtl}
+.due{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px;background:var(--teal);color:light-dark(#fff,#0c1a1d)}.due .btn{background:var(--coral);color:#1b0d08}
+footer{padding:40px 0 60px;font-size:13px;color:var(--mute)}
+footer a{color:var(--teal)}
+.loading{padding:80px 0;text-align:center}
+@media(max-width:600px){.tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tools>*{flex:none}.hero{grid-template-columns:1fr;justify-items:center;text-align:center}.ring{width:190px}.stats{width:100%}nav a{padding:8px 10px}.brand span{display:none}}
+
+/* ---------- Arabic Made Fun look: navy ink, mustard buttons, coral accent, Fredoka + Nunito, sticker cards ---------- */
+:root{--bg:light-dark(#e6e9f5,#141c36);--card:light-dark(#ffffff,#1f2a4d);--ink:light-dark(#22305a,#f3f1ea);--mute:light-dark(#4a5683,#b9c0dc);
+--teal:light-dark(#2e3f70,#f2b035);--teal2:light-dark(#dde2f4,#2b3863);--sand:light-dark(#fde5ac,#4a3f1e);--coral:#e9765b;--line:light-dark(#22305a,#8f9ac4);
+--yel:#f2b035;--navy:#22305a;--ok:light-dark(#1d7a4f,#6fd3a5);--tick:light-dark(#c3c9e3,#3a4775);--bad:light-dark(#b8432a,#ff9a83);--edge:light-dark(#22305a,#0a0f20)}
+body{font-family:"Nunito",system-ui,sans-serif;font-size:17px;font-weight:600}
+h1,h2,h3,.brand,nav a,.btn,.stat b,.ring .mid b{font-family:"Fredoka","Nunito",sans-serif}
+h1{font-weight:700;letter-spacing:.2px}h2{font-weight:600}
+.brand{font-size:19px;font-weight:700;color:var(--ink)}.brand b{color:var(--coral)}
+nav{background:var(--navy);padding:5px}nav a{color:#fff;font-weight:500}nav a[aria-current=page]{background:var(--yel);color:var(--navy);box-shadow:none}
+.card,.ayah,.stat,.prow,.witem,.theme,.opt,.chip{border:2.5px solid var(--edge);box-shadow:4px 4px 0 var(--edge)}
+.card,.ayah{border-radius:24px}
+.btn{background:var(--yel);color:var(--navy);border:2.5px solid var(--edge);box-shadow:3px 3px 0 var(--edge);border-radius:16px;font-weight:600;font-size:17px;transition:transform .08s,box-shadow .08s}
+:root .btn{color:var(--navy)}
+.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--edge)}
+.btn.ghost{background:var(--card);color:var(--ink);box-shadow:3px 3px 0 var(--edge)}
+.btn.coral{background:var(--coral);color:#fff}
+.chip{box-shadow:2px 2px 0 var(--edge);font-weight:700}.chip[aria-pressed=true],.theme[aria-pressed=true]{background:var(--navy);color:#fff;box-shadow:2px 2px 0 var(--yel)}
+.ib{background:var(--card);border:2px solid var(--edge);border-radius:14px;font-weight:700;color:var(--ink)}
+.ib[aria-pressed=true]{background:var(--yel);color:var(--navy)}
+.tools{background:var(--bg);border-bottom:2.5px solid var(--edge)}
+.ayah.playing{background:var(--sand);box-shadow:4px 4px 0 var(--coral)}
+.tr{border-inline-start:5px solid var(--yel);font-weight:600;color:var(--ink)}
+.p1 .tr{font-size:19px}
+.p1 .step,.step{color:var(--coral)!important;font-weight:800;text-transform:uppercase;letter-spacing:.4px}
+.w.fw{background:var(--sand);box-shadow:inset 0 -4px 0 var(--yel)}
+.fk{background:var(--sand);border:2px solid var(--edge);font-weight:700}
+.fl .lab{color:var(--ink);font-weight:800}
+.end,.basm{color:var(--coral)}
+.arow{border-top:2px dashed var(--tick)}.arow .n{color:var(--ink);font-weight:800}
+.bar{background:var(--teal2);border:2px solid var(--edge);height:12px}.bar i{background:var(--yel)}
+.dot{border:2px solid var(--edge)}.prow.done .dot{background:var(--yel);color:var(--navy)}
+.prow.cur{box-shadow:4px 4px 0 var(--coral)}
+.note{background:var(--sand);border:2px solid var(--edge)}
+.due{background:var(--navy);color:#fff}.due .btn{background:var(--yel);color:var(--navy)}
+.pic{color:var(--navy);background:var(--yel)}
+.stat span{color:var(--mute);font-weight:700}
+footer a{color:var(--coral)}
+.sheet{border:2.5px solid var(--edge);box-shadow:6px 6px 0 var(--edge)}
+.sw{background:var(--card);border:2px solid var(--edge);font-weight:700;color:var(--ink)}
+.sw .knob{background:#c9cede;border:2px solid var(--edge);width:40px;height:24px;border-radius:12px}
+.sw .knob::after{top:2px;left:2px;background:#fff;border:2px solid var(--edge);width:16px;height:16px;box-shadow:none}
+.sw[aria-checked=true]{background:var(--yel);color:var(--navy)}
+.sw[aria-checked=true] .knob{background:#2fae6b}
+.sw[aria-checked=true] .knob::after{left:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><b>البقرة</b><span>Alhayat · reading Al-Baqarah</span></div>
+  <nav id="nav" aria-label="Sections">
+    <a href="#today">Today</a><a href="#plan">Plan</a><a href="#words">My words</a><a href="#guide">Guidance</a><a href="#favs" id="navfav" aria-label="Favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg></a><a href="#account" id="navacc" aria-label="Account"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg></a>
+  </nav>
+</header>
+<main id="app"><div class="loading"><p>Loading Surat Al-Baqarah… <span id="ld"></span></p></div></main>
+<footer>
+  Qur'an text (Uthmani), translations (Saheeh International in English, Muhammad Hamidullah in French), word-by-word meanings and recitation (Mishary Rashid Alafasy) are provided by <a href="https://quran.foundation" target="_blank" rel="noopener">Quran Foundation</a>. Font: KFGQPC Uthmanic Script Hafs.
+  <span id="sync"> Your progress is saved on this device.</span>
+</footer>
+</div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Word meaning"></div>
+<audio id="au" preload="none"></audio>
+<script src="config.js"></script>
+<script>
+{
+const SECTIONS=[
+{s:1,e:5,k:2,t:{en:"Guidance for the mindful",fr:"Une guidance pour les pieux"},q:{en:"According to the opening ayat, who is this Book a guidance for?",fr:"Selon les premiers versets, pour qui ce Livre est-il une guidance ?"},a:[{en:"Those conscious of Allah (al-muttaqīn)",fr:"Les pieux (al-muttaqīn)"},{en:"Only the scholars",fr:"Seulement les savants"},{en:"The people of Makkah only",fr:"Seulement les gens de La Mecque"},{en:"Those who have never sinned",fr:"Ceux qui n'ont jamais péché"}]},
+{s:6,e:20,k:17,t:{en:"Disbelief, hypocrisy and two parables",fr:"Mécréance, hypocrisie et deux paraboles"},q:{en:"In the parable of the hypocrites, what happens after someone kindles a fire?",fr:"Dans la parabole des hypocrites, que se passe-t-il après qu'on a allumé un feu ?"},a:[{en:"Allah takes away their light and leaves them in darkness",fr:"Allah emporte leur lumière et les laisse dans les ténèbres"},{en:"The fire spreads to the whole city",fr:"Le feu se propage dans toute la ville"},{en:"They are guided home by the light",fr:"La lumière les guide jusque chez eux"},{en:"Rain puts the fire out and they rejoice",fr:"La pluie éteint le feu et ils se réjouissent"}]},
+{s:21,e:29,k:23,t:{en:"Worship your Lord, the challenge of the Qur'an",fr:"Adorez votre Seigneur, le défi du Coran"},q:{en:"What challenge is given to those in doubt about the revelation?",fr:"Quel défi est lancé à ceux qui doutent de la révélation ?"},a:[{en:"Produce a surah like it",fr:"Produire une sourate semblable"},{en:"Move a mountain",fr:"Déplacer une montagne"},{en:"Count the stars",fr:"Compter les étoiles"},{en:"Fast for forty days",fr:"Jeûner quarante jours"}]},
+{s:30,e:39,k:34,t:{en:"Adam, the angels and Iblis",fr:"Adam, les anges et Iblis"},q:{en:"When the angels were told to prostrate to Adam, who refused?",fr:"Quand les anges reçurent l'ordre de se prosterner devant Adam, qui refusa ?"},a:[{en:"Iblis",fr:"Iblis"},{en:"Jibril",fr:"Jibril"},{en:"Harut",fr:"Harut"},{en:"No one refused",fr:"Personne n'a refusé"}]},
+{s:40,e:48,k:45,t:{en:"A call to the Children of Israel",fr:"Un appel aux Enfants d'Israël"},q:{en:"Complete the advice: “Seek help through ___ and prayer.”",fr:"Complétez : « Cherchez secours dans ___ et la prière. »"},a:[{en:"patience",fr:"l'endurance (la patience)"},{en:"wealth",fr:"la richesse"},{en:"your allies",fr:"vos alliés"},{en:"travel",fr:"le voyage"}]},
+{s:49,e:61,k:60,t:{en:"Favours: the sea, the manna, the springs",fr:"Les bienfaits : la mer, la manne, les sources"},q:{en:"When Musa struck the rock with his staff, how many springs gushed out?",fr:"Quand Moussa frappa le rocher de son bâton, combien de sources jaillirent ?"},a:[{en:"Twelve",fr:"Douze"},{en:"Seven",fr:"Sept"},{en:"Three",fr:"Trois"},{en:"Forty",fr:"Quarante"}]},
+{s:62,e:74,k:67,t:{en:"The covenant and the story of the cow",fr:"L'alliance et l'histoire de la vache"},q:{en:"What did Musa tell his people Allah commanded them to slaughter?",fr:"Qu'est-ce que Moussa a dit à son peuple qu'Allah leur ordonnait d'égorger ?"},a:[{en:"A cow",fr:"Une vache"},{en:"A sheep",fr:"Un mouton"},{en:"A camel",fr:"Un chameau"},{en:"A calf of gold",fr:"Un veau d'or"}]},
+{s:75,e:103,k:102,t:{en:"Hard hearts, and the angels of Babylon",fr:"Les cœurs durs, et les anges de Babylone"},q:{en:"Which two angels in Babylon are named in this passage?",fr:"Quels deux anges de Babylone sont nommés dans ce passage ?"},a:[{en:"Harut and Marut",fr:"Harout et Marout"},{en:"Jibril and Mikail",fr:"Jibril et Mikaïl"},{en:"Munkar and Nakir",fr:"Mounkar et Nakir"},{en:"Israfil and Malik",fr:"Israfil et Malik"}]},
+{s:104,e:121,k:115,t:{en:"East and West belong to Allah",fr:"L'Orient et l'Occident appartiennent à Allah"},q:{en:"“To Allah belong the east and the west. So wherever you turn…” what is there?",fr:"« À Allah appartiennent l'Est et l'Ouest. Où que vous vous tourniez… » qu'y a-t-il ?"},a:[{en:"The Face of Allah",fr:"La Face d'Allah"},{en:"A test",fr:"Une épreuve"},{en:"The Ka'bah",fr:"La Kaaba"},{en:"An angel",fr:"Un ange"}]},
+{s:122,e:141,k:127,t:{en:"Ibrahim, Ismail and the House",fr:"Ibrahim, Ismaïl et la Maison"},q:{en:"Who raised the foundations of the House (the Ka'bah)?",fr:"Qui éleva les fondations de la Maison (la Kaaba) ?"},a:[{en:"Ibrahim and Ismail",fr:"Ibrahim et Ismaïl"},{en:"Adam and Hawwa",fr:"Adam et Hawwa"},{en:"Musa and Harun",fr:"Moussa et Haroun"},{en:"Dawud and Sulayman",fr:"Daoud et Soulaymane"}]},
+{s:142,e:152,k:144,t:{en:"The new qiblah",fr:"La nouvelle qibla"},q:{en:"Towards which place were the believers told to turn their faces in prayer?",fr:"Vers quel lieu les croyants doivent-ils tourner leur visage en prière ?"},a:[{en:"Al-Masjid al-Haram",fr:"Al-Masjid al-Haram"},{en:"Jerusalem",fr:"Jérusalem"},{en:"Mount Sinai",fr:"Le mont Sinaï"},{en:"Whatever direction they like",fr:"La direction de leur choix"}]},
+{s:153,e:167,k:156,t:{en:"Patience in trials",fr:"La patience dans les épreuves"},q:{en:"What do the patient say when a calamity strikes them?",fr:"Que disent les endurants quand un malheur les frappe ?"},a:[{en:"“Indeed we belong to Allah, and to Him we will return.”",fr:"« Nous sommes à Allah et c'est à Lui que nous retournerons. »"},{en:"“This is a punishment we deserve.”",fr:"« C'est une punition que nous méritons. »"},{en:"“It was bad luck.”",fr:"« C'est la malchance. »"},{en:"“We will take revenge.”",fr:"« Nous nous vengerons. »"}]},
+{s:168,e:182,k:177,t:{en:"What true righteousness is",fr:"Ce qu'est la vraie bonté"},q:{en:"Ayah 177 says righteousness is not turning your face east or west, but rather…",fr:"Le verset 177 dit que la bonté ne consiste pas à tourner le visage vers l'Est ou l'Ouest, mais…"},a:[{en:"Faith, giving to those in need, prayer, zakah, keeping promises and patience",fr:"La foi, donner aux nécessiteux, la prière, la zakat, tenir ses engagements et l'endurance"},{en:"Praying only at night",fr:"Prier seulement la nuit"},{en:"Living far from people",fr:"Vivre loin des gens"},{en:"Knowing many languages",fr:"Connaître beaucoup de langues"}]},
+{s:183,e:188,k:183,t:{en:"Fasting, and “I am near”",fr:"Le jeûne, et « Je suis proche »"},q:{en:"Why was fasting prescribed for the believers?",fr:"Pourquoi le jeûne a-t-il été prescrit aux croyants ?"},a:[{en:"So that they may become righteous (have taqwa)",fr:"Afin qu'ils atteignent la piété (taqwa)"},{en:"To lose weight",fr:"Pour perdre du poids"},{en:"To save food",fr:"Pour économiser la nourriture"},{en:"Only as a punishment",fr:"Seulement comme punition"}]},
+{s:189,e:203,k:189,t:{en:"The new moons and the Hajj",fr:"Les nouvelles lunes et le Hajj"},q:{en:"What are the new moons, according to ayah 189?",fr:"Que sont les nouvelles lunes, d'après le verset 189 ?"},a:[{en:"Measures of time for people and for Hajj",fr:"Des repères de temps pour les gens et pour le Hajj"},{en:"Signs of bad luck",fr:"Des signes de malchance"},{en:"Lamps for travellers only",fr:"Des lampes pour les voyageurs seulement"},{en:"Something we may not ask about",fr:"Un sujet qu'on n'a pas le droit d'évoquer"}]},
+{s:204,e:242,k:238,t:{en:"Guidance for family and society",fr:"Règles pour la famille et la société"},q:{en:"Which prayer does ayah 238 single out to be guarded?",fr:"Quelle prière le verset 238 demande-t-il de préserver en particulier ?"},a:[{en:"The middle prayer",fr:"La prière médiane"},{en:"The night prayer",fr:"La prière de la nuit"},{en:"The Eid prayer",fr:"La prière de l'Aïd"},{en:"The funeral prayer",fr:"La prière funéraire"}]},
+{s:243,e:253,k:251,t:{en:"Talut, Jalut and Dawud",fr:"Talout, Jalout et Daoud"},q:{en:"Who killed Jalut (Goliath)?",fr:"Qui tua Jalout (Goliath) ?"},a:[{en:"Dawud",fr:"Daoud"},{en:"Talut",fr:"Talout"},{en:"Musa",fr:"Moussa"},{en:"Sulayman",fr:"Soulaymane"}]},
+{s:254,e:257,k:255,t:{en:"Ayat al-Kursi",fr:"Ayat al-Koursi"},q:{en:"Ayah 255, one of the most famous in the Qur'an, is known as…",fr:"Le verset 255, l'un des plus célèbres du Coran, est appelé…"},a:[{en:"Ayat al-Kursi (the Verse of the Throne)",fr:"Ayat al-Koursi (le Verset du Trône)"},{en:"The Verse of Light",fr:"Le Verset de la Lumière"},{en:"The Verse of Debt",fr:"Le Verset de la Dette"},{en:"The Opening",fr:"L'Ouverture"}]},
+{s:258,e:260,k:259,t:{en:"Life after death: three scenes",fr:"La vie après la mort : trois scènes"},q:{en:"The man who passed by a ruined town: for how long did Allah cause him to die?",fr:"L'homme qui passa près d'une cité en ruine : combien de temps Allah le fit-il mourir ?"},a:[{en:"A hundred years",fr:"Cent ans"},{en:"Seven days",fr:"Sept jours"},{en:"Forty years",fr:"Quarante ans"},{en:"Three hundred years",fr:"Trois cents ans"}]},
+{s:261,e:274,k:261,t:{en:"Spending in the way of Allah",fr:"Dépenser dans le sentier d'Allah"},q:{en:"Spending in Allah's way is compared to a grain that grows…",fr:"Dépenser dans le sentier d'Allah est comparé à un grain qui produit…"},a:[{en:"Seven spikes, each with a hundred grains",fr:"Sept épis, chacun de cent grains"},{en:"One tall tree",fr:"Un seul grand arbre"},{en:"A garden that dries up",fr:"Un jardin qui se dessèche"},{en:"Two spikes of ten grains",fr:"Deux épis de dix grains"}]},
+{s:275,e:281,k:275,t:{en:"Trade and interest",fr:"Le commerce et l'usure"},q:{en:"“Allah has permitted trade and has forbidden…”",fr:"« Allah a rendu licite le commerce et a interdit… »"},a:[{en:"Interest (riba)",fr:"L'intérêt (riba)"},{en:"Travel",fr:"Le voyage"},{en:"Charity",fr:"L'aumône"},{en:"Farming",fr:"L'agriculture"}]},
+{s:282,e:283,k:282,t:{en:"The verse of debt",fr:"Le verset de la dette"},q:{en:"When you contract a debt for a fixed term, what does ayah 282 tell you to do?",fr:"Quand vous contractez une dette à terme, que demande le verset 282 ?"},a:[{en:"Write it down",fr:"La mettre par écrit"},{en:"Keep it secret",fr:"La garder secrète"},{en:"Forget about it",fr:"L'oublier"},{en:"Double it",fr:"La doubler"}]},
+{s:284,e:286,k:286,t:{en:"The closing prayer",fr:"La prière finale"},q:{en:"What does the final ayah say about the burden placed on each soul?",fr:"Que dit le dernier verset sur la charge imposée à chaque âme ?"},a:[{en:"Allah does not burden a soul beyond its capacity",fr:"Allah n'impose à aucune âme une charge supérieure à sa capacité"},{en:"Every soul carries the burden of others",fr:"Chaque âme porte le fardeau des autres"},{en:"Burdens are the same for everyone",fr:"Le fardeau est le même pour tous"},{en:"Only prophets are burdened",fr:"Seuls les prophètes ont une charge"}]}
+];
+const STUDY=3.2; // study seconds per second of recitation: read, listen, look up words
+const STOP=new Set(["and","the","in","of","to","is","a","for","not","no","that","then","so","or","from","with","by","on","at","it","he","they","you","we","what","who","indeed","allah","[it]","(is)","and not","but","those","which","this","him","them","his","their","those who","said","say"]);
+const FN=new Set("a an the and or but so then to of in on at by for from with into upon over about against than as if when while not no nor do does did is are was were be been being has have had will shall would should can could may might must i me my we us our you your he him his she her it its they them their this that these those there here who whom whose which what where all some any each every one ones indeed surely verily".split(" "));
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const AD=n=>String(n).replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]);
+const pad=n=>String(n).padStart(3,"0");
+const dstr=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const pdate=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const addD=(s,n)=>{const d=pdate(s);d.setDate(d.getDate()+n);return dstr(d)};
+const diffD=(a,b)=>Math.round((pdate(b)-pdate(a))/864e5);
+const today=()=>dstr(new Date());
+const nice=s=>pdate(s).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+let D=null,A=[],CUM=[],GA={};
+const THEMES=[
+{id:"sad",g:"feel",t:"Feeling sad or low",tf:"Triste ou sans moral",d:"Two short surahs revealed to comfort the Prophet (peace be upon him) during a hard time. Read them slowly as if they were addressed to you.",df:"Deux courtes sourates révélées pour réconforter le Prophète (paix sur lui) dans un moment difficile. Lisez-les lentement, comme si elles vous étaient adressées.",p:[[93,1,11],[94,1,8]],kw:"sad sadness low depress down unhappy cry crying tears empty heartbroken broken miserable triste tristesse deprim pleur larmes vide cafard moral malheureu"},
+{id:"anxious",g:"feel",t:"Anxious or overwhelmed",tf:"Anxieux ou dépassé",d:"Where hearts find rest, Musa's prayer for an open heart before a hard task, and the words of believers facing fear.",df:"Là où les cœurs trouvent la quiétude, la prière de Moussa pour un cœur ouvert avant une tâche difficile, et les paroles des croyants face à la peur.",p:[[13,28,28],[20,25,28],[3,173,173]],kw:"anxious anxiety stress overwhelm panic nervous worry worried restless pressure exam anxieu anxiet angoiss stress deborde panique inquiet nerveu pression examen"},
+{id:"patience",g:"feel",t:"Needing patience",tf:"Besoin de patience",d:"Seeking help through patience and prayer, and the reminder that no soul is given more than it can carry.",df:"Chercher de l'aide dans la patience et la prière, et le rappel qu'aucune âme n'est chargée au-delà de sa capacité.",p:[[2,153,157],[2,286,286]],kw:"patience patient waiting wait tired exhausted struggl hard difficult burden endure trial test attendre attente fatigu epuis difficile dur fardeau epreuve endurer"},
+{id:"grief",g:"feel",t:"Grief and loss",tf:"Deuil et perte",d:"Ya'qub pouring out his grief to Allah alone, the words believers say at a loss, and the gentle call to the soul at peace.",df:"Ya'qoub confiant son chagrin à Allah seul, les paroles des croyants face à une perte, et le doux appel à l'âme apaisée.",p:[[12,86,87],[2,155,157],[89,27,30]],kw:"grief griev loss died death dead passed away mourning funeral miss my miscarriage deuil perte decede deces mort disparu enterrement funerailles fausse couche"},
+{id:"hope",g:"feel",t:"Hope after mistakes",tf:"Espoir après les erreurs",d:"An open invitation not to despair of Allah's mercy, and Yunus's prayer from the darkness.",df:"Une invitation à ne pas désespérer de la miséricorde d'Allah, et la prière de Younous dans les ténèbres.",p:[[39,53,53],[21,87,88]],kw:"hope hopeless despair mistake sin sins mercy failed failure espoir desespoir erreur peche misericorde echec rate"},
+{id:"gratitude",g:"feel",t:"Gratitude",tf:"Gratitude",d:"Gratitude brings increase, and a list of favours in nature to reflect on.",df:"La gratitude apporte davantage, et une liste de bienfaits dans la nature à méditer.",p:[[14,7,7],[55,1,13]],kw:"grateful thankful gratitude blessed blessing happy thanks joy reconnaissan gratitude merci heureu beni bienfait joie"},
+{id:"alone",g:"feel",t:"Feeling alone",tf:"Se sentir seul",d:"Allah is near, answers the one who calls, and is closer to you than your jugular vein.",df:"Allah est proche, répond à celui qui L'appelle, et est plus près de vous que votre veine jugulaire.",p:[[2,186,186],[50,16,16],[40,60,60]],kw:"alone lonely loneliness nobody isolated abandoned misunderstood ignored seul seule solitude isole abandonn personne incompris ignore"},
+{id:"future",g:"feel",t:"Worried about the future",tf:"Inquiet pour l'avenir",d:"A way out and provision from where you don't expect for those who rely on Allah, and “Do not grieve, Allah is with us.”",df:"Une issue et une subsistance d'où l'on ne s'attend pas pour qui s'en remet à Allah, et « Ne t'afflige pas, Allah est avec nous. »",p:[[65,2,3],[9,40,40]],kw:"future tomorrow uncertain uncertainty unknown stuck direction avenir futur demain incertain incertitude inconnu bloque coince"},
+{id:"protection",g:"feel",t:"Fear and protection",tf:"Peur et protection",d:"Ayat al-Kursi and the two surahs of seeking refuge, which the Prophet (peace be upon him) recited for protection.",df:"Ayat al-Koursi et les deux sourates de protection, que le Prophète (paix sur lui) récitait pour se protéger.",p:[[2,255,255],[113,1,5],[114,1,6]],kw:"fear afraid scared frighten protect evil eye envy jealous nightmare danger unsafe peur effray protection mauvais oeil envie jalou cauchemar danger"},
+{id:"work",g:"life",t:"Work and money",tf:"Travail et argent",d:"Every creature's provision is with Allah. Seek His bounty through honest work once the prayer is done, and don't let fear of poverty push you towards wrong.",df:"La subsistance de chaque créature est auprès d'Allah. Recherchez Sa grâce par un travail honnête une fois la prière accomplie, et ne laissez pas la peur de la pauvreté vous pousser vers le mal.",p:[[11,6,6],[62,10,10],[2,268,268]],kw:"job jobs work working money debt debts loan rent bills salary pay fired redundan unemploy career boss business poor poverty provision rizq income travail boulot emploi chomage licenci argent dette pret loyer facture salaire carriere patron entreprise pauvre pauvrete subsistance revenu"},
+{id:"family",g:"life",t:"Family conflict",tf:"Conflits familiaux",d:"Kindness to parents even when it is hard, answering harm with what is better until an enemy becomes like a close friend, and making peace between brothers and sisters.",df:"La bonté envers les parents même quand c'est difficile, répondre au mal par ce qui est meilleur jusqu'à ce qu'un ennemi devienne un ami proche, et réconcilier frères et sœurs.",p:[[17,23,24],[41,34,35],[49,10,10]],kw:"family parent parents mother father mum mom dad brother sister sibling conflict argument arguing fight fighting in-law in-laws relative cousin famille mere pere maman papa frere soeur conflit dispute belle-famille belle-mere beau-pere cousin"},
+{id:"illness",g:"life",t:"Illness",tf:"Maladie",d:"Ibrahim's words “when I am ill, it is He who cures me”, Ayyub's gentle prayer in his long illness, and the Qur'an as healing and mercy.",df:"Les paroles d'Ibrahim « quand je suis malade, c'est Lui qui me guérit », la douce prière d'Ayyoub dans sa longue maladie, et le Coran comme guérison et miséricorde.",p:[[26,78,80],[21,83,84],[17,82,82]],kw:"ill illness sick sickness disease pain hospital diagnos cancer surgery health chronic treatment doctor malade maladie douleur hopital diagnostic cancer operation sante chronique traitement medecin"},
+{id:"marriage",g:"life",t:"Marriage",tf:"Mariage",d:"Spouses as a source of tranquillity, with affection and mercy placed between them, and a prayer for a family that is a comfort to the eyes.",df:"Les époux comme source de quiétude, avec l'affection et la miséricorde placées entre eux, et une prière pour une famille qui réjouit les yeux.",p:[[30,21,21],[25,74,74]],kw:"marriage married marry husband wife spouse wedding divorce relationship single partner engaged mariage marie mariee marier mari femme epoux epouse noces divorce couple celibat fiance"},
+{id:"guilt",g:"life",t:"Guilt and regret",tf:"Culpabilité et regrets",d:"Whoever does wrong and then sincerely seeks Allah's forgiveness will find Him Forgiving and Merciful, and for those who repent, bad deeds can be replaced with good.",df:"Celui qui fait du tort puis demande sincèrement pardon à Allah Le trouvera Pardonneur et Miséricordieux, et pour ceux qui se repentent, les mauvaises actions peuvent être remplacées par de bonnes.",p:[[4,110,110],[3,135,135],[25,70,70]],kw:"guilt guilty regret ashamed shame forgive repent culpabil coupable honte pardonn remords"},
+{id:"decisions",g:"life",t:"A hard decision",tf:"Une décision difficile",d:"Consult others, then once you have decided, put your trust in Allah; and remember you may dislike something that is good for you (ayah 2:216 was revealed about fighting, and scholars draw this wider lesson from its second half). The Prophet (peace be upon him) also taught the istikharah prayer for asking Allah's guidance in a choice (Sahih al-Bukhari 1162).",df:"Consultez les autres, puis une fois décidé, placez votre confiance en Allah ; et souvenez-vous qu'on peut détester une chose qui est un bien pour soi (le verset 2:216 a été révélé au sujet du combat ; les savants tirent cette leçon plus large de sa seconde moitié). Le Prophète (paix sur lui) a aussi enseigné la prière de consultation (istikhara) pour demander à Allah de guider un choix (Sahih al-Boukhari 1162).",p:[[3,159,159],[2,216,216]],kw:"decide decision decisions choice choose choosing confused should dilemma option move abroad istikhara decider decision choix choisir hesit dilemme demenager istikhara"},
+{id:"doubt",g:"life",t:"Doubts about faith",tf:"Doutes sur la foi",d:"Ibrahim asking to see, so that his heart could be reassured, the signs in creation for those who reflect, and Allah's promise to show His signs. When Companions told the Prophet (peace be upon him) of troubling thoughts, he called their distress at them a sign of clear faith (Sahih Muslim 132).",df:"Ibrahim demandant à voir pour que son cœur soit rassuré, les signes de la création pour ceux qui méditent, et la promesse d'Allah de montrer Ses signes. Quand des Compagnons ont confié au Prophète (paix sur lui) des pensées troublantes, il a dit que leur malaise était un signe de foi sincère (Sahih Mouslim 132).",p:[[2,260,260],[3,190,191],[41,53,53]],kw:"doubt doubts doubting faith iman belief believe questioning whispers waswas weak doute douter foi croire croyance questionne waswas foi faible"}
+];
+const SF={
+2:{m:"La Vache",o:"La plus longue sourate du Coran (286 versets), révélée à Médine. Elle s'ouvre sur trois sortes de gens (croyants, mécréants et hypocrites), raconte l'histoire d'Adam puis la longue histoire des Enfants d'Israël, dont la vache qu'on leur ordonna d'égorger (versets 67–73), qui donne son nom à la sourate. Elle évoque ensuite Ibrahim et la construction de la Kaaba, le changement de qibla, et pose les bases de la vie de la communauté : patience, jeûne, Hajj, aumône, droit de la famille, commerce juste et dettes. En son cœur se trouve Ayat al-Koursi (255), et elle se termine par une prière demandant à Allah facilité et pardon."},
+93:{m:"Le Jour montant",o:"Sourate mecquoise de 11 versets, révélée après une pause dans la révélation qui avait attristé le Prophète (paix sur lui) (Sahih al-Boukhari 4950). Elle le rassure : son Seigneur ne l'a pas abandonné ; elle lui rappelle comment il fut protégé orphelin, guidé et pourvu, et lui demande en retour d'être bon envers l'orphelin et celui qui demande, et de parler des bienfaits d'Allah."},
+94:{m:"L'Ouverture",o:"Sourate mecquoise de 8 versets, compagne d'Ad-Duha. Elle parle d'un cœur ouvert et d'un lourd fardeau ôté, et répète deux fois la promesse qu'avec la difficulté vient la facilité. Elle se termine en tournant le cœur vers Allah une fois la tâche accomplie."},
+13:{m:"Le Tonnerre",o:"Sourate de 43 versets sur les signes d'Allah dans la création (tonnerre, éclair, pluie, jardins) et la vérité de la révélation. Le verset 28 est l'un des plus connus du Coran : c'est par le rappel d'Allah que les cœurs trouvent la quiétude."},
+20:{m:"Ta-Ha",o:"Sourate mecquoise de 135 versets centrée sur l'histoire de Moussa. Les versets 25–28 sont la prière qu'il fit quand il fut envoyé vers Pharaon : qu'Allah lui ouvre le cœur, lui facilite sa tâche et dénoue sa langue. On la récite souvent avant une tâche difficile."},
+3:{m:"La Famille d'Imran",o:"Sourate médinoise de 200 versets. Elle parle de la famille d'Imran, de Maryam et de la naissance de 'Issa, et tire les leçons de la bataille d'Ouhoud. Elle contient aussi la méditation sur la création (190–191), le conseil de consulter puis de s'en remettre à Allah (159), et, au verset 173, la réponse des croyants menacés : « Allah nous suffit, Il est le meilleur garant. »"},
+12:{m:"Joseph",o:"Sourate mecquoise de 111 versets qui raconte toute l'histoire de Youssouf, que le Coran appelle lui-même le plus beau des récits (12:3) : la jalousie de ses frères, le puits, la prison, puis les retrouvailles et le pardon. Son père Ya'qoub y montre une « belle patience ». Aux versets 86–87, il confie son chagrin à Allah seul et demande à ses fils de ne jamais désespérer du secours d'Allah."},
+89:{m:"L'Aube",o:"Sourate mecquoise de 30 versets. Elle rappelle des peuples devenus arrogants, décrit la réaction des gens face à l'aisance et à l'épreuve, et se termine par le tendre appel à l'âme apaisée (27–30) de retourner vers son Seigneur, satisfaite et agréée."},
+39:{m:"Les Groupes",o:"Sourate mecquoise de 75 versets sur l'adoration sincère d'Allah seul. Le verset 53 est souvent décrit par les savants comme l'un des plus porteurs d'espoir du Coran : Allah s'adresse à ceux qui ont commis des excès contre eux-mêmes et leur dit de ne pas désespérer de Sa miséricorde."},
+21:{m:"Les Prophètes",o:"Sourate mecquoise de 112 versets qui rappelle de nombreux prophètes et comment Allah leur a répondu, dont Ayyoub dans sa maladie (83–84) et Younous qui appela depuis les ténèbres du ventre de la baleine (87–88). Allah dit qu'Il sauve ainsi les croyants."},
+14:{m:"Abraham",o:"Sourate mecquoise de 52 versets sur la gratitude et l'ingratitude, avec les prières d'Ibrahim pour sa famille et pour La Mecque. Le verset 7 porte la promesse : si vous êtes reconnaissants, Je vous donnerai davantage."},
+55:{m:"Le Tout Miséricordieux",o:"Sourate de 78 versets qui énumère les bienfaits d'Allah : le Coran, la parole, le soleil et la lune, l'équilibre de la création, les fruits et les grains. Son refrain, « Lequel donc des bienfaits de votre Seigneur nierez-vous ? », revient 31 fois."},
+50:{m:"Qaf",o:"Sourate mecquoise de 45 versets sur la création, la résurrection et la science parfaite qu'Allah a de chaque personne. Le verset 16 dit qu'Allah sait ce que l'âme se murmure et qu'Il est plus près d'elle que sa veine jugulaire."},
+9:{m:"Le Repentir",o:"Sourate médinoise de 129 versets, la seule qui ne commence pas par la basmala. Le verset 40 rappelle l'Hégire, quand le Prophète (paix sur lui) et Abou Bakr se cachaient dans la grotte et que le Prophète lui dit : « Ne t'afflige pas, Allah est avec nous. »"},
+40:{m:"Le Pardonneur",o:"Sourate mecquoise de 85 versets qui s'ouvre sur Allah, Pardonneur du péché, et parle d'un croyant du peuple de Pharaon. Le verset 60 est une invitation directe : « Invoquez-Moi, Je vous répondrai. »"},
+65:{m:"Le Divorce",o:"Sourate médinoise de 12 versets qui fixe des règles justes pour le divorce. Au milieu de ces règles viennent les versets 2–3, souvent cités seuls : à qui craint Allah, Il donne une issue et accorde Sa subsistance d'où il ne s'attend pas, et qui place sa confiance en Allah, Il lui suffit."},
+113:{m:"L'Aube naissante",o:"Courte sourate de 5 versets pour chercher refuge auprès du Seigneur de l'aube contre le mal, les ténèbres, la sorcellerie et l'envie. Avec An-Nas, elle forme les deux sourates de protection (al-mou'awwidhatayn), que le Prophète (paix sur lui) récitait, notamment avant de dormir (Sahih al-Boukhari 5017)."},
+114:{m:"Les Hommes",o:"La dernière sourate du Coran, 6 versets, pour chercher refuge auprès du Seigneur, Roi et Dieu des hommes contre le tentateur qui se retire quand on évoque Allah."},
+11:{m:"Houd",o:"Sourate mecquoise de 123 versets qui raconte les prophètes Nouh, Houd, Salih, Ibrahim, Lout, Chou'ayb et Moussa, et la patience face au rejet. Le verset 6 rappelle qu'aucune créature sur terre n'est sans que sa subsistance incombe à Allah."},
+62:{m:"Le Vendredi",o:"Sourate médinoise de 11 versets sur la prière du vendredi. Elle demande de laisser le commerce à l'appel de la prière, puis (verset 10), une fois la prière accomplie, de se disperser sur terre, rechercher la grâce d'Allah et L'évoquer beaucoup."},
+41:{m:"Les Versets détaillés",o:"Sourate mecquoise de 54 versets sur le Coran et la réponse de ceux qui l'entendent. Les versets 34–35 enseignent à repousser le mal par ce qui est meilleur, et le verset 53 promet qu'Allah montrera Ses signes dans l'univers et en nous-mêmes."},
+17:{m:"Le Voyage nocturne",o:"Sourate mecquoise de 111 versets qui s'ouvre sur le voyage nocturne du Prophète (paix sur lui). Les versets 23–24 ordonnent la bonté envers les parents, jusqu'à ne pas leur dire « ouf », et le verset 82 décrit le Coran comme une guérison et une miséricorde pour les croyants."},
+26:{m:"Les Poètes",o:"Sourate mecquoise de 227 versets qui raconte plusieurs prophètes et leurs peuples. Aux versets 78–82, Ibrahim décrit son Seigneur : Celui qui l'a créé, le guide, le nourrit, l'abreuve et le guérit quand il est malade."},
+30:{m:"Les Romains",o:"Sourate mecquoise de 60 versets qui s'ouvre sur une prédiction de la victoire des Romains, puis énumère les signes d'Allah. Le verset 21 en cite un : des épouses tirées de vous-mêmes pour que vous trouviez auprès d'elles la quiétude, avec l'affection et la miséricorde placées entre vous."},
+25:{m:"Le Discernement",o:"Sourate mecquoise de 77 versets. Elle se termine par le portrait des « serviteurs du Tout Miséricordieux » (63–77), qui se repentent et dont les mauvaises actions sont changées en bonnes (70), et qui demandent des épouses et des enfants qui réjouissent leurs yeux (74)."},
+4:{m:"Les Femmes",o:"Sourate médinoise de 176 versets sur la justice dans la famille et la société : droits des femmes et des orphelins, héritage, mariage. Le verset 110 promet que quiconque fait du tort puis demande pardon à Allah Le trouvera Pardonneur et Miséricordieux."},
+49:{m:"Les Appartements",o:"Sourate médinoise de 18 versets sur le bon comportement : vérifier les nouvelles, ne pas se moquer, ne pas médire ni espionner. Le verset 10 rappelle que les croyants sont frères et demande de les réconcilier."}
+};
+const SN={11:{n:"Hud",m:"Hud",o:"A Makkan surah of 123 ayat that tells of the prophets Nuh, Hud, Salih, Ibrahim, Lut, Shu'ayb and Musa, and of patience when people reject the truth. Ayah 6 reminds us that there is no creature on earth whose provision is not with Allah."},
+62:{n:"Al-Jumu'ah",m:"Friday",o:"A Madinan surah of 11 ayat about the Friday prayer. It asks believers to leave trade when the call to prayer is made, then (ayah 10), once the prayer is over, to spread out in the land, seek Allah's bounty and remember Him often."},
+41:{n:"Fussilat",m:"Explained in Detail",o:"A Makkan surah of 54 ayat about the Qur'an and how people respond to it. Ayat 34–35 teach answering harm with what is better, and ayah 53 promises that Allah will show His signs in the universe and within ourselves."},
+17:{n:"Al-Isra",m:"The Night Journey",o:"A Makkan surah of 111 ayat that opens with the Prophet's night journey (peace be upon him). Ayat 23–24 command kindness to parents, not even saying “uff” to them, and ayah 82 describes the Qur'an as healing and mercy for the believers."},
+26:{n:"Ash-Shu'ara",m:"The Poets",o:"A Makkan surah of 227 ayat that tells of several prophets and their peoples. In ayat 78–82 Ibrahim describes his Lord: the One who created him, guides him, feeds him, gives him drink and cures him when he is ill."},
+30:{n:"Ar-Rum",m:"The Romans",o:"A Makkan surah of 60 ayat that opens with a prediction of the Romans' victory, then lists signs of Allah. Ayah 21 names one of them: spouses from among yourselves so that you find tranquillity in them, with affection and mercy placed between you."},
+25:{n:"Al-Furqan",m:"The Criterion",o:"A Makkan surah of 77 ayat. It ends with a portrait of “the servants of the Most Merciful” (63–77), who repent and whose bad deeds are replaced with good (70), and who pray for spouses and children who are a comfort to their eyes (74)."},
+4:{n:"An-Nisa",m:"The Women",o:"A Madinan surah of 176 ayat about justice in family and society: the rights of women and orphans, inheritance and marriage. Ayah 110 promises that whoever does wrong and then seeks Allah's forgiveness will find Him Forgiving and Merciful."},
+49:{n:"Al-Hujurat",m:"The Rooms",o:"A Madinan surah of 18 ayat on good conduct: checking news before acting on it, not mocking, backbiting or spying. Ayah 10 reminds us that believers are brothers and asks us to make peace between them."}};
+const SURAHS={
+2:{n:"Al-Baqarah",m:"The Cow",o:"The longest surah of the Qur'an (286 ayat), revealed in Madinah. It opens by describing three kinds of people (believers, disbelievers and hypocrites), tells the story of Adam, then the long history of the Children of Israel, including the cow they were told to slaughter (ayat 67–73), which gives the surah its name. It then turns to Ibrahim and the building of the Ka'bah, the change of qiblah, and lays the foundations of the new community's life: patience, fasting, Hajj, charity, family law, fair trade and debts. At its heart is Ayat al-Kursi (255), and it ends with a prayer asking Allah for ease and forgiveness.",x:"The Prophet (peace be upon him) said Shaytan flees from a house in which Surat Al-Baqarah is recited (Sahih Muslim 780), and that whoever recites its last two ayat at night, they will suffice him (Sahih al-Bukhari 5009)."},
+93:{n:"Ad-Duha",m:"The Morning Brightness",o:"A Makkan surah of 11 ayat. It came after a pause in revelation that had saddened the Prophet (peace be upon him) (Sahih al-Bukhari 4950). It reassures him that his Lord has not left him, reminds him how he was cared for as an orphan, guided and provided for, and asks him in return to be kind to orphans and to those who ask, and to speak of Allah's favours."},
+94:{n:"Ash-Sharh",m:"The Opening Up of the Heart",o:"A Makkan surah of 8 ayat and a companion to Ad-Duha. It speaks of a heart opened and a heavy burden lifted, and twice repeats the promise that with hardship comes ease. It ends by turning the heart back towards Allah once a task is done."},
+13:{n:"Ar-Ra'd",m:"The Thunder",o:"A surah of 43 ayat about the signs of Allah in creation (thunder, lightning, rain, gardens) and the truth of revelation. Ayah 28 is one of the best-known in the Qur'an: it is in the remembrance of Allah that hearts find rest."},
+20:{n:"Ta-Ha",m:"Ta-Ha",o:"A Makkan surah of 135 ayat, centred on the story of Musa. Ayat 25–28 are the prayer he made when he was sent to Pharaoh: that Allah open his heart, make his task easy and untie his tongue. It is often recited before any difficult task."},
+3:{n:"Ali 'Imran",m:"The Family of 'Imran",o:"A Madinan surah of 200 ayat. It tells of the family of 'Imran, Maryam and the birth of 'Isa, and draws lessons from the battle of Uhud. In ayah 173, believers who were told that an army had gathered against them answered: “Allah is sufficient for us, and He is the best Disposer of affairs.”"},
+12:{n:"Yusuf",m:"Joseph",o:"A Makkan surah of 111 ayat that tells the whole story of Yusuf, which the Qur'an itself calls the best of stories (12:3): his brothers' jealousy, the well, prison, and finally reunion and forgiveness. Throughout, his father Ya'qub shows “beautiful patience” in the loss of his son. In ayat 86–87 he complains of his grief to Allah alone and tells his sons never to despair of Allah's relief."},
+89:{n:"Al-Fajr",m:"The Dawn",o:"A Makkan surah of 30 ayat. It recalls nations that grew arrogant, describes how people react to both ease and hardship, and ends with the tender call to the soul at peace (ayat 27–30) to return to its Lord, pleased and pleasing."},
+39:{n:"Az-Zumar",m:"The Groups",o:"A Makkan surah of 75 ayat about sincere worship of Allah alone. Ayah 53 is often described by scholars as one of the most hope-giving ayat in the Qur'an: Allah addresses those who have wronged themselves and tells them not to despair of His mercy."},
+21:{n:"Al-Anbiya",m:"The Prophets",o:"A Makkan surah of 112 ayat that recalls many prophets and how Allah answered them. Ayat 87–88 tell of Yunus, who called out from the darkness inside the whale: “There is no deity except You; exalted are You. Indeed, I have been of the wrongdoers.” Allah saved him, and says He saves the believers in the same way."},
+14:{n:"Ibrahim",m:"Abraham",o:"A Makkan surah of 52 ayat about gratitude and ingratitude, with the prayers of Ibrahim for his family and for Makkah. Ayah 7 carries the promise: if you are grateful, I will surely increase you."},
+55:{n:"Ar-Rahman",m:"The Most Merciful",o:"A surah of 78 ayat listing the favours of Allah: the Qur'an, speech, the sun and moon, the balance of creation, fruit and grain. Its refrain, “So which of the favours of your Lord would you deny?”, is repeated 31 times."},
+50:{n:"Qaf",m:"Qaf",o:"A Makkan surah of 45 ayat about creation, resurrection and Allah's complete knowledge of every person. Ayah 16 says Allah knows what a soul whispers to itself and is closer to it than its jugular vein."},
+9:{n:"At-Tawbah",m:"The Repentance",o:"A Madinan surah of 129 ayat and the only surah that does not begin with the basmalah. Ayah 40 recalls the Hijrah, when the Prophet (peace be upon him) and Abu Bakr hid in the cave and the Prophet said to him: “Do not grieve; indeed Allah is with us.”"},
+40:{n:"Ghafir",m:"The Forgiver",o:"A Makkan surah of 85 ayat that opens with Allah as the Forgiver of sin and tells of a believer from Pharaoh's people. Ayah 60 is a direct invitation: “Call upon Me; I will respond to you.”"},
+65:{n:"At-Talaq",m:"Divorce",o:"A Madinan surah of 12 ayat setting out fair rules for divorce. In the middle of these rules come ayat 2–3, often quoted on their own: whoever is mindful of Allah, He makes a way out for them and provides from where they do not expect, and whoever relies on Allah, He is enough for them."},
+113:{n:"Al-Falaq",m:"The Daybreak",o:"A short surah of 5 ayat seeking refuge in the Lord of daybreak from harm, darkness, magic and envy. With An-Nas it is known as one of the two surahs of refuge (al-mu'awwidhatayn), which the Prophet (peace be upon him) recited for protection, including before sleep (Sahih al-Bukhari 5017)."},
+114:{n:"An-Nas",m:"Mankind",o:"The last surah of the Qur'an, 6 ayat, seeking refuge in the Lord, King and God of mankind from the whisperer who withdraws when Allah is remembered."}
+};
+
+const blank=()=>({v:1,plan:null,cur:0,done:{},points:0,streak:0,best:0,last:null,lang:"en",fs:34,showTr:false,tl:false,saved:[],vocab:{},fav:[],cont:false,upd:0});
+let S=blank();
+try{const x=JSON.parse(localStorage.getItem("baqarah-v1")||"null");if(x&&x.v===1)S=Object.assign(blank(),x)}catch(e){}
+let dbRef=null,saveT=null,writing=false,pending=false;
+window.PRO=window.PRO||{pro:false,user:null};const isPro=()=>!!window.PRO.pro;
+window.appHooks={setSync:r=>{dbRef=r;if(r)flush()},getState:()=>S,setState:r=>{S=Object.assign(blank(),r);try{localStorage.setItem("baqarah-v1",JSON.stringify(S))}catch(e){}},rerender:()=>{if(typeof route==="function")route()}};
+function save(){S.upd=Date.now();try{localStorage.setItem("baqarah-v1",JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(flush,900)}
+async function flush(){if(!dbRef)return;if(writing){pending=true;return}writing=true;try{await dbRef.set(JSON.parse(JSON.stringify(S)));$("#sync").textContent=" Progress synced to your account."}catch(e){$("#sync").textContent=" Progress saved on this device only."}writing=false;if(pending){pending=false;flush()}}
+
+/* ---------- plan maths ---------- */
+const W=i=>A[i].d; // recitation seconds
+const restSec=from=>CUM[A.length]-CUM[from];
+const minsFor=(sec)=>Math.max(1,Math.round(sec*STUDY/60));
+function cuts(from,N){N=Math.max(1,Math.min(N,A.length-from));const tot=restSec(from),out=[from];let k=1;for(let i=from+1;i<A.length&&k<N;i++){const before=CUM[i]-CUM[from];if(before>=tot*k/N-W(i)/2&&A.length-i>=N-k){out.push(i);k++}}return out}
+const pStart=i=>S.plan.cuts[i],pEnd=i=>(S.plan.cuts[i+1]??A.length)-1;
+const pCount=()=>S.plan.cuts.length;
+const pSec=i=>CUM[pEnd(i)+1]-CUM[pStart(i)];
+const ayatDone=()=>S.plan?Object.keys(S.done).reduce((t,k)=>t+(pEnd(+k)-pStart(+k)+1),0):0;
+const secOf=n=>SECTIONS.find(s=>n>=s.s&&n<=s.e);
+const L=o=>o[S.lang]||o.en;
+
+/* ---------- picture: ring of 286 ticks ---------- */
+function ring(){const doneSet=new Set();if(S.plan)for(const k in S.done)for(let i=pStart(+k);i<=pEnd(+k);i++)doneSet.add(i);
+const cur=S.plan&&S.cur<pCount()?[pStart(S.cur),pEnd(S.cur)]:[-1,-2];let t="";const n=A.length||286;
+for(let i=0;i<n;i++){const a=(i/n)*Math.PI*2-Math.PI/2,c=Math.cos(a),s=Math.sin(a),long=(i+1)%50===0;const r1=long?78:82,r2=95;
+const col=doneSet.has(i)?"var(--teal)":(i>=cur[0]&&i<=cur[1]?"var(--coral)":"var(--tick)");
+t+=`<line x1="${100+c*r1}" y1="${100+s*r1}" x2="${100+c*r2}" y2="${100+s*r2}" stroke="${col}" stroke-width="${long?2:1.6}" stroke-linecap="round"/>`}
+const pct=Math.round(ayatDone()/n*100);
+return `<div class="ring" role="img" aria-label="${ayatDone()} of ${n} ayat read"><svg viewBox="0 0 200 200">${t}</svg><div class="mid"><b>${ayatDone()}</b><span class="small mute">of ${n} ayat</span><span class="small mute">${pct}%</span></div></div>`}
+function stats(){return `<div class="stats"><div class="stat"><b>${S.points}</b><span>points</span></div><div class="stat"><b>${S.streak} ${S.streak===1?"day":"days"}</b><span>streak · best ${S.best}</span></div><div class="stat"><b>${vList().length}</b><span>words learnt · ${vMastered()} mastered</span></div></div>`}
+
+/* ---------- setup ---------- */
+let tmp={mins:15,target:null,mode:null};
+function setup(){const from=S.plan?pStart(Math.min(S.cur,pCount()-1)):0,isRe=!!S.plan;
+if(!tmp.target)tmp.target=S.plan?S.plan.target:addD(today(),30);
+const rest=restSec(from),cap=tmp.mins*60/STUDY,need=Math.ceil(rest/cap),avail=Math.max(1,diffD(today(),tmp.target)+1);
+const fits=need<=avail,needMins=minsFor(rest/avail),finish=addD(today(),need-1);
+$("#app").innerHTML=`<section class="card" style="margin-top:8px">
+<h1>${isRe?T("Change your speed","Changer ton rythme"):T("Let's make your reading plan! 🗺️","On prépare ton plan de lecture ! 🗺️")}</h1>
+<p class="mute">${isRe?T(`You're at ayah ${from+1}. We'll plan the rest from here. You keep all your points!`,`Tu es au verset ${from+1}. On organise la suite à partir d'ici. Tu gardes tous tes points !`):T(`Al-Baqarah has 286 ayat. That's a lot, so we'll read a little piece every day. How long can you read each day?`,`Al-Baqarah a 286 versets. C'est beaucoup, alors on va lire un petit morceau chaque jour. Combien de temps peux-tu lire par jour ?`)}</p>
+<div class="field"><label id="lm">${T("⏱️ How many minutes a day?","⏱️ Combien de minutes par jour ?")}</label><div class="chips" role="group" aria-labelledby="lm">${[5,10,15,20,30,45,60].map(m=>`<button class="chip" data-m="${m}" aria-pressed="${tmp.mins===m}">${m} min</button>`).join("")}</div></div>
+<div class="field"><label for="tg">${T("🏁 When do you want to finish?","🏁 Quand veux-tu finir ?")}</label><div class="chips">${[[14,T("2 weeks","2 semaines")],[30,T("1 month","1 mois")],[60,T("2 months","2 mois")],[90,T("3 months","3 mois")]].map(([d,l])=>`<button class="chip" data-d="${d}" aria-pressed="${tmp.target===addD(today(),d)}">${l}</button>`).join("")}<input type="date" id="tg" value="${tmp.target}" min="${today()}"></div></div>
+<div class="note">${fits?T(`<b>Great, that works! 🎉</b> ${avail} little pieces of about ${needMins} min, and you finish on <b>${nice(tmp.target)}</b>.`,`<b>Super, ça marche ! 🎉</b> ${avail} petits morceaux d'environ ${needMins} min, et tu finis le <b>${nice(tmp.target)}</b>.`):T(`<b>Hmm, a bit short.</b> With ${tmp.mins} min a day you finish on <b>${nice(finish)}</b>. To finish on ${nice(tmp.target)}, read <b>${needMins} min a day</b>.`,`<b>Hmm, c'est un peu juste.</b> Avec ${tmp.mins} min par jour, tu finis le <b>${nice(finish)}</b>. Pour finir le ${nice(tmp.target)}, lis <b>${needMins} min par jour</b>.`)}</div>
+<div class="chips" style="margin-top:16px">${fits?`<button class="btn" id="go" data-n="${avail}">${isRe?T("Save","Enregistrer"):T("Let's go! 🚀","C'est parti ! 🚀")}</button>`:`<button class="btn" id="go" data-n="${avail}">${T("Keep my date","Garder ma date")} (${needMins} min/${T("day","jour")})</button><button class="btn ghost" id="go2" data-n="${need}">${T("Keep","Garder")} ${tmp.mins} min (${T("finish","fin")} ${nice(finish)})</button>`}${isRe?`<a class="btn ghost" href="#today" style="text-decoration:none;display:inline-flex;align-items:center">Cancel</a>`:""}</div>
+</section>`;
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{tmp.mins=+b.dataset.m;setup()});
+document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{tmp.target=addD(today(),+b.dataset.d);setup()});
+$("#tg").onchange=e=>{if(e.target.value){tmp.target=e.target.value<today()?today():e.target.value;setup()}};
+const go=(N,fixDate)=>{const c=cuts(from,N);const keepDone={};let done=0;if(S.plan){for(const k in S.done)if(+k<S.cur)done+=pEnd(+k)-pStart(+k)+1}
+// keep earlier portions as finished blocks, then new cuts
+const old=S.plan?S.plan.cuts.slice(0,Math.min(S.cur,pCount())):[];for(let i=0;i<old.length;i++)if(S.done[i])keepDone[i]=S.done[i];
+S.plan={mins:tmp.mins,target:fixDate?tmp.target:addD(today(),c.length-1),start:today(),offset:old.length,cuts:old.concat(c)};S.done=keepDone;S.cur=old.length;save();location.hash="#today";route()};
+$("#go").onclick=()=>go(+$("#go").dataset.n,true);if($("#go2"))$("#go2").onclick=()=>go(+$("#go2").dataset.n,false)}
+
+/* ---------- today / reader ---------- */
+let view={i:null,quiz:null};
+function sched(){if(!S.plan)return"";const exp=Math.min(pCount(),S.plan.offset+diffD(S.plan.start,today())+1),done=Object.keys(S.done).length,gap=exp-done;
+return gap<=0?(gap<0?T(`${-gap} ahead! ⭐`,`${-gap} d'avance ! ⭐`):T("Right on time 👍","Pile à l'heure 👍")):gap===1?T("Today's piece is waiting for you","Le morceau du jour t'attend"):T(`${gap-1} ${gap-1===1?"day":"days"} to catch up`,`${gap-1} ${gap-1===1?"jour":"jours"} à rattraper`)}
+function today_(){if(!S.plan){setup();return}
+if(S.cur>=pCount()){finished();return}
+if(view.i==null||view.i>=pCount())view.i=S.cur;const i=view.i;view.i=i;if(view.pi!==i){pass2=new Set();view.pi=i}const s=pStart(i),e=pEnd(i),sec=secOf(A[s].n),secEnd=secOf(A[e].n);
+const isDone=!!S.done[i];
+$("#app").innerHTML=`<section class="hero">${ring()}<div>
+<p class="small mute" style="margin:0">${T("Piece","Morceau")} ${i+1} / ${pCount()} · ${sched()}</p>
+<h1>${T("Ayat","Versets")} ${A[s].n}${e>s?"–"+A[e].n:""}</h1>
+<p class="mute" style="margin:0">${esc(L(sec.t))}${secEnd!==sec?" → "+esc(L(secEnd.t)):""} · ${T("about","environ")} ${minsFor(pSec(i))} min</p>
+${stats()}</div></section>
+<details class="card" style="margin-bottom:16px"><summary>${T("About Surat Al-Baqarah","À propos de la sourate Al-Baqarah")}</summary><p>${esc(SURAHS[2].o)}</p><p class="small mute">${esc(SURAHS[2].x)}</p>${favSBtn(2,1)}</details>
+${vDue().length?`<div class="card due"><div><b style="font-size:19px">${vDue().length} ${T(vDue().length===1?"word":"words",vDue().length===1?"mot":"mots")} ${T("to practise today 🧠","à réviser aujourd'hui 🧠")}</b><div class="small" style="opacity:.85">${T("2 minutes to remember them. You can do it!","2 minutes pour t'en souvenir. Tu vas y arriver !")}</div></div><button class="btn" id="rev">${T("Let's practise!","On révise !")}</button></div>`:""}
+<div class="tools">
+${contTog()}
+<button class="ib" id="rate" aria-label="Playback speed">${au.playbackRate===1?"1×":"0.75×"}</button>
+<button class="ib" id="lang" aria-label="Translation language">${S.lang==="en"?"EN":"FR"}</button>
+<button class="ib" id="mf" aria-pressed="${MF()}">${T("Meaning first","Sens d'abord")} ${MF()?T("on","activé"):T("off","désactivé")}</button>
+${MF()?"":`<button class="ib" id="tr" aria-pressed="${S.showTr}">${S.showTr?"Hide":"Show"} all meanings</button>`}
+<button class="ib" id="tlb" aria-pressed="${S.tl}">Transliteration ${S.tl?"on":"off"}</button>
+<span class="sp"></span><button class="ib" id="fsm" aria-label="Smaller Arabic">A−</button><button class="ib" id="fsp" aria-label="Larger Arabic">A+</button>
+</div>
+${i===0?`<div class="ayah"><div class="ar basm">${esc(D.basmala.ar)}</div><div class="arow"><span class="n">Basmalah (not counted as an ayah)</span><button class="ib" data-play="0">▶ Listen</button></div></div>`:""}
+<p class="small mute">${MF()?T("1️⃣ Read what the ayah means. 2️⃣ Read it in Arabic. The yellow words are your words to learn today. Tap any word you don't know!","1️⃣ Lis ce que veut dire le verset. 2️⃣ Lis-le en arabe. Les mots en jaune sont tes mots à apprendre aujourd'hui. Touche un mot que tu ne connais pas !"):T("Read each ayah out loud. The yellow words are your words to learn today. Tap any word you don't know!","Lis chaque verset à voix haute. Les mots en jaune sont tes mots à apprendre aujourd'hui. Touche un mot que tu ne connais pas !")}</p>
+<div id="list">${A.slice(s,e+1).map((a,j)=>ayahCard(a,s+j)).join("")}</div>
+<div class="card" style="text-align:center;margin-top:8px">
+<h2>${isDone?T("You finished this piece! 🌟","Tu as fini ce morceau ! 🌟"):T("Finished reading? 🎉","Tu as fini de lire ? 🎉")}</h2>
+<p class="mute">${isDone?T(`Score: ${S.done[i].score}/${S.done[i].of}. You can play again to practise.`,`Score : ${S.done[i].score}/${S.done[i].of}. Tu peux rejouer pour t'entraîner.`):T("5 little questions to win points! 10 points each, and a bonus if you get them all.","5 petites questions pour gagner des points ! 10 points chacune, et un bonus si tu as tout juste.")}</p>
+<div class="chips" style="justify-content:center">
+<button class="btn coral" id="quiz">${isDone?T("Play again","Rejouer"):T("Play! 🎯","Jouer ! 🎯")}</button>
+${i>0?`<button class="btn ghost" id="prev">← ${T("Piece","Morceau")} ${i}</button>`:""}${i<pCount()-1&&(isDone||i<S.cur)?`<button class="btn ghost" id="next">${T("Piece","Morceau")} ${i+2} →</button>`:""}${i!==S.cur?`<button class="btn ghost" id="back">${T("Back to today","Retour à aujourd'hui")}</button>`:""}
+</div></div>`;
+document.documentElement.style.setProperty("--fs",S.fs+"px");
+bindReader(s,e)}
+const MF=()=>S.mf!==false;let pass2=new Set();
+function ayahCard(a,idx){const sv=new Set(vList().filter(x=>x.n===a.n).map(x=>x.k)),fk=focusOf(a),fs=new Set(fk);
+if(MF()&&!pass2.has(idx))return `<article class="ayah p1" id="ay${a.n}" data-i="${idx}"><p class="step">${T("Step 1 · What does it mean?","Étape 1 · Ça veut dire quoi ?")}</p>
+<div class="tr">${esc(a[S.lang])}</div>
+<div class="arow"><span class="n">${T("Ayah","Verset")} ${a.n}</span><button class="btn" data-p2="${idx}">${T("I understand! Now in Arabic →","J'ai compris ! En arabe →")}</button><button class="ib" data-play="${a.n}">▶ ${T("Listen","Écouter")}</button>${favBtn(2,a.n)}</div></article>`;
+const showTr=S.showTr&&!MF();
+return `<article class="ayah" id="ay${a.n}" data-i="${idx}">${MF()?`<p class="step small mute" style="margin:0 0 4px">${T("Step 2 · Now read it in Arabic!","Étape 2 · Maintenant, lis en arabe !")}</p>`:""}<div class="ar">${a.ar.map((w,k)=>`<button class="w${sv.has(k)?" saved":""}${fs.has(k)?" fw":""}" data-a="${idx}" data-k="${k}">${esc(w)}</button>`).join(" ")}<span class="end">${AD(a.n)}</span></div>
+${fk.length?`<div class="fl"><span class="lab">${T("⭐ My words:","⭐ Mes mots :")}</span>${fk.map(k=>`<span class="fk"><span class="far">${esc(a.ar[k])}</span><span>${esc(gl(a.w[k]))}</span></span>`).join("")}</div>`:""}
+${S.tl?`<div class="tl">${esc(a.w.map(x=>x[1]).join(" "))}</div>`:""}
+<div class="tr" ${showTr?"":"hidden"}>${esc(a[S.lang])}</div>
+<div class="arow"><span class="n">${T("Ayah","Verset")} ${a.n}</span><button class="ib" data-play="${a.n}">▶ ${T("Listen","Écouter")}</button><button class="ib" data-rep="${a.n}" aria-pressed="false">↻ ${T("Repeat","Répéter")}</button><button class="ib" data-rev>${showTr?T("Hide meaning","Masquer le sens"):T("Show meaning","Afficher le sens")}</button>${favBtn(2,a.n)}</div></article>`}
+let tapped=new Set();
+function bindReader(s,e){
+$("#list").onclick=ev=>{const w=ev.target.closest(".w");if(w){openWord(+w.dataset.a,+w.dataset.k,w);return}
+const p=ev.target.closest("[data-play]");if(p){readPlay(+p.dataset.play);return}
+const r=ev.target.closest("[data-rep]");if(r){const on=r.getAttribute("aria-pressed")!=="true";document.querySelectorAll("[data-rep]").forEach(x=>x.setAttribute("aria-pressed","false"));r.setAttribute("aria-pressed",String(on));repeatN=on?+r.dataset.rep:0;if(on)playAyah(repeatN,false);return}
+const q2=ev.target.closest("[data-p2]");if(q2){const idx=+q2.dataset.p2,card=q2.closest(".ayah");pass2.add(idx);addFocus(idx);const t=document.createElement("div");t.innerHTML=ayahCard(A[idx],idx);card.replaceWith(t.firstElementChild);return}
+const v=ev.target.closest("[data-rev]");if(v){const t=v.closest(".ayah").querySelector(".tr");t.hidden=!t.hidden;v.textContent=t.hidden?T("Show meaning","Afficher le sens"):T("Hide meaning","Masquer le sens")}};
+$("#mf").onclick=()=>{S.mf=!MF();save();today_()};
+document.querySelectorAll(".basm+.arow [data-play]").forEach(b=>b.onclick=()=>readPlay(0));
+$("#rate").onclick=()=>{au.playbackRate=au.defaultPlaybackRate=au.playbackRate===1?0.75:1;$("#rate").textContent=au.playbackRate===1?"1×":"0.75×"};
+$("#lang").onclick=()=>{S.lang=S.lang==="en"?"fr":"en";save();today_()};
+if($("#tr"))$("#tr").onclick=()=>{S.showTr=!S.showTr;save();today_()};
+$("#tlb").onclick=()=>{S.tl=!S.tl;save();today_()};
+$("#fsm").onclick=()=>{S.fs=Math.max(24,S.fs-3);document.documentElement.style.setProperty("--fs",S.fs+"px");save()};
+$("#fsp").onclick=()=>{S.fs=Math.min(56,S.fs+3);document.documentElement.style.setProperty("--fs",S.fs+"px");save()};
+$("#quiz").onclick=()=>startQuiz(view.i);if($("#rev"))$("#rev").onclick=()=>startReview(vDue(),T("Daily word review","Révision du jour"));
+if($("#prev"))$("#prev").onclick=()=>{view.i--;today_();scrollTo(0,0)};
+if($("#next"))$("#next").onclick=()=>{view.i++;today_();scrollTo(0,0)};
+if($("#back"))$("#back").onclick=()=>{view.i=S.cur;today_();scrollTo(0,0)}}
+
+const ICONS={"apple":"<path d=\"M4 11.319c0 3.102 .444 5.319 2.222 7.978c1.351 1.797 3.156 2.247 5.08 .988c.426 -.268 .97 -.268 1.397 0c1.923 1.26 3.728 .809 5.079 -.988c1.778 -2.66 2.222 -4.876 2.222 -7.977c0 -2.661 -1.99 -5.32 -4.444 -5.32c-1.267 0 -2.41 .693 -3.22 1.44a.5 .5 0 0 1 -.672 0c-.809 -.746 -1.953 -1.44 -3.22 -1.44c-2.454 0 -4.444 2.66 -4.444 5.319\" /> <path d=\"M7 12c0 -1.47 .454 -2.34 1.5 -3\" /> <path d=\"M12 7c0 -1.2 .867 -4 3 -4\" />","bolt":"<path d=\"M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11\" />","bone":"<path d=\"M15 3a3 3 0 0 1 3 3a3 3 0 1 1 -2.12 5.122l-4.758 4.758a3 3 0 1 1 -5.117 2.297l0 -.177l-.176 0a3 3 0 1 1 2.298 -5.115l4.758 -4.758a3 3 0 0 1 2.12 -5.122l-.005 -.005\" />","book":"<path d=\"M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0\" /> <path d=\"M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0\" /> <path d=\"M3 6l0 13\" /> <path d=\"M12 6l0 13\" /> <path d=\"M21 6l0 13\" />","bread":"<path d=\"M18 4a3 3 0 0 1 2 5.235v8.765a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-8.764a3 3 0 0 1 1.824 -5.231h12.176v-.005\" />","bug":"<path d=\"M9 9v-1a3 3 0 0 1 6 0v1\" /> <path d=\"M8 9h8a6 6 0 0 1 1 3v3a5 5 0 0 1 -10 0v-3a6 6 0 0 1 1 -3\" /> <path d=\"M3 13l4 0\" /> <path d=\"M17 13l4 0\" /> <path d=\"M12 20l0 -6\" /> <path d=\"M4 19l3.35 -2\" /> <path d=\"M20 19l-3.35 -2\" /> <path d=\"M4 7l3.75 2.4\" /> <path d=\"M20 7l-3.75 2.4\" />","buildings":"<path d=\"M4 21v-15c0 -1 1 -2 2 -2h5c1 0 2 1 2 2v15\" /> <path d=\"M16 8h2c1 0 2 1 2 2v11\" /> <path d=\"M3 21h18\" /> <path d=\"M10 12v.01\" /> <path d=\"M10 16v.01\" /> <path d=\"M10 8v.01\" /> <path d=\"M7 12v.01\" /> <path d=\"M7 16v.01\" /> <path d=\"M7 8v.01\" /> <path d=\"M17 12v.01\" /> <path d=\"M17 16v.01\" />","calendar":"<path d=\"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12\" /> <path d=\"M16 3v4\" /> <path d=\"M8 3v4\" /> <path d=\"M4 11h16\" />","cloud":"<path d=\"M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878\" />","cloud-rain":"<path d=\"M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7\" /> <path d=\"M11 13v2m0 3v2m4 -5v2m0 3v2\" />","coin":"<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /> <path d=\"M14.8 9a2 2 0 0 0 -1.8 -1h-2a2 2 0 1 0 0 4h2a2 2 0 1 1 0 4h-2a2 2 0 0 1 -1.8 -1\" /> <path d=\"M12 7v10\" />","coins":"<path d=\"M9 14c0 1.657 2.686 3 6 3s6 -1.343 6 -3s-2.686 -3 -6 -3s-6 1.343 -6 3\" /> <path d=\"M9 14v4c0 1.656 2.686 3 6 3s6 -1.344 6 -3v-4\" /> <path d=\"M3 6c0 1.072 1.144 2.062 3 2.598s4.144 .536 6 0c1.856 -.536 3 -1.526 3 -2.598c0 -1.072 -1.144 -2.062 -3 -2.598s-4.144 -.536 -6 0c-1.856 .536 -3 1.526 -3 2.598\" /> <path d=\"M3 6v10c0 .888 .772 1.45 2 2\" /> <path d=\"M3 11c0 .888 .772 1.45 2 2\" />","compass":"<path d=\"M8 16l2 -6l6 -2l-2 6l-6 2\" /> <path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /> <path d=\"M12 3l0 2\" /> <path d=\"M12 19l0 2\" /> <path d=\"M3 12l2 0\" /> <path d=\"M19 12l2 0\" />","crown":"<path d=\"M12 6l4 6l5 -4l-2 10h-14l-2 -10l5 4l4 -6\" />","cup":"<path d=\"M5 11h14v-3h-14l0 3\" /> <path d=\"M17.5 11l-1.5 10h-8l-1.5 -10\" /> <path d=\"M6 8v-1a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v1\" /> <path d=\"M15 5v-2\" />","door":"<path d=\"M14 12v.01\" /> <path d=\"M3 21h18\" /> <path d=\"M6 21v-16a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v16\" />","droplet":"<path d=\"M7.502 19.423c2.602 2.105 6.395 2.105 8.996 0c2.602 -2.105 3.262 -5.708 1.566 -8.546l-4.89 -7.26c-.42 -.625 -1.287 -.803 -1.936 -.397a1.376 1.376 0 0 0 -.41 .397l-4.893 7.26c-1.695 2.838 -1.035 6.441 1.567 8.546\" />","ear":"<path d=\"M6 10a7 7 0 1 1 13 3.6a10 10 0 0 1 -2 2a8 8 0 0 0 -2 3a4.5 4.5 0 0 1 -6.8 1.4\" /> <path d=\"M10 10a3 3 0 1 1 5 2.2\" />","ear-off":"<path d=\"M6 10c0 -1.146 .277 -2.245 .78 -3.219m1.792 -2.208a7 7 0 0 1 10.428 9.027a10 10 0 0 1 -.633 .762m-2.045 1.96a8 8 0 0 0 -1.322 2.278a4.5 4.5 0 0 1 -6.8 1.4\" /> <path d=\"M11.42 7.414a3 3 0 0 1 4.131 4.13\" /> <path d=\"M3 3l18 18\" />","eye":"<path d=\"M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0\" /> <path d=\"M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6\" />","eye-off":"<path d=\"M10.585 10.587a2 2 0 0 0 2.829 2.828\" /> <path d=\"M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87\" /> <path d=\"M3 3l18 18\" />","feather":"<path d=\"M4 20l10 -10m0 -5v5h5m-9 -1v5h5m-9 -1v5h5m-5 -5l4 -4l4 -4\" /> <path d=\"M19 10c.638 -.636 1 -1.515 1 -2.486a3.515 3.515 0 0 0 -3.517 -3.514c-.97 0 -1.847 .367 -2.483 1m-3 13l4 -4l4 -4\" />","first-aid-kit":"<path d=\"M8 8v-2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2\" /> <path d=\"M4 10a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -8\" /> <path d=\"M10 14h4\" /> <path d=\"M12 12v4\" />","flame":"<path d=\"M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.294 -2.333 5.588c0 3.704 3.134 6.706 7 6.706c3.866 0 7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235\" />","flare":"<path d=\"M12 3l3 6l6 3l-6 3l-3 6l-3 -6l-6 -3l6 -3l3 -6\" />","grain":"<path d=\"M3.5 9.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M8.5 4.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M8.5 14.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M3.5 19.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M13.5 9.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M18.5 4.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M13.5 19.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M18.5 14.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" />","hand-stop":"<path d=\"M8 13v-7.5a1.5 1.5 0 0 1 3 0v6.5\" /> <path d=\"M11 5.5v-2a1.5 1.5 0 1 1 3 0v8.5\" /> <path d=\"M14 5.5a1.5 1.5 0 0 1 3 0v6.5\" /> <path d=\"M17 7.5a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47\" />","heart":"<path d=\"M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572\" />","home":"<path d=\"M5 12l-2 0l9 -9l9 9l-2 0\" /> <path d=\"M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7\" /> <path d=\"M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6\" />","hourglass":"<path d=\"M6.5 7h11\" /> <path d=\"M6.5 17h11\" /> <path d=\"M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1\" /> <path d=\"M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1\" />","meat":"<path d=\"M13.62 8.382l1.966 -1.967a2 2 0 1 1 3.414 -1.415a2 2 0 1 1 -1.413 3.414l-1.82 1.821\" /> <path d=\"M5.904 18.596c2.733 2.734 5.9 4 7.07 2.829c1.172 -1.172 -.094 -4.338 -2.828 -7.071c-2.733 -2.734 -5.9 -4 -7.07 -2.829c-1.172 1.172 .094 4.338 2.828 7.071\" /> <path d=\"M7.5 16l1 1\" /> <path d=\"M12.975 21.425c3.905 -3.906 4.855 -9.288 2.121 -12.021c-2.733 -2.734 -8.115 -1.784 -12.02 2.121\" />","message":"<path d=\"M8 9h8\" /> <path d=\"M8 13h6\" /> <path d=\"M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12\" />","moon":"<path d=\"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008\" />","moon-stars":"<path d=\"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008\" /> <path d=\"M17 4a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2\" /> <path d=\"M19 11h2m-1 -1v2\" />","mosque":"<path d=\"M13.5 5.49a1.764 1.764 0 0 1 -2.5 -2.49\" /> <path d=\"M12 6v3\" /> <path d=\"M19 21a8.9 8.9 0 0 0 1 -3.67c0 -2 -.92 -3.25 -3.24 -4.51a17.4 17.4 0 0 1 -4.76 -3.82a17.4 17.4 0 0 1 -4.76 3.82c-2.32 1.26 -3.24 2.55 -3.24 4.51a8.9 8.9 0 0 0 1 3.67h14\" />","mountain":"<path d=\"M3 20h18l-6.921 -14.612a2.3 2.3 0 0 0 -4.158 0l-6.921 14.612\" /> <path d=\"M7.5 11l2 2.5l2.5 -2.5l2 3l2.5 -2\" />","pencil":"<path d=\"M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4\" /> <path d=\"M13.5 6.5l4 4\" />","plant":"<path d=\"M7 15h10v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-4\" /> <path d=\"M12 9a6 6 0 0 0 -6 -6h-3v2a6 6 0 0 0 6 6h3\" /> <path d=\"M12 11a6 6 0 0 1 6 -6h3v1a6 6 0 0 1 -6 6h-3\" /> <path d=\"M12 15l0 -6\" />","receipt":"<path d=\"M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2m4 -14h6m-6 4h6m-2 4h2\" />","ripple":"<path d=\"M3 7c3 -2 6 -2 9 0s6 2 9 0\" /> <path d=\"M3 17c3 -2 6 -2 9 0s6 2 9 0\" /> <path d=\"M3 12c3 -2 6 -2 9 0s6 2 9 0\" />","road":"<path d=\"M4 19l4 -14\" /> <path d=\"M16 5l4 14\" /> <path d=\"M12 8v-2\" /> <path d=\"M12 13v-2\" /> <path d=\"M12 18v-2\" />","scale":"<path d=\"M7 20l10 0\" /> <path d=\"M6 6l6 -1l6 1\" /> <path d=\"M12 3l0 17\" /> <path d=\"M9 12l-3 -6l-3 6a3 3 0 0 0 6 0\" /> <path d=\"M21 12l-3 -6l-3 6a3 3 0 0 0 6 0\" />","ship":"<path d=\"M2 20a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1\" /> <path d=\"M4 18l-1 -5h18l-2 4\" /> <path d=\"M5 13v-6h8l4 6\" /> <path d=\"M7 7v-4h-1\" />","shirt":"<path d=\"M15 4l6 2v5h-3v8a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1v-8h-3v-5l6 -2a3 3 0 0 0 6 0\" />","stars":"<path d=\"M17.8 19.817l-2.172 1.138a.392 .392 0 0 1 -.568 -.41l.415 -2.411l-1.757 -1.707a.389 .389 0 0 1 .217 -.665l2.428 -.352l1.086 -2.193a.392 .392 0 0 1 .702 0l1.086 2.193l2.428 .352a.39 .39 0 0 1 .217 .665l-1.757 1.707l.414 2.41a.39 .39 0 0 1 -.567 .411l-2.172 -1.138\" /> <path d=\"M6.2 19.817l-2.172 1.138a.392 .392 0 0 1 -.568 -.41l.415 -2.411l-1.757 -1.707a.389 .389 0 0 1 .217 -.665l2.428 -.352l1.086 -2.193a.392 .392 0 0 1 .702 0l1.086 2.193l2.428 .352a.39 .39 0 0 1 .217 .665l-1.757 1.707l.414 2.41a.39 .39 0 0 1 -.567 .411l-2.172 -1.138\" /> <path d=\"M12 9.817l-2.172 1.138a.392 .392 0 0 1 -.568 -.41l.415 -2.411l-1.757 -1.707a.389 .389 0 0 1 .217 -.665l2.428 -.352l1.086 -2.193a.392 .392 0 0 1 .702 0l1.086 2.193l2.428 .352a.39 .39 0 0 1 .217 .665l-1.757 1.707l.414 2.41a.39 .39 0 0 1 -.567 .411l-2.172 -1.138\" />","sun":"<path d=\"M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0\" /> <path d=\"M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7\" />","sunrise":"<path d=\"M3 17h1m16 0h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7m-9.7 5.7a4 4 0 0 1 8 0\" /> <path d=\"M3 21l18 0\" /> <path d=\"M12 9v-6l3 3m-6 0l3 -3\" />","sword":"<path d=\"M20 4v5l-9 7l-4 4l-3 -3l4 -4l7 -9l5 0\" /> <path d=\"M6.5 11.5l6 6\" />","tree":"<path d=\"M12 13l-2 -2\" /> <path d=\"M12 12l2 -2\" /> <path d=\"M12 21v-13\" /> <path d=\"M9.824 16a3 3 0 0 1 -2.743 -3.69a3 3 0 0 1 .304 -4.833a3 3 0 0 1 4.615 -3.707a3 3 0 0 1 4.614 3.707a3 3 0 0 1 .305 4.833a3 3 0 0 1 -2.919 3.695h-4l-.176 -.005\" />","trees":"<path d=\"M16 5l3 3l-2 1l4 4l-3 1l4 4h-9\" /> <path d=\"M15 21l0 -3\" /> <path d=\"M8 13l-2 -2\" /> <path d=\"M8 12l2 -2\" /> <path d=\"M8 21v-13\" /> <path d=\"M5.824 16a3 3 0 0 1 -2.743 -3.69a3 3 0 0 1 .304 -4.833a3 3 0 0 1 4.615 -3.707a3 3 0 0 1 4.614 3.707a3 3 0 0 1 .305 4.833a3 3 0 0 1 -2.919 3.695h-4l-.176 -.005\" />","wheat":"<path d=\"M12.014 21.514v-3.75\" /> <path d=\"M5.93 9.504l-.43 1.604c-.712 2.659 .866 5.391 3.524 6.105c.997 .268 1.993 .535 2.99 .801v-3.44c-.164 -2.105 -1.637 -3.879 -3.676 -4.426l-2.408 -.644\" /> <path d=\"M13.744 11.164c.454 -.454 .815 -.994 1.061 -1.587c.246 -.594 .372 -1.23 .372 -1.873c0 -.643 -.126 -1.279 -.372 -1.872c-.246 -.594 -.606 -1.133 -1.061 -1.588l-1.73 -1.73l-1.73 1.73c-.454 .454 -.815 .994 -1.06 1.588c-.246 .594 -.372 1.23 -.373 1.872c0 .643 .127 1.279 .373 1.873c.246 .594 .606 1.133 1.06 1.587\" /> <path d=\"M18.099 9.504l.43 1.604c.712 2.659 -.866 5.391 -3.525 6.105c-.997 .268 -1.994 .535 -2.99 .801v-3.44c.164 -2.105 1.637 -3.879 3.677 -4.426l2.408 -.644\" />","wind":"<path d=\"M5 8h8.5a2.5 2.5 0 1 0 -2.34 -3.24\" /> <path d=\"M3 12h15.5a2.5 2.5 0 1 1 -2.34 3.24\" /> <path d=\"M4 16h5.5a2.5 2.5 0 1 1 -2.34 3.24\" />","world":"<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0\" /> <path d=\"M3.6 9h16.8\" /> <path d=\"M3.6 15h16.8\" /> <path d=\"M11.5 3a17 17 0 0 0 0 18\" /> <path d=\"M12.5 3a17 17 0 0 1 0 18\" />"};
+const IAT={"2:1":"book","3:7":"coin","7:3":"heart","7:5":"ear","8:3":"message","10:1":"heart","10:2":"first-aid-kit","10:5":"first-aid-kit","11:6":"world","11:7":"message","13:7":"message","14:4":"message","14:10":"message","16:2":"scale","17:4":"flame","17:11":"flare","17:14":"moon-stars","17:16":"eye","18:0":"ear-off","18:1":"message","18:2":"eye-off","19:1":"cloud-rain","19:3":"stars","19:5":"moon-stars","19:6":"bolt","19:7":"bolt","19:11":"ear","20:1":"bolt","20:3":"eye","20:17":"ear","20:18":"eye","22:3":"world","22:5":"stars","22:9":"stars","22:10":"droplet","22:14":"apple","22:15":"bread","24:10":"mountain","25:11":"ripple","25:12":"hourglass","25:16":"apple","25:17":"bread","25:18":"message","26:8":"bug","26:22":"message","27:16":"world","29:6":"world","29:11":"stars","29:14":"stars","30:7":"world","30:16":"droplet","33:9":"message","33:14":"stars","33:15":"world","35:6":"bread","35:14":"tree","36:14":"world","36:15":"home","36:16":"bread","36:18":"hourglass","37:4":"message","41:14":"scale","44:7":"book","48:1":"sun","50:3":"ripple","50:9":"eye","51:4":"moon","53:3":"book","55:7":"eye","55:13":"eye","57:2":"cloud","57:5":"bread","57:6":"feather","57:7":"bread","58:4":"buildings","58:5":"bread","58:11":"door","58:13":"message","59:3":"message","59:14":"stars","60:1":"droplet","60:7":"mountain","60:17":"cup","60:18":"bread","60:19":"cup","60:21":"bread","60:26":"world","61:6":"bread","61:14":"plant","61:15":"world","61:17":"wheat","61:31":"buildings","63:5":"mountain","68:10":"message","69:10":"message","69:17":"eye","70:10":"eye","71:2":"message","71:8":"world","71:10":"droplet","74:2":"heart","74:7":"mountain","74:13":"mountain","74:17":"ripple","74:24":"droplet","75:8":"ear","75:9":"message","76:4":"message","76:11":"message","78:4":"book","79:2":"pencil","79:3":"book","79:4":"hand-stop","79:6":"message","79:13":"scale","79:18":"book","79:19":"hand-stop","80:0":"message","80:5":"sun","80:7":"message","80:17":"message","83:15":"message","84:5":"droplet","84:10":"home","85:9":"home","85:24":"book","86:2":"scale","87:3":"book","89:2":"book","90:1":"scale","91:7":"message","91:20":"message","93:5":"mountain","93:10":"ear","93:14":"cup","93:16":"heart","93:19":"message","94:0":"message","94:4":"home","95:5":"hand-stop","96:13":"calendar","97:0":"message","97:8":"heart","101:14":"book","101:15":"book","102:28":"message","102:68":"scale","104:4":"message","104:6":"message","104:8":"ear","105:6":"book","107:6":"stars","107:7":"world","108:17":"road","109:4":"book","111:12":"message","113:14":"book","114:4":"mosque","115:1":"compass","115:2":"compass","116:9":"stars","116:10":"world","117:1":"stars","117:2":"world","118:18":"heart","120:9":"message","121:2":"book","123:1":"sun","124:4":"message","126:6":"buildings","126:11":"apple","129:9":"book","135:6":"message","136:0":"message","139:0":"message","140:1":"message","140:12":"message","142:0":"message","142:11":"message","142:13":"compass","142:14":"compass","142:19":"road","143:3":"road","144:5":"stars","144:11":"compass","144:12":"mosque","144:19":"compass","144:23":"book","145:4":"book","146:2":"book","148:1":"compass","149:5":"compass","149:6":"mosque","150:5":"compass","150:6":"mosque","150:13":"compass","151:10":"book","154:1":"message","154:5":"road","155:7":"coins","155:9":"apple","156:4":"message","159:14":"book","164:3":"stars","164:4":"world","164:6":"moon","164:7":"sun","164:8":"ship","164:12":"ripple","164:20":"stars","164:22":"droplet","164:25":"world","164:34":"wind","164:35":"cloud","164:38":"stars","164:39":"world","165:17":"eye","165:21":"eye","166:7":"eye","168:2":"bread","168:5":"world","169:5":"message","171:8":"ear","171:12":"ear-off","171:13":"message","171:14":"eye-off","172:3":"bread","173:4":"droplet","173:5":"meat","174:7":"book","174:8":"scale","174:14":"bread","174:20":"message","175:2":"scale","176:4":"book","176:10":"book","177:6":"compass","177:7":"compass","177:16":"book","177:19":"coins","177:27":"road","177:43":"hourglass","184:0":"sun","184:5":"first-aid-kit","184:8":"road","184:11":"sun","185:0":"calendar","185:15":"calendar","185:19":"first-aid-kit","185:22":"road","185:25":"sun","185:36":"hourglass","187:2":"moon","187:8":"shirt","187:11":"shirt","187:30":"bread","187:31":"cup","187:41":"sunrise","187:46":"moon","187:52":"mosque","188:1":"bread","188:2":"coins","188:9":"bread","188:12":"coins","189:2":"moon","189:3":"message","189:5":"hourglass","189:12":"home","189:20":"home","189:22":"door","190:0":"sword","190:2":"road","190:5":"sword","191:12":"sword","191:14":"mosque","191:17":"sword","191:20":"sword","193:0":"sword","194:0":"calendar","194:2":"calendar","195:0":"coin","195:2":"road","195:6":"hand-stop","196:20":"first-aid-kit","196:30":"coin","196:49":"sun","196:52":"sun","196:56":"sun","196:64":"mosque","197:1":"calendar","197:21":"bread","197:24":"bread","198:11":"mountain","200:13":"message","201:2":"message","203:3":"sun","203:8":"sun","204:4":"message","204:13":"heart","205:4":"world","205:8":"wheat","210:9":"cloud","213:11":"book","213:47":"road","215:2":"coin","215:3":"message","215:5":"coin","215:13":"road","216:2":"sword","217:2":"calendar","217:4":"sword","217:6":"message","217:7":"sword","217:12":"road","217:16":"mosque","217:30":"sword","218:7":"road","219:4":"message","219:16":"coin","219:17":"message","220:6":"message","222:3":"message","223:1":"wheat","223:4":"wheat","225:10":"heart","226:6":"calendar","228:4":"hourglass","228:25":"hourglass","231:4":"hourglass","231:33":"book","232:4":"hourglass","233:3":"calendar","233:13":"bread","233:14":"shirt","234:8":"calendar","234:9":"sun","234:12":"hourglass","235:23":"message","235:32":"hourglass","236:13":"bread","236:20":"bread","237:19":"hand-stop","240:7":"bread","240:9":"calendar","241:1":"bread","243:1":"eye","243:6":"home","244:0":"sword","244:2":"road","245:5":"receipt","246:1":"eye","246:16":"crown","246:17":"sword","246:19":"road","246:27":"sword","246:29":"sword","246:34":"sword","246:36":"road","246:41":"home","246:46":"sword","247:9":"crown","247:14":"crown","247:18":"crown","247:24":"coins","248:5":"crown","249:8":"ripple","249:10":"cup","249:23":"hand-stop","251:20":"world","254:3":"coin","255:15":"stars","255:18":"world","255:42":"stars","255:43":"world","256:6":"road","257:6":"moon-stars","257:8":"flare","257:15":"flare","257:17":"moon-stars","258:1":"eye","258:28":"sun","258:30":"compass","258:34":"compass","259:12":"buildings","259:19":"calendar","259:27":"sun","259:30":"sun","259:35":"calendar","259:36":"eye","259:38":"bread","259:39":"cup","259:41":"hourglass","259:42":"eye","259:48":"eye","259:50":"bone","259:55":"meat","260:15":"heart","260:20":"feather","260:27":"mountain","261:2":"coin","261:3":"coins","261:5":"road","261:8":"grain","261:9":"plant","261:11":"ear","261:14":"ear","261:16":"grain","262:1":"coin","262:2":"coins","262:4":"road","262:10":"coin","263:0":"message","263:5":"coin","264:5":"coin","264:9":"coin","264:10":"coins","264:20":"mountain","264:24":"cloud-rain","265:2":"coin","265:3":"coins","265:11":"trees","265:14":"cloud-rain","265:21":"cloud-rain","266:5":"trees","266:12":"ripple","266:17":"apple","266:26":"flame","267:3":"coin","267:12":"world","267:17":"coin","267:22":"eye","270:1":"coin","271:2":"coin","272:9":"coin","272:14":"coin","272:20":"coin","273:4":"road","273:10":"world","273:23":"coin","274:1":"coin","274:2":"coins","274:3":"moon","274:4":"sun","275:15":"message","275:17":"scale","275:22":"scale","276:4":"coin","279:4":"sword","280:8":"coin","282:5":"receipt","282:7":"hourglass","282:9":"pencil","282:10":"pencil","282:12":"pencil","282:16":"pencil","282:18":"pencil","282:22":"pencil","282:80":"pencil","282:85":"hourglass","282:106":"pencil","282:112":"pencil","283:3":"road","283:6":"pencil","283:8":"hand-stop","283:27":"heart","284:3":"stars","284:6":"world"};
+const pic=(n,k,sz)=>{const i=IAT[n+":"+k];return i?`<svg class="pic" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[i]}</svg>`:""};
+/* ---------- vocabulary (spaced repetition) ---------- */
+const INT=[0,1,2,4,7,15,30],LVE=["New","Learning","Learning","Familiar","Familiar","Mastered","Mastered"],LVF=["Nouveau","En cours","En cours","Familier","Familier","Maîtrisé","Maîtrisé"];
+const vk=(n,k,s)=>s?s+":"+n+":"+k:n+":"+k;
+const ayOf=v=>v.s?GA[v.s+":"+v.n]:A[v.n-1];
+const vRef=v=>v.s?`${SURAHS[v.s]?SURAHS[v.s].n:"Surah "+v.s} ${v.s}:${v.n}`:`${T("Ayah","Verset")} ${v.n}`;
+const vList=()=>Object.values(S.vocab);
+const vDue=()=>vList().filter(v=>v.due<=today()&&ayOf(v));
+const vMastered=()=>vList().filter(v=>v.box>=5).length;
+const vMean=v=>gl(ayOf(v).w[v.k]),vAr=v=>ayOf(v).ar[v.k];
+const lvl=b=>`<span class="lv" aria-label="${(S.lang==="fr"?LVF:LVE)[b]}">${[1,2,3,4,5].map(i=>`<i class="${b>=i?"f":""}"></i>`).join("")}</span>`;
+function vAdd(n,k,s,due){if(!isPro())return null;if(s===2)s=0;const key=vk(n,k,s);if(S.vocab[key])return false;S.vocab[key]=s?{s,n,k,box:0,due:due||today(),t:today(),p:-2}:{n,k,box:0,due:due||today(),t:today(),p:view.i??S.cur};if(due)S.vocab[key].f=1;save();return true}
+/* ---------- focus words: 2-3 frequent key words per ayah ---------- */
+const nAr=w=>w.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g,"").replace(/[\u0671\u0622\u0623\u0625]/g,"\u0627").replace(/\u0649/g,"\u064A").replace(/[^\u0621-\u064A]/g,"");
+const FSTOP=new Set("من في ان ما لا على الذين الي ذلك هم هو انهم ولا وما ومن ثم قال قالوا لهم لكم عليهم عليكم به فيه بما كان كانوا الا اذا اذ يا ايها هذا التي الذي قد لم لن او ام بل حتي عن مع منهم منكم فان وان ولكن لكن الله والله بالله لله انا انه انكم اولئك وهم وهو هذه تلك كل ومنهم فلا فمن لمن عليه منه لعلكم وانتم انتم اليه الينا وقالوا وقال واذ واذا وان".split(" ").map(nAr));
+let FQ=null;function fq(){if(FQ)return FQ;FQ={};A.forEach(a=>a.ar.forEach(w=>{const n=nAr(w);if(n)FQ[n]=(FQ[n]||0)+1}));return FQ}
+function focusOf(a){const f=fq(),seen=new Set(),c=[];a.ar.forEach((w,k)=>{const n=nAr(w);if(n.length<3||FSTOP.has(n)||seen.has(n)||(f[n]||0)<2)return;const v=S.vocab[vk(a.n,k)];if(v&&v.box>=5)return;if(!a.w[k]||!gl(a.w[k]))return;seen.add(n);c.push({k,c:f[n]})});const want=a.ar.length<=4?1:a.ar.length<=10?2:3;return c.sort((x,y)=>y.c-x.c||x.k-y.k).slice(0,want).map(x=>x.k).sort((x,y)=>x-y)}
+function addFocus(idx){const a=A[idx];if(!a)return;focusOf(a).forEach(k=>vAdd(a.n,k,0,addD(today(),1)))}
+function srs(key,ok){const v=S.vocab[key];if(!v)return 0;const before=v.box;if(ok){v.box=Math.min(6,v.box+1);v.due=addD(today(),INT[v.box])}else{v.box=Math.max(0,v.box-2);v.due=addD(today(),1)}v.last=today();return v.box>=5&&before<5?1:0}
+function reviewQs(list){const all=vList();const pool=all.length>=6?all:all.concat(words(0,A.length-1).slice(0,500).map(([i,k])=>({n:A[i].n,k})));
+return shuffle(list).map((v,j)=>{const rev=j%2===1;const f=rev?vAr:vMean;const ds=distract(v,pool,3,f).filter(d=>vMean(d)!==vMean(v));const ref=`${vRef(v)} · ${(S.lang==="fr"?LVF:LVE)[v.box]}`;
+return rev?{kind:T("Recall","Rappel"),pk:v.s?null:[v.n,v.k],key:vk(v.n,v.k,v.s),q:T(`Which word means “${vMean(v)}”?`,`Quel mot signifie « ${vMean(v)} » ?`),ref,arOpts:true,opts:shuffle([{t:vAr(v),ok:true}].concat(ds.map(d=>({t:vAr(d),ok:false}))))}
+:{kind:T("Recall","Rappel"),pk:v.s?null:[v.n,v.k],key:vk(v.n,v.k,v.s),q:T("What does this word mean?","Que signifie ce mot ?"),ar:vAr(v),ref,opts:shuffle([{t:vMean(v),ok:true}].concat(ds.map(d=>({t:vMean(d),ok:false}))))}})}
+function startReview(list,title){if(!list.length)return;if(!isPro()){paywall("review");return}closeWord();au.pause();view.quiz={p:-1,title,qs:reviewQs(list.slice(0,20)),n:0,score:0,combo:0,pts:0,wrong:[],up:0,mast:0};renderQ();scrollTo(0,0)}
+
+/* ---------- word sheet ---------- */
+const sheet=$("#sheet");let onW=null;
+function openWord(idx,k,el){const a=A[idx],m=a.w[k];tapped.add(idx+":"+k);if(onW)onW.classList.remove("on");onW=el;el.classList.add("on");
+const isNew=vAdd(a.n,k);if(isNew!==null)el.classList.add("saved");const v=S.vocab[vk(a.n,k)];
+sheet.innerHTML=`<div class="row"><div class="big">${esc(a.ar[k])}</div>${pic(a.n,k,34)}<div style="flex:1"><b style="font-size:19px">${esc(gl(m))}</b><div class="mute small"><i>${esc(m[1])}</i> · ${T("ayah","verset")} ${a.n}, ${T("word","mot")} ${k+1}</div>${S.lang==="fr"?FRN:""}</div></div>
+<p class="small" style="margin:8px 0 0">${isNew===null?UPSELL_W():isNew?T("Added to <b>My words</b>! You'll practise it later. ⭐","Ajouté à <b>Mes mots</b> ! Tu le réviseras plus tard. ⭐"):`${T("Already in My words","Déjà dans Mes mots")} · ${(S.lang==="fr"?LVF:LVE)[v.box]} ${lvl(v.box)}`}</p>
+<div class="chips" style="margin-top:10px"><button class="btn ghost" id="sv">${T("I already knew it!","Je le savais déjà !")}</button><button class="btn" id="cl">${T("Got it","Compris")}</button></div>`;
+sheet.classList.add("open");
+$("#sv").onclick=()=>{delete S.vocab[vk(a.n,k)];el.classList.remove("saved");save();closeWord()};
+$("#cl").onclick=closeWord}
+function closeWord(){sheet.classList.remove("open");if(onW)onW.classList.remove("on");onW=null}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeWord()});
+
+/* ---------- audio ---------- */
+const au=$("#au");let chain=false,chainEnd=0,repeatN=0,nowN=-1;
+try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
+let lastErrT=0;function playErr(e){if(e&&e.name==="AbortError")return;const now=Date.now();if(now-lastErrT<4000)return;lastErrT=now;
+const why=e&&e.name==="NotAllowedError"?T("the browser blocked playback","le navigateur a bloqué la lecture"):e&&e.name==="NotSupportedError"?T("the audio file could not be opened","le fichier audio n'a pas pu être ouvert"):T("the audio could not load","l'audio n'a pas pu se charger");
+toastF(T("No sound: ","Pas de son : ")+why+T(". Tap ▶ again; on iPhone, check the silent switch and volume.",". Touchez ▶ à nouveau ; sur iPhone, vérifiez le mode silencieux et le volume."),5000)}
+au.addEventListener("error",()=>playErr({name:au.error&&au.error.code===4?"NotSupportedError":"MediaError"}));
+function playAyah(n,cont){if(qList){qList=null;qBar()}chain=cont;nowN=n;au.src=auU(2,n);au.play().catch(playErr);document.querySelectorAll(".ayah.playing").forEach(x=>x.classList.remove("playing"));
+const el=n===0?$(".basm")?.closest(".ayah"):$("#ay"+n);if(el){el.classList.add("playing");if(cont)el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"center"})}
+if(cont&&$("#playall"))$("#playall").textContent="❚❚ Pause"}
+au.onended=()=>{if(qList){if(qI<qList.length-1){qI++;qGo()}else qStop();return}
+if(repeatN&&nowN===repeatN){au.currentTime=0;au.play().catch(playErr);return}
+if(chain&&nowN<chainEnd){playAyah(nowN+1,true);return}chain=false;document.querySelectorAll(".ayah.playing").forEach(x=>x.classList.remove("playing"));if($("#playall"))$("#playall").textContent="▶ Play portion"};
+
+/* ---------- quiz ---------- */
+const clean=t=>t.replace(/\s+/g," ").trim();const gl=m=>clean(S.lang==="fr"&&m[2]?m[2]:m[0]);const T=(e,f)=>S.lang==="fr"?f:e;const FRN=`<div class="mute small" style="margin-top:6px">Sens mot à mot en français : Quran Foundation.</div>`;
+const content=(a,k)=>{const m=clean(a.w[k][0]).toLowerCase();if(m.length<3||STOP.has(m)||a.ar[k].length<3)return false;return m.replace(/[()\[\],.;:"“”]/g," ").split(/\s+/).filter(Boolean).some(t=>!FN.has(t))};
+function words(s,e){const out=[];for(let i=s;i<=e;i++)A[i].w.forEach((m,k)=>{if(content(A[i],k))out.push([i,k])});return out}
+function distract(correct,pool,n,f){const seen=new Set([f(correct)]);const out=[];for(const x of shuffle(pool)){const v=f(x);if(!seen.has(v)){seen.add(v);out.push(x)}if(out.length>=n)break}return out}
+function makeQuiz(p){const s=pStart(p),e=pEnd(p),qs=[];
+const ws=words(s,e),near=words(Math.max(0,s-30),Math.min(A.length-1,e+30)),mean=x=>gl(A[x[0]].w[x[1]]),arw=x=>A[x[0]].ar[x[1]];
+const pref=ws.filter(x=>tapped.has(x[0]+":"+x[1])||!!S.vocab[vk(A[x[0]].n,x[1])]);
+const used=new Set();const take=()=>{const src=shuffle(pref.length?pref:ws).concat(shuffle(ws));for(const x of src){if(!used.has(mean(x))){used.add(mean(x));return x}}return pick(ws)};
+// section idea question
+for(const sec of SECTIONS)if(sec.k>=A[s].n&&sec.k<=A[e].n&&qs.length<2)qs.push({kind:T("Big idea","Idée clé"),q:L(sec.q),ref:`${T("Ayah","Verset")} ${sec.k}`,opts:shuffle(sec.a.map((o,j)=>({t:L(o),ok:j===0})))});
+if(ws.length>=1){const x=take();qs.push({kind:T("Vocabulary","Vocabulaire"),pk:[A[x[0]].n,x[1]],q:T("What does this word mean?","Que signifie ce mot ?"),ar:arw(x),ref:`${T("Ayah","Verset")} ${A[x[0]].n}`,opts:shuffle([{t:mean(x),ok:true}].concat(distract(x,near,3,mean).map(d=>({t:mean(d),ok:false}))))})}
+if(ws.length>=1){const x=take();qs.push({kind:T("Reading","Lecture"),pk:[A[x[0]].n,x[1]],q:T(`Which Arabic word means “${mean(x)}”?`,`Quel mot arabe signifie « ${mean(x)} » ?`),ref:`${T("Ayah","Verset")} ${A[x[0]].n}`,arOpts:true,opts:shuffle([{t:arw(x),ok:true}].concat(distract(x,near,3,arw).filter(d=>mean(d)!==mean(x)).map(d=>({t:arw(d),ok:false}))))})}
+{const all=A.slice(s,e+1).map((a,j)=>s+j),sh=all.filter(i=>A[i].ar.length<=30);const ai=pick(sh.length?sh:all);const others=shuffle(A.map((_,j)=>j).filter(j=>j!==ai&&Math.abs(j-ai)<25)).slice(0,2);const cut=t=>t.length>170?t.slice(0,165).replace(/\s\S*$/,"")+"…":t;
+qs.push({kind:T("Comprehension","Compréhension"),q:T("Read this ayah. What does it mean?","Lisez ce verset. Que signifie-t-il ?"),ar:A[ai].ar.join(" "),ref:`${T("Ayah","Verset")} ${A[ai].n}`,opts:shuffle([{t:cut(A[ai][S.lang]),ok:true}].concat(others.map(j=>({t:cut(A[j][S.lang]),ok:false}))))})}
+{const pool=A.slice(s,e+1).map((a,j)=>s+j).filter(i=>A[i].ar.length>=4);const ai=pool.length?pick(pool):s;const ks=A[ai].ar.map((_,k)=>k).filter(k=>content(A[ai],k));if(ks.length){const k=pick(ks),x=[ai,k];
+qs.push({kind:T("Fill the gap","Texte à trous"),q:T("Which word completes the ayah?","Quel mot complète le verset ?"),gap:A[ai].ar.map((w,j)=>j===k?"__":w),ref:`${T("Ayah","Verset")} ${A[ai].n}`,play:A[ai].n,arOpts:true,opts:shuffle([{t:arw(x),ok:true}].concat(distract(x,near,2,arw).map(d=>({t:arw(d),ok:false}))))})}}
+if(qs.length<5&&ws.length>3){const x=take();qs.push({kind:T("Vocabulary","Vocabulaire"),pk:[A[x[0]].n,x[1]],q:T("What does this word mean?","Que signifie ce mot ?"),ar:arw(x),ref:`${T("Ayah","Verset")} ${A[x[0]].n}`,opts:shuffle([{t:mean(x),ok:true}].concat(distract(x,near,3,mean).map(d=>({t:mean(d),ok:false}))))})}
+return qs.slice(0,5)}
+function startQuiz(p){if(!isPro()){paywall("quiz",p);return}for(let x=pStart(p);x<=pEnd(p);x++)addFocus(x);closeWord();au.pause();view.quiz={p,qs:makeQuiz(p),n:0,score:0,combo:0,pts:0,wrong:[]};renderQ();scrollTo(0,0)}
+function renderQ(){const Q=view.quiz,q=Q.qs[Q.n];
+$("#app").innerHTML=`<section class="q"><div class="qhead"><span>${Q.p<0?esc(Q.title||"My words"):T("Portion ","Portion ")+(Q.p+1)} · ${T("question","question")} ${Q.n+1} ${T("of","sur")} ${Q.qs.length}</span><span><b id="pts">${Q.pts}</b> pts ${Q.combo>1?`· combo ×${Q.combo}`:""}</span></div>
+<div class="bar"><i style="width:${Q.n/Q.qs.length*100}%"></i></div>
+<div class="card" style="margin-top:16px"><p class="small mute" style="margin:0 0 6px">${esc(q.kind)} · ${esc(q.ref)}</p><h2>${esc(q.q)}</h2>
+${q.ar?`<div class="ar" style="font-size:${q.ar.length>60?28:44}px;margin-top:8px${q.ar.length<25?";text-align:center":""}">${esc(q.ar)}</div>`:""}
+${q.gap?`<div class="ar" style="font-size:30px;margin-top:8px">${q.gap.map(w=>w==="__"?`<span class="blank">&nbsp;</span>`:esc(w)).join(" ")}</div><button class="ib" id="hint">▶ ${T("Listen for a hint","Écouter un indice")}</button>`:""}
+<div class="opts">${q.opts.map((o,j)=>`<button class="opt${q.arOpts?" arx":""}" data-o="${j}">${esc(o.t)}</button>`).join("")}</div>
+<p id="fb" aria-live="polite" style="min-height:28px;margin:14px 0 0"></p>
+<div style="text-align:end"><button class="btn" id="nx" hidden>${Q.n===Q.qs.length-1?T("See results","Voir les résultats"):T("Next","Suivant")}</button></div></div></section>`;
+if($("#hint"))$("#hint").onclick=()=>playAyah(q.play,false);
+document.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{if(Q.answered)return;Q.answered=true;const o=q.opts[+b.dataset.o];
+document.querySelectorAll("[data-o]").forEach(x=>{const oo=q.opts[+x.dataset.o];if(oo.ok)x.classList.add("right");x.disabled=true});
+if(q.key){Q.mast+=srs(q.key,o.ok);if(o.ok)Q.up++;save()}
+if(o.ok){Q.score++;Q.combo++;const g=10+(Q.combo>1?5:0);Q.pts+=g;$("#fb").innerHTML=`<b style="color:var(--ok)">${T("Correct.","Bonne réponse.")}</b> <span class="pop">+${g}</span>${Q.combo>1?" <span class='mute small'>"+T("combo bonus","bonus combo")+"</span>":""}`}
+else{b.classList.add("wrong");Q.combo=0;Q.wrong.push(q);$("#fb").innerHTML=`<b style="color:var(--bad)">${T("Not quite.","Pas tout à fait.")}</b> <span class="mute">${T("The right answer is highlighted.","La bonne réponse est en surbrillance.")} ${q.key?T("No problem, this word will come back tomorrow!","Pas grave, ce mot reviendra demain !"):T("Have another look at ","Relisez ")+esc(q.ref)+"."}</span>`}
+if(q.pk){const[pn,pk2]=q.pk,ic=pic(pn,pk2,30);if(ic)$("#fb").insertAdjacentHTML("beforeend",`<br><span class="fbpic">${ic}<span><span class="ar" style="font-size:28px;line-height:1.6">${esc(A[pn-1].ar[pk2])}</span> = <b>${esc(gl(A[pn-1].w[pk2]))}</b></span></span>`)}
+$("#pts").textContent=Q.pts;$("#nx").hidden=false;$("#nx").focus();
+if(o.ok){const me=Q.n;setTimeout(()=>{if(view.quiz===Q&&Q.n===me&&Q.answered&&$("#nx"))$("#nx").click()},q.pk&&IAT[q.pk.join(":")]?1700:1000)}});
+$("#nx").onclick=()=>{Q.answered=false;Q.n++;Q.n<Q.qs.length?renderQ():results()}}
+function results(){const Q=view.quiz,perfect=Q.score===Q.qs.length,first=!S.done[Q.p];let bonus=(perfect?20:0)+(first?15:0);const total=first?Q.pts+bonus:Math.round(Q.pts/2);
+const t=today();let streakMsg="";
+if(first){S.points+=total;S.done[Q.p]={date:t,score:Q.score,of:Q.qs.length};
+if(S.last!==t){S.streak=S.last===addD(t,-1)?S.streak+1:1;S.last=t;S.best=Math.max(S.best,S.streak);streakMsg=`${T("Streak","Série")} : <b>${S.streak} ${T(S.streak===1?"day":"days",S.streak===1?"jour":"jours")}</b>.`}
+while(S.done[S.cur])S.cur++;save()}else{S.points+=total;save()}
+const rc=vList().filter(v=>v.p===Q.p);
+const msg=perfect?T("Perfect.","Parfait.")+" ما شاء الله":Q.score>=Q.qs.length-1?T("Amazing! MashaAllah! 🌟","Bravo, MashaAllah ! 🌟")+"":Q.score>=Q.qs.length/2?T("Well done! Have another look at the ayat you missed.","Bien joué ! Relis les versets que tu as ratés."):T("Good try! Read this piece again slowly, then play again. 💪","Bel essai ! Relis ce morceau doucement, puis rejoue. 💪");
+$("#app").innerHTML=`<section class="q"><div class="card" style="text-align:center">
+<p class="small mute" style="margin:0">Portion ${Q.p+1} · ${first?T("complete","terminée"):T("practice round","entraînement")}</p>
+<h1 style="margin-top:6px">${Q.score} / ${Q.qs.length}</h1><p style="font-size:19px;margin:0">${msg}</p>
+<p class="mute">+${total} points${first&&perfect?T(" (incl. perfect bonus 20)"," (dont bonus parfait 20)"):""}${first?T(" · portion bonus 15"," · bonus de portion 15"):T(" · practice counts half"," · l'entraînement compte moitié")}. ${streakMsg}</p>
+<div class="bar" style="margin:16px 0"><i style="width:${ayatDone()/A.length*100}%"></i></div>
+<p class="small mute">${ayatDone()} ${T("of","sur")} ${A.length} ${T("ayat read","versets lus")} · ${S.points} ${T("points in total","points au total")}</p>
+${rc.length?`<div style="text-align:start;margin-top:18px;border-top:1px solid var(--line);padding-top:16px"><h2>${T("Words you learnt in this portion","Mots appris dans cette portion")} : ${rc.length}</h2><p class="small mute" style="margin:0">${T("Every word you tapped is in My words. Review them now to lock them in; they'll come back in a few days so you don't forget.","Chaque mot touché est dans Mes mots. Révisez-les maintenant pour les ancrer ; ils reviendront dans quelques jours pour ne pas les oublier.")}</p>
+<div class="recap">${rc.map(v=>`<div>${pic(v.n,v.k,24)}<div class="a">${esc(vAr(v))}</div><div class="small">${esc(vMean(v))}</div></div>`).join("")}</div>
+<div style="text-align:center"><button class="btn coral" id="lock">${T("Lock them in","Les ancrer")} (${Math.min(rc.length,20)} ${T("quick cards","cartes rapides")})</button></div></div>`:`<p class="small mute">${T("You didn't tap any words in this portion. Tap any word you don't know while reading, and it'll be saved for review.","Vous n'avez touché aucun mot dans cette portion. Touchez un mot inconnu pendant la lecture pour l'enregistrer.")}</p>`}
+<div class="chips" style="justify-content:center;margin-top:12px">${Q.wrong.length?`<button class="btn ghost" id="retry">${T(`Retry the ${Q.wrong.length} I missed`,`Refaire les ${Q.wrong.length} manquées`)}</button>`:""}
+${S.cur<pCount()&&first?`<button class="btn ghost" id="ahead">${T("Read the next piece","Lire le morceau suivant")}</button>`:""}<button class="btn" id="home">${T("That's enough for today 😊","C'est assez pour aujourd'hui 😊")}</button></div></div></section>`;
+$("#home").onclick=()=>{view.i=S.cur;view.quiz=null;today_();scrollTo(0,0)};
+if($("#ahead"))$("#ahead").onclick=()=>{view.i=S.cur;view.quiz=null;today_();scrollTo(0,0)};
+if($("#lock"))$("#lock").onclick=()=>startReview(rc,T("Lock in today's words","Ancrer les mots du jour"));
+if($("#retry"))$("#retry").onclick=()=>{const w=Q.wrong.map(q=>Object.assign({},q,{opts:shuffle(q.opts)}));view.quiz={p:Q.p,qs:w,n:0,score:0,combo:0,pts:0,wrong:[]};renderQ()}}
+function finished(){$("#app").innerHTML=`<section class="hero">${ring()}<div><h1>You've read all of Surat Al-Baqarah</h1><p class="mute">الحمد لله. ${S.points} points, best streak ${S.best} days, ${vList().length} words learnt, ${vMastered()} mastered. Revisit any portion from the plan, or review your words.</p>${stats()}</div></section>`}
+
+/* ---------- offline audio ---------- */
+var AUD={};function auU(s,n){return AUD[s+":"+n]||("https://verses.quran.com/Alafasy/mp3/"+(s===2&&n===0?"001001":pad(s)+pad(n))+".mp3")}
+async function prefetch(s,e,onp){if(!("caches" in window)||!navigator.serviceWorker||!navigator.serviceWorker.controller)return;const urls=[];if(s===0)urls.push(auU(2,0));for(let i=s;i<=e;i++)urls.push(auU(2,A[i].n));
+let done=0;const c=await caches.open("baq-audio");for(const u of urls){try{const hit=await c.match(u);if(!hit){const r=await fetch(u,{mode:"cors"});if(r.ok)await c.put(u,r)}}catch(x){}done++;if(onp)onp(done,urls.length)}}
+/* ---------- plan list ---------- */
+function plan(){if(!S.plan){setup();return}
+$("#app").innerHTML=`<section style="padding-top:8px"><h1>Your plan</h1><p class="mute">${pCount()} portions · target ${nice(S.plan.target)} · ${sched()}</p>
+<div class="chips" style="margin:12px 0 18px"><button class="btn ghost" id="re">Change pace or date</button><button class="btn ghost" id="dl">Download all audio for offline (43 MB)</button><span class="small mute" id="dls" style="align-self:center"></span></div>
+<div class="plist">${S.plan.cuts.map((_,i)=>{const s=pStart(i),e=pEnd(i),d=S.done[i],due=addD(S.plan.start,i-S.plan.offset);
+return `<button class="prow${d?" done":""}${i===S.cur?" cur":""}" data-p="${i}"><span class="dot">${d?"✓":i+1}</span><span><b>Ayat ${A[s].n}${e>s?"–"+A[e].n:""}</b> <span class="mute small">· ${esc(L(secOf(A[s].n).t))}</span></span><span class="small mute" style="white-space:nowrap">${d?`${d.score}/${d.of}`:i>=S.plan.offset?nice(due):""}</span></button>`}).join("")}</div></section>`;
+$("#re").onclick=()=>{tmp={mins:S.plan.mins,target:S.plan.target};setup()};
+$("#dl").onclick=()=>{if(!navigator.serviceWorker||!navigator.serviceWorker.controller){$("#dls").textContent="Offline mode starts after the app's first full load. Reopen it and try again.";return}$("#dl").disabled=true;prefetch(0,A.length-1,(d,t)=>{$("#dls").textContent=d<t?`Downloading… ${d}/${t}`:"All audio saved on this device."})};
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{view.i=+b.dataset.p;location.hash="#today"})}
+
+/* ---------- words ---------- */
+function wordsView(){if(!isPro()){paywall("words");return}const items=vList().filter(v=>ayOf(v)).sort((a,b)=>a.box-b.box||(a.due<b.due?-1:1)),due=vDue().length;
+$("#app").innerHTML=`<section style="padding-top:8px"><h1>${T("My words","Mes mots")}</h1><p class="mute">${T("Learning Arabic through the Qur'an. Every word you tap while reading lands here. Each correct recall moves it up a level and spaces out the next review (1, 2, 4, 7, 15, then 30 days); a miss brings it back tomorrow.","Apprendre l'arabe à travers le Coran. Chaque mot touché pendant la lecture arrive ici. Chaque bonne réponse le fait monter d'un niveau et espace la révision suivante (1, 2, 4, 7, 15 puis 30 jours) ; une erreur le fait revenir demain.")}</p>${S.lang==="fr"?FRN:""}
+<div class="stats" style="margin-bottom:16px"><div class="stat"><b>${items.length}</b><span>${T("words learnt","mots appris")}</span></div><div class="stat"><b>${vMastered()}</b><span>${T("mastered","maîtrisés")}</span></div><div class="stat"><b>${due}</b><span>${T("due today","à revoir aujourd'hui")}</span></div></div>
+${items.length?`<div class="chips" style="margin:12px 0"><button class="btn coral" id="wq" ${due?"":"disabled"}>${due?T(`Review ${Math.min(due,20)} due words`,`Réviser ${Math.min(due,20)} mots`):T("All done for today! 🎉","Tout est fait pour aujourd'hui ! 🎉")}</button><button class="btn ghost" id="wa">${T("Practise random words","Réviser des mots au hasard")}</button></div>
+<div class="wlist">${items.map(x=>`<div class="witem"><div class="a">${x.s?"":pic(x.n,x.k,22)} ${esc(vAr(x))}</div><button class="ib" data-rm="${vk(x.n,x.k,x.s)}" aria-label="Remove word">${T("Remove","Retirer")}</button><div style="grid-column:1/-1"><b>${esc(vMean(x))}</b> <span class="mute small">· <i>${esc(ayOf(x).w[x.k][1])}</i> · ${esc(vRef(x).toLowerCase())} · ${(S.lang==="fr"?LVF:LVE)[x.box]}</span> ${lvl(x.box)} <span class="mute small">${x.due<=today()?T("· due","· à revoir"):T("· next ","· prochaine ")+nice(x.due)}</span></div></div>`).join("")}</div>`:`<div class="note">${T("No words yet. Tap any word you don't understand while reading and it will appear here.","Pas encore de mots. Touchez un mot que vous ne comprenez pas pendant la lecture et il apparaîtra ici.")}</div>`}</section>`;
+document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{delete S.vocab[b.dataset.rm];save();wordsView()});
+if($("#wq"))$("#wq").onclick=()=>startReview(vDue(),T("Daily word review","Révision du jour"));
+if($("#wa"))$("#wa").onclick=()=>startReview(shuffle(vList()).slice(0,10),T("Practice round","Entraînement"))}
+
+/* ---------- guidance ---------- */
+let gTheme=null;
+const gAy=(s,n)=>s===2?A[n-1]:GA[s+":"+n];
+function gCard(s,n){const a=gAy(s,n);if(!a)return"";const sv=new Set(vList().filter(v=>(v.s||2)===s&&v.n===n).map(v=>v.k));
+return `<article class="ayah" id="g${s}_${n}"><div class="ar">${a.ar.map((w,k)=>`<button class="w${sv.has(k)?" saved":""}" data-gs="${s}" data-gn="${n}" data-k="${k}">${esc(w)}</button>`).join(" ")}<span class="end">${AD(n)}</span></div>
+<div class="tr" ${S.showTr?"":"hidden"}>${esc(a[S.lang])}</div>
+<div class="arow"><span class="n">${esc(SURAHS[s].n)} ${s}:${n}</span><button class="ib" data-gp="${s}:${n}">▶ ${T("Listen","Écouter")}</button><button class="ib" data-rev>${S.showTr?T("Hide meaning","Masquer le sens"):T("Show meaning","Afficher le sens")}</button>${favBtn(s,n)}</div></article>`}
+Object.assign(SURAHS,SN);
+let gHeart=null,gBusy=false;
+const thT=t=>S.lang==="fr"?t.tf:t.t,thD=t=>S.lang==="fr"?t.df:t.d,sM=s=>S.lang==="fr"&&SF[s]?SF[s].m:SURAHS[s].m,sO=s=>S.lang==="fr"&&SF[s]?SF[s].o:SURAHS[s].o;
+const norm=t=>(" "+t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[’']/g,"'").replace(/[^a-z0-9' -]+/g," ")+" ").replace(/\s+/g," ");
+const RISK=/ (suicid|kill myself|end my life|end it all|want to die|wanna die|hurt myself|harm myself|self harm|self-harm|me tuer|me suicider|en finir|envie de mourir|veux mourir|me faire du mal|plus envie de vivre)/;
+function kwMatch(text){const x=norm(text);const sc=THEMES.map((t,i)=>{let s=0;for(const k of t.kw.split(" "))if(k.length>2&&(k.length<=4?new RegExp(" "+k+"s? ").test(x):x.includes(" "+k)))s++;return[t.id,s,(t.g==="life"?0:100)+i]}).filter(a=>a[1]>0).sort((a,b)=>b[1]-a[1]||a[2]-b[2]);return sc.slice(0,2).map(a=>a[0])}
+async function findHeart(text){text=text.trim().slice(0,600);if(!text||gBusy)return;if(!isPro()){paywall("heart");return}gBusy=true;gTheme=null;
+const risk=RISK.test(norm(text));let ids=[],via="kw";
+try{const sample=window.claude&&claude.use?await Promise.race([claude.use("sample"),new Promise(r=>setTimeout(()=>r(null),4000))]):null;
+if(sample){gHeart={text,ids:[],busy:true};guide();
+const list=THEMES.map(t=>`${t.id}: ${t.t}. ${t.d}`).join("\n");
+const r=await sample.json(`You help a Qur'an reading app pick passages. Match the person's message (English or French) to the themes below. Reply with JSON only: {"themes":["id"]} listing 1 or 2 theme ids from this list, most relevant first. Use only ids from the list. Do not write advice or quote any verse.\n\nThemes:\n${list}\n\nMessage:\n"""${text}"""`,{modelTier:"quick"});
+const ok=new Set(THEMES.map(t=>t.id));ids=((r&&r.themes)||[]).filter(x=>ok.has(x)).slice(0,2);if(ids.length)via="ai"}}catch(e){}
+if(!ids.length)ids=kwMatch(text);if(!ids.length&&risk)ids=["sad"];
+gHeart={text,ids,via,risk};gBusy=false;guide();setTimeout(()=>{const c=$("#hres");c&&c.scrollIntoView({behavior:"smooth",block:"start"})},50)}
+function thBlock(th){return `<div class="card" style="margin-bottom:8px"><h2>${esc(thT(th))}</h2><p class="mute" style="margin:0">${esc(thD(th))}</p></div>
+${th.p.map(([s,f,t])=>`<div class="ghead" style="display:flex;gap:10px;align-items:center"><h2 style="flex:1">${T("Surah","Sourate")} ${esc(SURAHS[s].n)} <span class="mute small">(${esc(sM(s))}) · ${s}:${f}${t>f?"–"+t:""}</span></h2>${favSBtn(s)}</div>
+<details class="card" style="margin-bottom:12px"><summary>${T("About this surah","À propos de cette sourate")}</summary><p>${esc(sO(s))}</p></details>
+${Array.from({length:t-f+1},(_,i)=>gCard(s,f+i)).join("")}`).join("")}`}
+function guide(){const th=THEMES.find(t=>t.id===gTheme);const btn=t=>`<button class="theme" data-th="${t.id}" aria-pressed="${t.id===gTheme}">${esc(thT(t))}</button>`;
+const H=gHeart;let hres="";
+if(H&&H.busy)hres=`<p class="mute" id="hres">${T("Finding passages…","Recherche de passages…")}</p>`;
+else if(H){const ths=H.ids.map(id=>THEMES.find(t=>t.id===id));
+hres=`<div id="hres" data-qt="${esc(T("Your passages","Vos passages"))}">${H.risk?`<div class="card" style="border-inline-start:4px solid var(--coral);margin-bottom:12px"><p style="margin:0">${T("If you are thinking about ending your life or hurting yourself, please talk to someone now: a person you trust, your local emergency number, or a crisis line (France 3114, UK Samaritans 116 123, US 988). You don't have to carry this alone.","Si vous pensez à mettre fin à vos jours ou à vous faire du mal, parlez-en maintenant à quelqu'un : une personne de confiance, le numéro d'urgence local ou une ligne d'écoute (France 3114, Royaume-Uni Samaritans 116 123, États-Unis 988). Vous n'avez pas à porter cela seul(e).")}</p></div>`:""}
+${ths.length?`<p class="small mute">${T("Passages for","Passages pour")} : <b>${ths.map(t=>esc(thT(t))).join(" · ")}</b>. ${T("Chosen only from this app's checked list of passages, so nothing is invented.","Choisis uniquement dans la liste de passages vérifiés de l'application : rien n'est inventé.")}</p>${ths.map(thBlock).join("")}`
+:`<p class="mute">${T("I couldn't match that to a theme. Try a few more words, or pick a theme below.","Je n'ai pas trouvé de thème correspondant. Ajoutez quelques mots ou choisissez un thème ci-dessous.")}</p>`}</div>`}
+$("#app").innerHTML=`<section style="padding-top:8px"><div style="display:flex;gap:12px;align-items:center"><h1 style="flex:1">${T("What do you need today?","De quoi avez-vous besoin aujourd'hui ?")}</h1>${contTog()}<button class="ib" id="glang" aria-label="Language">${S.lang==="en"?"EN":"FR"}</button></div><p class="mute">${T("Write what's on your heart, or choose a theme, and read a short passage chosen for it. Al-Baqarah stays your main daily reading; these are for the moments in between.","Écrivez ce que vous avez sur le cœur, ou choisissez un thème, et lisez un court passage choisi pour cela. Al-Baqarah reste votre lecture quotidienne ; ceci est pour les moments entre deux.")}</p>
+<div class="card heart"><label for="htx"><b>${T("Write what's on your heart","Écrivez ce que vous avez sur le cœur")}</b></label>
+<textarea id="htx" rows="3" maxlength="600" placeholder="${T("For example: I feel stuck after losing my job","Par exemple : je me sens bloquée depuis que j'ai perdu mon travail")}">${esc(H?H.text:"")}</textarea>
+<div class="chips" style="margin-top:8px;align-items:center"><button class="btn" id="hgo">${T("Find verses","Trouver des versets")}</button>${H?`<button class="btn ghost" id="hclr">${T("Clear","Effacer")}</button>`:""}</div>
+<p class="small mute" style="margin:8px 0 0">${T("Verses come only from the checked list below. On this page your words may be sent to Claude to pick the closest theme; they are not saved.","Les versets viennent uniquement de la liste vérifiée ci-dessous. Sur cette page, vos mots peuvent être envoyés à Claude pour choisir le thème le plus proche ; ils ne sont pas enregistrés.")}</p></div>
+${hres}
+<h2 style="margin-top:22px">${T("How you feel","Ce que vous ressentez")}</h2><div class="themes">${THEMES.filter(t=>t.g==="feel").map(btn).join("")}</div>
+<h2>${T("Life situations","Situations de vie")}</h2><div class="themes" id="lifeth">${THEMES.filter(t=>t.g==="life").map(btn).join("")}</div>
+${th?`<div id="thres" data-qt="${esc(thT(th))}">${thBlock(th)}</div>`:""}
+<p class="small mute">${T("Words you tap here are saved to My words too. These passages are well-known starting points, not rulings; for deeper understanding, read a full tafsir (such as Ibn Kathir) or ask a teacher.","Les mots touchés ici sont aussi enregistrés dans Mes mots. Ces passages sont des points de départ connus, pas des avis juridiques ; pour approfondir, lisez un tafsir complet (comme Ibn Kathir) ou demandez à un enseignant.")}</p>
+<details class="card" style="margin-top:20px"><summary>${T("Surah overviews","Présentation des sourates")}</summary>${Object.keys(SURAHS).map(s=>`<p><b>${esc(SURAHS[s].n)}</b> <span class="mute small">(${esc(sM(s))}, ${T("surah","sourate")} ${s})</span> ${favSBtn(+s)}<br>${esc(sO(s))}</p>`).join("")}</details></section>`;
+$("#glang").onclick=()=>{S.lang=S.lang==="en"?"fr":"en";save();guide()};$("#hgo").onclick=()=>findHeart($("#htx").value);
+$("#htx").onkeydown=e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey))findHeart($("#htx").value)};
+if($("#hclr"))$("#hclr").onclick=()=>{gHeart=null;guide()};
+document.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{gTheme=gTheme===b.dataset.th?null:b.dataset.th;gHeart=null;guide();if(gTheme)setTimeout(()=>{const c=$("#thres");c&&c.scrollIntoView({behavior:"smooth",block:"start"})},50)});
+$("#app").onclick=gClick}
+function gClick(ev){{const w=ev.target.closest("[data-gs]");if(w){openG(+w.dataset.gs,+w.dataset.gn,+w.dataset.k,w);return}
+const pl=ev.target.closest("[data-gp]");if(pl){const[s,n]=pl.dataset.gp.split(":").map(Number);if(S.cont){const box=pl.closest("#hres,#thres")||$("#app");const L=qFromDom(box.id?"#"+box.id:"#app");const i=L.findIndex(x=>x[0]===s&&x[1]===n);qPlay(L.slice(Math.max(0,i)),box.dataset.qt||(location.hash==="#favs"?T("Favourites","Favoris"):""));return}if(qList){qList=null;qBar()}chain=false;repeatN=0;nowN=-1;au.src=auU(s,n);au.play().catch(playErr);document.querySelectorAll(".ayah.playing").forEach(x=>x.classList.remove("playing"));pl.closest(".ayah").classList.add("playing");return}
+const v=ev.target.closest("[data-rev]");if(v){const t=v.closest(".ayah").querySelector(".tr");t.hidden=!t.hidden;v.textContent=t.hidden?T("Show meaning","Afficher le sens"):T("Hide meaning","Masquer le sens")}}}
+function openG(s,n,k,el){const a=gAy(s,n),m=a.w[k];if(onW)onW.classList.remove("on");onW=el;el.classList.add("on");const isNew=vAdd(n,k,s);if(isNew!==null)el.classList.add("saved");const v=S.vocab[vk(n,k,s===2?0:s)];
+sheet.innerHTML=`<div class="row"><div class="big">${esc(a.ar[k])}</div>${s===2?pic(n,k,34):""}<div style="flex:1"><b style="font-size:19px">${esc(gl(m))}</b><div class="mute small"><i>${esc(m[1])}</i> · ${esc(SURAHS[s].n)} ${s}:${n}</div>${S.lang==="fr"?FRN:""}</div></div>
+<p class="small" style="margin:8px 0 0">${isNew===null?UPSELL_W():isNew?T("Added to <b>My words</b>.","Ajouté à <b>Mes mots</b>."):`${T("Already in My words","Déjà dans Mes mots")} · ${(S.lang==="fr"?LVF:LVE)[v.box]} ${lvl(v.box)}`}</p>
+<div class="chips" style="margin-top:10px"><button class="btn ghost" id="sv">${T("I already knew it!","Je le savais déjà !")}</button><button class="btn" id="cl">${T("Got it","Compris")}</button></div>`;
+sheet.classList.add("open");$("#sv").onclick=()=>{delete S.vocab[vk(n,k,s===2?0:s)];el.classList.remove("saved");save();closeWord()};$("#cl").onclick=closeWord}
+
+
+
+/* ---------- non-stop player ---------- */
+let qList=null,qI=0,qTitle="";
+const qLabel=([s,n])=>s===2&&n===0?T("Basmala","Basmala"):`${SURAHS[s]?SURAHS[s].n:"Surah "+s} ${s}:${n}`;
+function qPlay(list,title){const seen=new Set();list=list.filter(x=>{const k=x.join(":");if(seen.has(k))return false;seen.add(k);return true});if(!list.length)return;closeWord();repeatN=0;chain=false;document.querySelectorAll("[data-rep]").forEach(x=>x.setAttribute("aria-pressed","false"));if($("#playall"))$("#playall").textContent="▶ Play portion";qList=list;qI=0;qTitle=title;qGo()}
+function qEl([s,n]){return s===2?(n===0?$(".basm")?.closest(".ayah"):($("#ay"+n)||$("#g2_"+n))):$(`#g${s}_${n}`)}
+function qGo(){const it=qList[qI];nowN=-1;au.src=auU(it[0],it[1]);au.play().catch(playErr);document.querySelectorAll(".ayah.playing").forEach(x=>x.classList.remove("playing"));
+const el=qEl(it);if(el){el.classList.add("playing");const r=el.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight-90)el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"center"})}
+qBar();if("mediaSession" in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:qLabel(it),artist:"Mishary Rashid Alafasy",album:qTitle});}catch(e){}}}
+function qStop(){if(!qList)return;qList=null;au.pause();document.querySelectorAll(".ayah.playing").forEach(x=>x.classList.remove("playing"));qBar()}
+function qBar(){let b=$("#qbar");if(!qList){if(b)b.hidden=true;document.body.classList.remove("qon");return}
+if(!b){b=document.createElement("div");b.id="qbar";b.setAttribute("role","region");b.setAttribute("aria-label","Player");document.body.appendChild(b);
+b.onclick=ev=>{const a=ev.target.closest("[data-q]");if(!a||!qList)return;const c=a.dataset.q;if(c==="pp"){au.paused?au.play().catch(playErr):au.pause()}else if(c==="next"){if(qI<qList.length-1){qI++;qGo()}}else if(c==="prev"){if(au.currentTime>3||qI===0){au.currentTime=0}else{qI--;qGo()}}else if(c==="stop")qStop()}}
+b.hidden=false;document.body.classList.add("qon");
+b.innerHTML=`<div class="qt"><b>${esc(qLabel(qList[qI]))}</b><span class="small">${esc(qTitle)} · ${qI+1} / ${qList.length}</span></div><div class="qb"><button class="ib" data-q="prev" aria-label="${T("Previous ayah","Verset précédent")}">⏮</button><button class="ib" data-q="pp" aria-label="${T("Play or pause","Lecture ou pause")}">${au.paused?"▶":"❚❚"}</button><button class="ib" data-q="next" aria-label="${T("Next ayah","Verset suivant")}">⏭</button><button class="ib" data-q="stop" aria-label="${T("Stop","Arrêter")}">✕</button></div>`}
+au.addEventListener("play",()=>{if(qList)qBar()});au.addEventListener("pause",()=>{if(qList)qBar()});
+if("mediaSession" in navigator){try{navigator.mediaSession.setActionHandler("nexttrack",()=>{if(qList&&qI<qList.length-1){qI++;qGo()}});navigator.mediaSession.setActionHandler("previoustrack",()=>{if(qList&&qI>0){qI--;qGo()}})}catch(e){}}
+function qFromDom(sel){return [...document.querySelectorAll(sel+" .ayah")].map(e=>{let m=/^g(\d+)_(\d+)$/.exec(e.id);if(m)return[+m[1],+m[2]];m=/^ay(\d+)$/.exec(e.id);return m?[2,+m[1]]:null}).filter(Boolean)}
+const contTog=()=>`<button class="sw" data-ctog role="switch" aria-checked="${!!S.cont}" title="${T("On: each ▶ Listen keeps playing the next ayat. Off: one ayah at a time.","Activé : chaque ▶ Écouter enchaîne les versets suivants. Désactivé : un verset à la fois.")}"><span class="knob"></span>${T("Continuous","Continu")}</button>`;
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-ctog]");if(!b)return;S.cont=!S.cont;save();document.querySelectorAll("[data-ctog]").forEach(x=>x.setAttribute("aria-checked",S.cont));
+if(!S.cont&&qList){qList=[qList[qI]];qI=0;qBar()}toastF(S.cont?T("Continuous: ayat play one after another","Continu : les versets s'enchaînent"):T("One ayah at a time","Un verset à la fois"))});
+function readPlay(n){if(!S.cont){playAyah(n,false);return}const L=[];if(n===0)L.push([2,0]);for(let k=Math.max(1,n);k<=A.length;k++)L.push([2,k]);qPlay(L,"Al-Baqarah")}
+
+/* ---------- favourites ---------- */
+const HEARTI=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg>`;
+const isFav=(s,n)=>(S.fav||[]).some(f=>f.k===s+":"+n);
+const favBtn=(s,n)=>{const on=isFav(s,n);return `<button class="ib fav" data-fav="${s}:${n}" aria-pressed="${on}" aria-label="${on?T("Remove from favourites","Retirer des favoris"):T("Add to favourites","Ajouter aux favoris")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg></button>`};
+const favSBtn=(s,lbl)=>{const on=isFav(s,"*");return `<button class="ib fav" data-fav="${s}:*" aria-pressed="${on}" aria-label="${on?T("Remove surah from favourites","Retirer la sourate des favoris"):T("Add surah to favourites","Ajouter la sourate aux favoris")}">${HEARTI}${lbl?`<span>${T("Save this surah","Enregistrer cette sourate")}</span>`:""}</button>`};
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-fav]");if(!b)return;ev.stopPropagation();ev.preventDefault();if(!isPro()){paywall("fav");return}const k=b.dataset.fav;S.fav=S.fav||[];const i=S.fav.findIndex(f=>f.k===k);
+if(i>=0)S.fav.splice(i,1);else S.fav.unshift({k,t:today()});save();const on=i<0;
+document.querySelectorAll(`[data-fav="${k}"]`).forEach(x=>{x.setAttribute("aria-pressed",on);x.setAttribute("aria-label",on?T("Remove from favourites","Retirer des favoris"):T("Add to favourites","Ajouter aux favoris"))});
+const sur=k.endsWith(":*");toastF(on?(sur?T("Surah saved to Favourites","Sourate ajoutée aux favoris"):T("Saved to Favourites","Ajouté aux favoris")):T("Removed from Favourites","Retiré des favoris"))},true);
+function toastF(msg,ms){let t=$("#ftoast");if(!t){t=document.createElement("div");t.id="ftoast";t.setAttribute("role","status");t.style.cssText="position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;z-index:30;font-size:15px;transition:opacity .3s;pointer-events:none";document.body.appendChild(t)}t.textContent=msg;t.style.opacity=1;clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,ms||1600)}
+let favF="all";
+const favThemes=f=>{const[s,n]=f.k.split(":");const auto=(+s===2&&n==="*")?[]:THEMES.filter(t=>t.p.some(([ps,x,y])=>ps===+s&&(n==="*"||(+n>=x&&+n<=y)))).map(t=>t.id);return [...new Set(auto.concat(f.tags||[]))]};
+const favGroup=f=>{const th=favThemes(f);return th.length?th:[+f.k.split(":")[0]===2?"reading":"other"]};
+const gName=g=>g==="reading"?T("Daily reading (Al-Baqarah)","Lecture du jour (Al-Baqarah)"):g==="other"?T("Other","Autres"):thT(THEMES.find(t=>t.id===g));
+const tagRow=f=>{const auto=favThemes(Object.assign({},f,{tags:[]})),tags=f.tags||[];const free=THEMES.filter(t=>!auto.includes(t.id)&&!tags.includes(t.id));
+return `<div class="chips small" style="margin:6px 0 0;align-items:center">${auto.map(id=>`<span class="tag">${esc(gName(id))}</span>`).join("")}${tags.map(id=>`<span class="tag">${esc(gName(id))} <button class="tagx" data-untag="${f.k}|${id}" aria-label="${T("Remove theme","Retirer le thème")}">×</button></span>`).join("")}
+${free.length?`<select class="tagsel" data-tag="${f.k}" aria-label="${T("Add a theme","Ajouter un thème")}"><option value="">${T("+ Add a theme","+ Ajouter un thème")}</option>${free.map(t=>`<option value="${t.id}">${esc(thT(t))}</option>`).join("")}</select>`:""}</div>`};
+function favsView(){const all=S.fav||[];const SL0=all.filter(f=>f.k.endsWith(":*")&&SURAHS[+f.k.split(":")[0]]);const L0=all.filter(f=>{if(f.k.endsWith(":*"))return false;const[s,n]=f.k.split(":").map(Number);return gAy(s,n)&&SURAHS[s]});
+const cnt={};for(const f of SL0.concat(L0))for(const g of favGroup(f))cnt[g]=(cnt[g]||0)+1;const order=THEMES.map(t=>t.id).concat(["reading","other"]).filter(g=>cnt[g]);if(favF!=="all"&&!cnt[favF])favF="all";
+const inF=f=>favF==="all"||favGroup(f).includes(favF);const SL=SL0.filter(inF),L=L0.filter(inF);
+const dt=t=>new Date(t+"T12:00").toLocaleDateString(S.lang==="fr"?"fr-FR":"en-GB",{day:"numeric",month:"long",year:"numeric"});
+const inApp=s=>s===2?[]:Object.keys(GA).filter(k=>/^\d+:\d+$/.test(k)&&+k.split(":")[0]===s).map(k=>+k.split(":")[1]).sort((a,b)=>a-b);
+const sCard=f=>{const s=+f.k.split(":")[0],ns=inApp(s);return `<div class="card" style="margin-bottom:12px"><div style="display:flex;gap:10px;align-items:center"><h2 style="flex:1;margin:0">${esc(SURAHS[s].n)} <span class="mute small">(${esc(sM(s))}, ${T("surah","sourate")} ${s})</span></h2>${favSBtn(s)}</div>
+<p class="small mute" style="margin:4px 0 0">${T("Saved","Ajoutée le")} ${dt(f.t)}</p>${tagRow(f)}<div style="height:8px"></div><p style="margin:0 0 8px">${esc(sO(s))}</p>
+${s===2?`<a class="btn" href="#today" style="text-decoration:none;display:inline-flex">${T("Continue my daily reading","Reprendre ma lecture du jour")}</a>`:ns.length?`<details><summary>${T("Read the ayat of this surah in the app","Lire les versets de cette sourate dans l'application")} (${ns.length})</summary>${ns.map(n=>gCard(s,n)).join("")}</details>`:""}</div>`};
+$("#app").innerHTML=`<section style="padding-top:8px"><div style="display:flex;gap:12px;align-items:center"><h1 style="flex:1">${T("Favourites","Favoris")}</h1>${contTog()}<button class="ib" id="flang" aria-label="Language">${S.lang==="en"?"EN":"FR"}</button></div>
+<p class="mute">${T("Surahs and ayat you have kept to come back to. Tap the heart next to a surah or under any ayah, in your daily reading or in Guidance, to add it here.","Les sourates et versets gardés pour y revenir. Touchez le cœur à côté d'une sourate ou sous un verset, dans votre lecture du jour ou dans Guidance, pour l'ajouter ici.")}</p>
+${order.length>1?`<div class="chips" role="group" aria-label="${T("Filter by theme","Filtrer par thème")}" style="margin:8px 0 4px"><button class="chip" data-ff="all" aria-pressed="${favF==="all"}">${T("All","Tout")} (${SL0.length+L0.length})</button>${order.map(g=>`<button class="chip" data-ff="${g}" aria-pressed="${favF===g}">${esc(gName(g))} (${cnt[g]})</button>`).join("")}</div>`:""}
+${SL.length?`<h2 style="margin-top:20px">${T("Surahs","Sourates")} <span class="mute small">${SL.length}</span></h2>${SL.map(sCard).join("")}`:""}
+${L.length?`<h2 style="margin-top:20px">${T("Ayat","Versets")} <span class="mute small">${L.length}</span></h2>${L.map(f=>{const[s,n]=f.k.split(":").map(Number);return `<div style="margin:18px 0 6px"><span class="small mute">${T("Saved","Ajouté le")} ${dt(f.t)}</span>${tagRow(f)}</div>`+gCard(s,n)}).join("")}`:""}
+${!SL.length&&!L.length?`<div class="note">${T("No favourites yet. Tap the heart next to a surah or under an ayah that speaks to you.","Pas encore de favoris. Touchez le cœur à côté d'une sourate ou sous un verset qui vous parle.")}</div>`:""}</section>`;
+$("#flang").onclick=()=>{S.lang=S.lang==="en"?"fr":"en";save();favsView()};$("#app").onclick=gClick;
+document.querySelectorAll("[data-ff]").forEach(b=>b.onclick=()=>{favF=b.dataset.ff;favsView()});
+document.querySelectorAll("[data-tag]").forEach(sel=>sel.onchange=()=>{const f=S.fav.find(x=>x.k===sel.dataset.tag);if(f&&sel.value){f.tags=(f.tags||[]).concat(sel.value);save();favsView()}});
+document.querySelectorAll("[data-untag]").forEach(b=>b.onclick=()=>{const[k,id]=b.dataset.untag.split("|");const f=S.fav.find(x=>x.k===k);if(f){f.tags=(f.tags||[]).filter(x=>x!==id);save();favsView()}})}
+
+
+/* ---------- Alhayat Plus (paywall, account) ---------- */
+const CFG=()=>window.ALH_CONFIG||{};
+const price=pl=>{const c=CFG();return pl==="year"?(c.priceYear||"$39.99"):(c.priceMonth||"$4.99")};
+const UPSELL_W=()=>`${T("Saving words to <b>My words</b> for review is part of","Enregistrer les mots dans <b>Mes mots</b> fait partie d'")} <a href="#account" onclick="closeWord()">Alhayat Plus</a>.`;
+const PLUS_FEATS=()=>[T("Save the words you tap and review them with spaced repetition","Enregistrez les mots touchés et révisez-les avec la répétition espacée"),T("Questions after each portion, points and streaks","Questions après chaque portion, points et séries"),T("“Write what's on your heart” verse finder","La recherche « Écrivez ce que vous avez sur le cœur »"),T("Favourite ayat and surahs, sorted by theme","Versets et sourates favoris, classés par thème"),T("Your progress synced across your devices","Votre progression synchronisée sur vos appareils")];
+const REASON={quiz:["Questions after each portion are part of Alhayat Plus.","Les questions après chaque portion font partie d'Alhayat Plus."],review:["Word reviews are part of Alhayat Plus.","Les révisions de mots font partie d'Alhayat Plus."],words:["My words is part of Alhayat Plus.","Mes mots fait partie d'Alhayat Plus."],heart:["The verse finder is part of Alhayat Plus.","La recherche de versets fait partie d'Alhayat Plus."],fav:["Favourites are part of Alhayat Plus.","Les favoris font partie d'Alhayat Plus."]};
+function plusCard(){const P=window.PRO;return `<div class="card"><h2 style="margin-top:0">Alhayat Plus</h2><ul style="margin:0 0 12px;padding-inline-start:20px">${PLUS_FEATS().map(f=>`<li>${f}</li>`).join("")}</ul>
+<p class="small mute" style="margin:0 0 12px">${T("Reading, listening and the translation of the Qur'an stay free for everyone.","La lecture, l'écoute et la traduction du Coran restent gratuites pour tous.")}</p>
+${P.user?`<div class="chips"><button class="btn" data-buy="month">${price("month")} / ${T("month","mois")}</button><button class="btn coral" data-buy="year">${price("year")} / ${T("year","an")}</button></div><p class="small mute" style="margin:8px 0 0">${T("Cancel any time from your account page.","Résiliable à tout moment depuis votre compte.")}</p>`
+:P.demo?"":`<a class="btn" href="#account" data-signin style="text-decoration:none;display:inline-flex">${T("Sign in to subscribe","Se connecter pour s'abonner")}</a>`}
+${P.demo?`<p class="small mute" style="margin:10px 0 0">${T("Test mode: payments are not connected yet.","Mode test : les paiements ne sont pas encore connectés.")}</p>`:""}</div>`}
+function paywall(why,p){closeWord();const r=REASON[why]||REASON.words;
+$("#app").innerHTML=`<section style="padding-top:8px"><h1>${T(r[0],r[1])}</h1>${plusCard()}
+${why==="quiz"&&!S.done[p]?`<div class="card" style="margin-top:12px"><p style="margin:0 0 10px">${T("You can still mark this portion as read and keep your plan on track.","Vous pouvez quand même marquer cette portion comme lue et garder votre plan à jour.")}</p><button class="btn ghost" id="mread">${T("Mark portion as read","Marquer la portion comme lue")}</button></div>`:""}
+<p style="margin-top:16px"><a href="#today">${T("Back to reading","Retour à la lecture")}</a></p></section>`;
+if($("#mread"))$("#mread").onclick=()=>markRead(p);scrollTo(0,0)}
+function markRead(p){const t=today();if(!S.done[p]){S.done[p]={date:t,score:0,of:0};if(S.last!==t){S.streak=S.last===addD(t,-1)?S.streak+1:1;S.last=t;S.best=Math.max(S.best,S.streak)}while(S.done[S.cur])S.cur++;save()}view.i=S.cur;location.hash="#today";route();scrollTo(0,0)}
+document.addEventListener("click",ev=>{const si=ev.target.closest("[data-signin]");if(si){ev.preventDefault();const go=()=>{const e=$("#semail");if(e){e.scrollIntoView({block:"center",behavior:"smooth"});e.focus({preventScroll:true})}};if(location.hash==="#account")go();else{location.hash="#account";setTimeout(go,150)}return}});
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-buy]");if(!b)return;ev.preventDefault();window.PRO.checkout&&window.PRO.checkout(b.dataset.buy)});
+function accountView(){const P=window.PRO;
+$("#app").innerHTML=`<section style="padding-top:8px"><div style="display:flex;gap:12px;align-items:center"><h1 style="flex:1">${T("Account","Compte")}</h1><button class="ib" id="alang">${S.lang==="en"?"EN":"FR"}</button></div>
+${P.demo?"":P.user?`<div class="card"><p style="margin:0 0 6px">${T("Signed in as","Connecté en tant que")} <b>${esc(P.user.email||"")}</b></p>
+<p style="margin:0 0 12px">${isPro()?`✓ <b>Alhayat Plus</b>${P.until?` · ${T("renews or ends on","renouvellement ou fin le")} ${esc(new Date(P.until).toLocaleDateString(S.lang==="fr"?"fr-FR":"en-US"))}`:""}`:T("Free plan","Offre gratuite")}</p>
+<div class="chips">${isPro()&&!P.demo?`<button class="btn ghost" id="portal">${T("Manage or cancel subscription","Gérer ou résilier l'abonnement")}</button>`:""}<button class="btn ghost" id="signout">${T("Sign out","Se déconnecter")}</button></div></div>`
+:`<div class="card"><h2 style="margin-top:0">${T("Sign in","Connexion")}</h2><p class="mute" style="margin:0 0 10px">${T("Enter your email and we'll send you a sign-in link. No password needed.","Saisissez votre e-mail, nous vous enverrons un lien de connexion. Pas de mot de passe.")}</p>
+<form id="sform" class="chips"><input id="semail" type="email" required autocomplete="email" placeholder="you@example.com" style="flex:1;min-width:200px;font:inherit;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:inherit"><button class="btn" type="submit">${T("Send link","Envoyer le lien")}</button></form><p id="smsg" class="small mute" aria-live="polite" style="margin:8px 0 0"></p></div>`}
+${isPro()?"":`<div style="margin-top:16px">${plusCard()}</div>`}
+${P.demo?`<div class="note" style="margin-top:16px">${T("Test mode: sign-in and payments are not connected yet. Use this switch to try the app as a subscriber.","Mode test : connexion et paiements pas encore branchés. Utilisez ce bouton pour essayer l'application en tant qu'abonné.")}<br><button class="btn ghost" id="demotog" style="margin-top:8px">${isPro()?T("Switch to free","Passer en gratuit"):T("Try as Plus subscriber","Essayer en abonné Plus")}</button></div>`:""}
+<p class="small mute" style="margin-top:16px">${T("Without an account your progress stays on this device.","Sans compte, votre progression reste sur cet appareil.")}</p></section>`;
+$("#alang").onclick=()=>{S.lang=S.lang==="en"?"fr":"en";save();accountView()};
+if($("#sform"))$("#sform").onsubmit=async e=>{e.preventDefault();$("#smsg").textContent=T("Sending…","Envoi…");try{await P.signIn($("#semail").value.trim());$("#smsg").textContent=T("Check your email for the sign-in link.","Vérifiez vos e-mails pour le lien de connexion.")}catch(x){$("#smsg").textContent=T("Couldn't send the link: ","Impossible d'envoyer le lien : ")+(x&&x.message||x)}};
+if($("#signout"))$("#signout").onclick=()=>P.signOut&&P.signOut();
+if($("#portal"))$("#portal").onclick=()=>P.portal&&P.portal();
+if($("#demotog"))$("#demotog").onclick=()=>{P.pro=!P.pro;try{localStorage.setItem("alh-demo-pro",P.pro?"1":"")}catch(e){}accountView()}}
+
+/* ---------- routing ---------- */
+function route(){if(!D)return;closeWord();$("#app").onclick=null;const h=(location.hash||"#today").slice(1);{const NL={today:T("Today","Aujourd'hui"),plan:T("Plan","Plan"),words:T("My words","Mes mots"),guide:T("Guidance","Guidance")};document.querySelectorAll("#nav a").forEach(x=>{const k=x.getAttribute("href").slice(1);if(NL[k])x.textContent=NL[k]});const bs=document.querySelector(".brand span");if(bs)bs.textContent=T("Alhayat · reading Al-Baqarah","Alhayat · je lis Al-Baqarah")}
+document.querySelectorAll("#nav a").forEach(a=>{if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+view.quiz=null;if(h==="plan")plan();else if(h==="words")wordsView();else if(h==="guide")guide();else if(h==="favs"){if(isPro())favsView();else paywall("fav")}else if(h==="account")accountView();else{today_()}}
+addEventListener("hashchange",()=>{route();scrollTo(0,0)});
+
+/* word-quiz results reuse */
+const baseResults=results;
+results=function(){if(view.quiz&&view.quiz.p===-1){const Q=view.quiz;const g=Q.pts+(Q.score===Q.qs.length?10:0);S.points+=g;save();const nd=vDue().length,tm=vList().filter(v=>v.due===addD(today(),1)).length;
+$("#app").innerHTML=`<section class="q"><div class="card" style="text-align:center"><p class="small mute" style="margin:0">${esc(Q.title||"Word review")}</p><h1 style="margin-top:6px">${Q.score} / ${Q.qs.length}</h1>
+<p style="font-size:19px;margin:0">${Q.up} ${T(Q.up===1?"word moved up a level":"words moved up a level",Q.up===1?"mot monte d'un niveau":"mots montent d'un niveau")}${Q.mast?` · <b>${Q.mast} ${T("newly mastered","nouvellement maîtrisés")}</b>`:""}</p>
+<p class="mute">+${g} points${Q.score===Q.qs.length?T(" (incl. perfect bonus 10)"," (dont bonus parfait 10)"):""} · ${vMastered()} ${T("of","sur")} ${vList().length} ${T("words mastered","mots maîtrisés")}</p>
+<p class="small mute">${nd?T(`${nd} still due today.`,`Encore ${nd} à revoir aujourd'hui.`):T("Nothing else due today.","Plus rien à revoir aujourd'hui.")} ${tm?T(`${tm} coming back tomorrow.`,`${tm} reviendront demain.`):""}</p>
+<div class="chips" style="justify-content:center">${nd?`<button class="btn ghost" id="more">${T(`Review ${Math.min(nd,20)} more`,`Réviser ${Math.min(nd,20)} de plus`)}</button>`:""}<a class="btn" href="#today" style="text-decoration:none;display:inline-flex;align-items:center">${T("Back to reading","Retour à la lecture")}</a></div></div></section>`;
+if($("#more"))$("#more").onclick=()=>startReview(vDue(),T("Daily word review","Révision du jour"));return}
+return baseResults()};
+
+/* ---------- load ---------- */
+(async()=>{try{const QURL=(CFG().supabaseUrl||"")+"/functions/v1/quran";const mP=fetch("meta.json").then(x=>x.json());const gP=mP.then(M=>fetch(QURL+"?keys="+M.keys.join(","))).then(x=>x.json()).catch(()=>({}));const r=await fetch(QURL+"?set=baqarah");if(!r.ok)throw new Error("content "+r.status);const reader=r.body.getReader();const parts=[];let got=0;for(;;){const{done,value}=await reader.read();if(done)break;parts.push(value);got+=value.length;$("#ld").textContent=Math.round(got/1024)+" KB"}
+const blob=new Blob(parts);D=JSON.parse(await blob.text());const M=await mP;D.basmala.d=M.bd;AUD["2:0"]=D.basmala.au;D.ayat.forEach((a,i)=>{a.d=M.d[i]||0;AUD["2:"+a.n]=a.au;a.w.forEach(w=>{if(!w[2])w[2]=w[0]})});GA=Object.assign({},M.names);try{const g=await gP;for(const k in g){const v=g[k];v.w.forEach(w=>{if(!w[2])w[2]=w[0]});GA[k]=v;AUD[k]=v.au}}catch(e){}A=D.ayat;CUM=[0];for(const a of A)CUM.push(CUM[CUM.length-1]+a.d);
+if(S.plan&&S.plan.cuts.some(c=>c>=A.length))S.plan=null;
+if(S.plan&&S.plan.offset==null)S.plan.offset=0;
+if(!S.vocab)S.vocab={};if(S.saved&&S.saved.length){for(const[n,k]of S.saved)if(!S.vocab[vk(n,k)])S.vocab[vk(n,k)]={n,k,box:0,due:today(),t:today(),p:S.cur};S.saved=[];save()}
+route();if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){console.error("load failed",e);$("#app").innerHTML=`<div class="loading"><p>Couldn't load the surah text. Please reload the page.</p></div>`}})();
+}
+</script>
+<script type="module" src="pro.js"></script>
+</body>
+</html>
