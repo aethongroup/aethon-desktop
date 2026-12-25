@@ -34,6 +34,20 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
 const products = JSON.parse(readFileSync(path.join(here, 'products.json'), 'utf8'));
 
+/* THE REGISTRY IS READ, OR IT IS NOT A REGISTRY. tools/release/web-builds.json names, per host, the document to
+   fetch and which fields carry the version, the build and the commit. Until 2026-12-25 nothing in the tree read
+   it: this file asked for `doc.hubCommit || doc.commit` by name, so the registry looked like the source of truth
+   and drove nothing, and a value changed in it changed nothing anybody sees. It is read here, matched to a
+   product by host, and the field it names is the field this check reads. A row that names a field the document
+   does not carry says so rather than falling back to a name the registry did not choose. */
+const registryPath = path.join(here, 'web-builds.json');
+const registry = existsSync(registryPath) ? (JSON.parse(readFileSync(registryPath, 'utf8')).builds || {}) : {};
+const norm = (u) => String(u || '').trim().replace(/\/+$/, '').toLowerCase();
+const registryByHost = new Map(Object.entries(registry).map(([k, v]) => [norm(v && v.host), { key: k, ...v }]));
+/* A dotted path, because a registry row may name a nested field: the hub's version is "offered.android". */
+const fieldOf = (doc, dotted) => String(dotted || '').split('.').filter(Boolean)
+  .reduce((acc, k) => (acc && typeof acc === 'object' ? acc[k] : undefined), doc);
+
 /* A product this check cannot measure is a fact to be recorded, not a third state that reads like a pass.
    The gaps file names each one with where its tree actually lives; a product that is NOT MEASURED and is
    not listed there fails, and a line that is no longer true is reported so it gets removed. */
@@ -95,14 +109,32 @@ for (const [name, p] of Object.entries(products)) {
     if (!pinned) rows.push({ name, verdict: 'NOT MEASURED', why: `pin file ${pinRel} is missing, so there is nothing to compare the published tree against`, derived: '', served: '' });
     else if (!b.doc) rows.push({ name, verdict: 'NOT MEASURED', why: `pin ${pinned.slice(0, 9)}; ${b.why}`, derived: pinned.slice(0, 9), served: '' });
     else {
-      const measured = String(b.doc.hubCommit || b.doc.commit || '').trim();
+      /* WHICH FIELD IS READ COMES FROM THE REGISTRY when it names this host. build_field first (the field the
+         fleet answers "which build are you running" with), then commit_field, then the shape this file used
+         before there was a registry - hubCommit then commit - so a host nobody registered still measures. */
+      const row = registryByHost.get(norm(site));
+      let measured = '';
+      let readFrom = '';
+      if (row && row.build_field) {
+        const v = String(fieldOf(b.doc, row.build_field) || '').trim();
+        if (v) { measured = v; readFrom = row.build_field; }
+        else { readFrom = `${row.build_field} (named by web-builds.json row "${row.key}" and absent from the document)`; }
+      }
+      if (!measured && row && row.commit_field) {
+        const v = String(fieldOf(b.doc, row.commit_field) || '').trim();
+        if (v) { measured = v; readFrom = row.commit_field; }
+      }
+      if (!measured) {
+        measured = String(b.doc.hubCommit || b.doc.commit || '').trim();
+        if (measured) readFrom = 'hubCommit/commit, the default for a host no registry row names';
+      }
       /* hubCommit is the commit of the product's own tree, so the repository named beside it is the owner
          the product declares, not build.json's `repository` (which names where the route document was made). */
       const repoName = (p.web && p.web.build && p.web.build.owner) || b.doc.repository || 'an unnamed repository';
       const at = b.doc.generated ? ` at ${b.doc.generated}` : '';
       const tag = b.doc.tag ? ` (${b.doc.tag})` : '';
       if (measured && measured === pinned) {
-        rows.push({ name, verdict: 'PINNED', why: `${repoName} @ ${measured}${tag}${at}, the commit the pin names`, derived: measured.slice(0, 9), served: '' });
+        rows.push({ name, verdict: 'PINNED', why: `${repoName} @ ${measured}${tag}${at}, the commit the pin names (read from ${readFrom})`, derived: measured.slice(0, 9), served: '' });
       } else if (measured) {
         rows.push({ name, verdict: 'NOT MEASURED', why: `pin ${pinned.slice(0, 9)} but the last measurement is ${repoName} @ ${measured}${tag}${at} - the pin moved and nothing has measured the new commit`, derived: pinned.slice(0, 9), served: '' });
       } else {

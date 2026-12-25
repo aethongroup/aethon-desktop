@@ -649,7 +649,8 @@ jobs:
                 --slurpfile windows "$TMP/windows.json" --slurpfile linux "$TMP/linux.json" \
                 --slurpfile deb "$TMP/linux-deb.json" --slurpfile android "$TMP/android.json" \
                 '($windows[0]) as $w | ($linux[0]) as $l | ($deb[0]) as $d | ($android[0]) as $a
-                 | {source: "route", repository: $repo, commit: $commit, hubCommit: $hub, generated: $generated,
+                 | {source: "route", repository: $repo, commit: $commit, hubCommit: $hub,
+                    build: $hub, generated: $generated,
                     offered: {windows: ($w.version // null), linux: ($l.version // null),
                               "linux-deb": ($d.version // null), android: ($a.version // null)},
                     tag: ($l.tag // null),
@@ -664,6 +665,20 @@ jobs:
               # document. An empty object would be no better. The path carries the build document or it does not
               # exist, and it carries it here.
               cp ui/build.json ui/version.json
+              # A BUILD FIELD UNDER THE NAME EVERY OTHER PRODUCT USES. This document named the hub's own commit
+              # as hubCommit and nothing as build, so a reader that asks the fleet the same question of every
+              # host - "which build are you running" - got an answer from every product except this one. It is
+              # not a new fact and not a timestamp: it is the hub tree's own commit, the same value as
+              # hubCommit, under the field name the rest of the fleet answers to. hubCommit stays: the row for
+              # this host in tools/release/web-builds.json names it as the field served-vs-committed.mjs reads,
+              # and a rename would make that reader silently read nothing. That row moves to `build` in the
+              # same change that reads this document back from the live host.
+              # THE FIELD IS CHECKED WHERE IT IS WRITTEN, not by a reader later: the jq expression above is what
+              # produces this file, so a build field that is absent here means the expression lost it and the
+              # publish stops instead of shipping a document that answers half the fleet's question.
+              BUILD=$(jq -r '.build // ""' ui/build.json)
+              [ -n "$BUILD" ] || { echo "FAIL: ui/build.json carries no build field after the route document was written, so the hub would publish a document that cannot say which build it is"; exit 1; }
+              echo "  build.json names build $BUILD (hubCommit $(jq -r '.hubCommit // ""' ui/build.json))"
               break
             fi
             if [ "$ATTEMPT" -ge "$MAX" ]; then
