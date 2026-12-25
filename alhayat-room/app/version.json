@@ -1,9 +1,9 @@
 {
-  "version": "1.5.209",
-  "webVersion": "1.5.209",
+  "version": "1.5.210",
+  "webVersion": "1.5.210",
   "date": "2026-12-25",
   "notes": {
-    "ar": "البرنامج بيفتح على التصميم اللي اخترته: صفحة الحياة نفسها، بنفس الشكل، على الموبايل.",
-    "en": "The app opens on the design he chose: the Al-Hayat page itself, on the phone."
+    "ar": "شيلنا من فوق الشاشات الحاجات اللي كانت بتاخد مكان وملهاش لازمة.",
+    "en": "Lines that took space without doing a job are gone from the top of the screens."
   }
 }

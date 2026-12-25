@@ -1066,7 +1066,7 @@ function viewRoom() {
   if (!es && LS.get("ah.token", null)) { try { connect(); } catch (e) {} }
   const vals = [1, 4, 9, 16, 25];
   return `
-  <div class="hd"><div class="hbrand"><img class="cmark" src="brand/alhayat-mark-148.png" alt=""><div><h1>الحياة</h1><span class="lic">${t("licence")}</span></div></div>
+  <div class="hd"><div class="hbrand"><img class="cmark" src="brand/alhayat-mark-148.png" alt=""><div><h1>الحياة</h1></div></div>
     <span class="live"><b>${Math.max(state.room.people.length, 1)}</b> ${t("live")}</span></div>
   ${heroHTML()}
   <div class="second">
@@ -1734,7 +1734,7 @@ function viewCode() {
      sit at its trailing edge, and the open files are tabs inside the code area again, where the workspace draws them.
      The run control is written BEFORE the picker so that, in the page's right-to-left row, it lands to the picker's
      right - his words: the run button belongs beside the language picker but on its right, language first then run. */
-  return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div>
+  return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1></div>
     <div class="code-tools">
       ${runBtn}
       ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}</div></div>
@@ -1756,11 +1756,11 @@ function viewCode() {
    which is how the package loads) counts as present: that is the case that carries the file. */
 function viewClassroom() {
   if (state.classroom === false) {
-    return `<div class="classfit"><div class="hd"><div><h1>${t("classroom")}</h1><span class="lic">${t("classroom_hint")}</span></div></div>
+    return `<div class="classfit"><div class="hd"><div><h1>${t("classroom")}</h1></div></div>
       <section class="card"><div class="empty">${t("classroom_missing")}</div>
       <button class="btn ghost" data-go="subjects">${t("classroom_back")}</button></section></div>`;
   }
-  return `<div class="classfit"><div class="hd"><div><h1>${t("classroom")}</h1><span class="lic">${t("classroom_hint")}</span></div>
+  return `<div class="classfit"><div class="hd"><div><h1>${t("classroom")}</h1></div>
     <button class="btn" style="width:auto;margin:0;padding:8px 14px" data-go="subjects">${t("classroom_back")}</button></div>
     <iframe id="classFrame" src="classroom.html?embed=1" title="${t("classroom")}" loading="eager"
       onerror="try{document.getElementById('classFrame').outerHTML='<div class=\'empty\'>'+window.I18N[document.documentElement.lang].classroom_missing+'</div>'}catch(e){}"></iframe></div>`;
