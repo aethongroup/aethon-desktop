@@ -226,6 +226,27 @@ export function writeFeedPair(outDir, versionsBody, duplicateBody, servedBody) {
     renameSync(wTmp, join(outDir, 'duplicate-names.json'));
     carriedForward = false;
   }
+  /* THE PREVIOUS FULL READ STAYS BESIDE THE CURRENT ONE, SO A MOVEMENT IS A DIFF AND NOT A GUESS.
+   *
+   * Measured 2026-12-25: the store lane saw an installer class count move between the 10:01:12Z generation and
+   * the 00:09:38Z one and nothing could name the name that moved, because the served file is the only copy that
+   * survives - site-datum tracks no duplicate-names.json, the deploy tree is built fresh every run, and the last
+   * read was carried only in memory. A published number nobody can explain afterwards is the same defect as a
+   * silent exit: it teaches a reader to stop trusting the file.
+   *
+   * So the read the site was serving before this generation is written next to the new one, byte for byte and
+   * with its own generated stamp, and only when it was itself a FULL read - a windowed body is not a baseline
+   * for anything, and labelling one as the previous full read would be worse than keeping nothing.
+   */
+  if (fullRead && servedBody) {
+    let prevFull = true;
+    try { prevFull = JSON.parse(servedBody).full_read !== false; } catch { prevFull = false; }
+    if (prevFull) {
+      const pTmp = join(outDir, '.duplicate-names.prev.tmp');
+      writeFileSync(pTmp, servedBody);
+      renameSync(pTmp, join(outDir, 'duplicate-names.prev.json'));
+    }
+  }
   return { stamp: vStamp, duplicateFile: name, fullRead, carriedForward };
 }
 
