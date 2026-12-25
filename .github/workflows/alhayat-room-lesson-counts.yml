@@ -55,7 +55,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/apkx && cd /tmp/apkx && unzip -o -q /tmp/apk/*.apk assets/classroom.html
           GOT=$(sha256sum assets/classroom.html | cut -d' ' -f1)
-          WANT=$(tr -d ' \n' < alhayat-room/classroom/classroom.html.sha256)
+          WANT=$(tr -d ' \n' < "$GITHUB_WORKSPACE/alhayat-room/classroom/classroom.html.sha256")
           echo "package classroom.html sha256: $GOT"
           echo "tree      classroom.html sha256: $WANT"
           [ "$GOT" = "$WANT" ] || { echo "FAIL: the package does not carry the vendored classroom page"; exit 1; }

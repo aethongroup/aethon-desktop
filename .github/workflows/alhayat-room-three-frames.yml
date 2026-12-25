@@ -1,0 +1,144 @@
+name: Al-Hayat Room - the three frames he asked for, from the published package
+# He asked what the pictures are. They are the app's own screens, and these are the three he named: the native room
+# with the mic and the share, a lesson inside the app, and the code screen with the files sheet open. Installed from
+# the release page - the bytes a phone takes - signed in against the live room, at phone size, filled.
+#
+# The package's own identity is written beside the frames (version, build, source commit) so the picture and the
+# record can be compared instead of believed.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'the published version to photograph (tag alhayat-room-android-v<version>)'
+        required: true
+        default: '1.5.201'
+      account_name:
+        description: 'the throwaway account name'
+        required: true
+        default: 'ikhtibar8814'
+      account_pin:
+        description: 'the throwaway PIN'
+        required: true
+        default: '730918'
+permissions:
+  contents: read
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: The published APK, and what it says it is
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/apk
+          gh release download "alhayat-room-android-v${{ inputs.version }}" \
+            --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir /tmp/apk
+          sha256sum /tmp/apk/*.apk
+          cd /tmp && rm -rf idpkg && mkdir idpkg && cd idpkg && unzip -o -q /tmp/apk/*.apk assets/build-identity.json
+          echo "the package's own identity:"
+          cat assets/build-identity.json
+      - name: The Android SDK this lane needs
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          test -n "$SM" || { echo "FAIL: no sdkmanager"; exit 1; }
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+      - name: Three screens, from the installed package
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          panel: 720x1280@280
+          script: |
+            set -e
+            mkdir -p frames
+            say() { echo "$*" | tee -a frames/REPORT.txt; }
+            shot() { adb exec-out screencap -p > "frames/$1.png"; say "frame: frames/$1.png"; }
+            adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
+            adb shell pm disable-user --user 0 com.google.android.apps.photos >/dev/null 2>&1 || true
+            adb shell "su 0 setprop persist.sys.timezone Africa/Cairo" >/dev/null 2>&1 \
+              || adb shell setprop persist.sys.timezone Africa/Cairo >/dev/null 2>&1 || true
+            adb shell am broadcast -a android.intent.action.TIMEZONE_CHANGED >/dev/null 2>&1 || true
+            sleep 2
+            { echo "package: $(sha256sum /tmp/apk/*.apk | cut -d' ' -f1)"
+              echo "timezone: $(adb shell getprop persist.sys.timezone | tr -d '\r')"
+              echo "device date: $(adb shell date | tr -d '\r')"
+            } | tee frames/0-record.txt
+            for i in 1 2 3; do
+              python3 tools/android/tap-text.py "NEXT" --timeout 6 >/dev/null 2>&1 || true
+              sleep 1
+            done
+            adb install -r /tmp/apk/*.apk
+            adb shell pm grant com.alhayat.room android.permission.INTERNET || true
+            ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
+            [ -n "$ACT" ] || { echo "COULD-NOT-RUN: no launchable activity"; exit 3; }
+            adb shell am start -n "$ACT"
+            sleep 8
+            ensure_app() {
+              F=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1)
+              case "$F" in
+                *com.alhayat.room*) echo "in front: the app" ;;
+                *) echo "NOT IN FRONT: ${F:-nothing} - relaunching"; adb shell am start -n "$ACT" >/dev/null 2>&1; sleep 3 ;;
+              esac
+            }
+            ensure_app
+            python3 tools/android/tap-text.py "field:name" || echo "note: no field:name"
+            adb shell input text "${{ inputs.account_name }}"; adb shell input keyevent 4; sleep 1
+            python3 tools/android/tap-text.py "field:pin" || echo "note: no field:pin"
+            adb shell input text "${{ inputs.account_pin }}"; adb shell input keyevent 4; sleep 1
+            ensure_app
+            python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || echo "note: no enter-the-room control"
+            sleep 8
+            ensure_app
+            python3 tools/android/tap-text.py "افتح الغرفة" || python3 tools/android/tap-text.py "Open the room" || echo "note: no open-the-room control"
+            sleep 6
+            ensure_app
+            # 1. THE NATIVE ROOM, with the mic and the share in its own header.
+            shot 1-room
+            # 2. A LESSON, inside the app: the vendored classroom page in its WebView.
+            python3 tools/android/tap-text.py "الدروس" || python3 tools/android/tap-text.py "Lessons" || say "LESSON: no lessons control"
+            sleep 14
+            ensure_app
+            shot 2-lesson
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/ui.xml > frames/2-lesson.xml 2>/dev/null || true
+            say "the lesson screen's own strings:"
+            grep -o 'text="[^"]*"' frames/2-lesson.xml | sed 's/text="//;s/"$//' | sort -u | head -20 | tee -a frames/REPORT.txt || true
+            # 3. THE CODE SCREEN WITH THE FILES SHEET OPEN, so the Lift buttons and the pencil are in the picture.
+            python3 tools/android/tap-text.py "الكود" || python3 tools/android/tap-text.py "Code" || say "CODE: no code control"
+            sleep 12
+            ensure_app
+            python3 tools/android/tap-text.py "الملفات" || python3 tools/android/tap-text.py "Files" || say "CODE: no files control"
+            sleep 4
+            ensure_app
+            shot 3-code-files
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/ui.xml > frames/3-code-files.xml 2>/dev/null || true
+            say "the code screen's own strings:"
+            grep -o 'text="[^"]*"' frames/3-code-files.xml | sed 's/text="//;s/"$//' | sort -u | head -25 | tee -a frames/REPORT.txt || true
+            timeout 60 adb logcat -d > frames/logcat.txt || true
+            ls -l frames
+          logcat-declared: none
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-three-frames-${{ inputs.version }}
+          path: frames/
+          if-no-files-found: warn
+          retention-days: 14

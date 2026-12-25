@@ -34,21 +34,23 @@ jobs:
           # THE ANSWER IS PRINTED BEFORE IT IS PARSED. A body that is not JSON (an edge page, a block, an empty reply)
           # is the thing worth seeing in the log, and the first version of this step died inside python with the body
           # in a variable nobody could read.
-          call() {  # call <path> <json>  -> prints the body, leaves the code in $HTTP
-            local out
-            out=$(curl -sS -m 20 -w '\n%{http_code}' -X POST "$ROOM$1" -H 'content-type: application/json' -d "$2" 2>&1) || true
-            HTTP=$(printf '%s' "$out" | tail -1)
-            printf '%s' "$out" | sed '$d'
+          # THE CODE COMES BACK IN A FILE, NOT IN A VARIABLE. A command substitution runs in a subshell, so an
+          # HTTP variable set inside it never reaches the caller - the first version died on "HTTP: unbound variable"
+          # after the refusal it had already measured. The body goes to stdout, the code to /tmp/http.
+          call() {
+            curl -sS -m 20 -o /tmp/call-body -w '%{http_code}' -X POST "$ROOM$1" -H 'content-type: application/json' -d "$2" \
+              > /tmp/http 2>/dev/null || true
+            cat /tmp/call-body 2>/dev/null || true
           }
           token_of() { sed -n 's/.*"token":"\([^"]*\)".*/\1/p' | head -1; }
           signin() {
             local name="$1" body t
             body=$(call /account "{\"name\":\"$name\",\"pin\":\"$PIN\",\"mode\":\"login\"}")
-            echo "account $name (login) -> HTTP $HTTP $(printf '%s' "$body" | head -c 200)"
+            echo "account $name (login) -> HTTP $(cat /tmp/http) $(printf '%s' "$body" | head -c 200)"
             t=$(printf '%s' "$body" | token_of)
             if [ -z "$t" ]; then
               body=$(call /account "{\"name\":\"$name\",\"pin\":\"$PIN\",\"mode\":\"create\"}")
-              echo "account $name (create) -> HTTP $HTTP $(printf '%s' "$body" | head -c 200)"
+              echo "account $name (create) -> HTTP $(cat /tmp/http) $(printf '%s' "$body" | head -c 200)"
               t=$(printf '%s' "$body" | token_of)
             fi
             printf '%s' "$t"
