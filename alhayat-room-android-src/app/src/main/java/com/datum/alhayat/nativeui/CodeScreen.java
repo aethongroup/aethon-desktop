@@ -102,6 +102,10 @@ final class CodeScreen implements NativeRoot.Screen {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
+        /* THE SESSION THE APP HOLDS, ON THE PAGE'S OWN WINDOW. Registered before the document loads, so the page
+           finds it on its first line; no storage is written from here and nothing depends on which document
+           finished first. The page keeps its own identity check - this only makes the app's session visible. */
+        web.addJavascriptInterface(new NativeSession(r), "AlHayatNative");
         web.setWebViewClient(new WebViewClient());
         /* THE PAGE'S OWN WORDS, IN THE LOG BESIDE THE FRAME. A frame can only show what the page drew; when the
            page decides it has no session, why it decided that is in its console - a parse that threw, a fetch the
@@ -124,13 +128,7 @@ final class CodeScreen implements NativeRoot.Screen {
             @Override public void onClick(View v) { copyActiveFile(r); }
         });
 
-        /* THE BOOTSTRAP FIRST, THEN THE PAGE. The page's own session is written by the app's server on the
-           same origin, so the code section opens on the account the student is already signed in with. */
-        String to = "/app.html%23/code";
-        String room;
-        try { room = java.net.URLEncoder.encode(r.base == null ? "" : r.base, "UTF-8"); }
-        catch (Exception e) { room = ""; }
-        web.loadUrl(r.localUrl("/__session?to=" + to + "&room=" + room));
+        web.loadUrl(r.localUrl("/app.html#/code"));
         return col;
     }
 
