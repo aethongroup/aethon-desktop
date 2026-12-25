@@ -35,6 +35,7 @@ that a step which can delete the tree is one line from whatever anyone appends. 
 evidence branch belongs in its own job, and this refuses the shape instead of relying on a comment saying so.
 """
 import glob
+import os
 import re
 import sys
 
@@ -239,6 +240,15 @@ if not files:
 
 bad = 0
 for f in files:
+    # A PATH THAT IS NOT IN THE TREE IS ITS OWN FINDING, NOT A CRASH. A caller can hand this checker a list
+    # (a diff, a manifest, a lane's own file) and a list goes stale: on 2026-12-25 a push that deleted a
+    # workflow on purpose was passed the deleted path, and this loop died inside open() with exit 123 and a
+    # message about a missing file - which reads as a broken workflow rather than a stale list. It says what
+    # it is now, and it says it once per path.
+    if not os.path.exists(f):
+        bad += 1
+        print("FAIL [absent] %s: listed but absent from the tree, so this checker was handed a path that is not a file" % f)
+        continue
     try:
         doc = yaml.load(open(f, encoding="utf-8"), Loader=Strict)
     except Exception as e:

@@ -42,7 +42,12 @@ jobs:
             echo "no base commit on this ref, so every workflow file is in scope"
             git ls-files '.github/workflows' > changed.txt
           elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            git diff --name-only "$BEFORE" "$GITHUB_SHA" -- '.github/workflows' > changed.txt
+            # --diff-filter=d LEAVES OUT DELETIONS. A deleted workflow file is a legitimate change, and handing
+            # its path to the parser made this check open a file that is correctly gone: measured 2026-12-25,
+            # run 51690501712, "FAIL [parse] .github/workflows/alhayat-room-cut-retry.yml: [Errno 2] No such file
+            # or directory" and exit 123 - a red about the checker's own list, on a push that had removed the
+            # file on purpose. The checker reads the tree; a path in a diff is not a path in the tree.
+            git diff --name-only --diff-filter=d "$BEFORE" "$GITHUB_SHA" -- '.github/workflows' > changed.txt
           else
             # A base this clone cannot read is a check that could not read its input, not a finding. Say so
             # and widen to the whole tree rather than failing on a revision the runner never fetched.
