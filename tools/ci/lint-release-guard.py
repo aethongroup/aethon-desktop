@@ -139,6 +139,9 @@ def self_test():
         ('an existence test that reads the status code', 'jobs:\n  pub:\n    steps:\n      - run: |\n'
          '          code=$(gh release view "$T" -i 2>/dev/null | head -1)\n'
          '          case "$code" in *200*) echo exists ;; *404*) echo absent ;; *) exit 3 ;; esac\n', 0),
+        ('a comment quoting the old token', 'jobs:\n  pub:\n    steps:\n      - run: gh release create "$T"\n'
+         '        env:\n          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}\n'
+         '          # the last line of that boilerplate ("GH_TOKEN: ${{ github.token }}") was printed as the reason\n', 0),
         ('excused in place', 'run: |\n  # release-guard-ok: this repository has one release per tag by construction\n  gh release view "$T" >/dev/null 2>&1 || gh release create "$T"\n', 0),
     ]
     bad = 0
@@ -216,6 +219,13 @@ def token_findings(rel, text):
             continue
         for i, line in enumerate(job.split('\n')):
             if EXEMPT in line:
+                continue
+            # A COMMENT IS NOT A TOKEN. desktop-release.yml's finalize job publishes with
+            # secrets.RELEASE_TOKEN and was still counted, because a comment above the step quoted the old
+            # value ("the last line of that boilerplate (GH_TOKEN: ${{ github.token }}) was printed as the
+            # reason"). The file's other two scans already skip a comment; this one did not, and a lint that
+            # reports a fixed job is the one people stop reading.
+            if line.strip().startswith('#'):
                 continue
             m = DEFAULT_TOKEN.search(line)
             if m:
