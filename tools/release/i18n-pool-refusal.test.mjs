@@ -76,7 +76,15 @@ console.log(out.split('\n').filter((l) => /STOPPED|pool|refus/i.test(l)).slice(0
    to catch - would have printed "requests made: 3" and still passed. A test that cannot fail is worse
    than no test, because it reads as coverage. Measured 2026-12-20 while naming the scripts the sweep does
    not run: this one ran, exited 0, and had never graded anything. */
-/* THE SCHEDULED PATH IS A DIFFERENT SCRIPT, and it was the one with no stop at all. i18n_route_fill.mjs is what
+/* THIS CHILD GETS ITS OWN RECORD, and that is the second half of why this test read as red for two different
+ * reasons. Without --provenance, i18n_route_fill.mjs reads and writes a fixed /tmp/i18n-fill-record.json - the same
+ * file the fill child above writes and the same one every earlier run on the machine left behind. So the same test
+ * measured different things depending on what was in that file: on a clean machine it asked once and printed
+ * STOPPED (measured 2026-12-25, exit 1); on a machine that had run it before it asked zero times and exited 0,
+ * which broke three assertions for a fill that was behaving correctly. A test whose subject keeps state outside
+ * the test is not measuring the fill. The record now lives in the fixture's own directory.
+ *
+ * THE SCHEDULED PATH IS A DIFFERENT SCRIPT, and it was the one with no stop at all. i18n_route_fill.mjs is what
  * the nightly run calls, and a 200 whose every result says account_quota walked straight past it: one batch after
  * another, each refused call restarting the door's fifteen-minute window for every lane. This runs that script
  * against a stub with three fillable cells at --batch=1, so a fill that keeps asking asks three times and one
@@ -94,7 +102,7 @@ let rfHits = 0, rfOut = '', rfCode = null;
   const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'routefix-'));
   fs.writeFileSync(path.join(dir2, 'sn.json'), JSON.stringify({ 'Hello there': 'Hello there', 'Second key': 'Second key', 'Third key': 'Third key' }, null, 1));
   const ledger2 = path.join(dir2, 'spend.jsonl');
-  const child2 = spawn('node', ['tools/release/i18n_route_fill.mjs', 'prism', dir2, 'json', '2', '--route', 'instruct', '--locales', 'sn', '--no-prove', '--no-spend-check', '--endpoint', 'http://127.0.0.1:' + port2], { cwd: process.cwd(), env: { ...process.env, AI_SPEND_LEDGER: ledger2 } });
+  const child2 = spawn('node', ['tools/release/i18n_route_fill.mjs', 'prism', dir2, 'json', '2', '--route', 'instruct', '--locales', 'sn', '--provenance', path.join(dir2, 'record.json'), '--no-prove', '--no-spend-check', '--endpoint', 'http://127.0.0.1:' + port2], { cwd: process.cwd(), env: { ...process.env, AI_SPEND_LEDGER: ledger2 } });
   child2.stdout.on('data', (d) => { rfOut += d; });
   child2.stderr.on('data', (d) => { rfOut += d; });
   rfCode = await new Promise((r) => { const t = setTimeout(() => { child2.kill(); r('timeout'); }, 60000); child2.on('exit', (c) => { clearTimeout(t); r(c); }); });
