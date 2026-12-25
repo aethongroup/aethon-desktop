@@ -24,6 +24,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { freshRead } from './fresh-read.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const argv = process.argv.slice(2);
@@ -50,12 +51,12 @@ const labelOf = (html) => {
   return m ? m[1] : null;
 };
 const getText = async (url) => {
-  const res = await fetch(url, { headers: { 'cache-control': 'no-cache', 'user-agent': 'aethon-surface-parity/1.0' } });
+  const res = await freshRead(url, { headers: { 'user-agent': 'aethon-surface-parity/1.0' } });
   if (!res.ok) throw new Error(`${url} answered HTTP ${res.status}`);
   return await res.text();
 };
 const getBytes = async (url) => {
-  const res = await fetch(url, { headers: { 'user-agent': 'aethon-surface-parity/1.0' } });
+  const res = await freshRead(url, { headers: { 'user-agent': 'aethon-surface-parity/1.0' } });
   if (!res.ok) throw new Error(`${url} answered HTTP ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
 };
@@ -65,7 +66,7 @@ const getBytes = async (url) => {
  * archive" - the check's assumption failing, reported as the product's. Read the feed, then fetch the bytes.
  * The release asset is preferred over the door because the door redirects to a Worker that can answer with a page. */
 async function apkFromRoute(route) {
-  const res = await fetch(route, { headers: { 'user-agent': 'aethon-surface-parity/1.0' } });
+  const res = await freshRead(route, { headers: { 'user-agent': 'aethon-surface-parity/1.0' } });
   if (!res.ok) throw new Error(`${route} answered HTTP ${res.status}`);
   const type = res.headers.get('content-type') || '';
   const body = Buffer.from(await res.arrayBuffer());
@@ -73,7 +74,7 @@ async function apkFromRoute(route) {
   const feed = JSON.parse(body.toString('utf8'));
   const url = feed.url || feed.door;
   if (!url) throw new Error(`${route} names no APK: the feed carries neither url nor door`);
-  const apk = await fetch(url, { headers: { 'user-agent': 'aethon-surface-parity/1.0' } });
+  const apk = await freshRead(url, { headers: { 'user-agent': 'aethon-surface-parity/1.0' } });
   if (!apk.ok) throw new Error(`${url} answered HTTP ${apk.status}`);
   return Buffer.from(await apk.arrayBuffer());
 }
