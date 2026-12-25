@@ -173,7 +173,12 @@ function allJsonPacks(file) {
 function runSurface(name, root) {
   const s = SURFACES[name];
   if (!s) return { name, status: 'unknown surface' };
-  const at = (rel) => path.join(root || '.', rel);
+  /* AN ABSOLUTE PACK DIRECTORY IS NOT A PATH UNDER root. eon-android's packs come from eonAndroidPacks(), which
+     returns an absolute path to a clone of aethongroup/eon; path.join('.', '/tmp/x') drops the leading slash, so
+     the surface looked for a relative path that does not exist and reported "no packs at /tmp/..." about a
+     directory that was right there. Measured 2026-12-25 on run 51831916083: the whole i18n source gate was red on
+     it, and every other surface was unaffected because all of theirs are relative. */
+  const at = (rel) => (path.isAbsolute(rel) ? rel : path.join(root || '.', rel));
   if (s.all) {
     const file = at(s.all);
     if (!fs.existsSync(file)) return { name, status: 'no packs at ' + s.all };
