@@ -2096,17 +2096,22 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
   /* THE CODE CARD FILLS THE PHONE. Measured 2026-12-25 in a 720-wide render: the card stopped around half the height and
      everything below it was empty ground - half a screen of nothing under the one thing the student came for. On the phone
      the card takes the height between the header and the bottom bar, and the editor takes the card. */
-  .codefit{min-height:calc(100dvh - 168px)}
-  .codefit #wsHost{flex:1 1 auto;display:flex;min-height:0}
-  .codefit .ws{flex:1 1 auto;min-height:0}
-  .ws .ws-edit{display:flex;flex-direction:column;min-height:0}
+  /* THE CARD'S HEIGHT IS DEFINITE, SO THE EDITOR CAN FILL IT. Measured on the installed 1.5.201 package: the card ran
+     788px and the editor inside it 240px, with 488px of empty card under the code and the sixth line sliced in half at
+     the boundary. A flex child with nothing to fill collapses to its content - so the card gets a height, not a
+     min-height, and the editor takes what is left of it. */
+  .codefit{height:calc(100dvh - 168px)}
+  .codefit #wsHost{flex:1 1 auto;display:flex;min-height:0;height:100%}
+  .codefit .ws{flex:1 1 auto;min-height:0;height:100%}
+  .ws .ws-edit{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
   .ws .ws-code{flex:1 1 auto;min-height:0}
   .ws .ws-ta{height:100%}
 }
-}
 @media (max-width:900px){
   .ws-files{display:inline-flex;align-items:center}
-  .ws .ws-body{display:block}
+  /* the body is a COLUMN, not a block: the editor is a flex child of it and has to be able to take the rest of the
+     card. A block parent gives the editor its content height, which is how it ended up 118px tall in a 1048px card. */
+  .ws .ws-body{display:flex;flex-direction:column;min-height:0}
   .ws .ws-tree{display:none}
   .ws.files-open .ws-tree{display:block;border-inline-end:0;border-bottom:1px solid var(--line-2);max-height:42vh;overflow:auto}
   .ws .ws-edit{width:100%;max-width:100%}

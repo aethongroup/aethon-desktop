@@ -281,6 +281,25 @@ let renaming = null;                   // the path being renamed, while naming =
       `<button type="button" data-wscmd="${cmd}"><kbd>${esc(key)}</kbd><span>${esc(name)}</span></button>`).join("");
   }
 
+  /* THE EDITOR'S HEIGHT IS A WHOLE NUMBER OF LINES. Measured 2026-12-25 on the installed package: the code area ended
+     half way through a line and the closing brace under console.log(i * i) was sliced. A height that is not a multiple
+     of the line height always slices one, so the code area is rounded down to the nearest whole line after layout. */
+  function fitLines() {
+    const code = document.querySelector(".ws .ws-code");
+    const ta = document.querySelector(".ws .ws-ta");
+    if (!code || !ta) return;
+    const lh = parseFloat(getComputedStyle(ta).lineHeight) || 20;
+    const pad = 16;                                   // the 8px padding above and below the text
+    const avail = code.getBoundingClientRect().height;
+    if (avail < lh) return;
+    const lines = Math.max(4, Math.floor((avail - pad) / lh));
+    /* an explicit height on a flex item is only its basis - the item grows back to fill the line and the slice returns.
+       Pinning the flex shorthand is what makes the number stick. */
+    code.style.flex = "0 0 auto";
+    code.style.height = (lines * lh + pad) + "px";
+  }
+  window.addEventListener("resize", () => requestAnimationFrame(fitLines));
+
   /* THE SAME COMMANDS THE KEYS ISSUE, for the touchscreen: each does what its key does, through the same steps, so the
      phone and the desk cannot drift into two behaviours under one name. */
   function runCmd(what) {
@@ -1033,6 +1052,7 @@ let renaming = null;                   // the path being renamed, while naming =
      strip and the header gets a copy, so the header does not become a second source of truth about which file is
      open. Both call the same open/close handlers. */
   function paintHeaderTabs() {
+    requestAnimationFrame(fitLines);
     const box = document.getElementById("codeTabs");
     if (!box) return;
     const tabs = state().tabs.map((p) => {
@@ -1056,6 +1076,8 @@ let renaming = null;                   // the path being renamed, while naming =
     host.innerHTML = card();
     wire(host);
     paintHeaderTabs();
+    /* the editor's height is a whole number of lines, measured after the card is in the document */
+    requestAnimationFrame(fitLines);
   }
 
   /* one tap on the bar opens or closes the files; the choice is remembered. The buttons inside the bar keep
