@@ -63,6 +63,8 @@ jobs:
   # refuse. tools/release/assert-tag-is-free.sh lists the releases instead of asking by tag, and its
   # self-test carries that exact case - a draft present, the by-tag answer a 404.
   free-tag:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -93,6 +95,8 @@ jobs:
         run: bash tools/release/assert-tag-is-free.sh "$TAG"
 
   win:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     needs: free-tag
     if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',win,')
     uses: ./.github/workflows/lucid-build-win.yml
@@ -105,6 +109,8 @@ jobs:
       announce: 'false'
 
   linux:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     needs: free-tag
     if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,')
     uses: ./.github/workflows/lucid-build-linux.yml
@@ -117,6 +123,8 @@ jobs:
       announce: 'false'
 
   mac:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     needs: free-tag
     if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',mac,')
     uses: ./.github/workflows/lucid-build-mac.yml

@@ -76,6 +76,8 @@ jobs:
   # dependency is a story. This job is that dependency - the control job needs it, and the publish step
   # refuses when it is not green.
   signin_return:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     uses: ./.github/workflows/lucid-signin-return-stub.yml
     with:
       tag: ${{ inputs.tag }}

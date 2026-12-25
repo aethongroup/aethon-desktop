@@ -62,6 +62,8 @@ jobs:
   # the thing that matters: that a student's account and progress are still there once the Worker has been
   # replaced. Durable Object storage should make this true; a green here is the evidence, not the assumption.
   before:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -418,6 +420,8 @@ jobs:
 
   # Runs after the deploy has landed and been read back. The account is the one made before it.
   apk-cut:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     needs: [deploy]
     if: needs.deploy.outputs.held != '1' && needs.deploy.outputs.superseded != '1'
     runs-on: ubuntu-latest
@@ -516,6 +520,8 @@ jobs:
           node tools/release/dispatch-apk-cut.mjs alhayat-room --version-file alhayat-room/app/version.json --tree "${{ github.sha }}"
 
   readback:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     needs: [deploy]
     # always(): the readback answers 'does the live origin serve this build', which is still the question when
     # a later step in the deploy job could not run.
@@ -617,6 +623,8 @@ jobs:
           exit 3
 
   after:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     needs: [before, deploy]
     runs-on: ubuntu-latest
     timeout-minutes: 5

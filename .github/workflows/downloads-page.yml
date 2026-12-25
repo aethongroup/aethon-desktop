@@ -4256,6 +4256,8 @@ jobs:
         run: node tools/ci/record-deployment.mjs --surface '${{ steps.rel.outputs.surface }}' --from-host --by release-run
 
   alias:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     needs: [deploy, site, edge]
     # Only a run that deployed can speak for the alias. A run whose deploy was skipped yielded to a newer
     # one, and asking it to prove the alias would blame it for that run's generation.

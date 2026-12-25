@@ -58,6 +58,8 @@ jobs:
   #
   # So the filter is applied to the matrix itself, and the matrix comes from the pair list it was given.
   plan:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:

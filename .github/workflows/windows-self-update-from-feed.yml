@@ -69,6 +69,8 @@ permissions:
 
 jobs:
   update:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     runs-on: windows-latest
     timeout-minutes: 45
     env:

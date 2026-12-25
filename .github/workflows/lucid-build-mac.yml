@@ -559,6 +559,8 @@ jobs:
           fi
 
   mac-feed:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     if: ${{ inputs.announce == 'true' }}
     # The feed and the route are checked HERE, after the publish job, and not in it. A release that is
     # public cannot be made un-public by a red step, so a step that can still fail must not live in the

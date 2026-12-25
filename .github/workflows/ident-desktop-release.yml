@@ -1520,6 +1520,8 @@ jobs:
             Write-Host "::warning::the evidence artifact did not upload ($outcome). The product artifact is unaffected and went up in its own step."
           }
   languages:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     # THE LANGUAGE SWEEP IS ITS OWN JOB (main, 2026-12-21 14:02). Ninety-eight languages, each a launch and a
     # wait, is the slowest thing this lane does, and in the build job it could eat the whole 40-minute budget:
     # run 50786233801 was cancelled at the timeout while the build was fine, and a cancelled job takes its log

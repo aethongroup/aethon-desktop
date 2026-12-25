@@ -1744,6 +1744,8 @@ jobs:
           # 1 and 3 apart in words while failing both, which is the fleet rule since 2026-12-15.
           bash tools/release/gate-exit.sh "ALMAHDY Android's RELEASE_TOKEN guard assertion" "$rc" "$LOG"
   airplane:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     name: The app with no signal, twice
     # TWO ROWS ABOUT A PHONE WITH NO SIGNAL, because that is where this app is used: a cement and gravel yard, a man
     # standing among sacks. Row A warms the cache online, then turns the radio off and cold-starts - the page must still

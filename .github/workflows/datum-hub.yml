@@ -82,6 +82,8 @@ concurrency:
 
 jobs:
   version:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     runs-on: ubuntu-latest
     # three steps that read a commit and write a stamp. A job with no timeout can sit in progress forever and look exactly like a job that is
     # working.
@@ -163,6 +165,8 @@ jobs:
           echo "pin and datum-hub main agree: $MAIN"
 
   linux:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     needs: version
     if: ${{ !inputs.page_only }}
     runs-on: ubuntu-latest
@@ -252,6 +256,8 @@ jobs:
           if-no-files-found: error
 
   windows:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     needs: version
     if: ${{ !inputs.page_only }}
     runs-on: windows-latest
@@ -324,6 +330,8 @@ jobs:
           if-no-files-found: error
 
   android:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -516,6 +524,8 @@ jobs:
           if-no-files-found: error
 
   web:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     # After the release leg: the page now reads its version from the route, and the route cannot answer
     # a version that has not been published yet. Before this change the page deployed ahead of the
     # release and guessed, which is what put 1.1.10 on it at 10:52:13Z for a release that appeared at

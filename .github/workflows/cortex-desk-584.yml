@@ -41,6 +41,8 @@ jobs:
   # the build without it - measured 2026-12-14, run 49371250770, three runs in), and nothing else. The site build is
   # POSIX and spawns python3, which is why it runs here and not on windows-2022.
   web:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -627,8 +629,10 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The push is authenticated with secrets.RELEASE_TOKEN through tools/release/git-auth.sh - the job token
+    # cannot write the branch, which is what require-secret.sh is told below - so this job needs no write.
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:

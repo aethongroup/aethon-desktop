@@ -75,6 +75,8 @@ jobs:
   # main, and the branch to build is the ref input. This job has no environment, so it always runs and
   # always says which branch the dispatch came from.
   preflight:
+    permissions:
+      contents: read   # this job only reads; the workflow-level write does not reach it
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
