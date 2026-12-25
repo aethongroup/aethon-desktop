@@ -99,8 +99,8 @@
       "reason": "The gate reports one piped assignment that would kill the run on the empty case plus two introduced since the base, and its finding lines still name no file, so the first job is to make it name one - a finding a reader cannot attribute is a red that stays red."
     },
     "pipefail-pipes": {
-      "owner": "console, downloads/router, IDENT, Nour and PRISM lanes",
-      "reason": "Pipes into grep -q or head that fail on success under pipefail, in console-preserve-live.yml:60, dl-pages-functions-probe.yml:98, ident-android.yml:351/353/355/357, nur-publish-from-build.yml:80, nur-verse-continuity.yml:44 and prism-build-mac.yml:113."
+      "owner": "console, downloads/router, IDENT, Nour and PRISM lanes for the eight named sites; for the rest, the lane that owns each file - Al-Hayat (alhayat-*.yml, 18 sites), downloads/router (downloads-page.yml, job-log-digest.yml), LUCID (lucid-*.yml), DATUM (datum-*.yml), AlMahdy (almahdy-android.yml)",
+      "reason": "Pipes into grep -q or head that fail on success under pipefail. FROZEN 2026-12-25 at the whole tree rather than at the eight this record first named: the lint measured 78 sites in 31 files and its baseline was empty, so every site read as new and nobody could see the delta - a rule red on the whole tree is a rule nobody reads. The eight named here keep the lanes this record gave them (console-preserve-live.yml:60, dl-pages-functions-probe.yml:98, ident-android.yml:351/353/355/357, nur-publish-from-build.yml:80, nur-verse-continuity.yml:44, prism-build-mac.yml:113). The other 70 belong to the lanes that own the files they sit in, and tools/ci/pipefail-pipes-baseline.json is now the per-file count: fix a file, lower its number in the same commit, and the lint reports the delta from there rather than the whole tree."
     },
     "i18n source drift: 96 SENTRIX cells translate a source that has since changed": {
       "owner": "the language lane, cleared by the next SENTRIX fill night",
