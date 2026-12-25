@@ -50,6 +50,25 @@ case "${1:-}" in
   gate) MODE=gate; shift ;;
   push) MODE=push; shift ;;
 esac
+# ----------------------------------------------------------------------------------------------------
+# A GATE ON A DIRTY TREE PROVES BYTES THAT ARE NOT THE COMMIT IT RECORDS. The receipt is keyed by the tree's sha,
+# and the tree's sha comes from the index, so an unstaged edit is invisible to it: the gate can run every rule, write
+# a green receipt, and the commit that gets pushed still carries the edit nothing measured. Measured 2026-12-25, in
+# the other direction and expensively: a lane gated a dirty tree, the wrapper's ceiling fell inside the window a
+# stash had the lane's files in it, and the working copy came back with its workflows gone and the files in a stash
+# nobody popped. The tree refuses before it starts, and it says which paths, so "commit, then gate" is this script's
+# rule rather than a lesson each lane learns by losing an hour.
+# Untracked paths are not counted and are not the same thing: they are not in the tree's sha, so they cannot make the
+# receipt describe a different commit, and a clone that carries build output would refuse for no reason.
+if [ "$MODE" != "push" ]; then
+  DIRTY_GATE=$(git status --porcelain --untracked-files=no 2>/dev/null | head -20)
+  if [ -n "$DIRTY_GATE" ]; then
+    echo "push.sh: FAIL: this tree has uncommitted changes to tracked files, so the gate would prove a tree that is not the commit it records. Nothing was gated and nothing was pushed. Commit first, then gate. The path(s):"
+    printf '%s
+' "$DIRTY_GATE" | sed 's/^/  /'
+    exit 1
+  fi
+fi
 # ONE PATH FOR A WORKTREE AND FOR THE CLONE IT BELONGS TO. A linked worktree's .git is a FILE pointing at the
 # main clone, so "$ROOT/.git/gate-receipts" resolved to a path that could not be created from the worktree: the
 # gate printed a receipt path, the push looked for the same path and found nothing, and the tree could gate
