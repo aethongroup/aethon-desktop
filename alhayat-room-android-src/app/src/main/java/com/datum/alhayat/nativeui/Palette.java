@@ -26,20 +26,22 @@ final class Palette {
        over a deep ground rather than a flat card: a white fill at nine percent, a hairline edge, and a ground that
        carries a glow of the colour that is passing. The sheet inside an exercise window stays white, because a
        learner reads cells on paper, not on glass. */
+    /* THE FLEET'S THREE, AND NOTHING ELSE ON A PRIMARY ACTION. Main, 2026-12-25: the room's buttons came out teal-green
+       (المايك and ابعت), and the trio is fixed - violet #6c5bff, blue #5b8cff, cyan #5bceff. The old six walked mint,
+       green, turquoise, sky, grey and purple, so at three of every six steps the primary action was a colour that does
+       not belong to this program at all. These are the same three values in HSV: 246/64/100, 222/64/100, 198/64/100.
+       The walk still steps one at a time; it steps through three instead of six. */
     static final int[][] SIX = {
-        { 165, 65, 70 },   // mint
-        { 142, 58, 68 },   // green
-        { 190, 65, 70 },   // turquoise
-        { 214, 65, 77 },   // sky
-        { 210,  9, 74 },   // grey
-        { 285, 58, 78 }    // purple
+        { 246, 64, 100 },  // violet  #6c5bff
+        { 222, 64, 100 },  // blue    #5b8cff
+        { 198, 64, 100 }   // cyan    #5bceff
     };
     private static int cycleIndex = 0;
 
     static void step() { cycleIndex = (cycleIndex + 1) % SIX.length; }
     static int index() { return cycleIndex; }
     static String name() {
-        String[] n = { "mint", "green", "turquoise", "sky", "grey", "purple" };
+        String[] n = { "violet", "blue", "cyan" };
         return n[cycleIndex];
     }
 
