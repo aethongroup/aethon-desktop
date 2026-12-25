@@ -371,6 +371,18 @@ jobs:
           timeout 60 adb logcat -d > frames/logcat-full.txt || echo "COULD-NOT-RUN: no logcat within 60s (the guest stopped answering adb)" > frames/logcat-full.txt
           timeout 30 adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" > frames/focus.txt || true
           ls -l frames
+          # A RUN THAT LOST ITS DEVICE IS NOT A RUN THAT FINISHED. Measured 2026-12-25 (run 51820565370): the
+          # logcat read timed out at 17:32 with "the guest stopped answering adb" and focus.txt came back empty,
+          # while the frames before that read as if the walk had simply ended. The last minute of that run could
+          # not be measured at all, so the verdict says where the evidence stops instead of leaving a partial run
+          # looking complete. The last frame is the last moment the guest answered, and its time is the boundary.
+          if grep -q '^COULD-NOT-RUN: no logcat within 60s' frames/logcat-full.txt 2>/dev/null || [ ! -s frames/focus.txt ]; then
+            last=$(ls -t frames/*.png 2>/dev/null | head -1 || true)
+            when=$(date -u -r "${last:-frames}" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown)
+            printf 'UNMEASURABLE FROM %s\n' "$when" > frames/unmeasurable-from.txt
+            echo "::error::UNMEASURABLE FROM $when: the guest stopped answering adb, so this run holds evidence up to ${last:-no frame} at $when and nothing after it. Everything the drive would have measured past that point is missing, not passing."
+            exit 1
+          fi
 
       - name: Keep the frames
         if: always()
