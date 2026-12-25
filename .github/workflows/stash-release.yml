@@ -356,7 +356,7 @@ jobs:
             # --draft: the create uploads after it makes the release public, so a person could open the tag while
             # the three apks were still arriving.
             gh release create "$TAG" --draft "${ASSETS[@]}" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
-            bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set"; exit "$rc"; }
+            bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" > /tmp/publish-gate.txt 2>&1 || { rc=$?; cat /tmp/publish-gate.txt; LV=$(node tools/ci/log-verdict.mjs --log /tmp/publish-gate.txt --exit 3 --json 2>/dev/null || true); case "$LV" in *'"line":null'*) echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set" ;; "") echo "COULD NOT MEASURE: the publisher exited $rc and the log reader could not answer, so the cause was not measured; $TAG stays a draft and nothing was published." ;; *) echo "COULD NOT MEASURE: the publisher could not read the release, so nothing about $TAG was measured; it stays a draft and nothing was published. The reader said: $LV" ;; esac; exit "$rc"; }; cat /tmp/publish-gate.txt
           fi
           echo "created $TAG"
           # A digest beside every file. On 2026-12-15 STASH 1.0.16 published three assets with no .sha256

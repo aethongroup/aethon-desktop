@@ -1493,7 +1493,7 @@ jobs:
             gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq .body | sed -n "/platform-set:start/,/platform-set:end/p"
             exit 1
           fi
-          bash tools/release/publish-platforms.sh "$TAG" --repo ${{ github.repository }} || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set"; exit "$rc"; }
+          bash tools/release/publish-platforms.sh "$TAG" --repo ${{ github.repository }} > /tmp/publish-gate.txt 2>&1 || { rc=$?; cat /tmp/publish-gate.txt; LV=$(node tools/ci/log-verdict.mjs --log /tmp/publish-gate.txt --exit 3 --json 2>/dev/null || true); case "$LV" in *'"line":null'*) echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set" ;; "") echo "COULD NOT MEASURE: the publisher exited $rc and the log reader could not answer, so the cause was not measured; $TAG stays a draft and nothing was published." ;; *) echo "COULD NOT MEASURE: the publisher could not read the release, so nothing about $TAG was measured; it stays a draft and nothing was published. The reader said: $LV" ;; esac; exit "$rc"; }; cat /tmp/publish-gate.txt
 
       - name: The packaged web must be the web the host serves, read back from the asset
         # 1.0.8 shipped a page 24 stamps behind the host (nur-web-v246 inside the APK, nur-web-v270 served) and

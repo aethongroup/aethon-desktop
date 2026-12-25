@@ -376,7 +376,7 @@ jobs:
           else
             gh release create "$TAG" -R "$DOWNLOADS_REPO" --draft --title "REDLINE $TAG" --notes "$NOTES" "/tmp/$NAME" "/tmp/$NAME.sha256"
             # Published only once the apk and its digest are on it, against the repository the release lives in.
-            bash tools/release/publish-platforms.sh "$TAG" --repo "$DOWNLOADS_REPO" --family redline-android || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft"; exit "$rc"; }
+            bash tools/release/publish-platforms.sh "$TAG" --repo "$DOWNLOADS_REPO" --family redline-android > /tmp/publish-gate.txt 2>&1 || { rc=$?; cat /tmp/publish-gate.txt; LV=$(node tools/ci/log-verdict.mjs --log /tmp/publish-gate.txt --exit 3 --json 2>/dev/null || true); case "$LV" in *'"line":null'*) echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft" ;; "") echo "COULD NOT MEASURE: the publisher exited $rc and the log reader could not answer, so the cause was not measured; $TAG stays a draft and nothing was published." ;; *) echo "COULD NOT MEASURE: the publisher could not read the release, so nothing about $TAG was measured; it stays a draft and nothing was published. The reader said: $LV" ;; esac; exit "$rc"; }; cat /tmp/publish-gate.txt
           fi
           GOT=$(gh release view "$TAG" -R "$DOWNLOADS_REPO" --json assets --jq ".assets[] | select(.name==\"$NAME\") | .size")
           GOT_SHA=$(gh release download "$TAG" -R "$DOWNLOADS_REPO" --pattern "$NAME" -O /tmp/readback.apk >/dev/null 2>&1 && sha256sum /tmp/readback.apk | cut -d' ' -f1 || echo unreadable)
