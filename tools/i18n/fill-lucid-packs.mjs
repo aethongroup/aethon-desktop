@@ -45,7 +45,7 @@ export function packText(locale, keys, filled, stillEnglish) {
   const more = stillEnglish.length > 40 ? '\n     ...and ' + (stillEnglish.length - 40) + ' more' : '';
   return `/* ${locale} - machine-filled on 2026-12-21 by translate.googleapis.com, awaiting a native read.
    Every cell this pass wrote is a machine translation recorded as such; cells that were already translated
-   are kept. Declared in lucid-web/i18n/origin.json.
+   are kept. Declared in tools/release/lucid-web-i18n-origin.json.
 
    STILL ENGLISH AFTER THIS PASS: ${stillEnglish.length} of ${keys.length} cell(s). They are named here
    rather than left silent, because a cell that answers in English under a ${locale} label is the same lie as

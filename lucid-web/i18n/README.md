@@ -25,7 +25,7 @@ That is a gap in the sources, not a decision about the languages. Measured on th
 Two of the eight are declared English fallbacks, and that is the decision, with its reason: the
 translation provider has no m2m100 code for Shona or Hawaiian, and the name-based route returns
 phonetic transcription for Hawaiian, so every value is the English source on purpose and the locale
-renders readable English instead of IPA or nothing. `lucid-web/i18n/origin.json` declares it and each
+renders readable English instead of IPA or nothing. `tools/release/lucid-web-i18n-origin.json` declares it and each
 of those two packs says it in its own header. Maori has no pack at all, so it reads English until one
 is written.
 

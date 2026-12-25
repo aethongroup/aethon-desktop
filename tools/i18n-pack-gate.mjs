@@ -10,9 +10,10 @@
  *   node tools/i18n-pack-gate.mjs --web lucid-web --all
  *   node tools/i18n-pack-gate.mjs --selftest
  */
-import { readFileSync, readdirSync, existsSync, writeFileSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync, existsSync, writeFileSync, unlinkSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -189,6 +190,27 @@ function selftest() {
   const extra = check(WEB, 'xx-ZZ', src, extraNotes);
   unlinkSync(extraPath);
   ok('a pack with an unasked key passes with a note', extra.length === 0 && extraNotes.length === 1, extra.join(' | ') || (extraNotes.length ? 'noted ' + extraNotes[0].unreferenced.length : 'no note, no failure'));
+  const work = mkdtempSync(join(tmpdir(), 'lucid-pack-gate-test-'));
+  try {
+    const web = join(work, 'web');
+    mkdirSync(join(web, 'i18n'), { recursive: true });
+    writeFileSync(join(web, 'i18n-src.json'), JSON.stringify({ keys: src }));
+    writeFileSync(join(web, 'i18n', 'xx-ZZ.js'), `window.LUCIDTR['xx-ZZ'] = ${JSON.stringify(filled)};`);
+    const run = spawnSync(process.execPath, [resolve(process.argv[1]), '--web', web, '--code', 'xx-ZZ'], {
+      encoding: 'utf8', env: { ...process.env, TMPDIR: work, TMP: work, TEMP: work },
+    });
+    const printed = (run.stdout || '').match(/the full list is in (.+)$/m)?.[1];
+    const dir = readdirSync(work).find(d => d.startsWith('lucid-pack-gate-'));
+    const expected = dir && join(work, dir, 'unreferenced.json');
+    const report = expected && existsSync(expected) ? JSON.parse(readFileSync(expected, 'utf8')) : null;
+    ok('the gate writes and names its report outside the deploy tree',
+       run.status === 0 && Boolean(expected) && printed === expected &&
+       readdirSync(join(web, 'i18n')).join() === 'xx-ZZ.js' &&
+       report?.packs?.['xx-ZZ']?.unreferenced?.includes('A key nothing asks for'),
+       'exit ' + run.status + '; report ' + (printed || 'not named'));
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
   /* And the failure must survive for a key that IS asked for and missing: plant a real pack with
      one asked key removed. */
   /* The brand check, planted both ways. A value that translates a brand name has to go red and the row
@@ -312,11 +334,9 @@ if (allBrand.length) {
     + ' value(s). Recorded as debt in ' + join(WEB, 'i18n', 'brand-debt.json') + '; the fix is a retranslation batch, and any brand translated outside that list fails this gate.');
 }
 if (allNotes.length) {
-  /* Tracked next to the packs so the question "does this belong to another build?" can be decided
-     later, and so a jump in the number is visible in one place. Written every run, same content
-     when nothing changed. */
+  /* A gate report is run evidence, not an input to the deployed site or the locale census. */
   const total = allNotes.reduce((n, x) => n + x.unreferenced.length, 0);
-  const out = join(WEB, 'i18n', 'unreferenced.json');
+  const out = join(mkdtempSync(join(tmpdir(), 'lucid-pack-gate-')), 'unreferenced.json');
   writeFileSync(out, JSON.stringify({
     note: 'Keys a pack carries that no string in i18n-src.json asks for. Unreferenced, not wrong: they cannot cause a missing translation, because no screen asks for them. Tracked here so a decision can be made later about whether they belong to another build.',
     generated_by: 'tools/i18n-pack-gate.mjs',

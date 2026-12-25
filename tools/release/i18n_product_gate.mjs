@@ -230,7 +230,7 @@ function cortexSite() {
 /* Where each product declares locales it ships in English on purpose. */
 const DECLARED_FILES = {
   PRISM: 'tools/release/prism-i18n-origin.json',
-  LUCID: 'lucid-web/i18n/origin.json',
+  LUCID: 'tools/release/lucid-web-i18n-origin.json',
   /* One declaration for both CORTEX trees: the locales it names are unfillable because the route has no
      code for them, which is a property of the language, not of the tree the packs sit in. */
   'CORTEX desk': 'cortex/desk-src/app/i18n-origin.json',

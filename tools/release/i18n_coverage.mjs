@@ -71,7 +71,7 @@ measure('PRISM', () => {
 measure('LUCID', () => {
   const ctx = { window: {} }; vm.createContext(ctx); vm.runInContext(read('lucid-web/i18n.js'), ctx);
   return [(ctx.window.LUCID_LANGS || []).map((x) => x[0]), jsPacks('lucid-web/i18n', 'LUCIDTR', ['folder-seeds.js', 'en.js'])];
-}, 'lucid-web/i18n/origin.json');
+}, 'tools/release/lucid-web-i18n-origin.json');
 
 measure('EON', () => {
   const ctx = { window: {} }; vm.createContext(ctx); vm.runInContext(read('eon-web/i18n/index.js'), ctx);
