@@ -79,14 +79,18 @@ final class ClassroomScreen implements NativeRoot.Screen {
         s.setAllowFileAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        web.setWebViewClient(NativeRoot.seedingClient(r.token(), r.name(), r.base));
+        web.setWebViewClient(new WebViewClient());
         web.setBackgroundColor(r.p.ground);
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
         wlp.topMargin = Palette.dp(r.act, 8);
         col.addView(web, wlp);
 
-        web.loadUrl(r.localUrl("/classroom.html"));
+        String to = "/classroom.html";
+        String room;
+        try { room = java.net.URLEncoder.encode(r.base == null ? "" : r.base, "UTF-8"); }
+        catch (Exception e) { room = ""; }
+        web.loadUrl(r.localUrl("/__session?to=" + to + "&room=" + room));
         return col;
     }
 }
