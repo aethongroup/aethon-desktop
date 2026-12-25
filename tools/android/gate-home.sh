@@ -24,9 +24,11 @@
 
 GATE_HOME_LAUNCHER_DEFAULT="com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity"
 
+# The caller's adb, when it passes one: a gate that wraps adb (lucid uses adb_t for retries) exports ADB, and a
+# helper that called bare adb would step around that wrapper without saying so.
 # The activity Android would actually start for a HOME intent right now. Prints it, or nothing.
 gate_home_resolved() {
-  adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN \
+  ${ADB:-adb} shell cmd package resolve-activity --brief -a android.intent.action.MAIN \
     -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1
 }
 
@@ -46,7 +48,7 @@ gate_home_settle() {
   # Set it only when the device does not already have a concrete default: overriding a device that is already
   # settled would hide the very state this helper exists to read.
   if gate_home_is_chooser "$before"; then
-    adb shell cmd package set-home-activity "$GATE_HOME_LAUNCHER_DEFAULT" >/dev/null 2>&1 || true
+    ${ADB:-adb} shell cmd package set-home-activity "$GATE_HOME_LAUNCHER_DEFAULT" >/dev/null 2>&1 || true
   fi
   local after; after=$(gate_home_resolved)
   printf 'home after:  %s\n' "${after:-<nothing resolved>}" >> "$ev/home.txt"

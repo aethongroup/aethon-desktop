@@ -32,7 +32,7 @@ ui_dump() { # $1 = label; writes ev/ui-$1.xml, prints nothing
   echo "  ui dump: $(stat -c%s "ev/ui-$1.xml" 2>/dev/null || echo 0) bytes, $(grep -o 'text="' "ev/ui-$1.xml" 2>/dev/null | wc -l) text nodes"
 }
 # Tap the centre of the first node whose text or content-desc contains one of the given strings.
-tap_by_text() { # $1 = dump file, rest = strings
+tap_by_text() { # $1 = dump file, rest = the labels, in the caller's order of preference
   local f="$1"; shift
   python3 - "$f" "$@" <<'PY'
 import re, sys
@@ -41,20 +41,35 @@ try:
     xml = open(path, encoding='utf-8', errors='replace').read()
 except OSError:
     sys.exit(2)
+nodes = []
 for node in re.findall(r'<node[^>]*>', xml):
     text = (re.search(r'text="([^"]*)"', node) or [None, ''])[1] or ''
     desc = (re.search(r'content-desc="([^"]*)"', node) or [None, ''])[1] or ''
-    hay = (text + ' ' + desc).lower()
-    if any(n in hay for n in needles):
-        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-        if not b:
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    en = re.search(r'enabled="(true|false)"', node)
+    nodes.append(((text + ' ' + desc).lower(), b.groups() if b else None, text or desc,
+                  (en.group(1) if en else 'true') == 'true'))
+# THE CALLER'S ORDER IS THE PREFERENCE, AND A DISABLED CONTROL IS NOT A TARGET. Both were wrong on 2026-12-25 (CORTEX
+# gate run 51822004641): the caller asked for "always" before "just once" and got "Just once", because this loop used
+# to return the first match in document order; and the node it returned read enabled="false", so three taps landed on
+# a button that could not act while the caller logged "dismissed". The needles are now the outer loop, and a match
+# that is disabled is reported as exit 3 - present on the glass, and not something a finger can use.
+disabled = False
+for needle in needles:
+    for hay, bounds, label, enabled in nodes:
+        if needle not in hay:
             continue
-        x1, y1, x2, y2 = map(int, b.groups())
+        if not bounds:
+            continue
+        x1, y1, x2, y2 = map(int, bounds)
         if x2 - x1 < 2 or y2 - y1 < 2:
             continue
-        print((x1 + x2) // 2, (y1 + y2) // 2, text or desc)
+        if not enabled:
+            disabled = True
+            continue
+        print((x1 + x2) // 2, (y1 + y2) // 2, label)
         sys.exit(0)
-sys.exit(1)
+sys.exit(3 if disabled else 1)
 PY
 }
 # The device itself has to be awake and out of the way before anything is measured. Run 48012173656
@@ -83,29 +98,48 @@ device_ready() {
   # will not unlock fails the run instead of reporting a FAIL verdict about the app.
   . "$(dirname "$0")/keyguard.sh"
   keyguard_settle
-  # AND THE HOME CHOOSER, IF THE IMAGE STILL RAISED IT. device-setup sets the home activity so Android has
-  # nothing to ask; this is the fallback for an image that ignores it, and the dump is the proof either way.
-  # Measured 2026-12-25 (run 51813845478): "Select a Home app" with Just once / Always sat over the app.
-  local i out
-  for i in 1 2 3; do
+  # AND THE HOME CHOOSER, IF THE IMAGE STILL RAISED IT. device-setup settles the default home so Android has
+  # nothing to ask; this is what runs when the chooser is drawn anyway. The dump is the proof in both directions.
+  chooser_on_glass() { grep -qi "select a home app" ev/ui-ready.xml 2>/dev/null; }
+  local i out rc
+  ui_dump ready
+  if ! chooser_on_glass; then
+    note "no home-app chooser is on the glass"
+    return 0
+  fi
+  # THE MECHANISM THAT WORKS GOES FIRST, AND "DISMISSED" IS ONLY SAID ABOUT A DUMP. Measured 2026-12-25 (run
+  # 51822004641): the chooser's "Just once" and "Always" both read enabled="false", three taps were issued at them,
+  # the dump never changed, and this loop logged "dismissed" after each one - while set-home-activity, thirty seconds
+  # later in the same run, removed the dialog with no tap at all. So the helper is asked first, and the tap is the
+  # fallback for an image that ignores the setting, with the glass read again before anything is called dismissed.
+  if gate_home_settle ev > ev/home-settle.txt 2>&1; then
     ui_dump ready
-    if ! grep -qi "select a home app" ev/ui-ready.xml 2>/dev/null; then
-      [ "$i" = "1" ] && note "no home-app chooser is on the glass"
+    if ! chooser_on_glass; then
+      note "the home-app chooser was on the glass, and settling the default home removed it with no tap"
       return 0
     fi
-    if out=$(tap_by_text ev/ui-ready.xml "always" "just once"); then
-      set -- $out
-      adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
-      note "dismissed Android's home-app chooser ('$3', attempt $i)"
-      sleep 1
-      continue
-    fi
-    fail "Android's \"Select a Home app\" dialog is over the glass and carries neither Always nor Just once, so every tap this phase aims at the app's own rows can land in it"
-    return 1
+  else
+    note "the default home could not be settled: $(head -1 ev/home-settle.txt)"
+  fi
+  for i in 1 2 3; do
+    out=$(tap_by_text ev/ui-ready.xml "always" "just once"); rc=$?
+    case "$rc" in
+      0) set -- $out
+         adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+         sleep 1; ui_dump ready
+         if ! chooser_on_glass; then
+           note "dismissed Android's home-app chooser ('$3' at $1,$2, attempt $i): the dump no longer carries it"
+           return 0
+         fi
+         note "tapped '$3' at $1,$2 (attempt $i) and the chooser is still on the glass" ;;
+      3) note "the chooser's own buttons report enabled=false, so a tap cannot dismiss it (attempt $i)"; sleep 2 ;;
+      *) fail "Android's \"Select a Home app\" dialog is over the glass and carries neither Always nor Just once, so every tap this phase aims at the app's own rows can land in it"
+         return 1 ;;
+    esac
   done
   ui_dump ready
-  if grep -qi "select a home app" ev/ui-ready.xml 2>/dev/null; then
-    fail "Android's \"Select a Home app\" dialog is still on the glass after three dismissals (ev/ui-ready.xml), so the permission rows were not reached"
+  if chooser_on_glass; then
+    fail "the home-app chooser is still on the glass after the default home was set and three attempts to dismiss it; ev/ui-ready.xml is the proof, and nothing measured while that window is up is a measurement of the app"
   fi
 }
 clear_system_hint() {

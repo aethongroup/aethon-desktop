@@ -35,30 +35,18 @@ bash "$(dirname "$0")/emulator-state.sh" start || { echo "FAIL: the emulator is 
 # installs a package that declares one. Setting the home activity makes the answer a property of the device
 # instead of a dialog, so nothing is left to dismiss: the proof that it is gone is the dump the caller takes
 # next, and the fallback for an image that ignores the setting is in the gate's device_ready.
-HOME_ACT=$(("$ADB" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null || true) | tr -d '\r' | tail -1)
-# A RESOLVER IS THE DIALOG, NOT AN ANSWER. Measured 2026-12-25 (CORTEX gate run 51818176998): the first phase
-# resolved to android/com.android.internal.app.ResolverActivity - the chooser itself - and set-home-activity
-# answered "Error: Failed to set default home", so the dialog stayed on the glass and the phase's taps never
-# reached the app. The candidates are listed instead and a real launcher is chosen from them.
-case "$HOME_ACT" in
-  *ResolverActivity*|"")
-    CANDIDATES=$(("$ADB" shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null || true) | tr -d '\r' | grep -E '^[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+$' | grep -v ResolverActivity || true)
-    HOME_ACT=""
-    for c in $CANDIDATES; do
-      case "$c" in *nexuslauncher*|*Launcher*) HOME_ACT="$c"; break ;; esac
-    done
-    [ -n "$HOME_ACT" ] || HOME_ACT=$(printf '%s\n' "$CANDIDATES" | head -1)
-    echo "device setup: the resolver answered instead of a launcher; chose ${HOME_ACT:-<none>} from $(printf '%s' "$CANDIDATES" | wc -w | tr -d ' ') candidate(s)"
-    ;;
-esac
-case "$HOME_ACT" in
-  */*) if "$ADB" shell cmd package set-home-activity "$HOME_ACT" >/tmp/set-home.txt 2>&1; then
-         echo "device setup: the home activity is set to $HOME_ACT, so Android has no home app to ask about"
-       else
-         echo "device setup: the home activity could not be set ($HOME_ACT): $(tr -d '\r' </tmp/set-home.txt | head -1)"
-       fi ;;
-  *) echo "device setup: no home activity resolved, so the home chooser is left to the gate to dismiss" ;;
-esac
+# THE HOME CHOOSER IS SETTLED THROUGH THE ONE HELPER, NOT BY A COPY OF THE RESOLUTION LOGIC. Measured 2026-12-25
+# (CORTEX gate run 51822004641): this file used to resolve the home itself, and its candidate query came back
+# empty - "chose <none> from 0 candidate(s)" - so it set nothing and handed the dialog to the gate, which then
+# tapped two buttons the dump said were enabled="false" and reported three dismissals that never happened. The
+# helper already carries the path that works on this image: resolve, and when the answer is the chooser itself,
+# set the launcher by name and read it back. One copy, one behaviour - and a settle that does not take fails
+# here, instead of leaving a dialog in front of everything measured after it.
+ADB="$ADB" export ADB
+GATE_HOME_LIB="$(cd "$(dirname "$0")/../../.." && pwd)/tools/android/gate-home.sh"
+[ -f "$GATE_HOME_LIB" ] || { echo "FAIL: the shared gate helper is not at $GATE_HOME_LIB, so the default home cannot be settled and everything measured after this would be a measurement of Android's chooser"; exit 1; }
+. "$GATE_HOME_LIB"
+gate_home_settle ev || { echo "FAIL: the device setup could not settle a default home, so nothing after this line is a verdict about the app"; exit 1; }
 
 "$ADB" shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1
 V=$("$ADB" shell settings get secure immersive_mode_confirmations 2>/dev/null | tr -d '\r')
