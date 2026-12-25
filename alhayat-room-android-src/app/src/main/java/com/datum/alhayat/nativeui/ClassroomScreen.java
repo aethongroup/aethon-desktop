@@ -79,7 +79,7 @@ final class ClassroomScreen implements NativeRoot.Screen {
         s.setAllowFileAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(NativeRoot.seedingClient(r.token(), r.name()));
         web.setBackgroundColor(r.p.ground);
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
