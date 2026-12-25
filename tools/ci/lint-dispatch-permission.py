@@ -16,6 +16,10 @@ needing the scope, because gh cannot dispatch without one and the failure should
 
   python3 tools/ci/lint-dispatch-permission.py [--root DIR]
   python3 tools/ci/lint-dispatch-permission.py --self-test
+A dispatch PRINTED by echo or printf is not a dispatch: on 2026-12-25 both findings this rule had were
+`Run: gh workflow run ...` inside a FAIL message - one in feed-freshness.yml, one in
+ferry-android-release.yml - and neither step runs anything of the kind.
+
 exit: 0 every dispatch is either covered by actions: write or uses a token of its own; 1 one is not
 """
 import os
@@ -108,6 +112,63 @@ def step_bodies(text):
 
 PATTERN_DEF = re.compile(r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*\s*=\s*)?re\.compile\(')
 
+# The words a shell line can start with before the command it actually runs.
+LEADING_KEYWORDS = re.compile(r'^(?:if|then|else|elif|while|until|!|time|\{|\()\s+')
+PRINTED = ('echo', 'printf')
+
+
+def _strings(text):
+    """(start, end, opener) for each shell string literal, where opener is the command the line runs.
+
+    The opener is empty when anything before the quote could have started a new command - a pipe, a
+    semicolon, a subshell, a backtick - because then the string is an argument to something this
+    scanner cannot name, and the rule must keep reading it as a command rather than assume it is data.
+    """
+    out = []
+    i, n = 0, len(text)
+    state, start, opener = None, 0, ''
+    while i < n:
+        c = text[i]
+        if state is None:
+            if c in ('"', "'"):
+                state, start = c, i
+                head = text[max(0, text.rfind('\n', 0, i) + 1):i]
+                if re.search(r'[;|&`]|\$\(|\(', head):
+                    opener = ''
+                else:
+                    head = LEADING_KEYWORDS.sub('', head.strip())
+                    words = head.split()
+                    opener = words[0] if words else ''
+            i += 1
+            continue
+        if c == '\\' and state == '"':
+            i += 2
+            continue
+        if c == state:
+            out.append((start, i + 1, opener))
+            state = None
+        i += 1
+    return out
+
+
+def blank_printed(text):
+    """Blank out a dispatch written inside a string that echo or printf prints.
+
+    Measured 2026-12-25: feed-freshness.yml line 518 and ferry-android-release.yml line 87 both carry
+    `Run: gh workflow run <file>` inside the FAIL message a person reads, and this rule counted both as
+    dispatches whose step declared no actions: write. A rule that reports the remedy its own failure
+    prints is the same defect as a check that reports its own documentation."""
+    if not DISPATCH.search(text):
+        return text
+    out = list(text)
+    for s, e, opener in _strings(text):
+        if opener not in PRINTED:
+            continue
+        for m in DISPATCH.finditer(text, s, e):
+            for k in range(m.start(), m.end()):
+                out[k] = ' '
+    return ''.join(out)
+
 
 def live(text):
     """The lines that are not comments and not a regular expression. A comment that mentions a dispatch is
@@ -115,6 +176,7 @@ def live(text):
     tools/ci/lint-dispatch-through-guard.py, saw `re.compile(r"actions/workflows/[^ ]*/dispatches|gh workflow
     run")`, and reported the step that runs that lint as a dispatch with no actions: write. A rule that counts
     the pattern another rule matches on is the same defect as a check that reports its own documentation."""
+    text = blank_printed(text)
     return '\n'.join(l for l in text.split('\n')
                      if not l.lstrip().startswith('#') and not PATTERN_DEF.match(l))
 
@@ -279,6 +341,51 @@ jobs:
 """
 
 
+ECHOED = """name: fixture
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: a failure message that names the command to run
+        run: |
+          echo "FAIL: the feed is behind. Run: gh workflow run downloads-page.yml --repo x/y - and fix the generator"
+"""
+
+ECHOED_THEN_ASKED = """name: fixture
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: says what it is about to do, then does it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "asking the feed to rebuild: gh workflow run downloads-page.yml --repo x/y"
+          gh workflow run downloads-page.yml --repo x/y
+"""
+
+PRINTED_PROSE = """name: fixture
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: printf of the same words
+        run: |
+          printf '%s ' "to rebuild the feed: gh workflow run downloads-page.yml --repo x/y"
+"""
+
 CALLS_SCRIPT = """name: fixture
 on:
   workflow_dispatch:
@@ -388,12 +495,20 @@ def self_test():
              scripts={'tools/release/ask.sh': DISPATCHING_SCRIPT})
     run_case('a script the rule cannot read is could-not-run, not clear', CALLS_SCRIPT, 3,
              'could not follow', unreadable=['tools/release/ask.sh'])
+    # Measured 2026-12-25: both findings this rule had were the remedy printed inside a FAIL message.
+    run_case('a dispatch printed by echo is prose, not a dispatch', ECHOED, 0,
+             '0 dispatch without actions: write')
+    run_case('a printf of the same words is prose too', PRINTED_PROSE, 0,
+             '0 dispatch without actions: write')
+    run_case('but an echo followed by the real dispatch on the same step is still red', ECHOED_THEN_ASKED, 1,
+             'grants no actions: write')
     if bad:
         print(f'SELF-TEST FAILED: {bad} of {n} cases did not behave')
         return 1
     print(f'SELF-TEST PASS: {n} cases - a dispatch is red when the permissions that govern it grant no '
-          f'actions: write, whether it is written in the workflow or in a script the step runs; a PAT dispatch '
-          f'and a comment are not dispatches; and a script the rule cannot read is could-not-run rather than clear')
+          f'actions: write, whether it is written in the workflow or in a script the step runs; a PAT dispatch, '
+          f'a comment and a line echo prints are not dispatches; and a script the rule cannot read is '
+          f'could-not-run rather than clear')
     return 0
 
 
