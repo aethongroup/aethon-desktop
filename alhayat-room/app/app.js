@@ -83,6 +83,23 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
+/* THE APP'S OWN SESSION IS A SESSION THIS PAGE CAN SEE.
+   In the native app a student signs in on the app's own screen, so this page's storage has never held a session
+   for them - and every screen it draws inside the app therefore drew its own door, measured 2026-12-25 on the
+   code screen, where a student who was already in the room was asked for a name and a PIN again. The shell puts
+   the session it holds on the WebView before the page loads; where it is there, this page uses it. On the web
+   the object is absent and nothing below changes, so the identity check is the same check it always was - a
+   native session is simply one this page can now see. */
+const NATIVE = (function () {
+  try {
+    const n = window.AlHayatNative;
+    if (n && typeof n.token === "function") {
+      return { token: String(n.token() || ""), name: String(n.name() || ""), room: String(n.room() || "") };
+    }
+  } catch (e) {}
+  return null;
+})();
+
 /* A NAMED SCREEN CAN BE OPENED DIRECTLY. The app restores the section you were last in, which is right for him
    and wrong for anything that has to look at a named screen: driving it by clicks kept landing back inside the
    lesson that was open. ?screen=subjects (or room, code, progress, settings, subject/<id>, lesson/<id>) sets the
@@ -726,7 +743,7 @@ function wirePic() {
 
 /* ---------- views ---------- */
 /* The room is a real room: presence and chat come from the room server. */
-const ROOM = LS.get("ah.room", location.protocol === "https:" ? location.origin + "/room/hayat" : "http://127.0.0.1:8100");
+const ROOM = (NATIVE && NATIVE.room) || LS.get("ah.room", location.protocol === "https:" ? location.origin + "/room/hayat" : "http://127.0.0.1:8100");
 const DEVICE = (() => { let d = LS.get("ah.device", null); if (!d) { d = Math.random().toString(36).slice(2, 8); LS.set("ah.device", d); } return d; })();
 const MY_NAME = () => LS.get("ah.name", null) || ("طالب " + DEVICE.slice(0, 2));
 let es = null;
@@ -2168,7 +2185,14 @@ function restoreFor(route) {
 
 /* ---------- who is this ---------- */
 async function resolveIdentity() {
-  const token = LS.get("ah.token", null);
+  /* the app's session first, adopted through this page's own store so every line below works unchanged */
+  let token = LS.get("ah.token", null);
+  if (NATIVE && NATIVE.token) {
+    token = NATIVE.token;
+    LS.set("ah.token", token);
+    if (NATIVE.name) LS.set("ah.name", NATIVE.name);
+    if (NATIVE.room) LS.set("ah.room", NATIVE.room);
+  }
   if (token) {
     let reached = false;
     try {
@@ -2475,7 +2499,7 @@ function boot() {
      default route is the room, and the room is made of the course, so without this the first paint waited
      for 158 KB of lessons: measured on the live host 2026-12-19, the door painted at 1,259 ms on this build
      against 566 ms on the one before the split. The door goes up first, whatever the course is doing. */
-  if (!LS.get("ah.name", null)) state.route = "welcome";
+  if (!((NATIVE && NATIVE.name) || LS.get("ah.name", null))) state.route = "welcome";
   const savedView = state.view[sectionOf(state.route)];
   if (savedView && savedView.route === state.route) pendingScroll = savedView.scroll || 0;   // a reload lands where he was
   /* The splash leaves when the first screen is painted, not after a fixed wait. It used to be a 1,250 ms
