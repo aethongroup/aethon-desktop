@@ -1,9 +1,9 @@
 {
-  "version": "1.5.213",
-  "webVersion": "1.5.213",
+  "version": "1.5.214",
+  "webVersion": "1.5.214",
   "date": "2026-12-25",
   "notes": {
-    "ar": "الـ lift بقى باين في الصورة مش في الكود بس، والضغطة بتنزل ٣ بكسل في الوضعين.",
-    "en": "Lift is visible in the picture, not only in the computed style, and a press goes down 3px in both themes."
+    "ar": "الضغطة على أزرار شاشة الكود بتنزل وتدخل جوه الزرار زي باقي الأزرار، في الوضعين.",
+    "en": "The code screen's buttons press down and sink in like every other button, in both themes."
   }
 }

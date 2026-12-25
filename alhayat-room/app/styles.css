@@ -2218,3 +2218,19 @@ html[data-theme="light"] .ws .ws-acts .btn-sm,
 html[data-theme="light"] .ws .ws-acts .btn-sm.ghost{
   box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-rest) !important;
 }
+/* THE CODE SCREEN'S FILE ACTIONS CARRIED THEIR OWN !important SHADOW WITH AN ELEMENT SELECTOR IN IT
+   (html[data-theme] .ws .ws-acts .btn-sm), which outranks a class-only press rule - measured 2026-12-25 in the capture:
+   the button moved 3px and its shadow resolved to none. Same compounds as that rule, !important, and last in the file. */
+html[data-theme] .ws .ws-acts .btn-sm,
+html[data-theme] .ws .ws-acts .btn-sm.ghost{
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-rest) !important;
+}
+html[data-theme] .ws .ws-acts .btn-sm:hover:not(:disabled),
+html[data-theme] .ws .ws-acts .btn-sm.ghost:hover:not(:disabled){
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-hover) !important;
+}
+html[data-theme] .ws .ws-acts .btn-sm.btn-sm:active,
+html[data-theme] .ws .ws-acts .btn-sm.ghost.btn-sm:active{
+  box-shadow:var(--lift-press) !important;
+  transform:translateY(3px) !important;
+}
