@@ -62,6 +62,11 @@ jobs:
         with:
           ref: main
 
+      - name: The steps this workflow runs are the steps it is supposed to run
+        shell: bash
+        # A parsed workflow is not a complete one. This step exists because an edit once deleted a step between an
+        # anchor line and a step name, the yaml still parsed, and the run went green with a check missing.
+        run: node tools/ci/check-workflow-steps.mjs .github/workflows/alhayat-win-setup.yml
       - name: The kit this run builds from, and the facts it must carry
         shell: bash
         run: |

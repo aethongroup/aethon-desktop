@@ -1,0 +1,16 @@
+{
+  "_what": "The steps each guarded workflow job is supposed to run, in order. tools/ci/check-workflow-steps.mjs fails when a workflow's step list stops matching this, so a step cannot disappear as a side effect of an edit. Adding a step is a deliberate change in two places.",
+  "_why": "On 2026-12-25 an edit to alhayat-win-setup.yml replaced a block between an anchor line and a step name and deleted the step in between. The yaml still parsed, the run went green, and nothing could have said so: a step that is not there does not fail.",
+  "workflows": {
+    ".github/workflows/alhayat-win-setup.yml": [
+      "The steps this workflow runs are the steps it is supposed to run",
+      "The kit this run builds from, and the facts it must carry",
+      "The payload this setup wraps",
+      "Build the styled host, twice, with Al-Hayat's mark",
+      "The seal is on the file, and it is not the default icon",
+      "The built file carries the page's fields, read back out of it",
+      "Nothing on this installer says DATUM",
+      "Run actions/upload-artifact@v4"
+    ]
+  }
+}
