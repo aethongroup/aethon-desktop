@@ -20,10 +20,20 @@ keyguard_settle() {
   # it attempts anything: a bounded wait costs nothing against a five-minute run, and it replaces a guess with
   # a precondition. It falls through rather than failing: a device still locked after the budget gets the
   # ordinary five attempts, and those say what they see.
-  local waited=0 budget=${KG_READY_BUDGET:-120} boot=""
+  local waited=0 budget=${KG_READY_BUDGET:-120} boot="" dis=""
   while [ "$waited" -lt "$budget" ]; do
     boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d ' \r')
     if [ "$boot" = "1" ]; then
+      # THE LEVER IS THE LOCK SETTING, NOT THE CLOCK. Measured 2026-12-25 (run 51808721763): the wait ran its
+      # full 120s, sys.boot_completed was already 1, and the screen still said "password" at every one of the
+      # five attempts - while the NEXT phase of the same run, on the same emulator, cleared the lock on its
+      # first attempt. Boot time was never the difference. `locksettings set-disabled true` runs once before
+      # this loop, and on a device that has only just booted its answer can be a no-op that applies later; so
+      # it is re-asserted here, with its answer recorded, instead of being asked once and trusted.
+      if [ $((waited % 15)) -eq 0 ]; then
+        dis=$(adb shell locksettings set-disabled true 2>&1 | tr -d '\r' | head -1)
+        note "locksettings set-disabled true (again, at ${waited}s): ${dis:-no answer}"
+      fi
       ui_dump ready
       kg_out=$(python3 "$(dirname "${BASH_SOURCE[0]}")/keyguard-verdict.py" "$dump" 2>&1); kg_rc=$?
       if [ "$kg_rc" = "1" ]; then
@@ -34,7 +44,7 @@ keyguard_settle() {
     sleep 5
     waited=$((waited + 5))
   done
-  note "the device was not ready after ${budget}s (sys.boot_completed=${boot:-unreadable}), so the swipe loop below runs"
+  note "the device was not ready after ${budget}s (sys.boot_completed=${boot:-unreadable}, locksettings said '${dis:-nothing}'), so the swipe loop below runs"
   # The gesture comes from the size the device reports, not from a literal that only makes sense on a
   # 1080-wide screen - see kg-swipe.sh, and its self-test, for why.
   . "$(dirname "${BASH_SOURCE[0]}")/kg-swipe.sh"
