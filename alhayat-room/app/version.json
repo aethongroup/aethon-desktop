@@ -1,9 +1,9 @@
 {
-  "version": "1.5.179",
-  "webVersion": "1.5.179",
+  "version": "1.5.180",
+  "webVersion": "1.5.180",
   "date": "2026-12-25",
   "notes": {
-    "ar": "على الموبايل: كل معلومة مرجعية بقى ليها الشرح مكتوب تحتيها على طول، من غير أي زر — نفس السطر اللي في الصفحة. والمواد اللي فتحتها بقت فوق جمب بعضها كتانّات، تقفل أي واحدة وترجع لها تاني في أي وقت.",
-    "en": "On the phone: every reference item now carries its plain-words explanation under it, always visible, with nothing to press - the same line the page draws. And the subjects you open sit as tabs across the top: close one, come back to it whenever you want."
+    "ar": "قسم الكود بقى بيفتح على حسابك اللي انت داخل بيه: مفيش شاشة دخول تانية جوه التطبيق، ولا PIN تاني. اللي داخل في البرنامج بيدخل الكود على طول.",
+    "en": "The code section opens on the account you are already signed in with: no second sign-in inside the app, no second PIN. If you are in the app, you are in the code section."
   }
 }
