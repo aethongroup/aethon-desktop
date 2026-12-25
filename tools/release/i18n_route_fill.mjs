@@ -874,6 +874,13 @@ for (const code of targets) {
        by the first call, and the second call bought the same answer again. */
     break;
     }  /* end of the one-second-attempt loop */
+    /* A REFUSAL ENDS THE BATCH, NOT JUST THE ATTEMPT. The pool break above leaves the attempt loop and everything
+       below it then ran anyway: the second reader for short labels was asked after the door had already said the
+       day's allocation was spent, so a refused batch paid for one more request that bought nothing. Measured
+       2026-12-25 against a stub that refuses every call: the same batch, byte-identical, sent twice at the same
+       second, and only then the STOPPED line. The batch loop's own `if (poolRefusal) break` at the top is one
+       iteration too late - the money is spent inside the iteration that was refused. */
+    if (poolRefusal) break;
     /* A BATCH THE ROUTE NEVER ANSWERED HAS NO BODY TO READ. The timeout fix above promised that an unreachable
        route ends the run with "COULD-NOT-RUN: the route did not answer this run" - and the next line dereferenced
        the null body, so the run still died on a stack trace and the promised line never printed. Measured
