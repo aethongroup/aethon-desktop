@@ -1,0 +1,131 @@
+{
+ "name": "installer/minimal-light",
+ "source": "setup-kit-v12.tgz!ui/index.html + ui/styles/minimal-light/{style.json,style.css,template.html}",
+ "size": [
+  640,
+  440
+ ],
+ "inner": [
+  640,
+  353
+ ],
+ "boxes": [
+  {
+   "tag": "input",
+   "label": "Search languages",
+   "x": 23,
+   "y": 145,
+   "w": 594,
+   "h": 34,
+   "dom": 1,
+   "touchable": true,
+   "top": "input"
+  },
+  {
+   "tag": "div",
+   "label": "Afrikaans Afrikaans",
+   "x": 24,
+   "y": 188,
+   "w": 592,
+   "h": 30,
+   "dom": 2,
+   "touchable": true,
+   "top": "div"
+  },
+  {
+   "tag": "div",
+   "label": "Albanian Albanian",
+   "x": 24,
+   "y": 218,
+   "w": 592,
+   "h": 30,
+   "dom": 3,
+   "touchable": true,
+   "top": "div"
+  },
+  {
+   "tag": "div",
+   "label": "አማርኛ Amharic",
+   "x": 24,
+   "y": 248,
+   "w": 592,
+   "h": 30,
+   "dom": 4,
+   "touchable": true,
+   "top": "div"
+  },
+  {
+   "tag": "div",
+   "label": "العربية Arabic",
+   "x": 24,
+   "y": 278,
+   "w": 592,
+   "h": 30,
+   "dom": 5,
+   "touchable": true,
+   "top": "div"
+  },
+  {
+   "tag": "button",
+   "label": "Cancel",
+   "x": 450,
+   "y": 304,
+   "w": 87,
+   "h": 34,
+   "dom": 103,
+   "touchable": true,
+   "top": "button"
+  },
+  {
+   "tag": "button",
+   "label": "Next",
+   "x": 545,
+   "y": 304,
+   "w": 72,
+   "h": 34,
+   "dom": 104,
+   "touchable": true,
+   "top": "button"
+  }
+ ],
+ "boot": {
+  "mainAreaHidden": null,
+  "homeHostHidden": null,
+  "homeHostChildren": null,
+  "dirHostChildren": null,
+  "scripts": 2
+ },
+ "settle": {
+  "waited_ms": 601,
+  "splash": false,
+  "settled": true,
+  "samples": 3,
+  "controls_seen": 101
+ },
+ "provenance": {
+  "kit": "setup-kit-v12",
+  "asset": "kit-v12.tgz",
+  "kit_sha256": "e3441d1f351a35e707042621fc2c36cd15e14b0268c9eacf2af389fb10a36299",
+  "kit_bytes": 425235,
+  "page_in_kit": "ui/index.html",
+  "styles_index": "ui/styles/index.json = [\"minimal-light\",\"dark-glass\"]",
+  "style": "minimal-light",
+  "recorded_at": "2026-12-25T11:31+02:00",
+  "recorded_by": "tools/prescheck/prescheck.py record",
+  "window_requested": "640x440 (the direction window)",
+  "inner_viewport": [
+   640,
+   353
+  ],
+  "style_json_declares_window": "560x340",
+  "host": "WebView2 is absent in a headless render; installer-host-mock.js stands in and sends only init and wizard, so every box comes from the kit own base.css, wizard.css, chrome.css, flow.css, template.html and style.json",
+  "state": "language page, page 0 of the wizard, at the size the direction states",
+  "settle": {
+   "waited_ms": 601,
+   "splash": false,
+   "settled": true,
+   "samples": 3,
+   "controls_seen": 101
+  }
+ }
+}

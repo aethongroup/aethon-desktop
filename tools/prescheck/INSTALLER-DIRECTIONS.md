@@ -1,0 +1,78 @@
+# The installer's eight directions, and what the shipped kit shows
+
+Written down 2026-12-25 from the owner's own text, because this is the only place the eight are
+described together. Two of them are recorded against the shipped kit page; the other six have no page
+in main yet and are refused by name in `screens.json`.
+
+## Fixed on all eight (the owner's words)
+
+> the window is its own frame with the three buttons inside it; the window dots are violet #6c5bff,
+> blue #5b8cff, cyan #5bceff; the publisher line reads "DATUM"; the language list fades at its bottom
+> edge instead of cutting a row; the step strip reads "Language > Folder" with a chevron and no numerals.
+
+## The eight
+
+1. **minimal-light** - a quiet paper sheet, one blue accent, the language list as the whole page.
+   Window 640x440. States language, folder, installing, done.
+2. **dark-glass** - the same flow inside a dark translucent card, accents violet and blue, install
+   progress as one calm line. Window 640x440.
+3. **named-stages** - steps named rather than numbered: extracting, installing, shortcuts, finishing,
+   each lighting up in place. Window 660x470.
+4. **where-it-goes** - before anything is written, the folder page shows what lands where: program
+   files, shortcuts, registry, project file types, and what will not be touched. Window 900x520.
+5. **the-shelf** - a pieces page: tick what to install, every line carries its real size, the total
+   updates as you tick, the core marked required rather than locked. Window 780x580.
+6. **the-receipt** - before Install, a receipt: what will be written in two columns and what will be
+   verified after - file count, size, signature, where the record is kept. Window 860x520.
+7. **the-corner** - the window does not take the middle: a compact card docked bottom-right, percent
+   large, everything else one line. Window 640x440, docked.
+8. **the-handoff** - while it installs, the right half shows the app about to open, filling in as the
+   install moves. Window 820x470.
+
+## Recorded here: the shipped pair
+
+`specs/installer-minimal-light.json` and `specs/installer-dark-glass.json`, recorded from
+`ui/index.html` inside `setup-kit-v12.tgz` (425,235 bytes, sha256
+`e3441d1f351a35e707042621fc2c36cd15e14b0268c9eacf2af389fb10a36299`), whose `ui/styles/index.json`
+is exactly `["minimal-light","dark-glass"]`. Seven controls at 640x440 on the language page: the
+search field, the visible language rows, Cancel and Next. The kit's own `base.css`, `wizard.css`,
+`chrome.css`, `flow.css`, `template.html` and `style.json` place every box; the WebView2 host is stood
+in for by `installer-host-mock.js`, which sends `init` and `wizard` and adds no geometry.
+
+How to re-record, with the kit unpacked to `/tmp/kit/ui` and that directory served on 127.0.0.1:8732:
+
+    python3 tools/prescheck/prescheck.py record --page http://127.0.0.1:8732/index.html \
+      --pre "$(sed "s/__STYLE__/'minimal-light'/" tools/prescheck/installer-host-mock.js)" \
+      --size 640x440 --name installer/minimal-light --out tools/prescheck/specs/installer-minimal-light.json
+
+A server is needed because the engine fetches `styles/<id>/style.json` and `styles/<id>/template.html`,
+and a `file://` page cannot fetch its own files.
+
+## The fixed items, against the shipped page
+
+Measured on the v12 page on 2026-12-25:
+
+- window dots: `chrome.css` - `.awc-c{background:#6C5BFF!important}`, `.awc-m{background:#5B8CFF!important}`,
+  `.awc-z{background:#5BCEFF!important}` - violet, blue, cyan, as the direction says. (The per-style
+  `style.css` files still carry the old red/amber/green; `chrome.css` is loaded after `wizard.css` and
+  is the file that holds this decision.)
+- language list: `wizard.css` - `-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 26px),transparent 100%)`
+  - it fades at the bottom edge instead of cutting a row.
+- step strip: `wizard.css` - `.wz-steps span+span::before{content:'\203A'}` (a chevron) and `wizard.js`
+  paints the stage names with no numerals.
+- publisher line "DATUM": the installing screen prints the brand publisher, "DATUM".
+
+## What these specs do not cover
+
+- **The window size the kit declares is not the direction's.** `styles/minimal-light/style.json` says
+  `"window": {"width": 560, "height": 340}` and dark-glass says 600x370, while the direction says
+  640x440 for both. The record above is taken at 640x440, the direction's window, so it measures the
+  direction's window and not the window the kit opens at.
+- **The two directions share their control geometry.** A dark-glass page passes the minimal-light spec
+  unchanged: the checker measures position, size and order, not paint. Colour, the fade and the
+  chevron are not boxes, so a style that lost its violet dots would still be green here. Recording
+  paint needs a picture comparison (`diff`) against a reference frame, which is the next step for
+  these two.
+- Directions 3 to 8 are refused by name: they exist as built workflow artifacts
+  (`installer-ui-*-windows`) and have no page in main to measure. A spec for a page that does not
+  exist would pass pictures nobody can reproduce.

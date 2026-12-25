@@ -6,15 +6,72 @@
   "cannot pass by being absent from the list.",
   "Measured 2026-12-25: the only recorded directions are FERRY's. The lanes that send look rounds - the",
   "installer directions lane, the Al-Hayat design lane and the ORBIT directions lane - have none yet, and",
-  "their rows say so rather than leaving them out."
+  "Measured 2026-12-25: FERRY's two directions and the installer's minimal-light and dark-glass are recorded. The installer pages ship inside setup-kit-v9.tgz, not in main, so their rows name a direction and no page - the same shape as FERRY's. Al-Hayat, ORBIT and the installer's other six directions have no recorded direction at all, and their rows say so rather than leaving them out."
  ],
  "screens": [
-  { "screen": "ferry/mix", "spec": "specs/ferry-mix-shipped.json", "page": null,
-    "note": "recorded from the shipped APK's www; supply the page path when the package is unpacked" },
-  { "screen": "ferry/home", "spec": "specs/ferry-home.json", "page": null,
-    "note": "recorded from the shipped APK's www; supply the page path when the package is unpacked" },
-  { "screen": "alhayat/code screen", "spec": null, "why": "no recorded direction for the Al-Hayat design lane" },
-  { "screen": "orbit/directions", "spec": null, "why": "no recorded direction for the ORBIT directions lane" },
-  { "screen": "installer/directions", "spec": null, "why": "no recorded direction for the installer directions lane" }
+  {
+   "screen": "ferry/mix",
+   "spec": "specs/ferry-mix-shipped.json",
+   "page": null,
+   "note": "recorded from the shipped APK's www; supply the page path when the package is unpacked"
+  },
+  {
+   "screen": "ferry/home",
+   "spec": "specs/ferry-home.json",
+   "page": null,
+   "note": "recorded from the shipped APK's www; supply the page path when the package is unpacked"
+  },
+  {
+   "screen": "alhayat/code screen",
+   "spec": null,
+   "why": "no recorded direction for the Al-Hayat design lane"
+  },
+  {
+   "screen": "orbit/directions",
+   "spec": null,
+   "why": "no recorded direction for the ORBIT directions lane"
+  },
+  {
+   "screen": "installer/minimal-light",
+   "spec": "specs/installer-minimal-light.json",
+   "page": null,
+   "note": "direction recorded 2026-12-25 from setup-kit-v12.tgz ui/index.html, sha256 e3441d1f351a35e707042621fc2c36cd15e14b0268c9eacf2af389fb10a36299, at 640x440 on the language page; the page ships inside the kit, not in main - unpack the kit to measure it"
+  },
+  {
+   "screen": "installer/dark-glass",
+   "spec": "specs/installer-dark-glass.json",
+   "page": null,
+   "note": "direction recorded 2026-12-25 from setup-kit-v12.tgz ui/index.html, sha256 e3441d1f351a35e707042621fc2c36cd15e14b0268c9eacf2af389fb10a36299, at 640x440 on the language page; the page ships inside the kit, not in main - unpack the kit to measure it"
+  },
+  {
+   "screen": "installer/named-stages",
+   "spec": null,
+   "why": "no page in main; this direction exists only as a built workflow artifact (installer-ui-*-windows)"
+  },
+  {
+   "screen": "installer/where-it-goes",
+   "spec": null,
+   "why": "no page in main; this direction exists only as a built workflow artifact (installer-ui-*-windows)"
+  },
+  {
+   "screen": "installer/the-shelf",
+   "spec": null,
+   "why": "no page in main; this direction exists only as a built workflow artifact (installer-ui-*-windows)"
+  },
+  {
+   "screen": "installer/the-receipt",
+   "spec": null,
+   "why": "no page in main; this direction exists only as a built workflow artifact (installer-ui-*-windows)"
+  },
+  {
+   "screen": "installer/the-corner",
+   "spec": null,
+   "why": "no page in main; this direction exists only as a built workflow artifact (installer-ui-*-windows)"
+  },
+  {
+   "screen": "installer/the-handoff",
+   "spec": null,
+   "why": "no page in main; this direction exists only as a built workflow artifact (installer-ui-*-windows)"
+  }
  ]
 }

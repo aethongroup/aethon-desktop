@@ -32,7 +32,7 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile, html
 from urllib.parse import urlparse
 
 CHROME = shutil.which('google-chrome') or shutil.which('chromium') or '/usr/bin/google-chrome'
-CONTROL_SELECTOR = 'button,a[href],input,select,textarea,[role=button],[onclick]'
+CONTROL_SELECTOR = 'button,a[href],input,select,textarea,[role=button],[role=option],[role=menuitem],[role=tab],[onclick]'
 
 INJECT = """
 <script>
@@ -50,6 +50,11 @@ INJECT = """
          counting it reports a control nobody can see. checkVisibility walks the chain for us. */
       try { if (visible && e.checkVisibility && !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) visible = false; } catch (err) {}
       if (!visible) return;
+      /* A box outside the viewport is not a control on the screen a person sees: a scroller holds rows
+         above and below its own window, and measuring them reports controls nobody can reach. Found
+         2026-12-25 on the setup kit's language list. */
+      var cx0 = r.x + r.width / 2, cy0 = r.y + r.height / 2;
+      if (cx0 < 0 || cy0 < 0 || cx0 > window.innerWidth || cy0 > window.innerHeight) return;
       var label = (e.innerText || e.value || e.getAttribute('aria-label') || e.getAttribute('title') || '').trim().replace(/\\s+/g, ' ').slice(0, 48);
       /* A box is a claim about layout; a hit test is a claim about what a finger would touch. A control
          under an overlay has a box and is not pressable - FERRY's three mode buttons sit under a splash
@@ -94,27 +99,41 @@ INJECT = """
      boot chain finishes (i18n fetch, then its own render), which is later than load + 1200ms on a real
      network; measuring at a fixed delay measured the splash and called every control unreachable.
      The wait is bounded and its outcome is recorded: a page that never settles says so. */
-  var t0 = Date.now();
+  var t0 = Date.now(), lastSig = null, samples = 0;
   function splashUp(){
     var sp = document.getElementById('splash');
     if (!sp || !sp.parentNode) return false;
     var cs = getComputedStyle(sp);
     return cs.visibility !== 'hidden' && cs.display !== 'none' && parseFloat(cs.opacity) > 0.05;
   }
-  function anyHit(){
+  /* The control set, as a signature. Settling is "the same non-empty set twice in a row", not "no splash
+     and one hit" - measured 2026-12-25 on the shipped setup kit: its wizard is appended by a script after
+     an i18n fetch, the old rule was satisfied at 300 ms with zero controls, and the harness recorded an
+     empty direction and then passed every page against it. A green that measured nothing is not a pass. */
+  function sigOf(){
     var els = [].slice.call(document.querySelectorAll(%s));
+    var parts = [];
     for (var i = 0; i < els.length; i++) {
-      var r = els[i].getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) continue;
-      var top = document.elementFromPoint(Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2));
-      if (top && (top === els[i] || els[i].contains(top) || (top.contains && top.contains(els[i])))) return true;
+      var e = els[i], r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+      if (r.width <= 0 || r.height <= 0 || cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) <= 0.05) continue;
+      parts.push(e.tagName + '|' + Math.round(r.x) + ',' + Math.round(r.y) + ',' + Math.round(r.width) + ',' + Math.round(r.height));
     }
-    return false;
+    parts.sort();
+    return parts.join(';');
   }
   function poll(){
-    var done = !splashUp() || anyHit();
-    if (done || Date.now() - t0 > 8000) { window.__prescheckSettle = { waited_ms: Date.now() - t0, splash: splashUp(), settled: done }; measure(); }
-    else setTimeout(poll, 150);
+    samples++;
+    var sig = sigOf(), up = splashUp(), n = sig ? sig.split(';').length : 0;
+    if (up) { lastSig = null; }
+    else if (n > 0 && sig === lastSig) {
+      window.__prescheckSettle = { waited_ms: Date.now() - t0, splash: false, settled: true, samples: samples, controls_seen: n };
+      measure(); return;
+    } else { lastSig = sig; }
+    if (Date.now() - t0 > 8000) {
+      window.__prescheckSettle = { waited_ms: Date.now() - t0, splash: up, settled: false, samples: samples, controls_seen: n };
+      measure(); return;
+    }
+    setTimeout(poll, 150);
   }
   function go(){ setTimeout(poll, 300); }
   if (document.readyState === 'complete') go();
@@ -343,8 +362,15 @@ def image_diff(ref, new, spec, tol):
 def cmd_record(args):
     w, h = [int(x) for x in args.size.split('x')]
     data = render(args.page, (w, h), pre=getattr(args, 'pre', None))
-    spec = {'name': args.name, 'source': os.path.abspath(args.page), 'size': data['size'], 'boxes': data['boxes'],
-            'boot': data.get('boot')}
+    # A DIRECTION WITH NO CONTROLS IS NOT A DIRECTION. Recording an empty page wrote a spec that passed
+    # every page against it, which is the same failure as a screen nobody can measure being cleared.
+    if not data.get('boxes'):
+        print('REFUSED  %s: measured no controls on %s, so there is no direction to record (settle: %s). '
+              'A page this harness cannot measure is not a page it has cleared.'
+              % (args.name, args.page, json.dumps(data.get('settle'))))
+        return 2
+    spec = {'name': args.name, 'source': os.path.abspath(args.page), 'size': [w, h], 'inner': data['size'],
+            'boxes': data['boxes'], 'boot': data.get('boot'), 'settle': data.get('settle')}
     with open(args.out, 'w', encoding='utf-8') as f:
         json.dump(spec, f, indent=1, ensure_ascii=False)
     print('recorded %s: %d control(s) at %dx%d -> %s' % (args.name, len(spec['boxes']), spec['size'][0], spec['size'][1], args.out))
@@ -360,6 +386,10 @@ def cmd_check(args):
               % (getattr(args, 'screen', None) or os.path.basename(args.page), args.spec))
         return 2
     spec = json.load(open(args.spec, encoding='utf-8'))
+    if not spec.get('boxes'):
+        print('REFUSED  %s: the direction at %s has no controls in it, so nothing can be measured against it. '
+              'Re-record it from a page that renders its controls.' % (spec.get('name') or args.page, args.spec))
+        return 2
     png = args.png or (args.spec + '.png')
     data = render(args.page, tuple(spec['size']), png=png, pre=getattr(args, 'pre', None))
     # A live page is not a still life: some controls appear only when the app has data, and their arrival
@@ -507,7 +537,32 @@ def cmd_selftest(args):
         with contextlib.redirect_stdout(buf):
             rc_screens = cmd_screens(argparse.Namespace(screens=manifest, tol=2, json=False))
         refused = 'REFUSED  selftest/unrecorded' in buf.getvalue()
-        ok = green and red and named and marked and pic_hit and refused and rc_screens == 2
+        # 5. a page that mounts its controls late is measured after it settles, not at first paint.
+        #    Found on the shipped setup kit 2026-12-25: its wizard is appended by a script, and the old
+        #    settle rule was satisfied before the wizard existed, so the direction recorded nothing.
+        late = os.path.join(d, 'late.html')
+        open(late, 'w').write("""<!doctype html><meta charset=utf-8><body><div id=r></div><script>
+setTimeout(function(){document.getElementById('r').innerHTML =
+ '<button style="position:absolute;left:30px;top:60px;width:100px;height:40px">Late A</button>'
+ + '<button style="position:absolute;left:30px;top:130px;width:100px;height:40px">Late B</button>';},600);
+</script></body>""")
+        late_spec = os.path.join(d, 'late.json')
+        rc_late = cmd_record(argparse.Namespace(page=late, out=late_spec, size='390x300', name='selftest-late', pre=None))
+        late_boxes = json.load(open(late_spec))['boxes'] if (rc_late == 0 and os.path.exists(late_spec)) else []
+        late_ok = rc_late == 0 and [b['label'] for b in late_boxes] == ['Late A', 'Late B']
+        # 6. a page with no controls cannot be recorded as a direction: an empty spec passes every page.
+        empty = os.path.join(d, 'empty.html')
+        open(empty, 'w').write('<!doctype html><meta charset=utf-8><body><p>nothing to press</p></body>')
+        empty_spec = os.path.join(d, 'empty.json')
+        buf2 = io.StringIO()
+        with contextlib.redirect_stdout(buf2):
+            rc_empty = cmd_record(argparse.Namespace(page=empty, out=empty_spec, size='390x300', name='selftest-empty', pre=None))
+        empty_ok = rc_empty == 2 and not os.path.exists(empty_spec) and 'REFUSED' in buf2.getvalue()
+        print('selftest: a page that mounts its controls late -> %s (%d control(s))'
+              % ('measured after it settled' if late_ok else 'MEASURED TOO EARLY', len(late_boxes)))
+        print('selftest: a page with no controls -> %s (exit %d)'
+              % ('REFUSED, no empty direction written' if empty_ok else 'RECORDED AN EMPTY DIRECTION', rc_empty))
+        ok = green and red and named and marked and pic_hit and refused and rc_screens == 2 and late_ok and empty_ok
         print('selftest: a screen with no recorded direction -> %s (exit %d)' % ('REFUSED by name' if refused else 'NOT refused', rc_screens))
         print('selftest %s' % ('PASS' if ok else 'FAIL'))
         return 0 if ok else 1
