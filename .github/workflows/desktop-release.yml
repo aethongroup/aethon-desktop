@@ -2802,7 +2802,13 @@ jobs:
           # only when the release's own platform set names exactly that platform and its note says so, and it
           # refuses a declaration that does not match the gap. Without the input this is the refusal it has been
           # since 2026-12-19 - a page saying "something is missing" is not permission to publish.
-          bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" ${ALLOW_MISSING:+--allow-missing "$ALLOW_MISSING"} || prc=$?
+          # THE DECLARATION THE GATE READS IS THE ONE THIS STEP DERIVED, NOT THE RAW INPUT. Measured
+          # 2026-12-25 on ferry-v0.1.26: allow_missing=auto is resolved above into ALLOW='mac' when the mac leg
+          # was cancelled, but this line passed the raw 'auto' through, so publish-platforms compared 'auto'
+          # against the gap 'mac', refused, and left the release a draft - after both other legs had built and
+          # after the row had already said mac was missing for an infrastructure reason. auto is a way of
+          # deciding, never a platform name.
+          bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" ${ALLOW:+--allow-missing "$ALLOW"} || prc=$?
           case "$prc" in
             0) echo "published the draft $TAG" ;;
             3) echo "::error::FAIL: $TAG stays a draft - a platform its family builds for is missing and the release does not say so, so the gate will not make it public. The gate named the platform above."; exit 3 ;;
