@@ -108,7 +108,7 @@ inputs:
       The device locale the guest boots in, as a BCP-47 tag (ar-EG, en-US, de-DE). Applied at boot with the
       emulator's own -prop persist.sys.locale, which is the property Android reads for the system locale.
       Declared 2026-12-25 for the same reason as arch: alhayat-room-android-published-frames was passing
-      `extra-flags: -prop persist.sys.locale=${{ inputs.locale }}` to this action, the action declared no such
+      `extra-flags: -prop persist.sys.locale=<locale>` to this action, the action declared no such
       input, and the frames those screenshots are made of were therefore rendered in whatever the emulator
       defaults to while the workflow asked for ar-EG. A caller that says which locale it wants now gets it.
       Empty falls back to en-US, so a caller that says nothing changes nothing.
