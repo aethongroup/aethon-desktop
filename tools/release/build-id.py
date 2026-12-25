@@ -43,7 +43,7 @@ import hashlib, json, os, re, subprocess, sys, urllib.request
 # label moved and no release was cut" was the only thing that could happen. With the version in the id a
 # bump changes the id, changes the tag, and forces a new release; the circularity that excluded version.json
 # stays solved because the id is derived from the hash and the version, not written into the file first.
-ID_DEF = 5
+ID_DEF = 6
 # Definition 5 says a provenance record is metadata about a pack, not the pack, and leaves it out of the id.
 # Definition 4's rule - every byte that ships, and a file is out only if git does not track it - is right
 # about content and wrong about records: <packs>/provenance/<locale>.provenance.json describes a pack, is
@@ -56,6 +56,19 @@ ID_DEF = 5
 # provenance and whose name ends .provenance.json. Nothing a page runs can be named that by accident, and a
 # hand-maintained list is exactly what definition 4 exists to retire - a list is how LUCID's i18n packs
 # changed shipped bytes without moving the id.
+#
+# THE EXCLUSION IS NOT A PROPERTY OF DEFINITION 5, AND GATING IT ON THE NUMBER WAS THE SAME DEFECT ONE LEVEL UP.
+# A record was never app bytes at any number, so leaving it in at 4 was an omission, not a definition. Measured
+# 2026-12-25: stamping the 104 records with a digest of the pack each describes moved LUCID's id from v8ad3799 to
+# vfc35c7b while not one served byte changed - and every translation fill writes records, so every fill would
+# have spent the app's identity and forced a rebuild and a re-release for a change that never touched the app.
+# The exclusion now applies at every number, including the pinned 4 that LUCID carries and the def_n=0 walk that
+# product_ids uses for --from-roots, where it had never applied at all.
+#
+# The number still travels with the id, and it still says what an id is comparable with: an id derived before
+# this line counted records at 4 and 5, one derived after it does not at any number, so the two are not
+# comparable even when they carry the same number. That is why ID_DEF moves to 6 rather than staying at 5 - a
+# rule change that alters the file set is a new definition, not a silent correction inside an old one.
 #
 # Definition 5 also retires definition 3's mixing of the product version into the id, and the reason is the one
 # that made definition 3 look necessary: on 2026-12-11 LUCID's newest release and its live site carried one id
@@ -160,7 +173,8 @@ def _match(rel, patterns):
 def _is_provenance_record(rel):
     """A record that describes a pack, not the pack: <packs>/provenance/<locale>.provenance.json.
 
-    Definition 5 leaves these out of the id (see the comment on ID_DEF). The test is the path's shape, so no
+    Every definition leaves these out of the id (see the comment on ID_DEF): a record describes a pack, it is
+    not bytes a page runs, and gating that on the number left it in at 4. The test is the path's shape, so no
     product declares anything and no shipped page can be excluded by a name somebody typed.
     """
     parts = rel.replace(os.sep, "/").split("/")
@@ -427,7 +441,7 @@ def _walk_roots(roots, repo_root, excluded, include=None, def_n=0):
                 src_path = os.path.join(top, rel_repo)
                 rel = os.path.relpath(src_path, fl_base).replace(os.sep, "/")
                 listed.add(rel)
-                if _excluded(rel, excluded) or (def_n >= 5 and _is_provenance_record(rel)):
+                if _excluded(rel, excluded) or _is_provenance_record(rel):
                     continue
                 if include and not _match(rel, include):
                     continue
@@ -445,7 +459,7 @@ def _walk_roots(roots, repo_root, excluded, include=None, def_n=0):
                     rel = os.path.relpath(p, base).replace(os.sep, "/")
                     if rel in listed:
                         continue
-                    if _excluded(rel, excluded) or (def_n >= 5 and _is_provenance_record(rel)):
+                    if _excluded(rel, excluded) or _is_provenance_record(rel):
                         continue
                     if include and not _match(rel, include):
                         continue
@@ -460,7 +474,7 @@ def _walk_roots(roots, repo_root, excluded, include=None, def_n=0):
             if not os.path.isfile(path):
                 continue  # tracked and deleted in the working tree: not part of the committed bytes
             rel = os.path.relpath(path, base).replace(os.sep, "/")
-            if _excluded(rel, excluded) or (def_n >= 5 and _is_provenance_record(rel)):
+            if _excluded(rel, excluded) or _is_provenance_record(rel):
                 continue
             if include and not _match(rel, include):
                 continue
