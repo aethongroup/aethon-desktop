@@ -1991,7 +1991,10 @@ def main():
             for n in left:
                 print("GROWTH: %s left the %s class" % (n, cls))
         if prev_names:
-            for n in sorted({e.get("name") for e in (dupes or [])} - prev_names):
+            # dupes holds (name, copies) pairs, not dicts: the dict form crashed the first list-read run
+            # that had a previous table to compare with (2026-12-25 05:18, AttributeError on .get), which
+            # is the one run shape that reaches this line.
+            for n in sorted({n for n, _ in (dupes or [])} - prev_names):
                 print("GROWTH: %s is new in the differing set since the previous table" % n)
     if dupes and (payload_grew or not QUIET):
         report_collisions(payload_names if QUIET else dupes, served, QUIET)
