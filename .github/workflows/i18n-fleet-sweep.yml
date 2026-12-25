@@ -52,7 +52,11 @@ concurrency:
 jobs:
   sweep:
     name: Read every product repository, then check keys exactly
-    needs: mint
+    # NO `needs:`. This job needed the mint job until 2026-12-25; when the mint job was removed for the
+    # read-only token, this line stayed, and a job that needs a job which does not exist is a workflow
+    # GitHub refuses to load - the run appears named by its own path with no jobs in it, and a dispatch
+    # answers 422. Nothing in tools/ci checked that a `needs:` names a real job, which is why every lint
+    # here passed it.
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
