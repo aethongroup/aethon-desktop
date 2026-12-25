@@ -43,6 +43,10 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   branch=${local_sha}
   target=$(printf '%s' "$remote_ref" | sed 's|^refs/heads/||')
   bash "$(git rev-parse --show-toplevel)/tools/release/pre-push-guard.sh" --remote "$remote_url" --branch "$branch" --target "$target" || exit 1
+  # AND EVERY COMMIT THAT WOULD LAND HAS TO BE LABELLED. A push that adds page bytes under a label the site already
+  # serves derives a new build from an old number, and the deploy refuses it hours later. This refuses it here, at the
+  # push, and names the commit, the files and the label - the same rule, one step earlier.
+  node "$(git rev-parse --show-toplevel)/tools/release/check-page-label.mjs" --range "$remote_sha..$local_sha" || exit 1
 done
 HOOK
   chmod +x "$hook"
