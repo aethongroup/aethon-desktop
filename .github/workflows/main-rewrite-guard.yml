@@ -18,6 +18,11 @@
 #
 # The event carries its own before and after. If before is not an ancestor of after, main was rewritten,
 # and this run fails with that sentence, both SHAs and the actor.
+#
+# A RED HERE IS A REWRITE AND NOTHING ELSE. When the compare API answers anything but 200 the run cannot ask
+# the question at all, and since 2026-12-25 that is a WARNING that says "NOT LOOKED" with a neutral
+# conclusion rather than a red: a job called ancestor going red because the API answered nothing is an
+# accusation the tree did not earn, and the next person reads it as one.
 
 on:
   push:
@@ -87,7 +92,15 @@ jobs:
             echo ""
             echo "COULD-NOT-RUN: the rate-limit headers on that answer:"
             grep -iE '^(x-ratelimit-(limit|remaining|used|reset)|retry-after):' /tmp/compare.headers 2>/dev/null || echo "  (none present)"
-            exit 3
+            # THE ANNOTATION IS WHAT A READER SEES, NOT THE EXIT CODE. Measured 2026-12-25, run 51814911455:
+            # the job went red with one annotation reading "Process completed with exit code 3" - a job named
+            # ancestor, red, on a push where every commit was still in main's history. A red here has to mean
+            # a rewrite, because that is the only thing this tripwire is for; a run that could not look says
+            # so in its own annotation and does not wear the accusation. main's call, 2026-12-25: keep the
+            # tripwire's power, change only this path, and make the distinction survive in the text a reader
+            # sees without opening the log.
+            echo "::warning title=main-rewrite-guard did not look::NOT LOOKED: the compare API answered $CODE, so this run did not ask whether main was rewritten. Nothing here says main was or was not rewritten - a rewrite is a FAIL in this job, and this is not one."
+            exit 0
           fi
           STATUS=$(python3 -c 'import json;print(json.load(open("/tmp/compare.json")).get("status",""))')
           echo "compare: $STATUS"
