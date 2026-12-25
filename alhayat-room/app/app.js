@@ -1802,6 +1802,7 @@ function render() {
     else if (route === "welcome") html = viewWelcome();
   } catch (e) {
     state.renderError = { route: state.route, message: String(e && e.message || e) };
+    try { console.log("render threw route=" + state.route + " " + String(e && e.message || e)); } catch (_) {}
     try { console.error("render failed for " + state.route, e); } catch {}
     html = "";
   }
