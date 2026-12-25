@@ -1525,6 +1525,19 @@ function viewSettings() {
   </div>`;
 }
 
+/* THE HONEST SCREEN FOR A ROUTE THAT DID NOT DRAW. It names the route, says what went wrong, and gives a way back
+   to the room. It is a string, so it cannot itself fail to render. */
+function viewRouteFailed(route, why) {
+  const r = escH(String(route || "?"));
+  const w = escH(String(why || ""));
+  return `<div class="pn" style="padding:28px 18px;text-align:center;line-height:1.9" dir="auto">`
+    + `<div style="font-size:17px;font-weight:700;margin-bottom:6px">الشاشة «${r}» مش راضية تترسم.</div>`
+    + `<div style="opacity:.7;font-size:12.5px;word-break:break-word">${w}</div>`
+    + `<a href="#/room" style="display:inline-block;margin-top:16px;padding:11px 20px;border-radius:12px;`
+    + `background:var(--accent,#2ea3a3);color:#04121a;font-weight:700;text-decoration:none">الغرفة / Room</a>`
+    + `</div>`;
+}
+
 function viewWelcome() {
   /* ONE DOOR. This offered three at once - sign in, new account, and enter the room - over two fields, and
      he looked at it and said people will not know how to get in. His instruction was that a student enters
@@ -1807,22 +1820,13 @@ function render() {
     html = "";
   }
   if (!html) {
-    /* The fallback is guarded too. It used to be `state.lastHtml || viewRoom()`, and on a first render
-       lastHtml is empty - so the recovery called the builder that had just thrown, outside the catch above,
-       and left the view empty. A recovery that can throw the same way as the thing it recovers from is not a
-       recovery. If neither the last screen nor the room can be built, the person gets a sentence, which is
-       always drawable because it is a string. */
-    try { html = state.lastHtml || viewRoom(); }
-    catch (e) {
-      state.renderError = state.renderError || { route: state.route, message: String(e && e.message || e) };
-      try { console.error("the fallback view failed too", e); } catch (_) {}
-      html = "";
-    }
-    if (!html) {
-      state.renderError = state.renderError || { route: state.route, message: "no view for route" };
-      html = '<div class="pn" style="padding:24px 18px;text-align:center;line-height:1.8" dir="auto">'
-        + 'الشاشة مش جاهزة. اقفل التطبيق وافتحه تاني.</div>';
-    }
+    /* A ROUTE THAT FAILED SAYS SO, AND NEVER BORROWS ANOTHER SCREEN'S PIXELS. It used to fall back to the last
+       screen that rendered - and at boot that screen is the door, so a route that threw looked exactly like being
+       signed out. Measured 2026-12-25: the code route failed to draw and the frame was the door, which reads as
+       "you are not signed in" when the truth is "this screen broke". The person now sees the route's own name, the
+       reason, and a way back. */
+    state.renderError = state.renderError || { route: state.route, message: "no view for route" };
+    html = viewRouteFailed(state.route, state.renderError.message);
   } else {
     state.lastHtml = html;
   }
