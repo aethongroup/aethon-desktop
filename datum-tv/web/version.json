@@ -1,6 +1,6 @@
 {
-  "version": "1.0.6",
-  "versionCode": 10006,
+  "version": "1.0.7",
+  "versionCode": 10007,
   "builtAt": "2026-12-20T13:09:36.074Z",
   "counts": {
     "live": 70,
@@ -11,7 +11,7 @@
   },
   "product": "datum-tv",
   "build": "v29fc16a",
-  "source_commit": "b7997f4f68e95659388eb0d750b0b2d6f704bd50",
+  "source_commit": "1578245fdedb675a63c0fd99ea83184727461be2",
   "server": "none",
   "id_def": 5,
   "repository": "aethongroup/aethon-desktop"
