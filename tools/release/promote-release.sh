@@ -88,11 +88,24 @@ fi
 # then "FAIL: the draft could not be published" about release 488767936, which answered 200 by id and 404 by tag.
 RELID=$(gh api "repos/$REPO/releases?per_page=100" --paginate \
           --jq "[.[] | select(.tag_name == \"$TAG\")][0].id" 2>/dev/null || true)
+# ONE ID, OR NOTHING. `--paginate` asks every page, and a jq that indexes [0] per page prints one answer per page -
+# so a tag that turns up on the second page yields a blank or "null" line and then the id, and every URL built from
+# that value carries a newline. Measured 2026-12-25 on run 51734987261 (ORION android, v0.6.22): the release was
+# already public and complete, and the closing step died with
+#   parse "https://api.github.com/repos/aethongroup/aethon-desktop/releases/\n496716196": net/url: invalid control character in URL
+# The old guard below compared the whole value against ""/null/None, so a two-line answer walked straight past it.
+# The id is now the first line that is only digits, and a value that is not one is refused here, named, rather than
+# handed to gh as a URL.
+RAW_RELID="$RELID"
+RELID=$(printf '%s\n' "$RELID" | grep -E '^[0-9]+$' | head -1 || true)
 case "$RELID" in
-  ""|"null"|"None")
+  "")
     echo "COULD-NOT-MEASURE: $TAG could not be found among $REPO's releases, so nothing was published. That is a"
     echo "  read that failed, not a refusal: the version check above passed, and a release that exists but cannot"
     echo "  be located is a problem with this script or with the API."
+    if [ -n "$RAW_RELID" ]; then
+      echo "  the release list answered $(printf '%s' "$RAW_RELID" | tr '\n' '|') - not one id, so it is not a URL path"
+    fi
     exit 2 ;;
 esac
 # The flags the caller passed are translated by api-flags.sh, which has its own cases and refuses a flag
