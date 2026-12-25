@@ -112,10 +112,17 @@ jobs:
             # navigator.language.startsWith("en") ? "en" : stored-or-"ar" - so the guest is rebooted here and
             # the boot is waited for, rather than the app being changed to ignore the device.
             LOCALE="${{ inputs.locale }}"
-            echo "locale: $LOCALE (passed to the emulator's launch line as -prop persist.sys.locale)"
-            echo "locale on the guest: $(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
-            if [ "$(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')" != "$LOCALE" ]; then
-              echo "::warning title=locale not applied::the guest reports a different locale than this run asked for, so the frames are in the guest's language and not in $LOCALE"
+            GOT=$(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')
+            echo "locale asked for: $LOCALE"
+            echo "locale on the guest: ${GOT:-unknown}"
+            # THE ANSWER TRAVELS WITH THE PICTURES. frames/locale.txt is uploaded beside the four frames, so the
+            # artifact says which language they are in without anybody reading this log - and the run ends red if
+            # the answer is not the one that was asked for. A frame in the guest's default language, filed as an
+            # Arabic screen, is a picture that lies about the product, which is worse than no picture.
+            printf 'asked: %s\ngot: %s\n' "$LOCALE" "${GOT:-unknown}" > frames/locale.txt
+            if [ "$GOT" != "$LOCALE" ]; then
+              echo "::error title=locale not applied::the guest reports ${GOT:-no locale} and this run asked for $LOCALE, so these frames are in the guest's language and not in the one the app is for"
+              printf 'asked: %s\ngot: %s\n' "$LOCALE" "${GOT:-unknown}" > frames/locale-mismatch.txt
             fi
             for i in 1 2 3; do
               python3 tools/android/tap-text.py "NEXT" --timeout 6 >/dev/null 2>&1 || true
@@ -302,6 +309,9 @@ jobs:
             # looked at, and it fails here rather than reaching the owner as "here are the reference and chat
             # screens". Proved red on the two files this lane actually produced on 51672004068.
             bash tools/android/frames-distinct.sh frames/*.png || MISSING="$MISSING; duplicate frames (see the hashes above)"
+            if [ -f frames/locale-mismatch.txt ]; then
+              MISSING="$MISSING; locale ($(tr '\n' ' ' < frames/locale-mismatch.txt))"
+            fi
             if [ -n "$MISSING" ]; then
               echo "::error::FAIL: these frames are not of the screens they are named for:$MISSING"
               exit 1
