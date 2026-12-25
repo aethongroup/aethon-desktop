@@ -2572,7 +2572,7 @@ function ensureContent() {
          caller round again with no course and no error, which is how a press on the door froze the page on
          2026-12-19. The promise is kept only when the course is actually there. */
       el.onload = () => { if (window.CONTENT) { /* the items join the course here, because this is the first moment both
-         files exist in the page (see content-merge.js) */ if (window.ahMergeItems) window.ahMergeItems(); res(); } else { contentLoad = null; rej(new Error("content.js loaded but carried no course")); } };
+         files exist in the page (see content-merge.js) */ if (window.ahMergeItems) window.ahMergeItems(); if (window.ahMergeLessons) window.ahMergeLessons(); res(); } else { contentLoad = null; rej(new Error("content.js loaded but carried no course")); } };
       el.onerror = () => { contentLoad = null; rej(new Error("content.js did not load")); };
       document.head.appendChild(el);
     });

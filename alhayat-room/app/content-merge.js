@@ -28,5 +28,40 @@
     return true;
   }
   window.ahMergeItems = merge;
+
+  /* THE LESSONS WE WRITE, MERGED THE SAME WAY. content-lessons.js holds them, one subject at a time. The order is fixed
+     - the subject keys sorted, then each unit and lesson in the order it is written - so every build produces the same
+     content, and a duplicate lesson id is refused BY NAME rather than one of them silently winning. A merge that quietly
+     drops a lesson is a lesson a student never sees and nobody misses. */
+  function mergeLessons() {
+    var add = window.CONTENT_LESSONS, content = window.CONTENT;
+    if (!add || !content || !content.subjects) return false;
+    var seen = {};
+    content.subjects.forEach(function (s) {
+      (s.units || []).forEach(function (u) { (u.lessons || []).forEach(function (l) { seen[l.id] = s.id; }); });
+    });
+    Object.keys(add).sort().forEach(function (sid) {
+      var block = add[sid] || {};
+      var subj = null;
+      for (var i = 0; i < content.subjects.length; i++) if (content.subjects[i].id === sid) { subj = content.subjects[i]; break; }
+      if (!subj) {
+        subj = { id: sid, code: String(sid).slice(0, 3).toUpperCase(), name: block.name || { ar: sid, en: sid },
+                 desc: block.desc || { ar: "", en: "" }, units: [], items: {}, itemCount: 0 };
+        content.subjects.push(subj);
+      }
+      (block.units || []).forEach(function (u) {
+        (u.lessons || []).forEach(function (l) {
+          if (seen[l.id]) throw new Error("content-lessons: the lesson id " + l.id + " is already in " + seen[l.id]);
+          seen[l.id] = sid;
+        });
+        subj.units = subj.units || [];
+        subj.units.push(u);
+      });
+    });
+    return true;
+  }
+  window.ahMergeLessons = mergeLessons;
+
   merge();
+  mergeLessons();
 })();
