@@ -1,9 +1,9 @@
 {
-  "version": "1.5.222",
-  "webVersion": "1.5.222",
+  "version": "1.5.223",
+  "webVersion": "1.5.223",
   "date": "2026-12-25",
   "notes": {
-    "ar": "البرنامج بقى بيفتح بالعربي على طول، واللغة اللي تختارها من الإعدادات هي اللي بتفضل.",
-    "en": "The app opens in Arabic by itself, and the language you pick in Settings is the one that stays."
+    "ar": "الانجليزي بقى جوه البرنامج: 60 درس في 10 وحدات، غير العشرة بتوعك.",
+    "en": "English is in the app: 60 lessons across 10 units, on top of your own ten."
   }
 }
