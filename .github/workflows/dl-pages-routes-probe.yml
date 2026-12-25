@@ -79,8 +79,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ env.ACCOUNT }}
         run: |
           set -uo pipefail
-          bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy tree --project-name "$PROJECT" --branch probe-routes --commit-dirty=true > /tmp/deploy.txt 2>&1
-          rc=$?
+          # `|| rc=$?`, because `bash -e` would end the step at a refused deploy and the
+          # COULD-NOT-RUN branch below would never run.
+          rc=0
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy tree --project-name "$PROJECT" --branch probe-routes --commit-dirty=true > /tmp/deploy.txt 2>&1 || rc=$?
           tail -10 /tmp/deploy.txt
           url=$(grep -oE 'https://[a-z0-9]+\.'"$PROJECT"'\.pages\.dev' /tmp/deploy.txt | tail -1)
           if [ -z "$url" ]; then echo "COULD-NOT-RUN: wrangler printed no deployment URL (exit $rc), so there is nothing to read"; exit 3; fi

@@ -4597,8 +4597,12 @@ jobs:
             echo "CROSS-CHECK DID NOT RUN: the tree is not checked out in this job, so the comparison could not be made - this is not a green"
             exit 3
           fi
-          timeout 200 python3 tools/release/route-freshness.py > /tmp/cross-check.out 2>&1
-          rc=$?
+          # The capture has to survive the command's exit: this step runs under `bash -e`, which
+          # stops at the first non-zero command, so `cmd` then `rc=$?` never reaches the case
+          # below. Measured 2026-12-25 on run 51790486590: route-freshness exited 1 and the step
+          # died with no output at all, so the run page carried only "exit code 1".
+          rc=0
+          timeout 200 python3 tools/release/route-freshness.py > /tmp/cross-check.out 2>&1 || rc=$?
           sed -n '1,200p' /tmp/cross-check.out
           grep -E '^COMPARE:|^SIDECAR CONTENTS:|^SIDECAR BUDGET:|^CLASS AUDIT:|^DUPLICATE CLASSES:|^GROWTH' /tmp/cross-check.out >> "$GITHUB_STEP_SUMMARY" || true
           case "$rc" in

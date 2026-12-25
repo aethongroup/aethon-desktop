@@ -59,9 +59,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -uo pipefail
+          # `|| rc=$?`: under `bash -e` a non-zero exit ended the step here, so the 3 branch
+          # below never ran and a could-not-read arrived as a red - the opposite of what it says.
+          rc=0
           python3 tools/release/worker-vars-drift.py --config cortex/site-src/api-d1/cortex-wrangler.toml \
-            --worker cortex-cloud-api
-          rc=$?
+            --worker cortex-cloud-api || rc=$?
           # 3 is could-not-run: the settings could not be read, so nothing about the vars was established.
           [ "$rc" -eq 3 ] && { echo "::warning::the live vars were not read, so this deploy cannot say they match the config"; exit 0; }
           exit "$rc"

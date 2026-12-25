@@ -431,6 +431,12 @@ jobs:
       # token read as a comparison that agreed.
       - name: The adapter is red when the comparison cannot read the live side, proved on the step's own body
         run: bash tools/ci/dl-worker-vars-could-not-look.test.sh
+      # AND THE MIRROR IMAGE: A COULD-NOT-READ THAT ARRIVES AS A RED. cortex-worker-deploy.yml's vars step
+      # turns a 3 into a warning and carries on, and it captured that code with `cmd` on one line and
+      # `rc=$?` on the next - dead under `bash -e`, so the 3 ended the step and the deploy lane read a red
+      # for a comparison nobody made. This drives the step's own body with the -e GitHub uses, both ways.
+      - name: The vars step turns an unreadable live side into a warning, and a disagreement into a red
+        run: bash tools/ci/cortex-worker-vars-could-not-look.test.sh
       # A DEPLOY MAY NOT INVENT A VERSION. PRISM's web deploy took its label from the desk package, which made
       # three gates refuse each other in a circle on 2026-12-23. This drives the real script both ways: a
       # readable feed pins its version and says so, an unreadable one stops with nothing uploaded.

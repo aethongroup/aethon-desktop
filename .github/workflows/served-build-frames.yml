@@ -81,8 +81,10 @@ jobs:
             *.tar.gz|*.tgz) mkdir -p tree && tar xzf "artefact/${{ inputs.asset }}" -C tree || { echo "COULD-NOT-RUN: the asset would not unpack"; exit 3; } ;;
             *) echo "COULD-NOT-RUN: ${{ inputs.asset }} is not a web tree this step can read, so the served build cannot be tied to it"; exit 3 ;;
           esac
-          node tools/release/served-build-id.mjs --url "${{ inputs.url }}" --tree tree --json > /tmp/build-id.json
-          r=$?
+          # `|| r=$?`, not `node` then `r=$?`: under `bash -e` a non-zero node ends the step before
+          # the case below can say whether that was a could-not-run or a red.
+          r=0
+          node tools/release/served-build-id.mjs --url "${{ inputs.url }}" --tree tree --json > /tmp/build-id.json || r=$?
           cat /tmp/build-id.json || true
           case "$r" in
             0) echo "BUILD_ID=$(jq -r .served /tmp/build-id.json)" >> "$GITHUB_ENV"

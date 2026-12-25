@@ -75,6 +75,106 @@ def shell_blocks(doc):
 # The fix is one operator: `rc=0; out=$(cmd) || rc=$?` - a command in an `||` list is not fatal, and $? on
 # the right-hand side is still the left-hand side's status.
 RC_CAPTURE = re.compile(r'^\s*[A-Za-z_][A-Za-z0-9_]*=\$\(.*\);\s*rc=\$\?\s*$')
+# THE SAME DEFECT WITHOUT A COMMAND SUBSTITUTION, which the rule above could not see. Measured
+# 2026-12-25 on run 51790486590: the step ran
+#
+#     timeout 200 python3 tools/release/route-freshness.py > /tmp/cross-check.out 2>&1
+#     rc=$?
+#
+# under `bash -e`, route-freshness exited 1, and the step ended there with 68 seconds and zero bytes of
+# output - the `sed`, the `case` and the "CROSS-CHECK RED" sentence below it never ran, so the run page
+# carried only "exit code 1". A hand sweep the same day found six of these and the substitution rule had
+# flagged none of them, because it only reads `X=$(cmd); rc=$?` on one line.
+#
+# The same one-operator fix applies: `rc=0` above, and `|| rc=$?` on the command's own line.
+RC_CAPTURE_NEXT = re.compile(r'^\s*(?:local\s+|declare\s+)?[A-Za-z_][A-Za-z0-9_]*=\$\?\s*$')
+HEREDOC_OPEN = re.compile(r'<<-?\s*[\'"]?([A-Za-z_][A-Za-z0-9_]*)[\'"]?')
+# Lines that cannot be the failable command a capture is about: shell keywords, assignments, and the
+# builtins whose failure nobody captures.
+NOT_A_COMMAND = re.compile(
+    r'^\s*(?:#|$|set\b|export\b|local\b|declare\b|readonly\b|unset\b|echo\b|printf\b|cd\b|'
+    r'mkdir\b|rm\b|cp\b|mv\b|chmod\b|sleep\b|exit\b|true\b|false\b|trap\b|shift\b|wait\b|'
+    r'if\b|elif\b|else\b|then\b|fi\b|for\b|while\b|until\b|do\b|done\b|case\b|esac\b|'
+    r'function\b|\{)|^\s*\}\s*$|^\s*[A-Za-z_][A-Za-z0-9_]*=\S*\s*$')
+
+
+def _heredoc_mask(lines):
+    """Line numbers inside a heredoc body, which are data and not shell."""
+    inside, out = None, set()
+    for n, line in enumerate(lines, 1):
+        if inside is not None:
+            out.add(n)
+            if line.strip() == inside:
+                inside = None
+            continue
+        m = HEREDOC_OPEN.search(line)
+        if m and '<<<' not in line:
+            inside = m.group(1)
+    return out
+
+
+def _inner_shell_mask(lines):
+    """Lines inside a `bash -c '...'` body, which that inner shell runs and its flags decide.
+
+    The step's own shell is `bash -e`, but a body handed to `bash -c` runs under the flags written on
+    that line, and alhayat-room-desktop-open.yml passes `set -uo pipefail` with no -e there. Reading the
+    inner script as errexit would report a capture that is not skipped.
+    """
+    out, open_at = set(), None
+    for n, line in enumerate(lines, 1):
+        if open_at is None:
+            m = re.search(r"\b(?:ba)?sh\s+-c\s+'", line)
+            if m:
+                # count quotes after the opener on this line
+                rest = line[m.end():]
+                if rest.count("'") % 2 == 0 and rest.count("'") > 0:
+                    continue  # opened and closed on the same line
+                open_at = n
+            continue
+        out.add(n)
+        if line.count("'") % 2 == 1:
+            open_at = None
+    return out
+
+
+def plain_rc_captures(script):
+    """(line number, text) for every `cmd` on one line and `X=$?` on the next, under errexit."""
+    out = []
+    lines = script.split('\n')
+    masked = _heredoc_mask(lines) | _inner_shell_mask(lines)
+    on = True
+    for i, line in enumerate(lines, 1):
+        if ERREXIT_OFF.search(line):
+            on = False
+            continue
+        if ERREXIT_ON.search(line):
+            on = True
+            continue
+        if not on or i in masked:
+            continue
+        if not RC_CAPTURE_NEXT.match(line):
+            continue
+        # Walk back over blanks and comments to the command this capture is about.
+        j = i - 1
+        while j >= 1 and (not lines[j - 1].strip() or lines[j - 1].lstrip().startswith('#')):
+            j -= 1
+        if j < 1 or j in masked:
+            continue
+        prev = lines[j - 1]
+        # The command may be a continuation: walk back to the line that starts it, and judge that one.
+        start = j
+        while start >= 2 and lines[start - 2].rstrip().endswith('\\'):
+            start -= 1
+        first = lines[start - 1]
+        if NOT_A_COMMAND.search(first):
+            continue
+        # `cmd && { ... }` and `cmd || ...` are not fatal, so a capture after them does run.
+        if '||' in first or '&&' in first or first.rstrip().endswith('|'):
+            continue
+        out.append((j, prev.strip()))
+    return out
+
+
 ERREXIT_OFF = re.compile(r'^\s*set\s+\+e\b|^\s*set\s+\+o\s+errexit\b')
 ERREXIT_ON = re.compile(r'^\s*set\s+(-[A-Za-z]*e[A-Za-z]*\b|-o\s+errexit\b)')
 
@@ -161,6 +261,7 @@ def run(root):
     checked = skipped = unreadable = 0
     bad = []
     rc_bad = []
+    plain_bad = []
     suffix_bad = []
     tmp = tempfile.mkdtemp()
     for name in files:
@@ -181,6 +282,8 @@ def run(root):
                 fh.write(script + '\n')
             for i, text in errexit_rc_captures(script):
                 rc_bad.append((name, label, i, text))
+            for i, text in plain_rc_captures(script):
+                plain_bad.append((name, label, i, text))
             for i, text, bad_name, prefix in unbraced_suffix_refs(script, declared):
                 suffix_bad.append((name, label, i, text, bad_name, prefix))
             r = subprocess.run(['bash', '-n', f], capture_output=True, text=True)
@@ -207,6 +310,15 @@ def run(root):
             print(f'      {text[:170]}')
         print("      Write it as `rc=0; out=$(cmd) || rc=$?` - a command in an `||` list is not fatal, and "
               "$? on the right is still the command's status.")
+    if plain_bad:
+        print(f'FAIL: {len(plain_bad)} line(s) capture $? on the line after the command, in a shell running with '
+              'errexit. The shell dies at the command, so the capture and every sentence written to explain it '
+              'never run, and the step goes red with no output:')
+        for name, label, i, text in plain_bad:
+            print(f'  {name} :: {label} line {i}')
+            print(f'      {text[:170]}')
+        print('      Write it as `rc=0` above and `cmd || rc=$?` on the command\'s own line - a command in an '
+              "`||` list is not fatal, and $? on the right is still the command's status.")
     if bad:
         print(f'FAIL: {len(bad)} shell block(s) a workflow runs do not parse, so those steps cannot run at all:')
         for name, label, err in bad:
@@ -222,7 +334,7 @@ def run(root):
             print(f"      ${bad_name} is not declared; ${prefix} is. Write it as ${{{prefix}}} followed by the text.")
         print("      A line that really does mean a variable ending in lowercase carries "
               "`# shell-lint: allow $NAME` on the line, so the exception is visible in the diff.")
-    if rc_bad or suffix_bad:
+    if rc_bad or suffix_bad or plain_bad:
         return 1
     print('PASS: every shell block a workflow runs parses, and none captures $? where errexit would skip '
           'the capture. A step whose shell does not parse, or that dies silently at its own assignment, '
@@ -326,7 +438,49 @@ def self_test():
           echo "i18n: budget ${BUDGET}m"
 """, 0)
 
-    print('selftest passed: 11 cases' if not fails else f'SELF-TEST FAILED: {fails} case(s)')
+    # Proved by the real input that defeated it, byte for byte, from run 51790486590.
+    case('a command and a capture on the next line are refused', head + """      - name: The duplicate report against a live read of the release lists
+        run: |
+          set -uo pipefail
+          timeout 200 python3 tools/release/route-freshness.py > /tmp/cross-check.out 2>&1
+          rc=$?
+          case "$rc" in
+            1) echo "CROSS-CHECK RED"; exit 1 ;;
+          esac
+""", 1)
+    case('the same two lines with || on the command are allowed', head + """      - name: fixed
+        run: |
+          set -uo pipefail
+          rc=0
+          timeout 200 python3 tools/release/route-freshness.py > /tmp/cross-check.out 2>&1 || rc=$?
+          case "$rc" in
+            1) echo "CROSS-CHECK RED"; exit 1 ;;
+          esac
+""", 0)
+    case('a capture after a multi-line command is refused', head + """      - name: the vars comparison
+        run: |
+          set -uo pipefail
+          python3 tools/release/worker-vars-drift.py --config cortex/site-src/api-d1/cortex-wrangler.toml \\
+            --worker cortex-cloud-api
+          rc=$?
+          exit "$rc"
+""", 1)
+    case('a capture after a heredoc body is left alone', head + """      - name: the record
+        run: |
+          set -euo pipefail
+          python3 - "$a" <<'PY' || rc=$?
+          print("the heredoc body is data, and the || above it is the fix")
+          PY
+          rc=$?
+""", 0)
+    case('a capture is allowed where the block cleared errexit', head + """      - name: ask
+        run: |
+          set +e
+          curl -sS "$url" -o /tmp/out.json
+          rc=$?
+          set -e
+""", 0)
+    print('selftest passed: 16 cases' if not fails else f'SELF-TEST FAILED: {fails} case(s)')
     return 0 if not fails else 1
 
 
