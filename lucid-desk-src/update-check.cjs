@@ -53,6 +53,15 @@ const http = require('http');
 
 const HOUR = 3600 * 1000;
 const MAX_AGE_MS = 4 * HOUR;
+/* SIX CHECKS A DAY IS A BUDGET DECISION, NOT A PREFERENCE.
+   This window is what keeps an installed app off the download router's free daily ceiling. The account
+   spent 130,629 requests against a 100,000 free day on 2026-12-08 and every product went dark; update-check
+   polling is one of the named spenders. The version rows are uncached since 2026-12-25 (no-store, after a
+   60-second row was served two days old), so every automatic check now costs one Function invocation and
+   this constant is the whole of an app's cost: 6 a day, so 1,000 installs is 6,000, six percent of the
+   ceiling. IF THAT NUMBER BECOMES MATERIAL, THE LEVER IS THIS CONSTANT - six or twelve hours, shipped as a
+   build per product - AND NOT A LONGER-LIVED ROW. A row that can be cached is how a client gets told it is
+   current while a newer build is published, which is the failure this window exists to make cheap. */
 
 /* decide() is pure so the rule can be tested without a clock, a file or a network. It answers whether to ask,
  * not what to do with the answer. A refusal and a check both start the same window: after a 429 the app is
