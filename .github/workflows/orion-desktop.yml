@@ -6,9 +6,16 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version the desktop app carries (matches the APK)
-        required: true
-        default: '0.5.2'
+        # EMPTY IS THE NORMAL CASE, and it reads orion/VERSION-ORDER. It was `required: true` with default
+        # '0.5.2' while the product was at 0.6.32, so a dispatch that did not edit the field would have cut
+        # orion-desktop-v0.5.2 from a 0.6.x tree and nothing before the build would have said so. A version
+        # a person types at dispatch time is a version nobody can be sure of; the file beside the product is
+        # the one place it is written down. A value passed here is not ignored either - the resolve job below
+        # refuses it by name if it disagrees with the tree, because a version quietly replaced is one the
+        # dispatcher believes and the release does not.
+        description: 'Version the desktop app carries. Empty reads orion/VERSION-ORDER.'
+        required: false
+        default: ''
         type: string
       publish:
         description: 'Make the release public when every platform has published its assets'
@@ -28,7 +35,38 @@ concurrency:
   group: ${{ github.workflow }}-${{ inputs.version || github.ref }}
   cancel-in-progress: false
 jobs:
+  # THE VERSION IS THE TREE'S, AND IT IS SETTLED BEFORE ANY LEG STARTS. One pattern for every desktop
+  # product: a VERSION-ORDER file beside the product names the version, this job resolves it, and the
+  # release job builds the version it was handed rather than the one someone typed. FERRY does this inside
+  # the shared path (version_order_file); ORION, CORTEX and NUR get it here, in the caller, because the
+  # shared path's version step lives in each platform leg and a leg is not where a product's identity
+  # should be decided.
+  version:
+    name: The version this cut publishes under, from the tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      tag: ${{ steps.resolve.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve the version from orion/VERSION-ORDER
+        id: resolve
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=$(node tools/release/resolve-version.mjs --product orion --family orion-desktop \
+                  --file orion/VERSION-ORDER --version "${{ inputs.version }}")
+          printf '%s\n' "$out"
+          tag=$(printf '%s\n' "$out" | sed -n 's/^tag=//p')
+          version=$(printf '%s\n' "$out" | sed -n 's/^version=//p')
+          test -n "$tag" -a -n "$version" || { echo "FAIL: resolve-version printed no tag and version: $out"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
   release:
+    needs: version
     uses: ./.github/workflows/desktop-release.yml
     # The shared publish path writes a tag and a release with RELEASE_TOKEN: the installation token may
     # only write a ref at the current tip of a branch, which a long build has usually left behind. A
@@ -44,8 +82,8 @@ jobs:
       slug: orion
       app_id: com.aethon.orion
       site: https://orion-2t5.pages.dev
-      tag: orion-desktop-v${{ inputs.version }}
-      version: ${{ inputs.version }}
+      tag: ${{ needs.version.outputs.tag }}
+      version: ${{ needs.version.outputs.version }}
       publish: ${{ inputs.publish }}
       # The multi-size .ico, not the single 1024 png: Windows asks for 16 to 256 and a lone large entry is
       # downscaled into every one of them. Both files are the same mark, and both are derived from the 1152px

@@ -17,7 +17,9 @@ A product with no VERSION-ORDER file resolves exactly as it did before: the vers
 passed, unchanged. That is the default, and the default is what keeps every other product's tags
 byte-identical.
 */
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const ARGV = process.argv.slice(2);
 
@@ -38,7 +40,18 @@ function resolve({ product, family, file = '', given = '' }) {
     if (!existsSync(file)) {
       return { ok: false, why: `${product} declares ${file} but it is not there` };
     }
-    version = readFileSync(file, 'utf8').trim();
+    const declared = readFileSync(file, 'utf8').trim();
+    /* A CALLER THAT PASSES A VERSION THE TREE DOES NOT CARRY IS REFUSED, NOT OVERRIDDEN. The file used to
+     * win in silence, so a dispatch could say 0.5.2 while the product was at 0.6.32 and the only evidence
+     * was the tag it eventually produced. A version that is quietly replaced is one the dispatcher believes
+     * and the release does not, and the two numbers are both facts that belong in the refusal. */
+    if (given && declared && given !== declared) {
+      return {
+        ok: false,
+        why: `${product} is at ${declared} in ${file} and the caller passed ${given}: the tree and the dispatch disagree, and neither is silently preferred`,
+      };
+    }
+    version = declared;
     source = file;
   }
 
@@ -103,6 +116,20 @@ function selfTest() {
   const none = resolve({ product: 'x', family: 'x' });
   case_('a product with neither a version nor a file is refused',
     !none.ok && /no version/.test(none.why));
+
+  // The refusal this change exists for: a caller version that disagrees with the tree.
+  const dir = mkdtempSync(join(tmpdir(), 'resolve-version-'));
+  const vfile = join(dir, 'VERSION-ORDER');
+  writeFileSync(vfile, '0.6.32\n');
+  const agree = resolve({ product: 'orion', family: 'orion-desktop', file: vfile, given: '0.6.32' });
+  case_('a caller that passes the version the tree carries resolves to it',
+    agree.ok && agree.version === '0.6.32' && agree.tag === 'orion-desktop-v0.6.32');
+  const silent = resolve({ product: 'orion', family: 'orion-desktop', file: vfile, given: '' });
+  case_('an empty caller version reads the file and is not a disagreement',
+    silent.ok && silent.version === '0.6.32' && silent.source === vfile);
+  const disagree = resolve({ product: 'orion', family: 'orion-desktop', file: vfile, given: '0.5.2' });
+  case_('a caller version the tree does not carry is refused, naming both numbers',
+    !disagree.ok && /0\.6\.32/.test(disagree.why) && /0\.5\.2/.test(disagree.why));
 
   const missing = resolve({ product: 'x', family: 'x', file: '/nonexistent/VERSION-ORDER' });
   case_('a declared VERSION-ORDER that is not there is refused',
