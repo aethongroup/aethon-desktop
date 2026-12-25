@@ -104,9 +104,14 @@
     ],
     "ferry-android": {
       "_note": "FERRY's android lane is its own family, ruled 2026-12-23: a release that carries one APK is a complete android release, not an incomplete desktop release. The desktop lane keeps ferry-v*, whose tags carry windows/linux/mac; the android lane publishes ferry-android-v*. version-parity.mjs still accepts the older ferry-v tags that carried an APK before the split, because those releases are a record and not a plan.",
-      "platforms": ["android"],
+      "platforms": [
+        "android"
+      ],
       "assets": {
-        "android": [".apk", ".apk.sha256"]
+        "android": [
+          ".apk",
+          ".apk.sha256"
+        ]
       }
     },
     "almahdy-android": [
@@ -1332,6 +1337,21 @@
         "android"
       ],
       "reason": "Declared 2026-12-23 on the same written reason as the room: the APK's version is stamped from the web page's build stamp while the desktop legs take the desktop number, so the two legs read different files. Stronger here, because alhayat/android is the successor's APK under a retired family rather than a cut of alhayat's own - the row is a fact about the record, not a gap in a product. What is left of alhayat after this declaration is a FROZEN RECORD of a retired family, not live work: nobody opens a mac lane for a product that has a successor."
+    }
+  },
+  "nur": {
+    "version_from": "nur-version.txt",
+    "_note_authority": "NUR's number belongs to the product, not to one platform's build system: nur-version.txt says so in its own header, every leg that ships Nur reads it, and nur-android.yml already refuses a gradle that disagrees with it. It was not declared here until 2026-12-25, so nothing could move it - the APK sat at 1.0.20 while the site served a newer web build under the same number, which is how a product ends up with a version that orders nothing.",
+    "bump": {
+      "rebuild": [],
+      "copies": [
+        {
+          "file": "nur-android-src/app/build.gradle",
+          "name": "versionName",
+          "code": "versionCode"
+        }
+      ],
+      "_note_copies": "gradle needs its own copy at build time, and until now nothing moved it: the copy was kept in step by hand and nur-android.yml's disagreement check was the only thing that noticed. The copy must already say the current number - a drifted copy is refused rather than overwritten, because overwriting it would hide which side was wrong."
     }
   }
 }

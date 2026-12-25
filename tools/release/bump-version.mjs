@@ -37,7 +37,7 @@ const above = (a, b) => {
   return false;
 };
 
-const CASES_DECLARED = 9;
+const CASES_DECLARED = 12;
 if (argv.includes('--self-test')) {
   const os = await import('node:os');
   const path = await import('node:path');
@@ -110,6 +110,27 @@ if (argv.includes('--self-test')) {
   check('a field the block names that the file does not carry is refused, not skipped',
     r7.code === 2 && /no "noSuchField" field/.test(r7.out), `${r7.code} ${r7.out.slice(0, 160)}`);
 
+  /* THE TWO SHAPES THAT HAD NO WRITER. A key=value authority (nur-version.txt) and a copy the build system
+     needs its own version of (a gradle file, an AndroidManifest). Both were sentences in commit messages
+     before this: "the gradle copy follows" had nothing that made it follow. */
+  const kv = path.join(dir, 'nur-version.txt');
+  const gradle = path.join(dir, 'build.gradle');
+  fs.writeFileSync(kv, "# Nur's version\nversion=1.0.20\nversion_code=10020\n");
+  fs.writeFileSync(gradle, 'defaultConfig {\n  versionCode 10020\n  versionName "1.0.20"\n}\n');
+  const kvp = products({ nur: { version_from: kv, bump: { rebuild: [], copies: [{ file: gradle, name: 'versionName', code: 'versionCode' }] } } });
+  const r10 = run(['--product', 'nur', '--to', '1.0.21', '--products', kvp]);
+  const kv2 = fs.readFileSync(kv, 'utf8');
+  const g2 = fs.readFileSync(gradle, 'utf8');
+  check('a key=value authority moves version and version_code together',
+    r10.code === 0 && /^version=1\.0\.21$/m.test(kv2) && /^version_code=10021$/m.test(kv2), `${r10.code} ${JSON.stringify(kv2)}`);
+  check('and the copy the build system needs follows it',
+    /versionName "1\.0\.21"/.test(g2) && /versionCode 10021/.test(g2), JSON.stringify(g2));
+
+  fs.writeFileSync(gradle, 'defaultConfig {\n  versionCode 10021\n  versionName "1.0.19"\n}\n');
+  const r11 = run(['--product', 'nur', '--to', '1.0.22', '--products', kvp]);
+  check('a copy that has already drifted from the number is refused, not overwritten',
+    r11.code === 2 && /says 1\.0\.19 and nur is at 1\.0\.21/.test(r11.out), `${r11.code} ${r11.out.slice(0, 200)}`);
+
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(`CASES RUN: ${cases} of ${CASES_DECLARED}`);
   process.exit(failed || cases !== CASES_DECLARED ? 1 : 0);
@@ -130,7 +151,12 @@ if (!FROM) {
   console.error(`FAIL: ${PRODUCT} has no version authority: no version_from in ${PRODUCTS}. The number lives in one file, and until that file is named here nothing can move it - add "version_from": "<the package.json that owns the number>".`);
   process.exit(2);
 }
-const current = JSON.parse(fs.readFileSync(FROM, 'utf8')).version;
+/* The authority is either JSON or the two-line key=value form; read it by its shape, the same way the
+ * writer below decides how to move it. */
+const authRaw = fs.readFileSync(FROM, 'utf8');
+const current = /^\s*\{/.test(authRaw)
+  ? JSON.parse(authRaw).version
+  : (authRaw.match(/^version=(.*)$/m) || [null, ''])[1].trim();
 const isAbove = above(TO, current);
 if (isAbove === null) { console.error(`FAIL: ${FROM} carries "${current}", which is not x.y.z, so "above" cannot be decided`); process.exit(2); }
 if (!isAbove) { console.error(`FAIL: ${TO} is not above ${current}. A number cannot be walked back once it ships.`); process.exit(2); }
@@ -151,7 +177,25 @@ const FIELDS = Array.isArray(bump.fields) && bump.fields.length ? bump.fields.sl
 const src = fs.readFileSync(FROM, 'utf8');
 let next = src;
 const enc = (v) => { const [a, b, c] = parts(v); return a * 10000 + b * 100 + c; };
-for (const f of FIELDS) {
+
+/* A NUMBER THAT IS NOT IN JSON. nur-version.txt is the shape half this fleet uses for a number that belongs
+ * to the product rather than to one platform's build system - "version=1.0.20" and "version_code=10020" - and
+ * this tool refused it with "carries no version field this tool can rewrite", so NUR could not be declared at
+ * all: it had an authority and no writer. The same two-line form now moves, with version_code derived from
+ * the number the same way a gradle versionCode is, so the two can never disagree.
+ * Detected by shape, not by extension: a file whose first non-blank character is not "{" is key=value. */
+const isKv = !/^\s*\{/.test(src);
+if (isKv) {
+  const vRe = /^version=.*$/m;
+  const cRe = /^version_code=.*$/m;
+  if (!vRe.test(next)) {
+    console.error(`FAIL: ${FROM} is not JSON and carries no "version=" line, and ${PRODUCTS} says the number lives in it. A field named here and missing there is a number this tool would silently leave behind.`);
+    process.exit(2);
+  }
+  next = next.replace(vRe, `version=${TO}`);
+  if (cRe.test(next)) next = next.replace(cRe, `version_code=${enc(TO)}`);
+}
+for (const f of (isKv ? [] : FIELDS)) {
   const strRe = new RegExp('("' + f + '"\\s*:\\s*")[^"]*(")');
   const numRe = new RegExp('("' + f + '"\\s*:\\s*)(-?[0-9]+)');
   if (numRe.test(next) && !strRe.test(next)) {
@@ -171,7 +215,46 @@ for (const f of FIELDS) {
 }
 if (next === src) { console.error(`FAIL: ${FROM} carries no "version" field this tool can rewrite, so nothing was changed`); process.exit(2); }
 fs.writeFileSync(FROM, next);
-console.log(`  wrote ${TO} into ${FROM} (${FIELDS.join(', ')})`);
+console.log(`  wrote ${TO} into ${FROM} (${isKv ? 'version, version_code' : FIELDS.join(', ')})`);
+
+/* AND THE COPIES THAT DERIVE FROM IT, WHICH HAD NO WRITER EITHER. "the gradle copy follows" was a sentence in
+ * a commit message: nur-android-src/app/build.gradle and forge-android-src/AndroidManifest.xml each carry
+ * their own copy because the build system needs one, and nothing moved them when the number did. Measured
+ * 2026-12-25: NUR's APK packages a web build the site has moved past, FORGE's build refused with "the site
+ * serves version 1.0.59 and this APK would be 1.0.58", ORION's gradle said 0.6.37 against a page serving
+ * 0.6.38 - three products, one missing step.
+ * A copy is declared, not discovered: { file, name, code } with the two labels that file uses. The copy must
+ * ALREADY say the current number - a copy that disagrees is a drift this tool refuses to paper over, because
+ * silently overwriting it would hide the very thing it exists to catch. */
+const COPIES = Array.isArray(bump.copies) ? bump.copies.slice() : [];
+for (const c of COPIES) {
+  if (!c || !c.file) { console.error('FAIL: a copy in the bump block has no file, so nothing can follow the number'); process.exit(2); }
+  if (!fs.existsSync(c.file)) {
+    console.error(`FAIL: ${PRODUCT} declares a copy at ${c.file} and it is not there, so the number would move and that copy would not`);
+    process.exit(2);
+  }
+  const body = fs.readFileSync(c.file, 'utf8');
+  const nameRe = new RegExp('(' + (c.name || 'versionName') + '\\s+")([^"]*)(")');
+  const codeRe = new RegExp('(' + (c.code || 'versionCode') + '\\s+)([0-9]+)');
+  const mN = body.match(nameRe);
+  const mC = body.match(codeRe);
+  if (!mN) {
+    console.error(`FAIL: ${c.file} carries no ${c.name || 'versionName'} this tool can rewrite, and ${PRODUCTS} declares it as a copy of the number. Fix the declaration, not the file.`);
+    process.exit(2);
+  }
+  if (mN[2] !== current) {
+    console.error(`FAIL: ${c.file} says ${mN[2]} and ${PRODUCT} is at ${current}: the copy has already drifted from the number, so moving both now would hide which one was wrong. Reconcile it by hand once, then let this tool keep them together.`);
+    process.exit(2);
+  }
+  if (mC && Number(mC[2]) !== enc(current)) {
+    console.error(`FAIL: ${c.file} carries ${c.code || 'versionCode'} = ${mC[2]}, which does not encode ${current} (${enc(current)}), so this tool cannot know how to move it.`);
+    process.exit(2);
+  }
+  let moved = body.replace(nameRe, `$1${TO}$3`);
+  if (mC) moved = moved.replace(codeRe, `$1${enc(TO)}`);
+  fs.writeFileSync(c.file, moved);
+  console.log(`  wrote ${TO} / ${enc(TO)} into ${c.file} (${c.name || 'versionName'}, ${c.code || 'versionCode'})`);
+}
 
 const shell = (cmd) => execFileSync('bash', ['-lc', cmd], { stdio: 'inherit' });
 for (const cmd of steps) {
