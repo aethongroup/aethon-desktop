@@ -79,10 +79,36 @@ function openDownload(url) {
 }
 
 /* ---------- state ---------- */
+/* THE FOUR KEYS THAT MAKE A PERSON ARE ALSO KEPT BY THE SHELL.
+   localStorage belongs to an origin, and in the app the origin is 127.0.0.1 and a port. An update, a relaunch or a
+   launch that could not have the port is a different store, and the program then asks a student who has registered to
+   register again - his words, 2026-12-25: «البرنامج لما اسجل مرة يبق خلاص التسجيل تتحفظ مش لازم ادخل اسجل تاني». So
+   these four are mirrored into the app's own preferences through the bridge, which belong to the package and not to a
+   port, and read back at boot when the store is empty. On the web there is no bridge and nothing here changes. */
+const KEEP = ["ah.token", "ah.name", "ah.pic", "ah.picAt"];
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  set(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+    if (KEEP.indexOf(k) < 0) return;
+    try { const n = window.AlHayatNative; if (n && typeof n.keep === "function") n.keep(k, JSON.stringify(v)); } catch {}
+  }
 };
+/* read back before the first paint, so a store that was emptied by a new origin is refilled rather than shown as a
+   sign-in form */
+(function adoptKept() {
+  try {
+    const n = window.AlHayatNative;
+    if (!n || typeof n.kept !== "function") return;
+    for (const k of KEEP) {
+      let mine = null;
+      try { mine = localStorage.getItem(k); } catch {}
+      if (mine !== null) continue;
+      const theirs = n.kept(k);
+      if (theirs) { try { localStorage.setItem(k, theirs); } catch {} }
+    }
+  } catch {}
+})();
 /* THE APP'S OWN SESSION IS A SESSION THIS PAGE CAN SEE.
    In the native app a student signs in on the app's own screen, so this page's storage has never held a session
    for them - and every screen it draws inside the app therefore drew its own door, measured 2026-12-25 on the
@@ -135,6 +161,11 @@ const state = {
   pic: LS.get("ah.pic", null),            // his picture: the device keeps it, the account owns it
   picAt: LS.get("ah.picAt", 0),
   cam: null, camBusy: false, picMsg: "", avatars: false,
+  /* ASKED ONCE, AT REGISTRATION, NOT BURIED IN SETTINGS. His words, 2026-12-25: «كمان في البرنامج يدخلني اختار صورة
+     للملف الشخصي» - the program lets me pick a picture for the profile. A new account is asked here, in the room it
+     just entered, and the question is one row with the same three routes the settings card offers: from his photos,
+     the camera, or an avatar. Once answered or skipped it is never asked again; the card in the settings stays. */
+  picAsk: false,
   officeMsgs: null,          // the student's own thread with the centre, null until it has been read
   officeErr: null,
   officeBusy: false,
@@ -768,6 +799,12 @@ function picCard() {
     ${state.camBusy ? `<div class="why" style="margin-top:9px;color:var(--txt-70)">${t("pic_working")}</div>` : ""}
   </section>`;
 }
+/* the registration question, drawn with the same row and the same three routes as the settings card */
+function picAskCard() {
+  return `${picCard()}<div class="second one"><section class="card"><div class="row" style="border-bottom:0">
+    <div class="tx"><b>${t("pic_ask_t")}</b><small>${t("pic_ask_m")}</small></div>
+    <button class="btn-sm ghost" id="picSkip">${t("pic_skip")}</button></div></section></div>`;
+}
 function wireDoorRetry() {
   const b = document.getElementById("doorRetry");
   if (b) b.onclick = () => {
@@ -775,6 +812,11 @@ function wireDoorRetry() {
     ensureContent().then(() => { state.contentState = 'ready'; firstScreen(); })
                    .catch(() => { state.contentState = 'failed'; render(); });
   };
+}
+function wirePicAsk() {
+  const b = document.getElementById("picSkip");
+  if (!b) return;
+  b.onclick = () => { LS.set("ah.picAsked", true); state.picAsk = false; render(); };
 }
 function wirePic() {
   const fileIn = document.getElementById("picFile");
@@ -1068,6 +1110,7 @@ function viewRoom() {
   return `
   <div class="hd"><div class="hbrand"><img class="cmark" src="brand/alhayat-mark-148.png" alt=""><div><h1>الحياة</h1></div></div>
     <span class="live"><b>${Math.max(state.room.people.length, 1)}</b> ${t("live")}</span></div>
+  ${state.picAsk ? picAskCard() : ""}
   ${heroHTML()}
   <div class="second">
   <div class="ppl">${state.room.people.length
@@ -1664,6 +1707,9 @@ async function syncAccount() {
     let d = await post("login");
     if (!d.ok && d.error === "no_account") d = await post("create");
     if (d.ok) {
+      /* a brand-new account is asked for its picture here, where it registered - not in a settings screen it has to
+         find. The account that already exists is not asked again: this is the create path only. */
+      if (mode === "create" && !LS.get("ah.pic", null) && !LS.get("ah.picAsked", false)) state.picAsk = true;
       LS.set("ah.token", d.token);
       LS.set("ah.pending", null);
       LS.set("ah.name", d.name);
@@ -1897,6 +1943,7 @@ function render() {
   nav();
   wire();
   wirePic();
+  wirePicAsk();
   wireDoorRetry();
   if (!state.viewScrollBound) {
     state.viewScrollBound = true;

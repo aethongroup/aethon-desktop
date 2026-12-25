@@ -1,9 +1,9 @@
 {
-  "version": "1.5.210",
-  "webVersion": "1.5.210",
+  "version": "1.5.211",
+  "webVersion": "1.5.211",
   "date": "2026-12-25",
   "notes": {
-    "ar": "شيلنا من فوق الشاشات الحاجات اللي كانت بتاخد مكان وملهاش لازمة.",
-    "en": "Lines that took space without doing a job are gone from the top of the screens."
+    "ar": "أول ما تسجل، البرنامج بيسألك على صورتك مرة واحدة وبيحفظها في حسابك.",
+    "en": "A new account is asked for its picture once, at registration, and it is saved in the account."
   }
 }
