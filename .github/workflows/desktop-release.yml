@@ -1955,6 +1955,8 @@ jobs:
     # skipped on run 51777640070 with mac.result reading 'cancelled' in the jobs list and allow_missing=auto on
     # the dispatch, so all three of its clauses looked true. This job runs unconditionally, prints the values
     # the condition actually compares, and never changes a verdict: it is a reading, not a rule.
+    # REMOVE THIS JOB IN THE SAME CHANGE THAT FIXES THE CONDITION. A debug job that stays becomes a job nobody
+    # reads, and then a job nobody dares delete.
     needs: [mac]
     if: always()
     runs-on: ubuntu-latest
