@@ -116,7 +116,18 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content> <mar
         SIBLING_MARK=$(sed -n 's/.*"mark":{"w":\([0-9]*\),"h":\([0-9]*\)}.*/\1x\2/p' "$(dirname "$EV")/deb/app.log" 2>/dev/null | tail -1)
         echo "NOT MEASURED: the mark was not measured on the AppImage - its splash never reported the box${SIBLING_MARK:+, while the deb of the same build painted it at $SIBLING_MARK}, and the AppImage reported engine, api, window and frame, so the logo is not in doubt and the reporting is."
       else
-        echo "COULD-NOT-RUN: the app opened its splash but never reported the mark's box, so whether the logo drew was not measured"
+        # NAME THE APP'S OWN REASON, because the reader should not have to download an artifact to learn it. Measured
+        # 2026-12-25 on run 51730206718: the check said only "never reported the mark's box", while the app's own log
+        # two directories away said "opening screen could not be loaded: ERR_FAILED (-2) loading
+        # file:///home/runner/.config/alhayat-room/splash-runtime-5715.html - retrying once with .../splash.html".
+        # The retry loaded the packaged splash and that one never printed its painted line either, which is the fact
+        # the next person needs; the check's silence about it sent this reader into the run's artifacts.
+        WHY=$(grep -m1 'opening screen could not be loaded' "${EV:-}/app.log" 2>/dev/null || true)
+        if [ -n "$WHY" ]; then
+          echo "COULD-NOT-RUN: the app opened its splash but never reported the mark's box, so whether the logo drew was not measured - and the app's own log says why: $WHY"
+        else
+          echo "COULD-NOT-RUN: the app opened its splash but never reported the mark's box, so whether the logo drew was not measured, and its own log names no reason for that"
+        fi
         return 3
       fi ;;
     unreadable)
@@ -176,6 +187,14 @@ self_test() {
   case_run "the opening screen painted with no mark on it"         1 yes yes yes yes yes yes yes 0x0
   case_run "the opening screen's mark is zero in one direction"    1 yes yes yes yes yes yes yes 48x0
   case_run "the splash painted but never reported its mark"        3 yes yes yes yes yes yes yes not-painted
+  # AND THE REASON TRAVELS WITH THE VERDICT. The app writes why the splash copy would not load; a could-not-run that
+  # does not carry it makes the next reader open the run's artifacts to find it, which is what happened on 2026-12-25.
+  _ev=$(mktemp -d); printf '%s\n' "opening screen could not be loaded: ERR_FAILED (-2) loading 'file:///tmp/x/splash-runtime-1.html' - retrying once with /opt/app/splash.html" > "$_ev/app.log"
+  _said=$(EV="$_ev" verdict yes yes yes yes yes yes yes not-painted 2>&1); _rc=$?
+  total=$((total+1))
+  if [ "$_rc" = 3 ] && printf '%s' "$_said" | grep -q 'ERR_FAILED'; then ok=$((ok+1)); echo "PASS self-test: the could-not-run carries the app's own reason (exit $_rc)"
+  else echo "FAIL self-test: the could-not-run did not carry the app's reason: $_said"; fi
+  rm -rf "$_ev"
   # The AppImage is the one package that does not report the mark, and the deb beside it does. That is a
   # measurement gap in one package, not a fault in the product, so it passes naming what it could not measure.
   KIND=appimage case_run "the AppImage never reported its mark, so it is NOT MEASURED rather than red" 0 yes yes yes yes yes yes yes not-painted
