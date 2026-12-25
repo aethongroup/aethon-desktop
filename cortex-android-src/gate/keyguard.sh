@@ -35,6 +35,11 @@ keyguard_settle() {
     sleep "${KG_SLEEP:-2}"
     ui_dump ready
     kg_record_state "$i" "${swipe:-none}"
+    # A CLOCK ON EVERY ATTEMPT, because the question is not only "was it locked" but "was it locked when the
+    # app ANR'd". Measured 2026-12-25 (gate run 51806669598): the same emulator failed all five unlocks in one
+    # phase and cleared on the first attempt in the next, and with no timestamps nobody could tell whether the
+    # ANR logged in the first phase came before or after an unlock. UTC, to line up with the device log.
+    note "attempt $i at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     # Contract 4: the screen is asked, not the window manager. A dump that still says "Swipe up to unlock" is
     # a locked phone whatever the flags say; a dump that cannot be read is not an unlocked one either.
     kg_out=$(python3 "$(dirname "${BASH_SOURCE[0]}")/keyguard-verdict.py" "$dump" 2>&1); kg_rc=$?
