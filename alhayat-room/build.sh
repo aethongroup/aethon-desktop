@@ -10,6 +10,9 @@ for f in deploy/src/*.js; do node --check "$f" || { echo "FAIL: $f does not pars
 node check/routes.mjs
 node check/two-writers.mjs
 node check/chat-section.mjs
+# one stray brace once closed the phone media block early and the page drew the desk on a phone; this is the
+# cheap catch, and it runs where a red can stop a package
+node check/phone-css.mjs || exit 1
 # A shell swallows prompt/confirm/alert - the phone's WebView has no prompt, so a button wired to it does
 # nothing at all, which is what «+ مجلد» was. The gate has its own planted cases so the shape of a catch is
 # known, then it reads the page's own scripts.

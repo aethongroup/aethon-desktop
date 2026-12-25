@@ -1,9 +1,9 @@
 {
-  "version": "1.5.207",
-  "webVersion": "1.5.207",
+  "version": "1.5.208",
+  "webVersion": "1.5.208",
   "date": "2026-12-25",
   "notes": {
-    "ar": "المحرر بيملا الكارت، واختصارات VS Code، وشريط المفاتيح على الموبايل، ودرس الاختصارات.",
-    "en": "The editor fills the card, VS Code shortcuts, the phone's key list, and the shortcuts lesson."
+    "ar": "فحص جديد بيتأكد إن بلوك الموبايل في الـ CSS بيتقرا صح.",
+    "en": "A new check that the phone block in the CSS actually parses."
   }
 }
