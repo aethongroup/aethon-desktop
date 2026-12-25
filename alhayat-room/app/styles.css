@@ -2166,6 +2166,9 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
 .ah-att-err{flex:1 0 100%;font-size:11px;color:#e5484d;padding:2px 4px 0}
 .ah-att-media img{max-width:100%;border-radius:10px;display:block;margin-top:6px}
 .ah-att-audio{width:100%;margin-top:6px}
+/* A VIDEO IN THE THREAD IS AS WIDE AS THE BUBBLE, NOT AS WIDE AS IT WAS RECORDED. Without this a 720p capture
+   pushes the whole column sideways, which on a phone is the difference between a message and a broken screen. */
+.ah-att-video{width:100%;max-width:100%;border-radius:10px;display:block;margin-top:6px;background:#000}
 .ah-att-file{display:inline-block;margin-top:6px;font-size:12px;color:var(--accent);text-decoration:underline}
 .ah-comp .ah-btn{background:linear-gradient(180deg, var(--accent) 0%, var(--accent) 55%, var(--accent-strong) 100%);
   color:#06140E;border:1px solid var(--accent-line);

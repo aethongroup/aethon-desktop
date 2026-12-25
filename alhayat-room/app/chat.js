@@ -35,7 +35,7 @@
     ar: { unnamed: "جروب بلا اسم", chat: "الشات", groups: "جروبات", members: "أعضاء", messages: "رسايل", newg: "جروب جديد", all: "كل الجروبات",
           nums: "الأرقام", back: "رجوع", add: "إضافة", send: "إرسال", empty: "مفيش جروبات لسه. اعمل جروب وابدأ.",
           att_file: "ملف", att_image: "صورة", att_cam: "كاميرا", att_voice: "تسجيل صوتي",
-          att_big: "الحد ٢ ميجا. الملف ده أكبر.", att_bad: "النوع ده مش مسموح. الصور والتسجيلات والـPDF والملفات النصية بس.",
+          att_big: "الحد ٢٥ ميجا. الملف ده أكبر.", att_bad: "النوع ده مش مسموح. الصور والصوت والفيديو والـPDF والملفات النصية بس.",
           name_ph: "اسم الجروب", create: "إنشاء", msg_ph: "اكتب رسالة", no_msgs: "مفيش رسايل في الجروب ده",
           nobody: "مفيش حد في الغرفة دلوقتي، اكتب الاسم فوق", who_ph: "اسم الحساب", request: "طلب", ask: "سؤال", task: "واجب", issue: "مشكلة",
           done: "تم", open: "مفتوح", dm: "رسالة خاصة", signin: "سجّل دخول الأول عشان الجروبات", you: "أنت",
@@ -46,7 +46,7 @@
     en: { unnamed: "Unnamed group", chat: "Chat", groups: "groups", members: "members", messages: "messages", newg: "New group", all: "All groups",
           nums: "Numbers", back: "Back", add: "Add", send: "Send", empty: "No groups yet. Make one and start.",
           att_file: "File", att_image: "Photo", att_cam: "Camera", att_voice: "Voice note",
-          att_big: "The limit is 2 MB. This file is bigger.", att_bad: "That type is not allowed. Images, audio, PDF and plain text only.",
+          att_big: "The limit is 25 MB. This file is bigger.", att_bad: "That type is not allowed. Images, audio, video, PDF and plain text only.",
           name_ph: "Group name", create: "Create", msg_ph: "Write a message", no_msgs: "No messages in this group yet",
           nobody: "Nobody is in the room right now, type the name above", who_ph: "Account name", request: "request", ask: "question", task: "homework", issue: "problem",
           done: "done", open: "open", dm: "Direct", signin: "Sign in to use groups", you: "you",
@@ -54,7 +54,7 @@
           last7: "last 7 days", load: "per person", kind: "type", no_num: "no numbers yet",
           tg: "Telegram", tg_hint: "Send this code to the bot on Telegram and it links to your account. The code lasts 10 minutes.",
           tg_fail: "Could not make a code, try again" },
-    fr: { unnamed: "Groupe sans nom", chat: "Discussion", groups: "groupes", members: "membres", messages: "messages", newg: "Nouveau groupe", all: "Tous les groupes", nums: "Chiffres", back: "Retour", add: "Ajouter", send: "Envoyer", empty: "Aucun groupe pour l’instant. Créez-en un et commencez.", att_file: "Fichier", att_image: "Photo", att_cam: "Appareil photo", att_voice: "Note vocale", att_big: "La limite est de 2 Mo. Ce fichier est plus gros.", att_bad: "Ce type n’est pas autorisé. Images, sons, PDF et texte simple uniquement.", name_ph: "Nom du groupe", create: "Créer", msg_ph: "Écrivez un message", no_msgs: "Aucun message dans ce groupe", nobody: "Personne dans la salle en ce moment, écrivez le nom ci-dessus", who_ph: "Nom du compte", request: "demande", ask: "question", task: "devoir", issue: "problème", done: "fait", open: "ouvert", dm: "Message privé", signin: "Connectez-vous d’abord pour les groupes", you: "vous", replies: "messages", first: "première réponse", resolved: "résolus", requests: "demandes", aishare: "réponses auto", last7: "7 derniers jours", load: "par personne", kind: "type", no_num: "pas encore de chiffres", tg: "Telegram", tg_hint: "Envoyez ce code au bot sur Telegram et il se lie à votre compte. Le code dure 10 minutes.", tg_fail: "Impossible de créer un code pour l’instant, réessayez" }
+    fr: { unnamed: "Groupe sans nom", chat: "Discussion", groups: "groupes", members: "membres", messages: "messages", newg: "Nouveau groupe", all: "Tous les groupes", nums: "Chiffres", back: "Retour", add: "Ajouter", send: "Envoyer", empty: "Aucun groupe pour l’instant. Créez-en un et commencez.", att_file: "Fichier", att_image: "Photo", att_cam: "Appareil photo", att_voice: "Note vocale", att_big: "La limite est de 25 Mo. Ce fichier est plus gros.", att_bad: "Ce type n’est pas autorisé. Images, sons, vidéos, PDF et texte simple uniquement.", name_ph: "Nom du groupe", create: "Créer", msg_ph: "Écrivez un message", no_msgs: "Aucun message dans ce groupe", nobody: "Personne dans la salle en ce moment, écrivez le nom ci-dessus", who_ph: "Nom du compte", request: "demande", ask: "question", task: "devoir", issue: "problème", done: "fait", open: "ouvert", dm: "Message privé", signin: "Connectez-vous d’abord pour les groupes", you: "vous", replies: "messages", first: "première réponse", resolved: "résolus", requests: "demandes", aishare: "réponses auto", last7: "7 derniers jours", load: "par personne", kind: "type", no_num: "pas encore de chiffres", tg: "Telegram", tg_hint: "Envoyez ce code au bot sur Telegram et il se lie à votre compte. Le code dure 10 minutes.", tg_fail: "Impossible de créer un code pour l’instant, réessayez" }
   };
   const t = (k) => (T[langOf()] || T.en)[k] || T.en[k] || k;
 
@@ -213,12 +213,22 @@
       return `<a class="ah-att-media" href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${nm}" loading="lazy"></a>`;
     if (/^audio\//.test(ty))
       return `<audio class="ah-att-audio" controls preload="none" src="${u}"></audio>`;
+    /* A VIDEO PLAYS IN THE THREAD. A recording that only downloads is a file, not a message he can watch, and
+       the room already serves the bytes with their own content type. preload="metadata" so a thread of videos
+       does not pull every megabyte just by being opened. */
+    if (/^video\//.test(ty))
+      return `<video class="ah-att-video" controls preload="metadata" playsinline src="${u}"></video>`;
     return `<a class="ah-att-file" href="${u}" target="_blank" rel="noopener" download="${nm}">${nm}</a>`;
   }
   async function uploadAndSend(file) {
     S.attErr = "";
-    const MAX = 2 * 1024 * 1024;
-    const OK = /^(image\/(jpeg|png|webp)|audio\/(webm|mp4|mpeg|ogg)|application\/pdf|text\/plain)$/;
+    /* THE CAP MOVED FOR THE COMPUTER, NOT THE PHONE. He ruled on 2026-12-25 that what will not work on the phone
+       goes on the computer, and a screen recording made on a computer is a real file the page can read and send.
+       So the room takes video now, at a size a recording actually has: 25 MiB, which is a few minutes of a 720p
+       capture. The three places this is enforced - this page, the dev server and the deployed room - carry the
+       same number, and the deployed room's own chunked storage is what holds it. */
+    const MAX = 25 * 1024 * 1024;
+    const OK = /^(image\/(jpeg|png|webp)|audio\/(webm|mp4|mpeg|ogg)|video\/(mp4|webm)|application\/pdf|text\/plain)$/;
     if (!file) return;
     if (file.size > MAX) { S.attErr = t("att_big"); paint(); return; }
     const type = String(file.type || "").toLowerCase().split(";")[0];
