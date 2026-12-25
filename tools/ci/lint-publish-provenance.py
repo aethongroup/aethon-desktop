@@ -16,6 +16,7 @@ Exit: 0 every publishing workflow guards; 1 at least one does not, named with it
 """
 import glob
 import os
+import re
 import sys
 
 PUBLISH_CALLS = (
@@ -26,6 +27,40 @@ PUBLISH_CALLS = (
     'promote-release.sh',
 )
 GUARD = 'provenance-step.sh'
+
+
+SEGMENT = re.compile(r'&&|\|\||;|\|')
+
+
+def _commands(line):
+    """The command word of every command in a shell line, with its following words.
+
+    A CALL IS NOT A MENTION. The lint used to ask whether the line contained "gh release create" or a script
+    name anywhere, which counted a URL that fetches the script (gh api .../contents/tools/release/
+    publish-release-asset.sh), a presence test (test -f tools/release/promote-release.sh) and an echo that
+    prints the command - three ways to describe publishing without publishing. Each was a workflow told to
+    add a guard it may not need, and a lint that cries wolf is one people start skipping.
+    """
+    for seg in SEGMENT.split(line):
+        words = seg.strip().split()
+        # Strip a leading bash/env/sudo, and quotes around the command word.
+        while words and (words[0] in ('-', 'run:', 'shell:') or words[0] in ('bash', 'sh', 'env', 'sudo', 'time')):
+            words = words[1:]
+        if not words:
+            continue
+        yield [w.strip('"\'') for w in words]
+
+
+def publishing_command(line):
+    """True when this line *runs* something that can publish a release."""
+    for words in _commands(line):
+        head = words[0]
+        base = os.path.basename(head)
+        if base in ('gh',) and len(words) >= 3 and words[1] == 'release' and words[2] in ('create', 'upload'):
+            return True
+        if base in ('publish-platforms.sh', 'publish-release-asset.sh', 'promote-release.sh'):
+            return True
+    return False
 
 
 def scan(paths):
@@ -39,7 +74,8 @@ def scan(paths):
             # reported a file that only explained the script as one that publishes.
             if line.strip().startswith('#'):
                 continue
-            if any(call in line for call in PUBLISH_CALLS):
+            hit = publishing_command(line)
+            if hit:
                 findings.append((path, n, line.strip()))
                 break
     return findings
