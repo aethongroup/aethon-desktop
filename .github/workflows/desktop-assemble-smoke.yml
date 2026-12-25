@@ -144,8 +144,12 @@ jobs:
             'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='))
           PY
 
+          # THE FIXTURE DECLARES ITS LANGUAGE LIKE A PRODUCT DOES. assemble.mjs refuses a package that names none,
+          # because the shell sets Chromium's --lang from that value instead of inheriting the machine's - so a
+          # fixture standing in for a caller has to say what language it is, exactly as every caller now does.
           ARGS="--template tools/desktop/shell --renderer /tmp/fx/renderer --product Fixture --slug fixture
-                --appid com.example.fixture --version 0.0.1 --site https://example.invalid --icon /tmp/fx/icon.png"
+                --appid com.example.fixture --version 0.0.1 --site https://example.invalid --icon /tmp/fx/icon.png
+                --lang ar"
 
           echo "== flag absent"
           node tools/desktop/assemble.mjs $ARGS --out /tmp/fx/app-absent
@@ -183,7 +187,7 @@ jobs:
             --slug fixture --appid com.example.fixture --version 0.0.1 --icon /tmp/fx/icon.png \
             --out /tmp/fx/app-hostile --product 'Nur "القرآن"' --credit 'A\B' \
             --description 'He said "hi" from C:\temp\app' \
-            --site 'https://example.invalid/?q="x"'
+            --site 'https://example.invalid/?q="x"' --lang ar
           # productName is the SLUG, not the display name, and that is the assembler's rule since
           # c932daa9b: app-builder names the /opt directory after productName, so a name with a space in it
           # produced "/opt/Al-Hayat Room" and the launch split at the space (run 49603049039). The name a
@@ -259,7 +263,7 @@ jobs:
           echo "fixture icon: $(wc -c < "$FX/icon.png") bytes at $FXW/icon.png"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --renderer "$FX/renderer" \
             --product Fixture --slug fixture --appid com.example.fixture --version 0.0.1 \
-            --site https://example.invalid --icon "$FXW/icon.png" --out "$FXW/app-win" --serve-scheme ""
+            --site https://example.invalid --icon "$FXW/icon.png" --out "$FXW/app-win" --serve-scheme "" --lang ar
           echo "assembled on windows; reading the package back"
           node -e "
             const fs = require('fs'), path = require('path');
@@ -311,7 +315,7 @@ jobs:
           set +e
           out=$(node tools/desktop/assemble.mjs --template "$FXW/planted-shell" --renderer "$FXW/renderer" \
             --product Fixture --slug fixture --appid com.example.fixture --version 0.0.1 \
-            --site https://example.invalid --icon "$FXW/icon.png" --out "$FXW/planted-app" 2>&1)
+            --site https://example.invalid --icon "$FXW/icon.png" --out "$FXW/planted-app" --lang ar 2>&1)
           rc=$?
           set -e
           printf '%s\n' "$out" | tail -4

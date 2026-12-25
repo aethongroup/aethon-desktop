@@ -90,7 +90,7 @@ jobs:
             --out /tmp/pkg --product "${{ matrix.product }}" --slug "${{ matrix.slug }}" \
             --appid "com.example.${{ matrix.slug }}capture" --version 0.0.1 \
             --site https://example.invalid --icon "${{ matrix.icon }}" \
-            --background "${{ matrix.background }}"
+            --background "${{ matrix.background }}" --lang ar
           ls -l /tmp/pkg | head || true
           test -f /tmp/pkg/icon.png || { echo "FAIL: the package carries no icon.png, so the splash has nothing to draw"; exit 1; }
 
