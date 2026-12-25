@@ -1,5 +1,6 @@
 {
   "_commit": "18dbff053d36addcf1c20df84ec7017baf8366ed",
+  "_commit_note": "the tree this baseline was taken on. It is a measurement, not a key: the rows below name rules, and a rule keeps its name when the tree moves under it, so this line may be refreshed when the baseline is re-taken and must never be matched on, deleted as a stray, or treated as the identity of anything. tools/ci/lint-baseline-keys.py classifies this file for exactly that reason",
   "_checkout": "full",
   "_unmeasured_here": {
     "count": 2,

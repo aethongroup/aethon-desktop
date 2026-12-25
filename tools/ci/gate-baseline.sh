@@ -102,7 +102,13 @@ for line in sys.stdin:
     if not name: continue
     d[name].add(hashlib.sha256(msg.encode()).hexdigest()[:12])
 unmeasured = [l for l in (sys.argv[3] or "").split("\n") if l.strip()]
-doc = {"_commit": sys.argv[1], "_checkout": sys.argv[2],
+doc = {"_commit": sys.argv[1],
+       # WRITTEN EVERY TIME, so the sentence survives a re-record. The commit is the tree the baseline
+       # was taken on: a measurement, not a key. The rows name rules, and a rule keeps its name when the
+       # tree moves under it, so this line may be refreshed and must never be matched on, deleted as a
+       # stray, or read as the identity of anything. tools/ci/lint-baseline-keys.py classifies this file.
+       "_commit_note": "the tree this baseline was taken on - a measurement, not a key: the rows name rules, and a rule keeps its name when the tree moves under it",
+       "_checkout": sys.argv[2],
        "_unmeasured_here": {"count": len(unmeasured), "rules": unmeasured,
                             "why": "these need a tree from another repository, so this checkout cannot measure them; they are not red and they are not passing"},
        "rules": {k: sorted(v) for k, v in sorted(d.items())}}
