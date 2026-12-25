@@ -1038,16 +1038,26 @@ jobs:
             || { echo "COULD NOT WRITE: this run's token cannot clone aethongroup/orion-web, so android-build.json was not written: $(tail -1 /tmp/clone.err)"; exit 3; }
           cp /tmp/android-build.json "$WORK/orion-web/android-build.json"
           cd "$WORK/orion-web"
-          git add android-build.json
+          # THE CUT MOVES THE TREE, SO IT MOVES THE FILE LIST WITH IT. On 2026-12-25 this step wrote
+          # android-build.json and nothing else, and the ORBIT deploy that followed refused the ship in its own
+          # words: "the writers that run before the grade moved tracked files this commit does not carry:
+          # manifest-files.json". manifest-files.json hashes every deployed path, and android-build.json is one
+          # of them, so a commit that changes it without regenerating the list leaves the web tree ungradeable
+          # and blocks every deploy behind it. The writer runs here, in the same clone, so the two land in one
+          # commit and no run can produce that refusal again.
+          test -f tools/files-list.mjs || { echo "FAIL: orion-web has no tools/files-list.mjs, so the file list this commit moves cannot be regenerated and android-build.json was not written"; exit 1; }
+          node tools/files-list.mjs 2>&1 | tail -2
+          git add android-build.json manifest-files.json files.txt
           if git diff --cached --quiet; then
-            echo "android-build.json already names $VERSION / $BUILD; nothing to write"
+            echo "android-build.json already names $VERSION / $BUILD and the file list already hashes the tree; nothing to write"
             exit 0
           fi
           git -c user.name="orion-android-cut" -c user.email="ci@aethongroup.com" \
-            commit -q -m "orion android: the cut records which Android build exists ($VERSION, $BUILD)"
+            commit -q -m "orion android: the cut records which Android build exists ($VERSION, $BUILD)" \
+                     -m "manifest-files.json is regenerated in the same commit: the cut moves a deployed path, and a ship whose writer output the tree does not hold is ungradeable."
           bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${RELEASE_TOKEN}" push -q "https://github.com/aethongroup/orion-web.git" HEAD:main 2>/tmp/push.err \
             || { echo "COULD NOT WRITE: aethongroup/orion-web refused this run's push, so android-build.json was not written and ORION's surfaces.android stays 'not known': $(tail -1 /tmp/push.err)"; exit 3; }
-          echo "wrote orion-web/android-build.json: version $VERSION, build $BUILD, tag $TAG"
+          echo "wrote orion-web/android-build.json and manifest-files.json: version $VERSION, build $BUILD, tag $TAG"
       - name: Advertise this candidate, then prove the feed carries it and the candidate is served
         # The pin path is the design: nothing goes public until the candidate has been proven reachable. It
         # never worked, and the reason was one suffix - the poll read /version/orion/android.json, which the
