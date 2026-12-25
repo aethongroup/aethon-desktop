@@ -2105,7 +2105,7 @@ jobs:
           set -uo pipefail
           t="${TAGINPUT:-}"; [ -n "$t" ] || t="ident-v$WANT"
           if ! gh workflow run downloads-page.yml --repo "${{ github.repository }}" --ref main; then
-            echo "FAIL: published, feed refresh did not run - the release is real and its three files answer 200, but the updater feed was never asked to refresh, so it may keep serving the previous build"
+            echo "::error title=feed not asked::published, feed refresh did not run - the release is real and its three files answer 200, but the updater feed was never asked to refresh, so it may keep serving the previous build"
             exit 1
           fi
           echo "asked downloads-page.yml for one refresh of the feed"
@@ -2119,11 +2119,11 @@ jobs:
               URL="${{ vars.DL_WORKER_HOST }}/version/ident/$os?refresh=1"
               BODY=$(curl -sS --max-time 20 "$URL" || true)
               if [ -z "$BODY" ]; then
-                echo "COULD NOT MEASURE: $URL answered nothing, so this step cannot tell which row the $os route serves."
+                echo "::error title=feed not measured::$URL answered nothing, so this step cannot tell which row the $os route serves - the release is public and this says nothing about it"
                 exit 3
               fi
               if ! FIELD=$(printf '%s' "$BODY" | jq -r '[.tag, (.cross_check // ""), (.observed_tag // "")] | @tsv' 2>/dev/null); then
-                echo "COULD NOT MEASURE: $URL did not answer JSON this step can read: $(printf '%s' "$BODY" | cut -c1-200)"
+                echo "::error title=feed not measured::$URL did not answer JSON this step can read, so which row the $os route serves is unknown: $(printf '%s' "$BODY" | cut -c1-200)"
                 exit 3
               fi
               SERVED=$(printf '%s' "$FIELD" | cut -f1)
