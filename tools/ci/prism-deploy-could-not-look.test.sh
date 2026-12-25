@@ -54,10 +54,27 @@ printf '%s' "$out" | grep -q 'COULD NOT LOOK' || bad "gate-exit.sh did not carry
 [ "$fails" -eq 0 ] && ok "the step fails, and says exit 3 with the gate's own sentence"
 
 # AND THE DEPLOY PATH USES IT. This is the line the defect lived in.
-if awk '/^  3\)/ {print}' "$DEPLOY" | grep -q 'gate-exit.sh'; then
+#
+# THE ARM, NOT THE ONE LINE THAT OPENS IT. This read `awk '/^  3\)/ {print}'` and grepped that single line for
+# gate-exit.sh, so an arm that opens with its own sentence and calls the gate on the next line was reported as a
+# regression - measured 2026-12-25 on deploy-prism.sh, whose 3) arm says PRISM-STOP-AT-DEPLOY on line 706 and
+# calls gate-exit.sh on 707. The check now reads the arm's whole body, from `3)` to its `;;`.
+arm=$(awk '/^  3\)/ {inarm=1} inarm {print} inarm && /;;/ {exit}' "$DEPLOY")
+if printf '%s' "$arm" | grep -q 'gate-exit.sh'; then
   ok "deploy-prism.sh routes its could-not-look arm through gate-exit.sh"
 else
   bad "deploy-prism.sh turns a could-not-look into a bare FAIL again: its 3) arm does not call gate-exit.sh"
+fi
+
+# AND THE CHECK STILL REFUSES THE ARM IT IS ABOUT. A widened check that passes everything is worse than the narrow
+# one it replaced, so this plants the defect: the same file with the gate-exit call cut out of that arm.
+PLANTED="$TMP/deploy-prism-no-gate-exit.sh"
+awk '/^  3\)/ {inarm=1} inarm && /gate-exit\.sh/ {next} {print} inarm && /;;/ {inarm=0}' "$DEPLOY" > "$PLANTED"
+planted_arm=$(awk '/^  3\)/ {inarm=1} inarm {print} inarm && /;;/ {exit}' "$PLANTED")
+if printf '%s' "$planted_arm" | grep -q 'gate-exit.sh'; then
+  bad "the planted arm with no gate-exit call was still called covered, so this check cannot fail"
+else
+  ok "an arm with no gate-exit call is still refused"
 fi
 
 if [ "$fails" -gt 0 ]; then echo "FAILED: $fails case(s)"; exit 1; fi
