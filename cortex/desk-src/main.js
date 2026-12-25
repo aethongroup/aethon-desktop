@@ -100,15 +100,13 @@ const winH = sizeMatch ? Math.max(600, Number(sizeMatch[2])) : 800;
 // platform where it could happen. The comment above the line already said macOS was the frameless window
 // with our dots; the code said otherwise. Now both say the same thing.
 //
-// Windows and Linux keep titleBarOverlay: the system draws its own caption buttons over the right end of
-// our bar, which is what brings Snap Layouts and the window menu, and the bar reserves that corner for
-// them. macOS has no overlay, so the dots in the bar are the only controls there and they are drawn by us.
-const isMac = process.platform === 'darwin';
+// NO OS CAPTION BUTTONS ON ANY PLATFORM. Windows and Linux used to keep titleBarOverlay, so the system drew
+// its own close, minimize and maximize - glyphs, in the Windows style - over the right end of a bar that
+// already carried our three dots at the left. Two sets of controls on one window, and the wrong one of them
+// was the set a person could click. Snap Layouts and the window menu came with the overlay and are given up
+// with it: the three buttons are the same three dots in every program, drawn by the program, and a feature
+// we did not draw does not get to bring its own buttons back.
 const winOpts = {width: winW, height: winH, minWidth: 900, minHeight: 600, backgroundColor: '#070b16', title: 'CORTEX', icon: path.join(__dirname, 'icon.png'), frame: false};
-if (!isMac) {
-  winOpts.titleBarStyle = 'hidden';
-  winOpts.titleBarOverlay = {color: '#070b16', symbolColor: '#dbeeff', height: TB};
-}
 win = new BaseWindow(winOpts);
   bar = new WebContentsView({webPreferences: {preload: path.join(__dirname, 'tb-preload.js'), contextIsolation: true, nodeIntegration: false}});
   content = new WebContentsView({webPreferences: {preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false}});
