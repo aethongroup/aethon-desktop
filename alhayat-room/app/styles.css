@@ -705,6 +705,14 @@ body.gated .view{padding-bottom:24px}
 [data-btns="5"] .banner .go,
 [data-btns="5"] .send{
   background:linear-gradient(135deg,hsl(var(--h) 70% 62%),hsl(calc(var(--h) + 24) 66% 44%));
+  /* THE FILL IS A COLOUR, NOT ONLY AN IMAGE. The family rule further down paints a translucent white overlay as a
+     background-IMAGE with !important, which replaced this gradient - and a background shorthand that names only an
+     image leaves background-color transparent, so every one of these controls lost its fill and its near-black ink
+     ended up on whatever was behind it. Measured on the door screen at 1000x704 in the built 1.5.220 package: the
+     ادخل label at #06140E on the card's ground, 1.13:1 - a control nobody can read. The colour is named here so the
+     overlay can only lighten a fill that exists; at 70% lightness the ink measures 5.66:1 through the overlay
+     (measured in the same frame, the same way), where the original 62% would have given 3.71:1. */
+  background-color:hsl(var(--h) 70% 70%);
   color:#06140E;border:0;border-radius:16px;font-weight:800;
   box-shadow:0 8px 20px hsl(var(--h) 65% 38% / .45);
   transition:transform .09s ease,box-shadow .09s ease,background .09s ease}

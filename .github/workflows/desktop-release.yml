@@ -2894,19 +2894,34 @@ jobs:
             # jq rather than a python heredoc: a heredoc body has to sit at column 0, which ends the YAML block
             # scalar this step is written in. The document is six fields and jq writes them without a language
             # that needs its own indentation rules.
+            # GITHUB STORES A SPACE IN AN ASSET NAME AS A DOT, AND THIS CHECK DID NOT KNOW THAT. It wrote
+            # "<product>-<version>.build-identity-<c>.json" and then looked for that same string on the release -
+            # but the host stores "Al-Hayat Room-1.5.220-..." as "Al-Hayat.Room-1.5.220-...", so the lookup could
+            # never match for a product whose name has a space in it, while one without a space (FERRY 0.1.23)
+            # matched and the check passed. Measured 2026-12-25 on the room's 1.5.218, 1.5.219 and 1.5.220 cuts:
+            # both documents were on the release, the grep failed on the dots, and this step exited 3 AFTER the
+            # release had already published - a red that says "the release cannot say which page it carries" about
+            # a release that says it, on every cut, which is how a red stops being read. The name is normalised
+            # once, here, and the file, the attach and the lookup all use the name the host actually stores.
+            asset_product="${PRODUCT// /.}"
             jq -n --arg p "$PRODUCT" --arg c "$c" --arg b "$stamp" --arg v "$VERSION" --arg s "$src_sha" --arg f "$src_from" \
-              '{product:$p, container:$c, build:$b, version:$v, source_commit:$s, source_commit_from:$f}' > "$PRODUCT-$VERSION.build-identity-$c.json"
-            cat "$PRODUCT-$VERSION.build-identity-$c.json"
-            bash tools/release/publish-release-asset.sh "$TAG" "$PRODUCT-$VERSION.build-identity-$c.json" \
-              || { echo "FAIL: $PRODUCT-$VERSION.build-identity-$c.json could not be attached to $TAG"; rc=1; continue; }
+              '{product:$p, container:$c, build:$b, version:$v, source_commit:$s, source_commit_from:$f}' > "$asset_product-$VERSION.build-identity-$c.json"
+            cat "$asset_product-$VERSION.build-identity-$c.json"
+            bash tools/release/publish-release-asset.sh "$TAG" "$asset_product-$VERSION.build-identity-$c.json" \
+              || { echo "FAIL: $asset_product-$VERSION.build-identity-$c.json could not be attached to $TAG"; rc=1; continue; }
             # MATCH ON THE SUFFIX, NOT THE BARE NAME. The uploader prefixes an asset with the release name -
             # both documents landed as FERRY-0.1.23.build-identity-linux.json and .windows.json - so an exact
             # comparison against "build-identity-linux.json" failed on run 51364621351 after both files were
             # on the release, and the cut went red on a false negative. Neither side's naming convention can
             # break this now: what matters is that the document for this container is on the release.
-            gh release view "$TAG" --repo "${{ github.repository }}" --json assets -q '.assets[].name' \
-              | grep -q "$PRODUCT-$VERSION.build-identity-$c.json$" \
-              || { echo "FAIL: no asset on $TAG ends with $PRODUCT-$VERSION.build-identity-$c.json, so the document for $c is not on the release after the upload"; rc=1; continue; }
+            # THE REFUSAL PRINTS WHAT IT SAW. A check that says "no asset ends with X" without listing the names
+            # sends the next reader to the uploader; the names are the evidence, and they are one line here.
+            names=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets -q '.assets[].name')
+            if ! printf '%s\n' "$names" | grep -q "$asset_product-$VERSION.build-identity-$c.json$"; then
+              echo "FAIL: no asset on $TAG ends with $asset_product-$VERSION.build-identity-$c.json, so the document for $c is not on the release after the upload. The release carries:"
+              printf '%s\n' "$names"
+              rc=1; continue
+            fi
             wrote="$wrote $c"
           done
           if [ -z "$wrote" ]; then

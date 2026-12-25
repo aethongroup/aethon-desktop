@@ -1,9 +1,9 @@
 {
-  "version": "1.5.220",
-  "webVersion": "1.5.220",
+  "version": "1.5.221",
+  "webVersion": "1.5.221",
   "date": "2026-12-25",
   "notes": {
-    "ar": "اسم المركز والترخيص اللي تحت كانوا طايلين فوق فراغ كبير؛ نزلوا لتحت والمساحة رجعت للمحتوى.",
-    "en": "The centre's name and licence at the bottom no longer float above a dead strip; that space went back to the content."
+    "ar": "زرار ادخل كان لونه غامق على خلفية غامقة ومش بيتقري؛ بقى لونه واضح.",
+    "en": "The enter button's label was dark on a dark fill and could not be read; it is readable now."
   }
 }
