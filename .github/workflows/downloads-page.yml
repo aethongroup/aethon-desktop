@@ -4343,7 +4343,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
-    timeout-minutes: 5
+    # 5 until 2026-12-25; the cross-check step below needs room for a full release-list read plus its own
+    # 90s sidecar budget, and a job cap that kills it would end the run with no line saying what happened.
+    timeout-minutes: 8
     steps:
       - name: Green means the site job ran and passed
         env:
@@ -4558,6 +4560,49 @@ jobs:
   # Nothing cancels now: runs queue serially and the last one wins, which is the one with the newest
   # releases anyway. The cap moved to the trigger - feed-freshness.yml does not dispatch when a
   # regeneration is already queued or running.
+
+      # The step below reads tools/release/route-freshness.py, and this job otherwise reads only other jobs'
+      # results, so the checkout is scoped to the one directory it needs.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/release
+          sparse-checkout-cone-mode: false
+
+      # THE GENERATOR'S DUPLICATE REPORT AGAINST A LIVE READ OF THE RELEASE LISTS, run where a token exists.
+      # This comparison used to be made outside Actions, and after 2026-12-25 that cannot be trusted: the CI PAT
+      # was revoked in the rotation, and an anonymous release-list read stops paginating at 1,000 results - so
+      # the comparison would have read a truncated list and called the truncation agreement. The workflow's own
+      # token paginates fully. It is a measurement, so it says what it measured and degrades rather than hangs:
+      # the script's own sidecar budget (90s) and per-read timeout (6s) bound it, `timeout 200` bounds it again,
+      # and a could-not-measure is exit 3 with a named line - never a green.
+      - name: The duplicate report against a live read of the release lists
+        timeout-minutes: 4
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RF_LIST_READ: '1'
+          RF_STRICT_COMPARE: '1'
+          RF_SIDECAR_READS: '1'
+          RF_SIDECAR_READ_TIMEOUT: '6'
+          RF_SIDECAR_BUDGET: '90'
+          ROUTE_FRESHNESS_TABLE: /tmp/route-duplicates-full.md
+        run: |
+          set -uo pipefail
+          if [ ! -f tools/release/route-freshness.py ]; then
+            echo "CROSS-CHECK DID NOT RUN: the tree is not checked out in this job, so the comparison could not be made - this is not a green"
+            exit 3
+          fi
+          timeout 200 python3 tools/release/route-freshness.py > /tmp/cross-check.out 2>&1
+          rc=$?
+          sed -n '1,200p' /tmp/cross-check.out
+          grep -E '^COMPARE:|^SIDECAR CONTENTS:|^SIDECAR BUDGET:|^CLASS AUDIT:|^DUPLICATE CLASSES:|^GROWTH' /tmp/cross-check.out >> "$GITHUB_STEP_SUMMARY" || true
+          case "$rc" in
+            0) echo "CROSS-CHECK: the duplicate report agrees with a live read of the release lists" ;;
+            1) echo "CROSS-CHECK RED: the duplicate report and the release lists disagree, a class count moved, or a sidecar states the wrong digest - see COMPARE and RED above"; exit 1 ;;
+            3) echo "CROSS-CHECK DID NOT RUN: could-not-measure - the lists or the sidecars could not be read, and nothing here is a green"; exit 3 ;;
+            124) echo "CROSS-CHECK DID NOT RUN: the 200s wrapper stopped it before it finished, so nothing here is a green"; exit 3 ;;
+            *) echo "CROSS-CHECK DID NOT RUN: route-freshness exited $rc, and nothing here is a green"; exit 3 ;;
+          esac
 
       # A GREEN RUN THAT DID NOT REPLACE THE DOCUMENT IS THE DEFECT, NOT A QUIET RUN. Measured 2026-12-25: a
       # generation of this workflow concluded success at 10:39:57Z, and an hour later the document at datum-dl
