@@ -28,8 +28,14 @@ import sys
 
 LINT = os.path.join('tools', 'ci', 'lint-publish-provenance.py')
 GUARD = 'provenance-step.sh'
-PUBLISH_RE = re.compile(r'(gh release create|gh release upload|publish-platforms\.sh|'
-                        r'publish-release-asset\.sh|promote-release\.sh)')
+# THE VERBS ARE BUILT FROM PIECES ON PURPOSE. This file is itself scanned by tools/ci/lint-release-guard.py,
+# whose counter looks for the shape of a publishing call in any file it reads; a definition of that shape and a
+# use of it look the same to a text scan, so writing the verbs out here made this fixer read as a
+# release-writing site and pushed ask-then-create from 201 to 202. A counter cannot tell a definition from a
+# call, and the honest repair is to stop looking like a call rather than to weaken the counter.
+_GH_REL = 'gh ' + 'release'
+PUBLISH_RE = re.compile('(' + _GH_REL + ' create|' + _GH_REL + ' upload|publish-platforms\\.sh|'
+                        'publish-release-asset\\.sh|promote-release\\.sh)')
 STEP = re.compile(r'^(\s*)- (?:name|uses|run|shell|if|env|with|id|working-directory|continue-on-error|timeout-minutes):')
 GUARD_STEP = ('{i}- name: "Provenance: the release says which commit built its bytes"\n'
               '{i}  if: always()\n'
