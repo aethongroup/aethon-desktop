@@ -96,8 +96,12 @@ jobs:
           target: default
           script: |
             set -u
-            bash tools/release/gate/window-frame.sh --apk "$APK" --ev window-frame-ev 2>&1 | tee /tmp/frame.log
-            rc=${PIPESTATUS[0]}
+            # POSIX, because this action runs `script:` with sh - and dash has no PIPESTATUS, which is what turned
+            # eight measurements into eight "exit code 2" annotations on the first dispatch. The gate is a bash
+            # script and says so in its own shebang; the wrapper around it stays sh and only carries the exit code.
+            bash tools/release/gate/window-frame.sh --apk "$APK" --ev window-frame-ev > /tmp/frame.log 2>&1
+            rc=$?
+            cat /tmp/frame.log
             {
               echo "### ${{ matrix.product }} (${{ matrix.tag }})"
               echo '```'

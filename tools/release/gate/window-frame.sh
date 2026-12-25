@@ -68,14 +68,12 @@ else adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$EV/sta
 sleep 8
 
 # The frame, from the window manager: the app's own window, by package, and its frame against the display.
-FRAME=$(adb shell dumpsys window windows 2>/dev/null | tr -d '\r' \
-        | awk -v pkg="$PKG" '
-            /^  Window #/ { win=$0; next }
-            win ~ pkg && /mFrame=/ {
-              match($0, /mFrame=\[[0-9-]+,[0-9-]+\]\[[0-9-]+,[0-9-]+\]/);
-              if (RSTART) { print substr($0, RSTART+7, RLENGTH-7); exit }
-            }')
-[ -n "$FRAME" ] || FRAME=$(adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | grep -o 'mFrame=\[[0-9-]*,[0-9-]*\]\[[0-9-]*,[0-9-]*\]' | head -1 | sed 's/mFrame=//')
+# The same parse CORTEX's gate has used since it measured the strip (cortex-android-src/gate/fullscreen.sh,
+# app_frame): the window block that names this package, then the first rectangle in it. Written once here so every
+# product is read by the same code - and copied from the one that has actually printed a frame, not invented.
+FRAME=$(adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | awk -v pkg="$PKG" '
+    /^  Window #[0-9]+ Window\{/ { inwin = ($0 ~ pkg) }
+    inwin && /mFrame=|frame=\[/ { if (match($0, /\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/)) { print substr($0, RSTART, RLENGTH); exit } }')
 printf '%s\n' "${FRAME:-}" > "$EV/frame.txt"
 if [ -z "$FRAME" ]; then
   echo "  app window frame: not found"
