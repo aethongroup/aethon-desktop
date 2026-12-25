@@ -115,7 +115,7 @@ window.addEventListener('DOMContentLoaded', () => {
     bar.innerHTML = '<div class="datum-dots">'
       + '<button class="datum-dot datum-dot-close" id="datum-close" title="Close" aria-label="Close"></button>'
       + '<button class="datum-dot datum-dot-min" id="datum-min" title="Minimize" aria-label="Minimize"></button>'
-      + '<button class="datum-dot datum-dot-max" id="datum-max" title="Maximize" aria-label="Maximize"></button>'
+      + '<button class="datum-dot datum-dot-max" id="datum-max" title="Full screen" aria-label="Full screen"></button>'
       + '</div>';
   }
   document.body.appendChild(bar);

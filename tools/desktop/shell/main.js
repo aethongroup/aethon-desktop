@@ -119,8 +119,19 @@ let tray = null;
 
 ipcMain.on('win:cmd', (ev, c) => {
   if (!win) return;
+  /* THE MIDDLE DOT PUTS THE APP IN FULL SCREEN, THE WAY A GAME DOES.
+     His words, 2026-12-25: «عايز برنامج الحياة يكون لما اكبر الشاشة من الزرار اللي فرق من التلاتة يدخلني في ملئ الشاشة زي
+     الالعاب بس التلات ازرار يفضلون موجودين في البرامج ودا افضل شئ». So the middle control is not a maximise toggle any
+     more: it asks the window manager for true full screen - no title bar, no frame, the app filling the display - and the
+     same control brings it back. The three dots stay where they are, because the shell draws them into the page rather than
+     relying on the window frame, so there is nothing to lose when the frame goes; a fullscreen with no way out is a trap,
+     and this one has the same exit it had before it was entered.
+     DOUBLE-CLICKING THE DRAG STRIP ASKS THE SAME COMMAND, so the strip and the dot cannot disagree.
+     PLATFORM NOTE: setFullScreen is the window manager's call. On Windows it is true full screen. On Linux it is whatever
+     the running WM implements for _NET_WM_STATE_FULLSCREEN - every mainstream one does it, and a WM that does not will
+     leave the window maximised instead, which is a smaller change than it sounds: the dots still work. */
   if (c === 'min') win.minimize();
-  else if (c === 'max') { win.isMaximized() ? win.unmaximize() : win.maximize(); }
+  else if (c === 'max') win.setFullScreen(!win.isFullScreen());
   else if (c === 'close') win.close();
 });
 ipcMain.handle('app:info', () => ({
@@ -405,6 +416,9 @@ function create() {
   win.on('closed', () => { clearTimeout(cap); if (shots) clearInterval(shots); dropSplash(); });
   win.on('maximize', () => win.webContents.send('win:state', true));
   win.on('unmaximize', () => win.webContents.send('win:state', false));
+  /* the same state line for full screen, so anything that reads it is told the truth about which one it is in */
+  win.on('enter-full-screen', () => win.webContents.send('win:state', true));
+  win.on('leave-full-screen', () => win.webContents.send('win:state', false));
 }
 
 function menu() {
