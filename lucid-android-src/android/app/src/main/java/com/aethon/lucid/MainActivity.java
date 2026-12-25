@@ -416,7 +416,17 @@ public class MainActivity extends BridgeActivity {
                 + " cutoutRight=" + insets.getInsets(WindowInsetsCompat.Type.displayCutout()).right
                 + " statusTop=" + insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
                 + " padTop=" + (int) nt + " padBottom=" + (int) nb);
-        if (nt == t && nb == b && nl == l && nr == r && nime == ime) return;
+        if (nt == t && nb == b && nl == l && nr == r && nime == ime) {
+            /* A TRUE NUMBER STILL HAS TO SAY IT IS STILL TRUE. The page ignores a shell value it has not heard
+               in 1500 ms, so that a remembered number cannot lift the composer - and on 2026-12-25 that rule
+               put the composer under the keyboard at 360 CSS px (gate run 51765048431: "its own rect ends at
+               device y 758, below the keyboard's top edge at 501"), because the shell had spoken once, the
+               number had not changed, and it went quiet. So the poll re-sends the same numbers it just read:
+               four small JS calls a second, and the page can tell a live shell from a silent one. The
+               listener still pushes only on a change, because it is only called on a change. */
+            if ("poll".equals(via)) push();
+            return;
+        }
         t = nt; b = nb; l = nl; r = nr; ime = nime;
         push();
     }
