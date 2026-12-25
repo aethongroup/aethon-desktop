@@ -861,7 +861,14 @@ html[data-theme="light"] .codecard{background:var(--glass-3)}
 html[data-theme="light"] .sheet{box-shadow:0 -10px 30px rgba(31,42,58,.12)}
 /* controls */
 html[data-theme="light"] .nav{background:#EDF1F8;border-top:0;box-shadow:0 -6px 16px rgba(150,163,184,.35)}
-html[data-theme="light"] .nav button{opacity:.75}
+/* THE LIGHT THEME'S INACTIVE LABELS WERE UNREADABLE, AND THE CAUSE WAS AN OPACITY, NOT A COLOUR.
+   Main, 2026-12-25, sampled from the pixels: the inactive labels read #818894 on a #EDF1F8 bar - 3.15:1, where text at that
+   size needs 4.5:1. The colour token was not the problem: --txt-55 in the light theme is rgba(31,42,58,.68), which over that
+   bar is #616A77 and 4.83:1 on its own. This line multiplied it by .75, which lifted it to #848C97 and 3.15:1 - so the
+   labels were being dimmed twice, once by the token and again by the opacity. The selected state keeps its own rule and its
+   own opacity, and the dark theme is untouched. */
+html[data-theme="light"] .nav button{opacity:1}
+html[data-theme="light"] .nav button:not(.on){color:rgba(31,42,58,.72)}
 html[data-theme="light"] .nav button.on{opacity:1;color:var(--accent-ink)}
 html[data-theme="light"] .lchip,
 html[data-theme="light"] .acchip,
@@ -2335,3 +2342,14 @@ html[data-theme="light"] [data-btns="5"] .banner .go{
     border-radius:0;border-left:0;border-right:0;border-bottom:0;
   }
 }
+
+/* ---------- THE TWO SMALL LABELS THE LIGHT THEME STILL FAILED ----------
+   After the bottom bar's opacity was removed, a scan of every text element at 13px or smaller, in the light theme, on its
+   own resolved background and with every ancestor's opacity multiplied in, found two left under 4.5:1:
+     the live count in the room chip - mint #5BE3A6 on the light ground, 1.38:1
+     the code file's "COD" mark - blue #779EE1 on the light ground, 2.31:1
+   Both are ink for a dark ground being used on a light one. The light theme gets its own ink for each: #0B6E58 (5.48:1) for
+   the count, which is the same green the selected tab already uses, and #2E4FA8 (6.62:1) for the code mark. The dark theme
+   is untouched, and so is every label that already cleared the bar. */
+html[data-theme="light"] .live b{color:#0B6E58}
+html[data-theme="light"] .ic.pcode,html[data-theme="light"] .subj .ic.pcode{color:#2E4FA8}

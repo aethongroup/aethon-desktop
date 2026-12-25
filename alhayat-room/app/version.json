@@ -1,9 +1,9 @@
 {
-  "version": "1.5.217",
-  "webVersion": "1.5.217",
+  "version": "1.5.218",
+  "webVersion": "1.5.218",
   "date": "2026-12-25",
   "notes": {
-    "ar": "زر التحديث بقى شكله واحد في الوضعين، والشريط اللي تحت بقى بعرض الشاشة على الكمبيوتر زي الموبايل.",
-    "en": "The update action looks the same in both themes, and the bottom bar spans the window on a computer like it does on a phone."
+    "ar": "الكتابة الرمادية في الشريط اللي تحت بقت تتقري في الوضع النهاري، ومعاها علامتين تانيين كانوا خفاف.",
+    "en": "The grey labels in the bottom bar are readable in the light theme now, and two other small labels with them."
   }
 }
