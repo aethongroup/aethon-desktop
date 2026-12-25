@@ -1,9 +1,9 @@
 {
-  "version": "1.5.212",
-  "webVersion": "1.5.212",
+  "version": "1.5.213",
+  "webVersion": "1.5.213",
   "date": "2026-12-25",
   "notes": {
-    "ar": "كل الأزرار بقت lift زي باقي البرامج، والضغطة بتنزل ٣ بكسل.",
-    "en": "Every button carries Lift, the treatment he picked, and a press goes down 3px."
+    "ar": "الـ lift بقى باين في الصورة مش في الكود بس، والضغطة بتنزل ٣ بكسل في الوضعين.",
+    "en": "Lift is visible in the picture, not only in the computed style, and a press goes down 3px in both themes."
   }
 }

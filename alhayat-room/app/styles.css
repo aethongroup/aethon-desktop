@@ -1956,8 +1956,12 @@ html[data-theme="light"] .ws .ws-acts .ws-tpl{
   --r-pill:999px;
   --btn-h:40px;
   --btn-h-sm:32px;
-  --btn-lift:0 1px 0 rgba(255,255,255,.10), 0 3px 8px rgba(0,0,0,.22);
-  --btn-lift-light:0 1px 0 #FFFFFF, 0 3px 10px rgba(31,42,58,.16);
+  /* DEEPER, MEASURED AGAINST THE PICTURE HE LOOKED AT. The old pair was 0 3px 8px at .22 - present in the computed
+     style and invisible in the frame, which is the same as absent. These carry an inner top highlight, a soft far
+     shadow and a near one, so the edge of the button is a lit edge and the ground under it is darker than the ground
+     beside it. 2026-12-25. */
+  --btn-lift:inset 0 1px 0 rgba(255,255,255,.16), 0 4px 12px rgba(0,0,0,.42), 0 2px 4px rgba(0,0,0,.30);
+  --btn-lift-light:inset 0 1px 0 #FFFFFF, 0 4px 12px rgba(31,42,58,.22), 0 2px 4px rgba(31,42,58,.12);
 }
 /* the shape: radius, a 1px border edge on every button (transparent where it is a fill), one lift, one press */
 .btn,.btn.ghost,.btn-sm,.btn-sm.ghost,.opt,.go,.banner .go,.banner .go.ghost,.banner .quiet,.hd-act,.hero-btn,
@@ -2159,14 +2163,14 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
 :root{
   --lift-hi:inset 0 1px 0 rgba(255,255,255,.16);
   --lift-edge:inset 0 -1px 0 rgba(0,0,0,.34);
-  --lift-rest:0 2px 5px rgba(0,0,0,.34), 0 1px 2px rgba(0,0,0,.28);
+  --lift-rest:inset 0 1px 0 rgba(255,255,255,.16), 0 4px 12px rgba(0,0,0,.42), 0 2px 4px rgba(0,0,0,.30);
   --lift-hover:0 5px 12px rgba(0,0,0,.38), 0 2px 4px rgba(0,0,0,.26);
   --lift-press:inset 0 2px 5px rgba(0,0,0,.34), inset 0 1px 0 rgba(0,0,0,.22);
 }
 html[data-theme="light"]{
   --lift-hi:inset 0 1px 0 rgba(255,255,255,.75);
   --lift-edge:inset 0 -1px 0 rgba(16,32,52,.16);
-  --lift-rest:0 2px 5px rgba(22,32,44,.16), 0 1px 2px rgba(22,32,44,.10);
+  --lift-rest:inset 0 1px 0 #FFFFFF, 0 4px 12px rgba(31,42,58,.22), 0 2px 4px rgba(31,42,58,.12);
   --lift-hover:0 5px 12px rgba(22,32,44,.20), 0 2px 4px rgba(22,32,44,.12);
   --lift-press:inset 0 2px 5px rgba(22,32,44,.22), inset 0 1px 0 rgba(22,32,44,.12);
 }
@@ -2183,8 +2187,8 @@ button.chip,.hero-chip,.ah-chip,.lchip,.row[data-go],button[data-go]{
 .expbtn:hover:not(:disabled),.acchip:hover:not(:disabled),.opt:hover:not(:disabled),.ws-tpl:hover:not(:disabled),
 button.chip:hover:not(:disabled),.hero-chip:hover:not(:disabled),.ah-chip:hover:not(:disabled),
 .lchip:hover:not(:disabled),button[data-go]:hover:not(:disabled){
-  transform:translateY(-1px);
-  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-hover);
+  transform:translateY(-1px) !important;
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-hover) !important;
 }
 /* the press has to outrank the hover: a real pointer press is also a hover, so the selector carries the same compounds
    as the hover rule and sits later in the file. */
@@ -2193,11 +2197,24 @@ button.chip:hover:not(:disabled),.hero-chip:hover:not(:disabled),.ah-chip:hover:
 .expbtn:active:not(:disabled),.acchip:active:not(:disabled),.opt:active:not(:disabled),.ws-tpl:active:not(:disabled),
 button.chip:active:not(:disabled),.hero-chip:active:not(:disabled),.ah-chip:active:not(:disabled),
 .lchip:active:not(:disabled),button[data-go]:active:not(:disabled){
-  transform:translateY(3px);
-  box-shadow:var(--lift-press);
+  transform:translateY(3px) !important;
+  box-shadow:var(--lift-press) !important;
   transition-duration:.04s;
 }
 .btn:disabled,.btn-sm:disabled,.go:disabled,.hd-act:disabled,.hero-btn:disabled,.runbtn:disabled,.expbtn:disabled,
 .acchip:disabled,.opt:disabled,.ws-tpl:disabled,button[aria-disabled="true"]{
   transform:none;box-shadow:none;
+}
+
+/* THE DAY THEME'S OWN FILE-ACTION RULE CARRIED AN !important REST SHADOW, so the press resolved to it and the depth
+   never inverted - measured 2026-12-25: the button moved 3px and its shadow read none. An !important press, later in
+   the file and with the same compounds, is what outranks it. */
+html[data-theme="light"] .ws .ws-acts .btn-sm:active,
+html[data-theme="light"] .ws .ws-acts .btn-sm.ghost:active{
+  box-shadow:var(--lift-press) !important;
+  transform:translateY(3px) !important;
+}
+html[data-theme="light"] .ws .ws-acts .btn-sm,
+html[data-theme="light"] .ws .ws-acts .btn-sm.ghost{
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-rest) !important;
 }
