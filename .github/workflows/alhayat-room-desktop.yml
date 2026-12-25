@@ -60,6 +60,11 @@ on:
         required: false
         default: 'false'
         type: string
+      capture_frames:
+        description: 'true asks the windows leg to start the built app and upload one frame of its window. For evidence, not for the release.'
+        required: false
+        default: 'false'
+        type: string
       mac_runner:
         description: 'The macOS runner label for this cut. Empty keeps macos-15-intel; macos-13 is the other Intel label, macos-14 and macos-latest are arm64 hosts.'
         required: false
@@ -118,6 +123,8 @@ jobs:
       carries_android: none
       others_phrase: ${{ inputs.others_phrase }}
       mac_unrun_note: ${{ inputs.mac_unrun_note }}
+      # Passed through, so a release can be asked for a frame of its own window on the machine that built it.
+      capture_frames: ${{ inputs.capture_frames }}
 
   payload-vs-deployment:
     # The page inside the package must be the page the deployment serves. The release compares the packaged
