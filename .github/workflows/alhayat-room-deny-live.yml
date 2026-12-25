@@ -40,14 +40,7 @@ jobs:
             HTTP=$(printf '%s' "$out" | tail -1)
             printf '%s' "$out" | sed '$d'
           }
-          token_of() {
-            python3 -c 'import json,sys
-try:
-    d=json.load(sys.stdin)
-except Exception:
-    print(""); raise SystemExit(0)
-print(d.get("token","") if d.get("ok") else "")'
-          }
+          token_of() { sed -n 's/.*"token":"\([^"]*\)".*/\1/p' | head -1; }
           signin() {
             local name="$1" body t
             body=$(call /account "{\"name\":\"$name\",\"pin\":\"$PIN\",\"mode\":\"login\"}")
