@@ -127,7 +127,10 @@ ipcMain.handle('app:info', () => ({
   product: PRODUCT,
   version: app.getVersion(),
   platform: process.platform,
-  dataDir: app.getPath('userData')
+  dataDir: app.getPath('userData'),
+  /* The product's own accent, declared by the wrapper in app-config.json. The bar derives its three dot
+     tones from it; empty means the product declared none and the bar says so rather than inventing one. */
+  accent: CONFIG.accent || ''
 }));
 ipcMain.handle('app:open', (ev, u) => {
   if (typeof u === 'string' && /^https:\/\//.test(u) && u.length <= 2048) shell.openExternal(u);

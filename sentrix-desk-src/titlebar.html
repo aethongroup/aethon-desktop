@@ -12,7 +12,10 @@ html,body{height:36px;overflow:hidden;background:var(--bg);font:600 12.5px/1 sys
 #t i{width:3px;height:14px;border-radius:2px;background:var(--ac);display:block}
 #dots{display:flex;align-items:center;gap:8px;padding-inline-start:12px;-webkit-app-region:no-drag;z-index:2}
 .d{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;display:block;cursor:default;outline:none;transition:filter .14s ease,box-shadow .14s ease;box-shadow:0 0 0 0 rgba(255,255,255,0)}
-#c{background:#ff5f57}#m{background:#febc2e}#x{background:#28c840}
+/* Three tones from IDENT's own accent (#5b8cff, the value --ac carries in this bar): its hue with a
+   24-degree step either side, read from the inline start as hue+24, accent, hue-24 - violet, blue, cyan.
+   Red/yellow/green until 2026-12-25. */
+#c{background:#6c5bff}#m{background:#5b8cff}#x{background:#5bceff}
 /* Colours only: nothing is drawn inside a dot, and nothing appears on hover, on focus or on a
    touch-hold. Hover lightens the dot and gives it a faint ring; pressing dims it. */
 .d:hover{filter:brightness(1.16);box-shadow:0 0 0 2px rgba(255,255,255,.16)}

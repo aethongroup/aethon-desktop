@@ -98,9 +98,14 @@ window.addEventListener('DOMContentLoaded', () => {
 #datum-winbar .datum-dots{display:flex;direction:ltr;gap:8px;padding:0 6px 0 12px;-webkit-app-region:no-drag}
 #datum-winbar .datum-dot{width:12px;height:12px;min-width:12px;border:0;border-radius:50%;padding:0;
   cursor:pointer;-webkit-app-region:no-drag}
-#datum-winbar .datum-dot-close{background:#ff5f57}
-#datum-winbar .datum-dot-min{background:#febc2e}
-#datum-winbar .datum-dot-max{background:#28c840}
+/* THE THREE DOTS ARE THREE TONES OF THE PRODUCT'S OWN ACCENT. They were the Mac red, yellow and green until
+   2026-12-25, when he asked for three colours close to each other taken from the program's palette, and picked
+   this rule reversed: the accent's hue with a 24-degree step either side, read from the inline start as
+   hue+24, accent, hue-24. A product that declares no accent keeps the fallback below and the log says so -
+   a guessed colour would look like a decision nobody made. */
+#datum-winbar .datum-dot-close{background:#5b8cff}
+#datum-winbar .datum-dot-min{background:#5b8cff}
+#datum-winbar .datum-dot-max{background:#5b8cff}
 #datum-winbar .datum-dot:hover{filter:brightness(1.15)}
 #datum-winbar .datum-dot:focus-visible{outline:2px solid #5fe3f7;outline-offset:2px}`;
   document.head.appendChild(st);
@@ -114,6 +119,26 @@ window.addEventListener('DOMContentLoaded', () => {
       + '</div>';
   }
   document.body.appendChild(bar);
+  /* The trio, derived here from the accent the wrapper declared. Same rule as every product's own bar:
+     hue+24, hue, hue-24 at the accent's saturation and lightness. */
+  const tone = (hex, deg) => {
+    const m = /^#([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return '';
+    const n = parseInt(m[1], 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    let h = 0;
+    if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+    const hh = ((h + deg) % 360 + 360) % 360 / 60, c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(hh % 2 - 1)), mm = l - c / 2;
+    const seg = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.floor(hh) % 6];
+    const to = (v) => Math.max(0, Math.min(255, Math.round((v + mm) * 255))).toString(16).padStart(2, '0');
+    return '#' + to(seg[0]) + to(seg[1]) + to(seg[2]);
+  };
+  ipcRenderer.invoke('app:info').then((info) => {
+    const accent = info && info.accent;
+    if (!accent) { console.log('window bar: this product declares no accent, so the dots keep the fallback colours'); return; }
+    const set = (id, hex) => { const el = document.getElementById(id); if (el && hex) el.style.background = hex; };
+    set('datum-close', tone(accent, 24)); set('datum-min', tone(accent, 0)); set('datum-max', tone(accent, -24));
+  }).catch(() => {});
   const bind = (id, cmd) => {
     const el = document.getElementById(id);
     if (el) el.onclick = () => ipcRenderer.send('win:cmd', cmd);

@@ -24,7 +24,9 @@ html:not([data-os="darwin"]) .t{padding-inline-start:96px}
 .wcs button:hover{filter:brightness(1.16);box-shadow:0 0 0 2px rgba(255,255,255,.16)}
 .wcs button:active{filter:brightness(.82);box-shadow:0 0 0 2px rgba(0,0,0,.24)}
 .wcs button:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.26)}
-#x{background:#ff5f57}#m{background:#febc2e}#z{background:#28c840}
+/* Three tones from CORTEX's own accent (#00d4ff): its hue with a 24-degree step either side, read from the
+   inline start as hue+24, accent, hue-24. Red/yellow/green until 2026-12-25. */
+#x{background:#006eff}#m{background:#00d4ff}#z{background:#00ffc4}
 /* THE DOTS ARE DRAWN ON EVERY PLATFORM. This rule hid them on Windows and Linux, where the OS overlay
    drew its own caption buttons in their place - so the same program had three dots on a Mac and a
    Windows-style close/minimize/maximize on Windows, which is the one thing the rule forbids. The overlay

@@ -818,7 +818,15 @@ writeFileSync(join(out, 'package.json'), pkgFinal);
 // site here is the same provenance value. main.js reads product, background and serveScheme and nothing
 // else; the page it shows comes from ./renderer inside the package, so an unreachable address cannot
 // change what the app displays.
+/* THE PRODUCT'S OWN ACCENT, so the window bar's three dots can be three tones of it. He asked for the
+   three buttons to be three colours close to each other, taken from the program's own palette, and picked
+   the rule: the accent's hue with one 24-degree step either side, read from the inline start as hue+24,
+   accent, hue-24. A product that declares nothing gets no accent here rather than a guessed one - the bar
+   then says so in its log and keeps its fallback, and the omission is a finding rather than a silent colour. */
+const ACCENT = String(arg('accent', false) || '').trim();
+if (ACCENT && !/^#[0-9a-fA-F]{6}$/.test(ACCENT)) { console.error('FAIL: --accent is ' + JSON.stringify(ACCENT) + ', not #rrggbb'); process.exit(1); }
 const CONFIG = { product, site, background, updateBase, slug, serveScheme: arg('serve-scheme', false) || '' };
+if (ACCENT) CONFIG.accent = ACCENT;
 /* A PRODUCT THAT WANTS ITS PACKAGE TO CARRY A PAGE WHICH MOVES names its site here, and the shell then refreshes
    it at startup and caches a newer one for the next launch (tools/release/PAGE-CACHE.md). Empty for every
    product that does not, and then app-config.json is byte for byte what it was. */
