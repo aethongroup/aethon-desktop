@@ -399,6 +399,39 @@ jobs:
         if: always() && inputs.publish != 'true'
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
 
+  why:
+    # A CANCELLED JOB THAT NOBODY NOTICES IS THE DEFECT, not the missing build. Measured 2026-12-25: the four
+    # newest runs of this workflow all ended with job "mac" cancelled and "publish" and "probe" skipped - no
+    # step failed, nothing was published, and nothing in the run said why. Mac is not one of the three platforms
+    # this fleet requires, so a mac leg that does not run is a smaller problem than one that ships on the wrong
+    # architecture; what is not acceptable is that a cancelled job looks the same as a platform nobody intended.
+    # Same shape as Ferry's named absence: one sentence, the label named, and it goes on the release body so a
+    # reader of the release sees it without opening Actions.
+    needs: [runner-label, mac]
+    if: always() && needs.mac.result != 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Say why there is no mac build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          LABEL: ${{ needs.runner-label.outputs.label }}
+          RESULT: ${{ needs.mac.result }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -uo pipefail
+          LINE="mac MISSING: the mac job on ${LABEL:-an unchosen label} concluded ${RESULT} without publishing, so no dmg and no build-identity-mac.json were attached to ident-mac-v${VERSION}. A cancelled mac job means no runner was offered for that label."
+          echo "$LINE"
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '### %s\n' "$LINE" >> "$GITHUB_STEP_SUMMARY"; fi
+          TAG="ident-mac-v${VERSION}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > /tmp/body.md 2>/dev/null; then
+            if grep -qF 'mac MISSING' /tmp/body.md; then echo "the release body already carries the line"; exit 0; fi
+            printf '\n%s\n' "$LINE" >> /tmp/body.md
+            if gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file /tmp/body.md; then echo "the release body now says why there is no mac build"; else echo "COULD-NOT-RUN: the line could not be written onto $TAG, so the release still does not say why"; fi
+          else
+            echo "no release $TAG exists yet, so there is no body to annotate; the line is in this run's summary and log"
+          fi
+
   probe:
     needs: mac
     if: inputs.publish != 'true'
