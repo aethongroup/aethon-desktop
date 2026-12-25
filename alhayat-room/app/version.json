@@ -1,9 +1,9 @@
 {
-  "version": "1.5.201",
-  "webVersion": "1.5.201",
+  "version": "1.5.202",
+  "webVersion": "1.5.202",
   "date": "2026-12-25",
   "notes": {
-    "ar": "التمرين اللي بتعمله في التطبيق بقى بيتحسب في الغرفة.",
-    "en": "An exercise completed in the app now counts in the room."
+    "ar": "زر الملفات بقى أيقونة لوحدها في صف الأدوات، ومش جنب اسم الصفحة.",
+    "en": "The files control is an icon of its own in the tools row, not beside the page name."
   }
 }
