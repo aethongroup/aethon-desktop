@@ -1212,6 +1212,11 @@ jobs:
         # draws is drawn by a shell that ships inside the installer, so the only honest picture of it comes from
         # the installed package on a machine that is not the author's. It never blocks the release, and a black
         # rectangle is a FAIL here rather than a picture handed to someone as the app.
+        #
+        # MEASURED 2026-12-25, run 51775800879: the first version of this step found a main window handle and then
+        # read a rect of 0x0 - the handle was real, the window had never been sized. So the handle is a candidate,
+        # not the answer: the rect is what is measured, it is waited for, and if the process's main handle stays
+        # empty every visible top-level window of the process is tried and the largest one is taken.
         if: inputs.capture_frames == 'true'
         continue-on-error: true
         shell: pwsh
@@ -1221,36 +1226,70 @@ jobs:
           if (-not (Test-Path $dir)) { Write-Output '::error::FAIL: no win-unpacked directory, so there is no app to start'; exit 0 }
           $exe = Get-ChildItem -Path $dir -Filter '*.exe' | Select-Object -First 1
           if (-not $exe) { Write-Output '::error::FAIL: no executable in win-unpacked'; exit 0 }
-          Write-Host "starting $($exe.FullName)"
+          Write-Output "starting $($exe.FullName)"
           $p = Start-Process -FilePath $exe.FullName -PassThru
-          $deadline = (Get-Date).AddSeconds(90)
-          $hwnd = [IntPtr]::Zero
-          while ((Get-Date) -lt $deadline) {
-            Start-Sleep -Milliseconds 500
-            $p.Refresh()
-            if ($p.HasExited) { Write-Output "::error::FAIL: the app exited before it drew a window (exit $($p.ExitCode))"; exit 0 }
-            if ($p.MainWindowHandle -ne [IntPtr]::Zero) { $hwnd = $p.MainWindowHandle; break }
-          }
-          if ($hwnd -eq [IntPtr]::Zero) { Write-Output '::error::FAIL: no main window handle within 90s'; exit 0 }
-          Start-Sleep -Seconds 8
+
           Add-Type -AssemblyName System.Drawing
           Add-Type @"
           using System;
+          using System.Collections.Generic;
           using System.Runtime.InteropServices;
-          public class Win32Frame {
+          public class WinFrame {
+            public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+            [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc cb, IntPtr l);
+            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
             [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+            public static List<IntPtr> Visible(uint pid) {
+              var found = new List<IntPtr>();
+              EnumWindows(delegate(IntPtr h, IntPtr l) {
+                uint p; GetWindowThreadProcessId(h, out p);
+                if (p == pid && IsWindowVisible(h)) found.Add(h);
+                return true;
+              }, IntPtr.Zero);
+              return found;
+            }
           }
           "@
-          [Win32Frame]::SetForegroundWindow($hwnd) | Out-Null
-          Start-Sleep -Milliseconds 700
-          $r = New-Object Win32Frame+RECT
-          [Win32Frame]::GetWindowRect($hwnd, [ref]$r) | Out-Null
-          $w = $r.Right - $r.Left
-          $h = $r.Bottom - $r.Top
-          Write-Host "window rect: $($r.Left),$($r.Top) ${w}x${h} title='$($p.MainWindowTitle)'"
-          if ($w -le 0 -or $h -le 0) { Write-Output "::error::FAIL: window rect is ${w}x${h}"; exit 0 }
+
+          # A window that exists and a window that is drawn are different states: wait for one with an area.
+          $deadline = (Get-Date).AddSeconds(90)
+          $hwnd = [IntPtr]::Zero
+          $r = New-Object WinFrame+RECT
+          $w = 0; $h = 0
+          while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 700
+            $p.Refresh()
+            if ($p.HasExited) { Write-Output "::error::FAIL: the app exited before it drew a window (exit $($p.ExitCode))"; exit 0 }
+            $candidates = New-Object System.Collections.ArrayList
+            if ($p.MainWindowHandle -ne [IntPtr]::Zero) { [void]$candidates.Add($p.MainWindowHandle) }
+            foreach ($c in [WinFrame]::Visible([uint32]$p.Id)) { if (-not $candidates.Contains($c)) { [void]$candidates.Add($c) } }
+            foreach ($c in $candidates) {
+              $rect = New-Object WinFrame+RECT
+              [WinFrame]::GetWindowRect($c, [ref]$rect) | Out-Null
+              $cw = $rect.Right - $rect.Left
+              $ch = $rect.Bottom - $rect.Top
+              if ($cw -gt 0 -and $ch -gt 0 -and ($cw * $ch) -gt ($w * $h)) { $hwnd = $c; $r = $rect; $w = $cw; $h = $ch }
+            }
+            if ($hwnd -ne [IntPtr]::Zero) { break }
+          }
+          if ($hwnd -eq [IntPtr]::Zero) {
+            Write-Output '::error::FAIL: the app started but no window of it ever had a nonzero rect within 90s'
+            exit 0
+          }
+          Write-Output "window: handle $hwnd, rect $($r.Left),$($r.Top) ${w}x${h}"
+          [WinFrame]::ShowWindow($hwnd, 9) | Out-Null   # SW_RESTORE: a minimised window has no pixels on screen
+          [WinFrame]::SetForegroundWindow($hwnd) | Out-Null
+          Start-Sleep -Seconds 6
+
+          # The rect can move when the window is restored, so it is measured again for the capture itself.
+          [WinFrame]::GetWindowRect($hwnd, [ref]$r) | Out-Null
+          $w = $r.Right - $r.Left; $h = $r.Bottom - $r.Top
+          if ($w -le 0 -or $h -le 0) { Write-Output "::error::FAIL: window rect after restore is ${w}x${h}"; exit 0 }
+
           $bmp = New-Object System.Drawing.Bitmap $w, $h
           $g = [System.Drawing.Graphics]::FromImage($bmp)
           $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
@@ -1266,7 +1305,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path 'frame' | Out-Null
           $out = Join-Path 'frame' 'window.png'
           $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
-          Write-Output "::notice::VERDICT: ${w}x${h}, $colours distinct sampled colours, saved $out"
+          Write-Output "::notice::VERDICT: ${w}x${h} at $($r.Left),$($r.Top), $colours distinct sampled colours, title '$($p.MainWindowTitle)', saved $out"
           if ($colours -lt 12) { Write-Output '::error::FAIL: the capture is one flat colour - this session has no visible desktop, so this is not a frame of the app'; exit 0 }
           $p.CloseMainWindow() | Out-Null
           Start-Sleep -Seconds 2
