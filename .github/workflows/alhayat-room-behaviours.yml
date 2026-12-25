@@ -148,6 +148,46 @@ jobs:
             ui 10-after-delete
             say "FILES: occurrences of testfile after the delete:"
             grep -c 'text="testfile' ev/10-after-delete.xml | tee -a ev/REPORT.txt || true
+            # PHOTOS AND CAMERA: THE PICKER ITSELF IS THE MEASUREMENT. Until 2026-12-25 the wrapper had no
+            # onShowFileChooser, so every <input type="file"> in the page was dropped without a word: a tap, and
+            # nothing at all happened. So the verdict here is "did Android's own picker, or the camera, come to
+            # the front", read from mCurrentFocus - not "did a photograph arrive in a message", because this
+            # emulator holds no photographs and a lane that asks for one measures its own image, not the app.
+            tap "الشات" || say "CHAT: no chat control"
+            sleep 6
+            shot 12-chat
+            ui 12-chat
+            timeout 20 adb logcat -c || true
+            tap "صورة" || say "PHOTO: no photo control in the composer"
+            sleep 4
+            shot 13-photo-after-tap
+            adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
+            timeout 20 adb logcat -d > ev/photo-logcat.txt || true
+            grep -iE "onShowFileChooser|ACTION_OPEN_DOCUMENT|DocumentsUI|FileChooser|START u0" ev/photo-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
+            adb shell input keyevent 4
+            sleep 2
+            timeout 20 adb logcat -c || true
+            tap "كاميرا" || say "CAMERA: no camera control in the composer"
+            sleep 4
+            shot 14-camera-after-tap
+            adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|GrantPermissions" | tee -a ev/REPORT.txt
+            tap "السماح" || tap "Allow" || say "CAMERA: no permission dialog (already granted, or never asked)"
+            sleep 5
+            shot 15-camera-after-allow
+            adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
+            timeout 20 adb logcat -d > ev/camera-logcat.txt || true
+            grep -iE "ACTION_IMAGE_CAPTURE|MediaStore|Permission|camera" ev/camera-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
+            adb shell input keyevent 4
+            sleep 2
+            timeout 20 adb logcat -c || true
+            tap "ملف" || say "FILE: no file control in the composer"
+            sleep 4
+            shot 16-file-after-tap
+            adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
+            timeout 20 adb logcat -d > ev/file-logcat.txt || true
+            grep -iE "onShowFileChooser|ACTION_OPEN_DOCUMENT|DocumentsUI|FileChooser|START u0" ev/file-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
+            adb shell input keyevent 4
+            sleep 2
             adb shell am force-stop com.alhayat.room
             sleep 2
             adb shell am start -n "$ACT"
@@ -158,6 +198,40 @@ jobs:
             ui 11-after-restart
             say "FILES after a restart - what the list holds:"
             grep -o 'text="[^"]*"' ev/11-after-restart.xml | sort -u | head -30 | tee -a ev/REPORT.txt || true
+            # THE PROFILE PICTURE. His own ask on 2026-12-25 10:54: «يدخلني اختار صورة للملف الشخصي». Its photos
+            # route is the same <input type="file"> and so the same chooser; its camera route is getUserMedia,
+            # which is the WebView permission grant and a different mechanism from the camera intent. This block
+            # relaunches first so it does not depend on where the last one stopped.
+            adb shell am force-stop com.alhayat.room
+            sleep 2
+            adb shell am start -n "$ACT"
+            sleep 12
+            tap "صورتك" || say "PICTURE: no picture control on the home screen"
+            sleep 4
+            shot 17-picture-card
+            ui 17-picture-card
+            timeout 20 adb logcat -c || true
+            tap "من صوري" || say "PICTURE: no from-my-photos control"
+            sleep 4
+            shot 18-picture-photos-after-tap
+            adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
+            timeout 20 adb logcat -d > ev/picture-photos-logcat.txt || true
+            grep -iE "onShowFileChooser|ACTION_OPEN_DOCUMENT|DocumentsUI|FileChooser|START u0" ev/picture-photos-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
+            adb shell input keyevent 4
+            sleep 2
+            timeout 20 adb logcat -c || true
+            tap "الكاميرا" || say "PICTURE: no camera control on the picture card"
+            sleep 4
+            shot 19-picture-camera-after-tap
+            adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|GrantPermissions" | tee -a ev/REPORT.txt
+            tap "السماح" || tap "Allow" || say "PICTURE CAMERA: no permission dialog"
+            sleep 5
+            shot 20-picture-camera-after-allow
+            adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
+            timeout 20 adb logcat -d > ev/picture-camera-logcat.txt || true
+            grep -iE "getUserMedia|Camera|Permission|MediaStream" ev/picture-camera-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
+            adb shell input keyevent 4
+            sleep 2
             timeout 60 adb logcat -d > ev/logcat.txt || true
             ls -l ev
           logcat-declared: none
