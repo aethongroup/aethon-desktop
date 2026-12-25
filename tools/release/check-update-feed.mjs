@@ -101,6 +101,15 @@ async function selfTest() {
   ok(other && other.mismatch && other.mismatch.asked === "ident-v2.2.93" && other.mismatch.carried === "some-other-release", "a payload for another release names BOTH tags rather than answering with the wrong assets");
   ok(payloadAssets({ action: "workflow_dispatch" }, "ident-v2.2.93") === null, "a payload that names no release is not a mismatch - the API read is the right fallback for it");
 
+  /* A STORE SUBMISSION, IN THREE DIRECTIONS: the tag and the body agree there is no updater; the tag says store
+     and the body does not; and a tag that is not a store submission at all. */
+  const storeBody = "The in-app updater is off in this build. ... this build makes no update check, downloads nothing and installs nothing. The store delivers updates.";
+  const storeOk = storeSubmission("ident-android-store-v2.2.94", storeBody);
+  ok(storeOk && storeOk.store && storeOk.hasBody && storeOk.corroborated, "a store tag whose body says the updater is off is a store submission, corroborated");
+  const storeBare = storeSubmission("ident-android-store-v2.2.94", "IDENT 2.2.94, some release notes with no such sentence");
+  ok(storeBare && storeBare.hasBody && !storeBare.corroborated, "a store tag whose body does NOT say the updater is off is named as a contradiction, not waved through");
+  ok(storeSubmission("ident-android-v2.2.94", storeBody) === null, "a tag that is not a store submission is left to the ordinary arms");
+
   const answers = (docs) => async (url) => {
     const os = url.split("/").pop();
     const d = docs[os];
@@ -161,8 +170,23 @@ function gh(args) {
 export function payloadAssets(payload, tagName) {
   const rel = payload && payload.release ? payload.release : null;
   if (!rel) return null;
-  if (rel.tag_name === tagName && Array.isArray(rel.assets)) return { assets: new Set(rel.assets.map((a) => a.name)) };
+  if (rel.tag_name === tagName && Array.isArray(rel.assets)) return { assets: new Set(rel.assets.map((a) => a.name)), body: rel.body || null };
   return { mismatch: { asked: tagName, carried: rel.tag_name || null } };
+}
+
+/* A STORE SUBMISSION HAS NO IN-APP UPDATER, ON PURPOSE.
+ *
+ * Measured 2026-12-25 on ident-android-store-v2.2.94: the release body says "The in-app updater is off in this
+ * build ... this build makes no update check, downloads nothing and installs nothing. The store delivers
+ * updates", and the reason is AppGallery review guideline 3.9. This check asked which updater it ships, found
+ * an APK and no latest.yml, looked for /version/<product>/<os> and reded a release that is behaving exactly as
+ * it was built to. The tag says -store- and the body says it; both are read, and a tag that says store while
+ * the body claims an updater is a contradiction worth failing on. */
+export function storeSubmission(tagName, body) {
+  if (!/-store-v\d/.test(String(tagName || ''))) return null;
+  const text = String(body || '');
+  const off = /in-app updater is off|makes no update check|store delivers updates/i.test(text);
+  return { store: true, hasBody: text.length > 0, corroborated: off };
 }
 
 let assets;
@@ -220,6 +244,18 @@ if (!latest && webOnly) {
   console.log(`shape: a web payload - ${[...assets].join(", ")} and no installer, so no updater ships with it and there is nothing here to update`);
   console.log(`ok: ${tag}: nothing is installed from this release, so the updater question does not apply to it (its version.json against the site is the check that does)`);
   process.exit(0);
+}
+if (!latest) {
+  const store = storeSubmission(tag, fromPayload && fromPayload.body ? fromPayload.body : null);
+  if (store) {
+    if (store.hasBody && !store.corroborated) {
+      console.error(`FAIL: ${tag} names a store submission, but its own body does not say the in-app updater is off - so either the tag is wrong or the build ships an updater nobody declared. Neither can be checked from the assets alone.`);
+      process.exit(1);
+    }
+    console.log(`shape: a store submission - ${[...assets].join(", ")}, and ${store.hasBody ? "its body says the in-app updater is off and the store delivers updates" : "no body was available to corroborate the tag"}`);
+    console.log(`ok: ${tag}: this build makes no update check by design, so the updater question does not apply to it - the store delivers updates`);
+    process.exit(0);
+  }
 }
 if (!latest && assets.size === 0) {
   console.error(`FAIL: ${tag} carries no assets at all, so there is nothing to install, nothing to serve and nothing to check`);
