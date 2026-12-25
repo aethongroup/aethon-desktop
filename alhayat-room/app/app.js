@@ -1676,11 +1676,13 @@ function viewCode() {
      said plainly that the thing that moved is the run button, the language picker and the file tabs. The move was
      2b099fa091, which put the tab strip into this header row beside the picker and the run control and pushed the title
      below them. That is undone: the title and its hint are the header's own left side, the picker and the run control
-     sit at its trailing edge, and the open files are tabs inside the code area again, where the workspace draws them. */
+     sit at its trailing edge, and the open files are tabs inside the code area again, where the workspace draws them.
+     The run control is written BEFORE the picker so that, in the page's right-to-left row, it lands to the picker's
+     right - his words: the run button belongs beside the language picker but on its right, language first then run. */
   return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div>
     <div class="code-tools">
-      ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}
-      ${runBtn}</div></div>
+      ${runBtn}
+      ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}</div></div>
   <div id="wsHost"></div></div>`;
 }
 
