@@ -2570,6 +2570,11 @@ function boot() {
       return !!(v && String(v.innerHTML || "").trim());
     };
     if (!drawn()) {
+      /* A ROUTE THAT DRAWS NOTHING FALLS TO THE DOOR, AND THE DOOR LOOKS LIKE A SIGN-IN PROBLEM. Measured
+         2026-12-25: with the app's session in the store (token=32) and the route on code, the frame was still the
+         door - because this line is what put it there. It now says which route drew nothing and what the render
+         caught, so the next frame comes with its reason attached. */
+      try { console.log("first-draw empty route=" + state.route + " err=" + JSON.stringify(state.renderError || null)); } catch (e) {}
       try {
         state.route = "welcome";
         render();
