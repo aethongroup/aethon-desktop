@@ -54,6 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/apkx && cd /tmp/apkx && unzip -o -q /tmp/apk/*.apk assets/classroom.html
+          python3 tools/alhayat-room/vendor-classroom.py --check
           GOT=$(sha256sum assets/classroom.html | cut -d' ' -f1)
           WANT=$(tr -d ' \n' < "$GITHUB_WORKSPACE/alhayat-room/classroom/classroom.html.sha256")
           echo "package classroom.html sha256: $GOT"

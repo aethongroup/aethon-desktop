@@ -128,6 +128,9 @@ jobs:
           ASSETS=alhayat-room-android-src/app/src/main/assets
           test -f "$ASSETS/app.html" || { echo "FAIL: no app.html in the tree at $ASSETS"; exit 1; }
           SRC=alhayat-room/classroom/classroom.html
+          # THE PAGE AND ITS RECORD ARE ONE THING. They are two committed files and they had drifted; this
+          # refuses a copy whose .sha256 is not the hash of the copy, before anything is packed.
+          python3 tools/alhayat-room/vendor-classroom.py --check
           SHAFILE=alhayat-room/classroom/classroom.html.sha256
           test -f "$SRC" || { echo "FAIL: no classroom page at $SRC - it is vendored in this repository, not fetched from a host"; exit 1; }
           test -f "$SHAFILE" || { echo "FAIL: no sha256 record at $SHAFILE, so the vendored classroom page has nobody vouching for it"; exit 1; }
