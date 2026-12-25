@@ -102,14 +102,34 @@ jobs:
             tap "السماح" || tap "Allow" || say "MIC: no permission dialog appeared to allow"
             sleep 3
             shot 3-mic-after-allow
-            # THE SCREEN.
+            # THE SCREEN. This build records instead of pretending to share: the wrapper has its own
+            # MediaProjection service, so the control reads "سجّل الشاشة" and Android asks its own consent
+            # question. The verdict is a playable MP4 of non-zero length in Movies/Al-Hayat, read from the
+            # device - not from the app's word for it.
             timeout 30 adb logcat -c || true
-            tap "شارك شاشتك" || tap "Share your screen" || say "SCREEN: no share control on the room screen"
-            sleep 4
-            shot 4-share-after-tap
+            tap "سجّل الشاشة" || tap "Record the screen" || tap "شارك شاشتك" || tap "Share your screen" || say "RECORD: no record control on the room screen"
+            sleep 3
+            shot 4-record-consent
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|MediaProjection|GrantPermissions" | tee -a ev/REPORT.txt
-            timeout 20 adb logcat -d > ev/share-logcat.txt || true
-            grep -iE "getDisplayMedia|MediaProjection|Permission|WebRTC" ev/share-logcat.txt | tail -20 | tee -a ev/REPORT.txt || true
+            # Android's own consent sheet. Its button says "Start now" on the AOSP image this lane boots.
+            tap "Start now" || tap "ابدأ الآن" || tap "Start recording" || tap "بدء التسجيل" || say "RECORD: no consent button appeared"
+            sleep 2
+            # the notification Android requires, and the permission for it on 13 and newer
+            tap "Allow" || tap "السماح" || say "RECORD: no notification permission dialog (already granted, or not asked)"
+            sleep 10
+            shot 5-recording
+            adb shell dumpsys notification --noredact 2>/dev/null | grep -iE "capture|الحياة|alhayat" | head -6 | tee -a ev/REPORT.txt || true
+            timeout 20 adb logcat -d > ev/record-logcat.txt || true
+            grep -iE "MediaProjection|ScreenRecord|MediaRecorder|VirtualDisplay|record" ev/record-logcat.txt | tail -20 | tee -a ev/REPORT.txt || true
+            tap "وقّف التسجيل" || tap "Stop recording" || say "RECORD: no stop control"
+            sleep 8
+            shot 6-record-stopped
+            # WHERE IT WENT. A recording he cannot find is the same as no recording.
+            adb shell ls -l /sdcard/Movies/Al-Hayat 2>/dev/null | tee -a ev/REPORT.txt || say "RECORD: no Movies/Al-Hayat folder on the device"
+            adb shell "head -c 12 /sdcard/Movies/Al-Hayat/*.mp4 | od -c" 2>/dev/null | tee -a ev/REPORT.txt || say "RECORD: no mp4 in Movies/Al-Hayat to read"
+            adb shell content query --uri content://media/external/video/media --projection _display_name:_size:duration --sort "_id DESC" 2>/dev/null | head -3 | tee -a ev/REPORT.txt || say "RECORD: the media store lists no video"
+            timeout 20 adb logcat -d > ev/record-stop-logcat.txt || true
+            grep -iE "ScreenRecord|saved|failed|denied" ev/record-stop-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
             # THE CODE SECTION: files and folders.
             tap "الكود" || tap "Code" || say "CODE: no code control"
             sleep 12
@@ -155,12 +175,12 @@ jobs:
             # emulator holds no photographs and a lane that asks for one measures its own image, not the app.
             tap "الشات" || say "CHAT: no chat control"
             sleep 6
-            shot 12-chat
-            ui 12-chat
+            shot 7-chat
+            ui 7-chat
             timeout 20 adb logcat -c || true
             tap "صورة" || say "PHOTO: no photo control in the composer"
             sleep 4
-            shot 13-photo-after-tap
+            shot 8-photo-after-tap
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
             timeout 20 adb logcat -d > ev/photo-logcat.txt || true
             grep -iE "onShowFileChooser|ACTION_OPEN_DOCUMENT|DocumentsUI|FileChooser|START u0" ev/photo-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
@@ -169,11 +189,11 @@ jobs:
             timeout 20 adb logcat -c || true
             tap "كاميرا" || say "CAMERA: no camera control in the composer"
             sleep 4
-            shot 14-camera-after-tap
+            shot 9-camera-after-tap
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|GrantPermissions" | tee -a ev/REPORT.txt
             tap "السماح" || tap "Allow" || say "CAMERA: no permission dialog (already granted, or never asked)"
             sleep 5
-            shot 15-camera-after-allow
+            shot 10-camera-after-allow
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
             timeout 20 adb logcat -d > ev/camera-logcat.txt || true
             grep -iE "ACTION_IMAGE_CAPTURE|MediaStore|Permission|camera" ev/camera-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
@@ -182,7 +202,7 @@ jobs:
             timeout 20 adb logcat -c || true
             tap "ملف" || say "FILE: no file control in the composer"
             sleep 4
-            shot 16-file-after-tap
+            shot 11-file-after-tap
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
             timeout 20 adb logcat -d > ev/file-logcat.txt || true
             grep -iE "onShowFileChooser|ACTION_OPEN_DOCUMENT|DocumentsUI|FileChooser|START u0" ev/file-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
@@ -208,12 +228,12 @@ jobs:
             sleep 12
             tap "صورتك" || say "PICTURE: no picture control on the home screen"
             sleep 4
-            shot 17-picture-card
-            ui 17-picture-card
+            shot 12-picture-card
+            ui 12-picture-card
             timeout 20 adb logcat -c || true
             tap "من صوري" || say "PICTURE: no from-my-photos control"
             sleep 4
-            shot 18-picture-photos-after-tap
+            shot 13-picture-photos-after-tap
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
             timeout 20 adb logcat -d > ev/picture-photos-logcat.txt || true
             grep -iE "onShowFileChooser|ACTION_OPEN_DOCUMENT|DocumentsUI|FileChooser|START u0" ev/picture-photos-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
@@ -222,11 +242,11 @@ jobs:
             timeout 20 adb logcat -c || true
             tap "الكاميرا" || say "PICTURE: no camera control on the picture card"
             sleep 4
-            shot 19-picture-camera-after-tap
+            shot 14-picture-camera-after-tap
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|GrantPermissions" | tee -a ev/REPORT.txt
             tap "السماح" || tap "Allow" || say "PICTURE CAMERA: no permission dialog"
             sleep 5
-            shot 20-picture-camera-after-allow
+            shot 15-picture-camera-after-allow
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
             timeout 20 adb logcat -d > ev/picture-camera-logcat.txt || true
             grep -iE "getUserMedia|Camera|Permission|MediaStream" ev/picture-camera-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
