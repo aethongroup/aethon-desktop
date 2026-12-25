@@ -425,8 +425,15 @@ jobs:
           # (sentrix-desk-2216.yml pins asset 863448804) - so this lane embeds the host that is known to install,
           # plus the two restyled wizard directions and the host-language opening. A lane on an older kit than the
           # one already shipped silently changes what a person downloads; the sha below is what makes it visible.
-          KIT_URL="${{ vars.DL_WORKER_HOST }}/gh/aethongroup/aethon-desktop/setup-kit-v13/kit-v13.tgz"
-          KIT_SHA="d8ac97c299044b5f95d86b1e87082a69212301aa0f8d45fad41177a314ffac78"
+          # kit-v14, not v13: v13's host read meta["lang"] and meta["langs"] with the dictionary indexer,
+          # which throws on a key that is not there, and this lane's meta.json carries neither. The host
+          # threw inside its own WebView2 message handler before it posted the wizard, so no install was
+          # ever asked for and every unattended run hung until it was killed (run 51777627432: four
+          # odd-path installs TIMED OUT, the payload driven directly installed in 14 s). v14's host answers
+          # "" for a key the lane did not write, fails instead of showing a dialog, and has a handshake
+          # watchdog. Its only difference from v13 is host/SetupForm.cs, host/Program.cs and KIT-NOTES.md.
+          KIT_URL="${{ vars.DL_WORKER_HOST }}/gh/aethongroup/aethon-desktop/setup-kit-v14/kit-v14.tgz"
+          KIT_SHA="1b7a54a423282a7e24a0d0c47789757d4597432a417a53882a9be680b99ebffa"
           # The download host is flaky, measured twice on 14 December: run 49240591370 got a 302 with a
           # 0-byte body, and run 49242035411 got 85141 bytes with curl reporting HTTP 000 (a transfer that
           # died mid-body). Neither is a missing kit. The sha256 pin is what guarantees the bytes - it is
@@ -595,7 +602,18 @@ jobs:
               if (-not $cl) { $cl = (Get-CimInstance Win32_Process -Filter "Name='${{ matrix.p }}-Payload.exe'" -ErrorAction SilentlyContinue | Select-Object -First 1).CommandLine }
             }
             if ($cl) { Write-Host "    host command line: $cl" } else { Write-Host "    host command line: not captured, the payload had already exited or never started" }
-            if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host "$($c.n): TIMED OUT"; $bad++; continue }
+            if (-not $p.WaitForExit(180000)) {
+              # A bare TIMED OUT is what cost run 51777627432 its whole investigation: the host's own log
+              # was on disk, six lines of it, and the timeout path never printed it. Print what the host was
+              # doing before the process is killed, or the next reader has the same bare word to work from.
+              Write-Host "$($c.n): TIMED OUT - what the host was doing:"
+              if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Tail 20 | ForEach-Object { Write-Host "    host: $_" } } else { Write-Host "    host: no aethon-setup-log.txt was written" }
+              if (Test-Path "$env:TEMP\aethon-setup-error.txt") { Get-Content "$env:TEMP\aethon-setup-error.txt" -Tail 20 | ForEach-Object { Write-Host "    host error: $_" } }
+              if (Test-Path "$env:LOCALAPPDATA\AETHON\setup-refused.log") { Get-Content "$env:LOCALAPPDATA\AETHON\setup-refused.log" -Tail 3 | ForEach-Object { Write-Host "    refused: $_" } }
+              if (Test-Path "$env:TEMP\datum-installer-check.txt") { Get-Content "$env:TEMP\datum-installer-check.txt" | ForEach-Object { Write-Host "    check: $_" } } else { Write-Host "    check: the payload never ran, so nothing was installed" }
+              Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like "${{ matrix.p }}*" -or $_.ProcessName -eq 'payload' } | ForEach-Object { Write-Host "    still running: $($_.ProcessName) pid $($_.Id)" }
+              $p.Kill(); Write-Host "$($c.n): TIMED OUT"; $bad++; continue
+            }
             $exe = Test-Path (Join-Path $c.d "${{ matrix.p }}.exe")
             $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
             $e = @(Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "${{ matrix.p }}*" })
@@ -610,6 +628,17 @@ jobs:
             # refusal is a bare exit code, which is what run 48957602858 had for all four attempts.
             if (Test-Path "$env:TEMP\datum-installer-check.txt") { Get-Content "$env:TEMP\datum-installer-check.txt" | ForEach-Object { Write-Host "    check: $_" } } else { Write-Host "    check: the payload wrote no marker file, so the preflight did not run" }
             if (-not $exe -or -not $named) { $bad++ }
+            # A file in the folder is not a program a person can open. These installs run with
+            # AETHON_SETUP_NOLAUNCH=1, so nothing has started the app yet: start it here and require it to
+            # still be up ten seconds later, then close it before the uninstaller runs.
+            if ($exe -and $named) {
+              $app = Start-Process -FilePath (Join-Path $c.d "${{ matrix.p }}.exe") -PassThru
+              Start-Sleep -Seconds 10
+              $alive = -not $app.HasExited
+              Write-Host "    launched: $($c.n) pid $($app.Id) still running after 10 s: $alive"
+              if ($alive) { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue } else { $bad++ }
+              Start-Sleep -Seconds 2
+            }
             $un = Join-Path $c.d "Uninstall ${{ matrix.p }}.exe"
             if (Test-Path $un) { $u = Start-Process -FilePath $un -ArgumentList "/S" -PassThru; $null = $u.WaitForExit(120000) }
             Start-Sleep -Seconds 3
@@ -1050,7 +1079,13 @@ jobs:
             Remove-Item "$env:TEMP\aethon-setup-log.txt" -Force -ErrorAction SilentlyContinue
             $t0 = Get-Date
             $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
-            if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host "attempt $attempt timed out"; continue }
+            if (-not $p.WaitForExit(180000)) {
+              Write-Host "attempt $attempt timed out - what the host was doing:"
+              if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Tail 20 | ForEach-Object { Write-Host "    host: $_" } } else { Write-Host "    host: no aethon-setup-log.txt was written" }
+              if (Test-Path "$env:TEMP\aethon-setup-error.txt") { Get-Content "$env:TEMP\aethon-setup-error.txt" -Tail 20 | ForEach-Object { Write-Host "    host error: $_" } }
+              Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like "${{ matrix.p }}*" -or $_.ProcessName -eq 'payload' } | ForEach-Object { Write-Host "    still running: $($_.ProcessName) pid $($_.Id)" }
+              $p.Kill(); Write-Host "attempt $attempt timed out"; continue
+            }
             $secs = [int]((Get-Date) - $t0).TotalSeconds
             $exe = Test-Path "$dir\${{ matrix.p }}.exe"
             Write-Host "attempt $attempt exit $($p.ExitCode) in $secs s, installed exe: $exe"
