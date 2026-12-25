@@ -1,8 +1,9 @@
 {
   "product": "prism",
-  "build": "unstamped",
-  "version": "unstamped",
-  "source_commit": "unstamped",
-  "server": "v1e25575",
-  "id_def": 2
+  "build": "vff03255",
+  "version": "1.0.157",
+  "source_commit": "b19dbc7672856b654a15abc1f9858878502c56ca",
+  "server": "v9346792",
+  "id_def": 5,
+  "repository": "aethongroup/aethon-desktop"
 }
