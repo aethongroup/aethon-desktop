@@ -180,6 +180,28 @@ jobs:
             echo "      The tree is the source. Set $G to the version you mean, then dispatch again."
             exit 1
           fi
+          # AND THE TREE IS NOT THE AUTHORITY BY ITSELF: THE SITE IS. ORION's page and its APK are one
+          # product with one number, and on 2026-12-25 they had three - the page served 0.6.38, this gradle
+          # said 0.6.37, and the desktop said 0.6.32 - so an APK could be cut from a tree that agreed with
+          # nothing and nothing would say so. The site is what a person reads about the product, and the
+          # behind-gate compares the APK's packaged web build against it, so the site's own version.json is
+          # read here and a gradle that disagrees is refused by name. The read is done with curl and not from
+          # inside a script: Cloudflare answers python-urllib with 403 on these pages, which is how a healthy
+          # site turned into a COULD-NOT-RUN on the desktop legs (2026-12-24, run 51617263380).
+          SITE_VERSION=""
+          VJSON=$(mktemp)
+          if ! curl -fsS -H 'cache-control: no-cache' --max-time 30 "${SITE:-${{ inputs.site }}}/version.json" -o "$VJSON" 2>/dev/null; then
+            echo "COULD-NOT-RUN: ${SITE:-${{ inputs.site }}}/version.json could not be read, so whether this tree carries the number the site serves was not measured (exit 3)."
+            exit 3
+          fi
+          SITE_VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("version",""))' "$VJSON" 2>/dev/null || true)
+          [ -n "$SITE_VERSION" ] || { echo "COULD-NOT-RUN: ${SITE:-${{ inputs.site }}}/version.json carries no version field, so the comparison below cannot be made (exit 3)."; exit 3; }
+          echo "site says: version=$SITE_VERSION (read from ${SITE:-${{ inputs.site }}}/version.json)"
+          if [ "$VN" != "$SITE_VERSION" ]; then
+            echo "FAIL: $G says versionName $VN and the site serves version $SITE_VERSION."
+            echo "      ORION's page and its APK are one product with one number, and the site is what a person reads. Move $G to $SITE_VERSION in the commit that carries the page, then dispatch again - a number typed here would only be a third opinion."
+            exit 1
+          fi
           echo "VERSION=$VN" >> "$GITHUB_ENV"
           echo "VCODE=$VC" >> "$GITHUB_ENV"
 
