@@ -1466,13 +1466,25 @@ jobs:
         # have already happened by the time it speaks, so a red here is a report about the host and cannot
         # block or revert anything live. Exit codes go through gate-exit.sh so a could-not-measure keeps its
         # own sentence rather than arriving as a bare red, and "nothing to compare" is a named 4.
-        if: always() && env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1' && env.WAITING_FOR_PAYLOAD == '' && env.PREVIEW != '1'
+        if: always() && steps.deploy.outcome == 'success' && env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1' && env.WAITING_FOR_PAYLOAD == '' && env.PREVIEW != '1'
         shell: bash
         run: |
           set -uo pipefail
           node tools/release/served-files.mjs --self-test
+          # THE EXPECTATION IS THE SURFACE COMMIT, AND IT IS NEVER GITHUB_SHA.
+          # version.json's commit is written above as the last commit that moved lucid-web/**, and SERVED_COMMIT
+          # carries that same value out of the stamp step. This used to fall back to $GITHUB_SHA when the stamp
+          # step had not run - which is exactly the case where nothing was deployed - so a run whose gates said
+          # no spent its full wait for a commit the host is right never to name. Measured 2026-12-25 on run
+          # 51818236672: gates failed at step 6, the deploy never ran, and this step reported "the host never
+          # named this deploy's commit b19dbc767285 within 121s; it last said b7fb2e6f3c95" - a could-not-measure
+          # that read like a drift. The step now runs only after a successful deploy, and when the stamp step
+          # somehow did not export its value, the same value is derived from the tree rather than guessed.
+          EXPECT=${SERVED_COMMIT:-$(git log -1 --format=%H -- lucid-web)}
+          [ -n "$EXPECT" ] || { echo "COULD-NOT-RUN: neither the stamp step nor git named a commit for lucid-web/**, so there is no commit for the host to name and nothing can be compared"; exit 3; }
+          echo "the host must name ${EXPECT:0:8}, the last commit that moved lucid-web/** (this run is ${GITHUB_SHA:0:8})"
           ARGS=(--base https://lucid-aethon.pages.dev --root . --prefix lucid-web
-                --commit-from https://lucid-aethon.pages.dev/version.json --expect-commit "${SERVED_COMMIT:-$GITHUB_SHA}"
+                --commit-from https://lucid-aethon.pages.dev/version.json --expect-commit "$EXPECT"
                 --exclude version.json)
           if [ -s "$RUNNER_TEMP/before-commit.txt" ]; then
             ARGS+=(--changed-since "$(cat "$RUNNER_TEMP/before-commit.txt")")
