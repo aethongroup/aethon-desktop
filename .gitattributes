@@ -10,6 +10,12 @@ android/sentrix/assets/**     -text
 # phone carries (measured 2026-12-14: 473388 derived on Windows against 472930 committed).
 android/sentrix/phone-layer/** -text
 alhayat-room/classroom/classroom.html -text
+# THE POINTER DOCUMENT IS HASH-GUARDED FROM TODAY. check-apk-pointer compares the sha256 it carries against the file
+# at its own apk URL, so a checkout that rewrote its bytes on another platform would change the thing the digest is
+# read beside. The lint found it as "a sha256 line in tests/check-apk-pointer-cases.mjs names it", which is the
+# fixture for that check rather than a build hashing the file - but the answer is the same either way, and the line
+# is cheaper than teaching the heuristic the difference.
+alhayat-room/app/apk.json -text
 alhayat-handout/index.html -text
 alhayat-room-android-src/app/src/main/assets/app.html -text
 ferry/page/index.html -text
