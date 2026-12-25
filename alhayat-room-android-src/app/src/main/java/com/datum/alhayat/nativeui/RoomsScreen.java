@@ -327,6 +327,19 @@ final class RoomsScreen implements NativeRoot.Screen {
                     @Override public void run() {
                         list.removeAllViews();
                         if (err != null) { status.setText(err); return; }
+                        /* A MISSING ROUTE IS NOT A DEAD NETWORK, AND THE SCREEN MUST NOT APOLOGISE FOR THE WRONG ONE.
+                           Measured 2026-12-25: this screen calls /state, the Worker had no such route, and the answer was
+                           a 404 that this code turned into "مفيش حد في الغرفة" - a calm sentence about an empty room,
+                           over a request that never worked. A refusal by the server is its own line, and only a request
+                           that could not be made at all is the network's. */
+                        String apiErr = st == null ? "" : st.optString("error", "");
+                        if (apiErr.startsWith("http_")) {
+                            status.setText(root.t("الغرفة مش بترد على السؤال ده. جرّب تحدّث البرنامج.",
+                                                  "The room does not answer this question. Try updating the app."));
+                            if (nowBlock != null) nowBlock.setVisibility(android.view.View.GONE);
+                            if (openBtn != null) openBtn.setVisibility(android.view.View.VISIBLE);
+                            return;
+                        }
                         if (settleNote[0] != null) status.setText(settleNote[0]);
                         int count = st.optInt("count", 0);
                         status.setText(count == 0 ? root.t("مفيش حد في الغرفة","Nobody in the room") : count + root.t(" في الغرفة"," in the room"));
