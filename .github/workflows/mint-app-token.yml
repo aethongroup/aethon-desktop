@@ -73,6 +73,18 @@ jobs:
       expires_at: ${{ steps.mint.outputs.expires_at }}
       fingerprint: ${{ steps.name.outputs.fingerprint }}
     steps:
+      # THE SCRIPT THIS JOB PROVES WITH HAS TO BE HERE. Without this checkout the preflight step below
+      # called a file that did not exist on the runner and failed as "no such file", which reads like a
+      # broken credential rather than a missing step. Sparse, because a mint job needs one script and
+      # nothing else from the tree.
+      - name: Check this tree out, for the preflight it runs
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            tools/ci
+          sparse-checkout-cone-mode: false
+
       - name: The app is configured
         env:
           APP_ID: ${{ secrets.APP_ID }}
