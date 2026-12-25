@@ -437,6 +437,17 @@ jobs:
       # for a comparison nobody made. This drives the step's own body with the -e GitHub uses, both ways.
       - name: The vars step turns an unreadable live side into a warning, and a disagreement into a red
         run: bash tools/ci/cortex-worker-vars-could-not-look.test.sh
+      # THE OTHER DIRECTION: A FAILED READ MUST NOT READ AS A CLEAN BILL. Five guards in the tree took a
+      # pipeline's status from grep instead of from the read, so a failed ls-remote or gh api read as "no
+      # such tag" and "no platform is missing" - and the guard that exists to stop a bad release let it out.
+      # This drives those guards' own bytes with a stub git and a stub gh: a failed read is COULD-NOT-RUN,
+      # an empty readable one proceeds, and a real hit still refuses.
+      - name: A guard whose read fails says so, and only a successful read decides
+        run: bash tools/ci/guard-read-failure.test.sh
+      # AND THE DIGEST OF NO BYTES. `curl | sha256sum` answers e3b0c442... when the fetch wrote nothing, and
+      # three steps compared that with a release's digest and blamed the host for bytes it never received.
+      - name: The fetched-digest helper gives a digest only for bytes it actually read
+        run: bash tools/ci/fetched-digest.test.sh
       # A DEPLOY MAY NOT INVENT A VERSION. PRISM's web deploy took its label from the desk package, which made
       # three gates refuse each other in a circle on 2026-12-23. This drives the real script both ways: a
       # readable feed pins its version and says so, an unreadable one stops with nothing uploaded.

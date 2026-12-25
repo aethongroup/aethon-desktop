@@ -545,10 +545,22 @@ jobs:
             404) echo "no release for $t yet" ;;
             *) echo "FAIL: could not check whether release $t exists (HTTP $CODE); refusing to publish blind"; exit 1 ;;
           esac
-          if git ls-remote --tags origin "refs/tags/$t" | grep -q .; then echo "FAIL: tag $t already exists; refusing to publish over it."; exit 1; fi
+          # THE TAG LIST'S OWN STATUS, not grep's. `git ls-remote ... | grep -q .` answers "did the text
+          # contain anything" whether or not the read happened, so a failed ls-remote reads as "no such
+          # tag" and the guard that exists to refuse early passes. Measured 2026-12-25 in the shape-B sweep.
+          if ! TAG_REF=$(git ls-remote --tags origin "refs/tags/$t"); then
+            echo "COULD-NOT-RUN: the tag list could not be read, so whether $t already exists was not established; refusing to publish blind"; exit 3
+          fi
+          if [ -n "$TAG_REF" ]; then echo "FAIL: tag $t already exists; refusing to publish over it."; exit 1; fi
           # The router serves whichever mac tag is newest, so a release below the highest one would be
           # built, gated, published and then never offered. The tags are the record; compare against them.
-          git ls-remote --tags origin 'refs/tags/ident-mac-v*' 'refs/tags/sentrix-mac-v*' | sed 's#.*refs/tags/##' | grep -v '\^{}$' | sed 's/^ident-mac-v//; s/^sentrix-mac-v//' | sort -V | tail -1 > /tmp/highest.txt
+          # Same reason, and this one is worse than a bad message: a failed read leaves HIGH empty, the
+          # `[ -n "$HIGH" ]` below then skips the guard entirely, and a cut below the highest published
+          # version is built, gated, published and never offered by the router.
+          if ! ALL_TAGS=$(git ls-remote --tags origin 'refs/tags/ident-mac-v*' 'refs/tags/sentrix-mac-v*'); then
+            echo "COULD-NOT-RUN: the mac tag list could not be read, so the highest published mac version is unknown and this cut cannot be placed against it"; exit 3
+          fi
+          printf '%s\n' "$ALL_TAGS" | sed 's#.*refs/tags/##' | grep -v '\^{}$' | sed 's/^ident-mac-v//; s/^sentrix-mac-v//' | sort -V | tail -1 > /tmp/highest.txt
           HIGH=$(cat /tmp/highest.txt)
           echo "highest mac version published: ${HIGH:-none}   this cut: $WANT"
           if [ -n "$HIGH" ] && [ "$(printf '%s\n%s\n' "$HIGH" "$WANT" | sort -V | tail -1)" != "$WANT" ]; then

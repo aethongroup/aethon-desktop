@@ -1216,7 +1216,12 @@ jobs:
           [ -n "$ASSET" ] || { echo "FAIL: $TAG carries no .apk asset, so the gate has nothing to install"; exit 1; }
           SHA=$(gh release download "$TAG" --repo ${{ github.repository }} --pattern "$ASSET.sha256" -O - 2>/dev/null | awk '{print $1}' | head -1)
           [ -n "$SHA" ] || { echo "FAIL: $TAG carries no readable $ASSET.sha256, so a gate told a hash would have no way to know it compared the right file"; exit 1; }
-          GOT=$(gh release download "$TAG" --repo ${{ github.repository }} --pattern "$ASSET" -O - 2>/dev/null | sha256sum | cut -d' ' -f1)
+          # `gh release download ... | sha256sum` hashes the empty stream when the download fails, so GOT
+          # became e3b0c442... and the next line blamed the asset's bytes for a read that never happened.
+          if ! gh release download "$TAG" --repo ${{ github.repository }} --pattern "$ASSET" -O - > /tmp/gate-asset.bin 2>/dev/null; then
+            echo "COULD-NOT-RUN: $ASSET could not be downloaded from $TAG, so its bytes were not read and no digest of them exists; the gate was not handed anything"; exit 3
+          fi
+          GOT=$(sha256sum /tmp/gate-asset.bin | cut -d' ' -f1)
           [ "$GOT" = "$SHA" ] || { echo "FAIL: $ASSET on $TAG hashes to $GOT but its .sha256 records $SHA - handing the gate both would let it test bytes that are not the release's"; exit 1; }
           CSHA=$(gh release download "$CONTROL_TAG" --repo ${{ github.repository }} --pattern "$CONTROL_ASSET.sha256" -O - 2>/dev/null | awk '{print $1}' | head -1)
           [ "$CSHA" = "$CONTROL_SHA" ] || { echo "FAIL: the control $CONTROL_ASSET on $CONTROL_TAG records sha256 '${CSHA:-unreadable}' but this workflow pins $CONTROL_SHA; the control is what tells a red apart from a blind image, so a control nobody checked is worse than no run"; exit 1; }

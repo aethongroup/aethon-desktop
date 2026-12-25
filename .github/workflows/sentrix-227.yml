@@ -649,7 +649,11 @@ jobs:
           bash tools/release/release-exists.sh "${{ matrix.tag }}" ${{ github.repository }} && rel=0 || rel=$?
           if [ "$rel" = 0 ]; then echo "FAIL: release ${{ matrix.tag }} already exists. A re-run would gate this run's build and then upload it over bytes that are already there, or the other way round; either way the published bytes would not be the gated bytes. Delete the release or bump the version."; exit 1; fi
           if [ "$rel" != 4 ]; then echo "COULD-NOT-RUN: could not read whether ${{ matrix.tag }} exists, so nothing was created and nothing was uploaded"; exit 3; fi
-          if git ls-remote --tags origin "refs/tags/${{ matrix.tag }}" | grep -q .; then echo "FAIL: tag ${{ matrix.tag }} already exists; refusing to publish over it."; exit 1; fi
+          # The tag list's own status, not grep's: a failed read must not read as "no such tag".
+          if ! TAG_REF=$(git ls-remote --tags origin "refs/tags/${{ matrix.tag }}"); then
+            echo "COULD-NOT-RUN: the tag list could not be read, so whether ${{ matrix.tag }} already exists was not established; refusing to publish blind"; exit 3
+          fi
+          if [ -n "$TAG_REF" ]; then echo "FAIL: tag ${{ matrix.tag }} already exists; refusing to publish over it."; exit 1; fi
           # The published names carry the version. IDENT-Setup.exe on one release and the next release's file under
           # the same name are one name to anyone who saved a link, which is the defect IDENT's lane fixed for 2.2.32:
           # the rename happens here, on the way out, so the build artifact the probe steps consume keeps its name.

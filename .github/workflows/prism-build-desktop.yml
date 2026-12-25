@@ -812,7 +812,10 @@ jobs:
           # page inside is the same file. So the route is judged by the page it hands back, not by the
           # container it arrived in, and an already-correct route is left alone instead of being
           # overwritten with a second zip of the same build.
-          SITE_SHA=$(curl -fsSL --retry 4 --retry-all-errors "https://prism-axd.pages.dev/" | sha256sum | cut -d' ' -f1)
+          # Through the helper, because `curl | sha256sum` hashes the empty stream when the fetch fails and
+          # that digest then makes every route look stale - a republish decided by a failed read.
+          SITE_SHA=$(bash tools/release/fetched-digest.sh -fsSL --retry 4 --retry-all-errors "https://prism-axd.pages.dev/") || {
+            echo "COULD-NOT-RUN: the live prism page could not be read, so no route may be called stale against it and nothing is republished"; exit 3; }
           route_page() {
             local tmp got
             tmp=$(mktemp -d)
