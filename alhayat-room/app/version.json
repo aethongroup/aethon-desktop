@@ -1,9 +1,9 @@
 {
-  "version": "1.5.218",
-  "webVersion": "1.5.218",
+  "version": "1.5.219",
+  "webVersion": "1.5.219",
   "date": "2026-12-25",
   "notes": {
-    "ar": "الكتابة الرمادية في الشريط اللي تحت بقت تتقري في الوضع النهاري، ومعاها علامتين تانيين كانوا خفاف.",
-    "en": "The grey labels in the bottom bar are readable in the light theme now, and two other small labels with them."
+    "ar": "الساعة والأزرار التلاتة اللي في الشريط اللي فوق كانوا فوق بعض؛ بقى بينهم مسافة.",
+    "en": "The clock and the three window buttons in the top bar no longer sit on top of each other."
   }
 }

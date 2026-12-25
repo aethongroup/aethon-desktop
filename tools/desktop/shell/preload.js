@@ -108,7 +108,15 @@ window.addEventListener('DOMContentLoaded', () => {
 #datum-winbar .datum-dot-min{background:#5b8cff}
 #datum-winbar .datum-dot-max{background:#5bceff}
 #datum-winbar .datum-dot:hover{filter:brightness(1.15)}
-#datum-winbar .datum-dot:focus-visible{outline:2px solid #5fe3f7;outline-offset:2px}`;
+#datum-winbar .datum-dot:focus-visible{outline:2px solid #5fe3f7;outline-offset:2px}
+/* THE PAGE'S OWN TOP-LEFT CORNER IS NOT OURS, SO WE MAKE ROOM RATHER THAN COVER IT. A shell that drew its controls over
+   the page's status row was overlapping something it does not own: measured on the built 1.5.218 package on a Windows
+   runner, the three dots sat on the clock (clock 952-978 by 13-31, dots 930-1000 by 9-21 at 1000x704), which no browser
+   render could show because the dots only exist inside the shell. The page keeps its clock and its battery; the status
+   row gets the width of the controls on the side the controls are on, and only when this bar is present and only in a
+   right-to-left page, because in a left-to-right one the clock is at the other end and there is nothing to clear. */
+html.datum-shell[dir="rtl"] .sb{padding-right:84px}`;
+  document.documentElement.classList.add('datum-shell');
   document.head.appendChild(st);
   const bar = document.createElement('div');
   bar.id = 'datum-winbar';
