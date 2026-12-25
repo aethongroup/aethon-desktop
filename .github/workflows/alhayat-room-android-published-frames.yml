@@ -83,6 +83,11 @@ jobs:
           # This lane keeps its own logcat beside the frames (frames/logcat.txt) and does not read the action's
           # /tmp/gate-logcat.txt, so it declares that rather than leaving an empty capture to read as a failure.
           logcat-declared: none
+          # The locale the four published frames are rendered in: ar-EG by default, because the app is for
+          # Arabic-speaking students. This line used to be `extra-flags: -prop persist.sys.locale=...`, a key
+          # the action never declared, so the frames came out in the emulator's default while the workflow
+          # asked for Arabic. It is a declared input now and the action passes it to the emulator at boot.
+          locale: ${{ inputs.locale }}
           # THE LOCALE IS A BOOT PROPERTY, NOT SOMETHING TO SET ON A RUNNING GUEST. Measured 2026-12-25 on run
           # 51678082443: the drive set persist.sys.locale to ar-EG and rebooted the guest, the run logged
           # "locale: ar-EG", and the app still opened in English - the WebView had already resolved its

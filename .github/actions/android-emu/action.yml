@@ -103,6 +103,17 @@ inputs:
       runner here has measured on so far.
     required: false
     default: x86_64
+  locale:
+    description: >
+      The device locale the guest boots in, as a BCP-47 tag (ar-EG, en-US, de-DE). Applied at boot with the
+      emulator's own -prop persist.sys.locale, which is the property Android reads for the system locale.
+      Declared 2026-12-25 for the same reason as arch: alhayat-room-android-published-frames was passing
+      `extra-flags: -prop persist.sys.locale=${{ inputs.locale }}` to this action, the action declared no such
+      input, and the frames those screenshots are made of were therefore rendered in whatever the emulator
+      defaults to while the workflow asked for ar-EG. A caller that says which locale it wants now gets it.
+      Empty falls back to en-US, so a caller that says nothing changes nothing.
+    required: false
+    default: en-US
   api-level:
     description: >
       The Android API level the gate runs on. Default 33, not 34, from 9 Dec. On 34 a newly added
@@ -393,7 +404,7 @@ runs:
         cores: 4
         disable-animations: true
         emulator-boot-timeout: 240
-        emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio != 'true' && '-noaudio' || '' }} -memory ${{ inputs.memory }} -no-boot-anim -no-metrics ${{ inputs.extra-emulator-options }}
+        emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio != 'true' && '-noaudio' || '' }} -memory ${{ inputs.memory }} -no-boot-anim -no-metrics ${{ inputs.extra-emulator-options }} -prop persist.sys.locale=${{ inputs.locale || 'en-US' }}
         # The shared device setup runs before every gate script: the immersive-mode confirmation is a
         # system window that holds focus over the top of the screen, and a tap aimed at the page lands
         # on it instead (PRISM lost a file picker, a menu and a new-window link to it in one run).
@@ -561,7 +572,7 @@ runs:
         cores: 4
         disable-animations: true
         emulator-boot-timeout: 240
-        emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio != 'true' && '-noaudio' || '' }} -memory ${{ env.RETRY_MEMORY }} -no-boot-anim -no-metrics ${{ inputs.extra-emulator-options }}
+        emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio != 'true' && '-noaudio' || '' }} -memory ${{ env.RETRY_MEMORY }} -no-boot-anim -no-metrics ${{ inputs.extra-emulator-options }} -prop persist.sys.locale=${{ inputs.locale || 'en-US' }}
         script: |
           echo "=== retry: the first guest could not draw (tile memory limits exceeded); this one has ${{ env.RETRY_MEMORY }} MB instead of ${{ inputs.memory }}"
           bash tools/release/gate/webview-renderer-flags.sh
