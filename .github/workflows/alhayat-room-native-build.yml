@@ -499,7 +499,7 @@ jobs:
               sleep 2
               T=$(texts); TRC=$?
               [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
-              if grep -qE "افتح الغرفة|Open the room" BACK_OK=1; break; fi <<< "$T"; then
+              if grep -qE "افتح الغرفة|Open the room" <<< "$T"; then BACK_OK=1; break; fi
             done
             if [ "$BACK_OK" = 1 ]; then
               say "the subjects screen's back returned to the rooms screen"
@@ -551,7 +551,7 @@ jobs:
               sleep 8
               T=$(texts); TRC=$?
               [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
-              if grep -qE "Lessons|الدروس|Back|رجوع" CLASS_COORD=yes; else CLASS_COORD=no; fi <<< "$T"; then
+              if grep -qE "Lessons|الدروس|Back|رجوع" <<< "$T"; then CLASS_COORD=yes; else CLASS_COORD=no; fi
               shot 3-classroom-by-coordinate
             else
               say "  the dump carried no الفصول bounds, so no coordinate tap was made"
@@ -563,7 +563,7 @@ jobs:
             shot 3-classroom
             T=$(texts); TRC=$?
             [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
-            if grep -qE "Lessons|الدروس|Back|رجوع" :; else <<< "$T"; then
+            if ! grep -qE "Lessons|الدروس|Back|رجوع" <<< "$T"; then
               BAD="$BAD classroom-screen"
               fail "FAIL: the classroom screen never came up - the lessons control was pressed and the screen is not the classroom"
             fi
@@ -731,8 +731,32 @@ jobs:
           print(len(colours))
           PAINT
           python3 -c "import ast,sys; ast.parse(open('$GITHUB_WORKSPACE/paint.py').read())"
-          bash -n "$GITHUB_WORKSPACE/smoke.sh"
-          echo "the walk is written and parses"
+          echo "the walk is written: $(wc -l < "$GITHUB_WORKSPACE/smoke.sh") lines"
+
+      - name: The walk has to parse before the guest is asked to run it
+        shell: bash
+        run: |
+          set -euo pipefail
+          # This is the copy the next step hands to the guest: same job, same workspace, written by
+          # the step above and touched by nothing in between. A parse check on a different copy is a
+          # check of different bytes, so this one names the file it read and the line it stopped on.
+          f="$GITHUB_WORKSPACE/smoke.sh"
+          if bash -n "$f" 2>/tmp/parse.err; then
+            echo "the walk parses: $(wc -l < "$f") lines, read from $f"
+          else
+            echo "::error file=.github/workflows/alhayat-room-native-build.yml::the walk the guest is about to run does not parse, so nothing on the guest was measured"
+            cat /tmp/parse.err
+            L=$(sed -n 's/.*line \([0-9]*\):.*/\1/p' /tmp/parse.err | head -1 || true)
+            W=$(grep -n "<<'SMOKE'" "$GITHUB_WORKSPACE/.github/workflows/alhayat-room-native-build.yml" 2>/dev/null | head -1 | cut -d: -f1 || true)
+            if [ -n "${L:-}" ]; then
+              echo "generated line $L, as written into the script:"
+              sed -n "${L}p" "$f" || true
+              if [ -n "${W:-}" ]; then
+                echo "that is heredoc body line $L of .github/workflows/alhayat-room-native-build.yml, near workflow line $((W + L))"
+              fi
+            fi
+            exit 1
+          fi
 
       - name: Boot a guest, install it, and photograph the screens it reaches
         uses: ./.github/actions/android-emu
