@@ -78,6 +78,25 @@ jobs:
           test -s alhayat-room-android-src/app/src/main/assets/content.json || { echo "FAIL: no content.json was generated"; exit 1; }
           test -s alhayat-room-android-src/app/src/main/assets/i18n.json || { echo "FAIL: no i18n.json was generated"; exit 1; }
 
+      - name: The page this package carries, composed from the shell this tree builds
+        # MEASURED 2026-12-25, AND IT COST THREE RUNS: this lane built the APK straight from the committed
+        # assets/app.html, which is a snapshot, while the publish lane composes that page from alhayat-room/app with
+        # bundle-page.py. So every frame here photographed a page older than the tree its run named, and a change
+        # made in the page's own source could not show up in a frame at all - the code screen kept drawing its
+        # sign-in door while the page in the tree no longer had that behaviour. A frames lane that takes pictures
+        # of the package must carry the same page the package carries.
+        run: |
+          set -euo pipefail
+          SHELL_V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
+          echo "the shell this tree builds: alhayat-room-web-$SHELL_V"
+          python3 alhayat-room-android-src/bundle-page.py \
+            --src alhayat-room/app \
+            --out alhayat-room-android-src/app/src/main/assets/app.html \
+            --room-base https://alhayat-room.aethongroup.workers.dev/room/hayat \
+            --version "$SHELL_V"
+          echo "packaged page: $(wc -c < alhayat-room-android-src/app/src/main/assets/app.html) bytes"
+          grep -c AlHayatNative alhayat-room-android-src/app/src/main/assets/app.html || true
+
       - name: Build the debug APK these frames are taken from
         working-directory: alhayat-room-android-src
         run: |
