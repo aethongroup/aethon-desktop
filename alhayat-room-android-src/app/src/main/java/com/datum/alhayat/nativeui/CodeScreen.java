@@ -101,7 +101,7 @@ final class CodeScreen implements NativeRoot.Screen {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
-        web.setWebViewClient(NativeRoot.seedingClient(r.token(), r.name()));
+        web.setWebViewClient(NativeRoot.seedingClient(r.token(), r.name(), r.base));
         web.setBackgroundColor(r.p.ground);
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
