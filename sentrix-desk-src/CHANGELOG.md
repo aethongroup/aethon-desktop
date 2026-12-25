@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.95 - 2026-12-25
+- IDENT's number and its family release agree again: 2.2.94 was spent by the phone build without a family release behind it, so the web tree said 2.2.94 while the newest release was 2.2.93 and the site could not deploy. This release is the family number for the whole product, and the desktop carries the same console page the site serves. // رقم IDENT وإصدار العائلة بقوا متفقين تاني: 2.2.94 اتصرف في بيلد الموبايل من غير إصدار عائلة وراه، فشجرة الويب كانت بتقول 2.2.94 وآخر إصدار كان 2.2.93 والموقع مقدرش ينشر. الإصدار ده هو رقم العائلة للمنتج كله، والديسكتوب شايل نفس صفحة الكونسول اللي الموقع بيخدمها.
 ## 2.2.93 - 2026-12-25
 - The desktop carries the console page the site serves, including the canvas whose nodes are lit from underneath and whose page id is the one its own generator builds - so what you install and what you read about the product are the same page. // الديسكتوب بقى شايل نفس صفحة الكونسول اللي الموقع بيخدمها، بالكانفس اللي نودزها مضيئة من تحت ومعرّف الصفحة اللي مولدها نفسه بيطلعه — فاللي بتثبته واللي بتقرا عنه بقوا نفس الصفحة.
 ## 2.2.92 - 2026-12-25
