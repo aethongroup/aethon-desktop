@@ -349,7 +349,21 @@ jobs:
           # Launched in Arabic, because that is what a student's phone is and what he asked to see: the
           # guest's own locale is English, and the app follows it, so without this every picture would be
           # the English app. A debug build takes the language from the launch; a release build ignores it.
-          adb shell am start -W -n "$LAUNCHER" --es base "$BASE" --es lang ar --es feed "$FEED_URL" 2>&1 | sed 's/^/  /'
+          # WHAT THIS RUN IS NOT CONTROLLED BY, said here so the next reader does not mistake it for a
+          # controlled one: --es base/lang/feed are read only inside the app's native branch (MainActivity
+          # reads them under BuildConfig.DEBUG && NATIVE_UI), and this build's shell is the page, because
+          # NATIVE_UI is a compile-time false. So the app is on its own feed, its own host and its own
+          # language. A green here says the shipped path works; it does not say the test feed was read,
+          # because the test feed never reaches this shell.
+          say "the shell this APK runs: the page (NATIVE_UI=false), so base/lang/feed are ignored and the app reads its own feed and its own host"
+          # THE SOCKET THAT LETS THIS WALK SEE THE PAGE. The page's devtools socket is opened only when the
+          # launch carries --ez webdebug true - deliberately, so a release APK in a classroom is closed as
+          # it was. Without it a harness has one blank node and nothing to attach to, which is why the walk
+          # asks for it and names the absence instead of reporting a page it could not see.
+          adb shell am start -W -n "$LAUNCHER" --ez webdebug true --es base "$BASE" --es lang ar --es feed "$FEED_URL" 2>&1 | sed 's/^/  /'
+          SOCK=$(adb shell cat /proc/net/unix 2>/dev/null | grep -c webview_devtools_remote || true)
+          [ "${SOCK:-0}" -gt 0 ] || could "the page's devtools socket is not on the guest after --ez webdebug true, so the walk could not read the page - COULD-NOT-RUN, not a verdict about the app"
+          say "the page's devtools socket: ${SOCK} entry(ies) in /proc/net/unix"
           # The opening, photographed before it clears. -W returns when the launch is complete and the
           # opening holds for 1.25s after that, so this lands inside it - the one picture that shows the
           # app has an opening rather than starting on the entry screen. If the machine is slow enough to
