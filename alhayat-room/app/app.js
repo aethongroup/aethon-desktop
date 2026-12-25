@@ -99,6 +99,10 @@ const NATIVE = (function () {
   } catch (e) {}
   return null;
 })();
+/* WHAT THIS PAGE SAW OF THE APP'S SESSION, IN THE LOG BESIDE THE FRAME. A door in a frame cannot say whether the
+   page found no session, found one and had it refused, or never found the shell's reader at all. Measured
+   2026-12-25: the composed page still drew its door and the log said nothing about why. */
+try { console.log("native-session " + (NATIVE ? ("present token=" + NATIVE.token.length + " room=" + NATIVE.room) : "absent")); } catch (e) {}
 
 /* A NAMED SCREEN CAN BE OPENED DIRECTLY. The app restores the section you were last in, which is right for him
    and wrong for anything that has to look at a named screen: driving it by clicks kept landing back inside the
@@ -2187,6 +2191,7 @@ function restoreFor(route) {
 async function resolveIdentity() {
   /* the app's session first, adopted through this page's own store so every line below works unchanged */
   let token = LS.get("ah.token", null);
+  try { console.log("resolve before: token=" + String(token || "").length + " native=" + (NATIVE ? NATIVE.token.length : -1)); } catch (e) {}
   if (NATIVE && NATIVE.token) {
     token = NATIVE.token;
     LS.set("ah.token", token);
@@ -2500,6 +2505,7 @@ function boot() {
      for 158 KB of lessons: measured on the live host 2026-12-19, the door painted at 1,259 ms on this build
      against 566 ms on the one before the split. The door goes up first, whatever the course is doing. */
   if (!((NATIVE && NATIVE.name) || LS.get("ah.name", null))) state.route = "welcome";
+  try { console.log("boot route=" + state.route + " name=" + (((NATIVE && NATIVE.name) || LS.get("ah.name", null)) ? "yes" : "no")); } catch (e) {}
   const savedView = state.view[sectionOf(state.route)];
   if (savedView && savedView.route === state.route) pendingScroll = savedView.scroll || 0;   // a reload lands where he was
   /* The splash leaves when the first screen is painted, not after a fixed wait. It used to be a 1,250 ms
