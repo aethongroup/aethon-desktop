@@ -35,6 +35,16 @@
       "reason": "CORTEX android's last cut published 5.162.23 at 2026-12-23T03:24:18Z; run 51483559957 died in 'The device gate judges this APK before anything public is created', and the gate's own last finding line was 'FAIL: the lock screen was still up after five unlocks, so nothing measured after this is the app' at 2026-12-24T01:49:47Z. That is the gate failing to reach the app on the emulator rather than a verdict on the APK, and nothing publishes from a gate that measured nothing.",
       "since": "2026-12-24T01:49:47Z",
       "source": "aethongroup/aethon-desktop run 51483559957, job android step 30, log line at 2026-12-24T01:49:47Z"
+    },
+    "lucid:mac": {
+      "reason": "LUCID's macOS rows sit on 1.10.121, published 2026-12-22T09:16:55Z with both dmgs on the release (LUCID-1.10.121-arm64.dmg and -x64.dmg). Nothing has been cut for macOS since, and the cause is the hosted runner, not a red build: every mac job since 23 December ends cancelled with no runner assigned and zero steps (runs 51236880297, 51240422290, 51615571133, 51644529333, 51661989426, and the mac leg inside 51760361495, cancelled at 15m37s against its own 35-minute clock), the last mac job that actually executed was 2026-12-07, and GitHub's own note on the 1.10.161 release reads 'The job was not acquired by Runner of type hosted even after multiple attempts'. So this row is held at 1.10.121 because no macOS runner is being allocated to it - a known state, not drift, and not a failure of the build.",
+      "since": "2026-12-22T09:16:55Z",
+      "source": "aethongroup/aethon-desktop releases: lucid-desktop-v1.10.121 assets (arm64 and x64 dmg) and the lucid-desktop-v1.10.161 release body, both read 2026-12-25; runs API jobs for 51236880297, 51240422290, 51615571133, 51644529333, 51661989426 and 51760361495, read 2026-12-25"
+    },
+    "lucid:mac-intel": {
+      "reason": "LUCID's macOS rows sit on 1.10.121, published 2026-12-22T09:16:55Z with both dmgs on the release (LUCID-1.10.121-arm64.dmg and -x64.dmg). Nothing has been cut for macOS since, and the cause is the hosted runner, not a red build: every mac job since 23 December ends cancelled with no runner assigned and zero steps (runs 51236880297, 51240422290, 51615571133, 51644529333, 51661989426, and the mac leg inside 51760361495, cancelled at 15m37s against its own 35-minute clock), the last mac job that actually executed was 2026-12-07, and GitHub's own note on the 1.10.161 release reads 'The job was not acquired by Runner of type hosted even after multiple attempts'. So this row is held at 1.10.121 because no macOS runner is being allocated to it - a known state, not drift, and not a failure of the build.",
+      "since": "2026-12-22T09:16:55Z",
+      "source": "aethongroup/aethon-desktop releases: lucid-desktop-v1.10.121 assets (arm64 and x64 dmg) and the lucid-desktop-v1.10.161 release body, both read 2026-12-25; runs API jobs for 51236880297, 51240422290, 51615571133, 51644529333, 51661989426 and 51760361495, read 2026-12-25"
     }
   }
 }
