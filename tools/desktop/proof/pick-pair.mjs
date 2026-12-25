@@ -100,12 +100,19 @@ async function feedVersionFor(slug) {
 // three pages missed cortex-desktop-v5.162.21 (published 2026-12-21T17:53:32Z) on 2026-12-23, because the repo had
 // cut more than 300 releases since; the sweep then refused 5.162.21 -> 5.162.24 with "nothing is published below
 // 5.162.24" about a build that was published and downloadable. So the loop stops when it has what it needs.
+/* ONE CEILING, NAMED ONCE. The loop allowed 40 pages while the sentence it throws still said "twelve pages
+   of 100" - the number was widened on 2026-12-23 to reach a build 300 releases back, and the message kept the
+   old figure, so a reader was told a limit the code did not have. The constant is used in both places now, and
+   the witness in tools/desktop/proof/workflow-fixes.test.mjs checks that it is, instead of pinning a number
+   that will be widened again the next time a family cuts faster than this reader pages. */
+const PAGE_CEILING = 40;
+
 async function publishedVersionsFor(repo, family, token, toVersion) {
   const out = [];
   const below = () => out.some((v) => compareVersions(v, toVersion) < 0);
   let pagedToEnd = false;
   // pagination-cap-ok: the read ends on a short page, and reaching this ceiling with a full last page is loud - it names the truncated history and refuses to report a total - so a longer list cannot pass as the whole list
-  for (let page = 1; page <= 40; page += 1) {
+  for (let page = 1; page <= PAGE_CEILING; page += 1) {
     const url = `https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`;
     const r = await fetch(url, {
       headers: {
@@ -133,7 +140,7 @@ async function publishedVersionsFor(repo, family, token, toVersion) {
      ceiling of 40 exists only so a host that always answers a full page cannot spin here forever. Reaching
      it with a full last page means the history is longer than this reader can see, and saying nothing would
      turn the oldest releases into ones that do not exist. */
-  if (!pagedToEnd) throw new Error(`${repo}: the release list is longer than twelve pages of 100, so the pair cannot be picked from a history this reader never reached the end of`);
+  if (!pagedToEnd) throw new Error(`${repo}: the release list is longer than ${PAGE_CEILING} pages of 100, so the pair cannot be picked from a history this reader never reached the end of`);
   return out;
 }
 

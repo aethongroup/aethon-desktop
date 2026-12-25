@@ -265,9 +265,17 @@ const read = (rel) => {
 {
   const rel = 'tools/desktop/proof/pick-pair.mjs';
   const s2 = read(rel);
+  /* THE WITNESS CHECKS THE RULE, NOT THE NUMBER. It pinned `page <= 12` and went red on 2026-12-25 when the
+     ceiling was legitimately widened to 40 to reach a build 300 releases back - a proof file reporting a fix as
+     gone when the fix was still there and stronger. What must hold is that the read stops when it has a build
+     below the to-version, that the ceiling is a named constant, and that the sentence it throws names that same
+     constant: the defect the widening left behind was a message claiming twelve pages while the loop allowed 40. */
   ok(rel + ' - the release window reaches the build below the to-version (2026-12-23)',
-    s2 !== null && /const below = \(\) =>/.test(s2) && /page <= 12/.test(s2) && /if \(toVersion && below\(\)\) break;/.test(s2),
-    s2 === null ? 'pick-pair is gone' : 'the fixed window is gone: a pair whose from-build is far back will be refused as unpublished');
+    s2 !== null && /const below = \(\) =>/.test(s2) && /page <= PAGE_CEILING/.test(s2)
+      && /const PAGE_CEILING = \d+/.test(s2) && /if \(toVersion && below\(\)\) \{ pagedToEnd = true; break; \}/.test(s2)
+      && /longer than \$\{PAGE_CEILING\} pages/.test(s2),
+    s2 === null ? 'pick-pair is gone'
+      : 'the fixed window is gone: the read no longer pages until it holds a build below the to-version, or its ceiling and the sentence it throws disagree again');
 }
 
 // N+9. The press launch's baseline is the count taken before the app was started.
