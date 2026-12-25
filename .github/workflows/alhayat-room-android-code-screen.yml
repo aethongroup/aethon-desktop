@@ -242,6 +242,9 @@ jobs:
             sleep 10
             ensure_app
             adb exec-out screencap -p > frames/13-code-screen-phone.png
+            # WHAT THE APP'S OWN SERVER WAS ASKED AND WHAT IT WROTE, beside the frame: a door is a screen, and a
+            # screen cannot say whether the page had no token or a token the room refused.
+            timeout 60 adb logcat -d -s AlHayatRoomSession:* chromium:* > frames/session-log.txt || true
             # THE DRIVE ENDS HERE. The room, lesson, settings and code frames and the clipboard assertion
             # belong to the other lane's drive and are not part of this one: run 51681758980 went red at the
             # end of a drive whose frames had all been taken, on a copy control this drive never opens.
