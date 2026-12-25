@@ -6254,3 +6254,29 @@ redirect. The credential was never the problem.
   status of each: runs, jobs, annotations, logs, artifacts, contents. A 401 on one path is a statement about
   that path's authentication, not about the credential - and "the logs are unreadable" is a claim that stops
   other people working, so it needs the same evidence as any other.
+
+## A failure you can read is a failure you must read; the log archive is one redirect away (2026-12-25)
+
+For most of a day the room's lane reported every red desktop run as "the logs answer 403 for this token", and named
+causes from step names and inference. The logs were never unreadable. `GET /actions/runs/<id>/logs` answers 302 to a
+blob host, and the 403 comes from carrying the Authorization header through that redirect - the same shape this file
+already records for the artifact zip. Following the redirect with no header returns the whole archive at 200.
+
+  the first red line inside it was "FAIL: --lang is "" and a product has to name its own language" - a half-applied
+  patch of the reporter's own, on the linux leg only, while the windows leg passed because it was the one that had been
+  given the flag. The race it had been reported as was a real defect seen an hour earlier, and it was not this one.
+
+  before naming a cause from a step name, download the run's log archive: request the logs endpoint, take the Location,
+  and fetch it WITHOUT the token. Two minutes of reading beat an afternoon of plausible inference, and a wrong cause
+  costs more than a slow one - it sends the fix to the wrong file.
+
+## A retry that hides the evidence is worse than the flake: ask again and print both readings (2026-12-25)
+
+Two races in one day, both cured the same way. A desktop leg fetched the page from the edge while another leg, started at
+the same second, was answered by the previous deployment; and earlier the desktop release was dispatched four minutes after
+a cut, while the site still served the old build. In both cases the first reading was honest and the second reading was the
+answer.
+
+  when a check's verdict depends on a remote that changes under you, measure again rather than choosing between trusting
+  the reading and ignoring it - and print every reading, with what the remote said each time. A silent retry turns a real
+  outage into a slow pass; a printed retry keeps the evidence and still gives the remote its few seconds.
