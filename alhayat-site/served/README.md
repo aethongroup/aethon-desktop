@@ -21,3 +21,22 @@ It is here so that a deploy cannot destroy the only copy of the page the site ha
 build in this repository produces it. The next step is to diff it against the tree's own alhayat page, decide which
 one ships, and make the build produce the one that does - then deploy from a committed tree so the project has a
 commit again.
+
+## The rest of the deployed tree
+
+The page is not one file: it loads two siblings, and they are only on the host too.
+
+    config.js            607 bytes   application/javascript   (window.ALH_CONFIG: supabase url, the PUBLISHABLE anon
+                                                                key the file's own comment says is meant to be public,
+                                                                and the two Stripe prices the page shows)
+    pro.js             3,423 bytes   application/javascript   (Alhayat Plus: magic-link sign-in, subscription state,
+                                                                progress sync, Stripe checkout)
+    apple-touch-icon.png  23,916 bytes   image/png
+
+All three fetched from https://alhayat.pages.dev/ at 2026-12-25T05:37Z. Nothing in them is a secret by the file's
+own statement - the anon key is the publishable one and is served to every visitor - but the Stripe secret key and
+the Supabase service key are explicitly NOT here and must never be added.
+
+The catch-all is why this matters: a path that does not exist answers the page itself with HTTP 200, so "I fetched
+config.js and got 200" proves nothing unless the content type and the bytes say it is javascript. They do for all
+three.
