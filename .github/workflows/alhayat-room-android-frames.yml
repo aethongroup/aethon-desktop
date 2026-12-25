@@ -128,6 +128,12 @@ jobs:
             # before and after every tap that is meant to move the app.
             set -e
             mkdir -p frames
+            # A LABEL IS ASKED FOR IN THE ORDER THE DRIVE PREFERS IT, AND ITS EXIT CODE IS KEPT. tap-text.py
+            # answers 0 when it tapped, 3 when the label is not on the glass (COULD-NOT-RUN, by its own contract)
+            # and anything else when a control was there and the tap was refused. The old shape - `a || b || echo
+            # note` - threw all three away, which is how a tap that never happened came to be reported as a
+            # failure of the app.
+            tap_labels() { local rc=3 l; for l in "$@"; do python3 tools/android/tap-text.py "$l"; rc=$?; [ "$rc" = 3 ] || return "$rc"; done; return 3; }
             # THE GUEST'S OWN DIALOGS COME DOWN BEFORE THE APP GOES UP. Measured 2026-12-23 on run 51323633260:
             # 4-rooms-day and 5-rooms-night were byte-identical and both were Google Photos' "Remember photo
             # locations?" prompt, which had taken the screen mid-walk - so the theme toggle and every tap after it
@@ -184,10 +190,24 @@ jobs:
                 *) echo "NOT IN FRONT: ${F:-nothing} - relaunching the app"; adb shell am start -n "$ACT" --es base http://10.0.2.2:8100 >/dev/null 2>&1; sleep 3 ;;
               esac
             }
-            # The account screen: the name and the PIN are labelled by their content description, so the
-            # harness finds them the way a screen reader would.
-            python3 tools/android/tap-text.py "field:name" || echo "note: no \"field:name\" on this screen - the frame beside this line shows what was"
-            adb shell input text "saeed"
+            # THE TEXT GOES ONLY INTO A FIELD THAT WAS FOUND. Measured 2026-12-25 (run 51820565370): neither
+            # "field:name" nor "field:pin" was in any dump of this run - they are content descriptions set by the
+            # NATIVE entry screen, and this lane builds the page shell (assembleDebug with no -PahNativeUi) - so
+            # both taps were COULD-NOT-RUN and this drive typed "saeed" and "1234" anyway. Both landed in the name
+            # field, which the page focuses by itself: 1c-door-retry.png reads "aeeed1234" in the name field with
+            # an empty PIN below it, so neither Sign in nor New account could go through, the app never left the
+            # entry screen, and every tap after it - the theme toggle, the lessons, the code screen, the copy
+            # control - found nothing. That is the whole of what "a screen carrying only الحياة" was.
+            # The page's own label is the fallback, because on the page shell the fields are HTML inputs whose
+            # placeholder is the only thing in the tree that names them.
+            signin_rc=0
+            tap_labels "field:name" "اسمك إيه؟" "Your name" || signin_rc=$?
+            case "$signin_rc" in
+              0) adb shell input text "saeed" ;;
+              3) echo "COULD-NOT-RUN: no name field was on the glass - neither 'field:name' nor the page's own name label - so nothing was typed and nothing after this line is a measurement of the app"
+                 exit 3 ;;
+              *) echo "::error::FAIL: a name field was on the glass and the tap was refused (tap-text.py exited $signin_rc)"; exit 1 ;;
+            esac
             # THE NEXT FIELD IS REACHED THE WAY A PERSON REACHES IT. Measured 2026-12-23 on run 51302789759:
             # with the keyboard up after typing the name, "field:pin" was not in the dump at 09:57:26, so the
             # drive typed "1234" into the name field - 1b-keyboard.png reads "saeed1234" - the app refused with
@@ -196,8 +216,14 @@ jobs:
             # screen before the app. So the keyboard is put away before the next field is looked for.
             adb shell input keyevent 4
             sleep 1
-            python3 tools/android/tap-text.py "field:pin" || echo "note: no \"field:pin\" on this screen - the frame beside this line shows what was"
-            adb shell input text "1234"
+            pin_rc=0
+            tap_labels "field:pin" "PIN 4 من 8" "PIN" || pin_rc=$?
+            case "$pin_rc" in
+              0) adb shell input text "1234" ;;
+              3) echo "COULD-NOT-RUN: no PIN field was on the glass - neither 'field:pin' nor the page's own PIN label - so no PIN was typed and nothing after this line is a measurement of the app. The dump above lists the labels that were there"
+                 exit 3 ;;
+              *) echo "::error::FAIL: a PIN field was on the glass and the tap was refused (tap-text.py exited $pin_rc)"; exit 1 ;;
+            esac
             # THE KEYBOARD CASE, TAKEN WHILE THE FIELD IS FOCUSED: keyboard open, the field being typed into
             # whole above it, and the action above that. This is the frame the inset and the scroll exist for,
             # so it is taken at the moment they are supposed to be doing their work, not after.
@@ -289,17 +315,42 @@ jobs:
             # read=N same=true|false. This taps the control by its own label and then asserts on that line - a build
             # whose copy button does not copy fails here instead of shipping a button nobody proved.
             adb logcat -c >/dev/null 2>&1 || true
-            python3 tools/android/tap-text.py "الكود" || python3 tools/android/tap-text.py "Code" || echo "note: no code entry on this screen - the frame beside this line shows what was"
+            # A TAP THAT WAS NEVER PERFORMED IS NOT A FAILED TAP. tap-text.py exits 3 when its label is not on the
+            # glass - that is COULD-NOT-RUN, by its own contract - and this step used to swallow that 3 into
+            # `|| echo note` and then read the absence of a copy-verify line as a FAIL. Run 51820565370 did exactly
+            # that: "COULD-NOT-RUN: 'Copy' is not on screen after 20s ... the last dump parsed and carried these
+            # labels: الحياة" followed one line later by "FAIL: tapping the copy control produced no copy-verify
+            # line". Nothing was tapped, so nothing about the clipboard was measured, and the row has to say that
+            # rather than fail. Each exit code is kept and answered on its own: 0 tapped, 3 not on the glass,
+            # anything else a tap that was refused.
+            code_rc=0
+            tap_labels "الكود" "Code" || code_rc=$?
+            case "$code_rc" in
+              0) : ;;
+              3) echo "COULD-NOT-RUN: neither 'الكود' nor 'Code' was on the glass, so the code screen was never opened and nothing below this line - the copy row and the frame - is a measurement of it; the frames before this one show what was there instead"
+                 exit 3 ;;
+              *) echo "::error::FAIL: a code entry was on the glass and the tap was refused (tap-text.py exited $code_rc)"; exit 1 ;;
+            esac
             sleep 8
-            python3 tools/android/tap-text.py "نسخ" || python3 tools/android/tap-text.py "Copy" || echo "note: no copy control on the code screen - the frame beside this line shows what was"
+            copy_rc=0
+            tap_labels "نسخ" "Copy" || copy_rc=$?
+            case "$copy_rc" in
+              0) : ;;
+              3) echo "COULD-NOT-RUN: no copy control was on the code screen, so no tap was performed and nothing about the clipboard was measured; frames/6-code-copy.png shows what was on the glass instead"
+                 printf '%s\n' "not-performed" > frames/copy-verify.txt
+                 exit 3 ;;
+              *) echo "::error::FAIL: a copy control was on the glass and the tap was refused (tap-text.py exited $copy_rc)"; exit 1 ;;
+            esac
             sleep 3
             adb exec-out screencap -p > frames/6-code-copy.png
             copyline=$(timeout 30 adb logcat -d -s AlHayat:I 2>/dev/null | grep 'copy-verify' | tail -1 || true)
             echo "copy-verify line: ${copyline:-none}"
             printf '%s\n' "${copyline:-none}" > frames/copy-verify.txt
+            # THE COPY CONTROL WAS TAPPED AND THE APP LOGGED NOTHING. That is the one shape left that is a real
+            # failure: the button was there, a finger pressed it, and the app did not copy.
             case "$copyline" in
               *same=true*) echo "PASS: the clipboard holds exactly the file the code screen was showing" ;;
-              "") echo "::error::FAIL: tapping the copy control produced no copy-verify line, so nothing was proved about the clipboard"; exit 1 ;;
+              "") echo "::error::FAIL: the copy control was tapped and the app logged no copy-verify line, so the button did not copy"; exit 1 ;;
               *) echo "::error::FAIL: the clipboard did not hold what was written - $copyline"; exit 1 ;;
             esac
             ls -l frames
