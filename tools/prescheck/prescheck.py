@@ -419,7 +419,7 @@ def paint_regions(mask, minimum=40, block=8):
 
 def cmd_record(args):
     w, h = [int(x) for x in args.size.split('x')]
-    data = render(args.page, (w, h), pre=getattr(args, 'pre', None))
+    data = render(args.page, (w, h), pre=getattr(args, 'pre', None), serve_root=getattr(args, 'serve_root', None))
     # A DIRECTION WITH NO CONTROLS IS NOT A DIRECTION. Recording an empty page wrote a spec that passed
     # every page against it, which is the same failure as a screen nobody can measure being cleared.
     if not data.get('boxes'):
@@ -644,10 +644,14 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest='cmd', required=True)
     r = sub.add_parser('record'); r.add_argument('--page', required=True); r.add_argument('--out', required=True); r.add_argument('--pre', default=None)
-    r.add_argument('--size', default='390x844'); r.add_argument('--name', default='screen'); r.set_defaults(fn=cmd_record)
+    r.add_argument('--size', default='390x844'); r.add_argument('--name', default='screen')
+    # render() has always taken serve_root for a URL page; the CLI never passed it, so a page that must be served
+    # (the setup kit's ui/, whose engine fetches its own styles) could not be recorded or checked at all.
+    r.add_argument('--serve-root', dest='serve_root', default=None); r.set_defaults(fn=cmd_record)
     c = sub.add_parser('check'); c.add_argument('--page', required=True); c.add_argument('--spec', required=True)
     c.add_argument('--tol', type=int, default=2); c.add_argument('--json', action='store_true')
-    c.add_argument('--png'); c.add_argument('--annotated'); c.add_argument('--pre', default=None); c.set_defaults(fn=cmd_check)
+    c.add_argument('--png'); c.add_argument('--annotated'); c.add_argument('--pre', default=None)
+    c.add_argument('--serve-root', dest='serve_root', default=None); c.set_defaults(fn=cmd_check)
     df = sub.add_parser('diff'); df.add_argument('--ref', required=True); df.add_argument('--new', required=True)
     df.add_argument('--spec', required=True); df.add_argument('--tol', type=int, default=2)
     df.add_argument('--json', action='store_true'); df.add_argument('--annotated'); df.set_defaults(fn=cmd_diff)
