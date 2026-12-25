@@ -101,7 +101,7 @@ final class CodeScreen implements NativeRoot.Screen {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
-        web.setWebViewClient(NativeRoot.seedingClient(r.token(), r.name(), r.base));
+        web.setWebViewClient(new WebViewClient());
         web.setBackgroundColor(r.p.ground);
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
@@ -112,7 +112,13 @@ final class CodeScreen implements NativeRoot.Screen {
             @Override public void onClick(View v) { copyActiveFile(r); }
         });
 
-        web.loadUrl(r.localUrl("/app.html#/code"));
+        /* THE BOOTSTRAP FIRST, THEN THE PAGE. The page's own session is written by the app's server on the
+           same origin, so the code section opens on the account the student is already signed in with. */
+        String to = "/app.html%23/code";
+        String room;
+        try { room = java.net.URLEncoder.encode(r.base == null ? "" : r.base, "UTF-8"); }
+        catch (Exception e) { room = ""; }
+        web.loadUrl(r.localUrl("/__session?to=" + to + "&room=" + room));
         return col;
     }
 
