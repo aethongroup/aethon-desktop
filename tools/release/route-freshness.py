@@ -69,6 +69,14 @@ SELF_TEST = "--self-test" in sys.argv
 
 CACHE_DIR = "/downloads/.rf-cache"
 
+# A SIDECAR READ IS A MEASUREMENT, NOT A WAIT. Each read gets a few seconds, and the whole block gets a
+# budget, because 31 pairs x up to 3 tries x a 25s socket timeout is up to 38 minutes of a run that looks
+# alive and answers nothing - measured 2026-12-25 05:58, the daily cross-check sat in poll() with 1 second
+# of CPU in four minutes, and the same shape in CI would time the job out with no verdict at all. A read
+# that does not answer inside its own timeout is recorded as could-not-measure and the block moves on.
+SIDECAR_READ_TIMEOUT = int(os.environ.get("RF_SIDECAR_READ_TIMEOUT", "6"))
+SIDECAR_BUDGET_SEC = int(os.environ.get("RF_SIDECAR_BUDGET", "90"))
+
 
 class QuotaExhausted(Exception):
     pass
@@ -1289,26 +1297,35 @@ def sidecar_verdict(base_name, base_digest, sidecar_name, text):
 
 
 def read_sidecar(sidecar_name, tag):
-    """The sidecar's own bytes, through the Worker's /gh door, which costs no GitHub quota.
+    """(bytes or None, why, seconds) for a sidecar, through the Worker's /gh door - no GitHub quota.
 
     duplicate-names.json does not say which repository a tag lives in, so the two the feed reads are
     tried in turn and a 404 from the first is the answer "not in this repo", not a failure. None means it
     could not be read at all, and the caller reports that as could-not-measure rather than as a pass.
+
+    why is "ok", "not-in-this-repo", "timeout", "http-<code>" or "error", and it is returned so the run can
+    name the read that hung instead of only counting it: a socket that has not answered in
+    SIDECAR_READ_TIMEOUT seconds is a could-not-measure about that address, and the next person should not
+    have to start over to find out which one it was.
     """
+    why = "not-in-this-repo"
+    started = time.monotonic()
     for repo in ("aethongroup/aethon-desktop", "aethongroup/redline-downloads"):
         url = ("https://aethon-dl.aethongroup.workers.dev/gh/%s/%s/%s"
                % (repo, urllib.parse.quote(tag), urllib.parse.quote(sidecar_name)))
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "route-freshness"}),
-                                        timeout=25) as r:
-                return r.read().decode("utf-8", "replace")
+                                        timeout=SIDECAR_READ_TIMEOUT) as r:
+                return r.read().decode("utf-8", "replace"), "ok", time.monotonic() - started
         except urllib.error.HTTPError as e:
             if e.code == 404:
+                why = "not-in-this-repo"
                 continue
-            return None
-        except Exception:
-            return None
-    return None
+            return None, "http-%d" % e.code, time.monotonic() - started
+        except Exception as e:
+            why = "timeout" if "timed out" in str(e).lower() or "timeout" in str(e).lower() else "error"
+            return None, why, time.monotonic() - started
+    return None, why, time.monotonic() - started
 
 
 def classify_name(name, tags):
@@ -1879,15 +1896,27 @@ def main():
     # costs one read per pair through the Worker's /gh door, so it rides the daily run rather than the
     # hourly one: RF_LIST_READ=1 (the daily cross-check) or RF_SIDECAR_READS=1 turns it on.
     sidecar_unreadable = 0
+    sidecar_disagree = False
+    sidecar_all_unreadable = False
     if os.environ.get("RF_LIST_READ") or os.environ.get("RF_SIDECAR_READS"):
         pairs = payload_pairs + other_pairs
-        disagree, unreadable_names = [], []
+        disagree, unreadable_names, timed_out = [], [], []
+        _budget_started = time.monotonic()
+        _budget_spent = [0]
+        def _spent():
+            return (time.monotonic() - _budget_started) >= SIDECAR_BUDGET_SEC
         for base, side in pairs:
             rels_b = _rels.get(base) or []
             digs_b = _digs.get(base) or []
             if not rels_b:
                 sidecar_unreadable += 1
                 unreadable_names.append(base + " (no release recorded)")
+                continue
+            if _spent():
+                _budget_spent[0] += 1
+                sidecar_unreadable += 1
+                unreadable_names.append("%s (not attempted: the %ds sidecar budget was spent)"
+                                        % (side, SIDECAR_BUDGET_SEC))
                 continue
             # The sidecar is looked for in each release the name is recorded in, newest first, and the
             # digest it is held against is that release's own. A name can be duplicated across releases
@@ -1898,7 +1927,12 @@ def main():
             state, stated, tag, want = "unreadable", None, (rels_b[0] if rels_b else "?"), ""
             for i, t in enumerate(rels_b[:3]):
                 w = digs_b[i] if i < len(digs_b) else ""
-                text = read_sidecar(side, t)
+                if _spent():
+                    tag = t
+                    break
+                text, why, secs = read_sidecar(side, t)
+                if why in ("timeout", "error") or why.startswith("http-"):
+                    timed_out.append((side, t, why, secs))
                 st, sd = sidecar_verdict(base, w, side, text)
                 if st != "unreadable":
                     state, stated, tag, want = st, sd, t, w
@@ -1909,20 +1943,31 @@ def main():
             elif state == "unreadable":
                 sidecar_unreadable += 1
                 unreadable_names.append("%s in %s" % (side, tag))
-        print("SIDECAR CONTENTS: %d pair(s) read | %d disagree | %d unreadable"
-              % (len(pairs) - sidecar_unreadable, len(disagree), sidecar_unreadable))
+        _elapsed = time.monotonic() - _budget_started
+        print("SIDECAR CONTENTS: %d pair(s) read | %d disagree | %d unreadable | %ds of the %ds budget used"
+              % (len(pairs) - sidecar_unreadable, len(disagree), sidecar_unreadable, int(_elapsed), SIDECAR_BUDGET_SEC))
         if unreadable_names:
             print("  not read: " + ", ".join(sorted(unreadable_names)))
+        for side, tag, why, secs in timed_out:
+            print("  TIMED OUT: %s in %s answered %s after %.1fs - %ds is the read timeout, so that address "
+                  "is a could-not-measure and not a pair that disagreed"
+                  % (side, tag, why, secs, SIDECAR_READ_TIMEOUT))
+        if _budget_spent[0]:
+            print("SIDECAR BUDGET: the %ds budget was spent with %d pair(s) never attempted - they are named "
+                  "unread above, and the verdict below is about what was measured, not about them"
+                  % (SIDECAR_BUDGET_SEC, _budget_spent[0]))
         for side, tag, stated, want in disagree:
             print("RED: %s in %s states %s, but %s is recorded as %s - a pair that is present and disagrees "
                   "is a silent lie about a digest, which is worse than a missing pair"
                   % (side, tag, stated, side[:-7], want))
-        if disagree:
-            return 1
-        if pairs and sidecar_unreadable == len(pairs):
+        # A red is a red and the run says so; a block that could not be measured is reported as
+        # could-not-measure AND the verdict line below still prints, because a check that exits before its
+        # verdict tells nobody what it did manage to measure.
+        sidecar_disagree = bool(disagree)
+        sidecar_all_unreadable = bool(pairs) and sidecar_unreadable == len(pairs)
+        if sidecar_all_unreadable:
             print("COULD-NOT-RUN: no sidecar could be read, so whether any of them states its manifest's "
-                  "digest was not measured")
-            return 3
+                  "digest was not measured - the verdict below is still printed and this run exits 3")
     basis_label = (("duplicate-names.json payload/installer, sidecars and web families folded" if file_only
                     else "release lists classify_name, sidecars and web families folded"))
     rev = reviewed_baseline(REVIEWED_BASELINE, basis_label)
@@ -2193,13 +2238,19 @@ def main():
     # A duplicate name is not by itself a failure any more: the payload class is, because it is the one
     # that can point a route at a file that is not the build. Installer names reused across releases are
     # counted and reported, and they do not redden the run.
+    if sidecar_disagree:
+        return 1
     if not rev:
         return 3
     # 0 pass, 1 fail, 3 could-not-measure - the repo's three codes and no fourth. This used to return 2 for
     # a red, which reads as neither a pass nor a failure to any caller that follows the convention, and a
     # red nobody's caller recognises is a red that gets ignored.
-    return freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline,
+    code = freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline,
                           feed_stale=feed_stale)
+    # A could-not-measure never turns a red green; it only keeps a run from claiming a green it did not earn.
+    if code == 0 and sidecar_all_unreadable:
+        return 3
+    return code
 
 
 def self_test_noop_greens():
