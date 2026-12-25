@@ -132,7 +132,18 @@ jobs:
       - name: A comment that states the cancel rule matches the key under it
         run: python3 tools/ci/lint-concurrency-claim.py
       - name: A committed output matches a fresh build of the product that generates it
-        run: node tools/release/committed-generated-check.mjs
+        # THE BUILD NEEDS ITS DEPENDENCIES OR THIS STEP CAN NEVER MEASURE ANYTHING. It ran here without them
+        # from the day it landed: cortex/site-src/build.mjs died on `Cannot find package 'esbuild'`, the check
+        # reported COULD NOT RUN - and then summarised it as "1 committed output(s) do not match their
+        # generator", so a step that compared nothing read as drift for weeks. Measured 2026-12-25 with the
+        # dependencies installed: all 5 committed outputs are byte-identical to a fresh build.
+        # npm ci, not npm install: install rewrites package-lock.json, and the build's own dirty-tree guard
+        # then refuses with "this tree is not its commit" - which is a second way to measure nothing.
+        # A product added to tools/release/generated-outputs.json needs its install line here too.
+        run: |
+          set -euo pipefail
+          npm --prefix cortex/site-src ci --no-audit --no-fund --ignore-scripts --loglevel=error
+          node tools/release/committed-generated-check.mjs
       - name: Every product's platforms carry the same version, or the split is recorded
         # Reads the live feed. A product declared "same" whose platforms disagree is a lane that fell
         # behind - 1.5.71 through 1.5.73 shipped Android only while the desktop stayed on 1.5.70 - and a
