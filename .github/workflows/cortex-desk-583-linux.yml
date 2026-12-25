@@ -246,6 +246,49 @@ jobs:
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "CORTEX-Linux-$VERSION-x86_64.AppImage" "CORTEX-Linux-$VERSION-amd64.deb" "CORTEX-Linux-$VERSION-x86_64.AppImage.sha256" "CORTEX-Linux-$VERSION-amd64.deb.sha256"
           gh release view "$TAG" --repo aethongroup/aethon-desktop --json assets --jq '.assets[].name'
           bash tools/release/provenance-step.sh $TAG
+      - name: The release says which web build it packaged
+        # WHY THIS FILE AND NOT THE ONE BESIDE IT. cortex-desk-linux.yml has written this document since
+        # 2026-12-11, and it has not run since 2026-12-08 - the Linux bytes on every CORTEX release come from
+        # THIS workflow, which wrote none. Measured 2026-12-25: cortex-desktop-v5.162.26 carries
+        # build-identity-win.json and no linux document, while this file's runs at 08:41Z and 17:34Z are what
+        # produced that release's AppImage and deb. A document written by a workflow that does not publish is
+        # a document nobody has. Same writer, same shape, same read-back as the Windows leg.
+        #
+        # The build and the commit come from the version.json INSIDE the packaged app - the file step "The
+        # packaged tree carries the version and the web this build took" proved is the web this build took
+        # and the version this tag carries. Reading the live site here would describe the page as it is now,
+        # not the page that went into these bytes.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="cortex-desktop-v$VERSION"
+          VJ="$R/app/version.json"
+          test -f "$VJ" || { echo "COULD-NOT-RUN: no packaged version.json at $VJ, so which site build this package carries was not read and no identity was written"; exit 3; }
+          BUILD=$(node -p "require('./'+process.argv[1]).build||''" "$VJ")
+          SRC=$(node -p "require('./'+process.argv[1]).source_commit||''" "$VJ")
+          test -n "$BUILD" || { echo "COULD-NOT-RUN: $VJ names no build, so there is no build id to record"; exit 3; }
+          node tools/release/desk-identity.mjs --self-test
+          node tools/release/desk-identity.mjs --product cortex --container linux \
+            --build "$BUILD" --version "$VERSION" --commit "$SRC" --harness-commit "$GITHUB_SHA" \
+            --note 'the site build this package carries, read from the version.json inside the packaged app, which this workflow proved is the web it took at build time' \
+            --out build-identity-linux.json
+          cat build-identity-linux.json
+          bash tools/release/publish-release-asset.sh "$TAG" build-identity-linux.json
+          # Read it back: an upload that exits 0 is the client's word. Present is a pass, absent after 60s is
+          # a FAIL, and a release this step cannot read is COULD-NOT-RUN - never a quiet pass.
+          for i in $(seq 1 12); do
+            if gh release view "$TAG" --repo aethongroup/aethon-desktop --json assets --jq '.assets[].name' > /tmp/assets.txt 2>/tmp/assets.err; then
+              grep -qxF "build-identity-linux.json" /tmp/assets.txt && { echo "build-identity-linux.json is on $TAG"; exit 0; }
+            else
+              echo "COULD-NOT-RUN: could not read the assets of $TAG: $(head -1 /tmp/assets.err)"; exit 3
+            fi
+            sleep 5
+          done
+          echo "FAIL: build-identity-linux.json is not on $TAG 60s after it was uploaded, so this release still cannot say which web build it packaged"
+          exit 1
+
       - name: The published bytes are the bytes that were gated
         shell: bash
         env:
