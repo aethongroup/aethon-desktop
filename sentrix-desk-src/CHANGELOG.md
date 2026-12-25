@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.92 - 2026-12-25
+- The console's primary action and the light under the bottom are driven by one clock again, so the page no longer shows a colour the rest of the console does not use, and the console talks to the endpoints the site actually serves. This build also carries the page the previous release left behind: the site was serving bytes from before two console commits, and this is the build that makes the page and the tree agree. // زرار الكونسول الأساسي والنور اللي تحت بقوا ماشيين على ساعة واحدة تاني، فالصفحة مبقاش فيها لون الكونسول مش بيستعمله، والكونسول بقى بيكلم نفس العناوين اللي الموقع بيخدمها. البيلد ده كمان شايل الصفحة اللي الإصدار اللي قبله سابها وراه: الموقع كان بيخدم بايتات من قبل كوميتين في الكونسول، وده البيلد اللي بيخلي الصفحة والشجرة يتفقوا.
 ## 2.2.91 - 2026-12-25
 - The nodes on the canvas are glass now: the light sits behind each node instead of on top of it, and the links between them are lit from underneath, so the canvas reads as one lit surface instead of boxes with a shadow. // النودز على الكانفس بقت جلاس: النور بقى ورا كل نود مش فوقها، والخطوط اللي بينهم بقت مضيئة من تحت، فالكانفس بقى سطح واحد منوّر بدل صناديق ورا كل واحدة ظل.
 ## 2.2.90 - 2026-12-24
