@@ -33,6 +33,15 @@ Measured 2026-12-25: push run 51783067735 printed it for all six REDLINE platfor
 none of them. The same push run also failed the unclaimed-package guard, which was a real defect and is
 now fixed in the router; the window line beside it was not, and chasing it as a defect costs a morning.
 
+## The account is a user, not an org, so enumerate it with /users
+
+`aethongroup` is a user account with ten public repos, not an organization. So `GET /orgs/aethongroup/repos`
+answers 404, and a repo-listing tool that returns "the repositories accessible to the authenticated user"
+returns yours instead of the account's - both read as "there is nothing there" rather than "wrong endpoint".
+Enumerate with `GET /users/aethongroup/repos`. Code search is not affected: `org:aethongroup` and
+`user:aethongroup` return the same hits. Measured 2026-12-25 while sweeping every repo for anything that reads
+or prints the checksum path.
+
 ## One product wears one number - superseding "the streams are separate on purpose"
 
 Until 2026-12-09 this file said the platform version streams were separate on purpose and that the
