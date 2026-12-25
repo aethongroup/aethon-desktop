@@ -662,10 +662,14 @@ let renaming = null;                   // the path being renamed, while naming =
                  const b = document.getElementById("wsNewName");
                  if (b) { b.focus(); try { b.select(); } catch (e) {} }
                  return; }
-      const op = q("[data-wsopen]");
-      if (op) { open(op.dataset.wsopen); render(); return; }
+      /* THE x IS INSIDE THE ROW TOO, SO IT IS ASKED BEFORE THE ROW AS WELL. The pencil fix moved the pencil ahead of
+         the open control; the delete x sat in the same row and was still asked AFTER it, so pressing x opened the file
+         instead of deleting it - driven on 2026-12-25: a created file survived the press and the editor switched to it.
+         Both controls inside the row are asked before the row's own open action. */
       const del = q("[data-wsdel]");
       if (del) { ev.stopPropagation(); remove(del.dataset.wsdel); render(); return; }
+      const op = q("[data-wsopen]");
+      if (op) { open(op.dataset.wsopen); render(); return; }
       const tab = q("[data-wstab]");
       if (tab && !q("[data-wsclosetab]")) { open(tab.dataset.wstab); render(); return; }
       const ct = q("[data-wsclosetab]");
