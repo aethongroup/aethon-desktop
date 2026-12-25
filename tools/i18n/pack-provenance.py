@@ -208,14 +208,18 @@ def write_records(rows):
         if r.get('pack_sha256'):
             rec['pack_sha256'] = r['pack_sha256']
             rec['pack_bytes'] = r['pack_bytes']
-        if r['source'] and r['source'] != 'unknown':
-            rec['source'] = r['source']
-        if r['engine']:
-            rec['engine'] = r['engine']
-        if r['evidence'] and r['evidence'] != 'no evidence in the pack':
-            rec['evidence'] = r['evidence']
-        if r['origin_default'] and r['origin_default'] != 'unknown':
-            rec['origin_default'] = r['origin_default']
+        # A WRITER MAY ADD AND REFRESH; IT MAY NOT DELETE WHAT IT CANNOT PRODUCE. Measured 2026-12-25 on the
+        # language lane's own tree: de-DE carried source "machine", evidence "the pack's own header comment",
+        # origin_default "machine" and a set of counts, and a --write pass left reviewed/keys/translated/echoed
+        # and origin {} behind - a known origin replaced by an empty one, on every record it touched. That is
+        # the opposite of what a record is for, and it is the second time this file has had to learn that a
+        # field saying nothing is worse than a field that is absent.
+        for field in ('source', 'engine', 'evidence', 'origin_default'):
+            new_value = r.get(field)
+            if new_value and new_value not in ('unknown', 'no evidence in the pack'):
+                rec[field] = new_value
+            elif old.get(field):
+                rec[field] = old[field]   # the scan cannot produce it now; the record still holds it
         with open(r['record'], 'w', encoding='utf-8') as f:
             json.dump(rec, f, ensure_ascii=False, indent=1)
             f.write('\n')
@@ -342,6 +346,24 @@ def main():
             json.dump(rec, open(rec_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
             print('recorded %s %s::%s' % (kind, loc, rest))
         return 0
+    # TWO PACKS CLAIMING ONE LOCALE IS AN ERROR, AND THE WRITER REFUSES IT. Measured 2026-12-25: LUCID's tree
+    # carries ar.js, which app.js and sw.js load, and ar.json, an older 333-key table that still shipped. Both
+    # matched locale "ar" and both resolved to provenance/ar.provenance.json, so the sorted listing made one the
+    # last writer and the record silently described the file that sorted last - the dead one. Printing a
+    # warning and then writing anyway is the fault this file keeps meeting: honest in the output, silent in the
+    # action. A record that describes a table nobody loads is worse than no record, because it looks like
+    # evidence, so the pass stops here and names both files.
+    seen = {}
+    for r in rows:
+        seen.setdefault(r['locale'], []).append(r['pack'])
+    dups = {k: v for k, v in seen.items() if len(v) > 1}
+    if dups:
+        for loc, packs in sorted(dups.items()):
+            print(f'REFUSED: two packs claim locale {loc}: {", ".join(sorted(packs))}. A record is named by '
+                  f'locale, so it cannot describe both, and the one it would describe is whichever sorted last.')
+        print(f'REFUSED: {len(dups)} duplicated locale(s). Nothing was written. Drop the pack that is not '
+              f'served, then run --write again.')
+        return 1
     if '--write' in a:
         write_records(rows)
     missing = [r['locale'] for r in rows if not os.path.exists(r['record'])]
@@ -361,6 +383,15 @@ def main():
                 undigested.append(r['locale'])
             elif got != r['pack_sha256']:
                 stale.append(f"{r['locale']} (record describes sha {got[:12]}, pack is {r['pack_sha256'][:12]})")
+            else:
+                # THE DIGEST SAYS WHICH BYTES, THE COUNTS SAY WHAT THEY HELD. Measured 2026-12-25: a record can
+                # carry a matching digest and counts from an older read - de-DE said 334 keys against a pack of
+                # 340 - because nothing compared the two halves of the same claim. A digest that matches while
+                # the counts do not is not a record of this pack, so it is refused like any other stale one.
+                wrong = [f'{k} {rec.get(k)} vs {r[k]}' for k in ('keys', 'translated', 'echoed')
+                         if rec.get(k) is not None and rec.get(k) != r[k]]
+                if wrong:
+                    stale.append(f"{r['locale']} (counts disagree with the pack it claims: {', '.join(wrong)})")
         bad = bool(missing or stale or undigested)
         if missing:
             print('no provenance record for: ' + ', '.join(missing))
