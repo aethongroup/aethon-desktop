@@ -106,6 +106,15 @@ async function main(argv) {
   console.log(`PASS: every repo's window was covered - ${repos.length} repo(s), ${hours}h, the page count and the oldest run read are above`);
 }
 
-if (process.argv[1] && process.argv[1].endsWith('runs-in-window.mjs') && !process.argv.includes('--self-test')) {
+/* --self-test RUNS THE FIXTURE. It used to return 0 without running anything, which is the one thing a self-test
+   must never do: this tree's own rule is that a gate that ran zero suites and exits green is the lie. The runner
+   in tools/ci/selftest-suites.py calls every suite with --self-test and reads the exit code, so a flag that
+   answered 0 on its own would have been recorded as a passing suite that tested nothing. */
+if (process.argv[1] && process.argv[1].endsWith('runs-in-window.mjs')) {
+  if (process.argv.includes('--self-test')) {
+    const { spawnSync } = await import('node:child_process');
+    const r = spawnSync(process.execPath, [new URL('./runs-in-window.test.mjs', import.meta.url).pathname], { stdio: 'inherit' });
+    process.exit(r.status === null ? 3 : r.status);
+  }
   main(process.argv.slice(2)).catch((e) => { console.error(`COULD-NOT-RUN: ${e.message}`); process.exit(3); });
 }

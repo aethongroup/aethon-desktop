@@ -28,6 +28,7 @@
  * least one run could not be judged (and 1 also wins over 3 when both happen, with the unjudged runs listed).
  */
 import { readFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 export const PLATFORM_DEFAULT_MINUTES = 360;
@@ -167,7 +168,12 @@ function main(argv) {
     return 0;
   };
 
-  if (argv.includes('--self-test')) return 0; // the fixture is the test; this flag only exists so a caller can ask
+  if (argv.includes('--self-test')) {
+    /* The same rule as runs-in-window.mjs: a self-test that answers 0 without running anything is a suite the
+       runner would record as passing and that tested nothing. */
+    const r = spawnSync(process.execPath, [new URL('./stuck-run-watchdog.test.mjs', import.meta.url).pathname], { stdio: 'inherit' });
+    return r.status === null ? 3 : r.status;
+  }
   return go().then((code) => { process.exitCode = code; }, (e) => {
     console.error(`COULD-NOT-RUN: ${e.message}`);
     process.exitCode = 3;
