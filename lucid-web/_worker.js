@@ -1300,28 +1300,19 @@ async function healthBody(url, env, req) {
     }
   } catch (e) {}
   const out = { ok: true, build, at: new Date().toISOString(), ai, chain, last: ttsSeen.last, lastAt: ttsSeen.at, chatLast, chatErrors, probe: null };
-  /* WHICH PROVIDER KEYS ARE PRESENT, AS BOOLEANS, AND ONLY TO A CALLER THAT ALREADY HOLDS A SECRET THIS WORKER
-     TRUSTS. The question "is the secret set on the worker" has cost several probes today, because nothing in a
-     response answered it. It is answered here for the one header the telegram route already trusts -
-     x-aethon-internal must equal TELEGRAM_WEBHOOK_SECRET - and for nobody else: a public boolean is still a
-     statement about the deployment, and this worker's own rule is that the public surface says as little as it
-     can. Values and prefixes are never included, only presence. */
-  try {
-    const secret = env && env.TELEGRAM_WEBHOOK_SECRET;
-    const presented = req && req.headers && req.headers.get('x-aethon-internal');
-    /* AND THE GATE NAMES ITS OWN STATE. A missing field cannot tell a reader "the gate is closed" from "the
-       gate has no secret to compare", and the second one would read as "no keys set" - the shape this whole
-       day has been about. So the field is always present, and it says which of the three states it is in. */
-    out.providers_gate = !secret ? 'unavailable' : ((presented && presented === secret) ? 'open' : 'closed');
-    if (secret && presented && presented === secret) {
-      out.providers = {
-        groq: !!(env && env.GROQ_API_KEY),
-        gemini: !!(env && (env.GOOGLE_API_KEY || env.GEMINI_API_KEY_1)),
-        pollinations: !!(env && env.POLLINATIONS_API_KEY),
-        workersai: !!(env && env.AI)
-      };
-    }
-  } catch (e) { /* a health body that throws is worse than one without the field */ }
+  /* WHICH PROVIDER KEYS ARE PRESENT, AS BOOLEANS, WITH NO GATE AT ALL. The first shape gated this behind
+     x-aethon-internal equal to TELEGRAM_WEBHOOK_SECRET, and that was wrong twice over: the secret is not
+     guaranteed present on every environment, and no lane could read it to satisfy the gate, so the field was
+     a blind spot that cost a run every time somebody asked "is the key set". Which providers are configured is
+     not a secret worth a permanent blind spot - this endpoint already says which model answered the last
+     question. Presence only: never a value, never a prefix, never a length. */
+  out.providers = {
+    groq: !!(env && env.GROQ_API_KEY),
+    gemini: !!(env && (env.GOOGLE_API_KEY || env.GEMINI_API_KEY_1)),
+    pollinations: !!(env && env.POLLINATIONS_API_KEY),
+    workersai: !!(env && env.AI)
+  };
+
   /* GET /api/health reads back the last 24 hours of provider outcomes, so "how many calls, what
      succeeded" is one request instead of a night of probing. */
   if (env && env.LUCID_DB) {
