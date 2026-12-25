@@ -8,6 +8,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebChromeClient;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -102,6 +103,17 @@ final class CodeScreen implements NativeRoot.Screen {
         s.setAllowFileAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient());
+        /* THE PAGE'S OWN WORDS, IN THE LOG BESIDE THE FRAME. A frame can only show what the page drew; when the
+           page decides it has no session, why it decided that is in its console - a parse that threw, a fetch the
+           WebView refused, an exception during boot. Measured 2026-12-25: the storage was written and read back
+           correctly by the document that wrote it, and the page still drew its door, with nothing in the log to
+           say why. */
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
+                Log.i("AlHayatRoomPage", m.messageLevel() + " " + m.message() + " @" + m.lineNumber());
+                return true;
+            }
+        });
         web.setBackgroundColor(r.p.ground);
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
