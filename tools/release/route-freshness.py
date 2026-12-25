@@ -1958,11 +1958,17 @@ def main():
     if payload_grew or other_grew:
         # NAME WHAT GREW. A class total that moved is a question; these lines are the answer, and a
         # growth nobody can name is a growth that gets accepted by default.
-        for cls, grew, names_now in (("payload", payload_grew, classes["payload_names"]),
-                                     ("installer/other", other_grew, classes["other_names"])):
+        # The label a person reads is "installer/other"; the key the table stores is "other". Looking up
+        # the label found nothing on every run, so an installer/other growth could never name its name -
+        # measured 2026-12-25: the +1 that had been open all night printed "no previous table was kept"
+        # on a run whose previous table was sitting right there with all 79 names in it.
+        for cls, key, grew, names_now in (("payload", "payload", payload_grew, classes["payload_names"]),
+                                          ("installer/other", "other", other_grew, classes["other_names"])):
             if not grew:
                 continue
-            was = prev_classes.get(cls)
+            was = prev_classes.get(key)
+            if was is None:
+                was = prev_classes.get(cls)
             if was is None:
                 print("GROWTH: the %s class grew and no previous table was kept, so which name entered it "
                       "cannot be named from this run - the next run will name it" % cls)
@@ -1972,6 +1978,12 @@ def main():
             for n in entered:
                 grp = next((g for name, g in (dupes or []) if name == n), [])
                 stamps = ", ".join(sorted({"%s %s" % (g.get("tag"), g.get("published")) for g in grp}))[:300]
+                if not grp:
+                    # A file-only run has no copy detail of its own, but the generator's file names the
+                    # releases each name was seen in - enough to say where the entering name came from
+                    # instead of printing "0 copy(ies)".
+                    rels = (_rels.get(n) or []) if dupfeed is not None else []
+                    stamps = ("in %d release(s): %s" % (len(rels), ", ".join(rels[:4]))) if rels else "no release recorded"
                 print("GROWTH: %s entered the %s class (%d copy(ies): %s)" % (n, cls, len(grp), stamps))
             if not entered:
                 print("GROWTH: the %s class moved by %d and no name entered it - a name already here gained a "
@@ -2117,7 +2129,22 @@ def main():
                 keep = (json.load(fh) or {}).get("names") or []
         except Exception:
             keep = []
-        payload = {"generated": feed.get("generated"), "classes": classes, "names": keep}
+        payload = {"generated": feed.get("generated"), "classes": classes,
+                   "class_names": {"payload": classes["payload_names"], "other": classes["other_names"]},
+                   "names": keep}
+        # THE PREVIOUS TABLE IS KEPT HERE TOO, not only on a full read. A file-only run rewrites the .json,
+        # so without this copy the growth print said "no previous table was kept" every hour between two
+        # full reads, and a growth that arrived in that window could not be named until 03:37 - which is
+        # exactly the case the previous-table fix exists for. The class names go into the file as well, so
+        # the table a file-only run leaves behind can still answer "which name entered" next hour.
+        try:
+            import shutil as _shutil
+            _cur = FULL_TABLE.replace(".md", ".json")
+            if os.path.exists(_cur):
+                _shutil.copyfile(_cur, PREV_TABLE)
+        except Exception as _e:
+            print("WARNING: the previous duplicate table could not be kept (%s), so a growth next run will "
+                  "not be nameable from a diff" % _e)
         with open(FULL_TABLE.replace(".md", ".json"), "w") as fh:
             json.dump(payload, fh)
     if dupes:
