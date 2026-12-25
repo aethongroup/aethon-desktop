@@ -3621,7 +3621,13 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          gh workflow run downloads-page.yml --ref main \
+          # --repo IS NOT OPTIONAL HERE. This job has no checkout, so `gh` has no git remote to read the repository
+          # from, and `gh workflow run` without --repo dies with "failed to run git: fatal: not a git repository
+          # (or any of the parent directories): .git" before it asks anything. Measured 2026-12-25 on run
+          # 51723101666, a release event for alhayat-room-desktop-v1.5.182: the ask never reached main, so the
+          # release never reached the page, and the run went red on a step that had done nothing wrong except
+          # assume a checkout it does not have. The `gh run list` above already passes --repo; this one did not.
+          gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f released_from_run="$RUN_ID" \
             -f released_tag="$TAG"
           echo "release $TAG (event run $RUN_ID) asked main to deploy, because a release run may not deploy production itself"
