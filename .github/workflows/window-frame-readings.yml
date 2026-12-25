@@ -46,10 +46,17 @@ jobs:
             # with no phone build in it, and stopping at that one would report "no APK" for a product that has
             # thirty of them.
             found=""
-            for tag in $(printf '%s\n' "$json" | grep -i "^${p}" | head -40); do
-              if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null | grep -qi '\.apk$'; then
-                found="$tag"; break
-              fi
+            # NO PIPES INTO head OR grep -q: this step sets pipefail, and a reader that stops early makes the
+            # writer take SIGPIPE, which pipefail then hands to the step - a check that fails on success. The tag
+            # list is read into a variable and walked with a counter, and the asset list is tested with a case.
+            alltags=$(grep -i "^${p}" <<< "$json" || true)
+            n=0
+            for tag in $alltags; do
+              n=$((n + 1)); [ "$n" -le 40 ] || break
+              names=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null || true)
+              case "$names" in
+                *.[aA][pP][kK]*) found="$tag"; break ;;
+              esac
             done
             if [ -z "$found" ]; then echo "$p: no release of the last 40 carrying this prefix has an .apk"; continue; fi
             echo "$p: newest APK release is $found"
@@ -86,7 +93,7 @@ jobs:
           mkdir -p apk
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk
           ls -l apk
-          f=$(ls apk/*.apk | head -1)
+          f=$(find apk -name '*.apk' -print -quit)
           echo "APK=$PWD/$f" >> "$GITHUB_ENV"
           echo "read ${{ matrix.product }} from $TAG: $(basename "$f"), $(stat -c%s "$f") bytes, sha256 $(sha256sum "$f" | cut -d' ' -f1)"
 
@@ -99,7 +106,8 @@ jobs:
             # POSIX, because this action runs `script:` with sh - and dash has no PIPESTATUS, which is what turned
             # eight measurements into eight "exit code 2" annotations on the first dispatch. The gate is a bash
             # script and says so in its own shebang; the wrapper around it stays sh and only carries the exit code.
-            bash tools/release/gate/window-frame.sh --apk "$APK" --ev window-frame-ev > /tmp/frame.log 2>&1
+            EV="$GITHUB_WORKSPACE/window-frame-ev"; mkdir -p "$EV"
+            bash tools/release/gate/window-frame.sh --apk "$APK" --ev "$EV" > /tmp/frame.log 2>&1
             rc=$?
             cat /tmp/frame.log
             {
@@ -112,9 +120,17 @@ jobs:
 
       - name: Keep what was read
         if: always()
-        uses: actions/upload-artifact@v4
+        run: |
+          # A RED MUST LEAVE PICTURES BEHIND IT. The gate writes into this directory and this step makes it if the
+          # gate never got that far, so a failure is the case that most reliably produces an artifact.
+          mkdir -p "$GITHUB_WORKSPACE/window-frame-ev"
+          if [ -f /tmp/frame.log ]; then cp /tmp/frame.log "$GITHUB_WORKSPACE/window-frame-ev/frame.log"; else echo "no gate log" > "$GITHUB_WORKSPACE/window-frame-ev/frame.log"; fi
+          ls -l "$GITHUB_WORKSPACE/window-frame-ev"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: window-frame-${{ matrix.product }}
-          path: window-frame-ev/
+          path: ${{ github.workspace }}/window-frame-ev/
           if-no-files-found: warn
           retention-days: 14

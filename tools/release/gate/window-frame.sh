@@ -28,8 +28,11 @@ while [ $# -gt 0 ]; do
     *) echo "usage: $0 --apk <apk> [--package <id>] [--activity <pkg/activity>] [--ev <dir>]" >&2; exit 2 ;;
   esac
 done
-[ -n "$APK" ] && [ -f "$APK" ] || { echo "COULD-NOT-RUN: no APK at '${APK:-<none>}', so nothing was measured"; exit 3; }
+# THE EVIDENCE DIRECTORY COMES FIRST, BEFORE ANY REFUSAL. A run that stops at "no APK" or "the guest would not
+# answer" is exactly the run whose dumps matter, and a directory created only after the first check is a directory
+# that does not exist in the case people most need it. Measured 2026-12-25: five failing jobs uploaded nothing.
 mkdir -p "$EV"
+[ -n "$APK" ] && [ -f "$APK" ] || { echo "no APK at '${APK:-<none>}', so nothing was measured" > "$EV/apk-missing.txt"; echo "COULD-NOT-RUN: no APK at '${APK:-<none>}', so nothing was measured"; exit 3; }
 
 cnr() { echo "COULD-NOT-RUN: $*"; exit 3; }
 
