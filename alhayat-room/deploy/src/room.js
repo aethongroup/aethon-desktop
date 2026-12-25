@@ -470,13 +470,20 @@ export class Room {
 
      THE LIMITS ARE STATED HERE AND ENFORCED HERE: 2 MiB, and this list of types. The app shows the same numbers, so a
      student who is refused is refused with the reason rather than a silent drop. */
-  async upload(request) {
+  async upload(request, url) {
     const cors = this.cors({ "content-type": "application/json" });
     const reply = (o, code) => new Response(JSON.stringify(o), { status: code || 200, headers: cors });
-    let body = {};
-    try { body = await request.json(); } catch { return reply({ ok: false, error: "bad_json" }, 400); }
-    const name = await this.ctx.storage.get("tok:" + String(body.token || ""));
+    /* WHO IS ASKING COMES BEFORE WHAT THEY SENT. The route check posts to every route with no body and expects the
+       unauthenticated answer; parsing first made an empty body a 400 and the check counted this route as broken
+       (run 51746599148: "routes: 2 failed"). A caller with no account is a 401 whatever they sent. */
+    const who = String(url.searchParams.get("token") || "");
+    let peek = {};
+    if (who) { peek = { token: who }; }
+    else { try { peek = await request.clone().json(); } catch { peek = {}; } }
+    const name = await this.ctx.storage.get("tok:" + String(peek.token || ""));
     if (!name) return reply({ ok: false, error: "no_account" }, 401);
+    let body = {};
+    try { body = await request.json(); } catch { body = peek; }
     const MAX = 2 * 1024 * 1024;
     const TYPES = ["image/jpeg", "image/png", "image/webp", "audio/webm", "audio/mp4", "audio/mpeg", "audio/ogg",
                    "application/pdf", "text/plain"];
