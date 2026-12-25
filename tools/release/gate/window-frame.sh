@@ -97,7 +97,13 @@ echo "  bars as the window manager reports them:"; printf '%s\n' "$BARS" | sed '
 SB=$(adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | awk '
       /^  Window #[0-9]+ Window\{/ { inwin = ($0 ~ /StatusBar/) }
       inwin && /mFrame=/ { if (match($0, /\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/)) { print substr($0, RSTART, RLENGTH); exit } }')
-echo "  status bar frame: ${SB:-not found}"
+echo "  status bar window frame: ${SB:-not found}"
+# AND THE BAND ITSELF, FROM THE DISPLAY'S STABLE INSETS. A fullscreen app hides the status bar, so its window can be
+# absent from the window list while the band it occupies still exists - and a reading that says "not found" there
+# cannot say whether a header cleared the band, only where the header is. Those are different claims. The stable
+# insets are the system's own statement of the band, whether or not a window is drawn in it.
+SI=$(adb shell dumpsys window displays 2>/dev/null | tr -d '\r' | grep -m1 -E 'mStableInsets|stableInsets|mDisplayCutout' || true)
+echo "  stable insets: ${SI:-not reported}"
 adb exec-out screencap -p > "$EV/full.png" 2>/dev/null || true
 if [ -s "$EV/full.png" ] && command -v ffmpeg >/dev/null 2>&1; then
   ffmpeg -y -loglevel error -i "$EV/full.png" -vf "crop=iw:240:0:0" "$EV/top-strip.png" 2>/dev/null \
