@@ -448,6 +448,17 @@ jobs:
                 echo "superseded=true" >> "$GITHUB_OUTPUT"
                 exit 0
                 ;;
+              rely*)
+                # A NEWER ARRIVAL IS ALREADY WAITING AND WILL READ THE RELEASE LIST WHEN IT RUNS. This arrival
+                # stops instead of taking the single pending slot and cancelling that run - the 2026-12-25
+                # shape, where ORION android 0.6.36 published at 10:40:03Z and two hours later the document
+                # still carried generated 10:26:31Z through 6 successes, 3 cancellations and 8 unfinished runs.
+                # The trade is named rather than hidden: if that waiting run is itself cancelled, the next
+                # arrival finds nothing waiting and goes ahead, so the document can wait one more arrival.
+                echo "RELYING: run(s) ${verdict#rely } are newer arrivals already waiting on ${GITHUB_REF_NAME}, and a waiting generation reads the release list when it runs - after this release existed - so it answers for this arrival. This run generates nothing and says so here rather than reading as a fresh generation."
+                echo "superseded=true" >> "$GITHUB_OUTPUT"
+                exit 0
+                ;;
               go) break ;;
               wait*) : ;;
               *) break ;;

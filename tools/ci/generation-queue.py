@@ -61,6 +61,24 @@ def decide(self_id, event, runs, branch="main"):
         if newer:
             return "superseded", newer
 
+    # 1b. A NEWER ARRIVAL THAT HAS NOT STARTED YET WILL READ THE RELEASE LIST WHEN IT RUNS, SO THIS ONE CAN
+    #     STOP AND LET IT. Measured 2026-12-25: ORION android 0.6.36 published 10:40:03Z, three generations were
+    #     created one second later, and two hours on the document at datum-dl still carried generated
+    #     10:26:31Z - 6 successes, 3 cancellations and 8 unfinished runs in the window since 09:40Z. Every
+    #     arrival that queues behind a pending one takes the single pending slot and cancels the arrival that
+    #     held it, so a busy hour spends runners cancelling each other's work and the last one to arrive is the
+    #     only one with any chance of finishing.
+    #
+    #     So the depth stays at one: an arrival that finds a newer one still waiting stops, and says which run
+    #     answers for it. The trade is stated rather than hidden - if that waiting run is itself cancelled, the
+    #     next arrival finds nothing waiting and goes ahead, and the document waits one more arrival. That is
+    #     strictly better than every arrival cancelling its predecessor, which is what was measured.
+    waiting_newer = [r for r in rows if r["id"] > self_id
+                     and r["status"] in {"queued", "pending", "waiting", "requested"}
+                     and (not branch or not r["branch"] or r["branch"] == branch)]
+    if waiting_newer:
+        return "rely", waiting_newer
+
     # 2. Otherwise: wait for a run that started earlier and is still in flight - EXCEPT that a release does
     #    not queue behind a push, a schedule or a dispatch.
     #
@@ -227,6 +245,31 @@ def self_test():
     ok("generation-queue.py" in wf, "downloads-page.yml runs generation-queue.py, so this decision is the one the gate makes")
     ok("select(.databaseId < $self)] | length" not in wf,
        "and the inline count that treated a waiting run as a generating one is gone")
+
+    # THE DEPTH STAYS AT ONE, AND THIS IS THE CASE THAT PROVES IT. Measured 2026-12-25: a release arrival that
+    # queues behind a pending generation takes the single pending slot and cancels the arrival that held it, so
+    # a busy hour spends runners cancelling each other's work. The arrival now stops and names the run that will
+    # answer for it; before rule 1b this case answered "go".
+    got, _ = decide(600, "release", [
+        {"databaseId": 601, "status": "pending", "event": "release", "headBranch": "main"},
+    ], branch="main")
+    cases.append("a release that finds a newer pending generation relies on it instead of taking the pending slot")
+    if got != "rely":
+        problems.append(cases[-1])
+    got, named = decide(600, "release", [
+        {"databaseId": 601, "status": "pending", "event": "push", "headBranch": "main"},
+    ], branch="main")
+    cases.append("and it names the run it relies on")
+    if got != "rely" or not named or named[0]["id"] != 601:
+        problems.append(cases[-1])
+    # A RUNNING generation is not a waiting one: it has already read the release list, so this arrival must
+    # generate for itself rather than rely on a run that started before its release existed.
+    got, _ = decide(600, "release", [
+        {"databaseId": 601, "status": "in_progress", "event": "push", "headBranch": "main"},
+    ], branch="main")
+    cases.append("a release does not rely on a generation that is already RUNNING")
+    if got == "rely":
+        problems.append(cases[-1])
 
     for c in cases:
         print(("PASS: " if c not in problems else "FAIL: ") + c)
