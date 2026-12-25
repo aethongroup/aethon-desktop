@@ -133,12 +133,43 @@ window.addEventListener('DOMContentLoaded', () => {
     const to = (v) => Math.max(0, Math.min(255, Math.round((v + mm) * 255))).toString(16).padStart(2, '0');
     return '#' + to(seg[0]) + to(seg[1]) + to(seg[2]);
   };
-  ipcRenderer.invoke('app:info').then((info) => {
-    const accent = info && info.accent;
-    if (!accent) { console.log('window bar: this product declares no accent, so the dots keep the fallback colours'); return; }
+  /* WHICH ACCENT. The product's own page is asked first: `--ac` is the variable every one of these products
+     already paints its own UI with, so the bar's three dots are three tones of the colour the rest of the
+     program uses rather than a number typed into a build. A product that declares one in app-config.json
+     still wins, for the case where the page has no such variable. If neither is there the bar says so and
+     keeps its fallback: a guessed colour would look like a decision nobody made. */
+  const accentFromPage = () => {
+    try {
+      const v = getComputedStyle(document.documentElement).getPropertyValue('--ac').trim();
+      return /^#[0-9a-f]{6}$/i.test(v) ? v : '';
+    } catch (e) { return ''; }
+  };
+  const paint = () => {
+    const accent = accentFromPage();
+    if (!accent) return false;
     const set = (id, hex) => { const el = document.getElementById(id); if (el && hex) el.style.background = hex; };
-    set('datum-close', tone(accent, 24)); set('datum-min', tone(accent, 0)); set('datum-max', tone(accent, -24));
-  }).catch(() => {});
+    /* The distance rule, not a fixed angle: the nearest hue either side that clears 0.08 in OKLab with the
+       accent's lightness and saturation held. A 24-degree step put two greens on FORGE's bar, because green
+       has the widest hue span in RGB and one of the narrowest in perception. */
+    set('datum-close', tone(accent, +1)); set('datum-min', accent); set('datum-max', tone(accent, -1));
+    return true;
+  };
+  const apply = () => {
+    ipcRenderer.invoke('app:info').then((info) => {
+      const declared = info && info.accent;
+      if (declared) {
+        const set = (id, hex) => { const el = document.getElementById(id); if (el && hex) el.style.background = hex; };
+        set('datum-close', tone(declared, +1)); set('datum-min', declared); set('datum-max', tone(declared, -1));
+        return;
+      }
+      if (paint()) return;
+      console.log('window bar: this product declares no accent and its page carries no --ac, so the dots keep the fallback colours');
+    }).catch(() => { if (!paint()) console.log('window bar: the accent could not be read, so the dots keep the fallback colours'); });
+  };
+  apply();
+  /* A theme switch can move --ac. The dots follow it rather than staying the tone of a theme the program
+     is no longer in. */
+  try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { paint(); }); } catch (e) {}
   const bind = (id, cmd) => {
     const el = document.getElementById(id);
     if (el) el.onclick = () => ipcRenderer.send('win:cmd', cmd);

@@ -16,9 +16,14 @@ function buildTitleBar() {
     `html{padding-top:${BAR_H}px!important;box-sizing:border-box!important}`,
     `body{height:calc(100vh - ${BAR_H}px)!important}`,
     `#pTb{position:fixed;top:0;left:0;right:0;height:${BAR_H}px;display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:0 11px;background:#07040a;border-bottom:1px solid rgba(255,255,255,.07);-webkit-app-region:drag;z-index:2147483647;user-select:none;direction:ltr!important;unicode-bidi:isolate!important}`,
-    `#pTb .pbd{width:11px!important;height:11px!important;min-width:11px!important;min-height:0!important;flex:0 0 auto!important;border-radius:50%!important;border:0;padding:0;background:#3b3341;-webkit-app-region:no-drag;cursor:default;transition:filter .12s,transform .12s}`,
+    /* 12px, the size every other product's bar draws: these were 11px and a neutral grey, so PRISM was the one
+       program whose window controls were not three colours of anything. */
+    `#pTb .pbd{width:12px!important;height:12px!important;min-width:12px!important;min-height:0!important;flex:0 0 auto!important;border-radius:50%!important;border:0;padding:0;background:#3b3341;-webkit-app-region:no-drag;cursor:default;transition:filter .12s,transform .12s}`,
     `#pTb .pbd:hover{transform:scale(1.14)}`,
-    `#pTb .pbc{background:#ff5f57!important}`,`#pTb .pbm{background:#febc2e!important}`,`#pTb .pbx{background:#28c840!important}`,`#pTb .pbd:hover{filter:brightness(1.18)}`,
+    /* Three tones of PRISM's own accent (#ff2d95, its --acc1), separated by a measured OKLab distance - the
+       nearest hue either side that clears 0.08 with the accent's lightness and saturation held. A fixed
+       24-degree step gave #ff2d41 / #ff2d95 / #ff2de9, whose last two measure 0.062 apart: one pink twice. */
+    `#pTb .pbc{background:#ff2d56!important}`,`#pTb .pbm{background:#ff2d95!important}`,`#pTb .pbx{background:#ff2dcd!important}`,`#pTb .pbd:hover{filter:brightness(1.18)}`,
     
     
     `#pTb .pbd:focus-visible{outline:1px solid #ff2d95;outline-offset:2px}`
