@@ -1,24 +1,19 @@
 #!/usr/bin/env python3
-"""The app's mark, taken from the owner's own cut - never drawn, never scaled up.
+"""The app's mark, cut from the centre's own seal - never drawn, never scaled up.
 
-On 2026-12-25 the owner sent the centre's seal and said the app's mark is the emblem without the outer
-circle: the fist and pen over the open book inside the laurel wreath, no ring of words around it. He cut it
-himself, out of his own picture, and that cut is the artwork - this script does not crop a ring out of the
-seal any more, because the ring is already gone from the file it reads.
+On 2026-12-16 he picked the emblem alone: the fist and pen over the open book inside the laurel wreath,
+with الحياة under it, and no ring of words around it. The ring is printed INSIDE alhayat-centre.png (the
+seal he gave us), so the mark is that file with everything beyond the wreath removed - the same pixels the
+seal already ships, minus the ring - and not a redraw of a ministry centre's emblem.
 
-ONE MASTER, ONE RENDERER PER DESTINATION. The master is brand/icons/alhayat/source-mark.png, and the launcher
-set for both Al-Hayat trees is written by tools/brand/make-icons.py from that same file. This script writes
-only the marks the page and the app draw inside themselves (296px), so the launcher cannot be built twice by
-two different pieces of arithmetic - which is how the room's mipmaps and its page mark would drift apart the
-first time someone ran one of them.
-
-The one rule that makes a downscale legitimate: it is never used above the size of its source. Every surface
-here is at or under the master's own width, and the script refuses, by name, to write anything larger - a
-future 1024px tile fails here with a sentence instead of getting a blurry emblem, which is how a downscale
-turns into a redraw without anyone deciding to redraw anything.
+The one rule that makes a crop legitimate: it is never used above the size of its source. The seal is
+512px, and every surface that draws the mark is at or under that (the opening at 74dp is 296px at 4x, the
+launcher foreground 432px at xxxhdpi). So this script refuses, by name, to write any output larger than
+SOURCE_MAX - a future 1024px tile fails here with a sentence instead of getting a blurry emblem, which is
+how a crop turns into a redraw without anyone deciding to redraw anything.
 
     python3 tools/mark-from-seal.py --check          # is every emitted size inside the source?
-    python3 tools/mark-from-seal.py                  # write the mark at every size the app draws
+    python3 tools/mark-from-seal.py                  # write the mark and every density the app draws
 """
 import argparse
 import math
@@ -29,8 +24,14 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)                       # alhayat-room-android-src
-SEAL = os.path.join(os.path.dirname(ROOT), 'brand', 'icons', 'alhayat', 'source-mark.png')  # the owner's cut
-SOURCE_MAX = 464                                   # the master's own width; nothing may be drawn above it
+SEAL = os.path.join(ROOT, 'app/src/main/assets/brand/alhayat-centre.png')
+# THE OWNER CUT THE RING HIMSELF. On 2026-12-25 he sent the centre's seal with the outer circle and both
+# text arcs removed and said that emblem is the app's mark, everywhere. So the emblem is the source, not the
+# seal: nothing here cuts a radius any more, because cutting one would eat the wreath of a file that is
+# already cut. The seal stays in the tree for the one screen that still shows the centre's full seal.
+EMBLEM = os.path.join(ROOT, 'app/src/main/assets/brand/alhayat-emblem.png')
+SOURCE_MAX = 512                                   # the seal's own width; nothing may be drawn above it
+RING_CUT = 0                                     # 0 = the source is already ringless; the emblem is used as it is
 
 # Every surface that draws the mark, and the size it is drawn at. 74dp at the densities the app supports
 # is 148/222/296; the launcher foreground is 108..432; the page and the desktop shell use the 296 file.
@@ -47,41 +48,40 @@ DENSITIES = [('mdpi', 108), ('hdpi', 162), ('xhdpi', 216), ('xxhdpi', 324), ('xx
 
 OUTPUTS = [
     ('app/src/main/assets/brand/alhayat-mark.png', 296, 'mark'),
-    # The room's own web tree, which is the surface a person actually looks at: the page header, the sign-in
-    # header and the opening frame all draw one of these three. The path here used to name page/brand/, which
-    # no file in this tree reads and no commit ever held - so the tool wrote a directory nobody served while
-    # the files the page really loads kept the old mark.
-    # 463 is the master's own width: the file was 512 before and nothing draws it above 296, so it is
-    # written at the size of the artwork rather than padded or upscaled to keep a number in a filename.
-    ('../alhayat-room/app/brand/alhayat-mark.png', 463, 'mark'),
+    ('page/brand/alhayat-mark.png', 296, 'mark'),
+    # the web app and the desktop shell draw the mark from their own brand directory, from this same artwork
+    ('../alhayat-room/app/brand/alhayat-mark.png', 296, 'mark'),
     ('../alhayat-room/app/brand/alhayat-mark-148.png', 148, 'mark'),
     ('../alhayat-room/app/brand/alhayat-mark-96.png', 96, 'mark'),
-    # The trial page is a link the owner opens, so it carries the same mark: a page still showing the old
-    # seal is the same defect wherever it is served.
-    ('../alhayat-trials/dir7/brand/alhayat-mark-148.png', 148, 'mark'),
-    ('../alhayat-trials/dir7/brand/alhayat-mark-96.png', 96, 'mark'),
+    # the PWA icons the package carries, which are the same mark on the app's own ground
+    ('app/src/main/assets/icons/icon-192.png', 192, 'legacy'),
+    ('app/src/main/assets/icons/icon-512.png', 512, 'legacy'),
 ]
-# The launcher set - foreground, monochrome, legacy and round, five densities - is written by
-# tools/brand/make-icons.py from the same master. It used to be written here as well, and two tools writing
-# the same files from different arithmetic is how a tile and a page end up showing different marks.
+for _d, _px in DENSITIES:
+    OUTPUTS.append(('app/src/main/res/mipmap-%s/ic_launcher_foreground.png' % _d, _px, 'foreground'))
+    OUTPUTS.append(('app/src/main/res/mipmap-%s/ic_launcher_monochrome.png' % _d, _px, 'monochrome'))
+    OUTPUTS.append(('app/src/main/res/mipmap-%s/ic_launcher.png' % _d, int(round(_px * 4 / 9.0)), 'legacy'))
 
 
-def emblem(seal_path=SEAL):
-    """The owner's cut, trimmed to the artwork's own bounding box, with its white ground made transparent.
-
-    There is no ring to remove: the file he sent has none. What is left is the seal's own habit of carrying a
-    white ground, which is ground and not ink, so it goes transparent rather than sitting as a white box on a
-    dark surface.
-    """
-    src = Image.open(seal_path).convert('RGBA')
-    out = src.copy()
+def emblem(seal_path=EMBLEM, cut=RING_CUT):
+    """The seal with everything beyond `cut` made transparent, trimmed to the wreath's own bounding box."""
+    seal = Image.open(seal_path).convert('RGBA')
+    if not cut:
+        box = seal.getbbox()
+        return seal.crop(box) if box else seal
+    w, h = seal.size
+    cx, cy = w / 2, h / 2
+    out = seal.copy()
     px = out.load()
-    w, h = out.size
     for y in range(h):
         for x in range(w):
-            r, g, b, a = px[x, y]
-            if a and r > 232 and g > 232 and b > 232:
+            if math.hypot(x - cx, y - cy) > cut:
                 px[x, y] = (255, 255, 255, 0)
+            else:
+                r, g, b, a = px[x, y]
+                # the seal sits on white; a white pixel inside the wreath is ground, not ink
+                if a and r > 232 and g > 232 and b > 232:
+                    px[x, y] = (255, 255, 255, 0)
     box = out.getbbox()
     return out.crop(box) if box else out
 
@@ -89,30 +89,32 @@ def emblem(seal_path=SEAL):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true', help='verify every emitted size is within the source, write nothing')
-    ap.add_argument('--seal', default=SEAL)
+    ap.add_argument('--seal', default=EMBLEM)
     args = ap.parse_args()
 
     if not os.path.exists(args.seal):
-        print('COULD-NOT-RUN: no mark at %s, so nothing was written' % args.seal)
+        print('COULD-NOT-RUN: no seal at %s, so the mark was not cut' % args.seal)
         return 3
 
     seal = Image.open(args.seal)
     source = min(seal.size)
-    bad = [(p, s) for p, s, _k in OUTPUTS if s > source]
+    # the size that has to fit in the source is the size the mark is DRAWN at, not the canvas it sits on: a legacy
+    # tile or an adaptive foreground draws the mark at SAFE of the canvas and leaves the rest transparent.
+    bad = [(p, s) for p, s, k in OUTPUTS if (s if k == 'mark' else int(round(s * SAFE))) > source]
     if bad:
         for p, s in bad:
-            print('FAIL: %s wants the mark at %dpx and the master it comes from is %dpx. This mark is the owner\'s'
-                  ' own cut, so drawing it larger would invent pixels - the fix is a larger source, not a'
+            print('FAIL: %s wants the mark at %dpx and the seal it is cut from is %dpx. This mark is a crop of the'
+                  ' centre\'s seal, so drawing it larger would invent pixels - the fix is a larger source, not a'
                   ' bigger upscale.' % (p, s, source))
         return 1
     if args.check:
         biggest = max(s for _, s, _k in OUTPUTS)
-        print('ok: the largest surface that draws the mark is %dpx, and the master is %dpx - every use is a downscale'
+        print('ok: the largest surface that draws the mark is %dpx, and the seal is %dpx - every use is a downscale'
               % (biggest, source))
         return 0
 
     mark = emblem(args.seal)
-    print('emblem: %dx%d trimmed from the %dpx master' % (mark.size[0], mark.size[1], source))
+    print('emblem: %dx%d cut from the %dpx seal beyond radius %d' % (mark.size[0], mark.size[1], source, RING_CUT))
 
     def silhouette(img):
         out = Image.new('RGBA', img.size, MONO)
