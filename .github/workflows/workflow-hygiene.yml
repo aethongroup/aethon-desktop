@@ -104,6 +104,21 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      # THE ONE FILE THAT IS VALID TO EVERY PARSER WE RUN AND FATAL TO GITHUB, and it goes first because it
+      # is the question that decides whether the other lints have anything to read. On 2026-12-25 orion-os's
+      # build-iso.yml carried timeout-minutes twice on one step; PyYAML kept the last and said nothing, GitHub
+      # refused the file, and every push made a run named after the path with zero jobs and no log.
+      # Both steps are if: always(), and that is not belt and braces: on the 2026-12-25 tree this job was
+      # already red at step 9 and every step below it was skipped, so a lint appended to the end of this list
+      # would never have run at all. A red lint above must not be able to hide this verdict.
+      # The tree run covers every workflow, not the changed ones - the file that breaks this is the one nobody
+      # touched - and exit 3, a file it could not read, is not swallowed: it fails the step like any non-zero.
+      - name: The duplicate-key lint still refuses a duplicate, before it judges the tree
+        if: always()
+        run: python3 tools/ci/lint-workflow-duplicate-keys.py --self-test
+      - name: No workflow file carries the same key twice
+        if: always()
+        run: python3 tools/ci/lint-workflow-duplicate-keys.py .
       - name: Every path a workflow runs exists in the tree that runs it
         run: python3 tools/ci/lint-referenced-paths-exist.py
       - name: A read-back polls the artifact it grades, never a proxy for it
@@ -161,17 +176,6 @@ jobs:
       # and a baseline would let it sit at the same number forever.
       - name: No surface is hard-coded light outside a theme scope
         run: python3 tools/ci/lint-literal-light-surfaces.py
-      # THE ONE FILE THAT IS VALID TO EVERY PARSER WE RUN AND FATAL TO GITHUB. On 2026-12-25 orion-os's
-      # build-iso.yml carried timeout-minutes twice on one step; PyYAML kept the last and said nothing, GitHub
-      # refused the file, and every push made a run named after the path with zero jobs and no log. The
-      # fixture runs first and always, so a lint that has stopped refusing is caught before it judges the tree
-      # - and the tree run covers every workflow, not the changed ones: the file that breaks this is the one
-      # nobody touched. Exit 3 is a file it could not read, and it is not swallowed.
-      - name: The duplicate-key lint still refuses a duplicate, before it judges the tree
-        if: always()
-        run: python3 tools/ci/lint-workflow-duplicate-keys.py --self-test
-      - name: No workflow file carries the same key twice
-        run: python3 tools/ci/lint-workflow-duplicate-keys.py .
   publish-provenance:
     # A workflow that can publish a release must call tools/release/provenance-step.sh, so the release says
     # which commit built its bytes. Measured 2026-12-19: nur-android-v1.0.14 went public with no provenance
