@@ -6,6 +6,8 @@ item could not say what it was, because a vault login carries only a username, a
 key - there is no notes field, no flag and no pointer type. Two rules follow, and this file is where the second
 one is written down.
 
+A lane working from a shell reads `GitHub token (instinct land lane)`; which credential each lane reads, and the line that proves it, is in `tools/release/lane-credentials.md`.
+
 ## Rule 1: a retired credential is replaced by something that says what it is
 
 An empty item and a 401 both point at the wrong problem. The name is the field every reader sees before it uses
