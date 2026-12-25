@@ -714,6 +714,16 @@ jobs:
 
   page:
     needs: decide
+    # ONE GENERATION AT A TIME, AT THE JOB, NOT AT THE WORKFLOW. Measured 2026-12-25: a release published at
+    # 16:21:08Z reached the edge at about 17:00Z - 39 minutes against a 30-minute bound - and four runs of
+    # this publisher were alive at once, each generating the same document from the same release list. The
+    # workflow-level key is per release on purpose (its comment above carries the 2026-12-14 measurement of
+    # what a single bucket does to a burst: the pending slot is always occupied by a run about to be
+    # cancelled). Serialising here instead keeps every arrival alive and makes them take turns at the only
+    # expensive step: a second ask waits for the generation in flight rather than starting a second one.
+    concurrency:
+      group: downloads-generate
+      cancel-in-progress: false
     if: needs.decide.outputs.run == 'true' && inputs.restore_from_run == ''
     runs-on: ubuntu-latest
     env:
