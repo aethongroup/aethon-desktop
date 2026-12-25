@@ -3361,7 +3361,10 @@ jobs:
               case "$CC" in *max-age=0*|'') echo "cache-control not yet the new one ($i): $CC"; sleep 5;; *) break;; esac
             done
             echo "live cache-control: $CC"
-            grep -qi 'max-age=60' <<< "$CC" || { echo "FAIL: /version/cortex carries '$CC', not a 60-second lifetime - the Worker answers these in 60 seconds and the mirror's answer must not outlive it"; exit 1; }
+            # No-store since 2026-12-25: a 60-second lifetime was what the edge kept for two days, and a
+            # version row a client acts on must not be storable at all. A lifetime here is not a stricter
+            # rule, it is the rule that failed.
+            grep -qi 'no-store' <<< "$CC" || { echo "FAIL: /version/cortex carries '$CC', not no-store - a version row that can be stored is a row that can be inherited two days later"; exit 1; }
             # And the negative, which is the half that matters on an update row: a version answer may be
             # cached for a minute and must not be served stale. stale-while-revalidate here lets a client
             # answer "no update" from a day-old document while it refreshes behind the user's back, and a

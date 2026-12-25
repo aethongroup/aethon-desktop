@@ -38,13 +38,19 @@ const row = numbers(rowCc);
 console.log(`/version/*/*.json -> ${rowCc.trim()}`);
 
 assert.equal(row.swr, 0, `a version row must not carry stale-while-revalidate (found ${row.swr}s): it lets a client answer from a day-old document while refreshing out of sight`);
-assert.ok(Number.isFinite(row.maxAge) && row.maxAge <= 120, `a version row's max-age must be short enough that an update is offered within a minute or two (found ${row.maxAge}s)`);
+/* A LIFETIME IS NOT ENOUGH ON THIS LAYER. Measured 2026-12-25: /version/ident/windows answered 2.2.89 from
+   a copy generated two days earlier, /version/lucid/windows 1.10.140 against a feed at 1.10.161, and
+   /version/prism/windows 1.0.155 against 1.0.156 - all three carried max-age=60 at the time. An object the
+   edge has already stored is not shortened by a smaller number, and a Pages hostname has no purge to name
+   (dl-worker-deploy.yml says so in one sentence). So the row says no-store: an answer that cannot be stored
+   cannot be inherited. */
+assert.match(rowCc, /no-store/, `a version row must say no-store, not a lifetime: a stored copy outlives its max-age and there is no purge on a Pages hostname (found ${rowCc.trim()})`);
 
 /* The extensionless form is what the parity gate settles 65 seconds against; it must stay at 60. */
 const plain = block('/version/*');
 assert.ok(plain, 'the generator has no rule block for /version/*');
 const plainCc = cache(plain);
-assert.match(plainCc, /max-age=60\b/, `/version/* must keep max-age=60 - the parity gate measures against it (found ${plainCc.trim()})`);
+assert.match(plainCc, /no-store/, `/version/* must say no-store for the same reason as the row (found ${plainCc.trim()})`);
 assert.equal(numbers(plainCc).swr, 0, '/version/* must not carry stale-while-revalidate either');
 
 /* The fixture: a client reads the row at t=0 (generation A) and again at t=180 (generation B published at
