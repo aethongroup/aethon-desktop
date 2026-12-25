@@ -64,6 +64,8 @@ final class RoomScreen implements NativeRoot.Screen {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         r.headTitle(head, root.t("الغرفة","The room"), 22f);
+        ((LinearLayout.LayoutParams) head.getChildAt(head.getChildCount() - 1).getLayoutParams())
+                .weight = 1f;
         /* THE MEMBER LINE GETS ITS OWN ROW. Measured 2026-12-25 on the installed 1.5.183 package: the count shared
            the header row with the title and two buttons, so it was given only the leftover width and "1 \u0641\u064a \u0627\u0644\u063a\u0631\u0641\u0629"
            was clipped mid-phrase under the \u0627\u0644\u0643\u0648\u062f button. The short case did not fit, and a count is a number
@@ -144,11 +146,22 @@ final class RoomScreen implements NativeRoot.Screen {
         shareBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { root.go(new CallScreen(root, "share")); }
         });
-        head.addView(micBtn, mblp);
-        head.addView(shareBtn, mblp);
-        head.addView(codeBtn, cblp);
+        /* THE TITLE KEEPS THE FIRST ROW; THE THREE ROOM CONTROLS GET THEIR OWN. Measured 2026-12-25 on the installed
+           package at a phone's width: five things shared one horizontal row - the title, المايك, الشاشة, الكود and رجوع -
+           and there was no width for any of them. "الغرفة" was clipped at the edge it starts from, the mic button sat on
+           top of it, and رجوع was squeezed to a sliver of stacked letters that read as a green bar. A row that cannot hold
+           its children does not become a smaller row; it has to become two. The title and رجوع are one row, the three
+           room controls are the next, and nothing is ellipsised or hidden. */
         head.addView(backBtn);
         outer.addView(head);
+        LinearLayout row2 = new LinearLayout(r.act);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        row2.setGravity(Gravity.CENTER_VERTICAL);
+        row2.setPadding(0, Palette.dp(r.act, 6), 0, 0);
+        row2.addView(micBtn, mblp);
+        row2.addView(shareBtn, mblp);
+        row2.addView(codeBtn, cblp);
+        outer.addView(row2);
         outer.addView(count, clp);
 
         scroll = new ScrollView(r.act);
