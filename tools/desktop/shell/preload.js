@@ -114,9 +114,11 @@ window.addEventListener('DOMContentLoaded', () => {
    this rule reversed: the accent's hue with a 24-degree step either side, read from the inline start as
    hue+24, accent, hue-24. A product that declares no accent keeps the fallback below and the log says so -
    a guessed colour would look like a decision nobody made. */
-#datum-winbar .datum-dot-close{background:#6c5bff}
-#datum-winbar .datum-dot-min{background:#5b8cff}
-#datum-winbar .datum-dot-max{background:#5bceff}
+/* ONE FIXED TRIO, IN EVERY PROGRAM: violet, blue, cyan from the inline start - minimise #6c5bff, maximise
+   #5b8cff, close #5bceff - the same three values in every product and every theme. */
+#datum-winbar .datum-dot-close{background:#5bceff}
+#datum-winbar .datum-dot-min{background:#6c5bff}
+#datum-winbar .datum-dot-max{background:#5b8cff}
 #datum-winbar .datum-dot:hover{filter:brightness(1.15)}
 #datum-winbar .datum-dot:focus-visible{outline:2px solid #5fe3f7;outline-offset:2px}
 /* THE PAGE'S OWN TOP-LEFT CORNER IS NOT OURS, SO WE MAKE ROOM RATHER THAN COVER IT. A shell that drew its controls over
@@ -136,8 +138,8 @@ html.datum-shell[dir="rtl"] .sb{padding-right:84px}`;
        make them like Windows, which is what people are used to. Windows puts the group at the trailing edge with
        minimise, maximise, close reading left to right, and that is what this is now. It was close, minimise, maximise at
        the leading edge - so both the order and the side were wrong, and swapping the first two alone would have left it
-       half right. The colours stay with their actions (close violet, minimise blue, full screen cyan); what moved is
-       where they sit and in which order. */
+       half right. The colours are the fixed trio below - violet, blue, cyan from the inline start - and what moved
+       is where they sit and in which order. */
     bar.innerHTML = '<div class="datum-dots">'
       + '<button class="datum-dot datum-dot-min" id="datum-min" title="Minimize" aria-label="Minimize"></button>'
       + '<button class="datum-dot datum-dot-max" id="datum-max" title="Full screen" aria-label="Full screen"></button>'

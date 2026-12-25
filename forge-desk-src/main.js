@@ -122,7 +122,7 @@ const BAR_HTML = '<!doctype html><meta charset="utf-8"><style>' +
   /* HIS FINAL READING (2026-12-25): the order reads minimise, maximise, close on Windows and Linux, and the
      two end dots exchange colours - close takes the minimise dot's colour, minimise takes the close dot's,
      the middle dot keeps its own. macOS keeps its own order and its own colours. */
-  'html:not([data-os="darwin"]) #wc #mn{order:1;background:#6c5bff}html:not([data-os="darwin"]) #wc #mx{order:2}html:not([data-os="darwin"]) #wc #x{order:3;background:#5b8cff}' +
+  'html:not([data-os="darwin"]) #wc #mn{order:1;background:#6c5bff}html:not([data-os="darwin"]) #wc #mx{order:2;background:#5b8cff}html:not([data-os="darwin"]) #wc #x{order:3;background:#5bceff}' +
   '</style><div id="appbar"><div id="wc"><button id="x" aria-label="Close"></button><button id="mn" aria-label="Minimize"></button><button id="mx" aria-label="Maximize"></button></div><div id="t"><img id="ic" src="' + ICON + '" alt=""><b>FORGE</b><span>by DATUM</span><i></i></div></div>' +
   '<script>const b=window.forgeBar;document.documentElement.dataset.os=(function(){var m=(location.hash||"").match(/os=(\\w+)/);if(m)return m[1];var p=navigator.platform||"";return /mac/i.test(p)?"darwin":/win/i.test(p)?"win32":"linux"})();document.getElementById("mn").onclick=()=>b("min");document.getElementById("mx").onclick=()=>b("max");document.getElementById("x").onclick=()=>b("close");document.getElementById("appbar").ondblclick=(e)=>{if(!e.target.closest("#wc"))b("max")};</script>';
 function layout() {

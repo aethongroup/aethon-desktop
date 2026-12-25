@@ -33,7 +33,7 @@ function buildTitleBar() {
     /* HIS FINAL READING (2026-12-25): the order reads minimise, maximise, close on Windows and Linux, and the
        two end dots exchange colours - close takes the minimise dot's colour, minimise takes the close dot's,
        the middle dot keeps its own. macOS keeps its own order and its own colours. */
-    `html:not([data-os="darwin"]) #pTb .pbm{order:1;background:#6c5bff!important}`,`html:not([data-os="darwin"]) #pTb .pbx{order:2}`,`html:not([data-os="darwin"]) #pTb .pbc{order:3;background:#5b8cff!important}`
+    `html:not([data-os="darwin"]) #pTb .pbm{order:1;background:#6c5bff!important}`,`html:not([data-os="darwin"]) #pTb .pbx{order:2;background:#5b8cff!important}`,`html:not([data-os="darwin"]) #pTb .pbc{order:3;background:#5bceff!important}`
   ].join('');
   document.head.appendChild(style);
   const bar = document.createElement('div');
