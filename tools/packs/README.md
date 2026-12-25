@@ -45,3 +45,12 @@ One more thing this file already half says, made explicit on 9 Dec: a copy of th
 product tree is a second key space, and a census over it measures a surface nobody ships. That is why
 `forge-desk-src/app/i18n` was deleted and why `workflow-hygiene.yml`'s `no-stray-packs` job fails if
 it comes back.
+
+It did come back, and the reason is worth keeping: `tools/release/forge-desk-copy.mjs` syncs the FORGE
+site's tree into `forge-desk-src/app`, and it excluded only the site's `.js` wire format from that copy,
+so the site's `.json` packs were written back into the desk tree on every sync. The deletion of 9 Dec
+was undone by the tool that ran next, not by a person - commit 32ebed560 on 23 Dec is the sync that
+restored all 195 files. The tool now treats the whole `i18n/` directory as site-only, and the desktop
+gets its packs from the packs release at build time, which is where they already came from. If the
+directory appears again, look for a writer before deleting it a third time: the rule catches the
+symptom, and only the writer explains it.
