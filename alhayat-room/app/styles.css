@@ -2508,3 +2508,44 @@ html[data-theme="light"] .lib .row[data-mat="6"] .m b,
 html[data-theme="light"] .lib .row[data-mat="6"] .c{color:#16202C !important}
 html[data-theme="light"] .lib .row[data-mat="6"] .m span{color:rgba(22,32,44,.68) !important}
 html[data-theme="light"] .lib .row[data-mat="6"] .mt{background:rgba(90,140,220,.16) !important;color:#1B3A63 !important;border-color:rgba(90,140,220,.34) !important}
+
+/* THE LIFT BUTTONS HE PICKED, PORTED FROM THE ONE IMPLEMENTATION THAT SHIPPED.
+   Shapes and states come from LUCID's redesign.css .lift family (shipped in 2.2.70): a vertical gradient, an ink colour
+   chosen for it, a real drop shadow, brightness on hover, and a 3px press that swaps the shadow for a smaller one. The
+   colour is the room's own cycle (--accent-hi to --accent) rather than LUCID's violet, because the branding rule is that
+   the buttons wear the running cycle. The run button is NOT in this list: the rule makes it glass, and it keeps its own
+   rule. The empty buttons are the same shape with no fill - a hairline of the accent, the accent as ink, the same press -
+   and they were taken from the pre-round control block at dcfcaf2d4, the last commit before today's button round. */
+.btn,.btn-sm,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.expbtn,.opt,.acchip,.sw2{
+  background:linear-gradient(180deg,var(--accent),var(--accent-strong)) !important;
+  color:#10251F !important;
+  border:0 !important;
+  font-weight:800;
+  box-shadow:0 8px 18px rgba(0,0,0,.30), 0 2px 4px rgba(0,0,0,.22) !important;
+  transition:transform 90ms ease, box-shadow 90ms ease, filter 90ms ease;
+}
+.btn:hover:not(:disabled),.btn-sm:hover:not(:disabled),.go:hover:not(:disabled),.hd-act:hover:not(:disabled),
+.hero-btn:hover:not(:disabled),.ah-btn:hover:not(:disabled),.expbtn:hover:not(:disabled),.opt:hover:not(:disabled){
+  filter:brightness(1.04);
+}
+.btn:active:not(:disabled),.btn-sm:active:not(:disabled),.go:active:not(:disabled),.hd-act:active:not(:disabled),
+.hero-btn:active:not(:disabled),.ah-btn:active:not(:disabled),.expbtn:active:not(:disabled),.opt:active:not(:disabled){
+  transform:translateY(3px);
+  box-shadow:0 2px 6px rgba(0,0,0,.26), 0 1px 2px rgba(0,0,0,.18) !important;
+}
+.btn:disabled,.btn-sm:disabled,.go:disabled,.hd-act:disabled,.hero-btn:disabled,.expbtn:disabled,.opt:disabled{
+  background:var(--panel) !important; color:var(--txt-55) !important; box-shadow:none !important; transform:none;
+}
+/* THE EMPTY BUTTONS: the same shape with nothing in it. */
+.btn.ghost,.btn-sm.ghost,.go.ghost,.banner .go.ghost,.banner .quiet,.hd-act.quiet,.hero-btn.ghost{
+  background:transparent !important;
+  color:var(--accent-strong) !important;
+  border:1px solid var(--accent) !important;
+  box-shadow:none !important;
+  font-weight:700;
+}
+.btn.ghost:active:not(:disabled),.btn-sm.ghost:active:not(:disabled),.go.ghost:active:not(:disabled),
+.hd-act.quiet:active:not(:disabled),.hero-btn.ghost:active:not(:disabled){
+  transform:translateY(1px);
+  background:color-mix(in srgb, var(--accent) 14%, transparent) !important;
+}

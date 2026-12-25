@@ -1,4 +1,4 @@
-/* الكتب - the library inside the room.
+/* المكتبة - the library inside the room.
  * The books are data, not pages: one JSON per book under lib/books/, a catalogue that carries only what the shelf
  * draws, and a search index of every chapter. The reader draws them in the room's own markup so a book opened here
  * looks like the app it is inside, and works with no network once the service worker has the files.
@@ -98,8 +98,8 @@ window.LIB = (function () {
         '<span class="mt">' + esc(materialName(m)) + "</span>" +
         '<span class="c">‹</span></button>';
     }).join("");
-    return shell("room", '<div class="sect-h"><h2>الكتب</h2><span>' + cat.books.length + "</span></div>" +
-      '<div class="lib-search"><input id="libQ" placeholder="ابحث في الكتب" aria-label="ابحث في الكتب"><div id="libQr" class="lib-qr"></div></div>' +
+    return shell("room", '<div class="sect-h"><h2>المكتبة</h2><span>' + cat.books.length + "</span></div>" +
+      '<div class="lib-search"><input id="libQ" placeholder="ابحث في المكتبة" aria-label="ابحث في المكتبة"><div id="libQr" class="lib-qr"></div></div>' +
       '<div class="lib-shelf">' + books + "</div>");
   }
   async function viewBook(id) {
@@ -107,7 +107,7 @@ window.LIB = (function () {
     const b = await book(id), m = materialFor(b);
     const chs = (b.chapters || []).map((c) => '<button class="row" data-mat="' + esc(m) + '" data-lib="ch" data-book="' + esc(b.id) + '" data-ch="' + esc(c.n) + '">' +
       '<span class="n">' + esc(c.n) + '</span><span class="m"><b>' + esc(c.title) + '</b><span>' + (c.minutes || 0) + ' دقيقة</span></span><span class="c">‹</span></button>').join("");
-    return shell(m, '<button class="back" data-lib="shelf">→ الكتب</button>' +
+    return shell(m, '<button class="back" data-lib="shelf">→ المكتبة</button>' +
       '<div class="lib-hd"><h2>' + esc(b.title) + "</h2>" + (b.intro ? '<p class="lb-p">' + b.intro + "</p>" : "") +
       '<div class="lib-meta">' + esc(materialName(m)) + " · " + (b.chapters || []).length + " فصل</div></div>" +
       '<div class="lib-chs">' + chs + "</div>");

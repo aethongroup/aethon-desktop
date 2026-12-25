@@ -650,7 +650,7 @@ function measureNav() {
   const h = Math.round(el.getBoundingClientRect().height);
   if (h > 0) document.documentElement.style.setProperty("--navh", h + "px");
 }
-/* ---------- الكتب: the shelf, a book, a chapter ---------- */
+/* ---------- المكتبة: the shelf, a book, a chapter ---------- */
 let libArg = null;
 async function mountBooks(arg) {
   libArg = arg || null;
@@ -679,7 +679,7 @@ async function mountBooks(arg) {
       };
     });
   } catch (e) {
-    root.innerHTML = '<div class="empty">الكتب مش محمّلة</div>';
+    root.innerHTML = '<div class="empty">المكتبة مش محمّلة</div>';
     console.error("library:", e);
   }
 }
