@@ -64,6 +64,16 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 29) {
             getWindow().setNavigationBarDividerColor(Color.TRANSPARENT);
         }
+        /* THE WINDOW FILLS THE DISPLAY, AND UI.insets() IS WHAT PADS. Measured on CORTEX the same night (gate run
+           51818176998): an app that pads its root by the systemBars insets while the window is still decor-fitting
+           is padded twice - 63px of status bar and 63px of navigation bar taken out of the window itself and then
+           handed to the padding again - which is the strip at the top and the bottom of the screen. STASH had
+           neither half of the mechanism: no decor-fits call, and a root padded from the insets. With decor-fitting
+           off the window is the whole display, the transparent bar colours above are what shows through, and the
+           padding UI.insets() applies is the only inset on the screen. */
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+        }
         // Real backdrop blur where the platform supports it. Older versions keep the
         // scrim alone rather than shipping a see-through app.
         if (Build.VERSION.SDK_INT >= 31) {
