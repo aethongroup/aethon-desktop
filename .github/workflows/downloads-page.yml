@@ -2486,6 +2486,44 @@ jobs:
           tail -40 /tmp/served-downloads.log
           bash tools/release/gate-exit.sh "the deployment's file read-back" "$RC" /tmp/served-downloads.log
 
+      - name: The public host answers the feed, not an edge copy of it
+        timeout-minutes: 10
+        # THE READ-BACK ABOVE ASKS THE DEPLOYMENT; THIS ASKS THE HOST A CLIENT ACTUALLY READS. Both can be
+        # right and the site still be wrong: a /version row is the one answer a shipped client acts on, and a
+        # copy of it that outlives its lifetime tells that client it is current while a newer build is
+        # published. Measured 2026-12-25: /version/ident/windows answered 2.2.89 from a copy generated
+        # 2026-12-23T23:45:50Z, /version/lucid/windows answered 1.10.140 while the feed said 1.10.161, and
+        # /version/prism/windows answered 1.0.155 against 1.0.156 - 60-second objects that were two days old.
+        # The existing route-freshness.py cannot see this: it reads the feed with a cache-buster, which is
+        # always the origin, so a route frozen at the edge passes it. A check that cache-busts the thing it is
+        # checking cannot see the cache.
+        #
+        # tools/release/route-edge-freshness.mjs reads the BARE URL on purpose - no cache-control header, no
+        # query - and compares it with the same URL cache-busted and with the feed, per product and platform.
+        # It runs here, at the moment a generation lands, because that is the moment a stale row is
+        # introduced; on a schedule it would find one hours later and name a run that did not cause it.
+        #
+        # WHAT IT COSTS: two requests per product and platform row per deploying run - a few hundred against
+        # the shared Workers Free allowance, which is why it rides a run that already spends more and is not
+        # given a schedule of its own.
+        if: env.ALREADY_COVERED != '1' && env.DEPLOYED_AT != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +e
+          node tools/release/route-edge-freshness.mjs \
+            --host https://datum-dl.pages.dev \
+            --feed https://datum-dl.pages.dev/versions.json > /tmp/edge-freshness.log 2>&1
+          RC=$?
+          set -e
+          tail -60 /tmp/edge-freshness.log
+          # The tool answers 0 pass, 2 a route that is a stale edge copy or an origin behind the feed, 3 the
+          # feed could not be read. Its 2 is the contract's 1 - the gate looked and the answer is wrong - and
+          # it is translated here rather than taught to gate-exit.sh, because gate-exit's unplanned-code
+          # branch exists to catch a tool that invents a number, not to absorb one that means "failed".
+          if [ "$RC" -eq 2 ]; then RC=1; fi
+          bash tools/release/gate-exit.sh "the routes the public host answers" "$RC" /tmp/edge-freshness.log
+
       - name: Record this deployment here, where it happened
         if: env.ALREADY_COVERED != '1'
         # THE LINE IS WRITTEN WHERE THE DEPLOY IS, NOT AT THE END OF THE JOB. This job deployed datum-dl for
