@@ -167,6 +167,7 @@ push-refspec-branch: push.sh pushes the branch it is told to push, and refuses o
 push-dirty-tree-refusal: the gate refuses a tree with uncommitted tracked changes, and names the paths|bash tests/push-dirty-tree-refusal.sh|tools/ci/
 apk-pointer: the version a pointer document offers is the version its own apk URL delivers|node tests/check-apk-pointer-cases.mjs|tools/release/
 promote-release-relid: one release id out of a paged answer, and a refusal that names what came back|bash tests/promote-release-relid.sh|tools/release/
+push-receipt-reuse: a receipt survives a rebase only when the patch id is identical|bash tests/push-receipt-reuse-across-rebase.sh|tools/ci/
 # One reference implementation of "ask on the control", copied verbatim into each product. Three
 # implementations with three behaviours is the defect; a copy that drifts from the reference is how it comes
 # back. The check exits 3 when it cannot locate the reference or the manifest, and this runner treats a

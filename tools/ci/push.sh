@@ -344,10 +344,42 @@ if [ "$MODE" = "gate" ]; then
 fi
 if [ "$MODE" = "push" ]; then
   if [ -z "$_tree" ] || [ ! -r "$_receipt" ]; then
-    echo "push.sh: COULD-NOT-RUN - no gate receipt for this tree (${_tree:-unknown})."
-    echo "push.sh: looked for $_receipt, which is not readable from here."
-    echo "push.sh: run 'push.sh gate' first; this tree has not been proved by this clone."
-    exit 3
+    # A REBASE MOVES THE TREE, NOT THE CHANGE. A receipt is keyed by the tree's sha, so rebasing onto a main that
+    # moved voids it even when the diff being pushed is byte-identical - and on this repository main takes a commit
+    # every minute or two, so the gate is re-earned while the world moves and the receipt dies again before the
+    # push. Measured 2026-12-25: four pushes in a row, each gated (44 rules, ~5.5 minutes) and each refused, with
+    # nothing wrong with the change. So a receipt whose RECORDED diff is the same patch id as the one being pushed
+    # answers for it: the receipt names the base and commit it measured, both objects are in this clone, and
+    # `git diff base commit | git patch-id` reproduces the diff exactly.
+    # THE RULE, because this must never become a way past the gate: identical patch id, or nothing. One changed
+    # line, one added file, and the patch id differs - the receipt is void and the whole gate runs, which is the
+    # safe direction. A receipt that survives a changed diff would be worse than no receipt at all.
+    _push_upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo origin/main)
+    _push_base=$(git merge-base HEAD "$_push_upstream" 2>/dev/null || true)
+    _want_patch=$(git diff "$_push_base" HEAD 2>/dev/null | git patch-id --stable 2>/dev/null | awk '{print $1}' || true)
+    _reuse=""
+    if [ -n "$_want_patch" ]; then
+      for _cand in "$RECEIPT_DIR"/*.json; do
+        [ -r "$_cand" ] || continue
+        _rb=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("base",""))' "$_cand" 2>/dev/null || true)
+        _rc=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("commit",""))' "$_cand" 2>/dev/null || true)
+        [ -n "$_rb" ] && [ -n "$_rc" ] || continue
+        git cat-file -e "${_rc}^{commit}" 2>/dev/null || continue
+        git merge-base --is-ancestor "$_rb" "$_rc" 2>/dev/null || continue
+        _cand_patch=$(git diff "$_rb" "$_rc" 2>/dev/null | git patch-id --stable 2>/dev/null | awk '{print $1}' || true)
+        if [ -n "$_cand_patch" ] && [ "$_cand_patch" = "$_want_patch" ]; then _reuse="$_cand"; break; fi
+      done
+    fi
+    if [ -n "$_reuse" ]; then
+      _rb=$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d.get("base","")[:12])' "$_reuse" 2>/dev/null || true)
+      echo "push.sh: no receipt for this tree, but the change is the same one a receipt already covers - patch ${_want_patch:0:12}, measured on base ${_rb} - so the base moved and the diff did not. Reusing $_reuse."
+      _receipt="$_reuse"
+    else
+      echo "push.sh: COULD-NOT-RUN - no gate receipt for this tree (${_tree:-unknown})."
+      echo "push.sh: looked for $_receipt, which is not readable from here, and found no receipt whose recorded diff is this same patch (${_want_patch:0:12})."
+      echo "push.sh: run 'push.sh gate' first; this tree has not been proved by this clone."
+      exit 3
+    fi
   fi
   _age=$(( ( $(date +%s) - $(date -r "$_receipt" +%s) ) / 60 ))
   if [ "$_age" -gt "$RECEIPT_MAX_AGE_MINUTES" ]; then
