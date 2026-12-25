@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+/* READ THE WINDOW, NOT ONE PAGE OF IT.
+ *
+ * Measured 2026-12-25, in my own watch. The hourly sweep asked the runs endpoint for failures "created since
+ * 00:00Z" with per_page=40, read the first page, and reported "new failure families: none". There were more runs
+ * in those three hours than one page holds, and a scheduled workflow that had been red every hour since 20:23Z
+ * (desk-behind-site.yml, four desktop families behind their sites) fell off the end of the page. The window was
+ * never covered; the first page was, and the report could not tell the difference.
+ *
+ * This reads pages until the oldest run it has seen is older than the window, and it says how many pages it read
+ * and how far back the oldest run was. If it reaches its own page ceiling while still inside the window, that is
+ * COULD-NOT-RUN (exit 3): a window it could not cover is not a window with nothing in it.
+ *
+ * USAGE
+ *   node tools/ci/runs-in-window.mjs --repos aethon-desktop,site-datum --hours 24
+ *   node tools/ci/runs-in-window.mjs --repos aethon-desktop --hours 3 --conclusion failure,cancelled
+ *   node tools/ci/runs-in-window.mjs --self-test
+ *
+ * Exit: 0 the window was covered; 3 the window could not be covered (page ceiling reached, or a page failed to
+ * read) - never a quiet pass. A repo with no runs in the window is covered and says so.
+ */
+export const DEFAULT_MAX_PAGES = 20;
+
+/* One repo's window, paged until the window is behind us. fetchPage(n) resolves to {workflow_runs:[...]}. */
+export async function readWindow({ fetchPage, now, hours, maxPages = DEFAULT_MAX_PAGES }) {
+  const cutoff = now - hours * 3600 * 1000;
+  const runs = [];
+  let pages = 0;
+  let oldest = null;
+  let covered = false;
+  let reason = null;
+  for (let page = 1; page <= maxPages; page++) {
+    const body = await fetchPage(page);
+    pages = page;
+    const batch = (body && body.workflow_runs) || [];
+    if (!batch.length) { covered = true; reason = 'the list ended before the window did'; break; }
+    for (const r of batch) {
+      runs.push(r);
+      const t = Date.parse(r.created_at || r.run_started_at || '');
+      if (Number.isFinite(t) && (oldest === null || t < oldest)) oldest = t;
+    }
+    if (oldest !== null && oldest < cutoff) { covered = true; reason = 'the oldest run read is older than the window'; break; }
+  }
+  if (!covered) reason = `read ${pages} page(s) and the oldest run is still inside the window, so the window is not covered`;
+  return { runs, pages, oldest, cutoff, covered, reason };
+}
+
+export function withinWindow(runs, { now, hours, conclusion }) {
+  const cutoff = now - hours * 3600 * 1000;
+  const want = conclusion && conclusion.length ? new Set(conclusion) : null;
+  return runs.filter((r) => {
+    const t = Date.parse(r.created_at || r.run_started_at || '');
+    if (!Number.isFinite(t) || t < cutoff) return false;
+    if (want && !want.has(String(r.conclusion || ''))) return false;
+    return true;
+  });
+}
+
+async function fetchPageFor(repo, token, perPage) {
+  return async (page) => {
+    const url = `https://api.github.com/repos/${repo}/actions/runs?per_page=${perPage}&page=${page}`;
+    const r = await fetch(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' } });
+    if (!r.ok) throw new Error(`page ${page} of ${repo} answered HTTP ${r.status}`);
+    return r.json();
+  };
+}
+
+async function main(argv) {
+  const arg = (name, dflt = null) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : dflt; };
+  const repos = String(arg('--repos', '')).split(',').filter(Boolean);
+  const hours = Number(arg('--hours', '24'));
+  const conclusion = String(arg('--conclusion', '')).split(',').filter(Boolean);
+  const maxPages = Number(arg('--max-pages', String(DEFAULT_MAX_PAGES)));
+  const now = arg('--now') ? Date.parse(arg('--now')) : Date.now();
+  if (!repos.length) { console.error('COULD-NOT-RUN: --repos names no repository'); process.exit(3); }
+  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+  if (!token) { console.error('COULD-NOT-RUN: no GITHUB_TOKEN or GH_TOKEN, so the run list cannot be read'); process.exit(3); }
+
+  let uncovered = 0;
+  for (const repo of repos) {
+    let w;
+    try {
+      w = await readWindow({ fetchPage: await fetchPageFor(repo, token, 100), now, hours, maxPages });
+    } catch (e) {
+      console.log(`COULD-NOT-RUN ${repo}: ${e.message} - this repo's window is not covered`);
+      uncovered++;
+      continue;
+    }
+    const oldest = w.oldest ? new Date(w.oldest).toISOString() : 'nothing read';
+    const verdict = w.covered ? 'COVERED' : 'NOT COVERED';
+    console.log(`${verdict} ${repo}: window ${hours}h back to ${new Date(w.cutoff).toISOString()}, read ${w.pages} page(s), ${w.runs.length} run(s), oldest read ${oldest} - ${w.reason}`);
+    if (!w.covered) { uncovered++; continue; }
+    const hit = withinWindow(w.runs, { now, hours, conclusion });
+    if (!hit.length) { console.log(`  nothing in the window matches ${conclusion.length ? conclusion.join('/') : 'any conclusion'}`); continue; }
+    for (const r of hit) console.log(`  ${r.created_at} ${r.id} ${r.conclusion} ${r.name || r.workflow_name || ''}`);
+  }
+  if (uncovered) { console.log(`COULD-NOT-RUN: ${uncovered} repo(s) could not have their window covered, so this is not a report of nothing found`); process.exit(3); }
+  console.log(`PASS: every repo's window was covered - ${repos.length} repo(s), ${hours}h, the page count and the oldest run read are above`);
+}
+
+if (process.argv[1] && process.argv[1].endsWith('runs-in-window.mjs') && !process.argv.includes('--self-test')) {
+  main(process.argv.slice(2)).catch((e) => { console.error(`COULD-NOT-RUN: ${e.message}`); process.exit(3); });
+}
