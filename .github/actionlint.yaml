@@ -1,0 +1,35 @@
+# Runner labels this tree uses that actionlint's own list does not carry.
+#
+# WHY THIS FILE EXISTS. actionlint reports `label "macos-15-intel" is unknown` in 11 places. The label is
+# real: GitHub's image list gives macOS 15 (x64) the labels `macos-15-large` or `macos-15-intel`, and the
+# arm64 image `macos-15` or `macos-15-xlarge`:
+#
+#   https://github.com/actions/runner-images/blob/main/README.md
+#   | macOS 15       | x64   | `macos-15-large`, or `macos-15-intel` | [macOS-15] |
+#   | macOS 15 Arm64 | arm64 | `macos-15`, or `macos-15-xlarge`       | [macOS-15-arm64] |
+#
+# The label appears in 42 workflows, so it is not a typo; the tool's list is behind GitHub's. Moving a job
+# onto a different runner to satisfy a stale list would change what gets built to make a linter happy, so
+# the labels are declared here instead and the workflows are untouched.
+#
+# HOW TO REFRESH THIS FILE. It must not become a place where dead labels live:
+#
+#   1. run `actionlint` and collect what it calls unknown:
+#        actionlint 2>&1 | grep -oE 'label "[^"]+" is unknown' | sort -u
+#   2. for each one, look it up in the image list above - the "YAML Label" column, not the OS name;
+#   3. if GitHub lists it, add it below with the row you read it from, in a comment;
+#   4. if GitHub does not list it, the label is the defect and the workflow is wrong - fix the workflow,
+#      do not add it here;
+#   5. every few months, re-read the image list and delete anything GitHub has since dropped, because a
+#      label removed upstream fails at run time with a queue that never starts.
+#
+# A config that cannot be refreshed goes stale again quietly. The date below is when the list was last
+# compared with GitHub's.
+#   last checked against https://github.com/actions/runner-images/blob/main/README.md : 2026-12-25
+self-hosted-runner:
+  labels:
+    # macOS 15, x64 - listed by GitHub as macos-15-large or macos-15-intel (row read 2026-12-25).
+    - macos-15-intel
+    # macOS 26, x64 - listed as macos-latest-large, macos-26-intel or macos-26-large. actionlint knows
+    # this one today; it is named here so a tool downgrade cannot turn it back into a finding.
+    - macos-26-intel
