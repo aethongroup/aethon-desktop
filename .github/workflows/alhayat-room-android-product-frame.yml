@@ -1,0 +1,136 @@
+name: Al-Hayat Room Android - the product's own code screen
+
+# THE FRAME THAT ANSWERS THE QUESTION ABOUT THE SHIPPED APP. Every other frames lane builds the tree, so it can only
+# say what the tree would do. This one installs the published APK - the bytes a student's phone takes - signs in
+# through the app's own screen against the live room, presses الكود, and photographs what the product draws.
+#
+# The account it makes is a throwaway, named so anyone who sees it knows what it is, and used once. It is not
+# deleted mid-run: an account that disappears while a frame of it is being read is worse than one left standing.
+# No real student's data is touched.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'the published version to photograph (tag alhayat-room-android-v<version>)'
+        required: true
+        default: '1.5.180'
+      account_name:
+        description: 'the throwaway account name (ASCII, because the harness types with adb)'
+        required: true
+        default: 'ikhtibar8814'
+      account_pin:
+        description: 'the throwaway PIN'
+        required: true
+        default: '730918'
+
+permissions:
+  contents: read
+
+jobs:
+  product-frame:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: The published APK, from the release page
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/apk
+          gh release download "alhayat-room-android-v${{ inputs.version }}" \
+            --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir /tmp/apk
+          ls -l /tmp/apk
+          sha256sum /tmp/apk/*.apk
+
+      - name: The Android SDK this lane needs
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          test -d "$SDK" || { echo "FAIL: no Android SDK at $SDK"; exit 1; }
+          SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          test -n "$SM" || { echo "FAIL: no sdkmanager"; exit 1; }
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+
+      - name: Drive the product and photograph the code screen
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          panel: 720x1280@280
+          script: |
+            set -e
+            mkdir -p frames
+            adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
+            adb shell pm disable-user --user 0 com.google.android.apps.photos >/dev/null 2>&1 || true
+            for i in 1 2 3; do
+              python3 tools/android/tap-text.py "NEXT" --timeout 6 >/dev/null 2>&1 || true
+              sleep 1
+            done
+            adb exec-out screencap -p > frames/0-guest.png
+            adb install -r /tmp/apk/*.apk
+            adb shell pm grant com.alhayat.room android.permission.INTERNET || true
+            ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
+            [ -n "$ACT" ] || { echo "COULD-NOT-RUN: no launchable activity for com.alhayat.room"; exit 3; }
+            echo "the device resolves $ACT"
+            # NO base extra: this is a release build and it refuses one on purpose. It talks to the live room.
+            adb shell am start -n "$ACT"
+            sleep 8
+            ensure_app() {
+              F=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1)
+              case "$F" in
+                *com.alhayat.room*) echo "in front: the app" ;;
+                *) echo "NOT IN FRONT: ${F:-nothing} - relaunching"; adb shell am start -n "$ACT" >/dev/null 2>&1; sleep 3 ;;
+              esac
+            }
+            ensure_app
+            adb exec-out screencap -p > frames/1-entry.png
+            python3 tools/android/tap-text.py "field:name" || echo "note: no field:name on this screen"
+            adb shell input text "${{ inputs.account_name }}"
+            adb shell input keyevent 4
+            sleep 1
+            python3 tools/android/tap-text.py "field:pin" || echo "note: no field:pin on this screen"
+            adb shell input text "${{ inputs.account_pin }}"
+            adb shell input keyevent 4
+            sleep 1
+            ensure_app
+            adb exec-out screencap -p > frames/2-filled.png
+            python3 tools/android/tap-text.py "حساب جديد" || python3 tools/android/tap-text.py "New account" || true
+            sleep 1
+            adb shell input keyevent 4
+            sleep 1
+            python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || echo "note: no enter-the-room control"
+            sleep 8
+            ensure_app
+            adb exec-out screencap -p > frames/3-after-signin.png
+            python3 tools/android/tap-text.py "افتح الغرفة" || python3 tools/android/tap-text.py "Open the room" || echo "note: no open-the-room control"
+            sleep 6
+            ensure_app
+            adb exec-out screencap -p > frames/4-room.png
+            python3 tools/android/tap-text.py "الكود" || python3 tools/android/tap-text.py "Code" || echo "note: no code control"
+            sleep 12
+            ensure_app
+            adb exec-out screencap -p > frames/5-code-product.png
+            timeout 60 adb logcat -d > frames/logcat.txt || true
+            ls -l frames
+
+          logcat-declared: none
+
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-product-code-screen
+          path: frames/
+          if-no-files-found: warn
+          retention-days: 14
