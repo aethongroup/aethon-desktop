@@ -51,6 +51,13 @@ So when a note, a ticket or a message names one of these, name which of the thre
 has meant the router, the site and a generated file within one conversation, and each of them has a different
 owner, a different failure mode and a different fix.
 
+The digest a person verifies with is not a route name either. It is the `sha256` field on the feed row, and
+the document that states it is `/sha256/<product>/<os>/<digest>`. The stable key `/sha256/<product>/<os>` is
+refused at the origin on purpose since 2026-12-24, because a key with no digest in it can be answered by any
+node that still holds it; on 2026-12-25 twenty-four of those keys were still answering from the edge, 30 to
+55 hours old, each stating a superseded digest. Verify against the row, never against that path, and do not
+add a reader for it.
+
 ## A retired row, route by route
 
 `alhayat` is retired of `alhayat-room`. The row is one fact; here is what each route must say

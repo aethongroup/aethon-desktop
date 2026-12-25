@@ -11,10 +11,17 @@ the rules `derive-downloads.mjs` writes.
 |---|---|
 | `/version/<product>/<os>` | 200 onto `/version/<product>/<os>.json` |
 | `/version/<product>` | 200 onto `/version/<product>.json` |
-| `/sha256/<product>/<os>` | 200 onto `/sha256/<product>/<os>.txt` |
+| `/sha256/<product>/<os>/<digest>` | a file at that path: the digest document, written per row, typed `text/plain` |
 | `/dl/<product>/<os>` | 302 onto the release asset URL |
 | `/latest/<product>/<os>` | 302 onto the release asset URL |
 | `/dl/<product>` | 200 onto `/version/<product>.json` |
+
+The stable key `/sha256/<product>/<os>` is written by nothing and refused at the origin on purpose since
+2026-12-24: a key that carries no digest in it can be answered by any node that still holds it, for as long
+as it holds it, and this hostname has no purge to name. Measured 2026-12-25: 24 of them still answered from
+the edge, 30 to 55 hours old, each stating a superseded digest. Nothing verifies a download against that
+path. The digest is the `sha256` field on the feed row, and the document that states it is the keyed path
+above - do not add a reader for the stable key, and if a reader exists, point it at the row.
 
 ## Only the Worker answers these today
 
