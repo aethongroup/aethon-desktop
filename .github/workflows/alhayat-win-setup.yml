@@ -96,15 +96,34 @@ jobs:
           python - "$TAG" <<'PY'
           import json, os, subprocess, sys
           tag = sys.argv[1]
-          page, found = 1, None
-          while page <= 10 and found is None:
-              out = subprocess.run(["gh","api","repos/aethongroup/aethon-desktop/releases?per_page=100&page=%d" % page],
-                                   capture_output=True, text=True, check=True).stdout
-              rels = json.loads(out)
-              if not rels: break
-              for r in rels:
-                  if r["tag_name"] == tag: found = r; break
-              page += 1
+          repo = "repos/aethongroup/aethon-desktop"
+          def gh(path):
+              r = subprocess.run(["gh","api",path], capture_output=True, text=True)
+              return r.returncode, r.stdout, r.stderr.strip()
+          found = None
+          rc, out, err = gh("%s/releases/tags/%s" % (repo, tag))
+          if rc == 0:
+              found = json.loads(out)
+          else:
+              # 404 is what a DRAFT answers, and Al-Hayat's newest Windows build is one. The listing carries drafts
+              # to a token, so the tag is looked for by name there - and what each page held is printed, because a
+              # loop that finds nothing without saying what it read is how this failed once already.
+              page, seen = 1, 0
+              while page <= 10 and found is None:
+                  rc, out, err = gh("%s/releases?per_page=100&page=%d" % (repo, page))
+                  if rc != 0:
+                      print("page %d: gh answered %s" % (page, err or rc)); break
+                  rels = json.loads(out)
+                  if not isinstance(rels, list):
+                      print("page %d: the API answered %r" % (page, rels)); break
+                  if not rels: break
+                  seen += len(rels)
+                  if page == 1:
+                      print("page 1: %d releases, newest %s" % (len(rels), ", ".join(r["tag_name"] for r in rels[:3])))
+                  for r in rels:
+                      if r["tag_name"] == tag: found = r; break
+                  page += 1
+              print("looked at %d release(s) across the listing" % seen)
           if found is None:
               raise SystemExit("FAIL: no release in this repository is tagged %s, draft or published" % tag)
           json.dump(found, open("rel.json","w"))
