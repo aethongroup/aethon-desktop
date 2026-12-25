@@ -93,6 +93,14 @@ async function selfTest() {
   ok(one && one.product === "ident" && one.os === "android" && one.rows === null, "a tag that names an os is still read from the tag, one row, no list");
   ok(updaterRows("not-a-release-name", assets) === null, "a tag that names neither a product nor a version is still refused");
 
+  /* THE PAYLOAD, IN THREE DIRECTIONS: the release under check, another release, and no release at all. The middle
+     one is the case that shipped as a 403 on a release that was fine. */
+  const mine = payloadAssets({ release: { tag_name: "ident-v2.2.93", assets: [{ name: "IDENT-Setup-2.2.93.exe" }, { name: "x.exe.sha256" }] } }, "ident-v2.2.93");
+  ok(mine && mine.assets && mine.assets.size === 2 && !mine.mismatch, "a payload for the release under check answers its assets, so no API read is made");
+  const other = payloadAssets({ release: { tag_name: "some-other-release", assets: [{ name: "a.exe" }] } }, "ident-v2.2.93");
+  ok(other && other.mismatch && other.mismatch.asked === "ident-v2.2.93" && other.mismatch.carried === "some-other-release", "a payload for another release names BOTH tags rather than answering with the wrong assets");
+  ok(payloadAssets({ action: "workflow_dispatch" }, "ident-v2.2.93") === null, "a payload that names no release is not a mismatch - the API read is the right fallback for it");
+
   const answers = (docs) => async (url) => {
     const os = url.split("/").pop();
     const d = docs[os];
@@ -140,15 +148,41 @@ function gh(args) {
    repos/<repo>/releases/tags/<tag> spends a call from an installation quota shared by every workflow in
    the same window for an answer the event already gave. The API read stays as the fallback for a run that
    is not a release event (a hand dispatch, a re-run). */
+/* WHICH ASSETS A RELEASE EVENT PAYLOAD HOLDS, AND WHETHER THEY ARE THE RELEASE UNDER CHECK.
+ *
+ * Three answers, and the middle one used to be silent. A payload for the tag being checked answers the assets and
+ * saves the API read. A payload that names NO release is not a release event, and the API read is the right
+ * fallback for it. A payload that names a DIFFERENT tag used to fall through to the API read as if it were no
+ * payload at all - so on a rate-limited hour the run died with a 403 and the red landed on a release that had
+ * nothing wrong with it. Measured 2026-12-25 on lucid-web-v1.10.163-3a9358d-sc067e0a: run 51812074811 red at
+ * 16:08:49Z on a web payload the check itself calls "nothing here to update", and the same check exits 0 when it
+ * is handed that release's own payload. A 403 wearing the face of a bad release is the same defect as a check
+ * that answers a question nobody asked. */
+export function payloadAssets(payload, tagName) {
+  const rel = payload && payload.release ? payload.release : null;
+  if (!rel) return null;
+  if (rel.tag_name === tagName && Array.isArray(rel.assets)) return { assets: new Set(rel.assets.map((a) => a.name)) };
+  return { mismatch: { asked: tagName, carried: rel.tag_name || null } };
+}
+
 let assets;
+let fromPayload = null;
 try {
   const payload = process.env.GITHUB_EVENT_PATH ? JSON.parse(require("node:fs").readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")) : null;
-  const rel0 = payload && payload.release;
-  if (rel0 && rel0.tag_name === tag && Array.isArray(rel0.assets)) {
-    assets = new Set(rel0.assets.map((a) => a.name));
+  fromPayload = payloadAssets(payload, tag);
+  if (fromPayload && fromPayload.assets) {
+    assets = fromPayload.assets;
     console.log(`assets from the release event payload (${assets.size}), so no API read was made for them`);
   }
 } catch { /* a payload that cannot be read is not an answer; the API read below is */ }
+if (!assets && fromPayload && fromPayload.mismatch) {
+  /* THE PAYLOAD IS ABOUT ANOTHER RELEASE, SO IT ANSWERS NOTHING ABOUT THIS ONE - AND NEITHER DOES AN API READ WHOSE
+     FAILURE WOULD WEAR THIS RELEASE'S NAME. Both tags are named, because "the payload did not match" without them
+     sends a reader to look at the release. */
+  const { asked, carried } = fromPayload.mismatch;
+  console.error(`COULD-NOT-RUN: this run was started by a release event for ${carried || 'a release that names no tag'}, and it was asked to check ${asked}. The payload holds another release's assets, so ${asked} was not checked and no API read was made in its place. That says nothing about ${asked} or its update feed.`);
+  process.exit(3);
+}
 if (!assets) {
   const rel = JSON.parse(gh(["api", `repos/${repo}/releases/tags/${tag}`]));
   assets = new Set(rel.assets.map((a) => a.name));
