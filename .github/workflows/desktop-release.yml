@@ -2808,6 +2808,10 @@ jobs:
           # against the gap 'mac', refused, and left the release a draft - after both other legs had built and
           # after the row had already said mac was missing for an infrastructure reason. auto is a way of
           # deciding, never a platform name.
+          # The derived platform travels to the steps after this one through GITHUB_ENV, never as the raw input:
+          # a later step that read allow_missing directly would treat 'auto' as "mac is missing" even on a run
+          # where mac built, which is the same defect one step downstream.
+          echo "ALLOW_PLATFORM=$ALLOW" >> "$GITHUB_ENV"
           bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" ${ALLOW:+--allow-missing "$ALLOW"} || prc=$?
           case "$prc" in
             0) echo "published the draft $TAG" ;;
@@ -3015,8 +3019,8 @@ jobs:
           for os in $ROWS; do
             case "$os" in
               mac|mac-intel)
-                if [ -n "${ALLOW_MISSING:-}" ]; then
-                  echo "note: allow_missing is ${ALLOW_MISSING}, so the feed is not expected to carry a new $os row"
+                if [ -n "${ALLOW_PLATFORM:-}" ]; then
+                  echo "note: $ALLOW_PLATFORM is the platform this release names as missing, so the feed is not expected to carry a new $os row"
                   continue
                 fi ;;
             esac
