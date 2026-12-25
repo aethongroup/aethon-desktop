@@ -39,7 +39,11 @@ on:
       ref:
         description: 'Branch FERRY is built from. FERRY lives on the ferry branch, not on main.'
         required: false
-        default: 'ferry'
+        # MAIN, NOT THE FERRY BRANCH. Measured 2026-12-25: this default made the cut check out the ferry
+        # branch and resolve its version from that branch's VERSION-ORDER, which said 0.1.22 while main said
+        # 0.1.25 - so a cut tried to publish two versions backwards and finalize refused it. The branch can
+        # still be read, but it has to be asked for by name, and the step below reds when the two disagree.
+        default: 'main'
         type: string
       carries_android:
         description: 'Whether this desktop release also carries Android. The FERRY phone app is its own family now (ferry-android-v*), so no .apk belongs on ferry-v*: none says exactly that and the shared check prints it. auto would demand an .apk on this tag and refuse the release, which is how run 51355597873 ended after windows and linux had built.'
@@ -98,6 +102,32 @@ jobs:
           rm -rf tools
           cp -a harness/tools tools
           echo "tools/ is the harness copy from ${{ github.sha }}"
+      - name: The branch and main agree on the version this cut will carry
+        # A BRANCH COPY MAY EXIST; IT MAY NOT DECIDE A CUT SILENTLY. Measured 2026-12-25: ferry/VERSION-ORDER
+        # said 0.1.25 on main and 0.1.22 on the ferry branch, and the workflow's ref default was the branch,
+        # so a cut resolved 0.1.22 against a published 0.1.25 and was refused at finalize - after the build.
+        # This fails rather than warns, and it names both files and both numbers, because the next person
+        # reads it at 2am with no context beyond the line.
+        run: |
+          set -e
+          MINE=$(head -1 ferry/VERSION-ORDER 2>/dev/null || true)
+          [ -n "$MINE" ] || { echo "FAIL: ferry/VERSION-ORDER on the checked-out ref (${{ inputs.ref }}) is missing or empty, so there is no number to compare"; exit 1; }
+          git fetch -q origin main 2>/dev/null || true
+          OTHER=$(git show origin/main:ferry/VERSION-ORDER 2>/dev/null | head -1 || true)
+          if [ -z "$OTHER" ]; then
+            echo "COULD-NOT-RUN: origin/main could not be read for ferry/VERSION-ORDER, so whether the branch agrees with main was not measured"
+            exit 3
+          fi
+          echo "this cut carries $MINE (ref ${{ inputs.ref }}); main says $OTHER"
+          if [ "$MINE" != "$OTHER" ]; then
+            echo "FAIL: ferry/VERSION-ORDER disagrees between the two refs, so a cut could carry a number main does not have."
+            echo "      ${{ inputs.ref }}:ferry/VERSION-ORDER = $MINE"
+            echo "      main:ferry/VERSION-ORDER          = $OTHER"
+            echo "      One of them is stale. Move the number in one place, commit it to both, and re-dispatch."
+            exit 1
+          fi
+          echo "PASS: both refs carry $MINE"
+
       - name: The version, and the page this package will carry
         run: |
           set -e
