@@ -1,5 +1,5 @@
 {
-  "_commit": "d9daf7294e73b95b022c9d3d4ddd84b798bd9f83",
+  "_commit": "3d4978994b5b18a4258302ec1a47b04f34adee75",
   "_commit_note": "the tree this baseline was taken on - a measurement, not a key: the rows name rules, and a rule keeps its name when the tree moves under it",
   "_checkout": "full",
   "_unmeasured_here": {
@@ -12,9 +12,6 @@
   "rules": {
     "build-id": [
       "13824a319828"
-    ],
-    "ident-changelog": [
-      "8e4a1d547e01"
     ],
     "page-integrity": [
       "6d91af00f9f3"
