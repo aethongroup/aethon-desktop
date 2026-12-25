@@ -33,6 +33,8 @@
 /* Versions are compared as numbers, segment by segment. A string comparison is not a smaller version of this
    and it is the trap that looks like it works: "1.1.9" > "1.1.10" as text, so a page one release behind would
    read as ahead and the gate would refuse the healthy case and pass the broken one. */
+import { freshRead } from './fresh-read.mjs';
+
 export function parseVersion(v) {
   if (typeof v !== 'string') return null;
   const s = v.trim().replace(/^v/i, '');
@@ -124,7 +126,7 @@ export async function readJson(url) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 25000);
   try {
-    const res = await fetch(bust, { signal: ctl.signal, headers: { 'cache-control': 'no-cache' } });
+    const res = await freshRead(bust, { signal: ctl.signal });
     if (!res.ok) return { ok: false, why: `answered ${res.status}` };
     return { ok: true, doc: await res.json() };
   } catch (e) {
