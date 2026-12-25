@@ -92,6 +92,13 @@ BASELINES = {
              'by that path and drops the retirement the moment the file changes by a byte or gains a trigger other '
              'than workflow_dispatch. "generated_from_commit" and "count" are measurements beside the rows, not keys - '
              'the rows name workflow files, and a file keeps its path when the tree moves under it'),
+    'failing-steps-say-why-baseline.json': dict(
+        parts=[('map', 'files')],
+        note='key is the workflow path and the value is how many of its steps can exit non-zero without an '
+             '::error line - a count per file, which the reader (tools/ci/lint-failing-steps-say-why.py) fails '
+             'on when it grows and prompts to lower when it falls. A count is allowed here for the same reason '
+             'as the pipefail baseline: the file is the identity and the number is how much of that file is '
+             'still silent'),
     'artifact-names-baseline.txt': dict(
         parts=[('lines', None)],
         note='key is "<path> <platform>": the config whose published name carries no ${version} at all, and the '

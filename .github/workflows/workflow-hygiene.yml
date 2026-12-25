@@ -1265,6 +1265,11 @@ jobs:
         run: python3 tools/ci/lint-local-action-inputs.py --self-test
       - name: "Every key under with: at a local action call is an input the action declares"
         run: python3 tools/ci/lint-local-action-inputs.py
+      - name: The failing-step rule catches a planted exit with no sentence
+        if: always()
+        run: python3 tools/ci/lint-failing-steps-say-why.py --self-test
+      - name: A step that can fail says why in an annotation, per file and never up
+        run: python3 tools/ci/lint-failing-steps-say-why.py
 
   checkout:
     # A job that runs a file out of the repository, in a workspace that never checked the repository
