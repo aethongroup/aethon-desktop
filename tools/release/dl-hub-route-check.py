@@ -294,6 +294,35 @@ def probe(u):
     return u, status, ctype, length, hops, final
 
 
+# --- why a row has no digest, in words that tell a person what to do --------------------------------
+# "unread" is true of two very different releases. One publishes checksums and misses this file's name: a
+# naming gap in that release. The other publishes no checksum at all, and where the lane has published one
+# with every release since a known date, a release older than that rule can never be proven - nothing this
+# check does will change it and only a new release fixes the row. Measured 2026-12-25 on
+# aethongroup/majlis-desktop v1.1.1: the release was created 2026-12-21T17:27:56Z, twenty seconds before
+# the job that publishes its checksums landed (03db4d2, 17:28:16Z), and that job refuses to replace an
+# existing release - so its four rows are permanently unprovable until a new version is published.
+SIDECAR_RULE_LANDED = {
+    "aethongroup/majlis-desktop": "2026-12-21T17:28:16Z",
+}
+SIDECAR_ASSETS = {}   # (repo, tag) -> the checksum asset names that release publishes
+
+
+def sidecar_gap_note(repo, tag, fname, assets):
+    """The sentence for a row whose release publishes nothing naming its file."""
+    base = "no sidecar on %s names %s" % (tag, fname)
+    if assets:
+        return base + (" (the release publishes %d checksum asset(s) that do not name it - a naming gap in "
+                       "this release, not a missing rule)" % len(assets))
+    rule = SIDECAR_RULE_LANDED.get(repo)
+    if rule:
+        return base + ("; that release publishes no checksum asset at all, and %s has published one with every "
+                       "release since %s - a release older than that rule can never be proven, so only a new "
+                       "release fixes this row" % (repo, rule))
+    return base + ("; that release publishes no checksum asset at all, so if it predates its lane's sidecar rule "
+                   "it can never be proven - only a new release fixes the row")
+
+
 # --- the row rule, as a function so the self-test can plant the case it must catch ---------
 def page_rows(sections, feed_rows):
     """({feed product: section body}, [headings that match no feed product]).
@@ -501,6 +530,7 @@ def main():
         # checksum is read; the line for the row's file is what counts, not the file's name.
         names = sorted({n for n in re.findall(r'/releases/download/[^/"]+/([^"?#]+)', page)
                         if re.search(r'sha256|checksum', n, re.I)})
+        SIDECAR_ASSETS[(repo, tag)] = names
         if TRACE:
             print(f"TRACE   release {tag} publishes {len(names)} sidecar(s): {', '.join(names[:6])}", flush=True)
         for name in names:
@@ -581,7 +611,7 @@ def main():
                 return "", "two sidecar entries on %s normalise to %s" % (tag, fname)
             if hit:
                 return hit, "platform sidecar"
-            return "", "no sidecar on %s names %s" % (tag, fname)
+            return "", sidecar_gap_note(repo, tag, fname, SIDECAR_ASSETS.get((repo, tag)) or [])
         except Exception as e:
             # A read that failed is retried once before it is called unread: a transport hiccup that
             # succeeds on the second attempt is not a finding, and it must not be counted as one.
@@ -1090,6 +1120,19 @@ def self_test():
             bad.append("expected-line.py's own test failed, so the EXPECTED line's arithmetic is not held")
     except Exception as e:
         bad.append(f"expected-line.py could not be tested ({e})")
+
+    # A ROW WITH NO DIGEST IS NOT ONE FACT. A release that publishes checksums and misses this name is a
+    # naming gap in that release; a release that publishes none, in a lane that has published one since a
+    # known date, can never be proven and only a new release fixes it. Measured on majlis-desktop v1.1.1.
+    n1 = sidecar_gap_note("aethongroup/majlis-desktop", "v1.1.1", "Majlis-Setup-1.1.1.exe", [])
+    if "can never be proven" not in n1 or "only a new release" not in n1:
+        bad.append(f"sidecar note: a release with no checksum at all must say it can never be proven: {n1}")
+    n2 = sidecar_gap_note("aethongroup/majlis-desktop", "v1.1.1", "Majlis-Setup-1.1.1.exe", ["SHA256SUMS.txt"])
+    if "naming gap" not in n2 or "can never be proven" in n2:
+        bad.append(f"sidecar note: a release that publishes checksums must not claim it can never be proven: {n2}")
+    n3 = sidecar_gap_note("aethongroup/unknown-lane", "v1", "f.exe", [])
+    if "if it predates" not in n3:
+        bad.append(f"sidecar note: an unknown lane must make the predating conditional: {n3}")
 
     for line in bad:
         print(f"SELFTEST FAIL: {line}")
