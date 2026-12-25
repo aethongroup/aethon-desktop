@@ -1,0 +1,10 @@
+# script: inputs that use a construct sh does not have, carried with a reason and a date.
+#
+# A ratchet, not a permission: a file may not exceed its count, a file not listed may not have any, and a line
+# whose construct is gone is reported so it gets removed. The fix is one of two, both small - wrap the body in
+# `bash -c '...'` the way cortex-device-gate.yml does, or write it in POSIX sh and take the status from $?.
+#
+# EMPTY ON ARRIVAL, and measured rather than hoped: 97 script: inputs, 0 bash-only constructs, 0 files listed,
+# on 67156c5. It is written this way because the four constructs the first draft of this file carried were fixed
+# in abd909c59 while the lint was in the queue, and an allowlist that ships exemptions for work already done is
+# an allowlist nobody can trust to mean anything.
