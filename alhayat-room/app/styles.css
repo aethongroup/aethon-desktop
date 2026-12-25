@@ -2071,11 +2071,7 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
    scrollbar. Everything the desk has, the phone still has; it shows one thing at a time. The editor takes the width,
    the files are a sheet opened by the control in the window's own row, and the code wraps instead of running off. */
 .ws-files{display:none;flex:0 0 auto;font-size:11px;padding:4px 10px;border-radius:9px;cursor:pointer;
-  background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:inherit;
-  /* A GLYPH IS NOT A CONTROL. With its word gone the button is a folder mark, so it carries its own thumb-sized
-     box - 44 by 44 is the smallest a finger reliably hits - and centres the mark in it. */
-  min-width:44px;min-height:44px;align-items:center;justify-content:center;padding:0 10px}
-.ws-files svg{display:block}
+  background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:inherit}
 @media (max-width:900px){
   .ws-files{display:inline-flex;align-items:center}
   .ws .ws-body{display:block}

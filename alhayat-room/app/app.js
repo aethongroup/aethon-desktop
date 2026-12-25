@@ -1682,13 +1682,7 @@ function viewCode() {
   return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div>
     <div class="code-tools">
       ${runBtn}
-      ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}
-      ${/* THE FILES ARE NOT BESIDE THE PAGE NAME. «اقصد مش لازم يظهر من جمب الصفحة» - his words on 2026-12-25 - so the
-           control leaves the tab row, which carries the page tabs alone, and sits at the far end of this row, away
-           from the language picker and the run button. Bare mark, no word: its label stays in aria-label and title,
-           where a screen reader and a pointer find it, and its box is a thumb's, not a glyph's. Same data-wsfiles, so
-           the sheet it opens is the same sheet. */ ""}
-      ${(window.WS && WS.filesIcon) ? `<button class="ws-files" data-wsfiles="1" aria-expanded="false" aria-label="${t("ws_files")}" title="${t("ws_files")}">${WS.filesIcon()}</button>` : ""}</div></div>
+      ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}</div></div>
   <div id="wsHost"></div></div>`;
 }
 
