@@ -2276,6 +2276,15 @@ jobs:
           node tools/release/check-version-docs.mjs --tree downloads > /tmp/version-docs-tree.txt 2>&1 || RC=$?
           cat /tmp/version-docs-tree.txt
           bash tools/release/gate-exit.sh "the generation about to be uploaded, judged from the tree" "$RC" /tmp/version-docs-tree.txt
+          # THE POINTER'S OWN TWO VERSIONS. apk.json names the version twice - versionName and the apk URL - and on
+          # 2026-12-25 a cut moved the first and left the second, so the site offered 1.5.183 and delivered the 1.5.182
+          # file with the 1.5.183 hash beside it. The parity check caught that after it shipped (run 51731000040); this
+          # catches it in the tree. Its exit 3 is its own answer (no network for the release's digest) and goes through
+          # the adapter like every other code here.
+          RC2=0
+          node tools/release/check-apk-pointer.mjs > /tmp/apk-pointer.txt 2>&1 || RC2=$?
+          cat /tmp/apk-pointer.txt
+          bash tools/release/gate-exit.sh "the version a pointer document offers against the apk it delivers" "$RC2" /tmp/apk-pointer.txt || exit $?
 
       # A DEBT OBJECT, NOT A NOTE TO LOOK IT UP AGAIN. The owed record names the row, the field and the expected
       # value that held this deploy, so the next person does not have to re-derive it from a log that scrolls
