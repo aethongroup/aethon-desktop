@@ -1,14 +1,18 @@
 {
   "_what": "The setup kit this repository ships from. kit-check.yml reads this file instead of an asset id, so the kit it tests is one a person can name and find on the releases page.",
-  "kit": "kit-v9",
-  "version": 9,
-  "release": "setup-kit-v9",
-  "asset": "kit-v9.tgz",
-  "asset_id": 863448804,
-  "size": 85141,
-  "sha256": "6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be",
-  "_why_this_one": "v9 is the kit IDENT is built from (sentrix-desk-2216.yml pins its id, cortex-desk-584.yml too) and the sha256 here is the one ident-desktop-release.yml prints in its own release notes. kit-check.yml used to fetch asset 855070575, kit-v4, which belongs to no release and is two days older than the kit that ships.",
-  "_consumers": ["sentrix-desk-2216.yml", "cortex-desk-584.yml", "ident-desktop-release.yml"],
-  "_measured": "2026-12-14, from the published asset: HTTP 200, 85141 bytes, sha256 above",
+  "kit": "kit-v10",
+  "version": 10,
+  "release": "setup-kit-v10",
+  "asset": "kit-v10.tgz",
+  "asset_id": 939733062,
+  "size": 89094,
+  "sha256": "44d949187b17dc20bdb6d37ad3fd04d375ab3811f761fbfdc9403cbec606d21d",
+  "_why_this_one": "v10 is the newest kit: minimal-light and dark-glass restyled, with the wizard's step strip, the language-list fade and each native name set in its own direction, and the window trio drawn inside the frame. Its host is v9's unchanged, so the aethon-dform and prevExe guards every consumer runs still hold. sentrix-desk-2216.yml pins its asset id and cortex-desk-584.yml pins its id and hash; ident-desktop-release.yml prints this sha256 in its own release notes.",
+  "_consumers": [
+    "sentrix-desk-2216.yml",
+    "cortex-desk-584.yml",
+    "ident-desktop-release.yml"
+  ],
+  "_measured": "2026-12-25, from the published asset: HTTP 200, 89094 bytes, sha256 above. The same bytes come back from https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/setup-kit-v10/kit-v10.tgz (89094 bytes, same sha256).",
   "_if_this_goes_red": "A 404 means the release or the asset name is gone. A sha256 mismatch means the bytes changed under a name that did not, so either the kit was re-cut or this record is stale; update this file in the same commit that changes the kit."
 }

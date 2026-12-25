@@ -421,11 +421,12 @@ jobs:
           # 26.18.0 payload parses /D itself and keeps the quote marks, so the folder it is given cannot be
           # created and the install is refused with 3 - which is what every odd-path attempt measured on run
           # 48960445413. v9 reads the payload's own aethon-dform= key and passes the form that payload parses.
-          # v9 is also the host inside the published 2.2.24 (sentrix-desk-2216.yml pins asset 863448804), so this
-          # lane now embeds the host that is known to install. A lane on an older kit than the one already
-          # shipped silently changes what a person downloads; the sha below is what makes it visible.
-          KIT_URL="${{ vars.DL_WORKER_HOST }}/gh/aethongroup/aethon-desktop/setup-kit-v9/kit-v9.tgz"
-          KIT_SHA="6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be"
+          # v10 is the newest kit and its host is v9's unchanged - the host inside the published 2.2.24
+          # (sentrix-desk-2216.yml pins asset 863448804) - so this lane embeds the host that is known to install,
+          # plus the two restyled wizard directions. A lane on an older kit than the one already shipped silently
+          # changes what a person downloads; the sha below is what makes it visible.
+          KIT_URL="${{ vars.DL_WORKER_HOST }}/gh/aethongroup/aethon-desktop/setup-kit-v10/kit-v10.tgz"
+          KIT_SHA="44d949187b17dc20bdb6d37ad3fd04d375ab3811f761fbfdc9403cbec606d21d"
           # The download host is flaky, measured twice on 14 December: run 49240591370 got a 302 with a
           # 0-byte body, and run 49242035411 got 85141 bytes with curl reporting HTTP 000 (a transfer that
           # died mid-body). Neither is a missing kit. The sha256 pin is what guarantees the bytes - it is
