@@ -24,6 +24,95 @@ const require = createRequire(import.meta.url);
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : d; };
 const repo = arg("--repo", "aethongroup/aethon-desktop");
 const tag = arg("--tag", "");
+
+/* WHICH ROWS A RELEASE'S UPDATER DOCUMENT HAS TO ANSWER FOR, read from the tag and the assets.
+ *
+ * A tag can name one os - alhayat-room-desktop-v1.5.82, ident-android-v2.2.86 - and then the row is that os. A tag
+ * can name none: ident's desktop cuts are "ident-v2.2.93", product and version, because one release carries the
+ * Windows installer and both Linux packages. On 2026-12-25 that shape reded this check with "its tag does not name a
+ * product and an os" on ident-v2.2.93, a release whose /version/ident/windows and /version/ident/linux both answered
+ * with a build - a gate failing on grammar, which teaches everyone that red means nothing. The rows are therefore
+ * read from the ASSETS, the bytes that would be installed, and not from the name.
+ */
+export function updaterRows(tagName, assets) {
+  const withOs = /^(.+?)-(desktop|mac|win|windows|linux|android)-v(\d[\w.-]*)$/.exec(tagName);
+  const osFor = { desktop: "windows", win: "windows", windows: "windows", mac: "mac", linux: "linux", android: "android" };
+  if (withOs) return { product: withOs[1], os: osFor[withOs[2]] || withOs[2], rows: null };
+  const noOs = /^(.+?)-v(\d[\w.-]*)$/.exec(tagName);
+  if (!noOs) return null;
+  const names = [...assets];
+  const rows = [];
+  if (names.some((a) => /\.(exe|msi)$/i.test(a))) rows.push("windows");
+  if (names.some((a) => /\.AppImage$/i.test(a))) rows.push("linux");
+  if (names.some((a) => /\.deb$/i.test(a))) rows.push("linux-deb");
+  if (names.some((a) => /\.(dmg|pkg)$/i.test(a))) rows.push("mac");
+  if (names.some((a) => /\.(apk|appx|msix)$/i.test(a))) rows.push("android");
+  return { product: noOs[1], os: null, rows };
+}
+
+/* The product's own rows, each asked the way the app asks it. Testable on its own so a fixture can plant a row that
+   answers, a row that answers nothing, and a row that cannot be reached - the three endings this has to keep apart. */
+export async function checkRows({ product, rows, tag: tagName, fetchDoc = defaultFetchDoc }) {
+  const lines = [];
+  lines.push(`shape: the fleet's own updater, and a tag that names no os - so the rows are the ones this release installs on: ${rows.join(", ")}`);
+  for (const os of rows) {
+    const url = `https://datum-dl.pages.dev/version/${product}/${os}`;
+    let doc = null, status = 0;
+    try {
+      const r = await fetchDoc(url);
+      status = r.status;
+      if (r.ok) doc = await r.json();
+    } catch (e) {
+      return { code: 3, lines: [...lines, `COULD-NOT-RUN: ${url} could not be reached (${e && e.message ? e.message : e}), so whether ${product}/${os} can update itself was not measured.`] };
+    }
+    if (!doc || !doc.version) {
+      return { code: 1, lines: [...lines, `FAIL: ${tagName} carries no latest.yml, so it updates through the fleet's own updater - and that updater's document ${url} answered ${status} with nothing that names a build. An installed copy on ${os} cannot update itself, so this release is unreachable for it.`] };
+    }
+    lines.push(`${product}/${os} answers ${status}: on ${doc.version} (${doc.tag || "no tag named"}), file ${doc.file || "not named"}`);
+    if (doc.tag === tagName) lines.push(`  ${product}/${os} names this release`);
+    else lines.push(`  ${product}/${os} names ${doc.tag || doc.version} - this release is ${tagName}. The document is rebuilt from the release list on its own cadence, so it can name the previous build for a while; that is a lag, not a defect.`);
+  }
+  lines.push(`ok: ${tagName}: every row this release installs on answers with a build (${rows.join(", ")}), and each row is named above with the build it answered`);
+  return { code: 0, lines };
+}
+
+async function defaultFetchDoc(url) {
+  return fetch(url, { headers: { accept: "application/json" } });
+}
+
+/* The cases, in both directions: the grammar reads the rows from the bytes, and each ending of the row read is kept
+   apart from the others. Run before anything touches the network. */
+async function selfTest() {
+  let n = 0, bad = 0;
+  const ok = (c, m) => { n += 1; if (c) console.log(`PASS self-test: ${m}`); else { bad += 1; console.log(`FAIL self-test: ${m}`); } };
+  const assets = new Set(["IDENT-Setup-2.2.93.exe", "IDENT-Setup-2.2.93.exe.sha256", "IDENT-Linux-x64-2.2.93.AppImage", "IDENT-Linux-x64-2.2.93.deb"]);
+  const none = updaterRows("ident-v2.2.93", assets);
+  ok(none && none.product === "ident" && none.os === null, "a tag with no os word still names a product");
+  ok(none && none.rows.join(",") === "windows,linux,linux-deb", "and its rows come from the assets the release carries (" + (none && none.rows.join(",")) + ")");
+  const one = updaterRows("ident-android-v2.2.86", new Set(["IDENT-Android-2.2.86.apk"]));
+  ok(one && one.product === "ident" && one.os === "android" && one.rows === null, "a tag that names an os is still read from the tag, one row, no list");
+  ok(updaterRows("not-a-release-name", assets) === null, "a tag that names neither a product nor a version is still refused");
+
+  const answers = (docs) => async (url) => {
+    const os = url.split("/").pop();
+    const d = docs[os];
+    if (d === "throw") throw new Error("ENOTFOUND");
+    return { status: d ? 200 : 404, ok: Boolean(d), json: async () => d };
+  };
+  const rows = ["windows", "linux"];
+  const pass = await checkRows({ product: "ident", rows, tag: "ident-v2.2.93", fetchDoc: answers({ windows: { version: "2.2.92", tag: "ident-v2.2.92", file: "IDENT-Setup-2.2.92.exe" }, linux: { version: "2.2.92", tag: "ident-v2.2.92", file: "IDENT-Linux-x64-2.2.92.AppImage" } }) });
+  ok(pass.code === 0 && pass.lines.some((l) => l.includes("ident/windows answers 200")) && pass.lines.some((l) => l.includes("ident/linux answers 200")), "both rows answering a build is a pass, and each row is named with what it answered");
+  ok(pass.lines.some((l) => l.includes("lag, not a defect")), "a row naming the previous build is called a lag, not a red");
+  const failRow = await checkRows({ product: "ident", rows, tag: "ident-v2.2.93", fetchDoc: answers({ windows: { version: "2.2.92" }, linux: null }) });
+  ok(failRow.code === 1 && failRow.lines.some((l) => l.startsWith("FAIL:") && l.includes("ident/linux")), "a row that answers nothing is a FAIL that names the row");
+  const unreachable = await checkRows({ product: "ident", rows, tag: "ident-v2.2.93", fetchDoc: answers({ windows: { version: "2.2.92" }, linux: "throw" }) });
+  ok(unreachable.code === 3 && unreachable.lines.some((l) => l.startsWith("COULD-NOT-RUN:")), "a row that cannot be reached is COULD-NOT-RUN (3), not a pass and not a red");
+  console.log(`\nself-test: ${n - bad}/${n} passed`);
+  process.exit(bad ? 1 : 0);
+}
+
+if (process.argv.includes("--self-test")) await selfTest();
+
 if (!tag) { console.error("usage: check-update-feed.mjs --repo owner/name --tag <tag>"); process.exit(2); }
 
 /* A 403 FROM THE INSTALLATION IS NOT A FAILED CHECK. Measured 2026-12-23 07:45 on run 51278963778: this
@@ -110,14 +199,20 @@ if (!latest) {
      failure because the tag grammar below did not know the word android, and its message blamed the release for a
      file an Android release is not supposed to have. The question the check asks is the right one - does the
      updater the app actually carries answer - and /version/alhayat-room/android answers. */
-  const m = /^(.+?)-(desktop|mac|win|windows|linux|android)-v(\d[\w.-]*)$/.exec(tag);
-  const osFor = { desktop: "windows", win: "windows", windows: "windows", mac: "mac", linux: "linux", android: "android" };
-  const product = m ? m[1] : "";
-  const os = m ? (osFor[m[2]] || m[2]) : "";
-  if (!product || !os) {
+  const parsed = updaterRows(tag, assets);
+  if (!parsed || (!parsed.os && (!parsed.rows || !parsed.rows.length))) {
     console.error(`FAIL: ${tag} carries no latest.yml and its tag does not name a product and an os, so which updater it ships - and what that updater reads - cannot be told from the release.`);
     process.exit(1);
   }
+  /* A TAG WITH NO OS WORD ASKS THE PRODUCT'S OWN ROWS, and says which row it read. The question this check exists
+     to ask - does the updater the app carries answer - does not change because a tag names no operating system. */
+  if (parsed.rows) {
+    const verdict = await checkRows({ product: parsed.product, rows: parsed.rows, tag });
+    for (const line of verdict.lines) (verdict.code === 0 ? console.log : console.error)(line);
+    process.exit(verdict.code);
+  }
+  const product = parsed.product;
+  const os = parsed.os;
   const url = `https://datum-dl.pages.dev/version/${product}/${os}`;
   let doc = null, status = 0;
   try {

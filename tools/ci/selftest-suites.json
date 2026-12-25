@@ -245,6 +245,7 @@
     "tools/release/check-shell-modules-load.mjs",
     "tools/release/check-signer.sh",
     "tools/release/check-update-card.mjs",
+    "tools/release/check-update-feed.mjs",
     "tools/release/check-version-docs.mjs",
     "tools/release/cleanup-created-release.sh",
     "tools/release/console-deployment.test.mjs",
