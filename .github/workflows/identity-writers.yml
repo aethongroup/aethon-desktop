@@ -1,0 +1,33 @@
+name: Every container that writes an identity document still delivers it
+# A WRITER THAT CAN DISAPPEAR SILENTLY IS THE SAME DEFECT ONE COMMIT AWAY. Tonight the identity check carried
+# eight families whose newest release had no document, and the reason for most was that no writer existed at cut
+# time. The other way is one line deleted from a step: the document is written into a runner, thrown away, and
+# the release quietly stops saying what it was. This reads the workflow files and fails when that happens.
+#
+# It runs on a push that touches a workflow or the tool, and daily, because a workflow file is the thing that
+# changes without anyone running it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - 'tools/release/check-identity-writers.mjs'
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  writers:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: The fixture first, so the check cannot pass by measuring nothing
+        run: node tools/release/check-identity-writers.mjs --self-test
+      - name: Every workflow that writes a document also uploads or packages it
+        run: node tools/release/check-identity-writers.mjs
