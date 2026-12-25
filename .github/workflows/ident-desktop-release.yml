@@ -375,6 +375,31 @@ jobs:
           # below is the verdict and it stays fatal. This step only routes the fix, so it fails solely
           # on its own harness - no payload file, no folder - and never turns a payload crash into a
           # second red for the same defect.
+          # THE MARKER FILE IS WRITTEN BY AN ANSI NSIS BUILD, SO ITS ARABIC IS ALREADY LOST WHEN THIS STEP
+          # READS IT. FileWrite stores what code page 1252 can hold, and a character it cannot represent arrives
+          # as '?': run 51799072349 printed cafe intact and the Arabic path as "???? ????????" in the same line
+          # of the same file. That is not a console problem - setting UTF-8 on the way out cannot recover bytes
+          # that were never written - so the line is printed as the payload wrote it, and the question a reader
+          # actually has is answered beside it: is the folder in the marker the folder this step asked for, once
+          # both are read through the code page the payload writes with?
+          function Show-CheckMarker([string]$asked) {
+            $f = "$env:TEMP\datum-installer-check.txt"
+            if (-not (Test-Path $f)) { Write-Host "    check: the payload wrote no marker file, so the preflight did not run"; return }
+            $raw = Get-Content $f -Raw -Encoding ansi
+            foreach ($l in ($raw -split "`r?`n")) { if ($l) { Write-Host "    check: $l" } }
+            if ($raw -notmatch 'instdir=\[([^\]]*)\]') { Write-Host "    check: the marker names no instdir, so it says nothing about the folder"; return }
+            $said = $matches[1]
+            $ansi = [System.Text.Encoding]::GetEncoding(1252)
+            $askedAsThePayloadSeesIt = $ansi.GetString($ansi.GetBytes($asked))
+            if ($said -eq $asked) {
+              Write-Host "    check: the folder in the marker is the folder asked for, character for character: [$asked]"
+            } elseif ($said -eq $askedAsThePayloadSeesIt) {
+              Write-Host "    check: the folder in the marker is the folder asked for, read through the payload's own code page: asked=[$asked], as the payload writes it=[$askedAsThePayloadSeesIt]"
+            } else {
+              Write-Host "    check: THE PAYLOAD INSTALLED SOMEWHERE ELSE - asked=[$asked], the marker says=[$said]"
+            }
+          }
+
           $p = "$PWD\work\dist\${{ matrix.p }}-Payload.exe"
           if (-not (Test-Path $p)) { throw "HARNESS: no payload at $p, so this step cannot route anything" }
           $d = "$env:RUNNER_TEMP\مجلد الاختبار\alone"
@@ -395,7 +420,7 @@ jobs:
           $hex = '0x{0:x8}' -f ($code -band 0xffffffff)
           $here = Test-Path (Join-Path $d "${{ matrix.p }}.exe")
           Write-Host "payload alone: exit=$code ($hex) exe-in-that-folder=$here"
-          if (Test-Path "$env:TEMP\datum-installer-check.txt") { Get-Content "$env:TEMP\datum-installer-check.txt" | ForEach-Object { Write-Host "    check: $_" } } else { Write-Host "    check: the payload wrote no marker file, so the preflight did not run" }
+          Show-CheckMarker $d
           if ($here) {
             Write-Host "ROUTE: the payload alone installs into an Arabic-plus-space folder, so the defect is in the shared wrapper that launches it, not in the payload build."
           } else {
@@ -556,6 +581,31 @@ jobs:
         shell: pwsh
         run: |
           $bad = 0
+          # THE MARKER FILE IS WRITTEN BY AN ANSI NSIS BUILD, SO ITS ARABIC IS ALREADY LOST WHEN THIS STEP
+          # READS IT. FileWrite stores what code page 1252 can hold, and a character it cannot represent arrives
+          # as '?': run 51799072349 printed cafe intact and the Arabic path as "???? ????????" in the same line
+          # of the same file. That is not a console problem - setting UTF-8 on the way out cannot recover bytes
+          # that were never written - so the line is printed as the payload wrote it, and the question a reader
+          # actually has is answered beside it: is the folder in the marker the folder this step asked for, once
+          # both are read through the code page the payload writes with?
+          function Show-CheckMarker([string]$asked) {
+            $f = "$env:TEMP\datum-installer-check.txt"
+            if (-not (Test-Path $f)) { Write-Host "    check: the payload wrote no marker file, so the preflight did not run"; return }
+            $raw = Get-Content $f -Raw -Encoding ansi
+            foreach ($l in ($raw -split "`r?`n")) { if ($l) { Write-Host "    check: $l" } }
+            if ($raw -notmatch 'instdir=\[([^\]]*)\]') { Write-Host "    check: the marker names no instdir, so it says nothing about the folder"; return }
+            $said = $matches[1]
+            $ansi = [System.Text.Encoding]::GetEncoding(1252)
+            $askedAsThePayloadSeesIt = $ansi.GetString($ansi.GetBytes($asked))
+            if ($said -eq $asked) {
+              Write-Host "    check: the folder in the marker is the folder asked for, character for character: [$asked]"
+            } elseif ($said -eq $askedAsThePayloadSeesIt) {
+              Write-Host "    check: the folder in the marker is the folder asked for, read through the payload's own code page: asked=[$asked], as the payload writes it=[$askedAsThePayloadSeesIt]"
+            } else {
+              Write-Host "    check: THE PAYLOAD INSTALLED SOMEWHERE ELSE - asked=[$asked], the marker says=[$said]"
+            }
+          }
+
           # Every 0xc0000005 we have seen faulted inside a copy of the NSIS System.dll plugin extracted under
           # %TEMP% (C:\Users\RUNNER~1\AppData\Local\Temp\...), not in the install directory. temp_root moves
           # TMP and TEMP for these three installs so the two questions - the path the plugin is extracted to
@@ -613,7 +663,7 @@ jobs:
               if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Tail 20 | ForEach-Object { Write-Host "    host: $_" } } else { Write-Host "    host: no aethon-setup-log.txt was written" }
               if (Test-Path "$env:TEMP\aethon-setup-error.txt") { Get-Content "$env:TEMP\aethon-setup-error.txt" -Tail 20 | ForEach-Object { Write-Host "    host error: $_" } }
               if (Test-Path "$env:LOCALAPPDATA\AETHON\setup-refused.log") { Get-Content "$env:LOCALAPPDATA\AETHON\setup-refused.log" -Tail 3 | ForEach-Object { Write-Host "    refused: $_" } }
-              if (Test-Path "$env:TEMP\datum-installer-check.txt") { Get-Content "$env:TEMP\datum-installer-check.txt" | ForEach-Object { Write-Host "    check: $_" } } else { Write-Host "    check: the payload never ran, so nothing was installed" }
+              Show-CheckMarker $c.d
               Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like "${{ matrix.p }}*" -or $_.ProcessName -eq 'payload' } | ForEach-Object { Write-Host "    still running: $($_.ProcessName) pid $($_.Id)" }
               $p.Kill(); Write-Host "$($c.n): TIMED OUT"; $bad++; continue
             }
@@ -629,7 +679,7 @@ jobs:
             if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Tail 6 | ForEach-Object { Write-Host "    $_" } }
             # The payload's own account of the folder it was given and the test that refused it. Without this a
             # refusal is a bare exit code, which is what run 48957602858 had for all four attempts.
-            if (Test-Path "$env:TEMP\datum-installer-check.txt") { Get-Content "$env:TEMP\datum-installer-check.txt" | ForEach-Object { Write-Host "    check: $_" } } else { Write-Host "    check: the payload wrote no marker file, so the preflight did not run" }
+            Show-CheckMarker $c.d
             if (-not $exe -or -not $named) { $bad++ }
             # A file in the folder is not a program a person can open. These installs run with
             # AETHON_SETUP_NOLAUNCH=1, so nothing has started the app yet: start it here and require it to
