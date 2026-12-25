@@ -654,10 +654,16 @@ let renaming = null;                   // the path being renamed, while naming =
       const q = (s) => ev.target.closest(s);
       const dir = q("[data-wsdir]");
       if (dir) { ev.stopPropagation(); toggleDir(dir.dataset.wsdir); render(); return; }
+      /* THE PENCIL IS INSIDE THE FILE ROW, SO IT IS ASKED FIRST. The row itself is the open control, and a click on
+         anything inside it opened the file before this check was reached - measured 2026-12-25 in a local drive: the
+         pencil was pressed and the naming field never appeared. */
+      const ren = q("[data-wsrename]");
+      if (ren) { ev.stopPropagation(); renaming = ren.dataset.wsrename; naming = "rename"; render();
+                 const b = document.getElementById("wsNewName");
+                 if (b) { b.focus(); try { b.select(); } catch (e) {} }
+                 return; }
       const op = q("[data-wsopen]");
       if (op) { open(op.dataset.wsopen); render(); return; }
-      const ren = q("[data-wsrename]");
-      if (ren) { ev.stopPropagation(); renaming = ren.dataset.wsrename; naming = "rename"; render(); return; }
       const del = q("[data-wsdel]");
       if (del) { ev.stopPropagation(); remove(del.dataset.wsdel); render(); return; }
       const tab = q("[data-wstab]");
