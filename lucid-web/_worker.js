@@ -121,7 +121,20 @@ async function geminiCall(env, messages, max, stream, budget, keyOverride, only)
     try {
       const r = await timeout(fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(geminiBody(messages, max, step.thinking, budget)) }), stream ? 30000 : 45000);
       if (r.ok) return { res: r, model: step.model };
-      last = step.model + '-' + r.status;
+      /* THE PROVIDER'S OWN SENTENCE, NOT A GUESS FROM THE STATUS. A 429 is two different facts - the day's
+         free quota is spent, or this model is not entitled on this key - and they lead to different
+         decisions: wait until the quota resets, or stop offering the hop at all. Measured 2026-12-25: the
+         chat rows recorded 'http429' and nothing else, so which of the two it was could not be read
+         anywhere. The body is read here on a failure only, and its own status and message ride into the
+         error, which is what the usage row and /api/health now show. */
+      let why = '';
+      try {
+        const raw = await r.text();
+        const j = JSON.parse(raw);
+        const er = (j && j.error) || {};
+        why = String(er.status || '') + (er.message ? ': ' + String(er.message) : '');
+      } catch (e2) { why = ''; }
+      last = step.model + '-http' + r.status + (why ? ' ' + why.slice(0, 300) : '');
     } catch (e) { last = step.model + '-err'; }
   }
   throw new Error('gemini-' + last);
@@ -916,6 +929,14 @@ async function brain(env, body, ctx) {
       const sm = /-(\d{3})$/.exec(msg);
       const code = ours ? 'OURS ' + msg.slice(0, 60) : /timeout/.test(msg) ? 'timeout' : hm ? 'http' + hm[1] : (msg === 'no-key' ? 'no-key' : sm ? 'http' + sm[1] : msg.slice(0, 24));
       if (ours) oursFails++; else providerFails++;
+      /* THE REASON, WHERE A READER CAN SEE IT. The status alone cannot say whether the day's quota is spent
+         or the model is not entitled on this key; the provider's sentence can. It goes into the 24h usage
+         rows so it survives a restart, and into KV so /api/health shows it without a query. */
+      const whyText = ((/\bhttp\d{3}\s+([\s\S]+)$/.exec(msg) || [])[1] || '').trim();
+      if (!ours && whyText) {
+        usage(env, ctx, 'chat', (hop.provider + ' ' + hop.model + ' why ' + whyText).slice(0, 90), 0, 0);
+        if (env.LUCID_KV && ctx && ctx.waitUntil) ctx.waitUntil((async () => { try { await env.LUCID_KV.put('chat:lastwhy', JSON.stringify({ provider: hop.provider, model: hop.model, code, why: whyText.slice(0, 300), at: new Date().toISOString() })); } catch (e) {} })());
+      }
       if (/http429|http402|4006/.test(code)) retryAfter = retryAfter || 60;
       usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex + ' ' + code, 0, Date.now() - tp);
       if (kv && ctx && ctx.waitUntil) ctx.waitUntil((async () => {
@@ -1119,10 +1140,38 @@ function calcStatedDate(text) {
   if (/\btoday\b[^.\n]{0,30}?\b(is|it is)\b/i.test(s)) return null;
   return undefined;
 }
+/* A RATE TIMES A DISTANCE TIMES A PRICE IS NOT A LANGUAGE TASK EITHER. Measured 2026-12-25 on 1.10.165,
+   three consecutive asks of "A car uses 7.4 litres per 100 km. Fuel costs 13.2 EGP per litre. What does a
+   385 km trip cost, to the nearest pound?" came back 376 EGP, 376 EGP, 38 EGP from the same hop. Two right
+   and one wrong is worse than always wrong, because it looks like it works and quietly charges him a tenth
+   of the fare. The three numbers are read from the question, the arithmetic is done here, and anything
+   missing returns null so the model answers exactly as before. */
+function answerRateQuestion(text) {
+  const s = String(text || '');
+  const cons = /(\d+(?:\.\d+)?)\s*(?:litres?|liters?|l)\b[^.\n]{0,14}?(?:per|\/)\s*100\s*(?:km|kilometres?|kilometers?)/i.exec(s);
+  if (!cons) return null;
+  /* The "100 km" belongs to the consumption figure, so it is cut out before the distance is read: otherwise
+     the trip length comes back as 100 and every answer is wrong in a way that looks plausible. */
+  const rest = s.slice(0, cons.index) + ' ' + s.slice(cons.index + cons[0].length);
+  const price = /(\d+(?:\.\d+)?)\s*([A-Za-z$€£.]{0,6})?\s*(?:per|\/)\s*(?:litre|liter|l)\b/i.exec(rest);
+  if (!price) return null;
+  const dist = /(\d+(?:\.\d+)?)\s*(?:km|kilometres?|kilometers?)\b/i.exec(rest);
+  if (!dist) return null;
+  const per100 = parseFloat(cons[1]), unit = parseFloat(price[1]), km = parseFloat(dist[1]);
+  if (!(per100 > 0 && unit > 0 && km > 0)) return null;
+  const litres = per100 * km / 100;
+  const cost = Math.round(litres * unit);
+  const cur = (price[2] || '').trim();
+  const L = String(Math.round(litres * 100) / 100);
+  return 'A ' + km + ' km trip at ' + per100 + ' litres per 100 km uses ' + L + ' litres, which at ' + unit +
+    (cur ? ' ' + cur : '') + ' per litre costs ' + cost + (cur ? ' ' + cur : '') + '.';
+}
 /* What the chat asks before it asks a model. A question with no date in it is not this shape, and a
    question whose date cannot be read is not answered here either: both fall through to the hops. */
 function calcAnswer(text) {
   const s = String(text || '');
+  const rate = answerRateQuestion(s);
+  if (rate) return rate;
   const stated = calcStatedDate(s);
   if (stated === null) return null;
   if (stated === undefined && !/\d{4}-\d{2}-\d{2}/.test(s)) return null;
@@ -1439,6 +1488,9 @@ async function healthBody(url, env, req) {
      alone. Provider, model and ms - no key material. */
   let chatLast = null;
   try { if (env && env.LUCID_KV) chatLast = JSON.parse((await env.LUCID_KV.get('chat:lasthop')) || 'null'); } catch (e) {}
+  /* Why the last hop that failed failed, in the provider's own words. A 429 that says the day's quota is
+     spent and a 429 that says the model is not enabled look identical by status and need different fixes. */
+  try { if (env && env.LUCID_KV) out.chatLastError = JSON.parse((await env.LUCID_KV.get('chat:lastwhy')) || 'null'); } catch (e) {}
   /* Today's chat failures, split by where they came from. A provider refusing is the world; a throw in
      our own client is us, and the two are not the same event. Reading them apart is what turns a night
      like 2026-12-20 into one look instead of three versions. */

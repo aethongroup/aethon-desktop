@@ -41,8 +41,12 @@ on:
       announce:
         description: "Whether this leg announces to the download feed. The publisher passes false, because a leg builds and reports while the publisher publishes and announces in one act. Only a run that knows the release is already public sets this true; a leg cannot publish one."
         required: false
-        type: string
-        default: 'false'
+        # A FLAG, TYPED AS ONE. It was `type: string` while the publisher passed it as a bool, and actionlint
+        # gates that class because GitHub will not load a workflow whose input types disagree: the release
+        # workflow could have been one GitHub refused to run at all, which reads as a path that never fires
+        # rather than one that fires and fails. Measured 2026-12-25 by tools/ci/lint-workflow-parse.mjs.
+        type: boolean
+        default: false
   # CALLABLE AS A JOB, so one publisher can need every leg. See lucid-build-win.yml for the reason.
   workflow_call:
     inputs:
@@ -65,8 +69,12 @@ on:
       announce:
         description: "Whether this leg announces to the download feed. The publisher passes false, because a leg builds and reports while the publisher publishes and announces in one act. Only a run that knows the release is already public sets this true; a leg cannot publish one."
         required: false
-        type: string
-        default: 'false'
+        # A FLAG, TYPED AS ONE. It was `type: string` while the publisher passed it as a bool, and actionlint
+        # gates that class because GitHub will not load a workflow whose input types disagree: the release
+        # workflow could have been one GitHub refused to run at all, which reads as a path that never fires
+        # rather than one that fires and fails. Measured 2026-12-25 by tools/ci/lint-workflow-parse.mjs.
+        type: boolean
+        default: false
 jobs:
   mac:
     runs-on: macos-15-intel
@@ -561,7 +569,9 @@ jobs:
   mac-feed:
     permissions:
       contents: read   # this job only reads; the workflow-level write does not reach it
-    if: ${{ inputs.announce == 'true' }}
+    # A boolean flag is the condition. `inputs.announce == 'true'` compares a bool to a string, which
+    # GitHub evaluates by casting both to numbers - so it would be false even when the flag is set.
+    if: ${{ inputs.announce }}
     # The feed and the route are checked HERE, after the publish job, and not in it. A release that is
     # public cannot be made un-public by a red step, so a step that can still fail must not live in the
     # job that publishes: on 1.10.26 all three legs published a complete set and then went red on

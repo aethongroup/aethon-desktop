@@ -41,9 +41,10 @@ function variant(name, mutate) {
   return p;
 }
 
-async function drive(modPath, geminiDelay) {
+async function drive(modPath, geminiDelay, fail) {
   const calls = [];
   const hopMs = [];
+  const puts = {};
   const saved = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const u = String(url);
@@ -57,6 +58,13 @@ async function drive(modPath, geminiDelay) {
       ? ((u.match(/models\/([^:?]+)/) || [])[1] || 'gemini-unknown')
       : (/groq\.com$/.test(host) ? 'groq' : 'workersai');
     calls.push(model);
+    if (u.includes('generativelanguage') && fail) {
+      /* A REFUSAL THE PROVIDER EXPLAINS. A 429 is two different facts - the day's quota is spent, or the
+         model is not entitled on this key - and the status alone cannot tell them apart. Measured
+         2026-12-25: the rows recorded http429 and nothing else, so the reason was unreadable. This case
+         drives that refusal with a real Google error body and requires the worker to keep the sentence. */
+      return new Response(JSON.stringify(fail), { status: fail.__status || 429, headers: { 'content-type': 'application/json' } });
+    }
     if (u.includes('generativelanguage')) {
       /* WHEN THE HOP STARTED, BECAUSE THE WHOLE REQUEST IS NOT THE HOP'S COST. ms below is measured around
          the whole fetch: with flash capped at 3s and flash-lite answering at 9s it reads 12.4s, and that was
@@ -74,7 +82,7 @@ async function drive(modPath, geminiDelay) {
     GEMINI_API_KEY: 'fake-key-1',
     LUCID_DB: db,
     AI: { run: async () => { calls.push('workersai'); throw new Error('4006: you have used up your daily free allocation'); } },
-    LUCID_KV: null
+    LUCID_KV: fail ? { put: async (k, v) => { puts[k] = v; }, get: async () => null, delete: async () => {} } : null
   };
   try {
     const mod = await import(modPath + '?' + Date.now());
@@ -85,7 +93,7 @@ async function drive(modPath, geminiDelay) {
     const t0 = Date.now();
     const res = await mod.default.fetch(req, env, { waitUntil() {} });
     const body = await res.text();
-    return { ms: Date.now() - t0, src: res.headers.get('x-lucid-source') || '', body, calls, hopMs };
+    return { ms: Date.now() - t0, src: res.headers.get('x-lucid-source') || '', body, calls, hopMs, puts };
   } finally { globalThis.fetch = saved; }
 }
 
@@ -129,6 +137,15 @@ const checks = async (label, modPath) => {
     console.log(`FAIL [${label}] the hops did not each ask for their own model: requested ${JSON.stringify(hang.calls)}, wanted ${want}`);
     failed++;
   } else console.log(`ok [${label}] one hop, one model: ${JSON.stringify(hang.calls)}`);
+  /* THE REASON A REFUSAL GIVES, KEPT. Without this the row says http429 and a reader has to guess whether
+     the day's quota is spent or the model is not entitled - two facts with different fixes. */
+  const refused = await drive(modPath, 0, { __status: 429, error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'You exceeded your current quota, please check your plan and billing details.' } });
+  await new Promise(r => setTimeout(r, 30));
+  const kept = refused.puts['chat:lastwhy'] || '';
+  if (!/RESOURCE_EXHAUSTED/.test(kept) || !/current quota/.test(kept)) {
+    console.log(`FAIL [${label}] the provider's reason was not kept: ${JSON.stringify(kept).slice(0, 160)}`);
+    failed++;
+  } else console.log(`ok [${label}] a refusal keeps the provider's own reason: ${JSON.parse(kept).why.slice(0, 70)}`);
   if (!/out of quota|took too long/.test(hang.body)) {
     console.log(`FAIL [${label}] the badge does not say what happened: ${hang.body.slice(0, 120)}`);
     failed++;

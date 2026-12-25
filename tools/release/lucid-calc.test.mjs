@@ -47,9 +47,22 @@ const b = answerDateQuestion('What weekday is 2026-12-25?', null);
 ok(/Friday/.test(b || ''), 'weekday of a bare date', b);
 ok(calcAnswer('How many apples are in a basket?') === null, 'a question with no date in it is left to the model', calcAnswer('How many apples are in a basket?'));
 ok(calcAnswer('What did I do 3 days ago?') === null, 'a question about the past that carries no date is left to the model, not answered against the clock', calcAnswer('What did I do 3 days ago?'));
-ok(calcAnswer('A car uses 7.4 litres per 100 km. Fuel costs 13.2 EGP per litre. What does a 385 km trip cost?') === null, 'the units question is not a date question and is left to the model', calcAnswer('A car uses 7.4 litres per 100 km. Fuel costs 13.2 EGP per litre. What does a 385 km trip cost?'));
+ok(calcAnswer('A recipe for 6 people needs 450 g of rice. For 14 people, how much rice?') === null, 'a ratio question the calculator does not cover is left to the model', calcAnswer('A recipe for 6 people needs 450 g of rice. For 14 people, how much rice?'));
 const d = answerDateQuestion('5 days before 2026-01-02', null);
 ok(/2025-12-28/.test(d || ''), 'a negative offset crosses the year boundary', d);
+
+/* THE RATE QUESTION, WHICH IS THE ONE THAT WAS RIGHT TWO TIMES IN THREE. Measured 2026-12-25 on 1.10.165:
+   the same question, three asks, 376 EGP, 376 EGP, 38 EGP. The right answer is 376. */
+const RATEQ = 'A car uses 7.4 litres per 100 km. Fuel costs 13.2 EGP per litre. What does a 385 km trip cost, to the nearest pound?';
+const r1 = calcAnswer(RATEQ);
+ok(/376 EGP/.test(r1 || ''), 'the rate question is answered with 376 EGP', r1);
+ok(!/\b38 EGP/.test(r1 || ''), 'and never with the 38 EGP a model produced one time in three', r1);
+ok(/28\.49 litres/.test(r1 || ''), 'and it states the litres it used (7.4 x 3.85 = 28.49), so the arithmetic is readable', r1);
+const three = [calcAnswer(RATEQ), calcAnswer(RATEQ), calcAnswer(RATEQ)];
+ok(new Set(three).size === 1, 'three asks in a row return one sentence, not three answers', three);
+ok(calcAnswer('A car uses 7.4 litres per 100 km. Fuel costs 13.2 EGP per litre.') === null, 'no distance is no answer', calcAnswer('A car uses 7.4 litres per 100 km. Fuel costs 13.2 EGP per litre.'));
+ok(calcAnswer('Fuel costs 13.2 EGP per litre and the trip is 385 km.') === null, 'no consumption figure is no answer', calcAnswer('Fuel costs 13.2 EGP per litre and the trip is 385 km.'));
+ok(/\$/.test(calcAnswer('A van uses 9 litres per 100 km. Diesel costs 4.5 $ per litre. How much for a 250 km trip?') || ''), 'another currency is carried through, not assumed to be EGP', calcAnswer('A van uses 9 litres per 100 km. Diesel costs 4.5 $ per litre. How much for a 250 km trip?'));
 
 /* END TO END, WITH NO PROVIDER AT ALL. If the calculator does not answer, this route can only come back
    with a badge - so a 200 that says Sunday 2026-04-19 with x-lucid-source: calc is the calculator doing it,
@@ -82,6 +95,10 @@ ok(e2e.status === 200 && e2e.source === 'calc', 'the date question is answered w
 ok(/Sunday 2026-04-19/.test(e2e.text), 'and the answer it sends says Sunday 2026-04-19', e2e.text);
 const e2e2 = await ask('How many apples are in a basket?');
 ok(e2e2.source !== 'calc', 'a non-date question does not come back stamped calc', e2e2.source);
+const e2e3 = await ask(RATEQ);
+ok(e2e3.source === 'calc' && /376 EGP/.test(e2e3.text), 'the rate question is answered by the calculator too, with 376 EGP', e2e3);
+const e2e4 = await ask(RATEQ);
+ok(e2e4.text === e2e3.text, 'and two requests through the route return the same sentence', [e2e3.text, e2e4.text]);
 
 console.log(bad ? `FAIL: ${bad} case(s)` : 'PASS: every calculator case landed');
 process.exit(bad ? 1 : 0);
