@@ -1808,6 +1808,41 @@ def main():
         payload_names = [(n, g) for n, g in dupes if classify_name(n, [x.get("tag") for x in g]) == "payload"]
         other_names = [(n, g) for n, g in dupes if classify_name(n, [x.get("tag") for x in g]) != "payload"]
         source = "release lists"
+    # --- audit of the instrument itself -----------------------------------------------------------
+    # On the file-only path the two classes are read out of the generator's own buckets, so a count that
+    # moves has nothing behind it but another program's opinion - which is how installer/other went 78 to
+    # 79 on 2026-12-25 with no name to go with it. The classes are therefore computed here as well, from
+    # the same table, with classify_name - the rule the release lists are counted by - and any name where
+    # the two readings disagree is printed with both of them. Measured at generation
+    # 2026-12-25T00:09:38.524Z: they disagree on five names, the four <product>-payload-manifest.json and
+    # SHA256SUMS, which the generator buckets as payload and the rule calls checksum because a file of
+    # sums says nothing about which build is served. The count carried below stays on the generator's
+    # buckets so the reviewed baseline stays comparable; this audit is what turns a moved number into a
+    # finding with names attached instead of a number to carry forward.
+    if dupfeed is not None:
+        _tags_by_name = {str(e.get("name")): [str(r) for r in (e.get("releases") or [])]
+                         for e in (fpay + foth) if isinstance(e, dict) and e.get("name")}
+        _gen_bucket = {}
+        for _e in fpay:
+            if isinstance(_e, dict) and _e.get("name"):
+                _gen_bucket[str(_e.get("name"))] = "payload"
+        for _e in foth:
+            if isinstance(_e, dict) and _e.get("name"):
+                _gen_bucket.setdefault(str(_e.get("name")), "installer/other")
+        _mine = {n: classify_name(n, t) for n, t in _tags_by_name.items()}
+        _mp = sum(1 for v in _mine.values() if v == "payload")
+        _gp = sum(1 for v in _gen_bucket.values() if v == "payload")
+        _diff = sorted(n for n in _tags_by_name
+                       if (_mine[n] == "payload") != (_gen_bucket.get(n) == "payload"))
+        print("CLASS AUDIT: classify_name over the table says payload %d / other %d | the generator's buckets "
+              "say payload %d / other %d | %s"
+              % (_mp, len(_mine) - _mp, _gp, len(_gen_bucket) - _gp,
+                 "AGREE" if not _diff else "DISAGREE on %d name(s)" % len(_diff)))
+        for _n in _diff:
+            print("  FINDING: %s - the generator buckets it %s, classify_name calls it %s (%d release(s) "
+                  "recorded, %d whose tag has no -payload-)"
+                  % (_n, _gen_bucket.get(_n), _mine[_n], len(_tags_by_name[_n]),
+                     sum(1 for t in _tags_by_name[_n] if "-payload-" not in t)))
     # Sidecars folded before the count, so a manifest and its .sha256 are one entry. The basis label says
     # so, because a count taken on a different basis is not comparable with one taken before the fold -
     # reviewed_baseline() refuses a baseline whose basis moved, which is what makes this a re-baseline
