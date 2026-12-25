@@ -94,7 +94,17 @@ const NATIVE = (function () {
   try {
     const n = window.AlHayatNative;
     if (n && typeof n.token === "function") {
-      return { token: String(n.token() || ""), name: String(n.name() || ""), room: String(n.room() || "") };
+      const o = { token: String(n.token() || ""), name: String(n.name() || ""), room: String(n.room() || "") };
+      /* ADOPTED HERE, BEFORE THE FIRST PAINT, NOT WHEN resolveIdentity RUNS. Measured 2026-12-25: the boot painted
+         the code screen, the code screen read the store, the store was still empty because resolveIdentity runs at
+         the end of the boot - so the first frame was the door and nothing repainted it afterwards. Writing it here
+         means the very first render already has the session, which is the whole point of the bridge. */
+      if (o.token) {
+        LS.set("ah.token", o.token);
+        if (o.name) LS.set("ah.name", o.name);
+        if (o.room) LS.set("ah.room", o.room);
+      }
+      return o;
     }
   } catch (e) {}
   return null;
