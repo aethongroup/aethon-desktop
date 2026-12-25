@@ -4158,7 +4158,18 @@ jobs:
           if [ "$rc" -ne 0 ]; then
             log=$(ls -t "${DEPLOY_LOG_DIR}"/*.log 2>/dev/null | head -1 || true)
             if [ -n "${log:-}" ]; then
-              echo "::error::the site deploy exited $rc; the last 40 lines of $(basename "$log"):"
+              # THE REASON GOES IN THE ANNOTATION, NOT IN A WALL AROUND IT.
+              # The log's last non-blank line is where this deploy states why it stopped - measured
+              # 2026-12-25 on run 51818236692, where it was "A release published after the pins workflow
+              # last ran. Dispatch aethon-desktop's pins-follow-releases, let it commit the rows, then
+              # rebuild". The step printed forty lines under one ::error:: prefix, so the annotation carried
+              # a wall and the sentence that names the cause sat at the bottom of it; the verdict job then
+              # had to dig the sentence back out and report "no gate recorded a failing exit in this log",
+              # which is true of the annotation and false of the deploy. One sentence in the annotation, the
+              # forty lines below it as context.
+              reason=$(grep -v '^[[:space:]]*$' "$log" 2>/dev/null | tail -1 | cut -c1-400)
+              echo "::error::the site deploy exited $rc: ${reason:-the log ends in blank lines, so no sentence in it names the reason}"
+              echo "the last 40 lines of $(basename "$log"), for context:"
               tail -40 "$log" | sed 's/^/  /'
             else
               echo "::error::the site deploy exited $rc and left no log in ${DEPLOY_LOG_DIR}; this step's own output above is the whole record"
