@@ -588,7 +588,8 @@ jobs:
         timeout-minutes: 12
         # The site gate proves the served document is the tree's; this proves the other 200-odd files. The
         # reference is the commit IDENT's own version.json names (source_commit), read out of this repository
-        # with git show, so a checkout that moved on cannot make the comparison agree with itself.
+        # with git show, so a checkout that moved on cannot make the comparison agree with itself. And the
+        # commit the host is expected to name is that same surface commit, not this run's HEAD - see the step.
         #
         # index.html and sw.js are excluded BY NAME because this deploy restamps both from the tree's own bytes
         # before it uploads: their served bytes differ from the committed bytes by design, and the served
@@ -605,9 +606,20 @@ jobs:
         run: |
           set -uo pipefail
           node tools/release/served-files.mjs --self-test
+          # THE COMMIT TO EXPECT IS THE ONE THE STAMP ITSELF NAMES, NOT THIS RUN'S HEAD.
+          # version.json's source_commit is written by the step above as the last commit that moved ident-web/**,
+          # because a stamp that names the dispatching HEAD tells a reader the wrong run (measured 2026-12-25:
+          # the site named d198d2eb, a LUCID commit, while ident-web had last moved in 3c55664ab). This step was
+          # still waiting for the host to name $GITHUB_SHA, so any deploy triggered by a commit that did not
+          # touch ident-web could never pass: measured on run 51820739684, dispatched at 5c0dc18, the host said
+          # c566d304 - correctly - and this step spent 302s waiting for a commit the host is right never to name,
+          # then reported CANNOT MEASURE. The same value the stamp writes is the value this compares against.
+          SURFACE_COMMIT=$(git log -1 --format=%H -- ident-web)
+          [ -n "$SURFACE_COMMIT" ] || { echo "COULD-NOT-RUN: git named no commit for ident-web/**, so there is no commit for the host to name and nothing here can be compared"; exit 3; }
+          echo "the host must name ${SURFACE_COMMIT:0:8}, the last commit that moved ident-web/** (this run is ${GITHUB_SHA:0:8})"
           set +e
           node tools/release/served-files.mjs --base "$SITE" --root . --prefix ident-web \
-            --commit-from "$SITE/version.json" --expect-commit "$GITHUB_SHA" --wait 300 --all \
+            --commit-from "$SITE/version.json" --expect-commit "$SURFACE_COMMIT" --wait 300 --all \
             --exclude version.json --exclude index.html --exclude sw.js 2>&1 | tee /tmp/ident-served.log
           RC=${PIPESTATUS[0]}
           set -e
