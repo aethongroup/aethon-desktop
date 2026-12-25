@@ -86,7 +86,11 @@ jobs:
       - name: The payload this setup wraps
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # RELEASE_TOKEN, not GITHUB_TOKEN: a draft release is invisible to the workflow token, so run 51767591881
+          # listed 1000 releases, saw setup-kit-v13 as the newest, and could not see alhayat-desktop-v2.6.26 at all
+          # while the same listing through a PAT has it on page 1. The token that can see a draft is the token that
+          # has to fetch its asset.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
           TAG="${{ inputs.payload_tag }}"
@@ -101,6 +105,8 @@ jobs:
               r = subprocess.run(["gh","api",path], capture_output=True, text=True)
               return r.returncode, r.stdout, r.stderr.strip()
           found = None
+          rc, out, err = gh("%s --jq .full_name" % repo)
+          print("the query resolved to repository: %s (rc %d)" % (out.strip() or err or "nothing", rc))
           rc, out, err = gh("%s/releases/tags/%s" % (repo, tag))
           if rc == 0:
               found = json.loads(out)
@@ -119,7 +125,8 @@ jobs:
                   if not rels: break
                   seen += len(rels)
                   if page == 1:
-                      print("page 1: %d releases, newest %s" % (len(rels), ", ".join(r["tag_name"] for r in rels[:3])))
+                      print("page 1: %d releases, %d bytes, newest %s" % (len(rels), len(out), ", ".join(r["tag_name"] for r in rels[:3])))
+                      print("page 1 carries a draft: %s" % any(r.get("draft") for r in rels))
                   for r in rels:
                       if r["tag_name"] == tag: found = r; break
                   page += 1
