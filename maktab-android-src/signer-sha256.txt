@@ -1,0 +1,13 @@
+# The certificate every Al-Hayat Room APK must carry.
+#
+# Read from the last two published APKs, and cross-checked against the v2 signing block rather than
+# trusting one tool. If a build is signed by anything else it is a different app to Android: it will
+# not install over the one already on a phone, and the update it ships is a reinstall that loses data.
+#
+# Compared by tools/android/apk-release-audit.sh, which takes this value as its second argument and
+# prints the certificate it read whether or not they match.
+#
+# Published APKs this was read from: 1.5.62 / 1.5.60
+# The key changed between 1.5.11 and 1.5.12: a phone still on 1.5.11 or earlier cannot install anything
+# from 1.5.12 on. Everything from 1.5.12 is consistent, which is why this pin starts there.
+b1b8971f94a8aeb2fa5ed8004cb5546d9fdce26cea9be0243b72a3fdbf6f99cf

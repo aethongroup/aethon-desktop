@@ -1,0 +1,17 @@
+# The one certificate Al-Hayat's Android publish path will accept.
+#
+# Android will not replace an installed app with one signed by a different key. Changing the key is
+# therefore not a build detail: it silently ends the update path for every copy already on a phone,
+# and the person holding that phone sees only "the update failed".
+#
+# That is what happened on 12 December 2026. The 2.5.0 builds handed out on 9 and 10 December were
+# signed with 1B:D0:EC:C5:01:87:14:E5:BE:4D:E4:C0:65:5D:4C:A6:B8:73:07:1B:C1:1A:D1:32:BE:A0:B9:87:FB:69:D6:97
+# and everything from 2.6.13 on is signed with AE:DE:E8:43:...:09:99. A phone carrying 2.5.0 can
+# download 2.7.4 and hash it, and Android then refuses the install.
+#
+# So the publish workflow reads this file and refuses to publish any APK whose signer is not the
+# fingerprint below. Changing this line is a decision with a price for every installed copy, and it
+# belongs in a commit of its own that says why - never in a build that is trying to get out.
+#
+# SHA-256 of the signing certificate, uppercase hex, colon separated:
+AE:DE:E8:43:D1:21:25:58:70:62:55:B4:71:F4:06:06:F6:85:74:B1:43:F5:1B:E0:6C:6C:09:89:4C:15:09:99

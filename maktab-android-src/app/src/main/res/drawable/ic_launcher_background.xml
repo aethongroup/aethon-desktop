@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A soft radial lift behind the mark, in the page's own paper rather than the page's night.
+     The tile has to read on the home screen a person actually has, and a near-black square in a
+     row of light icons reads as a hole. Same centre and same radius as the dark tile had, so the
+     mark sits exactly where it sat before; only the surface under it changed. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+  <gradient android:type="radial" android:gradientRadius="50%p"
+            android:centerX="0.5" android:centerY="0.42"
+            android:startColor="#ffffff" android:centerColor="#fdfcf9" android:endColor="@color/icon_bg"/>
+</shape>

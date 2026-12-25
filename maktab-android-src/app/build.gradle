@@ -1,0 +1,104 @@
+plugins {
+    id 'com.android.application'
+}
+
+/* There is no push path and no Firebase here. Push existed to wake a phone with a notification for
+   a message that arrived while the app was closed, and his rule is that no program of ours appears
+   in the notifications: the socket is open while the app is open, and closed when it is not. The
+   firebase source set and its dependency went with the class that used them. */
+
+android {
+    namespace 'com.datum.maktab'
+    compileSdk 33
+
+    defaultConfig {
+        applicationId 'com.datum.maktab'
+        minSdk 21
+        targetSdk 33
+        // The room's server, in one place. Production is the default, so an ordinary build behaves
+        // exactly as it does today; a debug build may have it set by whoever launched it, which is how
+        // the smoke run drives the real app against the room server it starts on the runner. A release
+        // APK never reads it from the launch - see NativeRoot.setBase.
+        // WHICH HEADER LOOK IS IN THIS APK. A (the accent wash with the theme's own ink) is the default,
+        // because A is what is in the tree and the owner has not chosen between them; -PahHeaderLookB=true
+        // builds B (a dark band with light ink) from the same source, so the two sets of frames differ by
+        // one value rather than by two trees.
+        buildConfigField "boolean", "HEADER_LOOK_B", ((findProperty('ahHeaderLookB') ?: 'false').toString())
+        buildConfigField "String", "ROOM_BASE", '"https://alhayat-room.aethongroup.workers.dev/room/hayat"'
+        // WHICH SHELL THIS APK DRAWS. false is the page in the WebView, and that is what ships: it is the
+        // design the owner approved, and the native screens are not parity yet - settings, progress, the
+        // picture card and the about sheet exist only in the page. true draws the native screens, and it
+        // exists for one reason only: a dispatched debug build has to be able to photograph a native screen
+        // that is not wired into the nav yet, so the look can be judged before it is.
+        // IT CANNOT REACH A RELEASE BUILD, AND THAT IS A PROPERTY OF THIS FILE, NOT A PROMISE. The release
+        // build type sets the same field to false whatever is asked for, and asking for it on a release task
+        // stops the build here with a sentence rather than producing an artifact that quietly ignores it.
+        def ahNativeUi = (findProperty('ahNativeUi') ?: 'false').toString().trim().toLowerCase() == 'true'
+        if (ahNativeUi) {
+            def releaseTasks = gradle.startParameter.taskNames.findAll { it.toLowerCase().contains('release') }
+            if (!releaseTasks.isEmpty()) {
+                throw new GradleException('refusing to build: ahNativeUi=true was asked for a release build (' +
+                    releaseTasks.join(', ') + '). The native shell is not parity yet, so a release artifact must ' +
+                    'not draw it; build the debug variant to photograph the native screens.')
+            }
+        }
+        buildConfigField "boolean", "NATIVE_UI", (ahNativeUi ? 'true' : 'false')
+        // Stamped by build-apk.sh from the page's own build stamp, passed in as -P properties.
+        // There is no default on purpose: a gradle project that quietly falls back to a version is
+        // how a 2.5 row outlived a 2.6.14 installer. A build that cannot say which version it is
+        // stops here instead of producing something that looks fine.
+        def ahCode = (project.findProperty('ahVersionCode') ?: System.getenv('AH_VERSION_CODE') ?: '').toString().trim()
+        def ahName = (project.findProperty('ahVersionName') ?: System.getenv('AH_VERSION_NAME') ?: '').toString().trim()
+        if (!ahCode || !ahName) {
+            throw new GradleException('refusing to build: ahVersionCode and ahVersionName were not passed. ' +
+                'build-apk.sh derives them from the page stamp and passes them with -P; nothing here defaults.')
+        }
+        versionCode ahCode.toInteger()
+        versionName ahName
+    }
+
+    // The signing identity is for life: Android only installs an update over itself with the same
+    // key. It comes from the environment, never from this file - the password used to sit here in
+    // plain text, which is a credential in a public repository. AH_KEYSTORE_PATH is decoded from
+    // AH_KEYSTORE_B64 by the publish run; a local build points it at its own copy.
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('AH_KEYSTORE_PATH') ?: '../keystore/ah.keystore')
+            storePassword (System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
+            keyAlias (System.getenv('AH_KEY_ALIAS') ?: 'alhayat')
+            keyPassword (System.getenv('AH_KEY_PASSWORD') ?: System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
+        }
+    }
+
+    /* BuildConfig.ROOM_BASE is read by the native path, and AGP 8 does not generate BuildConfig unless
+       something asks for it. */
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            // The page shell, always, whatever was asked for on the command line: this line is why a release
+            // artifact cannot draw the native shell until someone decides it should, and it is here rather
+            // than in a comment above the constant.
+            buildConfigField "boolean", "NATIVE_UI", 'false'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    /* the page is one file and the icons are cut by ../../icons/wire_center.py; both are copied
+       into assets and res by build-apk.sh before Gradle runs, so nothing here is generated */
+    androidResources {
+        noCompress 'html'
+    }
+
+}
+
+dependencies {
+}
