@@ -483,7 +483,7 @@ jobs:
             echo "the chain is deploy, then payload, then APK: this deploy is the first step, not the last"
           fi
 
-      - name: version.json names the commit this deploy ships
+      - name: version.json names the commit that last moved this surface
         # The scope job decides whether a push deploys by comparing the commit the live site says it
         # serves with the one being pushed. Nothing on the site carried that before: build.json does not
         # exist (404), and version.json's build id is a hash of the tree, not a commit. version.json is
@@ -492,10 +492,23 @@ jobs:
         run: |
           set -e
           python3 - <<'PY'
-          import json, os
+          import json, os, subprocess
           p = 'lucid-web/version.json'
           d = json.load(open(p))
-          d['commit'] = os.environ['GITHUB_SHA']
+          # THE COMMIT THAT LAST MOVED lucid-web/**, NOT THE DISPATCHING HEAD. Measured 2026-12-25: the site
+          # served commit e22c2b48, a commit that merely happened to be main when the deploy ran, while the
+          # bytes it was serving came from the last commit that touched lucid-web. A provenance record that
+          # ties a surface to a run through this field ties it to the wrong run, which is the same defect
+          # ident-web fixed the same day (c7bdc5fb94). A stamp is a fact about the bytes; the bytes came from
+          # the last commit that touched them.
+          last = subprocess.run(['git', 'log', '-1', '--format=%H', '--', 'lucid-web'],
+                                capture_output=True, text=True).stdout.strip()
+          if not last:
+              print('COULD-NOT-RUN: git named no commit for lucid-web/**, so commit would have to name the '
+                    'dispatching HEAD instead - which is the value this step exists to stop writing. Not stamped.',
+                    flush=True)
+              raise SystemExit(3)
+          d['commit'] = last
           # When this build was generated. The commit alone cannot be ordered against what is live, so a
           # deploy that can only compare commits cannot tell a newer tree from an older one; the guard
           # below compares this stamp with the live site's. One added field, no version bump, nothing the
@@ -537,7 +550,12 @@ jobs:
           d['repository'] = (os.environ.get('GITHUB_REPOSITORY') or 'aethongroup/aethon-desktop').strip()
           print('version.json records id_def', d['id_def'], 'and the repository that published it,', d['repository'])
           open(p, 'w').write(json.dumps(d, indent=2) + '\n')
-          print('version.json now names commit', d['commit'])
+          print('version.json now names commit', d['commit'], '(the last commit that moved lucid-web)')
+          # THE READ-BACK LATER IN THIS JOB MUST EXPECT THIS VALUE, not GITHUB_SHA: the served document now
+          # names the commit that moved the surface, and a step that still expected the dispatching HEAD would
+          # report a drift that is this field working as intended. Exported here, read there, one source.
+          with open(os.environ['GITHUB_ENV'], 'a') as fh:
+              fh.write('SERVED_COMMIT=%s\n' % d['commit'])
           PY
 
       # Before the upload: is this build older than what the site is already serving? The guard reads a
@@ -1454,7 +1472,7 @@ jobs:
           set -uo pipefail
           node tools/release/served-files.mjs --self-test
           ARGS=(--base https://lucid-aethon.pages.dev --root . --prefix lucid-web
-                --commit-from https://lucid-aethon.pages.dev/version.json --expect-commit "$GITHUB_SHA"
+                --commit-from https://lucid-aethon.pages.dev/version.json --expect-commit "${SERVED_COMMIT:-$GITHUB_SHA}"
                 --exclude version.json)
           if [ -s "$RUNNER_TEMP/before-commit.txt" ]; then
             ARGS+=(--changed-since "$(cat "$RUNNER_TEMP/before-commit.txt")")
