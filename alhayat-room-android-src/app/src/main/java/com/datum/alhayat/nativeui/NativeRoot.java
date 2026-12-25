@@ -234,7 +234,14 @@ public final class NativeRoot extends FrameLayout {
     public String lang() {
         String l = prefs.getString("ah.lang", null);
         if (l != null) return l;
-        return "en".equals(java.util.Locale.getDefault().getLanguage()) ? "en" : "ar";
+        /* THE APP SPEAKS THE LANGUAGE OF ITS CONTENT, NOT OF THE PHONE'S MENUS. Measured 2026-12-25: the same 1.5.182
+           on two surfaces said two different things - the desktop's chrome is Arabic (الغرفة، المواد، الكود، الشات)
+           because its chrome is the page, which speaks Arabic, while the phone's native chrome followed the device
+           locale and came out English (The room, Write a message, Send, Code, Copy, Back) beside Arabic content. That
+           is not a language choice, it is the app disagreeing with itself on one screen. The default is Arabic, which
+           is what the content is; a person who chooses a language in the settings still gets it, because that is
+           stored in ah.lang and read first. */
+        return "ar";
     }
 
     private boolean rtl() { return "ar".equals(lang()); }
