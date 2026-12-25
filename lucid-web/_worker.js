@@ -716,7 +716,13 @@ async function brain(env, body, ctx) {
   const dayKey = 'neurons:' + new Date().toISOString().slice(0, 10);
   let neuronsToday = 0;
   try { neuronsToday = kv ? (parseInt(await kv.get(dayKey) || '0', 10) || 0) : 0; } catch (e) { neuronsToday = 0; }
-  const reasonAllowed = voice && hard && neuronsToday < NEURON_FLOOR;
+  /* A THINKING HOP IS FOR A HARD QUESTION, NOT ONLY FOR A PHONE CALL. Until 2026-12-25 this read
+     `voice && hard`, so a written hard question never reached a model that reasons, and the six-question
+     test measured what that costs: the date question ("Tuesday 3 March 2026, what is 47 days later?") was
+     answered "Monday, April 20, 2026" by gemini-3.5-flash-lite, where the answer is Sunday 19 April 2026 -
+     wrong by a day in both the date and the weekday, with Gemini quota to spare. The neuron floor still
+     applies, because this hop spends neurons; what changed is that a written hard question may spend them. */
+  const reasonAllowed = hard && neuronsToday < NEURON_FLOOR;
   const groqHop = env.GROQ_API_KEY ? { provider: 'groq', model: CHAT_GROQ_MODEL, kind: 'groq' } : null;
   /* A hard call needs a model that can think. flash-lite is marked thinking:false, so a thinking budget
      never reaches it, and a hard call it answered was answered with no reasoning at all. Measured
@@ -725,7 +731,7 @@ async function brain(env, body, ctx) {
      goes ahead of the non-thinking hop. It is not given to a simple call: it is slower. */
   let groqPlaced = false, reasonPlaced = false;
   for (const step of GEMINI_CHAIN) {
-    if (voice && hard && !step.thinking && reasonAllowed && !reasonPlaced) { hops.push({ provider: 'workersai-reason', model: REASON_AI_MODELS[0], kind: 'reason' }); reasonPlaced = true; }
+    if (hard && !step.thinking && reasonAllowed && !reasonPlaced) { hops.push({ provider: 'workersai-reason', model: REASON_AI_MODELS[0], kind: 'reason' }); reasonPlaced = true; }
     if (voice && hard && !step.thinking && groqHop && !groqPlaced) { hops.push(groqHop); groqPlaced = true; }
     keys.forEach((k, i) => hops.push({ provider: 'gemini' + (i + 1), model: step.model, kind: 'gemini', key: k, thinking: step.thinking }));
   }
@@ -1253,14 +1259,14 @@ async function handleTts(url, env, ctx) {
 
 /* GET /api/health          the voice chain and what each language last used
    GET /api/health?tts=1    actually synth a word per language and report who answered and how fast */
-async function handleHealth(url, env) {
-  try { return await healthBody(url, env); }
+async function handleHealth(url, env, req) {
+  try { return await healthBody(url, env, req); }
   catch (e) {
     /* A degraded health check still answers JSON: an HTML page here reads as "the app is alive". */
     return new Response(JSON.stringify({ ok: false, error: String((e && e.message) || e).slice(0, 160) }), { status: 500, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' } });
   }
 }
-async function healthBody(url, env) {
+async function healthBody(url, env, req) {
   const ai = !!(env && env.AI);
   const chain = {
     en: ai ? ['@cf/deepgram/aura-2-en', '@cf/deepgram/aura-1', 'google'] : ['google'],
@@ -1294,6 +1300,28 @@ async function healthBody(url, env) {
     }
   } catch (e) {}
   const out = { ok: true, build, at: new Date().toISOString(), ai, chain, last: ttsSeen.last, lastAt: ttsSeen.at, chatLast, chatErrors, probe: null };
+  /* WHICH PROVIDER KEYS ARE PRESENT, AS BOOLEANS, AND ONLY TO A CALLER THAT ALREADY HOLDS A SECRET THIS WORKER
+     TRUSTS. The question "is the secret set on the worker" has cost several probes today, because nothing in a
+     response answered it. It is answered here for the one header the telegram route already trusts -
+     x-aethon-internal must equal TELEGRAM_WEBHOOK_SECRET - and for nobody else: a public boolean is still a
+     statement about the deployment, and this worker's own rule is that the public surface says as little as it
+     can. Values and prefixes are never included, only presence. */
+  try {
+    const secret = env && env.TELEGRAM_WEBHOOK_SECRET;
+    const presented = req && req.headers && req.headers.get('x-aethon-internal');
+    /* AND THE GATE NAMES ITS OWN STATE. A missing field cannot tell a reader "the gate is closed" from "the
+       gate has no secret to compare", and the second one would read as "no keys set" - the shape this whole
+       day has been about. So the field is always present, and it says which of the three states it is in. */
+    out.providers_gate = !secret ? 'unavailable' : ((presented && presented === secret) ? 'open' : 'closed');
+    if (secret && presented && presented === secret) {
+      out.providers = {
+        groq: !!(env && env.GROQ_API_KEY),
+        gemini: !!(env && (env.GOOGLE_API_KEY || env.GEMINI_API_KEY_1)),
+        pollinations: !!(env && env.POLLINATIONS_API_KEY),
+        workersai: !!(env && env.AI)
+      };
+    }
+  } catch (e) { /* a health body that throws is worse than one without the field */ }
   /* GET /api/health reads back the last 24 hours of provider outcomes, so "how many calls, what
      succeeded" is one request instead of a night of probing. */
   if (env && env.LUCID_DB) {
@@ -2110,7 +2138,7 @@ export default {
     }
     if (url.pathname === '/api/search') return handleSearch(url);
     if (url.pathname === '/api/tts') return handleTts(url, env, ctx);
-    if (url.pathname === '/api/health') return handleHealth(url, env);
+    if (url.pathname === '/api/health') return handleHealth(url, env, req);
     if (url.pathname === '/api/memory') return handleMemory(req, env);
     if (url.pathname === '/api/translate') return handleTranslate(req, env);
     if (url.pathname === '/api/vision-read') return handleVisionRead(req, env);
