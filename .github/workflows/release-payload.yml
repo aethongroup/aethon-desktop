@@ -832,10 +832,14 @@ jobs:
           # Two different trees must never share a name. An existing tag is refused by name rather than
           # overwritten: either this tree is already published under it - in which case this run has nothing to
           # add - or the derivation named it wrong, and that is the thing to look at, not the release.
-          if gh release view "$PAYLOAD_TAG" --repo "${{ github.repository }}" > /dev/null 2>&1; then
-            echo "FAIL: the release $PAYLOAD_TAG already exists, so publishing this payload would put two trees under one name. Nothing is overwritten."
-            exit 1
-          fi
+          # THREE ANSWERS, NOT TWO. A `gh release view` that fails on a 403 reads as "no such release" and
+          # creates one; release-exists.sh answers 0 exists, 4 absent, 3 could-not-read, and only 4 creates.
+          rc=0; bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$PAYLOAD_TAG" "${{ github.repository }}" || rc=$?
+          case $rc in
+            0) echo "FAIL: the release $PAYLOAD_TAG already exists, so publishing this payload would put two trees under one name. Nothing is overwritten."; exit 1 ;;
+            4) : ;;
+            *) echo "COULD-NOT-RUN: the release lookup for $PAYLOAD_TAG answered $rc, so whether it exists is unknown. Nothing was created."; exit 1 ;;
+          esac
           gh release create "$PAYLOAD_TAG" --repo "${{ github.repository }}" \
             --title "$PRODUCT payload $PAYLOAD_TAG" \
             --notes-file notes.txt \
