@@ -43,6 +43,26 @@ case "${1:-} ${2:-}" in
     # (exit 2) where three of them owed a refusal (exit 3) and one owed a publish. The suite was red on main for
     # that reason and not for anything the legs did.
     case "$*" in
+      # THE ID LOOKUP, WHICH IS A SECOND SHAPE OF THE SAME CALL. promote-release.sh publishes by release id,
+      # because a tag cannot address a draft, and it asks for that id with
+      # `gh api "repos/<repo>/releases?per_page=100" --paginate --jq '[.[] | select(.tag_name == "<tag>")][0].id'`.
+      # This stub answers --jq by printing the whole list, so the id the script reads back was the JSON array:
+      # "the release list answered [{...}] - not one id, so it is not a URL path", and legs 3 and 4 came back
+      # COULD-NOT-MEASURE (2) where one owed a publish and one owed "already public". Real gh applies --jq;
+      # a stub that ignores it is answering a different question than the one asked. The filter names the tag,
+      # so this reads it and prints the id only for a release that carries that tag - an id for a tag the
+      # fixture does not hold would let a script publish a release that is not there.
+      *"--jq"*"[0].id"*)
+        python3 - "${RELJSON:?}" "$*" <<'PY'
+import json, re, sys
+d = json.load(open(sys.argv[1]))
+asked = " ".join(sys.argv[2:])
+m = re.search(r'tag_name\s*==\s*"([^"]+)"', asked)
+want = m.group(1) if m else None
+if want and want == d.get("tag_name"):
+    print(d.get("id", 4242))
+PY
+        exit 0 ;;
       *"/releases?per_page="*|*"/releases "*|*"/releases")
         python3 - "${RELJSON:?}" <<'PY'
 import json, sys
