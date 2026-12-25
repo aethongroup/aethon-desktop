@@ -84,6 +84,13 @@ const ROUTER = resolve(HERE, 'datum-dl-worker/worker.js');
    alias rules, and productFamiliesFromRouter below, which holds this list to the router's own matchers. */
 const ALIAS_FAMILIES = ['dl', 'latest', 'version', 'sha256'];
 
+/* WHICH DOCUMENTS COUNT AS A WEB BUILD DOCUMENT. Declared here, above the self-test that exercises it and
+   above the reader that uses it: the reader is defined far below, and a const declared beside it is in its
+   temporal dead zone when the cases run - the same late-declaration hazard this file already records for
+   `generated`. */
+const WEB_DOC_PATHS = ['version.json', 'version/build.json'];
+const isWebDoc = (j) => Boolean(j) && typeof j.version === 'string' && /^\d+\.\d+\.\d+/.test(j.version.trim());
+
 /* Read a response body to its end and hash it. Three answers, never two: a body that ended (gotSha set),
    a body that failed mid-read (error set, gotSha empty), and a body that ended short of the length its
    own headers declared (error set). The first version had two - a for-await inside a try, and a verdict
@@ -785,6 +792,12 @@ if (process.argv.includes('--self-test')) {
     annotateAgainstSite(odd, { declared: '1.0.15', versionSource: 'x' });
     if (!odd.desktop.behind) failures.push('two comparable numbers were not compared');
   }
+  /* WHICH DOCUMENTS COUNT AS A WEB BUILD DOCUMENT, because the second path is only tried when the first is not
+     one. A pointer document is not a web build document, a build id is not a version, and a plain x.y.z is. */
+  if (!isWebDoc({ version: '1.5.227' })) failures.push('a document carrying an x.y.z version was not read as a web build document');
+  if (isWebDoc({ apk: 'AlHayat.apk', sha256: 'ab', size: 1, versionCode: 20294 })) failures.push('an Android pointer was read as a web build document, so the fallback would never be tried for it');
+  if (isWebDoc({ build: 'v29fc16a' })) failures.push('a build id with no version was read as a web build document');
+  if (isWebDoc(null)) failures.push('nothing was read as a web build document');
   /* The EON mac-intel short read, replayed from the recorded numbers. A body that ends after 11,861,593
      bytes of a 103,615,031 byte asset is a measurement that did not happen: it must come back with an
      error and no digest, so the row is could-not-measure and never reaches the size comparison that
@@ -3041,19 +3054,61 @@ const WEB_APPS = {
      from the tag alone - and a hash tag carries a build id, not a version. FORGE's app reports
      {"version":"1.0.37","build":"forge-vf17b3cd"} from its own version.json, which is the answer a
      visitor is asking for. */
-  forge: 'https://aethonforge.pages.dev/'
+  forge: 'https://aethonforge.pages.dev/',
+  /* MEASURED 2026-12-25, both answering a web-build document at /version.json with an x.y.z version:
+     cortex-datum.pages.dev {build v9743cbb, version 5.162.32}, datum-tv.pages.dev {build v29fc16a, version 1.0.7}.
+     Neither was in this map, and a product that is not here never enters the web loop, so its rows were written
+     with no comparison at all - the same blind spot IDENT had, by omission instead of by mispointing. */
+  cortex: 'https://cortex-datum.pages.dev/',
+  /* MEASURED 2026-12-25. Each answers a version document with an x.y.z version, which is what this comparison
+     reads - the build id is not what is compared, so a hex id and a v-id compare the same way:
+       nur-bpc.pages.dev       version 1.0.20   (build 3ef4f1c0030df029)
+       orion-2t5.pages.dev     version 0.6.42   (build 458b2fa5ec30)
+       datum-hub-4o8.pages.dev version 1.1.25   (no build field at all)
+     A map entry is the whole change for all three: none of them needed anything in the product to be comparable.
+     ORION is off the download page on the user's word, and that is a different question from this one - the feed
+     still carries its rows, and a row that names a version should say whether the site it packages is ahead or
+     behind. HUB's missing build field is a real gap and not this reader's: a document with no build cannot say
+     which build is running, and that fix belongs in the hub's own version document. */
+  nur: 'https://nur-bpc.pages.dev/',
+  orion: 'https://orion-2t5.pages.dev/',
+  hub: 'https://datum-hub-4o8.pages.dev/',
+  /* MEASURED 2026-12-25: alhayat-room.aethongroup.workers.dev/version.json answers version 1.5.227 and
+     webVersion 1.5.227 today, so it is a usable web document right now. When the room's /version.json becomes
+     its Android pointer, the fallback above reads /version/build.json and this entry keeps working unchanged. */
+  'alhayat-room': 'https://alhayat-room.aethongroup.workers.dev/'
 };
 
+/* ONE NAMED SECOND PATH, TRIED ONCE, IN A FIXED ORDER.
+ *
+ * A host can answer /version.json with a document that is not a web build document at all. ALHAYAT ROOM's
+ * /version.json is its Android pointer - apk, sha256, size, versionCode - deliberately, with a comment in its
+ * own build explaining that a guard reading it as a web version invents collisions; its web document is
+ * published at /version/build.json. So when /version.json carries no x.y.z version, this asks /version/build.json
+ * once and uses it if that one does.
+ *
+ * A fixed order with one fallback is not a per-product path field: it is the reader knowing that a product may
+ * publish two documents at one host. A product that answers neither is notComparable, exactly as before. */
 async function webAppVersion(app) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 5000);
+  let last = null;
   try {
-    const res = await fetch(app + 'version.json', { signal: ctrl.signal, redirect: 'follow' });
-    if (!res.ok) return { ok: false, why: `version.json answered ${res.status}` };
-    const j = await res.json();
-    return { ok: true, json: j };
-  } catch (e) {
-    return { ok: false, why: String((e && e.message) || e) };
+    for (const path of WEB_DOC_PATHS) {
+      let res;
+      try {
+        res = await fetch(app + path, { signal: ctrl.signal, redirect: 'follow' });
+      } catch (e) {
+        last = { ok: false, why: `${path}: ${String((e && e.message) || e)}` };
+        continue;
+      }
+      if (!res.ok) { last = { ok: false, why: `${path} answered ${res.status}` }; continue; }
+      let j;
+      try { j = await res.json(); } catch (e) { last = { ok: false, why: `${path} is not JSON` }; continue; }
+      if (isWebDoc(j)) return { ok: true, json: j, path };
+      last = { ok: false, why: `${path} carries no x.y.z version, so it is not a web build document` };
+    }
+    return last || { ok: false, why: 'no version document answered' };
   } finally {
     clearTimeout(timer);
   }
@@ -3227,7 +3282,7 @@ for (const product of Object.keys(SITE_ONLY)) {
   const got = await webAppVersion(app);
   const declared = got.ok && typeof got.json.version === 'string' && got.json.version.trim() ? got.json.version.trim() : null;
   webLines[product] = { app, declared, build: got.ok && got.json.build ? String(got.json.build) : null,
-    ok: got.ok, why: got.ok ? null : got.why, versionSource: app + 'version.json', siteOnly: true };
+    ok: got.ok, why: got.ok ? null : got.why, versionSource: app + (got.path || 'version.json'), siteOnly: true };
 }
 
 for (const product of Object.keys(WEB_APPS)) {
@@ -3236,7 +3291,7 @@ for (const product of Object.keys(WEB_APPS)) {
   const got = await webAppVersion(app);
   const declared = got.ok && typeof got.json.version === 'string' && got.json.version.trim() ? got.json.version.trim() : null;
   const build = got.ok && got.json.build ? String(got.json.build) : null;
-  webLines[product] = { app, declared, build, ok: got.ok, why: got.ok ? null : got.why, versionSource: app + 'version.json' };
+  webLines[product] = { app, declared, build, ok: got.ok, why: got.ok ? null : got.why, versionSource: app + (got.path || 'version.json') };
   const w = resolved[product].web;
   if (w && w.ok) {
     // There is a published web build: keep its tag (that is the immutable thing), and take the version
