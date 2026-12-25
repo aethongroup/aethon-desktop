@@ -265,6 +265,55 @@ let renaming = null;                   // the path being renamed, while naming =
     files: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l1.8 2h8A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg>'
   };
 
+  /* THE SAME COMMANDS THE KEYS ISSUE, for the touchscreen: each does what its key does, through the same steps, so the
+     phone and the desk cannot drift into two behaviours under one name. */
+  function runCmd(what) {
+    const ta = document.getElementById("wsTa");
+    if (!ta) return;
+    const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
+    const start = v.lastIndexOf("\n", a - 1) + 1;
+    let end = v.indexOf("\n", b); if (end < 0) end = v.length;
+    const lines = v.slice(start, end).split("\n");
+    const put = (value, caret) => {
+      ta.value = value;
+      ta.selectionStart = ta.selectionEnd = Math.max(0, Math.min(caret, value.length));
+      write(state().active, value); paint(); count(); suggest();
+    };
+    if (what === "comment") {
+      const mark = famOf(langOf(state().active)) === "hash" ? "# " : "// ";
+      const all = lines.every((l) => !l.trim() || l.trimStart().startsWith(mark.trim()));
+      const out = lines.map((l) => (!l.trim() ? l : all ? l.replace(mark.trim() + " ", "").replace(mark.trim(), "") : mark + l)).join("\n");
+      put(v.slice(0, start) + out + v.slice(end), start + out.length);
+    } else if (what === "dup") {
+      const out = lines.concat(lines).join("\n");
+      put(v.slice(0, start) + out + v.slice(end), start + out.length);
+    } else if (what === "up") {
+      const prevStart = v.lastIndexOf("\n", start - 2) + 1;
+      if (prevStart === start) return;
+      const prev = v.slice(prevStart, start - 1);
+      const out = lines.join("\n") + "\n" + prev;
+      put(v.slice(0, prevStart) + out + v.slice(end), prevStart + out.length);
+    } else if (what === "down") {
+      const nextEnd = v.indexOf("\n", end + 1);
+      if (nextEnd < 0) return;
+      const next = v.slice(end + 1, nextEnd);
+      const out = next + "\n" + lines.join("\n");
+      put(v.slice(0, start) + out + v.slice(nextEnd), start + out.length);
+    } else if (what === "goto") {
+      const want = window.prompt(t("ws_goto"), "1");
+      if (!want) return;
+      const n = Math.max(1, Math.min(parseInt(want, 10) || 1, v.split("\n").length));
+      const upto = v.split("\n").slice(0, n - 1).join("\n");
+      const at = n === 1 ? 0 : upto.length + 1;
+      ta.focus(); ta.selectionStart = ta.selectionEnd = at;
+    } else if (what === "find") {
+      const bar = document.querySelector(".ws-findbar, #wsFindBar");
+      if (bar) bar.hidden = false;
+      const f = document.getElementById("wsFind");
+      if (f) f.focus();
+    }
+  }
+
   /* one undo stack per file, written by setDoc's callers below */
   const history = {};
 
@@ -359,6 +408,17 @@ let renaming = null;                   // the path being renamed, while naming =
                the shell's header. This row was removed when the header drew a copy of it; the header's copy is gone
                with the strip, so the row is back where the tabs belong and it is the only one. -->
           <div class="ws-tabs" id="wsTabs"><button class="ws-files" data-wsfiles="1" aria-expanded="false" aria-label="${esc(t("ws_files"))}" title="${esc(t("ws_files"))}">${ICON.files}</button>${tabs}</div>
+          <!-- THE COMMANDS A THUMB CANNOT SEND. There is no Ctrl on a touchscreen, so this row issues the same commands
+               under the same names the lesson uses. Only the ones with no touch equivalent are here: select-all, copy,
+               cut and paste are the system's own long-press menu and are left to it. -->
+          <div class="ws-cmd" id="wsCmd">
+            <button type="button" data-wscmd="comment">${esc(t("ws_cmd_comment"))}</button>
+            <button type="button" data-wscmd="dup">${esc(t("ws_cmd_dup"))}</button>
+            <button type="button" data-wscmd="up" aria-label="${esc(t("ws_cmd_up"))}" title="${esc(t("ws_cmd_up"))}">↑</button>
+            <button type="button" data-wscmd="down" aria-label="${esc(t("ws_cmd_down"))}" title="${esc(t("ws_cmd_down"))}">↓</button>
+            <button type="button" data-wscmd="goto">${esc(t("ws_cmd_goto"))}</button>
+            <button type="button" data-wscmd="find">${esc(t("ws_find"))}</button>
+          </div>
 
 
           <div class="ws-code" id="wsCode">
@@ -691,6 +751,8 @@ let renaming = null;                   // the path being renamed, while naming =
       }
       if (q("[data-wsnewok]")) { commitName(); return; }
       if (q("[data-wsnewcancel]")) { naming = null; render(); return; }
+      const cmd = q("[data-wscmd]");
+      if (cmd) { ev.stopPropagation(); runCmd(cmd.dataset.wscmd); return; }
       if (q("[data-wsnext]")) { findNext(); return; }
       if (q("[data-wsrep]")) { replaceOne(); return; }
       if (q("[data-wsrepall]")) { replaceAll(); return; }
