@@ -66,10 +66,18 @@ export function parseCeilings(text) {
 export function judgeRun({ ageMinutes, ceilingMinutes, ceilingSource }) {
   if (!Number.isFinite(ageMinutes)) return { verdict: 'unjudged', reason: 'the run has no start time this reader can use' };
   if (!Number.isFinite(ceilingMinutes)) return { verdict: 'unjudged', reason: 'no ceiling could be established for its workflow' };
+  /* THE AGE IS PRINTED TO THE SECOND, because the number beside the ceiling is the evidence for the verdict.
+     Measured 2026-12-25 on run 51803758485: the annotation read "age 20m is past the 20m ceiling", which is a
+     sentence that contradicts itself - the age had been rounded up from 20m01s, and a reader who checks the
+     arithmetic finds 20 is not past 20 and stops believing the check. A number that is compared must be shown
+     at the precision it was compared at. */
+  const age = ageMinutes >= 1
+    ? `${Math.floor(ageMinutes)}m${String(Math.round((ageMinutes % 1) * 60)).padStart(2, '0')}s`
+    : `${Math.round(ageMinutes * 60)}s`;
   if (ageMinutes > ceilingMinutes) {
-    return { verdict: 'stuck', reason: `age ${Math.round(ageMinutes)}m is past the ${ceilingMinutes}m ceiling (${ceilingSource})` };
+    return { verdict: 'stuck', reason: `age ${age} is past the ${ceilingMinutes}m ceiling (${ceilingSource})` };
   }
-  return { verdict: 'ok', reason: `age ${Math.round(ageMinutes)}m is inside the ${ceilingMinutes}m ceiling (${ceilingSource})` };
+  return { verdict: 'ok', reason: `age ${age} is inside the ${ceilingMinutes}m ceiling (${ceilingSource})` };
 }
 
 function ageMinutesOf(run, now) {

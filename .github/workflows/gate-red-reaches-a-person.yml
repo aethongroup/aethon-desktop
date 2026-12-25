@@ -81,6 +81,11 @@ jobs:
       - name: Report a red, or close the issue on a green
         run: |
           set -eu
+          # A FAILURE THAT DOES NOT NAME ITSELF COSTS A RUN TO DIAGNOSE. This step exited 2 on run 51806177669
+          # with nothing but "Process completed with exit code 2" in its annotation, and the log needs a token
+          # to read: the whole red was one number. The trap names the line and the command instead, so the
+          # next failure of this reporter is readable from the annotation alone.
+          trap 'rc=$?; echo "FAIL: the reporter stopped at line $LINENO running: $BASH_COMMAND (exit $rc)"' ERR
 
           # A count or a verdict is read out of a tool this script never checked was there: the rule this repo's
           # own tool-absence check enforces on shell files applies to this block too.
@@ -174,6 +179,20 @@ jobs:
           # the line that named it, it is commented on rather than refiled, and it closes on the first green run. The
           # per-file receipts are closed with a pointer to it, so their history survives and the count lives here.
           CONSOLIDATED="[$TAG] every file a check names, in one place"
+          # THE ISSUE LIST HAS TO BE FETCHED, NOT ASSUMED. Until 2026-12-25 nothing in this repository wrote
+          # /tmp/issues.json: there were four reads of it here and no writer anywhere, so every red receipt
+          # died on jq's exit 2 with the annotation "Process completed with exit code 2" and nothing else -
+          # a reporter that failed on a red, which is the one failure that cannot report itself. The list is
+          # fetched once, here, and a fetch that cannot be made says so by name and files nothing rather
+          # than filing a duplicate of an issue it could not see.
+          if ! gh issue list --repo "$REPO" --state open --limit 200 --json number,title,state > /tmp/issues.json 2>/tmp/issues-err.txt; then
+            echo "COULD-NOT-RUN: the open issues could not be listed ($(head -2 /tmp/issues-err.txt 2>/dev/null | tr '\n' ' ')), so this reporter cannot tell what is already filed. Nothing was filed; the red this run found is in the log above."
+            exit 3
+          fi
+          if ! jq -e 'type == "array"' /tmp/issues.json >/dev/null 2>&1; then
+            echo "COULD-NOT-RUN: the issue list came back as something that is not a JSON array, so what is already filed is unknown and nothing was filed."
+            exit 3
+          fi
           CONSOLIDATED_NUM=$(jq -r --arg t "$CONSOLIDATED" '[.[] | select(.title == $t)] | sort_by(.number) | first | .number // empty' /tmp/issues.json)
           # Anything a previous run filed under the older "[$TAG] every ..." wording is adopted rather than duplicated,
           # so the day this changes does not leave two trackers behind.
