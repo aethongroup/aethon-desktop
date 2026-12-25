@@ -477,6 +477,13 @@ if launch_and_wait; then
     fail "at 360 the phone would not stay unlocked with the app in front, so the keyboard case is not a measurement of CORTEX"
   fi
   ui_dump 360
+  # THE DUMP AND THE PICTURE AT THE SAME INSTANT. 4b59484 taught this gate to print every EditText with its
+  # bounds, and on run 51815388372 that printed "hs-input: present but not on the glass, bounds [0,0][0,0]" - the
+  # right words, and still not enough to say why: the dump cannot tell a field the layout gave no room from a
+  # whole home screen that is not on the glass at that moment. The pair can. If the search row's own buttons and
+  # text are in the picture where the dump says nothing is, the tree is not the screen; if the picture shows no
+  # search row either, the screen is in a state nobody has described yet. Both travel in the artifact from here.
+  shot 03-360-dump
   # An ANR dialog is not an empty screen, and it is not the composer's absence either. Measured 2026-12-19
   # (run 50453977806): the dump at 360 held twelve nodes, every one of them package android, and their texts
   # were "CORTEX Full isn't responding", "Close app" and "Wait". The composer row then reported "no EditText
