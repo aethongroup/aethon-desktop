@@ -1,0 +1,72 @@
+name: Al-Hayat Room - the deny list, against the live room
+# Main's condition on finding 4: the roster stopped deciding who belongs, so prove the list that actually stops a test
+# account still stops it. Two requests to the live worker, and neither writes anything into the class room:
+#   - a test account tries to post: it must be refused with test_account (403), before any message exists;
+#   - an ordinary throwaway account tries to post an EMPTY message: the roster must let it through and the route's own
+#     empty check must answer 400 empty. That is admission proved without a message landing in the room.
+on:
+  workflow_dispatch:
+    inputs:
+      test_account:
+        description: 'a name the deny list refuses'
+        required: true
+        default: 'aethonpass'
+      student_account:
+        description: 'the throwaway account main authorised'
+        required: true
+        default: 'ikhtibar8814'
+      pin:
+        description: 'the PIN both accounts are made or signed in with'
+        required: true
+        default: '730918'
+permissions:
+  contents: read
+jobs:
+  deny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The two answers, from the live worker
+        run: |
+          set -uo pipefail
+          ROOM=https://alhayat-room.aethongroup.workers.dev
+          PIN="${{ inputs.pin }}"
+          signin() {
+            local name="$1"
+            local out
+            out=$(curl -sS -m 20 -X POST "$ROOM/account" -H 'content-type: application/json' \
+              -d "{\"name\":\"$name\",\"pin\":\"$PIN\",\"mode\":\"login\"}") || return 1
+            if ! printf '%s' "$out" | grep -q '"ok":true'; then
+              out=$(curl -sS -m 20 -X POST "$ROOM/account" -H 'content-type: application/json' \
+                -d "{\"name\":\"$name\",\"pin\":\"$PIN\",\"mode\":\"create\"}") || return 1
+            fi
+            printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("token","") if d.get("ok") else "")'
+          }
+          post() {
+            local token="$1"
+            curl -sS -m 20 -o /tmp/body.json -w '%{http_code}' -X POST "$ROOM/send" -H 'content-type: application/json' \
+              -d "{\"token\":\"$token\",\"text\":\"\"}" || echo "ERR"
+          }
+
+          T=$(signin "${{ inputs.test_account }}")
+          [ -n "$T" ] || { echo "COULD-NOT-RUN: the test account could not be signed in, so nothing was measured"; exit 3; }
+          CODE=$(post "$T"); BODY=$(cat /tmp/body.json)
+          echo "test account  -> HTTP $CODE $BODY"
+          if [ "$CODE" = "403" ] && printf '%s' "$BODY" | grep -q 'test_account'; then
+            echo "PASS: the deny list still refuses a test account posting into the class room"
+          else
+            echo "FAIL: a test account was not refused by name - it answered $CODE $BODY"; exit 1
+          fi
+
+          S=$(signin "${{ inputs.student_account }}")
+          [ -n "$S" ] || { echo "COULD-NOT-RUN: the student account could not be signed in"; exit 3; }
+          CODE2=$(post "$S"); BODY2=$(cat /tmp/body.json)
+          echo "student       -> HTTP $CODE2 $BODY2"
+          if printf '%s' "$BODY2" | grep -q 'test_account'; then
+            echo "FAIL: an ordinary account was refused as a test account"; exit 1
+          fi
+          if [ "$CODE2" = "400" ] && printf '%s' "$BODY2" | grep -q 'empty'; then
+            echo "PASS: an ordinary account is admitted past the roster (the route refused only the empty message)"
+          else
+            echo "NOTE: the ordinary account answered $CODE2 $BODY2 - read it before calling this a pass"
+          fi
