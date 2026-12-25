@@ -2919,6 +2919,12 @@ if (orderReport && orderReport.kept) {
     for (const os of Object.keys(resolved[product])) {
       const r = resolved[product][os];
       if (r && r.regression) {
+        /* A WINDOWED READ IS NOT EVIDENCE ABOUT A FULL REPOSITORY, and this line is where a reader draws the
+           wrong conclusion. The rows come from the repository's newest tags; a push run's list stops where the
+           previous generation says to, so "the release list offered <older>" means the window was short, not
+           that the two disagree. Settle it with one full_release_list=true run: the line disappears when the
+           window was the whole story. Measured 2026-12-25 - 51783067735 printed it for six REDLINE platforms,
+           51784233905 printed none. See README.md, "A windowed read is not evidence about a full repository". */
         console.log(`${product}/${os}: kept ${r.version} (${r.tag}); the release list offered ${r.regression.version} (${r.regression.tag}), published ${r.regression.published}, which is lower`);
       }
     }

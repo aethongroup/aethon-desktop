@@ -11,6 +11,28 @@ PRISM, 2026-12-07: `prism/desk-src/package.json` said 1.0.63 while the newest de
 payload at build time, so a web change does not need a desktop rebuild - but the staged number sat in
 the tree for hours and the download page is a promise. It was cut the same morning.
 
+## A windowed read is not evidence about a full repository
+
+A push run reads the release list windowed: it stops where the previous generation says to, which is
+what keeps a run cheap. The rows, though, are resolved from the repository's own newest tags. So a
+windowed run can print, correctly and misleadingly,
+
+    redline/windows: kept 0.8.60 (redline-desktop-v0.8.60); the release list offered 0.8.44 (v0.8.44),
+    published 2026-12-15T10:48:41Z, which is lower
+
+and a reader takes from that "two answers to the same question" - the rows say 0.8.60, the list says
+0.8.44, something is wrong. Nothing is. The list had not been read that far.
+
+THE RULE: a windowed read must not be compared against rows resolved from the full repository. When a
+line like the one above appears, the question it answers is "did this window cover the newest release",
+not "do the rows and the list disagree". The way to settle it is one run with `full_release_list=true`,
+which reads every page: if the line disappears, the window was short and nothing was wrong.
+
+Measured 2026-12-25: push run 51783067735 printed it for all six REDLINE platforms (rows on
+0.8.60/0.8.59/0.8.57/0.8.58, list offering 0.8.44, android 0.8.43), and full read 51784233905 printed
+none of them. The same push run also failed the unclaimed-package guard, which was a real defect and is
+now fixed in the router; the window line beside it was not, and chasing it as a defect costs a morning.
+
 ## One product wears one number - superseding "the streams are separate on purpose"
 
 Until 2026-12-09 this file said the platform version streams were separate on purpose and that the
