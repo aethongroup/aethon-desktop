@@ -663,8 +663,12 @@ export class Room {
           : "This account is not on this room's roster, so the message was not posted. Ask the office to add this name.",
       }), { status: 403, headers: this.cors(json) });
     }
+    /* A MESSAGE CAN BE A FILE WITH NO WORDS. Measured 2026-12-25: a photo, a voice note or a document is the message,
+       not a caption for one, so an empty text is only empty when there is no attachment either. The id is the one
+       /upload returned; /attach is what serves the bytes, and it checks membership again. */
+    const att = /^f[a-z0-9]{6,24}$/.test(String(body.att || "")) ? String(body.att) : null;
     const text = String(body.text || "").trim().slice(0, 500);
-    if (!text) return new Response(JSON.stringify({ ok: false, error: "empty" }),
+    if (!text && !att) return new Response(JSON.stringify({ ok: false, error: "empty" }),
       { status: 400, headers: this.cors(json) });
     const accS = await this.ctx.storage.get("acc:" + String(from).toLowerCase());
     const gid = String(body.group || "");
@@ -676,6 +680,12 @@ export class Room {
                     pic: accS && accS.pic ? accS.pic.data : null };
     if (kind && kind !== "msg") { entry.kind = kind; entry.state = "open"; }
     if (body.ai) entry.ai = true;
+    if (att) {
+      entry.att = att;
+      entry.attType = String(body.attType || "").slice(0, 60);
+      entry.attName = String(body.attName || "").slice(0, 120);
+      entry.attSize = Math.max(0, Math.min(9 * 1024 * 1024, Number(body.attSize) || 0));
+    }
     let delivered = 0;
     if (g) {
       entry.group = g.id;

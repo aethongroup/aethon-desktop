@@ -1,9 +1,9 @@
 {
-  "version": "1.5.189",
-  "webVersion": "1.5.189",
+  "version": "1.5.190",
+  "webVersion": "1.5.190",
   "date": "2026-12-25",
   "notes": {
-    "ar": "\\u0634\\u0627\\u0634\\u0629 \\u0627\\u0644\\u0643\\u0648\\u062f \\u0639\\u0644\\u0649 \\u0627\\u0644\\u0645\\u0648\\u0628\\u0627\\u064a\\u0644: \\u0627\\u0644\\u0645\\u0644\\u0641\\u0627\\u062a \\u0628\\u0642\\u062a \\u0632\\u0631 \\u0628\\u062a\\u0641\\u062a\\u062d\\u0647\\u0627\\u060c \\u0648\\u0627\\u0644\\u0643\\u0648\\u062f \\u0628\\u0642\\u0649 \\u0628\\u064a\\u0627\\u062e\\u062f \\u0627\\u0644\\u0639\\u0631\\u0636 \\u0643\\u0644\\u0647 \\u0648\\u0628\\u064a\\u0644\\u0641.",
-    "en": "The code screen on a phone: the files are a control you open, the code takes the whole width and wraps instead of running off the edge."
+    "ar": "\\u0627\\u0644\\u0634\\u0627\\u062a \\u0628\\u0642\\u0649 \\u0641\\u064a\\u0647 \\u0645\\u0644\\u0641 \\u0648\\u0635\\u0648\\u0631\\u0629 \\u0648\\u0643\\u0627\\u0645\\u064a\\u0631\\u0627 \\u0648\\u062a\\u0633\\u062c\\u064a\\u0644 \\u0635\\u0648\\u062a\\u064a\\u060c \\u0648\\u0627\\u0644\\u0625\\u0631\\u0633\\u0627\\u0644 \\u0628\\u0642\\u0649 Lift.",
+    "en": "The chat takes a file, a photo, a camera shot and a voice note, and the send control carries the Lift."
   }
 }

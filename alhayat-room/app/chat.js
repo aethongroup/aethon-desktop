@@ -29,6 +29,8 @@
   const T = {
     ar: { unnamed: "جروب بلا اسم", chat: "الشات", groups: "جروبات", members: "أعضاء", messages: "رسايل", newg: "جروب جديد", all: "كل الجروبات",
           nums: "الأرقام", back: "رجوع", add: "إضافة", send: "إرسال", empty: "مفيش جروبات لسه. اعمل جروب وابدأ.",
+          att_file: "ملف", att_image: "صورة", att_cam: "كاميرا", att_voice: "تسجيل صوتي",
+          att_big: "الحد ٢ ميجا. الملف ده أكبر.", att_bad: "النوع ده مش مسموح. الصور والتسجيلات والـPDF والملفات النصية بس.",
           name_ph: "اسم الجروب", create: "إنشاء", msg_ph: "اكتب رسالة", no_msgs: "مفيش رسايل في الجروب ده",
           nobody: "مفيش حد في الغرفة دلوقتي، اكتب الاسم فوق", who_ph: "اسم الحساب", request: "طلب", ask: "سؤال", task: "واجب", issue: "مشكلة",
           done: "تم", open: "مفتوح", dm: "رسالة خاصة", signin: "سجّل دخول الأول عشان الجروبات", you: "أنت",
@@ -38,6 +40,8 @@
           tg_fail: "مش قادر أعمل كود دلوقتي، جرب تاني" },
     en: { unnamed: "Unnamed group", chat: "Chat", groups: "groups", members: "members", messages: "messages", newg: "New group", all: "All groups",
           nums: "Numbers", back: "Back", add: "Add", send: "Send", empty: "No groups yet. Make one and start.",
+          att_file: "File", att_image: "Photo", att_cam: "Camera", att_voice: "Voice note",
+          att_big: "The limit is 2 MB. This file is bigger.", att_bad: "That type is not allowed. Images, audio, PDF and plain text only.",
           name_ph: "Group name", create: "Create", msg_ph: "Write a message", no_msgs: "No messages in this group yet",
           nobody: "Nobody is in the room right now, type the name above", who_ph: "Account name", request: "request", ask: "question", task: "homework", issue: "problem",
           done: "done", open: "open", dm: "Direct", signin: "Sign in to use groups", you: "you",
@@ -185,6 +189,89 @@
     </div>`;
   }
 
+  /* ---------- FILES, PHOTOS, THE CAMERA AND A VOICE NOTE ----------
+     Measured 2026-12-25: the owner asked for the four in the group chat, and said a paperclip that opens a picker and
+     then drops the file is worse than no paperclip. So each control does the whole thing: the bytes go to the room's
+     own /upload, the message carries the id, and every reader fetches them back through /attach with their own token -
+     which is what keeps a file inside the class instead of on a URL anyone can open. The limits shown here are the
+     ones the server enforces: 2 MiB, and images, audio, PDF or plain text. */
+  function attUrl(id) {
+    return ROOM + "/attach?id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(token() || "");
+  }
+  function attHtml(m) {
+    if (!m || !m.att) return "";
+    const u = attUrl(m.att);
+    const ty = String(m.attType || "");
+    const nm = esc(m.attName || "file");
+    if (/^image\//.test(ty))
+      return `<a class="ah-att-media" href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${nm}" loading="lazy"></a>`;
+    if (/^audio\//.test(ty))
+      return `<audio class="ah-att-audio" controls preload="none" src="${u}"></audio>`;
+    return `<a class="ah-att-file" href="${u}" target="_blank" rel="noopener" download="${nm}">${nm}</a>`;
+  }
+  async function uploadAndSend(file) {
+    S.attErr = "";
+    const MAX = 2 * 1024 * 1024;
+    const OK = /^(image\/(jpeg|png|webp)|audio\/(webm|mp4|mpeg|ogg)|application\/pdf|text\/plain)$/;
+    if (!file) return;
+    if (file.size > MAX) { S.attErr = t("att_big"); paint(); return; }
+    const type = String(file.type || "").toLowerCase().split(";")[0];
+    if (!OK.test(type)) { S.attErr = t("att_bad"); paint(); return; }
+    try {
+      const data = await new Promise((res, rej) => {
+        const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(file);
+      });
+      const up = await api("/upload", { token: token(), group: S.open, type, name: file.name || "file", data });
+      if (!up || !up.ok) { S.attErr = (up && (up.error || "")) || t("att_bad"); paint(); return; }
+      await api("/send", { token: token(), name: myName(), group: S.open,
+                           text: (file.name || "").slice(0, 120), kind: "msg",
+                           att: up.id, attType: type, attName: file.name || "file", attSize: up.size });
+      S.attErr = "";
+      paint();
+    } catch (e) {
+      S.attErr = String((e && e.message) || e);
+      paint();
+    }
+  }
+  let rec = null, recChunks = [];
+  async function toggleRec() {
+    S.attErr = "";
+    if (rec) { try { rec.stop(); } catch (e) {} return; }
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recChunks = [];
+      const mr = new MediaRecorder(st);
+      rec = mr;
+      S.rec = true;
+      paint();
+      mr.ondataavailable = (e) => { if (e.data && e.data.size) recChunks.push(e.data); };
+      mr.onstop = async () => {
+        try { st.getTracks().forEach((x) => x.stop()); } catch (e) {}
+        rec = null;
+        S.rec = false;
+        paint();
+        const ty = (mr.mimeType || "audio/webm").split(";")[0] || "audio/webm";
+        const blob = new Blob(recChunks, { type: ty });
+        await uploadAndSend(new File([blob], "voice." + (ty.indexOf("mp4") >= 0 ? "m4a" : "webm"), { type: ty }));
+      };
+      mr.start();
+    } catch (e) {
+      rec = null; S.rec = false;
+      S.attErr = String((e && e.message) || e);
+      paint();
+    }
+  }
+  /* the three pickers report here, wherever the markup was drawn */
+  document.addEventListener("change", (ev) => {
+    const el = ev.target;
+    if (!el || !el.id) return;
+    if (el.id === "ahPickFile" || el.id === "ahPickImage" || el.id === "ahPickCam") {
+      const f = el.files && el.files[0];
+      try { el.value = ""; } catch (e) {}
+      if (f) uploadAndSend(f);
+    }
+  });
+
   function thread() {
     const g = S.groups.find((x) => x.id === S.open) || { title: "", members: [] };
     const roomState = (typeof state !== "undefined" && state) ? state : (window.state || {});
@@ -193,7 +280,7 @@
       const mine = m.from === myName();
       return `<div class="ah-m ${mine ? "mine" : ""}">
         <div class="ah-mtop"><b>${esc(m.from)}</b>${m.kind ? `<span class="ah-chip ${m.state === "done" ? "done" : ""}" ${m.state === "done" ? "" : `data-chat="done" data-id="${esc(m.id)}"`}>${t(m.kind)}${m.state === "done" ? " · " + t("done") : ""}</span>` : ""}<i>${when(m.at)}</i></div>
-        <p dir="auto">${esc(m.text)}</p>
+        <p dir="auto">${esc(m.text)}</p>${attHtml(m)}
       </div>`;
     }).join("");
     return `<section class="sect chatsec">
@@ -213,7 +300,17 @@
         <div class="ah-kind">
           ${["msg", "ask", "task", "issue"].map((k) => `<button class="ah-k ${S.kind === k ? "on" : ""}" data-chat="kind" data-kind="${k}">${k === "msg" ? t("messages") : t(k)}</button>`).join("")}
         </div>
-        <div class="ah-comp"><input id="ahMsg" placeholder="${t("msg_ph")}" maxlength="500"><button class="ah-btn" data-chat="send">${t("send")}</button></div>
+        <div class="ah-comp">
+          <button class="ah-att" data-chat="att-file" title="${t("att_file")}" aria-label="${t("att_file")}">&#128206;</button>
+          <button class="ah-att" data-chat="att-image" title="${t("att_image")}" aria-label="${t("att_image")}">&#128444;</button>
+          <button class="ah-att" data-chat="att-cam" title="${t("att_cam")}" aria-label="${t("att_cam")}">&#128247;</button>
+          <button class="ah-att${S.rec ? " rec" : ""}" data-chat="att-voice" title="${t("att_voice")}" aria-label="${t("att_voice")}">&#127908;</button>
+          <input id="ahMsg" placeholder="${t("msg_ph")}" maxlength="500"><button class="ah-btn" data-chat="send">${t("send")}</button>
+          <input type="file" id="ahPickFile" hidden>
+          <input type="file" id="ahPickImage" accept="image/*" hidden>
+          <input type="file" id="ahPickCam" accept="image/*" capture="environment" hidden>
+          ${S.attErr ? `<div class="ah-att-err">${esc(S.attErr)}</div>` : ""}
+        </div>
       </div>
     </section>`;
   }
@@ -302,6 +399,10 @@
     else if (act === "send") { ev.preventDefault(); send(); }
     else if (act === "kind") { S.kind = el.getAttribute("data-kind"); paint(); }
     else if (act === "done") { ev.preventDefault(); markDone(el.getAttribute("data-id")); }
+    else if (act === "att-file") { ev.preventDefault(); var f1 = document.getElementById("ahPickFile"); if (f1) f1.click(); }
+    else if (act === "att-image") { ev.preventDefault(); var f2 = document.getElementById("ahPickImage"); if (f2) f2.click(); }
+    else if (act === "att-cam") { ev.preventDefault(); var f3 = document.getElementById("ahPickCam"); if (f3) f3.click(); }
+    else if (act === "att-voice") { ev.preventDefault(); toggleRec(); }
   });
   document.addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter") return;
