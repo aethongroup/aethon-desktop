@@ -2226,7 +2226,12 @@ async function resolveIdentity() {
          the door, and the only line that can do that is this one - so something answered this fetch with ok falsy.
          The room's own log has no /progress at all, so this line names the server that answered. */
       try { console.log("progress url=" + r.url + " status=" + r.status + " ok=" + (d && d.ok)); } catch (_) {}
-      reached = true;
+      /* ONLY THE ROOM'S OWN "NO" SIGNS A STUDENT OUT. Measured 2026-12-25: the code screen drew, and 2.3 s later the
+         door replaced it because this check took some answer for a refusal - and the room's own log shows the room
+         was never asked. A failed request, a non-2xx status, or an answer that did not come from the room is "I could
+         not ask", which this page already forgives when the network is down; it forgives it here too. A signed-in
+         student is only sent to the door by a definite ok:false from the room itself. */
+      if (!r.ok) { try { console.log("progress status " + r.status + " is not the room's answer - session kept"); } catch (_) {} return; }
       if (d && d.ok) {
         LS.set("ah.name", d.name);
         state.role = d.role === "admin" || d.role === "teacher" ? d.role : "student";
@@ -2241,7 +2246,13 @@ async function resolveIdentity() {
           LS.set("ah.view", state.view);
         }
         return;                                        // same account, same progress, any device
+
+      /* an answer that did not come from the room is not the room speaking */
+      if (!(typeof r.url === "string" && ROOM && r.url.indexOf(ROOM) === 0)) {
+        try { console.log("answer came from " + r.url + ", not the room - session kept"); } catch (_) {}
+        return;
       }
+      reached = true;      }
     } catch (e) { try { console.log("progress failed " + (e && e.message ? e.message : e)); } catch (_) {} }
     if (!reached) return;   // no network: stay signed in on the device's own copy, the server catches up
     LS.set("ah.token", null);
