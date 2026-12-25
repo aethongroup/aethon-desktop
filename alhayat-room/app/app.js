@@ -2222,6 +2222,10 @@ async function resolveIdentity() {
     try {
       const r = await fetch(ROOM + "/progress?token=" + encodeURIComponent(token));
       const d = await r.json();
+      /* WHAT ANSWERED, AND WHERE FROM. Measured 2026-12-25: the code screen painted and 2.3 s later the page painted
+         the door, and the only line that can do that is this one - so something answered this fetch with ok falsy.
+         The room's own log has no /progress at all, so this line names the server that answered. */
+      try { console.log("progress url=" + r.url + " status=" + r.status + " ok=" + (d && d.ok)); } catch (_) {}
       reached = true;
       if (d && d.ok) {
         LS.set("ah.name", d.name);
@@ -2238,7 +2242,7 @@ async function resolveIdentity() {
         }
         return;                                        // same account, same progress, any device
       }
-    } catch {}
+    } catch (e) { try { console.log("progress failed " + (e && e.message ? e.message : e)); } catch (_) {} }
     if (!reached) return;   // no network: stay signed in on the device's own copy, the server catches up
     LS.set("ah.token", null);
   }
