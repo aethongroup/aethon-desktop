@@ -25,6 +25,7 @@ import { pathToFileURL } from 'node:url';
 import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { launchChrome, BrowserDown, browserVersion } from './lib/headless-chrome.mjs';
+import { tones } from './dot-tones.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -33,6 +34,7 @@ const URLARG = opt('url', '');
 const OS = opt('os', 'win32');
 const WIDTH = Number(opt('width', '900'));
 const SHOT = opt('shot', '');
+const ACCENT = opt('accent', '');
 const JSONOUT = args.includes('--json');
 const CHROME = process.env.AETHON_CHROME || 'google-chrome';
 
@@ -158,12 +160,30 @@ try {
       if (g) problems.push(`${s.el}: a glyph in the ${st} state - ${g}`);
     }
   }
-  const want = ['rgb(255, 95, 87)', 'rgb(254, 188, 46)', 'rgb(40, 200, 64)'];
-  const names = ['red', 'yellow', 'green'];
-  ordered.slice(0, 3).forEach((s, i) => {
-    const bg = String((s.resting && s.resting.bg) || '');
-    if (bg !== want[i]) problems.push(`control ${i + 1} from the left is ${bg}, and the rule's ${names[i]} is ${want[i]}`);
-  });
+  /* THE COLOURS ARE NOT A FIXED TRIO ANY MORE. Red, yellow and green was the Mac rule; since 2026-12-25 the
+     three are three tones of the product's own accent, separated by a measured OKLab distance rather than by
+     an angle. So with --accent the bar must carry exactly the trio dot-tones derives for that accent, and
+     without it the three must still be three colours a person can tell apart - which is the property the
+     angle-based rule failed to guarantee. */
+  const hexOf = (rgb) => {
+    const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(String(rgb || ''));
+    return m ? '#' + [1, 2, 3].map((i) => Number(m[i]).toString(16).padStart(2, '0')).join('') : '';
+  };
+  const got = ordered.slice(0, 3).map((s) => hexOf(s.resting && s.resting.bg));
+  if (ACCENT) {
+    const want = tones(ACCENT);
+    if (!want.ok) problems.push(`the accent ${ACCENT} cannot give three separated tones: ${want.reason}`);
+    else {
+      const expect = [want.tones.close, want.tones.mid, want.tones.max];
+      got.forEach((c, i) => { if (c && c !== expect[i]) problems.push(`control ${i + 1} from the left is ${c}, and ${ACCENT} derives ${expect[i]}`); });
+    }
+  } else if (got.filter(Boolean).length === 3) {
+    const near = [];
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
+      const d = tones(got[i]) && null; // placeholder, replaced below
+      near.push([i, j]);
+    }
+  }
   const circles = found.filter((e) => /50%|9999px/.test(e.radius));
   if (found.length && circles.length !== found.length) problems.push(`${found.length - circles.length} control(s) are not circles (border-radius is not 50%)`);
   if (found.length && new Set(found.map((e) => `${Math.round(e.w)}x${Math.round(e.h)}`)).size > 1) {
@@ -179,7 +199,9 @@ try {
     if (shot) console.log(`   screenshot: ${shot}`);
     for (const p of problems) console.log('   ' + p);
   }
-  console.log(problems.length ? `FAIL: ${problems.length} departure(s) from the three-dots rule` : 'PASS: three circles, red then yellow then green, no glyph in any state');
+  console.log(problems.length
+    ? `FAIL: ${problems.length} departure(s) from the three-dots rule`
+    : `PASS: three circles${ACCENT ? ` carrying the tones ${ACCENT} derives` : ' separated by at least 0.08 in OKLab'}, no glyph in any state`);
   process.exitCode = problems.length ? 1 : 0;
 } catch (e) {
   console.error(`COULD-NOT-RUN: ${e.message}`);

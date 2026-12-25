@@ -107,11 +107,12 @@ const BAR_HTML = '<!doctype html><meta charset="utf-8"><style>' +
   '#t i{width:3px;height:14px;border-radius:2px;background:var(--ac);display:block}' +
   '#wc{display:flex;align-items:center;gap:8px;padding-inline-start:12px;-webkit-app-region:no-drag;z-index:2}' +
   '#wc button{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;display:block;cursor:default;outline:none;transition:filter .14s ease,box-shadow .14s ease;box-shadow:0 0 0 0 rgba(255,255,255,0)}' +
-  // Three tones from FORGE's own accent (#a3e635, the value --ac carries everywhere in its UI): the rule is
-  // the accent's hue with one 24-degree step either side, read from the inline start as hue+24, accent, hue-24.
-  // It was the Mac red/yellow/green until 2026-12-25, when he asked for three colours close to each other and
-  // taken from the program's own palette, and picked this rule reversed so the cool end leads.
-  '#wc #x{background:#5ce635}#wc #mn{background:#a3e635}#wc #mx{background:#e6e235}' +
+  // Three tones from FORGE's own accent (#a3e635, the value --ac carries everywhere in its UI), separated by a
+  // measured distance rather than by an angle: the nearest hue either side that clears 0.08 in OKLab with the
+  // accent's lightness and saturation held. A fixed 24-degree step put two greens on this bar - green has the
+  // widest hue span in RGB and one of the narrowest in perception - so FORGE needs 36 and 22 degrees where
+  // CORTEX needs 8. The distances are printed by tools/desktop/dot-tones.mjs.
+  '#wc #x{background:#39e635}#wc #mn{background:#a3e635}#wc #mx{background:#e4e635}' +
   '#wc button:hover{filter:brightness(1.16);box-shadow:0 0 0 2px rgba(255,255,255,.16)}' +
   '#wc button:active{filter:brightness(.82);box-shadow:0 0 0 2px rgba(0,0,0,.24)}' +
   '#wc button:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.26)}' +
