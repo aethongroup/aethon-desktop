@@ -82,6 +82,19 @@ jobs:
             mkdir -p frames
             adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
             adb shell pm disable-user --user 0 com.google.android.apps.photos >/dev/null 2>&1 || true
+            # THE DEVICE'S CLOCK IS THE APP'S CLOCK. Measured 2026-12-25: the page's own top bar read 5:54 in a
+            # frame taken at 07:54 Cairo, because the emulator boots in UTC - his app was telling the truth about a
+            # phone set to the wrong zone, and the picture read as invented data in the header. The device is set to
+            # the user's zone here, and what it then reads is written down beside the frames so the picture and the
+            # record can be compared instead of believed.
+            adb shell "su 0 setprop persist.sys.timezone Africa/Cairo" >/dev/null 2>&1 \
+              || adb shell setprop persist.sys.timezone Africa/Cairo >/dev/null 2>&1 || true
+            adb shell am broadcast -a android.intent.action.TIMEZONE_CHANGED >/dev/null 2>&1 || true
+            sleep 2
+            { echo "timezone: $(adb shell getprop persist.sys.timezone | tr -d '\r')"
+              echo "device date: $(adb shell date | tr -d '\r')"
+              echo "language: $(adb shell getprop persist.sys.language | tr -d '\r') / $(adb shell settings get system system_locales | tr -d '\r')"
+            } | tee frames/0-device-clock.txt
             for i in 1 2 3; do
               python3 tools/android/tap-text.py "NEXT" --timeout 6 >/dev/null 2>&1 || true
               sleep 1
