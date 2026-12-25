@@ -1,5 +1,15 @@
 const {contextBridge, ipcRenderer} = require('electron');
+/* THE PRODUCT'S OWN LANGUAGE, HANDED TO THE PAGE. These shells run with context isolation, so a global set here is not
+   the page's - the declaration travels through the bridge instead. The page keeps its own stored choice, but its default
+   has to be the product's language rather than a second opinion; main's rule, 2026-12-25, is that no app reads the device's
+   language. */
+const DECLARED_LANG = (() => {
+  try { return String(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'package.json'), 'utf8')).lang || ''); }
+  catch (e) { return ''; }
+})();
+
 contextBridge.exposeInMainWorld('aethonDesktop', {
+  lang: DECLARED_LANG,
   fetch: (url, method, auth, body) => ipcRenderer.invoke('aethon:fetch', url, method, auth, body),
   datumSignIn: () => ipcRenderer.invoke('datum:signin'),
   beginAuth: () => ipcRenderer.invoke('aethon:begin'),

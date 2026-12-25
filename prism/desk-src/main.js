@@ -20,6 +20,22 @@ try {
   });
 } catch (e) { /* nothing here may stop the app from starting */ }
 const {app, BrowserWindow, Menu, session, desktopCapturer, systemPreferences, ipcMain, shell} = require('electron');
+
+/* THE LANGUAGE THIS PRODUCT IS, SET BEFORE ANY WINDOW EXISTS. Main's rule, 2026-12-25: no app detects the device's
+   language - each opens in the one it declares and the person changes it in Settings. Without this line Chromium inherits
+   the operating system's language, which is the device detection the rule removed; with it, --lang is a fact about the
+   product, declared beside its name in package.json. A package that names no language is refused rather than defaulted,
+   because a silent default is how English crept back into an Arabic app. */
+const DECLARED_LANG = (() => {
+  try { return String(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'package.json'), 'utf8')).lang || ''); }
+  catch (e) { return ''; }
+})();
+if (!['ar', 'en', 'fr'].includes(DECLARED_LANG)) {
+  console.error('FAIL: this package declares no language (package.json lang must be ar, en or fr), so Chromium would open in ' +
+    'whatever language the machine speaks - the device detection this replaced');
+  process.exit(1);
+}
+app.commandLine.appendSwitch('lang', DECLARED_LANG);
 const path = require('path');
 const fs = require('fs');
 const driveAuth = require('./drive-auth');

@@ -59,7 +59,17 @@ else buildTitleBar();
    updater sat on a separate aethonUpdater object, so the link never rendered and the About panel offered no
    update at all. Measured 2026-12-18 on the desk page. Same handler the tray uses - one check, one answer -
    and the page speaks the verdict with the numbers in it. */
+/* THE PRODUCT'S OWN LANGUAGE, HANDED TO THE PAGE. This shell runs with context isolation, so a global set here is not the
+   page's - the declaration travels through the bridge instead. The page keeps its own stored choice, but its default has to
+   be the product's language rather than a second opinion; main's rule, 2026-12-25, is that no app reads the device's
+   language. */
+const DECLARED_LANG = (() => {
+  try { return String(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'package.json'), 'utf8')).lang || ''); }
+  catch (e) { return ''; }
+})();
+
 contextBridge.exposeInMainWorld('PrismNative', {
+  lang: DECLARED_LANG,
   driveConnect: () => { try { ipcRenderer.send('drive:connect'); } catch (e) {} },
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:apply')
