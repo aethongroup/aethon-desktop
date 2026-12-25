@@ -9,6 +9,12 @@ import { ROOM_HANDLERS, routeOf } from "./routes.js";
    sentence is in the privacy text, and this code shipped in the same commit as that sentence. */
 const RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
 const SWEEP_EVERY_MS = 24 * 60 * 60 * 1000;
+/* AN ATTACHMENT OUTLIVES ITS MESSAGE BY AN HOUR AND NO LONGER. The chat keeps the last MAX_GMSGS messages of a
+   group; a file whose message has fallen out of that window can never be opened again, because nothing holds its
+   id any more - but its bytes stayed in this object for ever. At 2 MiB that was a rounding error. At 25 MiB, with
+   video, it is a room that grows until somebody pays for it. The hour is the grace: it covers the moment between
+   a send and the box write that keeps it, and nothing else. */
+const ATT_GRACE_MS = 60 * 60 * 1000;
 /* THE DEPLOY PROBE'S ACCOUNTS ARE NOT STUDENTS. alhayat-room-web-deploy.yml creates one account per run -
    durability-<run_id>-<attempt> - to prove that an account and its progress survive a deploy. They are real
    accounts in this object and nothing else knows they are disposable: measured 2026-12-23, 250 of them were
@@ -21,6 +27,12 @@ const PROBE_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 const MAX_HISTORY = 60;
 const MAX_GMSGS = 60;
+/* A SHARED FILE DOES NOT GO WHEN THE CONVERSATION MOVES ON. The window is sixty messages; a class that is talking
+   can pass sixty in an hour, and a recording a student shared would then be gone from the thread - and, with the
+   attachment sweep, gone from the store. So messages that carry a file are exempt from the count, up to the ten
+   newest of them per group. The eleventh oldest is treated like any other message again, which is what stops the
+   exemption from being an unbounded room: ten files stay reachable, and no more than ten. */
+const MAX_ATT_KEEP = 10;
 /* THE LIVENESS WINDOW IS THE PAGE'S BEAT, NOT A NUMBER OF ITS OWN. It was 40s beside a 15s beat; the page
    now beats at 60s with 0-20% jitter (app/app.js), so the window is 120s - above the 72s a fully jittered
    beat can reach, with room for a slow request. The cost of a wider window is the other side of the same
@@ -113,6 +125,64 @@ export class Room {
     if (marked) await this.ctx.storage.put("dormantMarked", Number(await this.ctx.storage.get("dormantMarked") || 0) + marked);
   }
 
+  /* ATTACHMENTS LIVE EXACTLY AS LONG AS THE MESSAGE THAT CARRIES THEM.
+     The rule is the one the chat already enforces: a group keeps its last MAX_GMSGS messages, the open room keeps its
+     last MAX_HISTORY. Whatever is still in one of those lists is live, and everything else is a file nobody can
+     reach. This walks the attachment headers - a key "att:<id>" whose value is an object, never a chunk - and drops
+     the ones no live message names, with their chunks, after the grace above.
+     Paginated because list() returns a thousand keys at a time and one 25 MiB video is about five hundred chunks:
+     an unpaginated sweep would look at the first thousand keys for ever and never reach the second video.
+     It marks nothing and reports nothing to anybody: a file that has fallen out of the window has no reader to tell. */
+  async sweepAttachments() {
+    const now = Date.now();
+    const last = Number(await this.ctx.storage.get("attSweepAt")) || 0;
+    if (now - last < SWEEP_EVERY_MS) return 0;
+
+    /* EVERY LIVE ID IS COLLECTED BEFORE ANYTHING IS DELETED, and the group boxes are paginated for the same reason
+       the attachments are: a list that stopped at a thousand keys would leave the rest of the groups' files looking
+       orphaned, and this sweep would delete a video somebody can still open. Getting this wrong in the other
+       direction only costs storage; getting it wrong this way costs a student's file. */
+    const live = new Set();
+    let gc = null;
+    for (;;) {
+      const o = { prefix: "gmsg:", limit: 1000 };
+      if (gc) o.startAfter = gc;
+      const boxes = await this.ctx.storage.list(o);
+      if (!boxes.size) break;
+      for (const [k, box] of boxes) {
+        gc = k;
+        for (const m of (box || [])) if (m && m.att) live.add(String(m.att));
+      }
+      if (boxes.size < 1000) break;
+    }
+    for (const m of ((await this.ctx.storage.get("history")) || [])) if (m && m.att) live.add(String(m.att));
+
+    let dropped = 0, cursor = null;
+    for (;;) {
+      const opts = { prefix: "att:", limit: 1000 };
+      if (cursor) opts.startAfter = cursor;
+      const page = await this.ctx.storage.list(opts);
+      if (!page.size) break;
+      for (const [key, val] of page) {
+        cursor = key;
+        /* a chunk's value is a string of base64; only the header is an object with an id */
+        if (!val || typeof val !== "object" || !val.id) continue;
+        if (live.has(String(val.id))) continue;
+        if (now - (Number(val.at) || 0) < ATT_GRACE_MS) continue;
+        const chunks = Math.max(0, Number(val.chunks) || 0);
+        for (let i = 0; i < chunks; i++) await this.ctx.storage.delete("att:" + val.id + ":" + i);
+        await this.ctx.storage.delete(key);
+        dropped++;
+      }
+      if (page.size < 1000) break;
+    }
+    if (dropped) await this.ctx.storage.put("attDropped", Number(await this.ctx.storage.get("attDropped") || 0) + dropped);
+    /* THE MARK GOES DOWN LAST. Written first, a sweep that died halfway through would not run again for a day, and
+       the leftovers would stay for ever; written after, the next request picks up where it stopped. */
+    await this.ctx.storage.put("attSweepAt", now);
+    return dropped;
+  }
+
   prune() {
     const now = Date.now();
     let changed = false;
@@ -167,6 +237,7 @@ export class Room {
     await this.ensure();
     this.prune();
     this.sweepDormant().catch(() => {});   // throttled to once a day inside; a failure must never fail the request
+    this.sweepAttachments().catch(() => {});   // same rule for files: once a day, and a failure never fails the request
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: this.cors() });
     /* dispatch is keyed on the one route list, never on a hand-written chain */
@@ -526,8 +597,13 @@ export class Room {
     if (!name) return reply({ ok: false, error: "no_account" }, 401);
     let body = {};
     try { body = await request.json(); } catch { body = peek; }
-    const MAX = 2 * 1024 * 1024;
+    /* 25 MiB and video, the same number the page and the dev mirror carry. The chunks below are 64 KiB each, so a
+       full-size video is about five hundred of them - inside this object's storage, and the reason the cap is not
+       larger. Nothing sweeps attachments yet: a video policy wants a retention rule beside it, which is its own
+       decision and not something this cap should quietly introduce. */
+    const MAX = 25 * 1024 * 1024;
     const TYPES = ["image/jpeg", "image/png", "image/webp", "audio/webm", "audio/mp4", "audio/mpeg", "audio/ogg",
+                   "video/mp4", "video/webm",
                    "application/pdf", "text/plain"];
     const type = String(body.type || "").toLowerCase();
     if (TYPES.indexOf(type) < 0) return reply({ ok: false, error: "bad_type", allowed: TYPES, max: MAX }, 415);
@@ -757,15 +833,14 @@ export class Room {
       entry.group = g.id;
       const box = await this.gbox(g.id);
       box.push(entry);
-      while (box.length > MAX_GMSGS) box.shift();
-      await this.gboxPut(g.id, box);
+      await this.gboxPut(g.id, this.trimBox(box, MAX_GMSGS));
       /* the channel is the delivery rule: a non-member's connection is not written to at all */
       for (const c of this.clients.values()) {
         if (c.acc && g.members.indexOf(c.acc) >= 0) { this.send(c, "message", entry); delivered++; }
       }
     } else {
       this.history.push(entry);
-      if (this.history.length > MAX_HISTORY) this.history.shift();
+      this.history = this.trimBox(this.history, MAX_HISTORY);
       await this.ctx.storage.put("history", this.history);
       this.broadcast("message", entry);
       delivered = this.clients.size;
@@ -869,6 +944,26 @@ export class Room {
   async mid() { const n = ((await this.ctx.storage.get("mseq")) || 0) + 1; await this.ctx.storage.put("mseq", n); return "m" + n; }
   async groupGet(id) { return (await this.ctx.storage.get("grp:" + String(id || ""))) || null; }
   async groupPut(g) { await this.ctx.storage.put("grp:" + g.id, g); }
+  /* THE WINDOW, WITH THE FILES KEPT BESIDE IT.
+     Walk the box from the newest message backwards and keep every message until the count of ordinary messages is
+     spent; a message that carries an attachment is kept without being counted, but only if it is one of the newest
+     MAX_ATT_KEEP such messages. Order is preserved, and a new array is returned rather than mutated, so the caller
+     stores exactly what this decided. */
+  trimBox(box, limit) {
+    if (!Array.isArray(box) || box.length <= limit) return box;
+    const exempt = new Set();
+    for (let i = box.length - 1; i >= 0 && exempt.size < MAX_ATT_KEEP; i--) {
+      if (box[i] && box[i].att) exempt.add(i);
+    }
+    const keep = new Set();
+    let plain = 0;
+    for (let i = box.length - 1; i >= 0; i--) {
+      if (exempt.has(i)) { keep.add(i); continue; }
+      if (plain < limit) { keep.add(i); plain++; }
+    }
+    return box.filter((m, i) => keep.has(i));
+  }
+
   async gbox(id) { return (await this.ctx.storage.get("gmsg:" + String(id || ""))) || []; }
   async gboxPut(id, box) { await this.ctx.storage.put("gmsg:" + String(id || ""), box); }
   async allGroups() { const m = await this.ctx.storage.list({ prefix: "grp:" }); return [...m.values()]; }
