@@ -806,7 +806,10 @@ jobs:
             # every product until 2026-12-15 - cortex-payload-v391d1df is the build id the payload holds,
             # and calling it a counter in its own release page is the kind of sentence that teaches the
             # next person to read the number wrong. Read which convention this product declares.
-            if [ -n "$(jq -r --arg p "$PRODUCT" '.[$p].payload_tag // empty' tools/release/products.json)" ]; then
+            # The tree is not here any more: this step cd'd into dist/payload above, so a repo-relative
+            # path answers "No such file or directory" and jq exits 127 - which is what run 51796679784
+            # did at this line, on a job whose first step is a checkout.
+            if [ -n "$(jq -r --arg p "$PRODUCT" '.[$p].payload_tag // empty' "$GITHUB_WORKSPACE/tools/release/products.json")" ]; then
               echo "The tag $PAYLOAD_TAG names the tree this payload holds: it is derived from the build $SITE was serving at pack time, not typed at dispatch. The manifest records the same build as site_build_at_pack and as web_build, and the APK job holds this payload to it."
             else
               echo "Two numbers: the tag $PAYLOAD_TAG is a counter, and the web build inside is the manifest's web_build. The manifest also records site_build_at_pack, the build $SITE was serving when this was packed, which is what the APK job holds this payload to."
