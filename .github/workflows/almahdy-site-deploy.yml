@@ -210,6 +210,7 @@ jobs:
           echo "BASE=$URL" >> "$GITHUB_ENV"
 
       - name: The product's own gated deploy
+        id: deploy
         if: steps.hold.outputs.held != 'true'
         # From the product's own directory: deploy.sh calls gate/ and buildstamp.py by relative path.
         working-directory: almahdy-store-src
@@ -280,7 +281,7 @@ jobs:
         # version.json names no commit (it carries a build id and id_files, not a commit). The tool prints that
         # fact rather than pretending the tree is a commit; the day the product's writer names its commit, the
         # same command compares against the commit instead.
-        if: always() && steps.hold.outputs.held != 'true'
+        if: always() && steps.hold.outputs.held != 'true' && steps.deploy.outcome == 'success'
         shell: bash
         run: |
           set -uo pipefail
@@ -291,3 +292,14 @@ jobs:
           RC=${PIPESTATUS[0]}
           set -e
           bash tools/release/gate-exit.sh "the files this Al-Mahdy deploy published" "$RC" /tmp/almahdy-served.log
+
+      - name: Nothing was published, so there are no served bytes to compare
+        # A run that publishes nothing says so in one named line instead of crashing on an unset BASE.
+        # Two ways to get here with nothing published: the store is held (the deploy is skipped by design and
+        # this run stays green), or a step before the deploy failed or was skipped (the run is already red on
+        # that step - this line only says what did not happen, rather than adding a second, misleading red).
+        if: always() && (steps.hold.outputs.held == 'true' || steps.deploy.outcome != 'success')
+        shell: bash
+        run: |
+          echo "NOT PUBLISHED: this run published nothing, so there are no served bytes to compare."
+          echo "  store held: ${{ steps.hold.outputs.held }}   deploy step outcome: ${{ steps.deploy.outcome || 'not reached' }}"
