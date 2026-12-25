@@ -42,7 +42,10 @@
 // A reader that treats 4 as "wrong" turns lateness into a failure; a reader that treats 1 as "behind" waits
 // for a pointer that will never arrive. tools/release/manifest-after-feed.sh refuses both and says which.
 
+import { freshRead } from "./fresh-read.mjs";
+
 const DEFAULT_BASE = "https://datum-dl.pages.dev/version";
+
 
 function parseArgs(argv) {
   const out = { wait: 0, interval: 15, base: DEFAULT_BASE, selfTest: false };
@@ -99,7 +102,7 @@ function difference(feed, want) {
 }
 
 async function readFeed(url) {
-  const res = await fetch(url, { headers: { "cache-control": "no-cache", "user-agent": "lucid-feed-readback" } });
+  const res = await freshRead(url, { headers: { "user-agent": "lucid-feed-readback" } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = await res.text();
   try {
