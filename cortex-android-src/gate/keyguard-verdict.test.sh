@@ -52,7 +52,9 @@ harness() { # <dump> -> runs keyguard_settle in a subshell with a fake device
     note() { echo "  $*"; }
     adb() { return 0; }
     ui_dump() { :; }
-    KG_DUMP="$dump"; KG_SLEEP=0
+    # The readiness wait is bounded here too, at one iteration: a fixture that spends its own 120 s budget
+    # twice takes four minutes to answer, and the wait path still runs once with the fake device.
+    KG_DUMP="$dump"; KG_SLEEP=0; KG_READY_BUDGET=0
     keyguard_settle || { verdict_exit; exit $?; }
     verdict_exit
   )

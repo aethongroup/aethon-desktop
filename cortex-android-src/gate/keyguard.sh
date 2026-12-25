@@ -64,7 +64,18 @@ keyguard_settle() {
   local lockout
   lockout=$(adb shell locksettings set-disabled true 2>&1 | tr -d '\r' | head -1)
   note "locksettings set-disabled true: ${lockout:-no answer}"
+  # A CREDENTIAL KEYGUARD THAT IS ALREADY ON THE GLASS IS NOT SWIPED AWAY, AND TURNING THE LOCK OFF ONLY
+  # DECIDES WHAT THE NEXT DRAW SHOWS. Measured 2026-12-25 (gate run 51810842886): the perms phase read
+  # "the screen still says password" five times, 16:04:17Z to 16:04:34Z, while `locksettings set-disabled
+  # true` answered "Lock screen disabled set to true" at every one of the eight times the readiness wait
+  # asked it - and then the same phase launched the app and found it focused with 72 nodes and no sheet.
+  # So the device was out of its lock a minute later, and none of those five swipes did it. What differs
+  # is that the display was drawn again. Each attempt therefore puts the display to sleep and wakes it,
+  # which forces that draw, and the answer of each is recorded like every other device call here.
   for i in 1 2 3 4 5; do
+    adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+    adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
+    sleep 1
     adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
     adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
     adb shell input keyevent 82 >/dev/null 2>&1 || true
