@@ -22,7 +22,7 @@ function call(method, route, body) {
   });
 }
 
-const METHOD = { events: "GET", send: "POST", name: "GET", run: "POST", ping: "POST",
+const METHOD = { events: "GET", send: "POST", name: "GET", run: "POST", ping: "POST", state: "GET",
                  signal: "POST", account: "POST", progress: "GET", pic: "POST",
                  groups: "GET", dm: "POST", stats: "GET",
                  "group/create": "POST", "group/join": "POST", "group/add": "POST",
