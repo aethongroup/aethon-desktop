@@ -58,6 +58,7 @@ the state a key count calls complete.
 EXIT. 0 wrote or checked cleanly; 1 a pack has no provenance record (--check), or a fixture failed;
 3 it read nothing - no packs, or no English source - which is not a pass.
 """
+import hashlib
 import json, os, re, shutil, sys, tempfile
 
 KEY_DQ = re.compile(r'"((?:[^"\\]|\\.)*)"\s*:')
@@ -140,7 +141,18 @@ def scan(root, packs_rel, en_name=None):
         source, engine, reviewed, why = evidence(meta, p)
         locale = os.path.basename(p).rsplit('.', 1)[0]
         default = {'machine': 'machine', 'authored-by-hand': 'authored'}.get(source, 'unknown')
+        # THE DIGEST OF THE SUBJECT. A record with counts and no digest of the bytes it counted cannot be
+        # checked by anybody: measured 2026-12-25, lucid's 104 sidecars were byte-identical between 1.10.157 and
+        # 1.10.161 while the packs themselves had changed (one new key, present in 50 of 105), so the ledger
+        # summed a record that no longer described its pack and reported "same version, same table" for two
+        # different tables. With the digest in the record, a stale one is refused instead of summed.
+        try:
+            pack_sha = hashlib.sha256(open(p, 'rb').read()).hexdigest()
+            pack_bytes = os.path.getsize(p)
+        except OSError:
+            pack_sha, pack_bytes = None, None
         rows.append({'locale': locale, 'pack': os.path.basename(p), 'origin_default': default,
+                     'pack_sha256': pack_sha, 'pack_bytes': pack_bytes,
                      'keys': len(pairs),
                      'translated': translated, 'echoed': len(pairs) - translated,
                      'source': source, 'engine': engine, 'reviewed': bool(reviewed), 'evidence': why,
@@ -177,6 +189,9 @@ def write_records(rows):
         rec = {'locale': r['locale'], 'pack': r['pack'],
                'reviewed': r['reviewed'], 'keys': r['keys'], 'translated': r['translated'],
                'echoed': r['echoed'], 'origin': origin, 'reviewed_keys': reviewed}
+        if r.get('pack_sha256'):
+            rec['pack_sha256'] = r['pack_sha256']
+            rec['pack_bytes'] = r['pack_bytes']
         if r['source'] and r['source'] != 'unknown':
             rec['source'] = r['source']
         if r['engine']:
@@ -223,6 +238,19 @@ def fixtures():
     check('check green after writing', rc, 0)
     rec = read_json(os.path.join(d, 'provenance', 'ar.provenance.json'))
     check('record carries echo', rec['echoed'], 1)
+    # THE RECORD MUST SAY WHICH BYTES IT DESCRIBES. Measured 2026-12-25: lucid's 104 records were
+    # byte-identical across two releases whose packs differed, so a reader summing them saw "unchanged"
+    # for a table that had changed. The digest is what makes a stale record refusable.
+    import hashlib as _h
+    arpack = os.path.join(d, 'ar.json')
+    check('record carries the digest of its pack',
+          rec.get('pack_sha256'), _h.sha256(open(arpack, 'rb').read()).hexdigest())
+    # a pack edited after its record was written is refused, not summed
+    open(arpack, 'w', encoding='utf-8').write('{"a":"A","b":"B","c":"C","d":"D"}')
+    rows2 = scan(d, '.', 'en.json')
+    ar2 = [r for r in rows2 if r['locale'] == 'ar'][0]
+    check('an edited pack no longer matches its record',
+          read_json(ar2['record']).get('pack_sha256') == ar2['pack_sha256'], False)
     # A CELL'S ORIGIN: what the pack's evidence says by default, an override that survives a later pass, and
     # a review that survives it too. Without the second, the only account of who wrote a cell is erased by
     # the next regeneration, which is the failure this field exists to prevent.
@@ -292,8 +320,31 @@ def main():
     missing = [r['locale'] for r in rows if not os.path.exists(r['record'])]
     if '--check' in a:
         print(f'read {len(rows)} packs, found {len(rows) - len(missing)} provenance records')
+        stale, undigested = [], []
+        for r in rows:
+            if r['locale'] in missing:
+                continue
+            try:
+                rec = json.load(open(r['record'], encoding='utf-8'))
+            except Exception:
+                stale.append(r['locale'] + ' (record not readable)')
+                continue
+            got = rec.get('pack_sha256')
+            if not got:
+                undigested.append(r['locale'])
+            elif got != r['pack_sha256']:
+                stale.append(f"{r['locale']} (record describes sha {got[:12]}, pack is {r['pack_sha256'][:12]})")
+        bad = bool(missing or stale or undigested)
         if missing:
             print('no provenance record for: ' + ', '.join(missing))
+        if undigested:
+            print(f'{len(undigested)} records carry no digest of the pack they describe, so nothing can tell a '
+                  'current one from a stale one (run --write once to stamp them): ' + ', '.join(undigested[:8])
+                  + (' ...' if len(undigested) > 8 else ''))
+        if stale:
+            print(f'{len(stale)} records describe bytes their pack no longer has - refused, not summed: '
+                  + '; '.join(stale[:8]) + (' ...' if len(stale) > 8 else ''))
+        if bad:
             return 1
         return 0
     if '--write' in a:
