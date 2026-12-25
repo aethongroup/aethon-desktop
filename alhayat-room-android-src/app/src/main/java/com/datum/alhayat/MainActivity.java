@@ -76,7 +76,11 @@ public class MainActivity extends Activity {
        below). That is not an offline state - the page lives inside the APK, so a phone with no network still opens
        it - it is a package that cannot read its own assets, and a student who opens that should still reach the room
        rather than get a browser's error page. */
-    static final boolean NATIVE_UI = false;
+    /* SET BY THE BUILD, AND ONLY A DEBUG BUILD CAN SET IT. -PahNativeUi=true draws the native screens; the
+       release build type forces the same field to false in app/build.gradle, and asking for it on a release
+       task stops that build with a sentence. So this constant is still a compile-time value - javac folds
+       the branch away - but it is no longer a promise in a comment that nobody can test. */
+    static final boolean NATIVE_UI = BuildConfig.NATIVE_UI;
     /* the feed the page used to hand to the bridge. On the native path there is no page, so the app
        asks for itself: same feed, same Updater, so it still comes back after updating itself. */
     private static final String FEED_URL = "https://alhayat-room.aethongroup.workers.dev/version.json";
@@ -140,6 +144,14 @@ public class MainActivity extends Activity {
             }
             setContentView(nativeRoot);
             nativeRoot.start();
+            /* A NATIVE SCREEN THAT IS NOT WIRED YET, FOR A PICTURE. A screen under review cannot be reached
+               through the nav - that is the point of reviewing it first - and a screen nothing can reach
+               cannot be photographed. This is a debug-only launch extra, the same shape as base/lang/feed:
+               `am start ... --es screen settings` opens that screen in a build that draws native at all.
+               A release build ignores it, because the branch it lives in does not exist there. */
+            if (BuildConfig.DEBUG && it != null && it.getStringExtra("screen") != null) {
+                nativeRoot.openByName(it.getStringExtra("screen"));
+            }
             /* the same feed the screen's own line reads, so a harness pointed at its own feed never touches
                production, and a release build reads the one document it always read */
             Updater.check(this, nativeRoot.feedUrl());

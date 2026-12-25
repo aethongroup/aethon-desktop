@@ -146,6 +146,15 @@ public final class NativeRoot extends FrameLayout {
     /* The hardware back button, routed from the activity. */
     public void back() { onBack(); }
 
+    /* A SCREEN THAT IS NOT WIRED INTO THE NAV YET, OPENED BY NAME. A screen under review cannot be reached
+       through the nav - that is what reviewing it before wiring means - and a screen nothing can reach
+       cannot be photographed. Only a debug build with NATIVE_UI true ever asks, and the caller is a
+       debug-only launch extra, so this is not a second way into the app for a student. */
+    public boolean openByName(String name) {
+        if ("settings".equals(name)) { go(new SettingsScreen(this)); return true; }
+        return false;
+    }
+
     public void go(Screen s) {
         current = s;
         View v = s.build(this);

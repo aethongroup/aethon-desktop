@@ -31,6 +31,11 @@ on:
         required: false
         default: '1'
         type: string
+      native_ui:
+        description: 'Draw the native screens instead of the page, so an unwired screen can be photographed. Debug only: a release build refuses it, and app/build.gradle is where that is enforced.'
+        required: false
+        default: 'false'
+        type: string
 
 permissions:
   contents: read
@@ -149,7 +154,8 @@ jobs:
           # cannot say which version it is has no business producing anything.
           ./gradlew --no-daemon assembleDebug \
             -PahVersionName="${{ inputs.version }}" \
-            -PahVersionCode="${{ inputs.version_code }}"
+            -PahVersionCode="${{ inputs.version_code }}" \
+            -PahNativeUi="${{ inputs.native_ui }}"
 
       - name: The APK, kept and never published
         uses: actions/upload-artifact@v4
@@ -737,6 +743,16 @@ jobs:
             fail "FAIL: the walk did not reach:$BAD. The pictures it did take are in the artifact; a green here would have said the app was fine on screens it never showed."
             exit 1
           fi
+          say "7. the native screens, when this build draws them"
+          # A SCREEN UNDER REVIEW IS NOT IN THE NAV, so the only way to photograph it is a debug launch that
+          # names it. This runs on every build and asserts nothing: a build that draws the page ignores the
+          # extra, and the picture is the entry screen again, which is a fact to read rather than a failure.
+          adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+          adb shell am start -W -n "$LAUNCHER" --ez webdebug true --es screen settings >/dev/null 2>&1 || true
+          sleep 6
+          shot 7-native-settings
+          say "  7-native-settings is the settings screen only in a build compiled with -PahNativeUi=true; in a page build it is the entry screen again"
+
           say "every screen in the walk was reached and photographed"
           SMOKE
           cat > "$GITHUB_WORKSPACE/paint.py" <<'PAINT'
