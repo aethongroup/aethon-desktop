@@ -77,7 +77,12 @@ try {
   /* The controls, found by what they are rather than by one class name: a circle a person can click. The
      known selectors come first so a product's own naming is picked up even when its dots are spans. */
   const found = await evaluate(`(() => {
-    const sel = '.dots > *, .datum-dots > *, .wcs > *, #wc > *, [class*="dot"], [class*="light"]';
+    /* Products name their controls differently - .dot, .datum-dot, .d, a chip - so the label is the part that
+       cannot drift: a close button says so. The class selectors stay because a bar can label its dots in the
+       language of the interface, and a localized label would make the English list miss the control entirely. */
+    const sel = '.dots > *, .datum-dots > *, .wcs > *, #wc > *, [class*="dot"], [class*="light"],'
+      + ' button[aria-label="Close"], button[aria-label="Minimize"], button[aria-label="Maximize"],'
+      + ' button[title="Close"], button[title="Minimize"], button[title="Maximize"]';
     const all = new Set();
     for (const el of document.querySelectorAll(sel)) {
       /* A wrapper that holds the dots is not one of them. Its children are the controls. */
