@@ -12,6 +12,10 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONObject;
 
 /* The app's own screens, with no page inside them.
 
@@ -169,6 +173,45 @@ public final class NativeRoot extends FrameLayout {
     }
 
     public String localUrl(String file) { return "http://127.0.0.1:" + localPort + file; }
+
+    /* THE PAGE INSIDE THE APP MUST NOT ASK FOR A SECOND SIGN-IN.
+       The shell keeps its account in prefs under ah.token and ah.name; the bundled pages keep theirs in
+       localStorage under the same two names. A page opened from a signed-in app therefore started with no
+       session of its own and drew its own door - measured 2026-12-25, where the code screen asked a student
+       who was already in to sign in again with a name and a PIN. Seeding the page's storage from the shell's
+       account is the fix: one session, held once, the same token on the same server. */
+    static void seedPageSession(WebView web, String token, String name) {
+        if (web == null || token == null) return;
+        String js = "(function(){try{localStorage.setItem('ah.token'," + JSONObject.quote(token)
+                + ");localStorage.setItem('ah.name'," + JSONObject.quote(name == null ? "" : name)
+                + ");}catch(e){}})()";
+        web.evaluateJavascript(js, null);
+    }
+
+    /* Seeded before the page's own scripts read the session, and checked once after it loads: a page that
+       still has no token (the seed landing before the document existed) is seeded again and reloaded once.
+       One reload, never a loop. */
+    static WebViewClient seedingClient(final String token, final String name) {
+        return new WebViewClient() {
+            private boolean checked = false;
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap fav) {
+                seedPageSession(v, token, name);
+            }
+            @Override public void onPageFinished(WebView v, String url) {
+                if (checked) return;
+                checked = true;
+                v.evaluateJavascript("(function(){try{return localStorage.getItem('ah.token')||'';}catch(e){return '';}})()",
+                        new android.webkit.ValueCallback<String>() {
+                            @Override public void onReceiveValue(String value) {
+                                if (value == null || value.equals("null") || value.equals("\"\"")) {
+                                    seedPageSession(v, token, name);
+                                    v.reload();
+                                }
+                            }
+                        });
+            }
+        };
+    }
 
     /* The update feed: the same document this app has always read, one level above the room base, so a
        debug build pointed at another room server checks that server's feed and a release build checks
