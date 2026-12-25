@@ -22,6 +22,10 @@ permissions:
 jobs:
   writers:
     runs-on: ubuntu-22.04
+    # A JOB WITH NO CEILING SITS IN PROGRESS FOREVER AND LOOKS LIKE A JOB THAT IS WORKING. Four steps that
+    # write identity files and read them back; ten minutes is generous for that, and it was the only job in
+    # this file without a ceiling (tools/ci/lint-job-timeouts.py named it on 2026-12-25).
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
