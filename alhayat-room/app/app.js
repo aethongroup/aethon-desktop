@@ -237,16 +237,15 @@ const PALETTE = [
      NO PINK, NO PURPLE. He removed both on 2026-12-15 at 13:30 and the cycle kept landing on magenta (neon, h 330) and
      violet (h 285) because the removal never reached this list. They are gone: every entry below is a colour he has
      not asked to lose, and the wheel still steps at least 57 degrees. */
-  { id: "mint",   h: 165, s: 65, l: 70.0, ar: "نعناع",   en: "Mint" },
-  { id: "navy",   h: 222, s: 62, l: 62.0, ar: "أزرق",    en: "Navy" },
-  { id: "brick",  h: 12,  s: 58, l: 60.0, ar: "طوبي",    en: "Brick" },
-  { id: "forest", h: 118, s: 52, l: 64.0, ar: "غابة",    en: "Forest" },
-  { id: "sky",    h: 214, s: 65, l: 76.5, ar: "سماوي",   en: "Sky" },
-  { id: "gold",   h: 42,  s: 70, l: 60.0, ar: "ذهبي",    en: "Gold" },
-  { id: "indigo", h: 244, s: 55, l: 70.0, ar: "نيلي",    en: "Indigo" },
-  { id: "coral",  h: 18,  s: 72, l: 64.0, ar: "مرجاني",  en: "Coral" },
-  { id: "olive",  h: 78,  s: 45, l: 62.0, ar: "زيتوني",  en: "Olive" },
-  { id: "teal",   h: 190, s: 65, l: 70.0, ar: "تركواز",  en: "Teal" },
+  /* THE FLEET'S THREE, AND NOTHING ELSE. Main, 2026-12-25, from the code screen's own picture: ملف, مجلد and قالب جاهز
+     were ORANGE and that screen's ground was a brown-orange wash while the home screen was navy. The cause was this list:
+     it walked ten hues, and three of them - brick 12, gold 42, coral 18 - are warm, so at three steps of ten every accent
+     in the program, including the wash behind a whole screen, was a colour this program does not own. The trio is fixed:
+     violet #6c5bff, blue #5b8cff, cyan #5bceff, which in HSL here are 246/64/100, 222/64/100 and 198/64/100. The cycle
+     still steps, the picker still picks; it steps through three. */
+  { id: "violet", h: 246, s: 64, l: 62.0, ar: "بنفسجي", en: "Violet" },
+  { id: "blue",   h: 222, s: 64, l: 67.5, ar: "أزرق",   en: "Blue" },
+  { id: "cyan",   h: 198, s: 64, l: 67.5, ar: "سماوي",  en: "Cyan" },
 ];
 const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 const shortDelta = (from, to) => ((to - from) % 360 + 540) % 360 - 180;

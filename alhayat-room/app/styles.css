@@ -2234,3 +2234,21 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost.btn-sm:active{
   box-shadow:var(--lift-press) !important;
   transform:translateY(3px) !important;
 }
+/* ---------- ONE MARK IN THE HEADER, NOT TWO ----------
+   Main, 2026-12-25, from the home picture: the header carried the seal beside الحياة AND a second book-and-hand
+   illustration right next to it. The second one is .hd h1::before, which draws brand/alhayat-mark-96.png; the seal is the
+   .hbrand img. On a screen whose header has the brand row the ::before is the duplicate, so it goes there and stays
+   everywhere it is the only mark. */
+.hd:has(.hbrand) h1::before{display:none}
+
+/* ---------- LIFT IS THE RESTING LOOK, NOT ONLY THE PRESS ----------
+   Main, 2026-12-25: the hero button was a flat pale rectangle with a soft shadow under it, and the gradient and rim only
+   appeared while it was held. A press is a press ON TOP of a lifted surface, not the only place the surface is lifted. So
+   every button that carries Lift also carries a top-light and a bottom edge IN ITS FILL, which reads as depth even in a
+   still frame and does not depend on a shadow being noticed against a dark ground. It is a translucent overlay, so the
+   fill's own colour is unchanged - this adds light at the top and shade at the bottom, nothing else. */
+.btn,.btn-sm,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.runbtn,.expbtn,.acchip,.opt,.ws-tpl,
+.ws .ws-acts .btn-sm,.ws .ws-acts .btn-sm.ghost,button.chip,.hero-chip,.ah-chip,.lchip{
+  background-image:linear-gradient(180deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.06) 42%,rgba(0,0,0,.06) 62%,rgba(0,0,0,.20) 100%);
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-rest);
+}
