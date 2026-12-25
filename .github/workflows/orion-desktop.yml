@@ -65,6 +65,17 @@ jobs:
           test -n "$tag" -a -n "$version" || { echo "FAIL: resolve-version printed no tag and version: $out"; exit 1; }
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      # ONE VERSION ONE OWNER, ENFORCED WHERE THE NUMBER IS KNOWN. The concurrency group cannot do this: it is
+      # evaluated before any job exists, so it can only key off a dispatch input - and this caller no longer
+      # takes one. So the question is asked here, after the version is resolved: does that tag already have a
+      # release? If it does, the cut stops and names it. A version that is already spent is not re-cut, and a
+      # number that quietly got a second artifact is the thing this refuses.
+      - name: The version is not already spent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node tools/release/refuse-spent-version.mjs --repo "${{ github.repository }}" --tag "${{ steps.resolve.outputs.tag }}"
   release:
     needs: version
     uses: ./.github/workflows/desktop-release.yml
