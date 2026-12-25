@@ -97,11 +97,16 @@ identity_of() { # <tag> -> the identity asset name, or empty; 3 when the release
   # list could not tell a rate limit from a token scope from a release that is not there - and a MISSING list with
   # two anonymous holes in it reads as complete. The reason is written to WHY_FILE because this function runs in a
   # command substitution, where a variable it sets is gone by the time the caller looks at it.
+  # WHICH DOCUMENT IS THE RELEASE'S. Two names are in the wild: build-identity-<container>.json, which the
+  # finalize step writes, and <PRODUCT>-<VERSION>.build-identity-<container>.json, which each leg writes. The
+  # versioned one is the one to prefer - downloaded out of a release it cannot be mistaken for another release's
+  # document - so this matches both and sorts the versioned form first. Matching only the unversioned form, as
+  # this did, would call every release MISSING the day the duplicate writer stops.
   local tag=$1 json rc err
   : > "$WHY_FILE"
   if [ -n "$RELEASES_FILE" ]; then
     err=$(mktemp)
-    json=$(jq -r --arg t "$tag" '[.[] | select(.tag_name==$t) | .assets[].name | select(startswith("build-identity-"))] | first // ""' "$RELEASES_FILE" 2>"$err"); rc=$?
+    json=$(jq -r --arg t "$tag" '[.[] | select(.tag_name==$t) | .assets[].name | select(test("(^|\\.)build-identity-[a-z]+\\.json$"))] | sort_by(if startswith("build-identity-") then 1 else 0 end) | first // ""' "$RELEASES_FILE" 2>"$err"); rc=$?
     if [ "$rc" -ne 0 ]; then printf 'jq exited %s on %s: %s' "$rc" "$RELEASES_FILE" "$(head -c 200 "$err" | tr '\n' ' ')" > "$WHY_FILE"; rm -f "$err"; return 3; fi
     rm -f "$err"
     if [ -z "$(jq -r --arg t "$tag" '[.[] | select(.tag_name==$t)] | length' "$RELEASES_FILE" 2>/dev/null)" ] \
@@ -119,7 +124,7 @@ identity_of() { # <tag> -> the identity asset name, or empty; 3 when the release
     rm -f "$err"
     if [ -z "$json" ]; then printf 'gh api answered with an empty body and exit 0 for %s' "$tag" > "$WHY_FILE"; return 3; fi
     err=$(mktemp)
-    json=$(printf '%s' "$json" | jq -r '[.assets[].name | select(startswith("build-identity-"))] | first // ""' 2>"$err"); rc=$?
+    json=$(printf '%s' "$json" | jq -r '[.assets[].name | select(test("(^|\\.)build-identity-[a-z]+\\.json$"))] | sort_by(if startswith("build-identity-") then 1 else 0 end) | first // ""' 2>"$err"); rc=$?
     if [ "$rc" -ne 0 ]; then printf 'the body gh returned for %s is not a release object: %s' "$tag" "$(head -c 200 "$err" | tr '\n' ' ')" > "$WHY_FILE"; rm -f "$err"; return 3; fi
     rm -f "$err"
     printf '%s' "$json"
