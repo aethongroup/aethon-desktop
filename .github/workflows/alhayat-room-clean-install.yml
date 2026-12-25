@@ -73,7 +73,7 @@ jobs:
         with:
           panel: 720x1280@280
           script: |
-            set -uo pipefail
+            set -u
             PKG=com.alhayat.room
             OUT="$GITHUB_WORKSPACE/shots"; mkdir -p "$OUT"
             say() { echo "=== $*"; }

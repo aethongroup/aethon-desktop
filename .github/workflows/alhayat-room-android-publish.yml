@@ -381,7 +381,7 @@ jobs:
           target: default
           app-id: com.alhayat.room
           script: |
-            set -uo pipefail
+            set -u
             APK="$GITHUB_WORKSPACE/alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk"
             # Three different failures, named as three, because they have three owners. The emulator not
             # starting is the runner's; the APK missing is this workflow's build step; the APK not

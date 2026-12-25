@@ -102,7 +102,18 @@ USE = re.compile(r'\$\{?([A-Za-z_][A-Za-z0-9_]*)')
 HEREDOC = re.compile(r'<<-?[A-Za-z_\'"]')
 
 # The runner splits these blocks into one shell per line; the composite action forwards to it.
-PER_LINE = ('reactivecircus/android-emulator-runner', './.github/actions/android-emu')
+# TWO KINDS OF ONE-SHELL-PER-LINE BLOCK, BECAUSE THE TWO CALLERS ARE NOT THE SAME.
+# reactivecircus/android-emulator-runner splits a script: input into one `sh -c` per line, so every set option in
+# one is inert - -e, -u and pipefail alike.
+# THIS REPOSITORY'S android-emu ACTION DOES NOT SPLIT IT: it writes the whole input to a temporary file and runs
+# `sh "$GATE_SH"` on it (action.yml, the step that echoes AETHON_EMU_GATE_SCRIPT), so `set -e` and `set -u` do
+# apply there. `set -o pipefail` still does not, and that is the trap: dash refuses the option, and with -e already
+# in effect the whole set aborts - so a block opening `set -euo pipefail` has no protection and never gets past its
+# first line. Measured 2026-12-25: four blocks carried exactly that (alhayat-room-android-publish,
+# alhayat-room-clean-install, orion-android-selfupdate, datum-tv-android) and the fourth had never run.
+PER_LINE_ALL = ('reactivecircus/android-emulator-runner',)
+PER_LINE_PIPEFAIL_ONLY = ('./.github/actions/android-emu',)
+PIPEFAIL_OPT = re.compile(r'set[ \t]+-[a-z]*o[ \t]+pipefail|set[ \t]+-[a-z]*[eu][a-z]*o[ \t]+pipefail')
 
 # A pipeline that ends in a counter always prints something: 0 when the read found nothing.
 COUNTER = re.compile(r'\|\s*(?:wc\s+-[lw]|grep\s+-[a-zA-Z]*c\b)')
@@ -282,7 +293,10 @@ def _action_above(lines, idx):
 
 
 def per_line_blocks(path):
-    """Yield (start_line, [(line_no, text)]) for script: blocks that run one shell per line."""
+    """Yield (start_line, [(line_no, text)], kind) for script: blocks that do not get one shell.
+
+    kind is 'all' when every set option in the block is inert, and 'pipefail' when the block does get one shell and
+    only -o pipefail is refused."""
     try:
         raw = open(path, encoding='utf-8').read().split('\n')
     except OSError:
@@ -291,8 +305,10 @@ def per_line_blocks(path):
         if not header.lstrip().lstrip('-').lstrip().startswith('script:'):
             continue
         action = _action_above(raw, start)
-        if action and any(p in action for p in PER_LINE):
-            yield start, body
+        if action and any(p in action for p in PER_LINE_ALL):
+            yield start, body, 'all'
+        elif action and any(p in action for p in PER_LINE_PIPEFAIL_ONLY):
+            yield start, body, 'pipefail'
 
 
 def _runs_alone(line):
@@ -334,7 +350,12 @@ def findings(paths):
                     if _is_bare_read(side) and _norm(side) not in asserted:
                         out.append((path, n, 'empty-read', side.strip()))
                         break
-        for _start, body in per_line_blocks(path):
+        for _start, body, kind in per_line_blocks(path):
+            if kind != 'all':
+                # A block the android-emu action runs as ONE shell (it writes the input to a file and runs sh on
+                # it) can carry a multi-line construct; only a block the runner really splits per line is judged
+                # line by line. Rule 4 above still holds this one to no pipefail.
+                continue
             assigned = {}
             for n, line in body:
                 m = ASSIGN.match(line)
@@ -374,9 +395,11 @@ def inert_set_e_blocks(paths):
     """
     out = {}
     for path in paths:
-        for _start, body in per_line_blocks(path):
+        for _start, body, kind in per_line_blocks(path):
             for n, line in body:
-                if SET_OPTS.match(line):
+                if kind == 'all' and SET_OPTS.match(line):
+                    out.setdefault(path, []).append(n)
+                elif kind == 'pipefail' and PIPEFAIL_OPT.search(line):
                     out.setdefault(path, []).append(n)
     return out
 
