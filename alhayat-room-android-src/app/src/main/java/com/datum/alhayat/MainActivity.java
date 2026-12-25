@@ -69,7 +69,14 @@ public class MainActivity extends Activity {
        What is still unproved and belongs in the release notes, not in a chat: the classroom engine has no
        interface language of its own, the two-client chat has not been driven on the room's own routes, and
        nothing here has run on a real phone, on a real network, or through an update. */
-    static final boolean NATIVE_UI = true;
+    /* 2026-12-25, THE OWNER'S ANSWER, IN HIS WORDS: "التصميم دا على طول" - that design, always. The app opens on the
+       page's home in the design he approved, and the native room list stops being a screen a student can land on.
+       One app, one design, no second composition that exists only on Android. The native screens stay in the tree,
+       and are shown in exactly one case: a package whose own bundled page cannot be served at all (see the catch
+       below). That is not an offline state - the page lives inside the APK, so a phone with no network still opens
+       it - it is a package that cannot read its own assets, and a student who opens that should still reach the room
+       rather than get a browser's error page. */
+    static final boolean NATIVE_UI = false;
     /* the feed the page used to hand to the bridge. On the native path there is no page, so the app
        asks for itself: same feed, same Updater, so it still comes back after updating itself. */
     private static final String FEED_URL = "https://alhayat-room.aethongroup.workers.dev/version.json";
@@ -143,7 +150,13 @@ public class MainActivity extends Activity {
         try {
             startServer();
         } catch (IOException e) {
-            /* nothing to serve: the WebView below will show its own error page */
+            /* NOTHING TO SERVE. The page is the app now, so a package that cannot read its own assets gets the one
+               screen that is not the page - and it is still the page's design: the same ground, the same glass card,
+               the same accent action, one line that says what happened and the retry. Not a browser error page, and
+               not the native screens: a second composition is the thing this build exists to remove. */
+            edgeToEdge();
+            setContentView(new com.datum.alhayat.nativeui.PageUnavailable(this));
+            return;
         }
         /* The device probe's gate. Everything worth asserting in this app is page content - does
            opening it put you in the shared document, is there a code field, does a second device
