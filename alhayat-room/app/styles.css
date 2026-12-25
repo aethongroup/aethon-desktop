@@ -313,6 +313,9 @@ input{font-family:inherit}
 .seg{display:flex;background:var(--accent-faint);border:1px solid var(--accent-hair);border-radius:10px;padding:3px;gap:3px}
 .seg button{flex:1;font-size:11px;padding:6px 0;border-radius:10px;color:var(--txt-70)}
 .seg button.on{background:var(--sel-bg);color:var(--sel-fg);font-weight:700;box-shadow:inset 0 -2px 0 var(--sel-line)}
+/* five choices in one row: the book looks wrap onto a second line rather than shrinking the words past reading */
+.seg.wrap{flex-wrap:wrap}
+.seg.wrap button{flex:1 1 auto;min-width:72px;padding:7px 10px;white-space:nowrap}
 .swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px}
 .sw2{display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 4px;border-radius:16px;border:1px solid var(--line-2);background:var(--s1)}
 .sw2 .dot{width:24px;height:24px;border-radius:50%;box-shadow:0 0 12px currentColor}

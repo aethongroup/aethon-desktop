@@ -837,6 +837,20 @@ function picCard() {
     ${state.camBusy ? `<div class="why" style="margin-top:9px;color:var(--txt-70)">${t("pic_working")}</div>` : ""}
   </section>`;
 }
+
+/* THE BOOK LOOK: which of the reader's materials the shelf draws with. The names come from the reader's own materials
+   map (LIB.materialName), not from a list typed here, so a renamed material renames its button and a material the reader
+   does not have never appears as a choice that does nothing. `auto` is the reader's own default: each book gets the look
+   its catalogue entry asks for. */
+function bookLookButtons() {
+  const LIB = window.LIB;
+  const now = LIB ? String(LIB.setting()) : "auto";
+  const names = LIB ? LIB.materialName : ((m) => m);
+  const opts = [["auto", "تلقائي"], ["6", names("6")], ["7", names("7")], ["8", names("8")], ["room", names("room")]];
+  return opts.map(([v, label]) =>
+    `<button data-booklook="${v}" class="${now === v ? "on" : ""}">${escH(label)}</button>`).join("");
+}
+
 /* the registration question, drawn with the same row and the same three routes as the settings card */
 function picAskCard() {
   return `${picCard()}<div class="second one"><section class="card"><div class="row" style="border-bottom:0">
@@ -1629,6 +1643,13 @@ function viewSettings() {
       <div class="seg" style="width:186px"><button data-theme="system" class="${state.theme === "system" ? "on" : ""}">${t("theme_system")}</button><button data-theme="light" class="${state.theme === "light" ? "on" : ""}">${t("theme_light")}</button><button data-theme="dark" class="${state.theme === "dark" ? "on" : ""}">${t("theme_dark")}</button></div></div>
   </section>
   <section class="sect setlist">
+    <div class="row" style="border-bottom:0;display:block">
+      <b style="font-size:13px;color:var(--ink-text)">${t("booklook")}</b>
+      <small style="display:block;font-size:11px;color:var(--txt-55);margin-top:2px">${t("booklook_hint")}</small>
+      <div class="seg wrap" style="width:100%;margin-top:8px">${bookLookButtons()}</div>
+    </div>
+  </section>
+  <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("lang")}</b><small>${t("lang_hint")}</small></div>
       <div class="seg" style="width:132px"><button data-lang="ar" class="${state.lang === "ar" ? "on" : ""}">${t("ar")}</button><button data-lang="en" class="${state.lang === "en" ? "on" : ""}">${t("en")}</button></div></div>
   </section>
@@ -1899,6 +1920,11 @@ function setTheme(mode) {
   state.theme = mode;
   LS.set("ah.theme", mode);
   applyTheme();
+/* THE READER'S MATERIAL NAMES ARRIVE WITH ITS MAP, NOT WITH THE SHELF. The Settings row draws its buttons from the
+   reader's own names, and that map is fetched - so the row is drawn again once it lands, otherwise the first visit shows
+   the reader's fallback labels ("مظهر 6") instead of the material's name. Measured in the light room at 1.5.231: without
+   this the picker read "مظهر 6 / مظهر 7 / مظهر 8" and the shelf read "زجاج / مجلة / مصباح". */
+if (window.LIB && window.LIB.load) window.LIB.load().then(() => { if (state.route === "settings") render(); }).catch(() => {});
   render();
 }
 
@@ -2088,6 +2114,10 @@ function wire() {
   const lp = document.getElementById("codeLang");
   if (lp) lp.onchange = () => { try { window.WS.pickLang(lp.value); } catch (e) { console.error("code language", e); } render(); };
   document.querySelectorAll("[data-theme]:not(html)").forEach((b) => b.onclick = () => setTheme(b.dataset.theme));
+  document.querySelectorAll("[data-booklook]").forEach((b) => b.onclick = () => {
+    if (window.LIB) window.LIB.setSetting(b.dataset.booklook);
+    render();
+  });
   document.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => {
     state.lang = b.dataset.lang; LS.set("ah.lang", state.lang); render();
   });
