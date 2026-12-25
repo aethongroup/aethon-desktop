@@ -200,13 +200,12 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
      ar-EG. app.js moves the stored value to ar-EG, but that happens after this loader has already
      written the script tag, so without this line the first load reads the older, thinner pack. */
   if(l==='ar')l='ar-EG';
-  /* Nothing stored yet: the device's language decides, and its direction has to be on the document
-     before the first paint. app.js resolves the exact code from the same tags at init; here only the
-     direction and the tag are needed, because the shell painted first is language-neutral. */
+  /* Nothing stored yet: the opening language is the app's fixed default, not the device's (his rule,
+     2026-12-25 - no app picks its language from the device). It has to be on the document before the
+     first paint, and it is the same constant app.js opens with. */
   if(!l||!/^[a-zA-Z-]{2,7}$/.test(l)){
-    var d=(navigator.languages&&navigator.languages[0])||navigator.language||'en';
-    document.documentElement.lang=String(d).slice(0,7);
-    document.documentElement.dir=/^(ar|fa|he|ur|ps|sd|ug|ku|yi)/i.test(d)?'rtl':'ltr';
+    document.documentElement.lang='en';
+    document.documentElement.dir='ltr';
     return;
   }
   document.documentElement.lang=l;

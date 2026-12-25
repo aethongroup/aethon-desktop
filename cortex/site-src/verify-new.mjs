@@ -2,7 +2,9 @@ const BASE=process.argv[2];
 const j=async u=>{const r=await fetch(u);return r.ok?await r.text():null;};
 const app=await j(BASE+'/app.js');
 const checks=[
- ['device language decides (navigator.languages present in app.js)', !!app && app.includes('navigator.languages')],
+ /* His rule, 2026-12-25: no app picks its language from the device. This used to assert the opposite -
+    that navigator.languages was present - so it is now the gate that keeps it out. */
+ ['the device language does not decide (no navigator.languages in app.js)', !!app && !app.includes('navigator.languages')],
  ['old hardcoded English fallback gone', !!app && !app.includes("localStorage.getItem('omni.lang') || 'en'")],
 ];
 const langs=['am','sr','ha','bn','ig','la','mr','pa','so','gu'];

@@ -199,21 +199,9 @@ export async function initI18n() {
     else { document.documentElement.dir = 'ltr'; try { window.__cortexPack = null; window.__cortexLang = 'en'; } catch {} }
     return;
   }
-  // No stored choice: the device's language decides. Exact tag first, then the base tag
-  // (ar-EG finds ar), then English. Right-to-left follows from the same code inside setLang.
-  const tags = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || 'en'];
-  const cands = [];
-  for (const t of tags) {
-    const lc = String(t || '').toLowerCase();
-    if (!lc) continue;
-    if (!cands.includes(lc)) cands.push(lc);
-    const base = lc.split('-')[0];
-    if (base && !cands.includes(base)) cands.push(base);
-  }
-  for (const c of cands) {
-    if (c === 'en') break;
-    if (await setLang(c, false, true)) return;
-  }
+  // No stored choice: the app's fixed default, English. The device is not read - no app picks its
+  // language from the device (his rule, 2026-12-25). ?lang= is read above, and a pick in Settings is
+  // the stored choice that wins over this default.
   lang = 'en';
   document.documentElement.dir = 'ltr';
   document.documentElement.lang = 'en';

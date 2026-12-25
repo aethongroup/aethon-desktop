@@ -24,7 +24,9 @@ const LS = {
   set(k, v) { try { localStorage.setItem('datumtv.' + k, JSON.stringify(v)); } catch {} },
 };
 const state = {
-  lang: LS.get('lang', (navigator.language || 'en').startsWith('ar') ? 'ar' : 'en'),
+  /* The opening language is DATUM TV's fixed default, English; the device is never read (his rule,
+     2026-12-25). A language picked in Settings is what LS carries. */
+  lang: LS.get('lang', 'en'),
   theme: LS.get('theme', 'dark'),
   tv: LS.get('tv', /[?&]tv=1/.test(location.search)
     || (window.DatumNative && window.DatumNative.isTelevision && window.DatumNative.isTelevision())

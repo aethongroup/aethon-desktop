@@ -1195,15 +1195,14 @@ function connectStream() {
 }
 
 /* ---------- boot ---------- */
+/* Al-Hayat opens in Arabic, always. Its default is Arabic and the device is never read (his rule,
+   2026-12-25: no app picks its language from the device). A saved choice in Settings wins; ?lang= wins
+   for the load that carries it. */
+const DEFAULT_LANG = 'ar';
 function detectLang() {
   const saved = LS.get('maktab.lang');
   if (saved && LANGS.some(l => l.code === saved)) return saved;
-  const nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
-  if (LANGS.some(l => l.code === nav)) return nav;
-  const base = nav.split('-')[0];
-  if (base === 'zh') return nav.toLowerCase().includes('tw') || nav.toLowerCase().includes('hk') ? 'zh-TW' : 'zh-CN';
-  const hit = LANGS.find(l => l.code === base);
-  return hit ? hit.code : 'en';
+  return DEFAULT_LANG;
 }
 
 (async function boot() {

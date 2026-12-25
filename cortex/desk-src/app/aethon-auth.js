@@ -20,7 +20,8 @@
     return fetch(url, { method: method, headers: h, body: b || undefined }).then(function (r) { return r.text().then(function (t) { return { status: r.status, text: t }; }); });
   }
   function json(r) { try { return JSON.parse(r.text); } catch (e) { return {}; } }
-  var ar = /^ar/i.test(document.documentElement.lang || navigator.language || '');
+  /* The document's language, never the device's (his rule, 2026-12-25). */
+  var ar = /^ar/i.test(document.documentElement.lang || '');
   var T = ar ? { sign: 'تسجيل الدخول', title: 'مرحباً بعودتك', sub: 'حساب واحد لكل تطبيقات DATUM. اختياري.', g: 'المتابعة باستخدام Google', h: 'المتابعة باستخدام GitHub', e: 'المتابعة بالبريد الإلكتروني', or: 'أو', note: 'تتم كتابة كلمة المرور في صفحة DATUM الآمنة، وليس داخل هذا التطبيق.', out: 'تسجيل الخروج', acct: 'حساب DATUM', close: 'إغلاق' }
     : { sign: 'Sign in', title: 'Welcome back', sub: 'One account for every DATUM app. Optional.', g: 'Continue with Google', h: 'Continue with GitHub', e: 'Continue with email', or: 'OR', note: 'You enter your password on the secure DATUM page, never inside this app.', out: 'Sign out', acct: 'DATUM account', close: 'Close' };
   var ui = {};

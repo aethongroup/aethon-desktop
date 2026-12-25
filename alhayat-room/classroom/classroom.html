@@ -3557,9 +3557,9 @@ __m_theme.init();
    not a choice of how much, so there is no level left for a url parameter to pick. */
 
 const state = {
-  /* first visit: follow the phone's own language if we have a pack for it (Arabic for this
-     classroom, English for a computer); after that the switcher's choice is remembered. */
-  locale: store.get('bench.locale', (String(navigator.language || 'ar').slice(0, 2) === 'ar' ? 'ar' : 'en')),
+  /* first visit: Arabic, always - Al-Hayat's default language, never the device's (his rule,
+     2026-12-25). After that the switcher's choice is remembered. */
+  locale: store.get('bench.locale', 'ar'),
   name: store.get('bench.name', ''),
   /* this phone, as opposed to this session: the id a removal is aimed at. It survives a reload,
      which is what makes "removed" mean anything past the next page load. */
