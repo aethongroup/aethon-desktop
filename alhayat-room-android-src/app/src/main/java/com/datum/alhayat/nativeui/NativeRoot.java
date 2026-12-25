@@ -198,22 +198,21 @@ public final class NativeRoot extends FrameLayout {
        One reload, never a loop. */
     static WebViewClient seedingClient(final String token, final String name, final String room) {
         return new WebViewClient() {
-            private boolean checked = false;
+            private boolean reloaded = false;
             @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap fav) {
                 seedPageSession(v, token, name, room);
             }
+            /* THE PAGE IS LOADED AGAIN, ONCE, AFTER THE SEED - ALWAYS. Measured 2026-12-25 on the frame
+               taken right after the first version of this: the seed was written and the page still showed
+               its door, because the page had already decided what to draw from a storage that was empty
+               when its own script ran. A token appearing afterwards changes nothing until the page is
+               asked again. One reload, never a loop, and the second load starts with the session in
+               place. */
             @Override public void onPageFinished(WebView v, String url) {
-                if (checked) return;
-                checked = true;
-                v.evaluateJavascript("(function(){try{return localStorage.getItem('ah.token')||'';}catch(e){return '';}})()",
-                        new android.webkit.ValueCallback<String>() {
-                            @Override public void onReceiveValue(String value) {
-                                if (value == null || value.equals("null") || value.equals("\"\"")) {
-                                    seedPageSession(v, token, name, room);
-                                    v.reload();
-                                }
-                            }
-                        });
+                if (reloaded) return;
+                reloaded = true;
+                seedPageSession(v, token, name, room);
+                v.reload();
             }
         };
     }
