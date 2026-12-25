@@ -29,6 +29,7 @@ import { fileURLToPath } from 'node:url';
    on either stream used to be reported here as a derivation that returned no id, which reads as a product
    problem rather than a broken call. */
 import { whyFailed } from '../ci/child-failure.mjs';
+import { freshRead } from './fresh-read.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
@@ -68,11 +69,14 @@ const derive = (product, dir) => {
     return { id: '', why: whyFailed(e) };
   }
 };
+/* These two reads feed every comparison below, and a comparison against a copy nobody revalidated is not a
+   comparison - so they go through the one rule for reading a live document (fresh-read.mjs), which busts the
+   URL as well as asking the client and the intermediary not to keep it. */
 /* The document a product publishes about the tree it packaged. It names the commit, which is the part that
    can be compared with a pin; the id it also carries is a hash of bytes this checkout does not have. */
 const buildDoc = async (site) => {
   try {
-    const r = await fetch(site.replace(/\/+$/, '') + '/build.json', { headers: { 'cache-control': 'no-cache' } });
+    const r = await freshRead(site.replace(/\/+$/, '') + '/build.json');
     if (!r.ok) return { doc: null, why: 'HTTP ' + r.status + ' from ' + site + '/build.json' };
     const j = await r.json();
     return { doc: j, why: '' };
@@ -82,7 +86,7 @@ const buildDoc = async (site) => {
 };
 const served = async (site) => {
   try {
-    const r = await fetch(site.replace(/\/+$/, '') + '/version.json', { headers: { 'cache-control': 'no-cache' } });
+    const r = await freshRead(site.replace(/\/+$/, '') + '/version.json');
     if (!r.ok) return { id: '', why: 'HTTP ' + r.status + ' from ' + site + '/version.json' };
     const j = await r.json();
     const id = j.id || j.build || '';
