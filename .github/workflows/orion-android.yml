@@ -1013,51 +1013,6 @@ jobs:
             --tag "orion-android-v$VERSION" \
             --asset "$APK" \
             --want "$APK.sha256"
-      - name: Tell the web tree which Android build exists
-        # ORION's version.json carries a surfaces block with web, simulator and android. Web and simulator
-        # it derives from its own bytes; android it cannot, because no Android version lives in orion-web at
-        # all. So the cut writes it, here, after the release is published - never by hand, and never with a
-        # number somebody guessed. The reader refuses a file with no build id in it, and treats a file older
-        # than the APK release it names as a red rather than a pass: a missing file says "not known", a
-        # stale one says a confident wrong thing, which is worse.
-        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
-        shell: bash
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          set -euo pipefail
-          BUILD=$(python3 -c "import json;print((json.load(open('orion-android-src/app/src/main/assets/www/version.json')) or {}).get('build',''))" 2>/dev/null || true)
-          test -n "$BUILD" || { echo "FAIL: the packaged tree carries no build id, so android-build.json would name no build and was not written"; exit 1; }
-          TAG="orion-android-v$VERSION"
-          test -n "${RELEASE_TOKEN:-}" || { echo "COULD NOT WRITE: this run holds no RELEASE_TOKEN, so orion-web/android-build.json was not written and ORION's surfaces.android stays 'not known'"; exit 3; }
-          printf '{\n  "product": "orion",\n  "version": "%s",\n  "build": "%s",\n  "built_at": "%s",\n  "release_tag": "%s",\n  "written_by": "orion-android.yml run %s"\n}\n' \
-            "$VERSION" "$BUILD" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$TAG" "$GITHUB_RUN_ID" > /tmp/android-build.json
-          python3 -c "import json;d=json.load(open('/tmp/android-build.json'));assert d['build'] and d['version'] and d['release_tag'], d" || { echo "FAIL: the file this step built does not carry a version, a build id and a release tag"; exit 1; }
-          WORK=$(mktemp -d)
-          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${RELEASE_TOKEN}" clone --quiet --depth 1 "https://github.com/aethongroup/orion-web" "$WORK/orion-web" 2>/tmp/clone.err \
-            || { echo "COULD NOT WRITE: this run's token cannot clone aethongroup/orion-web, so android-build.json was not written: $(tail -1 /tmp/clone.err)"; exit 3; }
-          cp /tmp/android-build.json "$WORK/orion-web/android-build.json"
-          cd "$WORK/orion-web"
-          # THE CUT MOVES THE TREE, SO IT MOVES THE FILE LIST WITH IT. On 2026-12-25 this step wrote
-          # android-build.json and nothing else, and the ORBIT deploy that followed refused the ship in its own
-          # words: "the writers that run before the grade moved tracked files this commit does not carry:
-          # manifest-files.json". manifest-files.json hashes every deployed path, and android-build.json is one
-          # of them, so a commit that changes it without regenerating the list leaves the web tree ungradeable
-          # and blocks every deploy behind it. The writer runs here, in the same clone, so the two land in one
-          # commit and no run can produce that refusal again.
-          test -f tools/files-list.mjs || { echo "FAIL: orion-web has no tools/files-list.mjs, so the file list this commit moves cannot be regenerated and android-build.json was not written"; exit 1; }
-          node tools/files-list.mjs 2>&1 | tail -2
-          git add android-build.json manifest-files.json files.txt
-          if git diff --cached --quiet; then
-            echo "android-build.json already names $VERSION / $BUILD and the file list already hashes the tree; nothing to write"
-            exit 0
-          fi
-          git -c user.name="orion-android-cut" -c user.email="ci@aethongroup.com" \
-            commit -q -m "orion android: the cut records which Android build exists ($VERSION, $BUILD)" \
-                     -m "manifest-files.json is regenerated in the same commit: the cut moves a deployed path, and a ship whose writer output the tree does not hold is ungradeable."
-          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${RELEASE_TOKEN}" push -q "https://github.com/aethongroup/orion-web.git" HEAD:main 2>/tmp/push.err \
-            || { echo "COULD NOT WRITE: aethongroup/orion-web refused this run's push, so android-build.json was not written and ORION's surfaces.android stays 'not known': $(tail -1 /tmp/push.err)"; exit 3; }
-          echo "wrote orion-web/android-build.json and manifest-files.json: version $VERSION, build $BUILD, tag $TAG"
       - name: Advertise this candidate, then prove the feed carries it and the candidate is served
         # The pin path is the design: nothing goes public until the candidate has been proven reachable. It
         # never worked, and the reason was one suffix - the poll read /version/orion/android.json, which the
@@ -1122,6 +1077,74 @@ jobs:
           echo "FAIL: the feed never carried this run's pin, so the updater proof would measure a feed that never offered this build"
           echo "      route called: https://datum-dl.pages.dev/versions.json"
           echo "      last body: $(printf '%s' "$BODY" | head -c 2000)"
+      - name: Tell the web tree which Android build exists, and stamp the row it moves
+        # AFTER THE RELEASE IS PUBLIC, NOT BEFORE IT. This step used to run two steps earlier, and on
+        # 2026-12-25 that cost two deploys: it wrote the row at 09:32 naming orion-android-v0.6.36 while that
+        # release was still a draft, and the ORBIT ship refused with "android: says 0.6.36 while the newest
+        # published release is 0.6.32"; the release went public at 10:40, and the next ship refused the other
+        # way, "says 0.6.36 while the newest published release is 0.6.37", because nothing had restamped the
+        # row after the cut published. A row that names a release before the release is public is a row no
+        # ship can grade, whichever side of the publication it is read on. So the row is written here, after
+        # the promotion, and the stamp runs in the same step: the committed row and the published release
+        # name the same version in the same commit, or this step fails.
+        #
+        # ORION's version.json carries a surfaces block with web, simulator and android. Web and simulator
+        # it derives from its own bytes; android it cannot, because no Android version lives in orion-web at
+        # all. So the cut writes it, here, after the release is published - never by hand, and never with a
+        # number somebody guessed. The reader refuses a file with no build id in it, and treats a file older
+        # than the APK release it names as a red rather than a pass: a missing file says "not known", a
+        # stale one says a confident wrong thing, which is worse.
+        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
+        shell: bash
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          BUILD=$(python3 -c "import json;print((json.load(open('orion-android-src/app/src/main/assets/www/version.json')) or {}).get('build',''))" 2>/dev/null || true)
+          test -n "$BUILD" || { echo "FAIL: the packaged tree carries no build id, so android-build.json would name no build and was not written"; exit 1; }
+          TAG="orion-android-v$VERSION"
+          test -n "${RELEASE_TOKEN:-}" || { echo "COULD NOT WRITE: this run holds no RELEASE_TOKEN, so orion-web/android-build.json was not written and ORION's surfaces.android stays 'not known'"; exit 3; }
+          printf '{\n  "product": "orion",\n  "version": "%s",\n  "build": "%s",\n  "built_at": "%s",\n  "release_tag": "%s",\n  "written_by": "orion-android.yml run %s"\n}\n' \
+            "$VERSION" "$BUILD" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$TAG" "$GITHUB_RUN_ID" > /tmp/android-build.json
+          python3 -c "import json;d=json.load(open('/tmp/android-build.json'));assert d['build'] and d['version'] and d['release_tag'], d" || { echo "FAIL: the file this step built does not carry a version, a build id and a release tag"; exit 1; }
+          WORK=$(mktemp -d)
+          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${RELEASE_TOKEN}" clone --quiet --depth 1 "https://github.com/aethongroup/orion-web" "$WORK/orion-web" 2>/tmp/clone.err \
+            || { echo "COULD NOT WRITE: this run's token cannot clone aethongroup/orion-web, so android-build.json was not written: $(tail -1 /tmp/clone.err)"; exit 3; }
+          cp /tmp/android-build.json "$WORK/orion-web/android-build.json"
+          cd "$WORK/orion-web"
+          # THE CUT MOVES THE TREE, SO IT MOVES THE FILE LIST WITH IT. On 2026-12-25 this step wrote
+          # android-build.json and nothing else, and the ORBIT deploy that followed refused the ship in its own
+          # words: "the writers that run before the grade moved tracked files this commit does not carry:
+          # manifest-files.json". manifest-files.json hashes every deployed path, and android-build.json is one
+          # of them, so a commit that changes it without regenerating the list leaves the web tree ungradeable
+          # and blocks every deploy behind it. The writer runs here, in the same clone, so the two land in one
+          # commit and no run can produce that refusal again.
+          test -f tools/files-list.mjs || { echo "FAIL: orion-web has no tools/files-list.mjs, so the file list this commit moves cannot be regenerated and android-build.json was not written"; exit 1; }
+          test -f tools/stamp-build-orbit.mjs || { echo "FAIL: orion-web has no tools/stamp-build-orbit.mjs, so the android row cannot be stamped and android-build.json was not written"; exit 1; }
+          # THE STAMP IS THE POINT, and it regenerates the file list itself: it derives the row from
+          # android-build.json, rewrites the pages and the build record, and rehashes every deployed path.
+          # ORBIT_STAMP_SAME is deliberately NOT set - the page really did change, so the build id must move
+          # with it rather than being held to keep a number still.
+          node tools/stamp-build-orbit.mjs 2>&1 | tail -3
+          ROW=$(python3 -c "import json;d=json.load(open('version.json'));a=[s for s in d['surfaces'] if s['surface']=='android'][0];print(a.get('version',''),a.get('release',''),a.get('status',''))")
+          echo "committed row: $ROW"
+          case "$ROW" in
+            "$VERSION orion-android-v$VERSION read") ;;
+            *) echo "FAIL: the stamped row reads '$ROW' and not '$VERSION orion-android-v$VERSION read', so the commit this step would make names a different build than the release it just published"; exit 1 ;;
+          esac
+          git add android-build.json version.json build.json manifest-files.json files.txt tools/build-stamps.json \
+                  index.html boot.html motion.html opening.html probe.html sw.js
+          if git diff --cached --quiet; then
+            echo "android-build.json already names $VERSION / $BUILD and the file list already hashes the tree; nothing to write"
+            exit 0
+          fi
+          git -c user.name="orion-android-cut" -c user.email="ci@aethongroup.com" \
+            commit -q -m "orion android: the cut records which Android build exists ($VERSION, $BUILD)" \
+                     -m "manifest-files.json is regenerated in the same commit: the cut moves a deployed path, and a ship whose writer output the tree does not hold is ungradeable."
+          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${RELEASE_TOKEN}" push -q "https://github.com/aethongroup/orion-web.git" HEAD:main 2>/tmp/push.err \
+            || { echo "COULD NOT WRITE: aethongroup/orion-web refused this run's push, so android-build.json was not written and ORION's surfaces.android stays 'not known': $(tail -1 /tmp/push.err)"; exit 3; }
+          echo "wrote orion-web/android-build.json, stamped version.json, and regenerated manifest-files.json: android row $VERSION, tag $TAG"
+
       - name: A build asked to publish must have published, and a tag must have a release
         # The defect this closes is run 48911928535: dispatched publish=true, prove_update_from=0.5.1, the
         # build ran, and the APK came out debug-signed because no keystore reached the step - so the
