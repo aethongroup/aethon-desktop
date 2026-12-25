@@ -79,7 +79,12 @@ concurrency:
 jobs:
   release:
     uses: ./.github/workflows/desktop-release.yml
-    secrets: inherit
+    # NAMED, NOT INHERITED. `secrets: inherit` was here and the finalize job still read RELEASE_TOKEN as empty
+    # (run on 1.5.208, 2026-12-25), while the Android lane read the same secret successfully 35 minutes earlier
+    # (run 51755139992, its require-secret guard passed) - so the secret exists in this repository and the call path
+    # was not handing it over. Naming it is the same permission with nothing left to infer.
+    secrets:
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
     with:
       product: Al-Hayat Room
       slug: alhayat-room
