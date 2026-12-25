@@ -23,11 +23,20 @@ def main():
         return 3
     try:
         ico = Image.open(a.ico)
-        sizes = ico.info.get('sizes') or []
-        best = sorted(sizes)[-1] if sizes else ico.size
+        sizes = sorted(ico.info.get('sizes') or [])
+        got = Image.open(a.extracted).convert('RGB')
+        # COMPARE LIKE WITH LIKE. The extracted icon is one frame of the file's own .ico resource; comparing it with a
+        # 256px frame scaled down to 32 invents a difference that is only resampling - measured 25.2 of 255 on a file
+        # whose 32px frame is the mark exactly. The frame at the extracted size is the one the resource holds.
+        if sizes and got.size in sizes:
+            best = got.size
+        elif sizes:
+            best = min(sizes, key=lambda sz: abs(sz[0] - got.size[0]))
+            print('note: the .ico has no %dx%d frame; comparing the %dx%d frame' % (got.size[0], got.size[1], best[0], best[1]))
+        else:
+            best = ico.size
         ico.size = best
         ref = ico.convert('RGB')
-        got = Image.open(a.extracted).convert('RGB')
     except Exception as e:
         print('COULD-NOT-RUN: the images could not be opened (%s), so the seal was not compared' % e)
         return 3
