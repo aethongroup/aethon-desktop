@@ -21,7 +21,9 @@ let bad = 0;
 for (const wf of wanted) {
   const expect = manifest.workflows[wf];
   if (!expect) { console.log(`no expected step list for ${wf} - add it to tools/ci/workflow-steps.json`); bad++; continue; }
-  const got = readFileSync(wf, 'utf8').split('\n').map((l) => STEP.exec(l)).filter(Boolean).map((m) => m[1].trim());
+  // Split on both endings: a Windows runner checks the file out with CRLF, and a regex anchored with $ does not
+  // match a line that still ends in \r - which is how this check reported 0 steps on a file that has 9.
+  const got = readFileSync(wf, 'utf8').split(/\r?\n/).map((l) => STEP.exec(l)).filter(Boolean).map((m) => m[1].trim());
   if (got.length === expect.length && got.every((n, i) => n === expect[i])) {
     console.log(`${wf}: ${got.length} steps, in the order they are supposed to run`);
     continue;
