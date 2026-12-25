@@ -160,6 +160,25 @@ const HOP_DEADLINE_VOICE = 12000;
    The 2026-12-20 measurement that produced two seconds was about a hop whose free quota was spent (a 429), and
    that case fails in milliseconds whether the deadline is two seconds or eight. */
 const FAILING_HOP_DEADLINE = 8000;
+/* THE HOP THAT HAS NEVER ANSWERED DOES NOT GET THE ROOM THE HOP THAT ANSWERS NEEDS.
+   Measured 2026-12-25 on the live worker, one attempt at a time (each number solved out of /api/health's
+   own before/after rows, so each is one call and not an average): gemini-3.5-flash answered none of the
+   day's chat questions. Its attempts cost 106ms, 128ms and 98ms on the first key and 85ms and 75ms on the
+   second - refusals, on the same 106ms average that the build route records for its own http429s - and the
+   one attempt that was not refused produced no headers at 8000ms. The same key and the same model on the
+   build route, where the status is recorded, answered 7 times in 24h at a 32,740ms average, with 7 x 503
+   at 1,040ms and 4 x 429 at 106ms. So the 8s was not buying flash answers; it was buying silence at
+   flash-lite's expense, and flash-lite answers in 471-3,240ms every time it is asked.
+   Three seconds keeps the better model in front for the case where Google serves it quickly, and hands the
+   rest of the wall clock to the hop that has actually been answering: 20s less the 2s last-hop reserve and
+   less this 3s leaves flash-lite about 15s. This is keyed to the model, not to "a hop that failed before",
+   because the 2s version of this constant cut a 1.9s hop that was working - the same mistake in the other
+   direction. If a week of rows shows flash never once completes on chat, it is reordered, with data. */
+const FLASH_HOP_DEADLINE = 3000;
+const hopDeadline = (hop, voice, st) => {
+  if (hop.kind === 'gemini' && hop.model === 'gemini-3.5-flash') return FLASH_HOP_DEADLINE;
+  return st && st.n ? FAILING_HOP_DEADLINE : (voice ? HOP_DEADLINE_VOICE : HOP_DEADLINE);
+};
 /* Two failures inside a minute and the hop is skipped for three minutes, with the reason recorded. */
 const BREAKER_AFTER = 2, BREAKER_WINDOW_MS = 60000, BREAKER_COOLDOWN_MS = 180000;
 const LAST_HOP_RESERVE = 2000;
@@ -706,6 +725,18 @@ async function brain(env, body, ctx) {
     if (!built) return buildBusy(/[\u0600-\u06FF]/.test(String(lastU.content || '')));
     return sseTextOf(built.text, 'build ' + built.model);
   }
+  /* THE ARITHMETIC LUCID DOES ITSELF, BEFORE A MODEL IS ASKED. The calculator is pure and costs nothing,
+     so it runs on every written question and answers only the shapes it can prove: a question that carries
+     its own date and an offset. Everything else - including a question that states a date this parser
+     cannot read - returns null and the hops answer exactly as before. A written question only: the call
+     path's own compute step and restatement check are left alone. */
+  if (!voice && lastU) {
+    const computed = calcAnswer(String(lastU.content || ''));
+    if (computed) {
+      usage(env, ctx, 'chat', 'calc', 1, 0);
+      return sseTextOf(computed, 'calc');
+    }
+  }
   const hard = isHard(messages, body.mode);
   /* One chain, one wall clock. A hard written question gets room to reason; a phone call does not,
      because a person waits through silence and hangs up. */
@@ -790,7 +821,7 @@ async function brain(env, body, ctx) {
       usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex + ' breaker-open', 0, 0);
       continue;
     }
-    const hopBudget = Math.min(st && st.n ? FAILING_HOP_DEADLINE : (voice ? HOP_DEADLINE_VOICE : HOP_DEADLINE), left - reserve);
+    const hopBudget = Math.min(hopDeadline(hop, voice, st), left - reserve);
     attempted++;
     const tp = Date.now();
     try {
@@ -876,7 +907,14 @@ async function brain(env, body, ctx) {
       const ours = (e instanceof TypeError) || (e instanceof ReferenceError) || (e instanceof SyntaxError) ||
                    /is not a function|is not defined|Cannot read|Cannot set|of undefined|of null/.test(msg);
       const hm = /http(\d+)/.exec(msg);
-      const code = ours ? 'OURS ' + msg.slice(0, 60) : /timeout/.test(msg) ? 'timeout' : hm ? 'http' + hm[1] : (msg === 'no-key' ? 'no-key' : msg.slice(0, 24));
+      /* THE STATUS WAS THE ONE FACT THIS ROW COULD NOT CARRY. geminiCall throws 'gemini-<model>-<status>',
+         which carries no 'http', so it fell through to a 24-character cut: 'gemini-gemini-3.5-flash-429'
+         truncated to exactly 'gemini-gemini-3.5-flash-', and a 429, a 503 and a dead fetch all read as the
+         same row. Measured 2026-12-25: that is why the flash hop took three looks to explain. The status is
+         read out of the message here, which also lets the badge below see a 429 and say "wait a minute"
+         instead of "no model could be reached". */
+      const sm = /-(\d{3})$/.exec(msg);
+      const code = ours ? 'OURS ' + msg.slice(0, 60) : /timeout/.test(msg) ? 'timeout' : hm ? 'http' + hm[1] : (msg === 'no-key' ? 'no-key' : sm ? 'http' + sm[1] : msg.slice(0, 24));
       if (ours) oursFails++; else providerFails++;
       if (/http429|http402|4006/.test(code)) retryAfter = retryAfter || 60;
       usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex + ' ' + code, 0, Date.now() - tp);
@@ -993,6 +1031,103 @@ function computePass(text) {
     catch (err) { log.push(e.trim() + '=REFUSED'); return e.trim(); }
   });
   return { text: out, log };
+}
+
+/* ---- the arithmetic LUCID does itself --------------------------------------------------------
+   Measured 2026-12-25: asked "Today is Tuesday 3 March 2026. What weekday and date is 47 days later?", the
+   hop that answered said "Monday, April 20, 2026" - wrong by a day in the date and in the weekday, twice,
+   on two builds. A calendar offset is not a language task: it has one right answer and it belongs in code
+   that can be tested. These functions are pure - no network, no clock of their own (the caller passes the
+   date the question is about) - and every one of them returns null rather than a guess. The cases live in
+   tools/release/lucid-calc.test.mjs, which imports this file and drives these functions in the bytes that
+   ship. */
+const CALC_DAY_MS = 86400000;
+function calcParseDate(s) {
+  if (typeof s !== 'string') return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s.trim());
+  if (!m) return null;
+  const y = +m[1], mo = +m[2], d = +m[3];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  const t = Date.UTC(y, mo - 1, d);
+  const back = new Date(t);
+  if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d) return null;
+  return t;
+}
+function calcFormatDate(t) {
+  const d = new Date(t);
+  return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+}
+const calcWeekday = (t) => WEEKDAYS[new Date(t).getUTCDay()];
+const calcAddDays = (t, n) => t + n * CALC_DAY_MS;
+const calcDaysBetween = (a, b) => Math.round((b - a) / CALC_DAY_MS);
+/* Unit conversion for the questions that ask for one. Factors are exact where the definition is exact. */
+const CALC_UNITS = {
+  km_mi: 0.621371, mi_km: 1.609344,
+  l_gal: 0.264172, gal_l: 3.785412,
+  kg_lb: 2.204623, lb_kg: 0.45359237,
+  c_f: (c) => c * 9 / 5 + 32, f_c: (f) => (f - 32) * 5 / 9,
+};
+function calcConvert(value, from, to) {
+  const k = from + '_' + to;
+  if (!(k in CALC_UNITS)) return null;
+  const f = CALC_UNITS[k];
+  return typeof f === 'function' ? f(value) : value * f;
+}
+/* The three shapes the chat sees most: "N days after <date>", "weekday of <date>", and a unit conversion.
+   Each returns a short, complete sentence with the answer in it, or null when the question is not one of
+   these shapes - null means "let the model answer", never a guess. */
+function answerDateQuestion(text, today) {
+  const t = String(text || '');
+  const iso = t.match(/(\d{4})-(\d{2})-(\d{2})/);
+  const base = iso ? calcParseDate(iso[0]) : (today ? calcParseDate(today) : null);
+  if (base == null) return null;
+  const plus = t.match(/(\d+)\s*days?\s*(?:later|after|from now|ahead)/i);
+  if (plus) {
+    const at = calcAddDays(base, +plus[1]);
+    return plus[1] + ' days after ' + calcFormatDate(base) + ' (a ' + calcWeekday(base) + ') is ' + calcWeekday(at) + ' ' + calcFormatDate(at) + '.';
+  }
+  const minus = t.match(/(\d+)\s*days?\s*(?:earlier|before|ago)/i);
+  if (minus) {
+    const at = calcAddDays(base, -minus[1]);
+    return minus[1] + ' days before ' + calcFormatDate(base) + ' (a ' + calcWeekday(base) + ') was ' + calcWeekday(at) + ' ' + calcFormatDate(at) + '.';
+  }
+  const wd = t.match(/what (?:weekday|day of the week) is (?:on )?(\d{4}-\d{2}-\d{2})/i);
+  if (wd) {
+    const d = calcParseDate(wd[1]);
+    if (d != null) return calcFormatDate(d) + ' is a ' + calcWeekday(d) + '.';
+  }
+  return null;
+}
+/* A QUESTION THAT STATES ITS OWN "today" IS ANSWERED AGAINST THAT DATE, NOT AGAINST THE CLOCK. Asked
+   "Today is Tuesday 3 March 2026, what is 47 days later", a calculator that used the real date would
+   answer a different question correctly, which is the worst kind of right answer. Three outcomes, kept
+   apart on purpose: 'YYYY-MM-DD' when the text states a date this parser can read, null when it states a
+   date it cannot read (never fall back to the clock - that is how a wrong date gets a confident answer),
+   and undefined when it states none at all. */
+const CALC_MONTHS = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
+function calcStatedDate(text) {
+  const s = String(text || '');
+  const m1 = /\b(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})\b/.exec(s);
+  const m2 = /\b([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})\b/.exec(s);
+  let y = 0, mo = 0, d = 0;
+  if (m1 && CALC_MONTHS[m1[2].toLowerCase()]) { d = +m1[1]; mo = CALC_MONTHS[m1[2].toLowerCase()]; y = +m1[3]; }
+  else if (m2 && CALC_MONTHS[m2[1].toLowerCase()]) { mo = CALC_MONTHS[m2[1].toLowerCase()]; d = +m2[2]; y = +m2[3]; }
+  if (y) {
+    const iso = String(y) + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    return calcParseDate(iso) != null ? iso : null;
+  }
+  if (/\btoday\b[^.\n]{0,30}?\b(is|it is)\b/i.test(s)) return null;
+  return undefined;
+}
+/* What the chat asks before it asks a model. A question with no date in it is not this shape, and a
+   question whose date cannot be read is not answered here either: both fall through to the hops. */
+function calcAnswer(text) {
+  const s = String(text || '');
+  const stated = calcStatedDate(s);
+  if (stated === null) return null;
+  if (stated === undefined && !/\d{4}-\d{2}-\d{2}/.test(s)) return null;
+  const c = cairoParts();
+  return answerDateQuestion(s, stated || (c.year + '-' + c.month + '-' + c.day));
 }
 /* The numbers the answer states that the compute step did not produce. A figure over 100 that is in
    neither the evaluated results nor the question is the shape of a sum done in the model's head. */

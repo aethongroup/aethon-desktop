@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+/* The calculator LUCID answers with, driven from the bytes that ship.
+ *
+ * This does not import a copy. It reads lucid-web/_worker.js, appends one export line, imports the result,
+ * and drives the functions the worker itself calls - so a case that passes here is a case the deployed
+ * worker runs, and the two copies cannot drift because there is only one.
+ *
+ * Every case is an answer a model got wrong on 2026-12-25 or one the same shape would get wrong: a calendar
+ * offset, a weekday, a unit conversion, and the refusals where the calculator must return null rather than
+ * guess. The last block drives the real /api/chat route with no provider keys at all, so the only thing
+ * that can answer is the calculator - and it reads back x-lucid-source to prove which did.
+ */
+import { readFileSync } from 'node:fs';
+
+const NAMES = ['calcParseDate', 'calcFormatDate', 'calcWeekday', 'calcAddDays', 'calcDaysBetween',
+  'calcConvert', 'answerDateQuestion', 'calcStatedDate', 'calcAnswer'];
+const src = readFileSync(new URL('../../lucid-web/_worker.js', import.meta.url), 'utf8');
+const mod = await import('data:text/javascript;base64,' +
+  Buffer.from(src + '\nexport { ' + NAMES.join(', ') + ' };\n', 'utf8').toString('base64'));
+const { calcParseDate, calcFormatDate, calcWeekday, calcAddDays, calcDaysBetween, calcConvert,
+  answerDateQuestion, calcStatedDate, calcAnswer } = mod;
+
+let bad = 0;
+const ok = (c, name, got) => { console.log((c ? 'ok    ' : 'FAIL  ') + name + (c ? '' : ' -> ' + JSON.stringify(got))); if (!c) bad++; };
+
+ok(calcWeekday(calcParseDate('2026-03-03')) === 'Tuesday', 'Tuesday 3 March 2026 is a Tuesday', calcWeekday(calcParseDate('2026-03-03')));
+ok(calcFormatDate(calcAddDays(calcParseDate('2026-03-03'), 47)) === '2026-04-19', '47 days after 3 March 2026 is 2026-04-19', calcFormatDate(calcAddDays(calcParseDate('2026-03-03'), 47)));
+ok(calcWeekday(calcAddDays(calcParseDate('2026-03-03'), 47)) === 'Sunday', 'and that date is a Sunday - the answer the model gave as Monday', calcWeekday(calcAddDays(calcParseDate('2026-03-03'), 47)));
+ok(calcDaysBetween(calcParseDate('2026-03-03'), calcParseDate('2026-04-19')) === 47, 'daysBetween agrees with addDays', calcDaysBetween(calcParseDate('2026-03-03'), calcParseDate('2026-04-19')));
+ok(calcParseDate('2026-02-30') === null, 'a date that does not exist is refused, not rolled forward', calcParseDate('2026-02-30'));
+ok(calcParseDate('March 3 2026') === null, 'a date in prose is refused by the ISO parser rather than guessed', calcParseDate('March 3 2026'));
+ok(calcConvert(100, 'km', 'mi').toFixed(2) === '62.14', '100 km is 62.14 miles', calcConvert(100, 'km', 'mi'));
+ok(calcConvert(1, 'lb', 'kg') === 0.45359237, '1 lb is 0.45359237 kg exactly', calcConvert(1, 'lb', 'kg'));
+ok(calcConvert(1, 'km', 'kg') === null, 'an unknown pair is refused', calcConvert(1, 'km', 'kg'));
+
+/* The date the question states, in the two ways a person writes one. */
+ok(calcStatedDate('Today is Tuesday 3 March 2026. What weekday and date is 47 days later?') === '2026-03-03', 'a stated "3 March 2026" is read as a date', calcStatedDate('Today is Tuesday 3 March 2026. What weekday and date is 47 days later?'));
+ok(calcStatedDate('Today is March 3, 2026. What is 47 days later?') === '2026-03-03', 'a stated "March 3, 2026" is read as the same date', calcStatedDate('Today is March 3, 2026. What is 47 days later?'));
+ok(calcStatedDate('How many apples are in a basket?') === undefined, 'a question that states no date says so, and is not read as today', calcStatedDate('How many apples are in a basket?'));
+ok(calcStatedDate('Today is the last Friday of the month. What is 3 days later?') === null, 'a stated date this parser cannot read is refused, never replaced by the clock', calcStatedDate('Today is the last Friday of the month. What is 3 days later?'));
+
+/* The chat questions themselves, through the function the worker calls. */
+const a = answerDateQuestion('Today is Tuesday 3 March 2026. What weekday and date is 47 days later?', '2026-03-03');
+ok(/Sunday 2026-04-19/.test(a || ''), 'the chat question is answered with Sunday 2026-04-19', a);
+ok(/Sunday 2026-04-19/.test(calcAnswer('Today is Tuesday 3 March 2026. What weekday and date is 47 days later?') || ''), 'calcAnswer reads the stated date out of the question itself', calcAnswer('Today is Tuesday 3 March 2026. What weekday and date is 47 days later?'));
+const b = answerDateQuestion('What weekday is 2026-12-25?', null);
+ok(/Friday/.test(b || ''), 'weekday of a bare date', b);
+ok(calcAnswer('How many apples are in a basket?') === null, 'a question with no date in it is left to the model', calcAnswer('How many apples are in a basket?'));
+ok(calcAnswer('What did I do 3 days ago?') === null, 'a question about the past that carries no date is left to the model, not answered against the clock', calcAnswer('What did I do 3 days ago?'));
+ok(calcAnswer('A car uses 7.4 litres per 100 km. Fuel costs 13.2 EGP per litre. What does a 385 km trip cost?') === null, 'the units question is not a date question and is left to the model', calcAnswer('A car uses 7.4 litres per 100 km. Fuel costs 13.2 EGP per litre. What does a 385 km trip cost?'));
+const d = answerDateQuestion('5 days before 2026-01-02', null);
+ok(/2025-12-28/.test(d || ''), 'a negative offset crosses the year boundary', d);
+
+/* END TO END, WITH NO PROVIDER AT ALL. If the calculator does not answer, this route can only come back
+   with a badge - so a 200 that says Sunday 2026-04-19 with x-lucid-source: calc is the calculator doing it,
+   and nothing else could have. */
+/* A counter that answers, and nothing else: this is the limit check the route runs before it thinks,
+   and it is not what is being measured here. */
+const db = {
+  prepare: () => ({ bind: () => ({ first: async () => ({ n: 1 }), run: async () => ({ success: true }), all: async () => ({ results: [] }) }) }),
+  exec: async () => ({ success: true }),
+};
+const env = { LUCID_DB: db, ASSETS: { fetch: async () => new Response('asset') } };
+const ctx = { waitUntil: () => {}, passThroughOnException: () => {} };
+const ask = async (content) => {
+  const req = new Request('https://lucid-aethon.pages.dev/api/chat', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ messages: [{ role: 'user', content }] }),
+  });
+  const res = await mod.default.fetch(req, env, ctx);
+  const text = await res.text();
+  let body = '';
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^data: (.*)$/);
+    if (!m || m[1].trim() === '[DONE]') continue;
+    try { const j = JSON.parse(m[1]); const d2 = j.choices && j.choices[0] && (j.choices[0].delta || j.choices[0].message); if (d2 && typeof d2.content === 'string') body += d2.content; } catch (e) {}
+  }
+  return { status: res.status, source: res.headers.get('x-lucid-source'), text: body };
+};
+const e2e = await ask('Today is Tuesday 3 March 2026. What weekday and date is 47 days later?');
+ok(e2e.status === 200 && e2e.source === 'calc', 'the date question is answered with x-lucid-source: calc, with no keys configured', e2e);
+ok(/Sunday 2026-04-19/.test(e2e.text), 'and the answer it sends says Sunday 2026-04-19', e2e.text);
+const e2e2 = await ask('How many apples are in a basket?');
+ok(e2e2.source !== 'calc', 'a non-date question does not come back stamped calc', e2e2.source);
+
+console.log(bad ? `FAIL: ${bad} case(s)` : 'PASS: every calculator case landed');
+process.exit(bad ? 1 : 0);
