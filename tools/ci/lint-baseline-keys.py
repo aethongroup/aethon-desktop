@@ -86,6 +86,12 @@ PROSE = {'why', 'reason', 'note', '_comment', '_doc', '_note', 'carried', 'retir
 BASELINES = {
     # FIFTEEN THAT WERE NEVER CLASSIFIED, answered 2026-12-25. Each one had a reader and a key that
     # names a thing; nobody had said which. The question for each is the one at the top of this file.
+    'retired-workflows.json': dict(
+        parts=[('records', 'entries')],
+        note='key is the workflow path in entries[]; the reader is tools/ci/check-workflows.py, which maps each entry '
+             'by that path and drops the retirement the moment the file changes by a byte or gains a trigger other '
+             'than workflow_dispatch. "generated_from_commit" and "count" are measurements beside the rows, not keys - '
+             'the rows name workflow files, and a file keeps its path when the tree moves under it'),
     'artifact-names-baseline.txt': dict(
         parts=[('lines', None)],
         note='key is "<path> <platform>": the config whose published name carries no ${version} at all, and the '
