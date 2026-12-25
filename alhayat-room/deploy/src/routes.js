@@ -4,13 +4,13 @@
    Two shapes share the list: a route is one segment after the room name (/send), or a
    named sub-path (/group/create), because the groups API its lane is building against
    has both and the page calls them all under the same /room/<room> prefix. */
-export const ROOM_ROUTES = ["events", "send", "name", "run", "ping", "signal", "account", "progress", "pic",
+export const ROOM_ROUTES = ["events", "send", "name", "run", "ping", "state", "signal", "account", "progress", "pic",
                             "groups", "dm", "stats", "whoami", "office", "upload", "attach"];
 export const ROOM_SUBROUTES = ["group/create", "group/join", "group/add", "group/leave", "group/msgs", "msg/state", "msg/delete", "group/delete", "link/code", "link/redeem"];
 export const ROOM_ALL = ROOM_ROUTES.concat(ROOM_SUBROUTES);
 
 export const ROOM_HANDLERS = {
-  events: "events", send: "post", name: "name", run: "run", ping: "ping",
+  events: "events", send: "post", name: "name", run: "run", ping: "ping", state: "state",
   signal: "signal", account: "account", progress: "progress", pic: "pic",
   groups: "groups", dm: "dm", stats: "stats", whoami: "whoami", office: "office",
   upload: "upload", attach: "attach",

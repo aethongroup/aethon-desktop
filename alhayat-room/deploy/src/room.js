@@ -56,6 +56,11 @@ export class Room {
     this.ctx = ctx;
     this.env = env;
     this.clients = new Map();   // id -> {id, name, write}
+    /* WHEN THE ROOM BECAME LIVE, AS OPPOSED TO WHEN SOMEONE ASKED. The room list's "now" block says how long the room
+       has been running, and the honest source of that is the moment the room went from nobody to somebody - not the
+       first client's request, and not the moment a screen was opened. It is set when the first client arrives and
+       cleared when the last one leaves, so a room that has been empty for an hour does not claim an hour of life. */
+    this.liveSince = 0;
     this.nextId = 1;
     this.history = null;
   }
@@ -177,6 +182,7 @@ export class Room {
         const client = { id, name, device, acc: accName, seen: Date.now(), pic: myPic,
                          write: (s) => controller.enqueue(enc.encode(s)) };
         self.clients.set(id, client);
+        if (self.clients.size === 1) self.liveSince = Date.now();
         /* A RETRY HINT IS A PROMISE ABOUT HOW OFTEN TO COME BACK, AND 2 SECONDS WAS WRONG. Every open room tab
            and every phone obeyed it, so on a quota answer (Cloudflare 1027) the fleet spent the budget on
            failures, faster than a student could read the message. Measured 2026-12-22, the ceiling hit at
@@ -188,6 +194,7 @@ export class Room {
       },
       cancel() {
         self.clients.delete(id);
+        if (self.clients.size === 0) self.liveSince = 0;
         self.broadcastPresence();
       }
     });
@@ -623,6 +630,17 @@ export class Room {
       sent++;
     }
     return new Response(JSON.stringify({ ok: true, sent }),
+      { headers: this.cors({ "content-type": "application/json" }) });
+  }
+
+  /* WHAT THE ROOM LIST ASKS FOR. The app's own screen calls /state and reads people, count and startedAt; until now the
+     Worker had no such route, so that call could only answer 404 and the list could only say it could not reach the
+     room. people and count are the same values the presence broadcast carries, and startedAt is the moment the room
+     became live - 0 when it is empty, which the app prints as no clock rather than as zero minutes. */
+  async state(request) {
+    this.prune();
+    return new Response(JSON.stringify({ ok: true, people: this.presence(), count: this.clients.size,
+                                         startedAt: this.clients.size > 0 ? (this.liveSince || Date.now()) : 0 }),
       { headers: this.cors({ "content-type": "application/json" }) });
   }
 
