@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.91 - 2026-12-25
+- The nodes on the canvas are glass now: the light sits behind each node instead of on top of it, and the links between them are lit from underneath, so the canvas reads as one lit surface instead of boxes with a shadow. // النودز على الكانفس بقت جلاس: النور بقى ورا كل نود مش فوقها، والخطوط اللي بينهم بقت مضيئة من تحت، فالكانفس بقى سطح واحد منوّر بدل صناديق ورا كل واحدة ظل.
 ## 2.2.90 - 2026-12-24
 - Counts in the console are written in the form each language actually uses: Arabic now has its own words for zero, one, two, a few, many and other instead of one shape forced onto all six, and a count that is missing a form says so rather than falling back to a number. // الأعداد في الكونسول بقت بتتكتب بالشكل اللي كل لغة بتستعمله فعلاً: العربي بقى ليه كلمة لكل حالة — صفر وواحد واتنين وشوية وكتير وتاني — بدل شكل واحد يتفرض على الستة، والعدد اللي ناقصه حالة بيقول كده بدل ما يرجع لرقم.
 ## 2.2.89 - 2026-12-23
