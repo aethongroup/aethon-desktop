@@ -110,31 +110,32 @@ jobs:
           test -s alhayat-room-android-src/app/src/main/assets/content.json || { echo "FAIL: no content.json was generated"; exit 1; }
           test -s alhayat-room-android-src/app/src/main/assets/i18n.json || { echo "FAIL: no i18n.json was generated"; exit 1; }
 
-      - name: The classroom page, fetched the way the build fetches it
+      - name: The classroom page, the way the build takes it
         shell: bash
         run: |
           set -euo pipefail
-          # build-apk.sh fetches this at build time and refuses bytes without a classroom stamp, and the
-          # tree copy is deliberately not used: a build from the tree would ship a stale classroom inside
-          # a current app. The same fetch runs here, so this check proves the CI environment can reach
-          # the host - and an APK from this workflow carries a real classroom page rather than none.
+          # The classroom is vendored in THIS TREE, not fetched. build-apk.sh copies
+          # alhayat-room/classroom/classroom.html and refuses it when its sha256 does not match the record
+          # beside it. Until 2026-12-25 this step fetched the page from product-hosts.json instead, and when
+          # the page moved into the tree that entry went away - so the step answered COULD-NOT-RUN on every
+          # run and nothing downstream of it was ever compiled. It reads the tree copy now, by the build's
+          # own rule: same file, same hash, same stamp. Nothing here invents a host or a URL.
           ASSETS=alhayat-room-android-src/app/src/main/assets
           test -f "$ASSETS/app.html" || { echo "FAIL: no app.html in the tree at $ASSETS"; exit 1; }
-          # The override, or the committed host, or the run stops. No default in this file: a missing input
-          # that became the live classroom was a production host the run could not see itself using.
-          URL="${AH_CLASSROOM_URL:-}"
-          if [ -z "$URL" ]; then
-            URL="$(bash tools/release/host-from-config.sh alhayat-room-classroom)" \
-              || { echo "COULD-NOT-RUN: AH_CLASSROOM_URL is not set and the classroom host could not be read from product-hosts.json"; exit 3; }
-          fi
-          curl -fsSL --max-time 120 "$URL" -o "$ASSETS/classroom.html" \
-            || { echo "COULD-NOT-RUN: the classroom page could not be fetched from $URL in this environment, so this build has no classroom in it and nothing here is a verdict on the app"; exit 3; }
+          SRC=alhayat-room/classroom/classroom.html
+          SHAFILE=alhayat-room/classroom/classroom.html.sha256
+          test -f "$SRC" || { echo "FAIL: no classroom page at $SRC - it is vendored in this repository, not fetched from a host"; exit 1; }
+          test -f "$SHAFILE" || { echo "FAIL: no sha256 record at $SHAFILE, so the vendored classroom page has nobody vouching for it"; exit 1; }
+          WANT="$(tr -d ' \n' < "$SHAFILE" 2>/dev/null || true)"
+          GOT="$(sha256sum "$SRC" | cut -d' ' -f1)"
+          test "$GOT" = "$WANT" || { echo "FAIL: the vendored classroom page hashes to $GOT and its record says ${WANT:-nothing} - refusing to pack a file nobody vouched for"; exit 1; }
+          cp "$SRC" "$ASSETS/classroom.html"
           STAMP=$(grep -o 'alhayat-web-[0-9][0-9.]*' "$ASSETS/classroom.html" | sort -u | tail -1)
           case "$STAMP" in
             alhayat-web-2.*) ;;
             *) echo "FAIL: $ASSETS/classroom.html does not carry a classroom stamp (found: ${STAMP:-none})"; exit 1 ;;
           esac
-          echo "classroom page: $STAMP, $(wc -c < "$ASSETS/classroom.html") bytes, sha256 $(sha256sum "$ASSETS/classroom.html" | cut -d' ' -f1)"
+          echo "classroom page: $STAMP, $(wc -c < "$ASSETS/classroom.html") bytes, sha256 $(sha256sum "$ASSETS/classroom.html" | cut -d' ' -f1), from the tree"
 
       - name: Compile it
         working-directory: alhayat-room-android-src
