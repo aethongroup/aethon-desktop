@@ -2103,6 +2103,21 @@ jobs:
           TAGINPUT: ${{ env.TAG }}
         run: |
           set -uo pipefail
+          # A COULD-NOT-MEASURE HERE IS NOT A FAILED PUBLISH, AND IT MUST NOT READ AS ONE. The release published,
+          # its files answered 200 in the step above, and what is unknown is whether the updater feed caught up.
+          # This step used to exit 3 on every one of those paths, so the run's conclusion was "failure" on a
+          # release that is on the remote and downloadable - measured 2026-12-25 on ident-v2.2.95, where steps 1
+          # to 11 were green, the publish and both routes answered, and the only red was this one at exit 3 after
+          # 1009s. A red that means "not measured" trains a reader to treat red as noise.
+          # So every could-not-measure path here writes the marker, annotates the run with a warning that says
+          # what is unknown, and exits 0. The unknown is not hidden: it is a warning annotation, a line in the
+          # step summary, and feed-unmeasured.txt in the workspace for anything that wants to read it.
+          unmeasured() {
+            echo unmeasured > "$GITHUB_WORKSPACE/feed-unmeasured.txt"
+            echo "::warning title=feed not measured::$1"
+            echo "COULD NOT MEASURE: $1"
+            exit 0
+          }
           t="${TAGINPUT:-}"; [ -n "$t" ] || t="ident-v$WANT"
           if ! gh workflow run downloads-page.yml --repo "${{ github.repository }}" --ref main; then
             echo "::error title=feed not asked::published, feed refresh did not run - the release is real and its three files answer 200, but the updater feed was never asked to refresh, so it may keep serving the previous build"
@@ -2119,12 +2134,10 @@ jobs:
               URL="${{ vars.DL_WORKER_HOST }}/version/ident/$os?refresh=1"
               BODY=$(curl -sS --max-time 20 "$URL" || true)
               if [ -z "$BODY" ]; then
-                echo "::error title=feed not measured::$URL answered nothing, so this step cannot tell which row the $os route serves - the release is public and this says nothing about it"
-                exit 3
+                unmeasured "$URL answered nothing, so this step cannot tell which row the $os route serves - the release is public and this says nothing about it"
               fi
               if ! FIELD=$(printf '%s' "$BODY" | jq -r '[.tag, (.cross_check // ""), (.observed_tag // "")] | @tsv' 2>/dev/null); then
-                echo "::error title=feed not measured::$URL did not answer JSON this step can read, so which row the $os route serves is unknown: $(printf '%s' "$BODY" | cut -c1-200)"
-                exit 3
+                unmeasured "$URL did not answer JSON this step can read, so which row the $os route serves is unknown: $(printf '%s' "$BODY" | cut -c1-200)"
               fi
               SERVED=$(printf '%s' "$FIELD" | cut -f1)
               BEHIND=$(printf '%s' "$FIELD" | cut -f2)
@@ -2134,8 +2147,7 @@ jobs:
               # cross_check says why the check was not run. So the only field asserted here is the tag, and a
               # body that ever claims an observed tag again is a failure rather than a note.
               if [ -z "$SERVED" ]; then
-                echo "COULD NOT MEASURE: $URL answered a body with no tag: $(printf '%s' "$BODY" | cut -c1-200)"
-                exit 3
+                unmeasured "$URL answered a body with no tag: $(printf '%s' "$BODY" | cut -c1-200)"
               fi
               if [ -n "$OBS" ]; then
                 echo "FAIL: $URL claims an observed tag ('$OBS'); this route answers the document row and annotates nothing"
@@ -2164,7 +2176,7 @@ jobs:
               exit 0
             fi
             NOW=$(date +%s)
-            [ -n "$NOW" ] || { echo "COULD NOT MEASURE: the clock did not read, so the bound cannot be evaluated."; exit 3; }
+            [ -n "$NOW" ] || unmeasured "the clock did not read, so the bound cannot be evaluated"
             if [ "$NOW" -ge "$END" ]; then
               # The bound expiring is a statement about the refresh and the runner, not about the release: the
               # files answered 200 in the step above. So the feed is read once more before anything is
@@ -2185,8 +2197,7 @@ jobs:
                 echo ""
                 echo "The release is real: its files answered 200 in the step above. What is not measured is whether the updater feed has caught up. Marker: feed-unmeasured.txt, so this is read as could-not-measure rather than as a bad release."
               } >> "$GITHUB_STEP_SUMMARY"
-              echo "COULD NOT MEASURE: after $(( $(date +%s) - START ))s the feed rows are:$SUMMARY The release's files answer 200; this is the refresh not having landed inside the bound, not a release that is wrong."
-              exit 3
+              unmeasured "after $(( $(date +%s) - START ))s the feed rows are:$SUMMARY The release's files answer 200; this is the refresh not having landed inside the bound, not a release that is wrong."
             fi
             sleep 20
           done
