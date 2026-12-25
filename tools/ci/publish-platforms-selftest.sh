@@ -20,6 +20,10 @@ set -u
 case "${1:-} ${2:-}" in
   "release view")
     shift 2
+    # A RELEASE THAT CANNOT BE READ IS NOT A REFUSAL, and until 2026-12-25 the gate said it was: the branch
+    # printed "FAIL:" and exited 1, so every caller reported a blind instrument as a failed publish.
+    # RELUNREADABLE makes the stub answer the way an expired token does, which is the shape this case is for.
+    if [ -n "${RELUNREADABLE:-}" ]; then echo "gh: HTTP 401: Bad credentials (https://api.github.com)" >&2; exit 1; fi
     # --json databaseId | --json isDraft
     case "$*" in
       *databaseId*) printf '4242\n'; exit 0 ;;
@@ -144,6 +148,10 @@ edits_of() { cat "$st/$1/edits" 2>/dev/null; }
 # 1. the FERRY shape: a draft carrying windows, linux and android but no mac, and no platform set on the page
 mkrel "$st/r-missing.json" true 'FERRY-x64.exe,FERRY-windows.sha256,latest.yml,FERRY-x86_64.AppImage,FERRY-amd64.deb,FERRY-linux.sha256,FERRY.apk,FERRY.apk.sha256' ''
 run ferry-missing-mac "$st/r-missing.json" 3 "is missing mac" ferry-v0.1.15
+# THE BLIND READ, PROVED. A token that cannot read the release is a could-not-run, not a failed publish.
+export RELUNREADABLE=1
+run release-unreadable "$st/r-missing.json" 3 "COULD-NOT-RUN: no release tagged" ferry-v0.1.15
+unset RELUNREADABLE
 [ -z "$(edits_of ferry-missing-mac)" ] && echo "PASS self-test: ferry-missing-mac published nothing" \
   || { bad=$((bad+1)); echo "SELF-TEST FAIL ferry-missing-mac: it published a release it said was incomplete"; }
 # ...and it names the platform, not just "something is missing"

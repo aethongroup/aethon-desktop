@@ -887,10 +887,27 @@ jobs:
             exit 0
           fi
           rc=0
-          bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" || rc=$?
+          bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" > /tmp/publish-gate.txt 2>&1 || rc=$?
+          cat /tmp/publish-gate.txt
           case "$rc" in
             0) echo "published the draft $TAG" ;;
-            3) echo "::warning title=release stays a draft::$TAG is not published: a platform its family builds for is missing, so it stays a draft and nothing is served."
+            # THE PUBLISHER'S 3 HAS TWO MEANINGS SINCE 2026-12-25, and this caller used to treat both as a
+            # warning. WAITING - a platform the family builds for is missing, so the release stays a draft - is
+            # still a warning here: nothing is served and the next run that has the platform publishes it. A
+            # release the publisher could not READ is not that: nothing about it was measured, so the job stops
+            # on 3 and says which one it was. The log decides, not the exit code.
+            3) LV=$(node tools/ci/log-verdict.mjs --log /tmp/publish-gate.txt --exit 3 --json 2>/dev/null || true)
+               # "line":null means the reader found nothing in the log that says something could not be read:
+               # that is WAITING, and it stays the warning below. Anything else is a blind read, and the job
+               # stops on 3.
+               case "$LV" in
+                 *'"line":null'*) : ;;
+                 *)
+                   echo "COULD NOT MEASURE: the publisher could not read $TAG, so whether its platform set is complete was not measured and it stays a draft. Nothing is served either way."
+                   echo "  the reader said: ${LV:-it could not answer}"
+                   exit 3 ;;
+               esac
+               echo "::warning title=release stays a draft::$TAG is not published: a platform its family builds for is missing, so it stays a draft and nothing is served."
                echo "NOT PUBLISHED: $TAG stays a draft, see the platform set above" ;;
             *) echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so the release stays a draft"; exit "$rc" ;;
           esac

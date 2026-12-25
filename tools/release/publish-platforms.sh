@@ -16,7 +16,11 @@
 #   0  every expected platform is on the tag, and the release is published
 #   3  WAITING: a platform is missing and the release does not say so yet. Nothing was published. The
 #      caller runs tools/release/annotate-platforms.sh and re-runs this, or waits for the missing leg.
-#   1  FAIL: no declaration for this family, the release could not be read, or the publish did not take.
+#   1  FAIL: no declaration for this family, or the publish did not take.
+#   3  also COULD-NOT-RUN when the release itself could not be READ. Until 2026-12-25 that shape printed
+#      "FAIL:" and exited 1, so a blind instrument was reported as a failed publish at every caller - and
+#      cortex-desk-publish.yml turned every 3 it saw into a 1 on purpose, because its own 3 means WAITING.
+#      The two 3s are told apart by the log, which is what tools/ci/log-verdict.mjs is for.
 #
 # A release MAY go public while a platform is missing - that is how an update ships the day the mac runner
 # is refused - but only when the DISPATCHER declared that platform missing (--allow-missing, which the caller
@@ -107,9 +111,9 @@ fi
 # script exists to publish.
 ERR=$(mktemp)
 RELID=$(gh release view "$TAG" --repo "$REPO" --json databaseId --jq '.databaseId' 2>"$ERR") || {
-  echo "FAIL: no release tagged $TAG in $REPO, so there is nothing to publish ($(tail -1 "$ERR"))"; rm -f "$ERR"; exit 1; }
+  echo "COULD-NOT-RUN: no release tagged $TAG could be read in $REPO, so whether there is anything to publish was not measured ($(tail -1 "$ERR"))"; rm -f "$ERR"; exit 3; }
 rm -f "$ERR"
-[ -n "$RELID" ] || { echo "FAIL: $REPO answered for $TAG without a release id, so nothing about it was measured"; exit 1; }
+[ -n "$RELID" ] || { echo "COULD-NOT-RUN: $REPO answered for $TAG without a release id, so nothing about it was measured"; exit 3; }
 RELEASE=$(gh api "repos/$REPO/releases/$RELID")
 printf '%s' "$RELEASE" > /tmp/publish-platforms-release.json
 

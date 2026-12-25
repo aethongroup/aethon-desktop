@@ -76,6 +76,29 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
 
+      - name: The log reader tells a refusal from a blind read
+        # THE INSTRUMENT THIS STEP RELIES ON, PROVED BEFORE IT IS USED. The publish step below asks
+        # tools/ci/log-verdict.mjs which of two 3s it is holding, so the reader's four answers are driven here:
+        # a refusal, a blind read, an empty log and a pass. Each expects the reader's own exit code, and its
+        # self-test runs beside them so the rules behind those codes are exercised too.
+        shell: bash
+        run: |
+          set -e
+          node tools/ci/log-verdict.mjs --self-test
+          t=$(mktemp -d)
+          printf 'REFUSED: cortex-desktop-v5.162.24 is missing mac and its own block says so. Nothing was published.\n' > "$t/refused.txt"
+          printf 'COULD-NOT-RUN: no release tagged cortex-desktop-v5.162.24 could be read, so whether there is anything to publish was not measured\n' > "$t/blind.txt"
+          : > "$t/empty.txt"
+          printf 'publish-platforms: cortex-desktop-v5.162.24 is public\n' > "$t/pass.txt"
+          rc=0; node tools/ci/log-verdict.mjs --log "$t/refused.txt" --exit 1 > /dev/null 2>&1 || rc=$?
+          [ "$rc" = "1" ] || { echo "FAIL: a refusal read as exit $rc, wanted 1"; exit 1; }
+          rc=0; node tools/ci/log-verdict.mjs --log "$t/blind.txt" --exit 3 > /dev/null 2>&1 || rc=$?
+          [ "$rc" = "3" ] || { echo "FAIL: a blind read read as exit $rc, wanted 3"; exit 1; }
+          rc=0; node tools/ci/log-verdict.mjs --log "$t/empty.txt" --exit 0 > /dev/null 2>&1 || rc=$?
+          [ "$rc" = "3" ] || { echo "FAIL: an empty log read as exit $rc, wanted 3 - an empty log is not a pass"; exit 1; }
+          rc=0; node tools/ci/log-verdict.mjs --log "$t/pass.txt" --exit 0 > /dev/null 2>&1 || rc=$?
+          [ "$rc" = "0" ] || { echo "FAIL: a pass read as exit $rc, wanted 0"; exit 1; }
+          echo "PASS: a refusal is 1, a blind read is 3, an empty log is 3 and a pass is 0"
       - name: Publish the tag only when every required platform is on it
         id: gate
         shell: bash
@@ -173,7 +196,25 @@ jobs:
           # refused to publish. That is a fail with a named cause, so it is translated to 1 rather than passed to
           # the adapter as a blind instrument - and the step goes through gate-exit.sh so the publisher's own
           # last line reaches the annotation instead of a bare number.
+          # TWO 3s, AND THEY ARE NOT THE SAME THING. The publisher exits 3 for WAITING - a platform the family
+          # declares is missing and the release does not say so yet - and, since 2026-12-25, also for a release
+          # it could not READ. WAITING is a fail with a named cause and stays 1 here. A blind read is not a
+          # verdict about the release at all, so it leaves this step at 3 and says so; before this, the step
+          # reported a blind instrument as a failed publish, which is the defect tools/ci/log-verdict.mjs
+          # exists to kill. The log decides which of the two it was, not the exit code alone.
           if [ "$rc" = "3" ]; then
+            LV=$(node tools/ci/log-verdict.mjs --log /tmp/publish-gate.txt --exit 3 --json 2>/dev/null || true)
+            # "line":null is the reader saying it found nothing in the log that says something could not be
+            # read - which is WAITING, a fail with a named cause. Anything else - the publisher's own
+            # COULD-NOT-RUN sentence, or a reader that could not answer at all - is a blind read, and the job
+            # stops on 3 rather than reporting it as a failed publish.
+            case "$LV" in
+              *'"line":null'*) : ;;
+              *)
+                echo "COULD NOT MEASURE: the publisher could not read the release, so whether every platform the cortex-desktop family declares is on $TAG was not measured, and nothing was published."
+                echo "  the reader said: ${LV:-it could not answer}"
+                exit 3 ;;
+            esac
             echo "the publisher refused: a platform the cortex-desktop family declares is missing from $TAG and the release's platform set does not name it, so nothing was published. Run annotate-platforms.sh with allow_missing, or wait for the missing leg."
             rc=1
           fi
