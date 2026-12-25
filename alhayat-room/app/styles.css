@@ -2549,3 +2549,272 @@ html[data-theme="light"] .lib .row[data-mat="6"] .mt{background:rgba(90,140,220,
   transform:translateY(1px);
   background:color-mix(in srgb, var(--accent) 14%, transparent) !important;
 }
+
+
+/* THE MATERIAL STYLESHEETS TRAVEL INSIDE THE PAGE. The packer refuses a page that fetches sibling files, so an APK
+   could not be cut while these were three <link>s - and they are the shelf's whole look. Concatenated here in the order
+   the page linked them, so the cascade is identical; the rules themselves are untouched. */
+/* ===== lib/mat/6-glass.css ===== */
+/* ===== 6 · زجاج / glass =====
+   The blue, translucent material: frosted glass cards over a cool wash, accent type, sans.
+
+   HOW TO APPLY
+   Put data-mat="6" on the element that wraps the section, or on the card itself.
+   Every rule below is a descendant rule under [data-mat="6"], and the card rules also match
+   when the card carries the attribute (.row[data-mat="6"]).
+   Night: add class="night" to that same element, or data-theme="night" on an ancestor.
+   Tokens the caller should define (fallbacks are in this file):
+     --accent, --ink, --ink2, --line, --sans
+   The section may paint background-image: var(--mat-wash) if it wants the atmosphere;
+   the cards do not need it.
+*/
+[data-mat="6"]{
+  --mat-accent:var(--accent,#2f6fed);
+  --g6-card:rgba(255,255,255,.66);
+  --g6-line:rgba(255,255,255,.9);
+  --g6-blur:18px;
+  --mat-wash:
+    radial-gradient(760px 560px at 90% -8%,color-mix(in srgb,var(--mat-accent) 12%,transparent),transparent 70%),
+    radial-gradient(820px 620px at 4% 4%,color-mix(in srgb,var(--mat-accent) 16%,transparent),transparent 72%),
+    radial-gradient(900px 700px at 60% 100%,color-mix(in srgb,var(--amber,#b8722a) 10%,transparent),transparent 70%);
+}
+[data-mat="6"].night,[data-theme="night"] [data-mat="6"]{
+  --mat-accent:var(--accent,#8ab4ff);
+  --g6-card:rgba(255,255,255,.06);
+  --g6-line:rgba(255,255,255,.14);
+}
+
+/* the book card */
+[data-mat="6"] .row,.row[data-mat="6"]{
+  background:var(--g6-card);
+  -webkit-backdrop-filter:blur(var(--g6-blur)) saturate(1.25);
+  backdrop-filter:blur(var(--g6-blur)) saturate(1.25);
+  border:1px solid var(--g6-line);
+  border-radius:16px;
+  box-shadow:0 16px 32px -28px rgba(20,40,110,.95);
+}
+[data-mat="6"] .row .n,.row[data-mat="6"] .n{color:var(--mat-accent)}
+[data-mat="6"] .row .m b,.row[data-mat="6"] .m b{font-family:var(--sans,system-ui);font-weight:700}
+[data-mat="6"] .row .m span,.row[data-mat="6"] .m span{color:var(--ink2,#59627a)}
+[data-mat="6"] .row .c,.row[data-mat="6"] .c{color:var(--mat-accent)}
+[data-mat="6"] .row .mt,.row[data-mat="6"] .mt{
+  background:rgba(47,111,237,.12);color:var(--mat-accent);border:1px solid rgba(47,111,237,.3)}
+[data-mat="6"].night .row .mt,.night[data-mat="6"] .mt,[data-theme="night"] [data-mat="6"] .mt{
+  background:rgba(138,180,255,.14);border-color:rgba(138,180,255,.34)}
+
+/* the featured card at the top of the shelf */
+[data-mat="6"] .card.hero,.card.hero[data-mat="6"]{
+  background:var(--g6-card);
+  -webkit-backdrop-filter:blur(var(--g6-blur)) saturate(1.25);
+  backdrop-filter:blur(var(--g6-blur)) saturate(1.25);
+  border:1px solid var(--g6-line);
+  color:var(--ink,#171b26);
+  box-shadow:0 24px 50px -40px rgba(20,40,110,.9);
+}
+[data-mat="6"] .card.hero::before,.card.hero[data-mat="6"]::before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:7px;background:var(--mat-accent)}
+[data-mat="6"] .card.hero .k,.card.hero[data-mat="6"] .k{color:var(--mat-accent)}
+[data-mat="6"] .card.hero h1,.card.hero[data-mat="6"] h1{
+  font-family:var(--sans,system-ui);font-weight:800;letter-spacing:-1px;color:var(--ink,#171b26)}
+[data-mat="6"] .card.hero p,.card.hero[data-mat="6"] p{color:var(--ink2,#59627a)}
+[data-mat="6"] .card.hero .btn,.card.hero[data-mat="6"] .btn{background:var(--mat-accent);color:#fff}
+[data-mat="6"] .card.hero .rows,.card.hero[data-mat="6"] .rows{
+  border-top:1px solid var(--line,rgba(23,27,38,.10));border-inline-start:1px solid var(--line,rgba(23,27,38,.10))}
+[data-mat="6"] .card.hero .rows > .row,.card.hero[data-mat="6"] .rows > .row{
+  background:transparent;border:0;border-bottom:1px solid var(--line,rgba(23,27,38,.10));
+  border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+[data-mat="6"] .card.hero .row .n,.card.hero[data-mat="6"] .row .n{
+  color:var(--mat-accent);font-family:var(--sans,system-ui);font-size:13px}
+[data-mat="6"] .card.hero .row .m b,.card.hero[data-mat="6"] .row .m b{color:var(--ink,#171b26)}
+[data-mat="6"] .card.hero .row .m span,[data-mat="6"] .card.hero .row .c,
+.card.hero[data-mat="6"] .row .m span,.card.hero[data-mat="6"] .row .c{color:var(--ink2,#59627a)}
+[data-mat="6"] .card.hero .note-line a,.card.hero[data-mat="6"] .note-line a{color:var(--mat-accent)!important}
+
+/* the reader page */
+[data-mat="6"] .ch-h{color:var(--mat-accent);font-family:var(--sans,system-ui)}
+[data-mat="6"] .ch-t{font-family:var(--sans,system-ui);font-weight:800;font-size:31px;line-height:1.35;letter-spacing:-.5px}
+[data-mat="6"] p.b{font-family:var(--sans,system-ui);font-size:17.5px;line-height:2}
+[data-mat="6"] h2{font-family:var(--sans,system-ui);font-weight:800;font-size:20px;margin-top:28px}
+[data-mat="6"] .goal{
+  background:var(--g6-card);border:1px solid color-mix(in srgb,var(--mat-accent) 26%,transparent);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  font-family:var(--sans,system-ui);font-size:16px;line-height:1.9;color:var(--ink2,#59627a)}
+[data-mat="6"] .note{
+  background:var(--g6-card);border:1px solid var(--g6-line);border-inline-start:3px solid var(--mat-accent);
+  font-family:var(--sans,system-ui);font-size:15.5px;line-height:1.9}
+[data-mat="6"] .ex{background:var(--g6-card);border:1px solid var(--g6-line);font-family:var(--sans,system-ui)}
+[data-mat="6"] .ex .lab,[data-mat="6"] .ex summary{color:var(--mat-accent)}
+[data-mat="6"] .sum b{font-family:var(--sans,system-ui)}
+[data-mat="6"] .search input{
+  background:var(--g6-card);border:1px solid var(--g6-line);border-radius:14px;
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+
+/* ===== lib/mat/7-magazine.css ===== */
+/* ===== 7 · مجلة / magazine =====
+   The print material: black slabs, a red edge, square corners, display type for numbers,
+   tight sans headlines. In night it inverts: paper-white slabs with black ink.
+
+   HOW TO APPLY
+   Put data-mat="7" on the element that wraps the section, or on the card itself.
+   Night: class="night" on that element, or data-theme="night" on an ancestor.
+   Tokens the caller should define (fallbacks are in this file):
+     --red, --ink, --line, --sans, --disp
+   --disp is the display face used for numbers and the cover headline; if the caller has no
+   display face, leave it and the serif fallback takes over.
+*/
+[data-mat="7"]{
+  --mat-red:var(--red,#e8402c);
+  --m7-card:#101012;
+  --m7-ink:#f7f7f4;
+  --m7-sub:rgba(247,247,244,.62);
+  --mat-wash:none;
+}
+[data-mat="7"].night,[data-theme="night"] [data-mat="7"]{
+  --mat-red:var(--red,#ff5340);
+  --m7-card:#f7f7f4;
+  --m7-ink:#101012;
+  --m7-sub:rgba(16,16,18,.6);
+}
+
+/* the book card: a slab with a red spine */
+[data-mat="7"] .row,.row[data-mat="7"]{
+  background:var(--m7-card);color:var(--m7-ink);
+  border:0;border-radius:0;position:relative;overflow:hidden;
+  box-shadow:0 18px 34px -30px rgba(0,0,0,.9);
+}
+[data-mat="7"] .row::before,.row[data-mat="7"]::before{
+  content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:6px;background:var(--mat-red)}
+[data-mat="7"] .row .n,.row[data-mat="7"] .n{
+  font-family:var(--disp,serif);font-size:24px;line-height:1;color:var(--mat-red)}
+[data-mat="7"] .row .m b,.row[data-mat="7"] .m b{
+  font-family:var(--sans,system-ui);font-weight:800;font-size:17.5px;letter-spacing:-.2px;color:var(--m7-ink)}
+[data-mat="7"] .row .m span,.row[data-mat="7"] .m span{color:var(--m7-sub)}
+[data-mat="7"] .row .c,.row[data-mat="7"] .c{color:var(--mat-red)}
+[data-mat="7"] .row .mt,.row[data-mat="7"] .mt{background:var(--mat-red);color:#150707;border:1px solid transparent}
+
+/* the cover: the featured book is a magazine cover, not a card */
+[data-mat="7"] .card.hero,.card.hero[data-mat="7"]{
+  background:var(--m7-card);color:var(--m7-ink);border:0;border-radius:20px;
+  position:relative;overflow:hidden;box-shadow:0 30px 60px -40px rgba(0,0,0,.85);
+}
+[data-mat="7"] .card.hero::before,.card.hero[data-mat="7"]::before{
+  content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:7px;background:var(--mat-red)}
+[data-mat="7"] .card.hero .k,.card.hero[data-mat="7"] .k{font-size:12px;font-weight:700;color:var(--mat-red)}
+[data-mat="7"] .card.hero h1,.card.hero[data-mat="7"] h1{
+  font-family:var(--disp,serif);font-size:clamp(34px,4.4vw,56px);line-height:1.1;letter-spacing:0;
+  margin:8px 0 10px;color:var(--m7-ink)}
+[data-mat="7"] .card.hero p,.card.hero[data-mat="7"] p{
+  font-size:15px;line-height:1.85;color:var(--m7-sub);max-width:52ch;margin:0 0 18px}
+[data-mat="7"] .card.hero .btn,.card.hero[data-mat="7"] .btn{background:var(--mat-red);color:#150707}
+[data-mat="7"] .card.hero .rows,.card.hero[data-mat="7"] .rows{
+  margin-top:20px;border-top:1px solid rgba(255,255,255,.16);border-inline-start:0}
+[data-mat="7"] .card.hero .rows > .row,.card.hero[data-mat="7"] .rows > .row{
+  padding:10px 0;border:0;border-bottom:1px solid rgba(255,255,255,.12);border-radius:0;
+  background:transparent;box-shadow:none}
+[data-mat="7"] .card.hero .row .n,.card.hero[data-mat="7"] .row .n{
+  font-family:var(--disp,serif);font-size:20px;color:var(--mat-red)}
+[data-mat="7"] .card.hero .row .m b,.card.hero[data-mat="7"] .row .m b{
+  font-size:15.5px;font-weight:700;color:var(--m7-ink)}
+[data-mat="7"] .card.hero .row .m span,.card.hero[data-mat="7"] .row .m span{font-size:11.5px;color:var(--m7-sub)}
+[data-mat="7"] .card.hero .row .c,.card.hero[data-mat="7"] .row .c{color:var(--m7-sub)}
+[data-mat="7"] .card.hero .note-line a,.card.hero[data-mat="7"] .note-line a{color:var(--mat-red)!important}
+
+/* the reader page: editorial, rules instead of boxes */
+[data-mat="7"] .ch-h{color:var(--mat-red);font-family:var(--sans,system-ui);letter-spacing:.2px}
+[data-mat="7"] .ch-t{font-family:var(--sans,system-ui);font-weight:800;font-size:34px;line-height:1.2;letter-spacing:-.9px}
+[data-mat="7"] p.b{font-family:var(--sans,system-ui);font-size:17.5px;line-height:1.95;max-width:64ch}
+[data-mat="7"] h2{font-family:var(--sans,system-ui);font-weight:800;font-size:21px;margin-top:32px}
+[data-mat="7"] .goal{
+  background:transparent;border:0;border-inline-start:4px solid var(--mat-red);border-radius:0;
+  padding:10px 0 10px 16px;font-family:var(--sans,system-ui);font-size:17px;line-height:1.85;color:var(--ink,#171b26)}
+[data-mat="7"] .note{
+  background:transparent;border:1px solid var(--mat-red);border-radius:0;
+  font-family:var(--sans,system-ui);font-size:15.5px;line-height:1.9}
+[data-mat="7"] .ex{background:transparent;border:1px solid var(--line,rgba(23,27,38,.12));border-radius:0;font-family:var(--sans,system-ui)}
+[data-mat="7"] .ex .lab,[data-mat="7"] .ex summary{color:var(--mat-red)}
+[data-mat="7"] .sum{border-top:2px solid var(--ink,#171b26)}
+[data-mat="7"] .sum b{font-family:var(--sans,system-ui)}
+
+/* ===== lib/mat/8-lamp.css ===== */
+/* ===== 8 · مصباح / lamp =====
+   The paper material: warm cream cards, a soft amber glow in the corner, serif type
+   everywhere, including body text. This is the one that carries reading.
+
+   HOW TO APPLY
+   Put data-mat="8" on the element that wraps the section, or on the card itself.
+   Night: class="night" on that element, or data-theme="night" on an ancestor - the paper
+   turns to dark leather, not to grey.
+   Tokens the caller should define (fallbacks are in this file):
+     --amber, --ink, --serif, --line
+*/
+[data-mat="8"]{
+  --mat-amber:var(--amber,#b8722a);
+  --m8-card:#f8f1e3;
+  --m8-ink:#2a2419;
+  --m8-sub:#6e6250;
+  --m8-line:#e4d7c0;
+  --mat-wash:radial-gradient(900px 700px at 60% 100%,color-mix(in srgb,var(--mat-amber) 12%,transparent),transparent 70%);
+}
+[data-mat="8"].night,[data-theme="night"] [data-mat="8"]{
+  --mat-amber:var(--amber,#ffb457);
+  --m8-card:#171209;
+  --m8-ink:#ecdfc7;
+  --m8-sub:#a99a80;
+  --m8-line:#2c2318;
+}
+
+/* the book card: paper with a lamp glow in the top corner */
+[data-mat="8"] .row,.row[data-mat="8"]{
+  background:var(--m8-card);color:var(--m8-ink);
+  border:1px solid var(--m8-line);border-radius:12px;position:relative;overflow:hidden;
+}
+[data-mat="8"] .row::before,.row[data-mat="8"]::before{
+  content:"";position:absolute;top:-70px;inset-inline-end:-50px;width:180px;height:180px;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--mat-amber) 34%,transparent),transparent 70%);
+  pointer-events:none}
+[data-mat="8"] .row .n,.row[data-mat="8"] .n{font-family:var(--serif,serif);font-size:16px;color:var(--mat-amber)}
+[data-mat="8"] .row .m b,.row[data-mat="8"] .m b{
+  font-family:var(--serif,serif);font-weight:700;font-size:17px;color:var(--m8-ink)}
+[data-mat="8"] .row .m span,.row[data-mat="8"] .m span{color:var(--m8-sub)}
+[data-mat="8"] .row .c,.row[data-mat="8"] .c{color:var(--mat-amber)}
+[data-mat="8"] .row .mt,.row[data-mat="8"] .mt{
+  background:rgba(184,114,42,.15);color:var(--mat-amber);border:1px solid rgba(184,114,42,.32)}
+[data-mat="8"].night .row .mt,.night[data-mat="8"] .mt,[data-theme="night"] [data-mat="8"] .mt{
+  background:rgba(255,180,87,.13);border-color:rgba(255,180,87,.34)}
+
+/* the featured card */
+[data-mat="8"] .card.hero,.card.hero[data-mat="8"]{
+  background:var(--m8-card);border:1px solid var(--m8-line);color:var(--m8-ink);
+  box-shadow:0 24px 50px -40px rgba(90,60,10,.55);
+}
+[data-mat="8"] .card.hero::before,.card.hero[data-mat="8"]::before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:7px;background:var(--mat-amber)}
+[data-mat="8"] .card.hero .k,.card.hero[data-mat="8"] .k{color:var(--mat-amber)}
+[data-mat="8"] .card.hero h1,.card.hero[data-mat="8"] h1{
+  font-family:var(--serif,serif);letter-spacing:0;color:var(--m8-ink)}
+[data-mat="8"] .card.hero p,.card.hero[data-mat="8"] p{color:var(--m8-sub)}
+[data-mat="8"] .card.hero .btn,.card.hero[data-mat="8"] .btn{background:var(--mat-amber);color:#1a1206}
+[data-mat="8"] .card.hero .rows,.card.hero[data-mat="8"] .rows{
+  border-top:1px solid var(--m8-line);border-inline-start:1px solid var(--m8-line)}
+[data-mat="8"] .card.hero .rows > .row,.card.hero[data-mat="8"] .rows > .row{
+  background:transparent;border:0;border-bottom:1px solid var(--m8-line);border-radius:0;box-shadow:none}
+[data-mat="8"] .card.hero .row .n,.card.hero[data-mat="8"] .row .n{color:var(--mat-amber);font-family:var(--serif,serif)}
+[data-mat="8"] .card.hero .row .m b,.card.hero[data-mat="8"] .row .m b{color:var(--m8-ink)}
+[data-mat="8"] .card.hero .row .m span,.card.hero[data-mat="8"] .row .m span{color:var(--m8-sub)}
+[data-mat="8"] .card.hero .row .c,.card.hero[data-mat="8"] .row .c{color:var(--mat-amber)}
+[data-mat="8"] .card.hero .note-line a,.card.hero[data-mat="8"] .note-line a{color:var(--mat-amber)!important}
+
+/* the reader page: serif throughout, paper boxes */
+[data-mat="8"] .ch-h{font-size:12px;font-weight:700;color:var(--mat-amber)}
+[data-mat="8"] .ch-t{font-family:var(--serif,serif);font-size:34px;line-height:1.4}
+[data-mat="8"] .goal{
+  background:var(--m8-card);border:1px solid var(--m8-line);border-radius:12px;font-family:var(--serif,serif);
+  font-size:16.5px;line-height:1.95;color:var(--m8-sub)}
+[data-mat="8"] h2{font-family:var(--serif,serif);font-size:23px;margin-top:30px}
+[data-mat="8"] p.b{font-family:var(--serif,serif);font-size:19px;line-height:2.1;color:var(--ink,#171b26)}
+[data-mat="8"] .note{
+  background:var(--m8-card);border:1px solid var(--m8-line);border-inline-start:3px solid var(--mat-amber);
+  border-radius:12px;font-family:var(--serif,serif);font-size:16.5px;line-height:1.95}
+[data-mat="8"] ol.steps li,[data-mat="8"] ul.list li{font-size:16.5px;line-height:1.95}
+[data-mat="8"] .ex{background:var(--m8-card);border:1px solid var(--m8-line);border-radius:12px}
+[data-mat="8"] .ex .lab,[data-mat="8"] .ex summary{color:var(--mat-amber)}
+[data-mat="8"] .sum{border-top:1px solid var(--line,rgba(23,27,38,.12))}
+[data-mat="8"] .sum b{font-family:var(--serif,serif)}
