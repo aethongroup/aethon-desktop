@@ -322,13 +322,37 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
       let succVer = null;
       try { succVer = await fetchJson(`${versionBase}/version/${want.retired_of}/${os}`); } catch { succVer = null; }
       const succTag = succVer && (succVer.tag || succVer.version || null);
+      /* The successor's own file name, from the successor's version document and, when that names none, from
+         the successor's row in the same feed. Read once, here, so both branches below compare against the same
+         fact rather than each deciding for itself what the successor serves. */
+      const succRow = (prods[want.retired_of] && prods[want.retired_of].platforms && prods[want.retired_of].platforms[os]) || null;
+      const succFile = (succVer && succVer.file ? String(succVer.file) : null) || (succRow && succRow.file ? String(succRow.file) : null);
       if (!succTag) {
         return { verdict: 'unmeasured', tag: latestTag, size: null, text: `  COULD-NOT-RUN ${name}/${os}: this product is retired in favour of ${want.retired_of}, and the successor's version document could not be read, so whether /latest lands on the successor was not measured` };
       }
       if (latestTag && latestTag === succTag) {
         return { verdict: 'ok', tag: latestTag, size: null, text: `  ok   ${name}/${os}: retired in favour of ${want.retired_of}, and /latest serves the successor's ${succTag} while /version keeps this product's own ${versionTag} - the two answers differ on purpose` };
       }
-      return { verdict: 'fail', tag: latestTag, size: null, text: `  FAIL ${name}/${os}: retired in favour of ${want.retired_of}, whose version is ${succTag}, but /latest lands on ${latestTag || latest.url} - a link to a build that is not the successor's` };
+      /* AN ADDRESS THAT NAMES NO TAG IS STILL AN ANSWER. GitHub's signed asset address carries the file name in
+         response-content-disposition and no tag at all, so the tag comparison above cannot see the successor in
+         it and read the link as "a build that is not the successor's" - which is what it said on the live host on
+         2026-12-25 for alhayat/linux and alhayat/linux-deb, whose links land on the successor's own
+         Al-Hayat.Room-1.5.222-x86_64.AppImage and Al-Hayat.Room-1.5.222-amd64.deb. The build arm below has
+         carried this fallback since 2026-12-15; the retired arm did not, so two rows that are right read as
+         wrong. The comparison is still against the successor's row, and the line says WHICH match it made: a
+         tag, the successor's file name, or a file that is not the successor's - and that last one stays a FAIL,
+         because a link that hands a person another build is a disagreement, not a could-not-measure. */
+      if (!latestTag) {
+        const servedFile = fileIn(latest.url);
+        if (servedFile && succFile && servedFile === succFile) {
+          return { verdict: 'ok', tag: servedFile, size: null, text: `  ok   ${name}/${os}: retired in favour of ${want.retired_of} (${succTag}), and /latest landed on a signed address that names no tag whose filename is ${servedFile}, which is the successor's own file - a filename match, the strongest that address allows` };
+        }
+        if (servedFile && succFile) {
+          return { verdict: 'fail', tag: servedFile, size: null, text: `  FAIL ${name}/${os}: retired in favour of ${want.retired_of} (${succTag}), and /latest landed on a signed address naming ${servedFile} while the successor's own file is ${succFile} - a link to a build that is not the successor's` };
+        }
+        return { verdict: 'unmeasured', tag: null, size: null, text: `  COULD-NOT-RUN ${name}/${os}: retired in favour of ${want.retired_of} (${succTag}), and /latest landed on ${latest.url}, which names neither a tag nor a filename this can read, so whether it serves the successor was not measured` };
+      }
+      return { verdict: 'fail', tag: latestTag, size: null, text: `  FAIL ${name}/${os}: retired in favour of ${want.retired_of}, whose version is ${succTag}, but /latest lands on ${latestTag} - a link to a build that is not the successor's` };
     }
     if (!latestTag) {
       const servedFile = fileIn(latest.url);
@@ -549,26 +573,53 @@ async function selfTest() {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/versions.json') {
       res.setHeader('content-type', 'application/json');
-      return res.end(JSON.stringify({
-        generated: state.genOf?.[which] ?? state.gen,
-        products: {
-          nur: { product: 'nur', platforms: { android: { tag: 'nur-android-v1.0.7', size: 1610, sha256: 'a'.repeat(64) } } },
-          redline: { product: 'redline', platforms: { android: { tag: 'v2.0.1', size: 43, sha256: 'b'.repeat(64) } } },
-        },
-      }));
+      /* A RETIRED PRODUCT IS IN THE FEED ONLY WHEN A CASE ASKS FOR IT. Every count in the cases below is about
+         nur and redline, and a third product present in all of them would move those counts instead of testing
+         retirement. */
+      const products = {
+        nur: { product: 'nur', platforms: { android: { tag: 'nur-android-v1.0.7', size: 1610, sha256: 'a'.repeat(64) } } },
+        redline: { product: 'redline', platforms: { android: { tag: 'v2.0.1', size: 43, sha256: 'b'.repeat(64) } } },
+      };
+      if (state.retired) products.old = { product: 'old', retired_of: state.retired.successor, platforms: { android: { tag: 'old-android-v9.9.9', version: '9.9.9', published: '2026-12-20T00:00:00Z' } } };
+      return res.end(JSON.stringify({ generated: state.genOf?.[which] ?? state.gen, products }));
     }
     let m = u.pathname.match(/^\/version\/([a-z0-9-]+)\/([a-z0-9]+)$/);
     if (m) {
-      const tag = state.tags[which][m[1]] || 'unknown';
       res.setHeader('content-type', 'application/json');
-      return res.end(JSON.stringify({ product: m[1], os: m[2], tag, version: tag.replace(/^.*-v/, '').replace(/^v/, '') }));
+      if (m[1] === 'old' && state.retired) {
+        return res.end(JSON.stringify({ product: 'old', os: m[2], state: 'retired', available: false, retired_of: state.retired.successor, version: '9.9.9', tag: 'old-android-v9.9.9', published: '2026-12-20T00:00:00Z' }));
+      }
+      const tag = state.tags[which][m[1]] || 'unknown';
+      /* The successor's own file name: the fact a signed asset address can be compared against when it carries
+         no tag. */
+      const file = state.retired && m[1] === state.retired.successor ? state.retired.file : undefined;
+      return res.end(JSON.stringify({ product: m[1], os: m[2], tag, version: tag.replace(/^.*-v/, '').replace(/^v/, ''), file }));
     }
     m = u.pathname.match(/^\/latest\/([a-z0-9-]+)\/([a-z0-9]+)$/);
     if (m) {
-      const tag = state.lag[m[1]] || state.latest[m[1]] || 'unknown';
       res.statusCode = 302;
+      /* A RETIRED PRODUCT'S LINK, in the two shapes the host actually answers with: our own /gh door, whose
+         address names the tag, and a signed asset address, whose path names a UUID and no tag at all and whose
+         filename lives in the disposition query. The case chooses which file it lands on, which is how the
+         filename fallback is proved rather than asserted. */
+      if (m[1] === 'old' && state.retired) {
+        const target = state.retired.byTag
+          ? `/gh/o/r/${state.retired.successor}-android-v1.0.7/file.apk`
+          : state.retired.landsOn
+            ? `/asset/1475921676/0e7aac0a-3dc7-4b95-8100-0f2272ef2280?rscd=attachment%3B+filename%3D${state.retired.landsOn}`
+            /* A signed address that names nothing at all: no tag in the path, no disposition, no extension - the
+               shape that must come back could-not-measure rather than either a pass or a red. */
+            : '/asset/1475921676/0e7aac0a-3dc7-4b95-8100-0f2272ef2280';
+        res.setHeader('location', target);
+        return res.end();
+      }
+      const tag = state.lag[m[1]] || state.latest[m[1]] || 'unknown';
       res.setHeader('location', `/gh/o/r/${tag}/file.apk`);
       return res.end();
+    }
+    if (u.pathname.startsWith('/asset/')) {
+      res.setHeader('content-length', '10');
+      return res.end(Buffer.alloc(10));
     }
     m = u.pathname.match(/^\/gh\/o\/r\/([^/]+)\/file\.apk$/);
     if (m) {
@@ -804,12 +855,58 @@ async function selfTest() {
 
     const unreadable = await check({ site: 'http://127.0.0.1:1', ...quiet }).catch(() => 3);
     if (unreadable === 3) pass('a site that cannot be read is could-not-run, not a pass'); else fail('a site that cannot be read is could-not-run, not a pass', `exit ${unreadable}, wanted 3`);
+
+    /* A RETIRED ALIAS, IN BOTH DIRECTIONS. The product's own /version is its last build and its /latest goes to
+       the app that replaced it, so the comparison is against the successor's row. Two shapes of address, because
+       the host answers with both: our own door, which names the tag, and a signed asset address, which names no
+       tag and puts the file name in the disposition query - the shape that made alhayat/linux and alhayat/linux-deb
+       read as "a build that is not the successor's" on 2026-12-25 while they were serving the successor's own
+       files. And the disagreement: a file that is not the successor's stays a FAIL, not a could-not-measure. */
+    state.retired = { successor: 'nur', file: 'Al-Hayat.Room-1.0.7.apk', byTag: true, landsOn: 'Al-Hayat.Room-1.0.7.apk' };
+    const retTagLines = [];
+    rc = await check({ site, products: ['old'], out: (x) => retTagLines.push(x) });
+    const retTagLine = retTagLines.find((l) => l.includes('old/android'));
+    if (rc !== 0) fail('a retired row whose link names the successor tag is ok', `exit ${rc}, wanted 0`);
+    else if (!retTagLine || !retTagLine.includes('nur-android-v1.0.7')) fail('a retired row whose link names the successor tag is ok', `it did not name the successor's tag: ${retTagLine}`);
+    else pass('a retired row whose link names the successor tag is ok, and the line names the tag it matched');
+
+    state.retired = { successor: 'nur', file: 'Al-Hayat.Room-1.0.7.apk', byTag: false, landsOn: 'Al-Hayat.Room-1.0.7.apk' };
+    const retFileLines = [];
+    rc = await check({ site, products: ['old'], out: (x) => retFileLines.push(x) });
+    const retFileLine = retFileLines.find((l) => l.includes('old/android'));
+    if (rc !== 0) fail('a retired row landing on a signed address that names the successor\'s own file is ok', `exit ${rc}, wanted 0`);
+    else if (!retFileLine || !retFileLine.includes('Al-Hayat.Room-1.0.7.apk')) fail('a retired row landing on a signed address that names the successor\'s own file is ok', `it did not name the file: ${retFileLine}`);
+    else if (!/filename match/.test(retFileLine)) fail('a retired row landing on a signed address that names the successor\'s own file is ok', `it did not say which match it made: ${retFileLine}`);
+    else pass('a retired row landing on a signed address that names the successor\'s own file is ok, and the line says it matched on the filename');
+
+    state.retired = { successor: 'nur', file: 'Al-Hayat.Room-1.0.7.apk', byTag: false, landsOn: 'Al-Hayat.Room-1.0.6.apk' };
+    const retBadLines = [];
+    rc = await check({ site, products: ['old'], out: (x) => retBadLines.push(x) });
+    const retBadLine = retBadLines.find((l) => l.includes('FAIL old/android'));
+    if (rc !== 1) fail('a retired row whose link hands out a file that is not the successor\'s is a FAIL, not an unmeasured', `exit ${rc}, wanted 1`);
+    else if (!retBadLine) fail('a retired row whose link hands out a file that is not the successor\'s is a FAIL, not an unmeasured', 'it did not name old/android');
+    else if (!retBadLine.includes('Al-Hayat.Room-1.0.6.apk') || !retBadLine.includes('Al-Hayat.Room-1.0.7.apk')) fail('a retired row whose link hands out a file that is not the successor\'s is a FAIL, not an unmeasured', `it did not name both files: ${retBadLine}`);
+    else pass('a retired row whose link hands out another file is a FAIL naming both files, not a could-not-measure');
+
+    state.retired = { successor: 'nur', file: 'Al-Hayat.Room-1.0.7.apk', byTag: false, landsOn: null };
+    const retBlindLines = [];
+    rc = await check({ site, products: ['old'], out: (x) => retBlindLines.push(x) });
+    const retBlindLine = retBlindLines.find((l) => l.includes('COULD-NOT-RUN old/android'));
+    /* NOT A PASS AND NOT A RED. The pair is unmeasured, the sentence says why, and the previous generation's row
+       is carried unchanged - which is the run's answer (0), because one unreadable row does not stop a feed. What
+       must not happen is the FAIL the tag-only comparison used to print for this shape. */
+    if (rc !== 0) fail('a retired row whose link names neither a tag nor a filename is unmeasured and carried, not a red', `exit ${rc}, wanted 0`);
+    else if (!retBlindLine) fail('a retired row whose link names neither a tag nor a filename is unmeasured and carried, not a red', 'it did not print a COULD-NOT-RUN for old/android');
+    else if (!/names neither a tag nor a filename/.test(retBlindLine)) fail('a retired row whose link names neither a tag nor a filename is unmeasured and carried, not a red', `the sentence did not say why: ${retBlindLine}`);
+    else if (!retBlindLines.some((l) => l.includes('CARRIED: old/android'))) fail('a retired row whose link names neither a tag nor a filename is unmeasured and carried, not a red', 'it did not say the row was carried from the previous generation');
+    else pass('a retired row whose link names neither a tag nor a filename is unmeasured, says why, and is carried - never called a pass');
+    state.retired = null;
   } finally {
     alias.close();
     deploy.close();
   }
   if (bad) { say(`SELF-TEST FAILED: ${bad} of ${n} case(s) did not behave`); return 1; }
-  say(`self-test: ${n}/${n} - the same build on two addresses passes; a link one release behind is named with both stamps and both sizes; the same tag with different bytes is named and does not stop the deploy; the version document is read from the deployment address so a stale alias copy cannot red it; a timeout names which world it is in - the deploy landed and the alias has not followed, or neither address answers this run's generation, or the deployment address could not be read - and an unreadable stamp, an unnamed product or an unreadable site is could-not-run rather than a pass`);
+  say(`self-test: ${n}/${n} - the same build on two addresses passes; a link one release behind is named with both stamps and both sizes; the same tag with different bytes is named and does not stop the deploy; the version document is read from the deployment address so a stale alias copy cannot red it; a timeout names which world it is in - the deploy landed and the alias has not followed, or neither address answers this run's generation, or the deployment address could not be read - and an unreadable stamp, an unnamed product or an unreadable site is could-not-run rather than a pass; and a retired product is compared against its successor's row, whether the link names the successor's tag or, on a signed address that names no tag, the successor's own file, with a file that is not the successor's a FAIL and an address that names nothing unmeasured and carried`);
   return 0;
 }
 
