@@ -1,10 +1,10 @@
 {
-  "version": "1.5.238",
-  "webVersion": "1.5.238",
+  "version": "1.5.239",
+  "webVersion": "1.5.239",
   "date": "2026-12-26",
   "notes": {
-    "ar": "الفيديوهات بقت تتبعت في الشات وبتتفتح جواه، والرسايل اللي فيها ملف بقت مستثناة من التنضيف: بتفضل موجودة لحد ما يعدي عليها ٦٠ رسالة و١٠ ملفات أحدث منها.",
-    "en": "Videos can be sent in the chat and play inside it, and messages that carry a file are exempt from the cleanup: they stay until sixty newer messages and ten newer files have gone past them.",
-    "fr": "Les vidéos peuvent être envoyées dans le chat et s’y lisent, et les messages qui portent un fichier sont exemptés du nettoyage : ils restent jusqu’à ce que soixante messages et dix fichiers plus récents les aient dépassés."
+    "ar": "تصحيح في نص التسجيل بالفرنساوي: مكان حفظ الملف، وصياغة الجملة اللي بتقول إن التسجيل بيخلص.",
+    "en": "A correction to the French recording text: the folder the file is saved in, and the wording that says the recording is finishing.",
+    "fr": "Une correction du texte français de l’enregistrement : le dossier où le fichier est enregistré, et la phrase qui dit que l’enregistrement se termine."
   }
 }

@@ -525,10 +525,10 @@ window.I18N = {
     pic_photos_fail: 'Je ne peux pas ouvrir vos photos. Réessayez, ou choisissez un avatar.',
     err_lesson: 'Leçon introuvable',
     splash_loading: 'Chargement…',
-    rec_screen: 'Enregistrer l’écran', rec_stop: 'Arrêter l’enregistrement', rec_saving: 'Fin de l’enregistrement…',
-    rec_saved: 'L’enregistrement est dans Films/Al-Hayat ({mb} Mo) : vous le trouverez dans votre galerie et vos fichiers.',
+    rec_screen: 'Enregistrer l’écran', rec_stop: 'Arrêter l’enregistrement', rec_saving: 'On termine l’enregistrement…',
+    rec_saved: 'L’enregistrement est dans Movies/Al-Hayat ({mb} Mo) : vous le trouverez dans votre galerie et vos fichiers.',
     rec_share: 'Envoyer l’enregistrement',
-    rec_denied: 'Le partage d’écran a été refusé. Rien n’est enregistré sans votre accord.',
+    rec_denied: 'Le partage de l’écran a été refusé. Rien n’est enregistré sans votre accord.',
     rec_failed: 'L’enregistrement n’a pas pu démarrer sur cet appareil.',
   }
 };
