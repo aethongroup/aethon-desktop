@@ -328,7 +328,7 @@ window.WS = (() => {
                inside the code window, in the slot main.js used to sit in - not in a strip above the window and not in
                the shell's header. This row was removed when the header drew a copy of it; the header's copy is gone
                with the strip, so the row is back where the tabs belong and it is the only one. -->
-          <div class="ws-tabs" id="wsTabs">${tabs}</div>
+          <div class="ws-tabs" id="wsTabs"><button class="ws-files" data-wsfiles="1" aria-expanded="false">${t("ws_files")}</button>${tabs}</div>
 
 
           <div class="ws-code" id="wsCode">
@@ -763,6 +763,21 @@ window.WS = (() => {
     try { LS.set("ah.wsopen", nowOpen); } catch (err) {}
     const i = bar.querySelector(".ws-chev");
     if (i) i.textContent = nowOpen ? "\u25b4" : "\u25be";
+  });
+
+  /* THE FILES ARE SOMETHING YOU OPEN ON A PHONE. Measured 2026-12-25 on the installed package: the code screen on a
+     phone drew the desk's two columns, files down the left and the editor to its right with the code running off the
+     edge. The control in the window's own row opens the files over the editor and closes them again; on a desk it is
+     not drawn at all and the two columns stay as they were. */
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("[data-wsfiles]") : null;
+    if (!btn) return;
+    e.preventDefault();
+    const sec = document.getElementById("ws");
+    if (!sec) return;
+    const open = !sec.classList.contains("files-open");
+    sec.classList.toggle("files-open", open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
   });
 
   return { card, wire, render, run, state, currentLang, pickLang, reset: () => { try { LS.set(KEY, fresh()); } catch (e) {} st = null; } };

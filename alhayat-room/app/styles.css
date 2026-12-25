@@ -2064,3 +2064,22 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
   transform:translateY(3px) !important;
   box-shadow:none !important;
 }
+
+/* ---------- THE PHONE IS NOT THE DESKTOP IN MINIATURE ----------
+   Measured 2026-12-25 in 5-code-product.png of the installed package: on a phone the code screen drew the desk's two
+   columns - files down the left, the editor to the right, the code running off the right edge with a sideways
+   scrollbar. Everything the desk has, the phone still has; it shows one thing at a time. The editor takes the width,
+   the files are a sheet opened by the control in the window's own row, and the code wraps instead of running off. */
+.ws-files{display:none;flex:0 0 auto;font-size:11px;padding:4px 10px;border-radius:9px;cursor:pointer;
+  background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:inherit}
+@media (max-width:700px){
+  .ws-files{display:inline-flex;align-items:center}
+  .ws .ws-body{display:block}
+  .ws .ws-tree{display:none}
+  .ws.files-open .ws-tree{display:block;border-inline-end:0;border-bottom:1px solid var(--line-2);max-height:42vh;overflow:auto}
+  .ws .ws-edit{width:100%;max-width:100%}
+  .ws .ws-code{max-width:100%}
+  .ws .ws-layer{max-width:100%}
+  .ws .ws-ta{white-space:pre-wrap;overflow-wrap:anywhere}
+  .ws .ws-hl,.ws .ws-guides{white-space:pre-wrap;overflow-wrap:anywhere}
+}
