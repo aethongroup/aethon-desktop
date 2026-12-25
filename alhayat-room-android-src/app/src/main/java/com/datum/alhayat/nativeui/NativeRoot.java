@@ -283,11 +283,27 @@ public final class NativeRoot extends FrameLayout {
         if (current == null || !current.back()) act.finish();
     }
 
-    public boolean signedIn() { return token() != null; }
+    /* AN ACCOUNT MADE ON THE PHONE IS AN ACCOUNT. Measured 2026-12-25, from the audit: the first open demanded a
+       connection because the account was made on the server, and the owner agreed on 19 December that it should be
+       made on the device and synced later. The web has done it that way since: it keeps the name and PIN, opens with
+       a pending identity, and settles when a request reaches the room. This is that shape, held in the same prefs
+       the session already lives in - so signedIn() is true with a pending account and the app opens. */
+    public boolean pending() { return prefs.getBoolean("ah.pending", false); }
+    public String pendingPin() { return prefs.getString("ah.pin", null); }
+    public void signInPending(String name, String pin) {
+        prefs.edit().putString("ah.name", name).putString("ah.pin", pin)
+             .putBoolean("ah.pending", true).remove("ah.token").apply();
+    }
+    public void pendingSettled(String token) {
+        prefs.edit().putString("ah.token", token).putBoolean("ah.pending", false).remove("ah.pin").apply();
+    }
+
+    public boolean signedIn() { return token() != null || pending(); }
     public String token() { return prefs.getString("ah.token", null); }
     public String name() { return prefs.getString("ah.name", null); }
     public void signIn(String token, String name) {
-        prefs.edit().putString("ah.token", token).putString("ah.name", name).apply();
+        prefs.edit().putString("ah.token", token).putString("ah.name", name)
+             .putBoolean("ah.pending", false).remove("ah.pin").apply();
     }
 
     LinearLayout column() {

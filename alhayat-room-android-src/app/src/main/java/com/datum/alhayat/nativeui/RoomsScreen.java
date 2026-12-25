@@ -236,6 +236,30 @@ final class RoomsScreen implements NativeRoot.Screen {
             @Override public void run() {
                 JSONObject d = null;
                 String msg = null;
+                /* A PENDING ACCOUNT SETTLES HERE, before anything asks the room who is in it. The account was made on
+                   the device when there was no connection; the first request that reaches the room creates it there
+                   with the same name and PIN, and the token it answers with becomes the session. If the name already
+                   exists - the same person on another phone - the same PIN signs in to it instead of making a second
+                   account. Nothing is invented: the two calls are the two the entry screen already made. */
+                if (r.pending()) {
+                    try {
+                        JSONObject made = new JSONObject();
+                        made.put("name", r.name());
+                        made.put("pin", r.pendingPin() == null ? "" : r.pendingPin());
+                        made.put("mode", "create");
+                        JSONObject res = r.api.post("/account", made);
+                        if (!res.optBoolean("ok") && "taken".equals(res.optString("error", ""))) {
+                            JSONObject login = new JSONObject();
+                            login.put("name", r.name());
+                            login.put("pin", r.pendingPin() == null ? "" : r.pendingPin());
+                            login.put("mode", "login");
+                            res = r.api.post("/account", login);
+                        }
+                        if (res.optBoolean("ok")) r.pendingSettled(res.optString("token", ""));
+                    } catch (Exception ignored) {
+                        /* still no connection: the account stays pending and the next open tries again */
+                    }
+                }
                 try {
                     d = r.api.get("/state");
                 } catch (Exception e) {

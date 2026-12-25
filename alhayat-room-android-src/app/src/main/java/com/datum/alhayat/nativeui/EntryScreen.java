@@ -97,7 +97,7 @@ final class EntryScreen implements NativeRoot.Screen {
            mid-sentence at the boundary, with the card ending in a hard edge instead of its own rounded corner.
            Moving the note out leaves the card as tall as its fields, so with the keyboard open it fits whole and
            nothing on it is cut - the rule is that nothing is cut, not that the focused field is visible. */
-        r.body(col, root.t("أول دخول محتاج نت عشان الحساب بيتعمل على السيرفر. بعد كده الدروس والمحرر بيفتحوا من غير نت.","The first sign-in needs a connection, because the account is made on the server. After that the lessons and the editor open without one."));
+        r.body(col, root.t("الحساب بيتعمل على الجهاز، والغرفة بتفتح من غير نت. أول ما النت يرجع الحساب بيتزامن لوحده.","The account is made on this device and the room opens without a connection. It syncs by itself when the connection comes back."));
 
         /* ONE CONTROL, NOT THREE. Measured across nine device passes on 24 Dec: the screen offered "Sign in",
            "New account" and "Enter the room", the drive pressed Enter the room, the server answered
@@ -156,7 +156,14 @@ final class EntryScreen implements NativeRoot.Screen {
                             else if ("no_account".equals(e)) msg = root.t("مفيش حساب بالاسم ده. اعمل حساب جديد.","No account with that name. Make a new one.");
                             else msg = root.t("مش قادر أعمل الحساب دلوقتي. جرّب تاني لما النت يرجع.","Cannot make the account right now. Try again when the connection is back.");
                         } catch (Exception ex) {
-                            msg = root.t("مفيش نت دلوقتي، فمش قادر أعمل الحساب. جرّب تاني لما النت يرجع.","No connection, so the account cannot be made. Try again when it is back.");
+                            /* NO CONNECTION IS NOT A REFUSAL. The account is made on the device and settles when the
+                               room answers: the person typed a name and a PIN, and the one thing a connection was
+                               needed for is the server's copy, not theirs. */
+                            r.signInPending(nm, pin);
+                            r.act.runOnUiThread(new Runnable() {
+                                @Override public void run() { r.go(new RoomsScreen(r)); }
+                            });
+                            return;
                         }
                         final String m = msg;
                         r.act.runOnUiThread(new Runnable() {

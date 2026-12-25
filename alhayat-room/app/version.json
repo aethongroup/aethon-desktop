@@ -1,9 +1,9 @@
 {
-  "version": "1.5.197",
-  "webVersion": "1.5.197",
+  "version": "1.5.198",
+  "webVersion": "1.5.198",
   "date": "2026-12-25",
   "notes": {
-    "ar": "أي حساب اتعمل في التطبيق بيدخل الغرفة.",
-    "en": "Any account made in the app is in the room."
+    "ar": "الحساب بيتعمل على الجهاز، والغرفة بتفتح من غير نت، والحساب بيتزامن أول ما النت يرجع.",
+    "en": "The account is made on the device, the room opens without a connection, and the account syncs when it returns."
   }
 }
