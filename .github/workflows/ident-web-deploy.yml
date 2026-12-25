@@ -69,6 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           # The generator takes the web's version from the newest published desk release, read from tags.
           # A depth-1 clone has no tags, so without this the build would fall back to the package's
           # next-cut number and the tree would read stale on a commit that did not touch it.

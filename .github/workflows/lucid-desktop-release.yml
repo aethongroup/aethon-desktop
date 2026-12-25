@@ -160,6 +160,8 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       # Before the release is judged, the tree is: a family that has converted must not have grown a second
       # door back. This is the guard from the commit that removed the per-leg publish, run where drift would
       # actually bite rather than in a place someone remembers to look.
@@ -457,6 +459,8 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
 
       - name: The note the publisher left, if it left one
         uses: actions/download-artifact@v4
