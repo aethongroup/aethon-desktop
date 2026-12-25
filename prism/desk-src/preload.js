@@ -20,10 +20,9 @@ function buildTitleBar() {
        program whose window controls were not three colours of anything. */
     `#pTb .pbd{width:12px!important;height:12px!important;min-width:12px!important;min-height:0!important;flex:0 0 auto!important;border-radius:50%!important;border:0;padding:0;background:#3b3341;-webkit-app-region:no-drag;cursor:default;transition:filter .12s,transform .12s}`,
     `#pTb .pbd:hover{transform:scale(1.14)}`,
-    /* Three tones of PRISM's own accent (#ff2d95, its --acc1), separated by a measured OKLab distance - the
-       nearest hue either side that clears 0.08 with the accent's lightness and saturation held. A fixed
-       24-degree step gave #ff2d41 / #ff2d95 / #ff2de9, whose last two measure 0.062 apart: one pink twice. */
-    `#pTb .pbc{background:#ff2d56!important}`,`#pTb .pbm{background:#ff2d95!important}`,`#pTb .pbx{background:#ff2dcd!important}`,`#pTb .pbd:hover{filter:brightness(1.18)}`,
+    /* One fixed trio in every program - violet, blue, cyan from the inline start - so the three buttons are
+       not an imitation of any other system's. Fixed values: they do not move with the product or the theme. */
+    `#pTb .pbc{background:#6c5bff!important}`,`#pTb .pbm{background:#5b8cff!important}`,`#pTb .pbx{background:#5bceff!important}`,`#pTb .pbd:hover{filter:brightness(1.18)}`,
     
     
     `#pTb .pbd:focus-visible{outline:1px solid #ff2d95;outline-offset:2px}`

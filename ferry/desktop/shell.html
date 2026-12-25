@@ -14,15 +14,15 @@
     -webkit-app-region: drag; user-select: none; border-bottom: 1px solid rgba(255,255,255,.06);
   }
   .dots { display: flex; gap: 8px; -webkit-app-region: no-drag; }
-  /* Colour only: no glyph inside a dot, ever. The three are three tones of FERRY's own accent - #2b9bff,
-     the SHAREit blue its scheme 1 carries on every primary button - separated by a measured OKLab distance
-     rather than by a fixed angle: the nearest hue either side that clears 0.08 with the accent's lightness
-     and saturation held. Red/yellow/green until 2026-12-25. The class names keep their old spelling because
-     the buttons' handlers are bound by id, not by colour, and renaming them would churn three files. */
+  /* Colour only: no glyph inside a dot, ever. One fixed trio in every program - violet, blue, cyan from the
+     inline start - chosen so the three are not an imitation of any system's own three. Fixed values: they do
+     not move with the product or the theme. Red/yellow/green until 2026-12-25, and a per-product accent
+     derivation for part of that day. The class names keep their old spelling because the buttons' handlers
+     are bound by id, not by colour, and renaming them would churn three files. */
   .dot { width: 12px; height: 12px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; }
-  .dot.red { background: #2b78ff; }
-  .dot.yellow { background: #2b9bff; }
-  .dot.green { background: #2bbeff; }
+  .dot.red { background: #6c5bff; }
+  .dot.yellow { background: #5b8cff; }
+  .dot.green { background: #5bceff; }
   .title { flex: 1 1 auto; text-align: center; letter-spacing: .16em; font-size: 11px; opacity: .75; }
   iframe { width: 100%; height: calc(100% - 34px); border: 0; display: block; background: var(--bg); }
 </style>

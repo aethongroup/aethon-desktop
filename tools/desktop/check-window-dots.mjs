@@ -170,6 +170,14 @@ try {
     return m ? '#' + [1, 2, 3].map((i) => Number(m[i]).toString(16).padStart(2, '0')).join('') : '';
   };
   const got = ordered.slice(0, 3).map((s) => hexOf(s.resting && s.resting.bg));
+  /* ONE FIXED TRIO, IN EVERY PROGRAM. Red, yellow and green was the Mac rule; a per-product accent derivation
+     replaced it for part of 2026-12-25 and is gone. These three values are the rule: violet, blue, cyan from
+     the inline start, the same in every product and theme. --accent is kept only so an old trio can still be
+     judged against the floor; it is not what a bar is expected to carry any more. */
+  const FIXED = ['#6c5bff', '#5b8cff', '#5bceff'];
+  if (!ACCENT && got.filter(Boolean).length === 3) {
+    got.forEach((c, i) => { if (c && c !== FIXED[i]) problems.push(`control ${i + 1} from the left is ${c}, and the fixed trio is ${FIXED[i]}`); });
+  }
   if (ACCENT && got.filter(Boolean).length === 3) {
     /* THE FLOOR, CHECKED AS A FLOOR. The bar must carry three tones of this accent, every pair clear of the
        distance, and nothing else - the step itself is the product's to choose above that. */

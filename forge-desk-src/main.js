@@ -112,7 +112,10 @@ const BAR_HTML = '<!doctype html><meta charset="utf-8"><style>' +
   // accent's lightness and saturation held. A fixed 24-degree step put two greens on this bar - green has the
   // widest hue span in RGB and one of the narrowest in perception - so FORGE needs 36 and 22 degrees where
   // CORTEX needs 8. The distances are printed by tools/desktop/dot-tones.mjs.
-  '#wc #x{background:#39e635}#wc #mn{background:#a3e635}#wc #mx{background:#e4e635}' +
+  // One fixed trio in every program - violet, blue, cyan from the inline start - so the three window
+  // buttons are not an imitation of any other system's. It replaced the per-product accent derivation
+  // on 2026-12-25 at his word; the values do not move with the product or the theme.
+  '#wc #x{background:#6c5bff}#wc #mn{background:#5b8cff}#wc #mx{background:#5bceff}' +
   '#wc button:hover{filter:brightness(1.16);box-shadow:0 0 0 2px rgba(255,255,255,.16)}' +
   '#wc button:active{filter:brightness(.82);box-shadow:0 0 0 2px rgba(0,0,0,.24)}' +
   '#wc button:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.26)}' +

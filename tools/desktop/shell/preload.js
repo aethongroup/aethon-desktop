@@ -103,9 +103,9 @@ window.addEventListener('DOMContentLoaded', () => {
    this rule reversed: the accent's hue with a 24-degree step either side, read from the inline start as
    hue+24, accent, hue-24. A product that declares no accent keeps the fallback below and the log says so -
    a guessed colour would look like a decision nobody made. */
-#datum-winbar .datum-dot-close{background:#5b8cff}
+#datum-winbar .datum-dot-close{background:#6c5bff}
 #datum-winbar .datum-dot-min{background:#5b8cff}
-#datum-winbar .datum-dot-max{background:#5b8cff}
+#datum-winbar .datum-dot-max{background:#5bceff}
 #datum-winbar .datum-dot:hover{filter:brightness(1.15)}
 #datum-winbar .datum-dot:focus-visible{outline:2px solid #5fe3f7;outline-offset:2px}`;
   document.head.appendChild(st);
@@ -133,47 +133,10 @@ window.addEventListener('DOMContentLoaded', () => {
     const to = (v) => Math.max(0, Math.min(255, Math.round((v + mm) * 255))).toString(16).padStart(2, '0');
     return '#' + to(seg[0]) + to(seg[1]) + to(seg[2]);
   };
-  /* WHICH ACCENT. The product's own page is asked first: `--ac` is the variable every one of these products
-     already paints its own UI with, so the bar's three dots are three tones of the colour the rest of the
-     program uses rather than a number typed into a build. A product that declares one in app-config.json
-     still wins, for the case where the page has no such variable. If neither is there the bar says so and
-     keeps its fallback: a guessed colour would look like a decision nobody made. */
-  const accentFromPage = () => {
-    try {
-      const v = getComputedStyle(document.documentElement).getPropertyValue('--ac').trim();
-      return /^#[0-9a-f]{6}$/i.test(v) ? v : '';
-    } catch (e) { return ''; }
-  };
-  const paint = () => {
-    const accent = accentFromPage();
-    if (!accent) return false;
-    const set = (id, hex) => { const el = document.getElementById(id); if (el && hex) el.style.background = hex; };
-    /* The distance rule, not a fixed angle: the nearest hue either side that clears 0.08 in OKLab with the
-       accent's lightness and saturation held. A 24-degree step put two greens on FORGE's bar, because green
-       has the widest hue span in RGB and one of the narrowest in perception. */
-    set('datum-close', tone(accent, +1)); set('datum-min', accent); set('datum-max', tone(accent, -1));
-    return true;
-  };
-  const apply = () => {
-    ipcRenderer.invoke('app:info').then((info) => {
-      const declared = info && info.accent;
-      if (declared) {
-        const set = (id, hex) => { const el = document.getElementById(id); if (el && hex) el.style.background = hex; };
-        set('datum-close', tone(declared, +1)); set('datum-min', declared); set('datum-max', tone(declared, -1));
-        return;
-      }
-      if (paint()) return;
-      console.log('window bar: this product declares no accent and its page carries no --ac, so the dots keep the fallback colours');
-    }).catch(() => { if (!paint()) console.log('window bar: the accent could not be read, so the dots keep the fallback colours'); });
-  };
-  apply();
-  /* A theme switch can move --ac. The dots follow it rather than staying the tone of a theme the program
-     is no longer in. */
-  try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { paint(); }); } catch (e) {}
-  const bind = (id, cmd) => {
-    const el = document.getElementById(id);
-    if (el) el.onclick = () => ipcRenderer.send('win:cmd', cmd);
-  };
+  /* ONE FIXED TRIO, IN EVERY PROGRAM. Violet, blue and cyan from the inline start, the same three values in
+     every product and every theme - chosen so the three window buttons are not an imitation of any other
+     system's own three. This replaced a per-product accent derivation on 2026-12-25 at his word; the colour
+     is in the style above, so nothing here has to decide it. */
   bind('datum-min', 'min');
   bind('datum-max', 'max');
   bind('datum-close', 'close');
