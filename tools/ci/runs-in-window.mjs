@@ -63,7 +63,13 @@ export function withinWindow(runs, { now, hours, conclusion }) {
 async function fetchPageFor(repo, token, perPage) {
   return async (page) => {
     const url = `https://api.github.com/repos/${repo}/actions/runs?per_page=${perPage}&page=${page}`;
-    const r = await fetch(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' } });
+    /* NO TOKEN IS A SUPPORTED WAY TO READ THIS. The runs API answers unauthenticated for a public
+       repository, at 60 requests an hour, and a revoked token is worse than none: it turns every page
+       into a 401 and the window into COULD-NOT-RUN. Measured 2026-12-25 - four public repositories,
+       a dead GH_TOKEN in the environment, and this script refused to look at any of them. */
+    const headers = { accept: 'application/vnd.github+json' };
+    if (token) headers.authorization = `Bearer ${token}`;
+    const r = await fetch(url, { headers });
     if (!r.ok) throw new Error(`page ${page} of ${repo} answered HTTP ${r.status}`);
     return r.json();
   };
@@ -82,7 +88,8 @@ async function main(argv) {
   const now = arg('--now') ? Date.parse(arg('--now')) : Date.now();
   if (!repos.length) { console.error('COULD-NOT-RUN: --repos names no repository'); process.exit(3); }
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
-  if (!token) { console.error('COULD-NOT-RUN: no GITHUB_TOKEN or GH_TOKEN, so the run list cannot be read'); process.exit(3); }
+  if (!token) console.log('unauthenticated reads: no GITHUB_TOKEN or GH_TOKEN, so this is the ' +
+    '60-requests-an-hour public budget - the window is still read, and a rate limit says so by name');
 
   let uncovered = 0;
   for (const repo of repos) {

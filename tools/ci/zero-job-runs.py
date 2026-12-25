@@ -75,12 +75,24 @@ def token():
 
 
 def get(url, tok):
-    req = urllib.request.Request(url, headers={
-        'Authorization': 'Bearer ' + tok,
+    # NO TOKEN IS A SUPPORTED WAY TO READ THIS, and a dead one is the worst of both: the public runs API
+    # answers unauthenticated at 60 requests an hour, while a revoked token turns every page into a 401 and
+    # the scan into COULD-NOT-RUN. Measured 2026-12-25 - four public repositories and a revoked GH_TOKEN.
+    headers = {
         'Accept': 'application/vnd.github+json',
         'User-Agent': 'zero-job-scan',
-    })
-    return json.load(urllib.request.urlopen(req, timeout=20))
+    }
+    if tok:
+        headers['Authorization'] = 'Bearer ' + tok
+    req = urllib.request.Request(url, headers=headers)
+    try:
+        return json.load(urllib.request.urlopen(req, timeout=20))
+    except urllib.error.HTTPError as e:
+        if e.code == 401 and tok:
+            print('the token was refused (HTTP 401), so this reads the public API unauthenticated instead',
+                  file=sys.stderr)
+            return get(url, None)
+        raise
 
 
 def jobs_never_started(jobs):
@@ -155,8 +167,11 @@ def main():
         scope = 'the %d repository(ies) named by --repos: %s' % (len(repos), ', '.join(repos))
     tok = token()
     if not tok:
-        print('COULD-NOT-RUN: no GitHub token found (GH_TOKEN, GITHUB_TOKEN or ~/.git-credentials)', file=sys.stderr)
-        return 2
+        print('unauthenticated reads: no token in GH_TOKEN, GITHUB_TOKEN or ~/.git-credentials, so this is the\n'
+              '60-requests-an-hour public budget - the scan still runs, and a rate limit will say so by name',
+              file=sys.stderr)
+        # It used to return 2 here, which made a public repository unreadable for want of a credential
+        # nobody needed. The scan goes on with tok=None; a rate limit arrives as the 403 it is.
     # WHO THE TOKEN IS, BEFORE IT IS USED. A 401 on every repository and an empty repository produce the same
     # silence, and on 2026-12-24 this scan was handed a string that was not a token at all (a shell cut of the
     # clone's origin URL, which kept the rest of the URL after it): every read answered 401, the scan reported
