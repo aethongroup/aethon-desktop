@@ -1830,6 +1830,10 @@ function render() {
   } else {
     state.lastHtml = html;
   }
+  /* WHAT WAS ACTUALLY PAINTED, AND FOR WHICH ROUTE. Measured 2026-12-25: the console said the code route neither
+     threw nor drew empty, and the frame showed the door - two things that cannot both be true. This line settles
+     which it is: the route, and the first thing in the markup that was put on the glass. */
+  try { console.log("paint route=" + state.route + " head=" + String(html).replace(/\s+/g, " ").slice(0, 70)); } catch (e) {}
   view.innerHTML = html;
   measureNav();
   const target = pendingScroll !== null ? pendingScroll : 0;
