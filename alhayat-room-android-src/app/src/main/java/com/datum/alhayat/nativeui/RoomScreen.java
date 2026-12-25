@@ -28,7 +28,12 @@ final class RoomScreen implements NativeRoot.Screen {
     private TextView emptyHint;
     private final String device;
     private LinearLayout msgs;
-    private TextView count;
+    /* THE COUNT BECOMES THE ROSTER, IN THE SAME PLACE. Main, 2026-12-25: the line under the header is where people already
+       look for who is in the room, so the list goes there - a count that grows into a list is a smaller change than a new
+       surface somewhere else, and moving one list later is cheaper than asking someone to imagine two. */
+    private LinearLayout roster;
+    private Button handBtn;
+    private boolean handUp = false;
     private EditText input;
     private Button send;
     private ScrollView scroll;
@@ -71,9 +76,8 @@ final class RoomScreen implements NativeRoot.Screen {
            was clipped mid-phrase under the \u0627\u0644\u0643\u0648\u062f button. The short case did not fit, and a count is a number
            that grows - "12", "123" - so it takes the whole width on the line under the header instead of whatever the
            buttons leave. No ellipsis: a count is never hidden, it wraps if it must. */
-        count = new TextView(r.act);
-        count.setTextSize(12f);
-        count.setTextColor(r.p.headDim);
+        roster = new LinearLayout(r.act);
+        roster.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         clp.setMarginStart(Palette.dp(r.act, 10));
@@ -161,8 +165,28 @@ final class RoomScreen implements NativeRoot.Screen {
         row2.addView(micBtn, mblp);
         row2.addView(shareBtn, mblp);
         row2.addView(codeBtn, cblp);
+        /* THE HAND IS ONE CONTROL IN THE ROW THAT ALREADY HOLDS THE ROOM'S CONTROLS. Main, 2026-12-25, change C: one
+           control, added to the existing top bar, not a new bar of its own. It toggles, and its own label says which way
+           it will go - ارفع إيدك when the hand is down, نزّل إيدك when it is up - so the person never has to guess what a
+           tap will do. The server holds the hand (see presence() in the room's Worker), so this button is a request, and
+           the label follows what the presence broadcast says rather than what was tapped. */
+        handBtn = new Button(r.act);
+        handBtn.setText(root.t("ارفع إيدك", "Raise hand"));
+        handBtn.setAllCaps(false);
+        handBtn.setTextSize(13f);
+        handBtn.setTextColor(r.p.text);
+        handBtn.setBackground(r.p.glassPane(12, r.act));
+        handBtn.setStateListAnimator(null);
+        handBtn.setContentDescription("raise-hand");
+        LinearLayout.LayoutParams hblp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hblp.setMarginEnd(Palette.dp(r.act, 8));
+        handBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleHand(); }
+        });
+        row2.addView(handBtn, hblp);
         outer.addView(row2);
-        outer.addView(count, clp);
+        outer.addView(roster, clp);
 
         scroll = new ScrollView(r.act);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
@@ -275,7 +299,7 @@ final class RoomScreen implements NativeRoot.Screen {
                             if (m != null) bubble(m);
                         }
                         showEmptyHint();
-                        setCount(people == null ? 0 : people.length());
+                        setPeople(people);
                         toBottom();
                     }
                 });
@@ -292,7 +316,7 @@ final class RoomScreen implements NativeRoot.Screen {
                 JSONObject o = new JSONObject(data);
                 final JSONArray people = o.optJSONArray("people");
                 root.act.runOnUiThread(new Runnable() {
-                    @Override public void run() { setCount(people == null ? 0 : people.length()); }
+                    @Override public void run() { setPeople(people); }
                 });
             } catch (Exception ignored) { }
         }
@@ -347,15 +371,80 @@ final class RoomScreen implements NativeRoot.Screen {
         msgs.addView(wrap);
     }
 
+    /* A SENTENCE TO THE PERSON, IN THE ROSTER'S OWN PLACE. It used to overwrite the member count; the count is a list now,
+       so the sentence is added above it rather than replacing it - a refusal that erased who is in the room would be a
+       worse trade than a line more of text. */
     private void say(String t) {
         final String s = t;
         root.act.runOnUiThread(new Runnable() {
-            @Override public void run() { setCount(0); count.setText(s); }
+            @Override public void run() {
+                if (roster == null) return;
+                roster.removeAllViews();
+                roster.addView(line(s, root.p.headDim, false));
+            }
         });
     }
 
-    private void setCount(int n) {
-        count.setText(n == 0 ? root.t("مفيش حد غيرك","Nobody but you") : n + root.t(" في الغرفة"," in the room"));
+    /* WHO IS IN THE ROOM, AND WHO HAS A HAND UP. The stream carries people with id, name, pic and - since 2026-12-25 - a
+       hand timestamp the server keeps and expires. A name with a hand gets the words رافع إيده beside it in the accent, so
+       the mark is readable in a glance and does not depend on a colour anyone has to interpret. */
+    private void setPeople(org.json.JSONArray people) {
+        if (roster == null) return;
+        roster.removeAllViews();
+        int n = people == null ? 0 : people.length();
+        boolean meUp = false;
+        if (n == 0) {
+            roster.addView(line(root.t("مفيش حد غيرك", "Nobody but you"), root.p.headDim, false));
+        } else {
+            for (int i = 0; i < n; i++) {
+                org.json.JSONObject p = people.optJSONObject(i);
+                if (p == null) continue;
+                String name = p.optString("name", "");
+                if (name.isEmpty()) name = root.t("طالب", "Student");
+                boolean up = p.optLong("hand", 0) > 0;
+                if (up && device.equals(p.optString("id", ""))) meUp = true;
+                roster.addView(line(name + (up ? "  " + root.t("رافع إيده", "hand up") : ""),
+                        up ? root.p.accent : root.p.headDim, up));
+            }
+        }
+        if (meUp != handUp) {
+            handUp = meUp;
+            if (handBtn != null) handBtn.setText(handUp ? root.t("نزّل إيدك", "Lower hand") : root.t("ارفع إيدك", "Raise hand"));
+        }
+    }
+
+    private TextView line(String text, int colour, boolean bold) {
+        TextView t = new TextView(root.act);
+        t.setText(text);
+        t.setTextSize(12f);
+        t.setTextColor(colour);
+        if (bold) t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+        return t;
+    }
+
+    /* ONE TAP ASKS THE SERVER, AND THE SERVER'S ANSWER COMES BACK AS PRESENCE. Nothing is drawn optimistically here: the
+       label changes when the broadcast says the hand is up, so two phones looking at the same room cannot disagree about
+       whose hand is raised. */
+    private void toggleHand() {
+        final boolean want = !handUp;
+        final String who = root.name() == null ? root.t("طالب", "Student") : root.name();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    org.json.JSONObject b = new org.json.JSONObject();
+                    b.put("from", device);
+                    b.put("token", root.token() == null ? "" : root.token());
+                    org.json.JSONObject data = new org.json.JSONObject();
+                    data.put("type", want ? "raise-hand" : "lower-hand");
+                    data.put("name", who);
+                    b.put("data", data);
+                    org.json.JSONObject d = root.api.post("/signal", b);
+                    if (!d.optBoolean("ok")) say(root.t("الإيد ما اترفعتش. جرب تاني.", "The hand was not raised. Try again."));
+                } catch (Exception e) {
+                    say(root.t("مفيش نت دلوقتي، فالإيد ما اترفعتش.", "No connection, so the hand was not raised."));
+                }
+            }
+        }).start();
     }
 
     private void toBottom() {

@@ -52,6 +52,11 @@ function mergeProgress(oldP, newP) {
 }
 
 export class Room {
+  /* HOW LONG A RAISED HAND STAYS UP WITHOUT BEING TOUCHED. Ten minutes is longer than any question in a lesson and
+     shorter than a lesson: a hand left up by someone who closed the app is gone by the time the room moves on, and the
+     person who is still there re-raises it, which is one tap. */
+  static HAND_MS = 10 * 60 * 1000;
+
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
@@ -115,14 +120,24 @@ export class Room {
     if (changed) this.broadcastPresence();
   }
 
+  /* A RAISED HAND IS PART OF PRESENCE, AND IT EXPIRES. Main, 2026-12-25: a mark that only exists in the clients that
+     happened to be listening disappears exactly when someone walks in late, which in a classroom is most of the point -
+     so the hand lives on the server with the person, not in each client's memory. And because a hand can be left up by
+     someone who closed the app, it is time-bounded here rather than trusted: a hand older than HAND_MS is not a hand any
+     more, and it is cleared as it is read so the next broadcast does not carry it either.
+     The field is ADDED, never required: a page that does not know it reads id, name and pic exactly as before, which is
+     the condition main set - the page must keep working without being taught anything. */
   presence() {
     const seenDev = new Set();
     const out = [];
+    const now = Date.now();
     for (const c of this.clients.values()) {
       const key = c.device || c.id;
       if (seenDev.has(key)) continue;
       seenDev.add(key);
-      out.push({ id: c.device || c.id, name: c.name, pic: c.pic || null });
+      let hand = c.hand || null;
+      if (hand && now - hand > Room.HAND_MS) { c.hand = null; hand = null; }
+      out.push({ id: c.device || c.id, name: c.name, pic: c.pic || null, hand: hand || null });
     }
     return out;
   }
@@ -622,6 +637,19 @@ export class Room {
       { status: 403, headers: this.cors({ "content-type": "application/json" }) });
     const to = body.to ? String(body.to) : null;
     for (const c of this.clients.values()) if (c.device === from) c.seen = Date.now();
+    /* THE HAND IS SET HERE AND NOT RELAYED. A raise or a lower is a change to this person's presence, so it is applied
+       to their client record and answered with the presence broadcast that already exists - every listener learns it
+       the same way, including one that joins later and reads it from hello. It is deliberately not forwarded as a
+       signal: a client that did not know the type would have to ignore it, and this way there is nothing to ignore. */
+    const kind = body.data && body.data.type;
+    if (kind === "raise-hand" || kind === "lower-hand") {
+      for (const c of this.clients.values()) {
+        if (c.device === from) c.hand = kind === "raise-hand" ? Date.now() : null;
+      }
+      this.broadcast("presence", { people: this.presence(), count: this.clients.size });
+      return new Response(JSON.stringify({ ok: true, hand: kind === "raise-hand" }),
+        { headers: this.cors({ "content-type": "application/json" }) });
+    }
     let sent = 0;
     for (const c of this.clients.values()) {
       if (c.device === from) continue;
