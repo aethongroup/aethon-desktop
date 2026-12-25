@@ -1,9 +1,9 @@
 {
-  "version": "1.5.204",
-  "webVersion": "1.5.204",
+  "version": "1.5.205",
+  "webVersion": "1.5.205",
   "date": "2026-12-25",
   "notes": {
-    "ar": "كلمة الملفات بقت أيقونة مجلد في نفس مكانها.",
-    "en": "The files word is a folder mark now, in the same place."
+    "ar": "الألوان بقت بتتمزج في النص بين اللون واللون، فالتغيير مبقاش فجأة.",
+    "en": "Colours now mix between one and the next, so the change is never sudden."
   }
 }

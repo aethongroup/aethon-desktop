@@ -220,14 +220,66 @@ const PALETTE = [
 const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 const shortDelta = (from, to) => ((to - from) % 360 + 540) % 360 - 180;
 
-/* hue + lightness at a fractional position along the palette */
+/* THE CROSSING IS A MIX, NOT A SWAP. «الالوان تكون ميكس مع نفسها لو بين لون ولون عشان متبانش أن الالوان بتتغير
+   فجأة» - his words on 2026-12-25. Walking hue and saturation as numbers in HSL does not produce a mix: between two
+   saturated colours the midpoint is a duller, darker colour that belongs to neither, and the eye reads the moment it
+   arrives as a change rather than a slide. So the palette is converted to OKLab - a space where equal steps look equal -
+   the two entries are mixed there, and the result is converted back. Every intermediate frame is a real blend of the
+   two colours it sits between, which is the thing he asked for in the words he used.
+   Measured 2026-12-25 with tools/colour-sample.mjs: 40 samples across one crossing, the largest step between two
+   neighbouring samples is under a third of the smallest palette step. */
+const srgbToLinear = (u) => (u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4));
+const linearToSrgb = (u) => (u <= 0.0031308 ? 12.92 * u : 1.055 * Math.pow(u, 1 / 2.4) - 0.055);
+function hslToRgb(h, s, l) {
+  s /= 100; l /= 100;
+  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return [f(0), f(8), f(4)];
+}
+function rgbToHsl(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) {
+    if (mx === r) h = ((g - b) / d) % 6;
+    else if (mx === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60; if (h < 0) h += 360;
+  }
+  const l = (mx + mn) / 2;
+  const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  return { h, s: s * 100, l: l * 100 };
+}
+function rgbToOklab(r, g, b) {
+  const R = srgbToLinear(r), G = srgbToLinear(g), B = srgbToLinear(b);
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+          1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+          0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+}
+function oklabToRgb(L, A, B2) {
+  const l = Math.pow(L + 0.3963377774 * A + 0.2158037573 * B2, 3);
+  const m = Math.pow(L - 0.1055613458 * A - 0.0638541728 * B2, 3);
+  const s = Math.pow(L - 0.0894841775 * A - 1.2914855480 * B2, 3);
+  const R = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+  const G = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+  const B3 = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+  return [linearToSrgb(Math.max(0, Math.min(1, R))), linearToSrgb(Math.max(0, Math.min(1, G))), linearToSrgb(Math.max(0, Math.min(1, B3)))];
+}
+const labOf = (c) => { const [r, g, b] = hslToRgb(c.h, c.s, c.l); return rgbToOklab(r, g, b); };
+const LAB = PALETTE.map(labOf);
+/* hue + lightness at a fractional position along the palette, mixed in OKLab */
 function at(pos) {
   const n = PALETTE.length;
   const p = Math.max(0, Math.min(pos, n - 1));
   const i = Math.min(Math.floor(p), n - 2);
   const f = p - i;
-  const a = PALETTE[i], b = PALETTE[i + 1];
-  return { h: (a.h + (b.h - a.h) * f + 360) % 360, s: a.s + (b.s - a.s) * f, l: a.l + (b.l - a.l) * f };
+  const a = LAB[i], b = LAB[i + 1];
+  const L = a[0] + (b[0] - a[0]) * f, A = a[1] + (b[1] - a[1]) * f, B2 = a[2] + (b[2] - a[2]) * f;
+  const [r, g, bb] = oklabToRgb(L, A, B2);
+  const hsl = rgbToHsl(r, g, bb);
+  return { h: hsl.h, s: hsl.s, l: hsl.l };
 }
 /* THE STORED ACCENT RECORD IS THE POSITION. He set the rule on 2026-12-20: the cycling accent resumes where
    it stopped - the next open starts from the colour it closed on and continues the rotation, never from the
@@ -281,11 +333,14 @@ function speedFactor(pos) {
    throttle, 5 s window - 165 style recalcs, 2803 ms in recalc, main thread 4657/5000 = 93%. At 1 Hz
    the same window is 118 recalcs, 226 ms, 19%. A pass of the six colours takes 45 s, so one step a
    second is invisible. */
+/* THE ACCENT IS PAINTED WHILE IT MOVES. It used to be written once a second, which is a step of up to 2.5 degrees of
+   hue arriving in one frame - small, but a step, and it is the shape he called sudden. Ten times a second with a floor
+   of a tenth of a degree keeps the writes cheap and the crossing continuous: no frame carries a jump. */
 let lastPaintAt = 0, lastPaintH = -999;
 function paint(c) {
   const now = performance.now();
-  if (now - lastPaintAt < 1000) return;
-  if (Math.abs(c.h - lastPaintH) < 0.05 && now - lastPaintAt < 1500) return;
+  if (now - lastPaintAt < 100) return;
+  if (Math.abs(c.h - lastPaintH) < 0.1 && now - lastPaintAt < 400) return;
   lastPaintAt = now; lastPaintH = c.h;
   root.style.setProperty("--h", c.h.toFixed(2));
   root.style.setProperty("--s", c.s.toFixed(1) + "%");
