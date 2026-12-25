@@ -13,11 +13,14 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
+import android.content.ContentValues;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.view.View;
@@ -236,6 +239,58 @@ public class MainActivity extends Activity {
             }
             @Override public void onPermissionRequestCanceled(PermissionRequest request) {
                 if (pendingCapture == request) pendingCapture = null;
+            }
+            /* The page asks for a file; this opens the phone's own picker and hands the answer back. The
+               accept type decides what the picker shows, isCaptureEnabled (which is what capture="environment"
+               becomes) opens the camera instead of a list, and a multiple-select input keeps every file the
+               person chose rather than only the last one. */
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                                       FileChooserParams params) {
+                if (webFileCallback != null) {
+                    /* a previous chooser never answered; dropping its callback would leave the page waiting
+                       forever, so the old one is told the person cancelled before this one replaces it */
+                    try { webFileCallback.onReceiveValue(null); } catch (Exception e) { }
+                }
+                webFileCallback = callback;
+                String[] accept = params.getAcceptTypes();
+                String want = "";
+                if (accept != null) {
+                    for (String a : accept) {
+                        if (a == null || a.trim().isEmpty()) continue;
+                        want = a.split(";")[0].trim();
+                        if (want.startsWith(".")) want = "";
+                        if (!want.isEmpty()) break;
+                    }
+                }
+                boolean multiple = (params.getMode() & FileChooserParams.MODE_OPEN_MULTIPLE) != 0;
+                try {
+                    if (params.isCaptureEnabled() && (want.isEmpty() || want.startsWith("image/"))) {
+                        webCaptureTarget = captureTarget();
+                        Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                        if (webCaptureTarget != null) {
+                            cam.putExtra(MediaStore.EXTRA_OUTPUT, webCaptureTarget);
+                            cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        }
+                        startActivityForResult(cam, REQ_WEB_FILE);
+                    } else {
+                        webCaptureTarget = null;
+                        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        pick.addCategory(Intent.CATEGORY_OPENABLE);
+                        pick.setType(want.isEmpty() ? "*/*" : want);
+                        if (multiple) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                        pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivityForResult(pick, REQ_WEB_FILE);
+                    }
+                    return true;
+                } catch (Exception e) {
+                    /* nothing could be opened: answer the page with "cancelled" rather than leaving it waiting
+                       for a chooser that never came */
+                    webFileCallback = null;
+                    webCaptureTarget = null;
+                    try { callback.onReceiveValue(null); } catch (Exception e2) { }
+                    pushPerm("files", "blocked");
+                    return false;
+                }
             }
         });
         web.addJavascriptInterface(new Bridge(), "AlHayatNative");
@@ -651,8 +706,32 @@ public class MainActivity extends Activity {
 
     }
 
+    /* WHERE A CAMERA PHOTO GOES. The camera writes to a Uri the caller supplies; without one it only returns a
+       thumbnail in the extras, which is nothing a page can attach. The app declares no provider of its own and
+       carries no androidx, so the target is a MediaStore row: the system camera can write it, the page can read
+       it back through the same content:// Uri, and nothing is written anywhere the app has to clean up. */
+    private Uri captureTarget() {
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Images.Media.DISPLAY_NAME, "alhayat-" + System.currentTimeMillis() + ".jpg");
+            v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            return getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /* ---- permissions, one at a time, at the moment of use -------------------- */
-    private static final int REQ_NOTIFY = 9, REQ_MIC = 11, REQ_FILE = 501, REQ_CAPTURE = 91;
+    private static final int REQ_NOTIFY = 9, REQ_MIC = 11, REQ_FILE = 501, REQ_CAPTURE = 91, REQ_WEB_FILE = 502;
+
+    /* THE PAGE'S OWN <input type="file">, WHICH NOTHING WAS ANSWERING. Measured 2026-12-25: alhayat-room/app/
+       chat.js renders <input type="file" id="ahPickFile">, <input type="file" id="ahPickImage" accept="image/*">
+       and <input type="file" id="ahPickCam" accept="image/*" capture="environment">, and app.js renders
+       <input type="file" id="picFile" accept="image/*">. A WebView with no onShowFileChooser override drops all
+       of them without a word, which is why picking files, folders, photos and taking a photo had never worked
+       in the app while every browser did it. The callback is held here until the picker answers. */
+    private ValueCallback<Uri[]> webFileCallback;
+    private Uri webCaptureTarget;
 
     private SharedPreferences prefs() { return getSharedPreferences("alhayat.perms", MODE_PRIVATE); }
     private void askedBefore(String kind) { prefs().edit().putBoolean("asked." + kind, true).apply(); }
@@ -913,6 +992,28 @@ public class MainActivity extends Activity {
             /* back from the install switch: finish what he already asked for, do not make him
                find the button again */
             Updater.resume(this);
+            return;
+        }
+        if (code == REQ_WEB_FILE) {
+            /* THE PAGE'S ANSWER, NOT THE BRIDGE'S. A picker that returns several files hands them back in a
+               ClipData; one file comes back in getData(); a camera capture comes back in neither, because the
+               camera was told where to write and the file is already at that Uri. */
+            ValueCallback<Uri[]> cb = webFileCallback;
+            webFileCallback = null;
+            Uri[] out = null;
+            if (result == RESULT_OK) {
+                if (data != null && data.getClipData() != null) {
+                    android.content.ClipData clip = data.getClipData();
+                    out = new Uri[clip.getItemCount()];
+                    for (int i = 0; i < clip.getItemCount(); i++) out[i] = clip.getItemAt(i).getUri();
+                } else if (data != null && data.getData() != null) {
+                    out = new Uri[]{ data.getData() };
+                } else if (webCaptureTarget != null) {
+                    out = new Uri[]{ webCaptureTarget };
+                }
+            }
+            webCaptureTarget = null;
+            if (cb != null) { try { cb.onReceiveValue(out); } catch (Exception e) { } }
             return;
         }
         if (code != REQ_FILE) return;

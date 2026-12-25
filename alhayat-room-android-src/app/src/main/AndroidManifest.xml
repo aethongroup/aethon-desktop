@@ -7,8 +7,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- push-to-talk in the classroom: the student's voice is recorded only while they hold the button, and the microphone is asked for at that moment -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- The page asks for video at app.js:420 for the avatar camera. Without this line the video branch
-         asks for a permission the app never declared and is refused immediately, the same way the mic was. -->
+    <!-- the camera in the classroom: the page asks for video for the avatar, and a photo taken from the composer is captured through it. The manifest carried this line by hand before the spec did, which is the gap that let it be declared with nothing saying what it was for -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- keeps the screen share alive while the person is sharing and the app is not in front of them; it starts when they pick share screen and stops when they stop -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -18,6 +17,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- installs the update the app downloaded: Updater.java asks for the install-unknown-apps setting and hands the APK to the system installer, which Android 8 and newer refuse from an app that does not declare this -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- lets the person attach a photo they already have to a lesson: Android 13 and newer ask for this instead of the old storage permission, and the picker hands back only the item they chose -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- the same for a video the person attaches to a lesson; it is asked for on Android 13 and newer beside the photo one, and only the chosen item is read -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <!-- the same photo and video attach on Android 12 and older, where the media permissions above do not exist yet; it stops being declared on 13 and newer -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- lets the camera write the photo it takes to the place the app hands it, on Android 9 and older; newer versions write that row without it -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 <!-- permissions:end -->
   <uses-feature android:name="android.hardware.microphone" android:required="false"/>
   <application android:label="الحياة" android:usesCleartextTraffic="true" android:theme="@style/Theme.AlHayat"

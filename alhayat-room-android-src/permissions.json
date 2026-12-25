@@ -12,6 +12,10 @@
       "why": "push-to-talk in the classroom: the student's voice is recorded only while they hold the button, and the microphone is asked for at that moment"
     },
     {
+      "permission": "android.permission.CAMERA",
+      "why": "the camera in the classroom: the page asks for video for the avatar, and a photo taken from the composer is captured through it. The manifest carried this line by hand before the spec did, which is the gap that let it be declared with nothing saying what it was for"
+    },
+    {
       "permission": "android.permission.FOREGROUND_SERVICE",
       "why": "keeps the screen share alive while the person is sharing and the app is not in front of them; it starts when they pick share screen and stops when they stop"
     },
@@ -26,6 +30,24 @@
     {
       "permission": "android.permission.REQUEST_INSTALL_PACKAGES",
       "why": "installs the update the app downloaded: Updater.java asks for the install-unknown-apps setting and hands the APK to the system installer, which Android 8 and newer refuse from an app that does not declare this"
+    },
+    {
+      "permission": "android.permission.READ_MEDIA_IMAGES",
+      "why": "lets the person attach a photo they already have to a lesson: Android 13 and newer ask for this instead of the old storage permission, and the picker hands back only the item they chose"
+    },
+    {
+      "permission": "android.permission.READ_MEDIA_VIDEO",
+      "why": "the same for a video the person attaches to a lesson; it is asked for on Android 13 and newer beside the photo one, and only the chosen item is read"
+    },
+    {
+      "permission": "android.permission.READ_EXTERNAL_STORAGE",
+      "maxSdkVersion": 32,
+      "why": "the same photo and video attach on Android 12 and older, where the media permissions above do not exist yet; it stops being declared on 13 and newer"
+    },
+    {
+      "permission": "android.permission.WRITE_EXTERNAL_STORAGE",
+      "maxSdkVersion": 28,
+      "why": "lets the camera write the photo it takes to the place the app hands it, on Android 9 and older; newer versions write that row without it"
     }
   ],
   "merged": []
