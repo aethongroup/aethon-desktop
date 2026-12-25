@@ -3679,8 +3679,14 @@ jobs:
       contents: read
       actions: write
     timeout-minutes: 5
+    outputs:
+      # The run on main this release deferred to, when it deferred instead of dispatching. Empty when it
+      # dispatched, because a dispatched run carries this release's id in its own inputs and its record
+      # already says who asked. The receipt job below reads this and nothing else.
+      deferred_run: ${{ steps.defer.outputs.run }}
     steps:
       - name: Ask main for the deploy this event may not do
+        id: defer
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           RUN_ID: ${{ github.run_id }}
@@ -3696,6 +3702,7 @@ jobs:
             --jq '[.[] | select((.status=="queued" or .status=="in_progress" or .status=="waiting" or .status=="pending" or .status=="requested") and .headBranch=="main")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
           if [ -n "$inflight" ]; then
             echo "a run on main is already ${inflight##* } (run ${inflight%% *}), and it will pick this release up; nothing was dispatched."
+            echo "run=${inflight%% *}" >> "$GITHUB_OUTPUT"
             {
               echo "### Release $TAG asks main"
               echo
@@ -3719,6 +3726,83 @@ jobs:
             echo "This release-event run may not deploy production (its ref is the tag). It dispatched a run on main,"
             echo "carrying this run's id and the tag so the deploy can be read back to the release that asked for it."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  ask-main-receipt:
+    # A DEFERRAL THAT NAMES ITS SUCCESSOR AND CAN PROVE IT DID THE WORK.
+    #
+    # ask-main has two branches: dispatch a run on main, or defer to one already in flight. A dispatched run
+    # carries this release's id in its inputs, so its own record says who asked. A deferred run carries
+    # nothing, and nothing read back whether it published the release - so if it ended identical, stood down,
+    # or failed after generating, the release was lost and both runs were green. Measured 2026-12-25: run
+    # 51815339658 (the lucid-web-v1.10.164 publish) deferred to 51816160139, and thirty-five minutes later the
+    # page still did not name 1.10.164. That is the same shape as the defect ask-main itself was written for -
+    # a green that hides a release nobody received - one level down.
+    #
+    # The proof is the page, not the run's colour: a run can be green having deployed nothing. So this waits
+    # for the named run to finish, then reads the live document for the tag this release carries, and reds
+    # naming both runs when it is not there.
+    needs: [ask-main]
+    if: ${{ !cancelled() && needs.ask-main.outputs.deferred_run != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 35
+    steps:
+      - name: The run this release deferred to published it, or this says it did not
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          RUN: ${{ needs.ask-main.outputs.deferred_run }}
+          TAG: ${{ github.event.release.tag_name }}
+          SITE: https://datum-dl.pages.dev
+        run: |
+          set -uo pipefail
+          test -n "${GH_TOKEN:-}" || { echo "::error::REFUSING: secrets.RELEASE_TOKEN is empty, so the run this release deferred to cannot be read and the deferral is unproven"; exit 1; }
+          # BOUNDED, because the wait is the whole point: one generation takes about twelve minutes and the
+          # deploys serialise behind each other, so thirty minutes is the longest a deferral can be reasonable.
+          # Past that it is a stall, and a deferral that never lands is a lost release.
+          deadline=$((SECONDS + 1800))
+          state=""
+          while [ $SECONDS -lt $deadline ]; do
+            got=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '.status + " " + (.conclusion // "-")' 2>/dev/null) || got=""
+            if [ -z "$got" ]; then
+              echo "COULD-NOT-RUN: run $RUN could not be read, so whether $TAG reached the page was not measured - and a deferral nobody can read is not a deferral that worked"
+              exit 3
+            fi
+            state=$got
+            echo "$(date -u +%H:%M:%SZ) run $RUN is $state"
+            [ "${state%% *}" = "completed" ] && break
+            sleep 60
+          done
+          if [ "${state%% *}" != "completed" ]; then
+            echo "FAIL: the run this release deferred to, $RUN, was still ${state%% *} after 30 minutes, so $TAG may not have reached the page. Nothing else was asked to publish it."
+            exit 1
+          fi
+          body=$(curl -A "aethon-ci-agent" -sS --max-time 20 -H 'cache-control: no-cache' "$SITE/versions.json" -o /tmp/live-versions.json 2>/dev/null && echo read || echo unreadable)
+          if [ "$body" != "read" ]; then
+            echo "COULD-NOT-RUN: $SITE/versions.json could not be read, so whether the page names $TAG was not measured"
+            exit 3
+          fi
+          named=$(jq --arg t "$TAG" '[.products[]?.platforms[]? | select((.tag // "") == $t)] | length' /tmp/live-versions.json 2>/dev/null || echo unreadable)
+          if [ "$named" = "unreadable" ]; then
+            echo "COULD-NOT-RUN: the live document is not the shape this reads, so whether it names $TAG was not measured"
+            exit 3
+          fi
+          if [ "$named" -gt 0 ] 2>/dev/null; then
+            echo "the page names $TAG ($named row(s)), published by run $RUN which this release deferred to"
+            exit 0
+          fi
+          # NOT NAMED. Say which of the two happened, because they are different problems.
+          deploy=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" \
+            --jq '[.jobs[] | select(.name == "deploy")] | .[0] | (.status + "/" + (.conclusion // "-"))' 2>/dev/null || echo "unreadable")
+          echo "FAIL: this release deferred to run $RUN, that run is completed, and the page does not name $TAG. Its deploy job ended: $deploy."
+          case "$deploy" in
+            completed/success) echo "  The run deployed and the page still does not name this release, so the row was withheld or the generation read a release list without it - that is a generator question, not a queue one." ;;
+            skipped/*)         echo "  The run never deployed: it ended without publishing, which is the loss this job exists to catch. The release reached nobody." ;;
+            completed/failure) echo "  The run's deploy failed, so nothing was published and the failure is in that run, not here." ;;
+            *)                 echo "  Its deploy job did not report a conclusion this reads ($deploy), so what happened to the publish is unknown - treat this as unproven, not as done." ;;
+          esac
+          exit 1
 
   who-asked:
     # A run dispatched by the mechanism above must say so in its own record, or the next reader finds a
