@@ -410,6 +410,9 @@ jobs:
     needs: [runner-label, mac]
     if: always() && needs.mac.result != 'success'
     runs-on: ubuntu-latest
+    # A job that waits for another job's result needs its own ceiling: without one it can sit in progress
+    # forever and look exactly like a job that is working, which is the shape this whole job exists to name.
+    timeout-minutes: 5
     steps:
       - name: Say why there is no mac build
         shell: bash
