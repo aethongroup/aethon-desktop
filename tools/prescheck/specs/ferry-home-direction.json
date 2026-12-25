@@ -1,0 +1,31 @@
+{
+ "name": "ferry-home-direction",
+ "size": [
+  500,
+  757
+ ],
+ "note": "His chosen direction, 2026-12-23 00:46-01:10: #10 soft cards with the search circle of #1 (sonar), the send / receive / files buttons ON TOP, colour 5 ice. Rules he stated on 12-16 that still hold: no choose-files button, no network address on the screen, scanning comes after choosing send or receive. He lists the buttons as send, receive, files because he reads right to left; the page is dir=ltr, so left-to-right the order is Files, Receive, Send.",
+ "rules": {
+  "required": [
+   "Send",
+   "Receive",
+   "Files"
+  ],
+  "top_fraction": 0.4,
+  "order": [
+   "Send",
+   "Receive",
+   "Files"
+  ],
+  "forbidden": [
+   "Choose files"
+  ],
+  "forbid_patterns": [
+   "\\b\\d{1,3}(\\.\\d{1,3}){3}\\b"
+  ]
+ },
+ "require_boot": {
+  "id": "dirHost",
+  "min_children": 1
+ }
+}

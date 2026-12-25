@@ -1,0 +1,118 @@
+{
+ "name": "ferry-home",
+ "source": "/workspace/prescheck/products/ferry/www/www/index.html",
+ "size": [
+  500,
+  757
+ ],
+ "boxes": [
+  {
+   "tag": "button",
+   "label": "Settings",
+   "x": 8,
+   "y": 180,
+   "w": 36,
+   "h": 29,
+   "dom": 0
+  },
+  {
+   "tag": "button",
+   "label": "Access",
+   "x": 48,
+   "y": 180,
+   "w": 36,
+   "h": 29,
+   "dom": 1
+  },
+  {
+   "tag": "button",
+   "label": "EN",
+   "x": 88,
+   "y": 180,
+   "w": 58,
+   "h": 29,
+   "dom": 2
+  },
+  {
+   "tag": "button",
+   "label": "Theme",
+   "x": 150,
+   "y": 180,
+   "w": 36,
+   "h": 29,
+   "dom": 3
+  },
+  {
+   "tag": "button",
+   "label": "Sending",
+   "x": 8,
+   "y": 209,
+   "w": 65,
+   "h": 21,
+   "dom": 4
+  },
+  {
+   "tag": "button",
+   "label": "Done",
+   "x": 77,
+   "y": 209,
+   "w": 48,
+   "h": 21,
+   "dom": 5
+  },
+  {
+   "tag": "button",
+   "label": "Devices",
+   "x": 129,
+   "y": 209,
+   "w": 63,
+   "h": 21,
+   "dom": 6
+  },
+  {
+   "tag": "div",
+   "label": "Choose files Choose folder or choose them from t",
+   "x": 8,
+   "y": 248,
+   "w": 484,
+   "h": 39,
+   "dom": 7
+  },
+  {
+   "tag": "button",
+   "label": "Choose files",
+   "x": 8,
+   "y": 248,
+   "w": 89,
+   "h": 21,
+   "dom": 8
+  },
+  {
+   "tag": "button",
+   "label": "Choose folder",
+   "x": 101,
+   "y": 248,
+   "w": 99,
+   "h": 21,
+   "dom": 9
+  },
+  {
+   "tag": "a",
+   "label": "Privacy",
+   "x": 8,
+   "y": 305,
+   "w": 49,
+   "h": 17,
+   "dom": 16
+  },
+  {
+   "tag": "a",
+   "label": "Terms",
+   "x": 70,
+   "y": 305,
+   "w": 40,
+   "h": 17,
+   "dom": 17
+  }
+ ]
+}

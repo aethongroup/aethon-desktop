@@ -1,0 +1,106 @@
+{
+ "name": "ferry-mix",
+ "source": "/workspace/prescheck/products/ferry/www/www/index.html",
+ "size": [
+  500,
+  757
+ ],
+ "boxes": [
+  {
+   "tag": "button",
+   "label": "Settings",
+   "x": 261,
+   "y": 12,
+   "w": 44,
+   "h": 38,
+   "dom": 0
+  },
+  {
+   "tag": "button",
+   "label": "Access",
+   "x": 313,
+   "y": 12,
+   "w": 44,
+   "h": 38,
+   "dom": 1
+  },
+  {
+   "tag": "button",
+   "label": "EN",
+   "x": 365,
+   "y": 12,
+   "w": 67,
+   "h": 38,
+   "dom": 2
+  },
+  {
+   "tag": "button",
+   "label": "Theme",
+   "x": 440,
+   "y": 12,
+   "w": 44,
+   "h": 38,
+   "dom": 3
+  },
+  {
+   "tag": "button",
+   "label": "Send",
+   "x": 16,
+   "y": 82,
+   "w": 151,
+   "h": 88,
+   "dom": 4
+  },
+  {
+   "tag": "button",
+   "label": "Receive",
+   "x": 175,
+   "y": 82,
+   "w": 151,
+   "h": 88,
+   "dom": 5
+  },
+  {
+   "tag": "button",
+   "label": "Files",
+   "x": 333,
+   "y": 82,
+   "w": 151,
+   "h": 88,
+   "dom": 6
+  },
+  {
+   "tag": "button",
+   "label": "Open hotspot settings",
+   "x": 120,
+   "y": 409,
+   "w": 260,
+   "h": 50,
+   "dom": 7
+  },
+  {
+   "tag": "a",
+   "label": "Privacy",
+   "x": 16,
+   "y": 735,
+   "w": 38,
+   "h": 12,
+   "dom": 20
+  },
+  {
+   "tag": "a",
+   "label": "Terms",
+   "x": 72,
+   "y": 735,
+   "w": 31,
+   "h": 12,
+   "dom": 21
+  }
+ ],
+ "boot": {
+  "mainAreaHidden": true,
+  "homeHostHidden": true,
+  "homeHostChildren": 0,
+  "scripts": 8
+ }
+}
