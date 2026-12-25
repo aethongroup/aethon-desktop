@@ -37,6 +37,14 @@ html:not([data-os="darwin"]) .t{padding-inline-start:96px}
    buttons drew into on Windows and Linux; those buttons are gone, so the bar uses the whole width and the
    only controls on it are the three dots at the inline start. */
 html[data-os="win32"] #bar,html[data-os="linux"] #bar{padding-inline-end:0}
+
+/* HIS FINAL READING (2026-12-25). The order reads minimise, maximise, close on Windows and Linux, and the two
+   end dots exchange their colours: close takes the colour the minimise dot had, minimise takes the colour the
+   close dot had, and the middle dot keeps its own. Colour only, no glyph, nothing on hover or press. macOS
+   keeps its own order and its own colours - none of these rules match a darwin document. */
+html:not([data-os="darwin"]) .wcs #m{order:1;background:#6c5bff}
+html:not([data-os="darwin"]) .wcs #z{order:2}
+html:not([data-os="darwin"]) .wcs #x{order:3;background:#5b8cff}
 </style>
 <div id=bar><span class=wcs><button id=x aria-label="Close"></button><button id=m aria-label="Minimize"></button><button id=z aria-label="Maximize"></button></span><div class=t><img src="icon.png" alt=""><span class=b>CORTEX</span><small>BY DATUM</small><i class=tick></i></div></div>
-<script>(function(){var o=new URLSearchParams(location.search).get('os')||'';if(o)document.documentElement.dataset.os=o})();m.onclick=()=>tb.min();z.onclick=()=>tb.max();x.onclick=()=>tb.close();document.getElementById('bar').ondblclick=e=>{if(e.target.closest('.t')||e.target.id==='bar')tb.max()};</script>
+<script>(function(){var o=new URLSearchParams(location.search).get('os');if(!o){var p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'';o=/mac/i.test(p)?'darwin':/win/i.test(p)?'win32':'linux'}document.documentElement.dataset.os=o})();m.onclick=()=>tb.min();z.onclick=()=>tb.max();x.onclick=()=>tb.close();document.getElementById('bar').ondblclick=e=>{if(e.target.closest('.t')||e.target.id==='bar')tb.max()};</script>
