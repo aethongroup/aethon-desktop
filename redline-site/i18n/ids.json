@@ -1,0 +1,15 @@
+{
+ "_what": "Every data-i id the REDLINE page uses, with the English sentence it sits on. This file is the one place ids are declared: i18n-keys-check.py fails if the page has an id this file does not, or this file has an id the page does not, so a renamed or invented id is caught rather than absorbed.",
+ "site_benchmark": "CPU single and multi thread, memory and disk speed, in about 7 seconds.",
+ "site_linux_overlay": "Unchecked: no X11 or Wayland run recorded",
+ "site_macos_cputemp": "Unconfirmed",
+ "site_macos_gpu": "Unconfirmed",
+ "site_macos_overlay": "Unconfirmed: nobody has run it on a Mac yet",
+ "site_macos_readings": "Unconfirmed: nobody has run it on a Mac yet",
+ "site_note": "A value a system cannot report shows \"n/a\", never a guess. GPU fan control is not supported. Installers are not code-signed: Windows SmartScreen may warn (\"More info\", then \"Run anyway\"). On macOS, right-click the app and choose Open the first time. Per-game FPS has not been tested on a single GPU yet, and no GPU reading in this table has been taken on a card.",
+ "site_pergame_profiles": "Assign a profile to a game: its overlay applies when the game starts, and the power plan changes only when you click it.",
+ "site_styles_count": "58 overlay styles",
+ "site_styles_desc": "Neon, glass, retro, esports, streamer and more. Pick one and it is on screen.",
+ "site_unsigned_macos": "Unsigned build: macOS blocks a double-click. Right-click REDLINE, choose Open, then Open again.",
+ "site_win_overlay": "Yes for borderless or windowed games (not yet shown over a running game)"
+}

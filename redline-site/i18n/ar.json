@@ -1,0 +1,20 @@
+{
+ "_note": [
+  "Arabic for the REDLINE page, keyed by data-i ids, not by the English sentence. An element carrying data-i=\"<id>\" is translated from this file; an element with no id falls back to a lookup by its own text, so the page converts one sentence at a time instead of all at once.",
+  "THE COST, stated rather than discovered: an id that gets renamed is the same defect one level down. That is why ids are declared in i18n/ids.json and nowhere else - the page may only use ids that file declares, the file may not declare an id the page does not use, and every dictionary must cover every id. Gate: python3 tools/site/i18n-keys-check.py. It also lists page sentences that have neither an id nor an Arabic entry, so a gap shows up in a check instead of on the page.",
+  "When a sentence changes: change the English on the page, keep its id, change this file's entry for that id in the same commit. When a sentence is new: add the id to ids.json and an entry here. Never reuse an id for different words - that is how a stale translation looks correct.",
+  "The Arabic for the per-game sentence, the benchmark, the unsigned-build warning, the style count and the style list came from the language lane; the macOS and overlay cells and the closing note were written here to match the corrected English, and want a native read before this ships."
+ ],
+ "site_benchmark": "قياس المعالج بنواة واحدة وبعدة أنوية، وسرعة الذاكرة والقرص، في نحو ٧ ثوانٍ.",
+ "site_linux_overlay": "لم يُختبر: لا يوجد تشغيل مسجَّل على X11 أو Wayland",
+ "site_macos_cputemp": "غير مؤكَّد",
+ "site_macos_gpu": "غير مؤكَّد",
+ "site_macos_overlay": "غير مؤكَّد: لم يشغّله أحد على ماك بعد",
+ "site_macos_readings": "غير مؤكَّد: لم يشغّله أحد على ماك بعد",
+ "site_note": "القيمة التي لا يستطيع النظام قراءتها تظهر «n/a»، ولا تُخمَّن أبدًا. التحكم في سرعة مروحة كرت الشاشة غير مدعوم. برامج التثبيت غير موقّعة: قد يحذّر SmartScreen في ويندوز («مزيد من المعلومات»، ثم «تشغيل على أي حال»). على ماك، انقر بزر الفأرة الأيمن على التطبيق واختر «فتح» في المرة الأولى. لم تُختبر قراءة الإطارات لكل لعبة على أي كرت شاشة بعد، ولم تُؤخذ أي قراءة لكرت الشاشة في هذا الجدول على كرت فعلي.",
+ "site_pergame_profiles": "عيّن ملفًا شخصيًا للعبة: تظهر طبقة العرض الخاصة به عند بدء اللعبة، ولا يتغيّر وضع الطاقة إلا عند الضغط على الملف.",
+ "site_styles_count": "٥٨ نمطًا لطبقة العرض",
+ "site_styles_desc": "نيون، زجاج، ريترو، إسبورتس، ستريمر وغيرها. اختر واحدًا فيظهر على الشاشة.",
+ "site_unsigned_macos": "بناء غير موقّع: يمنع ماك النقر المزدوج. انقر بزر الفأرة الأيمن على REDLINE، واختر «فتح»، ثم «فتح» مرة أخرى.",
+ "site_win_overlay": "نعم، للألعاب في وضع النافذة أو ملء الشاشة بلا حدود (لم تُعرَض بعد فوق لعبة قيد التشغيل)"
+}
