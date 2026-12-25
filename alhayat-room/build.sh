@@ -187,7 +187,14 @@ const doc = {
   source: "build"
 };
 fs.mkdirSync("deploy/public/version", { recursive: true });
-fs.writeFileSync("deploy/public/version/web.json", JSON.stringify(doc, null, 1) + "\n");
+const WEB_BODY = JSON.stringify(doc, null, 1) + "\n";
+fs.writeFileSync("deploy/public/version/web.json", WEB_BODY);
+// AND THE SAME DOCUMENT AT A PATH THE RELEASE TOOLING READS. Every other product answers /version.json and the tooling
+// reads that path for all of them; the room cannot, because /version.json here is the ANDROID POINTER (apk, sha256,
+// size, versionCode) and an installed app may read it to find its own update. So the web build document also appears at
+// /version/build.json, written from this one object in this one step: additive, nothing changes meaning, and the two
+// copies cannot drift because there is one body.
+fs.writeFileSync("deploy/public/version/build.json", WEB_BODY);
 console.log("web version document: /version/web.json " + doc.build + (doc.commit ? " at " + doc.commit.slice(0, 8) : ""));
 '
 node check/build-stamp.mjs deploy/public

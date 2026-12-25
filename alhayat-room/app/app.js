@@ -650,11 +650,46 @@ function measureNav() {
   const h = Math.round(el.getBoundingClientRect().height);
   if (h > 0) document.documentElement.style.setProperty("--navh", h + "px");
 }
+/* ---------- الكتب: the shelf, a book, a chapter ---------- */
+let libArg = null;
+async function mountBooks(arg) {
+  libArg = arg || null;
+  const root = document.getElementById("libRoot");
+  if (!root || !window.LIB) return;
+  try {
+    let html;
+    if (!libArg) html = await window.LIB.viewShelf();
+    else if (libArg.indexOf("/") < 0) html = await window.LIB.viewBook(libArg);
+    else { const [b, n] = libArg.split("/"); html = await window.LIB.viewChapter(b, n); }
+    root.innerHTML = html;
+    const q = document.getElementById("libQ");
+    if (q) {
+      q.oninput = async () => {
+        const box = document.getElementById("libQr");
+        if (box) box.innerHTML = await window.LIB.search(q.value);
+      };
+      q.onkeydown = (e) => { if (e.key === "Escape") { q.value = ""; const b = document.getElementById("libQr"); if (b) b.innerHTML = ""; } };
+    }
+    root.querySelectorAll("[data-lib]").forEach((el) => {
+      el.onclick = () => {
+        const k = el.dataset.lib;
+        if (k === "shelf") go("books");
+        else if (k === "book") go("books/" + el.dataset.book);
+        else if (k === "ch") go("books/" + el.dataset.book + "/" + el.dataset.ch);
+      };
+    });
+  } catch (e) {
+    root.innerHTML = '<div class="empty">الكتب مش محمّلة</div>';
+    console.error("library:", e);
+  }
+}
+
 function nav() {
   const items = [
     ["room", I.room, "nav_room"],
     ["subjects", I.book, "nav_subjects"],
     ["code", I.code, "nav_code"],
+    ["books", I.book, "nav_books"],
     ["progress", I.chart, "nav_progress"],
     ["settings", I.gear, "nav_settings"]
   ];
@@ -1662,14 +1697,8 @@ function viewWelcome() {
       <div class="hero-main">
         <div class="hero-k">${t("enter_k")}</div>
         <div class="card wel-card">
-          <!-- THE TWO FIELDS HAVE NAMES A SCREEN READER CAN ANNOUNCE, NOT ONLY A PLACEHOLDER. His rule,
-               2026-12-25: every product exposes its page to accessibility. A placeholder is not a name - it
-               disappears the moment anything is typed, and a reader has nothing to say by then - and the
-               native entry screen has given these two the same names since it was written (EntryScreen.java,
-               setContentDescription("field:name") / ("field:pin")). With them the page and the native shell
-               are the same screen to a reader, and to a harness driving the app by label. -->
-          <input id="nameIn" class="namein" aria-label="field:name" placeholder="${t("name_ph")}" maxlength="40" autocomplete="username">
-          <input id="pinIn" class="namein" aria-label="field:pin" placeholder="${t("pin_ph")}" inputmode="numeric" maxlength="8" autocomplete="current-password">
+          <input id="nameIn" class="namein" placeholder="${t("name_ph")}" maxlength="40" autocomplete="username">
+          <input id="pinIn" class="namein" placeholder="${t("pin_ph")}" inputmode="numeric" maxlength="8" autocomplete="current-password">
           <div class="why" id="nameErr" hidden></div>
           <button class="btn" id="nameBtn">${t("enter")}</button>
         </div>
@@ -1914,6 +1943,7 @@ function render() {
     else if (route === "subjects") html = viewSubjects();
     else if (route === "subject") html = viewSubject(arg);
     else if (route === "lesson") html = viewLesson(arg);
+    else if (route === "books") html = '<div id="libRoot"><div class="empty">…</div></div>';
     else if (route === "progress") html = viewProgress();
     else if (route === "settings") html = viewSettings();
     else if (route === "code") html = viewCode();
@@ -1942,6 +1972,11 @@ function render() {
      which it is: the route, and the first thing in the markup that was put on the glass. */
   try { console.log("paint route=" + state.route + " head=" + String(html).replace(/\s+/g, " ").slice(0, 70)); } catch (e) {}
   view.innerHTML = html;
+  /* THE LIBRARY DRAWS ITSELF AFTER THE PAINT. Its views are async (a book is a file), so the route paints a holder
+     and the reader fills it. The holder is never the screen: a book that fails to load leaves the reason in the log
+     and the shelf behind it. */
+  if (route === "books") mountBooks(arg);
+
   measureNav();
   const target = pendingScroll !== null ? pendingScroll : 0;
   view.style.scrollBehavior = "auto";

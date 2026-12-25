@@ -2410,3 +2410,98 @@ html[data-theme] .simtools button:hover:not(:disabled){transform:translateY(-1px
   box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-hover) !important}
 html[data-theme] .simtools button:active:not(:disabled){transform:translateY(3px) !important;
   box-shadow:var(--lift-press) !important;transition-duration:.04s}
+
+/* ---------- الكتب: the shelf, a book, a chapter ----------
+   The reader draws books in the room's own markup, so a book looks like the app it lives in. A material is a set of
+   tokens on .lib[data-mat]; "room" is no material at all and the reader then uses the room's tokens unchanged, which is
+   why the fourth look cannot drift from the room. */
+.lib{--lib-bg:transparent;--lib-card:var(--glass);--lib-line:var(--line);--lib-ink:var(--txt-80);
+     --lib-ttl:var(--txt);--lib-radius:16px;--lib-type:1;background:var(--lib-bg);border-radius:var(--lib-radius);padding:2px 0 8px}
+.lib[data-mat="6"]{--lib-card:rgba(255,255,255,.07);--lib-line:rgba(255,255,255,.18);--lib-radius:20px;
+  --lib-bg:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,0));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.lib[data-mat="7"]{--lib-card:rgba(255,246,228,.06);--lib-line:rgba(255,214,140,.28);--lib-ink:#F4E7CE;--lib-ttl:#FFF3DC;--lib-radius:4px;--lib-type:1.02}
+.lib[data-mat="8"]{--lib-card:rgba(255,236,180,.05);--lib-line:rgba(255,214,120,.22);--lib-ink:#EFE2C6;--lib-ttl:#FFF6E0;--lib-radius:22px}
+.lib-search{margin:10px 0}
+.lib-search input{width:100%;box-sizing:border-box;background:var(--lib-card);border:1px solid var(--lib-line);border-radius:12px;
+  color:var(--lib-ttl);font-family:inherit;font-size:13px;padding:10px 12px}
+.lib-qr{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.lib-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.lib-card{display:flex;flex-direction:column;gap:4px;text-align:right;background:var(--lib-card);border:1px solid var(--lib-line);
+  border-radius:var(--lib-radius);padding:12px 14px;cursor:pointer;color:var(--lib-ink);font-family:inherit}
+.lib-ttl{font-size:15px;font-weight:700;color:var(--lib-ttl);font-size:calc(15px * var(--lib-type))}
+.lib-en{font-size:11px;color:var(--muted)}
+.lib-meta{font-size:11px;color:var(--muted)}
+.lib-chs{display:flex;flex-direction:column;gap:6px}
+.lib-ch{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:right;background:var(--lib-card);
+  border:1px solid var(--lib-line);border-radius:12px;padding:10px 12px;cursor:pointer;color:var(--lib-ink);font-family:inherit}
+.lib-ch .n{font-family:'JetBrains Mono';font-size:11px;color:var(--accent)}
+.lib-hit{display:flex;flex-direction:column;gap:2px;text-align:right;background:var(--lib-card);border:1px solid var(--lib-line);
+  border-radius:10px;padding:8px 10px;cursor:pointer;color:var(--lib-ink);font-family:inherit}
+.lib-hd h2{margin:6px 0;font-size:calc(22px * var(--lib-type));color:var(--lib-ttl)}
+.lb-body{max-width:68ch;margin:0 auto}
+.lb-p{font-size:calc(14px * var(--lib-type));line-height:1.9;color:var(--lib-ink);margin:10px 0}
+.lb-h{font-size:calc(16px * var(--lib-type));margin:18px 0 6px;color:var(--lib-ttl)}
+.lb-note{border-inline-start:3px solid var(--accent-line);background:var(--lib-card);border-radius:10px;padding:10px 12px;margin:12px 0;
+  font-size:calc(13px * var(--lib-type));color:var(--lib-ink)}
+.lb-steps,.lb-list{margin:10px 0;padding-inline-start:20px;color:var(--lib-ink);font-size:calc(14px * var(--lib-type));line-height:1.85}
+.lb-code,.lb-out{background:rgba(0,0,0,.42);border:1px solid var(--lib-line);border-radius:12px;padding:12px;overflow:auto;margin:12px 0;
+  font-family:'JetBrains Mono';font-size:12.5px;line-height:1.7;color:#DCE6F2}
+.lib[data-mat="7"] .lb-code,.lib[data-mat="7"] .lb-out{background:rgba(40,30,14,.5)}
+.lb-ex,.lb-sum{margin:22px 0}
+.lb-exq{display:grid;grid-template-columns:auto 1fr;gap:10px;background:var(--lib-card);border:1px solid var(--lib-line);
+  border-radius:12px;padding:10px 12px;margin:8px 0;color:var(--lib-ink)}
+.lb-a{font-size:12px;color:var(--muted);margin-top:6px}
+.lib-nav{display:flex;gap:8px;margin:18px 0 4px}
+
+/* THE SHELF SHOWS THE MATERIAL HE PICKED, PER BOOK. Auto is the default state and the one he opens first, so a shelf of
+   identical room cards would hide the whole round. Each card carries its own data-mat and the three materials are the
+   same token sets, applied at card level. */
+.lib-card[data-mat="6"]{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border-color:rgba(255,255,255,.20);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:20px}
+.lib-card[data-mat="7"]{background:rgba(255,246,228,.06);border-color:rgba(255,214,140,.30);border-radius:4px}
+.lib-card[data-mat="7"] .lib-ttl{color:#FFF3DC}
+.lib-card[data-mat="8"]{background:radial-gradient(120% 100% at 50% 0%,rgba(255,236,180,.14),rgba(255,236,180,.03));
+  border-color:rgba(255,214,120,.26);border-radius:22px}
+.lib-card[data-mat="8"] .lib-ttl{color:#FFF6E0}
+.lib-card[data-mat="room"]{background:var(--glass);border-color:var(--line)}
+
+/* THE MATERIAL FILES DO THE DRAWING. What is left here is page, not material: the shelf grid, the gaps, and the row's
+   own box metrics - which the lane's files deliberately leave to the caller. */
+.lib-shelf{display:flex;flex-direction:column;gap:8px}
+.lib .row{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;text-align:right;
+  padding:12px 14px;cursor:pointer;font-family:inherit;width:100%}
+.lib .row .n{font-size:13px;opacity:.85;min-width:2ch}
+.lib .row .m{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lib .row .m b{font-size:15px;font-weight:700;line-height:1.35}
+.lib .row .m span{font-size:11px;opacity:.72}
+.lib .row .mt{font-size:10px;padding:2px 8px;border-radius:99px}
+.lib .row .c{font-size:15px;opacity:.7}
+.lib .row[data-mat="7"]{border-radius:0}
+.lib .row[data-mat="6"]{border-radius:16px}
+.lib .row[data-mat="8"]{border-radius:18px}
+
+/* GLASS NEEDS SOMETHING TO BLUR, AND ITS TEXT HAS TO MATCH ITS PANE.
+   Their note said it: glass is a real backdrop-filter over a coloured page, and on a flat ground it goes pale and reads as
+   plain. Two fixes here, both scoped to the shelf. First, a wash behind the rows so the pane has something under it.
+   Second, the pane is SMOKED in the night room with light ink, and CLEAR in the light room with dark ink - never a light
+   pane carrying white text, which is what made its title the least readable row on the page. Number, title, sub-line and
+   chevron all follow the pane's ink rather than inheriting a colour from somewhere else. */
+.lib-shelf{position:relative;background-image:
+  radial-gradient(120% 70% at 15% 0%,rgba(120,180,255,.12),transparent 62%),
+  radial-gradient(120% 70% at 85% 100%,rgba(255,170,110,.10),transparent 60%)}
+.lib .row[data-mat="6"]{
+  background:rgba(16,24,34,.62) !important;border:1px solid rgba(255,255,255,.22) !important;
+  color:#EAF2FA !important;-webkit-backdrop-filter:blur(14px) saturate(1.1);backdrop-filter:blur(14px) saturate(1.1)}
+.lib .row[data-mat="6"] .n,.lib .row[data-mat="6"] .m b,.lib .row[data-mat="6"] .c{color:#EAF2FA !important}
+.lib .row[data-mat="6"] .m span{color:rgba(234,242,250,.72) !important}
+.lib .row[data-mat="6"] .mt{background:rgba(120,180,255,.20) !important;color:#DCEBFF !important;border:1px solid rgba(160,200,255,.34) !important}
+html[data-theme="light"] .lib-shelf{background-image:
+  radial-gradient(120% 70% at 15% 0%,rgba(90,140,220,.14),transparent 62%),
+  radial-gradient(120% 70% at 85% 100%,rgba(220,140,80,.12),transparent 60%)}
+html[data-theme="light"] .lib .row[data-mat="6"]{
+  background:rgba(255,255,255,.66) !important;border:1px solid rgba(16,32,52,.16) !important;color:#16202C !important}
+html[data-theme="light"] .lib .row[data-mat="6"] .n,
+html[data-theme="light"] .lib .row[data-mat="6"] .m b,
+html[data-theme="light"] .lib .row[data-mat="6"] .c{color:#16202C !important}
+html[data-theme="light"] .lib .row[data-mat="6"] .m span{color:rgba(22,32,44,.68) !important}
+html[data-theme="light"] .lib .row[data-mat="6"] .mt{background:rgba(90,140,220,.16) !important;color:#1B3A63 !important;border-color:rgba(90,140,220,.34) !important}

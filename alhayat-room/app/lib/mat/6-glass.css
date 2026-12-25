@@ -1,0 +1,92 @@
+/* ===== 6 · زجاج / glass =====
+   The blue, translucent material: frosted glass cards over a cool wash, accent type, sans.
+
+   HOW TO APPLY
+   Put data-mat="6" on the element that wraps the section, or on the card itself.
+   Every rule below is a descendant rule under [data-mat="6"], and the card rules also match
+   when the card carries the attribute (.row[data-mat="6"]).
+   Night: add class="night" to that same element, or data-theme="night" on an ancestor.
+   Tokens the caller should define (fallbacks are in this file):
+     --accent, --ink, --ink2, --line, --sans
+   The section may paint background-image: var(--mat-wash) if it wants the atmosphere;
+   the cards do not need it.
+*/
+[data-mat="6"]{
+  --mat-accent:var(--accent,#2f6fed);
+  --g6-card:rgba(255,255,255,.66);
+  --g6-line:rgba(255,255,255,.9);
+  --g6-blur:18px;
+  --mat-wash:
+    radial-gradient(760px 560px at 90% -8%,color-mix(in srgb,var(--mat-accent) 12%,transparent),transparent 70%),
+    radial-gradient(820px 620px at 4% 4%,color-mix(in srgb,var(--mat-accent) 16%,transparent),transparent 72%),
+    radial-gradient(900px 700px at 60% 100%,color-mix(in srgb,var(--amber,#b8722a) 10%,transparent),transparent 70%);
+}
+[data-mat="6"].night,[data-theme="night"] [data-mat="6"]{
+  --mat-accent:var(--accent,#8ab4ff);
+  --g6-card:rgba(255,255,255,.06);
+  --g6-line:rgba(255,255,255,.14);
+}
+
+/* the book card */
+[data-mat="6"] .row,.row[data-mat="6"]{
+  background:var(--g6-card);
+  -webkit-backdrop-filter:blur(var(--g6-blur)) saturate(1.25);
+  backdrop-filter:blur(var(--g6-blur)) saturate(1.25);
+  border:1px solid var(--g6-line);
+  border-radius:16px;
+  box-shadow:0 16px 32px -28px rgba(20,40,110,.95);
+}
+[data-mat="6"] .row .n,.row[data-mat="6"] .n{color:var(--mat-accent)}
+[data-mat="6"] .row .m b,.row[data-mat="6"] .m b{font-family:var(--sans,system-ui);font-weight:700}
+[data-mat="6"] .row .m span,.row[data-mat="6"] .m span{color:var(--ink2,#59627a)}
+[data-mat="6"] .row .c,.row[data-mat="6"] .c{color:var(--mat-accent)}
+[data-mat="6"] .row .mt,.row[data-mat="6"] .mt{
+  background:rgba(47,111,237,.12);color:var(--mat-accent);border:1px solid rgba(47,111,237,.3)}
+[data-mat="6"].night .row .mt,.night[data-mat="6"] .mt,[data-theme="night"] [data-mat="6"] .mt{
+  background:rgba(138,180,255,.14);border-color:rgba(138,180,255,.34)}
+
+/* the featured card at the top of the shelf */
+[data-mat="6"] .card.hero,.card.hero[data-mat="6"]{
+  background:var(--g6-card);
+  -webkit-backdrop-filter:blur(var(--g6-blur)) saturate(1.25);
+  backdrop-filter:blur(var(--g6-blur)) saturate(1.25);
+  border:1px solid var(--g6-line);
+  color:var(--ink,#171b26);
+  box-shadow:0 24px 50px -40px rgba(20,40,110,.9);
+}
+[data-mat="6"] .card.hero::before,.card.hero[data-mat="6"]::before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:7px;background:var(--mat-accent)}
+[data-mat="6"] .card.hero .k,.card.hero[data-mat="6"] .k{color:var(--mat-accent)}
+[data-mat="6"] .card.hero h1,.card.hero[data-mat="6"] h1{
+  font-family:var(--sans,system-ui);font-weight:800;letter-spacing:-1px;color:var(--ink,#171b26)}
+[data-mat="6"] .card.hero p,.card.hero[data-mat="6"] p{color:var(--ink2,#59627a)}
+[data-mat="6"] .card.hero .btn,.card.hero[data-mat="6"] .btn{background:var(--mat-accent);color:#fff}
+[data-mat="6"] .card.hero .rows,.card.hero[data-mat="6"] .rows{
+  border-top:1px solid var(--line,rgba(23,27,38,.10));border-inline-start:1px solid var(--line,rgba(23,27,38,.10))}
+[data-mat="6"] .card.hero .rows > .row,.card.hero[data-mat="6"] .rows > .row{
+  background:transparent;border:0;border-bottom:1px solid var(--line,rgba(23,27,38,.10));
+  border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+[data-mat="6"] .card.hero .row .n,.card.hero[data-mat="6"] .row .n{
+  color:var(--mat-accent);font-family:var(--sans,system-ui);font-size:13px}
+[data-mat="6"] .card.hero .row .m b,.card.hero[data-mat="6"] .row .m b{color:var(--ink,#171b26)}
+[data-mat="6"] .card.hero .row .m span,[data-mat="6"] .card.hero .row .c,
+.card.hero[data-mat="6"] .row .m span,.card.hero[data-mat="6"] .row .c{color:var(--ink2,#59627a)}
+[data-mat="6"] .card.hero .note-line a,.card.hero[data-mat="6"] .note-line a{color:var(--mat-accent)!important}
+
+/* the reader page */
+[data-mat="6"] .ch-h{color:var(--mat-accent);font-family:var(--sans,system-ui)}
+[data-mat="6"] .ch-t{font-family:var(--sans,system-ui);font-weight:800;font-size:31px;line-height:1.35;letter-spacing:-.5px}
+[data-mat="6"] p.b{font-family:var(--sans,system-ui);font-size:17.5px;line-height:2}
+[data-mat="6"] h2{font-family:var(--sans,system-ui);font-weight:800;font-size:20px;margin-top:28px}
+[data-mat="6"] .goal{
+  background:var(--g6-card);border:1px solid color-mix(in srgb,var(--mat-accent) 26%,transparent);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  font-family:var(--sans,system-ui);font-size:16px;line-height:1.9;color:var(--ink2,#59627a)}
+[data-mat="6"] .note{
+  background:var(--g6-card);border:1px solid var(--g6-line);border-inline-start:3px solid var(--mat-accent);
+  font-family:var(--sans,system-ui);font-size:15.5px;line-height:1.9}
+[data-mat="6"] .ex{background:var(--g6-card);border:1px solid var(--g6-line);font-family:var(--sans,system-ui)}
+[data-mat="6"] .ex .lab,[data-mat="6"] .ex summary{color:var(--mat-accent)}
+[data-mat="6"] .sum b{font-family:var(--sans,system-ui)}
+[data-mat="6"] .search input{
+  background:var(--g6-card);border:1px solid var(--g6-line);border-radius:14px;
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}

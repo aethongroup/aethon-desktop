@@ -1,0 +1,83 @@
+/* ===== 8 · مصباح / lamp =====
+   The paper material: warm cream cards, a soft amber glow in the corner, serif type
+   everywhere, including body text. This is the one that carries reading.
+
+   HOW TO APPLY
+   Put data-mat="8" on the element that wraps the section, or on the card itself.
+   Night: class="night" on that element, or data-theme="night" on an ancestor - the paper
+   turns to dark leather, not to grey.
+   Tokens the caller should define (fallbacks are in this file):
+     --amber, --ink, --serif, --line
+*/
+[data-mat="8"]{
+  --mat-amber:var(--amber,#b8722a);
+  --m8-card:#f8f1e3;
+  --m8-ink:#2a2419;
+  --m8-sub:#6e6250;
+  --m8-line:#e4d7c0;
+  --mat-wash:radial-gradient(900px 700px at 60% 100%,color-mix(in srgb,var(--mat-amber) 12%,transparent),transparent 70%);
+}
+[data-mat="8"].night,[data-theme="night"] [data-mat="8"]{
+  --mat-amber:var(--amber,#ffb457);
+  --m8-card:#171209;
+  --m8-ink:#ecdfc7;
+  --m8-sub:#a99a80;
+  --m8-line:#2c2318;
+}
+
+/* the book card: paper with a lamp glow in the top corner */
+[data-mat="8"] .row,.row[data-mat="8"]{
+  background:var(--m8-card);color:var(--m8-ink);
+  border:1px solid var(--m8-line);border-radius:12px;position:relative;overflow:hidden;
+}
+[data-mat="8"] .row::before,.row[data-mat="8"]::before{
+  content:"";position:absolute;top:-70px;inset-inline-end:-50px;width:180px;height:180px;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--mat-amber) 34%,transparent),transparent 70%);
+  pointer-events:none}
+[data-mat="8"] .row .n,.row[data-mat="8"] .n{font-family:var(--serif,serif);font-size:16px;color:var(--mat-amber)}
+[data-mat="8"] .row .m b,.row[data-mat="8"] .m b{
+  font-family:var(--serif,serif);font-weight:700;font-size:17px;color:var(--m8-ink)}
+[data-mat="8"] .row .m span,.row[data-mat="8"] .m span{color:var(--m8-sub)}
+[data-mat="8"] .row .c,.row[data-mat="8"] .c{color:var(--mat-amber)}
+[data-mat="8"] .row .mt,.row[data-mat="8"] .mt{
+  background:rgba(184,114,42,.15);color:var(--mat-amber);border:1px solid rgba(184,114,42,.32)}
+[data-mat="8"].night .row .mt,.night[data-mat="8"] .mt,[data-theme="night"] [data-mat="8"] .mt{
+  background:rgba(255,180,87,.13);border-color:rgba(255,180,87,.34)}
+
+/* the featured card */
+[data-mat="8"] .card.hero,.card.hero[data-mat="8"]{
+  background:var(--m8-card);border:1px solid var(--m8-line);color:var(--m8-ink);
+  box-shadow:0 24px 50px -40px rgba(90,60,10,.55);
+}
+[data-mat="8"] .card.hero::before,.card.hero[data-mat="8"]::before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:7px;background:var(--mat-amber)}
+[data-mat="8"] .card.hero .k,.card.hero[data-mat="8"] .k{color:var(--mat-amber)}
+[data-mat="8"] .card.hero h1,.card.hero[data-mat="8"] h1{
+  font-family:var(--serif,serif);letter-spacing:0;color:var(--m8-ink)}
+[data-mat="8"] .card.hero p,.card.hero[data-mat="8"] p{color:var(--m8-sub)}
+[data-mat="8"] .card.hero .btn,.card.hero[data-mat="8"] .btn{background:var(--mat-amber);color:#1a1206}
+[data-mat="8"] .card.hero .rows,.card.hero[data-mat="8"] .rows{
+  border-top:1px solid var(--m8-line);border-inline-start:1px solid var(--m8-line)}
+[data-mat="8"] .card.hero .rows > .row,.card.hero[data-mat="8"] .rows > .row{
+  background:transparent;border:0;border-bottom:1px solid var(--m8-line);border-radius:0;box-shadow:none}
+[data-mat="8"] .card.hero .row .n,.card.hero[data-mat="8"] .row .n{color:var(--mat-amber);font-family:var(--serif,serif)}
+[data-mat="8"] .card.hero .row .m b,.card.hero[data-mat="8"] .row .m b{color:var(--m8-ink)}
+[data-mat="8"] .card.hero .row .m span,.card.hero[data-mat="8"] .row .m span{color:var(--m8-sub)}
+[data-mat="8"] .card.hero .row .c,.card.hero[data-mat="8"] .row .c{color:var(--mat-amber)}
+[data-mat="8"] .card.hero .note-line a,.card.hero[data-mat="8"] .note-line a{color:var(--mat-amber)!important}
+
+/* the reader page: serif throughout, paper boxes */
+[data-mat="8"] .ch-h{font-size:12px;font-weight:700;color:var(--mat-amber)}
+[data-mat="8"] .ch-t{font-family:var(--serif,serif);font-size:34px;line-height:1.4}
+[data-mat="8"] .goal{
+  background:var(--m8-card);border:1px solid var(--m8-line);border-radius:12px;font-family:var(--serif,serif);
+  font-size:16.5px;line-height:1.95;color:var(--m8-sub)}
+[data-mat="8"] h2{font-family:var(--serif,serif);font-size:23px;margin-top:30px}
+[data-mat="8"] p.b{font-family:var(--serif,serif);font-size:19px;line-height:2.1;color:var(--ink,#171b26)}
+[data-mat="8"] .note{
+  background:var(--m8-card);border:1px solid var(--m8-line);border-inline-start:3px solid var(--mat-amber);
+  border-radius:12px;font-family:var(--serif,serif);font-size:16.5px;line-height:1.95}
+[data-mat="8"] ol.steps li,[data-mat="8"] ul.list li{font-size:16.5px;line-height:1.95}
+[data-mat="8"] .ex{background:var(--m8-card);border:1px solid var(--m8-line);border-radius:12px}
+[data-mat="8"] .ex .lab,[data-mat="8"] .ex summary{color:var(--mat-amber)}
+[data-mat="8"] .sum{border-top:1px solid var(--line,rgba(23,27,38,.12))}
+[data-mat="8"] .sum b{font-family:var(--serif,serif)}
