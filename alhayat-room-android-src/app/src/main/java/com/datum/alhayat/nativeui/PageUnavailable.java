@@ -50,7 +50,7 @@ public final class PageUnavailable extends FrameLayout {
         card.setPadding(cp, cp, cp, cp);
 
         TextView head = new TextView(c);
-        head.setText(portHeld ? "البرنامج مش قادر يبدأ" : "البرنامج مش قادر يفتح صفحته");
+        head.setText(portHeld ? "البرنامج محتاج لحظة" : "البرنامج مش قادر يفتح صفحته");
         head.setTextColor(p.text);
         head.setTextSize(19f);
         head.setTypeface(Typeface.DEFAULT_BOLD);
@@ -58,7 +58,7 @@ public final class PageUnavailable extends FrameLayout {
 
         TextView body = new TextView(c);
         body.setText(portHeld
-                ? "فيه نسخة تانية من البرنامج لسه شغالة. اقفلها ودوس حاول تاني - البرنامج مش هيفتح بحساب جديد مكان حسابك."
+                ? "البرنامج مش قادر يبدأ دلوقتي. استنى لحظة ودوس حاول تاني - مش هيفتح بحساب جديد مكان حسابك."
                 : "الملفات اللي جوّه النسخة دي مش مقروءة، فالصفحة مش هتفتح. دوس حاول تاني، ولو فضلت واقفة نزّل النسخة تاني.");
         body.setTextColor(p.textDim);
         body.setTextSize(14f);
@@ -67,7 +67,7 @@ public final class PageUnavailable extends FrameLayout {
 
         TextView en = new TextView(c);
         en.setText(portHeld
-                ? "Another copy of the app is still running. Close it and try again - it will not open as a new account in place of yours."
+                ? "The app could not start just now. Wait a moment and try again - it will not open as a new account in place of yours."
                 : "The page this build carries could not be read.");
         en.setTextColor(p.textDim);
         en.setTextSize(12f);

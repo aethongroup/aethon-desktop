@@ -708,19 +708,30 @@ public class MainActivity extends Activity {
            update is a few hundred milliseconds of overlap, and two seconds of waiting costs less than
            a registration. Only a port still held after that falls back, and it says so in logcat so
            the case is visible instead of silent. */
-        long deadline = System.currentTimeMillis() + 3000;
+        /* THE HOLDER IS USUALLY OURSELVES. The one launch this matters on is the launch after the app replaces itself,
+           and there the process holding 8731 is the copy that just installed the update and is still shutting down. It
+           lets go on its own in a moment, so a short wait is the wrong shape: the app would refuse at the worst moment
+           and call it "another copy is running" when the truth is "the copy you just replaced is still closing".
+           So the wait is generous - ten seconds - and the wait itself is logged by name, once a second, so a run can see
+           whether the port was let go or never moved. What this cannot do is tell whose process it is: reading another
+           process's sockets needs a visibility this app does not have, so it does not pretend to. The wording is
+           therefore the one that covers both cases without accusing anybody of running two copies. */
+        long deadline = System.currentTimeMillis() + 10000;
+        long start = System.currentTimeMillis();
         while (true) {
             try {
                 server = new ServerSocket(8731, 8, InetAddress.getByName("127.0.0.1"));
                 break;
             } catch (IOException busy) {
+                long waited = System.currentTimeMillis() - start;
+                if (waited % 1000 < 130) android.util.Log.i("AlHayatPort", "8731 is held; waiting, " + waited + "ms so far");
                 if (System.currentTimeMillis() > deadline) {
                     /* A DIFFERENT PORT IS NOT A FALLBACK, IT IS A NEW EMPTY ACCOUNT. The page's storage belongs to its
                        origin and the origin carries the port, so starting on another port is starting as somebody who has
                        never registered - the exact thing he told us never to do. So there is no fallback: the app says on
                        the screen that it cannot start its own page, and offers the retry. Loud and stuck beats quiet and
                        wrong. */
-                    android.util.Log.w("AlHayatPort", "8731 is held after 3s; refusing to start on another port, which would be a new origin and an empty account");
+                    android.util.Log.w("AlHayatPort", "8731 is still held after 10s; refusing to start on another port, which would be a new origin and an empty account");
                     portHeld = true;
                     throw new IOException("127.0.0.1:8731 is held");
                 }
