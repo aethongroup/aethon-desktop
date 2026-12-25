@@ -315,3 +315,8 @@ jobs:
           # difference between the built file and matrix.p would publish the unversioned one.
           test -f "win/${{ matrix.p }}-Setup-$VER.exe" || { echo "FAIL: win/${{ matrix.p }}-Setup-$VER.exe is not there after the rename, so this lane would publish a name without its version"; exit 1; }
           gh release create ${{ matrix.tag }} --draft win/${{ matrix.p }}-Setup-${{ matrix.ver }}.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "OMNIVERSE desktop app v${{ matrix.ver }}. A real app: the whole OMNIVERSE home screen ships inside the app and opens with no connection. Custom title bar. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Free. Tested on a Windows and a Linux CI runner, not on a physical PC. Unsigned: Windows SmartScreen may warn (More info, Run anyway). No macOS build."
+
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh ${{ matrix.tag }}

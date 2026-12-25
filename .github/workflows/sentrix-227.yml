@@ -682,6 +682,11 @@ jobs:
           echo "built $A published $B"
           [ "$A" = "$B" ] || { echo "FAIL: the published installer is not the installer this run built and gated"; exit 1; }
           echo "PUBLISHED BYTES PASS"
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh ${{ matrix.tag }}
+
       - name: Every secret this run needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report

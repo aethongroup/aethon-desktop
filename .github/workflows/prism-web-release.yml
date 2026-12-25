@@ -266,6 +266,7 @@ jobs:
           echo "published $TAG/$(basename "$ZIP") sha256 $WANT; the route is proved by the next step, which asks the feed first"
           echo "PASS: prism/web serves $B as a file, $WANT"
 
+          bash tools/release/provenance-step.sh $TAG
       - name: The feed is told to regenerate, and the route is read until it points at this build
         # always(): the point of this step is that a published release is reachable. If the publish step
         # above went red, the route still needs to be asked and reported, and a no-op publish (the build

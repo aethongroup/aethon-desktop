@@ -265,3 +265,8 @@ jobs:
           gh release upload eon-android-v1.10.0 $R EON-Android-1.10.0.apk EON-Android-1.10.0.apk.sha256
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "eon-android-v1.10.0"

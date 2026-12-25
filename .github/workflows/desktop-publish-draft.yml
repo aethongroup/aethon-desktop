@@ -260,6 +260,7 @@ jobs:
             *) echo "::error::FAIL: publish-platforms refused to promote $TAG (exit $prc), so it stays a draft"; exit "$prc" ;;
           esac
 
+          bash tools/release/provenance-step.sh $TAG
       - name: The release reads back public with the assets it had
         shell: bash
         env:

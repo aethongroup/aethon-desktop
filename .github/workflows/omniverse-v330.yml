@@ -68,3 +68,8 @@ jobs:
           test $(ls out | wc -l) -ge 3
           gh release create omniverse-desktop-v3.3.0 out/* --repo ${{ github.repository }} --title "OMNIVERSE Desktop v3.3.0" --notes "OMNIVERSE desktop app v3.3.0 (web v3.3: Identity handle validation fix, 98-language strings). Windows Setup .exe, Linux .AppImage and .deb. The macOS .dmg files are not included yet because the macOS build is waiting for a runner; they will be added when it builds. Unsigned and not tested on real devices: Windows SmartScreen may warn (More info, Run anyway)."
           gh release create omniverse-v3.3.0 OMNIVERSE-Android.apk --repo ${{ github.repository }} --title "AETHON OMNIVERSE v3.3.0 (Android phone and TV launcher)" --notes "AETHON OMNIVERSE Android app (APK), v3.3.0 (web v3.3: Identity handle validation fix, 98-language strings). Download, open, and allow install from unknown sources when asked. Not tested on a real phone or TV."
+
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "omniverse-desktop-v3.3.0"

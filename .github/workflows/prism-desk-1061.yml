@@ -852,6 +852,11 @@ jobs:
           EXPECT
           bash tools/release/publish-gate.sh --tag prism-v1.0.61 --version 1.0.61 --expect /tmp/expect.json --apply
           echo "prism-v1.0.61 is published: every artifact carries its own checksum and its identity"
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "prism-v1.0.61"
+
       - name: Ask the download feed to rebuild
         shell: bash
         env:

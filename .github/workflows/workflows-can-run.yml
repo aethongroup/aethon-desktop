@@ -193,6 +193,11 @@ jobs:
               steps:
                 - name: publish
                   run: bash tools/release/publish-platforms.sh v1
+                - name: "Provenance: the release says which commit built its bytes"
+                  if: always()
+                  shell: bash
+                  run: bash tools/release/provenance-step.sh "v1"
+
           YAML
           sed -i 's/^          //' "$tmp/nocheckout.yml"
           bash tools/ci/expect-refusal.sh repo-script-without-checkout \

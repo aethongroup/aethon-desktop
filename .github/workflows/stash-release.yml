@@ -412,6 +412,7 @@ jobs:
           echo "release: $URL"
           echo "asset:   https://github.com/${{ github.repository }}/releases/download/$TAG/$(basename "$APK_PATH")"
 
+          bash tools/release/provenance-step.sh $TAG
       # The updater an installed STASH already carries reads a pointer release tagged stash-channel and
       # nothing else: releases/tags/stash-channel answered 404 on 2026-12-11, the git ref answered 404,
       # and no step in this file ever created one. So every installed STASH reported "channel pointer

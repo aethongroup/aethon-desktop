@@ -64,3 +64,8 @@ jobs:
           ls -l out
           gh release create omniverse-desktop-v2.8 out/* --repo ${{ github.repository }} --title "OMNIVERSE Desktop v2.8" --notes "OMNIVERSE desktop app (web v2.8 packaged, with TV mode). Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."
 
+
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "omniverse-desktop-v2.8"

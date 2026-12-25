@@ -455,3 +455,8 @@ jobs:
           if ! gh release view omniverse-v5.12.0 $R > /dev/null 2>&1; then gh release create omniverse-v5.12.0 $R --draft --title "CORTEX 5.12.0" --notes "CORTEX (formerly OMNIVERSE) 5.12.0. DRAFT - held from the public site until approved."; fi
           gh release upload omniverse-v5.12.0 $R CORTEX-Setup-5.12.0.exe ./*.AppImage ./*.deb ./*.sha256
           gh release view omniverse-v5.12.0 $R
+
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "omniverse-v5.12.0"

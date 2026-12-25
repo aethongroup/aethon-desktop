@@ -452,6 +452,11 @@ jobs:
           # release-mutation: draft-only - the isDraft read above is what makes this safe: a release read as not a draft is never deleted here
           if [ "$_draft_sentrix_v2_1_0" = "true" ]; then gh release delete sentrix-v2.1.0 --repo ${{ github.repository }} --yes; fi
           gh release create ${{ matrix.tag }} --draft win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. New in 2.1.1: Mac-style window controls in the AETHON title bar. 2.1.0 added safe database updates with automatic backup, a What's new screen, feedback from Settings, and a server-wide switch for AI features. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place. All 98 languages are checked in the real app on the CI runner (screenshots per language)."
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh ${{ matrix.tag }}
+
       - name: Every secret this run needed was read through the guard
         if: always()
         # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.

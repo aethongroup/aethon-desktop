@@ -50,3 +50,8 @@ jobs:
           ls -l out
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" omniverse-desktop-v3.2.0 out/*.dmg --clobber
           gh release edit omniverse-desktop-v3.2.0 --repo ${{ github.repository }} --notes "OMNIVERSE desktop app v3.2.0 (web v3.2 packaged, with TV mode and the shared AETHON app splash). Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."
+
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "omniverse-desktop-v3.2.0"

@@ -844,6 +844,7 @@ jobs:
             echo "PACKED UNMEASURED because ${UNMEASURED_REASON:-the freshness check could not measure this tree against the live site}. This is the last line of the publish step on purpose: a green run that packed unmeasured must say so where a person scanning it will read it."
           fi
 
+          bash tools/release/provenance-step.sh $PAYLOAD_TAG
       - name: Published means the assets read back, not that the upload returned
         shell: bash
         env:

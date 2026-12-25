@@ -149,5 +149,6 @@ jobs:
           gh release upload prism-v1.0.46 $R PRISM-Android-1.0.46.apk PRISM-Android-1.0.46.apk.sha256
           create_if_absent forge-v1.0.6 --draft --title "FORGE 1.0.6 for Android" --notes "FORGE 1.0.6 for Android. New FORGE icon on the home screen and in the app list, and the app now carries the current Forge web version. Installs as an update over your current FORGE. Tested on an Android emulator (API 34), not on a physical phone."
           gh release upload forge-v1.0.6 $R FORGE-Android.apk FORGE-Android.apk.sha256
+          bash tools/release/provenance-step.sh $tag
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

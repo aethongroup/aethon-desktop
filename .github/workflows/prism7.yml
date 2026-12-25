@@ -79,6 +79,11 @@ jobs:
           curl -sL 'https://drive.usercontent.google.com/download?id=1VOSPembm_LQbnlta_m8H9lFaPXP6I8pF&export=download&confirm=t' -o out/PRISM-Android.apk
           ls -l out
           gh release create prism-v1.0.4 out/* --repo ${{ github.repository }} --title "PRISM Desktop v1.0.4" --notes "PRISM desktop app, phone-first layout fix. Android APK (PRISM-Android.apk), Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "prism-v1.0.4"
+
       - name: Every secret this run needed was read through the guard
         if: always()
         # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.

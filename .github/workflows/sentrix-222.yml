@@ -543,6 +543,11 @@ jobs:
           # release-mutation: draft-only - the isDraft read above is what makes this safe: a release read as not a draft is never deleted here
           if [ "$_draft_sentrix_v2_1_6" = "true" ]; then gh release delete sentrix-v2.1.6 --repo ${{ github.repository }} --yes; fi
           gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v2.2.2: the console footer now links to the published privacy policy and terms of use, one page each in English and Arabic, and Sentrix's own /privacy address points at the same published policy. Windows Setup, Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place and keeps your data. Tested on a CI runner (installer runs, update over the previous version, app flows, all 98 languages, the window buttons, the in-app updater); not on a physical machine."
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh ${{ matrix.tag }}
+
       - name: Every secret this run needed was read through the guard
         if: always()
         # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.

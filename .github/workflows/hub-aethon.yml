@@ -240,3 +240,8 @@ jobs:
           # difference between the built file and matrix.p would publish the unversioned one.
           test -f "win/${{ matrix.p }}-Setup-$VER.exe" || { echo "FAIL: win/${{ matrix.p }}-Setup-$VER.exe is not there after the rename, so this lane would publish a name without its version"; exit 1; }
           gh release create ${{ matrix.tag }} --draft win/${{ matrix.p }}-Setup-${{ matrix.ver }}.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "${{ matrix.p }} offline app library and executable launcher v${{ matrix.ver }}. New styled Windows Setup (a random setup style each time it runs), plus Linux .AppImage and .deb. The macOS and Android apps are not part of this release. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway)."
+
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh ${{ matrix.tag }}

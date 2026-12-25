@@ -266,6 +266,7 @@ jobs:
             *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $prc), so it stays a draft"; exit "$prc" ;;
           esac
           echo "published $TAG with all $WANT assets written"
+          bash tools/release/provenance-step.sh $TAG
       - name: Ask the download feed to rebuild, and wait for it
         shell: bash
         env:

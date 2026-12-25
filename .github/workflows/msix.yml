@@ -64,3 +64,8 @@ jobs:
           gh api "repos/${{ github.repository }}/contents/tools/release/publish-release-asset.sh?ref=main" -H 'Accept: application/vnd.github.raw' > /tmp/guard/publish-release-asset.sh
           grep -q 'publish-release-asset.sh <tag>' /tmp/guard/publish-release-asset.sh || { echo "FAIL: what came back from main is not the publisher guard"; exit 1; }
           gh release create "${{ inputs.tag }}" out/*.appx --repo ${{ github.repository }} --title "Store packages ${{ inputs.tag }}" --notes "MSIX/appx packages for Microsoft Store submission." --prerelease || bash /tmp/guard/publish-release-asset.sh "${{ inputs.tag }}" out/*.appx
+
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh ${{ inputs.tag }}

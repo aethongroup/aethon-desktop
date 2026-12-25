@@ -201,3 +201,8 @@ jobs:
           gh release create omniverse-v5.11.0 --draft --title "CORTEX Android 5.11.0" --notes "CORTEX for Android 5.11.0. Emulator-tested (API 34), not on a physical phone. Installs as an update over OMNIVERSE Android 4.6.1; your data and settings are kept. DRAFT - held from the public site until approved." CORTEX-Android-5.11.0.apk CORTEX-Android-5.11.0.apk.sha256
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "omniverse-v5.11.0"

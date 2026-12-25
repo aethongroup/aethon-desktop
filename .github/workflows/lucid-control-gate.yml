@@ -403,6 +403,11 @@ jobs:
           fi
           echo "${{ inputs.tag }} is published: both gates passed and the published release carries the tag, the bytes and the build identity on one commit, so this is what the download link serves"
 
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh ${{ inputs.tag }}
+
       - name: The site, again, in case the label landed after this build
         # The chain is now deploy, then payload, then APK - the reverse of what it was this morning, and the
         # reason is in lucid-web-deploy.yml: the APK's freshness gate refuses a payload whose web build is not

@@ -959,6 +959,7 @@ jobs:
           [ -n "$TAG_SHA" ] || { echo "FAIL: $TAG is public but the tag it publishes under does not exist, so nothing points at the bytes."; exit 1; }
           echo "published: $TAG is public at tag $TAG_SHA, carrying $(ls -1 artifacts | wc -l) file(s)"
 
+          bash tools/release/provenance-step.sh $TAG
       # A PUBLIC RELEASE AND A FEED THAT SAYS OTHERWISE is the failure this repository has already paid
       # for once: on 2026-12-09 three agents spent a night blaming a pin table, a generator and a worker,
       # and the answer was that nothing had told the feed to rebuild. GitHub does not create a run for an

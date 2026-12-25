@@ -82,6 +82,11 @@ jobs:
           ls -l out
           test $(ls out | wc -l) -ge 4
           gh release create prism-v1.0.16 out/* --repo ${{ github.repository }} --title "PRISM Desktop v1.0.16" --notes "PRISM 1.0.16 (unified app with one mode bar). Android APK (PRISM-Android.apk), Windows Setup .exe, Linux .AppImage and .deb. The macOS .dmg files are not included yet because the macOS build is waiting for a runner; they will be added when it builds. Unsigned and not tested on real devices: Windows SmartScreen may warn (More info, Run anyway)."
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "prism-v1.0.16"
+
       - name: Every secret this run needed was read through the guard
         if: always()
         # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.

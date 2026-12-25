@@ -452,6 +452,7 @@ jobs:
             || { echo "FAIL: $TAG does not carry $(basename "$APK") after the upload; it carries:"; cat "$GITHUB_WORKSPACE/release-assets.txt"; exit 1; }
           echo "published $TAG, which carries $(basename "$APK")"
 
+          bash tools/release/provenance-step.sh $TAG
       - name: Publish the draft, now that the release carries the file by name
         # The create path drafts, so a run cancelled between creating the release and uploading its file leaves a
         # draft nobody can fetch; the existing-release path above already refuses to replace a published asset. This

@@ -574,6 +574,11 @@ jobs:
           if [ "$rel" = 4 ]; then gh release create prism-v1.0.54 --repo ${{ github.repository }} --title "PRISM Desktop 1.0.54" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
           elif [ "$rel" != 0 ]; then echo "COULD-NOT-RUN: could not read whether prism-v1.0.54 exists, so nothing was created"; exit 3; fi
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" prism-v1.0.54 PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb PRISM-Setup.exe.sha256 PRISM-Linux-x86_64.AppImage.sha256 PRISM-Linux-amd64.deb.sha256
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "prism-v1.0.54"
+
       - name: Every secret this run needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report

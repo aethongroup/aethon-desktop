@@ -227,6 +227,11 @@ jobs:
           gh release upload prism-v1.0.37 $R PRISM-Android-1.0.37.apk PRISM-Android-1.0.37.apk.sha256
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "prism-v1.0.37"
+
       - name: Every secret this run needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report

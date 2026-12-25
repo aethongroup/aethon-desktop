@@ -208,6 +208,11 @@ jobs:
           curl -sL 'https://drive.usercontent.google.com/download?id=1s3phqHL6yQQ0nyyJJSn1tw08G7AFgKzI&export=download&confirm=t' -o PRISM-Android.apk
           echo "349985ec6f2fb43af2682c3fe29d7952  PRISM-Android.apk" | md5sum -c -
           gh release create ${{ matrix.tag }} PRISM-Android.apk win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "${{ matrix.p }} desktop app v${{ matrix.ver }}. New styled Windows Setup (a random setup style each time it runs), plus Linux .AppImage and .deb, and the Android APK (PRISM-Android.apk). The macOS build is not part of this release. Unsigned and not tested on real devices: Windows SmartScreen may warn (More info, Run anyway)."
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh ${{ matrix.tag }}
+
       - name: Every secret this run needed was read through the guard
         if: always()
         # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.

@@ -785,6 +785,7 @@ jobs:
           printf '\n\n**Packaged build.** `%s` packages live web build `%s`, taken from https://cortex-datum.pages.dev at build time.\n%s\n' "$ASSET" "$STAMP" "$STATE" >> body2.md
           gh release edit "$TAG" --repo ${{ github.repository }} --notes-file body2.md
           echo "release body records: $ASSET packages live build $STAMP - $STATE"
+          bash tools/release/provenance-step.sh $TAG
       - name: The release says which web build it packaged
         # WHY THIS EXISTS. A gate that reads build-identity-<container>.json off every desktop release found
         # cortex-desktop-v5.162.21 carrying none. The LUCID and PRISM desktop releases carry one and CORTEX's

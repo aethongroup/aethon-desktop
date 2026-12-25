@@ -733,6 +733,11 @@ jobs:
           fi
           echo "$WANT assets written; the release stays a draft until its body says what they are"
 
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "forge-desktop-v$VER"
+
       - name: The identity document, so which page this release wraps is readable afterwards
         # THE MISSING HALF OF A RELEASE'S PROVENANCE. desk-identity-present.sh compares every publishing
         # family's newest release against the document that says which web build it packaged, and on

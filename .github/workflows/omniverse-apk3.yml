@@ -24,3 +24,8 @@ jobs:
           [ -n "$_size_omniverse_android_apk" ] || { echo "FAIL: nothing was measured: OMNIVERSE-Android.apk is missing, so the download is empty or absent"; exit 1; }
           test "$_size_omniverse_android_apk" -gt 100000 || { echo "FAIL: OMNIVERSE-Android.apk is $_size_omniverse_android_apk bytes, not a real download"; exit 1; }
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" omniverse-v1.4 OMNIVERSE-Android.apk
+
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "omniverse-v1.4"

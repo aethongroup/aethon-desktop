@@ -38,6 +38,7 @@ jobs:
           Tested on an Android 14 emulator in airplane mode: created an entity, saw it in the list, closed and reopened the app, and it was still there.
           NOTES
           gh release create "$TAG" EON-Android-1.1.0.apk EON-Android-1.1.0.apk.sha256 EON-offline-test.png --repo ${{ github.repository }} --title "EON Android 1.1.0" --notes-file notes.md
+          bash tools/release/provenance-step.sh $TAG
       - name: Verify asset URLs
         run: |
           for f in EON-Android-1.1.0.apk EON-Android-1.1.0.apk.sha256 EON-offline-test.png; do

@@ -755,6 +755,7 @@ jobs:
           [ "$NOW" = "false" ] || { echo "FAIL: the promote returned and $RELTAG still reads draft=$NOW (release $RELID)"; exit 1; }
           echo "published $RELTAG: every container with bytes on it carries its identity document"
 
+          bash tools/release/provenance-step.sh $RELTAG
       - name: Publish the web build the download router reads
         shell: bash
         env:

@@ -366,6 +366,7 @@ jobs:
             *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $prc), so it stays a draft"; exit "$prc" ;;
           esac
           echo "published $TAG: $GOT asset(s), every one of them in its own SHA256SUMS.txt"
+          bash tools/release/provenance-step.sh $TAG
       - name: Every secret this job needed was read through the guard
         shell: bash
         if: always()

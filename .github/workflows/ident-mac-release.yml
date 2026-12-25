@@ -572,6 +572,7 @@ jobs:
             || { echo "FAIL: build-identity-mac.json is not on the release after the upload"; exit 1; }
           echo "identity document on the release: build-identity-mac.json (page build $(jq -r .build build-identity-mac.json))"
 
+          bash tools/release/provenance-step.sh $TAG
       - name: The token this job needs, read before it is used
         # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
         # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the

@@ -285,6 +285,7 @@ jobs:
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG"             "out/CORTEX-Linux-$VERSION-amd64.deb"             "out/CORTEX-Linux-$VERSION-x86_64.AppImage"             "out/CORTEX-Linux-$VERSION-amd64.deb.sha256"             "out/CORTEX-Linux-$VERSION-x86_64.AppImage.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
 
+          bash tools/release/provenance-step.sh $TAG
       - name: The release says which web build it packaged
         # WHY THIS EXISTS. A gate that reads build-identity-<container>.json off every desktop release found
         # cortex-desktop-v5.162.21 carrying none. The LUCID and PRISM desktop releases carry one and CORTEX's

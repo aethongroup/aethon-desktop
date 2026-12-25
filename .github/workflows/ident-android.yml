@@ -740,6 +740,7 @@ jobs:
           echo "published $TAG; isDraft=$STATE"
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
 
+          bash tools/release/provenance-step.sh $TAG
       - name: Publish the channel build
         shell: bash
         env:

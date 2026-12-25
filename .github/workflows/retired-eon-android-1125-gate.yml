@@ -89,3 +89,8 @@ jobs:
           if [ "$rel" = 4 ]; then gh release create eon-android-v1.12.5 --repo ${{ github.repository }} --title "EON Android 1.12.5" --notes "EON for Android, carrying the current DATUM web app (0.51). Built and signed with the DATUM release key."
           elif [ "$rel" != 0 ]; then echo "COULD-NOT-RUN: could not read whether eon-android-v1.12.5 exists, so nothing was created"; exit 3; fi
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" eon-android-v1.12.5 EON-Android-1.12.5.apk EON-Android-1.12.5.sha256
+
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "eon-android-v1.12.5"

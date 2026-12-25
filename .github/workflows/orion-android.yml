@@ -1002,6 +1002,7 @@ jobs:
             bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$APK" "$APK.sha256"
           fi
 
+          bash tools/release/provenance-step.sh $TAG
       - name: Verify the published bytes
         if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
         shell: bash

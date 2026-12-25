@@ -327,3 +327,5 @@ jobs:
           STATE=$(gh release view "$TAG" --json isDraft --jq .isDraft)
           test "$STATE" = "false" || { echo "FAIL: $TAG is still a draft (isDraft=$STATE) after the publish step"; exit 1; }
           echo "published $TAG, with the APK verified on the draft first"
+
+          bash tools/release/provenance-step.sh $TAG

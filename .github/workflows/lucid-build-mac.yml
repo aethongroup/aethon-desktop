@@ -412,6 +412,7 @@ jobs:
           [ "$GOT_BYTES" = "$WANT_BYTES" ] || { echo "FAIL: the publisher guard arrived as $GOT_BYTES bytes and main holds $WANT_BYTES, so this copy is short and nothing is published from it"; exit 1; }
           bash -n /tmp/guard/publish-release-asset.sh || { echo "FAIL: the publisher guard does not parse (above), so nothing is published from it"; exit 1; }
           bash /tmp/guard/publish-release-asset.sh "$TAG" *.dmg *.dmg.sha256
+          bash tools/release/provenance-step.sh $TAG
       - name: The live site must report the build this app carries
         shell: bash
         run: |

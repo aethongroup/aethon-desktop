@@ -1837,6 +1837,7 @@ jobs:
             echo "FAIL: the draft release does not carry the dispatch commit (got '$draft_sha'), so publishing it would put the tag somewhere else"
             exit 1
           fi
+          bash tools/release/provenance-step.sh $TAG
       - name: Publish the draft, now that its assets are uploaded
         id: released
         # The release is created as a draft, so a run cancelled mid-upload leaves a draft nobody can fetch and no

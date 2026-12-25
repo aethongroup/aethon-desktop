@@ -151,6 +151,7 @@ jobs:
           # refuses changed bytes on a published release, so a second dispatch of this workflow cannot move what
           # a person has already downloaded.
           bash tools/release/publish-release-asset.sh "$TAG" "LUCID-${VERSION}-release.apk" "LUCID-${VERSION}-release.apk.sha256"
+          bash tools/release/provenance-step.sh $TAG
       - name: Say what the release carries, so a draft that is short says so on itself
         shell: bash
         env:

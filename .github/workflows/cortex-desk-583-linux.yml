@@ -245,6 +245,7 @@ jobs:
           # Through the publisher: a draft may be replaced, a published release may not.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "CORTEX-Linux-$VERSION-x86_64.AppImage" "CORTEX-Linux-$VERSION-amd64.deb" "CORTEX-Linux-$VERSION-x86_64.AppImage.sha256" "CORTEX-Linux-$VERSION-amd64.deb.sha256"
           gh release view "$TAG" --repo aethongroup/aethon-desktop --json assets --jq '.assets[].name'
+          bash tools/release/provenance-step.sh $TAG
       - name: The published bytes are the bytes that were gated
         shell: bash
         env:

@@ -845,6 +845,11 @@ jobs:
           # One publisher, and it writes the platform set from what it asserted before it sets draft=false.
           bash tools/release/publish-gate.sh --tag prism-v1.0.60 --version 1.0.60 --expect /tmp/expect.json --apply
           echo "every published artifact carries its own checksum and its identity"
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "prism-v1.0.60"
+
       - name: Every secret this run needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report

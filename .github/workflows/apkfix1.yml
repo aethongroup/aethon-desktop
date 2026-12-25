@@ -37,3 +37,8 @@ jobs:
           grep -q 'publish-release-asset.sh <tag>' /tmp/guard/publish-release-asset.sh || { echo "FAIL: what came back from main is not the publisher guard"; exit 1; }
           bash /tmp/guard/publish-release-asset.sh lucid-v1.2 LUCID-Android.apk
           bash /tmp/guard/publish-release-asset.sh omniverse-v3.1.1 OMNIVERSE-Android.apk
+
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "lucid-v1.2"

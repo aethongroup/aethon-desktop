@@ -284,6 +284,7 @@ jobs:
           echo "published sidecar: $GOT"
           test "$GOT" = "$H  $B" || { echo "FAIL: the published sidecar does not name $B with its own hash"; exit 1; }
 
+          bash tools/release/provenance-step.sh $TAG
       - name: Verify the published bytes
         shell: bash
         env:

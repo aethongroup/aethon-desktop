@@ -163,3 +163,8 @@ jobs:
         run: |
           ls -l out
           gh release create v1.8.1 out/* --repo ${{ github.repository }} --title "Desktop apps v1.8.1" --notes "Real installers: Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb, for Sentrix and AETHON. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time. The portable zip and tar.gz files are still included."
+
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "v1.8.1"

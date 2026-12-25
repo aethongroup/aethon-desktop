@@ -91,6 +91,11 @@ jobs:
           # is free; the shared guard names the tag in the way and exits 1 without writing anything.
           bash tools/release/refuse-existing-release.sh prism-v1.0.5 "${{ github.repository }}"
           gh release create prism-v1.0.5 out/* --repo ${{ github.repository }} --title "PRISM Desktop v1.0.5" --notes "PRISM desktop app, phone-first layout fix. Android APK (PRISM-Android.apk), Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "prism-v1.0.5"
+
       - name: Every secret this run needed was read through the guard
         if: always()
         # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.

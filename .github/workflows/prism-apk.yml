@@ -39,6 +39,11 @@ jobs:
           [ -n "$_size_prism_android_apk" ] || { echo "FAIL: nothing was measured: PRISM-Android.apk is missing, so the download is empty or absent"; exit 1; }
           test "$_size_prism_android_apk" -gt 100000 || { echo "FAIL: PRISM-Android.apk is $_size_prism_android_apk bytes, not a real download"; exit 1; }
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" prism-v1.0.2 PRISM-Android.apk
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "prism-v1.0.2"
+
       - name: Every secret this run needed was read through the guard
         if: always()
         # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.

@@ -117,6 +117,11 @@ jobs:
           set -e
           bash tools/release/promote-release.sh prism-android-v1.0.60 --repo "${{ github.repository }}"
           echo "prism-android-v1.0.60 is published"
+      - name: "Provenance: the release says which commit built its bytes"
+        if: always()
+        shell: bash
+        run: bash tools/release/provenance-step.sh "prism-android-v1.0.60"
+
       - name: Ask the download feed to rebuild
         shell: bash
         env:
