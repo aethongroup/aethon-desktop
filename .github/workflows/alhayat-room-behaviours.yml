@@ -1,0 +1,171 @@
+name: Al-Hayat Room - the files, the mic and the screen, on the installed package
+# Three things the owner says are still unsolved: files and folders in the code section, the mic in the room, and
+# screen sharing. This lane drives the PUBLISHED package - not the page in a browser - and records what happened for
+# each behaviour instead of asserting it works. Every step writes a picture and the log, and the log is the record.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'the published version to test (tag alhayat-room-android-v<version>)'
+        required: true
+        default: '1.5.186'
+      account_name:
+        description: 'the throwaway account name (ASCII, because the drive types with adb)'
+        required: true
+        default: 'ikhtibar8814'
+      account_pin:
+        description: 'the throwaway PIN'
+        required: true
+        default: '730918'
+permissions:
+  contents: read
+
+jobs:
+  behaviours:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: The published APK, from the release page
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/apk
+          gh release download "alhayat-room-android-v${{ inputs.version }}" \
+            --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir /tmp/apk
+          sha256sum /tmp/apk/*.apk
+      - name: The Android SDK this lane needs
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          test -n "$SM" || { echo "FAIL: no sdkmanager"; exit 1; }
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+      - name: Drive the three behaviours and record each one
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          panel: 720x1280@280
+          script: |
+            set -e
+            mkdir -p ev
+            say() { echo "$*" | tee -a ev/REPORT.txt; }
+            shot() { adb exec-out screencap -p > "ev/$1.png"; say "picture: ev/$1.png"; }
+            ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml > "ev/$1.xml" 2>/dev/null || true; }
+            tap() { python3 tools/android/tap-text.py "$1"; }
+
+            adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
+            adb shell "su 0 setprop persist.sys.timezone Africa/Cairo" >/dev/null 2>&1 || true
+            adb shell am broadcast -a android.intent.action.TIMEZONE_CHANGED >/dev/null 2>&1 || true
+            adb install -r /tmp/apk/*.apk
+            adb shell pm grant com.alhayat.room android.permission.INTERNET || true
+            ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
+            adb shell am start -n "$ACT"
+            sleep 10
+            shot 0-entry
+            tap "field:name" || say "no field:name"
+            adb shell input text "${{ inputs.account_name }}"
+            adb shell input keyevent 4
+            sleep 1
+            tap "field:pin" || say "no field:pin"
+            adb shell input text "${{ inputs.account_pin }}"
+            adb shell input keyevent 4
+            sleep 1
+            tap "ادخل الغرفة" || tap "Enter the room" || say "no enter-the-room control"
+            sleep 8
+            tap "افتح الغرفة" || tap "Open the room" || say "no open-the-room control"
+            sleep 6
+            shot 1-room
+            # THE MIC. Four questions: does the prompt appear, does it record, does the other side hear it, does it
+            # survive leaving and rejoining. The first is asked here; "does the other side hear it" needs a second
+            # client and this lane has one device, so that line is reported NOT MEASURED, never as working.
+            timeout 30 adb logcat -c || true
+            tap "شغّل المايك" || tap "Turn on the mic" || say "MIC: no mic control on the room screen"
+            sleep 4
+            shot 2-mic-after-tap
+            adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|GrantPermissions" | tee -a ev/REPORT.txt
+            timeout 20 adb logcat -d > ev/mic-logcat.txt || true
+            grep -iE "getUserMedia|AudioRecord|Permission|WebRTC|MediaStream" ev/mic-logcat.txt | tail -20 | tee -a ev/REPORT.txt || true
+            tap "السماح" || tap "Allow" || say "MIC: no permission dialog appeared to allow"
+            sleep 3
+            shot 3-mic-after-allow
+            # THE SCREEN.
+            timeout 30 adb logcat -c || true
+            tap "شارك شاشتك" || tap "Share your screen" || say "SCREEN: no share control on the room screen"
+            sleep 4
+            shot 4-share-after-tap
+            adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|MediaProjection|GrantPermissions" | tee -a ev/REPORT.txt
+            timeout 20 adb logcat -d > ev/share-logcat.txt || true
+            grep -iE "getDisplayMedia|MediaProjection|Permission|WebRTC" ev/share-logcat.txt | tail -20 | tee -a ev/REPORT.txt || true
+            # THE CODE SECTION: files and folders.
+            tap "الكود" || tap "Code" || say "CODE: no code control"
+            sleep 12
+            shot 5-code
+            ui 5-code
+            say "FILES: the list before anything is created:"
+            grep -o 'text="[^"]*"' ev/5-code.xml | sort -u | head -30 | tee -a ev/REPORT.txt || true
+            tap "+ ملف" || tap "+ File" || say "FILES: no create-file control"
+            sleep 2
+            adb shell input text "testfile"
+            sleep 1
+            shot 6-file-named
+            tap "إنشاء" || tap "Create" || say "FILES: no create confirm"
+            sleep 3
+            shot 7-file-created
+            ui 7-file-created
+            grep -o 'text="testfile[^"]*"' ev/7-file-created.xml | head -5 | tee -a ev/REPORT.txt || say "FILES: testfile is not in the list after creating it"
+            tap "+ مجلد" || tap "+ Folder" || say "FILES: no create-folder control"
+            sleep 2
+            adb shell input text "testfolder"
+            sleep 1
+            tap "إنشاء" || tap "Create" || say "FILES: no create confirm for the folder"
+            sleep 3
+            shot 8-folder-created
+            ui 8-folder-created
+            grep -o 'text="testfolder[^"]*"' ev/8-folder-created.xml | head -5 | tee -a ev/REPORT.txt || say "FILES: testfolder is not in the list after creating it"
+            tap "testfile" || say "FILES: the new file could not be tapped in the list"
+            sleep 3
+            shot 9-file-opened
+            # RENAME: workspace.js has create, open and delete and nothing that renames, so this line is the
+            # measurement, not a failure of the drive.
+            say "RENAME: no rename control exists in the code section - nothing to press"
+            tap "×" || say "FILES: no delete control on the row"
+            sleep 3
+            shot 10-after-delete
+            ui 10-after-delete
+            say "FILES: occurrences of testfile after the delete:"
+            grep -c 'text="testfile' ev/10-after-delete.xml | tee -a ev/REPORT.txt || true
+            adb shell am force-stop com.alhayat.room
+            sleep 2
+            adb shell am start -n "$ACT"
+            sleep 10
+            tap "الكود" || tap "Code" || say "CODE: no code control after the restart"
+            sleep 10
+            shot 11-after-restart
+            ui 11-after-restart
+            say "FILES after a restart - what the list holds:"
+            grep -o 'text="[^"]*"' ev/11-after-restart.xml | sort -u | head -30 | tee -a ev/REPORT.txt || true
+            timeout 60 adb logcat -d > ev/logcat.txt || true
+            ls -l ev
+          logcat-declared: none
+      - name: Keep what happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-behaviours-${{ inputs.version }}
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 14
