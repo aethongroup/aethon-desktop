@@ -80,6 +80,31 @@ const CASES = [
     want: 'skip: keystore-check (allowed: it answers a different question)',
     pass: true,
   },
+  // REDLINE's shape: the pin is not an input default and not an accepted-signer.txt - the workflow hands the audit a
+  // value it reads from a file beside its own gate. Measured 2026-12-25 on run 51725955260: the guard recognised the
+  // instrument in its count and still called the workflow unclassifiable, because its extraction knew only two places
+  // a pin lives. Without this case the same regression passes silently, because the guard still refuses.
+  {
+    name: 'signer-file', file: 'redline-android-release.yml',
+    steps: keystore + build
+      + step('Audit the artefact before anything is published',
+             'WANT_CERT="inputs.expected_cert"\n'
+             + '[ -n "$WANT_CERT" ] || WANT_CERT="$(cat redline-android-gate/signer-sha256.txt)"\n'
+             + 'bash tools/android/apk-release-audit.sh "$APK" "$WANT_CERT"')
+      + publish,
+    files: { 'redline-android-gate/signer-sha256.txt': `${P1}\n` },
+    want: 'apk-release-audit.sh against redline-android-gate/signer-sha256.txt',
+    pass: true,
+  },
+  // And the other direction: an instrument the guard has never heard of must not be reported as a workflow that does
+  // the wrong thing. It is COULD-NOT-RUN with its own code, and it must not print FAIL.
+  {
+    name: 'unknown-instrument', file: 'eon-android-build.yml',
+    steps: keystore + build + step('Check the key', 'keytool -list -keystore k.jks') + publish,
+    want: 'COULD-NOT-RUN: eon-android-build signs with keytool',
+    not: 'FAIL:',
+    code: 3,
+  },
 ];
 
 let failed = 0;
@@ -89,6 +114,10 @@ for (const c of CASES) {
   fs.mkdirSync(path.join(dir, 'tools', 'release'), { recursive: true });
   fs.writeFileSync(path.join(dir, '.github', 'workflows', c.file), workflow({ name: c.name, steps: c.steps }));
   fs.writeFileSync(path.join(dir, 'tools', 'release', 'signing-identity.md'), DOC);
+  for (const [rel, body] of Object.entries(c.files || {})) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), body);
+  }
   // The real script, not a copy: the symlink keeps $0 inside the throwaway tree so its own cd lands there.
   fs.symlinkSync(path.resolve(SCRIPT), path.join(dir, 'tools', 'release', 'check-pin-wiring.sh'));
 
@@ -99,14 +128,17 @@ for (const c of CASES) {
     code = e.status ?? 1;
     out = String(e.stdout || '') + String(e.stderr || '');
   }
-  const wantCode = c.pass ? 0 : 1;
+  const wantCode = c.code ?? (c.pass ? 0 : 1);
   const said = out.includes(c.want);
-  const okCase = code === wantCode && said;
+  const absent = c.not ? !out.includes(c.not) : true;
+  const okCase = code === wantCode && said && absent;
   if (!okCase) failed++;
-  console.log(`${okCase ? 'PASS' : 'FAIL'} ${c.name}: exit ${code} (wanted ${wantCode}), refusal ${said ? 'present' : 'MISSING'}`);
+  console.log(`${okCase ? 'PASS' : 'FAIL'} ${c.name}: exit ${code} (wanted ${wantCode}), ${c.not ? `"${c.not}" ${absent ? 'absent' : 'PRESENT'}` : `refusal ${said ? 'present' : 'MISSING'}`}`);
   if (!okCase) console.log(`  wanted: ${c.want}\n  got:\n${out.split('\n').map((l) => '    ' + l).join('\n')}`);
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
-console.log(failed ? `\n${failed} case(s) failed` : `\nall ${CASES.length} cases behaved: five refusals fired, the pass passed, the allowed workflow was skipped`);
+const refusals = CASES.filter((c) => !c.pass && (c.code ?? 1) === 1).length;
+console.log(failed ? `\n${failed} case(s) failed`
+  : `\nall ${CASES.length} cases behaved: ${refusals} refusals fired, ${CASES.filter((c) => c.code === 3).length} could-not-measure, ${CASES.filter((c) => c.pass).length} passes`);
 process.exit(failed ? 1 : 0);

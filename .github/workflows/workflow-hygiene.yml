@@ -217,7 +217,15 @@ jobs:
         # version is.
         run: bash tests/dl-three-ways-cases.sh
       - name: Every keystore-restoring workflow pins its certificate after its build
-        run: bash tools/release/check-pin-wiring.sh
+        # Through the adapter, because this guard now has three answers: 0 pins, 1 does not, 3 signs with an
+        # instrument it cannot classify. A bare `run:` turns all three into the same red with the number lost, and
+        # the difference between "this workflow is wrong" and "I do not know this one" is the whole point of 3.
+        shell: bash
+        run: |
+          rc=0
+          bash tools/release/check-pin-wiring.sh > /tmp/pin-wiring.txt 2>&1 || rc=$?
+          cat /tmp/pin-wiring.txt
+          bash tools/release/gate-exit.sh "the pin wiring of every keystore-restoring workflow" "$rc" /tmp/pin-wiring.txt || exit $?
 
   no-version-writes:
     runs-on: ubuntu-latest
