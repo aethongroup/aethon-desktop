@@ -298,6 +298,17 @@ public final class NativeRoot extends FrameLayout {
         prefs.edit().putString("ah.token", token).putBoolean("ah.pending", false).remove("ah.pin").apply();
     }
 
+    /* ARABIC AND LATIN IN ONE LINE NEED A BOUNDARY, OR THE COLON LANDS ON THE WRONG SIDE. Measured 2026-12-25 on his
+       own screenshot of the room screen: a lesson row read "الانجليزي · My, your, his :الضمائر والملكية و a/an/the" -
+       the Latin run was pushed onto its own line and the colon jumped to the front of the Arabic. Nothing was wrong with
+       the string; a TextView with no bidi isolation lets the platform guess where each run ends. Every Latin run is
+       wrapped in first-strong isolates (U+2068 ... U+2069), which is the same treatment the page's own bidi() helper
+       gives a Latin run, so a mixed line reads in the order it was written. */
+    static String bidi(String s) {
+        if (s == null || s.isEmpty()) return "";
+        return s.replaceAll("([A-Za-z][A-Za-z0-9 .,'\\-/:!?()]*[A-Za-z0-9.!?)]|[A-Za-z])", "\u2068$1\u2069");
+    }
+
     public boolean signedIn() { return token() != null || pending(); }
     public String token() { return prefs.getString("ah.token", null); }
     public String name() { return prefs.getString("ah.name", null); }

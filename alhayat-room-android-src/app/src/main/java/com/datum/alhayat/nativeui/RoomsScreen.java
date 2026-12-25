@@ -56,7 +56,7 @@ final class RoomsScreen implements NativeRoot.Screen {
         r.headTitle(names, root.t("الحياة","Al-Hayat"), 26f);
         String nm = r.name();
         r.headSub(names, nm == null ? root.t("مرخص من وزارة العمل","Licensed by the Ministry of Labour")
-                : root.t("أهلاً ","Hello ") + nm + root.t(" · مرخص من وزارة العمل"," · Licensed by the Ministry of Labour"));
+                : NativeRoot.bidi(root.t("أهلاً ","Hello ") + nm + root.t(" · مرخص من وزارة العمل"," · Licensed by the Ministry of Labour")));
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         head.addView(names, nlp);
 
@@ -147,7 +147,7 @@ final class RoomsScreen implements NativeRoot.Screen {
         for (int i = 0; i < recent.size(); i++) {
             String[] l = recent.get(i);
             TextView row = new TextView(r.act);
-            row.setText(l[0] + " · " + l[1]);
+            row.setText(NativeRoot.bidi(l[0] + " · " + l[1]));
             row.setTextSize(14f);
             row.setTextColor(r.p.text);
             row.setPadding(0, Palette.dp(r.act, 8), 0, Palette.dp(r.act, 8));
