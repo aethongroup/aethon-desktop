@@ -995,6 +995,41 @@ jobs:
         run: bash tools/ci/run-verdict.sh --self-test
       - name: Each cancelled run on an ancestor of this commit gets a record naming the run that covers it
         run: bash tools/ci/record-superseded-runs.sh
+  # A RUN STILL IN PROGRESS PAST THE CEILING ITS OWN WORKFLOW DECLARES.
+  #
+  # Measured 2026-12-25: run 51695061343 sat in_progress for 2h11m with updated_at 00:41:01Z, its deploy job
+  # declaring timeout-minutes: 25, its publish steps already succeeded and the host already serving the
+  # generation it published. Nothing in the fleet said so, and the next person to read that run would have
+  # believed a deploy was still in flight. The rule reads the in-progress run list, compares each run's age
+  # against the largest ceiling its own workflow file declares, and reds naming the run, its age and that
+  # ceiling. A workflow that declares none is judged against GitHub's 360-minute default AND SAYS SO; a run whose
+  # workflow file cannot be read is COULD-NOT-JUDGE (exit 3), never a quiet pass.
+  #
+  # Its own fixture runs first and is the reason to trust the green: it includes the red case, the exactly-at-
+  # the-ceiling case, and the unjudged case.
+  stuck-runs:
+    name: No run is in progress past the ceiling its own workflow declares
+    concurrency:
+      group: stuck-runs-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The rule refuses when it is broken
+        shell: bash
+        run: node tools/ci/stuck-run-watchdog.test.mjs
+      - name: No run is in progress past its own declared ceiling
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/ci/stuck-run-watchdog.mjs
+
   report-red:
     name: Publish a red receipt (files an issue)
     # The receipt for this run, filed by this run.
@@ -1006,7 +1041,7 @@ jobs:
     # when this list and the file disagree. This job reports a failure; the cancelled case has its own
     # caller below, because the `job` context is not available in a job's `with:` block and a literal is.
     if: failure()
-    needs: [gate-rules, touched, publish-coverage-record]
+    needs: [gate-rules, touched, publish-coverage-record, stuck-runs]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
@@ -1025,7 +1060,7 @@ jobs:
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
     # says the run measured nothing instead of listing failures it did not have.
     if: cancelled()
-    needs: [gate-rules, touched, publish-coverage-record]
+    needs: [gate-rules, touched, publish-coverage-record, stuck-runs]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
