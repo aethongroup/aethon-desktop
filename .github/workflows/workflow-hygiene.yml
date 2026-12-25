@@ -161,6 +161,17 @@ jobs:
       # and a baseline would let it sit at the same number forever.
       - name: No surface is hard-coded light outside a theme scope
         run: python3 tools/ci/lint-literal-light-surfaces.py
+      # THE ONE FILE THAT IS VALID TO EVERY PARSER WE RUN AND FATAL TO GITHUB. On 2026-12-25 orion-os's
+      # build-iso.yml carried timeout-minutes twice on one step; PyYAML kept the last and said nothing, GitHub
+      # refused the file, and every push made a run named after the path with zero jobs and no log. The
+      # fixture runs first and always, so a lint that has stopped refusing is caught before it judges the tree
+      # - and the tree run covers every workflow, not the changed ones: the file that breaks this is the one
+      # nobody touched. Exit 3 is a file it could not read, and it is not swallowed.
+      - name: The duplicate-key lint still refuses a duplicate, before it judges the tree
+        if: always()
+        run: python3 tools/ci/lint-workflow-duplicate-keys.py --self-test
+      - name: No workflow file carries the same key twice
+        run: python3 tools/ci/lint-workflow-duplicate-keys.py .
   publish-provenance:
     # A workflow that can publish a release must call tools/release/provenance-step.sh, so the release says
     # which commit built its bytes. Measured 2026-12-19: nur-android-v1.0.14 went public with no provenance
