@@ -11,6 +11,10 @@ const send = (cmd) => { try { ipcRenderer.send('win:cmd', cmd); } catch (e) {} }
 
 function buildTitleBar() {
   if (document.getElementById('pTb')) return;
+  /* WHICH SYSTEM THIS IS decides the order of the three dots. process.platform is the answer the main
+     process already gave the window, so the bar does not have to guess from a user agent. */
+  document.documentElement.dataset.os = process.platform === 'darwin' ? 'darwin'
+    : process.platform === 'win32' ? 'win32' : 'linux';
   const style = document.createElement('style');
   style.textContent = [
     `html{padding-top:${BAR_H}px!important;box-sizing:border-box!important}`,
@@ -25,7 +29,11 @@ function buildTitleBar() {
     `#pTb .pbc{background:#6c5bff!important}`,`#pTb .pbm{background:#5b8cff!important}`,`#pTb .pbx{background:#5bceff!important}`,`#pTb .pbd:hover{filter:brightness(1.18)}`,
     
     
-    `#pTb .pbd:focus-visible{outline:1px solid #ff2d95;outline-offset:2px}`
+    `#pTb .pbd:focus-visible{outline:1px solid #ff2d95;outline-offset:2px}`,
+    /* HIS FINAL READING (2026-12-25): the order reads minimise, maximise, close on Windows and Linux, and the
+       two end dots exchange colours - close takes the minimise dot's colour, minimise takes the close dot's,
+       the middle dot keeps its own. macOS keeps its own order and its own colours. */
+    `html:not([data-os="darwin"]) #pTb .pbm{order:1;background:#6c5bff!important}`,`html:not([data-os="darwin"]) #pTb .pbx{order:2}`,`html:not([data-os="darwin"]) #pTb .pbc{order:3;background:#5b8cff!important}`
   ].join('');
   document.head.appendChild(style);
   const bar = document.createElement('div');
