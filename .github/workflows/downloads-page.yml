@@ -4485,6 +4485,50 @@ jobs:
   # Nothing cancels now: runs queue serially and the last one wins, which is the one with the newest
   # releases anyway. The cap moved to the trigger - feed-freshness.yml does not dispatch when a
   # regeneration is already queued or running.
+
+      # A GREEN RUN THAT DID NOT REPLACE THE DOCUMENT IS THE DEFECT, NOT A QUIET RUN. Measured 2026-12-25: a
+      # generation of this workflow concluded success at 10:39:57Z, and an hour later the document at datum-dl
+      # still carried generated 2026-12-25T10:26:31.741Z - while ORION android 0.6.36, published 10:40:03Z,
+      # and every other release after 10:26 waited on a document nothing had rewritten. A run's own conclusion
+      # cannot see that: the superseded path exits 0 by design, and so does a run whose deploy step was skipped.
+      # So this reads the document's own `generated` stamp and compares it with THIS run's start, which is the
+      # only comparison that says whether this run's green means anything about the document.
+      - name: The document carries a generation this run started, or this run says it deployed nothing
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+          PAGE_RESULT: ${{ needs.page.result }}
+        run: |
+          set -uo pipefail
+          START_RAW=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" -q .created_at 2>/dev/null || true)
+          if [ -z "$START_RAW" ]; then
+            echo "COULD-NOT-MEASURE: this run's own start could not be read, so whether the document carries a generation from it was not measured. Nothing here claims the document is current."
+            exit 0
+          fi
+          START=$(date -u -d "$START_RAW" +%s)
+          DOC=$(curl -sS --max-time 25 -A "$UA" "https://datum-dl.pages.dev/versions.json" 2>/dev/null || true)
+          GEN=$(printf '%s' "$DOC" | jq -r '.generated // empty' 2>/dev/null || true)
+          if [ -z "$GEN" ]; then
+            echo "COULD-NOT-MEASURE: the document could not be read or carries no generated stamp, so whether this run replaced it was not measured."
+            exit 0
+          fi
+          GEN_S=$(date -u -d "$GEN" +%s 2>/dev/null || echo "")
+          if [ -z "$GEN_S" ]; then
+            echo "COULD-NOT-MEASURE: the document's generated stamp ($GEN) could not be parsed, so the comparison was not made."
+            exit 0
+          fi
+          echo "this run started $START_RAW; the document carries generated $GEN; deploy=$DEPLOY_RESULT page=$PAGE_RESULT"
+          if [ "$GEN_S" -lt "$START" ]; then
+            if [ "$DEPLOY_RESULT" = "success" ]; then
+              echo "FAIL: this run's deploy job succeeded, and the document it should have written carries generated $GEN - older than this run's own start ($START_RAW). A green run whose deploy left an older document in place is the failure this check exists for: read the deploy job's own steps for where the write went."
+              exit 1
+            fi
+            echo "OK: this run deployed nothing (deploy=$DEPLOY_RESULT), and the document is older than this run's start. That is a run that generated nothing, and it says so here rather than reading as a fresh generation."
+            exit 0
+          fi
+          echo "PASS: the document carries a generation at or after this run's start, so this run's green is about the document people read."
+
   quarantine:
     needs: [decide, page, deploy, site]
     if: always() && needs.page.outputs.quarantined != ''
