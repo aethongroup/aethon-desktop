@@ -1,18 +1,18 @@
 {
   "_what": "The setup kit this repository ships from. kit-check.yml reads this file instead of an asset id, so the kit it tests is one a person can name and find on the releases page.",
-  "kit": "kit-v13",
-  "version": 13,
-  "release": "setup-kit-v13",
-  "asset": "kit-v13.tgz",
-  "asset_id": 939885161,
-  "size": 429716,
-  "sha256": "d8ac97c299044b5f95d86b1e87082a69212301aa0f8d45fad41177a314ffac78",
-  "_why_this_one": "v13 is the newest kit: the folder page as a destination panel with a disk bar, the host sending meta.json's langs and the full brand object the panel reads, the trio still wired, and Al-Hayat's per-user config. sentrix-desk-2216.yml pins its asset id, cortex-desk-584.yml pins its id and hash, ident-desktop-release.yml prints this sha256.",
+  "kit": "kit-v15",
+  "version": 15,
+  "release": "setup-kit-v15",
+  "asset": "kit-v15.tgz",
+  "asset_id": 941007135,
+  "size": 433671,
+  "sha256": "aa49bc9b2a4f1342488ab5a4eb8be7072b0332aab59d17880befcd0fc3bebbea",
+  "_why_this_one": "v15 is the newest kit. It is v14 - whose host answers \"\" for a meta.json key a lane did not write instead of throwing inside its own WebView2 message handler - with the last throwing read closed (size, in the form's constructor), the stray host/Program.cs.orig-826902814 removed from the artifact, and the host's contract written into KIT-NOTES.md. sentrix-desk-2216.yml pins its asset id, cortex-desk-584.yml pins its id and hash, ident-desktop-release.yml pins its url and sha256.",
   "_consumers": [
     "sentrix-desk-2216.yml",
     "cortex-desk-584.yml",
     "ident-desktop-release.yml"
   ],
-  "_measured": "2026-12-25, from the published asset: HTTP 200, 429716 bytes, sha256 above. The same bytes come back from https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/setup-kit-v13/kit-v13.tgz (429716 bytes, same sha256).",
+  "_measured": "2026-12-25, from the published asset: HTTP 200, 433671 bytes, sha256 above. The same bytes come back from https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/setup-kit-v15/kit-v15.tgz (433671 bytes, same sha256).",
   "_if_this_goes_red": "A 404 means the release or the asset name is gone. A sha256 mismatch means the bytes changed under a name that did not, so either the kit was re-cut or this record is stale; update this file in the same commit that changes the kit."
 }
