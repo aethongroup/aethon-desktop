@@ -69,6 +69,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   gate:
+    # This job decides and does not write. The workflow-level issues: write is for the walk's own report
+    # step in the watch job below; a job that only looks must not inherit it.
+    permissions:
+      contents: read
+      actions: read
     # 2026-12-15: this workflow fires on every push that touches the generator or the worker, and a
     # queue of commits from three lanes produced a run every two minutes into a queue that already
     # held about forty. Each walk asks the site for 144 routes against the same free allowance this

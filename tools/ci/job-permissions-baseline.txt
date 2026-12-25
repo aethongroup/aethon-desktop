@@ -71,3 +71,14 @@ styled-lucid-flow.yml:test
 # Still running, so each gets a rename in the lane that owns it rather than a place in this list:
 # orion-android.yml release-gate (last run 2026-12-11 01:19Z, ORION lane), prism-android-1060-gate.yml gate
 # (last run 2026-12-06 04:54Z, PRISM lane), forge-apk-103.yml test (last run 2026-12-10 23:52Z, FORGE lane).
+#
+# Added 2026-12-25, after reading the jobs rather than their names. Each of these is check-named and
+# holds a write, and the write is not spare. The two stash probes read a DRAFT release's asset, which
+# GitHub answers only with write access - the workflow's own comment records the 403 that taught it.
+# Reads a DRAFT release's asset, which needs contents: write:
+stash-android-emu.yml:arm64-probe
+stash-android-emu.yml:arm64-mac-probe
+# Commits the signing outcomes before setting the verdict:
+fleet-signing-credential-probe.yml:sign-probe
+# Appends the measured outcomes to the ledger and publishes those rows:
+fleet-credential-probe.yml:probe
