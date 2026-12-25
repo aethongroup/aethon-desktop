@@ -148,6 +148,21 @@ jobs:
             adb exec-out screencap -p > frames/0-guest.png
             adb install -r "$GITHUB_WORKSPACE/room-debug.apk"
             adb shell pm grant com.alhayat.room android.permission.INTERNET || true
+            # THE TILE ON THE PHONE IS A DIFFERENT CLAIM FROM THE MARK IN THE APP, AND HE CHECKS THIS ONE.
+            # Measured 2026-12-25 (run 51818175237): the artifact's only home-screen frame was a bare emulator
+            # with no tile on it, so "the icon is right in the app" was provable and "the icon is right on the
+            # phone" was not. The launcher is photographed straight after the install, on the first page and then
+            # across the pages, because where a new tile lands is the launcher's decision and not the app's.
+            adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+            sleep 3
+            adb exec-out screencap -p > frames/0a-launcher-page-1.png
+            for p in 2 3; do
+              adb shell input swipe 600 900 120 900 250 >/dev/null 2>&1 || true
+              sleep 1
+              adb exec-out screencap -p > "frames/0a-launcher-page-$p.png"
+            done
+            adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+            sleep 1
             # The activity is resolved on the device, not named here: this line used to start
             # com.alhayat.room/.MainActivity, a class the APK's manifest does not declare, so every run of
             # this workflow died at the launch and no frame was ever taken. apk-install-proof.sh reads it
