@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>غرفة الحياة - تحميل</title>
+<title>الحياة - تحميل</title>
 <style>body{font:17px/1.6 system-ui,"Segoe UI",Tahoma,sans-serif;margin:0;padding:24px;background:#0b0e14;color:#e9edf6}
 h1{font-size:24px;margin:0 0 2px}p.sub{margin:0 0 18px;color:#9aa4b8}
 a.big{display:block;padding:16px;border-radius:12px;background:#1d6b4f;color:#fff;text-decoration:none;font-weight:700;font-size:19px;text-align:center;margin:0 0 14px}
@@ -9,7 +9,7 @@ a{color:#8ab4ff;text-decoration:none;font-weight:600}small{color:#9aa4b8}
 #lang{position:absolute;top:18px;left:18px;font-size:14px}</style></head>
 <body>
 <a id="lang" href="#" onclick="return false"></a>
-<h1 id="title">غرفة الحياة</h1>
+<h1 id="title">الحياة</h1>
 <p class="sub" id="sub">جارٍ قراءة الإصدار الحالي...</p>
 <a class="big" id="main" href="https://datum-dl.pages.dev/" hidden>تحميل</a>
 <ul id="rows"></ul>
@@ -20,12 +20,12 @@ a{color:#8ab4ff;text-decoration:none;font-weight:600}small{color:#9aa4b8}
    address a person sees. Nothing here names another product or a company. */
 (function () {
   var T = {
-    ar: { title: 'غرفة الحياة', reading: 'جارٍ قراءة الإصدار الحالي...',
+    ar: { title: 'الحياة', reading: 'جارٍ قراءة الإصدار الحالي...',
       device: function (n) { return 'جهازك: ' + n + '. بقية الأنظمة بالأسفل.'; },
       choose: 'اختر الملف المناسب لجهازك.', ios: 'لا يوجد إصدار لآيفون. ملف الهاتف لأندرويد، وملفات الحاسب بالأسفل.',
       dl: function (v) { return 'تحميل ' + v; }, ver: function (v) { return 'الإصدار ' + v; },
       name: { android: 'أندرويد', windows: 'ويندوز', mac: 'ماك', 'mac-intel': 'ماك (Intel)', linux: 'لينكس', 'linux-deb': 'لينكس (.deb)' },
-      forOs: function (n) { return 'غرفة الحياة — ' + n; }, fail: 'تعذّر قراءة قائمة الإصدارات الآن. أعد المحاولة بعد قليل.', switchTo: 'English' },
+      forOs: function (n) { return 'الحياة — ' + n; }, fail: 'تعذّر قراءة قائمة الإصدارات الآن. أعد المحاولة بعد قليل.', switchTo: 'English' },
     en: { title: 'Al-Hayat Room', reading: 'Reading the current release...',
       device: function (n) { return 'This is ' + n + '. Every other platform is listed below.'; },
       choose: 'Choose the file for your device.', ios: 'There is no iPhone build. The phone file is for Android; the computer files are below.',
@@ -45,7 +45,7 @@ a{color:#8ab4ff;text-decoration:none;font-weight:600}small{color:#9aa4b8}
     var t = T[lang];
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-    document.title = lang === 'ar' ? 'غرفة الحياة - تحميل' : 'Al-Hayat Room - download';
+    document.title = lang === 'ar' ? 'الحياة - تحميل' : 'Al-Hayat - download';
     document.getElementById('title').textContent = t.title;
     document.getElementById('lang').textContent = t.switchTo;
     document.getElementById('sub').textContent = t.reading;

@@ -30,6 +30,18 @@ export function preflight({ versionFile, pointer, served }) {
   if ('versionCode' in web || 'sha256' in web || 'apk' in web)
     return { code: 2, why: `REFUSED: ${versionFile} carries APK pointer fields (${['versionCode', 'sha256', 'apk'].filter((k) => k in web).join(', ')}), so this tree still has two writers for one fact. The pointer belongs in ${pointer}.` };
 
+  /* A POINTER THAT NAMES TWO VERSIONS IS REFUSED BEFORE ANYTHING IS BUILT. This is the state the cut itself used
+   * to write on 2026-12-25 - versionName moved to the new number and the apk URL left on the old release - and the
+   * site then offered a phone a version it could not download. The pointer check catches it after the fact; this
+   * stops the cut that would build on top of it. */
+  if (ptr.apk && ptr.versionName) {
+    const m = /\/releases\/download\/([^/]+)\/([^/]+)$/.exec(String(ptr.apk));
+    const t = m ? /-v(\d+\.\d+\.\d+)$/.exec(m[1]) : null;
+    const urlV = t ? t[1] : null;
+    if (!urlV) return { code: 2, why: `REFUSED: ${pointer} names an apk URL whose version cannot be read (${ptr.apk}), so this tree offers a package nobody can name.` };
+    if (urlV !== ptr.versionName) return { code: 2, why: `REFUSED: ${pointer} names versionName ${ptr.versionName} and an apk URL for ${urlV}. The site would offer ${ptr.versionName} and hand out the ${urlV} file. Nothing was built.` };
+  }
+
   const want = enc(web.webVersion || web.version);
   if (want === null) return { code: 3, why: `COULD-NOT-RUN: ${versionFile} names ${JSON.stringify(web.webVersion || web.version)}, which is not x.y.z, so the code this cut would write cannot be derived.` };
 
@@ -56,7 +68,8 @@ if (has('--self-test')) {
   const check = (n, ok, d) => { console.log(`${ok ? 'PASS' : 'FAIL'} self-test: ${n}${ok ? '' : ' -> ' + JSON.stringify(d)}`); ok ? cases++ : failed++; };
 
   const split = w('web.json', { version: '1.5.45', webVersion: '1.5.45' });
-  const ptr = w('apk.json', { version: '1.5.45', versionName: '1.5.44', versionCode: 10544, size: 1, sha256: 'x', apk: 'u' });
+  const URL44 = 'https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.44/AlHayat-Room-1.5.44.apk';
+  const ptr = w('apk.json', { version: '1.5.45', versionName: '1.5.44', versionCode: 10544, size: 1, sha256: 'x', apk: URL44 });
   let r = preflight({ versionFile: split, pointer: ptr, served: { versionCode: 10544 } });
   check('a split tree ahead of the served pointer may build', r.code === 0 && r.want === 10545, r);
 
@@ -81,6 +94,15 @@ if (has('--self-test')) {
   check('an unreadable version file is COULD-NOT-RUN, not a pass', r.code === 3, r);
 
   fs.rmSync(dir, { recursive: true, force: true });
+  /* THE STATE THE CUT ITSELF WROTE THREE TIMES ON 2026-12-25: versionName moved, the URL stayed. */
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'cutpre-two-'));
+  const w2 = (n, o) => { const p = path.join(dir2, n); fs.writeFileSync(p, JSON.stringify(o)); return p; };
+  const split2 = w2('v-two.json', { version: '1.5.196', webVersion: '1.5.196' });
+  const ptr2 = w2('apk-two.json', { versionName: '1.5.196', versionCode: 10696, size: 1, sha256: 'x',
+    apk: 'https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.189/AlHayat-Room-1.5.189.apk' });
+  r = preflight({ versionFile: split2, pointer: ptr2, served: { versionCode: 10695 } });
+  check('a pointer that names two versions is refused before building', r.code === 2 && /names versionName 1\.5\.196 and an apk URL for 1\.5\.189/.test(r.why), r);
+
   console.log(`CASES RUN: ${cases}`);
   process.exit(failed ? 1 : 0);
 }

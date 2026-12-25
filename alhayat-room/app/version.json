@@ -1,9 +1,9 @@
 {
-  "version": "1.5.195",
-  "webVersion": "1.5.195",
+  "version": "1.5.196",
+  "webVersion": "1.5.196",
   "date": "2026-12-25",
   "notes": {
-    "ar": "المايك يطلب إذن الجهاز قبل المكالمة.",
-    "en": "The mic asks the phone's own permission before the call."
+    "ar": "اسم التطبيق بقى الحياة، والتحديث بيلاقي النسخة الصح.",
+    "en": "The app is named Al-Hayat, and the update finds the right file."
   }
 }
