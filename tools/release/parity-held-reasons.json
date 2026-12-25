@@ -12,14 +12,14 @@
   ],
   "held": {
     "mac": {
-      "reason": "No macOS build has published since 2026-12-23T03:29:17Z: the macOS lane has produced nothing since then, so every macOS row sits on the last build it completed while the product's other platforms keep moving.",
+      "reason": "These products' macOS rows sit on the last macOS build their own lanes cut, and none of those lanes has published a macOS build since 2026-12-23T03:29:17Z. A macOS build DID publish after that moment, so this entry does not claim the lane is idle: alhayat-room-desktop-v1.5.177 published arm64 and x64 dmg at 2026-12-24T22:43:55Z (read from the release's own assets, 2026-12-25), and it moves alhayat-room's rows, not these. The entry explains only a row published at or before `since`; a row published after it is unexplained and stays that way.",
       "since": "2026-12-23T03:29:17Z",
-      "source": "the feed's own mac rows: newest published 2026-12-23T03:29:17Z (nur 1.0.16), read 2026-12-24"
+      "source": "aethongroup/aethon-desktop releases: alhayat-room-desktop-v1.5.177 assets (arm64.dmg, x64.dmg) read 2026-12-25; the mac rows of the products this entry covers read from the feed. It does NOT assert that no macOS build published anywhere - that assertion was false and is what this entry used to say."
     },
     "mac-intel": {
-      "reason": "No macOS build has published since 2026-12-23T03:29:17Z: the macOS lane has produced nothing since then, so every macOS row sits on the last build it completed while the product's other platforms keep moving.",
+      "reason": "These products' macOS rows sit on the last macOS build their own lanes cut, and none of those lanes has published a macOS build since 2026-12-23T03:29:17Z. A macOS build DID publish after that moment, so this entry does not claim the lane is idle: alhayat-room-desktop-v1.5.177 published arm64 and x64 dmg at 2026-12-24T22:43:55Z (read from the release's own assets, 2026-12-25), and it moves alhayat-room's rows, not these. The entry explains only a row published at or before `since`; a row published after it is unexplained and stays that way.",
       "since": "2026-12-23T03:29:17Z",
-      "source": "the feed's own mac-intel rows: newest published 2026-12-23T03:29:17Z (nur 1.0.16), read 2026-12-24"
+      "source": "aethongroup/aethon-desktop releases: alhayat-room-desktop-v1.5.177 assets (arm64.dmg, x64.dmg) read 2026-12-25; the mac rows of the products this entry covers read from the feed. It does NOT assert that no macOS build published anywhere - that assertion was false and is what this entry used to say."
     },
     "forge:android": {
       "reason": "FORGE android's last cut published 1.0.57 at 2026-12-23T03:02:02Z and the run then died: run 51232490349's gate exited 79 with 'the system killed the app; the gate rows above name the process it blamed. Not a pass and not a defect in the app - nothing is published from this run', and the step after it, 'The download route serves the APK this run published', failed at 2026-12-23T03:12:25Z. The three runs before it failed too, and the tree now sits at 1.0.58 with no 1.0.58 tag: the lane is red, not merely idle.",
