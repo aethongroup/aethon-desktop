@@ -54,8 +54,8 @@ jobs:
       PYTHONUTF8: '1'
       # The kit this release builds its setup host from. The id and the hash are pinned, and the step
       # "The kit this run pins is the newest kit" refuses a pin that is no longer the head of the kit line.
-      KIT_ASSET_PIN: '939743655'
-      KIT_SHA_PIN: 'e3441d1f351a35e707042621fc2c36cd15e14b0268c9eacf2af389fb10a36299'
+      KIT_ASSET_PIN: '939885161'
+      KIT_SHA_PIN: 'd8ac97c299044b5f95d86b1e87082a69212301aa0f8d45fad41177a314ffac78'
     steps:
       - uses: actions/checkout@v4
         with:
