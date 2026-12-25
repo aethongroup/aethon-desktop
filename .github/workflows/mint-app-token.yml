@@ -1,0 +1,136 @@
+name: Mint an app installation token
+
+# One credential, minted per job, dead in an hour.
+#
+# Why: a personal access token is a password with a diary note. It sits in a vault item, a lane copies
+# it into a file, the file outlives the token, and nothing in the file says it is dead - so a revoked
+# token looks exactly like a live one until an API call fails halfway through a publish. An installation
+# token has the opposite shape: nothing long-lived exists to copy. The private key stays in Actions
+# secrets, each job mints its own token, and the token stops working an hour later whether anyone
+# remembered or not.
+#
+# Call it from a job that will publish:
+#
+#   jobs:
+#     mint:
+#       uses: ./.github/workflows/mint-app-token.yml
+#       with:
+#         repositories: aethon-desktop,orion-os,orion-web,maktab-library,almahdy
+#       secrets: inherit
+#     publish:
+#       needs: mint
+#       steps:
+#         - run: GH_TOKEN="${{ needs.mint.outputs.token }}" ...
+#
+# The token is exposed as an output, so it is visible to the calling job's steps - never echo it, and
+# use needs.mint.outputs.fingerprint when a log has to name which credential it used.
+
+# What this workflow needs of the repository: nothing but the right to read it. The token it
+# mints is the point, and it comes from the app's private key in secrets, not from GITHUB_TOKEN.
+permissions: { contents: read }
+
+on:
+  workflow_call:
+    inputs:
+      repositories:
+        description: 'Comma-separated repository names this token may act on. Empty means every repository the installation covers.'
+        required: false
+        type: string
+        default: ''
+      contents:
+        description: 'read or write. Publishing needs write.'
+        required: false
+        type: string
+        default: 'write'
+      workflows:
+        description: 'read, write, or none. A push that touches .github/workflows needs write, or GitHub refuses the push.'
+        required: false
+        type: string
+        default: 'write'
+    secrets:
+      APP_ID:
+        required: true
+      APP_PRIVATE_KEY:
+        required: true
+    outputs:
+      token:
+        description: 'The installation token. Treat it as a secret; it is already short-lived.'
+        value: ${{ jobs.mint.outputs.token }}
+      expires_at:
+        description: 'When it stops working, ISO 8601.'
+        value: ${{ jobs.mint.outputs.expires_at }}
+      fingerprint:
+        description: 'First 12 hex of sha256 of the token, so a log can name the credential without printing it.'
+        value: ${{ jobs.mint.outputs.fingerprint }}
+
+jobs:
+  mint:
+    name: Mint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      token: ${{ steps.mint.outputs.token }}
+      expires_at: ${{ steps.mint.outputs.expires_at }}
+      fingerprint: ${{ steps.name.outputs.fingerprint }}
+    steps:
+      - name: The app is configured
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+        run: |
+          set -eu
+          # An unset secret reaches a workflow as an empty string, which mints nothing and fails later
+          # with a confusing error. Name the missing piece here instead.
+          missing=""
+          [ -n "${APP_ID:-}" ] || missing="$missing APP_ID"
+          [ -n "${APP_PRIVATE_KEY:-}" ] || missing="$missing APP_PRIVATE_KEY"
+          if [ -n "$missing" ]; then
+            echo "COULD-NOT-RUN: the app secrets are missing:$missing"
+            echo "Set them once on this repository (Settings -> Secrets and variables -> Actions) from the"
+            echo "app's own page, then dispatch again. Do not substitute a personal access token: the point"
+            echo "of this workflow is that no long-lived credential exists to leak."
+            exit 3
+          fi
+
+      - name: Mint the installation token
+        id: mint
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: aethongroup
+          repositories: ${{ inputs.repositories }}
+          permission-contents: ${{ inputs.contents }}
+          permission-workflows: ${{ inputs.workflows }}
+
+      - name: Name the credential without printing it
+        id: name
+        env:
+          TOKEN: ${{ steps.mint.outputs.token }}
+          EXPIRES: ${{ steps.mint.outputs.expires_at }}
+          REPOS: ${{ inputs.repositories }}
+        run: |
+          set -eu
+          fp=$(printf '%s' "$TOKEN" | sha256sum | cut -c1-12)
+          echo "minted: fingerprint $fp  repositories ${REPOS:-all the installation covers}  contents ${{ inputs.contents }}  workflows ${{ inputs.workflows }}"
+          echo "expires: $EXPIRES - an hour from the mint, and not extendable. A job that runs longer than"
+          echo "that must mint again rather than reuse this token."
+          echo "fingerprint=$fp" >> "$GITHUB_OUTPUT"
+
+      - name: Prove it, before anyone publishes with it
+        env:
+          TOKEN: ${{ steps.mint.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          # The same three assertions a lane runs by hand, against the token that was just minted: who
+          # is it, can it push, and what is its fingerprint. A mint that cannot push is a configuration
+          # problem in the app's permissions, and it is cheaper to learn that here than mid-release.
+          umask 077
+          printf '%s' "$TOKEN" > "$RUNNER_TEMP/app-token"
+          if [ -f tools/ci/credential-preflight.sh ]; then
+            bash tools/ci/credential-preflight.sh --repo "$REPO" --expect-login "${{ steps.mint.outputs.app-slug }}[bot]" --token-file "$RUNNER_TEMP/app-token"
+          else
+            echo "COULD-NOT-RUN: tools/ci/credential-preflight.sh is not in this checkout, so the minted token was not asserted."
+            exit 3
+          fi

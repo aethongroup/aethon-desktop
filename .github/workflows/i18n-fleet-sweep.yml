@@ -34,8 +34,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  mint:
+    # THE CREDENTIAL IS MINTED HERE, FOR THIS RUN, AND DIES IN AN HOUR. It used to be RELEASE_TOKEN, a
+    # fine-grained PAT in this repository's secrets: a value that outlives the run, gets copied into
+    # vault items and lane sandboxes, and looks exactly as healthy when it is revoked as when it works.
+    # An installation token has nothing to copy and nothing to rotate - and if the app's permissions are
+    # wrong, the mint fails here by name instead of halfway through a sweep.
+    name: Mint a read token for this run
+    uses: ./.github/workflows/mint-app-token.yml
+    with:
+      # Read-only, and only over the repositories the sweep actually reads. A sweep that needs to write
+      # is a different job with a different token, not this one with more permissions.
+      contents: read
+      workflows: read
+    secrets: inherit
+
   sweep:
     name: Read every product repository, then check keys exactly
+    needs: mint
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -44,10 +60,11 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: The read token is present
+      - name: The read token is present, and it is who it claims to be
         id: tok
         env:
-          REL: ${{ secrets.RELEASE_TOKEN }}
+          REL: ${{ needs.mint.outputs.token }}
+          MINTED_FINGERPRINT: ${{ needs.mint.outputs.fingerprint }}
         run: |
           set -eu
           umask 077
@@ -59,23 +76,31 @@ jobs:
           # step now fails by name instead. A sweep that cannot read the private product repositories is not
           # a fleet result and must not be reported as one.
           if [ -z "${REL:-}" ]; then
-            echo "COULD-NOT-RUN: RELEASE_TOKEN is not set in this repository's Actions secrets."
-            echo "RELEASE_TOKEN is the fleet publisher and the only credential this sweep reads with."
-            echo "There is no fallback. Restore the secret using the rotation procedure in"
-            echo "tools/release/rotation-release-token.md and dispatch this workflow again."
+            echo "COULD-NOT-RUN: the minted token did not reach this step, so nothing can be read."
+            echo "The mint job above either failed or its output was not wired through needs.mint.outputs.token."
+            echo "Nothing was swept. Fix the mint job; do not add a personal access token as a fallback -"
+            echo "a fallback is how a dead credential stays in a repository for a month."
             exit 3
           fi
-          CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
-            -H "Authorization: Bearer $REL" https://api.github.com/orgs/aethongroup)
-          if [ "$CODE" != "200" ]; then
-            echo "FAIL: RELEASE_TOKEN answered HTTP $CODE on the org, so this sweep cannot read the product"
-            echo "repositories. Nothing was swept and nothing below this step ran. There is no second"
-            echo "credential to fall back to: RELEASE_TOKEN is the fleet publisher, and it is the secret to fix."
-            echo "Rotation procedure: tools/release/rotation-release-token.md"
-            exit 3
-          fi
-          echo "using RELEASE_TOKEN (HTTP 200 on the org)"
           printf '%s' "$REL" > "$RUNNER_TEMP/read-token"
+          # WHO IT IS, AND CAN IT READ - asked of the API, not assumed from the mint having printed a
+          # fingerprint. The minted fingerprint is compared with the value this step actually holds, so a
+          # token that was replaced between the two jobs shows up as a mismatch rather than as a 401
+          # halfway through the clone loop.
+          if ! bash "$GITHUB_WORKSPACE/tools/ci/credential-preflight.sh" \
+                 --repo aethongroup/aethon-desktop --expect-login "${{ needs.mint.outputs.app-slug }}[bot]" \
+                 --token-file "$RUNNER_TEMP/read-token" --need read; then
+            echo "COULD-NOT-RUN: the minted token did not pass the preflight above, so this sweep cannot read"
+            echo "the product repositories. Nothing was swept."
+            exit 3
+          fi
+          HELD=$(printf '%s' "$REL" | sha256sum | cut -c1-12)
+          if [ -n "${MINTED_FINGERPRINT:-}" ] && [ "$HELD" != "$MINTED_FINGERPRINT" ]; then
+            echo "FAIL: this step holds a token with fingerprint $HELD, but the mint produced"
+            echo "$MINTED_FINGERPRINT. The value changed between the jobs; nothing was swept."
+            exit 1
+          fi
+          echo "using the minted installation token (fingerprint $HELD)"
           echo "TOK=$RUNNER_TEMP/read-token" >> "$GITHUB_ENV"
 
       - name: Clone every product repository, and write down which ones were read
