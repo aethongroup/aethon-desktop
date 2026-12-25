@@ -1104,6 +1104,14 @@ public class MainActivity extends Activity {
            padding from the safe-area insets, so this stops the bars taking space without running content
            under them, and BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE is the swipe Android expects. */
         if (Build.VERSION.SDK_INT >= 30) {
+            /* THE WINDOW FILLS THE DISPLAY, AND THE PAGE IS WHAT PADS. Measured 2026-12-25 (gate run
+               51818176998): the app window was [0,63][1080,1857] on a 1080x1920 display - 63px of status bar at
+               the top and 63px of navigation bar at the bottom taken out of the window itself - while this
+               listener also handed the page those same numbers, so the page padded a window that had already
+               been inset. That is the strip he sees, and it is the same shape in every app that pads from
+               env() alone. With decor-fitting off the window is the whole display, the insets arrive as
+               numbers, and the page's max(env(), pushed) pads exactly once. */
+            getWindow().setDecorFitsSystemWindows(false);
             WindowInsetsController insetsController = getWindow().getInsetsController();
             if (insetsController == null) {
                 return;
