@@ -1,0 +1,106 @@
+name: Window frame readings
+
+# ONE READING PER PRODUCT, THE SAME LINE FOR ALL OF THEM. The 63px strip was measured on CORTEX (run 51818176998:
+# "app window frame: [0,63][1080,1857]" against a 1080x1920 display) and fixed there. Every other product's answer
+# has been a claim about its source: eight trees carry setDecorFitsSystemWindows, three carry nothing, and nobody
+# had looked at what any of them draws on a device.
+#
+# This takes the newest APK each product has published - the build a person would install, not a tree - installs it,
+# launches it, and reads the frame the window manager gives it. The output is one line per product, and it is the
+# reading that turns a claim into a fact either way.
+#
+# tools/release/gate/window-frame.sh is the one copy of the measurement; this workflow is the batch that runs it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      products:
+        description: 'Comma-separated product prefixes to read (default: all of them)'
+        required: false
+        default: 'cortex,eon,prism,lucid,nur,almahdy,alhayat,sentrix,stash,forge,orion'
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Which products have a published APK
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WANT: ${{ inputs.products }}
+        run: |
+          set -euo pipefail
+          json=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 300 --json tagName,createdAt \
+                 | jq -r 'sort_by(.createdAt) | reverse | .[].tagName')
+          list="[]"
+          IFS=',' read -ra P <<< "$WANT"
+          for p in "${P[@]}"; do
+            p=$(printf '%s' "$p" | tr -d ' ')
+            [ -n "$p" ] || continue
+            tag=$(printf '%s\n' "$json" | grep -i "^${p}" | head -1 || true)
+            if [ -z "$tag" ]; then echo "$p: no release tag starts with it"; continue; fi
+            # The tag has to carry an APK, or there is nothing to install.
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null | grep -qi '\.apk$'; then
+              echo "$p: newest APK release is $tag"
+              list=$(printf '%s' "$list" | jq -c --arg p "$p" --arg t "$tag" '. + [{product:$p, tag:$t}]')
+            else
+              echo "$p: $tag carries no .apk"
+            fi
+          done
+          echo "matrix={\"include\":$list}" >> "$GITHUB_OUTPUT"
+          printf '%s' "$list" | jq -r '.[] | "  \(.product) <- \(.tag)"'
+
+  read:
+    name: ${{ matrix.product }}
+    needs: resolve
+    if: ${{ needs.resolve.outputs.matrix != '{"include":[]}' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.resolve.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The APK this product published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ matrix.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p apk
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk
+          ls -l apk
+          f=$(ls apk/*.apk | head -1)
+          echo "APK=$PWD/$f" >> "$GITHUB_ENV"
+          echo "read ${{ matrix.product }} from $TAG: $(basename "$f"), $(stat -c%s "$f") bytes, sha256 $(sha256sum "$f" | cut -d' ' -f1)"
+
+      - name: Install it, launch it, read the frame
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          script: |
+            set -u
+            bash tools/release/gate/window-frame.sh --apk "$APK" --ev window-frame-ev 2>&1 | tee /tmp/frame.log
+            rc=${PIPESTATUS[0]}
+            {
+              echo "### ${{ matrix.product }} (${{ matrix.tag }})"
+              echo '```'
+              grep -E 'display:|app window frame:|RESULT:|COULD-NOT-RUN:|package:|activity:' /tmp/frame.log || echo "no measurement line"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit $rc
+
+      - name: Keep what was read
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-frame-${{ matrix.product }}
+          path: window-frame-ev/
+          if-no-files-found: warn
+          retention-days: 14
