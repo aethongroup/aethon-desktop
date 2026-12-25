@@ -3,6 +3,7 @@ package com.datum.alhayat.nativeui;
 import android.util.Log;
 import android.view.View;
 import android.webkit.WebSettings;
+import android.widget.LinearLayout;
 import android.webkit.WebView;
 import android.webkit.WebChromeClient;
 import android.webkit.WebViewClient;
@@ -24,6 +25,11 @@ import android.webkit.WebViewClient;
 final class CodeScreen implements NativeRoot.Screen {
     private final NativeRoot root;
     private WebView web;
+    /* THE BAR IS THE SAME ONE THE ROOM CARRIES. Main, 2026-12-25, change B: the code section is full screen under a thin bar -
+       the room's name, the live dot, the timer - and it is the same component the room uses, so the two cannot become two
+       different strips saying the same thing. It carries no controls: the owner had our header removed from this page once,
+       and the way out is still the system's back, which this screen already handles. */
+    private RoomBar bar;
 
     CodeScreen(NativeRoot r) { this.root = r; }
 
@@ -33,6 +39,7 @@ final class CodeScreen implements NativeRoot.Screen {
     /* the hardware back lands here: close the page, go back to the room, and never let a back press reach
        the activity and finish the app */
     @Override public boolean back() {
+        if (bar != null) { bar.stop(); bar = null; }
         if (web != null) {
             try {
                 web.stopLoading();
@@ -74,6 +81,15 @@ final class CodeScreen implements NativeRoot.Screen {
         });
         web.setBackgroundColor(r.p.ground);
         web.loadUrl(r.localUrl("/app.html#/code"));
-        return web;
+
+        /* THE PAGE KEEPS THE SCREEN AND THE BAR SITS ABOVE IT. The WebView takes every pixel the bar does not, so the code
+           section is still full screen in the sense that matters - the page draws edge to edge under a 30dp strip rather than
+           inside a frame of our chrome. */
+        bar = new RoomBar(r, root.t("الغرفة", "The room")).start();
+        LinearLayout wrap = new LinearLayout(r.act);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.addView(bar.build(r));
+        wrap.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        return wrap;
     }
 }
