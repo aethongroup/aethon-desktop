@@ -42,9 +42,12 @@ const MODE = argv.includes('--sync') ? 'sync' : 'check';
 /* Site-only metadata stays at the deploy: it describes the deployment, not the page, and the desktop writes its
    own from its own bytes. Same list as cortex's, for the same reasons. */
 const SITE_ONLY = new Set(['version.json', 'build.json', '_routes.json', 'manifest-files.json']);
-/* The site serves the i18n packs as .json; the .js form is the site's wire format and nothing in the desk app
-   reads it. A copy of it in the desk tree is the defect cortex's tool names, so it is refused here too. */
-const SITE_ONLY_FORMAT = /^i18n\/[^/]+\.js$/;
+/* The site serves its i18n packs from its own tree; the desktop app is given them by the packaging jobs, which
+   copy the packs release into work/app/i18n. So the desk copy carries none of them, in either format. This
+   rule used to exclude only the .js wire format, which left the .json packs to be copied on every sync - that
+   is how forge-desk-src/app/i18n kept coming back after it was deleted on 9 Dec, 96 packs at 160 keys that
+   nothing shipped. The whole directory is site-only now, and no-stray-packs keeps it that way. */
+const SITE_ONLY_PREFIX = /^i18n\//;
 
 /* The two carriers of the id in a tree, and the two places a tree can be read for it. */
 const CARRIERS = new Map([
@@ -89,7 +92,7 @@ if (argv.includes('--self-test')) {
   ok(blank('const C="forge-v1a2b3c4";', 'sw.js') === 'const C="BUILD";', 'a carrier line blanks to one value, so two trees can be compared without their ids counting as a difference');
   ok(blank('const C="forge-v1a2b3c4";', 'sw.js') === blank('const C="forge-v9z9z9z9";', 'sw.js'), 'two different ids blank to the same text, which is why the check derives the id as well as comparing bytes');
   ok(SITE_ONLY.has('version.json') && !SITE_ONLY.has('index.html'), 'the site-only list keeps the deployment documents and not the page');
-  ok(SITE_ONLY_FORMAT.test('i18n/ar.js') && !SITE_ONLY_FORMAT.test('i18n/ar.json'), 'the site serving-format pack is recognised and the json one is not');
+  ok(SITE_ONLY_PREFIX.test('i18n/ar.json') && SITE_ONLY_PREFIX.test('i18n/ar.js') && !SITE_ONLY_PREFIX.test('i18n-notes.md'), 'both pack formats are site-only, and a file whose name merely starts with i18n is not');
   ok(/^forge-v[0-9a-z]+$/.test('forge-v5f7fd95'), 'the id shape this tool expects is the one the site publishes');
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); process.exit(1); }
   console.log('self-test passed: the carrier blanks to one value, the site-only list and the serving-format rule name what they should, and the id shape is the site\'s');
@@ -115,7 +118,7 @@ if (!/^forge-v[0-9a-z]+$/.test(siteBuild)) {
   process.exit(3);
 }
 
-const files = walk(SITE).filter((f) => !SITE_ONLY.has(f) && !SITE_ONLY_FORMAT.test(f));
+const files = walk(SITE).filter((f) => !SITE_ONLY.has(f) && !SITE_ONLY_PREFIX.test(f));
 const missing = [], differ = [], same = [];
 for (const f of files) {
   const d = join(DESK, f);
@@ -131,7 +134,7 @@ for (const f of files) {
 
 /* A file the desk tree carries and the site does not is a desktop-only file and is preserved by the sync: it is
    never written, and it is named here so a reader can see what the copy keeps that the site does not have. */
-const deskOnly = walk(DESK).filter((f) => !files.includes(f) && !SITE_ONLY.has(f));
+const deskOnly = walk(DESK).filter((f) => !files.includes(f) && !SITE_ONLY.has(f) && !SITE_ONLY_PREFIX.test(f));
 
 if (MODE === 'sync') {
   for (const f of [...missing, ...differ]) {
