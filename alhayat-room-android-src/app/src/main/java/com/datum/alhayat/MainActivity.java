@@ -797,11 +797,17 @@ public class MainActivity extends Activity {
         Log.i("AlHayatRoomSession", "bootstrap tokenLen=" + (token == null ? -1 : token.length())
                 + " name=" + (name == null ? "" : name) + " room=" + room + " to=" + to);
         return "<!doctype html><meta charset=\"utf-8\"><title>session</title><script>"
-                + "(function(){try{"
+                + "(function(){var o=[];try{"
                 + "localStorage.setItem('ah.token'," + org.json.JSONObject.quote(token == null ? "" : token) + ");"
                 + "localStorage.setItem('ah.name'," + org.json.JSONObject.quote(name == null ? "" : name) + ");"
                 + "localStorage.setItem('ah.room'," + org.json.JSONObject.quote(room == null ? "" : room) + ");"
-                + "}catch(e){}"
+                + "o.push('w=ok');"
+                + "o.push('tl='+String(localStorage.getItem('ah.token')||'').length);"
+                + "o.push('n='+(localStorage.getItem('ah.name')===null?'null':'set'));"
+                + "o.push('r='+encodeURIComponent(String(localStorage.getItem('ah.room')||'null')));"
+                + "}catch(e){o.push('err='+(e&&e.name?e.name:'?'));}"
+                + "o.push('u='+encodeURIComponent(location.origin));"
+                + "try{new Image().src='/__beacon?'+o.join('&');}catch(e){}"
                 + "location.replace(" + org.json.JSONObject.quote(to) + ");})();"
                 + "</script>";
     }
