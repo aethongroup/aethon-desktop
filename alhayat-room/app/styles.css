@@ -2044,3 +2044,26 @@ html[data-theme="light"] .sw2,html[data-theme="light"] .opt{
 [dir="rtl"] .ref-plain{text-align:right}
 [dir="ltr"] .ref-plain{text-align:left}
 @media (max-width:480px){.ref-plain{font-size:12.5px;line-height:1.8;padding:9px 11px}}
+
+/* ---------- THE CODE AREA'S BUTTONS CARRY THE LIFT ITSELF ----------
+   His rule, 2026-12-25: every primary button is Lift - the gradient that drops 3px and loses its shadow when
+   pressed, coloured per app. The buttons on the working surface lifted by 1px with a flat fill, which is a
+   different gesture wearing a similar name. They carry the real thing now, in this app's accent; the run control
+   keeps the glass, which is his own exception to the rule. */
+html[data-theme] .ws .ws-acts .btn-sm,
+html[data-theme] .ws .ws-acts .btn-sm.ghost{
+  background:linear-gradient(180deg,
+    color-mix(in srgb, var(--accent) 86%, #FFFFFF) 0%,
+    var(--accent) 52%,
+    color-mix(in srgb, var(--accent) 84%, #00120C) 100%) !important;
+  color:#06140E !important;
+  border:1px solid color-mix(in srgb, var(--accent) 70%, #00120C) !important;
+  box-shadow:0 8px 20px color-mix(in srgb, var(--accent) 45%, transparent),
+             inset 0 1px 0 rgba(255,255,255,.35) !important;
+  transition:transform .09s ease, box-shadow .09s ease !important;
+}
+html[data-theme] .ws .ws-acts .btn-sm:active,
+html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
+  transform:translateY(3px) !important;
+  box-shadow:none !important;
+}
