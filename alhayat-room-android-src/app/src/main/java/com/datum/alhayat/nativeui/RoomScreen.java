@@ -24,6 +24,8 @@ import java.util.UUID;
    it does for a browser - so the app and the page show the same conversation. */
 final class RoomScreen implements NativeRoot.Screen {
     private final NativeRoot root;
+    /* the sentence an empty room shows, removed the moment there is a message to show instead */
+    private TextView emptyHint;
     private final String device;
     private LinearLayout msgs;
     private TextView count;
@@ -109,6 +111,17 @@ final class RoomScreen implements NativeRoot.Screen {
         int mp = Palette.dp(r.act, 10);
         msgs.setPadding(mp, mp, mp, mp);
         msgs.setBackground(r.p.glassPane(16, r.act));
+        /* AN EMPTY ROOM SAYS SO. Measured 2026-12-25: a room with no messages drew a thin empty pane under the header
+           and nothing else - no sentence, no reason, nothing to do - which reads as a screen with a hole in it. The
+           pane keeps its height and the sentence goes away the moment a message arrives. */
+        emptyHint = new TextView(r.act);
+        emptyHint.setText(root.t("لسه مفيش رسائل هنا. اكتب أول رسالة تحت.", "No messages here yet. Write the first one below."));
+        emptyHint.setTextSize(14f);
+        emptyHint.setTextColor(r.p.textDim);
+        emptyHint.setGravity(Gravity.CENTER);
+        emptyHint.setPadding(mp, Palette.dp(r.act, 22), mp, Palette.dp(r.act, 22));
+        msgs.addView(emptyHint, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Palette.dp(r.act, 120)));
         scroll.addView(msgs);
 
         LinearLayout row = new LinearLayout(r.act);
@@ -254,6 +267,7 @@ final class RoomScreen implements NativeRoot.Screen {
         body.setTextColor(mine ? root.p.accentInk : root.p.text);
         wrap.addView(body);
 
+        if (emptyHint != null) { msgs.removeView(emptyHint); emptyHint = null; }
         msgs.addView(wrap);
     }
 
