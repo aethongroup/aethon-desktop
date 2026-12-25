@@ -45,21 +45,32 @@ case "${1:-} ${2:-}" in
     # for. Order of matching is part of a stub's contract.
     case "$args" in
       *"releases?per_page"*)
-        # THE VERSION-FORWARD GUARD NOW READS THE LIST THROUGH gh api, PAGE BY PAGE (2026-12-23), and this
-        # stub still answered that call with the release id - so the reader parsed "4242" as a release, read
-        # tagName off a number, and every case died with "TypeError: Cannot read properties of undefined
-        # (reading 'match')". The fixtures declare no public release of their own family, so the honest
-        # answer is one draft row, which the reader skips: a list that is not empty (an empty list is
-        # COULD-NOT-MEASURE) and adds no sibling. RELEASELIST, when a case sets it, is a JSON array and is
-        # printed one row per line, which is the shape --jq gives a reader.
+        # A STUB THAT IGNORES --jq IS NOT ANSWERING THE CALL. Two readers ask this list: resolve-release.sh
+        # selects .tag_name and reads the id out of a formatted string, and the version-forward guard selects
+        # .tagName. The stub printed one fixed object whatever the expression was, so on 2026-12-25 fourteen of
+        # these twenty-four cases ended at "COULD-NOT-MEASURE: <tag> could not be found ... the release list
+        # answered <array> - not one id, so it is not a URL path". Real gh applies the expression, so this stub
+        # now does too: the row is the release under test (id 4242, draft), the tag is read out of the
+        # expression the caller wrote, and the answer is the array after jq.
         if [ -n "${RELEASELIST:-}" ]; then
-          python3 -c 'import json,sys
+          ROWS=$(python3 -c 'import json,sys
 rows = json.load(open(sys.argv[1]))
-for r in (rows if isinstance(rows, list) else [rows]):
-    print(json.dumps(r))' "$RELEASELIST"
+print(json.dumps(rows if isinstance(rows, list) else [rows]))' "$RELEASELIST")
         else
-          printf '{"tagName":"__selftest__","isDraft":true,"publishedAt":"2026-01-01T00:00:00Z"}\n'
+          ROWS=$(python3 - "$*" <<'PYROWS'
+import json, re, sys
+args = " ".join(sys.argv[1:])
+m = re.search(r'tag_name\s*==\s*"([^"]+)"', args) or re.search(r'tagName\s*==\s*"([^"]+)"', args)
+tag = m.group(1) if m else "__selftest__"
+print(json.dumps([{"id": 4242, "tag_name": tag, "tagName": tag, "draft": True,
+                   "published_at": "2026-01-01T00:00:00Z", "assets": []}]))
+PYROWS
+)
         fi
+        EXPR=""
+        prev=""
+        for a in "$@"; do [ "$prev" = "--jq" ] && EXPR="$a"; prev="$a"; done
+        if [ -n "$EXPR" ]; then printf '%s' "$ROWS" | jq -c "$EXPR"; else printf '%s\n' "$ROWS"; fi
         exit 0 ;;
     esac
     case "$args" in
