@@ -25,6 +25,14 @@
   .dot.green { background: #5bceff; }
   .title { flex: 1 1 auto; text-align: center; letter-spacing: .16em; font-size: 11px; opacity: .75; }
   iframe { width: 100%; height: calc(100% - 34px); border: 0; display: block; background: var(--bg); }
+
+/* HIS FINAL READING (2026-12-25). The order reads minimise, maximise, close on Windows and Linux, and the two
+   end dots exchange their colours: close takes the colour the minimise dot had, minimise takes the colour the
+   close dot had, and the middle dot keeps its own. Colour only, no glyph, nothing on hover or press. macOS
+   keeps its own order and its own colours - none of these rules match a darwin document. */
+html:not([data-os="darwin"]) .dots #bMin{order:1;background:#6c5bff}
+html:not([data-os="darwin"]) .dots #bMax{order:2}
+html:not([data-os="darwin"]) .dots #bClose{order:3;background:#5b8cff}
 </style>
 </head>
 <body>
@@ -38,6 +46,7 @@
   <div style="width:52px"></div>
 </div>
 <iframe id="frame" title="FERRY"></iframe>
+<script>(function(){var o=new URLSearchParams(location.search).get('os');if(!o){var p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'';o=/mac/i.test(p)?'darwin':/win/i.test(p)?'win32':'linux'}document.documentElement.dataset.os=o})();</script>
 <script>
   var port = new URLSearchParams(location.search).get('port') || '8080';
   document.getElementById('frame').src = 'http://127.0.0.1:' + port + '/?shell=1';
