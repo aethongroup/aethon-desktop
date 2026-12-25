@@ -1,0 +1,215 @@
+name: Al-Hayat Windows setup host
+
+# The styled Setup.exe for Al-Hayat: the kit's host, built with Al-Hayat's own mark and its own config, wrapping the
+# Windows installer that product's desktop lane already publishes.
+#
+# Why its own workflow: sentrix-desk-2216.yml and cortex-desk-584.yml are wired to their products' branches, payload
+# names and meta.json. A second product riding one of them is how one product's gate starts gating another's.
+#
+# What this file does not decide, and says so in the log instead: which install scope the payload uses. The host's
+# folder default is %LOCALAPPDATA%\Programs\<dir>, where dir is a folder name; the brand folder asks for
+# C:\Program Files\AlHayat, which is a per-machine install. The run prints the default it would pass and the payload's
+# own metadata, so the answer is measured rather than assumed.
+on:
+  workflow_dispatch:
+    inputs:
+      payload_tag:
+        description: 'Release whose Windows installer this setup wraps, e.g. alhayat-desktop-v2.6.26'
+        required: true
+        type: string
+      product:
+        description: 'Product name the host shows and the folder check looks for'
+        required: false
+        default: 'الحياة'
+        type: string
+      publisher:
+        description: 'Publisher line'
+        required: false
+        default: 'مرخص من وزارة العمل'
+        type: string
+      exe_name:
+        description: 'The exe the payload installs. The run fails if the payload names a different one.'
+        required: false
+        default: 'Al-Hayat.exe'
+        type: string
+      dir_name:
+        description: 'Folder name under %LOCALAPPDATA%\Programs, or a full path to default the wizard to'
+        required: false
+        default: 'Al-Hayat'
+        type: string
+      lang:
+        description: 'Language the wizard opens in. The kit must be v12 or later, where the host reads this from meta.json.'
+        required: false
+        default: 'ar'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: The kit this run builds from, and the facts it must carry
+        shell: bash
+        run: |
+          set -e
+          KIT_ASSET=$(python -c "import json;print(json.load(open('tools/release/setup-kit-shipped.json'))['asset_id'])")
+          KIT_SHA=$(python -c "import json;print(json.load(open('tools/release/setup-kit-shipped.json'))['sha256'])")
+          KIT_REL=$(python -c "import json;print(json.load(open('tools/release/setup-kit-shipped.json'))['release'])")
+          echo "kit: $KIT_REL asset $KIT_ASSET sha256 $KIT_SHA"
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" \
+            "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/$KIT_ASSET" -o kit.tgz
+          got=$(sha256sum kit.tgz | cut -d' ' -f1)
+          echo "kit arrived: $(stat -c%s kit.tgz) bytes sha256 $got"
+          if [ "$got" != "$KIT_SHA" ]; then echo "FAIL: kit asset $KIT_ASSET is $got, the record says $KIT_SHA"; exit 1; fi
+          tar -xzf kit.tgz
+          # The hash pins the file; these pin the things the file is for.
+          if ! grep -q 'MetaLang' host/SetupForm.cs; then
+            echo "FAIL: this kit's host posts a constant language instead of meta.json's lang, so a lang of '${{ inputs.lang }}' would be ignored and the wizard would open in English - the kit record must name v12 or later"; exit 1
+          fi
+          if [ ! -f brand/alhayat.ico ]; then echo "FAIL: the kit carries no brand/alhayat.ico, so there is no seal to put on the file"; exit 1; fi
+          echo "kit styles: $(cat ui/styles/index.json)"
+
+      - name: The payload this setup wraps
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="${{ inputs.payload_tag }}"
+          gh api "repos/aethongroup/aethon-desktop/releases/tags/$TAG" > rel.json
+          ID=$(python - <<'PY'
+          import json
+          d=json.load(open('rel.json'))
+          want=[a for a in d['assets'] if a['name'].lower().endswith('-x64.exe')]
+          if len(want)!=1:
+              raise SystemExit("FAIL: %s carries %d assets ending -x64.exe (%s); name the release that carries exactly one"
+                               % (d['tag_name'], len(want), ", ".join(a['name'] for a in d['assets'])))
+          a=want[0]
+          print(a['id'])
+          import sys
+          print("%s %s %s" % (a['name'], a['size'], a.get('digest')), file=sys.stderr)
+          PY
+          )
+          echo "payload asset id $ID"
+          mkdir -p work
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" \
+            "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/$ID" -o work/payload.exe
+          echo "payload: $(stat -c%s work/payload.exe) bytes sha256 $(sha256sum work/payload.exe | cut -d' ' -f1)"
+          # What the payload itself says it is. The company name is printed because a DATUM line on an Al-Hayat
+          # installer is the mistake this product's lane must not make, and the file is the only place it would show.
+          powershell -NoProfile -Command "\$v=(Get-Item 'work/payload.exe').VersionInfo; 'ProductName=[' + \$v.ProductName + '] FileDescription=[' + \$v.FileDescription + '] CompanyName=[' + \$v.CompanyName + '] FileVersion=[' + \$v.FileVersion + ']'" | tee work/payload-version.txt
+          if grep -qi 'DATUM' work/payload-version.txt; then
+            echo "FAIL: the payload's own version info says DATUM, and this is not a DATUM product"; cat work/payload-version.txt; exit 1
+          fi
+          # The exe the payload installs is what the host verifies after a zero exit. A wrong name there means the
+          # installer checks for a file nobody placed, so the run stops rather than shipping a host that cannot verify.
+          PNAME=$(powershell -NoProfile -Command "(Get-Item 'work/payload.exe').VersionInfo.ProductName")
+          echo "payload ProductName: [$PNAME]"
+          if [ -n "$PNAME" ] && [ "$PNAME.exe" != "${{ inputs.exe_name }}" ]; then
+            echo "FAIL: the payload names its product [$PNAME], so it installs [$PNAME.exe], and this run was asked for [${{ inputs.exe_name }}]. Re-dispatch with exe_name set to the payload's own name."; exit 1
+          fi
+
+      - name: Build the styled host, twice, with Al-Hayat's mark
+        shell: bash
+        env:
+          PRODUCT: ${{ inputs.product }}
+          PUBLISHER: ${{ inputs.publisher }}
+          EXE_NAME: ${{ inputs.exe_name }}
+          DIR_NAME: ${{ inputs.dir_name }}
+          LANG: ${{ inputs.lang }}
+        run: |
+          set -e
+          cd host
+          dotnet build -c Release -o out0 2>&1 | tail -6
+          mkdir -p res
+          cp ../brand/alhayat.ico res/app.ico
+          ls -l res/app.ico
+          cp out0/Microsoft.Web.WebView2.Core.dll out0/Microsoft.Web.WebView2.WinForms.dll res/
+          L=$(ls ~/.nuget/packages/microsoft.web.webview2/*/runtimes/win-x64/native/WebView2Loader.dll | tail -1) || true
+          [ -z "$L" ] && L=$(find out0 -name WebView2Loader.dll | head -1)
+          [ -n "$L" ] || { echo "FAIL: no WebView2Loader.dll in the package or the build output"; exit 1; }
+          echo "loader: $L"; cp "$L" res/WebView2Loader.dll
+          cp ../work/payload.exe res/payload.exe
+          export PAYLOAD_SIZE=$(stat -c%s ../work/payload.exe)
+          python - <<'PY'
+          import json, os
+          meta = {"product": os.environ["PRODUCT"], "tagline": "", "publisher": os.environ["PUBLISHER"],
+                  "descriptor": "", "exe": os.environ["EXE_NAME"], "dir": os.environ["DIR_NAME"],
+                  "lang": os.environ["LANG"], "size": int(os.environ["PAYLOAD_SIZE"])}
+          open('res/meta.json','w',encoding='utf-8').write(json.dumps(meta, ensure_ascii=False))
+          print(open('res/meta.json',encoding='utf-8').read())
+          PY
+          python -c "
+          import zipfile,os
+          z=zipfile.ZipFile('res/ui.zip','w',zipfile.ZIP_DEFLATED)
+          for r,d,f in os.walk('../ui'):
+              for n in f:
+                  p=os.path.join(r,n); z.write(p,os.path.relpath(p,'../ui').replace(os.sep,'/'))
+          z.close()"
+          dotnet build -c Release -o out1 2>&1 | tail -6
+          cp out1/AethonSetup.exe ../AlHayat-Setup.exe
+          echo "built: $(stat -c%s ../AlHayat-Setup.exe) bytes sha256 $(sha256sum ../AlHayat-Setup.exe | cut -d' ' -f1)"
+
+      - name: The seal is on the file, and it is not the default icon
+        shell: bash
+        run: |
+          set -e
+          powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; \$i=[System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path 'AlHayat-Setup.exe').Path); \$b=\$i.ToBitmap(); \$b.Save((Join-Path (Get-Location) 'extracted-icon.png'), [System.Drawing.Imaging.ImageFormat]::Png); 'extracted ' + \$b.Width + 'x' + \$b.Height"
+          python - <<'PY'
+          from PIL import Image, ImageChops
+          ref = Image.open('brand/alhayat.ico').convert('RGB')
+          sizes = Image.open('brand/alhayat.ico').info.get('sizes') or []
+          best = sorted(sizes)[-1] if sizes else ref.size
+          ref = Image.open('brand/alhayat.ico'); ref.size = best; ref = ref.convert('RGB')
+          got = Image.open('extracted-icon.png').convert('RGB')
+          if got.size != ref.size:
+              ref = ref.resize(got.size)
+          diff = ImageChops.difference(ref, got)
+          px = list(diff.getdata())
+          mean = sum(sum(p) for p in px) / (len(px) * 3)
+          print("icon: reference %s, extracted %s, mean channel difference %.1f of 255" % (best, got.size, mean))
+          if mean > 12:
+              raise SystemExit("FAIL: the icon on the built setup file is not Al-Hayat's mark (mean difference %.1f). The file must carry the seal before anyone runs it." % mean)
+          PY
+
+      - name: Nothing on this installer says DATUM
+        shell: bash
+        run: |
+          set -e
+          echo "meta.json:"; cat host/res/meta.json; echo
+          if grep -rIl 'DATUM' host/res/meta.json ui/; then
+            echo "FAIL: DATUM appears in the config or the UI of an Al-Hayat installer"; exit 1
+          fi
+          python - <<'PY'
+          import sys
+          raw = open('AlHayat-Setup.exe','rb').read()
+          for enc, name in (('utf-8','utf-8'), ('utf-16-le','utf-16-le')):
+              if 'DATUM'.encode(enc) in raw:
+                  raise SystemExit("FAIL: the built setup carries the word DATUM (%s)" % name)
+          print("the built setup carries no DATUM in either encoding")
+          PY
+          echo "installer facts:"
+          echo "  product    ${{ inputs.product }}"
+          echo "  publisher  ${{ inputs.publisher }}"
+          echo "  lang       ${{ inputs.lang }}"
+          echo "  exe        ${{ inputs.exe_name }}"
+          echo "  dir        ${{ inputs.dir_name }} (the host defaults to %LOCALAPPDATA%\\Programs\\${{ inputs.dir_name }} unless that is a full path)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-win-setup
+          path: |
+            AlHayat-Setup.exe
+            host/res/meta.json
+            extracted-icon.png
+            work/payload-version.txt
+          if-no-files-found: error
