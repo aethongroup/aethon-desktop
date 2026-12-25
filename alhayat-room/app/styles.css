@@ -1787,7 +1787,7 @@ html[data-theme="light"] .modal-in{background:#FFFFFF;border:1px solid rgba(31,4
   box-shadow:0 1px 0 rgba(255,255,255,.10), 0 3px 8px rgba(0,0,0,.28);
   transition:transform .12s ease, box-shadow .12s ease;
 }
-.ws .ws-acts .btn-sm:active{transform:translateY(1px);box-shadow:0 1px 0 rgba(255,255,255,.06), 0 1px 3px rgba(0,0,0,.3)}
+.ws .ws-acts .btn-sm:active{transform:translateY(3px);box-shadow:var(--lift-press)}
 .ws .ws-acts .run{
   background:var(--glass);border:1px solid var(--line);color:var(--accent);
   -webkit-backdrop-filter:blur(14px) saturate(140%); backdrop-filter:blur(14px) saturate(140%);
@@ -1978,7 +1978,9 @@ html[data-theme="light"] .sw2,html[data-theme="light"] .opt{
 }
 .btn:active,.btn-sm:active,.go:active,.banner .go:active,.hd-act:active,.hero-btn:active,.ah-btn:active,
 .runbtn:active,.expbtn:active,.acchip:active,.sw2:active,.opt:active,.ws-tpl:active{
-  transform:translateY(1px);box-shadow:none !important;
+  /* the depth lives in the LIFT block at the end of this file; this rule no longer flattens it, because a press that
+     removes the shadow reads as a colour change rather than a press */
+  transform:translateY(3px);
 }
 /* THE TWO SIZES ARE SIZES, NOT SIDE EFFECTS. min-height left every button its own height - 38, 40, 46, 59 - because
    each was padding plus whatever its label did. A button in this program is 40 tall or 32 tall; the hero action is the
@@ -2141,3 +2143,61 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
   box-shadow:0 8px 20px var(--accent-hair), inset 0 1px 0 rgba(255,255,255,.35);
   transition:transform .09s ease, box-shadow .09s ease}
 .ah-comp .ah-btn:active{transform:translateY(3px);box-shadow:none}
+
+/* ---------- LIFT, ON EVERY BUTTON THAT IS PRESSED ----------
+   «بس فيه ازرار lift مش موجودة» - 2026-12-25, looking at the home screen: the primary action was a flat pale-blue
+   rectangle with no depth at all, and the small ones beside it were flat too. Lift is a standing rule for every program
+   in the fleet, and it is the treatment he picked himself, so this is not a new look - it is the one the code screen's
+   own file actions already had (the .ws block above), given to the buttons the other screens press.
+
+   The recipe is the fleet's, unchanged in shape: a raised surface at rest (inner top highlight, a 1px darker edge under
+   the fill, and two soft outer shadows), a 1px rise on hover, and a press that goes DOWN 3px and inverts to an inset. The
+   press is 3px because that is what this program's own comp rule and the rest of the fleet use; the old rule here moved
+   1px and flattened the shadow entirely, which reads as a colour change rather than a press.
+
+   Nothing about colour, size, radius or layout moves: this adds depth and a press, and touches no other property. */
+:root{
+  --lift-hi:inset 0 1px 0 rgba(255,255,255,.16);
+  --lift-edge:inset 0 -1px 0 rgba(0,0,0,.34);
+  --lift-rest:0 2px 5px rgba(0,0,0,.34), 0 1px 2px rgba(0,0,0,.28);
+  --lift-hover:0 5px 12px rgba(0,0,0,.38), 0 2px 4px rgba(0,0,0,.26);
+  --lift-press:inset 0 2px 5px rgba(0,0,0,.34), inset 0 1px 0 rgba(0,0,0,.22);
+}
+html[data-theme="light"]{
+  --lift-hi:inset 0 1px 0 rgba(255,255,255,.75);
+  --lift-edge:inset 0 -1px 0 rgba(16,32,52,.16);
+  --lift-rest:0 2px 5px rgba(22,32,44,.16), 0 1px 2px rgba(22,32,44,.10);
+  --lift-hover:0 5px 12px rgba(22,32,44,.20), 0 2px 4px rgba(22,32,44,.12);
+  --lift-press:inset 0 2px 5px rgba(22,32,44,.22), inset 0 1px 0 rgba(22,32,44,.12);
+}
+/* the buttons a person presses: the door's one action, the hero action, the small and ghost buttons, the room's own
+   controls, the code screen's actions and templates, the settings rows, the banner's button and the chips that behave
+   as buttons. Select is not a button and keeps its own treatment. */
+.btn,.btn-sm,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.runbtn,.expbtn,.acchip,.opt,.ws-tpl,.ws-acts .btn-sm,
+button.chip,.hero-chip,.ah-chip,.lchip,.row[data-go],button[data-go]{
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-rest);
+  transition:transform .12s ease, box-shadow .14s ease;
+}
+.btn:hover:not(:disabled),.btn-sm:hover:not(:disabled),.go:hover:not(:disabled),.banner .go:hover:not(:disabled),
+.hd-act:hover:not(:disabled),.hero-btn:hover:not(:disabled),.ah-btn:hover:not(:disabled),.runbtn:hover:not(:disabled),
+.expbtn:hover:not(:disabled),.acchip:hover:not(:disabled),.opt:hover:not(:disabled),.ws-tpl:hover:not(:disabled),
+button.chip:hover:not(:disabled),.hero-chip:hover:not(:disabled),.ah-chip:hover:not(:disabled),
+.lchip:hover:not(:disabled),button[data-go]:hover:not(:disabled){
+  transform:translateY(-1px);
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-hover);
+}
+/* the press has to outrank the hover: a real pointer press is also a hover, so the selector carries the same compounds
+   as the hover rule and sits later in the file. */
+.btn:active:not(:disabled),.btn-sm:active:not(:disabled),.go:active:not(:disabled),.banner .go:active:not(:disabled),
+.hd-act:active:not(:disabled),.hero-btn:active:not(:disabled),.ah-btn:active:not(:disabled),.runbtn:active:not(:disabled),
+.expbtn:active:not(:disabled),.acchip:active:not(:disabled),.opt:active:not(:disabled),.ws-tpl:active:not(:disabled),
+button.chip:active:not(:disabled),.hero-chip:active:not(:disabled),.ah-chip:active:not(:disabled),
+.lchip:active:not(:disabled),button[data-go]:active:not(:disabled){
+  transform:translateY(3px);
+  box-shadow:var(--lift-press);
+  transition-duration:.04s;
+}
+.btn:disabled,.btn-sm:disabled,.go:disabled,.hd-act:disabled,.hero-btn:disabled,.runbtn:disabled,.expbtn:disabled,
+.acchip:disabled,.opt:disabled,.ws-tpl:disabled,button[aria-disabled="true"]{
+  transform:none;box-shadow:none;
+}

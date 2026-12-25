@@ -1,9 +1,9 @@
 {
-  "version": "1.5.211",
-  "webVersion": "1.5.211",
+  "version": "1.5.212",
+  "webVersion": "1.5.212",
   "date": "2026-12-25",
   "notes": {
-    "ar": "أول ما تسجل، البرنامج بيسألك على صورتك مرة واحدة وبيحفظها في حسابك.",
-    "en": "A new account is asked for its picture once, at registration, and it is saved in the account."
+    "ar": "كل الأزرار بقت lift زي باقي البرامج، والضغطة بتنزل ٣ بكسل.",
+    "en": "Every button carries Lift, the treatment he picked, and a press goes down 3px."
   }
 }
