@@ -1435,9 +1435,16 @@ jobs:
           ROUNDS=180
           got=0
           for attempt in $(seq 1 $ROUNDS); do
-            JSON=$( { curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
-                       "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100&page=1" || true
-                     } | jq -c --arg t "orion-android-v$VERSION" '[.[] | select(.tag_name==$t)] | first // empty' 2>/dev/null || true)
+            # THREE PAGES, because one is not enough: measured 2026-12-25 at 00:28Z, orion-android-v0.6.22 was
+            # on page TWO of the release list twenty-nine minutes after it published - the fleet creates more
+            # than a hundred releases in half an hour. A poll that reads page one only would report a release
+            # that exists as missing, which is the same class of wrong answer as the by-tag endpoint.
+            JSON=$( { for pg in 1 2 3; do
+                         curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+                           "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100&page=$pg" || true
+                         printf '\n'
+                       done; } \
+                     | jq -c -s --arg t "orion-android-v$VERSION" '[.[][] | select(.tag_name==$t)] | first // empty' 2>/dev/null || true)
             DRAFT=$(printf '%s' "$JSON" | jq -r 'if .tag_name then (.draft|tostring) else empty end' 2>/dev/null || true)
             ANAME=$(printf '%s' "$JSON" | jq -r '.assets[]? | select(.name | test("^ORION-Android-.*\\.apk$")) | select(.size > 0) | .name' 2>/dev/null | head -1 || true)
             AURL=$(printf '%s' "$JSON" | jq -r '.assets[]? | select(.name | test("^ORION-Android-.*\\.apk$")) | select(.size > 0) | .url' 2>/dev/null | head -1 || true)
