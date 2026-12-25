@@ -1818,7 +1818,8 @@ jobs:
           fi
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \
+            --lang "${LANG_CODE:?the product names no language, and assemble.mjs refuses a package that does not}"
       - name: Build the macOS images
         run: |
           set -e
