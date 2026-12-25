@@ -150,10 +150,16 @@ const HOP_DEADLINE = 12000;
    back were guesses (84 and 96 seeded loaves where the answer is 72). A person waits through a bridge
    line, not through a dead line: the client says one short sentence at 1.5s of silence. */
 const HOP_DEADLINE_VOICE = 12000;
-/* A hop that has already failed inside the last minute gets two seconds, not twelve. Measured
-   2026-12-20: hop one's free quota is ~20 requests/day and is spent by mid-morning, so every request
-   after that paid for a dead hop - two call turns spent 13.7s and 16.1s before the first token. */
-const FAILING_HOP_DEADLINE = 2000;
+/* A HOP THAT HAS ALREADY FAILED STILL GETS ENOUGH TIME TO ANSWER, AND TWO SECONDS WAS NOT IT.
+   Measured 2026-12-25 on the live worker: gemini1 hop1 and gemini2 hop2 were breaker-open 14 times each and
+   timing out 6 each, while the flash-lite hop answered 19 of 19 at 1919ms - and a 2-second deadline on a model
+   that takes 1.9s is a deadline that always loses. The first failure then made every later attempt a guaranteed
+   timeout, which counted as a second failure inside the minute and opened the breaker: a working hop was
+   switched off by the instrument that was meant to protect the request. Eight seconds keeps the original
+   purpose - a dead hop still cannot eat the whole budget - while leaving a slow-but-working hop able to answer.
+   The 2026-12-20 measurement that produced two seconds was about a hop whose free quota was spent (a 429), and
+   that case fails in milliseconds whether the deadline is two seconds or eight. */
+const FAILING_HOP_DEADLINE = 8000;
 /* Two failures inside a minute and the hop is skipped for three minutes, with the reason recorded. */
 const BREAKER_AFTER = 2, BREAKER_WINDOW_MS = 60000, BREAKER_COOLDOWN_MS = 180000;
 const LAST_HOP_RESERVE = 2000;
