@@ -2578,6 +2578,7 @@ function boot() {
        looking at the door for a moment. */
     let settled = false;
     const toDoor = () => {
+      try { console.log("todoor from route=" + state.route + " content=" + (window.CONTENT ? "yes" : "no") + " state=" + state.contentState); } catch (e) {}
       if (settled) return;
       settled = true;
       state.route = "welcome";
@@ -2590,9 +2591,10 @@ function boot() {
        the moment they do. */
     setTimeout(() => { if (!window.CONTENT && state.contentState !== 'failed') { state.contentState = 'slow'; render(); } }, 1000);
     ensureContent().then(() => {
+      try { console.log("content-ok " + (window.CONTENT ? "content" : "none")); } catch (_) {}
       if (settled) { if (LS.get("ah.name", null)) firstScreen(); return; }
       settled = true; clearTimeout(patience); firstScreen();
-    }).catch(() => { clearTimeout(patience); state.contentState = 'failed'; toDoor(); });
+    }).catch((e) => { try { console.log("content-failed " + (e && e.message ? e.message : e)); } catch (_) {} clearTimeout(patience); state.contentState = 'failed'; toDoor(); });
   } else {
     firstScreen();
     /* THE SAME SECOND ON A RETURNING STUDENT'S SCREEN. This branch is a route that needs no course, so the door
