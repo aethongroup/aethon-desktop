@@ -48,6 +48,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { freshRead, withoutBuster } from './fresh-read.mjs';
 
 const DEFAULT_SITE = 'https://datum-dl.pages.dev';
 /* WHO IS ASKING: a fetch with no User-Agent arrives at the worker as "node", so an hour of /latest
@@ -59,7 +60,7 @@ function say(s) { process.stdout.write(s + '\n'); }
 function err(s) { process.stderr.write(s + '\n'); }
 
 async function getJson(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { 'cache-control': 'no-cache', 'user-agent': UA } });
+  const r = await freshRead(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { 'user-agent': UA } });
   if (!r.ok) throw new Error(`${url} answered ${r.status}`);
   return r.json();
 }
@@ -67,13 +68,13 @@ async function getJson(url) {
 // The size the host reports for a URL, without downloading it. A ranged read is used first because the /gh
 // door answers it and states the whole length; a HEAD is the fallback.
 async function sizeOf(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { range: 'bytes=0-0', 'cache-control': 'no-cache', 'user-agent': UA } });
+  const r = await freshRead(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { range: 'bytes=0-0', 'user-agent': UA } });
   const cr = r.headers.get('content-range');
   if (cr && /\/(\d+)\s*$/.test(cr)) { try { r.body?.cancel(); } catch { /* nothing to cancel */ } return Number(cr.match(/\/(\d+)\s*$/)[1]); }
   const cl = r.headers.get('content-length');
   try { r.body?.cancel(); } catch { /* nothing to cancel */ }
   if (cl && Number(cl) > 1) return Number(cl);
-  const h = await fetch(url, { signal: AbortSignal.timeout(20000), method: 'HEAD', redirect: 'follow', headers: { 'cache-control': 'no-cache', 'user-agent': UA } });
+  const h = await freshRead(url, { signal: AbortSignal.timeout(20000), method: 'HEAD', redirect: 'follow', headers: { 'user-agent': UA } });
   const hl = h.headers.get('content-length');
   return hl ? Number(hl) : null;
 }
@@ -85,7 +86,7 @@ async function shaOf(url) {
      Worker as "node", and this checker asks /latest per pair on every page generation - 97,136 of that
      host's requests on 2026-12-21 came in under the bare "node" agent, and naming the poller meant reading
      the account's analytics and matching it against scripts. Every fetch here names itself now. */
-  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { 'user-agent': UA } });
+  const r = await freshRead(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { 'user-agent': UA } });
   if (!r.ok) throw new Error(`${url} answered ${r.status}`);
   const buf = Buffer.from(await r.arrayBuffer());
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -115,9 +116,10 @@ export function saveCache(path, obj) {
 
 // Where /latest/<product>/<os> finally lands, following the chain the host serves.
 async function finalUrlOf(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { 'cache-control': 'no-cache', 'user-agent': UA } });
+  const r = await freshRead(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { 'user-agent': UA } });
   try { r.body?.cancel(); } catch { /* nothing to cancel */ }
-  return { status: r.status, url: r.url };
+  /* The buster is ours: a URL this check parses a tag or a filename out of must not carry it. */
+  return { status: r.status, url: withoutBuster(r.url) };
 }
 
 // The tag a download address names. Our own /gh door and GitHub's release download path both carry it as a
@@ -210,7 +212,7 @@ export async function aliasDeployment({ account, project, token, apiFetch = null
   const url = `${apiBase}/accounts/${account}/pages/projects/${project}/deployments?env=production&per_page=1`;
   let body;
   try {
-    const r = apiFetch ? await apiFetch(url, { headers: { authorization: `Bearer ${token}` } }) : await fetch(url, { signal: AbortSignal.timeout(20000), headers: { authorization: `Bearer ${token}` } });
+    const r = apiFetch ? await apiFetch(url, { headers: { authorization: `Bearer ${token}` } }) : await freshRead(url, { signal: AbortSignal.timeout(20000), headers: { authorization: `Bearer ${token}` } });
     if (!r || (r.status && r.status !== 200)) return { ok: false, why: `the Pages API answered HTTP ${r ? r.status : 'nothing'}` };
     body = typeof r.json === 'function' ? await r.json() : r;
   } catch (e) {
