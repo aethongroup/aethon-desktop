@@ -449,10 +449,10 @@ def cmd_check(args):
               'Re-record it from a page that renders its controls.' % (spec.get('name') or args.page, args.spec))
         return 2
     png = args.png or (args.spec + '.png')
-    data = render(args.page, tuple(spec['size']), png=png, pre=getattr(args, 'pre', None))
+    data = render(args.page, tuple(spec['size']), png=png, pre=getattr(args, 'pre', None), serve_root=getattr(args, 'serve_root', None))
     # A live page is not a still life: some controls appear only when the app has data, and their arrival
     # shifts the footer. Measure twice and judge only the controls that landed in the same box both times.
-    second = render(args.page, tuple(spec['size']), pre=getattr(args, 'pre', None))
+    second = render(args.page, tuple(spec['size']), pre=getattr(args, 'pre', None), serve_root=getattr(args, 'serve_root', None))
     stable = {(b['label'], b['x'], b['y'], b['w'], b['h']) for b in second['boxes']}
     unstable = sorted({(b['label'] or ('<' + b['tag'] + '>')) for b in data['boxes']
                        if (b['label'], b['x'], b['y'], b['w'], b['h']) not in stable})
