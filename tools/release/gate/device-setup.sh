@@ -28,6 +28,23 @@ bash "$(dirname "$0")/../../../tools/ci/require-binaries.sh" --no-install ffmpeg
 # reported as claiming nothing.
 bash "$(dirname "$0")/emulator-state.sh" start || { echo "FAIL: the emulator is not the machine this gate declared, so nothing measured on it is a verdict about the app"; exit 1; }
 
+# THE HOME CHOOSER IS A DIALOG OVER THE APP, AND IT EATS TAPS. Measured 2026-12-25 (CORTEX gate run
+# 51813845478): the perms phase's own dump held "Select a Home app" with "CORTEX", "Pixel Launcher", "Just once"
+# and "Always" on it, sitting over the glass while the gate aimed taps at the app's permission rows. Android
+# raises it when more than one package answers the HOME intent, which happens on these images as soon as a gate
+# installs a package that declares one. Setting the home activity makes the answer a property of the device
+# instead of a dialog, so nothing is left to dismiss: the proof that it is gone is the dump the caller takes
+# next, and the fallback for an image that ignores the setting is in the gate's device_ready.
+HOME_ACT=$(("$ADB" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null || true) | tr -d '\r' | tail -1)
+case "$HOME_ACT" in
+  */*) if "$ADB" shell cmd package set-home-activity "$HOME_ACT" >/tmp/set-home.txt 2>&1; then
+         echo "device setup: the home activity is set to $HOME_ACT, so Android has no home app to ask about"
+       else
+         echo "device setup: the home activity could not be set ($HOME_ACT): $(tr -d '\r' </tmp/set-home.txt | head -1)"
+       fi ;;
+  *) echo "device setup: no home activity resolved, so the home chooser is left to the gate to dismiss" ;;
+esac
+
 "$ADB" shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1
 V=$("$ADB" shell settings get secure immersive_mode_confirmations 2>/dev/null | tr -d '\r')
 echo "device setup: immersive_mode_confirmations=${V:-<unset>}"

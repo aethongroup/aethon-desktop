@@ -83,6 +83,30 @@ device_ready() {
   # will not unlock fails the run instead of reporting a FAIL verdict about the app.
   . "$(dirname "$0")/keyguard.sh"
   keyguard_settle
+  # AND THE HOME CHOOSER, IF THE IMAGE STILL RAISED IT. device-setup sets the home activity so Android has
+  # nothing to ask; this is the fallback for an image that ignores it, and the dump is the proof either way.
+  # Measured 2026-12-25 (run 51813845478): "Select a Home app" with Just once / Always sat over the app.
+  local i out
+  for i in 1 2 3; do
+    ui_dump ready
+    if ! grep -qi "select a home app" ev/ui-ready.xml 2>/dev/null; then
+      [ "$i" = "1" ] && note "no home-app chooser is on the glass"
+      return 0
+    fi
+    if out=$(tap_by_text ev/ui-ready.xml "always" "just once"); then
+      set -- $out
+      adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+      note "dismissed Android's home-app chooser ('$3', attempt $i)"
+      sleep 1
+      continue
+    fi
+    fail "Android's \"Select a Home app\" dialog is over the glass and carries neither Always nor Just once, so every tap this phase aims at the app's own rows can land in it"
+    return 1
+  done
+  ui_dump ready
+  if grep -qi "select a home app" ev/ui-ready.xml 2>/dev/null; then
+    fail "Android's \"Select a Home app\" dialog is still on the glass after three dismissals (ev/ui-ready.xml), so the permission rows were not reached"
+  fi
 }
 clear_system_hint() {
   local i out
