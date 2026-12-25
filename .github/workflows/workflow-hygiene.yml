@@ -143,6 +143,16 @@ jobs:
         run: |
           set -euo pipefail
           npm --prefix cortex/site-src ci --no-audit --no-fund --ignore-scripts --loglevel=error
+          # AND THE OTHER HALF OF ITS TOOLCHAIN IS PYTHON. With npm ci in place the build got further and
+          # stopped here: "tools/make-open-mark.py --check failed - exit 2 - stdout: make-open-mark:
+          # COULD-NOT-RUN - this needs Pillow (PIL) and the environment has none". The mark check refuses
+          # rather than passing, which is right, so the step has to give it what it needs. The import below
+          # is the assertion: if pillow is not there afterwards the step says so by name instead of letting
+          # the build's own sentence carry it.
+          if ! python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null; then
+            python3 -m pip install --quiet pillow
+          fi
+          python3 -c 'import PIL' || { echo "COULD-NOT-RUN: pillow is not importable after installing it, so the open-mark check cannot run and nothing was compared (exit 3)"; exit 3; }
           node tools/release/committed-generated-check.mjs
       - name: Every product's platforms carry the same version, or the split is recorded
         # Reads the live feed. A product declared "same" whose platforms disagree is a lane that fell
