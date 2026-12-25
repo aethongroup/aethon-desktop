@@ -103,7 +103,26 @@ jobs:
           : "${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN is not set, so nothing can be published}"
           : "${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID is not set, so the account is unknown}"
           cd site-src
-          bash "$GITHUB_WORKSPACE/tooling/tools/release/wrangler.sh" pages deploy site --project-name alhayat --branch main --commit-dirty=false 2>&1 | tee /tmp/wrangler.log
+          # THE DEPLOYMENT HAS TO NAME THE TREE IT PUBLISHED. Until 2026-12-25 this command carried no commit, and
+          # the host recorded the deployment as anonymous: the fleet audit found alhayat was the only new
+          # deployment of 99 projects with no commit on it (read back from the Pages API on 2026-12-24T20:25Z,
+          # commit_hash empty). An anonymous deployment is one nobody can trace to a tree, and the fix is the
+          # field the sibling lane already passes for this same project - alhayat-android-publish.yml deploys
+          # alhayat with --commit-hash and reads it back. The commit named is the site tree's own, which is what
+          # was uploaded; the deploying commit is the record line's business, below.
+          SITE_COMMIT=$(git rev-parse HEAD)
+          [ "$SITE_COMMIT" = "${{ inputs.site_repo_sha }}" ] || {
+            echo "FAIL: the tree is $SITE_COMMIT and this run was asked to publish ${{ inputs.site_repo_sha }}, so the deployment would name a commit nobody asked for"; exit 1; }
+          echo "the deployment will name $SITE_COMMIT"
+          # THE CLEAN-TREE CLAIM IS MADE HERE, BY A CHECK, INSTEAD OF BY A FLAG. --commit-dirty=false used to say
+          # "this tree is clean" to wrangler and nothing verified it; the sibling lane that deploys this same
+          # project dropped the flag for that reason. The claim is now measured, so a dirty tree stops the deploy
+          # and the deployment record carries a commit that is the tree.
+          DIRTY=$(git status --porcelain)
+          [ -z "$DIRTY" ] || { echo "FAIL: the tree is not clean, so a commit cannot name what was uploaded:"; echo "$DIRTY"; exit 1; }
+          bash "$GITHUB_WORKSPACE/tooling/tools/release/wrangler.sh" pages deploy site --project-name alhayat --branch main \
+            --commit-hash "$SITE_COMMIT" \
+            --commit-message "site ${{ inputs.want_version }} from $SITE_COMMIT" 2>&1 | tee /tmp/wrangler.log
       - name: The deployment record line, written by the run that made the deployment
         # THE DEPLOY IS REAL WHETHER OR NOT THIS LINE EXISTS, and a real deployment with no line is what makes a
         # provenance check noise: surface provenance (22:46 on f0a0360) named alhayat-789 as "a surface serving a
@@ -163,4 +182,38 @@ jobs:
             sleep 15
           done
           echo "FAIL: the live pointer never named ${{ inputs.want_version }} after the deployment, so the publish did not take"
+          exit 1
+
+      - name: The host's own record of this deployment names the commit it published
+        # LAST ON PURPOSE. This reads the deployment back from the Pages API rather than trusting the upload's own
+        # output, and it states the audit's criterion where the deployment is made: a deployment with no commit is
+        # not traceable, and the audit that reads it can only go green if this line does. It sits after every other
+        # step so a red here cannot skip the record line or the live readback - the deploy has already landed
+        # either way, and the honest failure names the missing field instead of silently skipping the rest.
+        if: always()
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          : "${CF_API_TOKEN:?CF_API_TOKEN is not set, so the host cannot be read back}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID is not set, so the account is unknown}"
+          cd site-src
+          WANT=$(git rev-parse HEAD)
+          echo "this deployment was asked to name $WANT"
+          GOT=""
+          for i in 1 2 3 4 5 6; do
+            curl -sS -H "Authorization: Bearer $CF_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/alhayat/deployments?env=production&per_page=1" \
+              -o /tmp/latest-dep.json || true
+            GOT=$(python3 -c 'import json;d=json.load(open("/tmp/latest-dep.json"));r=(d.get("result") or [{}])[0];print((r.get("deployment_trigger",{}).get("metadata",{}) or {}).get("commit_hash") or "")' 2>/dev/null || echo '')
+            if [ "$GOT" = "$WANT" ]; then
+              echo "PASS: the host's newest production deployment names commit $WANT"
+              exit 0
+            fi
+            echo "attempt $i: the host records commit '${GOT:-none}'"
+            sleep 15
+          done
+          echo "::error::FAIL: the host's newest production deployment names '${GOT:-no commit}' and this run deployed $WANT - an anonymous deployment is one nobody can trace to a tree"
           exit 1
