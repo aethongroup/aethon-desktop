@@ -1,9 +1,9 @@
 {
-  "version": "1.5.223",
-  "webVersion": "1.5.223",
+  "version": "1.5.224",
+  "webVersion": "1.5.224",
   "date": "2026-12-25",
   "notes": {
-    "ar": "الانجليزي بقى جوه البرنامج: 60 درس في 10 وحدات، غير العشرة بتوعك.",
-    "en": "English is in the app: 60 lessons across 10 units, on top of your own ten."
+    "ar": "الانجليزي والمهارات (Word) بقوا جوه البرنامج، 60 درس لكل مادة فوق الدروس بتاعتك.",
+    "en": "English and Word are both in the app now, 60 lessons each on top of your own."
   }
 }
