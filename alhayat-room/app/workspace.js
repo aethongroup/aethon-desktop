@@ -265,6 +265,22 @@ let renaming = null;                   // the path being renamed, while naming =
     files: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l1.8 2h8A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg>'
   };
 
+  /* ONE LIST OF THE COMMANDS, WITH THE KEYS. This is the only place the phone and the lesson get their words from, so
+     a student reads "Ctrl+/ - تعليق" on the phone and the same line in the lesson, and the row runs the same command
+     the key runs. */
+  function keyRows() {
+    const R = [
+      ["comment", "Ctrl + /", t("ws_cmd_comment")],
+      ["dup", "Shift + Alt + ↓", t("ws_cmd_dup")],
+      ["up", "Alt + ↑", t("ws_cmd_up")],
+      ["down", "Alt + ↓", t("ws_cmd_down")],
+      ["goto", "Ctrl + G", t("ws_cmd_goto")],
+      ["find", "Ctrl + H", t("ws_find")],
+    ];
+    return R.map(([cmd, key, name]) =>
+      `<button type="button" data-wscmd="${cmd}"><kbd>${esc(key)}</kbd><span>${esc(name)}</span></button>`).join("");
+  }
+
   /* THE SAME COMMANDS THE KEYS ISSUE, for the touchscreen: each does what its key does, through the same steps, so the
      phone and the desk cannot drift into two behaviours under one name. */
   function runCmd(what) {
@@ -408,17 +424,14 @@ let renaming = null;                   // the path being renamed, while naming =
                the shell's header. This row was removed when the header drew a copy of it; the header's copy is gone
                with the strip, so the row is back where the tabs belong and it is the only one. -->
           <div class="ws-tabs" id="wsTabs"><button class="ws-files" data-wsfiles="1" aria-expanded="false" aria-label="${esc(t("ws_files"))}" title="${esc(t("ws_files"))}">${ICON.files}</button>${tabs}</div>
-          <!-- THE COMMANDS A THUMB CANNOT SEND. There is no Ctrl on a touchscreen, so this row issues the same commands
-               under the same names the lesson uses. Only the ones with no touch equivalent are here: select-all, copy,
-               cut and paste are the system's own long-press menu and are left to it. -->
-          <div class="ws-cmd" id="wsCmd">
-            <button type="button" data-wscmd="comment">${esc(t("ws_cmd_comment"))}</button>
-            <button type="button" data-wscmd="dup">${esc(t("ws_cmd_dup"))}</button>
-            <button type="button" data-wscmd="up" aria-label="${esc(t("ws_cmd_up"))}" title="${esc(t("ws_cmd_up"))}">↑</button>
-            <button type="button" data-wscmd="down" aria-label="${esc(t("ws_cmd_down"))}" title="${esc(t("ws_cmd_down"))}">↓</button>
-            <button type="button" data-wscmd="goto">${esc(t("ws_cmd_goto"))}</button>
-            <button type="button" data-wscmd="find">${esc(t("ws_find"))}</button>
-          </div>
+          <!-- ONE GLYPH, NOT A STRIP. He asked for VS Code's own shortcuts, and he spent the morning making this
+               screen quieter - so the phone does not get a row of Arabic buttons that teaches a different vocabulary.
+               It gets one small key mark at the edge of the editor that opens a list of the same commands, each row
+               showing the key and its name in the words the lesson uses; tapping the row runs the command. -->
+          <button type="button" class="ws-keys" data-wskeys="1" aria-expanded="false" aria-label="${esc(t("ws_cmd_title"))}" title="${esc(t("ws_cmd_title"))}">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg>
+          </button>
+          <div class="ws-keylist" id="wsKeys" hidden>${keyRows()}</div>
 
 
           <div class="ws-code" id="wsCode">
@@ -752,7 +765,20 @@ let renaming = null;                   // the path being renamed, while naming =
       if (q("[data-wsnewok]")) { commitName(); return; }
       if (q("[data-wsnewcancel]")) { naming = null; render(); return; }
       const cmd = q("[data-wscmd]");
-      if (cmd) { ev.stopPropagation(); runCmd(cmd.dataset.wscmd); return; }
+      if (cmd) {
+        ev.stopPropagation();
+        const list = document.getElementById("wsKeys");
+        if (list) { list.hidden = true; const g = document.querySelector("[data-wskeys]"); if (g) g.setAttribute("aria-expanded", "false"); }
+        runCmd(cmd.dataset.wscmd);
+        return;
+      }
+      const keyBtn = q("[data-wskeys]");
+      if (keyBtn) {
+        ev.stopPropagation();
+        const list = document.getElementById("wsKeys");
+        if (list) { list.hidden = !list.hidden; keyBtn.setAttribute("aria-expanded", list.hidden ? "false" : "true"); }
+        return;
+      }
       if (q("[data-wsnext]")) { findNext(); return; }
       if (q("[data-wsrep]")) { replaceOne(); return; }
       if (q("[data-wsrepall]")) { replaceAll(); return; }

@@ -2076,16 +2076,24 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
      centred in it. Same place, same door - only what it prints has changed. */
   min-width:44px;min-height:44px;align-items:center;justify-content:center;padding:0 10px}
 .ws-files svg{display:block}
-/* THE COMMAND ROW FOR A THUMB. Only under the phone breakpoint: on a desk the keys are on the keyboard and a row of
-   buttons would be a second way to do what the hand already does. Each button is a thumb's height, and the row scrolls
-   sideways rather than wrapping, so it never grows tall enough to cover the code. */
-.ws-cmd{display:none}
+/* THE KEY MARK AND ITS LIST. One small glyph at the edge of the editor, at phone width only; it opens a list of the
+   commands with the keys beside them, so the phone teaches the same vocabulary the desk uses instead of a row of buttons
+   that replaces it. The list floats above the code and closes when a command runs. */
+.ws-keys{display:none}
+.ws-keylist{position:absolute;z-index:30;inset-inline-end:10px;top:96px;min-width:210px;max-height:52vh;overflow:auto;
+  background:var(--card);border:1px solid var(--line-2);border-radius:14px;padding:6px;
+  box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.ws-keylist[hidden]{display:none}
+.ws-keylist button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 10px;border:0;
+  border-radius:10px;background:transparent;color:var(--text);font-family:inherit;font-size:13px;cursor:pointer;text-align:start}
+.ws-keylist button:active{background:var(--accent-soft)}
+.ws-keylist kbd{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);
+  background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:7px;padding:3px 7px;white-space:nowrap}
+.ws-keylist span{flex:1}
 @media (max-width:900px){
-  .ws-cmd{display:flex;gap:6px;padding:6px 2px 8px;overflow-x:auto;-webkit-overflow-scrolling:touch}
-  .ws-cmd button{flex:0 0 auto;min-height:40px;padding:0 12px;border-radius:10px;cursor:pointer;
-    background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);
-    font-family:inherit;font-size:12px;font-weight:600}
-  .ws-cmd button:active{background:var(--accent);color:#10251F}
+  .ws-keys{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:44px;height:44px;
+    border-radius:10px;cursor:pointer;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent)}
+}
 }
 @media (max-width:900px){
   .ws-files{display:inline-flex;align-items:center}
