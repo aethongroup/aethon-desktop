@@ -22,7 +22,6 @@ tools/release/android-dispatch-guard.sh 2 guard, 7 curls
 tools/release/served-bytes.mjs 4 served bytes
 tools/release/mainjs-guard.mjs 4 main.js guard
 tools/sw-precache-check.mjs 3 carried over 2026-12-17, not yet given a deadline
-tools/release/verify-site.mjs 3 carried over 2026-12-17, not yet given a deadline
 tools/release/payload-freshness.sh 3 carried over 2026-12-17, not yet given a deadline
 tools/release/nur-manifest-from-deploy.sh 3 carried over 2026-12-17, not yet given a deadline
 tools/release/mirror-live.mjs 3 carried over 2026-12-17, not yet given a deadline

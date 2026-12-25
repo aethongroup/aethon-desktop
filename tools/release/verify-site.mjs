@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { freshRead, withoutBuster } from './fresh-read.mjs';
 
 /* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
    The guard used to be the flag alone, which is true for every importer as well: a module imported by a
@@ -129,7 +130,7 @@ async function selfTest() {
   const getFeed = async () => {
     if (liveFeed !== null) return liveFeed;
     try {
-      const r = await fetch('https://datum-dl.pages.dev/versions.json', { headers: { 'user-agent': 'verify-site-selftest' } });
+      const r = await freshRead('https://datum-dl.pages.dev/versions.json', { headers: { 'user-agent': 'verify-site-selftest' } });
       liveFeed = r.ok ? await r.json() : null;
     } catch (e) { liveFeed = null; }
     return liveFeed;
@@ -252,7 +253,7 @@ const UA = 'aethon-verify-site/1.0';
 const record = (ok, name, detail) => { results.push({ ok, name }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: ${detail}`); };
 
 async function get(p, opts = {}) {
-  const r = await fetch(BASE + p, { redirect: 'manual', ...opts, headers: { 'user-agent': UA, ...((opts && opts.headers) || {}) } });
+  const r = await freshRead(BASE + p, { redirect: 'manual', ...opts, headers: { 'user-agent': UA, ...((opts && opts.headers) || {}) } });
   const body = await r.text();
   return { status: r.status, headers: r.headers, body };
 }
@@ -294,7 +295,9 @@ try {
 for (const os of ['windows', 'mac', 'mac-intel', 'linux', 'android']) {
   try {
     const r = await get(`/dl/${os}`);
-    const loc = r.headers.get('location') || '';
+    /* The site's route echoes the query it was asked with, so our buster comes back in Location. It is ours,
+       not the site's, and a row that prints it would name a parameter no reader can act on. */
+    const loc = withoutBuster(r.headers.get('location') || '');
     /* The host the site's route hands the visitor to, and the path it must land on. Read on 2026-12-21: the
        site's /dl/<os> had moved from the route host (aethon-dl.aethongroup.workers.dev) to the document host
        (datum-dl.pages.dev) and this check, which pinned the old host, had been red for six runs while every
@@ -332,7 +335,7 @@ try {
   // checks that exist because an Android visitor once got a 404 from the one button built for them.
   let feed = null;
   try {
-    const fr = await fetch(FEED_URL, { headers: { 'user-agent': UA, 'cache-control': 'no-cache' } });
+    const fr = await freshRead(FEED_URL, { headers: { 'user-agent': UA } });
     feed = fr.ok ? await fr.json() : null;
   } catch (e) { feed = null; }
   const feedRow = (id) => {
@@ -353,10 +356,10 @@ try {
     let hops = 0, last = { status: 0, ct: '' }, err = '';
     try {
       for (; hops < 5; hops++) {
-        const r = await fetch(cur, { redirect: 'manual', headers: { 'user-agent': UA } });
+        const r = await freshRead(cur, { redirect: 'manual', headers: { 'user-agent': UA } });
         const loc = r.headers.get('location') || '';
         last = { status: r.status, ct: r.headers.get('content-type') || '' };
-        if (/^30[1278]$/.test(String(r.status)) && loc) { cur = new URL(loc, cur).toString(); continue; }
+        if (/^30[1278]$/.test(String(r.status)) && loc) { cur = withoutBuster(new URL(loc, cur).toString()); continue; }
         if (r.body) { try { await r.body.cancel(); } catch (e) {} }
         break;
       }
@@ -387,10 +390,10 @@ try {
 // 4. viewer.html must be the viewer, not the app shell Pages falls back to for a missing file.
 //    Pages answers /viewer.html with a 308 to the clean /viewer, so follow it and judge the body.
 try {
-  const r = await fetch(BASE + '/viewer.html', { redirect: 'follow', headers: { 'user-agent': UA } });
+  const r = await freshRead(BASE + '/viewer.html', { redirect: 'follow', headers: { 'user-agent': UA } });
   const body = await r.text();
   const isViewer = /id="m"/.test(body) && !/name="lucid-build"/.test(body);
-  record(r.status === 200 && isViewer, '/viewer.html is the real viewer file', `status ${r.status} at ${r.url}, ${body.length} bytes, ${isViewer ? 'the viewer' : 'the app shell (file missing from the deployment)'}`);
+  record(r.status === 200 && isViewer, '/viewer.html is the real viewer file', `status ${r.status} at ${withoutBuster(r.url)}, ${body.length} bytes, ${isViewer ? 'the viewer' : 'the app shell (file missing from the deployment)'}`);
 } catch (e) { record(false, '/viewer.html is the real viewer file', `request failed: ${e.message}`); }
 
 // 5. sw.js: the service worker browsers will install, and the build id the rest of the pipeline reads.
