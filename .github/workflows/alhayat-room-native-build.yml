@@ -313,7 +313,35 @@ jobs:
           # is the case: the annotation showed the rooms screen with الفصول in its accessibility text, and
           # the tap still did not answer - the walk could not say which of the three it was, because the
           # one line that knew had been discarded.
-          tap() { local o rc; o=$(timeout 30 python3 tools/android/tap-text.py "$1" --timeout 12 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
+          tap() {
+            local o rc
+            o=$(timeout 30 python3 tools/android/tap-text.py "$1" --timeout 12 2>&1); rc=$?
+            echo "    tap '$1' -> exit $rc${o:+: $o}"
+            # The first press that does not answer is the only moment a tree is worth keeping: every
+            # row after it stands on a screen the walk reached by pressing things, so it says less
+            # about why the first one refused. Run 51792506600 left eight red rows that cannot say
+            # whether a control was absent from the tree or present and unhittable, and those are
+            # different defects with different fixes. So this keeps every node - class, resource id,
+            # text, bounds - in a file of its own next to the picture, once per run.
+            if [ "$rc" != 0 ] && [ "${PRESS_TREE_DONE:-no}" = no ]; then
+              PRESS_TREE_DONE=yes
+              press_tree "$1" "$rc" "$o"
+            fi
+            return $rc
+          }
+          press_tree() {
+            local label="$1" rc="$2" out="$3"
+            local f="$OUT/press-fail-1-tree.xml" p="$OUT/press-fail-1.png"
+            timeout 40 adb shell uiautomator dump /sdcard/ui-full.xml >/dev/null 2>&1
+            timeout 40 adb shell cat /sdcard/ui-full.xml > "$f" 2>/dev/null
+            timeout 40 adb exec-out screencap -p > "$p" 2>/dev/null
+            say "  FIRST PRESS THAT DID NOT ANSWER: \"$label\" (tap exit $rc)"
+            say "  its tree: $f ($(stat -c%s "$f" 2>/dev/null || echo 0) bytes, $(grep -o '<node' "$f" 2>/dev/null | wc -l) nodes)"
+            say "  its picture: $p ($(stat -c%s "$p" 2>/dev/null || echo 0) bytes)"
+            say "  nodes whose text is exactly the label: $(grep -o 'text=\"[^\"]*\"' "$f" 2>/dev/null | grep -cF "\"$label\"" || true)"
+            say "  nodes whose content-desc carries the label: $(grep -o 'content-desc=\"[^\"]*\"' "$f" 2>/dev/null | grep -cF "$label" || true)"
+            say "  the instrument said: ${out:-<nothing>}"
+          }
 
           GOT=""
           BAD=""
@@ -366,6 +394,10 @@ jobs:
           fi
 
           say "2a. the update line, and nothing moves until it is pressed"
+          # Two facts, not one: "no offer" is either a check that never ran or a check that ran and
+          # found nothing, and the count of the app's own update log lines is what separates them.
+          UPDLINES=$(timeout 40 adb logcat -d 2>/dev/null | grep -c "AlHayatUpdate" || true)
+          echo "  the app's own update log lines so far: ${UPDLINES:-0}"
           OFFER=$(timeout 40 adb logcat -d 2>/dev/null | grep -m1 "AlHayatUpdate.*update offered" || true)
           echo "  the app's own check said: ${OFFER:-<nothing>}"
           if [ -z "$OFFER" ]; then
