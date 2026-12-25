@@ -95,7 +95,8 @@ window.addEventListener('DOMContentLoaded', () => {
    to the other side of the screen because the language changed. */
 #datum-winbar{position:fixed;top:0;left:0;right:0;height:30px;z-index:2147483600;display:flex;
   align-items:center;-webkit-app-region:drag;user-select:none;background:transparent;direction:ltr}
-#datum-winbar .datum-dots{display:flex;direction:ltr;gap:8px;padding:0 6px 0 12px;-webkit-app-region:no-drag}
+#datum-winbar{justify-content:flex-end}
+#datum-winbar .datum-dots{display:flex;direction:ltr;gap:8px;padding:0 12px 0 6px;-webkit-app-region:no-drag}
 #datum-winbar .datum-dot{width:12px;height:12px;min-width:12px;border:0;border-radius:50%;padding:0;
   cursor:pointer;-webkit-app-region:no-drag}
 /* THE THREE DOTS ARE THREE TONES OF THE PRODUCT'S OWN ACCENT. They were the Mac red, yellow and green until
@@ -112,10 +113,17 @@ window.addEventListener('DOMContentLoaded', () => {
   const bar = document.createElement('div');
   bar.id = 'datum-winbar';
   if (!mac) {
+    /* WINDOWS ORDER, ON THE RIGHT, BECAUSE THAT IS WHAT HE ASKED TO MATCH.
+       His words, 2026-12-25: «عايز صائص الةرار اللي في الشمال والنص يتعكسو عشان يكونو زي الويندوز ما كان الناس متعودين» -
+       make them like Windows, which is what people are used to. Windows puts the group at the trailing edge with
+       minimise, maximise, close reading left to right, and that is what this is now. It was close, minimise, maximise at
+       the leading edge - so both the order and the side were wrong, and swapping the first two alone would have left it
+       half right. The colours stay with their actions (close violet, minimise blue, full screen cyan); what moved is
+       where they sit and in which order. */
     bar.innerHTML = '<div class="datum-dots">'
-      + '<button class="datum-dot datum-dot-close" id="datum-close" title="Close" aria-label="Close"></button>'
       + '<button class="datum-dot datum-dot-min" id="datum-min" title="Minimize" aria-label="Minimize"></button>'
       + '<button class="datum-dot datum-dot-max" id="datum-max" title="Full screen" aria-label="Full screen"></button>'
+      + '<button class="datum-dot datum-dot-close" id="datum-close" title="Close" aria-label="Close"></button>'
       + '</div>';
   }
   document.body.appendChild(bar);
