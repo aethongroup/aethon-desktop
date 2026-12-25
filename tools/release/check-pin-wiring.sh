@@ -18,6 +18,13 @@ set -u
 cd "$(dirname "$0")/../.." || exit 2
 DOC=tools/release/signing-identity.md
 FAIL=0
+# A GATE THAT DOES NOT KNOW AN INSTRUMENT IS NOT REPORTING A DEFECT. Until 2026-12-25 this counter did not exist and
+# an instrument the guard could not classify went through bad(), so the run was red and read as "this workflow is
+# wrong" when it meant "I do not know this one". Measured on redline-android-release: it signs with
+# apk-release-audit.sh against redline-android-gate/signer-sha256.txt, which the guard now reads, but the class of
+# defect remains - a gate that says "I do not know this one" is useful, and a gate that says "this workflow is
+# wrong" when it means that is what trains people to ignore reds.
+CANNOT=0
 say() { printf '%s\n' "$*"; }
 bad() { FAIL=1; say "FAIL: $*"; }
 ok()  { say "ok: $*"; }
@@ -76,6 +83,17 @@ for f in .github/workflows/*.yml; do
     # it with the product's own key. The guard called that "never compares", which was the guard not knowing
     # where the pin lives - measured 2026-12-15 on cortex-android-build, whose check reads the file and
     # compares, refuses a dispatch that passes another value, and goes through gate-exit.
+    # REDLINE hands the whole comparison to tools/android/apk-release-audit.sh with a value it reads from a file
+    # beside its own gate: WANT_CERT="$(cat redline-android-gate/signer-sha256.txt)" when the input is empty. The
+    # instrument was recognised by the count above but not by this extraction, so the guard fell through to "cannot
+    # classify" while the workflow did exactly the right thing - measured 2026-12-25 on run 51725955260.
+    if [ -z "$pin" ]; then
+      pin_file=$(grep -oE '[A-Za-z0-9_./-]*(signer-sha256|accepted-signer)\.txt' "$f" | head -1)
+      if [ -n "$pin_file" ] && [ -f "$pin_file" ]; then
+        pin=$(grep -oE '([0-9A-F]{2}:){31}[0-9A-F]{2}|[0-9a-fA-F]{64}' "$pin_file" | tail -1 | tr 'A-F' 'a-f' | tr -d ':')
+        [ -n "$pin" ] && how="apk-release-audit.sh against $pin_file"
+      fi
+    fi
     if [ -z "$pin" ]; then
       sig_key=$(grep -oE 'toupper\(\$1\)=="[A-Za-z0-9_-]+"' "$f" | head -1 | sed 's/.*"\(.*\)"/\1/')
       if [ -n "$sig_key" ] && [ -f tools/android/published-signers.txt ]; then
@@ -122,7 +140,8 @@ for f in .github/workflows/*.yml; do
     # what to do; only a workflow with no signing step at all is called unpinned.
     unknown=$(grep -oE 'apksigner|signer-identity\.py|check-signer\.sh|apk-release-audit\.sh|apksig|keytool|jarsigner' "$f" | head -1)
     if [ -n "$unknown" ]; then
-      bad "$base signs with $unknown, which this guard cannot classify, so it cannot say whether the APK is pinned - teach check-pin-wiring.sh this instrument rather than calling the workflow unpinned"
+      CANNOT=$((CANNOT + 1))
+      say "COULD-NOT-RUN: $base signs with $unknown, which this guard cannot classify, so whether the APK is pinned was NOT MEASURED here - teach check-pin-wiring.sh this instrument. This is not a finding about the workflow."
     else
       bad "$base restores a keystore and never compares what it signs to a recorded certificate"
     fi
@@ -155,4 +174,8 @@ for f in .github/workflows/*.yml; do
 done
 
 if [ "$FAIL" -ne 0 ]; then say "the pin wiring is not what it claims"; exit 1; fi
+if [ "$CANNOT" -ne 0 ]; then
+  say "COULD-NOT-RUN: $CANNOT workflow(s) sign with an instrument this guard cannot classify, so this run did not measure them. Nothing here says those workflows are wrong, and nothing here says they are right."
+  exit 3
+fi
 say "every keystore-restoring workflow pins its certificate after its build and before it publishes"
