@@ -80,6 +80,7 @@ case "${1:-} ${2:-}" in
     case "${2:-}" in
       */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
       */releases/tags/*) n="${2##*/}"; if [ -f "$STATE/release" ] && [ "$(cat "$STATE/made" 2>/dev/null)" = "$n" ]; then echo '{"id":424242,"tag_name":"'"$n"'"}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
+      */releases\?per_page=*) if [ -f "$STATE/release" ]; then printf '[{"tag_name":"%s","draft":true}]\n' "$(cat "$STATE/made" 2>/dev/null)"; else printf '[]\n'; fi; exit 0 ;;
     esac
     echo "stub gh api: unhandled $*" >&2; exit 1 ;;
   *) echo "stub gh: unhandled $*" >&2; exit 1 ;;
@@ -149,6 +150,7 @@ case "${1:-} ${2:-}" in
     case "${2:-}" in
       */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
       */releases/tags/*) n="${2##*/}"; if [ -f "$STATE/release" ] && [ "$(cat "$STATE/made" 2>/dev/null)" = "$n" ]; then echo '{"id":424242,"tag_name":"'"$n"'"}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
+      */releases\?per_page=*) if [ -f "$STATE/release" ]; then printf '[{"tag_name":"%s","draft":true}]\n' "$(cat "$STATE/made" 2>/dev/null)"; else printf '[]\n'; fi; exit 0 ;;
     esac
     echo "stub gh api: unhandled $*" >&2; exit 1 ;;
   *) echo "stub gh: unhandled $*" >&2; exit 1 ;;
@@ -215,6 +217,7 @@ case "${1:-} ${2:-}" in
     case "${2:-}" in
       */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
       */releases/tags/*) n="${2##*/}"; if [ -f "$STATE/release" ] && [ "$(cat "$STATE/made" 2>/dev/null)" = "$n" ]; then echo '{"id":424242,"tag_name":"'"$n"'"}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
+      */releases\?per_page=*) if [ -f "$STATE/release" ]; then printf '[{"tag_name":"%s","draft":true}]\n' "$(cat "$STATE/made" 2>/dev/null)"; else printf '[]\n'; fi; exit 0 ;;
     esac
     echo "stub gh api: unhandled $*" >&2; exit 1 ;;
   *) echo "stub gh: unhandled $*" >&2; exit 1 ;;
@@ -241,7 +244,7 @@ case "${1:-} ${2:-}" in
     for a in "$@"; do case "$a" in ref=refs/tags/*) ref="${a#ref=refs/tags/}";; sha=*) sha="${a#sha=}";; esac; done
     if [ -f "$STATE/tag-$ref" ]; then echo "HTTP 422: Reference already exists" >&2; exit 1; fi
     printf '%s\n' "$sha" > "$STATE/tag-$ref"; echo ok; exit 0 ;;
-  api*) case "${2:-}" in */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;; */releases/tags/*) n="${2##*/}"; if [ -f "$STATE/release" ] && [ "$(cat "$STATE/made" 2>/dev/null)" = "$n" ]; then echo '{"id":424242,"tag_name":"'"$n"'"}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;; esac; echo "unhandled" >&2; exit 1 ;;
+  api*) case "${2:-}" in */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;; */releases/tags/*) n="${2##*/}"; if [ -f "$STATE/release" ] && [ "$(cat "$STATE/made" 2>/dev/null)" = "$n" ]; then echo '{"id":424242,"tag_name":"'"$n"'"}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;; */releases\?per_page=*) if [ -f "$STATE/release" ]; then printf '[{"tag_name":"%s","draft":true}]\n' "$(cat "$STATE/made" 2>/dev/null)"; else printf '[]\n'; fi; exit 0 ;; esac; echo "unhandled" >&2; exit 1 ;;
   *) echo "unhandled: $*" >&2; exit 1 ;;
 esac
 STUBTAG
