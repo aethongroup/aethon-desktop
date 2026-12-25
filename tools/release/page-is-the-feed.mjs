@@ -77,9 +77,26 @@ function buildsOf(feed) {
   return out;
 }
 
+/* WHY A FAMILY IS ABSENT IS A DECISION WITH A DATE, and it already lives in one file that the generator,
+   the in-workflow version-document gate and the page-version check all read. This check printed the absent
+   families as a bare list on every run - seven of them on 2026-12-25 - which reads as a mystery and cost a
+   person a question: every one of the seven had a recorded reason, from the user's own «شيل اوريون» to a
+   retirement to a product that has no build yet. So the reason is printed beside the name, and a family
+   that is absent, has a build, and has no recorded reason is the failure - that is the only absence
+   nobody chose. */
+function unlistedFrom(url) {
+  try {
+    const doc = JSON.parse(readFileSync(url, 'utf8'));
+    return new Map((doc.products || []).map((e) => [String(e.product), e]));
+  } catch {
+    return null;
+  }
+}
+const UNLISTED = unlistedFrom(new URL('./unlisted-products.json', import.meta.url));
+
 let notOfferedNote = '';
 
-export function judge({ feed, page, finalUrl, canonical }) {
+export function judge({ feed, page, finalUrl, canonical, unlisted = UNLISTED }) {
   const bad = [];
   notOfferedNote = '';
   const feedStamp = String(feed.generated || '');
@@ -98,7 +115,19 @@ export function judge({ feed, page, finalUrl, canonical }) {
        check that failed on it would be demanding a link to a thing nobody chose to offer. What is refused is a
        product the page DOES offer disagreeing with the feed. */
     const printed = lower.get(String(b.label).toLowerCase()) || lower.get(String(b.key).toLowerCase());
-    if (!printed) { notOffered.push(`${b.key} (${b.versions.join(', ')})`); continue; }
+    if (!printed) {
+      const why = unlisted && unlisted.get(b.key);
+      if (!b.versions.length) {
+        // Nothing to download: absent is the only thing a page could say about it, so it is named and not
+        // judged - with its reason when one is recorded, which is how a product waiting for its first build
+        // stops reading as an oversight.
+        notOffered.push(`${b.key} (no build to offer)${why ? ` - ${why.reason}` : ''}`);
+        continue;
+      }
+      if (why) { notOffered.push(`${b.key} (${b.versions.join(', ')}) - ${why.reason} (since ${why.since})`); continue; }
+      bad.push(`${b.key} has a build (${b.versions.join(', ')}) and no section on this page, and no reason is recorded for it in tools/release/unlisted-products.json - a family absent by accident is the gap this check exists for`);
+      continue;
+    }
     for (const v of b.versions) {
       if (!printed.includes(v)) bad.push(`${b.key}: the feed calls ${v} a build and the page prints ${[...new Set(printed)].join(', ') || 'nothing'} for it`);
     }
@@ -139,10 +168,18 @@ if (args.includes('--self-test') && IS_PROGRAM) {
   const silent = judge({ feed, page: '<section><h2>Al-Hayat Room</h2><span class="ver">1.5.183</span></section>', finalUrl: canon, canonical: canon });
   ok(silent.some((m) => /states no generation/.test(m)), 'a page that states no generation is refused, not assumed fresh');
 
-  const missing = judge({ feed, page: `<meta name="generated" content="${feed.generated}"><section><h2>ORBIT</h2><span class="ver">0.6.32</span></section>`, finalUrl: canon, canonical: canon });
-  ok(missing.length === 0 && /not offered on this page: alhayat-room/.test(notOfferedNote), 'a product the page does not offer is named as not offered, and the ones it does offer are still judged');
+  /* ABSENT ON PURPOSE IS NAMED WITH ITS REASON; ABSENT BY ACCIDENT IS THE FAILURE. The same page is judged
+     twice, once with the decision recorded and once without, so the difference between the two is proved
+     rather than asserted. */
+  const decided = new Map([['alhayat-room', { product: 'alhayat-room', since: '2026-12-20', reason: 'the room app is the product now, so the classroom build is no longer offered' }]]);
+  const missing = judge({ feed, page: `<meta name="generated" content="${feed.generated}"><section><h2>ORBIT</h2><span class="ver">0.6.32</span></section>`, finalUrl: canon, canonical: canon, unlisted: decided });
+  ok(missing.length === 0 && /not offered on this page: alhayat-room/.test(notOfferedNote) && /the room app is the product now/.test(notOfferedNote) && /since 2026-12-20/.test(notOfferedNote), 'a product the page does not offer is named as not offered with its recorded reason and date, and the ones it does offer are still judged');
+  const unexplained = judge({ feed, page: `<meta name="generated" content="${feed.generated}"><section><h2>ORBIT</h2><span class="ver">0.6.32</span></section>`, finalUrl: canon, canonical: canon, unlisted: new Map() });
+  ok(unexplained.length === 1 && /alhayat-room has a build/.test(unexplained[0]) && /no reason is recorded/.test(unexplained[0]), 'a product with a build, no section and no recorded reason is refused, and the refusal says where the reason belongs');
+  const nobuild = judge({ feed: { generated: feed.generated, products: { 'orion-sim': { label: 'ORION Simulator', platforms: { windows: { state: 'reason', reason: 'prerelease only' } } } } }, page: `<meta name="generated" content="${feed.generated}">`, finalUrl: canon, canonical: canon, unlisted: new Map() });
+  ok(nobuild.length === 0 && /orion-sim \(no build to offer\)/.test(notOfferedNote), 'a product with nothing to download is named as having no build, and is not a failure');
 
-  console.log(n ? `FAIL: ${n} self-test case(s)` : 'PASS: the page-is-the-feed check refuses a stale page, an old number, a copy and a silent page, and passes an agreeing one');
+  console.log(n ? `FAIL: ${n} self-test case(s)` : 'PASS: the page-is-the-feed check refuses a stale page, an old number, a copy and a silent page, passes an agreeing one, names an absent product with its recorded reason and date, refuses an absent product nobody explained, and does not call a product with no build a failure');
   process.exit(n ? 1 : 0);
 }
 
