@@ -114,10 +114,12 @@ jobs:
             sleep 1
             ensure_app
             adb exec-out screencap -p > frames/2-filled.png
-            python3 tools/android/tap-text.py "حساب جديد" || python3 tools/android/tap-text.py "New account" || true
-            sleep 1
-            adb shell input keyevent 4
-            sleep 1
+            # THE MODE SWITCH IS NOT PRESSED, AND IT COST A RUN TO LEARN THAT. Measured 2026-12-25 on run
+            # 51704414214: the fields were filled correctly (2-filled.png reads ikhtibar8814 / 730918), the drive
+            # then pressed "New account", and 3-after-signin.png is the same screen with both fields EMPTY - the
+            # switch redraws the form and clears what was typed. The app does not need it: the entry screen posts a
+            # sign-in, and when the room says there is no such account it makes one with the PIN already typed.
+            # So the fields are filled once and the action is pressed.
             python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || echo "note: no enter-the-room control"
             sleep 8
             ensure_app
