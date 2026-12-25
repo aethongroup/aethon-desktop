@@ -2301,3 +2301,37 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost.btn-sm:active{
   box-shadow:var(--lift-press) !important;
   transform:translateY(3px) !important;
 }
+
+/* ---------- THE UPDATE ROW'S ACTION, THE SAME IN BOTH THEMES ----------
+   Main, 2026-12-25, from the side-by-side: «تحديث» was bare text at the left of the banner in the dark sheet and a white
+   pill standing proud of the banner's edge in the light one. Same row, same build, two treatments - which is the button
+   family failing on the one control that had been left as an exception. It is a pill in both themes now, with the family's
+   fill, top light, rest shadow and 3px press, because the alternative (bare text in both) would have made the one action on
+   the row look less pressable than the thing it updates. */
+.banner .go,.banner .go.ghost,[data-btns="5"] .banner .go,
+html[data-theme="light"] .banner .go,html[data-theme="light"] .banner .go.ghost,
+html[data-theme="light"] [data-btns="5"] .banner .go{
+  background:var(--accent) !important;
+  background-image:linear-gradient(180deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.06) 42%,rgba(0,0,0,.06) 62%,rgba(0,0,0,.20) 100%) !important;
+  color:#10251F !important;
+  border:1px solid var(--accent-line) !important;
+  border-radius:var(--r-btn) !important;
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-rest) !important;
+  padding:8px 14px !important;
+}
+.banner .go:active,.banner .go.ghost:active,html[data-theme="light"] .banner .go:active{
+  box-shadow:var(--lift-press) !important;
+  transform:translateY(3px) !important;
+}
+
+/* ---------- THE BAR SPANS THE WINDOW ON A COMPUTER, AS IT DOES ON A PHONE ----------
+   Main, 2026-12-25: «والشريط أللي تحت زي الشريط اللي كان تحت» - the bar changed shape. On a phone it is full width against
+   the bottom edge; on a computer it had become a floating pill inset from both edges and lifted 12px off the bottom. The
+   phone's shape is the one he is asking for, so the computer's is the same shape: edge to edge, sitting on the bottom, with
+   the same height, ground and hairline. No new look - the one he already has. */
+@media (min-width:1080px){
+  .nav{
+    left:0;right:0;bottom:0;transform:none;max-width:none;width:100%;
+    border-radius:0;border-left:0;border-right:0;border-bottom:0;
+  }
+}

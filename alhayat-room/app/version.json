@@ -1,9 +1,9 @@
 {
-  "version": "1.5.216",
-  "webVersion": "1.5.216",
+  "version": "1.5.217",
+  "webVersion": "1.5.217",
   "date": "2026-12-25",
   "notes": {
-    "ar": "كل أزرار البرنامج بقت عيلة واحدة: نفس اللمعة من فوق والظل من تحت، والضغطة بتنزل ٣ بكسل.",
-    "en": "Every button in the program is one family now: the same top light and shadow, and a press that goes down 3px."
+    "ar": "زر التحديث بقى شكله واحد في الوضعين، والشريط اللي تحت بقى بعرض الشاشة على الكمبيوتر زي الموبايل.",
+    "en": "The update action looks the same in both themes, and the bottom bar spans the window on a computer like it does on a phone."
   }
 }
