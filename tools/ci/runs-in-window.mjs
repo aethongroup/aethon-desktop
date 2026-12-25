@@ -19,7 +19,11 @@
  * Exit: 0 the window was covered; 3 the window could not be covered (page ceiling reached, or a page failed to
  * read) - never a quiet pass. A repo with no runs in the window is covered and says so.
  */
-export const DEFAULT_MAX_PAGES = 20;
+/* Sixty pages is 6000 runs. Measured 2026-12-25: aethon-desktop carries more than 2000 runs in 24 hours, so a
+   twenty-page ceiling could not cover a day and said so - which is the right answer, but a reader that cannot
+   cover the window it is asked for is not much use. Sixty covers a day here with room, and the ceiling is still
+   a ceiling: a repo that outgrows it gets COULD-NOT-RUN, not a quiet pass. */
+export const DEFAULT_MAX_PAGES = 60;
 
 /* One repo's window, paged until the window is behind us. fetchPage(n) resolves to {workflow_runs:[...]}. */
 export async function readWindow({ fetchPage, now, hours, maxPages = DEFAULT_MAX_PAGES }) {
@@ -67,7 +71,11 @@ async function fetchPageFor(repo, token, perPage) {
 
 async function main(argv) {
   const arg = (name, dflt = null) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : dflt; };
-  const repos = String(arg('--repos', '')).split(',').filter(Boolean);
+  /* Short names, as the other tools in this repository take them: a bare `aethon-desktop` means
+     aethongroup/aethon-desktop. The first version took owner/name only, and my own watch prompt passes short
+     names, so the next fire would have 404'd - found before it fired rather than by it. */
+  const repos = String(arg('--repos', '')).split(',').filter(Boolean)
+    .map((r) => (r.includes('/') ? r : 'aethongroup/' + r));
   const hours = Number(arg('--hours', '24'));
   const conclusion = String(arg('--conclusion', '')).split(',').filter(Boolean);
   const maxPages = Number(arg('--max-pages', String(DEFAULT_MAX_PAGES)));
