@@ -70,10 +70,40 @@ export function locationShape(location) {
   return origin + '/' + segs.join('/') + (m[4] ? ' [query omitted]' : '') + (m[5] ? ' [fragment omitted]' : '');
 }
 
-/* The comparison itself: feed rows in, edge answers in, three buckets out. Pure, so the self-test drives
+/* WHICH WAY A DISAGREEMENT POINTS. An edge answering a tag the feed does not state is two different facts
+   depending on the direction, and the difference decides whether a run should stop:
+
+     the edge answers an OLDER tag than the feed - the route is behind the release the feed states. That is
+       the routes' fault and the reason this check exists.
+     the edge answers a NEWER tag than the feed - a release landed after this generation was built. The feed
+       is behind, nothing is wrong with the route, and failing here blocks the very generation that would
+       have caught up. Measured 2026-12-25: run 51784233905 went red at this step with seven such rows
+       (alhayat-room 1.5.222 and ferry 0.1.26 against a feed generated before they published), and the run
+       that was supposed to publish the newer feed is the one it stopped.
+
+   The version is read off the tag's own numeric tail, and an unreadable or equal version stays on the
+   failing side: this rule may only excuse a row when it can prove the edge is ahead. */
+export function versionInTag(tag) {
+  const m = String(tag || "").match(/(\d+(?:\.\d+)*)(?:[-+][0-9A-Za-z.-]+)?$/);
+  return m ? m[1] : null;
+}
+
+export function compareTagVersions(edgeTag, feedTag) {
+  const a = versionInTag(edgeTag), b = versionInTag(feedTag);
+  if (!a || !b) return null;
+  const A = a.split(".").map(Number), B = b.split(".").map(Number);
+  const n = Math.max(A.length, B.length);
+  for (let i = 0; i < n; i += 1) {
+    const x = A[i] ?? 0, y = B[i] ?? 0;
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
+/* The comparison itself: feed rows in, edge answers in, four buckets out. Pure, so the self-test drives
    it with no network and a fixture can fail when the rule is taken away. */
 export function compareRows(feed, edgeFor) {
-  const agree = [], behind = [], unmeasured = [];
+  const agree = [], behind = [], feedLag = [], unmeasured = [];
   const products = (feed && feed.products) || {};
   for (const product of Object.keys(products).sort()) {
     const platforms = (products[product] && products[product].platforms) || {};
@@ -87,10 +117,14 @@ export function compareRows(feed, edgeFor) {
         continue;
       }
       if (answer.tag === row.tag) { agree.push({ row: where, tag: row.tag }); continue; }
-      behind.push({ row: where, feed_tag: row.tag, edge_tag: answer.tag || null, status: answer.status, shape: answer.tag ? undefined : (answer.shape || 'no shape recorded') });
+      const direction = answer.tag ? compareTagVersions(answer.tag, row.tag) : null;
+      const entry = { row: where, feed_tag: row.tag, edge_tag: answer.tag || null, status: answer.status,
+                      shape: answer.tag ? undefined : (answer.shape || "no shape") };
+      if (direction === 1) { feedLag.push(entry); continue; }
+      behind.push(entry);
     }
   }
-  return { agree, behind, unmeasured };
+  return { agree, behind, feedLag, unmeasured };
 }
 
 /* Is this generation finished? The rule the workflow implements, as a function, so "a run that skips the
@@ -115,6 +149,8 @@ export function generationVerdict({ first, dispatched, second } = {}) {
 }
 
 export function verdict(counts) {
+  // A route behind the feed is the fault; an edge ahead of it is a release that landed after this
+  // generation, reported as FEED LAG and not a reason to stop the run. Unmeasured is never a pass.
   if (counts.behind.length) return 1;
   if (counts.unmeasured.length) return 3;
   return 0;
@@ -152,6 +188,27 @@ function selfTest() {
   // 4. a mismatch outranks an unmeasured row: one row behind is a verdict about the edge
   const mixed = compareRows(feed, (p, os) => (os === 'android' ? { status: 302, tag: 'prism-android-v1.0.125' } : { couldNotMeasure: true }));
   if (verdict(mixed) !== 1) failures.push('mixed: a behind row must outrank unmeasured rows, got ' + verdict(mixed));
+  /* 4c. THE DIRECTION. An edge that answers a NEWER tag than the feed states is a release that landed after
+     this generation was built, and it is the case that deadlocked the run on 2026-12-25: the step failed on
+     lag, and the run it stopped was the one that would have published the newer feed. It must be reported
+     and must not fail. An edge answering an OLDER tag stays red (cases 2 and 6), and a tag this rule cannot
+     read stays red (case 5), so the excuse is only available to a row the rule can prove is ahead. */
+  const ahead = compareRows(feed, (p, os) => ({ status: 302, tag: os === 'android' ? 'prism-android-v1.0.127' : feed.products[p].platforms[os].tag }));
+  if (ahead.behind.length !== 0) failures.push('feed-lag: an edge ahead of the feed must not be counted behind, got ' + JSON.stringify(ahead.behind));
+  if (ahead.feedLag.length !== 1 || ahead.feedLag[0].row !== 'prism/android') failures.push('feed-lag: the lagging row must be named, got ' + JSON.stringify(ahead.feedLag));
+  if (!(ahead.feedLag[0].feed_tag === 'prism-android-v1.0.126' && ahead.feedLag[0].edge_tag === 'prism-android-v1.0.127')) failures.push('feed-lag: both tags must be reported, got ' + JSON.stringify(ahead.feedLag[0]));
+  if (verdict(ahead) !== 0) failures.push('feed-lag: feed lag alone must not fail the run, got verdict ' + verdict(ahead));
+  // a lag on one row and a route behind on another: the route fault still decides the verdict
+  const both = compareRows(feed, (p, os) => ({ status: 302, tag: p === 'cortex' ? 'cortex-desktop-v5.87.1' : 'prism-android-v1.0.127' }));
+  if (both.feedLag.length !== 2 || both.behind.length !== 1 || verdict(both) !== 1) failures.push('feed-lag: a route behind must still be red beside a lag, got ' + JSON.stringify({ lag: both.feedLag.length, behind: both.behind.length, verdict: verdict(both) }));
+  // a lag never outranks an unmeasured row either: the unmeasured row is still not measured
+  const lagBlind = compareRows(feed, (p, os) => (os === 'android' ? { status: 302, tag: 'prism-android-v1.0.127' } : { couldNotMeasure: true }));
+  if (verdict(lagBlind) !== 3) failures.push('feed-lag: unmeasured rows must still exit 3 beside a lag, got ' + verdict(lagBlind));
+  // and the comparison itself has to be right about what "newer" means
+  if (compareTagVersions('prism-android-v1.0.127', 'prism-android-v1.0.126') !== 1) failures.push('feed-lag: 1.0.127 must compare newer than 1.0.126');
+  if (compareTagVersions('ferry-v0.1.25', 'ferry-v0.1.26') !== -1) failures.push('feed-lag: 0.1.25 must compare older than 0.1.26');
+  if (compareTagVersions('alhayat-room-desktop-v1.5.220', 'alhayat-room-desktop-v1.5.219') !== 1) failures.push('feed-lag: a room tag must compare by its numeric tail');
+  if (compareTagVersions('nonsense', 'ferry-v0.1.26') !== null) failures.push('feed-lag: an unreadable tag must compare as unknown, not as newer');
   // 4b. the rule the workflow implements: a generation that skips the router deploy is red. Delete the
   //     dispatched check and this case passes, which is the failure the whole guard exists to prevent.
   const g = (o) => generationVerdict(o);
@@ -198,7 +255,7 @@ function selfTest() {
   if (sampleKeys(matrix, 'all').length !== matrix.length) failures.push('sample: --rows all did not ask every row');
 
   if (failures.length) { for (const f of failures) console.log('self-test FAIL: ' + f); process.exit(1); }
-  console.log('self-test: 3 rows agree, a stale rule is named with both tags, an unread edge is could-not-measure and never agreement, a behind row outranks an unmeasured one, a generation that skips the router deploy is RED, a landed deploy that catches up is green, the tag is read out of both the /gh path and the github releases/download path the edge answers, a stale tag behind either is red, and an unknown shape is unreadable');
+  console.log('self-test: 3 rows agree, a stale rule is named with both tags, an edge ahead of the feed is feed lag and does not fail, an unread edge is could-not-measure and never agreement, a behind row outranks an unmeasured one, a generation that skips the router deploy is RED, a landed deploy that catches up is green, the tag is read out of both the /gh path and the github releases/download path the edge answers, a stale tag behind either is red, and an unknown shape is unreadable');
   process.exit(0);
 }
 
@@ -308,13 +365,14 @@ const code = verdict(counts);
 const askedNote = `${asked.length} of ${keys.length} row(s) asked (${MODE === 'all' ? 'every row' : 'one row per product'})`;
 
 if (process.argv.includes('--json')) {
-  console.log(JSON.stringify({ feed: FEED, router: ROUTER, verdict: code, rows_asked: asked.length, rows_total: keys.length, mode: MODE, agree: counts.agree.length, behind: counts.behind, unmeasured: counts.unmeasured }, null, 2));
+  console.log(JSON.stringify({ feed: FEED, router: ROUTER, verdict: code, rows_asked: asked.length, rows_total: keys.length, mode: MODE, agree: counts.agree.length, behind: counts.behind, feed_lag: counts.feedLag || [], unmeasured: counts.unmeasured }, null, 2));
 } else {
+  for (const f of (counts.feedLag || [])) console.log(`FEED LAG: ${f.row} - the feed states ${f.feed_tag}, the edge answers ${f.edge_tag} (HTTP ${f.status}), which is newer: a release landed after this generation, so the route is right and the feed is behind`);
   for (const b of counts.behind) console.log(`BEHIND: ${b.row} - the feed states ${b.feed_tag}, the edge answers ${b.edge_tag || 'nothing'} (HTTP ${b.status})${b.edge_tag ? '' : '; Location shape: ' + b.shape}`);
   const shapes = {};
   for (const b of counts.behind) if (!b.edge_tag) shapes[b.shape] = (shapes[b.shape] || 0) + 1;
   for (const k of Object.keys(shapes)) console.log(`unreadable Location shape: ${shapes[k]} row(s) answered ${k}`);
   for (const u of counts.unmeasured) console.log(`COULD-NOT-MEASURE: ${u.row} - ${u.reason}`);
-  console.log(`${counts.agree.length} row(s) agree, ${counts.behind.length} behind, ${counts.unmeasured.length} not measured - ${askedNote}`);
+  console.log(`${counts.agree.length} row(s) agree, ${counts.behind.length} behind, ${(counts.feedLag || []).length} feed lag, ${counts.unmeasured.length} not measured - ${askedNote}`);
 }
 process.exit(code);
