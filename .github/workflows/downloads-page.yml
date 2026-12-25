@@ -3757,9 +3757,13 @@ jobs:
     permissions:
       contents: read
       actions: read
-    timeout-minutes: 35
+    # 55 IS ALSO THE RUN'S CEILING, and the two numbers below are a pair. The stuck-run watchdog reads the
+    # largest timeout-minutes in this file as the ceiling a run may take, so this job's timeout is the run's
+    # ceiling; the wait inside it (45 minutes) sits ten minutes under it, so a deferral that is merely slow
+    # expires here with a sentence and never trips that watchdog. Change one and change the other.
+    timeout-minutes: 55
     steps:
-      - name: The run this release deferred to published it, or this says it did not
+      - name: The page names this release, or this says which of the two ways it did not
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           RUN: ${{ needs.ask-main.outputs.deferred_run }}
@@ -3768,40 +3772,55 @@ jobs:
         run: |
           set -uo pipefail
           test -n "${GH_TOKEN:-}" || { echo "::error::REFUSING: secrets.RELEASE_TOKEN is empty, so the run this release deferred to cannot be read and the deferral is unproven"; exit 1; }
-          # BOUNDED, because the wait is the whole point: one generation takes about twelve minutes and the
-          # deploys serialise behind each other, so thirty minutes is the longest a deferral can be reasonable.
-          # Past that it is a stall, and a deferral that never lands is a lost release.
-          deadline=$((SECONDS + 1800))
-          state=""
+          # THE WAIT IS ON THE PAGE, NOT ON THE RUN. Measured 2026-12-25 on release lucid-web-v1.10.165-d777216-sc3ab5c2
+          # (run 51821576494): the page named the tag at 18:11:02Z, eighteen minutes into the wait, and the version
+          # that waited for the *run* to finish red-ed at 18:22:50Z saying the release may not have reached the page -
+          # about a release that was live, with the run it named still in progress. A run's colour is not the proof
+          # and neither is its finish: the page is. So this polls the page and passes the moment it names the tag,
+          # which is also what keeps the job inside the ceiling the watchdog enforces.
+          # 45 minutes: two and a half times the slowest generation measured (about eighteen minutes). The two
+          # overrides exist so this step's own cases can run in seconds; the defaults are the real numbers.
+          BOUND=${RECEIPT_BOUND:-2700}
+          STEP=${RECEIPT_STEP:-30}   # a page that names the tag is caught within half a minute of it happening
+          deadline=$((SECONDS + BOUND))
+          unread=0
+          named=""
           while [ $SECONDS -lt $deadline ]; do
-            got=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '.status + " " + (.conclusion // "-")' 2>/dev/null) || got=""
-            if [ -z "$got" ]; then
-              echo "COULD-NOT-RUN: run $RUN could not be read, so whether $TAG reached the page was not measured - and a deferral nobody can read is not a deferral that worked"
-              exit 3
+            if curl -A "aethon-ci-agent" -sS --max-time 20 -H 'cache-control: no-cache' "$SITE/versions.json" -o /tmp/live-versions.json 2>/dev/null; then
+              unread=0
+              got=$(jq --arg t "$TAG" '[.products[]?.platforms[]? | select((.tag // "") == $t)] | length' /tmp/live-versions.json 2>/dev/null) || got=""
+              if [ -n "$got" ] && [ "$got" -gt 0 ] 2>/dev/null; then
+                named="$got"
+                break
+              fi
+              echo "$(date -u +%H:%M:%SZ) the page does not name $TAG yet"
+            else
+              unread=$((unread + 1))
+              echo "$(date -u +%H:%M:%SZ) $SITE/versions.json could not be read (attempt $unread)"
             fi
-            state=$got
-            echo "$(date -u +%H:%M:%SZ) run $RUN is $state"
-            [ "${state%% *}" = "completed" ] && break
-            sleep 60
+            sleep $STEP
           done
-          if [ "${state%% *}" != "completed" ]; then
-            echo "FAIL: the run this release deferred to, $RUN, was still ${state%% *} after 30 minutes, so $TAG may not have reached the page. Nothing else was asked to publish it."
-            exit 1
-          fi
-          body=$(curl -A "aethon-ci-agent" -sS --max-time 20 -H 'cache-control: no-cache' "$SITE/versions.json" -o /tmp/live-versions.json 2>/dev/null && echo read || echo unreadable)
-          if [ "$body" != "read" ]; then
-            echo "COULD-NOT-RUN: $SITE/versions.json could not be read, so whether the page names $TAG was not measured"
-            exit 3
-          fi
-          named=$(jq --arg t "$TAG" '[.products[]?.platforms[]? | select((.tag // "") == $t)] | length' /tmp/live-versions.json 2>/dev/null || echo unreadable)
-          if [ "$named" = "unreadable" ]; then
-            echo "COULD-NOT-RUN: the live document is not the shape this reads, so whether it names $TAG was not measured"
-            exit 3
-          fi
-          if [ "$named" -gt 0 ] 2>/dev/null; then
-            echo "the page names $TAG ($named row(s)), published by run $RUN which this release deferred to"
+          if [ -n "$named" ]; then
+            echo "the page names $TAG ($named row(s)), after $((SECONDS))s - the release reached the page this release deferred to run $RUN for"
             exit 0
           fi
+          if [ "$unread" -ge 3 ]; then
+            echo "COULD-NOT-RUN: $SITE/versions.json could not be read on the last $unread attempt(s), so whether the page names $TAG was not measured - this is the instrument, not the release"
+            exit 3
+          fi
+          # EXPIRED, AND THE TWO WAYS THAT HAPPENS ARE DIFFERENT DEFECTS. A run that finished without publishing
+          # is the loss this job exists to catch; a run that never finished is a queue or a stall, and sending
+          # somebody to look for a generator bug when the queue is stuck is how a fix goes to the wrong place.
+          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '.status + " " + (.conclusion // "-")' 2>/dev/null) || state=""
+          if [ -z "$state" ]; then
+            echo "COULD-NOT-RUN: the page does not name $TAG after $((BOUND / 60)) minutes, and run $RUN could not be read, so which of the two cases this is was not measured"
+            exit 3
+          fi
+          if [ "${state%% *}" != "completed" ]; then
+            echo "FAIL: the run this release deferred to, $RUN, was still ${state%% *} after $((BOUND / 60)) minutes, so nothing has published $TAG. Nothing else was asked to publish it: this is a stall or a queue that never drained, not a generator that refused the release."
+            exit 1
+          fi
+          echo "FAIL: run $RUN finished (${state#* }) and the page still does not name $TAG after $((BOUND / 60)) minutes, so this release reached nobody."
           # NOT NAMED. Say which of the two happened, because they are different problems.
           deploy=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" \
             --jq '[.jobs[] | select(.name == "deploy")] | .[0] | (.status + "/" + (.conclusion // "-"))' 2>/dev/null || echo "unreadable")
