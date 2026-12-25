@@ -31,55 +31,46 @@ jobs:
           set -uo pipefail
           ROOM=https://alhayat-room.aethongroup.workers.dev
           PIN="${{ inputs.pin }}"
-          # THE ANSWER IS PRINTED BEFORE IT IS PARSED. A body that is not JSON (an edge page, a block, an empty reply)
-          # is the thing worth seeing in the log, and the first version of this step died inside python with the body
-          # in a variable nobody could read.
-          # THE CODE COMES BACK IN A FILE, NOT IN A VARIABLE. A command substitution runs in a subshell, so an
-          # HTTP variable set inside it never reaches the caller - the first version died on "HTTP: unbound variable"
-          # after the refusal it had already measured. The body goes to stdout, the code to /tmp/http.
+          # THE ANSWER IS PRINTED BEFORE IT IS PARSED, and the code comes back in a file: a command substitution is a
+          # subshell, so a variable set inside it never reaches the caller.
           call() {
             curl -sS -m 20 -o /tmp/call-body -w '%{http_code}' -X POST "$ROOM$1" -H 'content-type: application/json' -d "$2" \
-              > /tmp/http 2>/dev/null || true
+              > /tmp/http 2>/dev/null || echo "ERR" > /tmp/http
             cat /tmp/call-body 2>/dev/null || true
           }
-          token_of() { sed -n 's/.*"token":"\([^"]*\)".*/\1/p' | head -1; }
-          signin() {
-            local name="$1" body t
-            body=$(call /account "{\"name\":\"$name\",\"pin\":\"$PIN\",\"mode\":\"login\"}")
-            echo "account $name (login) -> HTTP $(cat /tmp/http) $(printf '%s' "$body" | head -c 200)"
-            t=$(printf '%s' "$body" | token_of)
-            if [ -z "$t" ]; then
-              body=$(call /account "{\"name\":\"$name\",\"pin\":\"$PIN\",\"mode\":\"create\"}")
-              echo "account $name (create) -> HTTP $(cat /tmp/http) $(printf '%s' "$body" | head -c 200)"
-              t=$(printf '%s' "$body" | token_of)
-            fi
-            printf '%s' "$t"
-          }
-          post() {
-            local token="$1"
-            curl -sS -m 20 -o /tmp/body.json -w '%{http_code}' -X POST "$ROOM/send" -H 'content-type: application/json' \
-              -d "{\"token\":\"$token\",\"text\":\"\"}" 2>/dev/null || echo "ERR"
-          }
+          say() { echo "$*"; }
 
-          T=$(signin "${{ inputs.test_account }}")
-          [ -n "$T" ] || { echo "COULD-NOT-RUN: the test account could not be signed in, so nothing was measured"; exit 3; }
-          CODE=$(post "$T"); BODY=$(cat /tmp/body.json)
-          echo "test account  -> HTTP $CODE $BODY"
-          if [ "$CODE" = "403" ] && printf '%s' "$BODY" | grep -q 'test_account'; then
-            echo "PASS: the deny list still refuses a test account posting into the class room"
-          else
-            echo "FAIL: a test account was not refused by name - it answered $CODE $BODY"; exit 1
+          # 1. THE DENY LIST, AT THE DOOR. A name the list refuses must be refused whether or not an account exists, so
+          #    this asks to CREATE the test account. 403 test_account means the list was reached. 404 means the route
+          #    itself is not there. Anything else is named as what it is.
+          BODY=$(call /account "{\"name\":\"${{ inputs.test_account }}\",\"pin\":\"$PIN\",\"mode\":\"create\"}")
+          CODE=$(cat /tmp/http)
+          say "account create (${{ inputs.test_account }}) -> HTTP $CODE $BODY"
+          case "$CODE" in
+            403) printf '%s' "$BODY" | grep -q 'test_account' \
+                   && say "PASS: the deny list refuses the name at the door, before any account is looked up" \
+                   || { say "FAIL: 403 but not by the deny list: $BODY"; exit 1; } ;;
+            404) say "FAIL: the /account route answered 404 - the route is missing, which is not the deny list"; exit 1 ;;
+            200) say "FAIL: a name the deny list refuses was allowed to be created: $BODY"; exit 1 ;;
+            *)   say "FAIL: unexpected answer $CODE for the test account"; exit 1 ;;
+          esac
+
+          # 2. THE SAME NAME AT THE SEND ROUTE, with the token of an ordinary account, so the check reaches the post path
+          #    rather than dying at the door: the name in the body is what the roster sees.
+          STUDENT=$(call /account "{\"name\":\"${{ inputs.student_account }}\",\"pin\":\"$PIN\",\"mode\":\"login\"}")
+          if ! printf '%s' "$STUDENT" | grep -q '"ok":true'; then
+            STUDENT=$(call /account "{\"name\":\"${{ inputs.student_account }}\",\"pin\":\"$PIN\",\"mode\":\"create\"}")
           fi
-
-          S=$(signin "${{ inputs.student_account }}")
-          [ -n "$S" ] || { echo "COULD-NOT-RUN: the student account could not be signed in"; exit 3; }
-          CODE2=$(post "$S"); BODY2=$(cat /tmp/body.json)
-          echo "student       -> HTTP $CODE2 $BODY2"
+          TOKEN=$(printf '%s' "$STUDENT" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p' | head -1)
+          if [ -z "$TOKEN" ]; then say "COULD-NOT-RUN: the student account could not be signed in, so nothing was measured"; exit 3; fi
+          BODY2=$(call /send "{\"token\":\"$TOKEN\",\"text\":\"\"}")
+          CODE2=$(cat /tmp/http)
+          say "student send (empty) -> HTTP $CODE2 $BODY2"
           if printf '%s' "$BODY2" | grep -q 'test_account'; then
-            echo "FAIL: an ordinary account was refused as a test account"; exit 1
+            say "FAIL: an ordinary account was refused as a test account"; exit 1
           fi
           if [ "$CODE2" = "400" ] && printf '%s' "$BODY2" | grep -q 'empty'; then
-            echo "PASS: an ordinary account is admitted past the roster (the route refused only the empty message)"
+            say "PASS: an ordinary account is admitted past the roster (the route refused only the empty message)"
           else
-            echo "NOTE: the ordinary account answered $CODE2 $BODY2 - read it before calling this a pass"
+            say "NOTE: the ordinary account answered $CODE2 $BODY2 - read it before calling this a pass"
           fi

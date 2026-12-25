@@ -410,6 +410,16 @@ export class Room {
     const pin = String(body.pin || "").trim();
     if (name.length < 2 || !/^[0-9]{4,8}$/.test(pin))
       return new Response(JSON.stringify({ ok: false, error: "bad_input" }), { status: 400, headers: this.cors(json) });
+    /* THE DENY LIST IS REACHED BEFORE THE ACCOUNT IS LOOKED UP. Measured 2026-12-25 by the deny proof: a test account
+       that no longer exists answered 404 not-found before the list was ever consulted, which reads the same as a missing
+       route - and a deny list that only applies to accounts that already exist stops denying the moment the account is
+       deleted. A refused name is refused here, at the door, whether or not there is an account behind it, and it can be
+       neither created nor signed in. */
+    const roster = await this.roster();
+    if (roster.deny.indexOf(name.toLowerCase()) >= 0)
+      return new Response(JSON.stringify({ ok: false, error: "test_account",
+        say: "This is a test account, so it cannot sign in or post in a class room." }),
+        { status: 403, headers: this.cors(json) });
     const key = "acc:" + name.toLowerCase();
     const existing = await this.ctx.storage.get(key);
     if (body.mode === "create") {
