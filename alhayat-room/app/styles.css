@@ -1074,7 +1074,14 @@ html[data-theme="dark"] .stage video{background:rgba(255,255,255,.07) !important
 /* the credit line and the floating bar were occupying the same 61px, so the two lines of the credit showed through
    the glass and collided with the bar's own labels - doubled text at the bottom of every screen. The credit now
    clears the bar's box (64px tall, 12px from the bottom) instead of sitting inside it. */
-#credit{padding-bottom:90px !important;margin-bottom:var(--sa-b)}
+/* AND THE 90 WAS NEVER SPENT. The padding above clears a floating bar that is 64px tall 12px up - but this line
+   is only shown on the door screen, and body.gated hides the bar (body.gated .nav{display:none}, a few rules
+   above). So on every screen where the credit exists there is no bar to clear, and the 90px sat under the text
+   as dead space: measured on the live page at 1000x704, the credit ran 567-704 with its two lines at 585-612 and
+   nothing under them for the rest of the band, and the scrolling area above it was 90px shorter than the window
+   could afford. The clearance is now the safe area and the line's own 14px, and it is written as the rule rather
+   than the number: the space belongs to the bar, so it is taken only where the bar is. */
+body.gated #credit{padding-bottom:calc(14px + var(--sa-b)) !important;margin-bottom:0}
 /* THE CREDIT BAND IS A BAND. It has its own 137px of the screen (measured at 430x932: view ends at 796,
    credit runs 796-932 with 90px of padding under it to clear the floating bar) and the content stops at its
    top edge - so the line was never painted over a card. What made it read that way in three frames was that

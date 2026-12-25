@@ -1,9 +1,9 @@
 {
-  "version": "1.5.219",
-  "webVersion": "1.5.219",
+  "version": "1.5.220",
+  "webVersion": "1.5.220",
   "date": "2026-12-25",
   "notes": {
-    "ar": "الساعة والأزرار التلاتة اللي في الشريط اللي فوق كانوا فوق بعض؛ بقى بينهم مسافة.",
-    "en": "The clock and the three window buttons in the top bar no longer sit on top of each other."
+    "ar": "اسم المركز والترخيص اللي تحت كانوا طايلين فوق فراغ كبير؛ نزلوا لتحت والمساحة رجعت للمحتوى.",
+    "en": "The centre's name and licence at the bottom no longer float above a dead strip; that space went back to the content."
   }
 }
