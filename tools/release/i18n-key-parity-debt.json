@@ -1,380 +1,473 @@
 {
- "why": "Known shortfall for lucid-web, measured by tools/release/i18n-key-parity.mjs (lucid shape). One entry per string with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it.",
+ "why": "Known shortfall for lucid-web, measured by tools/release/i18n-key-parity.mjs (lucid shape). One entry per string with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it. Every entry carries an expiry from 2026-12-25: the count may only shrink and a new entry must say why, and both were true while one sentence sat in 54 packs with no date by which anyone had to write it. The date is 2027-01-31 for every entry, the same date the ORBIT waiver runs to; a gate that prints a count and no date is a gate that lets a gap live forever.",
  "measured": "2026-12-21T12:41:00.000Z, i18n-key-parity.mjs --web lucid-web over 104 pack(s) against 335 English key(s): 592 cell(s) short across 92 string(s). 1.10.105 added one key - the spent-allowance sentence - whose Arabic landed hand-written in ar, ar-EG and ar-SA in the same commit, and whose other 101 packs are the mechanical top-up this record tracks.",
  "owner": "the language lane",
  "entries": {
   "This build cannot open a name field here": {
    "packs": 37,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Download": {
    "packs": 26,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Machine translated, not yet read by a speaker.": {
    "packs": 13,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "OK": {
    "packs": 10,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "{n} chats": {
    "packs": 6,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "code": {
    "packs": 6,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Auto": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Changes Lucid's replies only. The interface stays in the language above.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Install app": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "by DATUM": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Version": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Search the web": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "No provider connected": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Offline": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Terminal": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Paste two versions to compare.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "/help — what exists": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "/ls — list the files in this project": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "/open index.html — print a whole file": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "/run — run this project in a sandbox": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "/diff — show the last change": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "/undo — take the last change back": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "/save — save to this device": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "No project open. Start one in Code Canvas.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "lines": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Name a file: /open index.html": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "cut here, the file is longer": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Cancel": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "ran": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Already running. Stop it first.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Run this project in a sandbox? It cannot read your files or reach the network.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Cancelled. Nothing ran.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Could not read the project.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "The project is empty. Open Code Canvas and write something first.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Running in the sandbox. Output appears below; Stop is next to the input.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Stopped.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Undo": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "undone": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "The reply did not contain a whole file, so nothing was applied.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Stopped before the file came back.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Nothing to undo.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "No edit yet. Type an instruction in plain language.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Saved to this device.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "No file called {name}. Try /ls.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "{file} is empty.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "No command called {cmd}. Type /help.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "{n} more changed lines": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "{name}: {a} added, {b} removed": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Could not get the edit: {error}": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Undid the last change to {name}.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Could not save: {error}": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Live preview": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Full screen": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Download HTML": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Download ZIP": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Get link": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Downloaded": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Share": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Link copied": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Could not make the link": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Hi {name}": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Listening in Arabic": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Listening in English": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Warning: {n} file(s) could not be cached for offline use.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Sorry, I could not find a clear answer to that. What would you like me to clarify?": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "This file type cannot be read in the browser. Send it as text or CSV.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Delete {name}?": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "That language is not translated yet - the interface stays English until it is": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Canvas {n}": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "The reply came back in the wrong script for that language. Ask again, or pick another language.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Saved to Downloads": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "The answer stopped arriving. What is above is what came through - send again to continue.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "The answer stopped arriving before any text came through. Check your connection and send again.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Clear all": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Nothing saved yet.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Saved in this browser only. Clearing site data loses it, and another device starts empty.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Remove everything LUCID remembers here?": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Written by hand": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Machine translation": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "The preview did not open. Try again.": {
    "packs": 5,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Could not check for updates.": {
    "packs": 1,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Needs internet once to fetch the 3D library. After that it runs from cache.": {
    "packs": 1,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "No saved code yet. In any reply with code, tap “Save code”.": {
    "packs": 1,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Pulse": {
    "packs": 1,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Unlimited": {
    "packs": 1,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Study": {
    "packs": 1,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Memory": {
    "packs": 1,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "Audio saved ✓": {
    "packs": 1,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "I can't answer right now. I'll be back at {time}.": {
    "packs": 101,
-   "class": "keyset_drift"
+   "class": "keyset_drift",
+   "expires": "2027-01-31"
   },
   "The update service is answering with old information. Try again shortly.": {
    "packs": 54,
    "class": "decision",
-   "why": "the translation route returns text from unrelated documents for this sentence in these locales - measured 2026-12-24: Azerbaijani news headlines, a Belarusian pedestrian-hazard sentence, an Irish caving society entry and degenerate Kazakh repetition - so it cannot be machine-filled here and is owed to a person. 50 packs carry it: 29 hand-written and 18 route-filled and verified by the prover, plus the three written by hand after their route answers were refused. Count may only shrink."
+   "why": "the translation route returns text from unrelated documents for this sentence in these locales - measured 2026-12-24: Azerbaijani news headlines, a Belarusian pedestrian-hazard sentence, an Irish caving society entry and degenerate Kazakh repetition - so it cannot be machine-filled here and is owed to a person. 50 packs carry it: 29 hand-written and 18 route-filled and verified by the prover, plus the three written by hand after their route answers were refused. Count may only shrink.",
+   "expires": "2027-01-31"
   }
  }
 }

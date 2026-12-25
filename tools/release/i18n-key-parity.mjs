@@ -127,6 +127,43 @@ if (argv.includes('--parse-fault')) {
   process.exit(rc !== 0 && named ? 0 : 1);
 }
 
+/* --expiry-fault (and inside --self-test): prove the date on a debt is a rule and not a field.
+   Three records over the same two-key tree: one entry with no date, one whose date has passed, one whose date
+   has not. The first two must be refused and named; the third must pass, or the rule is just "always red" and
+   would be switched off. Run as a child so it measures the same path CI runs, not a copy of it. */
+async function expirySelfTest() {
+  const os = await import('node:os');
+  const { execFileSync } = await import('node:child_process');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'debt-expiry-'));
+  const web = path.join(tmp, 'web');
+  const packDir = path.join(web, 'lang');
+  fs.mkdirSync(packDir, { recursive: true });
+  fs.writeFileSync(path.join(packDir, 'en.properties'), 'greet=Hello\nbye=Bye\n');
+  fs.writeFileSync(path.join(packDir, 'ar.properties'), 'greet=\u0645\u0631\u062d\u0628\u0627\n');
+  const run = (entry) => {
+    const debtPath = path.join(tmp, 'debt-' + Math.random().toString(36).slice(2) + '.json');
+    fs.writeFileSync(debtPath, JSON.stringify({ why: 'fixture', measured: 'fixture', owner: 'fixture', entries: { bye: entry } }));
+    let out = '', rc = 0;
+    try {
+      out = execFileSync(process.execPath, [process.argv[1], '--web', web, '--dir', packDir, '--debt', debtPath], { encoding: 'utf8' });
+    } catch (e) { rc = e.status || 1; out = String(e.stdout || '') + String(e.stderr || ''); }
+    return { rc, out };
+  };
+  const st_ok = (m) => console.log('ok: ' + m);
+  const st_bad = (m) => console.log('SELF-TEST FAIL: ' + m);
+  let bad = 0;
+  const undated = run({ packs: 1, class: 'keyset_drift' });
+  if (undated.rc !== 0 && /with no expiry date/.test(undated.out)) st_ok('an entry with no expiry date was refused and named');
+  else { st_bad('an undated debt entry passed the gate (rc=' + undated.rc + ')'); bad++; }
+  const past = run({ packs: 1, class: 'keyset_drift', expires: '2020-01-01' });
+  if (past.rc !== 0 && /expired on 2020-01-01/.test(past.out)) st_ok('an entry whose date has passed was refused, and the date was named');
+  else { st_bad('an expired debt entry passed the gate (rc=' + past.rc + ')'); bad++; }
+  const future = run({ packs: 1, class: 'keyset_drift', expires: '2099-01-01' });
+  if (future.rc === 0) st_ok('a dated entry that has not expired still passes, so the rule is a date and not a red');
+  else { st_bad('a live dated entry was refused, so the rule would just be red always (rc=' + future.rc + ')'); bad++; }
+  return bad === 0;
+}
+
 /* --properties-fault: prove the .properties shape goes red on a key nothing carries.
    STASH's packs are .properties and before 2026-12-16 this instrument could not read them at all, so "no
    figure" was written down as "none". Reading a shape and refusing a gap in it are two different rules,
@@ -154,7 +191,8 @@ if (argv.includes('--properties-fault') || argv.includes('--self-test')) {
   const st_bad = (m) => console.log('SELF-TEST FAIL: ' + m);
   if (rc !== 0 && named && parsed) {
     st_ok('a planted key on a .properties tree was refused by name, and the tree was read as the properties shape');
-    process.exit(0);
+    const dates = await expirySelfTest();
+    process.exit(dates ? 0 : 1);
   }
   st_bad('the .properties tree did not refuse a planted key by name (rc=' + rc + ')');
   process.exit(1);
@@ -194,6 +232,20 @@ if (DEBT_ARG === 'none') {
   console.log('note: no debt record at ' + DEBT_PATH + ', so this run measures the gap with nothing recorded');
 }
 const recorded = debt.entries || {};
+
+/* A DEBT WITH NO DATE IS A DECISION NOBODY HAS TO MAKE. The record may only shrink and a new entry must say
+   why, and both of those were true on 2026-12-25 while one string sat in 54 packs with nothing that would
+   ever bring it down: the entry said "owed to a person", which is true, and there was no date by which the
+   person had to be found, so the next new string could stop at whatever number it stopped at and be absorbed
+   the same way. So every entry carries an expiry date. The gate prints the count and the expiry for each
+   string it is carrying, and an entry whose date has passed fails: a debt is a promise with a date, not a
+   place where a gap goes to be forgotten. */
+const TODAY = new Date().toISOString().slice(0, 10);
+const undated = [], expired = [];
+for (const [k, v] of Object.entries(recorded)) {
+  if (!v || !v.expires) undated.push(k);
+  else if (String(v.expires) < TODAY) expired.push({ k, expires: String(v.expires) });
+}
 
 /* THE RECORD MAY ONLY SHRINK, AND THIS IS WHERE THAT IS ENFORCED RATHER THAN PROMISED. The file's own why line
    has said "the count may only shrink" since it was written, and a sentence in a record is not a guard: anyone
@@ -237,6 +289,8 @@ for (const code of codes) {
    check measured 630, so the gate went red on its own baseline. --write-debt takes the numbers from the same
    loop the check just ran, and says so in the file. */
 const WRITE_DEBT = opt('write-debt', '');
+/* A rewritten record carries a date on every entry it writes, so the instrument cannot produce an undated debt. */
+const WRITE_EXPIRES = opt('expires', '') || new Date(Date.now() + 45 * 864e5).toISOString().slice(0, 10);
 if (WRITE_DEBT) {
   const rec = {
     why: 'Known shortfall for ' + WEB + ', measured by tools/release/i18n-key-parity.mjs (' + SHAPE + ' shape). '
@@ -246,7 +300,7 @@ if (WRITE_DEBT) {
       + declared.length + ' English key(s): ' + Object.values(measured).reduce((a, b) => a + b, 0) + ' cell(s) short across '
       + Object.keys(measured).length + ' string(s).',
     owner: 'the language lane',
-    entries: Object.fromEntries(Object.entries(measured).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, { packs: n, class: 'keyset_drift' }])),
+    entries: Object.fromEntries(Object.entries(measured).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, { packs: n, class: 'keyset_drift', expires: WRITE_EXPIRES }])),
   };
   fs.writeFileSync(WRITE_DEBT, JSON.stringify(rec, null, 1) + '\n');
   console.log('debt record written to ' + WRITE_DEBT + ': ' + Object.keys(measured).length + ' string(s), ' + rec.measured.split(': ')[1]);
@@ -277,6 +331,20 @@ console.log('asked ' + declared.length + ' declared key(s) and ' + SRC.length + 
   + ' (' + SHAPE + ' shape, ' + checked + ' of ' + codes.length + ' pack file(s) read of ' + filesFound.length + ' found)'
   + (SHAPE === 'json' || SHAPE === 'properties' ? ' - keyed packs, so the slot checks do not apply to this tree' : ''));
 if (!checked) { console.log('FAIL: no pack was checked, so a green here would mean nothing'); process.exit(2); }
+/* THE COUNT AND THE DATE, ON THE SCREEN EVERY RUN. A number a reader has to open the record to find is a
+   number nobody reads, and the two facts that decide whether a debt is being worked are how many cells it
+   still covers and when it stops being allowed to. */
+const soonest = Object.values(recorded).filter((v) => v && v.expires).map((v) => String(v.expires)).sort()[0];
+for (const [k, v] of Object.entries(recorded)) {
+  if (!v || v.class !== 'decision') continue;
+  const shown = k.length > 60 ? JSON.stringify(k.slice(0, 60)) + ' ...' : JSON.stringify(k);
+  console.log('owed to a person: ' + (Number(v.packs) || 0) + ' pack(s) still short of ' + shown
+    + ', expiry ' + (v.expires || 'NOT DATED'));
+}
+if (soonest) console.log('debt expiry: the soonest of ' + Object.keys(recorded).length + ' entr(y/ies) ends ' + soonest
+  + (expired.length ? ', and ' + expired.length + ' have already ended' : ''));
+for (const k of undated) fails.push('the debt record carries ' + JSON.stringify(k).slice(0, 80) + ' with no expiry date - a debt with no date is a decision nobody has to make, so give it one');
+for (const e of expired) fails.push('the debt for ' + JSON.stringify(e.k).slice(0, 80) + ' expired on ' + e.expires + ' and the cells are still short - fill them, or re-date it in a commit that says why the date moved');
 console.log('known debt, counted: ' + decisionCells + ' cell(s) on ' + new Set(Object.keys(measured).filter((k) => cls(k) === 'decision')).size + ' untranslated string(s) that need a person, and ' + driftCells + ' cell(s) of keyset drift on ' + new Set(Object.keys(measured).filter((k) => cls(k) === 'keyset_drift')).size + ' string(s) that older packs never received (mechanical top-up)');
 if (shrunk.length) {
   for (const s of shrunk.slice(0, 10)) console.log('STALE ' + JSON.stringify(s.k).slice(0, 80) + ': the record says ' + s.was + ' pack(s) short, measured ' + s.n);
