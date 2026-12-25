@@ -1672,20 +1672,15 @@ function viewCode() {
   const act = (window.WS && window.WS.state ? window.WS.state().active : "") || "";
   const runBtn = `<button class="run-glass" id="wsRun"${act ? "" : ' disabled aria-disabled="true"'}
       title="${act ? t("run") : t("ws_no_file")}" aria-label="${act ? t("run") : t("ws_no_file")}">${I.play}</button>`;
-  /* THE FILES ARE TABS ACROSS THE TOP, AND THE LANGUAGE AND THE RUN CONTROL ARE ON THE RIGHT. He said this twice. The
-     first time, 23 December: «الصفحات اللي بشتغل عليها ... يكونو فوق جمب اختيار اللغة». The strip was built then and it
-     works - paintHeaderTabs() fills #codeTabs with a closable tab per open file - but a later redesign of this header
-     stopped drawing the #codeTabs container, so the strip had nowhere to land and his instruction quietly stopped
-     being honoured while the code implementing it sat there unused. This puts the container back in the header, first in
-     the row so it lands on the right in Arabic, with the title stepping aside below it. The second time, 25 December:
-     «الفيلس تكون جمب بعضها صفحات ... اقدر اقفل وارجع ... وزر التشغيل يكون الجمب اليمين جمب اللغة» - which is exactly
-     this arrangement, so it is one change, not two. */
-  return `<div class="codefit"><div class="hd">
+  /* THE HEADER IS BACK TO THE LAYOUT HE CHOSE, AND THE THREE CONTROLS ARE WHERE THEY WERE. Measured 2026-12-25: he
+     said plainly that the thing that moved is the run button, the language picker and the file tabs. The move was
+     2b099fa091, which put the tab strip into this header row beside the picker and the run control and pushed the title
+     below them. That is undone: the title and its hint are the header's own left side, the picker and the run control
+     sit at its trailing edge, and the open files are tabs inside the code area again, where the workspace draws them. */
+  return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div>
     <div class="code-tools">
-      <div class="code-tabs" id="codeTabs" role="tablist"></div>
       ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}
-      ${runBtn}</div>
-    <div class="code-title"><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div></div>
+      ${runBtn}</div></div>
   <div id="wsHost"></div></div>`;
 }
 
