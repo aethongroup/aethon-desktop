@@ -32,8 +32,8 @@ in main yet and are refused by name in `screens.json`.
 ## Recorded here: the shipped pair
 
 `specs/installer-minimal-light.json` and `specs/installer-dark-glass.json`, recorded from
-`ui/index.html` inside `setup-kit-v12.tgz` (425,235 bytes, sha256
-`e3441d1f351a35e707042621fc2c36cd15e14b0268c9eacf2af389fb10a36299`), whose `ui/styles/index.json`
+`ui/index.html` inside `setup-kit-v13.tgz` (429,716 bytes, sha256
+`d8ac97c299044b5f95d86b1e87082a69212301aa0f8d45fad41177a314ffac78`), whose `ui/styles/index.json`
 is exactly `["minimal-light","dark-glass"]`. Seven controls at 640x440 on the language page: the
 search field, the visible language rows, Cancel and Next. The kit's own `base.css`, `wizard.css`,
 `chrome.css`, `flow.css`, `template.html` and `style.json` place every box; the WebView2 host is stood
@@ -71,7 +71,7 @@ reference frame, and there are two frames:
 - `frames/installer-minimal-light-language.png`
 - `frames/installer-dark-glass-language.png`
 
-Both taken from `setup-kit-v12`'s own page at 640x440 on the language page, the same render the specs
+Both taken from `setup-kit-v13`'s own page at 640x440 on the language page, the same render the specs
 were recorded from. To check paint:
 
     python3 tools/prescheck/prescheck.py diff \
