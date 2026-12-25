@@ -1509,6 +1509,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # THE SCRIPT THIS JOB RUNS HAS TO BE HERE. tools/release/provenance-step.sh is in the repository,
+      # and without a checkout the provenance step dies at exit 127 with a message that reads like a missing
+      # file. The checkout is FIRST, before the artifact downloads, because it cleans the workspace and
+      # would delete what was already downloaded.
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: setup-${{ matrix.p }}
