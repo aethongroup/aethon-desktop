@@ -28,7 +28,8 @@
  *
  * Exit: 0 nothing got worse, 1 a pack is missing more than its baseline allows, 3 nothing could be measured.
  */
-import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const SKIP = new Set(['index.json', 'en.json']);
@@ -45,18 +46,71 @@ export function coverage(packs) {
   return { union: union.size, rows };
 }
 
-function readPacks(dir) {
+/* WHAT THIS READS IS WHAT THE PRODUCT SHIPS, AND NOTHING ELSE IS A LOCALE.
+ *
+ * Measured 2026-12-25: this reader took every .json in the directory as a pack. LUCID ships 104 .js packs and five
+ * .json files, and only one of those five is a pack - the others are complete.json, brand-debt.json, origin.json and
+ * unreferenced.json, which are gate reports that should never have been in a pack directory. So the tool reported
+ * three "locales" for a product with 104 of them and called the difference coverage drift, and the numbers it
+ * printed about coverage were unusable - including three that were acted on before anyone noticed.
+ *
+ * Two rules, and both are needed:
+ *   - the shape is the shape the product ships. A directory with .js packs is read as .js; a directory with only
+ *     .json packs is read as .json. When both are present the one with more packs wins and the run says which it
+ *     read, so a choice made by a reader is never silent.
+ *   - a file is a locale only if its name is one. `complete`, `brand-debt`, `origin` and `index` are not locales,
+ *     and a gate report that happens to sit in the pack directory is not a language.
+ */
+const LOCALE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/i;
+const NOT_A_PACK = new Set(['index.json', 'en.json', 'en.js', 'complete.json', 'brand-debt.json', 'origin.json',
+  'unreferenced.json', 'provenance', 'README.md']);
+
+function keysOfJson(path) {
+  const j = JSON.parse(readFileSync(path, 'utf8'));
+  const dict = (j && j.strings) || j;
+  if (!dict || typeof dict !== 'object') return null;
+  return new Set(Object.keys(dict).filter((k) => k !== '_meta'));
+}
+
+/* A .js pack is a script that assigns an object to window.LUCIDTR[<code>]. Reading it means running it with a stub
+   window, which is what the page does, and taking the keys it assigned. A pack that does not parse is not silently
+   skipped: it is named, because a pack nobody could read is a pack nobody measured. */
+function keysOfJs(path, code) {
+  const src = readFileSync(path, 'utf8');
+  const win = {};
+  new Function('window', src)(win);
+  const dict = win.LUCIDTR && win.LUCIDTR[code];
+  if (!dict || typeof dict !== 'object') return null;
+  return new Set(Object.keys(dict).filter((k) => k !== '_meta'));
+}
+
+function readPacks(dir, shapeArg) {
   if (!existsSync(dir)) return null;
+  const files = readdirSync(dir);
+  const js = files.filter((f) => f.endsWith('.js') && !NOT_A_PACK.has(f) && LOCALE.test(f.slice(0, -3)));
+  const json = files.filter((f) => f.endsWith('.json') && !NOT_A_PACK.has(f) && LOCALE.test(f.slice(0, -5)));
+  let shape = shapeArg;
+  if (!shape) shape = js.length || json.length ? (js.length >= json.length ? 'js' : 'json') : null;
+  if (!shape) return null;
+  const chosen = shape === 'js' ? js : json;
   const packs = {};
-  for (const f of readdirSync(dir)) {
-    if (!f.endsWith('.json') || SKIP.has(f)) continue;
+  const unreadable = [];
+  for (const f of chosen) {
+    const code = shape === 'js' ? f.slice(0, -3) : f.slice(0, -5);
     try {
-      const j = JSON.parse(readFileSync(join(dir, f), 'utf8'));
-      const dict = (j && j.strings) || j;
-      if (dict && typeof dict === 'object') packs[f.replace(/\.json$/, '')] = new Set(Object.keys(dict));
-    } catch (e) { /* an unreadable pack is reported by the pack gates, not silently here */ }
+      const keys = shape === 'js' ? keysOfJs(join(dir, f), code) : keysOfJson(join(dir, f));
+      if (keys) packs[code] = keys;
+      else unreadable.push(f);
+    } catch (e) { unreadable.push(f + ' (' + e.message + ')'); }
   }
-  return Object.keys(packs).length ? packs : null;
+  const ignored = files.filter((f) => !chosen.includes(f) && !NOT_A_PACK.has(f) && f !== 'README.md');
+  const out = Object.keys(packs).length ? packs : null;
+  if (out) {
+    Object.defineProperty(out, 'shape', { value: shape, enumerable: false });
+    Object.defineProperty(out, 'unreadable', { value: unreadable, enumerable: false });
+    Object.defineProperty(out, 'ignored', { value: ignored, enumerable: false });
+  }
+  return out;
 }
 
 function selftest() {
@@ -72,6 +126,31 @@ function selftest() {
   t('a pack missing nothing is counted as zero', rows.find((r) => r.locale === 'aa').missing, 0);
   const two = coverage({ aa: new Set(['x', 'y']), bb: new Set(['x']) });
   t('two packs that disagree name the key only one carries', two.rows.find((r) => r.locale === 'bb').missingKeys, ['y']);
+  /* THE READER, WHICH IS THE THING THAT WAS WRONG. Each case builds a directory of the shape a product really
+     ships and asks what the reader makes of it. */
+  const mk = (files) => {
+    const d = mkdtempSync(join(tmpdir(), 'cov-'));
+    for (const [name, body] of Object.entries(files)) writeFileSync(join(d, name), body);
+    return d;
+  };
+  const jsPack = (code, keys) => `window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR['${code}'] = { "_meta": {}, ${keys.map((k) => JSON.stringify(k) + ': "x"').join(', ')} };\n`;
+  const dJs = mk({
+    'ar.js': jsPack('ar', ['a', 'b']), 'de-DE.js': jsPack('de-DE', ['a']),
+    'complete.json': '{"ar":true}', 'brand-debt.json': '{"x":1}', 'README.md': 'x',
+  });
+  const js = readPacks(dJs);
+  t('a directory of .js packs is read as js', js && js.shape, 'js');
+  t('a .js pack is read by running it, and _meta is not a key', js && [...js['ar']], ['a', 'b']);
+  t('complete.json and brand-debt.json are not locales', js && Object.keys(js).sort(), ['ar', 'de-DE']);
+  const dJson = mk({ 'fr.json': '{"a":"x","b":"y"}', 'es.json': '{"a":"x"}', 'complete.json': '{"fr":true}', 'index.json': '{}' });
+  const json = readPacks(dJson);
+  t('a directory of .json packs is read as json', json && json.shape, 'json');
+  t('a .json product keeps its two locales and drops the gate report', json && Object.keys(json).sort(), ['es', 'fr']);
+  const dBoth = mk({ 'ar.js': jsPack('ar', ['a']), 'ar.json': '{"a":"x"}' });
+  const both = readPacks(dBoth);
+  t('when both shapes are present the larger one is read', both && both.shape, 'js');
+  const dNone = mk({ 'complete.json': '{}', 'README.md': 'x' });
+  t('a directory with no pack in it measures nothing rather than counting a report as a locale', readPacks(dNone), null);
   console.log('self-test: ' + pass + '/' + (pass + fail));
   return fail ? 1 : 0;
 }
@@ -85,7 +164,9 @@ const packs = readPacks(dir);
 if (!packs) { console.error(`COULD-NOT-RUN: no pack could be read under ${dir}, so nothing was measured`); process.exit(3); }
 const { union, rows } = coverage(packs);
 const worst = rows[0];
-console.log(`pack coverage: ${rows.length} pack(s), ${union} distinct key(s) across them`);
+console.log(`pack coverage: ${rows.length} pack(s) read as ${packs.shape || 'json'}, ${union} distinct key(s) across them`);
+if (packs.unreadable && packs.unreadable.length) console.log(`  named, not read: ${packs.unreadable.join(', ')}`);
+if (packs.ignored && packs.ignored.length) console.log(`  not a pack, ignored: ${packs.ignored.join(', ')}`);
 console.log(`  worst: ${worst.locale} misses ${worst.missing}` + (worst.missingKeys.length ? ` (first: ${worst.missingKeys.slice(0, 3).map((k) => JSON.stringify(k.slice(0, 60))).join(', ')})` : ''));
 const writeTo = opt('--write-baseline');
 if (writeTo) {
