@@ -1122,6 +1122,25 @@ if (process.argv.includes('--self-test')) {
     if (retiredRows.alhayat.platforms.mac.behindProduct) {
       failures.push('a retired row was told it is behind live work');
     }
+    /* THE RETIRED STAMP, all three sources in order, because the defect was that it silently took the third. */
+    const ownStamp = retiredPublished({ published: '2026-12-22T01:58:04Z' }, { published: '2026-12-25T10:06:55Z' },
+                                      { state: 'retired', published: '2026-12-24T00:00:00Z' });
+    if (ownStamp.from !== 'own' || ownStamp.value !== '2026-12-22T01:58:04Z') {
+      failures.push('a retired row did not keep its own published date: ' + JSON.stringify(ownStamp));
+    }
+    const keptStamp = retiredPublished({}, { published: '2026-12-25T10:06:55Z' },
+                                       { state: 'retired', published: '2026-12-22T01:58:04Z' });
+    if (keptStamp.from !== 'kept' || keptStamp.value !== '2026-12-22T01:58:04Z') {
+      failures.push('a retired row with no own date did not keep the date this feed already published: ' + JSON.stringify(keptStamp));
+    }
+    const fallbackStamp = retiredPublished({}, { published: '2026-12-25T10:06:55Z' }, null);
+    if (fallbackStamp.from !== 'successor' || fallbackStamp.value !== '2026-12-25T10:06:55Z') {
+      failures.push('the successor fallback for a retired stamp was not reported as the fallback: ' + JSON.stringify(fallbackStamp));
+    }
+    const noStamp = retiredPublished({}, {}, null);
+    if (noStamp.value !== undefined) {
+      failures.push('a retired row with no date anywhere was given one: ' + JSON.stringify(noStamp));
+    }
     /* THE COMPLETENESS MARKER, both ways: a windowed generation must publish marked partial, a full one unmarked. */
     const partial = releaseListCompleteness(false);
     const whole = releaseListCompleteness(true);
@@ -4328,6 +4347,25 @@ const availabilityGaps = [];
    something the feed names. /dl/orbit/<os> points at ORION's assets, and without an orbit row the link gate read
    those six rules as pointing at "an asset nothing here names" - correct, from where it was looking. The row is a
    copy of the target's, with the alias's own name on it, so the two names cannot drift. */
+/* A RETIRED ROW'S PUBLISHED STAMP IS ITS OWN, AND IT NEVER MOVES.
+   A retired row owns no file, so the feed gate refused a row with no published date ("COULD-NOT-JUDGE: no
+   release in the family of these rows was in the release list ... the row carries no published date"), and
+   the answer was to stamp the row with the SUCCESSOR's published date. Measured 2026-12-25: every alhayat
+   row carried the alhayat-room build's own stamp - windows/linux/linux-deb/mac/mac-intel all read
+   2026-12-25T06:00:27Z and android read 2026-12-25T10:06:55Z, the room's 1.5.183 and 1.5.215 releases. So a
+   retired version claimed it was published today, and it would claim that again after the next room build:
+   nothing downstream could tell when 2.7.14 actually shipped.
+   The order is: the row's own date, then the date this feed already published for it (so the value freezes
+   from the moment this ships), then the successor's, which is printed because it is the one that moves. */
+export function retiredPublished(row, successorRow, prevRow) {
+  if (row && row.published) return { value: row.published, from: 'own' };
+  if (prevRow && prevRow.published && String(prevRow.state || '') === 'retired') {
+    return { value: prevRow.published, from: 'kept' };
+  }
+  if (successorRow && successorRow.published) return { value: successorRow.published, from: 'successor' };
+  return { value: undefined, from: 'none' };
+}
+
 const addAliasRows = () => {
   for (const [alias, target] of Object.entries(ALIASES)) {
     if (!all[target] || all[alias]) continue;
@@ -4383,7 +4421,16 @@ const addAliasRows = () => {
            they must never be treated as an address for a download. */
         ...(row.file ? { version_file: row.file } : {}),
         ...(row.sha256 ? { version_sha256: row.sha256 } : {}),
-        ...(successorRow && successorRow.published ? { published: successorRow.published } : {}),
+        ...((() => {
+          const prevRow = ((((previousFeed || {}).products || {})[oldName] || {}).platforms || {})[os] || null;
+          const stamp = retiredPublished(row, successorRow, prevRow);
+          if (stamp.from === 'successor') {
+            console.log(`RETIRED STAMP ${oldName}/${os}: the row states no published date of its own and this `
+              + `feed has never published one for it, so it carries the successor's ${stamp.value} - a date `
+              + `that moves with every successor build and must not be read as when this version shipped`);
+          }
+          return stamp.value ? { published: stamp.value } : {};
+        })()),
       };
     }
   }

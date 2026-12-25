@@ -1791,6 +1791,35 @@ def main():
     # The file is the source now: on 2026-12-10 the live file read 145 names and a same-day list read
     # read the same 145 names with none on one side only, which is the comparison that was owed before
     # the switch. RF_LIST_READ=1 cross-checks the lists again; without it the run costs no GitHub quota.
+    # A RETIRED ROW'S PUBLISHED STAMP MUST NOT MOVE. A retired row owns no file, so its date is the only
+    # record of when that version shipped - and on 2026-12-25 every alhayat row was carrying the successor's
+    # build date (2026-12-25T06:00:27Z for five rows, 10:06:55Z for android), which is a claim that a retired
+    # 2.7.14 was published today and would be made again after the next room build. The stamp is recorded
+    # here and a change is a red: nothing else in the feed can be trusted about "when" if this one drifts.
+    retired_stamps = {}
+    for _p, _b in sorted((feed.get("products") or {}).items()):
+        for _os, _row in sorted((((_b or {}).get("platforms")) or {}).items()):
+            if isinstance(_row, dict) and str(_row.get("state") or "") == "retired":
+                retired_stamps["%s/%s" % (_p, _os)] = str(_row.get("published") or "")
+    prev_stamps = {}
+    try:
+        with open(FULL_TABLE.replace(".md", ".json")) as _fh:
+            prev_stamps = (json.load(_fh) or {}).get("retired_published") or {}
+    except Exception:
+        prev_stamps = {}
+    retired_moved = []
+    for _k in sorted(retired_stamps):
+        _was, _now = prev_stamps.get(_k), retired_stamps[_k]
+        if _was and _now and _was != _now:
+            retired_moved.append((_k, _was, _now))
+    for _k, _was, _now in retired_moved:
+        print("RED: %s is retired and its published stamp moved from %s to %s - a retired row's date is when "
+              "that version shipped, so a row that re-stamps itself every generation tells every reader it "
+              "shipped today" % (_k, _was, _now))
+    if retired_stamps:
+        print("RETIRED STAMPS: %d retired row(s) recorded%s"
+              % (len(retired_stamps),
+                 "" if not retired_moved else ", %d moved" % len(retired_moved)))
     fpay, foth = dupfeed_entries(dupfeed)
     file_only = dupfeed is not None
     agree = None
@@ -2179,7 +2208,7 @@ def main():
             keep = []
         payload = {"generated": feed.get("generated"), "classes": classes,
                    "class_names": {"payload": classes["payload_names"], "other": classes["other_names"]},
-                   "names": keep}
+                   "retired_published": retired_stamps, "names": keep}
         # THE PREVIOUS TABLE IS KEPT HERE TOO, not only on a full read. A file-only run rewrites the .json,
         # so without this copy the growth print said "no previous table was kept" every hour between two
         # full reads, and a growth that arrived in that window could not be named until 03:37 - which is
@@ -2200,6 +2229,7 @@ def main():
         import json as _json
         payload = {"generated": feed.get("generated"), "classes": classes,
                    "class_names": {"payload": classes["payload_names"], "other": classes["other_names"]},
+                   "retired_published": retired_stamps,
                    "names": [{"name": n,
                               "copies": [{"tag": g["tag"], "published": g["published"], "bytes": g.get("size"),
                                           "sha256": (g.get("digest") or "").split("sha256:")[-1],
@@ -2245,6 +2275,8 @@ def main():
     # 0 pass, 1 fail, 3 could-not-measure - the repo's three codes and no fourth. This used to return 2 for
     # a red, which reads as neither a pass nor a failure to any caller that follows the convention, and a
     # red nobody's caller recognises is a red that gets ignored.
+    if retired_moved:
+        return 1
     code = freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline,
                           feed_stale=feed_stale)
     # A could-not-measure never turns a red green; it only keeps a run from claiming a green it did not earn.
