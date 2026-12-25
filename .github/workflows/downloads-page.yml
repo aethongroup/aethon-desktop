@@ -4581,6 +4581,21 @@ jobs:
       # token paginates fully. It is a measurement, so it says what it measured and degrades rather than hangs:
       # the script's own sidecar budget (90s) and per-read timeout (6s) bound it, `timeout 200` bounds it again,
       # and a could-not-measure is exit 3 with a named line - never a green.
+      # THE TABLE HAS TO OUTLIVE THE RUN. route-freshness.py already keeps the previous generation of its
+      # own table beside the current one (route-duplicates-full.prev.json) and names whatever entered a
+      # class by diffing the two - but the workflow points it at /tmp, and /tmp is a fresh machine every
+      # run, so the diff always found no previous table and a growth could only be printed as a number.
+      # Measured 2026-12-25: installer/other went 78 to 79 and the run said "no previous table was kept"
+      # on a run whose own table held all 79 names. Restored before the step, saved even when it is red.
+      - name: Restore the previous duplicate table, so this run can name what entered a class
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /tmp/route-duplicates-full.json
+            /tmp/route-duplicates-full.prev.json
+          key: route-duplicates-${{ github.run_id }}
+          restore-keys: |
+            route-duplicates-
       - name: The duplicate report against a live read of the release lists
         timeout-minutes: 4
         env:
@@ -4626,6 +4641,14 @@ jobs:
       # What is judged is the direction that is a fault: a route behind the published feed. It waits, because a
       # router deploy asked for a few minutes ago has not necessarily landed, and only what the last read
       # inside the budget says is judged. A read that could not be made exits 3; it never passes as a green.
+      - name: Keep this run's duplicate table for the next run to diff against
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /tmp/route-duplicates-full.json
+            /tmp/route-duplicates-full.prev.json
+          key: route-duplicates-${{ github.run_id }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
