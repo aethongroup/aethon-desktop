@@ -33,22 +33,23 @@ concurrency:
   group: i18n-fleet-sweep
   cancel-in-progress: false
 
-jobs:
-  mint:
-    # THE CREDENTIAL IS MINTED HERE, FOR THIS RUN, AND DIES IN AN HOUR. It used to be RELEASE_TOKEN, a
-    # fine-grained PAT in this repository's secrets: a value that outlives the run, gets copied into
-    # vault items and lane sandboxes, and looks exactly as healthy when it is revoked as when it works.
-    # An installation token has nothing to copy and nothing to rotate - and if the app's permissions are
-    # wrong, the mint fails here by name instead of halfway through a sweep.
-    name: Mint a read token for this run
-    uses: ./.github/workflows/mint-app-token.yml
-    with:
-      # Read-only, and only over the repositories the sweep actually reads. A sweep that needs to write
-      # is a different job with a different token, not this one with more permissions.
-      contents: read
-      workflows: read
-    secrets: inherit
+# THE CREDENTIAL. Until 2026-12-25 this file minted a GitHub App installation token per run, and the app
+# was never created: the caller passed `secrets: inherit`, the reusable workflow declared APP_ID and
+# APP_PRIVATE_KEY, and GitHub refused to evaluate the file at all - "Secret APP_ID is required, but not
+# provided while calling" - so the sweep job never started and the only thing this workflow produced was
+# a message about a secret. Declared-but-not-required made that failure readable; it did not make the
+# sweep run. Measured 2026-12-25 (run 51795330710): the mint job started, checked the tree out, and its
+# second step said COULD-NOT-RUN: the app secrets are missing - and the sweep job was skipped.
+#
+# So the sweep reads with FLEET_READ_TOKEN: a fine-grained token whose only permission is Contents:
+# read, on the two private repositories this sweep clones and nothing else. It cannot write, it cannot
+# touch Actions or Workflows, and it expires - the shape the app was going to give us, bought without an
+# app and without lending the sweep the write authority of the release token.
+#
+# THE HONEST LIMIT, unchanged: this run reports which repositories it could read. A product it could not
+# read is printed as unread and the run ends COULD-NOT-RUN, never green.
 
+jobs:
   sweep:
     name: Read every product repository, then check keys exactly
     needs: mint
@@ -60,47 +61,33 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: The read token is present, and it is who it claims to be
+      - name: The read token this sweep needs is present
+        env:
+          FLEET_READ_TOKEN: ${{ secrets.FLEET_READ_TOKEN }}
+        # The guard, not a fallback: an empty value, or a credential whose own probe fails, exits 3 naming
+        # FLEET_READ_TOKEN and the reason, and leaves the marker the last step of this run asserts. A sweep that
+        # cannot read the private product repositories is not a fleet result and must not be reported as one,
+        # so it refuses here rather than halfway through the clone loop.
+        run: bash tools/ci/require-secret.sh FLEET_READ_TOKEN --why "the read of the private product repositories this sweep exists for"
+
+      - name: The read token says who it is
         id: tok
         env:
-          REL: ${{ needs.mint.outputs.token }}
-          MINTED_FINGERPRINT: ${{ needs.mint.outputs.fingerprint }}
+          FLEET_READ_TOKEN: ${{ secrets.FLEET_READ_TOKEN }}
         run: |
           set -eu
           umask 077
-          # ONE CREDENTIAL READS THE FLEET, AND THIS STEP NAMES IT. Until 2026-12-24 this step tried
-          # FORGE_ORG_READ_TOKEN first and stepped over it when GitHub refused it - it has answered 401 since
-          # 2026-12-21 (fleet credential probe 50981486313 and every ledger row after it). A fallback that
-          # prints one line and carries on is how a dead credential stays in a repository for a month: the
-          # sweep kept succeeding, so nobody read the line. The fallback is retired, deliberately, and this
-          # step now fails by name instead. A sweep that cannot read the private product repositories is not
-          # a fleet result and must not be reported as one.
-          if [ -z "${REL:-}" ]; then
-            echo "COULD-NOT-RUN: the minted token did not reach this step, so nothing can be read."
-            echo "The mint job above either failed or its output was not wired through needs.mint.outputs.token."
-            echo "Nothing was swept. Fix the mint job; do not add a personal access token as a fallback -"
-            echo "a fallback is how a dead credential stays in a repository for a month."
+          printf '%s' "$FLEET_READ_TOKEN" > "$RUNNER_TEMP/read-token"
+          chmod 600 "$RUNNER_TEMP/read-token"
+          # WHO IT IS, asked of the API and printed as a login, never as a value. The fingerprint is the
+          # first 12 hex of sha256 of what this step holds, the shape credential-preflight.sh prints.
+          login=$(curl -s -H "Authorization: Bearer $FLEET_READ_TOKEN" https://api.github.com/user \
+                    | python3 -c 'import json,sys; print(json.load(sys.stdin).get("login",""))' 2>/dev/null || true)
+          if [ -z "${login:-}" ]; then
+            echo "COULD-NOT-RUN: the credential did not answer /user, so this run cannot say who it reads as"
             exit 3
           fi
-          printf '%s' "$REL" > "$RUNNER_TEMP/read-token"
-          # WHO IT IS, AND CAN IT READ - asked of the API, not assumed from the mint having printed a
-          # fingerprint. The minted fingerprint is compared with the value this step actually holds, so a
-          # token that was replaced between the two jobs shows up as a mismatch rather than as a 401
-          # halfway through the clone loop.
-          if ! bash "$GITHUB_WORKSPACE/tools/ci/credential-preflight.sh" \
-                 --repo aethongroup/aethon-desktop --expect-login "${{ needs.mint.outputs.app-slug }}[bot]" \
-                 --token-file "$RUNNER_TEMP/read-token" --need read; then
-            echo "COULD-NOT-RUN: the minted token did not pass the preflight above, so this sweep cannot read"
-            echo "the product repositories. Nothing was swept."
-            exit 3
-          fi
-          HELD=$(printf '%s' "$REL" | sha256sum | cut -c1-12)
-          if [ -n "${MINTED_FINGERPRINT:-}" ] && [ "$HELD" != "$MINTED_FINGERPRINT" ]; then
-            echo "FAIL: this step holds a token with fingerprint $HELD, but the mint produced"
-            echo "$MINTED_FINGERPRINT. The value changed between the jobs; nothing was swept."
-            exit 1
-          fi
-          echo "using the minted installation token (fingerprint $HELD)"
+          echo "using $login's token (fingerprint $(sha256sum "$RUNNER_TEMP/read-token" | cut -c1-12))"
           echo "TOK=$RUNNER_TEMP/read-token" >> "$GITHUB_ENV"
 
       - name: Clone every product repository, and write down which ones were read
@@ -119,9 +106,12 @@ jobs:
               echo "COULD NOT READ $repo: $(tail -n 2 "$RUNNER_TEMP/$name.err" | tr '\n' ' ')"
             fi
           }
+          # MEASURED 2026-12-25, as the organization's own owner in the browser: aethongroup/ferry and
+          # aethongroup/redline do not exist (HTTP 404 on both, and the org's repository list has no such
+          # names; the only REDLINE repository is redline-downloads, which holds release artifacts and no
+          # source). They were cloned here for months, so every run recorded two products as "could not be
+          # read" for a reason no credential could fix. The list is the repositories that exist.
           clone_one forge     aethongroup/forge
-          clone_one ferry     aethongroup/ferry
-          clone_one redline   aethongroup/redline
           clone_one overdrive aethongroup/overdrive
           echo "--- coverage so far"
           cat "$RUNNER_TEMP/coverage.tsv"
@@ -158,7 +148,7 @@ jobs:
               echo "checked $label: $found English pack source(s)"
             fi
           }
-          for name in forge ferry redline overdrive; do
+          for name in forge overdrive; do
             tree="$RUNNER_TEMP/fleet/$name"
             if [ -d "$tree" ]; then check_tree "$name" "$tree"
             else echo "NOT CHECKED $name: the repository was not read, so this run says nothing about it"; fi
@@ -215,3 +205,11 @@ jobs:
             exit 3
           fi
           echo "PASS: every key the interface asks for exists exactly, in every pack source this run could read."
+
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The half that survives the next edit: a run that never called the guard cannot report anything,
+        # because this step asks for the marker the guard leaves and exits 3 without it. Without it, a
+        # sweep with an empty FLEET_READ_TOKEN would print its coverage table and read as a partial result
+        # rather than as a run that never had a credential.
+        run: bash tools/ci/require-secret.sh --assert-guarded FLEET_READ_TOKEN
