@@ -1881,6 +1881,19 @@ def main():
     basis_label = (("duplicate-names.json payload/installer, sidecars and web families folded" if file_only
                     else "release lists classify_name, sidecars and web families folded"))
     rev = reviewed_baseline(REVIEWED_BASELINE, basis_label)
+    # THE PREVIOUS TABLE IS KEPT BESIDE THE CURRENT ONE. A check that can only compare against itself
+    # cannot answer the question it is asked: on 2026-12-25 installer/other went 78 to 79 and the only
+    # table on disk was the one this run had just written, so which name moved could not be read out of
+    # it. The previous generation's table is kept here and read before the new one lands.
+    PREV_TABLE = FULL_TABLE.replace(".md", ".prev.json")
+    prev_classes, prev_names = {}, set()
+    try:
+        with open(PREV_TABLE) as _fh:
+            _prev = json.load(_fh) or {}
+        prev_classes = _prev.get("class_names") or {}
+        prev_names = {e.get("name") for e in (_prev.get("names") or [])}
+    except Exception:
+        prev_classes, prev_names = {}, set()
     classes = {"basis": basis_label, "payload": len(payload_names), "other": len(other_names),
                "payload_names": sorted(n for n, _ in payload_names),
                "other_names": sorted(n for n, _ in other_names),
@@ -1897,6 +1910,32 @@ def main():
     do = classes["other"] - rev["other"] if rev else 0
     payload_grew = bool(rev) and dp > 0
     other_grew = bool(rev) and do > 0
+    if payload_grew or other_grew:
+        # NAME WHAT GREW. A class total that moved is a question; these lines are the answer, and a
+        # growth nobody can name is a growth that gets accepted by default.
+        for cls, grew, names_now in (("payload", payload_grew, classes["payload_names"]),
+                                     ("installer/other", other_grew, classes["other_names"])):
+            if not grew:
+                continue
+            was = prev_classes.get(cls)
+            if was is None:
+                print("GROWTH: the %s class grew and no previous table was kept, so which name entered it "
+                      "cannot be named from this run - the next run will name it" % cls)
+                continue
+            entered = sorted(set(names_now) - set(was))
+            left = sorted(set(was) - set(names_now))
+            for n in entered:
+                grp = next((g for name, g in (dupes or []) if name == n), [])
+                stamps = ", ".join(sorted({"%s %s" % (g.get("tag"), g.get("published")) for g in grp}))[:300]
+                print("GROWTH: %s entered the %s class (%d copy(ies): %s)" % (n, cls, len(grp), stamps))
+            if not entered:
+                print("GROWTH: the %s class moved by %d and no name entered it - a name already here gained a "
+                      "differing copy, so what changed is a copy, not a file" % (cls, len(names_now) - len(was)))
+            for n in left:
+                print("GROWTH: %s left the %s class" % (n, cls))
+        if prev_names:
+            for n in sorted({e.get("name") for e in (dupes or [])} - prev_names):
+                print("GROWTH: %s is new in the differing set since the previous table" % n)
     if dupes and (payload_grew or not QUIET):
         report_collisions(payload_names if QUIET else dupes, served, QUIET)
     if ACCEPT_BASELINE:
@@ -2040,6 +2079,7 @@ def main():
         table = write_full_table(dupes, served, FULL_TABLE)
         import json as _json
         payload = {"generated": feed.get("generated"), "classes": classes,
+                   "class_names": {"payload": classes["payload_names"], "other": classes["other_names"]},
                    "names": [{"name": n,
                               "copies": [{"tag": g["tag"], "published": g["published"], "bytes": g.get("size"),
                                           "sha256": (g.get("digest") or "").split("sha256:")[-1],
@@ -2047,6 +2087,16 @@ def main():
                                                         and s.get("tag") == g["tag"] for s in served.get(n, []))}
                                          for g in grp]}
                              for n, grp in dupes]}
+        # Keep the table this run replaced, so the next growth can be diffed against it rather than
+        # against itself. Copied before the current one is written.
+        try:
+            import shutil as _shutil
+            _cur = FULL_TABLE.replace(".md", ".json")
+            if os.path.exists(_cur):
+                _shutil.copyfile(_cur, PREV_TABLE)
+        except Exception as _e:
+            print("WARNING: the previous duplicate table could not be kept (%s), so a growth next run will "
+                  "not be nameable from a diff" % _e)
         with open(FULL_TABLE.replace(".md", ".json"), "w") as fh:
             _json.dump(payload, fh)
         print(f"FULL TABLE: every duplicated name and every copy written to {table} - publish it as a File and link it, do not paste it here")
