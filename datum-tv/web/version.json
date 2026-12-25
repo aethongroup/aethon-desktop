@@ -10,8 +10,9 @@
     "episodes": 45
   },
   "product": "datum-tv",
-  "build": "v040f4f0",
-  "source_commit": "b52a4f49bf550aacca0cc9fdff100bda90e7332f",
+  "build": "v29fc16a",
+  "source_commit": "b7997f4f68e95659388eb0d750b0b2d6f704bd50",
   "server": "none",
-  "id_def": 4
+  "id_def": 5,
+  "repository": "aethongroup/aethon-desktop"
 }
