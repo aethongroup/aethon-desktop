@@ -108,7 +108,7 @@ if [ "$SELFTEST" = 1 ]; then
   echo "FAIL self-test: $FAILED case(s) wrong"; exit 1
 fi
 
-BEHIND=0; HELD=0; HELD_NAMES=""; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; MATCHED=0; FAMILIES_BEHIND=""
+BEHIND=0; BEHIND_NAMES=""; HELD=0; HELD_NAMES=""; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; MATCHED=0; FAMILIES_BEHIND=""
 if [ -z "$ASSET_DIR" ]; then
   # THE LIMIT WAS 300 AND THE REPOSITORY HAS 1766 PUBLISHED RELEASES (measured 2026-12-23). A family whose
   # newest release was older than the 300th newest was therefore reported as "no published <family>-v* release
@@ -184,6 +184,13 @@ while IFS=$'\t' read -r family site label owner reason; do
            echo "   VERDICT $label: HELD - behind, and that is the decision: $hold [owner: $owner]"
          else
            BEHIND=$((BEHIND+1)); FAM_VERDICT=behind
+           # EVERY CONTAINER, BY NAME. Measured 2026-12-25 (run 51821475541, step 5): the FAIL line said "8
+           # desktop container(s)" and then named six families, because one family can carry three containers -
+           # LUCID desktop, its linux family and its win family - and the label was appended once per family. A
+           # count larger than the list it prints is a red nobody can act on: the two unnamed containers are
+           # exactly the ones no one would fix.
+           BEHIND_NAMES="$BEHIND_NAMES${BEHIND_NAMES:+
+}$label ($tag, $name)"
            echo "   VERDICT $label: BEHIND - the release he would install is not the build the site serves [owner: $owner]"
          fi ;;
       4) NOTAPPLICABLE=$((NOTAPPLICABLE+1)) ;;
@@ -209,7 +216,9 @@ if [ -n "$ONLY" ] && [ "$MATCHED" -eq 0 ]; then
   exit 3
 fi
 if [ "$BEHIND" -gt 0 ]; then
-  echo "FAIL: $BEHIND desktop container(s) package a web build older than their site's - $FAMILIES_BEHIND"
+  echo "FAIL: $BEHIND desktop container(s) package a web build older than their site's:"
+  printf '%s\n' "$BEHIND_NAMES" | sed 's/^/   BEHIND /'
+  echo "   ($BEHIND container(s) across these families: $FAMILIES_BEHIND)"
   exit 1
 fi
 if [ "$MEASURED" -eq 0 ]; then

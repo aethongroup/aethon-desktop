@@ -192,7 +192,7 @@ if [ "$SELFTEST" = 1 ]; then
   echo "FAIL self-test: $FAILED case(s) wrong"; exit 1
 fi
 
-BEHIND=0; HELD=0; HELD_NAMES=""; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; FORCED=0; MATCHED=0
+BEHIND=0; BEHIND_NAMES=""; HELD=0; HELD_NAMES=""; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; FORCED=0; MATCHED=0
 TOKEN=${GH_TOKEN:-${GITHUB_TOKEN:-}}
 TAGS=$(git ls-remote --tags "https://x-access-token:${TOKEN}@github.com/${REPO}.git" 2>/dev/null | sed 's#.*refs/tags/##' | grep -v '\^{}$' || true)
 [ -n "$TAGS" ] || TAGS=$(gh api --paginate "repos/$REPO/tags?per_page=100" --jq '.[].name' 2>/dev/null || true)
@@ -313,7 +313,13 @@ while IFS=$'\t' read -r family site label owner reason; do
         HELD=$((HELD+1)); HELD_NAMES="$HELD_NAMES${HELD_NAMES:+, }$label"
         echo "   VERDICT $label: HELD (deliberate) - behind, and that is the decision: $reason [owner: $owner]"
       else
-        BEHIND=$((BEHIND+1)); echo "   VERDICT $label: BEHIND - the APK he would install is not the build the site serves [owner: $owner]"
+        BEHIND=$((BEHIND+1))
+        # THE FAIL LINE NAMES EVERY ONE. A count with no names, or with fewer names than the count, is a red
+        # nobody can act on - the same defect as the desktop sweep's "8 containers" that named six families
+        # (run 51821475541). The label is the product; the tag and the artifact say which build it is.
+        BEHIND_NAMES="$BEHIND_NAMES${BEHIND_NAMES:+
+}$label (${tag:-no tag})"
+        echo "   VERDICT $label: BEHIND - the APK he would install is not the build the site serves [owner: $owner]"
       fi
       ;;
     4) NOTAPPLICABLE=$((NOTAPPLICABLE+1)); echo "   VERDICT $label: NO WEB BUILD (declared) - the artifact's own identity document says it has no web build, so there is nothing to be behind. Counted with the not-applicable rows, not with the unmeasured ones, and not as a pass for a product that has a page [owner: $owner]" ;;
@@ -346,7 +352,9 @@ if [ -n "$ONLY" ] && [ "$MATCHED" -eq 0 ]; then
 fi
 
 if [ "$BEHIND" -gt 0 ]; then
-  echo "FAIL: $BEHIND published APK(s) package a web build older than their site's. The site is ahead of the phone."
+  echo "FAIL: $BEHIND published APK(s) package a web build older than their site's. The site is ahead of the phone:"
+  printf '%s\n' "$BEHIND_NAMES" | sed 's/^/   BEHIND /'
+  echo "   ($BEHIND APK(s), every one named above)"
   exit 1
 fi
 # A ROW THAT CANNOT BE READ IS NOT A ROW THAT IS FINE. On 2026-12-20 LUCID's row went NOT MEASURED because its
