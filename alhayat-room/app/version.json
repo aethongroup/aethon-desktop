@@ -1,9 +1,9 @@
 {
-  "version": "1.5.206",
-  "webVersion": "1.5.206",
+  "version": "1.5.207",
+  "webVersion": "1.5.207",
   "date": "2026-12-25",
   "notes": {
-    "ar": "اختصارات المحرر زي VS Code بالظبط، وشريط أوامر للموبايل.",
-    "en": "The editor's shortcuts are VS Code's own, with a command row for the phone."
+    "ar": "المحرر بيملا الكارت، واختصارات VS Code، وشريط المفاتيح على الموبايل، ودرس الاختصارات.",
+    "en": "The editor fills the card, VS Code shortcuts, the phone's key list, and the shortcuts lesson."
   }
 }
