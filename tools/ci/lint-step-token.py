@@ -331,7 +331,9 @@ def classify_token(expr, vars=None, run=''):
         if secrets and not DEFAULT_TOKEN.search(run or ''):
             return 'pat', ('$%s, and every token this step can put in it is a secret (%s) with no '
                            'default-token path anywhere in the run' % (name, ', '.join(secrets)))
-        return 'unknown', 'the step passes $%s, and where that variable was set cannot be read here' % name
+        cands = sorted(set(ANY_SECRET.findall(run or '')))
+        return 'unknown', ('the step passes $%s, and where that variable was set cannot be read here%s' %
+                           (name, ('; the run chooses between ' + ', '.join(cands)) if cands else ''))
     if '||' in expr:
         m = ANY_SECRET.search(expr)
         name = ('secrets.%s' % m.group(1)) if m else expr[:40]
@@ -343,6 +345,27 @@ def classify_token(expr, vars=None, run=''):
         return 'pat', 'secrets.%s' % m.group(1)
     return 'unknown', '%r, which this lint cannot resolve' % expr[:40]
 
+
+def script_token_hint(body, shaped, inner, job, step, run):
+    """What token the called script would use, said plainly, WITHOUT judging the step.
+
+    Main's ruling 2026-12-25: the steps whose script this file cannot execute stay unmeasured, and the
+    hole is attributable line by line instead of being a number - so every one of them prints the script
+    it called and the token it would have used. It is a hint and never a verdict: inferring the verdict
+    from it turned two steps red that never reach their write (a --self-test run, and a build whose own
+    comment says the upload is skipped), which is why this returns a sentence and not a kind.
+    """
+    m = re.search(r'(?:export\s+)?(?:GH_TOKEN|GITHUB_TOKEN)=(\S+)', shaped)
+    if m:
+        return 'the script sets its own token (%s)' % m.group(1)[:60]
+    if inner == ['git push']:
+        kind, why = checkout_token(job, step, run)
+        return 'its only write is a git push, so it would use the checkout: %s' % why
+    env = dict({str(k): str(v) for k, v in (job.get('env') or {}).items()})
+    env.update({str(k): str(v) for k, v in (step.get('env') or {}).items()})
+    if any(k in env for k in TOKEN_ENV):
+        return "it would use the step's own %s" % (env.get('GH_TOKEN') or env.get('GITHUB_TOKEN'))[:60]
+    return 'no token for it is visible in the step or the job'
 
 def classify(workflow, job, step):
     """('default'|'pat'|'unknown', why, [write kinds]) for one step, or None when it writes nothing."""
@@ -383,7 +406,7 @@ def classify(workflow, job, step):
                 # the write - one runs the script with --self-test, the other sets a flag the
                 # script's own comment says skips the upload entirely. So the script's writes are
                 # named here and judged by a reader, not guessed from its text.
-                return 'unknown', 'the write is inside %s (%s), which this lint does not execute - read the script to judge the step' % (rel, ', '.join(inner)), inner
+                return 'unknown', 'the write is inside %s (%s), which this lint does not execute - %s; read the script to judge the step' % (rel, ', '.join(inner), script_token_hint(body, shaped, inner, job, step, run)), inner
         return None
     if 'graphql mutation' in kinds:
         return 'unknown', 'a graphql mutation, whose scope depends on the mutation and cannot be read from the YAML', kinds
@@ -418,7 +441,9 @@ def classify(workflow, job, step):
         kind, why = checkout_token(job, step, run)
         return kind, why, kinds
 
-    return 'unknown', 'no token in the step or the job that this lint can read', kinds
+    seen = sorted(set(list(job_env) + list(step_env)))
+    return 'unknown', ('no token in the step or the job that this lint can read (it writes %s; its env names %s)'
+                       % (', '.join(kinds), ', '.join(seen) if seen else 'nothing')), kinds
 
 
 def check_workflow(path, text):
@@ -771,6 +796,13 @@ def self_test():
 
 
 BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'step-token-baseline.txt')
+# THE HOLE MAY ONLY SHRINK. The unmeasured count was 83 on 2026-12-25, and a count that is only
+# printed can grow quietly - one step at a time, each looking like an unavoidable case. Every
+# unmeasured step is named in this file with its reason, so a new one fails until somebody writes
+# down why it cannot be read, and a step that stops being unmeasured is reported stale so the list
+# cannot rot at its old size. Same shape as the known-3 above it, for the same reason.
+UNMEASURED_BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                   'step-token-unmeasured-baseline.txt')
 
 
 def load_baseline():
@@ -783,6 +815,19 @@ def load_baseline():
     if not os.path.exists(BASELINE):
         return out
     with open(BASELINE, encoding='utf-8') as fh:
+        for line in fh:
+            line = line.split('#', 1)[0].strip()
+            if line:
+                out[line] = True
+    return out
+
+
+def load_named(path):
+    """Named steps, one per line: file::job::step, with a reason after a #."""
+    out = {}
+    if not os.path.exists(path):
+        return out
+    with open(path, encoding='utf-8') as fh:
         for line in fh:
             line = line.split('#', 1)[0].strip()
             if line:
@@ -828,6 +873,7 @@ def main(argv):
         fails.extend(f)
         unmeasured.extend(u)
     known = load_baseline()
+    known_unk = load_named(UNMEASURED_BASELINE)
     new_fails, seen = [], set()
     for rec in fails:
         key = '%s::%s::%s' % (rec[0], rec[1], rec[2])
@@ -840,10 +886,22 @@ def main(argv):
         print('stale: %s no longer fails - remove it from step-token-baseline.txt' % key)
     for path, jname, label, kinds, why in new_fails:
         print('FAIL: %s job %s step %r writes (%s) with the default token, and the job does not declare the scope that write needs (%s)' % (path, jname, label, kinds, why))
+    new_unk, seen_unk = [], set()
     for path, jname, label, kinds, why in unmeasured:
         print('UNMEASURED: %s job %s step %r writes (%s): %s' % (path, jname, label, kinds, why))
-    print('writing steps: %d pass, %d unmeasured, %d fail (%d known in the baseline)' % (ok, unk, len(new_fails), len(seen)))
-    if new_fails:
+        key = '%s::%s::%s' % (path, jname, label)
+        if key in known_unk:
+            seen_unk.add(key)
+        else:
+            new_unk.append(key)
+    for key in sorted(set(known_unk) - seen_unk):
+        print('stale: %s is no longer unmeasured - remove it from step-token-unmeasured-baseline.txt' % key)
+    for key in new_unk:
+        print('FAIL: %s is unmeasured and is not named in step-token-unmeasured-baseline.txt - a step whose '
+              'token cannot be read must be named with a reason, because this hole may only shrink' % key)
+    print('writing steps: %d pass, %d unmeasured, %d fail (%d known in the baseline, %d named unmeasured)'
+          % (ok, unk, len(new_fails), len(seen), len(seen_unk)))
+    if new_fails or new_unk:
         return 1
     return 0
 
