@@ -137,7 +137,15 @@ jobs:
     # compares bytes instead, and it runs here because this is where the product's payload rule lives.
     needs: release
     if: ${{ inputs.platforms == 'all' || inputs.platforms == 'linux' }}
-    timeout-minutes: 10
+    # TWENTY-FIVE, NOT TEN, AND THIS NUMBER IS THE WHOLE CUT'S BOUND. The release itself runs in
+    # desktop-release.yml, so the only timeout this caller declares is this follow-on job's - and the hygiene
+    # gate reads the largest timeout-minutes in this file as the ceiling for the whole run. At 10 that gate
+    # filed a red against a correct cut: run 51848025965 took 11m24s (21:06:32Z to 21:18Z, 24s of it waiting
+    # behind its own concurrency group) and the cut was green on every leg it ran. A ceiling a correct run
+    # cannot meet is a red that teaches people to ignore the next one. 25 leaves room for the linux leg's
+    # install-and-open proof and the windows installer without becoming a number nobody can reach: if a cut
+    # ever passes 25 minutes something really is wrong and the red should fire.
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
