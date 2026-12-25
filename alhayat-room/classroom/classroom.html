@@ -4041,10 +4041,32 @@ const COURSES = [{
 ];
 
 function courseDone(courseId) { return store.get('bench.course.' + courseId, {}) || {}; }
+/* THE ROOM COUNTS IT. Measured 2026-12-25, from the audit he holds: an exercise completed on the phone stayed on the
+   phone - this page said so in its own words ("progress is saved on this phone only") - so a student's work in class
+   was invisible to the room. The app holds the session and hands it to this page through the bridge it already
+   registers (AlHayatNative.token() and .room()); this posts the same mark the page keeps locally to the room's own
+   /progress route, which merges it into the account. Offline it simply fails and the local mark stands, the same way
+   the app's own pending account waits for a connection. Nothing is invented: the key is the page's own course key and
+   the value is the page's own timestamp. */
+function roomCount(courseId, d) {
+  try {
+    const B = window.AlHayatNative;
+    const token = B && B.token ? String(B.token() || '') : '';
+    const base = B && B.room ? String(B.room() || '') : '';
+    if (!token || !base) return;
+    const progress = {};
+    progress['course.' + courseId] = d;
+    fetch(base.replace(/\/+$/, '') + '/progress', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: token, progress: progress })
+    }).catch(function () {});
+  } catch (e) {}
+}
 function courseMark(courseId, lessonId) {
   const d = courseDone(courseId);
   d[lessonId] = Date.now();
   store.set('bench.course.' + courseId, d);
+  roomCount(courseId, d);
 }
 function courseNorm(s) {
   return String(s || '').toLowerCase().replace(/\s+/g, ' ').replace(/[.،,]/g, '').trim();
