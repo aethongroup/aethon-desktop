@@ -420,8 +420,16 @@ jobs:
 
   # Runs after the deploy has landed and been read back. The account is the one made before it.
   apk-cut:
+    # THIS JOB'S WHOLE PURPOSE IS TO DISPATCH ANOTHER WORKFLOW, and a GITHUB_TOKEN cannot do that on
+    # contents: read. Measured 2026-12-25 on runs 51799835501 and 51799886553: apk-cut's last step ran
+    # tools/release/dispatch-apk-cut.mjs, which asks GitHub to dispatch alhayat-room-android-publish.yml,
+    # and GitHub answered "REFUSED ... (HTTP 403). That is a permission answer, not a queue", exit 2. The
+    # page had already published, so the shell and the page parted company with nothing red in the deploy
+    # job to say so. actions: write is the one power the dispatch needs and the only one added here; the
+    # other three jobs in this file still say contents: read because they really do only read.
     permissions:
       contents: read   # this job only reads; the workflow-level write does not reach it
+      actions: write   # and it dispatches a workflow, which is the one write it has
     needs: [deploy]
     if: needs.deploy.outputs.held != '1' && needs.deploy.outputs.superseded != '1'
     runs-on: ubuntu-latest
