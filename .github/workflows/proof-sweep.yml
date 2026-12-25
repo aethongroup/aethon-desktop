@@ -220,6 +220,9 @@ jobs:
       asset_url: ${{ matrix.asset_url }}
       asset_sha256: ${{ matrix.asset_sha256 }}
       label: ${{ matrix.key }}
+      # The pages job's own result, handed down so the reusable workflow can refuse on it: `needs` makes this job
+      # wait, and this input makes the refusal travel with the call rather than living in the caller alone.
+      pages_gate: ${{ needs.pages.result }}
 
   android:
     needs: plan

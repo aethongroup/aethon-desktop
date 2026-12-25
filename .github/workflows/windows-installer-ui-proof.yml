@@ -15,6 +15,11 @@ on:
       asset_url: { required: true, type: string }
       asset_sha256: { required: true, type: string }
       label: { required: true, type: string }
+      # THE PAGES GATE, AS A CONDITION OF THIS RUN EXISTING. The gate itself lives in proof-sweep.yml, which calls
+      # this workflow once per product, and the caller passes the pages job's own result here. A caller that does
+      # not pass 'success' gets a refusal instead of frames: a job that photographs an installer whose pages were
+      # never measured is the hole the four frames of 2026-12-25 went through.
+      pages_gate: { required: true, type: string }
   workflow_dispatch:
     inputs:
       asset_url:
@@ -27,6 +32,13 @@ on:
         description: 'Product label, for the artifact name'
         required: true
         default: 'EON'
+      pages_gate:
+        # A hand dispatch cannot measure the pages: the gate runs in proof-sweep, on a runner with a checkout and
+        # Chrome. So a dispatch that does not set this to success refuses, and the message says where to run it
+        # instead. Setting it to success by hand is a lie the run record shows.
+        description: 'The pages gate result. Dispatch proof-sweep.yml instead of setting this by hand.'
+        required: false
+        default: 'not-measured'
 permissions:
   contents: read
 concurrency:
@@ -43,6 +55,13 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
+      - name: The installer pages were measured before this run photographs anything
+        shell: bash
+        run: |
+          if [ "${{ inputs.pages_gate }}" != "success" ]; then
+            echo "COULD-NOT-RUN: the installer pages gate did not pass for this run (pages_gate='${{ inputs.pages_gate }}'). The pages are measured by the pages job in proof-sweep.yml, and this workflow refuses rather than photograph an installer whose pages were never measured. Dispatch proof-sweep.yml, or set pages_gate to the pages job's own result." >&2
+            exit 3
+          fi
       - name: The token this job needs, read before it is used
         # This job has no checkout, so tools/ci/require-secret.sh is not in the workspace and the runner would
         # fail at 127 trying to run it. The check below is the same rule inline: refuse on an empty value, name

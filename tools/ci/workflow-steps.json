@@ -12,6 +12,33 @@
       "The built file carries the page's fields, read back out of it",
       "Nothing on this installer says DATUM",
       "actions/upload-artifact@v4"
+    ],
+    ".github/workflows/proof-sweep.yml": [
+      "actions/checkout@v4",
+      "The resolver's own verdicts are proved before it is trusted to resolve anything",
+      "Every repository this fleet publishes installers from",
+      "Resolve every declared product's newest published installer",
+      "Say what this run will measure, before it measures it",
+      "actions/checkout@v4",
+      "The gate is seen refusing before it is trusted",
+      "Every recorded installer direction measures on the shipped kit",
+      "actions/checkout@v4",
+      "The schema's own planted documents are graded before it grades the fleet",
+      "Every published APK's identity document, read out of the artifact itself",
+      "actions/checkout@v4",
+      "Name the products whose language claim has no harness",
+      "actions/checkout@v4",
+      "Read back every verdict this run recorded"
+    ],
+    ".github/workflows/windows-installer-ui-proof.yml": [
+      "The installer pages were measured before this run photographs anything",
+      "The token this job needs, read before it is used",
+      "Download the installer and check its bytes",
+      "Launch it with no switches and photograph every page",
+      "The verdict, in a word the caller can read",
+      "actions/upload-artifact@v4",
+      "Keep the frames",
+      "Every secret this run needed was read through the guard"
     ]
   }
 }
