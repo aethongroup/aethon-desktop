@@ -74,6 +74,13 @@ jobs:
           # A depth-1 clone has no tags, so without this the build would fall back to the package's
           # next-cut number and the tree would read stale on a commit that did not touch it.
           fetch-tags: true
+          # THE FULL HISTORY, because the stamp step below names the commit that last moved ident-web/** and
+          # a depth-1 clone can only ever name its own single commit. Measured 2026-12-25: ident-web.pages.dev
+          # served build v9a96f56, version 2.2.93, and source_commit d198d2eb - a LUCID commit - because that
+          # was the dispatching HEAD, while the commits that actually moved this surface were e66f2467c and
+          # 3c55664ab. A provenance record that ties a surface to a run through that field then ties it to the
+          # wrong run, which is what sent a person looking for a drift that was not there.
+          fetch-depth: 0
 
       - name: The token this job needs, read before it is used
         # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
@@ -230,15 +237,27 @@ jobs:
           print('PASS: the committed %s names no commit, so the field this deploy writes is the deploy\'s alone' % p)
           PY
 
-      - name: version.json names the commit this deploy ships, and the definition that stamped it
+      - name: version.json names the commit that last moved this surface, and the definition that stamped it
         run: |
           set -e
           python3 - <<'PY'
-          import json, os
+          import json, os, subprocess
           from datetime import datetime, timezone
           p = 'ident-web/version.json'
           d = json.load(open(p))
-          d['source_commit'] = os.environ['GITHUB_SHA']
+          # THE COMMIT THAT LAST MOVED ident-web/**, NOT THE DISPATCHING HEAD. Measured 2026-12-25: the site
+          # served source_commit d198d2eb, a LUCID commit that merely happened to be main when the deploy ran,
+          # while ident-web had last moved in 3c55664ab - so the field named a run that did not produce these
+          # bytes, and a reader chasing it spent an hour on a drift that did not exist. A stamp is a fact about
+          # the bytes; the bytes came from the last commit that touched them.
+          last = subprocess.run(['git', 'log', '-1', '--format=%H', '--', 'ident-web'],
+                                capture_output=True, text=True).stdout.strip()
+          if not last:
+              print('COULD-NOT-RUN: git named no commit for ident-web/**, so source_commit would have to name the '
+                    'dispatching HEAD instead - which is the value this step exists to stop writing. Not stamped.',
+                    flush=True)
+              raise SystemExit(3)
+          d['source_commit'] = last
           now = datetime.now(timezone.utc)
           d['generated'] = now.strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (now.microsecond // 1000)
           # The definition is read from the product's declaration, never typed: a typed literal re-stamped a
@@ -249,7 +268,7 @@ jobs:
           with open(p, 'w') as f:
               json.dump(d, f, indent=2)
               f.write('\n')
-          print(f"version.json names commit {d['source_commit'][:8]}, id_def {d['id_def']}, generated {d['generated']}")
+          print(f"version.json names commit {d['source_commit'][:8]} (the last commit that moved ident-web), id_def {d['id_def']}, generated {d['generated']}")
           PY
           # version.json is excluded from the hashed tree, so these fields move no build id - and that is
           # checked here rather than assumed, because the day it stops being excluded the deploy would ship a
