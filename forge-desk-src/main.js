@@ -119,8 +119,12 @@ const BAR_HTML = '<!doctype html><meta charset="utf-8"><style>' +
   '#wc button:hover{filter:brightness(1.16);box-shadow:0 0 0 2px rgba(255,255,255,.16)}' +
   '#wc button:active{filter:brightness(.82);box-shadow:0 0 0 2px rgba(0,0,0,.24)}' +
   '#wc button:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.26)}' +
+  /* HIS FINAL READING (2026-12-25): the order reads minimise, maximise, close on Windows and Linux, and the
+     two end dots exchange colours - close takes the minimise dot's colour, minimise takes the close dot's,
+     the middle dot keeps its own. macOS keeps its own order and its own colours. */
+  'html:not([data-os="darwin"]) #wc #mn{order:1;background:#6c5bff}html:not([data-os="darwin"]) #wc #mx{order:2}html:not([data-os="darwin"]) #wc #x{order:3;background:#5b8cff}' +
   '</style><div id="appbar"><div id="wc"><button id="x" aria-label="Close"></button><button id="mn" aria-label="Minimize"></button><button id="mx" aria-label="Maximize"></button></div><div id="t"><img id="ic" src="' + ICON + '" alt=""><b>FORGE</b><span>by DATUM</span><i></i></div></div>' +
-  '<script>const b=window.forgeBar;document.getElementById("mn").onclick=()=>b("min");document.getElementById("mx").onclick=()=>b("max");document.getElementById("x").onclick=()=>b("close");document.getElementById("appbar").ondblclick=(e)=>{if(!e.target.closest("#wc"))b("max")};</script>';
+  '<script>const b=window.forgeBar;document.documentElement.dataset.os=(function(){var m=(location.hash||"").match(/os=(\\w+)/);if(m)return m[1];var p=navigator.platform||"";return /mac/i.test(p)?"darwin":/win/i.test(p)?"win32":"linux"})();document.getElementById("mn").onclick=()=>b("min");document.getElementById("mx").onclick=()=>b("max");document.getElementById("x").onclick=()=>b("close");document.getElementById("appbar").ondblclick=(e)=>{if(!e.target.closest("#wc"))b("max")};</script>';
 function layout() {
   if (!win) return;
   const b = win.getContentBounds();
@@ -136,7 +140,7 @@ function createWindow() {
   Menu.setApplicationMenu(null);
   win.view.webContents.setWindowOpenHandler(({url}) => { openExternal(url); return {action: 'deny'}; });
   win.view.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); openExternal(url); } });
-  win.bar.webContents.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(BAR_HTML));
+  win.bar.webContents.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(BAR_HTML) + '#os=' + process.platform);
   win.view.webContents.once('did-finish-load', aethonMarkFrame);
   /* The update card. FORGE's desktop page had no update control at all: app/ota.js in this tree is the
      phone's card and returns early without the AethonUpdate plugin, so on Windows nothing was drawn and
