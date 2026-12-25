@@ -722,7 +722,7 @@ async function brain(env, body, ctx) {
      answered "Monday, April 20, 2026" by gemini-3.5-flash-lite, where the answer is Sunday 19 April 2026 -
      wrong by a day in both the date and the weekday, with Gemini quota to spare. The neuron floor still
      applies, because this hop spends neurons; what changed is that a written hard question may spend them. */
-  const reasonAllowed = hard && neuronsToday < NEURON_FLOOR;
+  const reasonAllowed = voice && hard && neuronsToday < NEURON_FLOOR;
   const groqHop = env.GROQ_API_KEY ? { provider: 'groq', model: CHAT_GROQ_MODEL, kind: 'groq' } : null;
   /* A hard call needs a model that can think. flash-lite is marked thinking:false, so a thinking budget
      never reaches it, and a hard call it answered was answered with no reasoning at all. Measured
@@ -731,8 +731,20 @@ async function brain(env, body, ctx) {
      goes ahead of the non-thinking hop. It is not given to a simple call: it is slower. */
   let groqPlaced = false, reasonPlaced = false;
   for (const step of GEMINI_CHAIN) {
-    if (hard && !step.thinking && reasonAllowed && !reasonPlaced) { hops.push({ provider: 'workersai-reason', model: REASON_AI_MODELS[0], kind: 'reason' }); reasonPlaced = true; }
+    if (voice && hard && !step.thinking && reasonAllowed && !reasonPlaced) { hops.push({ provider: 'workersai-reason', model: REASON_AI_MODELS[0], kind: 'reason' }); reasonPlaced = true; }
     if (voice && hard && !step.thinking && groqHop && !groqPlaced) { hops.push(groqHop); groqPlaced = true; }
+    /* A WRITTEN HARD QUESTION GETS A THINKING HOP TOO, AND GROQ COMES FIRST BECAUSE IT COSTS NO NEURONS.
+       Measured 2026-12-25: with the thinking hop gated on `voice && hard`, every written hard question was
+       answered by gemini-3.5-flash-lite, and the date question came back wrong by a day in both the date and
+       the weekday. Making the Workers AI reason hop available to text instead changed nothing, because
+       reasonAllowed also needs neuronsToday < NEURON_FLOOR - the one hop that reasons is the one that runs out
+       every afternoon. So a written hard question prefers Groq, which spends no neurons, and falls back to the
+       Workers AI reason hop only when Groq has no key: the day the key is missing, behaviour is exactly what
+       it was before this line existed. NEURON_FLOOR is deliberately untouched. */
+    if (!voice && hard && !step.thinking && !groqPlaced && !reasonPlaced) {
+      if (groqHop) { hops.push(groqHop); groqPlaced = true; }
+      else if (reasonAllowed) { hops.push({ provider: 'workersai-reason', model: REASON_AI_MODELS[0], kind: 'reason' }); reasonPlaced = true; }
+    }
     keys.forEach((k, i) => hops.push({ provider: 'gemini' + (i + 1), model: step.model, kind: 'gemini', key: k, thinking: step.thinking }));
   }
   if (groqHop && !groqPlaced) hops.push(groqHop);
@@ -1308,7 +1320,12 @@ async function healthBody(url, env, req) {
      question. Presence only: never a value, never a prefix, never a length. */
   out.providers = {
     groq: !!(env && env.GROQ_API_KEY),
-    gemini: !!(env && (env.GOOGLE_API_KEY || env.GEMINI_API_KEY_1)),
+    /* THE NAMES ARE THE ONES THE CHAIN READS, NOT THE ONES THAT SOUND RIGHT. The first version checked
+       GOOGLE_API_KEY || GEMINI_API_KEY_1 and answered false on a deployment where gemini1 answered every
+       question in the same minute - a presence check that says absent while the provider is plainly working.
+       The chat chain builds its keys from GEMINI_API_KEY and GEMINI_API_KEY_2 (line 713), and the image route
+       accepts GEMINI_KEY as well, so those are what is checked. */
+    gemini: !!(env && (env.GEMINI_API_KEY || env.GEMINI_API_KEY_2 || env.GEMINI_KEY || env.GOOGLE_API_KEY)),
     pollinations: !!(env && env.POLLINATIONS_API_KEY),
     workersai: !!(env && env.AI)
   };
