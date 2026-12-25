@@ -38,6 +38,22 @@ const committed = (p) => {
 };
 
 let failed = 0;
+/* TWO VERDICTS, TWO COUNTERS. A build that did not finish compared nothing, and counting it as a mismatch
+ * said "1 committed output(s) do not match their generator" on 2026-12-25 when the truth was that the build
+ * never ran - the same defect this file exists to catch, in the check itself. Both are red; neither is the
+ * other. Exit 1 means something was compared and disagreed, exit 3 means nothing was compared. */
+let couldNotRun = 0;
+/* A build's own words, in full. This used to print the last three lines of stderr, and a node crash puts the
+ * error at the top and the version banner at the bottom - so the reason was thrown away and the line read
+ * "... were not compared:  Node.js v24.24.0", which is a banner and not a reason. */
+function buildWords(e) {
+  const parts = [];
+  for (const [label, buf] of [['stderr', e && e.stderr], ['stdout', e && e.stdout]]) {
+    const text = buf ? buf.toString().trim() : '';
+    if (text) parts.push(text.split('\n').map((l) => `        ${label}: ${l}`).join('\n'));
+  }
+  return parts.length ? parts.join('\n') : '        (the build printed nothing on either stream)';
+}
 for (const product of spec.products) {
   const committedAny = product.generated.filter((f) => committed(path.join(product.dir, f)) !== null);
   if (!committedAny.length) {
@@ -48,8 +64,9 @@ for (const product of spec.products) {
   try {
     execFileSync('bash', ['-lc', product.build], { cwd: product.dir, stdio: 'pipe', timeout: 300000 });
   } catch (e) {
-    console.error(`COULD NOT RUN [generated]: ${product.name}'s build failed in ${product.dir}, so its committed outputs were not compared: ${(e.stderr || '').toString().split('\n').slice(-3).join(' ')}`);
-    failed += 1;
+    console.error(`COULD NOT RUN [generated]: ${product.name}'s build failed in ${product.dir}, so none of its ${committedAny.length} committed output(s) were compared - this is not a mismatch, nothing was compared`);
+    console.error(buildWords(e));
+    couldNotRun += 1;
     continue;
   }
   for (const f of product.generated) {
@@ -77,5 +94,12 @@ for (const product of spec.products) {
   }
   if (!failed) console.log(`generated ok: ${product.name} commits ${committedAny.length} generated file(s) and every one is byte-identical to a fresh build`);
 }
-if (failed) { console.error(`FAIL [generated]: ${failed} committed output(s) do not match their generator`); process.exit(1); }
+if (couldNotRun) {
+  console.error(`COULD NOT RUN [generated]: ${couldNotRun} product(s) whose build did not finish, so their committed outputs were never compared`);
+}
+if (failed) {
+  console.error(`FAIL [generated]: ${failed} committed output(s) do not match their generator`);
+  process.exit(1);
+}
+if (couldNotRun) process.exit(3);
 console.log('generated: every committed output matches a fresh build');
