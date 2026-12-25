@@ -2146,7 +2146,7 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
   color:#06140E;border:1px solid var(--accent-line);
   box-shadow:0 8px 20px var(--accent-hair), inset 0 1px 0 rgba(255,255,255,.35);
   transition:transform .09s ease, box-shadow .09s ease}
-.ah-comp .ah-btn:active{transform:translateY(3px);box-shadow:none}
+.ah-comp .ah-btn:active{transform:translateY(3px);box-shadow:var(--lift-press)}
 
 /* ---------- LIFT, ON EVERY BUTTON THAT IS PRESSED ----------
    «بس فيه ازرار lift مش موجودة» - 2026-12-25, looking at the home screen: the primary action was a flat pale-blue
@@ -2251,4 +2251,53 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost.btn-sm:active{
 .ws .ws-acts .btn-sm,.ws .ws-acts .btn-sm.ghost,button.chip,.hero-chip,.ah-chip,.lchip{
   background-image:linear-gradient(180deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.06) 42%,rgba(0,0,0,.06) 62%,rgba(0,0,0,.20) 100%);
   box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-rest);
+}
+
+/* ---------- ONE BUTTON FAMILY ON THE WORKING SCREENS ----------
+   Main, 2026-12-25: the reference he asked for at 10:58 was that every button in the program be one family, and the
+   measurement says it is not. On the home screen at 1280x800 there were eight buttons in four treatments: the hero carried
+   the gradient and the shadow, three .ah-btn.ghost carried a shadow but no gradient, .go and the two call controls carried
+   neither, and the new-group tile was a fourth thing. A family is not "most of them look alike".
+   These rules take the overlay and the rest shadow to every control that is pressed, with the same compounds as the ones
+   that already had them, so nothing about colour, size or radius moves - only the light at the top edge, the shade at the
+   bottom, and the shadow under it. The call controls and the banner action had their shadows removed by older !important
+   rules, so these are !important and last. */
+.go,.banner .go,.ah-btn,.ah-btn.ghost,.btn-sm,.btn-sm.ghost,.ah-tile,.ah-tile.new,.hero-btn,.btn,.hd-act,.opt,.acchip,
+.ws-tpl,.ws .ws-acts .btn-sm,.ws .ws-acts .btn-sm.ghost,.chip,.hero-chip,.ah-chip,.lchip{
+  background-image:linear-gradient(180deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.06) 42%,rgba(0,0,0,.06) 62%,rgba(0,0,0,.20) 100%) !important;
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-rest) !important;
+}
+.go:hover:not(:disabled),.banner .go:hover:not(:disabled),.ah-btn:hover:not(:disabled),.btn-sm:hover:not(:disabled),
+.ah-tile:hover:not(:disabled),.hero-btn:hover:not(:disabled),.btn:hover:not(:disabled),.hd-act:hover:not(:disabled){
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-hover) !important;
+  transform:translateY(-1px) !important;
+}
+.go:active:not(:disabled),.banner .go:active:not(:disabled),.ah-btn:active:not(:disabled),.btn-sm:active:not(:disabled),
+.ah-tile:active:not(:disabled),.hero-btn:active:not(:disabled),.btn:active:not(:disabled),.hd-act:active:not(:disabled){
+  box-shadow:var(--lift-press) !important;
+  transform:translateY(3px) !important;
+}
+
+/* the room's own call controls are .btn-sm inside .ah-comp and had no treatment at all - measured 2026-12-25: شارك شاشتك
+   was flat with no shadow, شغّل المايك had a shadow and no gradient, while the send control beside them was a full Lift.
+   Three controls in one row, three treatments. */
+.ah-comp .btn-sm,.ah-comp .btn-sm.ghost{
+  background-image:linear-gradient(180deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.06) 42%,rgba(0,0,0,.06) 62%,rgba(0,0,0,.20) 100%) !important;
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-rest) !important;
+}
+.ah-comp .btn-sm:active,.ah-comp .btn-sm.ghost:active{
+  box-shadow:var(--lift-press) !important;
+  transform:translateY(3px) !important;
+}
+/* THE FLATTENING RULE FOR THE SECONDARY ROWS WAS CATCHING THE ROOM'S OWN CONTROLS. Measured 2026-12-25 with the matched
+   rules read from the page: ".second .btn, .second .btn-sm, .second .go, .second .runbtn" sets background-image:none and
+   box-shadow:none !important, and the call bar sits inside a .second section - so شارك شاشتك and شغّل المايك were flattened
+   by a rule written for something else. A control inside .ah-comp is a control, not a secondary row item. */
+.second .share-row .btn-sm,.second .share-row .btn-sm.ghost,.second .ah-comp .btn-sm,.second .ah-comp .btn-sm.ghost,.second .ah-comp .ah-btn{
+  background-image:linear-gradient(180deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.06) 42%,rgba(0,0,0,.06) 62%,rgba(0,0,0,.20) 100%) !important;
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-rest) !important;
+}
+.second .share-row .btn-sm:active,.second .share-row .btn-sm.ghost:active,.second .ah-comp .btn-sm:active,.second .ah-comp .btn-sm.ghost:active,.second .ah-comp .ah-btn:active{
+  box-shadow:var(--lift-press) !important;
+  transform:translateY(3px) !important;
 }

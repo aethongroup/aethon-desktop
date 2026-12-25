@@ -1,9 +1,9 @@
 {
-  "version": "1.5.215",
-  "webVersion": "1.5.215",
+  "version": "1.5.216",
+  "webVersion": "1.5.216",
   "date": "2026-12-25",
   "notes": {
-    "ar": "الأزرار بقت lift وهي واقفة مش وقت الضغط بس، ولون البرنامج بقى التلاتة بتوعنا، والعلامة بقت واحدة في الهيدر.",
-    "en": "Buttons carry Lift at rest, not only while held; the accent is the fleet's three; one mark in the header."
+    "ar": "كل أزرار البرنامج بقت عيلة واحدة: نفس اللمعة من فوق والظل من تحت، والضغطة بتنزل ٣ بكسل.",
+    "en": "Every button in the program is one family now: the same top light and shadow, and a press that goes down 3px."
   }
 }
