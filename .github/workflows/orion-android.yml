@@ -831,9 +831,6 @@ jobs:
           # the gate reads "false" as off so a present-but-false env var cannot record anything.
           RECORD_CONTRAST: ${{ inputs.record_contrast }}
           RECORD_REASON: ${{ inputs.record_reason }}
-          # Through env, never interpolated into the script: an input is a string a person types, and a
-          # string spliced into a shell line is code.
-          RELEASE_NOTE: ${{ inputs.release_note }}
           # The proposed label scrim, off unless a run asks for it: the frames that pair is made of are the
           # only evidence a look change should be decided on, and a frame with it on a dark wallpaper would
           # look identical to one without it.
@@ -895,6 +892,12 @@ jobs:
           # "HTTP 403: Resource not accessible by integration" on /releases (measured 2026-12-17, run
           # 50005454755), while the desktop lane in this same repository publishes with this secret.
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          # THE STEP THAT WRITES THE NOTES IS THE STEP THAT NEEDS THE NOTE. Measured 2026-12-25 on run
+          # 51775895260: this input was passed on the dispatch and it reached the run, but it was read by a
+          # different step's env, so the body published without the paragraph and the release claimed nothing
+          # about why it existed. Through env, never interpolated into the script: an input is a string a
+          # person types, and a string spliced into a shell line is code.
+          RELEASE_NOTE: ${{ inputs.release_note }}
         run: |
           set -e
           TAG="orion-android-v$VERSION"
