@@ -726,6 +726,22 @@ public class MainActivity extends Activity {
                 String h = r.readLine();
                 if (h == null || h.length() == 0) break;
             }
+            if (path.startsWith("/__session")) {
+                /* THE SESSION BOOTSTRAP. The shell keeps its account in the "ah" preferences and the bundled
+                   page keeps its own under the same names in localStorage, so a page opened from a signed-in
+                   app started empty and drew its own door - measured 2026-12-25, where the code screen asked
+                   a student who was already in to sign in again. This document is served from the page's own
+                   origin, writes the session, and replaces itself with the page: no reload, no race with the
+                   page's own scripts, nothing that depends on which document finished first. */
+                byte[] doc = sessionDoc(path).getBytes("UTF-8");
+                OutputStream so = c.getOutputStream();
+                so.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: "
+                        + doc.length + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+                so.write(doc);
+                so.flush();
+                c.close();
+                return;
+            }
             byte[] body = assetFor(path);
             if (body == null) {
                 /* A MISSING FILE IS A 404, NOT THE PAGE. Answering every unknown path with app.html is how a
@@ -752,6 +768,39 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             /* a closed socket is not an error worth showing */
         }
+    }
+
+    /* The bootstrap the WebView loads first. Same origin as the page, so the storage it writes is the storage
+       the page reads; the account comes from the shell's own preferences, the room from the caller (which is
+       the base the shell itself talks to), and the destination is a path inside this app - never a URL that
+       could leave it. */
+    private String sessionDoc(String path) {
+        String to = "/app.html";
+        String room = BuildConfig.ROOM_BASE;
+        int q = path.indexOf('?');
+        if (q >= 0) {
+            for (String kv : path.substring(q + 1).split("&")) {
+                int eq = kv.indexOf('=');
+                if (eq < 0) continue;
+                String k = kv.substring(0, eq);
+                String v = "";
+                try { v = java.net.URLDecoder.decode(kv.substring(eq + 1), "UTF-8"); } catch (Exception ignored) { }
+                if ("to".equals(k)) to = v;
+                if ("room".equals(k) && !v.isEmpty()) room = v;
+            }
+        }
+        if (!to.startsWith("/") || to.startsWith("//")) to = "/app.html";
+        SharedPreferences ah = getSharedPreferences("ah", MODE_PRIVATE);
+        String token = ah.getString("ah.token", "");
+        String name = ah.getString("ah.name", "");
+        return "<!doctype html><meta charset=\"utf-8\"><title>session</title><script>"
+                + "(function(){try{"
+                + "localStorage.setItem('ah.token'," + org.json.JSONObject.quote(token == null ? "" : token) + ");"
+                + "localStorage.setItem('ah.name'," + org.json.JSONObject.quote(name == null ? "" : name) + ");"
+                + "localStorage.setItem('ah.room'," + org.json.JSONObject.quote(room == null ? "" : room) + ");"
+                + "}catch(e){}"
+                + "location.replace(" + org.json.JSONObject.quote(to) + ");})();"
+                + "</script>";
     }
 
     /* the page, the manifest and the icons the manifest points at, out of assets */
