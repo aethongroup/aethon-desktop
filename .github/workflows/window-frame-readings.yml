@@ -42,15 +42,18 @@ jobs:
           for p in "${P[@]}"; do
             p=$(printf '%s' "$p" | tr -d ' ')
             [ -n "$p" ] || continue
-            tag=$(printf '%s\n' "$json" | grep -i "^${p}" | head -1 || true)
-            if [ -z "$tag" ]; then echo "$p: no release tag starts with it"; continue; fi
-            # The tag has to carry an APK, or there is nothing to install.
-            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null | grep -qi '\.apk$'; then
-              echo "$p: newest APK release is $tag"
-              list=$(printf '%s' "$list" | jq -c --arg p "$p" --arg t "$tag" '. + [{product:$p, tag:$t}]')
-            else
-              echo "$p: $tag carries no .apk"
-            fi
+            # THE NEWEST RELEASE WITH AN APK, not the newest release: a product's latest tag is often a desktop cut
+            # with no phone build in it, and stopping at that one would report "no APK" for a product that has
+            # thirty of them.
+            found=""
+            for tag in $(printf '%s\n' "$json" | grep -i "^${p}" | head -40); do
+              if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null | grep -qi '\.apk$'; then
+                found="$tag"; break
+              fi
+            done
+            if [ -z "$found" ]; then echo "$p: no release of the last 40 carrying this prefix has an .apk"; continue; fi
+            echo "$p: newest APK release is $found"
+            list=$(printf '%s' "$list" | jq -c --arg p "$p" --arg t "$found" '. + [{product:$p, tag:$t}]')
           done
           echo "matrix={\"include\":$list}" >> "$GITHUB_OUTPUT"
           printf '%s' "$list" | jq -r '.[] | "  \(.product) <- \(.tag)"'
@@ -66,6 +69,13 @@ jobs:
       matrix: ${{ fromJson(needs.resolve.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
+
+      # THE HARNESS IS CHECKED OUT BESIDE THE TREE, because the emulator action refuses to run without it: the
+      # checkers it runs must come from the harness at the commit the run names, not from the tree under test.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
 
       - name: The APK this product published
         env:
