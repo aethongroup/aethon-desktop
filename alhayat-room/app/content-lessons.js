@@ -31806,5 +31806,16355 @@ window.CONTENT_LESSONS = {
     ]
    }
   ]
- }
+ },
+  excel: {
+   "units": [
+    {
+     "id": "x-u4",
+     "title": {
+      "ar": "الوحدة 4 — الشاشة والبيانات",
+      "en": "Unit 4 — The screen and the data"
+     },
+     "lessons": [
+      {
+       "id": "x10",
+       "mins": 14,
+       "title": {
+        "ar": "شاشة إكسل: مصنف وورقة وخلية",
+        "en": "The Excel window: workbook, sheet, cell"
+       },
+       "goal": {
+        "ar": "تعرف الفرق بين المصنف والورقة والخلية، وتلاقي أي أمر في التبويبات.",
+        "en": "Know the difference between the workbook, the sheet and the cell, and find any command on the tabs."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The file is a workbook, and inside it there are sheets, and inside a sheet there are cells. The cell is the box, and its name is its column letter and its row number: A1, C7, F120. That name is the cell's address, and everything in Excel is done by addressing cells.",
+         "ar": "الملف اسمه مصنف، وجوّاه أوراق، وجوّا الورقة خلايا. والخلية هي المربع، واسمها حرف العمود ورقم الصف: A1، C7، F120. والاسم ده عنوان الخلية، وكل حاجة في إكسل بتتعمل بعنونة الخلايا."
+        },
+        {
+         "t": "p",
+         "en": "The Name Box at the top left shows the address of the cell you are in, and typing an address in it jumps there. The formula bar beside it shows what is inside the cell, which matters because a cell can show 1,250 and contain a formula that adds three numbers.",
+         "ar": "خانة الاسم فوق على الشمال بتعرض عنوان الخلية اللي انت فيها، والكتابة فيها بتنطك عليها. وشريط المعادلة جنبها بيعرض اللي جوّا الخلية، وده مهم لأن الخلية ممكن توري ١٢٥٠ وجوّاها معادلة بتجمع تلات أرقام."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Part",
+          "What it is"
+         ],
+         "rows": [
+          [
+           "Workbook",
+           "the file, one .xlsx"
+          ],
+          [
+           "Sheet",
+           "one page of the workbook, tabs at the bottom"
+          ],
+          [
+           "Cell",
+           "one box, addressed like B4"
+          ],
+          [
+           "Range",
+           "a block of cells, written B4:D10"
+          ],
+          [
+           "Formula bar",
+           "the real content of the cell"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عناوين",
+          "en": "Addresses"
+         },
+         "lines": [
+          {
+           "en": "A1 is column A, row 1.",
+           "ar": "A1 هي العمود A والصف ١."
+          },
+          {
+           "en": "B4:D10 is a block from B4 to D10.",
+           "ar": "B4:D10 بلوك من B4 لـ D10."
+          },
+          {
+           "en": "Sheet2!A1 is a cell on another sheet.",
+           "ar": "Sheet2!A1 خلية على ورقة تانية."
+          },
+          {
+           "en": "Type the address in the Name Box to jump there.",
+           "ar": "اكتب العنوان في خانة الاسم عشان تنط هناك."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "workbook",
+           "مصنف"
+          ],
+          [
+           "sheet",
+           "ورقة"
+          ],
+          [
+           "cell",
+           "خلية"
+          ],
+          [
+           "range",
+           "نطاق"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "row",
+           "صف"
+          ],
+          [
+           "name box",
+           "خانة الاسم"
+          ],
+          [
+           "formula bar",
+           "شريط المعادلة"
+          ],
+          [
+           "tab",
+           "تبويب"
+          ],
+          [
+           "address",
+           "عنوان"
+          ],
+          [
+           "worksheet",
+           "ورقة عمل"
+          ],
+          [
+           "active cell",
+           "الخلية النشطة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The columns go up to XFD and the rows to 1,048,576, so the grid is far bigger than any list a centre will make. That is why a sheet with 12 rows still needs its headings in row 1 and its totals in a fixed row, not wherever the data ended that day.",
+         "ar": "الأعمدة بتوصل لـ XFD والصفوف لمليون و٤٨ ألف، فالشبكة أكبر بكتير من أي قايمة المركز هيعملها. وعشان كده ورقة فيها ١٢ صف برضه محتاجة عناوينها في الصف الأول وإجمالياتها في صف ثابت، مش حيث ما البيانات خلصت اليوم."
+        },
+        {
+         "t": "p",
+         "en": "A workbook can hold many sheets: one per month, one per class, one per branch. The tabs at the bottom are the whole navigation, and renaming a tab from Sheet1 to يناير makes a workbook readable a year later.",
+         "ar": "المصنف ممكن يشيل أوراق كتير: ورقة لكل شهر، أو لكل فصل، أو لكل فرع. والتبويبات تحت هي التنقل كله، وتسمية التبويب من Sheet1 لـ يناير بتخلي المصنف مقروء بعد سنة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مصنف المركز",
+          "en": "The centre's workbook"
+         },
+         "lines": [
+          {
+           "en": "Sheet يناير, Sheet فبراير, Sheet مارس.",
+           "ar": "ورقة يناير، ورقة فبراير، ورقة مارس."
+          },
+          {
+           "en": "A sheet called ملخص for the totals.",
+           "ar": "ورقة اسمها ملخص للإجماليات."
+          },
+          {
+           "en": "Every sheet has its headings in row 1.",
+           "ar": "كل ورقة عناوينها في الصف الأول."
+          },
+          {
+           "en": "Every sheet has the same column order.",
+           "ar": "كل ورقة بنفس ترتيب الأعمدة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الملف في إكسل اسمه إيه؟",
+          "en": "What is the file called in Excel?"
+         },
+         "opts": [
+          "مصنف",
+          "ورقة",
+          "خلية",
+          "نطاق"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الملف = مصنف، والورقة جوّاه.",
+          "en": "The file is the workbook; the sheet is inside it."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "C7 معناها إيه؟",
+          "en": "What does C7 mean?"
+         },
+         "opts": [
+          "العمود C والصف ٧",
+          "الصف C والعمود ٧",
+          "الورقة C",
+          "المصنف ٧"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الحرف عمود والرقم صف.",
+          "en": "Letter is the column, number is the row."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "B4:D10 بتعني إيه؟",
+          "en": "What is B4:D10?"
+         },
+         "opts": [
+          "نطاق من B4 لـ D10",
+          "خلية واحدة",
+          "ورقة",
+          "معادلة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النقطتين بتعمل نطاق.",
+          "en": "The colon makes a range."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "شريط المعادلة بيوري إيه؟",
+          "en": "What does the formula bar show?"
+         },
+         "opts": [
+          "المحتوى الحقيقي للخلية",
+          "اسم الملف",
+          "عدد الأوراق",
+          "لون الخلية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الشريط بيوري المعادلة مش الناتج.",
+          "en": "It shows the formula, not the result."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: اسم الخلية في أعلى الشمال اسمه Name ___.",
+          "en": "Complete: The cell address box at the top left is the Name ___."
+         },
+         "a": [
+          "Box"
+         ],
+         "why": {
+          "ar": "Name Box.",
+          "en": "Name Box."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: أوراق المصنف بتظهر كـ ___ تحت.",
+          "en": "Complete: The workbook's sheets appear as ___ at the bottom."
+         },
+         "a": [
+          "tabs",
+          "تبويبات"
+         ],
+         "why": {
+          "ar": "التبويبات تحت.",
+          "en": "The tabs at the bottom."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x11",
+       "mins": 14,
+       "title": {
+        "ar": "إدخال البيانات وتعديلها",
+        "en": "Entering and editing data"
+       },
+       "goal": {
+        "ar": "تدخل أرقام ونصوص وتواريخ صح، وتعدّل خلية من غير ما تعيد كتابة الورقة.",
+        "en": "Enter numbers, text and dates correctly, and edit a cell without retyping the sheet."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Type in the cell and press Enter; the cursor moves down. Tab moves right, and both work while you are filling a table row by row. To edit what is already there, press F2 or double click the cell, which puts the cursor inside the text instead of replacing it.",
+         "ar": "اكتب في الخلية ودوس Enter؛ المؤشر ينزل. وTab بيمشي يمين، والاتنين شغالين وانت بتملا جدول صف صف. وعشان تعدل اللي موجود، دوس F2 أو دبل كليك على الخلية، والمؤشر يدخل جوّا النص بدل ما يستبدله."
+        },
+        {
+         "t": "p",
+         "en": "Excel guesses the type from what you type. A number goes right, text goes left, and a date goes right and is stored as a number. That guess decides everything later: a phone number typed as a number loses its leading zero, and 0100123456 becomes 100123456.",
+         "ar": "إكسل بيخمن النوع من اللي بتكتبه. الرقم بيروح يمين، والنص بيروح شمال، والتاريخ بيروح يمين وبيتخزن كرقم. والتخمين ده بيحدد كل حاجة بعدين: رقم تليفون مكتوب كرقم بيخسر الصفر، و0100123456 يبقى 100123456."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Data",
+          "Type it as",
+          "Why"
+         ],
+         "rows": [
+          [
+           "a phone number",
+           "text: type '0100... or set the column to Text",
+           "keeps the leading zero"
+          ],
+          [
+           "a date",
+           "2026-01-25",
+           "Excel reads it as a real date"
+          ],
+          [
+           "a percentage",
+           "0.14 then the percent format",
+           "the value stays a number"
+          ],
+          [
+           "a code like 007",
+           "text",
+           "leading zeros matter"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "إدخال صف",
+          "en": "Entering a row"
+         },
+         "lines": [
+          {
+           "en": "Name, then Tab, then phone, then Tab, then date.",
+           "ar": "الاسم، وبعدها Tab، والتليفون، وبعدها Tab، والتاريخ."
+          },
+          {
+           "en": "Enter at the end goes to the next row.",
+           "ar": "Enter في الآخر بينزل للصف اللي بعده."
+          },
+          {
+           "en": "F2 to fix a cell without retyping it.",
+           "ar": "F2 لتصليح خلية من غير إعادة كتابتها."
+          },
+          {
+           "en": "Esc cancels the edit and puts the old value back.",
+           "ar": "Esc بيلغي التعديل ويرجّع القيمة القديمة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "enter",
+           "إدخال"
+          ],
+          [
+           "edit",
+           "تعديل"
+          ],
+          [
+           "text",
+           "نص"
+          ],
+          [
+           "number",
+           "رقم"
+          ],
+          [
+           "date",
+           "تاريخ"
+          ],
+          [
+           "cell",
+           "خلية"
+          ],
+          [
+           "leading zero",
+           "الصفر الأول"
+          ],
+          [
+           "type",
+           "نوع"
+          ],
+          [
+           "value",
+           "قيمة"
+          ],
+          [
+           "tab",
+           "جدولة"
+          ],
+          [
+           "cancel",
+           "يلغي"
+          ],
+          [
+           "format",
+           "تنسيق"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A number that Excel does not recognise as a number is the most common reason a total comes out wrong. If SUM gives 0 for a column of prices, the prices are text: they were pasted with a space, or typed with an Arabic numeral the sheet does not read. Select the column and look at the alignment.",
+         "ar": "الرقم اللي إكسل مش عارفه كرقم هو أشهر سبب لإجمالي غلط. ولو SUM طلعت ٠ لعمود أسعار، فالأسعار نص: اتلزقت بمسافة، أو اتكتبت بأرقام عربي الورقة مش بتقراها. حدد العمود وبص على المحاذاة."
+        },
+        {
+         "t": "p",
+         "en": "Keep one row per record and one column per fact, and never put two facts in one cell. الاسم والتليفون في خلية واحدة makes the sheet impossible to sort, to filter and to count, and the person who has to fix it later will rebuild the whole thing.",
+         "ar": "خلي صف لكل سجل وعمود لكل حقيقة، ومتحطش حقيقتين في خلية واحدة. الاسم والتليفون في خلية واحدة بيخلي الورقة مستحيل تترتب أو تتفلتر أو تتعد، واللي هيصلحها بعدين هيبني الورقة كلها من جديد."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تكمل",
+          "en": "Before you continue"
+         },
+         "lines": [
+          {
+           "en": "Numbers on the right, text on the left.",
+           "ar": "الأرقام يمين والنص شمال."
+          },
+          {
+           "en": "No cell holds two facts.",
+           "ar": "مفيش خلية فيها حقيقتين."
+          },
+          {
+           "en": "Phone numbers keep their zero.",
+           "ar": "أرقام التليفون محافظة على الصفر."
+          },
+          {
+           "en": "One row per student, one column per field.",
+           "ar": "صف لكل طالب وعمود لكل حقل."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إزاي تعدل خلية من غير ما تمسح محتواها؟",
+          "en": "How do you edit a cell without wiping its content?"
+         },
+         "opts": [
+          "F2 أو دبل كليك",
+          "Enter",
+          "Tab",
+          "Ctrl+N"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "F2 بيدخل جوّا النص.",
+          "en": "F2 puts the cursor inside the text."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "رقم تليفون بيخسر الصفر، الحل:",
+          "en": "A phone number loses its leading zero. The fix:"
+         },
+         "opts": [
+          "تخلي الخلية نص",
+          "تكبر الخط",
+          "تستخدم تنسيق عملة",
+          "تحذف الصف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النص بيحافظ على الصفر.",
+          "en": "Text keeps the zero."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النص في إكسل بيتحاذى فين افتراضيًا؟",
+          "en": "Text in Excel aligns to which side by default?"
+         },
+         "opts": [
+          "شمال",
+          "يمين",
+          "وسط",
+          "فوق"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النص شمال والرقم يمين.",
+          "en": "Text left, numbers right."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "SUM طلعت ٠ لعمود أسعار، السبب غالبًا:",
+          "en": "SUM returns 0 for a column of prices. The usual cause:"
+         },
+         "opts": [
+          "القيم نص مش أرقام",
+          "الملف تلف",
+          "الخط غلط",
+          "الصف مخفي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النص مش بيتجمع.",
+          "en": "Text does not add up."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: Enter بينقل المؤشر لـ ___، وTab بينقله لليمين.",
+          "en": "Complete: Enter moves the cursor ___, Tab moves it right."
+         },
+         "a": [
+          "تحت",
+          "down"
+         ],
+         "why": {
+          "ar": "Enter لتحت.",
+          "en": "Enter goes down."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: Esc بيلغي التعديل ويرجّع القيمة ___.",
+          "en": "Complete: Esc cancels the edit and restores the ___ value."
+         },
+         "a": [
+          "القديمة",
+          "old"
+         ],
+         "why": {
+          "ar": "Esc بيرجع القديم.",
+          "en": "Esc restores the old value."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x12",
+       "mins": 13,
+       "title": {
+        "ar": "التحديد والتنقل السريع",
+        "en": "Selecting and moving fast"
+       },
+       "goal": {
+        "ar": "تحدد نطاق وصف وعمود والورقة كلها بسرعة، وتتنقل في ورقة كبيرة.",
+        "en": "Select a range, a row, a column and the whole sheet quickly, and move around a large sheet."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Everything in Excel starts with a selection, exactly as in Word. Click a cell, drag for a range, click the column letter for the whole column, or the corner box for the whole sheet. Shift+Click extends from the active cell to the cell you click, which is the fastest way to select a large block.",
+         "ar": "كل حاجة في إكسل بتبدأ بتحديد، زي وورد بالظبط. دوس على خلية، اسحب لنطاق، دوس على حرف العمود للعمود كله، أو على مربع الركن للورقة كلها. وShift+كليك بيمد من الخلية النشطة للخلية اللي دوستها، وده أسرع طريقة تحدد بلوك كبير."
+        },
+        {
+         "t": "p",
+         "en": "Ctrl with an arrow key jumps to the end of the block of data: Ctrl+Down goes to the last filled cell in the column. That is how you reach the bottom of a list of two thousand students in one keypress instead of two thousand scrolls.",
+         "ar": "Ctrl مع سهم بينطك لآخر بلوك البيانات: Ctrl+تحت بيروح لآخر خلية مليانة في العمود. وبكده توصل لآخر قايمة فيها ألفين طالب بدوسة واحدة بدل ألفين تمريرة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Keys",
+          "Selects"
+         ],
+         "rows": [
+          [
+           "Ctrl+A",
+           "the whole block, then the whole sheet"
+          ],
+          [
+           "Ctrl+Space",
+           "the whole column"
+          ],
+          [
+           "Shift+Space",
+           "the whole row"
+          ],
+          [
+           "Ctrl+Shift+Down",
+           "from here to the last filled cell"
+          ],
+          [
+           "Ctrl+Home",
+           "cell A1"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قايمة طويلة",
+          "en": "A long list"
+         },
+         "lines": [
+          {
+           "en": "Ctrl+Home to go back to A1.",
+           "ar": "Ctrl+Home للرجوع لـ A1."
+          },
+          {
+           "en": "Ctrl+Down to the last name.",
+           "ar": "Ctrl+تحت لآخر اسم."
+          },
+          {
+           "en": "Ctrl+Shift+Up to select the whole column of names.",
+           "ar": "Ctrl+Shift+فوق لتحديد عمود الأسماء كله."
+          },
+          {
+           "en": "Shift+Click to extend a selection to a far cell.",
+           "ar": "Shift+كليك لمد التحديد لخلية بعيدة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "select",
+           "يحدد"
+          ],
+          [
+           "range",
+           "نطاق"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "row",
+           "صف"
+          ],
+          [
+           "active cell",
+           "الخلية النشطة"
+          ],
+          [
+           "extend",
+           "يمد"
+          ],
+          [
+           "jump",
+           "ينط"
+          ],
+          [
+           "scroll",
+           "يمرر"
+          ],
+          [
+           "block",
+           "بلوك"
+          ],
+          [
+           "data",
+           "بيانات"
+          ],
+          [
+           "shortcut",
+           "اختصار"
+          ],
+          [
+           "whole sheet",
+           "الورقة كلها"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Selecting a whole column and applying a format is fine, because an empty cell formatted today does not matter. Selecting a whole column and pressing Delete is not: it takes a second and cannot be undone past the last save, and the data below the visible screen goes with it.",
+         "ar": "تحديد عمود كامل وتطبيق تنسيق عادي، لأن الخلية الفاضية اللي اتنسقت النهاردة مش مشكلة. أما تحديد عمود كامل ودوس Delete فمش عادي: بياخد ثانية ومش بيرجع بعد آخر حفظ، والبيانات اللي تحت الشاشة بتروح معاه."
+        },
+        {
+         "t": "p",
+         "en": "A named range makes a formula readable: select the cells and type a name in the Name Box, then a formula can say =SUM(يناير) instead of =SUM(B2:B31). The name also survives rows being inserted, which a typed range does not always do.",
+         "ar": "النطاق المسمّى بيخلي المعادلة مقروءة: حدد الخلايا واكتب اسم في خانة الاسم، وبعدها المعادلة تقول =SUM(يناير) بدل =SUM(B2:B31). والاسم كمان بيستحمل إدخال صفوف، والنطاق المكتوب مش دايمًا."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "نطاق مسمّى",
+          "en": "A named range"
+         },
+         "lines": [
+          {
+           "en": "Select B2:B31.",
+           "ar": "حدد B2:B31."
+          },
+          {
+           "en": "Type حضور_يناير in the Name Box and press Enter.",
+           "ar": "اكتب حضور_يناير في خانة الاسم ودوس Enter."
+          },
+          {
+           "en": "Now =SUM(حضور_يناير) works anywhere.",
+           "ar": "وبعدها =SUM(حضور_يناير) بيشتغل في أي مكان."
+          },
+          {
+           "en": "It also appears in the Name Box list to jump to.",
+           "ar": "وبيظهر في قايمة خانة الاسم عشان تنط ليه."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Ctrl+Space بيحدد إيه؟",
+          "en": "What does Ctrl+Space select?"
+         },
+         "opts": [
+          "العمود كله",
+          "الصف كله",
+          "الورقة كلها",
+          "خلية واحدة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Ctrl+Space للعمود.",
+          "en": "Ctrl+Space is the column."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إزاي تنط لآخر خلية مليانة في العمود؟",
+          "en": "How do you jump to the last filled cell in a column?"
+         },
+         "opts": [
+          "Ctrl+Down",
+          "Page Down",
+          "Enter",
+          "Tab"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Ctrl+سهم بينط لآخر بلوك.",
+          "en": "Ctrl+arrow jumps to the edge of the block."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Shift+Click بيعمل إيه؟",
+          "en": "What does Shift+Click do?"
+         },
+         "opts": [
+          "يمد التحديد للخلية اللي دوستها",
+          "يحذف الخلية",
+          "ينسخ",
+          "يطبع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Shift بيمد التحديد.",
+          "en": "Shift extends the selection."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النطاق المسمّى بيفيد في إيه؟",
+          "en": "What is a named range for?"
+         },
+         "opts": [
+          "معادلات مقروءة وتنقل سريع",
+          "حجم ملف أصغر",
+          "طباعة أسرع",
+          "ألوان"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الاسم بيوضح المعادلة وينفع تنط ليه.",
+          "en": "It makes formulas readable and gives you a jump target."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: Ctrl+___ بيرجعك للخلية A1.",
+          "en": "Complete: Ctrl+___ takes you back to A1."
+         },
+         "a": [
+          "Home"
+         ],
+         "why": {
+          "ar": "Ctrl+Home لأول الورقة.",
+          "en": "Ctrl+Home goes to A1."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: اسم النطاق بيتكتب في خانة ___.",
+          "en": "Complete: A range name is typed in the ___ Box."
+         },
+         "a": [
+          "Name"
+         ],
+         "why": {
+          "ar": "Name Box.",
+          "en": "The Name Box."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x13",
+       "mins": 14,
+       "title": {
+        "ar": "الصفوف والأعمدة: إدراج وحذف وعرض",
+        "en": "Rows and columns: insert, delete, width"
+       },
+       "goal": {
+        "ar": "تضيف صف أو عمود في المكان الصح، وتحذفه بأمان، وتظبط العرض والارتفاع.",
+        "en": "Insert a row or column in the right place, delete one safely, and set widths and heights."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Right click a row number and choose Insert, and the new row goes above it; right click a column letter and Insert puts the new column to its left. Delete removes the whole row and everything in it, and the rows below move up, which silently breaks any formula that counted on their positions.",
+         "ar": "كليك يمين على رقم صف واختار Insert، والصف الجديد بينزل فوقه؛ وكليك يمين على حرف عمود وInsert بيحط العمود الجديد على شماله. وDelete بيشيل الصف كله وكل اللي فيه، والصفوف اللي تحته بتطلع لفوق، وده بيكسر أي معادلة كانت معتمدة على مكانهم من غير ما تنتبه."
+        },
+        {
+         "t": "p",
+         "en": "Width is set by dragging the line between two column letters, or by double clicking it, which fits the widest value in the column. That double click is the one trick that makes a sheet look finished in ten seconds, because a column of ###### is a column that is too narrow.",
+         "ar": "العرض بيتظبط بسحب الخط بين حرفين أعمدة، أو بالدبل كليك عليه، وده بيظبطه على أعرض قيمة في العمود. والدبل كليك ده هو الحيلة اللي بتخلي الورقة تبان جاهزة في عشر ثواني، لأن عمود مليان ###### هو عمود ضيق."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Job",
+          "How"
+         ],
+         "rows": [
+          [
+           "insert a row above",
+           "right click the row number, Insert"
+          ],
+          [
+           "delete a row",
+           "right click the row number, Delete"
+          ],
+          [
+           "fit a column to its content",
+           "double click the line between the letters"
+          ],
+          [
+           "set an exact width",
+           "right click, Column Width, type a number"
+          ],
+          [
+           "hide a column",
+           "right click, Hide"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عمود ناقص",
+          "en": "A missing column"
+         },
+         "lines": [
+          {
+           "en": "Click the letter of the column to the right of where it goes.",
+           "ar": "دوس على حرف العمود اللي على يمين المكان المطلوب."
+          },
+          {
+           "en": "Right click, Insert.",
+           "ar": "كليك يمين، Insert."
+          },
+          {
+           "en": "The new column appears to the left of it.",
+           "ar": "العمود الجديد بيظهر على شماله."
+          },
+          {
+           "en": "Double click the edge to fit its content.",
+           "ar": "دبل كليك على الحرف عشان يظبط على محتواه."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "insert",
+           "إدراج"
+          ],
+          [
+           "delete",
+           "حذف"
+          ],
+          [
+           "row height",
+           "ارتفاع الصف"
+          ],
+          [
+           "column width",
+           "عرض العمود"
+          ],
+          [
+           "hide",
+           "إخفاء"
+          ],
+          [
+           "unhide",
+           "إظهار"
+          ],
+          [
+           "fit",
+           "يلائم"
+          ],
+          [
+           "narrow",
+           "ضيق"
+          ],
+          [
+           "shift",
+           "إزاحة"
+          ],
+          [
+           "header",
+           "ترويسة"
+          ],
+          [
+           "adjacent",
+           "مجاور"
+          ],
+          [
+           "reference",
+           "مرجع"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Deleting a cell is not the same as clearing it. Delete shifts the cells below up, Clear removes the content and keeps the cell where it is. For a list of data, Clear is almost always what you meant, and Delete is what breaks the sheet.",
+         "ar": "حذف الخلية مش زي تفريغها. Delete بيزحزح الخلايا اللي تحتها لفوق، وClear بيشيل المحتوى ويسيب الخلية مكانها. لقايمة بيانات، Clear هو اللي انت قصدته في معظم الأوقات، وDelete هو اللي بيكسر الورقة."
+        },
+        {
+         "t": "p",
+         "en": "Keep the heading row frozen in your mind even before you learn to freeze it on screen: row 1 holds the headings, row 2 onwards holds data, and nothing else goes above them. A title typed in row 1 breaks every sort and every filter in the sheet.",
+         "ar": "خلي صف العناوين ثابت في دماغك حتى قبل ما تتعلم تجميده على الشاشة: الصف الأول عناوين، ومن الصف التاني بيانات، ومفيش حاجة تانية فوقهم. والعنوان اللي بيتكتب في الصف الأول بيكسر كل فرز وكل تصفية في الورقة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الفرز",
+          "en": "Before sorting"
+         },
+         "lines": [
+          {
+           "en": "Row 1 is headings only.",
+           "ar": "الصف الأول عناوين بس."
+          },
+          {
+           "en": "No empty rows in the middle of the data.",
+           "ar": "مفيش صفوف فاضية في نص البيانات."
+          },
+          {
+           "en": "No merged cells in the data rows.",
+           "ar": "مفيش خلايا مدمجة في صفوف البيانات."
+          },
+          {
+           "en": "Column widths fit their content.",
+           "ar": "عرض الأعمدة على مقاس محتواها."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الصف الجديد بينزل فين؟",
+          "en": "Where does a new row appear?"
+         },
+         "opts": [
+          "فوق الصف اللي دوست عليه",
+          "تحته",
+          "آخر الورقة",
+          "أول الورقة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Insert بيحط الصف فوق.",
+          "en": "Insert puts it above."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عمود مليان ######، السبب:",
+          "en": "A column full of ######. The cause:"
+         },
+         "opts": [
+          "العمود ضيق",
+          "الملف تلف",
+          "الخط غلط",
+          "الصف مخفي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الضيق بيمنع عرض الرقم.",
+          "en": "It is too narrow for the number."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الفرق بين Delete وClear:",
+          "en": "The difference between Delete and Clear:"
+         },
+         "opts": [
+          "Delete بيزحزح، Clear بيفضي بس",
+          "مفيش فرق",
+          "Clear بيحذف الصف",
+          "Delete بيغيّر اللون"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Delete بيزحزح الخلايا لفوق.",
+          "en": "Delete shifts cells up."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أسرع طريقة تظبط عرض العمود:",
+          "en": "The fastest way to fit a column's width:"
+         },
+         "opts": [
+          "دبل كليك على الخط بين الحروف",
+          "تسحبه بإيدك",
+          "تحذف العمود",
+          "تكبر الخط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الدبل كليك بيظبط على المحتوى.",
+          "en": "Double click fits the content."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: العمود الجديد بيظهر على ___ العمود اللي دوست عليه.",
+          "en": "Complete: A new column appears to the ___ of the one you clicked."
+         },
+         "a": [
+          "شمال",
+          "left"
+         ],
+         "why": {
+          "ar": "Insert بيحط على الشمال.",
+          "en": "Insert puts it to the left."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: صف العناوين في الصف رقم ___.",
+          "en": "Complete: The heading row is row ___."
+         },
+         "a": [
+          "1",
+          "واحد"
+         ],
+         "why": {
+          "ar": "العناوين في الأول.",
+          "en": "Headings go first."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x14",
+       "mins": 13,
+       "title": {
+        "ar": "حفظ المصنف وتسميته",
+        "en": "Saving and naming the workbook"
+       },
+       "goal": {
+        "ar": "تحفظ المصنف في المكان الصح بالاسم الصح، وتعمل نسخة قبل أي تعديل كبير.",
+        "en": "Save the workbook in the right place with the right name, and take a copy before a big change."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Ctrl+S saves, and the first save asks for a folder and a name. Excel workbooks end in .xlsx, and a workbook with macros ends in .xlsm; saving a macro workbook as .xlsx removes the macros without asking twice. File, Save As makes a copy and leaves the original.",
+         "ar": "Ctrl+S بيحفظ، وأول حفظة بتسأل عن فولدر واسم. ومصنفات إكسل بتخلص بـ xlsx.، والمصنف اللي فيه ماكرو بيخلص بـ xlsm.؛ وحفظ مصنف بماكرو كـ xlsx بيشيل الماكرو من غير ما يسأل مرتين. وFile، Save As بيعمل نسخة ويسيب الأصل."
+        },
+        {
+         "t": "p",
+         "en": "Name a workbook with the subject first and the date second: 2026-01-حضور-يناير.xlsx. The date at the front sorts the folder by month, and the subject at the front means the person looking for it does not have to open four files called Sheet.",
+         "ar": "سمّي المصنف بالموضوع الأول والتاريخ التاني: 2026-01-حضور-يناير.xlsx. والتاريخ في الأول بيرتب الفولدر بالشهر، والموضوع في الأول معناه إن اللي بيدور عليه مش محتاج يفتح أربع ملفات اسمها Sheet."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Format",
+          "Use it for",
+          "Risk"
+         ],
+         "rows": [
+          [
+           "xlsx",
+           "normal workbooks",
+           "no macros"
+          ],
+          [
+           "xlsm",
+           "workbooks with macros",
+           "some email systems block them"
+          ],
+          [
+           "xls",
+           "old Excel, 2003 and before",
+           "loses newer features"
+          ],
+          [
+           "csv",
+           "data for another program",
+           "one sheet only, no formatting"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "نسخة قبل التعديل",
+          "en": "A copy before the change"
+         },
+         "lines": [
+          {
+           "en": "Ctrl+S to save the current state.",
+           "ar": "Ctrl+S لحفظ الحالة الحالية."
+          },
+          {
+           "en": "File, Save As, and add -قبل-التعديل to the name.",
+           "ar": "File، Save As، وضيف -قبل-التعديل للاسم."
+          },
+          {
+           "en": "Work on the new copy.",
+           "ar": "اشتغل على النسخة الجديدة."
+          },
+          {
+           "en": "If the change goes wrong, the old file is untouched.",
+           "ar": "ولو التعديل غلط، الملف القديم زي ما هو."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "save",
+           "يحفظ"
+          ],
+          [
+           "save as",
+           "حفظ باسم"
+          ],
+          [
+           "workbook",
+           "مصنف"
+          ],
+          [
+           "xlsx",
+           "صيغة إكسل"
+          ],
+          [
+           "macro",
+           "ماكرو"
+          ],
+          [
+           "copy",
+           "نسخة"
+          ],
+          [
+           "backup",
+           "نسخة احتياطية"
+          ],
+          [
+           "folder",
+           "مجلد"
+          ],
+          [
+           "version",
+           "إصدار"
+          ],
+          [
+           "csv",
+           "صيغة نصية"
+          ],
+          [
+           "autosave",
+           "حفظ تلقائي"
+          ],
+          [
+           "overwrite",
+           "يكتب فوق"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A workbook that somebody else has open cannot be overwritten by you without a warning, and the warning is easy to click past. That is how two people's numbers end up in one file with only one of them surviving, and the person who lost the work finds out at the meeting.",
+         "ar": "المصنف اللي حد تاني فاتحه مش هتقدر تكتب فوقه من غير تحذير، والتحذير سهل تعديه بالكليك. وبكده أرقام اتنين بيخلصوا في ملف واحد وواحد بس بيفضل، واللي ضاع شغله بيكتشف في الاجتماع."
+        },
+        {
+         "t": "p",
+         "en": "Keep one folder for the centre's workbooks and one naming rule for all of them, and the search stops being a problem. A workbook with the month in its name is found by typing the month; a workbook called final is found by opening them all.",
+         "ar": "خلي فولدر واحد لمصنفات المركز وقاعدة تسمية واحدة لكلهم، والبحث يبطّل مشكلة. المصنف اللي فيه الشهر في اسمه بيتلاقى بكتابة الشهر؛ واللي اسمه final بيتلاقى بفتحهم كلهم."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تبعت",
+          "en": "Before you send"
+         },
+         "lines": [
+          {
+           "en": "Name says the subject and the month.",
+           "ar": "الاسم بيقول الموضوع والشهر."
+          },
+          {
+           "en": "No personal data in the file name.",
+           "ar": "مفيش بيانات شخصية في اسم الملف."
+          },
+          {
+           "en": "The active sheet is the one you want seen.",
+           "ar": "الورقة المفتوحة هي اللي عايزها تبان."
+          },
+          {
+           "en": "Send a copy, keep the original.",
+           "ar": "ابعت نسخة، واحتفظ بالأصل."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "امتداد مصنف إكسل العادي:",
+          "en": "The extension of a normal Excel workbook:"
+         },
+         "opts": [
+          ".xlsx",
+          ".docx",
+          ".pdf",
+          ".txt"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "إكسل = xlsx.",
+          "en": "Excel is .xlsx."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "مصنف فيه ماكرو بيحفظ بصيغة:",
+          "en": "A workbook with macros is saved as:"
+         },
+         "opts": [
+          ".xlsm",
+          ".xlsx",
+          ".csv",
+          ".pdf"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الماكرو محتاج xlsm.",
+          "en": "Macros need .xlsm."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أفضل اسم ملف:",
+          "en": "The best file name:"
+         },
+         "opts": [
+          "2026-01-حضور-يناير.xlsx",
+          "Sheet1.xlsx",
+          "final.xlsx",
+          "new final2.xlsx"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الموضوع والتاريخ بيلاقوا نفسهم.",
+          "en": "Subject and date find themselves."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "قبل تعديل كبير تعمل إيه؟",
+          "en": "Before a big change you:"
+         },
+         "opts": [
+          "تحفظ نسخة باسم جديد",
+          "تحذف الملف",
+          "تطبع",
+          "تغيّر الخط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النسخة بتحمي الأصل.",
+          "en": "The copy protects the original."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: Ctrl+___ بيحفظ.",
+          "en": "Complete: Ctrl+___ saves."
+         },
+         "a": [
+          "S"
+         ],
+         "why": {
+          "ar": "S = Save.",
+          "en": "S is Save."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: صيغة csv بتشيل ورقة ___ بس.",
+          "en": "Complete: csv keeps only ___ sheet."
+         },
+         "a": [
+          "واحدة",
+          "one"
+         ],
+         "why": {
+          "ar": "csv ورقة واحدة.",
+          "en": "csv holds one sheet."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x15",
+       "mins": 14,
+       "title": {
+        "ar": "تنسيق الأرقام: رقم وعملة ونسبة وتاريخ",
+        "en": "Number formats: number, currency, percent, date"
+       },
+       "goal": {
+        "ar": "تغيّر شكل الرقم من غير ما تغيّر قيمته، وتختار التنسيق الصح لكل نوع.",
+        "en": "Change how a number looks without changing its value, and pick the right format for each kind."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Formatting changes the look, never the value. A cell showing 14% contains 0.14, and a cell showing 1,250.00 contains 1250. That is why two cells that look different can add up correctly, and why a formatted cell is still a number for every formula.",
+         "ar": "التنسيق بيغيّر الشكل مش القيمة. والخلية اللي بتوري ١٤٪ جوّاها ٠.١٤، واللي بتوري ١٢٥٠.٠٠ جوّاها ١٢٥٠. وعشان كده خليتين شكلهم مختلف بيتجمعوا صح، والخلية المنسقة تفضل رقم لأي معادلة."
+        },
+        {
+         "t": "p",
+         "en": "The Number group on Home has the four you need daily: Number for a general count, Currency for money, Percent for a share, and Date for a date. The dropdown beside them opens Format Cells with the full list, and that is where decimals and thousands separators are set.",
+         "ar": "مجموعة Number في Home فيها الأربعة اللي تحتاجهم كل يوم: Number للعدد، وCurrency للفلوس، وPercent للنسبة، وDate للتاريخ. والقايمة جنبهم بتفتح Format Cells بالقايمة الكاملة، وهناك بتتظبط الكسور العشرية وفاصل الآلاف."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Format",
+          "Shows",
+          "Value inside"
+         ],
+         "rows": [
+          [
+           "Number",
+           "1,250.50",
+           "1250.5"
+          ],
+          [
+           "Currency",
+           "١٬٢٥٠٫٥٠ ج.م",
+           "1250.5"
+          ],
+          [
+           "Percent",
+           "14%",
+           "0.14"
+          ],
+          [
+           "Date",
+           "25/01/2026",
+           "46047"
+          ],
+          [
+           "Text",
+           "0100123456",
+           "text, not a number"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عمود أسعار",
+          "en": "A price column"
+         },
+         "lines": [
+          {
+           "en": "Select the column.",
+           "ar": "حدد العمود."
+          },
+          {
+           "en": "Currency, then two decimals.",
+           "ar": "Currency، وبعدها كسرين عشريين."
+          },
+          {
+           "en": "The value in the formula bar is unchanged.",
+           "ar": "القيمة في شريط المعادلة زي ما هي."
+          },
+          {
+           "en": "Totals still add up exactly.",
+           "ar": "الإجماليات لسه بتتجمع بالظبط."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "format",
+           "تنسيق"
+          ],
+          [
+           "currency",
+           "عملة"
+          ],
+          [
+           "percent",
+           "نسبة مئوية"
+          ],
+          [
+           "decimal",
+           "كسر عشري"
+          ],
+          [
+           "thousands separator",
+           "فاصل آلاف"
+          ],
+          [
+           "date",
+           "تاريخ"
+          ],
+          [
+           "text",
+           "نص"
+          ],
+          [
+           "value",
+           "قيمة"
+          ],
+          [
+           "general",
+           "عام"
+          ],
+          [
+           "round",
+           "يقرب"
+          ],
+          [
+           "display",
+           "عرض"
+          ],
+          [
+           "cell",
+           "خلية"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A date in Excel is a number that counts days from 1 January 1900, and that is why a date can be subtracted from another date to get a number of days. It is also why a date pasted as text refuses to sort, and why 25/01/2026 and 2026-01-25 can be read differently on different machines.",
+         "ar": "التاريخ في إكسل رقم بيعد الأيام من ١ يناير ١٩٠٠، وعشان كده ينفع تطرح تاريخ من تاريخ وتطلع عدد أيام. وعشان كده كمان تاريخ ملزوق كنص بيرفض يترتب، و25/01/2026 و2026-01-25 بيتقروا مختلف على أجهزة مختلفة."
+        },
+        {
+         "t": "p",
+         "en": "Percent confuses more people than any other format. Typing 14 and pressing the percent button gives 1400%, because Excel multiplies by a hundred for display. Type 0.14 and format it as percent, or type 14% with the sign, and the value stays right.",
+         "ar": "النسبة المئوية بتلخبط أكتر من أي تنسيق تاني. كتابة ١٤ ودوس زرار النسبة بتدي ١٤٠٠٪، لأن إكسل بيضرب في مية للعرض. اكتب ٠.١٤ ونسّقها نسبة، أو اكتب ١٤٪ بالعلامة، والقيمة تفضل صح."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض على المدير",
+          "en": "Before showing the manager"
+         },
+         "lines": [
+          {
+           "en": "Money with the currency and two decimals.",
+           "ar": "الفلوس بعملة وكسرين."
+          },
+          {
+           "en": "Shares with the percent sign.",
+           "ar": "النسب بعلامة النسبة."
+          },
+          {
+           "en": "Dates in one format through the column.",
+           "ar": "التواريخ بصيغة واحدة في العمود."
+          },
+          {
+           "en": "Counts without decimals.",
+           "ar": "الأعداد من غير كسور."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "خلي الأرقام في الجدول تظهر كفلوس: طبق تنسيق العملة.",
+          "en": "Make the numbers read as money: apply the currency format."
+         },
+         "need": {
+          "format": "currency"
+         },
+         "why": {
+          "ar": "تنسيق العملة من الصفحة الرئيسية، وبيضيف علامة العملة من غير ما يغيّر القيمة.",
+          "en": "Currency is on Home and adds the sign without changing the value."
+         }
+        },
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "خلي الأرقام تظهر كنسبة مئوية.",
+          "en": "Make the numbers read as percentages."
+         },
+         "need": {
+          "format": "percent"
+         },
+         "why": {
+          "ar": "تنسيق النسبة من الصفحة الرئيسية، وبيضرب العرض في ١٠٠ ويحط العلامة.",
+          "en": "Percent format shows the value times 100 with a sign."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الخلية اللي بتوري ١٤٪ جوّاها إيه؟",
+          "en": "A cell showing 14% contains what?"
+         },
+         "opts": [
+          "0.14",
+          "14",
+          "140",
+          "1.4"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النسبة بتتخزن ككسر.",
+          "en": "A percent is stored as a fraction."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التنسيق بيغيّر إيه؟",
+          "en": "What does formatting change?"
+         },
+         "opts": [
+          "الشكل مش القيمة",
+          "القيمة",
+          "المعادلة",
+          "اسم الملف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التنسيق للعرض بس.",
+          "en": "Formatting is display only."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التاريخ في إكسل بيتخزن كإيه؟",
+          "en": "How is a date stored in Excel?"
+         },
+         "opts": [
+          "رقم بيمثل عدد أيام",
+          "نص",
+          "صورة",
+          "معادلة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التاريخ رقم أيام.",
+          "en": "A date is a day number."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: عشان أوري رقم كعملة أختار تنسيق ___.",
+          "en": "Complete: To show a number as money I choose the ___ format."
+         },
+         "a": [
+          "Currency",
+          "العملة"
+         ],
+         "why": {
+          "ar": "Currency للفلوس.",
+          "en": "Currency for money."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "x-u5",
+     "title": {
+      "ar": "الوحدة 5 — المعادلات",
+      "en": "Unit 5 — Formulas"
+     },
+     "lessons": [
+      {
+       "id": "x16",
+       "mins": 15,
+       "title": {
+        "ar": "أول معادلة: = والمراجع",
+        "en": "Your first formula: = and cell references"
+       },
+       "goal": {
+        "ar": "تكتب معادلة بمراجع خلايا وتفهم ليه المعادلة بتتحدث لوحدها.",
+        "en": "Write a formula with cell references and understand why it updates by itself."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Every formula starts with = and that is the only signal Excel needs. After the =, you write numbers and cell addresses joined by operators: =B2+C2 adds two cells, =B2*C2 multiplies them. Press Enter and the cell shows the result while the formula bar shows the formula.",
+         "ar": "كل معادلة بتبدأ بـ = ودي الإشارة الوحيدة اللي إكسل محتاجها. وبعد الـ = بتكتب أرقام وعناوين خلايا بينهم عمليات: =B2+C2 بتجمع خليتين، و=B2*C2 بتضربهم. دوس Enter والخلية توري الناتج وشريط المعادلة يوري المعادلة."
+        },
+        {
+         "t": "p",
+         "en": "The point of a reference is that the formula follows the data. If C2 changes from 500 to 600, every formula that uses C2 gives a new answer with no retyping. A typed number inside a formula, like =500*20, never updates, and that is the mistake that makes a report wrong a month later.",
+         "ar": "فايدة المرجع إن المعادلة بتتبع البيانات. ولو C2 اتغيرت من ٥٠٠ لـ ٦٠٠، كل معادلة بتستخدم C2 بتدي ناتج جديد من غير إعادة كتابة. أما الرقم المكتوب جوّا المعادلة، زي =500*20، مش بيتحدث أبدًا، ودي الغلطة اللي بتخلي تقرير غلط بعد شهر."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Operator",
+          "Means",
+          "Example"
+         ],
+         "rows": [
+          [
+           "+",
+           "add",
+           "=B2+C2"
+          ],
+          [
+           "-",
+           "subtract",
+           "=B2-C2"
+          ],
+          [
+           "*",
+           "multiply",
+           "=B2*C2"
+          ],
+          [
+           "/",
+           "divide",
+           "=B2/C2"
+          ],
+          [
+           "^",
+           "power",
+           "=B2^2"
+          ],
+          [
+           "%",
+           "percent of",
+           "=B2*14%"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "فاتورة صغيرة",
+          "en": "A small invoice"
+         },
+         "lines": [
+          {
+           "en": "B2: الكمية 20, C2: سعر الوحدة 500",
+           "ar": "B2: الكمية ٢٠، C2: سعر الوحدة ٥٠٠"
+          },
+          {
+           "en": "D2: =B2*C2 gives 10000",
+           "ar": "D2: =B2*C2 بتدي ١٠٠٠٠"
+          },
+          {
+           "en": "Change C2 to 550 and D2 becomes 11000 by itself.",
+           "ar": "غيّر C2 لـ ٥٥٠ وD2 تبقى ١١٠٠٠ لوحدها."
+          },
+          {
+           "en": "The formula bar shows =B2*C2, not 10000.",
+           "ar": "شريط المعادلة بيوري =B2*C2 مش ١٠٠٠٠."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "formula",
+           "معادلة"
+          ],
+          [
+           "reference",
+           "مرجع"
+          ],
+          [
+           "operator",
+           "عملية"
+          ],
+          [
+           "cell",
+           "خلية"
+          ],
+          [
+           "result",
+           "ناتج"
+          ],
+          [
+           "multiply",
+           "يضرب"
+          ],
+          [
+           "divide",
+           "يقسم"
+          ],
+          [
+           "subtract",
+           "يطرح"
+          ],
+          [
+           "add",
+           "يجمع"
+          ],
+          [
+           "update",
+           "يحدّث"
+          ],
+          [
+           "calculate",
+           "يحسب"
+          ],
+          [
+           "error",
+           "خطأ"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "If you see the formula itself in the cell instead of the result, the cell is formatted as Text. Set the format back to General, then press F2 and Enter once to make Excel read the cell again. Typing an apostrophe before the = is how it happens by accident.",
+         "ar": "لو شفت المعادلة نفسها في الخلية بدل الناتج، فالخلية منسقة كنص. رجّع التنسيق General، وبعدها دوس F2 وEnter مرة عشان إكسل يقرا الخلية تاني. وكتابة علامة ' قبل الـ = هي اللي بتعملها بالغلط."
+        },
+        {
+         "t": "p",
+         "en": "Keep one formula per cell and one meaning per column. A column that holds a total in row 10 and a unit price in row 11 cannot be summed, and the sheet becomes something only its author can read, which is the same as having no sheet at all.",
+         "ar": "خلي معادلة واحدة في كل خلية ومعنى واحد لكل عمود. والعمود اللي فيه إجمالي في الصف العاشر وسعر وحدة في الصف الحادي عشر مش بيتجمع، والورقة تبقى حاجة صاحبها بس يقدر يقراها، وده زي إن الورقة مش موجودة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "أخطاء شائعة",
+          "en": "Common mistakes"
+         },
+         "lines": [
+          {
+           "en": "Wrong: =500*20, a typed answer.",
+           "ar": "غلط: =500*20، ناتج مكتوب."
+          },
+          {
+           "en": "Wrong: =B2 x C2 with a letter x.",
+           "ar": "غلط: =B2 x C2 بحرف x."
+          },
+          {
+           "en": "Right: =B2*C2 with the star.",
+           "ar": "صح: =B2*C2 بالنجمة."
+          },
+          {
+           "en": "Right: references, so the sheet updates.",
+           "ar": "صح: مراجع، فالورقة بتتحدث."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المعادلة بتبدأ بإيه؟",
+          "en": "A formula starts with what?"
+         },
+         "opts": [
+          "=",
+          "+",
+          "(",
+          "#"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الـ = هي إشارة المعادلة.",
+          "en": "The = is the signal."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "=B2*C2 بتعمل إيه؟",
+          "en": "What does =B2*C2 do?"
+         },
+         "opts": [
+          "تضرب الخليتين",
+          "تجمعهم",
+          "تطرحهم",
+          "تقسمهم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النجمة للضرب.",
+          "en": "The star multiplies."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المعادلة نفسها ظاهرة في الخلية بدل الناتج:",
+          "en": "The formula itself shows in the cell instead of the result:"
+         },
+         "opts": [
+          "الخلية منسقة كنص",
+          "الملف تلف",
+          "الصف مخفي",
+          "الخط صغير"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تنسيق النص بيمنع الحساب.",
+          "en": "Text format blocks the calculation."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "ليه نستخدم المراجع مش الأرقام؟",
+          "en": "Why use references instead of numbers?"
+         },
+         "opts": [
+          "عشان المعادلة تتحدث مع البيانات",
+          "عشان الملف يصغر",
+          "عشان الطباعة",
+          "عشان الألوان"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المرجع بيتبع القيمة.",
+          "en": "A reference follows the value."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: معادلة جمع خليتين: =B2___C2",
+          "en": "Complete: A formula adding two cells: =B2___C2"
+         },
+         "a": [
+          "+"
+         ],
+         "why": {
+          "ar": "الجمع بالزائد.",
+          "en": "Addition is +."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: شريط المعادلة بيوري ___ مش الناتج.",
+          "en": "Complete: The formula bar shows the ___, not the result."
+         },
+         "a": [
+          "معادلة",
+          "formula"
+         ],
+         "why": {
+          "ar": "الشريط بيوري المعادلة.",
+          "en": "It shows the formula."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x17",
+       "mins": 14,
+       "title": {
+        "ar": "المرجع النسبي والمطلق: علامة $",
+        "en": "Relative and absolute references: the $ sign"
+       },
+       "goal": {
+        "ar": "تفهم ليه المرجع بيتحرك وقت النسخ، وتثبته بـ $ لما تحتاجه ثابت.",
+        "en": "Understand why a reference moves when copied, and lock it with $ when it must stay."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A reference without $ is relative: =B2 in cell D2 means the cell two to the left. Copy that formula down and it becomes =B3, =B4, and so on, each pointing at its own row. That is exactly what you want for a column of totals.",
+         "ar": "المرجع من غير $ نسبي: =B2 في الخلية D2 معناها الخلية اللي على شمالها باتنين. انسخ المعادلة لتحت وتبقى =B3 و=B4، وكل واحدة بتشاور على صفها. وده بالظبط اللي انت عايزه لعمود إجماليات."
+        },
+        {
+         "t": "p",
+         "en": "A reference with $ is absolute: =$B$2 always points at B2, wherever you copy it. F4 on a selected reference cycles through the four forms: B2, $B$2, B$2, $B2. The two in the middle lock one part only, which is what a multiplication table needs.",
+         "ar": "المرجع اللي فيه $ مطلق: =$B$2 بيشاور على B2 دايمًا، فين ما نسخته. وF4 على مرجع محدد بيلف بين الأربع صور: B2، $B$2، B$2، $B2. والاتنين في النص بيقفلوا جزء واحد بس، وده اللي جدول الضرب محتاجه."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Reference",
+          "Locked",
+          "Use it for"
+         ],
+         "rows": [
+          [
+           "B2",
+           "nothing",
+           "a column of totals"
+          ],
+          [
+           "$B$2",
+           "column and row",
+           "one tax rate or one price"
+          ],
+          [
+           "B$2",
+           "row only",
+           "a heading row across"
+          ],
+          [
+           "$B2",
+           "column only",
+           "a value repeated down a column"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "نسبة الضريبة",
+          "en": "A tax rate"
+         },
+         "lines": [
+          {
+           "en": "F1 holds 14%.",
+           "ar": "F1 فيها ١٤٪."
+          },
+          {
+           "en": "D2: =C2*$F$1 gives the tax on the first row.",
+           "ar": "D2: =C2*$F$1 بتدي ضريبة أول صف."
+          },
+          {
+           "en": "Copy down: every row uses F1.",
+           "ar": "انسخ لتحت: كل صف بيستخدم F1."
+          },
+          {
+           "en": "Without the $, row three would look for F2 and find nothing.",
+           "ar": "من غير الـ $، الصف التالت هيدور على F2 ومش هيلاقي."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "relative",
+           "نسبي"
+          ],
+          [
+           "absolute",
+           "مطلق"
+          ],
+          [
+           "reference",
+           "مرجع"
+          ],
+          [
+           "lock",
+           "يقفل"
+          ],
+          [
+           "copy",
+           "ينسخ"
+          ],
+          [
+           "fill",
+           "تعبئة"
+          ],
+          [
+           "row",
+           "صف"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "rate",
+           "نسبة"
+          ],
+          [
+           "constant",
+           "ثابت"
+          ],
+          [
+           "mixed",
+           "مختلط"
+          ],
+          [
+           "drag",
+           "يسحب"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The most common formula error in a workplace is a missing $: a rate copied down the column moves one row each time and starts reading empty cells, so the first row is right and the last twenty are zero. If a column of results is right at the top and wrong further down, look at the $ before anything else.",
+         "ar": "أشهر غلطة معادلات في الشغل هي الـ $ الناقصة: نسبة بتتنسخ لتحت بتنزل صف كل مرة وتبدأ تقرا خلايا فاضية، فأول صف صح والعشرين اللي تحت أصفار. ولو عمود نتايج صح في الأول وغلط بعدين، بص على الـ $ قبل أي حاجة."
+        },
+        {
+         "t": "p",
+         "en": "Build the first formula, check it, then copy it down and check the last row. Two checks, one at each end, catch the relative and absolute mistakes before a wrong number reaches a manager, and they take ten seconds.",
+         "ar": "ابني أول معادلة، راجعها، وبعدها انسخها لتحت وراجع آخر صف. مراجعتين، واحدة في كل طرف، بتمسكوا غلطات النسبي والمطلق قبل ما رقم غلط يوصل لمدير، وبياخدوا عشر ثواني."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تنسخ",
+          "en": "Before copying"
+         },
+         "lines": [
+          {
+           "en": "Ask: must this reference stay still?",
+           "ar": "اسأل: المرجع ده لازم يفضل ثابت؟"
+          },
+          {
+           "en": "If yes, F4 to add the $ signs.",
+           "ar": "لو أيوه، F4 لإضافة علامات $."
+          },
+          {
+           "en": "Copy down, then check the last row.",
+           "ar": "انسخ لتحت، وبعدها راجع آخر صف."
+          },
+          {
+           "en": "Click a copied cell and read its formula.",
+           "ar": "دوس على خلية منسوخة واقرا معادلتها."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "$B$2 معناها إيه؟",
+          "en": "What does $B$2 mean?"
+         },
+         "opts": [
+          "المرجع ثابت في العمود والصف",
+          "المرجع بيتحرك",
+          "الخلية فاضية",
+          "الخلية نص"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الدولارين بيقفلوا الاتنين.",
+          "en": "Two dollars lock both."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إيه اللي بيضيف علامات $؟",
+          "en": "What adds the $ signs?"
+         },
+         "opts": [
+          "F4",
+          "F2",
+          "Ctrl+S",
+          "Enter"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "F4 بيلف بين صور المرجع.",
+          "en": "F4 cycles the reference forms."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "نسبة ضريبة في خلية واحدة ونستخدمها لكل الصفوف، تبقى:",
+          "en": "A tax rate in one cell used for every row must be:"
+         },
+         "opts": [
+          "$B$2 مطلق",
+          "B2 نسبي",
+          "B$2",
+          "نص"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النسبة الثابتة بتحتاج مرجع مطلق.",
+          "en": "A fixed rate needs an absolute reference."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "العمود صح في الأول وأصفار بعدين، السبب غالبًا:",
+          "en": "A column is right at the top and zero further down. The usual cause:"
+         },
+         "opts": [
+          "$ ناقصة",
+          "الخط غلط",
+          "الورقة محمية",
+          "الصفوف مخفية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المرجع بيتحرك مع النسخ.",
+          "en": "The reference moves as it copies."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: المرجع اللي بيتحرك مع النسخ اسمه ___.",
+          "en": "Complete: A reference that moves when copied is ___."
+         },
+         "a": [
+          "نسبي",
+          "relative"
+         ],
+         "why": {
+          "ar": "النسبي بيتحرك.",
+          "en": "Relative moves."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: عشان أقفل الصف بس أكتب B___2",
+          "en": "Complete: To lock only the row I write B___2"
+         },
+         "a": [
+          "$"
+         ],
+         "why": {
+          "ar": "B$2 بيقفل الصف.",
+          "en": "B$2 locks the row."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x18",
+       "mins": 14,
+       "title": {
+        "ar": "السحب والتعبئة: انسخ معادلة لمية صف",
+        "en": "Dragging and filling: copy a formula down a hundred rows"
+       },
+       "goal": {
+        "ar": "تنسخ معادلة لتحت وللجانب بالسحب أو بالدبل كليك، وتعرف إمتى التعبئة تغلط.",
+        "en": "Copy a formula down and across by dragging or double clicking, and know when filling goes wrong."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The small square at the bottom right of a selected cell is the fill handle. Drag it down and Excel copies the formula, adjusting the references row by row. Double click it and Excel copies down as far as the column beside it has data, which is how a formula reaches row 500 without dragging.",
+         "ar": "المربع الصغير في ركن الخلية المحددة هو مقبض التعبئة. اسحبه لتحت وإكسل بينسخ المعادلة ويظبط المراجع صف صف. ودبل كليك عليه بينسخ لآخر ما العمود اللي جنبه فيه بيانات، وبكده المعادلة توصل للصف ٥٠٠ من غير سحب."
+        },
+        {
+         "t": "p",
+         "en": "Double click only works when the neighbouring column is full all the way down. If there is an empty cell in the middle of that column, the fill stops there silently, and the rest of the column stays empty with no warning at all.",
+         "ar": "الدبل كليك بيشتغل بس لما العمود اللي جنبه مليان لآخره. ولو فيه خلية فاضية في نص العمود ده، التعبئة بتقف هناك في صمت، وباقي العمود بيفضل فاضي من غير أي تحذير."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Fill",
+          "Does"
+         ],
+         "rows": [
+          [
+           "drag the handle down",
+           "copies the formula, rows adjust"
+          ],
+          [
+           "double click the handle",
+           "copies to the end of the neighbouring data"
+          ],
+          [
+           "Ctrl+D",
+           "fills down from the cell above"
+          ],
+          [
+           "Ctrl+R",
+           "fills right from the cell to the left"
+          ],
+          [
+           "Ctrl+Enter",
+           "puts the same value in every selected cell"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عمود إجمالي",
+          "en": "A total column"
+         },
+         "lines": [
+          {
+           "en": "D2: =B2*C2",
+           "ar": "D2: =B2*C2"
+          },
+          {
+           "en": "Double click the fill handle.",
+           "ar": "دبل كليك على مقبض التعبئة."
+          },
+          {
+           "en": "It fills to the last row of C.",
+           "ar": "بيتعبى لآخر صف في C."
+          },
+          {
+           "en": "Click D500 and read the formula: =B500*C500.",
+           "ar": "دوس D500 واقرا المعادلة: =B500*C500."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "fill handle",
+           "مقبض التعبئة"
+          ],
+          [
+           "drag",
+           "يسحب"
+          ],
+          [
+           "copy",
+           "ينسخ"
+          ],
+          [
+           "fill down",
+           "تعبئة لتحت"
+          ],
+          [
+           "series",
+           "تسلسل"
+          ],
+          [
+           "adjust",
+           "يظبط"
+          ],
+          [
+           "pattern",
+           "نمط"
+          ],
+          [
+           "blank",
+           "فاضي"
+          ],
+          [
+           "row",
+           "صف"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "autofill",
+           "تعبئة تلقائية"
+          ],
+          [
+           "handle",
+           "مقبض"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The same handle fills dates and numbers as a series: type 1 and 2, select both, drag, and you get 3, 4, 5. Type يناير alone and drag, and Excel writes فبراير, مارس by itself. That is how a sheet of twelve months is made in one gesture.",
+         "ar": "نفس المقبض بيعمل تسلسل من التواريخ والأرقام: اكتب ١ و٢، حدد الاتنين، اسحب، وتطلع ٣ و٤ و٥. واكتب يناير لوحدها واسحب، وإكسل بيكتب فبراير ومارس لوحده. وبكده ورقة اتناشر شهر بتتعمل بحركة واحدة."
+        },
+        {
+         "t": "p",
+         "en": "Before you fill a hundred rows, check the first and the last. Filling is the operation that spreads a mistake fastest: one missing $ and a hundred wrong totals arrive at once, and each of them looks like a real number.",
+         "ar": "قبل ما تعبي مية صف، راجع الأول والأخير. والتعبئة هي العملية اللي بتنشر الغلط أسرع: $ ناقصة ومية إجمالي غلط بيوصلوا مرة واحدة، وكل واحد فيهم بيبان رقم حقيقي."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل التعبئة",
+          "en": "Before filling"
+         },
+         "lines": [
+          {
+           "en": "Check the first formula is right.",
+           "ar": "اتأكد إن أول معادلة صح."
+          },
+          {
+           "en": "Fill, then check the last row.",
+           "ar": "عبّي، وبعدها راجع آخر صف."
+          },
+          {
+           "en": "Look for empty cells that stopped the fill.",
+           "ar": "بص على الخلايا الفاضية اللي وقفت التعبئة."
+          },
+          {
+           "en": "Ctrl+Z if the pattern is wrong.",
+           "ar": "Ctrl+Z لو النمط غلط."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "دبل كليك على مقبض التعبئة بيعمل إيه؟",
+          "en": "What does double clicking the fill handle do?"
+         },
+         "opts": [
+          "بينسخ لآخر ما العمود اللي جنبه فيه بيانات",
+          "بيمسح الخلية",
+          "بيطبع",
+          "بيحفظ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بيتبع بيانات العمود المجاور.",
+          "en": "It follows the neighbouring column."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التعبئة وقفت في النص، السبب:",
+          "en": "The fill stopped halfway. The cause:"
+         },
+         "opts": [
+          "خلية فاضية في العمود المجاور",
+          "الملف تلف",
+          "الخط غلط",
+          "الصف مخفي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الخلية الفاضية بتوقف الدبل كليك.",
+          "en": "An empty cell stops the double click."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Ctrl+D بيعمل إيه؟",
+          "en": "What does Ctrl+D do?"
+         },
+         "opts": [
+          "تعبئة لتحت",
+          "تعبئة لليمين",
+          "حذف",
+          "نسخ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "D = Down.",
+          "en": "D is Down."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "اكتبت يناير وسحبت، إيه اللي بيحصل؟",
+          "en": "You typed يناير and dragged. What happens?"
+         },
+         "opts": [
+          "بيكمل الشهور",
+          "بيكرر يناير",
+          "بيمسح",
+          "بيعمل معادلة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "إكسل بيعرف تسلسل الشهور.",
+          "en": "Excel knows month series."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: المربع الصغير في ركن الخلية اسمه fill ___.",
+          "en": "Complete: The small square at the cell's corner is the fill ___."
+         },
+         "a": [
+          "handle"
+         ],
+         "why": {
+          "ar": "fill handle.",
+          "en": "fill handle."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: قبل التعبئة نراجع أول ___ وآخرها.",
+          "en": "Complete: Before filling we check the first and the ___ row."
+         },
+         "a": [
+          "صف",
+          "last"
+         ],
+         "why": {
+          "ar": "الطرفين بيمسكوا الغلط.",
+          "en": "Both ends catch the error."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x19",
+       "mins": 14,
+       "title": {
+        "ar": "أخطاء المعادلات: #DIV/0! و#VALUE!",
+        "en": "Formula errors: #DIV/0! and #VALUE!"
+       },
+       "goal": {
+        "ar": "تقرا رسالة الخطأ وتعرف سببها وتصلحها من غير ما تمسح المعادلة.",
+        "en": "Read an error message, find its cause, and fix it without deleting the formula."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "An error is information, not damage. #DIV/0! means a division by zero or by an empty cell. #VALUE! means a formula got text where it needed a number. #REF! means the cells it pointed at were deleted. #NAME? means the function name is misspelled.",
+         "ar": "الخطأ معلومة مش خراب. و#DIV/0! معناها قسمة على صفر أو على خلية فاضية. و#VALUE! معناها المعادلة لقيت نص في مكان محتاج رقم. و#REF! معناها الخلايا اللي كانت بتشاور عليها اتمسحت. و#NAME? معناها اسم الدالة متكتب غلط."
+        },
+        {
+         "t": "p",
+         "en": "Read the error before touching anything. #DIV/0! in an average column usually means the divisor was an empty cell, which is not a formula problem at all: the data is missing. Fixing the data makes the error disappear and keeps the formula honest.",
+         "ar": "اقرا الخطأ قبل ما تلمس حاجة. و#DIV/0! في عمود متوسط غالبًا معناها إن المقسوم عليه خلية فاضية، ودي مش مشكلة معادلة خالص: البيانات ناقصة. وصلح البيانات والخطأ يختفي والمعادلة تفضل أمينة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Error",
+          "Means",
+          "Fix"
+         ],
+         "rows": [
+          [
+           "#DIV/0!",
+           "divide by zero or empty",
+           "fill the data, or wrap in IF"
+          ],
+          [
+           "#VALUE!",
+           "text where a number is needed",
+           "clean the cell, remove spaces"
+          ],
+          [
+           "#REF!",
+           "the reference was deleted",
+           "undo, or point at a new cell"
+          ],
+          [
+           "#NAME?",
+           "misspelled function",
+           "check the spelling"
+          ],
+          [
+           "#####",
+           "not an error: the column is narrow",
+           "widen the column"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "خطأ في متوسط",
+          "en": "An error in an average"
+         },
+         "lines": [
+          {
+           "en": "E2: =D2/C2 gives #DIV/0!",
+           "ar": "E2: =D2/C2 بتدي #DIV/0!"
+          },
+          {
+           "en": "C2 is empty, so the divisor is zero.",
+           "ar": "C2 فاضية، فالمقسوم عليه صفر."
+          },
+          {
+           "en": "Fill C2 with the real number.",
+           "ar": "املا C2 بالرقم الحقيقي."
+          },
+          {
+           "en": "The error disappears and the number is real.",
+           "ar": "الخطأ يختفي والرقم يبقى حقيقي."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "error",
+           "خطأ"
+          ],
+          [
+           "divide",
+           "يقسم"
+          ],
+          [
+           "empty cell",
+           "خلية فاضية"
+          ],
+          [
+           "value",
+           "قيمة"
+          ],
+          [
+           "reference",
+           "مرجع"
+          ],
+          [
+           "function",
+           "دالة"
+          ],
+          [
+           "text",
+           "نص"
+          ],
+          [
+           "fix",
+           "يصلح"
+          ],
+          [
+           "trace",
+           "يتتبع"
+          ],
+          [
+           "evaluate",
+           "يقيّم"
+          ],
+          [
+           "message",
+           "رسالة"
+          ],
+          [
+           "hidden",
+           "مخفي"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "IFERROR hides an error and shows something else instead: =IFERROR(D2/C2,0). Use it when a blank result is acceptable, and never use it to hide a real problem. A sheet where every error was hidden with IFERROR is a sheet with no numbers you can trust.",
+         "ar": "IFERROR بتخفي الخطأ وتوري حاجة تانية بداله: =IFERROR(D2/C2,0). استخدمها لما الناتج الفاضي مقبول، ومتستخدمهاش عشان تخفي مشكلة حقيقية. والورقة اللي كل أخطاءها اتخفت بـ IFERROR ورقة مفيهاش رقم تثق فيه."
+        },
+        {
+         "t": "p",
+         "en": "Before sending a workbook, look for the error values: Ctrl+F, search for #, and check each one. Three errors in a hundred rows are easy to miss on screen and impossible to miss on paper, and the manager will find them at the meeting.",
+         "ar": "قبل ما تبعت مصنف، دوّر على قيم الأخطاء: Ctrl+F، دوّر على #، وراجع كل واحد. وتلات أخطاء في مية صف سهل تفوتك على الشاشة ومستحيل تفوتك على الورق، والمدير هيلاقيهم في الاجتماع."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الإرسال",
+          "en": "Before sending"
+         },
+         "lines": [
+          {
+           "en": "Ctrl+F, search #.",
+           "ar": "Ctrl+F، دوّر على #."
+          },
+          {
+           "en": "Fix the cause, not the display.",
+           "ar": "صلح السبب مش الشكل."
+          },
+          {
+           "en": "Check the totals add up by hand once.",
+           "ar": "راجع الإجماليات بإيدك مرة."
+          },
+          {
+           "en": "Look at the last row, where fills stop.",
+           "ar": "بص على آخر صف، اللي التعبئة بتقف عنده."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "#DIV/0! معناها إيه؟",
+          "en": "What does #DIV/0! mean?"
+         },
+         "opts": [
+          "قسمة على صفر أو خلية فاضية",
+          "نص في مكان رقم",
+          "مرجع اتمسح",
+          "العمود ضيق"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المقسوم عليه صفر.",
+          "en": "The divisor is zero."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "#VALUE! معناها إيه؟",
+          "en": "What does #VALUE! mean?"
+         },
+         "opts": [
+          "نص في مكان رقم",
+          "قسمة على صفر",
+          "اسم دالة غلط",
+          "الملف محمي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "نص بدل رقم.",
+          "en": "Text where a number belongs."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عمود مليان ###### معناه:",
+          "en": "A column of ###### means:"
+         },
+         "opts": [
+          "العمود ضيق مش خطأ",
+          "قسمة على صفر",
+          "مرجع اتمسح",
+          "الملف تلف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الضيق مش خطأ.",
+          "en": "It is width, not an error."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "IFERROR بتعمل إيه؟",
+          "en": "What does IFERROR do?"
+         },
+         "opts": [
+          "بتوري قيمة بديلة بدل الخطأ",
+          "بتصلح البيانات",
+          "بتحذف الصف",
+          "بتطبع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بتخفي الخطأ وتوري بديل.",
+          "en": "It shows a fallback instead."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: خطأ المرجع المحذوف اسمه ___.",
+          "en": "Complete: The deleted-reference error is ___."
+         },
+         "a": [
+          "#REF!",
+          "REF"
+         ],
+         "why": {
+          "ar": "#REF! للمرجع الممسوح.",
+          "en": "#REF! is a deleted reference."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: قبل الإرسال بندور على الأخطاء بـ Ctrl+___",
+          "en": "Complete: Before sending we search for errors with Ctrl+___"
+         },
+         "a": [
+          "F"
+         ],
+         "why": {
+          "ar": "Ctrl+F للبحث.",
+          "en": "Ctrl+F finds."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x20",
+       "mins": 14,
+       "title": {
+        "ar": "نسخ المعادلات بين الأوراق",
+        "en": "Copying formulas between sheets"
+       },
+       "goal": {
+        "ar": "تنسخ معادلة لورقة تانية وتفهم المراجع اللي بتشاور على ورقة.",
+        "en": "Copy a formula to another sheet and understand references that point at a sheet."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A reference to another sheet carries the sheet's name and an exclamation mark: =SUM(يناير!B2:B31). The name before the ! is the sheet, the address after it is the cell. A sheet name with a space in it needs quotes: ='ملخص الشهر'!B2.",
+         "ar": "المرجع لورقة تانية بيحمل اسم الورقة وعلامة تعجب: =SUM(يناير!B2:B31). والاسم قبل التعجب هو الورقة، والعنوان بعده هو الخلية. واسم الورقة اللي فيه مسافة محتاج علامات تنصيص: ='ملخص الشهر'!B2."
+        },
+        {
+         "t": "p",
+         "en": "Copying a formula from one sheet to another keeps the same addresses unless you move it, so =B2 copied from يناير to فبراير points at B2 on فبراير, which is usually exactly what you want when the sheets are the same shape.",
+         "ar": "نسخ معادلة من ورقة لورقة بيحافظ على نفس العناوين إلا لو حركتها، فـ =B2 المنسوخة من يناير لـ فبراير بتشاور على B2 في فبراير، وده غالبًا بالظبط اللي انت عايزه لما الورق تكون بنفس الشكل."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Reference",
+          "Points at"
+         ],
+         "rows": [
+          [
+           "B2",
+           "B2 on this sheet"
+          ],
+          [
+           "يناير!B2",
+           "B2 on the sheet يناير"
+          ],
+          [
+           "'ملخص الشهر'!B2",
+           "B2 on a sheet whose name has a space"
+          ],
+          [
+           "يناير:مارس!B2",
+           "B2 on every sheet from يناير to مارس"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "إجمالي السنة",
+          "en": "The year's total"
+         },
+         "lines": [
+          {
+           "en": "Sheet ملخص, cell B2.",
+           "ar": "ورقة ملخص، خلية B2."
+          },
+          {
+           "en": "=يناير!B31 + فبراير!B31 + مارس!B31",
+           "ar": "=يناير!B31 + فبراير!B31 + مارس!B31"
+          },
+          {
+           "en": "Or with one function: =SUM(يناير:مارس!B31)",
+           "ar": "أو بدالة واحدة: =SUM(يناير:مارس!B31)"
+          },
+          {
+           "en": "The three-sheet range adds the same cell from each.",
+           "ar": "النطاق التلات أوراق بيجمع نفس الخلية من كل ورقة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "sheet",
+           "ورقة"
+          ],
+          [
+           "reference",
+           "مرجع"
+          ],
+          [
+           "exclamation",
+           "علامة تعجب"
+          ],
+          [
+           "summary",
+           "ملخص"
+          ],
+          [
+           "range",
+           "نطاق"
+          ],
+          [
+           "link",
+           "ربط"
+          ],
+          [
+           "formula",
+           "معادلة"
+          ],
+          [
+           "across sheets",
+           "بين الأوراق"
+          ],
+          [
+           "consolidate",
+           "يجمع"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "quote",
+           "علامة تنصيص"
+          ],
+          [
+           "rename",
+           "يعيد التسمية"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Renaming a sheet updates every formula that points at it, which is the good news. Deleting a sheet does not: every formula that used it turns into #REF!, and the totals across the workbook break at once. Rename freely, delete carefully.",
+         "ar": "تسمية الورقة بتحدّث كل معادلة بتشاور عليها، ودي الحاجة الحلوة. أما مسح الورقة مش بيعمل كده: كل معادلة كانت بتستخدمها بتبقى #REF!، والإجماليات في المصنف تتكسر مرة واحدة. سمّي براحتك، وامسح بحرص."
+        },
+        {
+         "t": "p",
+         "en": "A summary sheet that reads from the month sheets is the shape of every real workbook: one sheet for data entry, one for the total. Keep the summary formulas in one column and one row per month, and the sheet becomes a report that updates itself all year.",
+         "ar": "ورقة ملخص بتقرا من أوراق الشهور هي شكل كل مصنف حقيقي: ورقة لإدخال البيانات وورقة للإجمالي. وخلي معادلات الملخص في عمود واحد وصف لكل شهر، والورقة تبقى تقرير بيحدث نفسه طول السنة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد الملخص",
+          "en": "Before approving the summary"
+         },
+         "lines": [
+          {
+           "en": "Each month sheet has the total in the same cell.",
+           "ar": "كل ورقة شهر إجماليها في نفس الخلية."
+          },
+          {
+           "en": "The summary reads that cell from each sheet.",
+           "ar": "الملخص بيقرا الخلية دي من كل ورقة."
+          },
+          {
+           "en": "Add a new month sheet and include it in the range.",
+           "ar": "ضيف ورقة شهر جديدة وضمّها للنطاق."
+          },
+          {
+           "en": "Check the total against one month by hand.",
+           "ar": "راجع الإجمالي مقابل شهر واحد بإيدك."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "يناير!B2 معناها إيه؟",
+          "en": "What does يناير!B2 mean?"
+         },
+         "opts": [
+          "الخلية B2 في ورقة يناير",
+          "الخلية يناير في العمود B",
+          "ملف اسمه يناير",
+          "معادلة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الاسم قبل التعجب هو الورقة.",
+          "en": "The name before ! is the sheet."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "اسم ورقة فيه مسافة بيتكتب إزاي؟",
+          "en": "A sheet name with a space is written how?"
+         },
+         "opts": [
+          "بين علامتي تنصيص",
+          "من غير حاجة",
+          "بشرطة",
+          "بأقواس"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المسافة محتاجة تنصيص.",
+          "en": "The space needs quotes."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "مسحت ورقة كانت بتستخدمها معادلات، النتيجة:",
+          "en": "You deleted a sheet other formulas used. The result:"
+         },
+         "opts": [
+          "#REF! في المعادلات",
+          "مفيش حاجة",
+          "الملف يقفل",
+          "الطباعة تتوقف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المرجع بيتكسر.",
+          "en": "The reference breaks."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "=SUM(يناير:مارس!B31) بتجمع إيه؟",
+          "en": "What does =SUM(يناير:مارس!B31) add?"
+         },
+         "opts": [
+          "B31 من كل ورقة بين يناير ومارس",
+          "B31 من يناير بس",
+          "كل الأوراق",
+          "B31 من الملخص"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النطاق بين الأوراق.",
+          "en": "A range across sheets."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: علامة ___ بتفصل اسم الورقة عن الخلية.",
+          "en": "Complete: The ___ sign separates the sheet name from the cell."
+         },
+         "a": [
+          "!"
+         ],
+         "why": {
+          "ar": "علامة التعجب.",
+          "en": "The exclamation mark."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: إعادة تسمية ورقة بتحدّث المعادلات ___.",
+          "en": "Complete: Renaming a sheet updates the formulas ___."
+         },
+         "a": [
+          "لوحدها",
+          "automatically"
+         ],
+         "why": {
+          "ar": "التسمية بتحدّث المراجع تلقائيًا.",
+          "en": "Renaming updates the references."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x21",
+       "mins": 14,
+       "title": {
+        "ar": "تخطيط الورقة قبل ما تكبر",
+        "en": "Planning a sheet before it grows"
+       },
+       "goal": {
+        "ar": "تخطط أعمدة الورقة قبل إدخال البيانات، فمتضطرش تعيد بناءها بعد شهر.",
+        "en": "Plan the columns before entering data so you do not rebuild the sheet a month later."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A sheet is cheap to plan and expensive to repair. Before the first row, decide the columns, what type each one holds, and which column is the key that identifies a row: the student's name, the order number, the invoice number. Everything else is a detail about that key.",
+         "ar": "الورقة تخطيطها رخيص وتصليحها غالي. قبل أول صف، حدد الأعمدة، ونوع كل واحد، وأنهي عمود هو المفتاح اللي بيعرّف الصف: اسم الطالب، أو رقم الطلب، أو رقم الفاتورة. وأي حاجة تانية تفصيلة عن المفتاح ده."
+        },
+        {
+         "t": "p",
+         "en": "Write the headings in row 1 and nothing above them, keep one blank row for a title out of the data, and never merge cells inside the data. Those three rules are what make sorting, filtering and pivot tables work later, and every one of them is broken by a title typed in A1.",
+         "ar": "اكتب العناوين في الصف الأول ومفيش حاجة فوقهم، وسيب صف فاضي للعنوان برّه البيانات، ومتدمجش خلايا جوّا البيانات. التلات قواعد دول هما اللي بيخلوا الفرز والتصفية والجدول المحوري يشتغلوا بعدين، وكل واحدة فيهم بتتكسر بعنوان مكتوب في A1."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Column",
+          "Type",
+          "Why"
+         ],
+         "rows": [
+          [
+           "الاسم",
+           "text",
+           "never a number"
+          ],
+          [
+           "التليفون",
+           "text",
+           "keeps the leading zero"
+          ],
+          [
+           "التاريخ",
+           "date",
+           "sortable, and can be subtracted"
+          ],
+          [
+           "المبلغ",
+           "number or currency",
+           "sums and averages"
+          ],
+          [
+           "الحضور",
+           "yes/no or 1/0",
+           "countable"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل أول صف",
+          "en": "Before the first row"
+         },
+         "lines": [
+          {
+           "en": "List the columns on paper first.",
+           "ar": "اكتب الأعمدة على ورق الأول."
+          },
+          {
+           "en": "One fact per column.",
+           "ar": "حقيقة واحدة في كل عمود."
+          },
+          {
+           "en": "Decide the key column.",
+           "ar": "حدد عمود المفتاح."
+          },
+          {
+           "en": "Set the type of each column before typing.",
+           "ar": "ظبط نوع كل عمود قبل الكتابة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "plan",
+           "يخطط"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "heading",
+           "عنوان"
+          ],
+          [
+           "key",
+           "مفتاح"
+          ],
+          [
+           "type",
+           "نوع"
+          ],
+          [
+           "record",
+           "سجل"
+          ],
+          [
+           "merge",
+           "يدمج"
+          ],
+          [
+           "sort",
+           "ترتيب"
+          ],
+          [
+           "filter",
+           "تصفية"
+          ],
+          [
+           "pivot",
+           "محوري"
+          ],
+          [
+           "data entry",
+           "إدخال بيانات"
+          ],
+          [
+           "structure",
+           "هيكل"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A merged cell inside a data table is the single most damaging decoration in Excel: it stops sorting, it stops filtering, it stops pivot tables, and it makes a column of numbers unreadable by a formula. Merge in a heading block above the data, never in the rows.",
+         "ar": "الخلية المدمجة جوّا جدول بيانات هي أخطر زينة في إكسل: بتوقف الفرز، وبتوقف التصفية، وبتوقف الجداول المحورية، وبتخلي عمود الأرقام غير مقروء لمعادلة. ادمج في بلوك عنوان فوق البيانات، مش في الصفوف."
+        },
+        {
+         "t": "p",
+         "en": "Leave a column for what you will want to count later, not only for what you need today. A sheet of attendance with a column for the class, the month and the teacher can be summarised by any of the three; a sheet with only names can only be counted by name.",
+         "ar": "سيب عمود للحاجة اللي هتحتاج تعدها بعدين، مش بس اللي محتاجها النهاردة. وكشف حضور فيه عمود للفصل والشهر والمدرّس ينفع يتلخص بأي واحد من التلاتة؛ والكشف اللي فيه أسماء بس مينفعش يتعد غير بالأسماء."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "أخطاء في التخطيط",
+          "en": "Planning mistakes"
+         },
+         "lines": [
+          {
+           "en": "Wrong: a title merged across A1:F1 above the headings.",
+           "ar": "غلط: عنوان مدمج من A1 لـ F1 فوق العناوين."
+          },
+          {
+           "en": "Wrong: two facts in one column.",
+           "ar": "غلط: حقيقتين في عمود واحد."
+          },
+          {
+           "en": "Right: headings in row 1, data from row 2.",
+           "ar": "صح: العناوين في الصف ١ والبيانات من ٢."
+          },
+          {
+           "en": "Right: the title on its own sheet or above a blank row.",
+           "ar": "صح: العنوان في ورقة لوحده أو فوق صف فاضي."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "العناوين بتتكتب في أنهي صف؟",
+          "en": "Which row holds the headings?"
+         },
+         "opts": [
+          "الأول",
+          "التاني",
+          "الأخير",
+          "مش مهم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "العناوين في الأول عشان الفرز.",
+          "en": "Headings first, so sorting works."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الخلية المدمجة جوّا البيانات بتعمل إيه؟",
+          "en": "A merged cell inside the data does what?"
+         },
+         "opts": [
+          "بتوقف الفرز والتصفية والجداول المحورية",
+          "بتسرّع الشغل",
+          "بتكبر الخط",
+          "بتقلل الملف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الدمج بيكسر شبكة البيانات.",
+          "en": "Merging breaks the data grid."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "رقم التليفون نوعه إيه؟",
+          "en": "A phone number's type is:"
+         },
+         "opts": [
+          "نص",
+          "رقم",
+          "تاريخ",
+          "عملة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النص بيحافظ على الصفر.",
+          "en": "Text keeps the zero."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عمود المفتاح هو اللي:",
+          "en": "The key column is the one that:"
+         },
+         "opts": [
+          "بيعرف الصف",
+          "فيه أكبر رقم",
+          "فيه التاريخ",
+          "فاضي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المفتاح بيعرّف السجل.",
+          "en": "It identifies the record."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: حقيقة واحدة في كل ___.",
+          "en": "Complete: One fact per ___."
+         },
+         "a": [
+          "عمود",
+          "column"
+         ],
+         "why": {
+          "ar": "التقسيم على الأعمدة.",
+          "en": "One fact per column."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: العنوان بيتحط في ___ لوحده أو فوق صف فاضي.",
+          "en": "Complete: A title goes on its own ___ or above a blank row."
+         },
+         "a": [
+          "ورقة",
+          "sheet"
+         ],
+         "why": {
+          "ar": "العنوان برّه البيانات.",
+          "en": "The title stays out of the data."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "x-u6",
+     "title": {
+      "ar": "الوحدة 6 — الدوال",
+      "en": "Unit 6 — Functions"
+     },
+     "lessons": [
+      {
+       "id": "x22",
+       "mins": 14,
+       "title": {
+        "ar": "SUM وAVERAGE: المجموع والمتوسط",
+        "en": "SUM and AVERAGE"
+       },
+       "goal": {
+        "ar": "تجمع نطاق وتحسب متوسطه، وتعرف إمتى المتوسط بيغلط.",
+        "en": "Add a range and average it, and know when an average lies."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A function is a formula with a name: =SUM(B2:B31) adds a whole range, =AVERAGE(B2:B31) divides that sum by the count of numbers in it. Both take a range, both ignore empty cells, and both are faster and safer than =B2+B3+B4 typed by hand.",
+         "ar": "الدالة معادلة ليها اسم: =SUM(B2:B31) بتجمع نطاق كامل، و=AVERAGE(B2:B31) بتقسم المجموع على عدد الأرقام فيه. والاتنين بياخدوا نطاق، وبيتجاهلوا الخلايا الفاضية، والاتنين أسرع وأأمن من =B2+B3+B4 مكتوبة بالإيد."
+        },
+        {
+         "t": "p",
+         "en": "The AutoSum button on Home writes =SUM for you: click it under a column of numbers and press Enter. It guesses the range, and the guess is usually right, but look at the dotted line before you accept it: a missing row in the guess is a wrong total nobody notices.",
+         "ar": "زرار AutoSum في Home بيكتب =SUM بدالك: دوسه تحت عمود أرقام ودوس Enter. وهو بيخمن النطاق، والتخمين غالبًا صح، بس بص على الخط المنقط قبل ما تقبل: صف ناقص في التخمين إجمالي غلط محدش بياخد باله منه."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Function",
+          "Does",
+          "Example"
+         ],
+         "rows": [
+          [
+           "SUM",
+           "adds a range",
+           "=SUM(B2:B31)"
+          ],
+          [
+           "AVERAGE",
+           "sum divided by count",
+           "=AVERAGE(B2:B31)"
+          ],
+          [
+           "COUNT",
+           "counts numeric cells",
+           "=COUNT(B2:B31)"
+          ],
+          [
+           "COUNTA",
+           "counts non-empty cells",
+           "=COUNTA(A2:A31)"
+          ],
+          [
+           "MEDIAN",
+           "the middle value",
+           "=MEDIAN(B2:B31)"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "كشف حضور",
+          "en": "An attendance sheet"
+         },
+         "lines": [
+          {
+           "en": "B2:B31 holds the hours of 30 days.",
+           "ar": "B2:B31 فيها ساعات ٣٠ يوم."
+          },
+          {
+           "en": "B32: =SUM(B2:B31) gives the month's total.",
+           "ar": "B32: =SUM(B2:B31) بتدي إجمالي الشهر."
+          },
+          {
+           "en": "B33: =AVERAGE(B2:B31) gives the daily average.",
+           "ar": "B33: =AVERAGE(B2:B31) بتدي المتوسط اليومي."
+          },
+          {
+           "en": "=AVERAGE divides by the days with numbers only.",
+           "ar": "=AVERAGE بتقسم على الأيام اللي فيها أرقام بس."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "sum",
+           "مجموع"
+          ],
+          [
+           "average",
+           "متوسط"
+          ],
+          [
+           "count",
+           "عدد"
+          ],
+          [
+           "range",
+           "نطاق"
+          ],
+          [
+           "function",
+           "دالة"
+          ],
+          [
+           "argument",
+           "وسيط"
+          ],
+          [
+           "median",
+           "وسيط"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "blank",
+           "فاضي"
+          ],
+          [
+           "divide",
+           "يقسم"
+          ],
+          [
+           "formula",
+           "معادلة"
+          ],
+          [
+           "autosum",
+           "جمع تلقائي"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "AVERAGE counts only the cells with numbers, so a day with no entry is not a zero day, it is a missing day. If the average must include the zeros, type the zeros; if it must not, leave them empty. Deciding which one you mean changes the number the manager reads.",
+         "ar": "AVERAGE بتعد الخلايا اللي فيها أرقام بس، فاليوم اللي مفيهوش إدخال مش يوم صفر، هو يوم ناقص. ولو المتوسط لازم يشمل الأصفار، اكتب الأصفار؛ ولو مش لازم، سيبها فاضية. وتحديد أي واحد تقصد بيغيّر الرقم اللي المدير بيقراه."
+        },
+        {
+         "t": "p",
+         "en": "A sum that is wrong by a small amount is usually a range that starts one row late or ends one row early. Click the cell and look at the range in the formula bar, then look at the sheet: the coloured outline shows exactly which cells are in the total.",
+         "ar": "المجموع اللي غلط بفرق صغير غالبًا نطاق بيبدأ صف متأخر أو بيخلص صف بدري. دوس على الخلية وبص على النطاق في شريط المعادلة، وبعدها بص على الورقة: الإطار الملون بيوري بالظبط أنهي خلايا داخلة في الإجمالي."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد",
+          "en": "Before approving"
+         },
+         "lines": [
+          {
+           "en": "The range covers every row of data.",
+           "ar": "النطاق بيغطي كل صفوف البيانات."
+          },
+          {
+           "en": "No total row inside the range.",
+           "ar": "مفيش صف إجمالي جوّا النطاق."
+          },
+          {
+           "en": "The sum of a column matches a hand count once.",
+           "ar": "المجموع يطابق العد بالإيد مرة."
+          },
+          {
+           "en": "The average is not dragged down over text.",
+           "ar": "المتوسط مش مسحوب على نصوص."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "اجمع الأرقام في العمود باستخدام دالة المجموع.",
+          "en": "Add the numbers in the column with the SUM function."
+         },
+         "need": {
+          "formula": "SUM"
+         },
+         "why": {
+          "ar": "المجموع من تبويب الصيغ، وبيجمع النطاق المحدد.",
+          "en": "Sum is on Formulas and adds the selected range."
+         }
+        },
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "احسب متوسط الأرقام.",
+          "en": "Work out the average of the numbers."
+         },
+         "need": {
+          "formula": "AVERAGE"
+         },
+         "why": {
+          "ar": "المتوسط من تبويب الصيغ، وبيقسم المجموع على العدد.",
+          "en": "Average is on Formulas and divides the sum by the count."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "AVERAGE بتقسم على إيه؟",
+          "en": "What does AVERAGE divide by?"
+         },
+         "opts": [
+          "عدد الخلايا اللي فيها أرقام",
+          "عدد كل الخلايا",
+          "عدد الصفوف",
+          "١٠٠"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بتعد الأرقام بس.",
+          "en": "It counts the numeric cells only."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المجموع غلط بفرق صغير، السبب غالبًا:",
+          "en": "A total is slightly wrong. The usual cause:"
+         },
+         "opts": [
+          "النطاق بيبدأ أو بيخلص صف غلط",
+          "الملف تلف",
+          "الخط غلط",
+          "الورقة محمية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النطاق هو اللي بيغلط.",
+          "en": "The range is off by a row."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: =___ بيتحسب المتوسط.",
+          "en": "Complete: =___ calculates the average."
+         },
+         "a": [
+          "AVERAGE"
+         ],
+         "why": {
+          "ar": "AVERAGE للمتوسط.",
+          "en": "AVERAGE."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: =___ بيجمع نطاق.",
+          "en": "Complete: =___ adds a range."
+         },
+         "a": [
+          "SUM"
+         ],
+         "why": {
+          "ar": "SUM للجمع.",
+          "en": "SUM adds."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x23",
+       "mins": 13,
+       "title": {
+        "ar": "MIN وMAX وCOUNT",
+        "en": "MIN, MAX and COUNT"
+       },
+       "goal": {
+        "ar": "تلاقي أقل قيمة وأكبرها، وتعد الخلايا اللي فيها بيانات فعلاً.",
+        "en": "Find the smallest and largest value, and count the cells that actually hold data."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "MIN gives the smallest number in a range, MAX the largest, and both ignore empty cells and text. They are what a manager asks for without saying so: أعلى غياب، أقل مبيعات، أطول مدة. One function each, and the answer is a fact instead of an impression.",
+         "ar": "MIN بتدي أصغر رقم في نطاق، وMAX أكبرها، والاتنين بيتجاهلوا الخلايا الفاضية والنصوص. وهما اللي المدير بيطلبه من غير ما يقوله: أعلى غياب، أقل مبيعات، أطول مدة. دالة واحدة لكل واحد، والإجابة تبقى حقيقة مش انطباع."
+        },
+        {
+         "t": "p",
+         "en": "COUNT counts cells that hold numbers, and COUNTA counts cells that are not empty, including text. So a column of names gives COUNT zero and COUNTA thirty, and knowing which one you asked for is the difference between a right answer and a wrong one.",
+         "ar": "COUNT بتعد الخلايا اللي فيها أرقام، وCOUNTA بتعد الخلايا اللي مش فاضية، بما فيها النص. فعمود أسماء COUNT بتدي صفر وCOUNTA بتدي تلاتين، ومعرفة انت طلبت أنهي واحدة هي الفرق بين إجابة صح وإجابة غلط."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Function",
+          "Counts",
+          "On a column of names"
+         ],
+         "rows": [
+          [
+           "COUNT",
+           "numeric cells",
+           "0"
+          ],
+          [
+           "COUNTA",
+           "non-empty cells",
+           "30"
+          ],
+          [
+           "COUNTBLANK",
+           "empty cells",
+           "however many are blank"
+          ],
+          [
+           "MIN",
+           "smallest number",
+           "ignores text"
+          ],
+          [
+           "MAX",
+           "largest number",
+           "ignores text"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "كشف درجات",
+          "en": "A marks sheet"
+         },
+         "lines": [
+          {
+           "en": "C2:C31 holds the marks.",
+           "ar": "C2:C31 فيها الدرجات."
+          },
+          {
+           "en": "=MAX(C2:C31) أعلى درجة.",
+           "ar": "=MAX(C2:C31) أعلى درجة."
+          },
+          {
+           "en": "=MIN(C2:C31) أقل درجة.",
+           "ar": "=MIN(C2:C31) أقل درجة."
+          },
+          {
+           "en": "=COUNT(C2:C31) عدد اللي اتقيموا فعلاً.",
+           "ar": "=COUNT(C2:C31) عدد اللي اتقيموا فعلًا."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "minimum",
+           "أقل"
+          ],
+          [
+           "maximum",
+           "أكبر"
+          ],
+          [
+           "count",
+           "عدد"
+          ],
+          [
+           "range",
+           "نطاق"
+          ],
+          [
+           "blank",
+           "فاضي"
+          ],
+          [
+           "text",
+           "نص"
+          ],
+          [
+           "marks",
+           "درجات"
+          ],
+          [
+           "result",
+           "نتيجة"
+          ],
+          [
+           "function",
+           "دالة"
+          ],
+          [
+           "average",
+           "متوسط"
+          ],
+          [
+           "highest",
+           "الأعلى"
+          ],
+          [
+           "lowest",
+           "الأقل"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "MIN and MAX ignore text, so a column with نص written instead of a number hides that row from both of them. If the minimum looks too high, search the column for text: the cell showing 0 as a mark may be a dash typed as a character.",
+         "ar": "MIN وMAX بيتجاهلوا النص، فعمود فيه كلمة نص بدل رقم بيخفي الصف ده عن الاتنين. ولو الأقل طلع عالي، دوّر في العمود على نص: الخلية اللي بتوري ٠ كدرجة ممكن تكون شرطة مكتوبة كحرف."
+        },
+        {
+         "t": "p",
+         "en": "Put the four summary numbers in one block at the top of the sheet, not scattered under the data: total, average, highest, lowest. A manager reads the top of a sheet, and a block of four numbers answers the four questions before they are asked.",
+         "ar": "حط الأربع أرقام الملخصة في بلوك واحد فوق الورقة، مش مبعترين تحت البيانات: الإجمالي، والمتوسط، والأعلى، والأقل. والمدير بيقرا أول الورقة، وبلوك أربع أرقام بيجاوب أربع أسئلة قبل ما تتسأل."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "بلوك ملخص",
+          "en": "A summary block"
+         },
+         "lines": [
+          {
+           "en": "B1: الإجمالي =SUM(B4:B33)",
+           "ar": "B1: الإجمالي =SUM(B4:B33)"
+          },
+          {
+           "en": "D1: المتوسط =AVERAGE(B4:B33)",
+           "ar": "D1: المتوسط =AVERAGE(B4:B33)"
+          },
+          {
+           "en": "B2: الأعلى =MAX(B4:B33)",
+           "ar": "B2: الأعلى =MAX(B4:B33)"
+          },
+          {
+           "en": "D2: الأقل =MIN(B4:B33)",
+           "ar": "D2: الأقل =MIN(B4:B33)"
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "MIN بتدي إيه؟",
+          "en": "What does MIN give?"
+         },
+         "opts": [
+          "أصغر رقم",
+          "أكبر رقم",
+          "المتوسط",
+          "العدد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "MIN = الأقل.",
+          "en": "MIN is the smallest."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "COUNT على عمود أسماء بتدي إيه؟",
+          "en": "What does COUNT give on a column of names?"
+         },
+         "opts": [
+          "صفر",
+          "٣٠",
+          "خطأ",
+          "المتوسط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "COUNT بيعد الأرقام بس.",
+          "en": "COUNT counts numbers only."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "COUNTA بتعد إيه؟",
+          "en": "What does COUNTA count?"
+         },
+         "opts": [
+          "الخلايا اللي مش فاضية",
+          "الأرقام بس",
+          "الخلايا الفاضية",
+          "الصفوف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "COUNTA بتعد غير الفاضي.",
+          "en": "COUNTA counts non-empty."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الأقل طلع عالي جدًا، السبب المحتمل:",
+          "en": "The minimum looks too high. A likely cause:"
+         },
+         "opts": [
+          "فيه نص بدل رقم في العمود",
+          "الملف تلف",
+          "الخط صغير",
+          "الورقة مطبوعة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النص بيتجاهله MIN.",
+          "en": "MIN ignores text."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: =___ بتدي أكبر رقم.",
+          "en": "Complete: =___ gives the largest number."
+         },
+         "a": [
+          "MAX"
+         ],
+         "why": {
+          "ar": "MAX = الأكبر.",
+          "en": "MAX."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الملخص بيتحط في ___ الورقة.",
+          "en": "Complete: The summary block goes at the ___ of the sheet."
+         },
+         "a": [
+          "أول",
+          "top"
+         ],
+         "why": {
+          "ar": "المدير بيقرا الأول.",
+          "en": "The manager reads the top."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x24",
+       "mins": 15,
+       "title": {
+        "ar": "IF: قرار في خلية",
+        "en": "IF: a decision in a cell"
+       },
+       "goal": {
+        "ar": "تكتب شرط IF وتستخدمه في النجاح والرسوب والخصم والتنبيه.",
+        "en": "Write an IF condition and use it for pass or fail, discounts and warnings."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "IF asks a question and gives two answers: =IF(C2>=50,\"ناجح\",\"راسب\"). The first part is the test, the second is what to show when it is true, the third is what to show when it is false. Three parts, two commas, and the quotes only around text.",
+         "ar": "IF بتسأل سؤال وبتدي إجابتين: =IF(C2>=50,\"ناجح\",\"راسب\"). الجزء الأول الاختبار، والتاني اللي يظهر لما يكون صح، والتالت اللي يظهر لما يكون غلط. تلات أجزاء وفاصلتين، والعلامات حوالين النص بس."
+        },
+        {
+         "t": "p",
+         "en": "The comparison operators are the ones from maths: = equal, > greater, < less, >= greater or equal, <= less or equal, <> not equal. Mixing up > and >= changes the result for exactly the one student who scored the boundary mark, and he is the one who will complain.",
+         "ar": "عمليات المقارنة هي بتاعة الرياضة: = يساوي، > أكبر، < أصغر، >= أكبر أو يساوي، <= أصغر أو يساوي، <> لا يساوي. والخلط بين > و>= بيغيّر النتيجة للطالب اللي جاب الدرجة الحدودية بالظبط، وهو اللي هيشتكي."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Test",
+          "Means",
+          "Example"
+         ],
+         "rows": [
+          [
+           "C2>=50",
+           "fifty or more",
+           "=IF(C2>=50,\"ناجح\",\"راسب\")"
+          ],
+          [
+           "D2>0",
+           "more than zero",
+           "=IF(D2>0,\"متأخر\",\"\")"
+          ],
+          [
+           "A2<>\"\"",
+           "not empty",
+           "=IF(A2<>\"\",\"تم\",\"لم يتم\")"
+          ],
+          [
+           "AND(C2>=50,D2>=50)",
+           "both true",
+           "=IF(AND(C2>=50,D2>=50),\"ناجح\",\"راسب\")"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "خصم",
+          "en": "A discount"
+         },
+         "lines": [
+          {
+           "en": "E2 holds the order value.",
+           "ar": "E2 فيها قيمة الطلب."
+          },
+          {
+           "en": "=IF(E2>=5000,E2*5%,0)",
+           "ar": "=IF(E2>=5000,E2*5%,0)"
+          },
+          {
+           "en": "Five percent when the order is 5000 or more.",
+           "ar": "خمسة في المية لما الطلب ٥٠٠٠ أو أكتر."
+          },
+          {
+           "en": "Zero otherwise, not an empty cell, so the total still adds.",
+           "ar": "وصفر غير كده، مش خلية فاضية، عشان الإجمالي يفضل بيتجمع."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "if",
+           "لو"
+          ],
+          [
+           "condition",
+           "شرط"
+          ],
+          [
+           "true",
+           "صح"
+          ],
+          [
+           "false",
+           "غلط"
+          ],
+          [
+           "test",
+           "اختبار"
+          ],
+          [
+           "operator",
+           "عملية مقارنة"
+          ],
+          [
+           "quote",
+           "علامة تنصيص"
+          ],
+          [
+           "nested",
+           "متشعب"
+          ],
+          [
+           "result",
+           "نتيجة"
+          ],
+          [
+           "pass",
+           "نجاح"
+          ],
+          [
+           "fail",
+           "رسوب"
+          ],
+          [
+           "comma",
+           "فاصلة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Text inside IF must be in double quotes, and a missing quote is the most common reason the formula will not enter at all: Excel refuses and shows a message instead of a result. Numbers and cell references never take quotes.",
+         "ar": "النص جوّا IF لازم يكون بين علامتي تنصيص، والعلامة الناقصة أشهر سبب إن المعادلة مش بتتقبل خالص: إكسل بيرفض ويوري رسالة بدل الناتج. والأرقام والمراجع مبتاخدش علامات تنصيص أبدًا."
+        },
+        {
+         "t": "p",
+         "en": "Two IFs inside one another are fine for three outcomes and unreadable for five: =IF(A2>=90,\"ممتاز\",IF(A2>=75,\"جيد\",IF(A2>=50,\"مقبول\",\"راسب\"))). Past three, use a small table with VLOOKUP, which is a lesson later in this subject.",
+         "ar": "IF جوّا IF مقبولة لتلات نتايج وغير مقروءة لخمسة: =IF(A2>=90,\"ممتاز\",IF(A2>=75,\"جيد\",IF(A2>=50,\"مقبول\",\"راسب\"))). وأكتر من تلاتة، استخدم جدول صغير مع VLOOKUP، وده درس بعدين في المادة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل التعبئة",
+          "en": "Before filling"
+         },
+         "lines": [
+          {
+           "en": "Test the first row by hand.",
+           "ar": "اختبر أول صف بإيدك."
+          },
+          {
+           "en": "Test a row that should be false.",
+           "ar": "اختبر صف المفروض يكون غلط."
+          },
+          {
+           "en": "Test the boundary value exactly.",
+           "ar": "اختبر القيمة الحدودية بالظبط."
+          },
+          {
+           "en": "Then fill down and check the last row.",
+           "ar": "وبعدها عبّي لتحت وراجع آخر صف."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "IF بتاخد كام جزء؟",
+          "en": "How many parts does IF take?"
+         },
+         "opts": [
+          "تلاتة",
+          "اتنين",
+          "أربعة",
+          "واحد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "اختبار وصح وغلط.",
+          "en": "Test, true, false."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النص جوّا IF بيتكتب إزاي؟",
+          "en": "Text inside IF is written how?"
+         },
+         "opts": [
+          "بين علامتي تنصيص",
+          "من غير علامات",
+          "بأقواس",
+          "بشرطة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النص محتاج تنصيص.",
+          "en": "Text needs quotes."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": ">= معناها إيه؟",
+          "en": "What does >= mean?"
+         },
+         "opts": [
+          "أكبر أو يساوي",
+          "أكبر بس",
+          "لا يساوي",
+          "يساوي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "أكبر أو يساوي.",
+          "en": "Greater or equal."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عايز خصم ٥٪ للطلبات ٥٠٠٠ وأكتر، الشرط:",
+          "en": "You want 5% off for orders of 5,000 or more. The test:"
+         },
+         "opts": [
+          "E2>=5000",
+          "E2>5000",
+          "E2<=5000",
+          "E2=5000"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "وأكتر معناها >=.",
+          "en": "Or more is >=."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: =IF(C2___50,\"ناجح\",\"راسب\") للنجاح من ٥٠ وأكتر.",
+          "en": "Complete: =IF(C2___50,\"pass\",\"fail\") for a pass at 50 or more."
+         },
+         "a": [
+          ">="
+         ],
+         "why": {
+          "ar": "٥٠ وأكتر بـ >=.",
+          "en": "50 or more is >=."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: النتيجة التالتة في IF بتظهر لما الشرط يكون ___.",
+          "en": "Complete: IF's third part shows when the test is ___."
+         },
+         "a": [
+          "غلط",
+          "false"
+         ],
+         "why": {
+          "ar": "التالت للغلط.",
+          "en": "The third part is the false value."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x25",
+       "mins": 15,
+       "title": {
+        "ar": "SUMIF وCOUNTIF: تجمع بشرط",
+        "en": "SUMIF and COUNTIF: adding with a condition"
+       },
+       "goal": {
+        "ar": "تجمع أو تعد حسب شرط: مبيعات فرع معين، غياب فصل معين، طلبات فوق مبلغ.",
+        "en": "Add or count by condition: one branch's sales, one class's absences, orders above an amount."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "SUMIF takes three parts: the range to check, the condition, and the range to add. =SUMIF(A2:A100,\"الفرع الأول\",C2:C100) adds the sales in column C where column A says الفرع الأول. The two ranges must be the same length, or the total is quietly wrong.",
+         "ar": "SUMIF بتاخد تلات أجزاء: النطاق اللي تتشيك عليه، والشرط، والنطاق اللي يتجمع. =SUMIF(A2:A100,\"الفرع الأول\",C2:C100) بتجمع المبيعات في العمود C حيث العمود A بيقول الفرع الأول. والنطاقين لازم يكونوا بنفس الطول، وإلا الإجمالي يبقى غلط في صمت."
+        },
+        {
+         "t": "p",
+         "en": "COUNTIF takes two parts: the range and the condition. =COUNTIF(B2:B100,\">5000\") counts how many orders were above five thousand, and the condition in quotes can be a comparison as well as a word. That is how a report answers how many, not just how much.",
+         "ar": "COUNTIF بتاخد جزئين: النطاق والشرط. =COUNTIF(B2:B100,\">5000\") بتعد كام طلب كان فوق خمس تلاف، والشرط بين علامات تنصيص ممكن يكون مقارنة أو كلمة. وبكده التقرير بيجاوب كام، مش بس قد إيه."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Function",
+          "Parts",
+          "Example"
+         ],
+         "rows": [
+          [
+           "SUMIF",
+           "range, condition, sum range",
+           "=SUMIF(A:A,\"يناير\",C:C)"
+          ],
+          [
+           "COUNTIF",
+           "range, condition",
+           "=COUNTIF(B:B,\">5000\")"
+          ],
+          [
+           "SUMIFS",
+           "sum range, then range/condition pairs",
+           "=SUMIFS(C:C,A:A,\"يناير\",B:B,\"الفرع الأول\")"
+          ],
+          [
+           "COUNTIFS",
+           "range/condition pairs",
+           "=COUNTIFS(A:A,\"يناير\",B:B,\">0\")"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مبيعات فرع",
+          "en": "One branch's sales"
+         },
+         "lines": [
+          {
+           "en": "A: الفرع, B: الشهر, C: المبلغ",
+           "ar": "A: الفرع، B: الشهر، C: المبلغ"
+          },
+          {
+           "en": "=SUMIF(A2:A100,\"الجيزة\",C2:C100)",
+           "ar": "=SUMIF(A2:A100,\"الجيزة\",C2:C100)"
+          },
+          {
+           "en": "=COUNTIF(A2:A100,\"الجيزة\") عدد العمليات",
+           "ar": "=COUNTIF(A2:A100,\"الجيزة\") عدد العمليات"
+          },
+          {
+           "en": "Both answer a question the manager asks every month.",
+           "ar": "الاتنين بيجاوبوا سؤال المدير بيسأله كل شهر."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "sumif",
+           "جمع بشرط"
+          ],
+          [
+           "countif",
+           "عد بشرط"
+          ],
+          [
+           "criteria",
+           "شرط"
+          ],
+          [
+           "range",
+           "نطاق"
+          ],
+          [
+           "sum range",
+           "نطاق الجمع"
+          ],
+          [
+           "condition",
+           "شرط"
+          ],
+          [
+           "branch",
+           "فرع"
+          ],
+          [
+           "sales",
+           "مبيعات"
+          ],
+          [
+           "report",
+           "تقرير"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "match",
+           "يطابق"
+          ],
+          [
+           "wildcard",
+           "رمز بديل"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The condition must match the cell exactly: الجيزة is not the same as الجيزة (with a space), and neither matches جيزة. If a SUMIF returns zero for a branch that clearly has sales, look for a trailing space in the data before you rewrite the formula.",
+         "ar": "الشرط لازم يطابق الخلية بالظبط: الجيزة مش زي الجيزة (بمسافة)، ولا واحدة فيهم بتطابق جيزة. ولو SUMIF رجّعت صفر لفرع عنده مبيعات واضحة، دوّر على مسافة زيادة في البيانات قبل ما تعيد كتابة المعادلة."
+        },
+        {
+         "t": "p",
+         "en": "SUMIFS is the one to learn for real work, because most questions have two conditions: this branch in this month. It puts the sum range first and then pairs of range and condition, which is the opposite order from SUMIF, and that reversal catches everybody once.",
+         "ar": "SUMIFS هي اللي تستاهل تتعلمها للشغل الحقيقي، لأن معظم الأسئلة فيها شرطين: الفرع ده في الشهر ده. وهي بتحط نطاق الجمع الأول وبعدها أزواج من النطاق والشرط، وده عكس ترتيب SUMIF، والانعكاس ده بيلخبط كل واحد مرة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "شرطين",
+          "en": "Two conditions"
+         },
+         "lines": [
+          {
+           "en": "=SUMIFS(C2:C100,A2:A100,\"الجيزة\",B2:B100,\"يناير\")",
+           "ar": "=SUMIFS(C2:C100,A2:A100,\"الجيزة\",B2:B100,\"يناير\")"
+          },
+          {
+           "en": "Sum range first, then the pairs.",
+           "ar": "نطاق الجمع الأول، وبعدها الأزواج."
+          },
+          {
+           "en": "=COUNTIFS(A2:A100,\"الجيزة\",B2:B100,\"يناير\")",
+           "ar": "=COUNTIFS(A2:A100,\"الجيزة\",B2:B100,\"يناير\")"
+          },
+          {
+           "en": "Both conditions must be true for the row to count.",
+           "ar": "الشرطين لازم يتحققوا في الصف عشان يتعد."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "SUMIF بتاخد كام جزء؟",
+          "en": "How many parts does SUMIF take?"
+         },
+         "opts": [
+          "تلاتة",
+          "اتنين",
+          "أربعة",
+          "واحد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "نطاق وشرط ونطاق جمع.",
+          "en": "Range, condition, sum range."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "COUNTIF بتاخد كام جزء؟",
+          "en": "How many parts does COUNTIF take?"
+         },
+         "opts": [
+          "اتنين",
+          "تلاتة",
+          "أربعة",
+          "واحد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "نطاق وشرط.",
+          "en": "Range and condition."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "=COUNTIF(B:B,\">5000\") بتعد إيه؟",
+          "en": "What does =COUNTIF(B:B,\">5000\") count?"
+         },
+         "opts": [
+          "الخلايا الأكبر من ٥٠٠٠",
+          "الخلايا الأصغر",
+          "المجموع",
+          "المتوسط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الشرط مقارنة أكبر من.",
+          "en": "The condition is greater than."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "SUMIF رجّعت صفر لفرع عنده مبيعات، السبب المحتمل:",
+          "en": "SUMIF returns 0 for a branch with sales. A likely cause:"
+         },
+         "opts": [
+          "مسافة زيادة في اسم الفرع",
+          "الملف تلف",
+          "الخط غلط",
+          "الصف مخفي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الشرط لازم يطابق بالظبط.",
+          "en": "The condition must match exactly."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: للشرطين نستخدم ___ بدل SUMIF.",
+          "en": "Complete: For two conditions we use ___ instead of SUMIF."
+         },
+         "a": [
+          "SUMIFS"
+         ],
+         "why": {
+          "ar": "SUMIFS للشروط المتعددة.",
+          "en": "SUMIFS takes multiple conditions."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الشرط النصي بيتكتب بين علامتي ___.",
+          "en": "Complete: A text condition is written in double ___."
+         },
+         "a": [
+          "تنصيص",
+          "quotes"
+         ],
+         "why": {
+          "ar": "النص محتاج تنصيص.",
+          "en": "Text needs quotes."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x26",
+       "mins": 14,
+       "title": {
+        "ar": "ROUND وINT: تقريب الأرقام",
+        "en": "ROUND and INT: rounding numbers"
+       },
+       "goal": {
+        "ar": "تقرّب الناتج لعدد الكسور اللي محتاجه، وتفهم ليه التقريب في العرض مش كفاية.",
+        "en": "Round a result to the decimals you need, and understand why rounding the display is not enough."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "ROUND takes the number and the number of decimals: =ROUND(D2/C2,2) gives a result with two decimals, and the value itself is rounded, not just its display. That matters when the rounded numbers are added up later, because the total of the rounded values matches the rounded total.",
+         "ar": "ROUND بتاخد الرقم وعدد الكسور: =ROUND(D2/C2,2) بتدي ناتج بكسرين، والقيمة نفسها بتتقرب مش عرضها بس. وده مهم لما الأرقام المقربة تتجمع بعدين، لأن مجموع القيم المقربة بيطابق الإجمالي المقرب."
+        },
+        {
+         "t": "p",
+         "en": "The number format button with two decimals changes only how the cell looks. The cell still holds 14.5678, and a column of those adds up to something that does not match the numbers on the screen. A manager adding the column on a calculator will find a difference and will not trust the sheet again.",
+         "ar": "تنسيق الخلية بكسرين بيغيّر شكلها بس. والخلية لسه فيها ١٤.٥٦٧٨، وعمود من دول بيتجمع لرقم مش مطابق للأرقام اللي على الشاشة. والمدير اللي هيجمع العمود بالآلة الحاسبة هيلاقي فرق ومش هيثق في الورقة تاني."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Function",
+          "Does",
+          "Example"
+         ],
+         "rows": [
+          [
+           "ROUND",
+           "rounds to n decimals",
+           "=ROUND(A2,2)"
+          ],
+          [
+           "ROUNDUP",
+           "always rounds up",
+           "=ROUNDUP(A2,0)"
+          ],
+          [
+           "ROUNDDOWN",
+           "always rounds down",
+           "=ROUNDDOWN(A2,0)"
+          ],
+          [
+           "INT",
+           "removes the decimals",
+           "=INT(A2)"
+          ],
+          [
+           "MROUND",
+           "rounds to a multiple",
+           "=MROUND(A2,5)"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "فاتورة",
+          "en": "An invoice"
+         },
+         "lines": [
+          {
+           "en": "Subtotal: 12,400.",
+           "ar": "المجموع الفرعي: ١٢٤٠٠."
+          },
+          {
+           "en": "Tax: =ROUND(12400*14%,2) = 1,736.",
+           "ar": "الضريبة: =ROUND(12400*14%,2) = ١٧٣٦."
+          },
+          {
+           "en": "Total: =B5+B6, both already rounded.",
+           "ar": "الإجمالي: =B5+B6، والاتنين مقربين خلاص."
+          },
+          {
+           "en": "The printed total matches the printed parts.",
+           "ar": "الإجمالي المطبوع بيطابق الأجزاء المطبوعة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "round",
+           "يقرب"
+          ],
+          [
+           "decimal",
+           "كسر عشري"
+          ],
+          [
+           "integer",
+           "عدد صحيح"
+          ],
+          [
+           "round up",
+           "يقرب لفوق"
+          ],
+          [
+           "round down",
+           "يقرب لتحت"
+          ],
+          [
+           "display",
+           "عرض"
+          ],
+          [
+           "value",
+           "قيمة"
+          ],
+          [
+           "precision",
+           "دقة"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "difference",
+           "فرق"
+          ],
+          [
+           "invoice",
+           "فاتورة"
+          ],
+          [
+           "calculate",
+           "يحسب"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A negative number of decimals rounds to tens and hundreds: =ROUND(A2,-2) turns 1,247 into 1,200. It is useful for estimates and dangerous in an invoice, and the only rule that keeps you safe is to round money at the last step, not at every step.",
+         "ar": "عدد كسور سالب بيقرب للعشرات والمئات: =ROUND(A2,-2) بيحول ١٢٤٧ لـ ١٢٠٠. مفيد في التقديرات وخطير في فاتورة، والقاعدة الوحيدة اللي تحميك إنك تقرب الفلوس في الخطوة الأخيرة مش في كل خطوة."
+        },
+        {
+         "t": "p",
+         "en": "Percentages and rates are where the decimals pile up: 14% of 12,400 is 1,736 exactly, but 14% of 12,437 is 1,741.18. Round at the invoice line, keep the unrounded value for later calculations, and write in the report which one you did.",
+         "ar": "النسب والمعدلات هي اللي الكسور بتتراكم فيها: ١٤٪ من ١٢٤٠٠ هي ١٧٣٦ بالظبط، لكن ١٤٪ من ١٢٤٣٧ هي ١٧٤١.١٨. قرّب في سطر الفاتورة، وسيب القيمة غير المقربة للحسابات اللي بعدين، واكتب في التقرير عملت أنهي واحدة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الإرسال",
+          "en": "Before sending"
+         },
+         "lines": [
+          {
+           "en": "Money rounded to two decimals.",
+           "ar": "الفلوس مقربة لكسرين."
+          },
+          {
+           "en": "The parts add up to the total on paper.",
+           "ar": "الأجزاء بتجمع للإجمالي على الورق."
+          },
+          {
+           "en": "No column of numbers that adds differently on a calculator.",
+           "ar": "مفيش عمود بيجمع مختلف على الآلة الحاسبة."
+          },
+          {
+           "en": "Say in the report if any figure is rounded.",
+           "ar": "قول في التقرير لو فيه رقم مقرب."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "ROUND(A2,2) بتعمل إيه؟",
+          "en": "What does ROUND(A2,2) do?"
+         },
+         "opts": [
+          "تقرب لكسرين عشريين",
+          "تعرض كسرين بس",
+          "تضرب في ٢",
+          "تحذف الكسور"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "ROUND بتقرب القيمة نفسها.",
+          "en": "ROUND changes the value."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تنسيق الخلية بكسرين بيغيّر إيه؟",
+          "en": "Formatting a cell to two decimals changes what?"
+         },
+         "opts": [
+          "العرض بس",
+          "القيمة",
+          "المعادلة",
+          "الإجمالي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التنسيق للعرض.",
+          "en": "Formatting is display only."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "=INT(14.9) بتدي إيه؟",
+          "en": "What does =INT(14.9) give?"
+         },
+         "opts": [
+          "14",
+          "15",
+          "14.9",
+          "0"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "INT بتشيل الكسر.",
+          "en": "INT drops the decimals."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الفلوس تتقرب إمتى؟",
+          "en": "When do you round money?"
+         },
+         "opts": [
+          "في الخطوة الأخيرة",
+          "في كل خطوة",
+          "قبل الحساب",
+          "مش بتتقرب"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التقريب المتكرر بيراكم الفرق.",
+          "en": "Repeated rounding piles up the difference."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: =ROUND(12400*14%,___) بتدي ١٧٣٦.",
+          "en": "Complete: =ROUND(12400*14%,___) gives 1,736."
+         },
+         "a": [
+          "2"
+         ],
+         "why": {
+          "ar": "كسرين للفلوس.",
+          "en": "Two decimals for money."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: ROUND___ بتقرب لفوق دايمًا.",
+          "en": "Complete: ROUND___ always rounds up."
+         },
+         "a": [
+          "UP"
+         ],
+         "why": {
+          "ar": "ROUNDUP.",
+          "en": "ROUNDUP."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x27",
+       "mins": 14,
+       "title": {
+        "ar": "دوال النص: LEFT وRIGHT وLEN",
+        "en": "Text functions: LEFT, RIGHT and LEN"
+       },
+       "goal": {
+        "ar": "تقطّع نص من خلية وتعد حروفه، وتنضف بيانات ملزوقة من برنامج تاني.",
+        "en": "Take part of a text cell, count its characters, and clean data pasted from another program."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "LEFT takes characters from the start, RIGHT from the end, and MID from the middle: =LEFT(A2,3) gives the first three characters, =RIGHT(A2,4) the last four. LEN counts them all, and TRIM removes the extra spaces that break every match.",
+         "ar": "LEFT بتاخد حروف من الأول، وRIGHT من الآخر، وMID من النص: =LEFT(A2,3) بتدي أول تلات حروف، و=RIGHT(A2,4) آخر أربعة. وLEN بتعدهم كلهم، وTRIM بتشيل المسافات الزيادة اللي بتكسر كل مطابقة."
+        },
+        {
+         "t": "p",
+         "en": "This is the repair kit for data that arrived from another program: a column with the code and the name stuck together, a phone number with spaces in it, a name with three spaces after it that makes SUMIF return zero. Each one is one function away from clean.",
+         "ar": "دي شنطة الإصلاح للبيانات اللي جاية من برنامج تاني: عمود فيه الكود والاسم ملزوقين، ورقم تليفون فيه مسافات، واسم وراه تلات مسافات بيخلي SUMIF ترجّع صفر. وكل واحد فيهم دالة واحدة بعيد عن النضافة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Function",
+          "Does",
+          "Example"
+         ],
+         "rows": [
+          [
+           "LEFT",
+           "first n characters",
+           "=LEFT(A2,3)"
+          ],
+          [
+           "RIGHT",
+           "last n characters",
+           "=RIGHT(A2,4)"
+          ],
+          [
+           "MID",
+           "n characters from a position",
+           "=MID(A2,4,5)"
+          ],
+          [
+           "LEN",
+           "counts characters",
+           "=LEN(A2)"
+          ],
+          [
+           "TRIM",
+           "removes extra spaces",
+           "=TRIM(A2)"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "كود واسم في خلية",
+          "en": "Code and name in one cell"
+         },
+         "lines": [
+          {
+           "en": "A2: ST-0142 أحمد علي",
+           "ar": "A2: ST-0142 أحمد علي"
+          },
+          {
+           "en": "Code: =LEFT(A2,7) gives ST-0142",
+           "ar": "الكود: =LEFT(A2,7) بتدي ST-0142"
+          },
+          {
+           "en": "Name: =MID(A2,9,50) gives the rest",
+           "ar": "الاسم: =MID(A2,9,50) بتدي الباقي"
+          },
+          {
+           "en": "Then paste the results as values and delete the original.",
+           "ar": "وبعدها الزق النتايج كقيم وامسح الأصل."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "left",
+           "يسار"
+          ],
+          [
+           "right",
+           "يمين"
+          ],
+          [
+           "middle",
+           "وسط"
+          ],
+          [
+           "length",
+           "طول"
+          ],
+          [
+           "character",
+           "حرف"
+          ],
+          [
+           "trim",
+           "يشيل المسافات"
+          ],
+          [
+           "text",
+           "نص"
+          ],
+          [
+           "split",
+           "يقسم"
+          ],
+          [
+           "concatenate",
+           "يدمج نص"
+          ],
+          [
+           "clean",
+           "ينضف"
+          ],
+          [
+           "position",
+           "موضع"
+          ],
+          [
+           "extract",
+           "يستخرج"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "TRIM is the most useful of the five and the least known. Data pasted from a web form or an old system often carries a trailing space, and a trailing space makes two identical names different to Excel, which breaks SUMIF, COUNTIF and VLOOKUP without any error message.",
+         "ar": "TRIM أنفع واحدة في الخمسة وأقلهم شهرة. والبيانات الملزوقة من استمارة ويب أو نظام قديم كتير بتيجي بمسافة زيادة، والمسافة الزيادة بتخلي اسمين متطابقين مختلفين عند إكسل، وده بيكسر SUMIF وCOUNTIF وVLOOKUP من غير أي رسالة خطأ."
+        },
+        {
+         "t": "p",
+         "en": "Text functions produce text, even when the text looks like a number: =LEFT(\"0142\",4) gives the text 0142, which will not add up. Wrap it in VALUE if you need a number, and remember that a phone number should stay text anyway.",
+         "ar": "دوال النص بتطلع نص، حتى لو النص شكله رقم: =LEFT(\"0142\",4) بتدي النص ٠١٤٢، واللي مش هيتجمع. حطها جوّا VALUE لو محتاج رقم، وافتكر إن رقم التليفون المفروض يفضل نص أصلًا."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد",
+          "en": "Before approving"
+         },
+         "lines": [
+          {
+           "en": "Check the first and last result by eye.",
+           "ar": "راجع أول وآخر ناتج بالعين."
+          },
+          {
+           "en": "Paste as values, then delete the source column.",
+           "ar": "الزق كقيم، وبعدها امسح العمود الأصلي."
+          },
+          {
+           "en": "TRIM before any match.",
+           "ar": "TRIM قبل أي مطابقة."
+          },
+          {
+           "en": "Keep the original in a hidden column until you are sure.",
+           "ar": "سيب الأصل في عمود مخفي لحد ما تتأكد."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "LEFT(A2,3) بتدي إيه؟",
+          "en": "What does LEFT(A2,3) give?"
+         },
+         "opts": [
+          "أول تلات حروف",
+          "آخر تلات حروف",
+          "طول النص",
+          "من النص"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "LEFT من الأول.",
+          "en": "LEFT takes from the start."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "LEN بتعمل إيه؟",
+          "en": "What does LEN do?"
+         },
+         "opts": [
+          "بتعد الحروف",
+          "بتقص النص",
+          "بتشيل المسافات",
+          "بتجمع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "LEN = الطول.",
+          "en": "LEN is length."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "اسم وراه مسافة بيكسر إيه؟",
+          "en": "A name with a trailing space breaks what?"
+         },
+         "opts": [
+          "SUMIF وCOUNTIF وVLOOKUP",
+          "الطباعة",
+          "الخط",
+          "حجم الملف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المطابقة بتبقى غلط.",
+          "en": "The match fails."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "دوال النص بتطلع إيه؟",
+          "en": "What do text functions produce?"
+         },
+         "opts": [
+          "نص حتى لو شكله رقم",
+          "رقم دايمًا",
+          "تاريخ",
+          "معادلة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الناتج نص.",
+          "en": "The result is text."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: ___ بتشيل المسافات الزيادة.",
+          "en": "Complete: ___ removes the extra spaces."
+         },
+         "a": [
+          "TRIM"
+         ],
+         "why": {
+          "ar": "TRIM للمسافات.",
+          "en": "TRIM."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: RIGHT بتاخد من ___ النص.",
+          "en": "Complete: RIGHT takes from the ___ of the text."
+         },
+         "a": [
+          "آخر",
+          "end"
+         ],
+         "why": {
+          "ar": "RIGHT من الآخر.",
+          "en": "RIGHT takes from the end."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "x-u7",
+     "title": {
+      "ar": "الوحدة 7 — تنسيق الورقة",
+      "en": "Unit 7 — Formatting the sheet"
+     },
+     "lessons": [
+      {
+       "id": "x28",
+       "mins": 14,
+       "title": {
+        "ar": "الخط واللون والحدود",
+        "en": "Font, colour and borders"
+       },
+       "goal": {
+        "ar": "تنسّق رؤوس الجدول وإجمالياته بالخط والحدود والتظليل من غير ما تبالغ.",
+        "en": "Format a table's headings and totals with font, borders and fill without overdoing it."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Excel's Home tab has the same Font group as Word: bold, size, colour, and the fill colour that paints the cell's background. The one that matters most in a sheet is fill, because a shaded heading row and a shaded total row are what make a table readable at a glance.",
+         "ar": "تبويب Home في إكسل فيه نفس مجموعة الخط بتاعة وورد: غامق، وحجم، ولون، ولون التعبئة اللي بيصبغ خلفية الخلية. وأهم واحد في الورقة هو التعبئة، لأن صف عناوين مظلل وصف إجمالي مظلل هما اللي بيخلوا الجدول مقروء من نظرة."
+        },
+        {
+         "t": "p",
+         "en": "Borders are separate from fill and live in the same group. The default grid you see on screen is not printed: a table with no borders prints as loose numbers on white paper. That is why every table that leaves the centre needs at least an outline and a line under the headings.",
+         "ar": "الحدود منفصلة عن التعبئة وفي نفس المجموعة. والشبكة اللي بتشوفها على الشاشة مش بتتطبع: الجدول اللي من غير حدود بيطبع أرقام سايبة على ورق أبيض. وعشان كده كل جدول بيخرج من المركز محتاج حد خارجي على الأقل وخط تحت العناوين."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Element",
+          "Setting",
+          "Where"
+         ],
+         "rows": [
+          [
+           "heading row",
+           "bold, light grey fill",
+           "Home, Font group"
+          ],
+          [
+           "total row",
+           "bold, and a line above it",
+           "Home, Borders"
+          ],
+          [
+           "whole table",
+           "all borders or outline",
+           "Home, Borders"
+          ],
+          [
+           "column of money",
+           "currency format",
+           "Home, Number group"
+          ],
+          [
+           "wide text",
+           "wrap text",
+           "Home, Alignment"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تنسيق جدول",
+          "en": "Formatting a table"
+         },
+         "lines": [
+          {
+           "en": "Select the heading row: bold and light grey fill.",
+           "ar": "حدد صف العناوين: غامق وتعبئة رمادي فاتح."
+          },
+          {
+           "en": "Select the whole table: all borders.",
+           "ar": "حدد الجدول كله: حدود كاملة."
+          },
+          {
+           "en": "Select the total row: bold, and a thicker top border.",
+           "ar": "حدد صف الإجمالي: غامق، وحد علوي أتخن."
+          },
+          {
+           "en": "Two colours at most, and no colour behind the numbers.",
+           "ar": "لونين بالكتير، ومن غير لون ورا الأرقام."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "fill",
+           "تعبئة"
+          ],
+          [
+           "border",
+           "حد"
+          ],
+          [
+           "bold",
+           "غامق"
+          ],
+          [
+           "shading",
+           "تظليل"
+          ],
+          [
+           "heading",
+           "عنوان"
+          ],
+          [
+           "outline",
+           "إطار"
+          ],
+          [
+           "grid",
+           "شبكة"
+          ],
+          [
+           "contrast",
+           "تباين"
+          ],
+          [
+           "print",
+           "طباعة"
+          ],
+          [
+           "format",
+           "تنسيق"
+          ],
+          [
+           "background",
+           "خلفية"
+          ],
+          [
+           "emphasis",
+           "إبراز"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A sheet covered in colours is a sheet nobody can read, and a printed sheet in three colours costs a cartridge for nothing. Use fill for two rows only, the headings and the total, and let borders and bold do the rest of the work.",
+         "ar": "الورقة المليانة ألوان ورقة محدش يقدر يقراها، والورقة المطبوعة بتلات ألوان بتاخد خرطوشة على الفاضي. استخدم التعبئة لصفين بس، العناوين والإجمالي، وسيب الحدود والغامق يعملوا الباقي."
+        },
+        {
+         "t": "p",
+         "en": "Bold a total and leave the numbers plain, and the eye goes to the total. Bold every number and nothing stands out, which is the same as bolding nothing, and the reader has to read the whole sheet to find the answer they wanted.",
+         "ar": "غمّق الإجمالي وسيب الأرقام عادية، والعين تروح للإجمالي. وغمّق كل الأرقام ومفيش حاجة تبان، وده زي إنك ماغمقتش حاجة، والقارئ لازم يقرا الورقة كلها عشان يلاقي الإجابة اللي عايزها."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الطباعة",
+          "en": "Before printing"
+         },
+         "lines": [
+          {
+           "en": "Print preview shows the borders.",
+           "ar": "معاينة الطباعة بتوري الحدود."
+          },
+          {
+           "en": "No light yellow text on white.",
+           "ar": "مفيش نص أصفر فاتح على أبيض."
+          },
+          {
+           "en": "The heading row repeats on page two if the table runs.",
+           "ar": "صف العناوين بيتكرر في صفحة اتنين لو الجدول طويل."
+          },
+          {
+           "en": "One page, if it fits.",
+           "ar": "صفحة واحدة، لو ينفع."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "خلي صف العناوين غامق عشان يبان.",
+          "en": "Make the heading row bold so it stands out."
+         },
+         "need": {
+          "bold": true
+         },
+         "why": {
+          "ar": "الغامق من الصفحة الرئيسية، وبيتطبق على المحدد.",
+          "en": "Bold is on Home and applies to the selection."
+         }
+        },
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "ظلل صف الإجمالي بتعبئة عشان يتفرز عن البيانات.",
+          "en": "Fill the total row so it separates from the data."
+         },
+         "need": {
+          "fill": true
+         },
+         "why": {
+          "ar": "التعبئة من الصفحة الرئيسية، وبتلون خلفية الخلية.",
+          "en": "Fill is on Home and colours the cell background."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الشبكة اللي على الشاشة بتتطبع؟",
+          "en": "Does the on-screen grid print?"
+         },
+         "opts": [
+          "لأ، لازم حدود",
+          "أيوه دايمًا",
+          "لو الورقة ملونة",
+          "لو كبرت الخط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الشبكة للشاشة بس.",
+          "en": "The grid is screen only."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أنهي صفوف تستاهل تظليل؟",
+          "en": "Which rows deserve fill?"
+         },
+         "opts": [
+          "العناوين والإجمالي",
+          "كل الصفوف",
+          "الصفوف الفاضية",
+          "صف واحد عشوائي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التظليل للإبراز مش للزينة.",
+          "en": "Fill is for emphasis, not decoration."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: خلفية الخلية اسمها ___.",
+          "en": "Complete: A cell's background is its ___."
+         },
+         "a": [
+          "fill",
+          "تعبئة"
+         ],
+         "why": {
+          "ar": "Fill colour.",
+          "en": "Fill colour."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: صف الإجمالي بياخد ___ وخط فوقه.",
+          "en": "Complete: The total row takes ___ and a line above it."
+         },
+         "a": [
+          "غامق",
+          "bold"
+         ],
+         "why": {
+          "ar": "الغامق بيبرزه.",
+          "en": "Bold makes it stand out."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x29",
+       "mins": 14,
+       "title": {
+        "ar": "تنسيق العملة والأرقام",
+        "en": "Currency and number formatting"
+       },
+       "goal": {
+        "ar": "تظبط شكل الفلوس والأرقام في الجدول، وتفهم ليه العمود لازم يتنسق قبل الجمع.",
+        "en": "Set how money and numbers look in a table, and understand why a column is formatted before it is summed."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A column of money needs three things: the currency format, two decimals, and a thousands separator. Format Cells does all three in one dialog, and the sample at the top of the dialog shows exactly what the cell will look like before you press OK.",
+         "ar": "عمود الفلوس محتاج تلات حاجات: تنسيق العملة، وكسرين عشريين، وفاصل آلاف. وFormat Cells بيعمل التلاتة في نافذة واحدة، والعينة اللي فوق في النافذة بتوري شكل الخلية بالظبط قبل ما تدوس OK."
+        },
+        {
+         "t": "p",
+         "en": "The thousands separator is not decoration: 1240000 and 1,240,000 are the same number, and only one of them can be read at a glance. The same goes for decimals: a column where one cell shows 1,240 and another shows 1,240.5 looks like two different kinds of number.",
+         "ar": "فاصل الآلاف مش زينة: ١٢٤٠٠٠٠ و١٬٢٤٠٬٠٠٠ نفس الرقم، وواحد بس فيهم بيتقرا من نظرة. ونفس الكلام في الكسور: العمود اللي خلية فيه بتوري ١٢٤٠ والتانية ١٢٤٠.٥ بيبان كأنه نوعين أرقام."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Format",
+          "Shows",
+          "Use it for"
+         ],
+         "rows": [
+          [
+           "Number, 0 decimals",
+           "1,240",
+           "counts: students, boxes"
+          ],
+          [
+           "Number, 2 decimals",
+           "1,240.50",
+           "measurements"
+          ],
+          [
+           "Currency",
+           "١٬٢٤٠٫٥٠ ج.م",
+           "money"
+          ],
+          [
+           "Accounting",
+           "aligned currency column",
+           "financial statements"
+          ],
+          [
+           "Percent",
+           "14%",
+           "shares and rates"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عمود الأسعار",
+          "en": "A price column"
+         },
+         "lines": [
+          {
+           "en": "Select the whole column of prices.",
+           "ar": "حدد عمود الأسعار كله."
+          },
+          {
+           "en": "Format Cells, Currency, two decimals.",
+           "ar": "Format Cells، Currency، كسرين."
+          },
+          {
+           "en": "The totals below it inherit the same format.",
+           "ar": "الإجماليات اللي تحته بتاخد نفس التنسيق."
+          },
+          {
+           "en": "The value in the formula bar is unchanged.",
+           "ar": "القيمة في شريط المعادلة زي ما هي."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "currency",
+           "عملة"
+          ],
+          [
+           "decimal",
+           "كسر عشري"
+          ],
+          [
+           "separator",
+           "فاصل"
+          ],
+          [
+           "accounting",
+           "محاسبي"
+          ],
+          [
+           "format cells",
+           "تنسيق خلايا"
+          ],
+          [
+           "value",
+           "قيمة"
+          ],
+          [
+           "display",
+           "عرض"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "sample",
+           "عينة"
+          ],
+          [
+           "precision",
+           "دقة"
+          ],
+          [
+           "unit",
+           "وحدة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The Accounting format puts the currency sign at the left of the cell and the number at the right, so a column of mixed amounts lines up and the signs stack. It is the format accountants expect, and it is one choice in the same dialog.",
+         "ar": "تنسيق Accounting بيحط علامة العملة على شمال الخلية والرقم على اليمين، فعمود المبالغ المختلفة بيتظبط والعلامات تترص. وهو التنسيق اللي المحاسبين متوقعينه، وهو اختيار واحد في نفس النافذة."
+        },
+        {
+         "t": "p",
+         "en": "Format the column, not the cell you are looking at. A column where ten cells are formatted and two are not gives totals that look fine and print badly, and the person fixing it will do the whole column again anyway.",
+         "ar": "نسّق العمود مش الخلية اللي بتبصلها. والعمود اللي عشر خلايا فيه منسقة واتنين لأ بيدي إجماليات شكلها مقبول وطباعتها وحشة، واللي هيصلحها هيعمل العمود كله تاني برضه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before showing it"
+         },
+         "lines": [
+          {
+           "en": "One currency for the whole column.",
+           "ar": "عملة واحدة للعمود كله."
+          },
+          {
+           "en": "Two decimals everywhere in it.",
+           "ar": "كسرين في كل خلاياه."
+          },
+          {
+           "en": "The total matches the sum of what is shown.",
+           "ar": "الإجمالي بيطابق مجموع المعروض."
+          },
+          {
+           "en": "Print one page and look at the alignment.",
+           "ar": "اطبع صفحة وبص على المحاذاة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "طبق تنسيق العملة على عمود الأسعار.",
+          "en": "Apply the currency format to the price column."
+         },
+         "need": {
+          "format": "currency"
+         },
+         "why": {
+          "ar": "تنسيق العملة من الصفحة الرئيسية، وبيضيف العلامة من غير ما يغيّر القيمة.",
+          "en": "Currency is on Home and adds the sign without changing the value."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "فاصل الآلاف بيفيد في إيه؟",
+          "en": "What is the thousands separator for?"
+         },
+         "opts": [
+          "قراءة الرقم بسرعة",
+          "تصغير الرقم",
+          "تغيير القيمة",
+          "تحويل النص"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "القراءة من نظرة.",
+          "en": "Reading it at a glance."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تنسيق Accounting بيعمل إيه؟",
+          "en": "What does the Accounting format do?"
+         },
+         "opts": [
+          "يحاذي العلامة والرقم في العمود",
+          "يغيّر القيمة",
+          "يحذف الكسور",
+          "يحوّل لنص"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المحاذاة هي ميزته.",
+          "en": "Its alignment is the point."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تنسّق إيه؟",
+          "en": "What do you format?"
+         },
+         "opts": [
+          "العمود كله",
+          "الخلية اللي بتبصلها",
+          "الصف الأول بس",
+          "الورقة كلها"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "العمود كله بيمنع عدم الاتساق.",
+          "en": "The whole column prevents inconsistency."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الفلوس بتتنسق بكسرين ___.",
+          "en": "Complete: Money is formatted with two ___."
+         },
+         "a": [
+          "عشريين",
+          "decimals"
+         ],
+         "why": {
+          "ar": "كسرين عشريين.",
+          "en": "Two decimals."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: نافذة التنسيق اسمها Format ___.",
+          "en": "Complete: The formatting dialog is Format ___."
+         },
+         "a": [
+          "Cells"
+         ],
+         "why": {
+          "ar": "Format Cells.",
+          "en": "Format Cells."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x30",
+       "mins": 14,
+       "title": {
+        "ar": "النسبة المئوية في إكسل",
+        "en": "Percentages in Excel"
+       },
+       "goal": {
+        "ar": "تحسب نسبة وتنسقها صح، وتحسب التغير بين رقمين من غير ما تغلط.",
+        "en": "Calculate a percentage, format it correctly, and work out the change between two numbers."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A percentage in Excel is a fraction with a format on top: 0.14 displayed as 14%. So the calculation is a division, and the format is a choice. =B2/C2 gives a fraction, and pressing the percent button shows it as a percentage without changing its value.",
+         "ar": "النسبة في إكسل كسر وعليه تنسيق: ٠.١٤ بيتعرض ١٤٪. فالحساب قسمة، والتنسيق اختيار. =B2/C2 بتدي كسر، ودوس زرار النسبة بيوريه كنسبة من غير ما يغيّر قيمته."
+        },
+        {
+         "t": "p",
+         "en": "The change between two numbers is (new - old) / old: from 1,240 to 1,436 is =((1436-1240)/1240) which is 0.158, shown as 15.8%. Dividing by the new number instead of the old is the mistake that gives a different, wrong, and believable answer.",
+         "ar": "التغير بين رقمين هو (الجديد - القديم) / القديم: من ١٢٤٠ لـ ١٤٣٦ هو =((1436-1240)/1240) وده ٠.١٥٨، بيتعرض ١٥.٨٪. والقسمة على الرقم الجديد بدل القديم هي الغلطة اللي بتدي إجابة مختلفة وغلط ومقنعة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Want",
+          "Formula",
+          "Format"
+         ],
+         "rows": [
+          [
+           "a share of a total",
+           "=B2/B$10",
+           "percent"
+          ],
+          [
+           "the change from last month",
+           "=(B2-C2)/C2",
+           "percent"
+          ],
+          [
+           "a value after 14% tax",
+           "=B2*1.14",
+           "currency"
+          ],
+          [
+           "the value before 14% tax",
+           "=B2/1.14",
+           "currency"
+          ],
+          [
+           "14% of an amount",
+           "=B2*14%",
+           "currency"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "نسبة الحضور",
+          "en": "An attendance rate"
+         },
+         "lines": [
+          {
+           "en": "B2: عدد الحضور 18",
+           "ar": "B2: عدد الحضور ١٨"
+          },
+          {
+           "en": "C2: إجمالي الطلبة 20",
+           "ar": "C2: إجمالي الطلبة ٢٠"
+          },
+          {
+           "en": "=B2/C2 gives 0.9, shown as 90%.",
+           "ar": "=B2/C2 بتدي ٠.٩، بيتعرض ٩٠٪."
+          },
+          {
+           "en": "Divide by the total, not by the attendees.",
+           "ar": "اقسم على الإجمالي مش على الحضور."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "percent",
+           "نسبة مئوية"
+          ],
+          [
+           "share",
+           "حصة"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "change",
+           "تغير"
+          ],
+          [
+           "increase",
+           "زيادة"
+          ],
+          [
+           "decrease",
+           "نقص"
+          ],
+          [
+           "divide",
+           "يقسم"
+          ],
+          [
+           "fraction",
+           "كسر"
+          ],
+          [
+           "rate",
+           "معدل"
+          ],
+          [
+           "previous",
+           "السابق"
+          ],
+          [
+           "format",
+           "تنسيق"
+          ],
+          [
+           "value",
+           "قيمة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A percentage greater than 100 is not an error: attendance of 105% means more people came than were registered, and a 120% sales month is a good month. Do not clamp it to 100 with an IF; investigate it, because it usually means the base is wrong.",
+         "ar": "النسبة الأكتر من ١٠٠ مش خطأ: حضور ١٠٥٪ معناه إن اللي جم أكتر من المسجلين، وشهر مبيعات ١٢٠٪ شهر كويس. متقفلهاش على ١٠٠ بـ IF؛ حقّق فيها، لأنها غالبًا معناها إن الأساس غلط."
+        },
+        {
+         "t": "p",
+         "en": "Percentages of a total need an absolute reference: =B2/$B$10 copied down keeps dividing by the same total. Without the $, the divisor slides down with the formula and the second row divides by the wrong number, which is the most common wrong percentage in a workplace sheet.",
+         "ar": "النسب من إجمالي محتاجة مرجع مطلق: =B2/$B$10 المنسوخة لتحت بتفضل تقسم على نفس الإجمالي. ومن غير الـ $، المقسوم عليه بينزلق مع المعادلة والصف التاني بيقسم على رقم غلط، ودي أشهر نسبة غلط في ورقة شغل."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before showing it"
+         },
+         "lines": [
+          {
+           "en": "Every percentage has a visible base.",
+           "ar": "كل نسبة ليها أساس ظاهر."
+          },
+          {
+           "en": "The base cell is absolute.",
+           "ar": "خلية الأساس مطلقة."
+          },
+          {
+           "en": "One decimal at most in a report.",
+           "ar": "كسر واحد بالكتير في التقرير."
+          },
+          {
+           "en": "Nothing over 100% without an explanation.",
+           "ar": "مفيش حاجة فوق ١٠٠٪ من غير تفسير."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "طبق تنسيق النسبة المئوية على عمود النسب.",
+          "en": "Apply the percent format to the rates column."
+         },
+         "need": {
+          "format": "percent"
+         },
+         "why": {
+          "ar": "تنسيق النسبة من الصفحة الرئيسية، وبيضرب العرض في ١٠٠ ويحط العلامة.",
+          "en": "Percent is on Home and shows the value times 100."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "٩٠٪ جوّا الخلية قيمتها:",
+          "en": "A cell showing 90% holds:"
+         },
+         "opts": [
+          "0.9",
+          "90",
+          "900",
+          "9"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النسبة كسر.",
+          "en": "A percent is a fraction."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التغير من ١٢٤٠ لـ ١٤٣٦ بيتحسب إزاي؟",
+          "en": "How is the change from 1,240 to 1,436 calculated?"
+         },
+         "opts": [
+          "(الجديد-القديم)/القديم",
+          "(الجديد-القديم)/الجديد",
+          "الجديد/القديم",
+          "القديم/الجديد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأساس هو القديم.",
+          "en": "The base is the old number."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النسبة من إجمالي محتاجة إيه؟",
+          "en": "A share of a total needs what?"
+         },
+         "opts": [
+          "مرجع مطلق للإجمالي",
+          "خط أكبر",
+          "تعبئة لون",
+          "صف فاضي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الإجمالي لازم يفضل ثابت.",
+          "en": "The total must stay fixed."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: قيمة بعد ضريبة ١٤٪ = الأساس × ___.",
+          "en": "Complete: A value after 14% tax = base × ___."
+         },
+         "a": [
+          "1.14"
+         ],
+         "why": {
+          "ar": "الأصل + الضريبة = ١.١٤.",
+          "en": "Base plus tax is 1.14."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: نسبة أكبر من ___ محتاجة تفسير.",
+          "en": "Complete: A percentage above ___ needs an explanation."
+         },
+         "a": [
+          "100",
+          "١٠٠"
+         ],
+         "why": {
+          "ar": "فوق ١٠٠٪ غالبًا أساس غلط.",
+          "en": "Above 100% usually means a wrong base."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x31",
+       "mins": 14,
+       "title": {
+        "ar": "التواريخ في إكسل",
+        "en": "Dates in Excel"
+       },
+       "goal": {
+        "ar": "تدخل تاريخ صح، وتحسب الفرق بين تاريخين، وتعرف ليه تاريخ بيرفض يترتب.",
+        "en": "Enter a date correctly, work out the gap between two dates, and understand why a date refuses to sort."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Excel stores a date as a whole number counting days from 1 January 1900, and shows it in whatever date format you choose. That is why a date can be subtracted from a date: =B2-A2 gives the number of days between them, which is what an attendance sheet needs.",
+         "ar": "إكسل بيخزن التاريخ كرقم صحيح بيعد أيام من ١ يناير ١٩٠٠، وبيعرضه بأي تنسيق تاريخ تختاره. وعشان كده ينفع تطرح تاريخ من تاريخ: =B2-A2 بتدي عدد الأيام بينهم، وده اللي كشف الحضور محتاجه."
+        },
+        {
+         "t": "p",
+         "en": "Type dates as 2026-01-25 or 25/01/2026, and check the alignment: a real date goes to the right of the cell, like a number. A date that sits on the left is text, and text does not sort, does not subtract, and does not group in a pivot table.",
+         "ar": "اكتب التواريخ 2026-01-25 أو 25/01/2026، وراجع المحاذاة: التاريخ الحقيقي بيروح يمين الخلية زي الرقم. والتاريخ اللي قاعد على الشمال نص، والنص مش بيترتب ولا بيتطرح ولا بيتجمع في جدول محوري."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Want",
+          "Formula",
+          "Result"
+         ],
+         "rows": [
+          [
+           "days between two dates",
+           "=B2-A2",
+           "a number of days"
+          ],
+          [
+           "today's date",
+           "=TODAY()",
+           "updates daily"
+          ],
+          [
+           "the month of a date",
+           "=MONTH(A2)",
+           "1 to 12"
+          ],
+          [
+           "the year",
+           "=YEAR(A2)",
+           "2026"
+          ],
+          [
+           "days from now to a date",
+           "=A2-TODAY()",
+           "negative if it passed"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مدة دورة",
+          "en": "A course's length"
+         },
+         "lines": [
+          {
+           "en": "A2: 2026-02-01 (البداية)",
+           "ar": "A2: 2026-02-01 (البداية)"
+          },
+          {
+           "en": "B2: 2026-02-14 (النهاية)",
+           "ar": "B2: 2026-02-14 (النهاية)"
+          },
+          {
+           "en": "=B2-A2 gives 13 days.",
+           "ar": "=B2-A2 بتدي ١٣ يوم."
+          },
+          {
+           "en": "Add 1 if you count both the first and last day.",
+           "ar": "ضيف ١ لو بتعد أول يوم وآخر يوم."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "date",
+           "تاريخ"
+          ],
+          [
+           "format",
+           "تنسيق"
+          ],
+          [
+           "days",
+           "أيام"
+          ],
+          [
+           "between",
+           "بين"
+          ],
+          [
+           "duration",
+           "مدة"
+          ],
+          [
+           "today",
+           "اليوم"
+          ],
+          [
+           "month",
+           "شهر"
+          ],
+          [
+           "year",
+           "سنة"
+          ],
+          [
+           "sort",
+           "ترتيب"
+          ],
+          [
+           "text",
+           "نص"
+          ],
+          [
+           "due date",
+           "تاريخ الاستحقاق"
+          ],
+          [
+           "calculate",
+           "يحسب"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A date that shows as 46047 is a real date in General format. Select it and apply a date format, and it becomes 25/01/2026 again. Nothing is lost: the number was always the date, the display was just asking to be told how to show it.",
+         "ar": "التاريخ اللي بيظهر 46047 هو تاريخ حقيقي بتنسيق General. حدده وطبق تنسيق تاريخ، ويرجع 25/01/2026 تاني. مفيش حاجة ضاعت: الرقم كان التاريخ دايمًا، والعرض كان مستني يتقاله يعرضه إزاي."
+        },
+        {
+         "t": "p",
+         "en": "Deadlines are a date minus today: =A2-TODAY() gives the days left, and a negative number means it has passed. Format that column as a number, not as a date, or the answer 12 will show as 12 January 1900 and confuse everybody at the meeting.",
+         "ar": "المواعيد النهائية تاريخ ناقص النهاردة: =A2-TODAY() بتدي الأيام الباقية، والرقم السالب معناه إنه فات. ونسّق العمود ده كرقم مش كتاريخ، وإلا الإجابة ١٢ هتظهر ١٢ يناير ١٩٠٠ وتلخبط كل اللي في الاجتماع."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد",
+          "en": "Before approving"
+         },
+         "lines": [
+          {
+           "en": "Dates are right aligned.",
+           "ar": "التواريخ محاذاة يمين."
+          },
+          {
+           "en": "One date format through the column.",
+           "ar": "تنسيق تاريخ واحد في العمود."
+          },
+          {
+           "en": "The duration column is formatted as a number.",
+           "ar": "عمود المدة منسق كرقم."
+          },
+          {
+           "en": "Sort the dates and check they go in order.",
+           "ar": "رتّب التواريخ واتأكد إنهم بيمشوا بالترتيب."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التاريخ في إكسل بيتخزن كإيه؟",
+          "en": "How is a date stored in Excel?"
+         },
+         "opts": [
+          "رقم أيام",
+          "نص",
+          "صورة",
+          "معادلة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التاريخ رقم أيام.",
+          "en": "A date is a day number."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تاريخ قاعد على شمال الخلية معناه:",
+          "en": "A date sitting on the left of the cell means:"
+         },
+         "opts": [
+          "نص مش تاريخ",
+          "تاريخ حقيقي",
+          "خطأ",
+          "معادلة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التاريخ الحقيقي يمين.",
+          "en": "A real date aligns right."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "=B2-A2 بين تاريخين بتدي إيه؟",
+          "en": "What does =B2-A2 give between two dates?"
+         },
+         "opts": [
+          "عدد الأيام بينهم",
+          "التاريخ الأقدم",
+          "الشهر",
+          "نص"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الفرق أيام.",
+          "en": "The difference in days."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عمود الأيام الباقية بيتنسق كإيه؟",
+          "en": "The days-remaining column is formatted as what?"
+         },
+         "opts": [
+          "رقم",
+          "تاريخ",
+          "نسبة",
+          "عملة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التنسيق كتاريخ بيغلط العرض.",
+          "en": "Date format would misread it."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: =___() بتدي تاريخ النهاردة.",
+          "en": "Complete: =___() gives today's date."
+         },
+         "a": [
+          "TODAY"
+         ],
+         "why": {
+          "ar": "TODAY.",
+          "en": "TODAY."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التاريخ اللي بيظهر 46047 بيتصلح بـ ___ تاريخ.",
+          "en": "Complete: A date showing 46047 is fixed with a date ___."
+         },
+         "a": [
+          "تنسيق",
+          "format"
+         ],
+         "why": {
+          "ar": "التنسيق بيوريه تاريخ.",
+          "en": "The format shows it as a date."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x32",
+       "mins": 14,
+       "title": {
+        "ar": "التفاف النص ودمج الخلايا",
+        "en": "Wrapping text and merging cells"
+       },
+       "goal": {
+        "ar": "تظبط النص الطويل في خانة ضيقة، وتعرف إمتى الدمج مفيد وإمتى بيكسر الشغل.",
+        "en": "Fit long text in a narrow cell, and know when merging helps and when it breaks the work."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "When text is longer than its cell, Excel lets it overflow into the empty cells beside it, and the moment the neighbour has something in it the text is cut. Wrap Text on Home makes the cell taller and puts the text on two or three lines inside it, which is the right answer for a heading.",
+         "ar": "لما النص يبقى أطول من خليته، إكسل بيسيبه يمتد على الخلايا الفاضية اللي جنبه، وأول ما الجار يبقى فيه حاجة النص بيتقطع. وWrap Text في Home بيطوّل الخلية ويحط النص على سطرين أو تلاتة جوّاها، ودي الإجابة الصح لعنوان."
+        },
+        {
+         "t": "p",
+         "en": "Merge and Center takes several cells and makes them one. It is right for a title above a table and wrong everywhere inside the data: a merged cell stops sorting, breaks filtering, and makes a pivot table refuse the range with an error about merged cells.",
+         "ar": "Merge and Center بياخد كذا خلية ويخليهم واحدة. وهو صح لعنوان فوق جدول وغلط في أي مكان جوّا البيانات: الخلية المدمجة بتوقف الفرز، وتكسر التصفية، وتخلي الجدول المحوري يرفض النطاق برسالة عن الخلايا المدمجة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Situation",
+          "Use"
+         ],
+         "rows": [
+          [
+           "a long heading in a narrow column",
+           "Wrap Text, then widen a little"
+          ],
+          [
+           "a title across the table",
+           "Merge and Center above the data"
+          ],
+          [
+           "a note in the middle of the data",
+           "a comment, not a merged cell"
+          ],
+          [
+           "text that must not overflow",
+           "Wrap Text and set the row height"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عنوان طويل",
+          "en": "A long heading"
+         },
+         "lines": [
+          {
+           "en": "Select the heading cells.",
+           "ar": "حدد خلايا العناوين."
+          },
+          {
+           "en": "Wrap Text, then set the row height to fit.",
+           "ar": "Wrap Text، وبعدها ظبط ارتفاع الصف."
+          },
+          {
+           "en": "Centre it if it is a heading.",
+           "ar": "وسّطه لو عنوان."
+          },
+          {
+           "en": "No merge inside the data rows.",
+           "ar": "من غير دمج جوّا صفوف البيانات."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "wrap text",
+           "التفاف النص"
+          ],
+          [
+           "merge",
+           "دمج"
+          ],
+          [
+           "centre",
+           "توسيط"
+          ],
+          [
+           "row height",
+           "ارتفاع الصف"
+          ],
+          [
+           "overflow",
+           "يمتد"
+          ],
+          [
+           "cell",
+           "خلية"
+          ],
+          [
+           "heading",
+           "عنوان"
+          ],
+          [
+           "sort",
+           "ترتيب"
+          ],
+          [
+           "filter",
+           "تصفية"
+          ],
+          [
+           "pivot",
+           "محوري"
+          ],
+          [
+           "align",
+           "يحاذي"
+          ],
+          [
+           "note",
+           "ملاحظة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A merged cell is the reason a pivot table says the range is not valid, and the message does not say merged cells. If a pivot refuses a range that looks normal, select the data and use Home, Merge and Center to unmerge it: the button stays pressed in when the selection contains a merged cell.",
+         "ar": "الخلية المدمجة هي سبب إن الجدول المحوري يقول النطاق غير صالح، والرسالة مش بتقول خلايا مدمجة. ولو جدول محوري رفض نطاق شكله عادي، حدد البيانات واستخدم Home، Merge and Center لفك الدمج: الزرار بيفضل مضغوط لما المحدد فيه خلية مدمجة."
+        },
+        {
+         "t": "p",
+         "en": "Where you would merge to make something look tidy, use Centre Across Selection instead: it centres the text across the cells without making them one, so sorting and filtering still work. It is the one formatting choice that gets the look without the damage.",
+         "ar": "في المكان اللي هتدمج فيه عشان الشكل يبقى مرتب، استخدم Centre Across Selection بداله: بيوسّط النص على الخلايا من غير ما يخليهم واحدة، فالفرز والتصفية لسه شغالين. وهو الاختيار الوحيد اللي بيدي الشكل من غير الخسارة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الدمج",
+          "en": "Before merging"
+         },
+         "lines": [
+          {
+           "en": "Is it above the data or inside it?",
+           "ar": "فوق البيانات ولا جوّاها؟"
+          },
+          {
+           "en": "Above: merge is fine.",
+           "ar": "فوق: الدمج عادي."
+          },
+          {
+           "en": "Inside: use Centre Across Selection.",
+           "ar": "جوّا: استخدم Centre Across Selection."
+          },
+          {
+           "en": "If a table refuses to sort, look for a merge.",
+           "ar": "لو جدول رفض يترتب، دوّر على دمج."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Wrap Text بيعمل إيه؟",
+          "en": "What does Wrap Text do?"
+         },
+         "opts": [
+          "بيحط النص على أكتر من سطر جوّا الخلية",
+          "بيمسح النص",
+          "بيدمج الخلايا",
+          "بيغيّر اللون"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الالتفاف بيكسر النص لسطور.",
+          "en": "It breaks the text into lines."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الدمج جوّا البيانات بيكسر إيه؟",
+          "en": "Merging inside the data breaks what?"
+         },
+         "opts": [
+          "الفرز والتصفية والجداول المحورية",
+          "الطباعة",
+          "الخط",
+          "الحفظ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الشبكة بتتكسر.",
+          "en": "The grid breaks."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "بديل الدمج اللي بيحافظ على الفرز:",
+          "en": "The merge alternative that keeps sorting:"
+         },
+         "opts": [
+          "Centre Across Selection",
+          "Wrap Text",
+          "Freeze Panes",
+          "Format Cells"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بيوسّط من غير دمج.",
+          "en": "It centres without merging."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الجدول المحوري رفض النطاق، أول حاجة تدور عليها:",
+          "en": "A pivot table refuses the range. First thing to look for:"
+         },
+         "opts": [
+          "خلية مدمجة",
+          "خط غلط",
+          "صف مخفي",
+          "ورقة محمية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الدمج بيمنع الجدول المحوري.",
+          "en": "Merged cells block pivots."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: النص اللي أطول من خليته بيمتد على الخلية ___ إلا لو فيها حاجة.",
+          "en": "Complete: Text longer than its cell overflows into the ___ cell unless it has content."
+         },
+         "a": [
+          "المجاورة",
+          "next",
+          "adjacent"
+         ],
+         "why": {
+          "ar": "الامتداد على الفاضي بس.",
+          "en": "It overflows into empty cells only."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الدمج المناسب في ___ البيانات بس.",
+          "en": "Complete: Merging belongs ___ the data only."
+         },
+         "a": [
+          "فوق",
+          "above"
+         ],
+         "why": {
+          "ar": "فوق البيانات عادي.",
+          "en": "Above the data is fine."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x33",
+       "mins": 15,
+       "title": {
+        "ar": "التنسيق الشرطي: الورقة تنبهك لوحدها",
+        "en": "Conditional formatting: the sheet warns you"
+       },
+       "goal": {
+        "ar": "تخلي الخلية تتلون لوحدها لما القيمة تعدي حد أو تغيب عن المتوقع.",
+        "en": "Make a cell colour itself when a value crosses a limit or falls outside what you expect."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Conditional formatting changes a cell's look based on its value: red for a mark under 50, yellow for a stock under ten, a green bar for the best month. It is on Home, and the rules are on the same button that applies them.",
+         "ar": "التنسيق الشرطي بيغير شكل الخلية على حسب قيمتها: أحمر لدرجة أقل من ٥٠، وأصفر لمخزون أقل من عشرة، وشريط أخضر لأحسن شهر. وهو في Home، والقواعد على نفس الزرار اللي بيطبقها."
+        },
+        {
+         "t": "p",
+         "en": "The useful rules are the four at the top of the list: greater than, less than, between, and equal to. Everything else, including the colour scales, is decoration. A sheet where every number is coloured tells the reader nothing, because colour that means nothing is noise.",
+         "ar": "القواعد المفيدة هي الأربعة اللي في أول القايمة: أكبر من، وأصغر من، وبين، ويساوي. وأي حاجة تانية، بما فيها تدرجات الألوان، زينة. والورقة اللي كل أرقامها ملونة مبتقولش للقارئ حاجة، لأن اللون اللي ملوش معنى إزعاج."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Rule",
+          "Use it for"
+         ],
+         "rows": [
+          [
+           "Less than 50",
+           "marks that failed"
+          ],
+          [
+           "Greater than the target",
+           "sales above plan"
+          ],
+          [
+           "Between 0 and 10",
+           "low stock"
+          ],
+          [
+           "Equal to متأخر",
+           "status cells"
+          ],
+          [
+           "Top 10 items",
+           "the best sellers"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "درجات تحت ٥٠",
+          "en": "Marks under 50"
+         },
+         "lines": [
+          {
+           "en": "Select the marks column.",
+           "ar": "حدد عمود الدرجات."
+          },
+          {
+           "en": "Conditional Formatting, Highlight Cells Rules, Less Than.",
+           "ar": "Conditional Formatting، Highlight Cells Rules، Less Than."
+          },
+          {
+           "en": "Type 50 and choose red fill.",
+           "ar": "اكتب ٥٠ واختار تعبئة حمرا."
+          },
+          {
+           "en": "The rule follows the column when rows are added.",
+           "ar": "القاعدة بتتبع العمود لما صفوف تتضاف."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "conditional",
+           "شرطي"
+          ],
+          [
+           "rule",
+           "قاعدة"
+          ],
+          [
+           "highlight",
+           "إبراز"
+          ],
+          [
+           "less than",
+           "أصغر من"
+          ],
+          [
+           "greater than",
+           "أكبر من"
+          ],
+          [
+           "between",
+           "بين"
+          ],
+          [
+           "colour scale",
+           "تدرج لوني"
+          ],
+          [
+           "warning",
+           "تنبيه"
+          ],
+          [
+           "target",
+           "مستهدف"
+          ],
+          [
+           "status",
+           "حالة"
+          ],
+          [
+           "apply",
+           "يطبّق"
+          ],
+          [
+           "clear rules",
+           "مسح القواعد"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A conditional format is not a value: the cell still contains 42, and a formula that reads it still gets 42. If a total must change when a mark fails, use IF; conditional formatting only changes what the eye sees, and it disappears the moment the file is printed in black and white.",
+         "ar": "التنسيق الشرطي مش قيمة: الخلية لسه فيها ٤٢، والمعادلة اللي بتقراها لسه بتاخد ٤٢. ولو الإجمالي لازم يتغير لما درجة ترسب، استخدم IF؛ التنسيق الشرطي بيغير اللي العين بتشوفه بس، وبيختفي أول ما الملف يتطبع أبيض وأسود."
+        },
+        {
+         "t": "p",
+         "en": "To remove a rule that has spread where it should not, use Conditional Formatting, Clear Rules, Clear Rules from Selected Cells, not the fill colour button. Painting the cell white leaves the rule underneath, and it comes back the moment the value changes.",
+         "ar": "عشان تشيل قاعدة انتشرت في مكان مش مكانها، استخدم Conditional Formatting، Clear Rules، Clear Rules from Selected Cells، مش زرار لون التعبئة. وصبغ الخلية أبيض بيسيب القاعدة تحتها، وبترجع أول ما القيمة تتغير."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before showing it"
+         },
+         "lines": [
+          {
+           "en": "Every colour has a rule that means something.",
+           "ar": "كل لون وراه قاعدة معناها حاجة."
+          },
+          {
+           "en": "The rule still reads correctly on a new row.",
+           "ar": "القاعدة لسه بتقرا صح في صف جديد."
+          },
+          {
+           "en": "The sheet is readable in black and white.",
+           "ar": "الورقة تتقرا أبيض وأسود."
+          },
+          {
+           "en": "Old rules are cleared, not painted over.",
+           "ar": "القواعد القديمة متمسوحة مش مصبوغة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التنسيق الشرطي بيغيّر إيه؟",
+          "en": "What does conditional formatting change?"
+         },
+         "opts": [
+          "شكل الخلية على حسب قيمتها",
+          "قيمة الخلية",
+          "المعادلة",
+          "اسم الملف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الشكل بس.",
+          "en": "Only the look."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عايز درجات تحت ٥٠ تبقى حمرا:",
+          "en": "You want marks under 50 in red:"
+         },
+         "opts": [
+          "Highlight Cells Rules ثم Less Than",
+          "Fill colour أحمر",
+          "IF",
+          "Sort"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "القاعدة هي اللي بتلوّن لوحدها.",
+          "en": "A rule colours it automatically."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "مسحت اللون بالتعبئة البيضا، إيه اللي بيحصل؟",
+          "en": "You painted the cell white. What happens?"
+         },
+         "opts": [
+          "القاعدة لسه موجودة وبترجع",
+          "القاعدة اتمسحت",
+          "الملف يتقفل",
+          "الخلية تتقفل"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الصبغ مش بيمسح القاعدة.",
+          "en": "Painting does not remove the rule."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الورقة كلها ملونة، النتيجة:",
+          "en": "A sheet where everything is coloured:"
+         },
+         "opts": [
+          "مفيش حاجة بتلفت النظر",
+          "كل حاجة مهمة",
+          "الطباعة أسرع",
+          "الملف أصغر"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "اللون بلا معنى إزعاج.",
+          "en": "Colour without meaning is noise."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: مسح القواعد من Conditional Formatting ثم Clear ___.",
+          "en": "Complete: Removing rules is Conditional Formatting, then Clear ___."
+         },
+         "a": [
+          "Rules"
+         ],
+         "why": {
+          "ar": "Clear Rules.",
+          "en": "Clear Rules."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التنسيق الشرطي مش بيغيّر ___ الخلية.",
+          "en": "Complete: Conditional formatting does not change the cell's ___."
+         },
+         "a": [
+          "قيمة",
+          "value"
+         ],
+         "why": {
+          "ar": "القيمة زي ما هي.",
+          "en": "The value stays."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "x-u8",
+     "title": {
+      "ar": "الوحدة 8 — الجداول والفرز والتصفية",
+      "en": "Unit 8 — Tables, sorting and filtering"
+     },
+     "lessons": [
+      {
+       "id": "x34",
+       "mins": 14,
+       "title": {
+        "ar": "تحويل البيانات لجدول",
+        "en": "Turning data into a table"
+       },
+       "goal": {
+        "ar": "تحوّل نطاق لجدول إكسل، وتفهم اللي بيكسبه واللي بيخسره.",
+        "en": "Turn a range into an Excel table, and understand what it gains and what it costs."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A table in Excel is not a table you drew: it is a named object with a header row, filter arrows and banded rows. Insert, then Table, and the range becomes one object that grows when you type in the row under it and keeps its formatting when new rows arrive.",
+         "ar": "الجدول في إكسل مش جدول انت رسمته: هو كائن ليه اسم وصف عناوين وأسهم تصفية وصفوف متبادلة. Insert وبعدها Table، والنطاق يبقى كائن واحد بيكبر لما تكتب في الصف اللي تحته وبيحافظ على تنسيقه لما صفوف جديدة تيجي."
+        },
+        {
+         "t": "p",
+         "en": "The two gains that matter: a formula typed in one cell of a table column fills the whole column by itself, and a reference to the table's name (الجدول1[المبلغ]) keeps working when rows are added. The cost: merged cells and a title inside the range break it, so the table must be pure data.",
+         "ar": "المكسبين المهمين: المعادلة اللي بتتكتب في خلية واحدة في عمود الجدول بتملا العمود كله لوحدها، والمرجع لاسم الجدول (الجدول1[المبلغ]) بيفضل شغال لما صفوف تتضاف. والتكلفة: الخلايا المدمجة والعنوان جوّا النطاق بيكسروه، فالجدول لازم يكون بيانات صافية."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Gain",
+          "Detail"
+         ],
+         "rows": [
+          [
+           "filter arrows",
+           "on every heading, automatically"
+          ],
+          [
+           "auto fill",
+           "one formula fills the column"
+          ],
+          [
+           "structured references",
+           "=SUM(جدول1[المبلغ])"
+          ],
+          [
+           "totals row",
+           "one click, Table Design, Total Row"
+          ],
+          [
+           "grows with data",
+           "typing below extends it"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "جدول من نطاق",
+          "en": "A range into a table"
+         },
+         "lines": [
+          {
+           "en": "Click inside the data.",
+           "ar": "دوس جوّا البيانات."
+          },
+          {
+           "en": "Insert, Table, and confirm the header row.",
+           "ar": "Insert، Table، وأكد إن فيه صف عناوين."
+          },
+          {
+           "en": "Table Design gives it a name: جدول1.",
+           "ar": "Table Design بيدي الجدول اسم: جدول1."
+          },
+          {
+           "en": "A totals row from Table Design, Total Row.",
+           "ar": "وصف إجمالي من Table Design، Total Row."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "table",
+           "جدول"
+          ],
+          [
+           "header row",
+           "صف العناوين"
+          ],
+          [
+           "filter",
+           "تصفية"
+          ],
+          [
+           "banded rows",
+           "صفوف متبادلة"
+          ],
+          [
+           "structured reference",
+           "مرجع منظم"
+          ],
+          [
+           "total row",
+           "صف الإجمالي"
+          ],
+          [
+           "range",
+           "نطاق"
+          ],
+          [
+           "grow",
+           "يكبر"
+          ],
+          [
+           "style",
+           "نمط"
+          ],
+          [
+           "convert to range",
+           "تحويل لنطاق"
+          ],
+          [
+           "name",
+           "اسم"
+          ],
+          [
+           "object",
+           "كائن"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "To go back to a plain range, right click the table and choose Table, Convert to Range. That is what to do before handing a sheet to somebody whose Excel is older, or before a step that refuses tables, because a table that is not understood is a table that gets deleted by the next person.",
+         "ar": "عشان ترجع لنطاق عادي، كليك يمين على الجدول واختار Table، Convert to Range. وده اللي تعمله قبل ما تسلّم ورقة لحد إكسل عنده أقدم، أو قبل خطوة بترفض الجداول، لأن الجدول اللي مش مفهوم بيتشال من اللي بعده."
+        },
+        {
+         "t": "p",
+         "en": "Name the table with something a person would say: جدول_الحضور rather than جدول1. The name appears in every formula that uses it, and a formula that reads =SUM(جدول_الحضور[المبلغ]) explains itself to the next reader.",
+         "ar": "سمّي الجدول بحاجة حد يقولها: جدول_الحضور بدل جدول1. والاسم بيظهر في كل معادلة بتستخدمه، والمعادلة اللي بتقرا =SUM(جدول_الحضور[المبلغ]) بتشرح نفسها للقارئ اللي بعدك."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد",
+          "en": "Before approving"
+         },
+         "lines": [
+          {
+           "en": "The header row has no blanks and no merges.",
+           "ar": "صف العناوين مفيهوش فراغات ولا دمج."
+          },
+          {
+           "en": "Every column has one type of data.",
+           "ar": "كل عمود فيه نوع واحد من البيانات."
+          },
+          {
+           "en": "The name says what it holds.",
+           "ar": "الاسم بيقول فيه إيه."
+          },
+          {
+           "en": "The totals row is the only total.",
+           "ar": "صف الإجمالي هو الإجمالي الوحيد."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "حوّل نطاق البيانات لجدول عشان تبقى فيه تصفية.",
+          "en": "Turn the data range into a table so it gets filters."
+         },
+         "need": {
+          "table": true
+         },
+         "why": {
+          "ar": "الجدول من تبويب إدراج، وبيضيف أسهم تصفية على العناوين.",
+          "en": "Table is on Insert and adds filter arrows to the headings."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الجدول في إكسل بيكسب إيه؟",
+          "en": "What does an Excel table gain?"
+         },
+         "opts": [
+          "تصفية ومعادلة بتملا العمود لوحدها",
+          "خط أكبر",
+          "ألوان بس",
+          "طباعة أسرع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التصفية والتعبئة التلقائية.",
+          "en": "Filters and auto fill."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إيه اللي بيكسر الجدول؟",
+          "en": "What breaks a table?"
+         },
+         "opts": [
+          "خلايا مدمجة أو عنوان جوّا النطاق",
+          "خط عربي",
+          "عمود ضيق",
+          "صفوف كتير"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الجدول لازم بيانات صافية.",
+          "en": "A table must be pure data."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إزاي ترجع لنطاق عادي؟",
+          "en": "How do you go back to a plain range?"
+         },
+         "opts": [
+          "Convert to Range",
+          "Clear Rules",
+          "Freeze Panes",
+          "Merge Cells"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Convert to Range.",
+          "en": "Convert to Range."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: صف الإجمالي بيتضاف من Table Design ثم Total ___.",
+          "en": "Complete: A totals row comes from Table Design, then Total ___."
+         },
+         "a": [
+          "Row"
+         ],
+         "why": {
+          "ar": "Total Row.",
+          "en": "Total Row."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: المرجع للجدول بالاسم اسمه ___ منظم.",
+          "en": "Complete: Referring to a table by name is a structured ___."
+         },
+         "a": [
+          "مرجع",
+          "reference"
+         ],
+         "why": {
+          "ar": "Structured reference.",
+          "en": "Structured reference."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x35",
+       "mins": 14,
+       "title": {
+        "ar": "الفرز: ترتيب البيانات",
+        "en": "Sorting: putting data in order"
+       },
+       "goal": {
+        "ar": "ترتب بالاسم أو بالتاريخ أو بالمبلغ، وتعرف ليه الفرز بيخرب لو الصفوف مش كاملة.",
+        "en": "Sort by name, date or amount, and know why sorting ruins a sheet when the rows are not whole."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Sorting moves whole rows, not single cells. Click a cell in the column you want and press Sort A to Z, and Excel takes the entire row with it, because the data is treated as one block with a heading row. Select one cell only, never a column, or the row falls apart.",
+         "ar": "الفرز بيحرك صفوف كاملة مش خلايا. دوس على خلية في العمود اللي عايزه ودوس Sort A to Z، وإكسل بياخد الصف كله معاه، لأن البيانات بتتعامل كبلوك واحد بصف عناوين. حدد خلية واحدة بس، ومتحددش عمود، وإلا الصف يتفكك."
+        },
+        {
+         "t": "p",
+         "en": "The dangerous version is selecting a single column and sorting it: the names sort and the phone numbers stay where they were, and every row now has the wrong phone. It is the most damaging click in Excel, and it is undone by Ctrl+Z only if you notice in time.",
+         "ar": "النسخة الخطيرة إنك تحدد عمود واحد وتفرزه: الأسماء تترتب والتليفونات تفضل مكانها، وكل صف بقى فيه تليفون غلط. ودي أخطر كليك في إكسل، وCtrl+Z بيرجعها بس لو خدت بالك في الوقت."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Need",
+          "Do"
+         ],
+         "rows": [
+          [
+           "A to Z by name",
+           "Data, Sort A to Z"
+          ],
+          [
+           "newest first",
+           "Data, Sort Z to A on a date column"
+          ],
+          [
+           "largest amount first",
+           "Data, Sort Largest to Smallest"
+          ],
+          [
+           "two levels: class then name",
+           "Data, Sort, Add Level"
+          ],
+          [
+           "a fixed order, not alphabetical",
+           "Data, Sort, Order, Custom List"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "فرز بمستويين",
+          "en": "A two level sort"
+         },
+         "lines": [
+          {
+           "en": "Data, Sort opens the dialog.",
+           "ar": "Data، Sort بتفتح النافذة."
+          },
+          {
+           "en": "Level 1: الفصل, A to Z.",
+           "ar": "المستوى ١: الفصل، من الألف للياء."
+          },
+          {
+           "en": "Add Level: الاسم, A to Z.",
+           "ar": "Add Level: الاسم، من الألف للياء."
+          },
+          {
+           "en": "Tick My data has headers.",
+           "ar": "علّم على My data has headers."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "sort",
+           "ترتيب"
+          ],
+          [
+           "ascending",
+           "تصاعدي"
+          ],
+          [
+           "descending",
+           "تنازلي"
+          ],
+          [
+           "level",
+           "مستوى"
+          ],
+          [
+           "header",
+           "عنوان"
+          ],
+          [
+           "row",
+           "صف"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "order",
+           "ترتيب"
+          ],
+          [
+           "custom list",
+           "قايمة مخصصة"
+          ],
+          [
+           "filter",
+           "تصفية"
+          ],
+          [
+           "block",
+           "بلوك"
+          ],
+          [
+           "restore",
+           "يرجع"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Before any sort, save the file. A wrong sort is the one mistake that cannot be fully repaired, because the original order is gone and Ctrl+Z only works while the file is still open. A copy costs three seconds and a wrong sort costs a morning.",
+         "ar": "قبل أي فرز، احفظ الملف. والفرز الغلط هو الغلطة اللي مش بتتصلح كاملة، لأن الترتيب الأصلي ضاع وCtrl+Z بيشتغل بس والملف لسه مفتوح. والنسخة بتاخد تلات ثواني والفرز الغلط بياخد صباح."
+        },
+        {
+         "t": "p",
+         "en": "Sort with a purpose: by date to find the latest, by amount to find the biggest, by name to find one person. A sort with no purpose changes the sheet and answers nothing, and the person who inherits it cannot tell whether the order means something.",
+         "ar": "رتّب لغرض: بالتاريخ عشان تلاقي الأحدث، وبالمبلغ عشان تلاقي الأكبر، وبالاسم عشان تلاقي شخص. والفرز من غير غرض بيغير الورقة ومش بيجاوب على حاجة، واللي بيورثها مش عارف الترتيب معناه حاجة ولا لأ."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الفرز",
+          "en": "Before sorting"
+         },
+         "lines": [
+          {
+           "en": "Saved a copy?",
+           "ar": "حفظت نسخة؟"
+          },
+          {
+           "en": "One cell selected, not a column?",
+           "ar": "محدد خلية واحدة مش عمود؟"
+          },
+          {
+           "en": "Headers ticked in the dialog?",
+           "ar": "العناوين معلمة في النافذة؟"
+          },
+          {
+           "en": "Read the first three rows after sorting.",
+           "ar": "اقرا أول تلات صفوف بعد الفرز."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الفرز بيحرك إيه؟",
+          "en": "What does sorting move?"
+         },
+         "opts": [
+          "الصف كله",
+          "الخلية بس",
+          "العمود كله",
+          "الورقة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الصف كوحدة.",
+          "en": "The whole row."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "حددت عمود واحد وفرزته، إيه اللي بيحصل؟",
+          "en": "You selected one column and sorted it. What happens?"
+         },
+         "opts": [
+          "الصفوف تتلخبط والبيانات تغلط",
+          "مفيش حاجة",
+          "الملف يقفل",
+          "الطباعة تتوقف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأعمدة التانية بتفضل مكانها.",
+          "en": "The other columns stay put."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عايز فرز بمستويين:",
+          "en": "You want a two level sort:"
+         },
+         "opts": [
+          "Data ثم Sort ثم Add Level",
+          "Sort A to Z مرتين",
+          "Filter",
+          "Freeze"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Add Level بيضيف مستوى تاني.",
+          "en": "Add Level adds a second key."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "قبل الفرز لازم تعمل إيه؟",
+          "en": "Before sorting you must:"
+         },
+         "opts": [
+          "تحفظ نسخة",
+          "تكبر الخط",
+          "تطبع",
+          "تحذف الصفوف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الفرز الغلط مش بيتصلح كامل.",
+          "en": "A wrong sort cannot be fully repaired."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الفرز من الأكبر للأصغر اسمه Largest to ___.",
+          "en": "Complete: Sorting biggest first is Largest to ___."
+         },
+         "a": [
+          "Smallest"
+         ],
+         "why": {
+          "ar": "Largest to Smallest.",
+          "en": "Largest to Smallest."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: لازم أعلم على My data has ___ عشان العناوين تفضل فوق.",
+          "en": "Complete: Tick My data has ___ so the headings stay on top."
+         },
+         "a": [
+          "headers"
+         ],
+         "why": {
+          "ar": "headers = عناوين.",
+          "en": "headers."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x36",
+       "mins": 14,
+       "title": {
+        "ar": "التصفية: تشوف اللي انت عايزه بس",
+        "en": "Filtering: seeing only what you want"
+       },
+       "goal": {
+        "ar": "تفلتر صفوف بشروط وتشيل التصفية، وتعرف إن الإجمالي بيتغير وقت التصفية.",
+        "en": "Filter rows by condition, clear the filter, and know that totals change while a filter is on."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A filter hides rows without deleting them. Data, then Filter puts an arrow on every heading, and the arrow opens a list of the values in that column with tick boxes. Untick the ones you do not want and the sheet shows only the rest, with the row numbers jumping to tell you rows are hidden.",
+         "ar": "التصفية بتخفي صفوف من غير ما تمسحها. Data وبعدها Filter بيحط سهم على كل عنوان، والسهم بيفتح قايمة القيم في العمود بمربعات اختيار. شيل العلامة من اللي مش عايزه والورقة توري الباقي بس، وأرقام الصفوف بتقفز عشان تقولك فيه صفوف مخفية."
+        },
+        {
+         "t": "p",
+         "en": "Number Filters and Text Filters under the same arrow give you the useful conditions: greater than, between, contains, begins with. A filter for amounts greater than 5000 answers a question that a sort cannot, because it removes the rows that do not matter instead of moving them.",
+         "ar": "Number Filters وText Filters تحت نفس السهم بيدوك الشروط المفيدة: أكبر من، وبين، ويحتوي على، ويبدأ بـ. والتصفية على مبالغ أكبر من ٥٠٠٠ بتجاوب سؤال الفرز مش بيجاوبه، لأنها بتشيل الصفوف اللي مش مهمة بدل ما تحركها."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Filter",
+          "Finds"
+         ],
+         "rows": [
+          [
+           "equals a value",
+           "one branch, one class"
+          ],
+          [
+           "greater than",
+           "amounts above a limit"
+          ],
+          [
+           "between",
+           "a date range"
+          ],
+          [
+           "contains",
+           "part of a name"
+          ],
+          [
+           "colour filter",
+           "rows you coloured by hand"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مبيعات فرع",
+          "en": "One branch's sales"
+         },
+         "lines": [
+          {
+           "en": "Data, Filter.",
+           "ar": "Data، Filter."
+          },
+          {
+           "en": "Open the arrow on الفرع and untick all, then tick الجيزة.",
+           "ar": "افتح سهم الفرع وشيل الكل، وبعدها علّم على الجيزة."
+          },
+          {
+           "en": "The sheet shows only that branch's rows.",
+           "ar": "الورقة توري صفوف الفرع ده بس."
+          },
+          {
+           "en": "Clear the filter to bring the rows back.",
+           "ar": "امسح التصفية عشان الصفوف ترجع."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "filter",
+           "تصفية"
+          ],
+          [
+           "clear",
+           "يمسح"
+          ],
+          [
+           "hide",
+           "يخفي"
+          ],
+          [
+           "condition",
+           "شرط"
+          ],
+          [
+           "contains",
+           "يحتوي"
+          ],
+          [
+           "between",
+           "بين"
+          ],
+          [
+           "visible",
+           "ظاهر"
+          ],
+          [
+           "hidden",
+           "مخفي"
+          ],
+          [
+           "subtotal",
+           "مجموع جزئي"
+          ],
+          [
+           "criteria",
+           "معايير"
+          ],
+          [
+           "apply",
+           "يطبّق"
+          ],
+          [
+           "rows",
+           "صفوف"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "SUM adds the hidden rows too, so a total under a filtered sheet is the total of everything, not of what you see. Use SUBTOTAL(109,range) when the total must follow the filter, and say in the report which one you used, because the two numbers differ and both look right.",
+         "ar": "SUM بتجمع الصفوف المخفية كمان، فالإجمالي تحت ورقة مفلترة إجمالي كل حاجة مش اللي انت شايفه. استخدم SUBTOTAL(109,range) لما الإجمالي لازم يتبع التصفية، وقول في التقرير استخدمت أنهي واحدة، لأن الرقمين مختلفين والاتنين شكلهم صح."
+        },
+        {
+         "t": "p",
+         "en": "A filter left on is the reason a manager says the data is missing. The sheet is not missing anything: it is hiding forty rows behind an arrow nobody noticed. Before sending a file, use Data, Clear to remove every filter, and look at the row numbers.",
+         "ar": "التصفية اللي بتفضل شغالة هي سبب إن المدير يقول البيانات ناقصة. والورقة مش ناقصة حاجة: هي مخبية أربعين صف ورا سهم محدش خد باله منه. وقبل ما تبعت ملف، استخدم Data، Clear عشان تشيل كل تصفية، وبص على أرقام الصفوف."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الإرسال",
+          "en": "Before sending"
+         },
+         "lines": [
+          {
+           "en": "Clear every filter.",
+           "ar": "امسح كل تصفية."
+          },
+          {
+           "en": "Check the row numbers run 1 to the end.",
+           "ar": "اتأكد إن أرقام الصفوف من ١ لآخر صف."
+          },
+          {
+           "en": "The total matches the whole column.",
+           "ar": "الإجمالي بيطابق العمود كله."
+          },
+          {
+           "en": "No grey row numbers left in the margin.",
+           "ar": "مفيش أرقام صفوف رمادية سايبة في الهامش."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التصفية بتعمل إيه في الصفوف؟",
+          "en": "What does a filter do to rows?"
+         },
+         "opts": [
+          "بتخفيها من غير ما تمسحها",
+          "بتمسحها",
+          "بتنقلها",
+          "بتلونها"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الإخفاء مش المسح.",
+          "en": "It hides, not deletes."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عايز الصفوف ترجع تاني:",
+          "en": "You want the rows back:"
+         },
+         "opts": [
+          "تسمح التصفية",
+          "تحفظ الملف",
+          "تطبع",
+          "تفرز"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مسح التصفية بيرجع الصفوف.",
+          "en": "Clearing the filter restores them."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "SUM تحت تصفية بتجمع إيه؟",
+          "en": "SUM under a filter adds what?"
+         },
+         "opts": [
+          "كل الصفوف حتى المخفية",
+          "الظاهر بس",
+          "الصف الأول",
+          "الصفر"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "SUM مش بتفرق.",
+          "en": "SUM ignores the filter."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عايز الإجمالي يتبع التصفية:",
+          "en": "You want the total to follow the filter:"
+         },
+         "opts": [
+          "SUBTOTAL",
+          "SUM",
+          "AVERAGE",
+          "COUNT"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "SUBTOTAL بتتبع الظاهر.",
+          "en": "SUBTOTAL follows the visible rows."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التصفية بتتحط من تبويب ___.",
+          "en": "Complete: The filter is switched on from the ___ tab."
+         },
+         "a": [
+          "Data"
+         ],
+         "why": {
+          "ar": "Data ثم Filter.",
+          "en": "Data, then Filter."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: عشان أشيل كل التصفية، Data ثم ___.",
+          "en": "Complete: To remove every filter, Data, then ___."
+         },
+         "a": [
+          "Clear"
+         ],
+         "why": {
+          "ar": "Clear بتشيل التصفية.",
+          "en": "Clear removes the filter."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x37",
+       "mins": 15,
+       "title": {
+        "ar": "الجدول المحوري: تلخيص في دقيقة",
+        "en": "PivotTable: a summary in a minute"
+       },
+       "goal": {
+        "ar": "تعمل جدول محوري يلخص مبيعات شهر بفرع، وتفهم الحقول الأربعة.",
+        "en": "Build a pivot table that summarises a month by branch, and understand the four field areas."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A pivot table takes a list and summarises it: rows down the side, columns across the top, a number in the middle, and a filter on top. It is on Insert, and it needs a clean table: one heading per column, no merged cells, no empty rows, and no totals inside the data.",
+         "ar": "الجدول المحوري بياخد قايمة ويلخصها: صفوف على الجنب، وأعمدة فوق، ورقم في النص، وفلتر فوق. وهو في Insert، ومحتاج جدول نضيف: عنوان لكل عمود، ومن غير خلايا مدمجة ولا صفوف فاضية ولا إجماليات جوّا البيانات."
+        },
+        {
+         "t": "p",
+         "en": "Four areas take the fields: Rows, Columns, Values and Filters. Drag الفرع to Rows, الشهر to Columns, المبلغ to Values, and the pivot gives you a grid of totals by branch and month in ten seconds, which is an hour of SUMIFS done by hand.",
+         "ar": "أربع مناطق بتاخد الحقول: Rows وColumns وValues وFilters. اسحب الفرع لـ Rows، والشهر لـ Columns، والمبلغ لـ Values، والجدول المحوري يديك شبكة إجماليات بالفرع والشهر في عشر ثواني، ودي ساعة SUMIFS بالإيد."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Area",
+          "Put here"
+         ],
+         "rows": [
+          [
+           "Rows",
+           "the thing you list: الفرع، الطالب، الصنف"
+          ],
+          [
+           "Columns",
+           "the thing you compare across: الشهر، الفصل"
+          ],
+          [
+           "Values",
+           "the number: المبلغ، العدد"
+          ],
+          [
+           "Filters",
+           "what you may want to narrow: السنة"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مبيعات بالفرع",
+          "en": "Sales by branch"
+         },
+         "lines": [
+          {
+           "en": "Click inside the data.",
+           "ar": "دوس جوّا البيانات."
+          },
+          {
+           "en": "Insert, PivotTable, New Worksheet.",
+           "ar": "Insert، PivotTable، New Worksheet."
+          },
+          {
+           "en": "Rows: الفرع. Values: المبلغ.",
+           "ar": "Rows: الفرع. Values: المبلغ."
+          },
+          {
+           "en": "The total appears for each branch at once.",
+           "ar": "الإجمالي بيظهر لكل فرع على طول."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "pivot",
+           "محوري"
+          ],
+          [
+           "row",
+           "صف"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "value",
+           "قيمة"
+          ],
+          [
+           "filter",
+           "تصفية"
+          ],
+          [
+           "summarise",
+           "يلخص"
+          ],
+          [
+           "refresh",
+           "يحدّث"
+          ],
+          [
+           "source",
+           "مصدر"
+          ],
+          [
+           "field",
+           "حقل"
+          ],
+          [
+           "layout",
+           "تخطيط"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "drill down",
+           "يفصّل"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A pivot table does not update itself. When the data underneath changes, press Refresh on PivotTable Analyze, and if rows were added, change the source range first. A stale pivot is the quietest wrong number in a report, because it looks exactly like a fresh one.",
+         "ar": "الجدول المحوري مش بيتحدث لوحده. ولما البيانات اللي تحته تتغير، دوس Refresh في PivotTable Analyze، ولو صفوف اتضافت غيّر نطاق المصدر الأول. والجدول المحوري القديم أهدى رقم غلط في تقرير، لأنه شكله بالظبط زي الجديد."
+        },
+        {
+         "t": "p",
+         "en": "Values default to Sum, and that is right for money and wrong for a count or an average: right click the value, Value Field Settings, and choose Count or Average. A pivot that sums student marks instead of averaging them gives a number in the thousands that nobody questions until it reaches a certificate.",
+         "ar": "Values بتتحسب Sum افتراضيًا، وده صح للفلوس وغلط للعدد أو المتوسط: كليك يمين على القيمة، Value Field Settings، واختار Count أو Average. والجدول المحوري اللي بيجمع درجات الطلبة بدل ما يوسطها بيدي رقم بالآلاف محدش يسأل عنه لحد ما يوصل لشهادة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تنقل الرقم",
+          "en": "Before you copy a number out"
+         },
+         "lines": [
+          {
+           "en": "Refreshed after the last data change?",
+           "ar": "حدّثته بعد آخر تغيير في البيانات؟"
+          },
+          {
+           "en": "Is the value Sum, Count or Average as needed?",
+           "ar": "القيمة Sum ولا Count ولا Average زي المطلوب؟"
+          },
+          {
+           "en": "Does the grand total match the column total?",
+           "ar": "الإجمالي الكبير بيطابق مجموع العمود؟"
+          },
+          {
+           "en": "Paste as values, not as a link.",
+           "ar": "الزق كقيم مش كرابط."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "اعمل جدول محوري يلخص المبالغ.",
+          "en": "Insert a pivot table to summarise the amounts."
+         },
+         "need": {
+          "pivot": true
+         },
+         "why": {
+          "ar": "الجدول المحوري من تبويب إدراج، ويلخص البيانات في ورقة جديدة.",
+          "en": "PivotTable is on Insert and summarises into a new sheet."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الجدول المحوري محتاج إيه في البيانات؟",
+          "en": "What does a pivot need in the data?"
+         },
+         "opts": [
+          "جدول نضيف من غير دمج",
+          "ألوان",
+          "خط كبير",
+          "صور"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النضافة شرط.",
+          "en": "Clean data is required."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المبلغ بيتحط في أنهي منطقة؟",
+          "en": "Which area takes the amount?"
+         },
+         "opts": [
+          "Values",
+          "Rows",
+          "Columns",
+          "Filters"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأرقام في Values.",
+          "en": "Numbers go in Values."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "البيانات اتغيرت، تعمل إيه؟",
+          "en": "The data changed. What do you do?"
+         },
+         "opts": [
+          "Refresh",
+          "تحذف الجدول",
+          "تطبع",
+          "تغيّر الخط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Refresh بيحدّث الجدول.",
+          "en": "Refresh updates it."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: لتغيير الجمع لمتوسط: Value Field ___.",
+          "en": "Complete: To change Sum to Average: Value Field ___."
+         },
+         "a": [
+          "Settings"
+         ],
+         "why": {
+          "ar": "Value Field Settings.",
+          "en": "Value Field Settings."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الجدول المحوري بيتعمل من تبويب ___.",
+          "en": "Complete: A pivot table comes from the ___ tab."
+         },
+         "a": [
+          "Insert"
+         ],
+         "why": {
+          "ar": "Insert ثم PivotTable.",
+          "en": "Insert, then PivotTable."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x38",
+       "mins": 14,
+       "title": {
+        "ar": "إزالة التكرار والتحقق من البيانات",
+        "en": "Removing duplicates and validating data"
+       },
+       "goal": {
+        "ar": "تشيل الصفوف المكررة، وتمنع إدخال غلط بقايمة اختيار أو حد للمبلغ.",
+        "en": "Remove duplicate rows, and stop wrong entries with a dropdown list or a limit."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Duplicate rows are the commonest reason a total is too high: the same invoice entered twice, the same student on two rows. Data, Remove Duplicates finds them by the columns you choose, and it tells you how many it removed, which is the number to write down before you accept it.",
+         "ar": "الصفوف المكررة أشهر سبب لإجمالي عالي: نفس الفاتورة اتسجلت مرتين، ونفس الطالب في صفين. Data، Remove Duplicates بيلاقيهم بالأعمدة اللي تختارها، وبيقولك شال كام، والرقم ده تكتبه قبل ما تقبل."
+        },
+        {
+         "t": "p",
+         "en": "Before removing, select the data and use Conditional Formatting, Highlight Cells Rules, Duplicate Values. That marks them without deleting anything, so you can look at what would go, and it catches the case where two rows share a name but are two different people.",
+         "ar": "قبل الإزالة، حدد البيانات واستخدم Conditional Formatting، Highlight Cells Rules، Duplicate Values. ده بيعلمهم من غير ما يمسح حاجة، فتقدر تبص على اللي هيروح، وبيعلمك على الحالة اللي صفين فيهم نفس الاسم وهما شخصين مختلفين."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Need",
+          "Tool"
+         ],
+         "rows": [
+          [
+           "mark duplicates without deleting",
+           "Conditional Formatting, Duplicate Values"
+          ],
+          [
+           "delete duplicate rows",
+           "Data, Remove Duplicates"
+          ],
+          [
+           "only allow set values",
+           "Data Validation, List"
+          ],
+          [
+           "only allow a range of numbers",
+           "Data Validation, Whole Number, between"
+          ],
+          [
+           "explain the allowed entry",
+           "Data Validation, Input Message"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قايمة اختيار",
+          "en": "A dropdown list"
+         },
+         "lines": [
+          {
+           "en": "Select the column that takes the class.",
+           "ar": "حدد العمود اللي بياخد الفصل."
+          },
+          {
+           "en": "Data, Data Validation, List.",
+           "ar": "Data، Data Validation، List."
+          },
+          {
+           "en": "Source: صيانة,حاسب,إدارة",
+           "ar": "Source: صيانة,حاسب,إدارة"
+          },
+          {
+           "en": "Now a typo is impossible: the cell only accepts those three.",
+           "ar": "وبكده الغلط في الكتابة مستحيل: الخلية بتقبل التلاتة دول بس."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "duplicate",
+           "مكرر"
+          ],
+          [
+           "remove",
+           "يزيل"
+          ],
+          [
+           "validation",
+           "تحقق"
+          ],
+          [
+           "list",
+           "قايمة"
+          ],
+          [
+           "dropdown",
+           "قايمة منسدلة"
+          ],
+          [
+           "input message",
+           "رسالة إدخال"
+          ],
+          [
+           "error alert",
+           "تنبيه خطأ"
+          ],
+          [
+           "range",
+           "نطاق"
+          ],
+          [
+           "unique",
+           "فريد"
+          ],
+          [
+           "check",
+           "يتحقق"
+          ],
+          [
+           "allow",
+           "يسمح"
+          ],
+          [
+           "restrict",
+           "يقيّد"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Remove Duplicates deletes rows for good, and Ctrl+Z does not always bring them back on a large range. Work on a copy, note how many rows were removed, and compare the count of the sheet before and after. A removed row is a student who is no longer in the class.",
+         "ar": "Remove Duplicates بيمسح صفوف نهائي، وCtrl+Z مش دايمًا بيرجعها في نطاق كبير. اشتغل على نسخة، واكتب شال كام صف، وقارن عدد صفوف الورقة قبل وبعد. والصف الممسوح طالب مش في الفصل خلاص."
+        },
+        {
+         "t": "p",
+         "en": "Data validation is the only way to stop a wrong entry at the door. A list on the class column, a whole number between 0 and 100 on the marks column, and a date after today on the booking column: three rules, and the sheet stops collecting mistakes.",
+         "ar": "التحقق من البيانات هو الطريقة الوحيدة تمنع الإدخال الغلط عند الباب. قايمة على عمود الفصل، وعدد صحيح بين ٠ و١٠٠ على عمود الدرجات، وتاريخ بعد النهاردة على عمود الحجز: تلات قواعد، والورقة تبطّل تجمع غلطات."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تسلم الورقة",
+          "en": "Before handing the sheet over"
+         },
+         "lines": [
+          {
+           "en": "Duplicates marked, and looked at, before deleting.",
+           "ar": "المكرر اتعلم عليه واتشاف قبل المسح."
+          },
+          {
+           "en": "A list on every column with fixed values.",
+           "ar": "قايمة على كل عمود قيمه ثابتة."
+          },
+          {
+           "en": "A limit on every column with a range.",
+           "ar": "حد على كل عمود له مدى."
+          },
+          {
+           "en": "The rules explained in an input message.",
+           "ar": "القواعد مشروحة في رسالة إدخال."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إزاي تشوف المكرر من غير ما تمسحه؟",
+          "en": "How do you see duplicates without deleting them?"
+         },
+         "opts": [
+          "Conditional Formatting ثم Duplicate Values",
+          "Remove Duplicates",
+          "Sort",
+          "Filter"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التنسيق الشرطي بيعلم بس.",
+          "en": "Conditional formatting only marks."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Remove Duplicates بيمسح إيه؟",
+          "en": "What does Remove Duplicates delete?"
+         },
+         "opts": [
+          "صفوف كاملة",
+          "خلايا",
+          "أعمدة",
+          "الورقة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الصفوف المكررة.",
+          "en": "Duplicate rows."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عايز تمنع كتابة فصل غلط:",
+          "en": "You want to stop a wrong class being typed:"
+         },
+         "opts": [
+          "Data Validation بقايمة",
+          "خط أكبر",
+          "تعبئة لون",
+          "فرز"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "القايمة بتقيد الإدخال.",
+          "en": "A list restricts the entry."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "قبل Remove Duplicates تعمل إيه؟",
+          "en": "Before Remove Duplicates you:"
+         },
+         "opts": [
+          "تحفظ نسخة وتشوف المكرر الأول",
+          "تطبع",
+          "تفرز",
+          "تغيّر الخط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المسح نهائي.",
+          "en": "The delete is permanent."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التحقق من البيانات اسمه Data ___.",
+          "en": "Complete: Data checking is called Data ___."
+         },
+         "a": [
+          "Validation"
+         ],
+         "why": {
+          "ar": "Data Validation.",
+          "en": "Data Validation."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: قايمة الاختيار بتتظبط من Data Validation ثم ___.",
+          "en": "Complete: A dropdown is set from Data Validation, then ___."
+         },
+         "a": [
+          "List"
+         ],
+         "why": {
+          "ar": "List هي النوع.",
+          "en": "List is the type."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x39",
+       "mins": 15,
+       "title": {
+        "ar": "طباعة ورقة إكسل",
+        "en": "Printing an Excel sheet"
+       },
+       "goal": {
+        "ar": "تطبع الورقة على صفحة واحدة بعناوين متكررة وأرقام صفحات، من غير أعمدة مقطوعة.",
+        "en": "Print a sheet on one page with repeated headings and page numbers, and no columns cut off."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "An Excel sheet prints badly by default because the print area is whatever happens to be on screen. Page Layout, then Print Titles and the Scale to Fit group are what fix it: Fit Sheet on One Page, Landscape, and the margins set to Narrow give a readable page in three clicks.",
+         "ar": "ورقة إكسل بتطبع وحش افتراضيًا لأن منطقة الطباعة هي اللي على الشاشة. Page Layout وبعدها Print Titles ومجموعة Scale to Fit هما اللي بيصلحوها: Fit Sheet on One Page، وLandscape، والهوامش Narrow بيدوا صفحة مقروءة في تلات كليكات."
+        },
+        {
+         "t": "p",
+         "en": "Print Titles repeats the heading row on every page: Page Layout, Print Titles, Rows to repeat at top, and pick row 1. Without it the second page is a page of numbers with no headings, and the reader has to go back to page one to know what the columns are.",
+         "ar": "Print Titles بتكرر صف العناوين في كل صفحة: Page Layout، Print Titles، Rows to repeat at top، واختار الصف الأول. من غيرها الصفحة التانية صفحة أرقام من غير عناوين، والقارئ يرجع لصفحة واحد عشان يعرف الأعمدة إيه."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Setting",
+          "Where",
+          "Value"
+         ],
+         "rows": [
+          [
+           "orientation",
+           "Page Layout",
+           "Landscape for wide tables"
+          ],
+          [
+           "scale",
+           "Page Layout, Scale to Fit",
+           "Fit Sheet on One Page"
+          ],
+          [
+           "headings on every page",
+           "Page Layout, Print Titles",
+           "row 1"
+          ],
+          [
+           "gridlines printed",
+           "Page Layout, Sheet Options",
+           "tick Print"
+          ],
+          [
+           "page numbers",
+           "Header and Footer",
+           "in the footer"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "ورقة حضور",
+          "en": "An attendance sheet"
+         },
+         "lines": [
+          {
+           "en": "Page Layout, Orientation, Landscape.",
+           "ar": "Page Layout، Orientation، Landscape."
+          },
+          {
+           "en": "Scale to Fit, One Page.",
+           "ar": "Scale to Fit، One Page."
+          },
+          {
+           "en": "Print Titles, row 1.",
+           "ar": "Print Titles، الصف ١."
+          },
+          {
+           "en": "Print preview, then print one copy.",
+           "ar": "معاينة الطباعة، وبعدها اطبع نسخة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "print",
+           "طباعة"
+          ],
+          [
+           "preview",
+           "معاينة"
+          ],
+          [
+           "orientation",
+           "اتجاه"
+          ],
+          [
+           "scale",
+           "مقياس"
+          ],
+          [
+           "print titles",
+           "عناوين متكررة"
+          ],
+          [
+           "gridlines",
+           "خطوط الشبكة"
+          ],
+          [
+           "footer",
+           "تذييل"
+          ],
+          [
+           "margin",
+           "هامش"
+          ],
+          [
+           "landscape",
+           "أفقي"
+          ],
+          [
+           "fit",
+           "يلائم"
+          ],
+          [
+           "area",
+           "منطقة"
+          ],
+          [
+           "break",
+           "فاصل"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The on-screen gridlines do not print, and a printed sheet with no borders is a page of loose numbers. Tick Print under Gridlines in Sheet Options, or give the table real borders, and the page becomes a table instead of a cloud of digits.",
+         "ar": "خطوط الشبكة على الشاشة مش بتتطبع، والورقة المطبوعة من غير حدود صفحة أرقام سايبة. علّم على Print تحت Gridlines في Sheet Options، أو ادي الجدول حدود حقيقية، والصفحة تبقى جدول مش سحابة أرقام."
+        },
+        {
+         "t": "p",
+         "en": "A very wide sheet scaled to one page becomes unreadable: 34 columns on an A4 page is text at four points. Split it instead: print the first columns with the name on one page, and the rest on another, with the name column repeated through Print Titles, Columns to repeat at left.",
+         "ar": "الورقة العريضة جدًا لما تتحول لصفحة واحدة بتبقى غير مقروءة: ٣٤ عمود على صفحة A4 نص بأربع نقط. قسّمها بدالها: اطبع الأعمدة الأولى بالاسم في صفحة، والباقي في صفحة تانية، مع تكرار عمود الاسم من Print Titles، Columns to repeat at left."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الطباعة",
+          "en": "Before printing"
+         },
+         "lines": [
+          {
+           "en": "Preview first, always.",
+           "ar": "المعاينة الأول، دايمًا."
+          },
+          {
+           "en": "No column cut at the right edge.",
+           "ar": "مفيش عمود مقطوع عند الطرف اليمين."
+          },
+          {
+           "en": "Headings repeat on page two.",
+           "ar": "العناوين بتتكرر في صفحة اتنين."
+          },
+          {
+           "en": "One test copy before twenty.",
+           "ar": "نسخة تجربة واحدة قبل العشرين."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عايز العناوين تتكرر في كل صفحة:",
+          "en": "You want headings on every page:"
+         },
+         "opts": [
+          "Print Titles",
+          "Freeze Panes",
+          "Merge Cells",
+          "Filter"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Print Titles للطباعة.",
+          "en": "Print Titles is for printing."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الجدول العريض بيتطبع إزاي؟",
+          "en": "How does a wide table print?"
+         },
+         "opts": [
+          "أفقي ومقسوم على صفحتين",
+          "طولي في صفحة واحدة",
+          "من غير عناوين",
+          "ملون"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأفقي والتقسيم بيخلوه مقروء.",
+          "en": "Landscape plus splitting keeps it readable."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "خطوط الشبكة بتتطبع؟",
+          "en": "Do gridlines print?"
+         },
+         "opts": [
+          "لأ، إلا لو علمت Print",
+          "أيوه دايمًا",
+          "لو الورقة ملونة",
+          "لو كبرت الخط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "لازم تعلم عليها.",
+          "en": "You must tick Print."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "قبل أي طباعة كبيرة:",
+          "en": "Before any big print job:"
+         },
+         "opts": [
+          "معاينة ونسخة تجربة",
+          "تطبع الكل",
+          "تغيّر الخط",
+          "تحذف الأعمدة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المعاينة بتمنع الورق الضايع.",
+          "en": "Preview saves the paper."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: ملاءمة الورقة لصفحة واحدة من Scale to ___.",
+          "en": "Complete: Fitting the sheet to one page is in Scale to ___."
+         },
+         "a": [
+          "Fit"
+         ],
+         "why": {
+          "ar": "Scale to Fit.",
+          "en": "Scale to Fit."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: أرقام الصفحات في الـ ___.",
+          "en": "Complete: Page numbers go in the ___."
+         },
+         "a": [
+          "تذييل",
+          "footer"
+         ],
+         "why": {
+          "ar": "التذييل تحت.",
+          "en": "The footer."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "x-u9",
+     "title": {
+      "ar": "الوحدة 9 — المخططات",
+      "en": "Unit 9 — Charts"
+     },
+     "lessons": [
+      {
+       "id": "x40",
+       "mins": 15,
+       "title": {
+        "ar": "أول مخطط: اختار البيانات صح",
+        "en": "Your first chart: select the data right"
+       },
+       "goal": {
+        "ar": "تعمل مخطط من جدول وتفهم إن المخطط بيتبني من التحديد مش من الورقة.",
+        "en": "Make a chart from a table and understand that a chart is built from the selection, not from the sheet."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A chart is built from whatever you select before you press Insert. Select the labels and the numbers, including the heading row, then Insert, then Column. If the chart looks wrong, the selection was wrong, and the fastest fix is to delete it and select again.",
+         "ar": "المخطط بيتبني من اللي بتحدده قبل ما تدوس Insert. حدد العناوين والأرقام، مع صف العناوين، وبعدها Insert وبعدها Column. ولو المخطط طلع غلط، فالتحديد كان غلط، وأسرع حل تمسحه وتحدد تاني."
+        },
+        {
+         "t": "p",
+         "en": "The shape of the selection decides the chart: a column of numbers with a column of names beside it gives one series across the categories, and a block of numbers gives several series. Select one column more than you think you need, and look at the result before formatting anything.",
+         "ar": "شكل التحديد هو اللي بيحدد المخطط: عمود أرقام وجنبه عمود أسماء بيدي سلسلة واحدة على الفئات، وبلوك أرقام بيدي كذا سلسلة. حدد عمود زيادة عن اللي تفتكره، وبص على النتيجة قبل ما تنسق أي حاجة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Selection",
+          "Chart you get"
+         ],
+         "rows": [
+          [
+           "names + one number column",
+           "one series, categories from the names"
+          ],
+          [
+           "names + three number columns",
+           "three series, one per column"
+          ],
+          [
+           "numbers only",
+           "one series, numbered categories"
+          ],
+          [
+           "a heading row included",
+           "the legend takes the headings"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مبيعات شهر",
+          "en": "A month's sales"
+         },
+         "lines": [
+          {
+           "en": "A1:B7 holds الفرع and المبلغ.",
+           "ar": "A1:B7 فيها الفرع والمبلغ."
+          },
+          {
+           "en": "Select A1:B7, including the headings.",
+           "ar": "حدد A1:B7، مع العناوين."
+          },
+          {
+           "en": "Insert, Column, Clustered Column.",
+           "ar": "Insert، Column، Clustered Column."
+          },
+          {
+           "en": "The branches become the categories along the bottom.",
+           "ar": "الفروع بتبقى الفئات على المحور الأفقي."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "chart",
+           "مخطط"
+          ],
+          [
+           "select",
+           "يحدد"
+          ],
+          [
+           "series",
+           "سلسلة"
+          ],
+          [
+           "category",
+           "فئة"
+          ],
+          [
+           "legend",
+           "دليل"
+          ],
+          [
+           "axis",
+           "محور"
+          ],
+          [
+           "column chart",
+           "مخطط أعمدة"
+          ],
+          [
+           "data range",
+           "نطاق البيانات"
+          ],
+          [
+           "label",
+           "عنوان"
+          ],
+          [
+           "insert",
+           "إدراج"
+          ],
+          [
+           "heading",
+           "عنوان"
+          ],
+          [
+           "source",
+           "مصدر"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A chart sits on the sheet and covers cells, which is why charts are usually moved to their own sheet or placed to the right of the data. Right click the chart, Move Chart, New Sheet, and it becomes a full page that prints cleanly on its own.",
+         "ar": "المخطط بيقعد على الورقة وبيغطي خلايا، وعشان كده بيتنقل لورقة لوحده أو بيتحط على يمين البيانات. كليك يمين على المخطط، Move Chart، New Sheet، ويبقى صفحة كاملة بتطبع نضيف لوحدها."
+        },
+        {
+         "t": "p",
+         "en": "When the data changes, the chart follows it only if the range still covers the new rows. Add a row under the table and the chart ignores it until you drag the range handle or select the new block in Select Data. That is why a chart built on a fixed range goes out of date quietly.",
+         "ar": "لما البيانات تتغير، المخطط بيتبعها بس لو النطاق لسه بيغطي الصفوف الجديدة. ضيف صف تحت الجدول والمخطط يتجاهله لحد ما تسحب مقبض النطاق أو تحدد البلوك الجديد في Select Data. وعشان كده المخطط المبني على نطاق ثابت بيقدم في صمت."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد",
+          "en": "Before approving"
+         },
+         "lines": [
+          {
+           "en": "The headings are in the chart, not Series1.",
+           "ar": "العناوين في المخطط، مش Series1."
+          },
+          {
+           "en": "The numbers match the table exactly.",
+           "ar": "الأرقام بتطابق الجدول بالظبط."
+          },
+          {
+           "en": "One chart, one question.",
+           "ar": "مخطط واحد، سؤال واحد."
+          },
+          {
+           "en": "Moved to its own sheet if it will be printed.",
+           "ar": "منقول لورقة لوحده لو هيتطبع."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "اعمل مخطط من البيانات المحددة.",
+          "en": "Insert a chart from the selected data."
+         },
+         "need": {
+          "chart": true
+         },
+         "why": {
+          "ar": "المخطط من تبويب إدراج، وبيتبني من التحديد.",
+          "en": "Chart is on Insert and is built from the selection."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المخطط بيتبني من إيه؟",
+          "en": "What is a chart built from?"
+         },
+         "opts": [
+          "التحديد",
+          "الورقة كلها",
+          "الملف",
+          "الخط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التحديد هو المصدر.",
+          "en": "The selection is the source."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المخطط طلع غلط، أسرع حل:",
+          "en": "The chart came out wrong. Fastest fix:"
+         },
+         "opts": [
+          "تمسحه وتحدد تاني",
+          "تلوّنه",
+          "تكبر الخط",
+          "تطبعه"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التحديد الغلط هو السبب.",
+          "en": "The selection was wrong."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المخطط مش بياخد صف جديد ليه؟",
+          "en": "Why does a chart ignore a new row?"
+         },
+         "opts": [
+          "النطاق مش بيغطيه",
+          "الملف تلف",
+          "الخط غلط",
+          "الورقة محمية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النطاق ثابت.",
+          "en": "The range is fixed."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: نقل المخطط لورقة لوحده من Move ___.",
+          "en": "Complete: Moving a chart to its own sheet is Move ___."
+         },
+         "a": [
+          "Chart"
+         ],
+         "why": {
+          "ar": "Move Chart.",
+          "en": "Move Chart."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: صف العناوين بيدي الـ ___.",
+          "en": "Complete: The heading row becomes the ___."
+         },
+         "a": [
+          "legend",
+          "دليل"
+         ],
+         "why": {
+          "ar": "العناوين بتبقى دليل المخطط.",
+          "en": "Headings become the legend."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x41",
+       "mins": 14,
+       "title": {
+        "ar": "أنهي نوع مخطط لأي سؤال",
+        "en": "Which chart for which question"
+       },
+       "goal": {
+        "ar": "تختار نوع المخطط على حسب السؤال: مقارنة، أو تطور، أو نسبة.",
+        "en": "Pick the chart type from the question: a comparison, a trend, or a share."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The chart follows the question. Comparing branches is a column chart. Following sales across twelve months is a line chart. Showing that one branch is a third of the total is a pie chart. Choosing a chart before knowing the question is how a report ends up with a pie chart of thirty students.",
+         "ar": "المخطط بيتبع السؤال. مقارنة الفروع مخطط أعمدة. ومتابعة المبيعات على اتناشر شهر مخطط خطي. وإن فرع واحد تلت الإجمالي مخطط دائري. واختيار المخطط قبل معرفة السؤال هو اللي بيخلي تقرير فيه مخطط دائري لتلاتين طالب."
+        },
+        {
+         "t": "p",
+         "en": "Two rules cover most mistakes: a pie chart is for shares of one whole and never more than six slices, and a line chart needs something ordered along the bottom, usually time. If the categories along the bottom have no order, a line between them is a line between unrelated things.",
+         "ar": "قاعدتين بيغطوا معظم الغلطات: المخطط الدائري لحصص من كل واحد ومش أكتر من ست شرايح، والمخطط الخطي محتاج حاجة مرتبة على المحور، غالبًا الوقت. ولو الفئات على المحور مش مرتبة، فالخط بينهم خط بين حاجات مش مرتبطة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Question",
+          "Chart",
+          "Why"
+         ],
+         "rows": [
+          [
+           "which branch sold more",
+           "column",
+           "compare separate things"
+          ],
+          [
+           "how sales moved over the year",
+           "line",
+           "order matters"
+          ],
+          [
+           "which branch is a share of the total",
+           "pie",
+           "parts of one whole"
+          ],
+          [
+           "how two years compare month by month",
+           "column, two series",
+           "same categories, two measures"
+          ],
+          [
+           "how the total changed and its parts",
+           "combo or stacked column",
+           "two questions at once"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "اختار",
+          "en": "Choosing"
+         },
+         "lines": [
+          {
+           "en": "Six branches: column chart.",
+           "ar": "ست فروع: مخطط أعمدة."
+          },
+          {
+           "en": "Twelve months: line chart.",
+           "ar": "اتناشر شهر: مخطط خطي."
+          },
+          {
+           "en": "Four courses as a share: pie, four slices.",
+           "ar": "أربع دورات كحصص: دائري بأربع شرايح."
+          },
+          {
+           "en": "Thirty students as a share: not a pie, use a column.",
+           "ar": "تلاتين طالب كحصص: مش دائري، استخدم أعمدة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "column",
+           "أعمدة"
+          ],
+          [
+           "line",
+           "خطي"
+          ],
+          [
+           "pie",
+           "دائري"
+          ],
+          [
+           "bar",
+           "شرائط"
+          ],
+          [
+           "scatter",
+           "مبعثر"
+          ],
+          [
+           "trend",
+           "تطور"
+          ],
+          [
+           "share",
+           "حصة"
+          ],
+          [
+           "compare",
+           "يقارن"
+          ],
+          [
+           "category",
+           "فئة"
+          ],
+          [
+           "series",
+           "سلسلة"
+          ],
+          [
+           "axis",
+           "محور"
+          ],
+          [
+           "stacked",
+           "متراكم"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A pie chart with twelve slices is a circle of unreadable labels, and Excel will draw it without complaint. If the slices are more than six, use a bar chart sorted from largest to smallest: the reader sees the ranking at once, which is usually what the pie was trying to say.",
+         "ar": "المخطط الدائري باتناشر شريحة دايرة عناوين مش بتتقرا، وإكسل هيرسمها من غير شكوى. ولو الشرايح أكتر من ستة، استخدم مخطط شرائط مرتب من الأكبر للأصغر: القارئ بيشوف الترتيب على طول، وده غالبًا اللي الدائري كان بيحاول يقوله."
+        },
+        {
+         "t": "p",
+         "en": "One chart answers one question. Two charts side by side answer two questions better than one chart with two axes, because a chart with a left axis for money and a right axis for percentages can be made to prove almost anything by moving one scale.",
+         "ar": "المخطط الواحد بيجاوب سؤال واحد. ومخططين جنب بعض بيجاوبوا سؤالين أحسن من مخطط بمحورين، لأن المخطط اللي فيه محور شمال للفلوس ومحور يمين للنسب ينفع يثبت أي حاجة تقريبًا بمجرد تحريك مقياس واحد."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before showing it"
+         },
+         "lines": [
+          {
+           "en": "What is the question? Say it in one sentence.",
+           "ar": "السؤال إيه؟ قوله في جملة واحدة."
+          },
+          {
+           "en": "Does the chart type answer that question?",
+           "ar": "نوع المخطط بيجاوب السؤال ده؟"
+          },
+          {
+           "en": "Are the categories ordered if it is a line?",
+           "ar": "الفئات مرتبة لو مخطط خطي؟"
+          },
+          {
+           "en": "Fewer than six slices if it is a pie?",
+           "ar": "أقل من ست شرايح لو دائري؟"
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "مقارنة فروع، أنهي مخطط؟",
+          "en": "Comparing branches. Which chart?"
+         },
+         "opts": [
+          "أعمدة",
+          "خطي",
+          "دائري",
+          "مبعثر"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المقارنة أعمدة.",
+          "en": "Comparison takes columns."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تطور المبيعات على ١٢ شهر:",
+          "en": "Sales across 12 months:"
+         },
+         "opts": [
+          "خطي",
+          "دائري",
+          "أعمدة",
+          "شرائط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الزمن خطي.",
+          "en": "Time takes a line."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المخطط الدائري لحد كام شريحة؟",
+          "en": "A pie chart suits up to how many slices?"
+         },
+         "opts": [
+          "ستة",
+          "اتناشر",
+          "عشرين",
+          "تلاتين"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "أكتر من ستة بيبقى غير مقروء.",
+          "en": "More than six is unreadable."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المخطط الخطي محتاج إيه على المحور؟",
+          "en": "A line chart needs what on the axis?"
+         },
+         "opts": [
+          "فئات مرتبة",
+          "ألوان",
+          "أرقام كبيرة",
+          "صور"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الترتيب هو معنى الخط.",
+          "en": "Order is what the line means."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: مخطط ___ بيوري حصص من كل واحد.",
+          "en": "Complete: A ___ chart shows shares of one whole."
+         },
+         "a": [
+          "دائري",
+          "pie"
+         ],
+         "why": {
+          "ar": "الدائري للحصص.",
+          "en": "Pie is for shares."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: أكتر من ست شرايح → مخطط ___.",
+          "en": "Complete: More than six slices becomes a ___ chart."
+         },
+         "a": [
+          "شرائط",
+          "bar"
+         ],
+         "why": {
+          "ar": "الشرائط بتوري الترتيب.",
+          "en": "Bars show the ranking."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x42",
+       "mins": 14,
+       "title": {
+        "ar": "تنسيق المخطط: عنوان ومحاور وأرقام",
+        "en": "Formatting a chart: title, axes, numbers"
+       },
+       "goal": {
+        "ar": "تضيف عنوان ومحاور وتظبط الأرقام، وتشيل الزينة اللي مش بتضيف.",
+        "en": "Add a title and axis labels, set the number format, and strip the decoration that adds nothing."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A chart without a title is a picture of numbers. Click the chart, then the plus sign beside it, and tick Chart Title, Axis Titles, Data Labels and Legend as you need them. The title says the finding, not the file name: مبيعات الفروع في يناير is better than Chart 1.",
+         "ar": "المخطط من غير عنوان صورة أرقام. دوس على المخطط، وبعدها علامة الزائد اللي جنبه، وعلّم على Chart Title وAxis Titles وData Labels وLegend حسب حاجتك. والعنوان بيقول النتيجة مش اسم الملف: مبيعات الفروع في يناير أحسن من Chart 1."
+        },
+        {
+         "t": "p",
+         "en": "Axis titles matter more than they look: a bar chart with 1,200 and no axis title leaves the reader guessing whether it is pounds, boxes or students. One word on each axis removes the guess, and a chart that needs a guess is a chart that will be misquoted.",
+         "ar": "عناوين المحاور أهم مما تبان: مخطط أعمدة فيه ١٢٠٠ ومن غير عنوان محور بيسيب القارئ يخمن جنيه ولا كراتين ولا طلاب. كلمة واحدة على كل محور بتشيل التخمين، والمخطط اللي محتاج تخمين مخطط هيتنقل غلط."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Element",
+          "Add it when"
+         ],
+         "rows": [
+          [
+           "Chart Title",
+           "always, and make it a sentence about the data"
+          ],
+          [
+           "Axis Titles",
+           "whenever a number could mean two things"
+          ],
+          [
+           "Data Labels",
+           "fewer than ten points, so the numbers are readable"
+          ],
+          [
+           "Legend",
+           "more than one series only"
+          ],
+          [
+           "Gridlines",
+           "rarely: they add ink, not information"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تنسيق مخطط",
+          "en": "Formatting a chart"
+         },
+         "lines": [
+          {
+           "en": "Click the chart, press the plus sign.",
+           "ar": "دوس على المخطط، ودوس علامة الزائد."
+          },
+          {
+           "en": "Tick Chart Title and type مبيعات يناير 2026.",
+           "ar": "علّم على Chart Title واكتب مبيعات يناير 2026."
+          },
+          {
+           "en": "Axis Titles: الفرع and المبلغ (جنيه).",
+           "ar": "Axis Titles: الفرع و المبلغ (جنيه)."
+          },
+          {
+           "en": "Untick Gridlines.",
+           "ar": "شيل علامة Gridlines."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "title",
+           "عنوان"
+          ],
+          [
+           "axis",
+           "محور"
+          ],
+          [
+           "data label",
+           "بيان بيانات"
+          ],
+          [
+           "legend",
+           "دليل"
+          ],
+          [
+           "gridlines",
+           "خطوط شبكة"
+          ],
+          [
+           "format",
+           "تنسيق"
+          ],
+          [
+           "series",
+           "سلسلة"
+          ],
+          [
+           "unit",
+           "وحدة"
+          ],
+          [
+           "label",
+           "تسمية"
+          ],
+          [
+           "scale",
+           "مقياس"
+          ],
+          [
+           "colour",
+           "لون"
+          ],
+          [
+           "clean",
+           "نضيف"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Right click the numbers on an axis and use Format Axis to set the number format, and the chart's numbers follow the cell format rules you learned: currency for money, no decimals for counts. A chart that shows 12400.3333 is a chart nobody trusts.",
+         "ar": "كليك يمين على الأرقام على المحور واستخدم Format Axis لتظبط تنسيق الأرقام، وأرقام المخطط بتتبع نفس قواعد تنسيق الخلايا اللي اتعلمتها: عملة للفلوس، ومن غير كسور للأعداد. والمخطط اللي بيوري 12400.3333 مخطط محدش بيثق فيه."
+        },
+        {
+         "t": "p",
+         "en": "Three colours at most, and the same colour for the same thing in every chart in the report. Colour that changes meaning between pages makes the reader re-learn the legend on each one, and the report stops being a document and becomes a set of pictures.",
+         "ar": "تلات ألوان بالكتير، ونفس اللون لنفس الحاجة في كل مخطط في التقرير. واللون اللي معناه بيتغير بين الصفحات بيخلي القارئ يتعلم الدليل من الأول في كل صفحة، والتقرير يبطّل مستند ويبقى مجموعة صور."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تحط المخطط في التقرير",
+          "en": "Before the chart goes in the report"
+         },
+         "lines": [
+          {
+           "en": "Title says the finding, not the file.",
+           "ar": "العنوان بيقول النتيجة مش اسم الملف."
+          },
+          {
+           "en": "Both axes are named.",
+           "ar": "المحورين ليهم اسم."
+          },
+          {
+           "en": "Numbers have a format, not 12400.3333.",
+           "ar": "الأرقام ليها تنسيق، مش 12400.3333."
+          },
+          {
+           "en": "Readable when printed in black and white.",
+           "ar": "مقروء لما يتطبع أبيض وأسود."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عنوان المخطط بيقول إيه؟",
+          "en": "What does a chart's title say?"
+         },
+         "opts": [
+          "النتيجة مش اسم الملف",
+          "اسم الملف",
+          "اسم الورقة",
+          "التاريخ بس"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "العنوان بيقول المعنى.",
+          "en": "It states the finding."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عناوين المحاور بتفيد في إيه؟",
+          "en": "What do axis titles do?"
+         },
+         "opts": [
+          "بتقول الرقم معناه إيه",
+          "بتلوّن المخطط",
+          "بتكبر الخط",
+          "بتصغّر الملف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بتمنع التخمين في الوحدة.",
+          "en": "They remove the guessing about units."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Data Labels تنفع إمتى؟",
+          "en": "When do data labels help?"
+         },
+         "opts": [
+          "لما النقط قليلة",
+          "لما النقط كتير",
+          "دايمًا",
+          "أبدًا"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مع نقط قليلة بتتقرا.",
+          "en": "With few points they are readable."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المخطط بيوري 12400.3333، تعمل إيه؟",
+          "en": "A chart shows 12400.3333. What do you do?"
+         },
+         "opts": [
+          "تظبط تنسيق أرقام المحور",
+          "تحذف المخطط",
+          "تغيّر النوع",
+          "تطبعه كده"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تنسيق المحور بيحل المشكلة.",
+          "en": "The axis number format fixes it."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: عناصر المخطط بتظهر من علامة ___.",
+          "en": "Complete: Chart elements appear from the ___ sign."
+         },
+         "a": [
+          "+",
+          "زائد"
+         ],
+         "why": {
+          "ar": "علامة الزائد.",
+          "en": "The plus sign."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: خطوط الشبكة بتزود ___ مش معلومة.",
+          "en": "Complete: Gridlines add ___, not information."
+         },
+         "a": [
+          "حبر",
+          "ink"
+         ],
+         "why": {
+          "ar": "حبر مش معلومة.",
+          "en": "Ink, not information."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x43",
+       "mins": 14,
+       "title": {
+        "ar": "المخطط الخطي للزمن",
+        "en": "The line chart for time"
+       },
+       "goal": {
+        "ar": "ترسم تطور قيمة على شهور أو أسابيع وتقرا الاتجاه والانخفاضات.",
+        "en": "Draw how a value moved over months or weeks, and read the trend and the dips."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A line chart is for a value over time: months along the bottom in order, one line for the value. It answers questions a column chart cannot: is it going up, is it seasonal, did the drop in March continue in April. The order on the axis is what makes the line meaningful.",
+         "ar": "المخطط الخطي لقيمة على الزمن: الشهور على المحور بالترتيب، وخط واحد للقيمة. وبيجاوب أسئلة مخطط الأعمدة مش بيجاوبها: بيزيد، ولا موسمي، والنزول في مارس كمل في أبريل. والترتيب على المحور هو اللي بيخلي الخط ليه معنى."
+        },
+        {
+         "t": "p",
+         "en": "Two lines on one chart compare two things over the same time: this year against last year, branch A against branch B. More than three lines on one chart is a plate of spaghetti, and the reader cannot follow any of them, so split it into two charts.",
+         "ar": "خطين على مخطط واحد بيقارنوا حاجتين على نفس الزمن: السنة دي مقابل اللي فاتت، والفرع أ مقابل ب. وأكتر من تلات خطوط على مخطط واحد طبق مكرونة، والقارئ مش قادر يتابع ولا واحد فيهم، فقسّمه لمخططين."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Setting",
+          "Why"
+         ],
+         "rows": [
+          [
+           "months in order along the bottom",
+           "the line only means something in order"
+          ],
+          [
+           "a value axis starting at zero",
+           "otherwise small changes look enormous"
+          ],
+          [
+           "markers on each point",
+           "so the reader can see the actual months"
+          ],
+          [
+           "one colour per series",
+           "and the same colour in every chart"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مبيعات ٦ شهور",
+          "en": "Six months of sales"
+         },
+         "lines": [
+          {
+           "en": "B1:G1: يناير to يونيو",
+           "ar": "B1:G1: يناير ليونيو"
+          },
+          {
+           "en": "B2:G2: the monthly totals",
+           "ar": "B2:G2: إجماليات الشهور"
+          },
+          {
+           "en": "Insert, Line, Line with Markers.",
+           "ar": "Insert، Line، Line with Markers."
+          },
+          {
+           "en": "Check the months run in order along the bottom.",
+           "ar": "اتأكد إن الشهور بالترتيب على المحور."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "line chart",
+           "مخطط خطي"
+          ],
+          [
+           "trend",
+           "اتجاه"
+          ],
+          [
+           "seasonal",
+           "موسمي"
+          ],
+          [
+           "dip",
+           "انخفاض"
+          ],
+          [
+           "peak",
+           "قمة"
+          ],
+          [
+           "marker",
+           "علامة نقطة"
+          ],
+          [
+           "series",
+           "سلسلة"
+          ],
+          [
+           "axis",
+           "محور"
+          ],
+          [
+           "order",
+           "ترتيب"
+          ],
+          [
+           "forecast",
+           "توقع"
+          ],
+          [
+           "growth",
+           "نمو"
+          ],
+          [
+           "decline",
+           "تراجع"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A line chart whose axis does not start at zero exaggerates every change: a rise from 1,000 to 1,010 looks like a mountain if the axis starts at 990. Excel starts at zero by default and people change it, so check the axis minimum before you show the chart to anybody.",
+         "ar": "المخطط الخطي اللي محوره مش بيبدأ من الصفر بيبالغ في كل تغيير: صعود من ١٠٠٠ لـ ١٠١٠ بيبان جبل لو المحور بيبدأ من ٩٩٠. وإكسل بيبدأ من الصفر افتراضيًا والناس بتغيّره، فراجع أقل قيمة في المحور قبل ما توري المخطط لأي حد."
+        },
+        {
+         "t": "p",
+         "en": "Read the chart before you present it, out loud: sales rose from January to April, fell in May, and recovered in June. If you cannot say that sentence from the chart, the chart is not finished, whatever it looks like.",
+         "ar": "اقرا المخطط قبل ما تعرضه، بصوت عالي: المبيعات طلعت من يناير لأبريل، ونزلت في مايو، ورجعت في يونيو. ولو مش قادر تقول الجملة دي من المخطط، فالمخطط مش خلص، مهما كان شكله."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before showing it"
+         },
+         "lines": [
+          {
+           "en": "The months are in order.",
+           "ar": "الشهور بالترتيب."
+          },
+          {
+           "en": "The axis starts at zero.",
+           "ar": "المحور بيبدأ من الصفر."
+          },
+          {
+           "en": "No more than three lines.",
+           "ar": "مش أكتر من تلات خطوط."
+          },
+          {
+           "en": "You can say the trend in one sentence.",
+           "ar": "تقدر تقول الاتجاه في جملة واحدة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المخطط الخطي بيتستخدم إمتى؟",
+          "en": "When is a line chart used?"
+         },
+         "opts": [
+          "قيمة على الزمن",
+          "مقارنة فروع",
+          "حصص من كل",
+          "عدد طلبة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الخطي للزمن.",
+          "en": "Lines are for time."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المحور لازم يبدأ من كام؟",
+          "en": "Where should the axis start?"
+         },
+         "opts": [
+          "الصفر",
+          "أقل قيمة",
+          "١٠٠",
+          "أعلى قيمة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "من الصفر عشان ميبالغش.",
+          "en": "Zero, so it does not exaggerate."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أكتر من تلات خطوط في مخطط واحد:",
+          "en": "More than three lines on one chart:"
+         },
+         "opts": [
+          "بيتلخبط، نقسمه",
+          "أوضح",
+          "أسرع",
+          "مطلوب"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الخطوط الكتير مش بتتتابع.",
+          "en": "Too many lines cannot be followed."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "ترتيب الشهور على المحور بيفيد في إيه؟",
+          "en": "What does ordering the months on the axis do?"
+         },
+         "opts": [
+          "بيخلي الخط ليه معنى",
+          "بيلوّن المخطط",
+          "بيصغّر الملف",
+          "بيطبع أسرع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الترتيب هو المعنى.",
+          "en": "Order is the meaning."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: قراءة المخطط بصوت عالي في ___ واحدة.",
+          "en": "Complete: Reading the chart aloud in one ___."
+         },
+         "a": [
+          "جملة",
+          "sentence"
+         ],
+         "why": {
+          "ar": "جملة واحدة بتوري إن المخطط مفهوم.",
+          "en": "One sentence shows the chart works."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: علامات النقط على الخط اسمها ___.",
+          "en": "Complete: The marks on the points are ___."
+         },
+         "a": [
+          "markers"
+         ],
+         "why": {
+          "ar": "markers.",
+          "en": "markers."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x44",
+       "mins": 13,
+       "title": {
+        "ar": "المخطط الدائري: الحصص",
+        "en": "The pie chart: shares"
+       },
+       "goal": {
+        "ar": "تعمل مخطط دائري صح لحصص من كل واحد، وتتفاداه لما يكون غلط.",
+        "en": "Make a correct pie chart for shares of one whole, and avoid it when it would be wrong."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A pie chart shows parts of one whole, and the parts must add up to 100%. Four courses with their share of thirty students is a pie: 12, 8, 6 and 4. Two branches with sales of 40,000 and 60,000 is a pie. Sales across twelve months is not, because twelve slices cannot be read.",
+         "ar": "المخطط الدائري بيوري أجزاء من كل واحد، والأجزاء لازم تجمع ١٠٠٪. أربع دورات بحصتهم من تلاتين طالب دائري: ١٢ و٨ و٦ و٤. وفرعين مبيعاتهم ٤٠ ألف و٦٠ ألف دائري. أما مبيعات اتناشر شهر فمش دائري، لأن اتناشر شريحة مش بتتقرا."
+        },
+        {
+         "t": "p",
+         "en": "The pie is drawn from one column of numbers and one column of names beside it, and Excel takes them in the order they are written. Sort the data first, largest to smallest, and the pie reads clockwise from the biggest slice, which is the order the eye follows anyway.",
+         "ar": "الدائري بيترسم من عمود أرقام وعمود أسماء جنبه، وإكسل بياخدهم بالترتيب اللي مكتوبين بيه. رتّب البيانات الأول من الأكبر للأصغر، والدائري بيتقرا مع عقارب الساعة من أكبر شريحة، وهو الترتيب اللي العين بتمشيه أصلًا."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Rule",
+          "Reason"
+         ],
+         "rows": [
+          [
+           "the parts add to 100%",
+           "otherwise the whole is a lie"
+          ],
+          [
+           "six slices at most",
+           "more cannot be labelled"
+          ],
+          [
+           "one pie per question",
+           "two pies side by side are hard to compare"
+          ],
+          [
+           "label the slice with the percentage",
+           "the eye cannot judge an angle"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "حصص الدورات",
+          "en": "Course shares"
+         },
+         "lines": [
+          {
+           "en": "A: الدورة, B: عدد الطلبة",
+           "ar": "A: الدورة، B: عدد الطلبة"
+          },
+          {
+           "en": "Sort largest to smallest.",
+           "ar": "رتّب من الأكبر للأصغر."
+          },
+          {
+           "en": "Insert, Pie, Pie.",
+           "ar": "Insert، Pie، Pie."
+          },
+          {
+           "en": "Add data labels as percentages.",
+           "ar": "ضيف بيانات كنسب مئوية."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "pie",
+           "دائري"
+          ],
+          [
+           "share",
+           "حصة"
+          ],
+          [
+           "whole",
+           "كل"
+          ],
+          [
+           "slice",
+           "شريحة"
+          ],
+          [
+           "percentage",
+           "نسبة"
+          ],
+          [
+           "label",
+           "تسمية"
+          ],
+          [
+           "clockwise",
+           "مع عقارب الساعة"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "part",
+           "جزء"
+          ],
+          [
+           "compare",
+           "يقارن"
+          ],
+          [
+           "legend",
+           "دليل"
+          ],
+          [
+           "proportion",
+           "تناسب"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A pie is a bad way to compare two periods: a reader cannot see that the blue slice grew by three percent between two circles. If the question is did it grow, use a column chart; the pie answers what share, and only that.",
+         "ar": "الدائري طريقة وحشة لمقارنة فترتين: القارئ مش هيشوف إن الشريحة الزرقا كبرت تلاتة في المية بين دايرتين. ولو السؤال هو كبر ولا لأ، استخدم أعمدة؛ والدائري بيجاوب على حصة قد إيه، وده بس."
+        },
+        {
+         "t": "p",
+         "en": "Data labels on a pie should show the percentage, not the raw count, because the reader is judging a share and the eye cannot measure an angle. If both matter, put the count in the legend and the percentage on the slice.",
+         "ar": "بيانات الدائري تعرض النسبة مش العدد الخام، لأن القارئ بيحكم على حصة والعين مش بتقيس زاوية. ولو الاتنين مهمين، حط العدد في الدليل والنسبة على الشريحة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تحطه في التقرير",
+          "en": "Before it goes in the report"
+         },
+         "lines": [
+          {
+           "en": "The parts add to 100%.",
+           "ar": "الأجزاء بتجمع ١٠٠٪."
+          },
+          {
+           "en": "Six slices or fewer.",
+           "ar": "ست شرايح أو أقل."
+          },
+          {
+           "en": "Sorted from largest.",
+           "ar": "مرتب من الأكبر."
+          },
+          {
+           "en": "Percentages on the slices.",
+           "ar": "النسب على الشرايح."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الدائري بيوري إيه؟",
+          "en": "What does a pie show?"
+         },
+         "opts": [
+          "حصص من كل واحد",
+          "تطور الزمن",
+          "مقارنة فروع",
+          "عدد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الحصص من كل.",
+          "en": "Shares of a whole."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أقصى عدد شرائح مفيد:",
+          "en": "The most useful number of slices:"
+         },
+         "opts": [
+          "ستة",
+          "اتناشر",
+          "عشرين",
+          "تلاتين"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "أكتر من ستة مش مقروء.",
+          "en": "More than six is unreadable."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "البيانات بتترتب إزاي قبل الدائري؟",
+          "en": "How is the data sorted before a pie?"
+         },
+         "opts": [
+          "من الأكبر للأصغر",
+          "من الأصغر للأكبر",
+          "أبجدي",
+          "عشوائي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الترتيب بيخلي القراءة أسهل.",
+          "en": "Order makes it readable."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "مقارنة فترة بفترة تتعمل بمخطط:",
+          "en": "Comparing one period with another uses a:"
+         },
+         "opts": [
+          "أعمدة",
+          "دائري",
+          "دائريين جنب بعض",
+          "خط فقط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأعمدة أوضح للمقارنة.",
+          "en": "Columns compare better."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: بيانات الدائري بتعرض الـ ___.",
+          "en": "Complete: Pie data labels show the ___."
+         },
+         "a": [
+          "نسبة",
+          "percentage"
+         ],
+         "why": {
+          "ar": "النسبة هي المعنى.",
+          "en": "The percentage is the point."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: أجزاء الدائري بتجمع ___.",
+          "en": "Complete: A pie's parts add up to ___."
+         },
+         "a": [
+          "100%",
+          "١٠٠٪"
+         ],
+         "why": {
+          "ar": "الكل ١٠٠٪.",
+          "en": "The whole is 100%."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x45",
+       "mins": 14,
+       "title": {
+        "ar": "الرسوم الصغيرة داخل الخلية",
+        "en": "Small charts inside a cell"
+       },
+       "goal": {
+        "ar": "تحط مؤشر صغير جوّا الخلية يوري الاتجاه من غير مخطط كامل.",
+        "en": "Put a small indicator inside a cell to show a trend without a full chart."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Sparklines are charts that live inside one cell: a line, a column or a win/loss mark beside a number. Insert, then Line under Sparklines, then pick the data range and the cell it goes in. Twelve months of numbers become a shape the eye reads in a second.",
+         "ar": "الرسوم الصغيرة مخططات جوّا خلية واحدة: خط أو أعمدة أو علامة كسب وخسارة جنب الرقم. Insert وبعدها Line تحت Sparklines، وبعدها حدد نطاق البيانات والخلية اللي هتنزل فيها. واتناشر شهر أرقام بيبقوا شكل العين بتقراه في ثانية."
+        },
+        {
+         "t": "p",
+         "en": "They are for a table of many rows where a full chart per row would be absurd: one sparkline per branch, per course, per student. The row stays a row of numbers, and the last cell of it shows the shape of the year.",
+         "ar": "هي لجدول فيه صفوف كتير ومخطط كامل لكل صف هيبقى مبالغة: رسم صغير لكل فرع، أو دورة، أو طالب. والصف بيفضل صف أرقام، وآخر خلية فيه بتوري شكل السنة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Type",
+          "Shows"
+         ],
+         "rows": [
+          [
+           "Line",
+           "the trend up or down"
+          ],
+          [
+           "Column",
+           "each value as a small bar"
+          ],
+          [
+           "Win/Loss",
+           "positive or negative only"
+          ],
+          [
+           "a marker on the high point",
+           "the best month, without a label"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "رسم لكل فرع",
+          "en": "One per branch"
+         },
+         "lines": [
+          {
+           "en": "Each row holds 12 monthly numbers.",
+           "ar": "كل صف فيه ١٢ رقم شهري."
+          },
+          {
+           "en": "Select the first row's numbers.",
+           "ar": "حدد أرقام أول صف."
+          },
+          {
+           "en": "Insert, Line sparkline, put it in the last cell.",
+           "ar": "Insert، Line sparkline، وحطها في آخر خلية."
+          },
+          {
+           "en": "Drag the fill handle down for every row.",
+           "ar": "اسحب مقبض التعبئة لتحت لكل الصفوف."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "sparkline",
+           "رسم صغير"
+          ],
+          [
+           "cell",
+           "خلية"
+          ],
+          [
+           "trend",
+           "اتجاه"
+          ],
+          [
+           "marker",
+           "علامة"
+          ],
+          [
+           "highlight",
+           "إبراز"
+          ],
+          [
+           "row",
+           "صف"
+          ],
+          [
+           "series",
+           "سلسلة"
+          ],
+          [
+           "data range",
+           "نطاق بيانات"
+          ],
+          [
+           "location",
+           "موضع"
+          ],
+          [
+           "compact",
+           "مختصر"
+          ],
+          [
+           "indicator",
+           "مؤشر"
+          ],
+          [
+           "pattern",
+           "نمط"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A sparkline has no axis and no labels, so it can only show shape, never size. Two branches with sparklines that look the same may be at 100 and at 10,000, so keep the numbers beside it: the sparkline is a hint, and the number is the fact.",
+         "ar": "الرسم الصغير مفيهوش محور ولا تسميات، فبيوري الشكل بس، مش الحجم. وفرعين رسومهم شكلها زي بعض ممكن يكونوا ١٠٠ و١٠٠٠٠، فسيب الأرقام جنبه: الرسم تلميح والرقم حقيقة."
+        },
+        {
+         "t": "p",
+         "en": "Set the same scale for every sparkline in a column, or they lie: Sparkline Tools, Axis, Same for All. Without it, one branch's tiny variation fills its cell and another's big swing looks flat, and the column reads backwards.",
+         "ar": "ظبط نفس المقياس لكل رسم صغير في العمود، وإلا هي تكذب: Sparkline Tools، Axis، Same for All. من غيرها، تغير صغير في فرع بيملا خليته وتغير كبير في فرع تاني بيبان مسطح، والعمود بيتقرا بالعكس."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد",
+          "en": "Before approving"
+         },
+         "lines": [
+          {
+           "en": "Same scale for all of them.",
+           "ar": "نفس المقياس لكلهم."
+          },
+          {
+           "en": "The numbers are still beside them.",
+           "ar": "الأرقام لسه جنبهم."
+          },
+          {
+           "en": "The high point is marked.",
+           "ar": "أعلى نقطة معلمة."
+          },
+          {
+           "en": "One per row, in the last column.",
+           "ar": "واحد لكل صف، في العمود الأخير."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الرسم الصغير بيقعد فين؟",
+          "en": "Where does a sparkline sit?"
+         },
+         "opts": [
+          "جوّا خلية واحدة",
+          "ورقة لوحده",
+          "تحت الجدول",
+          "في الترويسة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "جوّا الخلية.",
+          "en": "Inside one cell."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الرسم الصغير بيوري إيه؟",
+          "en": "What does a sparkline show?"
+         },
+         "opts": [
+          "الشكل مش الحجم",
+          "الحجم بالظبط",
+          "الأرقام",
+          "التواريخ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "من غير محور بيوري الشكل.",
+          "en": "With no axis it shows shape."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "ليه نستخدم Same for All؟",
+          "en": "Why use Same for All?"
+         },
+         "opts": [
+          "عشان المقارنة تبقى عادلة",
+          "عشان الملف يصغر",
+          "عشان الطباعة",
+          "عشان الألوان"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المقياس الموحد بيمنع الكذب.",
+          "en": "One scale keeps it honest."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الرسوم الصغيرة بتنفع فين؟",
+          "en": "Where do sparklines fit?"
+         },
+         "opts": [
+          "جدول فيه صفوف كتير",
+          "صفحة غلاف",
+          "تقرير من غير أرقام",
+          "فاتورة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "صف لكل حالة.",
+          "en": "One row per case."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الرسوم الصغيرة من تبويب Insert تحت ___.",
+          "en": "Complete: Sparklines are on Insert under ___."
+         },
+         "a": [
+          "Sparklines"
+         ],
+         "why": {
+          "ar": "Sparklines.",
+          "en": "Sparklines."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: لازم نفس ___ لكل الرسوم.",
+          "en": "Complete: Every sparkline needs the same ___."
+         },
+         "a": [
+          "مقياس",
+          "scale"
+         ],
+         "why": {
+          "ar": "المقياس الموحد.",
+          "en": "One scale."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "x-u10",
+     "title": {
+      "ar": "الوحدة 10 — الأوراق والتنظيم",
+      "en": "Unit 10 — Sheets and organisation"
+     },
+     "lessons": [
+      {
+       "id": "x46",
+       "mins": 14,
+       "title": {
+        "ar": "أوراق متعددة: تضيف وتسمّي وتربط",
+        "en": "Several sheets: add, name and link"
+       },
+       "goal": {
+        "ar": "تنظم مصنف بأوراق واضحة، وتربط ورقة ملخص بأوراق الشهور.",
+        "en": "Organise a workbook into clear sheets, and link a summary sheet to the month sheets."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The plus sign beside the sheet tabs adds a sheet, and a double click on a tab renames it. A workbook of one giant sheet is a workbook nobody can navigate: months on separate sheets, a summary sheet at the front, and the same column order everywhere is what makes it usable.",
+         "ar": "علامة الزائد جنب تبويبات الأوراق بتضيف ورقة، والدبل كليك على التبويب بيعيد تسميته. والمصنف اللي فيه ورقة عملاقة واحدة مصنف محدش يقدر يتنقل فيه: الشهور في أوراق منفصلة، وورقة ملخص في الأول، ونفس ترتيب الأعمدة في كل مكان، ده اللي بيخليه قابل للاستخدام."
+        },
+        {
+         "t": "p",
+         "en": "Give a tab a real name: يناير, فبراير, ملخص. The name is what every cross-sheet formula uses, so renaming later updates the formulas but reordering tabs does not change them at all, which is why order is free and names matter.",
+         "ar": "ادي التبويب اسم حقيقي: يناير، فبراير، ملخص. والاسم هو اللي كل معادلة بين الأوراق بتستخدمه، فتغيير الاسم بعدين بيحدّث المعادلات، لكن ترتيب التبويبات مش بيغيرها خالص، وعشان كده الترتيب حر والاسم مهم."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Task",
+          "How"
+         ],
+         "rows": [
+          [
+           "add a sheet",
+           "the plus sign beside the tabs"
+          ],
+          [
+           "rename a sheet",
+           "double click the tab"
+          ],
+          [
+           "move a sheet",
+           "drag the tab"
+          ],
+          [
+           "colour a tab",
+           "right click, Tab Color"
+          ],
+          [
+           "group sheets for one edit",
+           "Ctrl+click the tabs, then edit, then ungroup"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مصنف حضور",
+          "en": "An attendance workbook"
+         },
+         "lines": [
+          {
+           "en": "ملخص at the front, then يناير to ديسمبر.",
+           "ar": "ملخص في الأول، وبعدها يناير لديسেম্বর."
+          },
+          {
+           "en": "Every month sheet has the same columns.",
+           "ar": "كل ورقة شهر بنفس الأعمدة."
+          },
+          {
+           "en": "The summary reads B31 from each sheet.",
+           "ar": "الملخص بيقرا B31 من كل ورقة."
+          },
+          {
+           "en": "Colour the summary tab so it is findable.",
+           "ar": "لوّن تبويب الملخص عشان يتلاقى."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "sheet",
+           "ورقة"
+          ],
+          [
+           "tab",
+           "تبويب"
+          ],
+          [
+           "rename",
+           "يعيد التسمية"
+          ],
+          [
+           "summary",
+           "ملخص"
+          ],
+          [
+           "link",
+           "ربط"
+          ],
+          [
+           "group",
+           "تجميع"
+          ],
+          [
+           "move",
+           "ينقل"
+          ],
+          [
+           "colour",
+           "لون"
+          ],
+          [
+           "navigate",
+           "يتنقل"
+          ],
+          [
+           "workbook",
+           "مصنف"
+          ],
+          [
+           "reference",
+           "مرجع"
+          ],
+          [
+           "order",
+           "ترتيب"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Grouped sheets are dangerous in a good way: with two tabs selected, typing in one writes into both, which is how twelve identical month sheets are built in a minute, and also how twelve sheets are wiped in one Delete. Watch the word Group in the title bar before you type.",
+         "ar": "تجميع الأوراق خطر من الناحية الحلوة: وانت محدد تبويبين، الكتابة في واحد بتتكتب في الاتنين، وبكده اتناشر ورقة شهر متطابقة بتتبني في دقيقة، وبكده كمان اتناشر ورقة بتمسح بدوسة Delete. بص على كلمة Group في شريط العنوان قبل ما تكتب."
+        },
+        {
+         "t": "p",
+         "en": "Keep the data sheets for entry only and the summary for reading. A summary that also holds typing is a summary that will be overwritten by the next person, and the totals will be a mix of formulas and numbers nobody can audit.",
+         "ar": "خلي أوراق البيانات للإدخال بس، والملخص للقراءة. والملخص اللي فيه كتابة كمان ملخص هيتكتب فوقه اللي بعده، والإجماليات تبقى خليط من معادلات وأرقام محدش يقدر يراجعها."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد المصنف",
+          "en": "Before approving the workbook"
+         },
+         "lines": [
+          {
+           "en": "Every tab has a name a person would say.",
+           "ar": "كل تبويب اسمه حاجة حد يقولها."
+          },
+          {
+           "en": "No tab called Sheet4 left.",
+           "ar": "مفيش تبويب اسمه Sheet4 سايب."
+          },
+          {
+           "en": "The summary reads from the others.",
+           "ar": "الملخص بيقرا من التانيين."
+          },
+          {
+           "en": "No sheets grouped in the title bar.",
+           "ar": "مفيش أوراق مجمعة في شريط العنوان."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إزاي تعيد تسمية ورقة؟",
+          "en": "How do you rename a sheet?"
+         },
+         "opts": [
+          "دبل كليك على التبويب",
+          "Ctrl+S",
+          "Data ثم Filter",
+          "F2"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الدبل كليك على التبويب.",
+          "en": "Double click the tab."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "اسم الورقة بيتستخدم في إيه؟",
+          "en": "What uses a sheet's name?"
+         },
+         "opts": [
+          "المعادلات بين الأوراق",
+          "الطباعة",
+          "الخط",
+          "الألوان"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المراجع بين الأوراق.",
+          "en": "Cross-sheet references."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تجميع ورقتين وانت بتكتب، إيه اللي بيحصل؟",
+          "en": "Two sheets grouped while you type. What happens?"
+         },
+         "opts": [
+          "الكتابة بتتكتب في الاتنين",
+          "مفيش حاجة",
+          "الملف يتقفل",
+          "الطباعة تتوقف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التجميع بيكرر الكتابة.",
+          "en": "Grouping repeats the typing."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "ورقة الملخص مكانها فين؟",
+          "en": "Where does the summary sheet go?"
+         },
+         "opts": [
+          "في الأول",
+          "في الآخر",
+          "مش مهم",
+          "ورقة لوحدها في ملف تاني"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الملخص في الأول عشان يتقرا.",
+          "en": "First, so it is read."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: إضافة ورقة من علامة ___.",
+          "en": "Complete: A new sheet comes from the ___ sign."
+         },
+         "a": [
+          "+",
+          "زائد"
+         ],
+         "why": {
+          "ar": "علامة الزائد.",
+          "en": "The plus sign."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: لون التبويب من Tab ___.",
+          "en": "Complete: A tab colour is set from Tab ___."
+         },
+         "a": [
+          "Color"
+         ],
+         "why": {
+          "ar": "Tab Color.",
+          "en": "Tab Color."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x47",
+       "mins": 13,
+       "title": {
+        "ar": "تجميد الأجزاء: العناوين تفضل ظاهرة",
+        "en": "Freeze panes: keeping the headings in view"
+       },
+       "goal": {
+        "ar": "تجمّد الصف الأول والعمود الأول عشان تتنقل في جدول كبير من غير ما تتوه.",
+        "en": "Freeze the top row and the first column so you can move through a big table without losing your place."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Freeze Panes keeps rows and columns on screen while you scroll. Put the cursor in B2 and choose View, Freeze Panes, Freeze Panes, and row 1 and column A stay put. Everything above and to the left of the cursor is what freezes, which is why the cursor position is the whole trick.",
+         "ar": "تجميد الأجزاء بيسيب صفوف وأعمدة على الشاشة وانت بتمرر. حط المؤشر في B2 واختار View، Freeze Panes، Freeze Panes، والصف الأول والعمود A يفضلوا ثابتين. وكل اللي فوق وعلى شمال المؤشر هو اللي بيتجمد، وعشان كده مكان المؤشر هو الحيلة كلها."
+        },
+        {
+         "t": "p",
+         "en": "A sheet of two hundred students is unreadable without it: scroll to row 150 and the headings are gone, so the column of numbers has no meaning until you scroll back up. Freezing takes one click and saves that trip on every single row you read.",
+         "ar": "ورقة فيها ميتين طالب مش بتتقرا من غيره: مرر للصف ١٥٠ والعناوين اختفت، وعمود الأرقام يبقى بلا معنى لحد ما ترجع لفوق. والتجميد بياخد كليك واحدة وبيوفر الرحلة دي في كل صف بتقراه."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Want to freeze",
+          "Put the cursor in"
+         ],
+         "rows": [
+          [
+           "row 1 only",
+           "A2"
+          ],
+          [
+           "row 1 and column A",
+           "B2"
+          ],
+          [
+           "the first three rows",
+           "A4"
+          ],
+          [
+           "rows 1-2 and columns A-B",
+           "C3"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تجميد كشف",
+          "en": "Freezing a sheet"
+         },
+         "lines": [
+          {
+           "en": "Click cell B2.",
+           "ar": "دوس على الخلية B2."
+          },
+          {
+           "en": "View, Freeze Panes, Freeze Panes.",
+           "ar": "View، Freeze Panes، Freeze Panes."
+          },
+          {
+           "en": "Scroll down: the headings stay.",
+           "ar": "مرر لتحت: العناوين بتفضل."
+          },
+          {
+           "en": "View, Freeze Panes, Unfreeze to undo.",
+           "ar": "View، Freeze Panes، Unfreeze للتراجع."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "freeze",
+           "يجمّد"
+          ],
+          [
+           "pane",
+           "جزء"
+          ],
+          [
+           "scroll",
+           "يمرر"
+          ],
+          [
+           "heading",
+           "عنوان"
+          ],
+          [
+           "row",
+           "صف"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "unfreeze",
+           "يفك التجميد"
+          ],
+          [
+           "view",
+           "عرض"
+          ],
+          [
+           "cursor",
+           "مؤشر"
+          ],
+          [
+           "visible",
+           "ظاهر"
+          ],
+          [
+           "split",
+           "يقسم"
+          ],
+          [
+           "navigate",
+           "يتنقل"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The freeze travels with the sheet, not with the file, so a workbook can have one sheet frozen and another not. And a frozen row looks identical to a normal one until you scroll, which is why a colleague who cannot scroll past row 1 is looking at a frozen sheet nobody told them about.",
+         "ar": "التجميد بيمشي مع الورقة مش مع الملف، فالمصنف ممكن يكون فيه ورقة مجمدة وورقة لأ. والصف المجمد شكله زي العادي لحد ما تمرر، وعشان كده زميل مش قادر يمرر بعد الصف الأول بيبقى بيبص على ورقة مجمدة محدش قاله عليها."
+        },
+        {
+         "t": "p",
+         "en": "Freeze before you format, not after. A frozen pane makes the sheet behave differently while you select ranges and paste, and doing the layout first means every action lands where you expect it to.",
+         "ar": "جمّد قبل التنسيق مش بعده. والجزء المجمد بيخلي الورقة تتصرف مختلف وانت بتحدد نطاقات وبتلزق، وعمل التخطيط الأول معناه إن كل حركة تنزل مكانها اللي متوقعه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تسلم الورقة",
+          "en": "Before handing the sheet over"
+         },
+         "lines": [
+          {
+           "en": "Scroll to the last row and back.",
+           "ar": "مرر لآخر صف وارجع."
+          },
+          {
+           "en": "The headings are still there.",
+           "ar": "العناوين لسه موجودة."
+          },
+          {
+           "en": "The first column is still there.",
+           "ar": "العمود الأول لسه موجود."
+          },
+          {
+           "en": "No split line in a strange place.",
+           "ar": "مفيش خط تقسيم في مكان غريب."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "جمّد الصف الأول عشان العناوين تفضل ظاهرة وانت بتمرر.",
+          "en": "Freeze the top row so the headings stay visible while scrolling."
+         },
+         "need": {
+          "freeze": true
+         },
+         "why": {
+          "ar": "تجميد الأجزاء من تبويب عرض، وبيحافظ على العناوين على الشاشة.",
+          "en": "Freeze panes is on View and keeps the headings on screen."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التجميد بيحافظ على إيه؟",
+          "en": "What does freezing keep?"
+         },
+         "opts": [
+          "الصفوف والأعمدة اللي فوق وشمال المؤشر",
+          "كل الورقة",
+          "الصف الأخير",
+          "الملف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "اللي فوق وشمال المؤشر.",
+          "en": "Above and left of the cursor."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عايز تجمد الصف الأول بس، المؤشر يبقى فين؟",
+          "en": "To freeze only row 1, where is the cursor?"
+         },
+         "opts": [
+          "A2",
+          "B2",
+          "A1",
+          "B1"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "A2 بيجمد الصف الأول.",
+          "en": "A2 freezes row one."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إزاي تفك التجميد؟",
+          "en": "How do you unfreeze?"
+         },
+         "opts": [
+          "View ثم Unfreeze",
+          "تحذف الصف",
+          "تطبع",
+          "تغيّر الخط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Unfreeze في نفس القايمة.",
+          "en": "Unfreeze is in the same menu."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التجميد من تبويب ___.",
+          "en": "Complete: Freezing is on the ___ tab."
+         },
+         "a": [
+          "View"
+         ],
+         "why": {
+          "ar": "View ثم Freeze Panes.",
+          "en": "View, then Freeze Panes."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التجميد بيتحفظ مع ___ مش مع الملف كله.",
+          "en": "Complete: A freeze is saved with the ___ , not the whole file."
+         },
+         "a": [
+          "ورقة",
+          "sheet"
+         ],
+         "why": {
+          "ar": "كل ورقة ليها تجميدها.",
+          "en": "Each sheet has its own."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x48",
+       "mins": 13,
+       "title": {
+        "ar": "إخفاء الصفوف والأعمدة",
+        "en": "Hiding rows and columns"
+       },
+       "goal": {
+        "ar": "تخفي عمود مساعد أو صفوف ملغية، وتفك الإخفاء قبل ما تسلّم الملف.",
+        "en": "Hide a helper column or cancelled rows, and unhide before handing the file over."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Hiding is not deleting: the column disappears from view and its data stays in the file, and every formula that used it still works. Right click the column letter and choose Hide, and a thin double line appears between the neighbours to show something is hidden there.",
+         "ar": "الإخفاء مش حذف: العمود بيختفي من الشاشة وبياناته بتفضل في الملف، وكل معادلة بتستخدمه لسه شغالة. كليك يمين على حرف العمود واختار Hide، وبيظهر خط رفيع مزدوج بين الجيران يقول إن فيه حاجة مخفية هناك."
+        },
+        {
+         "t": "p",
+         "en": "The useful cases are a helper column used by a formula, a column of notes for yourself, and rows for students who left. The dangerous case is hiding the rows that make the total look wrong, which is the same as lying with a spreadsheet and is discovered eventually.",
+         "ar": "الحالات المفيدة عمود مساعد بتستخدمه معادلة، وعمود ملاحظات لنفسك، وصفوف طلبة سابوا. والحالة الخطيرة إنك تخفي الصفوف اللي بتخلي الإجمالي يبان غلط، وده زي الكذب بجدول بيانات، وبيتكشف في الآخر."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Task",
+          "How"
+         ],
+         "rows": [
+          [
+           "hide a column",
+           "right click the letter, Hide"
+          ],
+          [
+           "unhide one column",
+           "select both neighbours, right click, Unhide"
+          ],
+          [
+           "unhide every column",
+           "select all, then Format, Hide and Unhide"
+          ],
+          [
+           "hide rows",
+           "right click the row number, Hide"
+          ],
+          [
+           "see what is hidden",
+           "look for the double line or the skipped letters"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عمود مساعد",
+          "en": "A helper column"
+         },
+         "lines": [
+          {
+           "en": "Column F holds the calculation for the total.",
+           "ar": "العمود F فيه الحساب بتاع الإجمالي."
+          },
+          {
+           "en": "The manager does not need to see it.",
+           "ar": "المدير مش محتاج يشوفه."
+          },
+          {
+           "en": "Right click F, Hide.",
+           "ar": "كليك يمين على F، Hide."
+          },
+          {
+           "en": "Select E and G, right click, Unhide to bring it back.",
+           "ar": "حدد E وG، كليك يمين، Unhide لترجّعه."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "hide",
+           "يخفي"
+          ],
+          [
+           "unhide",
+           "يظهر"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "row",
+           "صف"
+          ],
+          [
+           "helper column",
+           "عمود مساعد"
+          ],
+          [
+           "visible",
+           "ظاهر"
+          ],
+          [
+           "hidden",
+           "مخفي"
+          ],
+          [
+           "select",
+           "يحدد"
+          ],
+          [
+           "neighbour",
+           "مجاور"
+          ],
+          [
+           "delete",
+           "يحذف"
+          ],
+          [
+           "view",
+           "عرض"
+          ],
+          [
+           "restore",
+           "يرجع"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A hidden column is the reason a total does not match what is on the screen, and it is invisible to the person checking it. Before sending a file, select all with Ctrl+A and use Format, Hide and Unhide, Unhide Columns: one command that brings back everything somebody hid three months ago.",
+         "ar": "العمود المخفي هو سبب إن الإجمالي مش مطابق للي على الشاشة، وهو غير مرئي للي بيراجع. وقبل ما تبعت ملف، حدد الكل بـ Ctrl+A واستخدم Format، Hide and Unhide، Unhide Columns: أمر واحد بيرجّع كل حاجة حد خباها من تلات شهور."
+        },
+        {
+         "t": "p",
+         "en": "Hiding a row does not remove it from a total, and hiding a column does not remove it from a chart built on the range. Both keep their data, which is exactly what you want for a helper column and exactly what makes a hidden row a bad way to exclude something.",
+         "ar": "إخفاء صف مش بيشيله من الإجمالي، وإخفاء عمود مش بيشيله من مخطط مبني على النطاق. والاتنين بيحتفظوا ببياناتهم، وده بالظبط اللي انت عايزه لعمود مساعد، وبالظبط اللي بيخلي الصف المخفي طريقة وحشة لاستبعاد حاجة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الإرسال",
+          "en": "Before sending"
+         },
+         "lines": [
+          {
+           "en": "Ctrl+A, then unhide everything.",
+           "ar": "Ctrl+A، وبعدها فك إخفاء كل حاجة."
+          },
+          {
+           "en": "Check the column letters run A, B, C with no gaps.",
+           "ar": "اتأكد إن حروف الأعمدة A وB وC من غير فجوات."
+          },
+          {
+           "en": "Check the row numbers with no gaps.",
+           "ar": "اتأكد إن أرقام الصفوف من غير فجوات."
+          },
+          {
+           "en": "Hide the helper again only if the file is going back to you.",
+           "ar": "اخفي المساعد تاني بس لو الملف راجعلك."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إخفاء عمود بيعمل إيه في بياناته؟",
+          "en": "What does hiding a column do to its data?"
+         },
+         "opts": [
+          "بتفضل في الملف",
+          "بتتمسح",
+          "بتتنقل",
+          "بتتحول نص"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الإخفاء مش مسح.",
+          "en": "Hiding is not deleting."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إزاي ترجّع عمود مخفي؟",
+          "en": "How do you bring a hidden column back?"
+         },
+         "opts": [
+          "تحدد الجيران وتختار Unhide",
+          "تحذف الصف",
+          "تطبع",
+          "تغيّر الخط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الجيران بيفكوا الإخفاء.",
+          "en": "Select the neighbours."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الإجمالي مش مطابق للشاشة، السبب المحتمل:",
+          "en": "A total does not match the screen. A likely cause:"
+         },
+         "opts": [
+          "صفوف مخفية",
+          "الخط غلط",
+          "الملف تلف",
+          "الصفحة أفقية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الصفوف المخفية بتدخل في الجمع.",
+          "en": "Hidden rows still count."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إخفاء صفوف عشان الإجمالي يظبط:",
+          "en": "Hiding rows to make the total look right:"
+         },
+         "opts": [
+          "كذب بجدول بيانات",
+          "أسلوب مقبول",
+          "مطلوب",
+          "توفير مساحة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الإخفاء مش بيمنع الجمع.",
+          "en": "Hiding does not stop the sum."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: لفك كل الإخفاء: Format ثم Hide and ___.",
+          "en": "Complete: To unhide everything: Format, then Hide and ___."
+         },
+         "a": [
+          "Unhide"
+         ],
+         "why": {
+          "ar": "Hide and Unhide.",
+          "en": "Hide and Unhide."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: العمود المخفي بيسيب خط ___ بين الجيران.",
+          "en": "Complete: A hidden column leaves a ___ line between the neighbours."
+         },
+         "a": [
+          "مزدوج",
+          "double"
+         ],
+         "why": {
+          "ar": "الخط المزدوج علامة الإخفاء.",
+          "en": "The double line marks it."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x49",
+       "mins": 15,
+       "title": {
+        "ar": "التجميع والمجاميع الفرعية",
+        "en": "Grouping and subtotals"
+       },
+       "goal": {
+        "ar": "تجمّع صفوف تحت عنوان وتطويها، وتحسب مجموع لكل مجموعة.",
+        "en": "Group rows under a heading, collapse them, and total each group."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Grouping folds rows or columns away behind a small plus sign: select the rows, then Data, Group. The outline on the left lets you collapse a month's detail to one line, and the sheet shows twelve lines instead of three hundred and sixty.",
+         "ar": "التجميع بيطوي صفوف أو أعمدة ورا علامة زائد صغيرة: حدد الصفوف، وبعدها Data، Group. والمخطط اللي على الشمال بيخليك تطوي تفاصيل شهر في سطر واحد، والورقة توري اتناشر سطر بدل تلاتمية وستين."
+        },
+        {
+         "t": "p",
+         "en": "Subtotal is the automatic version: sort by the column you want to group by first, then Data, Subtotal, and it inserts a total row after every group and a grand total at the end. Sorting first is not optional: without it the groups are scattered and the totals are nonsense.",
+         "ar": "Subtotal هي النسخة التلقائية: رتّب بالعمود اللي عايز تجمّع بيه الأول، وبعدها Data، Subtotal، وبيحط صف إجمالي بعد كل مجموعة وإجمالي كبير في الآخر. والفرز الأول مش اختياري: من غيره المجموعات مبعترة والإجماليات بلا معنى."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Need",
+          "Tool"
+         ],
+         "rows": [
+          [
+           "fold a block of rows",
+           "select them, Data, Group"
+          ],
+          [
+           "a total after each group",
+           "Data, Subtotal"
+          ],
+          [
+           "two levels of folding",
+           "Group inside a Group"
+          ],
+          [
+           "remove the outline",
+           "Data, Ungroup, Clear Outline"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مبيعات بالفرع",
+          "en": "Sales by branch"
+         },
+         "lines": [
+          {
+           "en": "Sort by الفرع first.",
+           "ar": "رتّب بالفرع الأول."
+          },
+          {
+           "en": "Data, Subtotal, at each change in الفرع, sum المبلغ.",
+           "ar": "Data، Subtotal، at each change in الفرع، sum المبلغ."
+          },
+          {
+           "en": "Each branch gets a total row.",
+           "ar": "كل فرع بياخد صف إجمالي."
+          },
+          {
+           "en": "The 1 2 3 buttons on the left collapse to levels.",
+           "ar": "أزرار ١ ٢ ٣ على الشمال بتطوي لمستويات."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "group",
+           "تجميع"
+          ],
+          [
+           "subtotal",
+           "مجموع فرعي"
+          ],
+          [
+           "outline",
+           "مخطط"
+          ],
+          [
+           "collapse",
+           "يطوي"
+          ],
+          [
+           "expand",
+           "يفرد"
+          ],
+          [
+           "level",
+           "مستوى"
+          ],
+          [
+           "sort",
+           "ترتيب"
+          ],
+          [
+           "grand total",
+           "إجمالي كلي"
+          ],
+          [
+           "detail",
+           "تفصيل"
+          ],
+          [
+           "ungroup",
+           "يفك التجميع"
+          ],
+          [
+           "summary",
+           "ملخص"
+          ],
+          [
+           "hierarchy",
+           "تدرج"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A subtotal row is inserted into the data, which means the sheet is no longer a clean table for sorting or a pivot. If the same sheet has to be both a detailed list and a summary, keep the summary on its own sheet with SUMIF, and leave the data sheet untouched.",
+         "ar": "صف المجموع الفرعي بيتحشر جوّا البيانات، ومعناه إن الورقة مش جدول نضيف خلاص للفرز ولا للجدول المحوري. ولو نفس الورقة لازم تكون قايمة تفصيلية وملخص، سيب الملخص في ورقة لوحده بـ SUMIF، وسيب ورقة البيانات زي ما هي."
+        },
+        {
+         "t": "p",
+         "en": "The small numbers 1, 2, 3 at the top left of a grouped sheet are the levels: 1 shows only the grand total, 2 shows the groups, 3 shows everything. Print at level 2 when the manager wants the summary, and at level 3 when the auditor wants the detail.",
+         "ar": "الأرقام الصغيرة ١ و٢ و٣ فوق على شمال الورقة المجمعة هي المستويات: ١ بيوري الإجمالي الكلي بس، و٢ بيوري المجموعات، و٣ بيوري كل حاجة. اطبع على المستوى ٢ لما المدير عايز الملخص، وعلى ٣ لما المراجع عايز التفصيل."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الطباعة",
+          "en": "Before printing"
+         },
+         "lines": [
+          {
+           "en": "Sorted by the group column.",
+           "ar": "مرتب بعمود التجميع."
+          },
+          {
+           "en": "Collapsed to the level you want printed.",
+           "ar": "مطوي للمستوى اللي عايز تطبعه."
+          },
+          {
+           "en": "The grand total matches the column total.",
+           "ar": "الإجمالي الكلي بيطابق مجموع العمود."
+          },
+          {
+           "en": "The outline is cleared if the file goes back to data entry.",
+           "ar": "المخطط متمسوح لو الملف راجع لإدخال البيانات."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "قبل Subtotal لازم تعمل إيه؟",
+          "en": "Before Subtotal you must:"
+         },
+         "opts": [
+          "ترتب بعمود التجميع",
+          "تكبر الخط",
+          "تطبع",
+          "تحذف الصفوف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الفرز بيجمع المجموعات.",
+          "en": "Sorting gathers the groups."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التجميع بيعمل إيه؟",
+          "en": "What does Group do?"
+         },
+         "opts": [
+          "يطوي صفوف ورا علامة زائد",
+          "بيمسح الصفوف",
+          "بيغيّر الألوان",
+          "بيطبع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الطوي مش المسح.",
+          "en": "It folds, it does not delete."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المستوى ١ بيوري إيه؟",
+          "en": "What does level 1 show?"
+         },
+         "opts": [
+          "الإجمالي الكلي بس",
+          "كل التفاصيل",
+          "المجموعات",
+          "الصف الأول"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "١ = الكلي.",
+          "en": "One is the grand total."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "ليه صف المجموع الفرعي بيكسر الورقة؟",
+          "en": "Why does a subtotal row break the sheet?"
+         },
+         "opts": [
+          "لأنه بيحشر صفوف جوّا البيانات",
+          "لأنه بيكبر الملف",
+          "لأنه بيغيّر الخط",
+          "لأنه بيطبع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "البيانات مش نضيفة خلاص.",
+          "en": "The data is no longer clean."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التجميع من تبويب Data ثم ___.",
+          "en": "Complete: Grouping is on Data, then ___."
+         },
+         "a": [
+          "Group"
+         ],
+         "why": {
+          "ar": "Data ثم Group.",
+          "en": "Data, then Group."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: مسح المخطط من Data ثم Ungroup ثم Clear ___.",
+          "en": "Complete: Clearing the outline is Data, Ungroup, then Clear ___."
+         },
+         "a": [
+          "Outline"
+         ],
+         "why": {
+          "ar": "Clear Outline.",
+          "en": "Clear Outline."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x50",
+       "mins": 13,
+       "title": {
+        "ar": "التعليقات والملاحظات في الخلية",
+        "en": "Comments and notes on a cell"
+       },
+       "goal": {
+        "ar": "تشرح رقم في خلية بتعليق يفهمه اللي بعدك، وتشيله قبل الإرسال.",
+        "en": "Explain a number in a cell with a comment the next person understands, and remove it before sending."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A comment is attached to one cell and holds an explanation: why this number is an estimate, who gave the figure, what to check before changing it. Review, then New Comment, and a small red mark appears in the corner of the cell.",
+         "ar": "التعليق متعلق بخلية واحدة وبيحمل شرح: ليه الرقم ده تقديري، ومين ادا الرقم، وإيه اللي تراجعه قبل ما تغيّره. Review، وبعدها New Comment، وعلامة حمرا صغيرة تظهر في ركن الخلية."
+        },
+        {
+         "t": "p",
+         "en": "The comments worth writing are the ones that stop a wrong change: هذا الرقم من كشف يناير، لا تعدله قبل مراجعة أ. سارة. A sheet with ten of those is a sheet somebody can take over; a sheet with none is a sheet that only its author understands.",
+         "ar": "التعليقات اللي تستاهل تتكتب هي اللي بتمنع تعديل غلط: هذا الرقم من كشف يناير، لا تعدله قبل مراجعة أ. سارة. والورقة اللي فيها عشرة من دول ورقة حد يقدر يستلمها؛ واللي مفيهاش ولا واحد ورقة صاحبها بس اللي فاهمها."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Need",
+          "Do"
+         ],
+         "rows": [
+          [
+           "explain a cell",
+           "Review, New Comment"
+          ],
+          [
+           "read one",
+           "hover over the red mark"
+          ],
+          [
+           "remove one",
+           "right click, Delete Comment"
+          ],
+          [
+           "remove all before sending",
+           "Review, Delete, Delete All Comments in Document"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تعليق على رقم",
+          "en": "A comment on a number"
+         },
+         "lines": [
+          {
+           "en": "Select the cell with the total.",
+           "ar": "حدد خلية الإجمالي."
+          },
+          {
+           "en": "Review, New Comment.",
+           "ar": "Review، New Comment."
+          },
+          {
+           "en": "Type: الرقم من كشف يناير، راجعه قبل التعديل.",
+           "ar": "اكتب: الرقم من كشف يناير، راجعه قبل التعديل."
+          },
+          {
+           "en": "A red mark appears in the corner.",
+           "ar": "علامة حمرا بتظهر في الركن."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "comment",
+           "تعليق"
+          ],
+          [
+           "note",
+           "ملاحظة"
+          ],
+          [
+           "cell",
+           "خلية"
+          ],
+          [
+           "explain",
+           "يشرح"
+          ],
+          [
+           "mark",
+           "علامة"
+          ],
+          [
+           "hover",
+           "يقف بالماوس"
+          ],
+          [
+           "delete",
+           "يحذف"
+          ],
+          [
+           "review",
+           "مراجعة"
+          ],
+          [
+           "author",
+           "كاتب"
+          ],
+          [
+           "estimate",
+           "تقدير"
+          ],
+          [
+           "source",
+           "مصدر"
+          ],
+          [
+           "warn",
+           "ينبّه"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Comments do not always print, and they do travel in the file: a customer who receives the workbook can read every note you wrote to yourself. Delete them before the file leaves the centre, and keep a copy with the comments if you need the history.",
+         "ar": "التعليقات مش دايمًا بتتطبع، وبتتنقل مع الملف: العميل اللي بيستلم المصنف يقدر يقرا كل ملاحظة كتبتها لنفسك. امسحهم قبل ما الملف يخرج من المركز، واحتفظ بنسخة بالتعليقات لو محتاج السجل."
+        },
+        {
+         "t": "p",
+         "en": "A note in a cell is different from a comment: Insert, Note writes text straight into a yellow box on the sheet, which prints and which anybody sees. Use it for a short instruction to the person filling the sheet, not for a private thought.",
+         "ar": "الملاحظة في الخلية مختلفة عن التعليق: Insert، Note بتكتب نص في صندوق أصفر على الورقة، وبيتطبع وأي حد بيشوفه. استخدمها لتعليمة قصيرة لللي بيملا الورقة، مش لخاطرة خاصة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الإرسال",
+          "en": "Before sending"
+         },
+         "lines": [
+          {
+           "en": "Every comment is still true.",
+           "ar": "كل تعليق لسه صح."
+          },
+          {
+           "en": "No note about a person in a file that leaves.",
+           "ar": "مفيش ملاحظة عن شخص في ملف هيخرج."
+          },
+          {
+           "en": "Delete all comments before sending.",
+           "ar": "امسح كل التعليقات قبل الإرسال."
+          },
+          {
+           "en": "Keep a copy with them if the history matters.",
+           "ar": "احتفظ بنسخة بيهم لو السجل مهم."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التعليق بيتعلق بإيه؟",
+          "en": "What is a comment attached to?"
+         },
+         "opts": [
+          "خلية واحدة",
+          "الورقة كلها",
+          "الملف",
+          "الصف كله"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "خلية واحدة.",
+          "en": "One cell."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "علامة التعليق شكلها إيه؟",
+          "en": "What does a comment mark look like?"
+         },
+         "opts": [
+          "مثلث أحمر في الركن",
+          "خط أحمر",
+          "لون أصفر",
+          "نجمة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مثلث أحمر صغير.",
+          "en": "A small red triangle."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "قبل ما تبعت الملف:",
+          "en": "Before sending the file:"
+         },
+         "opts": [
+          "تمسح كل التعليقات",
+          "تكبر الخط",
+          "تحذف الأوراق",
+          "تغيّر الألوان"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التعليقات بتتنقل مع الملف.",
+          "en": "Comments travel with the file."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الفرق بين Note وComment:",
+          "en": "The difference between a Note and a Comment:"
+         },
+         "opts": [
+          "الملاحظة بتظهر على الورقة وبتتطبع",
+          "مفيش فرق",
+          "التعليق بيطبع بس",
+          "الملاحظة للورقة كلها"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الملاحظة ظاهرة ومطبوعة.",
+          "en": "A note is visible and prints."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: تعليق جديد من Review ثم New ___.",
+          "en": "Complete: A new comment is Review, then New ___."
+         },
+         "a": [
+          "Comment"
+         ],
+         "why": {
+          "ar": "New Comment.",
+          "en": "New Comment."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التعليقات بتتنقل مع ___ للعميل.",
+          "en": "Complete: Comments travel with the ___ to the customer."
+         },
+         "a": [
+          "الملف",
+          "file"
+         ],
+         "why": {
+          "ar": "الملف بيشيل التعليقات.",
+          "en": "The file carries them."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x51",
+       "mins": 14,
+       "title": {
+        "ar": "حماية الورقة والملف",
+        "en": "Protecting the sheet and the file"
+       },
+       "goal": {
+        "ar": "تقفل خلايا المعادلات وتحمي الورقة، وتعرف إن الحماية بتمنع الغلط مش السرق��.",
+        "en": "Lock the formula cells and protect the sheet, and understand that protection stops mistakes, not theft."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Protection is for the sheet you send to people who type into it. Review, then Protect Sheet, with a password, stops them editing the locked cells and leaves the rest open. By default every cell is locked, so you unlock the input cells first: Format Cells, Protection, untick Locked.",
+         "ar": "الحماية للورقة اللي بتبعتها لناس بتكتب فيها. Review، وبعدها Protect Sheet، بكلمة سر، بتمنعهم يعدلوا الخلايا المقفولة وتسيب الباقي مفتوح. وافتراضيًا كل الخلايا مقفولة، فتفك قفل خلايا الإدخال الأول: Format Cells، Protection، وشيل علامة Locked."
+        },
+        {
+         "t": "p",
+         "en": "The order is the whole lesson: select the cells people must type in, unlock them, then protect the sheet. Doing it the other way round gives a sheet nobody can fill, and the person who receives it will call you instead of using it.",
+         "ar": "الترتيب هو الدرس كله: حدد الخلايا اللي الناس لازم تكتب فيها، افك قفلها، وبعدها احمي الورقة. والعمل بالعكس بيدي ورقة محدش يقدر يملاها، واللي بيستلمها هيتصل بيك بدل ما يستخدمها."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Goal",
+          "Tool"
+         ],
+         "rows": [
+          [
+           "stop editing the formulas",
+           "Protect Sheet with a password"
+          ],
+          [
+           "allow typing only in some cells",
+           "unlock those, then protect"
+          ],
+          [
+           "stop the file opening at all",
+           "File, Info, Protect Workbook, Encrypt with Password"
+          ],
+          [
+           "stop the structure changing",
+           "Protect Workbook, Structure"
+          ],
+          [
+           "mark the file as final",
+           "File, Info, Mark as Final"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "ورقة إدخال",
+          "en": "An entry sheet"
+         },
+         "lines": [
+          {
+           "en": "Select the cells people type in.",
+           "ar": "حدد الخلايا اللي الناس بتكتب فيها."
+          },
+          {
+           "en": "Format Cells, Protection, untick Locked.",
+           "ar": "Format Cells، Protection، شيل علامة Locked."
+          },
+          {
+           "en": "Review, Protect Sheet, set a password.",
+           "ar": "Review، Protect Sheet، وحدد كلمة سر."
+          },
+          {
+           "en": "Try to type in a formula cell: it refuses.",
+           "ar": "جرّب تكتب في خلية معادلة: بترفض."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "protect",
+           "يحمي"
+          ],
+          [
+           "password",
+           "كلمة سر"
+          ],
+          [
+           "lock",
+           "يقفل"
+          ],
+          [
+           "unlock",
+           "يفتح"
+          ],
+          [
+           "cell",
+           "خلية"
+          ],
+          [
+           "formula",
+           "معادلة"
+          ],
+          [
+           "structure",
+           "هيكل"
+          ],
+          [
+           "encrypt",
+           "يشفّر"
+          ],
+          [
+           "final",
+           "نهائي"
+          ],
+          [
+           "edit",
+           "يعدل"
+          ],
+          [
+           "restrict",
+           "يقيّد"
+          ],
+          [
+           "forget",
+           "ينسى"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A sheet password is not encryption: it stops a colleague typing over a formula, and it does not stop anybody who wants the data. For a file with salaries or national numbers, use Encrypt with Password on the file, which does encrypt it, and keep the password somewhere you will find it.",
+         "ar": "كلمة سر الورقة مش تشفير: بتمنع زميل يكتب فوق معادلة، ومش بتمنع أي حد عايز البيانات. ولملف فيه مرتبات أو أرقام قومية، استخدم Encrypt with Password على الملف، وده بيشفره فعلًا، واحفظ كلمة السر في مكان هتلاقيه."
+        },
+        {
+         "t": "p",
+         "en": "Write the password down before you protect anything. A protected workbook with a forgotten password is a workbook nobody can open, including you, and there is no reset button in Excel: the file is simply lost.",
+         "ar": "اكتب كلمة السر قبل ما تحمي أي حاجة. والمصنف المحمي بكلمة سر منسية مصنف محدش يقدر يفتحه، بما فيهم انت، ومفيش زرار إعادة ضبط في إكسل: الملف بيضيع ببساطة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تحمي",
+          "en": "Before you protect"
+         },
+         "lines": [
+          {
+           "en": "The input cells are unlocked.",
+           "ar": "خلايا الإدخال مفتوحة."
+          },
+          {
+           "en": "The password is written somewhere safe.",
+           "ar": "كلمة السر مكتوبة في مكان آمن."
+          },
+          {
+           "en": "You tested typing in one cell.",
+           "ar": "جربت الكتابة في خلية."
+          },
+          {
+           "en": "You told the receiver the password by another route.",
+           "ar": "قولت للمستلم كلمة السر بطريق تاني."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "حماية الورقة بتمنع إيه؟",
+          "en": "What does sheet protection stop?"
+         },
+         "opts": [
+          "التعديل في الخلايا المقفولة",
+          "فتح الملف",
+          "الطباعة",
+          "الحفظ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بتمنع التعديل مش الفتح.",
+          "en": "It stops editing, not opening."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الترتيب الصح:",
+          "en": "The right order:"
+         },
+         "opts": [
+          "تفك قفل خلايا الإدخال ثم تحمي",
+          "تحمي ثم تفك القفل",
+          "تحمي بس",
+          "تقفل كل حاجة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الفك الأول عشان الورقة تبقى قابلة للملء.",
+          "en": "Unlock first so the sheet can be filled."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "كلمة سر الورقة بتشفّر الملف؟",
+          "en": "Does a sheet password encrypt the file?"
+         },
+         "opts": [
+          "لأ",
+          "أيوه",
+          "أحيانًا",
+          "لو طويلة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التشفير حاجة تانية.",
+          "en": "Encryption is separate."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "نسيت كلمة سر ملف مشفر:",
+          "en": "You forgot an encrypted file's password:"
+         },
+         "opts": [
+          "الملف ضاع",
+          "فيه زرار إعادة ضبط",
+          "تفتحه بأي كلمة",
+          "تحذفه وتسترجعه"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مفيش إعادة ضبط.",
+          "en": "There is no reset."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: تشفير الملف من File ثم Info ثم Encrypt with ___.",
+          "en": "Complete: Encrypting a file is File, Info, Encrypt with ___."
+         },
+         "a": [
+          "Password"
+         ],
+         "why": {
+          "ar": "Encrypt with Password.",
+          "en": "Encrypt with Password."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: حماية الورقة من تبويب ___.",
+          "en": "Complete: Protecting the sheet is on the ___ tab."
+         },
+         "a": [
+          "Review"
+         ],
+         "why": {
+          "ar": "Review ثم Protect Sheet.",
+          "en": "Review, then Protect Sheet."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "x-u11",
+     "title": {
+      "ar": "الوحدة 11 — البحث في الجداول",
+      "en": "Unit 11 — Looking things up"
+     },
+     "lessons": [
+      {
+       "id": "x52",
+       "mins": 16,
+       "title": {
+        "ar": "VLOOKUP: هات لي قيمة من جدول تاني",
+        "en": "VLOOKUP: fetch a value from another table"
+       },
+       "goal": {
+        "ar": "تجيب سعر أو اسم من جدول بالكود، وتفهم ليه VLOOKUP بيرجّع خطأ.",
+        "en": "Fetch a price or a name from a table by code, and understand why VLOOKUP returns an error."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "VLOOKUP takes four parts: what you are looking for, the table to search, which column of that table holds the answer, and whether you want an exact match. =VLOOKUP(A2,$F$2:$G$50,2,FALSE) looks for the code in A2, finds it in the first column of the table, and returns the second column.",
+         "ar": "VLOOKUP بتاخد أربع أجزاء: اللي بتدور عليه، والجدول اللي تبحث فيه، وأنهي عمود فيه الإجابة، وهل عايز مطابقة بالظبط. =VLOOKUP(A2,$F$2:$G$50,2,FALSE) بتدور على الكود اللي في A2، وتلاقيه في أول عمود في الجدول، وترجّع العمود التاني."
+        },
+        {
+         "t": "p",
+         "en": "The fourth part is the one that matters: FALSE means exact match, and TRUE means approximate and will return a wrong answer without an error. Always write FALSE, or 0, and the function stops guessing. The table must be locked with $, or copying the formula down slides the table away.",
+         "ar": "الجزء الرابع هو المهم: FALSE معناها مطابقة بالظبط، وTRUE معناها تقريبية وهترجّع إجابة غلط من غير خطأ. اكتب FALSE أو ٠ دايمًا، والدالة تبطّل تخمن. والجدول لازم يتقفل بـ $، وإلا نسخ المعادلة لتحت بيزحزح الجدول."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Error",
+          "Cause"
+         ],
+         "rows": [
+          [
+           "#N/A",
+           "the value is not in the first column of the table"
+          ],
+          [
+           "#REF!",
+           "the column number is bigger than the table's width"
+          ],
+          [
+           "a wrong answer",
+           "the fourth part was TRUE or missing"
+          ],
+          [
+           "#VALUE!",
+           "the table range is not a range"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "سعر بالكود",
+          "en": "A price by code"
+         },
+         "lines": [
+          {
+           "en": "A2 holds the code: ST-0142.",
+           "ar": "A2 فيها الكود: ST-0142."
+          },
+          {
+           "en": "F2:G50 is the price table, code in F, price in G.",
+           "ar": "F2:G50 جدول الأسعار، الكود في F والسعر في G."
+          },
+          {
+           "en": "=VLOOKUP(A2,$F$2:$G$50,2,FALSE) gives the price.",
+           "ar": "=VLOOKUP(A2,$F$2:$G$50,2,FALSE) بتدي السعر."
+          },
+          {
+           "en": "Copy down: the $ keeps the table still.",
+           "ar": "انسخ لتحت: الـ $ بيثبت الجدول."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "lookup",
+           "بحث"
+          ],
+          [
+           "table",
+           "جدول"
+          ],
+          [
+           "column index",
+           "رقم العمود"
+          ],
+          [
+           "exact match",
+           "مطابقة تامة"
+          ],
+          [
+           "approximate",
+           "تقريبي"
+          ],
+          [
+           "range",
+           "نطاق"
+          ],
+          [
+           "return",
+           "يرجّع"
+          ],
+          [
+           "code",
+           "كود"
+          ],
+          [
+           "error",
+           "خطأ"
+          ],
+          [
+           "lock",
+           "يقفل"
+          ],
+          [
+           "first column",
+           "العمود الأول"
+          ],
+          [
+           "match",
+           "يطابق"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "VLOOKUP can only look to the right: the value you search for must be in the first column of the table, and the answer must be to its right. If the answer is to the left, VLOOKUP cannot do it at all, and that is the moment to learn INDEX and MATCH, which are the next lesson.",
+         "ar": "VLOOKUP بتدور لليمين بس: القيمة اللي بتدور عليها لازم تكون في أول عمود في الجدول، والإجابة على يمينه. ولو الإجابة على الشمال، VLOOKUP مش تقدر تعملها خالص، ودي اللحظة اللي تتعلم فيها INDEX وMATCH، وهما الدرس اللي بعده."
+        },
+        {
+         "t": "p",
+         "en": "Wrap it in IFERROR when a missing code is normal: =IFERROR(VLOOKUP(...),\"غير موجود\"). A report full of #N/A looks broken even when the formula is right, and a blank or a clear word tells the reader what happened.",
+         "ar": "حطها جوّا IFERROR لما الكود الناقص يبقى شيء عادي: =IFERROR(VLOOKUP(...),\"غير موجود\"). والتقرير المليان #N/A بيبان خربان حتى لو المعادلة صح، والفراغ أو كلمة واضحة بيقولوا للقارئ حصل إيه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد",
+          "en": "Before approving"
+         },
+         "lines": [
+          {
+           "en": "The fourth part is FALSE.",
+           "ar": "الجزء الرابع FALSE."
+          },
+          {
+           "en": "The table has $ signs.",
+           "ar": "الجدول فيه علامات $."
+          },
+          {
+           "en": "The lookup column is the table's first column.",
+           "ar": "عمود البحث هو أول عمود في الجدول."
+          },
+          {
+           "en": "Test one code you know is missing.",
+           "ar": "اختبر كود عارف إنه مش موجود."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الجزء الرابع في VLOOKUP بيعمل إيه؟",
+          "en": "What does VLOOKUP's fourth part do?"
+         },
+         "opts": [
+          "يحدد مطابقة تامة أو تقريبية",
+          "يحدد العمود",
+          "يحدد الجدول",
+          "يحدد الصف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المطابقة تامة أو تقريبية.",
+          "en": "Exact or approximate."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أفضل قيمة للجزء الرابع:",
+          "en": "The best value for the fourth part:"
+         },
+         "opts": [
+          "FALSE",
+          "TRUE",
+          "من غيرها",
+          "1"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "FALSE للمطابقة التامة.",
+          "en": "FALSE is exact."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "VLOOKUP بتدور في أي عمود؟",
+          "en": "Which column does VLOOKUP search?"
+         },
+         "opts": [
+          "الأول في الجدول",
+          "الثاني",
+          "الأخير",
+          "أي عمود"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأول دايمًا.",
+          "en": "Always the first."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "#N/A معناها إيه؟",
+          "en": "What does #N/A mean?"
+         },
+         "opts": [
+          "القيمة مش موجودة في الجدول",
+          "الملف تلف",
+          "الخط غلط",
+          "الورقة محمية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مفيش مطابقة.",
+          "en": "No match found."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: عشان الجدول ميتحركش بنقفل النطاق بـ ___.",
+          "en": "Complete: To stop the table moving we lock the range with ___."
+         },
+         "a": [
+          "$"
+         ],
+         "why": {
+          "ar": "علامة الدولار.",
+          "en": "The dollar sign."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: لتجنب #N/A نستخدم ___.",
+          "en": "Complete: To avoid #N/A we use ___."
+         },
+         "a": [
+          "IFERROR"
+         ],
+         "why": {
+          "ar": "IFERROR بتوري بديل.",
+          "en": "IFERROR shows a fallback."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x53",
+       "mins": 15,
+       "title": {
+        "ar": "INDEX وMATCH: بحث في أي اتجاه",
+        "en": "INDEX and MATCH: looking any direction"
+       },
+       "goal": {
+        "ar": "تبحث بقيمة وترجّع من عمود على الشمال، وتفهم ليه الزوج ده أقوى من VLOOKUP.",
+        "en": "Search a value and return from a column to its left, and understand why this pair beats VLOOKUP."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "MATCH finds where a value sits in a list and gives its position: =MATCH(A2,$F$2:$F$50,0) returns 7 if the code is the seventh item. INDEX takes a range and a position and gives the value there: =INDEX($G$2:$G$50,7) returns the seventh price. Together they look anywhere.",
+         "ar": "MATCH بتلاقي القيمة فين في قايمة وتدي موقعها: =MATCH(A2,$F$2:$F$50,0) بترجّع ٧ لو الكود هو السابع. وINDEX بتاخد نطاق وموقع وتدي القيمة هناك: =INDEX($G$2:$G$50,7) بترجّع السعر السابع. ومع بعض بيدوروا في أي اتجاه."
+        },
+        {
+         "t": "p",
+         "en": "The pattern is =INDEX(what you want, MATCH(what you have, where to look, 0)). The zero at the end is the same exact match as FALSE in VLOOKUP, and it is not optional: without it MATCH returns the nearest position, which is a wrong answer with no error.",
+         "ar": "النمط هو =INDEX(اللي عايزه، MATCH(اللي عندك، فين تدور، 0)). والصفر في الآخر هو نفس المطابقة التامة بتاعة FALSE في VLOOKUP، وهو مش اختياري: من غيره MATCH بترجّع أقرب موقع، وده إجابة غلط من غير خطأ."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Situation",
+          "Use"
+         ],
+         "rows": [
+          [
+           "the answer is to the right of the search column",
+           "VLOOKUP is enough"
+          ],
+          [
+           "the answer is to the left",
+           "INDEX and MATCH"
+          ],
+          [
+           "a column was inserted in the table",
+           "INDEX and MATCH still works"
+          ],
+          [
+           "the search column is not the first",
+           "INDEX and MATCH"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "اسم من كود",
+          "en": "A name from a code"
+         },
+         "lines": [
+          {
+           "en": "Codes in F, names in E (to the left).",
+           "ar": "الأكواد في F والأسماء في E (على الشمال)."
+          },
+          {
+           "en": "VLOOKUP cannot do this.",
+           "ar": "VLOOKUP مش تقدر تعمل ده."
+          },
+          {
+           "en": "=INDEX($E$2:$E$50,MATCH(A2,$F$2:$F$50,0))",
+           "ar": "=INDEX($E$2:$E$50,MATCH(A2,$F$2:$F$50,0))"
+          },
+          {
+           "en": "It returns the name that belongs to the code.",
+           "ar": "بترجّع الاسم اللي بيخص الكود."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "index",
+           "دالة الفهرس"
+          ],
+          [
+           "match",
+           "دالة المطابقة"
+          ],
+          [
+           "position",
+           "موقع"
+          ],
+          [
+           "range",
+           "نطاق"
+          ],
+          [
+           "exact",
+           "تام"
+          ],
+          [
+           "search",
+           "بحث"
+          ],
+          [
+           "return",
+           "يرجّع"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "left",
+           "شمال"
+          ],
+          [
+           "pattern",
+           "نمط"
+          ],
+          [
+           "nested",
+           "متشعب"
+          ],
+          [
+           "robust",
+           "متين"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "INDEX and MATCH survive a column being inserted in the middle of the table, because they name their ranges instead of counting columns. That is why they are the standard in sheets that other people will edit: VLOOKUP's column number is a number that goes wrong silently.",
+         "ar": "INDEX وMATCH بيستحملوا إدخال عمود في نص الجدول، لأنهم بيسمّوا نطاقاتهم بدل ما يعدوا أعمدة. وعشان كده هما المعيار في الأوراق اللي ناس تانية هتعدلها: رقم العمود في VLOOKUP رقم بيغلط في صمت."
+        },
+        {
+         "t": "p",
+         "en": "Read the formula from the inside out: find the position of the code, then take the value at that position from the name column. Said that way, it is one sentence, and a formula you can say in one sentence is a formula you can fix at nine in the morning.",
+         "ar": "اقرا المعادلة من جوّا لبرّه: لاقي موقع الكود، وبعدها خد القيمة في الموقع ده من عمود الأسماء. ولو قلتها كده تبقى جملة واحدة، والمعادلة اللي تقدر تقولها في جملة واحدة معادلة تقدر تصلحها الساعة تسعة الصبح."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد",
+          "en": "Before approving"
+         },
+         "lines": [
+          {
+           "en": "The zero is in MATCH.",
+           "ar": "الصفر موجود في MATCH."
+          },
+          {
+           "en": "Both ranges are locked with $.",
+           "ar": "النطاقين مقفولين بـ $."
+          },
+          {
+           "en": "The ranges are the same length.",
+           "ar": "النطاقين بنفس الطول."
+          },
+          {
+           "en": "Tested a value that is not there.",
+           "ar": "اختبرت قيمة مش موجودة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "MATCH بترجّع إيه؟",
+          "en": "What does MATCH return?"
+         },
+         "opts": [
+          "موقع القيمة",
+          "القيمة نفسها",
+          "المجموع",
+          "عدد الصفوف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الموقع مش القيمة.",
+          "en": "The position, not the value."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "INDEX بترجّع إيه؟",
+          "en": "What does INDEX return?"
+         },
+         "opts": [
+          "القيمة في موقع محدد",
+          "الموقع",
+          "المجموع",
+          "الخطأ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "القيمة في الموقع.",
+          "en": "The value at a position."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الصفر في MATCH معناه:",
+          "en": "The zero in MATCH means:"
+         },
+         "opts": [
+          "مطابقة تامة",
+          "تقريبي",
+          "خطأ",
+          "أول قيمة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "صفر = تام.",
+          "en": "Zero is exact."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الإجابة على شمال عمود البحث:",
+          "en": "The answer sits to the left of the search column:"
+         },
+         "opts": [
+          "INDEX وMATCH",
+          "VLOOKUP",
+          "SUMIF",
+          "COUNTIF"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "VLOOKUP مش بتدور شمال.",
+          "en": "VLOOKUP cannot look left."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: النمط =INDEX(المطلوب، ___(المعروف، النطاق، 0)).",
+          "en": "Complete: The pattern is =INDEX(wanted, ___(known, range, 0))."
+         },
+         "a": [
+          "MATCH"
+         ],
+         "why": {
+          "ar": "MATCH بيلاقي الموقع.",
+          "en": "MATCH finds the position."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: INDEX وMATCH بيستحملوا إدخال ___ في الجدول.",
+          "en": "Complete: INDEX and MATCH survive a ___ inserted in the table."
+         },
+         "a": [
+          "عمود",
+          "column"
+         ],
+         "why": {
+          "ar": "العمود الزيادة مش بتكسرهم.",
+          "en": "An extra column does not break them."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x54",
+       "mins": 15,
+       "title": {
+        "ar": "شروط متعددة: AND وOR وIF متشعبة",
+        "en": "Several conditions: AND, OR and nested IF"
+       },
+       "goal": {
+        "ar": "تكتب شرط فيه أكتر من حاجة، وتفرّق بين AND وOR في النتيجة.",
+        "en": "Write a condition with more than one part, and tell AND from OR in the result."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "AND is true only when every part is true, OR is true when any part is. =IF(AND(C2>=50,D2>=50),\"ناجح\",\"راسب\") passes a student only if both marks pass, and =IF(OR(C2<50,D2<50),\"فيه رسوب\",\"ناجح\") flags a failure if either one does.",
+         "ar": "AND بتتحقق بس لما كل الأجزاء تتحقق، وOR بتتحقق لما أي جزء يتحقق. =IF(AND(C2>=50,D2>=50),\"ناجح\",\"راسب\") بترسب الطالب لو أي درجة رسوب، و=IF(OR(C2<50,D2<50),\"فيه رسوب\",\"ناجح\") بتعلّم على رسوب لو أي واحدة منهم رسوب."
+        },
+        {
+         "t": "p",
+         "en": "Mixing them needs brackets: AND inside OR, or OR inside AND, each with its own pair. A condition that is not bracketed is read left to right and usually means something other than what was intended, and the formula gives an answer that looks reasonable.",
+         "ar": "الخلط بينهم محتاج أقواس: AND جوّا OR، أو OR جوّا AND، وكل واحدة ليها قوسين. والشرط اللي من غير أقواس بيتقرا من الشمال لليمين وغالبًا معناه حاجة تانية غير اللي قصدته، والمعادلة بتدي إجابة شكلها معقول."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Condition",
+          "True when"
+         ],
+         "rows": [
+          [
+           "AND(a,b)",
+           "both are true"
+          ],
+          [
+           "OR(a,b)",
+           "at least one is true"
+          ],
+          [
+           "NOT(a)",
+           "a is false"
+          ],
+          [
+           "AND(OR(a,b),c)",
+           "either a or b, and c"
+          ],
+          [
+           "COUNTIFS with two conditions",
+           "both match on the same row"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "حضور ودرجة",
+          "en": "Attendance and marks"
+         },
+         "lines": [
+          {
+           "en": "=IF(AND(B2>=80,C2>=50),\"ناجح\",\"يحتاج مراجعة\")",
+           "ar": "=IF(AND(B2>=80,C2>=50),\"ناجح\",\"يحتاج مراجعة\")"
+          },
+          {
+           "en": "Passes only with 80% attendance and 50 marks.",
+           "ar": "بينجح بحضور ٨٠٪ ودرجة ٥٠."
+          },
+          {
+           "en": "=IF(OR(B2<80,C2<50),\"يحتاج مراجعة\",\"ناجح\")",
+           "ar": "=IF(OR(B2<80,C2<50),\"يحتاج مراجعة\",\"ناجح\")"
+          },
+          {
+           "en": "The same rule, written the other way round.",
+           "ar": "نفس القاعدة مكتوبة بالعكس."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "and",
+           "و"
+          ],
+          [
+           "or",
+           "أو"
+          ],
+          [
+           "not",
+           "ليس"
+          ],
+          [
+           "condition",
+           "شرط"
+          ],
+          [
+           "bracket",
+           "قوس"
+          ],
+          [
+           "nested",
+           "متشعب"
+          ],
+          [
+           "true",
+           "صح"
+          ],
+          [
+           "false",
+           "غلط"
+          ],
+          [
+           "rule",
+           "قاعدة"
+          ],
+          [
+           "combine",
+           "يجمع"
+          ],
+          [
+           "result",
+           "نتيجة"
+          ],
+          [
+           "logic",
+           "منطق"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Write the rule in Arabic first, then translate it. لو الحضور أقل من ٨٠ أو الدرجة أقل من ٥٠ يبقى يحتاج مراجعة is a sentence you can check; =IF(OR(B2<80,C2<50),...) is the same sentence, and writing it in words first is how you catch an AND that should have been an OR.",
+         "ar": "اكتب القاعدة بالعربي الأول وبعدها ترجمها. لو الحضور أقل من ٨٠ أو الدرجة أقل من ٥٠ يبقى يحتاج مراجعة جملة تقدر تراجعها؛ و=IF(OR(B2<80,C2<50),...) هي نفس الجملة، وكتابتها بالكلام الأول هي اللي بتمسك AND كان المفروض تبقى OR."
+        },
+        {
+         "t": "p",
+         "en": "Beyond two or three conditions, stop nesting and use a small rules table with VLOOKUP or a pivot: a formula with five IFs inside each other cannot be read by anybody else, and it cannot be checked by the person who wrote it a month later.",
+         "ar": "أكتر من شرطين أو تلاتة، بطّل تشعيب واستخدم جدول قواعد صغير مع VLOOKUP أو جدول محوري: المعادلة اللي فيها خمس IF جوّا بعض محدش يقدر يقراها، ومش هتقدر تراجعها بنفسك بعد شهر."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد",
+          "en": "Before approving"
+         },
+         "lines": [
+          {
+           "en": "The rule is written in Arabic somewhere.",
+           "ar": "القاعدة مكتوبة بالعربي في مكان."
+          },
+          {
+           "en": "Every AND and OR has its own brackets.",
+           "ar": "كل AND وOR ليها أقواسها."
+          },
+          {
+           "en": "Tested one row that should pass and one that should fail.",
+           "ar": "اختبرت صف ينجح وصف يرسب."
+          },
+          {
+           "en": "No more than three levels of nesting.",
+           "ar": "مش أكتر من تلات مستويات تشعيب."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "AND بتتحقق إمتى؟",
+          "en": "When is AND true?"
+         },
+         "opts": [
+          "لما كل الأجزاء تتحقق",
+          "لما أي جزء يتحقق",
+          "دايمًا",
+          "أبدًا"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "AND للكل.",
+          "en": "AND needs all of them."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "OR بتتحقق إمتى؟",
+          "en": "When is OR true?"
+         },
+         "opts": [
+          "لما أي جزء يتحقق",
+          "لما الكل يتحقق",
+          "أبدًا",
+          "دايمًا"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "OR لواحد كفاية.",
+          "en": "One is enough for OR."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "=IF(AND(B2>=80,C2>=50),\"ناجح\",\"راسب\") بتحتاج إيه؟",
+          "en": "What does =IF(AND(B2>=80,C2>=50),\"pass\",\"fail\") need?"
+         },
+         "opts": [
+          "الشرطين مع بعض",
+          "أي شرط",
+          "شرط واحد",
+          "مفيش شرط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "AND محتاجة الاتنين.",
+          "en": "AND needs both."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "خلط AND وOR محتاج إيه؟",
+          "en": "Mixing AND and OR needs what?"
+         },
+         "opts": [
+          "أقواس",
+          "خط أكبر",
+          "لون",
+          "صف فاضي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأقواس بتحمي المعنى.",
+          "en": "Brackets protect the meaning."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: =IF(___ (B2<80,C2<50),\"مراجعة\",\"ناجح\") لو أي واحدة رسوب.",
+          "en": "Complete: =IF(___(B2<80,C2<50),\"review\",\"pass\") if either fails."
+         },
+         "a": [
+          "OR"
+         ],
+         "why": {
+          "ar": "أي واحدة = OR.",
+          "en": "Either one is OR."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: أكتر من تلات شروط → جدول ___ بدل التشعيب.",
+          "en": "Complete: More than three conditions becomes a rules ___ instead of nesting."
+         },
+         "a": [
+          "قواعد",
+          "rules"
+         ],
+         "why": {
+          "ar": "جدول القواعد أوضح.",
+          "en": "A rules table is clearer."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x55",
+       "mins": 14,
+       "title": {
+        "ar": "SUMIFS وCOUNTIFS: تقرير بشروط",
+        "en": "SUMIFS and COUNTIFS: a report with conditions"
+       },
+       "goal": {
+        "ar": "تبني تقرير بيجمع ويعد بشروط متعددة من غير جدول محوري.",
+        "en": "Build a report that sums and counts on several conditions without a pivot table."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "SUMIFS takes the sum range first, then pairs: range, condition, range, condition. =SUMIFS(C:C,A:A,\"يناير\",B:B,\"الجيزة\") adds the amounts in January for the Giza branch. The order is the opposite of SUMIF, and it is the first thing people get wrong.",
+         "ar": "SUMIFS بتاخد نطاق الجمع الأول، وبعدها أزواج: نطاق، شرط، نطاق، شرط. =SUMIFS(C:C,A:A,\"يناير\",B:B,\"الجيزة\") بتجمع مبالغ يناير لفرع الجيزة. والترتيب عكس SUMIF، وده أول حاجة الناس بتغلط فيها."
+        },
+        {
+         "t": "p",
+         "en": "A whole-column reference like A:A is fine in SUMIFS and it never misses a row added later. It is slower on a huge sheet, but a centre's sheet is not huge, and the reliability is worth more than the speed.",
+         "ar": "المرجع بعمود كامل زي A:A عادي في SUMIFS ومش بيضيع صف بيتضاف بعدين. وهو أبطأ في ورقة ضخمة، لكن ورقة المركز مش ضخمة، والاعتمادية أغلى من السرعة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Need",
+          "Formula"
+         ],
+         "rows": [
+          [
+           "total for one month and one branch",
+           "=SUMIFS(C:C,A:A,\"يناير\",B:B,\"الجيزة\")"
+          ],
+          [
+           "count of those rows",
+           "=COUNTIFS(A:A,\"يناير\",B:B,\"الجيزة\")"
+          ],
+          [
+           "amounts above 5000 in a month",
+           "=SUMIFS(C:C,A:A,\"يناير\",C:C,\">5000\")"
+          ],
+          [
+           "a date range",
+           "=SUMIFS(C:C,D:D,\">=\"&F1,D:D,\"<=\"&F2)"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تقرير شهري",
+          "en": "A monthly report"
+         },
+         "lines": [
+          {
+           "en": "Rows: the branches. Columns: the months.",
+           "ar": "الصفوف: الفروع. الأعمدة: الشهور."
+          },
+          {
+           "en": "Each cell: =SUMIFS(المبلغ, الشهر, B$1, الفرع, $A2)",
+           "ar": "كل خلية: =SUMIFS(المبلغ, الشهر, B$1, الفرع, $A2)"
+          },
+          {
+           "en": "One formula, copied across and down, makes the whole table.",
+           "ar": "معادلة واحدة، منسوخة يمين وتحت، بتعمل الجدول كله."
+          },
+          {
+           "en": "The row reference is locked by column, the column by row.",
+           "ar": "مرجع الصف مقفول بالعمود، والعمود بالصف."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "sumifs",
+           "جمع بشروط"
+          ],
+          [
+           "countifs",
+           "عد بشروط"
+          ],
+          [
+           "criteria",
+           "شرط"
+          ],
+          [
+           "sum range",
+           "نطاق الجمع"
+          ],
+          [
+           "report",
+           "تقرير"
+          ],
+          [
+           "month",
+           "شهر"
+          ],
+          [
+           "branch",
+           "فرع"
+          ],
+          [
+           "whole column",
+           "عمود كامل"
+          ],
+          [
+           "range",
+           "نطاق"
+          ],
+          [
+           "condition",
+           "شرط"
+          ],
+          [
+           "reliable",
+           "معتمد"
+          ],
+          [
+           "grid",
+           "شبكة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The mixed reference in that formula is the trick: B$1 keeps row 1 and moves across the months, $A2 keeps column A and moves down the branches. Get the $ in the wrong place and the table fills with the same number in every cell, which looks like a data problem and is a reference problem.",
+         "ar": "المرجع المختلط في المعادلة دي هو الحيلة: B$1 بيثبت الصف الأول ويتحرك على الشهور، و$A2 بيثبت العمود A ويتحرك على الفروع. ولو الـ $ اتحط في المكان الغلط، الجدول يتملا بنفس الرقم في كل خلية، وده بيبان مشكلة بيانات وهو مشكلة مراجع."
+        },
+        {
+         "t": "p",
+         "en": "A report built this way updates itself when rows are added, which is why it beats a hand-typed summary. Type the numbers and they are wrong next month; write the formula and it is right until somebody changes a column heading.",
+         "ar": "التقرير المبني كده بيتحدث لوحده لما صفوف تتضاف، وعشان كده بيغلب الملخص المكتوب بالإيد. اكتب الأرقام وهتبقى غلط الشهر الجاي؛ واكتب المعادلة وهتفضل صح لحد ما حد يغير عنوان عمود."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد",
+          "en": "Before approving"
+         },
+         "lines": [
+          {
+           "en": "The headings match the conditions exactly.",
+           "ar": "العناوين مطابقة للشروط بالظبط."
+          },
+          {
+           "en": "The $ is right on every reference.",
+           "ar": "الـ $ صح في كل مرجع."
+          },
+          {
+           "en": "The grand total of the table matches the column total.",
+           "ar": "إجمالي الجدول بيطابق مجموع العمود."
+          },
+          {
+           "en": "One cell checked by hand.",
+           "ar": "خلية واحدة اتراجعت بالإيد."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "SUMIFS بتبدأ بإيه؟",
+          "en": "What does SUMIFS start with?"
+         },
+         "opts": [
+          "نطاق الجمع",
+          "الشرط",
+          "النطاق اللي نتشيك عليه",
+          "الصف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "نطاق الجمع الأول.",
+          "en": "The sum range comes first."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "B$1 معناها إيه؟",
+          "en": "What does B$1 mean?"
+         },
+         "opts": [
+          "الصف ثابت والعمود يتحرك",
+          "العمود ثابت",
+          "الاتنين ثابتين",
+          "الاتنين يتحركوا"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الصف مقفول.",
+          "en": "The row is locked."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الجدول كله بنفس الرقم في كل خلية، السبب:",
+          "en": "Every cell shows the same number. The cause:"
+         },
+         "opts": [
+          "الـ $ في المكان الغلط",
+          "البيانات ناقصة",
+          "الخط غلط",
+          "الملف تلف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المراجع مش بتتحرك.",
+          "en": "The references are not moving."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "ليه نستخدم SUMIFS بدل كتابة الأرقام؟",
+          "en": "Why use SUMIFS instead of typing numbers?"
+         },
+         "opts": [
+          "بيتحدث لوحده مع البيانات",
+          "أسرع في الطباعة",
+          "بيصغّر الملف",
+          "بيغيّر الألوان"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التحديث التلقائي هو المكسب.",
+          "en": "It updates itself."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: عدد الصفوف بشروط = ___.",
+          "en": "Complete: Counting rows with conditions is ___."
+         },
+         "a": [
+          "COUNTIFS"
+         ],
+         "why": {
+          "ar": "COUNTIFS.",
+          "en": "COUNTIFS."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: A:A يعني العمود ___.",
+          "en": "Complete: A:A means the ___ column."
+         },
+         "a": [
+          "كامل",
+          "whole"
+         ],
+         "why": {
+          "ar": "عمود كامل.",
+          "en": "The whole column."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x56",
+       "mins": 15,
+       "title": {
+        "ar": "جدول محوري عملي: من القايمة للتقرير",
+        "en": "A working pivot: from list to report"
+       },
+       "goal": {
+        "ar": "تبني تقرير محوري بمجموعتين ومخطط، وتنقله للتقرير بشكل مرتب.",
+        "en": "Build a pivot report with two groupings and a chart, and move it into a report tidily."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The real work with a pivot is deciding what goes where: the branch down the rows, the month across the columns, the amount in the values, and a filter for the year. Then a slicer turns it into something a manager can click: PivotTable Analyze, Insert Slicer, choose الفرع.",
+         "ar": "الشغل الحقيقي في الجدول المحوري هو تحديد إيه يروح فين: الفرع في الصفوف، والشهر في الأعمدة، والمبلغ في القيم، وفلتر للسنة. وبعدها الـ slicer بيحوله لحاجة المدير يقدر يدوس عليها: PivotTable Analyze، Insert Slicer، اختار الفرع."
+        },
+        {
+         "t": "p",
+         "en": "Group dates rather than listing every day: right click a date in the pivot and choose Group, then Months and Years. A column per day is three hundred columns; a column per month is twelve, and the same data answers the same question in a readable shape.",
+         "ar": "جمّع التواريخ بدل ما تسرد كل يوم: كليك يمين على تاريخ في الجدول المحوري واختار Group، وبعدها Months وYears. وعمود لكل يوم تلاتمية عمود؛ وعمود لكل شهر اتناشر، ونفس البيانات بتجاوب نفس السؤال في شكل مقروء."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Step",
+          "Where"
+         ],
+         "rows": [
+          [
+           "build the pivot",
+           "Insert, PivotTable"
+          ],
+          [
+           "group dates by month",
+           "right click a date, Group"
+          ],
+          [
+           "add a clickable filter",
+           "Insert Slicer"
+          ],
+          [
+           "add a chart from the pivot",
+           "PivotTable Analyze, PivotChart"
+          ],
+          [
+           "copy it into a report",
+           "paste as values, or as a picture"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تقرير الفروع",
+          "en": "The branch report"
+         },
+         "lines": [
+          {
+           "en": "Rows: الفرع. Columns: الشهر (grouped). Values: Sum of المبلغ.",
+           "ar": "Rows: الفرع. Columns: الشهر (مجمّع). Values: Sum of المبلغ."
+          },
+          {
+           "en": "Insert Slicer for الفرع.",
+           "ar": "Insert Slicer للفرع."
+          },
+          {
+           "en": "PivotChart for the same numbers.",
+           "ar": "PivotChart لنفس الأرقام."
+          },
+          {
+           "en": "Copy the numbers into the report as values.",
+           "ar": "انسخ الأرقام في التقرير كقيم."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "pivot",
+           "محوري"
+          ],
+          [
+           "slicer",
+           "فلتر تفاعلي"
+          ],
+          [
+           "group",
+           "تجميع"
+          ],
+          [
+           "value",
+           "قيمة"
+          ],
+          [
+           "report",
+           "تقرير"
+          ],
+          [
+           "refresh",
+           "يحدّث"
+          ],
+          [
+           "chart",
+           "مخطط"
+          ],
+          [
+           "layout",
+           "تخطيط"
+          ],
+          [
+           "field",
+           "حقل"
+          ],
+          [
+           "subtotal",
+           "مجموع فرعي"
+          ],
+          [
+           "filter",
+           "تصفية"
+          ],
+          [
+           "summarise",
+           "يلخص"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A pivot pasted into a report as a link breaks the moment the report opens on another machine or the source file moves. Paste as values, keep the pivot in its own sheet as the working copy, and put the numbers in the report as numbers.",
+         "ar": "الجدول المحوري الملزوق في تقرير كرابط بيتكسر أول ما التقرير يتفتح على جهاز تاني أو ملف المصدر يتنقل. الزقه كقيم، وسيب الجدول المحوري في ورقة لوحده كنسخة شغل، وحط الأرقام في التقرير كأرقام."
+        },
+        {
+         "t": "p",
+         "en": "Before you copy anything out, look at the grand total against the data's own total with SUM. If the two disagree, the pivot's source range does not cover every row, which is the most common way a pivot report is quietly short of a month.",
+         "ar": "قبل ما تنسخ أي حاجة، قارن الإجمالي الكبير بإجمالي البيانات نفسه بـ SUM. ولو الاتنين مختلفين، فنطاق مصدر الجدول المحوري مش بيغطي كل الصفوف، ودي أشهر طريقة يبقى تقرير محوري ناقص شهر في صمت."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تنقل الأرقام",
+          "en": "Before copying the numbers out"
+         },
+         "lines": [
+          {
+           "en": "Refreshed after the last change.",
+           "ar": "متحدث بعد آخر تغيير."
+          },
+          {
+           "en": "The grand total matches SUM.",
+           "ar": "الإجمالي الكبير بيطابق SUM."
+          },
+          {
+           "en": "Pasted as values, not as a link.",
+           "ar": "ملزوق كقيم مش كرابط."
+          },
+          {
+           "en": "The layout fits the page it goes on.",
+           "ar": "التخطيط على مقاس الصفحة اللي هيروح فيها."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "اعمل جدول محوري يلخص المبالغ حسب الفرع.",
+          "en": "Insert a pivot table summarising the amounts by branch."
+         },
+         "need": {
+          "pivot": true
+         },
+         "why": {
+          "ar": "الجدول المحوري من إدراج، ويلخص في ورقة جديدة.",
+          "en": "PivotTable is on Insert and summarises into a new sheet."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تجميع التواريخ بيفيد في إيه؟",
+          "en": "What does grouping dates do?"
+         },
+         "opts": [
+          "يحول ٣٠٠ عمود لـ ١٢",
+          "بيسرّع الطباعة",
+          "بيغيّر الخط",
+          "بيحذف الصفوف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التجميع بيقلل الأعمدة.",
+          "en": "It collapses the columns."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الفلتر التفاعلي اسمه:",
+          "en": "The clickable filter is called:"
+         },
+         "opts": [
+          "Slicer",
+          "Filter",
+          "Sort",
+          "Group"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Slicer.",
+          "en": "Slicer."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "نقل أرقام المحوري للتقرير:",
+          "en": "Moving pivot numbers into a report:"
+         },
+         "opts": [
+          "لزق كقيم",
+          "لزق كرابط",
+          "لزق كصورة بس",
+          "من غير لزق"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الرابط بيتكسر.",
+          "en": "Links break."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: قبل النقل نقارن الإجمالي بـ ___.",
+          "en": "Complete: Before copying we compare the total with ___."
+         },
+         "a": [
+          "SUM"
+         ],
+         "why": {
+          "ar": "SUM هي المرجع.",
+          "en": "SUM is the check."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: مخطط من المحوري اسمه Pivot___.",
+          "en": "Complete: A chart from a pivot is a Pivot___."
+         },
+         "a": [
+          "Chart"
+         ],
+         "why": {
+          "ar": "PivotChart.",
+          "en": "PivotChart."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x57",
+       "mins": 14,
+       "title": {
+        "ar": "What-if: تغيّر رقم وتشوف الأثر",
+        "en": "What-if: change a number and see the effect"
+       },
+       "goal": {
+        "ar": "تستخدم خلية افتراض وتشوف أثر التغيير على النتيجة من غير ما تلمس المعادلات.",
+        "en": "Use an assumption cell and see the effect of a change without touching the formulas."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A model is a sheet where the assumptions sit in a few cells at the top and everything else is a formula from them: the price, the number of students, the tax rate. Change the price in its cell and the whole sheet recalculates, which is what makes it useful in a meeting.",
+         "ar": "الموديل ورقة الافتراضات فيها في كام خلية فوق وكل حاجة تانية معادلة منهم: السعر، وعدد الطلبة، ونسبة الضريبة. غيّر السعر في خليته والورقة كلها تتحسب من جديد، وده اللي بيخليها مفيدة في اجتماع."
+        },
+        {
+         "t": "p",
+         "en": "The mistake is typing the assumption inside a formula: =B2*500 works until somebody asks what happens at 450, and then every formula has to be edited. Put 500 in its own cell, give it a name, and the question is answered by typing one number.",
+         "ar": "الغلطة إنك تكتب الافتراض جوّا المعادلة: =B2*500 شغالة لحد ما حد يسأل هيحصل إيه لو ٤٥٠، وساعتها كل معادلة لازم تتعدل. حط ٥٠٠ في خلية لوحدها، واديها اسم، والسؤال بيتجاوب بكتابة رقم واحد."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Tool",
+          "Does"
+         ],
+         "rows": [
+          [
+           "one assumption cell",
+           "type a new number, the sheet recalculates"
+          ],
+          [
+           "Data Table",
+           "shows the result for many values at once"
+          ],
+          [
+           "Scenario Manager",
+           "saves named sets of assumptions"
+          ],
+          [
+           "Goal Seek",
+           "finds the input that gives a target result"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "سعر الدورة",
+          "en": "The course price"
+         },
+         "lines": [
+          {
+           "en": "B1: سعر الدورة 500",
+           "ar": "B1: سعر الدورة ٥٠٠"
+          },
+          {
+           "en": "B2: عدد الطلبة 20",
+           "ar": "B2: عدد الطلبة ٢٠"
+          },
+          {
+           "en": "B3: =B1*B2 gives 10,000",
+           "ar": "B3: =B1*B2 بتدي ١٠٠٠٠"
+          },
+          {
+           "en": "Change B1 to 550 and B3 becomes 11,000 at once.",
+           "ar": "غيّر B1 لـ ٥٥٠ وB3 تبقى ١١٠٠٠ على طول."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "assumption",
+           "افتراض"
+          ],
+          [
+           "scenario",
+           "سيناريو"
+          ],
+          [
+           "goal seek",
+           "البحث عن هدف"
+          ],
+          [
+           "data table",
+           "جدول بيانات"
+          ],
+          [
+           "model",
+           "موديل"
+          ],
+          [
+           "result",
+           "نتيجة"
+          ],
+          [
+           "input",
+           "مدخل"
+          ],
+          [
+           "target",
+           "مستهدف"
+          ],
+          [
+           "sensitivity",
+           "حساسية"
+          ],
+          [
+           "estimate",
+           "تقدير"
+          ],
+          [
+           "recalculate",
+           "يعيد الحساب"
+          ],
+          [
+           "forecast",
+           "توقع"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Goal Seek answers the reverse question: what price gives 12,000? Data, What-If Analysis, Goal Seek, set the result cell to 12,000 by changing the price cell. It is one dialog and it replaces an afternoon of trying numbers by hand.",
+         "ar": "Goal Seek بتجاوب على السؤال المقلوب: أنهي سعر بيدي ١٢٠٠٠؟ Data، What-If Analysis، Goal Seek، خلي خلية النتيجة ١٢٠٠٠ بتغيير خلية السعر. نافذة واحدة وبتغني عن بعد ضهر من تجربة أرقام بالإيد."
+        },
+        {
+         "t": "p",
+         "en": "Colour the assumption cells, one colour, and write at the top of the sheet what each one means. A manager opening the file needs to know which numbers are decisions and which are results, and a colour is faster than a paragraph.",
+         "ar": "لوّن خلايا الافتراضات بلون واحد، واكتب فوق الورقة كل واحدة معناها إيه. المدير اللي بيفتح الملف محتاج يعرف أنهي أرقام قرارات وأنهي نتايج، واللون أسرع من فقرة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض الموديل",
+          "en": "Before showing the model"
+         },
+         "lines": [
+          {
+           "en": "Every assumption is in one cell, not inside a formula.",
+           "ar": "كل افتراض في خلية، مش جوّا معادلة."
+          },
+          {
+           "en": "The assumptions are coloured and labelled.",
+           "ar": "الافتراضات ملونة ومسمّاة."
+          },
+          {
+           "en": "Changing one number changes the result as expected.",
+           "ar": "تغيير رقم واحد بيغير النتيجة زي المتوقع."
+          },
+          {
+           "en": "A copy is saved before the meeting.",
+           "ar": "نسخة محفوظة قبل الاجتماع."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الافتراضات مكانها فين؟",
+          "en": "Where do the assumptions live?"
+         },
+         "opts": [
+          "خلايا لوحدها فوق",
+          "جوّا المعادلات",
+          "في ورقة تانية مخفية",
+          "في التعليقات"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "خلايا لوحدها عشان تتغير.",
+          "en": "In their own cells, so they can change."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "ليه منكتبش الرقم جوّا المعادلة؟",
+          "en": "Why not type the number inside the formula?"
+         },
+         "opts": [
+          "لازم نعدل كل معادلة لو اتغير",
+          "لأنه أبطأ",
+          "لأنه بيغير الخط",
+          "لأنه ممنوع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التغيير بيبقى صعب.",
+          "en": "Changing it becomes a repair job."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Goal Seek بتعمل إيه؟",
+          "en": "What does Goal Seek do?"
+         },
+         "opts": [
+          "تلاقي المدخل اللي يدي نتيجة معينة",
+          "تلون الخلايا",
+          "تفرز",
+          "تطبع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بتحل بالمقلوب.",
+          "en": "It solves backwards."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "خلايا الافتراضات بتتميز إزاي؟",
+          "en": "How are assumption cells marked?"
+         },
+         "opts": [
+          "بلون وكتابة واضحة",
+          "بخط كبير",
+          "بحدود سميكة",
+          "مش بتتميز"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "اللون بيفرز القرار من النتيجة.",
+          "en": "Colour separates decisions from results."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: البحث عن هدف تحت Data ثم What-If ثم ___.",
+          "en": "Complete: Goal Seek is under Data, What-If, then ___."
+         },
+         "a": [
+          "Goal Seek"
+         ],
+         "why": {
+          "ar": "Goal Seek.",
+          "en": "Goal Seek."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الموديل كله بيتحسب من ___ في الأول.",
+          "en": "Complete: The whole model recalculates from the ___ at the top."
+         },
+         "a": [
+          "الافتراضات",
+          "assumptions"
+         ],
+         "why": {
+          "ar": "الافتراضات هي المصدر.",
+          "en": "The assumptions are the source."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "x-u12",
+     "title": {
+      "ar": "الوحدة 12 — شغل حقيقي على Excel",
+      "en": "Unit 12 — Real work in Excel"
+     },
+     "lessons": [
+      {
+       "id": "x58",
+       "mins": 18,
+       "title": {
+        "ar": "كشف حضور وغياب",
+        "en": "An attendance sheet"
+       },
+       "goal": {
+        "ar": "تبني كشف حضور بيحسب النسبة والدرجة تلقائيًا لكل طالب.",
+        "en": "Build an attendance sheet that works out each student's percentage and mark by itself."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A centre's attendance sheet is a grid: names down the first column, one column per session across the top, and a mark in the cell. Use 1 for present and leave it blank for absent, then COUNTIF does the rest: =COUNTIF(C2:Z2,1) counts the sessions the student attended.",
+         "ar": "كشف حضور المركز شبكة: الأسماء في أول عمود، وعمود لكل حصة فوق، وعلامة في الخلية. استخدم ١ للحضور وسيب الفراغ للغياب، وبعدها COUNTIF بتعمل الباقي: =COUNTIF(C2:Z2,1) بتعد الحصص اللي حضرها الطالب."
+        },
+        {
+         "t": "p",
+         "en": "The percentage is that count divided by the number of sessions, formatted as a percentage: =COUNTIF(C2:Z2,1)/COUNTA(C$1:Z$1). Using COUNTA on the header row means the percentage stays right when you add a session column, instead of dividing by a number you typed in January.",
+         "ar": "النسبة هي العد ده مقسوم على عدد الحصص، ومنسقة كنسبة مئوية: =COUNTIF(C2:Z2,1)/COUNTA(C$1:Z$1). واستخدام COUNTA على صف العناوين بيخلي النسبة صح لما تضيف عمود حصة، بدل ما تقسم على رقم كتبته في يناير."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Column",
+          "Formula",
+          "Gives"
+         ],
+         "rows": [
+          [
+           "حضر",
+           "=COUNTIF(C2:Z2,1)",
+           "number of sessions attended"
+          ],
+          [
+           "النسبة",
+           "=COUNTIF(C2:Z2,1)/COUNTA(C$1:Z$1)",
+           "a percentage"
+          ],
+          [
+           "الدرجة",
+           "=IF(E2>=0.8,10,IF(E2>=0.6,7,0))",
+           "a mark from the percentage"
+          ],
+          [
+           "إجمالي الحضور",
+           "=SUM(B2:B40)",
+           "the group total"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "الكشف",
+          "en": "The sheet"
+         },
+         "lines": [
+          {
+           "en": "A: الاسم. B: الحصة 1 ... B1 to Z1.",
+           "ar": "A: الاسم. B: الحصة ١ ... B1 إلى Z1."
+          },
+          {
+           "en": "C2:Z2 holds 1 or blank.",
+           "ar": "C2:Z2 فيها ١ أو فراغ."
+          },
+          {
+           "en": "AA2: =COUNTIF(C2:Z2,1)/COUNTA(C$1:Z$1)",
+           "ar": "AA2: =COUNTIF(C2:Z2,1)/COUNTA(C$1:Z$1)"
+          },
+          {
+           "en": "AB2: =IF(AA2>=0.8,\"منتظم\",IF(AA2>=0.6,\"متعثر\",\"منقطع\"))",
+           "ar": "AB2: =IF(AA2>=0.8,\"منتظم\",IF(AA2>=0.6,\"متعثر\",\"منقطع\"))"
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "attendance",
+           "حضور"
+          ],
+          [
+           "absence",
+           "غياب"
+          ],
+          [
+           "session",
+           "حصة"
+          ],
+          [
+           "percentage",
+           "نسبة مئوية"
+          ],
+          [
+           "present",
+           "حاضر"
+          ],
+          [
+           "absent",
+           "غائب"
+          ],
+          [
+           "count",
+           "عد"
+          ],
+          [
+           "mark",
+           "علامة"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "header",
+           "عنوان"
+          ],
+          [
+           "register",
+           "سجل"
+          ],
+          [
+           "regular",
+           "منتظم"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Freeze the name column and the header row before you fill anything: View, Freeze Panes, Freeze Panes again with the cell B2 selected. On a sheet that is twenty columns wide, the names scroll away and a mark lands on the wrong student, and nobody notices until the marks are printed.",
+         "ar": "ثبّت عمود الأسماء وصف العناوين قبل ما تملأ أي حاجة: View، Freeze Panes، Freeze Panes تاني وخلية B2 مختارة. وفي ورقة عرضها عشرين عمود، الأسماء بتتحرك وتطلع بره الشاشة والعلامة تروح لطالب غلط، ومحدش ياخد باله لحد ما الدرجات تتطبع."
+        },
+        {
+         "t": "p",
+         "en": "Colour the marks with conditional formatting instead of colouring them by hand: Home, Conditional Formatting, Highlight Cells Rules, Equal To, 1, green fill. Then a new session's marks colour themselves, and the sheet looks the same in June as it did in October.",
+         "ar": "لوّن العلامات بتنسيق شرطي بدل التلوين بالإيد: Home، Conditional Formatting، Highlight Cells Rules، Equal To، ١، تعبئة خضرا. وساعتها علامات الحصة الجديدة بتتلون لوحدها، والورقة تبان في يونيو زي ما كانت في أكتوبر."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تسلّم الكشف",
+          "en": "Before handing the sheet in"
+         },
+         "lines": [
+          {
+           "en": "Names frozen, header frozen.",
+           "ar": "الأسماء مثبتة، والعناوين مثبتة."
+          },
+          {
+           "en": "Percentages formatted as %.",
+           "ar": "النسب منسقة كنسبة مئوية."
+          },
+          {
+           "en": "One row checked by hand.",
+           "ar": "صف واحد اتراجع بالإيد."
+          },
+          {
+           "en": "The total of حضر matches the marks in the grid.",
+           "ar": "إجمالي حضر بيطابق العلامات في الشبكة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "بنكتب إيه في خلية الحضور؟",
+          "en": "What goes in an attendance cell?"
+         },
+         "opts": [
+          "1 للحضور وفراغ للغياب",
+          "نص طويل",
+          "لون بس",
+          "تاريخ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "١ أو فراغ، عشان COUNTIF.",
+          "en": "1 or blank, so COUNTIF can count."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد الحصص بنجيبه بـ:",
+          "en": "We get the number of sessions with:"
+         },
+         "opts": [
+          "COUNTA على صف العناوين",
+          "رقم مكتوب",
+          "SUM",
+          "MAX"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "COUNTA بتتحدث لوحدها.",
+          "en": "COUNTA updates itself."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "ليه نثبت الصفوف والأعمدة؟",
+          "en": "Why freeze rows and columns?"
+         },
+         "opts": [
+          "عشان الأسماء تفضل ظاهرة",
+          "عشان الطباعة",
+          "عشان الخط",
+          "عشان الحفظ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأسماء ما تتحركش.",
+          "en": "The names stay in view."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تلوين العلامات أفضل إزاي؟",
+          "en": "How are the marks best coloured?"
+         },
+         "opts": [
+          "تنسيق شرطي",
+          "بالإيد",
+          "بلا لون",
+          "بخط عريض"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الشرطي بيتحدث لوحده.",
+          "en": "Conditional formatting updates itself."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: نسبة الحضور = العد ÷ ___ عدد الحصص.",
+          "en": "Complete: Attendance % = count divided by ___ of the sessions."
+         },
+         "a": [
+          "COUNTA",
+          "عدد"
+         ],
+         "why": {
+          "ar": "COUNTA بتعد العناوين.",
+          "en": "COUNTA counts them."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: لتثبيت الصفوف View ثم Freeze ___.",
+          "en": "Complete: To freeze rows, View then Freeze ___."
+         },
+         "a": [
+          "Panes"
+         ],
+         "why": {
+          "ar": "Freeze Panes.",
+          "en": "Freeze Panes."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x59",
+       "mins": 18,
+       "title": {
+        "ar": "فاتورة جاهزة للطباعة",
+        "en": "An invoice ready to print"
+       },
+       "goal": {
+        "ar": "تعمل فاتورة فيها بنود وإجمالي وضريبة، وتبقى على صفحة واحدة.",
+        "en": "Make an invoice with lines, a total and tax that fits on one page."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "An invoice is three parts: who is selling and to whom, the lines, and the totals. The lines are one row per item with the description, the quantity, the unit price, and a line total that is a formula: =D12*E12, quantity times price, never typed.",
+         "ar": "الفاتورة تلات أجزاء: مين بيبيع ولمين، والبنود، والإجماليات. والبنود صف لكل صنف فيه الوصف والكمية وسعر الوحدة، وإجمالي سطر معادلة: =D12*E12، الكمية في السعر، مش مكتوب بالإيد."
+        },
+        {
+         "t": "p",
+         "en": "The totals block sits under the lines: a SUM of the line totals, then the discount as a percentage of that, then the tax on what is left, then the grand total. Each one is a formula that reads the one above it, so a change in a quantity goes all the way down to the grand total.",
+         "ar": "بلوك الإجماليات تحت البنود: مجموع إجماليات السطور، وبعده الخصم كنسبة من المجموع، وبعده الضريبة على الباقي، وبعده الإجمالي الكبير. وكل واحد معادلة بتقرا اللي فوقه، فتغيير كمية بينزل لحد الإجمالي الكبير."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Line",
+          "Formula"
+         ],
+         "rows": [
+          [
+           "line total",
+           "=D12*E12"
+          ],
+          [
+           "subtotal",
+           "=SUM(F12:F30)"
+          ],
+          [
+           "discount",
+           "=F31*F32"
+          ],
+          [
+           "after discount",
+           "=F31-F33"
+          ],
+          [
+           "tax",
+           "=F34*F35"
+          ],
+          [
+           "grand total",
+           "=F34+F36"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "بنود وإجمالي",
+          "en": "Lines and total"
+         },
+         "lines": [
+          {
+           "en": "Row 12: صنف، كمية 2، سعر 150، =D12*E12 = 300.",
+           "ar": "صف ١٢: صنف، كمية ٢، سعر ١٥٠، =D12*E12 = ٣٠٠."
+          },
+          {
+           "en": "F31: =SUM(F12:F30).",
+           "ar": "F31: =SUM(F12:F30)."
+          },
+          {
+           "en": "F34: =F31-F33, after the discount.",
+           "ar": "F34: =F31-F33، بعد الخصم."
+          },
+          {
+           "en": "F37: =F34+F36, the grand total.",
+           "ar": "F37: =F34+F36، الإجمالي الكبير."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "invoice",
+           "فاتورة"
+          ],
+          [
+           "item",
+           "صنف"
+          ],
+          [
+           "quantity",
+           "كمية"
+          ],
+          [
+           "unit price",
+           "سعر الوحدة"
+          ],
+          [
+           "subtotal",
+           "مجموع"
+          ],
+          [
+           "discount",
+           "خصم"
+          ],
+          [
+           "tax",
+           "ضريبة"
+          ],
+          [
+           "grand total",
+           "إجمالي"
+          ],
+          [
+           "due date",
+           "تاريخ السداد"
+          ],
+          [
+           "customer",
+           "عميل"
+          ],
+          [
+           "number",
+           "رقم"
+          ],
+          [
+           "print",
+           "طباعة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Give the invoice a number from a formula so it cannot be reused: a prefix and the date, or a cell you increase by one for each copy. Two invoices with the same number is the kind of error that costs a centre money and takes a week to explain.",
+         "ar": "ادي الفاتورة رقم من معادلة عشان ما يتكررش: بادئة والتاريخ، أو خلية بتزيد واحد مع كل نسخة. وفاتورتين بنفس الرقم غلطة بتكلف المركز فلوس وبتاخد أسبوع تشرحها."
+        },
+        {
+         "t": "p",
+         "en": "Then set it to print on one page: Page Layout, Margins, Narrow; Scale to Fit, one page wide; Print Titles for the header rows. Check in Print Preview, not on the sheet, because the sheet never shows you where the page ends.",
+         "ar": "وبعدها خليها تتطبع على صفحة واحدة: Page Layout، Margins، Narrow؛ وScale to Fit، صفحة واحدة عرض؛ وPrint Titles لصفوف العناوين. راجع في Print Preview مش على الورقة، لأن الورقة مش بتوريك الصفحة بتخلص فين."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تطبع",
+          "en": "Before printing"
+         },
+         "lines": [
+          {
+           "en": "Every total is a formula.",
+           "ar": "كل إجمالي معادلة."
+          },
+          {
+           "en": "The grand total checked against a hand sum.",
+           "ar": "الإجمالي الكبير اتراجع بجمع بالإيد."
+          },
+          {
+           "en": "One page wide in Print Preview.",
+           "ar": "صفحة واحدة عرض في Print Preview."
+          },
+          {
+           "en": "The invoice number is unique.",
+           "ar": "رقم الفاتورة مش مكرر."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إجمالي السطر بيتحسب إزاي؟",
+          "en": "How is a line total made?"
+         },
+         "opts": [
+          "الكمية × السعر بمعادلة",
+          "مكتوب بالإيد",
+          "بلون",
+          "بتعليق"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "معادلة، عشان تتحدث.",
+          "en": "A formula, so it updates."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الخصم بيتحسب على إيه؟",
+          "en": "What is the discount calculated on?"
+         },
+         "opts": [
+          "المجموع",
+          "الإجمالي الكبير",
+          "الضريبة",
+          "الكمية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "على المجموع قبل الضريبة.",
+          "en": "On the subtotal."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الضريبة بتتحسب على إيه؟",
+          "en": "What is tax calculated on?"
+         },
+         "opts": [
+          "المجموع بعد الخصم",
+          "المجموع قبل الخصم",
+          "الإجمالي الكبير",
+          "الكمية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "على اللي بعد الخصم.",
+          "en": "On the amount after discount."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "ضبط الطباعة على صفحة واحدة من:",
+          "en": "Fitting the print to one page is under:"
+         },
+         "opts": [
+          "Page Layout",
+          "Home",
+          "Insert",
+          "View"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Page Layout.",
+          "en": "Page Layout."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: إجمالي البنود = ___ (F12:F30).",
+          "en": "Complete: The subtotal is ___ (F12:F30)."
+         },
+         "a": [
+          "SUM"
+         ],
+         "why": {
+          "ar": "SUM.",
+          "en": "SUM."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: مراجعة الطباعة من ___.",
+          "en": "Complete: You check the print from ___."
+         },
+         "a": [
+          "Print Preview",
+          "معاينة الطباعة"
+         ],
+         "why": {
+          "ar": "معاينة الطباعة.",
+          "en": "Print Preview."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x60",
+       "mins": 17,
+       "title": {
+        "ar": "ميزانية مصروفات شهرية",
+        "en": "A monthly expense budget"
+       },
+       "goal": {
+        "ar": "تعمل ميزانية بمخطط مصاريف ومتبقي، وتقرا منها في نص الشهر.",
+        "en": "Make a budget with spent, remaining and a chart, and read it in the middle of the month."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A budget has three columns that matter: المخطط, المصروف, and الفرق. The difference is planned minus spent, and a negative number there is the only thing you need to look at: =C2-B2 formatted with a red negative.",
+         "ar": "الميزانية فيها تلات أعمدة مهمين: المخطط، والمصروف، والفرق. والفرق هو المخطط ناقص المصروف، والرقم السالب فيه هو الحاجة الوحيدة اللي محتاج تبص عليها: =C2-B2 منسق بسالب أحمر."
+        },
+        {
+         "t": "p",
+         "en": "Add a column for the percentage used: =B2/C2. Ninety per cent used in the first week is a warning, and it is a warning a number in a column gives you a week before a total does. Format it as a percentage and let conditional formatting colour anything over 80 per cent.",
+         "ar": "ضيف عمود للنسبة المستخدمة: =B2/C2. تسعين في المية في أول أسبوع إنذار، وهو إنذار بيجيبلك رقم في عمود قبل الإجمالي بأسبوع. نسقه كنسبة مئوية وسيب التنسيق الشرطي يلون أي حاجة فوق ٨٠ في المية."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Column",
+          "Formula",
+          "Meaning"
+         ],
+         "rows": [
+          [
+           "الفرق",
+           "=C2-B2",
+           "what is left in that line"
+          ],
+          [
+           "النسبة",
+           "=B2/C2",
+           "how much of the plan is used"
+          ],
+          [
+           "الإجمالي",
+           "=SUM(B2:B20)",
+           "total spent"
+          ],
+          [
+           "المتبقي",
+           "=SUM(C2:C20)-SUM(B2:B20)",
+           "left for the rest of the month"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "بنود الشهر",
+          "en": "The month's lines"
+         },
+         "lines": [
+          {
+           "en": "إيجار: مخطط 3000، مصروف 3000، فرق 0.",
+           "ar": "إيجار: مخطط ٣٠٠٠، مصروف ٣٠٠٠، فرق ٠."
+          },
+          {
+           "en": "كهربا: مخطط 600، مصروف 780، فرق -180.",
+           "ar": "كهربا: مخطط ٦٠٠، مصروف ٧٨٠، فرق -١٨٠."
+          },
+          {
+           "en": "النسبة: 130%، والتنسيق الشرطي بيلونها.",
+           "ar": "النسبة: ١٣٠٪، والتنسيق الشرطي بيلونها."
+          },
+          {
+           "en": "المتبقي في آخر الجدول: مجموع المخطط ناقص مجموع المصروف.",
+           "ar": "المتبقي في آخر الجدول: مجموع المخطط ناقص مجموع المصروف."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "budget",
+           "ميزانية"
+          ],
+          [
+           "planned",
+           "مخطط"
+          ],
+          [
+           "spent",
+           "مصروف"
+          ],
+          [
+           "remaining",
+           "متبقي"
+          ],
+          [
+           "difference",
+           "فرق"
+          ],
+          [
+           "percentage",
+           "نسبة"
+          ],
+          [
+           "warning",
+           "إنذار"
+          ],
+          [
+           "rent",
+           "إيجار"
+          ],
+          [
+           "electricity",
+           "كهرباء"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "forecast",
+           "توقع"
+          ],
+          [
+           "overspend",
+           "تجاوز"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The chart for a budget is a bar, not a pie: planned against spent for each line, side by side. A pie of expenses tells you the rent is the biggest slice, which you already knew; a bar tells you which line is over its plan, which is the question you opened the sheet to answer.",
+         "ar": "مخطط الميزانية أعمدة مش دايرة: المخطط جنب المصروف لكل بند. والدايرة بتقولك الإيجار أكبر قطعة، وده انت عارفه؛ والأعمدة بتقولك أنهي بند تعدى خطته، وده السؤال اللي فتحت الورقة عشانه."
+        },
+        {
+         "t": "p",
+         "en": "Keep one sheet per year, with a column per month, rather than a new file each month. At the end of the year the sheet answers the useful question, which is not what happened in March but what happens every March.",
+         "ar": "خلي ورقة لكل سنة، وعمود لكل شهر، بدل ملف جديد كل شهر. وفي آخر السنة الورقة بتجاوب السؤال المفيد، وهو مش حصل إيه في مارس، لكن بيحصل إيه كل مارس."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد الميزانية",
+          "en": "Before approving the budget"
+         },
+         "lines": [
+          {
+           "en": "Every line has a planned amount, not zero.",
+           "ar": "كل بند فيه مبلغ مخطط، مش صفر."
+          },
+          {
+           "en": "The difference column is a formula.",
+           "ar": "عمود الفرق معادلة."
+          },
+          {
+           "en": "Negative numbers show in red.",
+           "ar": "الأرقام السالبة بتظهر أحمر."
+          },
+          {
+           "en": "The remaining total checked by hand.",
+           "ar": "المتبقي اتراجع بالإيد."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الفرق = إيه؟",
+          "en": "The difference equals what?"
+         },
+         "opts": [
+          "المخطط ناقص المصروف",
+          "المصروف ناقص المخطط",
+          "المجموع",
+          "النسبة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المخطط ناقص المصروف.",
+          "en": "Planned minus spent."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النسبة المستخدمة = إيه؟",
+          "en": "Percentage used equals what?"
+         },
+         "opts": [
+          "المصروف ÷ المخطط",
+          "المخطط ÷ المصروف",
+          "الفرق ÷ 2",
+          "المجموع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المصروف على المخطط.",
+          "en": "Spent over planned."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أنسب مخطط للميزانية:",
+          "en": "The right chart for a budget:"
+         },
+         "opts": [
+          "أعمدة مخطط/مصروف",
+          "دايرة",
+          "خط واحد",
+          "خريطة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأعمدة بتقارن.",
+          "en": "Bars compare."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "نسبة ٩٠٪ في أول أسبوع معناها:",
+          "en": "90% used in the first week means:"
+         },
+         "opts": [
+          "إنذار",
+          "تمام",
+          "خطأ في المعادلة",
+          "مفيش مشكلة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "إنذار مبكر.",
+          "en": "An early warning."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: المتبقي = مجموع المخطط - مجموع ___.",
+          "en": "Complete: Remaining = total planned minus total ___."
+         },
+         "a": [
+          "المصروف",
+          "spent"
+         ],
+         "why": {
+          "ar": "المصروف.",
+          "en": "Spent."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الأرقام السالبة بتظهر بـ___ تلقائي.",
+          "en": "Complete: Negative numbers show in ___ automatically."
+         },
+         "a": [
+          "أحمر",
+          "red"
+         ],
+         "why": {
+          "ar": "أحمر بالتنسيق.",
+          "en": "Red by format."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x61",
+       "mins": 17,
+       "title": {
+        "ar": "تقرير مبيعات بمخطط وملخص",
+        "en": "A sales report with a chart and a summary"
+       },
+       "goal": {
+        "ar": "تعمل تقرير مبيعات فيه ملخص فوق وتفصيل تحت، ومخطط يشرح نفسه.",
+        "en": "Make a sales report with a summary on top, the detail below, and a chart that explains itself."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A report is read from the top: the total, the change from last month, and the best line. Those three numbers are formulas over the detail below, not typed: =SUM(...), =SUM(...)-SUM(...), and INDEX with MATCH to name the best one.",
+         "ar": "التقرير بيتقرا من فوق: الإجمالي، والتغيير عن الشهر اللي فات، وأحسن بند. والتلات أرقام دول معادلات على التفصيل اللي تحت، مش مكتوبين: =SUM(...)، و=SUM(...)-SUM(...)، وINDEX مع MATCH لتسمية الأحسن."
+        },
+        {
+         "t": "p",
+         "en": "The change from last month is worth showing as a percentage as well as an amount: 2,000 on a total of 8,000 is a quarter, and on 200,000 it is one per cent. The reader wants the percentage and the amount together, and one cell can hold both with a custom format.",
+         "ar": "التغيير عن الشهر اللي فات يستاهل يبان كنسبة ومعاه المبلغ: ٢٠٠٠ على إجمالي ٨٠٠٠ ربع، وعلى ٢٠٠٠٠٠ واحد في المية. القارئ عايز النسبة والمبلغ مع بعض، وخلية واحدة تقدر تشيل الاتنين بتنسيق مخصص."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Part of the report",
+          "How"
+         ],
+         "rows": [
+          [
+           "the total",
+           "=SUM(B5:B20)"
+          ],
+          [
+           "change",
+           "=this month - last month"
+          ],
+          [
+           "change %",
+           "=change / last month"
+          ],
+          [
+           "best line",
+           "=INDEX(A5:A20,MATCH(MAX(B5:B20),B5:B20,0))"
+          ],
+          [
+           "the chart",
+           "a bar of the lines, sorted"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "ملخص ثلاث أرقام",
+          "en": "A three-number summary"
+         },
+         "lines": [
+          {
+           "en": "B2: الإجمالي =SUM(B5:B20).",
+           "ar": "B2: الإجمالي =SUM(B5:B20)."
+          },
+          {
+           "en": "B3: التغيير =B2-50000.",
+           "ar": "B3: التغيير =B2-50000."
+          },
+          {
+           "en": "B4: النسبة =B3/50000.",
+           "ar": "B4: النسبة =B3/50000."
+          },
+          {
+           "en": "B1: أحسن بند =INDEX(A5:A20,MATCH(MAX(B5:B20),B5:B20,0)).",
+           "ar": "B1: أحسن بند =INDEX(A5:A20,MATCH(MAX(B5:B20),B5:B20,0))."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "sales",
+           "مبيعات"
+          ],
+          [
+           "report",
+           "تقرير"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "change",
+           "تغيير"
+          ],
+          [
+           "percentage",
+           "نسبة"
+          ],
+          [
+           "best",
+           "أفضل"
+          ],
+          [
+           "summary",
+           "ملخص"
+          ],
+          [
+           "detail",
+           "تفصيل"
+          ],
+          [
+           "chart",
+           "مخطط"
+          ],
+          [
+           "sort",
+           "ترتيب"
+          ],
+          [
+           "compare",
+           "يقارن"
+          ],
+          [
+           "month",
+           "شهر"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Sort the chart's data before charting it, largest first, and the chart becomes a ranking instead of a jumble. A bar chart in the order the rows were typed answers no question; the same chart sorted answers which line carries the month.",
+         "ar": "رتّب بيانات المخطط قبل ما ترسمها، من الأكبر، والمخطط يبقى ترتيب مش كركبة. والمخطط اللي بترتيب كتابة الصفوف مش بيجاوب سؤال؛ ونفس المخطط مرتب بيجاوب أنهي بند شايل الشهر."
+        },
+        {
+         "t": "p",
+         "en": "Put the source range in a cell and name it, so the report can be pointed at next month's data by typing a range instead of rebuilding every formula. It is one habit that turns a one-month report into a tool that gets used twelve times.",
+         "ar": "حط نطاق المصدر في خلية وسمّيه، عشان التقرير يتوجه لبيانات الشهر الجاي بكتابة نطاق بدل ما تعيد بناء كل معادلة. عادة واحدة بتحول تقرير شهر لأداة بتستخدم اتناشر مرة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تبعت التقرير",
+          "en": "Before sending the report"
+         },
+         "lines": [
+          {
+           "en": "The summary numbers match the detail.",
+           "ar": "أرقام الملخص بتطابق التفصيل."
+          },
+          {
+           "en": "The chart is sorted and titled.",
+           "ar": "المخطط مرتب وعليه عنوان."
+          },
+          {
+           "en": "The month is written on the page.",
+           "ar": "الشهر مكتوب على الصفحة."
+          },
+          {
+           "en": "It prints on one page.",
+           "ar": "بيتطبع على صفحة واحدة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التقرير بيتقرا من فوق بـ:",
+          "en": "A report is read from the top with:"
+         },
+         "opts": [
+          "الإجمالي والتغيير وأحسن بند",
+          "التفصيل كله",
+          "الأسماء",
+          "التاريخ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التلات أرقام دول أول حاجة.",
+          "en": "Those three come first."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أحسن بند بنجيبه بـ:",
+          "en": "We get the best line with:"
+         },
+         "opts": [
+          "INDEX مع MATCH على MAX",
+          "SUM",
+          "COUNT",
+          "AVERAGE"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "MAX بتلاقي الرقم وMATCH اسمه.",
+          "en": "MAX finds it, MATCH names it."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المخطط الأعمدة يُرتّب قبل الرسم ليه؟",
+          "en": "Why sort a bar chart's data first?"
+         },
+         "opts": [
+          "يبقى ترتيب مش كركبة",
+          "يبقى أسرع",
+          "ياخد مساحة أقل",
+          "مش مهم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الترتيب بيجاوب سؤال.",
+          "en": "Order answers a question."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "٢٠٠٠ على ٢٠٠٠٠٠ تساوي:",
+          "en": "2,000 on 200,000 is:"
+         },
+         "opts": [
+          "١٪",
+          "١٠٪",
+          "٢٥٪",
+          "٥٠٪"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "واحد في المية.",
+          "en": "One per cent."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: نطاق المصدر يتحفظ في ___ عشان يتغير بسهولة.",
+          "en": "Complete: The source range is kept in a ___ so it can change easily."
+         },
+         "a": [
+          "خلية",
+          "cell"
+         ],
+         "why": {
+          "ar": "خلية مسماة.",
+          "en": "A named cell."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التغيير بالنسبة = التغيير ÷ ___.",
+          "en": "Complete: Change % = change divided by ___."
+         },
+         "a": [
+          "الشهر اللي فات",
+          "last month"
+         ],
+         "why": {
+          "ar": "الشهر السابق.",
+          "en": "Last month's total."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x62",
+       "mins": 17,
+       "title": {
+        "ar": "كنترول درجات لفصل",
+        "en": "A class marks sheet"
+       },
+       "goal": {
+        "ar": "تعمل كنترول درجات بيجمع ويرتب ويعطي تقدير لكل طالب.",
+        "en": "Make a marks sheet that totals, ranks and grades every student."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A marks sheet is columns for the assessments and a total that is their sum, with each assessment's maximum in the header so anybody can see the scale: 20, 10, 20, 50. The total is =SUM(B2:E2) and the percentage divides by the sum of the maxima, kept in one cell.",
+         "ar": "كنترول الدرجات أعمدة للتقييمات ومجموع ليهم، ودرجة كل تقييم في العنوان عشان أي حد يشوف السلم: ٢٠، ١٠، ٢٠، ٥٠. والمجموع =SUM(B2:E2)، والنسبة بتقسم على مجموع الدرجات الكاملة المحفوظ في خلية واحدة."
+        },
+        {
+         "t": "p",
+         "en": "Rank with =RANK(F2,$F$2:$F$41) so the order comes from the numbers rather than from sorting the names and losing the original order. Sort a copy, not the sheet you grade on: a sorted marks sheet is a different sheet from the one the register matches.",
+         "ar": "الترتيب بـ =RANK(F2,$F$2:$F$41) عشان الترتيب يطلع من الأرقام بدل ما تفرز الأسماء وتضيع الترتيب الأصلي. افرز نسخة، مش الورقة اللي بترصد عليها: ورقة الدرجات المفروزة ورقة تانية غير اللي السجل بيطابقها."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Column",
+          "Formula"
+         ],
+         "rows": [
+          [
+           "المجموع",
+           "=SUM(B2:E2)"
+          ],
+          [
+           "النسبة",
+           "=F2/$F$1"
+          ],
+          [
+           "الترتيب",
+           "=RANK(F2,$F$2:$F$41)"
+          ],
+          [
+           "التقدير",
+           "=IF(G2>=0.85,\"امتياز\",IF(G2>=0.75,\"جيد جدًا\",IF(G2>=0.5,\"جيد\",\"ضعيف\")))"
+          ],
+          [
+           "متوسط الفصل",
+           "=AVERAGE(G2:G41)"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "طالب واحد",
+          "en": "One student"
+         },
+         "lines": [
+          {
+           "en": "B2:E2: 18, 9, 17, 45 = 89 من 100.",
+           "ar": "B2:E2: ١٨، ٩، ١٧، ٤٥ = ٨٩ من ١٠٠."
+          },
+          {
+           "en": "G2: 89%.",
+           "ar": "G2: ٨٩٪."
+          },
+          {
+           "en": "H2: =RANK(F2,$F$2:$F$41) بيدي 3.",
+           "ar": "H2: =RANK(F2,$F$2:$F$41) بيدي ٣."
+          },
+          {
+           "en": "I2: \"جيد جدًا\".",
+           "ar": "I2: \"جيد جدًا\"."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "marks",
+           "درجات"
+          ],
+          [
+           "assessment",
+           "تقييم"
+          ],
+          [
+           "total",
+           "مجموع"
+          ],
+          [
+           "percentage",
+           "نسبة"
+          ],
+          [
+           "rank",
+           "ترتيب"
+          ],
+          [
+           "grade",
+           "تقدير"
+          ],
+          [
+           "maximum",
+           "الدرجة الكاملة"
+          ],
+          [
+           "average",
+           "متوسط"
+          ],
+          [
+           "register",
+           "سجل"
+          ],
+          [
+           "sort",
+           "فرز"
+          ],
+          [
+           "fail",
+           "رسوب"
+          ],
+          [
+           "pass",
+           "نجاح"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The grading rule should live in a small table, not inside a formula with four IFs. A table of from-to and the grade word, read with a VLOOKUP approximate match, can be changed by the school without anybody opening a formula.",
+         "ar": "قاعدة التقدير لازم تكون في جدول صغير، مش جوّا معادلة فيها أربع IF. جدول فيه من-إلى وكلمة التقدير، بيتقرا بـ VLOOKUP بمطابقة تقريبية، والمدرسة تقدر تغيره من غير ما حد يفتح معادلة."
+        },
+        {
+         "t": "p",
+         "en": "Then check the sheet before it goes to the office: the count of students with a total, the class average, and the highest and lowest. If the average is 95 the assessment was too easy, and if it is 40 the assessment was not taught, and both are worth knowing before the marks are signed.",
+         "ar": "وبعدها راجع الورقة قبل ما تروح للمكتب: عدد الطلبة اللي عندهم مجموع، ومتوسط الفصل، وأعلى وأقل درجة. ولو المتوسط ٩٥ فالتقييم كان سهل، ولو ٤٠ فالتقييم ما اتدريش، والاتنين يستاهلوا تعرفهم قبل ما الدرجات تتعتمد."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الاعتماد",
+          "en": "Before signing off"
+         },
+         "lines": [
+          {
+           "en": "Every student has a total.",
+           "ar": "كل طالب عنده مجموع."
+          },
+          {
+           "en": "No total is above the maximum.",
+           "ar": "مفيش مجموع أعلى من الكامل."
+          },
+          {
+           "en": "The average is believable.",
+           "ar": "المتوسط معقول."
+          },
+          {
+           "en": "The original order is kept.",
+           "ar": "الترتيب الأصلي محفوظ."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الترتيب بنجيبه بـ:",
+          "en": "We get the rank with:"
+         },
+         "opts": [
+          "RANK",
+          "SORT",
+          "SUM",
+          "MAX"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "RANK بتدي الترتيب.",
+          "en": "RANK gives the position."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الفرز على ورقة الدرجات الأفضل:",
+          "en": "Sorting a marks sheet is best done:"
+         },
+         "opts": [
+          "على نسخة",
+          "على الأصل",
+          "بالإيد",
+          "بلا فرز"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النسخة بتحفظ الأصل.",
+          "en": "A copy keeps the original."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "قاعدة التقدير مكانها الأفضل:",
+          "en": "The grading rule belongs:"
+         },
+         "opts": [
+          "في جدول صغير",
+          "جوّا أربع IF",
+          "في التعليقات",
+          "في ورقة تانية مخفية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الجدول بيتعدل بسهولة.",
+          "en": "A table is easy to change."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "متوسط الفصل ٤٠ معناه:",
+          "en": "A class average of 40 means:"
+         },
+         "opts": [
+          "التقييم مش مناسب",
+          "الورقة صح",
+          "الطلبة شاطرين",
+          "مفيش مشكلة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التقييم محتاج مراجعة.",
+          "en": "The assessment needs review."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: متوسط الفصل = ___(G2:G41).",
+          "en": "Complete: The class average is ___(G2:G41)."
+         },
+         "a": [
+          "AVERAGE"
+         ],
+         "why": {
+          "ar": "AVERAGE.",
+          "en": "AVERAGE."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: النسبة بتقسم على مجموع الدرجات ___.",
+          "en": "Complete: The percentage divides by the sum of the ___ marks."
+         },
+         "a": [
+          "الكاملة",
+          "maximum"
+         ],
+         "why": {
+          "ar": "الدرجة الكاملة.",
+          "en": "The maximum."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x63",
+       "mins": 16,
+       "title": {
+        "ar": "مخزون وأصناف ناقصة",
+        "en": "Stock and what is running out"
+       },
+       "goal": {
+        "ar": "تعمل ورقة مخزون بتوريك الأصناف اللي محتاجة طلب قبل ما تخلص.",
+        "en": "Make a stock sheet that shows what needs ordering before it runs out."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A stock sheet needs four numbers per item: what came in, what went out, what is left, and the minimum you never want to go under. The balance is a formula, =وارد-صادر+الرصيد السابق, and it is the only number anybody trusts, so nothing is typed into it.",
+         "ar": "ورقة المخزون محتاجة أربع أرقام لكل صنف: اللي دخل، واللي خرج، واللي فاضل، والحد الأدنى اللي ما تحبش تنزل تحته. والرصيد معادلة، =الوارد-الصادر+الرصيد السابق، وهو الرقم الوحيد اللي حد يثق فيه، فمفيش حاجة بتتكتب فيه بالإيد."
+        },
+        {
+         "t": "p",
+         "en": "The column that earns its place is the flag: =IF(الرصيد<=الحد الأدنى,\"اطلب\",\"\"). Filter that column and the order list builds itself. Without the flag somebody has to read forty rows every week and compare two numbers in their head, which is how a centre runs out of toner in the middle of a term.",
+         "ar": "العمود اللي بيستاهل مكانه هو العلامة: =IF(الرصيد<=الحد الأدنى,\"اطلب\",\"\"). افرز العمود ده وقايمة الطلب تتبني لوحدها. ومن غير العلامة حد لازم يقرا أربعين صف كل أسبوع ويقارن رقمين في دماغه، وده اللي بيخلي المركز يخلص الحبر في نص الترم."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Column",
+          "Formula",
+          "Use"
+         ],
+         "rows": [
+          [
+           "الرصيد",
+           "=وارد-صادر+سابق",
+           "what is on the shelf"
+          ],
+          [
+           "العلامة",
+           "=IF(الرصيد<=الحد الأدنى,\"اطلب\",\"\")",
+           "the order flag"
+          ],
+          [
+           "قيمة المخزون",
+           "=الرصيد*سعر الوحدة",
+           "money sitting on the shelf"
+          ],
+          [
+           "عدد اللي محتاج طلب",
+           "=COUNTIF(العلامة,\"اطلب\")",
+           "one number for the manager"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "صنف واحد",
+          "en": "One item"
+         },
+         "lines": [
+          {
+           "en": "وارد 50، صادر 42، سابق 10 = الرصيد 18.",
+           "ar": "وارد ٥٠، صادر ٤٢، سابق ١٠ = الرصيد ١٨."
+          },
+          {
+           "en": "الحد الأدنى 20، فالعلامة \"اطلب\".",
+           "ar": "الحد الأدنى ٢٠، فالعلامة \"اطلب\"."
+          },
+          {
+           "en": "قيمة المخزون: 18 × 25 = 450.",
+           "ar": "قيمة المخزون: ١٨ × ٢٥ = ٤٥٠."
+          },
+          {
+           "en": "عدد اللي محتاج طلب: COUNTIF على العمود.",
+           "ar": "عدد اللي محتاج طلب: COUNTIF على العمود."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "stock",
+           "مخزون"
+          ],
+          [
+           "item",
+           "صنف"
+          ],
+          [
+           "in",
+           "وارد"
+          ],
+          [
+           "out",
+           "صادر"
+          ],
+          [
+           "balance",
+           "رصيد"
+          ],
+          [
+           "minimum",
+           "حد أدنى"
+          ],
+          [
+           "flag",
+           "علامة"
+          ],
+          [
+           "order",
+           "طلب"
+          ],
+          [
+           "unit price",
+           "سعر الوحدة"
+          ],
+          [
+           "value",
+           "قيمة"
+          ],
+          [
+           "shelf",
+           "رف"
+          ],
+          [
+           "supplier",
+           "مورد"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Keep the movement in a log sheet, one row per movement with a date and an item, and let the stock sheet read the log with SUMIFS. A balance that is edited by hand has no history, and when it is wrong there is no way to find which movement made it wrong.",
+         "ar": "خلي الحركة في ورقة سجل، صف لكل حركة بتاريخ وصنف، وسيب ورقة المخزون تقرا السجل بـ SUMIFS. والرصيد اللي بيتعدل بالإيد مفيش له تاريخ، ولما يبقى غلط مفيش طريقة تعرف أنهي حركة غلطته."
+        },
+        {
+         "t": "p",
+         "en": "Order the columns the way the person filling them works: item, in, out, balance, minimum, flag. A sheet that is arranged for reading rather than for typing gets filled in every day; one that is arranged for a report gets filled in once and then abandoned.",
+         "ar": "رتّب الأعمدة بالطريقة اللي اللي بيملاها بيشتغل بيها: الصنف، وارد، صادر، رصيد، حد أدنى، علامة. والورقة اللي مرتبة للقراية مش للكتابة بتتملا كل يوم؛ واللي مرتبة لتقرير بتتملا مرة وبعدها تتساب."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعتمد المخزون",
+          "en": "Before trusting the stock sheet"
+         },
+         "lines": [
+          {
+           "en": "The balance is a formula everywhere.",
+           "ar": "الرصيد معادلة في كل صف."
+          },
+          {
+           "en": "The minimum is filled for every item.",
+           "ar": "الحد الأدنى متكتب لكل صنف."
+          },
+          {
+           "en": "The flag column filters cleanly.",
+           "ar": "عمود العلامة بيفلتر نظيف."
+          },
+          {
+           "en": "One count against the shelf by hand.",
+           "ar": "جرد واحد على الرف بالإيد."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الرصيد بيتحسب إزاي؟",
+          "en": "How is the balance worked out?"
+         },
+         "opts": [
+          "وارد - صادر + السابق",
+          "وارد + صادر",
+          "بالإيد",
+          "بمتوسط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "معادلة الحركة.",
+          "en": "The movement formula."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "علامة الطلب بتتحسب بـ:",
+          "en": "The order flag uses:"
+         },
+         "opts": [
+          "IF على الرصيد والحد الأدنى",
+          "SUM",
+          "AVERAGE",
+          "MAX"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "IF بتقارن.",
+          "en": "IF compares."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "قيمة المخزون = إيه؟",
+          "en": "Stock value equals what?"
+         },
+         "opts": [
+          "الرصيد × سعر الوحدة",
+          "الرصيد + السعر",
+          "الوارد × الصادر",
+          "الحد الأدنى × 2"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الرصيد في السعر.",
+          "en": "Balance times unit price."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "حركة المخزون الأحسن تتسجل فين؟",
+          "en": "Where should stock movement be logged?"
+         },
+         "opts": [
+          "ورقة سجل",
+          "نفس خلية الرصيد",
+          "تعليق",
+          "ورقة مخفية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "السجل بيحفظ التاريخ.",
+          "en": "A log keeps the history."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: عدد الأصناف اللي محتاجة طلب = ___(العلامة، \"اطلب\").",
+          "en": "Complete: Items needing an order = ___(flag, \"order\")."
+         },
+         "a": [
+          "COUNTIF"
+         ],
+         "why": {
+          "ar": "COUNTIF.",
+          "en": "COUNTIF."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الرصيد تحت الحد الأدنى يبقى العلامة ___.",
+          "en": "Complete: Below the minimum, the flag says ___."
+         },
+         "a": [
+          "اطلب",
+          "order"
+         ],
+         "why": {
+          "ar": "اطلب.",
+          "en": "Order."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "x-u13",
+     "title": {
+      "ar": "الوحدة 13 — الاختصارات والمشروع النهائي",
+      "en": "Unit 13 — Shortcuts and the final project"
+     },
+     "lessons": [
+      {
+       "id": "x64",
+       "mins": 14,
+       "title": {
+        "ar": "اختصارات التنقل والتحديد",
+        "en": "Shortcuts for moving and selecting"
+       },
+       "goal": {
+        "ar": "تتنقل في ورقة كبيرة وتحدد نطاق من غير ما تلمس الماوس.",
+        "en": "Move around a big sheet and select a range without touching the mouse."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Excel's navigation keys are the fastest thing in the program: Ctrl+Arrow jumps to the end of a block of data, Ctrl+Home goes to A1, Ctrl+End goes to the last cell used, and Home goes to the start of the row. On a sheet of four hundred rows, that is the difference between scrolling and arriving.",
+         "ar": "مفاتيح التنقل في Excel أسرع حاجة في البرنامج: Ctrl+سهم بينط لآخر بلوك بيانات، وCtrl+Home بيروح لـ A1، وCtrl+End بيروح لآخر خلية مستخدمة، وHome بيروح لأول الصف. وفي ورقة أربعمية صف، ده الفرق بين إنك تعمل سكرول وإنك توصل."
+        },
+        {
+         "t": "p",
+         "en": "Selection has the same shape: Shift+Arrow extends one cell, Ctrl+Shift+Arrow extends to the end of the block, Shift+Space selects the row, Ctrl+Space selects the column. Ctrl+Shift+End from A1 selects everything in use, which is what you want before copying a whole table.",
+         "ar": "التحديد بنفس الشكل: Shift+سهم بيوسّع خلية، وCtrl+Shift+سهم بيوسّع لآخر البلوك، وShift+Space بتحدد الصف، وCtrl+Space بتحدد العمود. وCtrl+Shift+End من A1 بتحدد كل المستخدم، وده اللي عايزه قبل ما تنسخ جدول كامل."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Keys",
+          "Does"
+         ],
+         "rows": [
+          [
+           "Ctrl+Home",
+           "to A1"
+          ],
+          [
+           "Ctrl+End",
+           "to the last used cell"
+          ],
+          [
+           "Ctrl+Arrow",
+           "to the edge of the data block"
+          ],
+          [
+           "Ctrl+Shift+Arrow",
+           "select to the edge of the block"
+          ],
+          [
+           "Shift+Space",
+           "select the row"
+          ],
+          [
+           "Ctrl+Space",
+           "select the column"
+          ],
+          [
+           "Ctrl+Page Up / Down",
+           "the next or previous sheet"
+          ],
+          [
+           "Alt+W, F, F",
+           "freeze panes"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "في ورقة ٤٠٠ صف",
+          "en": "On a 400 row sheet"
+         },
+         "lines": [
+          {
+           "en": "Ctrl+Home, then Ctrl+Shift+End selects the whole table.",
+           "ar": "Ctrl+Home، وبعدها Ctrl+Shift+End بتحدد الجدول كله."
+          },
+          {
+           "en": "Ctrl+Down from A1 goes to the last name.",
+           "ar": "Ctrl+لو تحت من A1 بتروح لآخر اسم."
+          },
+          {
+           "en": "Ctrl+Page Down moves to the next sheet.",
+           "ar": "Ctrl+Page Down بتروح للورقة اللي بعدها."
+          },
+          {
+           "en": "Shift+Space selects the row you are on.",
+           "ar": "Shift+Space بتحدد الصف اللي انت فيه."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "navigate",
+           "يتنقل"
+          ],
+          [
+           "select",
+           "يحدد"
+          ],
+          [
+           "row",
+           "صف"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "sheet",
+           "ورقة"
+          ],
+          [
+           "edge",
+           "حرف"
+          ],
+          [
+           "block",
+           "بلوك"
+          ],
+          [
+           "shortcut",
+           "اختصار"
+          ],
+          [
+           "keyboard",
+           "لوحة المفاتيح"
+          ],
+          [
+           "scroll",
+           "تمرير"
+          ],
+          [
+           "extend",
+           "يوسّع"
+          ],
+          [
+           "range",
+           "نطاق"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Ctrl+End is also a health check on the file: if it takes you to row 40,000 on a sheet that has 300 rows, something is formatting empty rows and the file is heavier than it should be. Delete those rows and the file gets smaller and faster.",
+         "ar": "Ctrl+End كمان فحص لصحة الملف: لو ودّاك لصف ٤٠٠٠٠ في ورقة فيها ٣٠٠ صف، يبقى فيه حاجة بتنسق صفوف فاضية والملف أتقل من اللازم. امسح الصفوف دي والملف يصغر ويسرع."
+        },
+        {
+         "t": "p",
+         "en": "Learn three of these properly rather than ten badly: Ctrl+Arrow, Ctrl+Shift+Arrow and Ctrl+Page Down. They are the three that replace the most mouse work in a day, and a person who uses them looks like they know the program even when the rest is ordinary.",
+         "ar": "اتعلم تلاتة منهم صح بدل عشرة غلط: Ctrl+سهم، وCtrl+Shift+سهم، وCtrl+Page Down. دول التلاتة اللي بيغنوا عن أكبر قدر من شغل الماوس في اليوم، واللي بيستخدمهم بيبان فاهم البرنامج حتى لو الباقي عادي."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تمرين سريع",
+          "en": "A quick drill"
+         },
+         "lines": [
+          {
+           "en": "Open a sheet with 300 rows.",
+           "ar": "افتح ورقة فيها ٣٠٠ صف."
+          },
+          {
+           "en": "Go to the last row with Ctrl+Down.",
+           "ar": "روح لآخر صف بـ Ctrl+لو تحت."
+          },
+          {
+           "en": "Come back with Ctrl+Home.",
+           "ar": "ارجع بـ Ctrl+Home."
+          },
+          {
+           "en": "Select everything with Ctrl+Shift+End.",
+           "ar": "حدد الكل بـ Ctrl+Shift+End."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Ctrl+Home بتروح فين؟",
+          "en": "Where does Ctrl+Home go?"
+         },
+         "opts": [
+          "A1",
+          "آخر خلية",
+          "آخر صف",
+          "الورقة التانية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "A1.",
+          "en": "A1."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Ctrl+Shift+سهم بتعمل إيه؟",
+          "en": "What does Ctrl+Shift+Arrow do?"
+         },
+         "opts": [
+          "بتحدد لآخر البلوك",
+          "بتنقل خلية",
+          "بتحفظ",
+          "بتطبع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تحديد لآخر البيانات.",
+          "en": "Selects to the edge of the data."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تحديد الصف كله بـ:",
+          "en": "Selecting the whole row:"
+         },
+         "opts": [
+          "Shift+Space",
+          "Ctrl+Space",
+          "Ctrl+A",
+          "Alt+Space"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Shift+Space للصف.",
+          "en": "Shift+Space for the row."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Ctrl+End ودّاك لصف ٤٠٠٠٠ في ورقة ٣٠٠ صف:",
+          "en": "Ctrl+End lands on row 40,000 in a 300 row sheet:"
+         },
+         "opts": [
+          "فيه تنسيق على صفوف فاضية",
+          "الملف تلف",
+          "البيانات كترت",
+          "عادي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "صفوف فاضية منسقة.",
+          "en": "Empty rows are formatted."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: Ctrl+___ بتروح لآخر خلية مستخدمة.",
+          "en": "Complete: Ctrl+___ goes to the last used cell."
+         },
+         "a": [
+          "End"
+         ],
+         "why": {
+          "ar": "Ctrl+End.",
+          "en": "Ctrl+End."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: Ctrl+Space بتحدد ___.",
+          "en": "Complete: Ctrl+Space selects the ___."
+         },
+         "a": [
+          "العمود",
+          "column"
+         ],
+         "why": {
+          "ar": "العمود.",
+          "en": "The column."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x65",
+       "mins": 14,
+       "title": {
+        "ar": "اختصارات الشغل اليومي",
+        "en": "The daily-work shortcuts"
+       },
+       "goal": {
+        "ar": "تحفظ عشر اختصارات بتدخل في كل ورقة بتعملها.",
+        "en": "Learn ten shortcuts that land in every sheet you make."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The shortcuts that matter are the ones you use twenty times a day: F2 to edit a cell, F4 to repeat the last action or to cycle a reference's $ signs, Ctrl+; for today's date, Alt+= for a sum, Ctrl+Shift+L for filters, Ctrl+T for a table.",
+         "ar": "الاختصارات اللي تفرق هي اللي بتستخدمها عشرين مرة في اليوم: F2 لتعديل خلية، وF4 لتكرار آخر خطوة أو لتبديل علامات $ في المرجع، وCtrl+؛ لتاريخ اليوم، وAlt+= للمجموع، وCtrl+Shift+L للفلاتر، وCtrl+T للجدول."
+        },
+        {
+         "t": "p",
+         "en": "F4 is the one people miss. Type =A2*B2, then press F4 on the A2 while editing and it becomes $A$2, then $A2, then A$2, then back. Learning it turns the mixed reference from a rule you memorise into a key you press until the formula looks right.",
+         "ar": "F4 هي اللي الناس بتفوتها. اكتب =A2*B2، وبعدين دوس F4 على A2 وانت بتعدل، فتبقى $A$2، وبعدها $A2، وبعدها A$2، وبعدها ترجع. وتعلمها بيحوّل المرجع المختلط من قاعدة تحفظها لمفتاح تدوس عليه لحد ما المعادلة تبان صح."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Keys",
+          "Does"
+         ],
+         "rows": [
+          [
+           "F2",
+           "edit the cell in place"
+          ],
+          [
+           "F4",
+           "repeat the last action, or cycle $ in a reference"
+          ],
+          [
+           "Ctrl+;",
+           "today's date"
+          ],
+          [
+           "Ctrl+Shift+;",
+           "the time"
+          ],
+          [
+           "Alt+=",
+           "AutoSum"
+          ],
+          [
+           "Ctrl+T",
+           "make a table"
+          ],
+          [
+           "Ctrl+Shift+L",
+           "filters on or off"
+          ],
+          [
+           "Ctrl+D",
+           "fill down"
+          ],
+          [
+           "Ctrl+R",
+           "fill right"
+          ],
+          [
+           "Ctrl+1",
+           "Format Cells"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عشرة في ورقة واحدة",
+          "en": "Ten in one sheet"
+         },
+         "lines": [
+          {
+           "en": "Alt+= at the bottom of a column: a SUM in one key.",
+           "ar": "Alt+= تحت العمود: مجموع بمفتاح واحد."
+          },
+          {
+           "en": "Ctrl+T on the data: a table with filters.",
+           "ar": "Ctrl+T على البيانات: جدول بفلاتر."
+          },
+          {
+           "en": "Ctrl+D copies the cell above down the selection.",
+           "ar": "Ctrl+D بتنزل الخلية اللي فوق على التحديد."
+          },
+          {
+           "en": "Ctrl+1 opens Format Cells for the selection.",
+           "ar": "Ctrl+1 بتفتح Format Cells على التحديد."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "shortcut",
+           "اختصار"
+          ],
+          [
+           "edit",
+           "تعديل"
+          ],
+          [
+           "repeat",
+           "تكرار"
+          ],
+          [
+           "reference",
+           "مرجع"
+          ],
+          [
+           "sum",
+           "مجموع"
+          ],
+          [
+           "filter",
+           "تصفية"
+          ],
+          [
+           "table",
+           "جدول"
+          ],
+          [
+           "format",
+           "تنسيق"
+          ],
+          [
+           "fill",
+           "تعبئة"
+          ],
+          [
+           "key",
+           "مفتاح"
+          ],
+          [
+           "daily",
+           "يومي"
+          ],
+          [
+           "speed",
+           "سرعة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Ctrl+; puts in a fixed date that does not change tomorrow, which is what you want in a log. TODAY() looks the same and quietly changes to today's date every time the file opens, so last week's entries all claim to be from today. Use Ctrl+; for records and TODAY() only for a live label.",
+         "ar": "Ctrl+؛ بتحط تاريخ ثابت مش بيتغير بكرة، وده اللي عايزه في سجل. وTODAY() شكلها زيها وبتتغير في صمت لتاريخ اليوم كل ما الملف يتفتح، فمدخلات الأسبوع اللي فات كلها تقول إنها من النهاردة. استخدم Ctrl+؛ للسجلات وTODAY() لعنوان حي بس."
+        },
+        {
+         "t": "p",
+         "en": "Pick three of these and use them for a week without the mouse. The rest will follow, because the ones you use often enough stop being shortcuts and become the way you work, and you stop noticing you are pressing anything.",
+         "ar": "اختار تلاتة من دول واستخدمهم أسبوع من غير ماوس. والباقي هييجي وراهم، لأن اللي بتستخدمه كفاية بيبطّل اختصار ويبقى طريقتك في الشغل، وتبطّل تلاحظ إنك بتدوس على حاجة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تمرين",
+          "en": "A drill"
+         },
+         "lines": [
+          {
+           "en": "Make a table with Ctrl+T.",
+           "ar": "اعمل جدول بـ Ctrl+T."
+          },
+          {
+           "en": "Add a total with Alt+=.",
+           "ar": "ضيف مجموع بـ Alt+=."
+          },
+          {
+           "en": "Turn filters off and on with Ctrl+Shift+L.",
+           "ar": "شغّل واقفل الفلاتر بـ Ctrl+Shift+L."
+          },
+          {
+           "en": "Format the total with Ctrl+1.",
+           "ar": "نسّق المجموع بـ Ctrl+1."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "F2 بتعمل إيه؟",
+          "en": "What does F2 do?"
+         },
+         "opts": [
+          "بتعدل الخلية",
+          "بتحفظ",
+          "بتطبع",
+          "بتفرز"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تعديل في مكانه.",
+          "en": "Edit in place."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "F4 وانت بتعدل معادلة بتعمل إيه؟",
+          "en": "What does F4 do while editing a formula?"
+         },
+         "opts": [
+          "بتلف علامات $ في المرجع",
+          "بتحذف المعادلة",
+          "بتنسخ",
+          "بتقفل"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بتلف المرجع.",
+          "en": "It cycles the reference."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Alt+= بتعمل إيه؟",
+          "en": "What does Alt+= do?"
+         },
+         "opts": [
+          "مجموع تلقائي",
+          "جدول",
+          "فلتر",
+          "تنسيق"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "AutoSum.",
+          "en": "AutoSum."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "في سجل، التاريخ الأحسن:",
+          "en": "In a log, the better date is:"
+         },
+         "opts": [
+          "Ctrl+; ثابت",
+          "TODAY() متغير",
+          "مكتوب بالإيد",
+          "مفيش تاريخ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الثابت بيفضل صح.",
+          "en": "The fixed one stays true."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: Ctrl+T بيعمل ___.",
+          "en": "Complete: Ctrl+T makes a ___."
+         },
+         "a": [
+          "جدول",
+          "table"
+         ],
+         "why": {
+          "ar": "جدول.",
+          "en": "A table."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: Ctrl+1 بتفتح ___.",
+          "en": "Complete: Ctrl+1 opens ___."
+         },
+         "a": [
+          "Format Cells",
+          "تنسيق الخلايا"
+         ],
+         "why": {
+          "ar": "تنسيق الخلايا.",
+          "en": "Format Cells."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x66",
+       "mins": 14,
+       "title": {
+        "ar": "إعدادات Excel المفيدة",
+        "en": "The Excel settings worth changing"
+       },
+       "goal": {
+        "ar": "تظبط خمس إعدادات بتحمي شغلك وتوفر وقت كل يوم.",
+        "en": "Set five settings that protect your work and save time every day."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The first setting is not a preference, it is insurance: File, Options, Save, AutoRecover every 5 minutes. The default is ten, and ten minutes is a lot of typing to lose when the power goes at the centre, which it does.",
+         "ar": "الإعداد الأول مش تفضيل، ده تأمين: File، Options، Save، AutoRecover كل ٥ دقايق. والافتراضي عشر، وعشر دقايق كتير من الكتابة تخسرها لما الكهربا تقطع في المركز، وبتقطع."
+        },
+        {
+         "t": "p",
+         "en": "Then the ones that change how it feels: turn off AutoFit so columns stop jumping while you type, set the default font and size once instead of every file, and set the number of sheets a new workbook opens with. None of them is important alone; together they are the difference between fighting the program and using it.",
+         "ar": "وبعدها اللي بتغير الإحساس: اقفل AutoFit عشان الأعمدة تبطّل تنط وانت بتكتب، وظبط الخط الافتراضي ومقاسه مرة بدل كل ملف، وظبط عدد الأوراق في الملف الجديد. ومفيش واحدة فيهم مهمة لوحدها؛ ومع بعض هما الفرق بين إنك تتصارع مع البرنامج وإنك تستخدمه."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Setting",
+          "Where",
+          "Why"
+         ],
+         "rows": [
+          [
+           "AutoRecover every 5 minutes",
+           "File, Options, Save",
+           "less lost work"
+          ],
+          [
+           "default font",
+           "File, Options, General",
+           "every new file looks right"
+          ],
+          [
+           "AutoFit off",
+           "File, Options, Advanced",
+           "columns stop jumping"
+          ],
+          [
+           "show formulas",
+           "Formulas, Show Formulas",
+           "audit a sheet"
+          ],
+          [
+           "calc to manual on a huge file",
+           "Formulas, Calculation Options",
+           "stops the screen stalling"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تبدأ ورقة كبيرة",
+          "en": "Before starting a big sheet"
+         },
+         "lines": [
+          {
+           "en": "AutoRecover to 5 minutes.",
+           "ar": "AutoRecover على ٥ دقايق."
+          },
+          {
+           "en": "Save once with a real name before typing.",
+           "ar": "احفظ مرة باسم حقيقي قبل ما تكتب."
+          },
+          {
+           "en": "Default font set to what the centre uses.",
+           "ar": "الخط الافتراضي زي ما المركز بيستخدم."
+          },
+          {
+           "en": "Show Formulas on to check the sheet once.",
+           "ar": "Show Formulas مرة لمراجعة الورقة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "settings",
+           "إعدادات"
+          ],
+          [
+           "options",
+           "خيارات"
+          ],
+          [
+           "autorecover",
+           "استرداد تلقائي"
+          ],
+          [
+           "default",
+           "افتراضي"
+          ],
+          [
+           "font",
+           "خط"
+          ],
+          [
+           "advanced",
+           "متقدم"
+          ],
+          [
+           "save",
+           "حفظ"
+          ],
+          [
+           "preference",
+           "تفضيل"
+          ],
+          [
+           "insurance",
+           "تأمين"
+          ],
+          [
+           "stall",
+           "يتوقف"
+          ],
+          [
+           "audit",
+           "مراجعة"
+          ],
+          [
+           "version",
+           "نسخة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Show Formulas, Ctrl+` , is the fastest way to review a sheet somebody else built: every cell shows its formula and the columns widen so you can read them. Press it again to go back. In five minutes of reading formulas you learn more about a file than in an hour of clicking cells.",
+         "ar": "Show Formulas، Ctrl+`، أسرع طريقة تراجع ورقة حد تاني بناها: كل خلية بتوري معادلتها والأعمدة بتوسع عشان تقراها. دوسها تاني ترجع. وفي خمس دقايق قراية معادلات بتتعلم عن الملف أكتر من ساعة كليك على الخلايا."
+        },
+        {
+         "t": "p",
+         "en": "Settings live with the program on that computer, not with the file, so the sheet you send somebody does not carry them. That is why a well made sheet does not depend on them: column widths, number formats and print setup are saved in the file and travel with it.",
+         "ar": "الإعدادات بتتبع البرنامج على الجهاز، مش الملف، فالورقة اللي تبعتها لحد مش شايلة معاها الإعدادات. وعشان كده الورقة المصنوعة صح مش معتمدة عليهم: عرض الأعمدة وتنسيق الأرقام وإعداد الطباعة محفوظين في الملف وبيسافروا معاه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تسلّم الجهاز",
+          "en": "Before handing the machine over"
+         },
+         "lines": [
+          {
+           "en": "AutoRecover at 5 minutes.",
+           "ar": "AutoRecover على ٥ دقايق."
+          },
+          {
+           "en": "The default font matches the centre.",
+           "ar": "الخط الافتراضي زي المركز."
+          },
+          {
+           "en": "One test: close without saving, reopen, is it there?",
+           "ar": "اختبار: اقفل من غير حفظ، افتح، موجود؟"
+          },
+          {
+           "en": "Print setup saved in the file itself.",
+           "ar": "إعداد الطباعة محفوظ في الملف نفسه."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أهم إعداد تحفظه أول حاجة:",
+          "en": "The first setting to change:"
+         },
+         "opts": [
+          "AutoRecover كل ٥ دقايق",
+          "لون الشريط",
+          "الخط",
+          "اللغة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الحفظ التلقائي بيحمي الشغل.",
+          "en": "AutoRecover protects the work."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Show Formulas مكانها في تاب:",
+          "en": "Show Formulas lives on which tab?"
+         },
+         "opts": [
+          "Formulas",
+          "Home",
+          "Insert",
+          "View"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تاب Formulas.",
+          "en": "The Formulas tab."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الإعدادات بتتخزن مع:",
+          "en": "Settings are stored with:"
+         },
+         "opts": [
+          "البرنامج على الجهاز",
+          "الملف",
+          "الورقة",
+          "الطابعة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مع البرنامج مش الملف.",
+          "en": "With the program, not the file."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "قفل AutoFit بيفيد في إيه؟",
+          "en": "What does turning AutoFit off help with?"
+         },
+         "opts": [
+          "الأعمدة تبطّل تنط وانت بتكتب",
+          "ألوان أحسن",
+          "طباعة أسرع",
+          "معادلات أدق"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "ثبات العرض.",
+          "en": "A steady layout."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: مراجعة معادلات ورقة حد تاني بـ ___.",
+          "en": "Complete: Reviewing someone's formulas is done with ___."
+         },
+         "a": [
+          "Show Formulas"
+         ],
+         "why": {
+          "ar": "Show Formulas.",
+          "en": "Show Formulas."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: AutoRecover الافتراضي كل ___ دقايق.",
+          "en": "Complete: AutoRecover defaults to every ___ minutes."
+         },
+         "a": [
+          "10",
+          "١٠",
+          "عشر"
+         ],
+         "why": {
+          "ar": "عشر دقايق، والأفضل ٥.",
+          "en": "Ten, and five is better."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x67",
+       "mins": 15,
+       "title": {
+        "ar": "الطباعة والتصدير: ورقة تطلع صح",
+        "en": "Printing and exporting: a sheet that comes out right"
+       },
+       "goal": {
+        "ar": "تطبع ورقة على صفحة واحدة وتصدّرها PDF وتحميها من التعديل.",
+        "en": "Print a sheet on one page, export it to PDF, and protect it from edits."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Excel prints what is on the sheet, not what you meant: the gridlines, the columns that ran off the page, and the empty rows at the bottom. Page Layout is where you fix all three: Margins to Narrow, Orientation to Landscape, Print Area to the range that matters.",
+         "ar": "Excel بيطبع اللي في الورقة مش اللي قصدته: خطوط الشبكة، والأعمدة اللي طلعت بره الصفحة، والصفوف الفاضية تحت. وPage Layout هو المكان اللي تصلح فيه التلاتة: Margins لـ Narrow، وOrientation لـ Landscape، وPrint Area للنطاق اللي يهم."
+        },
+        {
+         "t": "p",
+         "en": "Scale to Fit, one page wide by one page tall, is the setting that saves the most paper and the most arguments. Print Titles repeats the header row on every page, so page two is readable on its own, which is what a manager holding a single sheet needs.",
+         "ar": "Scale to Fit، صفحة عرض في صفحة طول، هو الإعداد اللي بيوفر أكتر ورق وأكتر خناق. وPrint Titles بيعيد صف العناوين على كل صفحة، فالصفحة التانية تتقرا لوحدها، وده اللي محتاجه المدير اللي ماسك ورقة واحدة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Goal",
+          "Where"
+         ],
+         "rows": [
+          [
+           "fit on one page",
+           "Page Layout, Scale to Fit"
+          ],
+          [
+           "repeat the header row",
+           "Page Layout, Print Titles"
+          ],
+          [
+           "only part of the sheet",
+           "Page Layout, Print Area"
+          ],
+          [
+           "no gridlines on paper",
+           "Page Layout, Gridlines, off"
+          ],
+          [
+           "a PDF",
+           "File, Export, Create PDF"
+          ],
+          [
+           "protect the sheet",
+           "Review, Protect Sheet"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تقرير للطباعة",
+          "en": "A report for printing"
+         },
+         "lines": [
+          {
+           "en": "Print Area: A1:H40.",
+           "ar": "Print Area: A1:H40."
+          },
+          {
+           "en": "Landscape, Narrow margins, fit to one page wide.",
+           "ar": "Landscape، هوامش Narrow، على صفحة واحدة عرض."
+          },
+          {
+           "en": "Print Titles: row 1 repeated.",
+           "ar": "Print Titles: الصف ١ يتكرر."
+          },
+          {
+           "en": "Export to PDF and check it on the phone.",
+           "ar": "صدّر PDF وراجعه على الموبايل."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "print",
+           "طباعة"
+          ],
+          [
+           "export",
+           "تصدير"
+          ],
+          [
+           "margins",
+           "هوامش"
+          ],
+          [
+           "orientation",
+           "اتجاه"
+          ],
+          [
+           "landscape",
+           "أفقي"
+          ],
+          [
+           "portrait",
+           "رأسي"
+          ],
+          [
+           "print area",
+           "نطاق الطباعة"
+          ],
+          [
+           "header row",
+           "صف العناوين"
+          ],
+          [
+           "gridlines",
+           "خطوط الشبكة"
+          ],
+          [
+           "protect",
+           "حماية"
+          ],
+          [
+           "password",
+           "كلمة سر"
+          ],
+          [
+           "preview",
+           "معاينة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A PDF is the version you send, and the workbook is the version you keep. Send the PDF to anybody who only needs to read it, because an .xlsx on somebody else's machine opens with different fonts, a broken print area, and formulas they can accidentally delete.",
+         "ar": "الـ PDF هو النسخة اللي تبعتها، والملف هو النسخة اللي تحتفظ بيها. ابعت الـ PDF لأي حد محتاج يقرا بس، لأن ملف الإكسل على جهاز حد تاني بيتفتح بخطوط مختلفة ونطاق طباعة مكسور ومعادلات ممكن يمسحها بالغلط."
+        },
+        {
+         "t": "p",
+         "en": "Protect Sheet with a password stops somebody typing over your formulas, and it is not real security: it stops the accidental edit, which is the thing that actually happens. Leave the cells people type in unlocked and lock the ones with formulas, and the sheet stays usable and safe at the same time.",
+         "ar": "Protect Sheet بكلمة سر بتمنع حد يكتب فوق معادلاتك، وهي مش أمان حقيقي: بتمنع التعديل بالغلط، وهو اللي بيحصل فعلًا. سيب الخلايا اللي الناس بتكتب فيها مفتوحة واقفل اللي فيها معادلات، والورقة تفضل قابلة للاستخدام وآمنة في نفس الوقت."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تطبع",
+          "en": "Before printing"
+         },
+         "lines": [
+          {
+           "en": "Print Preview looked at, not guessed.",
+           "ar": "Print Preview اتراجعت مش اتخمنت."
+          },
+          {
+           "en": "Header row repeated.",
+           "ar": "صف العناوين متكرر."
+          },
+          {
+           "en": "Gridlines off on paper.",
+           "ar": "خطوط الشبكة مقفولة على الورق."
+          },
+          {
+           "en": "A PDF copy saved with the file's name.",
+           "ar": "نسخة PDF محفوظة باسم الملف."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "لطباعة الورقة على صفحة واحدة:",
+          "en": "To print the sheet on one page:"
+         },
+         "opts": [
+          "Scale to Fit",
+          "Zoom",
+          "Wrap Text",
+          "Merge"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Scale to Fit.",
+          "en": "Scale to Fit."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تكرار صف العناوين على كل صفحة:",
+          "en": "Repeating the header row on every page:"
+         },
+         "opts": [
+          "Print Titles",
+          "Freeze Panes",
+          "Print Area",
+          "Header"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Print Titles.",
+          "en": "Print Titles."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النسخة اللي تبعتها لحد يقرا بس:",
+          "en": "The copy you send to somebody who only reads:"
+         },
+         "opts": [
+          "PDF",
+          "xlsx",
+          "csv",
+          "txt"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الـ PDF مش بيتغير.",
+          "en": "A PDF does not shift."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Protect Sheet بتمنع إيه؟",
+          "en": "What does Protect Sheet stop?"
+         },
+         "opts": [
+          "التعديل بالغلط على المعادلات",
+          "القراءة",
+          "الطباعة",
+          "الحفظ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التعديل بالغلط.",
+          "en": "Accidental edits."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: لتصدير PDF نستخدم File ثم ___.",
+          "en": "Complete: Exporting a PDF is File then ___."
+         },
+         "a": [
+          "Export"
+         ],
+         "why": {
+          "ar": "Export.",
+          "en": "Export."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: طباعة جزء من الورقة بـ ___.",
+          "en": "Complete: Printing part of a sheet uses ___."
+         },
+         "a": [
+          "Print Area"
+         ],
+         "why": {
+          "ar": "Print Area.",
+          "en": "Print Area."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x68",
+       "mins": 18,
+       "title": {
+        "ar": "المشروع النهائي 1: دفتر المركز",
+        "en": "Final project 1: the centre's workbook"
+       },
+       "goal": {
+        "ar": "تبني ملف من أربع أوراق مربوطين بمعادلات: طلبة وحضور ودرجات وملخص.",
+        "en": "Build a four sheet workbook joined by formulas: students, attendance, marks and a summary."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The project is one workbook with four sheets, and the sheets talk to each other. الطلبة holds the id, the name and the group. الحضور holds the sessions. الدرجات holds the assessments. الملخص pulls a line per student from the other three with VLOOKUP and SUMIFS.",
+         "ar": "المشروع ملف فيه أربع أوراق، والأوراق بتتكلم مع بعض. ورقة الطلبة فيها الكود والاسم والمجموعة. والحضور فيها الحصص. والدرجات فيها التقييمات. والملخص بيسحب سطر لكل طالب من التلاتة التانية بـ VLOOKUP وSUMIFS."
+        },
+        {
+         "t": "p",
+         "en": "The rule that makes it work is one place per fact: the name lives in الطلبة only, and the other sheets hold the id and look the name up. Type the name in two sheets and the first correction leaves one of them wrong, and nobody finds it until a certificate is printed with the old spelling.",
+         "ar": "القاعدة اللي بتخلي الملف يشتغل هي مكان واحد لكل حقيقة: الاسم في ورقة الطلبة بس، والأوراق التانية فيها الكود وبتجيب الاسم بالبحث. اكتب الاسم في ورقتين وأول تصحيح يسيب واحدة منهم غلط، ومحدش يلاقيها لحد ما شهادة تتطبع بالاسم القديم."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Sheet",
+          "Holds",
+          "Reads"
+         ],
+         "rows": [
+          [
+           "الطلبة",
+           "id, name, group",
+           "nothing"
+          ],
+          [
+           "الحضور",
+           "id, sessions as 1 or blank",
+           "the name from الطلبة"
+          ],
+          [
+           "الدرجات",
+           "id, assessments",
+           "the name from الطلبة"
+          ],
+          [
+           "الملخص",
+           "one line per student",
+           "all three with VLOOKUP and SUMIFS"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "خط الملخص",
+          "en": "A summary line"
+         },
+         "lines": [
+          {
+           "en": "A2: the id, typed once.",
+           "ar": "A2: الكود، مكتوب مرة."
+          },
+          {
+           "en": "B2: =VLOOKUP(A2,الطلبة!$A:$C,2,FALSE) للاسم.",
+           "ar": "B2: =VLOOKUP(A2,الطلبة!$A:$C,2,FALSE) للاسم."
+          },
+          {
+           "en": "C2: =COUNTIFS(الحضور!A:A,A2,الحضور!B:B,1) للحضور.",
+           "ar": "C2: =COUNTIFS(الحضور!A:A,A2,الحضور!B:B,1) للحضور."
+          },
+          {
+           "en": "D2: =SUMIF(الدرجات!A:A,A2,الدرجات!B:B) للمجموع.",
+           "ar": "D2: =SUMIF(الدرجات!A:A,A2,الدرجات!B:B) للمجموع."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "workbook",
+           "ملف عمل"
+          ],
+          [
+           "sheet",
+           "ورقة"
+          ],
+          [
+           "link",
+           "ربط"
+          ],
+          [
+           "summary",
+           "ملخص"
+          ],
+          [
+           "student",
+           "طالب"
+          ],
+          [
+           "attendance",
+           "حضور"
+          ],
+          [
+           "marks",
+           "درجات"
+          ],
+          [
+           "group",
+           "مجموعة"
+          ],
+          [
+           "id",
+           "كود"
+          ],
+          [
+           "spelling",
+           "كتابة الاسم"
+          ],
+          [
+           "certificate",
+           "شهادة"
+          ],
+          [
+           "reference",
+           "مرجع"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Name the sheets in Arabic before you write a single formula, and never rename one afterwards without checking: renaming a sheet updates the formulas in the same file automatically, but a formula copied to another file keeps the old name and breaks. Short names without spaces are safer: طلبة, حضور, درجات, ملخص.",
+         "ar": "سمّي الأوراق بالعربي قبل ما تكتب أي معادلة، وما تغيرش اسم ورقة بعدها من غير ما تراجع: تغيير اسم الورقة بيحدث المعادلات في نفس الملف تلقائي، لكن معادلة متنسوخة لملف تاني بتحتفظ بالاسم القديم وتتكسر. والأسماء القصيرة من غير مسافات أأمن: طلبة، حضور، درجات، ملخص."
+        },
+        {
+         "t": "p",
+         "en": "Build it in this order: الطلبة first, then الحضور, then الدرجات, and الملخص last, because the summary needs the other three to exist. A workbook built in the other order has formulas pointing at sheets that are not there yet, and every error message pulls your attention away from the design.",
+         "ar": "ابنيه بالترتيب ده: الطلبة الأول، وبعده الحضور، وبعده الدرجات، والملخص آخر واحد، لأن الملخص محتاج التلاتة التانية موجودين. والملف المبني بالترتيب العكسي معادلاته بتشاور على أوراق لسه مش موجودة، وكل رسالة خطأ بتسحب تركيزك بره التصميم."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تسليم المشروع",
+          "en": "Handing the project in"
+         },
+         "lines": [
+          {
+           "en": "Four sheets, named in Arabic.",
+           "ar": "أربع أوراق بأسماء عربية."
+          },
+          {
+           "en": "The name lives in one sheet only.",
+           "ar": "الاسم في ورقة واحدة بس."
+          },
+          {
+           "en": "The summary works for a new id added at the bottom.",
+           "ar": "الملخص شغال لكود جديد يتضاف تحت."
+          },
+          {
+           "en": "Print setup on the summary only.",
+           "ar": "إعداد الطباعة على الملخص بس."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "excel",
+         "q": {
+          "ar": "اعمل جدول يلخص الدرجات حسب المجموعة.",
+          "en": "Insert a pivot table summarising the marks by group."
+         },
+         "need": {
+          "pivot": true
+         },
+         "why": {
+          "ar": "المحوري بيلخص بالمجموعة.",
+          "en": "The pivot summarises by group."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الاسم بيتخزن في كام ورقة؟",
+          "en": "In how many sheets does the name live?"
+         },
+         "opts": [
+          "واحدة",
+          "اتنين",
+          "تلاتة",
+          "أربعة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مكان واحد لكل حقيقة.",
+          "en": "One place per fact."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الملخص بيجيب الاسم بـ:",
+          "en": "The summary gets the name with:"
+         },
+         "opts": [
+          "VLOOKUP على الكود",
+          "COUNTIF",
+          "SUM",
+          "نسخ ولزق"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بحث بالكود.",
+          "en": "A lookup by id."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "ترتيب البناء الصح:",
+          "en": "The right build order:"
+         },
+         "opts": [
+          "الطلبة ثم الحضور ثم الدرجات ثم الملخص",
+          "الملخص الأول",
+          "الدرجات ثم الطلبة",
+          "أي ترتيب"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الملخص آخر واحد.",
+          "en": "The summary comes last."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الحضور في الملخص بيتحسب بـ ___.",
+          "en": "Complete: Attendance in the summary is counted with ___."
+         },
+         "a": [
+          "COUNTIFS"
+         ],
+         "why": {
+          "ar": "COUNTIFS بشرطين.",
+          "en": "COUNTIFS with two conditions."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: درجات الطالب بتتجمع بـ ___ بالكود.",
+          "en": "Complete: A student's marks are summed with ___ by id."
+         },
+         "a": [
+          "SUMIF"
+         ],
+         "why": {
+          "ar": "SUMIF بالكود.",
+          "en": "SUMIF by id."
+         }
+        }
+       ]
+      },
+      {
+       "id": "x69",
+       "mins": 15,
+       "title": {
+        "ar": "مراجعة شاملة: قايمة مهارات Excel",
+        "en": "Final review: the Excel skills list"
+       },
+       "goal": {
+        "ar": "تتأكد إنك بتعرف كل مهارة في الكورس، وتعمل خطة للأسبوع اللي بعده.",
+        "en": "Check that you can do every skill in the course, and make a plan for the week after."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "This lesson is a list to test yourself against, not to read. Go down it, and for each line ask: can I do this now, without notes, on a computer? Anything you cannot do is what to practise this week, and the ones you can are what you put on a CV.",
+         "ar": "الدرس ده قايمة تختبر نفسك بيها مش تقراها. امشي عليها، وكل سطر اسأل: أقدر أعمل ده دلوقتي من غير ورق وعلى جهاز؟ واللي مش قادر عليه هو اللي تتمرن عليه الأسبوع ده، واللي قادر عليه هو اللي تكتبه في سيرتك."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Skill",
+          "Lesson"
+         ],
+         "rows": [
+          [
+           "the screen, cells, rows and columns",
+           "x10"
+          ],
+          [
+           "enter, edit, undo, save with a name",
+           "x11, x12"
+          ],
+          [
+           "copy, paste, fill handle, $ references",
+           "x13"
+          ],
+          [
+           "number, date and text formats",
+           "x14"
+          ],
+          [
+           "formulas: + - * / and brackets",
+           "x16"
+          ],
+          [
+           "SUM, AVERAGE, MIN, MAX, COUNT",
+           "x17"
+          ],
+          [
+           "IF, and IF with AND or OR",
+           "x18, x54"
+          ],
+          [
+           "ROUND, TEXT, TODAY",
+           "x19"
+          ],
+          [
+           "conditional formatting and colour scales",
+           "x22"
+          ],
+          [
+           "data validation and lists",
+           "x23"
+          ],
+          [
+           "tables, sort, filter",
+           "x28, x29"
+          ],
+          [
+           "pivot tables and slicers",
+           "x30, x56"
+          ],
+          [
+           "charts: column, line, pie",
+           "x34"
+          ],
+          [
+           "freeze panes, hide, group, subtotal",
+           "x46, x47, x48"
+          ],
+          [
+           "protect a sheet",
+           "x51, x67"
+          ],
+          [
+           "VLOOKUP and INDEX with MATCH",
+           "x52, x53"
+          ],
+          [
+           "SUMIFS and COUNTIFS",
+           "x55"
+          ],
+          [
+           "what-if and Goal Seek",
+           "x57"
+          ],
+          [
+           "print area, print titles, PDF",
+           "x67"
+          ],
+          [
+           "a four sheet workbook joined by formulas",
+           "x68"
+          ]
+         ]
+        },
+        {
+         "t": "p",
+         "en": "The four that get used every day are the fill handle, IF, VLOOKUP, and printing properly. If the week after the course only gives you time for four things, make it those, because they are the ones that turn a list of numbers into something somebody else can use.",
+         "ar": "الأربعة اللي بيتستخدموا كل يوم هما مقبض التعبئة، وIF، وVLOOKUP، والطباعة الصح. ولو الأسبوع اللي بعد الكورس مدّك وقت لأربعة بس، خليهم هما، لأنهم اللي بيحولوا قايمة أرقام لحاجة حد تاني يقدر يستخدمها."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "اختبر نفسك",
+          "en": "Test yourself"
+         },
+         "lines": [
+          {
+           "en": "Build the four sheet workbook in 30 minutes.",
+           "ar": "ابني ملف الأربع أوراق في ٣٠ دقيقة."
+          },
+          {
+           "en": "Make a monthly report with SUMIFS and a chart.",
+           "ar": "اعمل تقرير شهري بـ SUMIFS ومخطط."
+          },
+          {
+           "en": "Fix a #N/A in a VLOOKUP without help.",
+           "ar": "صلّح #N/A في VLOOKUP من غير مساعدة."
+          },
+          {
+           "en": "Print a 40 row sheet on one page with the header repeated.",
+           "ar": "اطبع ورقة ٤٠ صف على صفحة واحدة بعناوين متكررة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "skill",
+           "مهارة"
+          ],
+          [
+           "review",
+           "مراجعة"
+          ],
+          [
+           "practice",
+           "تمرين"
+          ],
+          [
+           "confident",
+           "واثق"
+          ],
+          [
+           "workbook",
+           "ملف عمل"
+          ],
+          [
+           "formula",
+           "معادلة"
+          ],
+          [
+           "chart",
+           "مخطط"
+          ],
+          [
+           "report",
+           "تقرير"
+          ],
+          [
+           "employer",
+           "صاحب عمل"
+          ],
+          [
+           "habit",
+           "عادة"
+          ],
+          [
+           "improve",
+           "يحسّن"
+          ],
+          [
+           "portfolio",
+           "ملف أعمال"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A skill practised once is a skill you have seen, not one you have. Do the same task three times on three different sets of data, and by the third time your hands know where the fill handle is and your eyes are on the numbers instead of the ribbon.",
+         "ar": "المهارة اللي اتمرنت عليها مرة واحدة مهارة شفتها، مش مهارة عندك. اعمل نفس المهمة تلات مرات على تلات مجموعات بيانات، والمرة التالتة إيدك تبقى عارفة المقبض فين وعينك على الأرقام مش على الشريط."
+        },
+        {
+         "t": "p",
+         "en": "Keep a folder of your own workbooks: the attendance sheet, the invoice, the budget, the four sheet project. When somebody asks what you can do with Excel, the folder is the answer, and it is more convincing than any sentence in an interview.",
+         "ar": "خلي فولدر فيه ملفاتك: كشف الحضور، والفاتورة، والميزانية، ومشروع الأربع أوراق. ولما حد يسأل بتعرف تعمل إيه بـ Excel، الفولدر ده هو الإجابة، وهو أقنع من أي جملة في مقابلة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "الأسبوع اللي بعد الكورس",
+          "en": "The week after the course"
+         },
+         "lines": [
+          {
+           "en": "Day 1: the four sheet workbook.",
+           "ar": "يوم ١: ملف الأربع أوراق."
+          },
+          {
+           "en": "Day 2: the monthly report with a chart.",
+           "ar": "يوم ٢: التقرير الشهري بمخطط."
+          },
+          {
+           "en": "Day 3: the invoice, printed on one page.",
+           "ar": "يوم ٣: الفاتورة مطبوعة على صفحة."
+          },
+          {
+           "en": "Day 4: the stock sheet with the order flag.",
+           "ar": "يوم ٤: ورقة المخزون بعلامة الطلب."
+          },
+          {
+           "en": "Day 5: redo one of them from an empty file.",
+           "ar": "يوم ٥: أعد واحد منهم من ملف فاضي."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إزاي تعرف إنك بتعرف مهارة؟",
+          "en": "How do you know you can do a skill?"
+         },
+         "opts": [
+          "تعملها من غير ورق على جهاز",
+          "تقرا عنها",
+          "تحفظ الدرس",
+          "تشوف فيديو"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التطبيق من غير مساعدة هو الاختبار.",
+          "en": "Doing it unaided is the test."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أهم أربع مهارات كل يوم:",
+          "en": "The four daily skills:"
+         },
+         "opts": [
+          "التعبئة وIF وVLOOKUP والطباعة",
+          "المخططات والألوان والصور والفلاتر",
+          "المحوري والفلتر والترتيب والتنسيق",
+          "الحماية والتصدير والاستيراد والبحث"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأربعة دول بيتستخدموا كل يوم.",
+          "en": "Those four come up daily."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إيه اللي يقنع صاحب العمل أكتر؟",
+          "en": "What convinces an employer more?"
+         },
+         "opts": [
+          "فولدر فيه ملفاتك",
+          "كلام في المقابلة",
+          "شهادة بس",
+          "صورة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الشغل نفسه هو الدليل.",
+          "en": "The work itself is the evidence."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المهارة اللي اتمرنت عليها مرة واحدة:",
+          "en": "A skill practised once is:"
+         },
+         "opts": [
+          "شفتها مش عندك",
+          "بقت عادة",
+          "كافية",
+          "أحسن من التلاتة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التكرار هو اللي بيثبتها.",
+          "en": "Repetition fixes it."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: اعمل نفس المهمة ___ مرات على بيانات مختلفة.",
+          "en": "Complete: Do the same task ___ times on different data."
+         },
+         "a": [
+          "٣",
+          "3",
+          "تلات"
+         ],
+         "why": {
+          "ar": "تلات مرات.",
+          "en": "Three times."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: كل مهارة في القايمة معاها رقم ___.",
+          "en": "Complete: Every skill in the list has its ___ number."
+         },
+         "a": [
+          "الدرس",
+          "lesson"
+         ],
+         "why": {
+          "ar": "رقم الدرس للرجوع.",
+          "en": "The lesson number to go back to."
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
 };

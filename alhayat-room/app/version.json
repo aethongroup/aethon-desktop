@@ -1,9 +1,9 @@
 {
-  "version": "1.5.224",
-  "webVersion": "1.5.224",
+  "version": "1.5.225",
+  "webVersion": "1.5.225",
   "date": "2026-12-25",
   "notes": {
-    "ar": "الانجليزي والمهارات (Word) بقوا جوه البرنامج، 60 درس لكل مادة فوق الدروس بتاعتك.",
-    "en": "English and Word are both in the app now, 60 lessons each on top of your own."
+    "ar": "الإكسيل بقى جوه البرنامج: 60 درس في 10 وحدات، غير التسعة بتوعك، يعني 69 درس.",
+    "en": "Excel is in the app now: 60 lessons across 10 units on top of your own nine, 69 in all."
   }
 }
