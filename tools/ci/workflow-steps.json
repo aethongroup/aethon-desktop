@@ -3,6 +3,7 @@
   "_why": "On 2026-12-25 an edit to alhayat-win-setup.yml replaced a block between an anchor line and a step name and deleted the step in between. The yaml still parsed, the run went green, and nothing could have said so: a step that is not there does not fail.",
   "workflows": {
     ".github/workflows/alhayat-win-setup.yml": [
+      "actions/checkout@v4",
       "The steps this workflow runs are the steps it is supposed to run",
       "The kit this run builds from, and the facts it must carry",
       "The payload this setup wraps",
