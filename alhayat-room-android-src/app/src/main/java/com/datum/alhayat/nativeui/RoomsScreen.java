@@ -23,6 +23,18 @@ final class RoomsScreen implements NativeRoot.Screen {
     RoomsScreen(NativeRoot r) { this.root = r; }
 
     @Override public String name() { return "rooms"; }
+
+    /* THE NOW BLOCK, AND THE ONE ACTION IT CARRIES. Main, 2026-12-25, from the directions lane: the home gains a block
+       that is the thing happening now - a room that is live - with what it is, how many are inside and exactly one
+       action, and it is the only coloured element on the screen. When nothing is live the block does not exist at all:
+       no empty box, and the standalone action below stands as it does today. So the action lives in the block while a
+       room is live and outside it while one is not; two controls that open the same room would be two actions.
+       WHAT THE SERVER DOES NOT SEND YET: how long the room has been running. /state answers people and count and nothing
+       else, so the block shows the count now and reads a startedAt the day the Worker sends one - it does not invent a
+       clock, and it does not print "0 دقيقة". */
+    private LinearLayout nowBlock;
+    private TextView nowLine;
+    private android.widget.Button openBtn;
     @Override public NativeRoot.Screen fresh() { return new RoomsScreen(root); }
     @Override public boolean back() { return false; }
 
@@ -95,6 +107,27 @@ final class RoomsScreen implements NativeRoot.Screen {
            "Nobody in the room" were three lines of the same colour at similar weights and even spacing, so the
            eye read three equal things before it reached the button. "Nobody in the room" says everything the
            label was going to say, so the label is gone and the value is louder than the line above it. */
+        nowBlock = new LinearLayout(r.act);
+        nowBlock.setOrientation(LinearLayout.VERTICAL);
+        nowBlock.setVisibility(android.view.View.GONE);
+        nowBlock.setBackground(r.p.glassPane(Palette.RADIUS_SURFACE, r.act));
+        int np = Palette.dp(r.act, 16);
+        nowBlock.setPadding(np, np, np, np);
+        LinearLayout.LayoutParams nblp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        nblp.topMargin = Palette.dp(r.act, 10);
+        col.addView(nowBlock, nblp);
+        TextView nowK = new TextView(r.act);
+        nowK.setText(root.t("دلوقتي في الغرفة","Happening now"));
+        nowK.setTextSize(12f);
+        nowK.setTextColor(r.p.accent);
+        nowBlock.addView(nowK);
+        nowLine = new TextView(r.act);
+        nowLine.setTextSize(17f);
+        nowLine.setTextColor(r.p.text);
+        nowLine.setPadding(0, Palette.dp(r.act, 4), 0, Palette.dp(r.act, 10));
+        nowBlock.addView(nowLine);
+
         status = new TextView(r.act);
         status.setTextSize(15f);
         status.setTextColor(r.p.text);
@@ -118,6 +151,20 @@ final class RoomsScreen implements NativeRoot.Screen {
                 LinearLayout.LayoutParams.MATCH_PARENT, Palette.dp(r.act, 54));
         olp.topMargin = Palette.dp(r.act, 16);
         col.addView(open, olp);
+        openBtn = open;
+        /* the same action inside the block, and the two are never both visible */
+        android.widget.Button inNow = new android.widget.Button(r.act);
+        inNow.setText(root.t("ادخل الغرفة","Enter the room"));
+        inNow.setAllCaps(false);
+        inNow.setTextSize(15f);
+        inNow.setTextColor(r.p.actionInk);
+        inNow.setBackground(r.p.rounded(r.p.actionFill, Palette.RADIUS_SMALL, r.act));
+        inNow.setStateListAnimator(null);
+        inNow.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { r.go(new RoomScreen(r)); }
+        });
+        nowBlock.addView(inNow, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Palette.dp(r.act, 46)));
         open.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { r.go(new RoomScreen(r)); }
         });
@@ -283,6 +330,21 @@ final class RoomsScreen implements NativeRoot.Screen {
                         if (settleNote[0] != null) status.setText(settleNote[0]);
                         int count = st.optInt("count", 0);
                         status.setText(count == 0 ? root.t("مفيش حد في الغرفة","Nobody in the room") : count + root.t(" في الغرفة"," in the room"));
+                        /* A LIVE ROOM IS THE NOW BLOCK; an empty one is the line it always was, and the standalone action
+                           is the only action while nothing is happening. */
+                        boolean live = count > 0;
+                        nowBlock.setVisibility(live ? android.view.View.VISIBLE : android.view.View.GONE);
+                        if (openBtn != null) openBtn.setVisibility(live ? android.view.View.GONE : android.view.View.VISIBLE);
+                        if (live) {
+                            long startedAt = st.optLong("startedAt", 0L);
+                            String running = "";
+                            if (startedAt > 0) {
+                                long mins = Math.max(1L, (System.currentTimeMillis() - startedAt) / 60000L);
+                                running = root.t(" · شغالة من ", " · running for ") + mins + root.t(" دقيقة", " min");
+                            }
+                            nowLine.setText(root.t("الغرفة", "The room") + " · " + count
+                                    + root.t(" طالب", count == 1 ? " student" : " students") + running);
+                        }
                         JSONArray people = st.optJSONArray("people");
                         if (people == null) return;
                         for (int i = 0; i < people.length(); i++) {
