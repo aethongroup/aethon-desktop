@@ -2246,13 +2246,15 @@ async function resolveIdentity() {
           LS.set("ah.view", state.view);
         }
         return;                                        // same account, same progress, any device
-
-      /* an answer that did not come from the room is not the room speaking */
+      }
+      /* AN ANSWER THAT DID NOT COME FROM THE ROOM IS NOT THE ROOM SPEAKING. It is "I could not ask", and the page
+         already forgives that when the network is down. Only a definite ok:false from the room itself signs a
+         signed-in student out. */
       if (!(typeof r.url === "string" && ROOM && r.url.indexOf(ROOM) === 0)) {
         try { console.log("answer came from " + r.url + ", not the room - session kept"); } catch (_) {}
         return;
       }
-      reached = true;      }
+      reached = true;
     } catch (e) { try { console.log("progress failed " + (e && e.message ? e.message : e)); } catch (_) {} }
     if (!reached) return;   // no network: stay signed in on the device's own copy, the server catches up
     LS.set("ah.token", null);
