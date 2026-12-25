@@ -18,11 +18,14 @@ const { default: fs } = await import('node:fs');
 // then every served row, so it names itself: an unattributable request is a request nobody can fix.
 const UA = 'aethon-dl-served-bytes/1 (+https://github.com/aethongroup/aethon-desktop)';
 const feed = await (await doorFetch(`${BASE}/versions.json`, { cache: 'no-store', headers: { 'user-agent': UA } })).json();
-/* The version route is the Worker's, not the static site's. Asking the Pages host for /version/<p>/<os>
-   answers the site's 404 page, and because the site's header rules label /version/* as JSON, that page
-   arrives as HTML under application/json - which I first reported as a router defect. The router answers
-   it correctly and always did: not_available, unknown_product, unknown_os, no_release, all JSON with a
-   status a client can branch on. Aim the instrument at the host the app calls. */
+/* The version route is answered by BOTH hosts now, and which one a check reads decides what it measures.
+   This comment used to say the Pages host answers 404 for /version/<p>/<os>; that stopped being true when the
+   extensionless documents were written beside the .json ones, and on 2026-12-25 the Pages host answered the
+   row - at one edge location a row generated two days earlier, while the router answered the current one.
+   So a check aimed at the Pages host is reading a static file that can be an edge copy, and the router is
+   the host that answers the row the feed serves: not_available, unknown_product, unknown_os, no_release, all
+   JSON with a status a client can branch on. Aim the instrument at the host the app calls, and when the
+   question is "what does a person get", read the bare URL rather than a cache-busted one. */
 /* Required, not defaulted. This check asks a router what a route serves, and a default here means a run
    whose caller forgot the variable quietly measures a live host instead of refusing - the check would
    then pass or fail about an endpoint nobody in that run named. The host lives at the call site, where
