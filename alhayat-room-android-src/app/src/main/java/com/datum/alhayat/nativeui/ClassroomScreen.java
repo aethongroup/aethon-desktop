@@ -79,6 +79,10 @@ final class ClassroomScreen implements NativeRoot.Screen {
         s.setAllowFileAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        /* THE SESSION THE APP HOLDS, ON THE PAGE'S OWN WINDOW. Registered before the document loads, so the page
+           finds it on its first line; no storage is written from here and nothing depends on which document
+           finished first. The page keeps its own identity check - this only makes the app's session visible. */
+        web.addJavascriptInterface(new NativeSession(r), "AlHayatNative");
         web.setWebViewClient(new WebViewClient());
         web.setBackgroundColor(r.p.ground);
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
@@ -86,11 +90,7 @@ final class ClassroomScreen implements NativeRoot.Screen {
         wlp.topMargin = Palette.dp(r.act, 8);
         col.addView(web, wlp);
 
-        String to = "/classroom.html";
-        String room;
-        try { room = java.net.URLEncoder.encode(r.base == null ? "" : r.base, "UTF-8"); }
-        catch (Exception e) { room = ""; }
-        web.loadUrl(r.localUrl("/__session?to=" + to + "&room=" + room));
+        web.loadUrl(r.localUrl("/classroom.html"));
         return col;
     }
 }
