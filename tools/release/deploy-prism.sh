@@ -433,12 +433,19 @@ if [ "${1:-}" = "--self-test" ]; then
     # CLOUDFLARE_API_TOKEN. In a shell without that token the script must stop there rather than upload,
     # and that is a measured refusal rather than a pass, so the case names which ending it got.
     st_case "with nothing supplied the script stops at the address pre-flight as a could-not-run, before any upload (exit 3; no CLOUDFLARE_API_TOKEN in this shell)"
-  elif [ "$rc" = "1" ] && grep -q 'has anything installable behind it could not be read' "$FT/flow.txt"; then
+  elif { [ "$rc" = "1" ] || [ "$rc" = "3" ]; } && grep -q 'the release list could not be read' "$FT/flow.txt"; then
     # The version gate is before the deploy step and reads the release list with gh. A shell where gh is
     # installed but not authenticated cannot answer, and the gate stops rather than uploads a label nobody
     # measured - the same honest ending as the address pre-flight below, one step earlier. CI sets GH_TOKEN,
     # so a real run takes the branch after this one.
-    st_case "with nothing supplied the script stops at the version gate as a could-not-look, before any upload (exit 1; gh is present and not authenticated in this shell)"
+    # THE SENTENCE THIS CASE LOOKED FOR WAS ONE THE GATE NO LONGER PRINTS. It matched "has anything
+    # installable behind it could not be read", and the gate writes "COULD NOT LOOK: the release list could
+    # not be read ... so whether prism-android-v1.0.156 is published was not measured" - so the branch never
+    # fired, and the tree-wide sweep on 2026-12-25 reported "SELF-TEST FAIL: the script did not reach the
+    # deploy step with nothing supplied (exit 3)". It accepts exit 3 as well as 1 because the gate says which
+    # it is and both are honest: 3 when the release list could not be read at all, 1 when it looked and the
+    # answer was wrong.
+    st_case "with nothing supplied the script stops at the version gate before any upload (exit $rc; gh is present and not authenticated in this shell)"
   elif [ "$rc" != "0" ] || [ -z "$GOT" ]; then
     st_bad "the script did not reach the deploy step with nothing supplied (exit $rc); it stopped at: $(tail -3 "$FT/flow.txt" | tr '\n' ' ')"
   elif ! printf '%s' "$GOT" | grep -q 'OUT=/tmp/deploy-v.* PROJECT=prism B=v'; then
