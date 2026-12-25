@@ -726,6 +726,7 @@ public class MainActivity extends Activity {
                 String h = r.readLine();
                 if (h == null || h.length() == 0) break;
             }
+            Log.i("AlHayatRoomSession", "request " + path);
             if (path.startsWith("/__session")) {
                 /* THE SESSION BOOTSTRAP. The shell keeps its account in the "ah" preferences and the bundled
                    page keeps its own under the same names in localStorage, so a page opened from a signed-in
@@ -793,6 +794,8 @@ public class MainActivity extends Activity {
         SharedPreferences ah = getSharedPreferences("ah", MODE_PRIVATE);
         String token = ah.getString("ah.token", "");
         String name = ah.getString("ah.name", "");
+        Log.i("AlHayatRoomSession", "bootstrap tokenLen=" + (token == null ? -1 : token.length())
+                + " name=" + (name == null ? "" : name) + " room=" + room + " to=" + to);
         return "<!doctype html><meta charset=\"utf-8\"><title>session</title><script>"
                 + "(function(){try{"
                 + "localStorage.setItem('ah.token'," + org.json.JSONObject.quote(token == null ? "" : token) + ");"
