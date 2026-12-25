@@ -258,15 +258,9 @@ jobs:
           # Not the harness, not res/meta.json on disk: the assembly the person runs. A render proves the page and
           # proves nothing about the host - three times on 2026-12-25 a field was right in a mock and empty in a
           # built installer. The embedded res/meta.json is what the host reads at run time, so this reads it there.
-          powershell -NoProfile -Command @'
-          $a = [System.Reflection.Assembly]::LoadFrom((Resolve-Path 'AlHayat-Setup.exe').Path)
-          $n = $a.GetManifestResourceNames() | Where-Object { $_ -like '*meta.json' } | Select-Object -First 1
-          if (-not $n) { Write-Output 'FAIL: the built file embeds no meta.json'; exit 1 }
-          $s = $a.GetManifestResourceStream($n)
-          $r = New-Object System.IO.StreamReader($s)
-          $r.ReadToEnd() | Set-Content -Encoding UTF8 built-meta.json
-          Write-Output ("embedded resource: " + $n)
-          '@
+          # The script is a file, not a -Command here-string: a PowerShell here-string inside a bash run block is a
+          # ParserError waiting for the first quote, which is how this step failed on run 51771136836.
+          powershell -NoProfile -File tools/release/read-embedded-meta.ps1 -Exe AlHayat-Setup.exe -Out built-meta.json
           cat built-meta.json
           python - <<'PY'
           import json, os, sys
