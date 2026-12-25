@@ -1,5 +1,5 @@
 {
- "note": "What stays English on purpose, and what does not. A value equal to its English source is a hole unless someone can say why it is not, so this file is the 'why' for the three classes that have one. It is a rule file, not a list of exceptions to be widened: everything not covered here is a string that should be translated, and a value that equals its English while being in none of these three classes is a hole the identical check reports.",
+ "note": "What stays English on purpose, and what does not. A value equal to its English source is a hole unless someone can say why it is not, so this file is the 'why' for the four classes that have one - brands, feature names, identifiers and units. It is a rule file, not a list of exceptions to be widened: everything not covered here is a string that should be translated, and a value that equals its English while being in none of these three classes is a hole the identical check reports.",
  "ruled_at": "2026-12-11",
  "ruled_by": "the user, via main",
  "brands": {
@@ -29,6 +29,38 @@
    "ON"
   ],
   "version_strings": "a product or field name followed by a version or a number (DATUM firmware 1.0, ORION 2.1) is an identifier"
+ },
+ "units": {
+  "rule": "A unit or a symbol is not prose. A pack that carries CPU as CPU, or 60 fps as 60 fps, is carrying a hardware name or a measurement, not a missing translation, because those are the same glyphs in every language on the list. The class is closed and it is not a place to put a word that should have been translated: Close, Launch, Fan, Clock, Balanced and every other English word stay holes even when they look short, and if a word ever lands in this list by accident it is removed from the list rather than excused by the locale. Ruled 2026-12-19 by the user, via main, after the REDLINE 0.8.52 read found 615 of 915 English-identical cells on 0.8.44 were units.",
+  "tokens": [
+   "CPU",
+   "GPU",
+   "RAM",
+   "VRAM",
+   "FPS",
+   "MHz",
+   "GHz",
+   "HDR",
+   "RGB",
+   "SSD",
+   "HDD",
+   "USB",
+   "PCIe",
+   "NVMe",
+   "TDP",
+   "mV",
+   "W",
+   "V",
+   "A",
+   "kW",
+   "ms",
+   "KB",
+   "MB",
+   "GB",
+   "TB",
+   "B",
+   "n/a"
+  ]
  },
  "placeholders": {
   "rule": "A sentence with a placeholder is a sentence and it gets translated. What must not change is the placeholder set: the same names, the same count, in whatever order the sentence needs. Whatever fills {v1} reads the name, not the sentence, so a translation that renames, drops or adds one is a broken string at runtime and no coverage count can see it.",
