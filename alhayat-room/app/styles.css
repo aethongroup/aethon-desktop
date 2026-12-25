@@ -1535,8 +1535,8 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
      hairline and the same drop shadow, the same 12px inset from the edges, the same column items (icon over label,
      9.5px) and the same active state (the accent-soft pill that grows). It is centred and only as wide as its items
      instead of being stretched, because a capsule that runs the window is the strip he just rejected. */
-  .nav{position:fixed;top:auto;left:50%;right:auto;bottom:calc(12px + var(--sa-b));transform:translateX(-50%);
-       width:auto;max-width:calc(100% - 24px);height:64px;
+  .nav{position:fixed;top:auto;left:calc(var(--nav-i,320px) + var(--sa-l));right:calc(var(--nav-i,320px) + var(--sa-r));bottom:calc(12px + var(--sa-b));transform:none;
+       width:auto;max-width:none;height:64px;
        background:rgba(19,26,35,.97);border:1px solid var(--line);border-radius:16px;
        -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 10px 30px rgba(0,0,0,.28);
        justify-content:space-around;gap:0;padding:0 6px}
@@ -2351,12 +2351,11 @@ html[data-theme="light"] [data-btns="5"] .banner .go{
    the bottom edge; on a computer it had become a floating pill inset from both edges and lifted 12px off the bottom. The
    phone's shape is the one he is asking for, so the computer's is the same shape: edge to edge, sitting on the bottom, with
    the same height, ground and hairline. No new look - the one he already has. */
-@media (min-width:1080px){
-  .nav{
-    left:0;right:0;bottom:0;transform:none;max-width:none;width:100%;
-    border-radius:0;border-left:0;border-right:0;border-bottom:0;
-  }
-}
+/* THE BAR HE PICKED, AT EVERY WIDTH. He was shown four bars and named 1 - the 1.5.77 bar: full width across the window,
+   12 in from both edges, rounded, floating over the cards, with the items spread wide. The base .nav rule above IS that
+   bar; what turned it into the edge-to-edge strip was this wide-screen override, so it goes rather than being rewritten.
+   The phone never matched this override, so nothing about the phone's bar moves. */
+
 
 /* ---------- THE TWO SMALL LABELS THE LIGHT THEME STILL FAILED ----------
    After the bottom bar's opacity was removed, a scan of every text element at 13px or smaller, in the light theme, on its
@@ -2368,3 +2367,46 @@ html[data-theme="light"] [data-btns="5"] .banner .go{
    is untouched, and so is every label that already cleared the bar. */
 html[data-theme="light"] .live b{color:#0B6E58}
 html[data-theme="light"] .ic.pcode,html[data-theme="light"] .subj .ic.pcode{color:#2E4FA8}
+
+/* ---------- PLAIN AND LIFT, SPLIT BY WHAT A PRESS PROMISES ----------
+   His rule, 2026-12-25: the empty buttons are the buttons in the pre-Lift picture, and everything a person presses to make
+   something happen carries Lift. The values below are that build's own, measured off it at 1280 rather than remembered:
+   .btn-sm.ghost there was background transparent, border 0, radius 12, padding 9px 10px, weight 800, no shadow; .ah-btn.ghost
+   was rgba(255,255,255,.06) under a 1px rgba(255,255,255,.14) hairline with radius 12. The ink is the accent, so a plain
+   button's label moves with the colour cycle instead of sitting grey.
+   The classroom follows the same line: a tab only changes what you are looking at, so it stays plain; a tool button does
+   something, so it is Lift. */
+html[data-theme] .btn-sm.ghost,
+html[data-theme] .second .share-row .btn-sm.ghost,
+html[data-theme] .second .ah-comp .btn-sm.ghost,
+html[data-theme] .ws .ws-acts .btn-sm.ghost,
+html[data-theme] .btn-sm.ghost:hover:not(:disabled),
+html[data-theme] .btn-sm.ghost:active:not(:disabled){
+  background:transparent !important;background-image:none !important;border:0 !important;
+  border-radius:12px !important;padding:9px 10px !important;font-weight:800 !important;
+  color:var(--accent) !important;box-shadow:none !important;transform:none !important;
+}
+html[data-theme] .ah-btn.ghost,
+html[data-theme] .ah-btn.ghost:hover:not(:disabled),
+html[data-theme] .ah-btn.ghost:active:not(:disabled){
+  background:rgba(255,255,255,.06) !important;background-image:none !important;
+  border:1px solid rgba(255,255,255,.14) !important;border-radius:12px !important;
+  font-weight:700 !important;color:var(--accent) !important;box-shadow:none !important;transform:none !important;
+}
+/* the classroom's tabs: a view change, not an action */
+html[data-theme] .simtabs button,
+html[data-theme] .sim .simtabs button,
+html[data-theme] .simtabs button:hover,
+html[data-theme] .simtabs button:active{
+  box-shadow:none !important;transform:none !important;background-image:none !important;
+}
+/* the classroom's tools: they do something, so they are Lift */
+html[data-theme] .simtools button,
+html[data-theme] .sim .simtools button{
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-rest) !important;
+  transition:transform .12s ease, box-shadow .14s ease;
+}
+html[data-theme] .simtools button:hover:not(:disabled){transform:translateY(-1px) !important;
+  box-shadow:var(--lift-hi),var(--lift-edge),var(--lift-hover) !important}
+html[data-theme] .simtools button:active:not(:disabled){transform:translateY(3px) !important;
+  box-shadow:var(--lift-press) !important;transition-duration:.04s}
