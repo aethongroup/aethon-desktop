@@ -7,13 +7,15 @@
 // viewer and not the app shell, and which build id does sw.js carry.
 //
 // Usage:
-//   node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web
-//   node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --expect v73g
+//   node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --product lucid --web lucid-web
+//   node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --product lucid --expect v73g
+// --product has no default and only products with a surface list here are graded (LUCID today); any other
+// product is refused with exit 3 rather than graded by LUCID's list.
 // Exit code 1 if any check fails. Every line prints the value it read, so the output is the evidence.
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { freshRead, withoutBuster } from './fresh-read.mjs';
 
 /* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
@@ -45,7 +47,6 @@ const BASE = (args.url || '').replace(/\/$/, '');
    are different questions and a page can pass the first while failing the second - a link that names a tag
    two releases old still resolves to a real file. One feed read answers it for every link. */
 const FEED_URL = args.feed || 'https://datum-dl.pages.dev/versions.json';
-const PRODUCT = args.product || 'lucid';
 
 /* WHAT A RESOLVED URL SAYS IT IS. Three shapes reach a visitor here: the branded /gh/<owner>/<repo>/<tag>/ path,
    github's /releases/download/<tag>/, and the signed asset URL github redirects to, which names no tag at all
@@ -78,6 +79,49 @@ export function versionOfUrl(u) {
    expectation checks, because those exit 3 when no --expect is given - which is the first thing the
    self-test does. A self-test that is skipped in silence is the failure this file exists to catch. */
 if ((IS_PROGRAM && process.argv.includes('--selftest'))) { await selfTest(); }
+
+/* The refusals below run after --selftest, because the suite proves this file's own cases and names its own
+   product in every subprocess it starts; a refusal placed above it would make --selftest unable to run. */
+/* NO DEFAULT PRODUCT, for the same reason --url has none. Measured 2026-12-25: a run that named
+   https://prism-axd.pages.dev but not the product read LUCID's row out of the feed, checked LUCID's surfaces,
+   and printed nine failures about things PRISM never promised - a whole diagnosis about a product the check
+   had never been told it was looking at. A default here is a guess dressed as a default, so the caller says. */
+const PRODUCT = args.product || '';
+if (!PRODUCT) {
+  console.error('COULD NOT MEASURE: say which product this site is with --product. This check has no default: a run that named one product\'s host and defaulted the product to another graded a site by a list it never promised, which is the defect this check spent 2026-12-25 learning.');
+  process.exit(3);
+}
+/* WHICH PRODUCTS THIS CHECK MAY GRADE, AND WHY IT REFUSES THE OTHERS. Every row below is one of LUCID's
+   surfaces: a chat endpoint, /dl/<os> on the site's own host, a media viewer, a download link written as an
+   href. Measured 2026-12-25: pointed at https://prism-axd.pages.dev this printed 3/12, and all nine failures
+   were LUCID's list applied to a product that never promised any of it - PRISM has no chat endpoint (its
+   worker answers JSON 404 by design), serves no /dl/ path on its own host (its page composes the address on
+   datum-dl in JS), has no viewer.html, and carries its build id as CACHE="prism-static-<id>", which
+   products.json already declares. A FAIL that means nothing teaches everyone to read FAILs as noise, so a
+   product with no list of its own is refused rather than graded by LUCID's. Adding one is a block in
+   products.json's `verify` map plus a row here, when somebody actually wants that product graded. */
+const GRADED = ['lucid'];
+if (!GRADED.includes(PRODUCT)) {
+  console.error(`COULD NOT MEASURE: this check grades ${GRADED.join(', ')}'s surfaces - a chat endpoint, /dl/<os> on the site's own host, a viewer, download links written as hrefs - and it has no such list for ${PRODUCT}. Grading ${PRODUCT} by LUCID's list would print failures about surfaces it never promised, which is worse than not grading it: a FAIL that means nothing is how a real FAIL gets ignored.`);
+  process.exit(3);
+}
+/* THE ID IS READ WITH THE PRODUCT'S OWN REGEX. products.json declares it per product - LUCID's sw.js writes
+   `const C = "<id>"`, PRISM's writes `CACHE="prism-static-<id>"` - and this check used to hardcode LUCID's, so
+   every other product read as "no const C" while its id sat in the file in the shape its own declaration
+   names. Same source of truth as build-id.py, so the two cannot disagree about what an id is. */
+const BUILD_DOC = (() => {
+  try {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const spec = JSON.parse(fs.readFileSync(path.join(here, 'products.json'), 'utf8'))[PRODUCT];
+    const b = spec && spec.web && spec.web.build;
+    if (!b || !b.regex) return null;
+    return { file: b.file || 'sw.js', re: new RegExp(b.regex), source: b.regex };
+  } catch (e) { return null; }
+})();
+if (!BUILD_DOC) {
+  console.error(`COULD NOT MEASURE: products.json declares no web.build.regex for ${PRODUCT}, so there is no declared shape to read its build id out of - and guessing one product's shape for another is how this check lied about PRISM.`);
+  process.exit(3);
+}
 if (!BASE) {
   console.error('COULD NOT MEASURE: no --url given, so which site this run grades is unknown. This gate grades one site and will not guess: pass --url <site>.');
   process.exit(3);
@@ -120,9 +164,14 @@ async function selfTest() {
     console.log(`PASS ${label}: exit 3, "${needle}"`);
   };
 
-  expect3('no --expect is a refusal, not a guess', ['--url', 'http://127.0.0.1:1'], 'no --expect given');
+  /* THE TWO REFUSALS THAT CAME OUT OF GRADING PRISM BY LUCID'S LIST, each watched firing. A product that is
+     not named is refused rather than defaulted, and a product with no surface list of its own is refused
+     rather than graded by another product's - the case exists so neither can quietly become a default again. */
+  expect3('no --product is a refusal, not a default', ['--url', 'http://127.0.0.1:1', '--expect', 'v0000'], 'say which product this site is with --product');
+  expect3('a product with no surface list of its own is refused, not graded by LUCID\'s', ['--url', 'http://127.0.0.1:1', '--product', 'prism', '--expect', 'v0000'], 'no such list for prism');
+  expect3('no --expect is a refusal, not a guess', ['--url', 'http://127.0.0.1:1', '--product', 'lucid'], 'no --expect given');
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'vs-'));
-  expect3('a --web tree with no sw.js is a refusal', ['--url', 'http://127.0.0.1:1', '--web', empty, '--expect', 'v0000'], 'has no sw.js');
+  expect3('a --web tree with no sw.js is a refusal', ['--url', 'http://127.0.0.1:1', '--product', 'lucid', '--web', empty, '--expect', 'v0000'], 'has no sw.js');
 
   // The feed the stub serves: the live one, read once, so the version comparison is exercised against the
   // same rows the real gate compares. The stale copy exists so the comparison can be shown to fail.
@@ -173,7 +222,7 @@ async function selfTest() {
     // Asynchronous, because the stub server lives in THIS process: spawnSync would block the event loop
     // and the server could never answer the child, which is how the first version of this case hung.
     const r = await new Promise((resolve) => {
-      const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--expect', 'vOTHER', '--feed', `http://127.0.0.1:${port}/versions.json`], { encoding: 'utf8' });
+      const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--product', 'lucid', '--expect', 'vOTHER', '--feed', `http://127.0.0.1:${port}/versions.json`], { encoding: 'utf8' });
       let out = '';
       cp.stdout.on('data', (d) => { out += d; });
       cp.stderr.on('data', (d) => { out += d; });
@@ -187,7 +236,7 @@ async function selfTest() {
     // The control. A case that fails on everything proves nothing about the comparison; the same stub with
     // the id it actually carries must pass, or the case above is just a wall.
     const ok = await new Promise((resolve) => {
-      const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--expect', 'vSTUB1', '--feed', `http://127.0.0.1:${port}/versions.json`], { encoding: 'utf8' });
+      const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--product', 'lucid', '--expect', 'vSTUB1', '--feed', `http://127.0.0.1:${port}/versions.json`], { encoding: 'utf8' });
       let out = '';
       cp.stdout.on('data', (d) => { out += d; });
       cp.stderr.on('data', (d) => { out += d; });
@@ -200,7 +249,7 @@ async function selfTest() {
     // the builds the links hand over. The resolve assertion must still pass - a stale link resolves fine,
     // which is why this assertion exists - and only the feed comparison may fail, naming both values.
     const stale = await new Promise((resolve) => {
-      const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--expect', 'vSTUB1', '--feed', `http://127.0.0.1:${port}/versions-stale.json`], { encoding: 'utf8' });
+      const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--product', 'lucid', '--expect', 'vSTUB1', '--feed', `http://127.0.0.1:${port}/versions-stale.json`], { encoding: 'utf8' });
       let out = '';
       cp.stdout.on('data', (d) => { out += d; });
       cp.stderr.on('data', (d) => { out += d; });
@@ -219,7 +268,7 @@ async function selfTest() {
     const withTarget = async (target) => {
       stubTarget = target;
       const r = await new Promise((resolve) => {
-        const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--expect', 'vSTUB1', '--feed', `http://127.0.0.1:${port}/versions.json`], { encoding: 'utf8' });
+        const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--product', 'lucid', '--expect', 'vSTUB1', '--feed', `http://127.0.0.1:${port}/versions.json`], { encoding: 'utf8' });
         let out = '';
         cp.stdout.on('data', (d) => { out += d; });
         cp.stderr.on('data', (d) => { out += d; });
@@ -240,7 +289,7 @@ async function selfTest() {
     else console.log('PASS a redirect to a host that is not the estate\'s fails, naming it');
   } finally { server.close(); }
 
-  console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: no --expect refuses, a --web tree with no sw.js refuses, a site whose sw.js disagrees with the expected id fails with both values printed, the same stub passes on the id it carries, a stale feed fails only the build comparison while every link still resolves, the document host counts as live and is named, and a host outside that set fails');
+  console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: no --product refuses instead of defaulting and a product with no surface list of its own is refused rather than graded by another product, no --expect refuses, a --web tree with no sw.js refuses, a site whose sw.js disagrees with the expected id fails with both values printed, the same stub passes on the id it carries, a stale feed fails only the build comparison while every link still resolves, the document host counts as live and is named, and a host outside that set fails');
   process.exit(failed ? 1 : 0);
 }
 
@@ -274,7 +323,18 @@ try {
 try {
   const r = await get('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'not-json' });
   const ok = r.status === 400 && /bad json/.test(r.body);
-  record(ok, '/api/chat reaches the worker', `status ${r.status}, body ${r.body.slice(0, 80).replace(/\s+/g, ' ')}${r.status === 405 ? ' (405 = static file server: no _worker.js in this deployment)' : ''}`);
+  /* THREE ANSWERS, THREE FACTS, and the old sentence collapsed them into one. Measured 2026-12-25 against
+     PRISM, whose worker has no chat endpoint and answers JSON 404 by design: the row read "does not reach the
+     worker" about a response the worker wrote - the opposite of what happened. A check that describes a fact
+     as its opposite sends the next reader to the wrong place, which is the whole failure mode this file is
+     about. So: 405 means a static server answered, a JSON body naming the service means the worker answered,
+     and anything else is a request that did not reach a worker this can recognise. */
+  const fromWorker = /json/.test(r.headers.get('content-type') || '') && /"service"\s*:/.test(r.body);
+  record(ok, '/api/chat reaches the worker',
+    ok ? `status ${r.status}, body ${r.body.slice(0, 80).replace(/\s+/g, ' ')}`
+      : r.status === 405 ? `status 405 from a static file server, so this deployment carries no _worker.js - the request never reached a worker`
+        : fromWorker ? `reached the worker, which answered ${r.status} ${r.body.slice(0, 80).replace(/\s+/g, ' ')} - this product's worker owns no /api/chat, so this row is about LUCID's API rather than this product's`
+          : `status ${r.status}, body ${r.body.slice(0, 80).replace(/\s+/g, ' ')} - not a worker answer this can recognise`);
 } catch (e) { record(false, '/api/chat reaches the worker', `request failed: ${e.message}`); }
 
 // 3. The download links are asserted in whichever state the site itself says they are in, because a
@@ -398,13 +458,14 @@ try {
 
 // 5. sw.js: the service worker browsers will install, and the build id the rest of the pipeline reads.
 try {
-  const r = await get('/sw.js');
-  const m = /const C = "([^"]+)"/.exec(r.body);
+  const r = await get('/' + BUILD_DOC.file);
+  const m = BUILD_DOC.re.exec(r.body);
   const ok = r.status === 200 && m && (!expect || m[1] === expect);
-  record(ok, '/sw.js carries the expected build id', `status ${r.status}, ${r.body.length} bytes, ${m ? `const C = "${m[1]}"` : 'no const C'}${expect ? `, expected "${expect}"` : ''}`);
+  record(ok, `/${BUILD_DOC.file} carries the expected build id`,
+    `status ${r.status}, ${r.body.length} bytes, ${m ? `id "${m[1]}"` : `nothing matching products.json's ${BUILD_DOC.source}`}${expect ? `, expected "${expect}"` : ''}`);
   const cc = r.headers.get('cache-control') || '';
-  record(!/s-maxage=(3[0-9]{5,}|[4-9][0-9]{5,})/.test(cc), '/sw.js is not edge-cached for days', `cache-control ${cc || '(none)'}`);
-} catch (e) { record(false, '/sw.js carries the expected build id', `request failed: ${e.message}`); }
+  record(!/s-maxage=(3[0-9]{5,}|[4-9][0-9]{5,})/.test(cc), `/${BUILD_DOC.file} is not edge-cached for days`, `cache-control ${cc || '(none)'}`);
+} catch (e) { record(false, `/${BUILD_DOC.file} carries the expected build id`, `request failed: ${e.message}`); }
 
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed on ${BASE}`);

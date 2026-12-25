@@ -232,7 +232,10 @@ jobs:
             echo "the site serves this tree's build ($SERVED_BUILD); measuring it"
           fi
       - name: Prove the live site is the whole site
-        run: node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web --expect "$BUILD"
+        # --product is required and has no default: the check grades one product's surfaces, and a run that
+        # names a host but not the product used to grade it by LUCID's list and print failures about things
+        # that product never promised (2026-12-25, PRISM, 3/12). Any product but LUCID is refused with exit 3.
+        run: node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --product lucid --web lucid-web --expect "$BUILD"
 
       # The build line a person reads inside the app comes from <meta name="lucid-build">, and the build's
       # own version is the CACHE constant in sw.js. If those two drift, the app tells him a build number
@@ -268,4 +271,4 @@ jobs:
           # pre-push-consistency.sh cannot catch this: its own last line is "Nothing here needs the network",
           # and a live-site drift is a network fact. Naming it here sent the next person to a file that
           # could not have helped, so the notice names what actually covers the site instead.
-          echo "::notice::A live-site failure is caught before it is public by running the guard's own checks in your clone: node tools/release/site-zip.mjs --web lucid-web --out /tmp/site.zip and B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web) && node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --expect "$B". tools/ci/pre-push-consistency.sh cannot catch this - it needs no network and checks i18n, brand names, page integrity, build ids, routes and console bytes."
+          echo "::notice::A live-site failure is caught before it is public by running the guard's own checks in your clone: node tools/release/site-zip.mjs --web lucid-web --out /tmp/site.zip and B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web) && node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --product lucid --expect "$B". tools/ci/pre-push-consistency.sh cannot catch this - it needs no network and checks i18n, brand names, page integrity, build ids, routes and console bytes."
