@@ -1,0 +1,5 @@
+# What the Al-Hayat setup build needs from Python, pinned.
+# Pillow is here because run 51768320628 died with "ModuleNotFoundError: No module named 'PIL'" - the runner image did
+# not carry it - and a bare `pip install pillow` would break again the day a runner image moves. The comparison that
+# needs it is tools/release/seal-check.py.
+pillow==11.0.0
