@@ -1,0 +1,32 @@
+name: Al-Hayat Room - the page's bytes and its label move together
+
+# Measured 2026-12-25: app.js changed four times in half an hour while version.json still said 1.5.180, which was
+# already deployed, and four deploys went red on the shell's byte guard. The guard was right each time; the label
+# discipline was what was missing. This check runs on the push, where the mistake is made, and names the file that
+# moved and the label that is burned.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'alhayat-room/app/app.js'
+      - 'alhayat-room/app/version.json'
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: The page moved, so the label moves
+        run: |
+          set -euo pipefail
+          node tools/ci/page-bytes-need-a-label.mjs --base "${{ github.event.before }}" --head "${{ github.sha }}"
