@@ -13,8 +13,17 @@
 // will refuse it, which is the class above - "context runner is not allowed here"). The other two,
 // `runner-label` and `events`, are actionlint's own tables being older than GitHub's: it does not
 // know macos-15-intel, and it caps workflow_dispatch at 10 inputs where GitHub takes 25. Gating on
-// those would fail every push over a label the runner accepts, which teaches people to ignore this
 // check - so they are counted and printed, never gated.
+//
+// THE INPUT COUNT, CLOSED 2026-12-25, because it gets re-opened otherwise. GitHub raised the limit
+// from 10 to 25 on 2025-12-04: "You can now use up to 25 inputs on workflows triggered via the
+// workflow_dispatch trigger. The previous limit was 10 ... and removes the need for workarounds such
+// as consolidating multiple inputs into a single JSON string"
+// (github.blog changelog, 2025-12-04-actions-workflow-dispatch-workflows-now-support-25-inputs).
+// This tree's largest dispatch form carries 21 inputs (almahdy-android), then 13
+// (ident-desktop-release) and 11 (lucid-control-gate) - all legal, none of them a defect, and none of
+// them to be grouped into a JSON blob. A form past 25 would be the finding, and the fix would be a
+// second workflow rather than a blob.
 //
 // Findings that predate this check are in tools/ci/actionlint-baseline.json, one line each with why
 // it is carried. The list may only shrink: an entry that no longer appears is printed so the next
