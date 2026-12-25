@@ -43,6 +43,7 @@ function variant(name, mutate) {
 
 async function drive(modPath, geminiDelay) {
   const calls = [];
+  const hopMs = [];
   const saved = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const u = String(url);
@@ -57,7 +58,13 @@ async function drive(modPath, geminiDelay) {
       : (/groq\.com$/.test(host) ? 'groq' : 'workersai');
     calls.push(model);
     if (u.includes('generativelanguage')) {
+      /* WHEN THE HOP STARTED, BECAUSE THE WHOLE REQUEST IS NOT THE HOP'S COST. ms below is measured around
+         the whole fetch: with flash capped at 3s and flash-lite answering at 9s it reads 12.4s, and that was
+         read as "flash-lite took 12.4s" when flash-lite took 9s and the other 3s was the hop before it. The
+         two numbers are recorded apart so the next reader cannot make that mistake. */
+      const hopStart = Date.now();
       await new Promise(r => setTimeout(r, geminiDelay));
+      hopMs.push({ model, ms: Date.now() - hopStart });
       return new Response('data: {"candidates":[{"content":{"parts":[{"text":"hi"}]}}]}\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
     }
     throw new Error('http503');
@@ -78,17 +85,44 @@ async function drive(modPath, geminiDelay) {
     const t0 = Date.now();
     const res = await mod.default.fetch(req, env, { waitUntil() {} });
     const body = await res.text();
-    return { ms: Date.now() - t0, src: res.headers.get('x-lucid-source') || '', body, calls };
+    return { ms: Date.now() - t0, src: res.headers.get('x-lucid-source') || '', body, calls, hopMs };
   } finally { globalThis.fetch = saved; }
 }
 
 const checks = async (label, modPath) => {
   let failed = 0;
+  /* A 9s GEMINI ANSWER IS STILL AN ANSWER - AND IT IS NO LONGER FLASH THAT GIVES IT. Measured 2026-12-25 on
+     the live worker: flash answered none of the day's chat questions (refusals at 106ms, 128ms, 98ms, 85ms
+     and 75ms, and one attempt with no headers at 8s) while its completed build calls averaged 32,740ms, so
+     flash is capped at 3s and the rest of the wall clock belongs to the hop that answers. This case drives
+     every Gemini call at 9s, so flash is cut by design and the healthy-but-slow answer lands on flash-lite.
+     What is checked has not changed - a healthy but slow model is an answer, not a timeout, and the badge is
+     not where it lands - but the model that can give it moved, so the assertion names the hop whose own
+     deadline covers 9s and says why. It stays a real check: the old shape below (HOP_DEADLINE 8000) still
+     has to go red, because at 8s no hop covers 9s and this becomes a badge. */
   const slow = await drive(modPath, 9000);
-  if (slow.src !== 'gemini1 gemini-3.5-flash' || !slow.body.includes('"hi"')) {
+  const slowOk = /^gemini/.test(slow.src) && slow.src.includes('gemini-3.5-flash-lite') && slow.body.includes('"hi"');
+  if (!slowOk) {
     console.log(`FAIL [${label}] a Gemini that answers in 9s is not an answer: src=${JSON.stringify(slow.src)} ms=${slow.ms} body=${slow.body.slice(0, 100)}`);
     failed++;
-  } else console.log(`ok [${label}] a 9s Gemini answer is an answer (ms=${slow.ms}, src=${slow.src})`);
+  } else {
+    const answered = slow.hopMs[slow.hopMs.length - 1] || { model: '?', ms: 0 };
+    /* AND THE WHOLE REQUEST STAYS INSIDE THE WALL CLOCK. A hop answering inside its own deadline is not
+       enough if the sum of the hops is longer than a person will wait: 20s is the worker's own CHAT_DEADLINE,
+       so the answer has to land before it. */
+    if (slow.ms >= 20000) {
+      console.log(`FAIL [${label}] the answer landed outside the 20s wall clock: ${slow.ms}ms`);
+      failed++;
+    } else console.log(`ok [${label}] a 9s Gemini answer is an answer (hop ${answered.model} took ${answered.ms}ms, whole request ${slow.ms}ms, src=${slow.src})`);
+  }
+  /* AND FLASH IS STILL IN FRONT WHEN IT ANSWERS QUICKLY. The 3s cap would otherwise be indistinguishable from
+     taking flash out of the chain, which is the change nobody asked for: 2.5s is inside the cap, so this must
+     come back from flash itself. */
+  const quick = await drive(modPath, 2500);
+  if (quick.src !== 'gemini1 gemini-3.5-flash' || !quick.body.includes('"hi"')) {
+    console.log(`FAIL [${label}] flash does not answer inside its own 3s cap: src=${JSON.stringify(quick.src)} ms=${quick.ms}`);
+    failed++;
+  } else console.log(`ok [${label}] flash answers in ${quick.ms}ms when it answers quickly`);
   const hang = await drive(modPath, 30000);
   const want = JSON.stringify(['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'workersai']);
   if (JSON.stringify(hang.calls) !== want) {
