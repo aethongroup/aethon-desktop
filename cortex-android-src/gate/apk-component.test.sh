@@ -26,6 +26,18 @@ printf '%s\n' "$out" | grep -q "PASS: missing, short and ambiguous launchable na
 
 # 2. The real caller. A planted aapt2 answers for a full-flavour APK, a planted adb records every call and
 #    answers enough for the gate to reach its launch line, and the gate is asked what component it started.
+#    "ENOUGH" NOW INCLUDES A DEVICE THAT HAS BOOTED. keyguard_settle (keyguard.sh, added 2e751b9 at 17:40) waits
+#    up to KG_READY_BUDGET=120s for `getprop sys.boot_completed` to answer 1 before it touches the lock, and this
+#    planted adb answered nothing at all - so the wait spent its whole budget inside perms.sh's own 40s ceiling
+#    and the launch below was never reached. Measured on a43ae48: "FAIL: perms.sh never started the APK's own
+#    activity", with the log ending on twelve `shell getprop sys.boot_completed` calls five seconds apart. It is
+#    the same defect a43ae48 fixed in keyguard-verdict.test.sh's harness by setting the budget to 0; here the
+#    better answer is the state rather than the switch, because a device that has booted is what the launch is
+#    about and the readiness path still gets walked once.
+#    The 40s ceiling below is a hang guard and stays: perms.sh is a whole gate run and the planted device cannot
+#    carry it past the launch, so it is killed there on purpose. Measured with the boot answer planted, 90s buys
+#    nothing - perms.sh still reaches the ceiling, 50s later, because the next phase wants a permission sheet a
+#    fake device never draws. What this fixture asserts is the launch component, and that is in the log by then.
 mkdir -p "$TMP/bin" "$TMP/run" "$TMP/sdk/build-tools/34.0.0"
 cat >"$TMP/bin/aapt2" <<'AAPT'
 #!/usr/bin/env bash
@@ -41,6 +53,7 @@ cat >"$TMP/bin/adb" <<'ADB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$ADB_LOG"
 case "$*" in
+  *"getprop sys.boot_completed"*) echo 1;;
   *"logcat -d"*) echo "12-18 17:42:31.000  1234  1234 I chromium: console-gate probe true";;
   *"exec-out screencap"*) for i in $(seq 1 400); do printf 'PNG'; done;;
   *"pull /sdcard/ui.xml"*) printf '<hierarchy><node class="android.widget.FrameLayout" text="CORTEX" package="com.aethon.omniverse.full"/></hierarchy>\n' > "${@: -1}";;
