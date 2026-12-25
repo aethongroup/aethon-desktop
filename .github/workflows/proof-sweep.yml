@@ -172,8 +172,41 @@ jobs:
       binary: ${{ matrix.binary }}
       label: ${{ matrix.key }}
 
-  windows:
+  # THE INSTALLER PAGES ARE MEASURED ONCE FOR THE WHOLE SWEEP, AND EVERY PRODUCT WAITS FOR IT. This ran inside
+  # windows-installer-ui-proof.yml first, which meant one download of the same 433 KB kit per product. The gate is
+  # the same gate; it is hoisted so the sweep pays for it once. On 2026-12-25 four installer frames went to the
+  # owner unmeasured because the check that refused them had no caller.
+  pages:
     needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: The gate is seen refusing before it is trusted
+        shell: bash
+        run: bash tools/prescheck/kit-pages.sh --selftest
+      - name: Every recorded installer direction measures on the shipped kit
+        # Exit 1 (a screen moved) and exit 3 (the kit or the page could not be read) fail this job, and every
+        # product below waits on it. Exit 2 is a screen with NO recorded direction: printed as an error so it is
+        # on the run page, and it does not fail the screens that did measure.
+        shell: bash
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+        run: |
+          set +e
+          bash tools/prescheck/kit-pages.sh
+          rc=$?
+          set -e
+          if [ "$rc" = "2" ]; then
+            echo "::error::at least one installer screen has no recorded direction; it is named above and its pictures do not go out. The screens with a direction measured green."
+            exit 0
+          fi
+          exit "$rc"
+
+  windows:
+    needs: [plan, pages]
     if: needs.plan.outputs.windows != '[]' && needs.plan.outputs.windows != ''
     strategy:
       fail-fast: false
