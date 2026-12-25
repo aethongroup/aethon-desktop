@@ -251,17 +251,23 @@ export class Room {
          student is worse than a chat that admits a stranger who had to install the app and make an account.
          A named roster, when one is set, is the tighter rule and wins; the tighter rule is a decision for the
          centre after handover, not a hole left open here. */
+      /* ONE ROOM, NO INVITATION. Measured 2026-12-25, from the audit he now holds: a student who made an account in
+         the app was told «الحساب ده مش مسجل في الغرفة دي... اطلب من المكتب يضيفك» - a roster deciding who belongs to a
+         room he has said twice is one room that everybody in the class is in. An account made in the app belongs to
+         it, which is the decision of 24 December, and a named roster that says otherwise is the tighter rule that
+         contradicts it. The deny list is what stays: a test account may never post, which is the defect the roster
+         was reached for in the first place. A roster, when it is set, is now only a record of the names the centre
+         thinks are in the room; it no longer decides. */
       allowed: (who) => {
         const n = String(who || "").trim().toLowerCase();
         if (!n) return false;
         if (deny.indexOf(n) >= 0) return false;
-        if (!names.length) return true;
-        return all.indexOf(n) >= 0;
+        return true;
       },
       why: (who) => {
         const n = String(who || "").trim().toLowerCase();
         if (deny.indexOf(n) >= 0) return "test_account";
-        return names.length ? "not_enrolled" : "";
+        return "";
       },
     };
   }
@@ -660,7 +666,7 @@ export class Room {
         error: why,
         say: why === "test_account"
           ? "This is a test account, so it may not post in a class room. Sign in with your own name."
-          : "This account is not on this room's roster, so the message was not posted. Ask the office to add this name.",
+          : "The message was not posted. Try again in a moment.",
       }), { status: 403, headers: this.cors(json) });
     }
     /* A MESSAGE CAN BE A FILE WITH NO WORDS. Measured 2026-12-25: a photo, a voice note or a document is the message,

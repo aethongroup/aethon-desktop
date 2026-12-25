@@ -371,7 +371,7 @@ final class RoomScreen implements NativeRoot.Screen {
                         String err = d.optString("error", "");
                         String why = d.optString("say", "");
                         if (!why.isEmpty()) say(why);
-                        else if ("not_enrolled".equals(err)) say(root.t("الحساب ده مش مسجل في الغرفة دي، فالرسالة مابعتتش. اطلب من المكتب يضيفك.", "This account is not enrolled in this room, so the message was not sent. Ask the office to add you."));
+                        else if ("not_enrolled".equals(err)) say(root.t("الرسالة مابعتتش. جرّب تاني بعد شوية.", "The message was not sent. Try again in a moment."));
                         else say(root.t("الرسالة ماوصلتش. جرب تاني.","The message did not arrive. Try again."));
                     }
                 } catch (Exception e) {
