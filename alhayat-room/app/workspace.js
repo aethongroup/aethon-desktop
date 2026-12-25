@@ -749,6 +749,91 @@ let renaming = null;                   // the path being renamed, while naming =
         if (ev.key === "ArrowUp" && !el.sug.hidden) { ev.preventDefault(); sugIdx = (sugIdx - 1 + sugWords.length) % sugWords.length; [...el.sug.children].forEach((c, i) => c.classList.toggle("on", i === sugIdx)); return; }
         if (ev.key === "Escape") { el.sug.hidden = true; return; }
         if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "f") { ev.preventDefault(); el.bar.hidden = false; el.find.focus(); return; }
+        /* THE SHORTCUTS ARE BEHAVIOUR, NOT A LESSON. «ودي كمان بتطبق في شاشة الكود في البرنامج» - his words on
+           2026-12-25 - so the editor does what the lesson will teach, and the lesson documents what the editor really
+           does. Where a shortcut cannot exist on a touchscreen the lesson says so; nothing here pretends to a key that
+           does nothing. Each of these edits the document through write(), so the file on disk and the highlight layer
+           move with the text rather than a handler claiming it happened. */
+        const mod = ev.ctrlKey || ev.metaKey;
+        const lineBounds = () => {
+          const v = el.ta.value, a = el.ta.selectionStart, b = el.ta.selectionEnd;
+          const start = v.lastIndexOf("\n", a - 1) + 1;
+          let end = v.indexOf("\n", b); if (end < 0) end = v.length;
+          return { v, start, end, a, b };
+        };
+        const setDoc = (value, caret) => {
+          el.ta.value = value;
+          el.ta.selectionStart = el.ta.selectionEnd = Math.max(0, Math.min(caret, value.length));
+          write(state().active, value); paint(); count(); suggest();
+        };
+        /* Ctrl/Cmd + / : the whole line becomes a comment, or stops being one. One marker per family - // for the
+           C-likes and JavaScript, # for Python - because a comment marker that the language does not know is a syntax
+           error the student then has to find. */
+        if (mod && (ev.key === "/" || ev.code === "Slash")) {
+          ev.preventDefault();
+          const { v, start, end } = lineBounds();
+          const fam = famOf(langOf(state().active));
+          const mark = fam === "hash" ? "# " : "// ";
+          const block = v.slice(start, end).split("\n");
+          const allCommented = block.every((l) => l.trim() === "" || l.trimStart().startsWith(mark.trim()));
+          const out = block.map((l) => {
+            if (!l.trim()) return l;
+            return allCommented ? l.replace(mark.trim() + " ", "").replace(mark.trim(), "") : mark + l;
+          }).join("\n");
+          setDoc(v.slice(0, start) + out + v.slice(end), start + out.length);
+          return;
+        }
+        /* THE KEYS ARE VS CODE'S OWN. «نفس الاخصا» - his answer on 2026-12-25 - so nothing here is an equivalent I
+           invented: Shift+Alt+Down copies the line down, Shift+Alt+Up copies it up, Alt+Down and Alt+Up MOVE the line,
+           which is the pair VS Code binds them to. The copy keeps the caret on the copy, as VS Code does. */
+        if (ev.altKey && !ev.ctrlKey && !ev.metaKey && (ev.key === "ArrowDown" || ev.key === "ArrowUp")) {
+          ev.preventDefault();
+          const { v, start, end } = lineBounds();
+          const lines = v.slice(start, end).split("\n");
+          if (ev.shiftKey) {                                  // copy line down / up
+            if (ev.key === "ArrowDown") {
+              const out = lines.concat(lines).join("\n");
+              setDoc(v.slice(0, start) + out + v.slice(end), start + out.length);
+            } else {
+              const out = lines.concat(lines).join("\n");
+              setDoc(v.slice(0, start) + out + v.slice(end), start + lines.join("\n").length + 1);
+            }
+          } else {                                            // move line down / up
+            if (ev.key === "ArrowDown") {
+              const nextEnd = v.indexOf("\n", end + 1);
+              if (nextEnd < 0) return;                        // last line, nothing below to swap with
+              const next = v.slice(end + 1, nextEnd);
+              const out = next + "\n" + lines.join("\n");
+              setDoc(v.slice(0, start) + out + v.slice(nextEnd), start + out.length);
+            } else {
+              const prevStart = v.lastIndexOf("\n", start - 2) + 1;
+              if (prevStart === start) return;                // first line
+              const prev = v.slice(prevStart, start - 1);
+              const out = lines.join("\n") + "\n" + prev;
+              setDoc(v.slice(0, prevStart) + out + v.slice(end), prevStart + out.length);
+            }
+          }
+          return;
+        }
+        /* Ctrl/Cmd + G : go to a line, asked in the same bar the find box uses. */
+        if (mod && ev.key.toLowerCase() === "g") {
+          ev.preventDefault();
+          const want = window.prompt(t("ws_goto"), "1");
+          if (!want) return;
+          const n = Math.max(1, Math.min(parseInt(want, 10) || 1, el.ta.value.split("\n").length));
+          const upto = el.ta.value.split("\n").slice(0, n - 1).join("\n");
+          const at = n === 1 ? 0 : upto.length + 1;
+          el.ta.focus(); el.ta.selectionStart = el.ta.selectionEnd = at;
+          return;
+        }
+        /* Ctrl/Cmd + S : the file is already saved on every keystroke - that is how this editor works - so the key
+           says so instead of doing nothing. Ctrl/Cmd + Enter runs, which is the other half of what a student presses. */
+        if (mod && ev.key.toLowerCase() === "s") {
+          ev.preventDefault();
+          toast(t("ws_saved"));
+          return;
+        }
+        if (mod && ev.key === "Enter") { ev.preventDefault(); run(); return; }
         if (ev.key === "Enter" && !el.sug.hidden) { ev.preventDefault(); takeSug(sugIdx); return; }
       });
       /* the template select answers to a CHANGE, not to a click inside the card: the value lands after the click, so a

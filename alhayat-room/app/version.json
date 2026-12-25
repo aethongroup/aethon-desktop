@@ -1,9 +1,9 @@
 {
-  "version": "1.5.205",
-  "webVersion": "1.5.205",
+  "version": "1.5.206",
+  "webVersion": "1.5.206",
   "date": "2026-12-25",
   "notes": {
-    "ar": "الألوان بقت بتتمزج في النص بين اللون واللون، فالتغيير مبقاش فجأة.",
-    "en": "Colours now mix between one and the next, so the change is never sudden."
+    "ar": "اختصارات المحرر زي VS Code بالظبط، وشريط أوامر للموبايل.",
+    "en": "The editor's shortcuts are VS Code's own, with a command row for the phone."
   }
 }
