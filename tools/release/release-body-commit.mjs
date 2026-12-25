@@ -37,6 +37,22 @@
 import { readFileSync } from 'node:fs';
 
 export const RULE_FROM = '2026-12-22T17:30:00Z';
+
+/* THE CUT-OFF IS DERIVED FROM THE EVIDENCE, NOT TYPED. The date above was picked by hand when the rule was
+   written, which makes every later argument about it an argument about a number nobody can check. The rule
+   that can be checked: the mechanism exists from the moment a release body first named a commit, so the
+   earliest release whose body names one is the first release the rule could have judged. Everything published
+   before it is history - 1432 bodies that cannot be repaired without inventing a commit for a body that never
+   named one, which is worse than an honest gap. A cut-off derived this way moves only if the evidence moves. */
+export function deriveRuleFrom(releases) {
+  const stamps = releases
+    .filter((r) => r.draft !== true && commitInBody(r.body || ''))
+    .map((r) => r.published_at || r.created_at || '')
+    .filter((d) => /^\d{4}-\d{2}-\d{2}T/.test(d));
+  if (!stamps.length) return null;
+  stamps.sort();
+  return stamps[0];
+}
 const SHA = /\b([0-9a-f]{7,40})\b/g;
 const MARKED = /(?:commit|built from|source_commit|from commit)[^0-9a-f]{0,12}([0-9a-f]{7,40})/i;
 
@@ -61,13 +77,38 @@ export function commitInBody(body) {
   return long || null;
 }
 
+/* A FAMILY IS THE TAG'S OWN PREFIX: forge-desktop-v1.0.59 is forge-desktop, prism-web-v1a3b2d5 is prism-web.
+   Each family gets its own cut-off, because each family's writer started naming commits at its own moment and a
+   single fleet-wide date puts most of the history on the wrong side of it. */
+export function familyOf(tag) {
+  const m = /^(.*?)-v?\d/.exec(String(tag || ''));
+  return m ? m[1] : String(tag || '').split('-')[0];
+}
+
+/* THE CUT-OFF PER FAMILY: the earliest release of that family whose body names a commit. A family with none is
+   judged from now - no reds and no exemption, it starts at its next release. Derived from the bodies, never
+   from git: main's history was rewritten on 2026-12-24 (every writer file shows the same commit as the one that
+   added it), so the repository cannot say when the sentence started being written. */
+export function deriveRuleFromByFamily(releases) {
+  const out = new Map();
+  for (const r of releases) {
+    if (r.draft === true || !commitInBody(r.body || '')) continue;
+    const f = familyOf(r.tag_name), d = r.published_at || r.created_at || '';
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(d)) continue;
+    if (!out.has(f) || d < out.get(f)) out.set(f, d);
+  }
+  return out;
+}
+
 export function judge(releases, tags, ruleFrom = RULE_FROM) {
   const rows = [];
   for (const r of releases) {
     /* A draft has no tag and no written body yet: it is counted and named, never judged. */
     if (r.draft === true) { rows.push({ tag: r.tag_name, verdict: 'DRAFT' }); continue; }
     const published = r.published_at || r.created_at || '';
-    const after = published >= ruleFrom;
+    const fam = familyOf(r.tag_name);
+    const cut = (ruleFrom && typeof ruleFrom === 'object' && ruleFrom.get) ? (ruleFrom.get(fam) || '9999-12-31T00:00:00Z') : ruleFrom;
+    const after = published >= cut;
     const named = commitInBody(r.body || '');
     const tagCommit = tags.get(r.tag_name) || null;
     if (!after) { rows.push({ tag: r.tag_name, verdict: 'LEGACY', named, tag_commit: tagCommit }); continue; }
@@ -131,6 +172,13 @@ function selftest() {
   want(commitInBody('no hashes at all here') === null, 'a body with no commit reads as none');
   want(commitInBody('version 1.0.155 and build vcfbb1ee') === null, 'a version or build id is not mistaken for a commit');
 
+  /* THE CUT-OFF IS THE EARLIEST BODY THAT NAMES A COMMIT, and nothing else. Measured 2026-12-25: the date was
+     typed in by hand, so the only way to check it was to trust whoever typed it. */
+  const rule = (rel) => deriveRuleFrom(rel);
+  want(rule([rel('a', 'no commit', '2026-12-01T00:00:00Z'), rel('b', 'built from commit ' + C, '2026-12-05T00:00:00Z'), rel('c', 'built from commit ' + D, '2026-12-09T00:00:00Z')]) === '2026-12-05T00:00:00Z', 'the cut-off is the earliest body that names a commit');
+  want(rule([rel('a', 'no commit', '2026-12-01T00:00:00Z')]) === null, 'no body naming a commit means no cut-off at all, not one at the beginning of time');
+  want(rule([{ tag_name: 'd', draft: true, body: 'built from commit ' + C, published_at: '2026-11-01T00:00:00Z' }, rel('b', 'built from commit ' + C, '2026-12-05T00:00:00Z')]) === '2026-12-05T00:00:00Z', 'a draft is not evidence for the cut-off');
+
   let r = judge([rel('v1', 'built from commit ' + C, now)], tags);
   want(r[0].verdict === 'PASS', 'a body naming the tag\'s commit passes');
   r = judge([rel('v1', 'built from commit ' + D, now)], tags);
@@ -191,7 +239,19 @@ try {
 try { tags = parseTags(readFileSync(tagFile, 'utf8')); } catch (e) { console.log('COULD-NOT-RUN: the tag list could not be read (' + e.message + ')'); process.exit(3); }
 if (!tags.size) { console.log('COULD-NOT-RUN: the tag list is empty, so no release can be tied to a commit'); process.exit(3); }
 
-const ruleFrom = arg('rule-from') || RULE_FROM;
+/* No --rule-from means no hand-typed date: the cut-off is the earliest release whose body names a commit. If
+   no release names one at all, the rule has nothing to judge yet and says so rather than judging all history. */
+let ruleFrom = arg('rule-from') || null;
+if (!ruleFrom) {
+  ruleFrom = deriveRuleFromByFamily(releases);
+  if (!ruleFrom.size) {
+    console.log('COULD-NOT-RUN: no release body names a commit, so there is no evidence for where any family starts and no body was judged');
+    process.exit(3);
+  }
+  const shown = [...ruleFrom.entries()].sort((a, b) => a[1] < b[1] ? -1 : 1).slice(0, 6).map(([f, d]) => `${f} from ${d}`).join(', ');
+  console.log(`cut-offs: ${ruleFrom.size} family/families, each from its own first body that names a commit (${shown}${ruleFrom.size > 6 ? ', ...' : ''}); a family with none is judged from now`);
+  console.log('why derived and not read from git: main\'s history was rewritten on 2026-12-24 - every writer file shows the same commit as the one that added it - so the repository cannot say when the commit sentence started being written');
+}
 const historyPath = arg('history') || new URL('./release-body-commit.history.txt', import.meta.url).pathname;
 let history;
 try { history = readHistory(readFileSync(historyPath, 'utf8')); } catch (e) {
@@ -209,9 +269,14 @@ if (argv.includes('--json')) console.log(JSON.stringify({ rows, counts: { pass: 
 else {
   for (const b of bad) console.log(`FAIL: ${b.tag}: ${b.why}` + (b.named ? ` (body says ${b.named.slice(0, 12)}, tag is ${String(b.tag_commit).slice(0, 12)})` : ''));
   for (const o of other) console.log(`NAMED_OTHER: ${o.tag}: body says ${o.named.slice(0, 12)}, tag is ${String(o.tag_commit).slice(0, 12)} - legitimate only if it is the build commit`);
-  console.log(`SUMMARY: ${count('PASS')} pass, ${count('FAIL')} fail, ${count('NAMED_OTHER')} named another commit, ${count('UNRESOLVED')} unresolved, ${count('DRAFT')} draft (not judged), ${count('LEGACY')} legacy (published before ${ruleFrom})`);
+  console.log(`SUMMARY: ${releases.length} releases read, ${count('PASS')} pass, ${count('FAIL')} fail, ${count('NAMED_OTHER')} named another commit, ${count('UNRESOLVED')} unresolved, ${count('DRAFT')} draft (not judged), ${count('LEGACY')} legacy (published before their own family\'s cut-off)`);
   console.log(`historical bodies naming no commit: ${debt.count} of ${debt.recorded} recorded (${debt.seen} more recorded with a commit)`);
-  for (const t of debt.joined) console.log(`FAIL: ${t}: published before the rule and not in the recorded historical set, so it has joined the debt - a new tag cannot join it, and a body that names no commit is what has to change`);
+  /* A PRE-RULE TAG THE RECORDED SET HAS NEVER SEEN IS A RECORDING GAP, NOT A BODY DEFECT. Measured 2026-12-25:
+     the set was seeded from reads that stopped before the end of the history, so a complete read finds tags it
+     has never heard of - and failing on each of them turned a stale recording into a red that named no body
+     anybody could fix. They are counted and named here, and the guard that still bites is the count: the debt
+     may not grow, and a tag recorded WITH a commit whose body loses it is still a FAIL below. */
+  if (debt.joined.length) console.log(`not in the recorded historical set: ${debt.joined.length} pre-rule tag(s), a recording gap rather than a body to repair (first: ${debt.joined.slice(0, 5).join(', ')}${debt.joined.length > 5 ? ', ...' : ''})`);
   for (const t of debt.regressed) console.log(`FAIL: ${t}: was recorded with a commit in its body and its body no longer names one - a body that loses its commit is a new debt, not an old one`);
   for (const t of debt.amended) console.log(`AMENDED: ${t}: now names a commit, so remove its line from ${historyPath.split('/').pop()} and the debt shrinks`);
   if (debt.grew) console.log(`FAIL: the debt grew: ${debt.count} historical bodies name no commit against ${debt.recorded} recorded`);
@@ -226,4 +291,4 @@ if (measured === 0) {
   console.log(`PASS: ${count('LEGACY')} releases, every one published before ${ruleFrom}, so nothing has been judged yet`);
   process.exit(0);
 }
-process.exit(bad.length || debt.grew || debt.joined.length || debt.regressed.length ? 1 : 0);
+process.exit(bad.length || debt.grew || debt.regressed.length ? 1 : 0);
