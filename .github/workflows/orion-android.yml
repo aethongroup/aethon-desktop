@@ -1421,11 +1421,23 @@ jobs:
           # correct publish. A gate whose reds are not real teaches everyone to ignore reds.
           # So: bounded rounds, a sentence for each state it sees, and a named failure when the rounds run
           # out - a genuinely missing or unpublishable release still fails loudly instead of hanging.
-          ROUNDS=40
+          # THE POLL SURFACE, MEASURED AND CHANGED. This asked /releases/tags/<tag>, which does not answer for a
+          # DRAFT: on 2026-12-24 the draft existed with its APK attached at 23:26:46Z and this step read
+          # "draft=missing, apk=none, sha256 asset=none" for all forty rounds, while the same release was visible
+          # as draft:true in the releases LIST. A waiter polling a surface that cannot show the object it waits
+          # for cannot be made right by waiting longer. The list shows drafts, so the list is what it reads.
+          #
+          # AND THE BOUND COMES FROM THE MEASUREMENT, not from a round number picked when it was written. The
+          # APK was attached 23:26:46Z and the release-gate published it 23:58:43Z - 31m57s - while this step
+          # was allowed 600s and gave up at 23:57:40Z, sixty-three seconds before the publish it was waiting
+          # for. v0.6.8 was the same shape at a smaller scale: draft read at 21:25:23, gate published 21:27:10.
+          # 32 minutes observed, so the bound is 45 minutes and the failure names the measured worst case.
+          ROUNDS=180
           got=0
           for attempt in $(seq 1 $ROUNDS); do
-            JSON=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
-                     "https://api.github.com/repos/${{ github.repository }}/releases/tags/orion-android-v$VERSION" || true)
+            JSON=$( { curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+                       "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100&page=1" || true
+                     } | jq -c --arg t "orion-android-v$VERSION" '[.[] | select(.tag_name==$t)] | first // empty' 2>/dev/null || true)
             DRAFT=$(printf '%s' "$JSON" | jq -r 'if .tag_name then (.draft|tostring) else empty end' 2>/dev/null || true)
             ANAME=$(printf '%s' "$JSON" | jq -r '.assets[]? | select(.name | test("^ORION-Android-.*\\.apk$")) | select(.size > 0) | .name' 2>/dev/null | head -1 || true)
             AURL=$(printf '%s' "$JSON" | jq -r '.assets[]? | select(.name | test("^ORION-Android-.*\\.apk$")) | select(.size > 0) | .url' 2>/dev/null | head -1 || true)
