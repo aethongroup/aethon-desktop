@@ -63,6 +63,49 @@ def get(url, want_headers=False):
         return 0, str(e), {}
 
 
+EDGE_HISTORY = os.environ.get("STABLE_KEY_EDGE_HISTORY", "/downloads/watch/stable-key-edge.json")
+
+
+def edge_history(keys):
+    """Compare this run's edge set with the runs before it, and say what changed.
+
+    A single run is a sample of the edge mesh, so the only way this count can mean anything is by being
+    compared with the runs around it. The file keeps the last 24 runs; the printed line names the previous
+    run's stamp, the addresses that appeared since and the ones that stopped answering, so a reader gets the
+    comparison instead of one number.
+    """
+    prev = None
+    runs = []
+    try:
+        with open(EDGE_HISTORY) as fh:
+            doc = json.load(fh) or {}
+        runs = doc.get("runs") or []
+        prev = runs[-1] if runs else None
+    except Exception:
+        runs, prev = [], None
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    if prev:
+        before = set(prev.get("keys") or [])
+        after = set(keys)
+        added, dropped = sorted(after - before), sorted(before - after)
+        if added or dropped:
+            print("CHANGE since the previous run at %s (%d -> %d): appeared [%s] | stopped answering [%s]"
+                  % (prev.get("at"), len(before), len(after), ", ".join(added) or "none", ", ".join(dropped) or "none"))
+        else:
+            print("CHANGE since the previous run at %s: none - the same %d address(es), %d run(s) in this window"
+                  % (prev.get("at"), len(after), len(runs) + 1))
+    else:
+        print("CHANGE: no previous run recorded at %s, so this count is the first sample rather than a movement" % EDGE_HISTORY)
+    runs.append({"at": now, "count": len(keys), "keys": keys})
+    try:
+        os.makedirs(os.path.dirname(EDGE_HISTORY), exist_ok=True)
+        with open(EDGE_HISTORY, "w") as fh:
+            json.dump({"runs": runs[-24:]}, fh)
+    except Exception as e:
+        print("WARNING: the edge history could not be written to %s (%s), so the next run cannot compare" % (EDGE_HISTORY, e))
+    return runs
+
+
 def main():
     status, body, _ = get(FEED)
     if status != 200:
@@ -112,6 +155,16 @@ def main():
     for line in edge_answers:
         print(f"  STALE-EDGE: {line}")
     print("NOTE: an edge answer is never evidence about the current tree - only the busted read is, and it is the one judged.")
+    # THE COUNT IS A SAMPLE, AND A SINGLE RUN CANNOT SHOW PROGRESS IN EITHER DIRECTION. Cloudflare holds the
+    # copy in some locations and not others, so the same 94 addresses can read 1 in one run and 20 four hours
+    # later with nothing deployed in between - measured 2026-12-25, 17:14 EET (1, forge/windows only) and
+    # 23:14 EET (20, same script, same inputs). Said here, in the output, because the number is what a reader
+    # acts on and the header is not what they read.
+    print("NOTE: that count is a LOWER BOUND and moves between runs - the edge holds a copy in some locations "
+          "and not others, so one run is a sample of the mesh and not a census. Progress needs several runs "
+          "compared, not one number.")
+    edge_keys = sorted(line.split(":")[0] for line in edge_answers)
+    history = edge_history(edge_keys)
 
     if origin_answers:
         print(f"FAIL: {len(origin_answers)} stable key(s) still answer at the origin; a withdrawn digest must not answer at the address clients ask for")
