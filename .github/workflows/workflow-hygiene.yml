@@ -1231,6 +1231,13 @@ jobs:
         run: python3 tools/ci/lint-baseline-keys.py --self-test
       - name: Every baseline in tools/ci is classified, and every key names a thing
         run: python3 tools/ci/lint-baseline-keys.py
+      - name: The local-action rule catches a planted undeclared key
+        # Both directions, on a tree it builds: a declared key passes, an undeclared one is refused by
+        # name, a remote action is not checked, and an action with no action.yml is COULD-NOT-RUN.
+        if: always()
+        run: python3 tools/ci/lint-local-action-inputs.py --self-test
+      - name: "Every key under with: at a local action call is an input the action declares"
+        run: python3 tools/ci/lint-local-action-inputs.py
 
   checkout:
     # A job that runs a file out of the repository, in a workspace that never checked the repository
