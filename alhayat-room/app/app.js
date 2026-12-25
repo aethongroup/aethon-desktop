@@ -148,12 +148,16 @@ const QS = new URLSearchParams(location.search);
 const WANT_SCREEN = (QS.get("screen") || "").trim();
 const SCREEN_OK = /^(room|subjects|code|progress|settings|subject|lesson)(\/[A-Za-z0-9_-]+)?$/.test(WANT_SCREEN);
 
+/* THE QUERY STRING NAMES A LANGUAGE ONLY IF IT IS ONE THIS BUILD CARRIES. A ?lang=fr link must open French, and
+   ?lang=en must keep opening English; anything else falls through to the stored choice. */
+const LANGS = ["ar", "en", "fr"];
+const langFrom = (v) => { const t = String(v || "").toLowerCase(); const hit = LANGS.find((l) => t.startsWith(l)); return hit || ""; };
 const state = {
   /* THE APP'S LANGUAGE IS THE PRODUCT'S, NOT THE DEVICE'S. Main's rule, 2026-12-25: no app detects the device language;
      each opens in its own default and the person changes it in Settings. In the packaged app the shell hands its declared
      language over as window.__aethonLang before this script runs, so the two can never disagree; on the web there is no
      shell and the default stays Arabic, which is what this centre's page is. */
-  lang: (QS.get("lang") || "").startsWith("en") ? "en" : LS.get("ah.lang", (window.__aethonLang || "ar")),
+  lang: langFrom(QS.get("lang")) || LS.get("ah.lang", (window.__aethonLang || "ar")),
   progress: LS.get("ah.progress", {}),          // {lessonId:{ex:{i:true},done:true}}
   recent: LS.get("ah.recent", []),              // [{id, at}] newest first, the lessons he actually opened
   room: { connected: false, conn: 'idle', people: [], messages: [], me: null, beat: null,
@@ -1276,15 +1280,15 @@ function viewSubject(id) {
    showing an empty box. Labels are the dialect he asked for; the English sits under the Arabic. */
 function refSection(s) {
   if (!s || !s.items || !s.itemCount) return "";
-  const en = state.lang === "en";
+  const en = state.lang === "en", fr = state.lang === "fr", latin = en || fr;
   const topics = Object.keys(s.items);
   const rows = topics.map((k) => `<div class="ref-topic"><h3 class="unit-h">${escH(k)}</h3>
-    ${s.items[k].map((it) => `<div class="ref-item"><b dir="auto">${escH(en ? it.en : it.ar)}</b>${en ? "" : `<small dir="auto">${escH(it.en)}</small>`}${refExplain(it, en)}</div>`).join("")}</div>`).join("");
-  return `<div class="fold"><span>${s.itemCount} ${en ? "reference items" : "معلومة مرجعية"}</span></div>
+    ${s.items[k].map((it) => `<div class="ref-item"><b dir="auto">${escH(latin ? it.en : it.ar)}</b>${latin ? "" : `<small dir="auto">${escH(it.en)}</small>`}${refExplain(it, latin)}</div>`).join("")}</div>`).join("");
+  return `<div class="fold"><span>${s.itemCount} ${fr ? "fiches de référence" : en ? "reference items" : "معلومة مرجعية"}</span></div>
   <div class="ref-wrap">
-    <input class="ref-q" type="search" dir="auto" placeholder="${en ? "Search the items" : "دوّر على معلومة"}" oninput="ahRefFilter(this.value)">
+    <input class="ref-q" type="search" dir="auto" placeholder="${fr ? "Chercher dans les fiches" : en ? "Search the items" : "دوّر على معلومة"}" oninput="ahRefFilter(this.value)">
     <div class="ref-list">${rows}</div>
-    <div class="ref-none" hidden>${en ? "Nothing matches that word. Try another." : "مفيش معلومة بالكلمة دي. جرّب كلمة تانية."}</div>
+    <div class="ref-none" hidden>${fr ? "Aucune fiche ne correspond à ce mot. Essayez un autre." : en ? "Nothing matches that word. Try another." : "مفيش معلومة بالكلمة دي. جرّب كلمة تانية."}</div>
   </div>`;
 }
 /* EVERY ITEM CAN SAY WHAT IT MEANS, IN PLAIN WORDS.
@@ -1547,7 +1551,7 @@ function viewOffice() {
   }
   const rows = (state.officeMsgs || []).map((m) => `<div class="srow om${m.from === "student" ? " me" : ""}">
     <div class="tx"><b dir="auto">${m.from === "student" ? t("office_you") : t("office_centre")}</b>
-      <small dir="auto">${new Date(Number(m.at) || 0).toLocaleString(state.lang === "ar" ? "ar-EG" : "en-GB", { dateStyle: "short", timeStyle: "short" })}</small>
+      <small dir="auto">${new Date(Number(m.at) || 0).toLocaleString(state.lang === "ar" ? "ar-EG" : state.lang === "fr" ? "fr-FR" : "en-GB", { dateStyle: "short", timeStyle: "short" })}</small>
       <em dir="auto" style="white-space:pre-wrap">${escH(m.text || "")}</em></div></div>`).join("");
   const body = state.officeMsgs === null
     ? `<div class="srow" style="cursor:default"><div class="tx"><b style="font-weight:600;color:var(--txt-55)">${state.officeErr ? escH(officeErrText(state.officeErr)) : t("office_loading")}</b></div></div>`
@@ -1653,7 +1657,7 @@ function viewSettings() {
   </section>
   <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("lang")}</b><small>${t("lang_hint")}</small></div>
-      <div class="seg" style="width:132px"><button data-lang="ar" class="${state.lang === "ar" ? "on" : ""}">${t("ar")}</button><button data-lang="en" class="${state.lang === "en" ? "on" : ""}">${t("en")}</button></div></div>
+      <div class="seg" style="width:198px">${LANGS.map((l) => `<button data-lang="${l}" class="${state.lang === l ? "on" : ""}">${t(l)}</button>`).join("")}</div></div>
   </section>
   <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("cycle")}</b><small>${c.mode === "cycle" ? t("cycle_hint") : t("pick_pauses_cycle")}</small></div>
@@ -1942,7 +1946,7 @@ function initialOf(name) {
   const nm = String(name || "").trim();
   if (!nm) return "?";
   const ch = nm.charAt(0);
-  if (state.lang === "en" && AR_INITIAL[ch]) return AR_INITIAL[ch];
+  if (state.lang !== "ar" && AR_INITIAL[ch]) return AR_INITIAL[ch];
   return ch;
 }
 

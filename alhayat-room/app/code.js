@@ -173,7 +173,14 @@ SELECT name, mark FROM students WHERE mark >= 50 ORDER BY mark DESC;` }] },
      message and from the line that produced it: the name the engine complained about, the line it is on, that line
      as written, and the one edit that fixes it. The class-level sentence is still there, but it is the last line
      rather than the whole answer - "a value is the wrong type" tells nobody which value, on which line. */
-  const T = (ui, ar, en) => (String(ui || "ar").toLowerCase().indexOf("en") === 0 ? en : ar);
+  /* THREE LANGUAGES, AND THE ONE THE PAGE DECLARES WINS. It used to ask "is it English", so a French page got the
+     Arabic sentence. French is a language of this app now, so it has its own line here; a language with no line
+     falls back to English, never to Arabic. */
+  const T = (ui, ar, en, fr) => {
+    const l = String(ui || "ar").toLowerCase();
+    if (l.indexOf("fr") === 0) return fr == null ? en : fr;
+    return l.indexOf("ar") === 0 ? ar : en;
+  };
   function explain(e, code, ui) {
     const name = (e && e.name) || "Error";
     const msg = String((e && e.message) || "");
@@ -197,44 +204,59 @@ SELECT name, mark FROM students WHERE mark >= 50 ORDER BY mark DESC;` }] },
       if (mm) line = Math.max(1, Math.min(lines.length, Number(mm[1]) - 2));
     }
     const shown = line ? lines[line - 1] : "";
-    const head = T(ui, "الخطأ ده معناه إيه", "What this error means");
+    const head = T(ui, "الخطأ ده معناه إيه", "What this error means", "Ce que cette erreur veut dire");
     let why, how;
     if (kind === "undefined-name") {
-      why = T(ui, `الاسم «${who}» مستخدم في الكود ومش معرّف في أي مكان.`, `The name «${who}» is used but never defined.`);
+      why = T(ui, `الاسم «${who}» مستخدم في الكود ومش معرّف في أي مكان.`, `The name «${who}» is used but never defined.`,
+                `Le nom «${who}» est utilisé dans le code mais défini nulle part.`);
       const near = (lines.join(" ").match(/[A-Za-z_$][\w$]{2,}/g) || []).find((w) => w !== who && w.length > 3
         && (w.indexOf(who.slice(0, 3)) === 0 || who.indexOf(w.slice(0, 3)) === 0));
       how = T(ui, near ? `الأقرب ليه هو «${near}» - غالباً حرف ناقص أو زيادة في الاسم.`
                        : `عرّفه قبل ما تستخدمه، مثلاً: let ${who} = ... ;`,
                 near ? `The closest name in the file is «${near}» - most likely a typo.`
-                     : `Define it before you use it, e.g. let ${who} = ... ;`);
+                     : `Define it before you use it, e.g. let ${who} = ... ;`,
+                near ? `Le nom le plus proche dans le fichier est «${near}» — sans doute une faute de frappe.`
+                     : `Définissez-le avant de l’utiliser, par exemple : let ${who} = ... ;`);
     } else if (kind === "not-function") {
-      why = T(ui, `«${who}» متكتب كإنه دالة وهو مش دالة.`, `«${who}» is called like a function and is not one.`);
+      why = T(ui, `«${who}» متكتب كإنه دالة وهو مش دالة.`, `«${who}» is called like a function and is not one.`,
+                `«${who}» est appelé comme une fonction et n’en est pas une.`);
       how = T(ui, `اتأكد إن الاسم صح وإنه معرّف بـ function أو => قبل السطر ده.`,
-                   `Check the name and that it is defined with function or => above this line.`);
+                   `Check the name and that it is defined with function or => above this line.`,
+                   `Vérifiez le nom, et qu’il est bien défini avec function ou => au-dessus de cette ligne.`);
     } else if (kind === "read-of-null") {
       why = T(ui, `بتقرأ «${who}» من حاجة قيمتها undefined - العنصر اللي بتقرأ منه مش موجود.`,
-                   `You read «${who}» from something that is undefined - the thing you read from does not exist.`);
+                   `You read «${who}» from something that is undefined - the thing you read from does not exist.`,
+                   `Vous lisez «${who}» dans quelque chose qui vaut undefined — l’objet dont vous lisez n’existe pas.`);
       how = T(ui, `اتأكد إن الحاجة اتعملت قبل السطر ده، وإن الاسم مطابق، وإن فيه عنصر أصلاً.`,
-                   `Make sure the thing exists before this line, and that the name matches.`);
+                   `Make sure the thing exists before this line, and that the name matches.`,
+                   `Vérifiez que la chose existe avant cette ligne, et que le nom correspond.`);
     } else if (kind === "write-to-null") {
-      why = T(ui, `بتكتب في حاجة قيمتها undefined.`, `You are writing into something that is undefined.`);
+      why = T(ui, `بتكتب في حاجة قيمتها undefined.`, `You are writing into something that is undefined.`,
+                `Vous écrivez dans quelque chose qui vaut undefined.`);
       how = T(ui, `اعمل الحاجة الأول (new / {} / []) قبل ما تحط فيها قيمة.`,
-                   `Create the thing first (new / {} / []) before assigning into it.`);
+                   `Create the thing first (new / {} / []) before assigning into it.`,
+                   `Créez d’abord la chose (new / {} / []) avant d’y mettre une valeur.`);
     } else if (kind === "syntax") {
       why = T(ui, `الكود مكتوب بشكل مش مفهوم: قوس أو علامة ناقصة أو زيادة.`,
-                   `The code is not written in a way the engine can read: a bracket or a mark is missing or extra.`);
+                   `The code is not written in a way the engine can read: a bracket or a mark is missing or extra.`,
+                   `Le code n’est pas écrit d’une façon que le moteur peut lire : une parenthèse ou un signe manque ou est en trop.`);
       how = T(ui, `عدّ الأقواس {} و () و [] في السطر ${line || "ده"} - كل قوس اتفتح لازم يتقفل.`,
-                   `Count the { } ( ) [ ] around line ${line || "this one"} - every one that opens has to close.`);
+                   `Count the { } ( ) [ ] around line ${line || "this one"} - every one that opens has to close.`,
+                   `Comptez les { } ( ) [ ] autour de la ligne ${line || "concernée"} — chaque parenthèse ouverte doit se fermer.`);
     } else if (kind === "range") {
-      why = T(ui, `القيمة خرجت عن المدى المسموح.`, `A value is outside the allowed range.`);
+      why = T(ui, `القيمة خرجت عن المدى المسموح.`, `A value is outside the allowed range.`,
+                `Une valeur sort de la plage autorisée.`);
       how = T(ui, `راجع الأرقام في السطر ${line || "ده"}، خصوصاً الطول أو التكرار.`,
-                   `Check the numbers on line ${line || "this one"}, especially sizes and repeats.`);
+                   `Check the numbers on line ${line || "this one"}, especially sizes and repeats.`,
+                   `Vérifiez les nombres de la ligne ${line || "concernée"}, surtout les tailles et les répétitions.`);
     } else {
-      why = T(ui, (ERR[name] || {}).ar || "في غلطة في الكود.", (ERR[name] || {}).en || "Something went wrong in the code.");
-      how = T(ui, "اقرا السطر اللي قبله واللي بعده، والخطأ غالباً فيهم.", "Read the line before and after it - the mistake is usually there.");
+      why = T(ui, (ERR[name] || {}).ar || "في غلطة في الكود.", (ERR[name] || {}).en || "Something went wrong in the code.",
+                 (ERR[name] || {}).fr || (ERR[name] || {}).en || "Il y a une erreur dans le code.");
+      how = T(ui, "اقرا السطر اللي قبله واللي بعده، والخطأ غالباً فيهم.", "Read the line before and after it - the mistake is usually there.",
+                 "Lisez la ligne d’avant et celle d’après : l’erreur est souvent là.");
     }
-    const where = line ? T(ui, `السطر ${line}: ${shown.trim()}`, `Line ${line}: ${shown.trim()}`) : "";
-    return [head, where, why, T(ui, "إزاي تصلحه: ", "How to fix it: ") + how].filter(Boolean).join("\n");
+    const where = line ? T(ui, `السطر ${line}: ${shown.trim()}`, `Line ${line}: ${shown.trim()}`, `Ligne ${line} : ${shown.trim()}`) : "";
+    return [head, where, why, T(ui, "إزاي تصلحه: ", "How to fix it: ", "Comment le corriger : ") + how].filter(Boolean).join("\n");
   }
 
   function runJS(code, ui) {

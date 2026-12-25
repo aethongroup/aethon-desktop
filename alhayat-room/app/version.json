@@ -1,9 +1,10 @@
 {
-  "version": "1.5.235",
-  "webVersion": "1.5.235",
+  "version": "1.5.236",
+  "webVersion": "1.5.236",
   "date": "2026-12-25",
   "notes": {
-    "ar": "الإكسيل بقى جوه البرنامج: 60 درس في 10 وحدات، غير التسعة بتوعك، يعني 69 درس.",
-    "en": "Excel is in the app now: 60 lessons across 10 units on top of your own nine, 69 in all."
+    "ar": "الفرنساوي بقى لغة في البرنامج: اختار اللغة من الإعدادات.",
+    "en": "French is a language of the app now: pick it in Settings.",
+    "fr": "Le français est une langue de l’app maintenant : choisissez-la dans les Réglages."
   }
 }

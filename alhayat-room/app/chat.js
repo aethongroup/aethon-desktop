@@ -23,7 +23,12 @@
   const token = () => LSGET("ah.token", null);
   const myName = () => LSGET("ah.name", null) || "";
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const isAr = () => (document.documentElement.getAttribute("lang") || "ar").indexOf("en") !== 0;
+  /* THE SECTION READS THE LANGUAGE THE PAGE DECLARES, AND ASKS WHICH ONE IT IS. It used to ask "does it start with
+     en", which made every language that is neither Arabic nor English read as Arabic - French included, the moment
+     French became a real locale. The pack decides; a language with no table here falls back to English rather than
+     to Arabic, because an English word is readable and an Arabic one is not. */
+  const langOf = () => (document.documentElement.getAttribute("lang") || "ar");
+  const isAr = () => langOf() === "ar";
 
   const S = { groups: [], open: null, msgs: [], sheet: false, creating: false, adding: false, stats: null, kind: "msg", busy: false, err: "", tg: null };
   const T = {
@@ -48,9 +53,10 @@
           replies: "messages", first: "first reply", resolved: "resolved", requests: "requests", aishare: "AI replies",
           last7: "last 7 days", load: "per person", kind: "type", no_num: "no numbers yet",
           tg: "Telegram", tg_hint: "Send this code to the bot on Telegram and it links to your account. The code lasts 10 minutes.",
-          tg_fail: "Could not make a code, try again" }
+          tg_fail: "Could not make a code, try again" },
+    fr: { unnamed: "Groupe sans nom", chat: "Discussion", groups: "groupes", members: "membres", messages: "messages", newg: "Nouveau groupe", all: "Tous les groupes", nums: "Chiffres", back: "Retour", add: "Ajouter", send: "Envoyer", empty: "Aucun groupe pour l’instant. Créez-en un et commencez.", att_file: "Fichier", att_image: "Photo", att_cam: "Appareil photo", att_voice: "Note vocale", att_big: "La limite est de 2 Mo. Ce fichier est plus gros.", att_bad: "Ce type n’est pas autorisé. Images, sons, PDF et texte simple uniquement.", name_ph: "Nom du groupe", create: "Créer", msg_ph: "Écrivez un message", no_msgs: "Aucun message dans ce groupe", nobody: "Personne dans la salle en ce moment, écrivez le nom ci-dessus", who_ph: "Nom du compte", request: "demande", ask: "question", task: "devoir", issue: "problème", done: "fait", open: "ouvert", dm: "Message privé", signin: "Connectez-vous d’abord pour les groupes", you: "vous", replies: "messages", first: "première réponse", resolved: "résolus", requests: "demandes", aishare: "réponses auto", last7: "7 derniers jours", load: "par personne", kind: "type", no_num: "pas encore de chiffres", tg: "Telegram", tg_hint: "Envoyez ce code au bot sur Telegram et il se lie à votre compte. Le code dure 10 minutes.", tg_fail: "Impossible de créer un code pour l’instant, réessayez" }
   };
-  const t = (k) => (isAr() ? T.ar : T.en)[k] || k;
+  const t = (k) => (T[langOf()] || T.en)[k] || T.en[k] || k;
 
   function paint() { try { if (typeof window.render === "function") window.render(); } catch (e) {} }
 
@@ -321,7 +327,12 @@
     const max = Math.max(4, ...a.series.map((d) => Math.max(d.msgs, d.asks)));
     const bars = a.series.map((d) => `<div class="ah-bar"><i style="height:${Math.round((d.msgs / max) * 100)}%"></i><u style="height:${Math.round((d.asks / max) * 100)}%"></u><span>${d.day.slice(8)}</span></div>`).join("");
     const kindTotal = a.byKind.reduce((s, k) => s + k.count, 0) || 1;
-    const dur = (sec) => (sec <= 0 ? (isAr() ? "—" : "—") : sec < 60 ? (isAr() ? "أقل من دقيقة" : "<1 min") : Math.round(sec / 60) + (isAr() ? "د" : "m"));
+    const dur = (sec) => {
+      const L = langOf();
+      if (sec <= 0) return "—";
+      if (sec < 60) return L === "ar" ? "أقل من دقيقة" : "<1 min";
+      return Math.round(sec / 60) + (L === "ar" ? "د" : L === "fr" ? " min" : "m");
+    };
     return `<section class="sect chatsec">
       <div class="sect-h"><h2>${t("nums")}</h2><button class="ah-x" data-chat="back">‹</button></div>
       <div class="ah-kpis">

@@ -46,10 +46,14 @@ vm.createContext(ctx);
 vm.runInContext(table.replace("const T = ", "T = "), ctx);
 const packs = ctx.T;
 const keys = [...new Set([...chat.matchAll(/\bt\("([a-z0-9_]+)"\)/g)].map((m) => m[1]))].sort();
-const missing = { ar: [], en: [] };
-for (const lang of ["ar", "en"]) for (const k of keys) if (!packs[lang] || packs[lang][k] === undefined) missing[lang].push(k);
-check(`every key the section uses exists in Arabic (${keys.length} keys)`, missing.ar.length === 0, missing.ar);
-check(`every key the section uses exists in English (${keys.length} keys)`, missing.en.length === 0, missing.en);
+/* every language the table carries, not the two it happened to have when this was written: a language added
+   without its keys is the same defect as a missing key, and a list typed here would never see it. */
+const langs = Object.keys(packs);
+const missing = {};
+for (const lang of langs) {
+  missing[lang] = keys.filter((k) => !packs[lang] || packs[lang][k] === undefined);
+  check(`every key the section uses exists in ${lang} (${keys.length} keys)`, missing[lang].length === 0, missing[lang]);
+}
 
 console.log(`CASES RUN: ${cases}`);
 process.exit(failed ? 1 : 0);

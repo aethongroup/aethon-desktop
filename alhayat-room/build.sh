@@ -10,6 +10,12 @@ for f in deploy/src/*.js; do node --check "$f" || { echo "FAIL: $f does not pars
 node check/routes.mjs
 node check/two-writers.mjs
 node check/chat-section.mjs
+# THE LANGUAGE PACKS AND THE PICKER ARE THE SAME PROMISE. i18n-LANGUAGES.md has said since 2026-12-23 that the
+# picker shows a language only when its key set is complete, and named a build check as the promise; there was
+# none until 2026-12-25. It plants each defect in a scratch copy first, because a gate nobody has seen fail is
+# the gate that lied to you, and it exits 3 rather than green when it read no blocks at all.
+node check/i18n-langs.mjs --self-test >/dev/null || { node check/i18n-langs.mjs --self-test; exit 1; }
+node check/i18n-langs.mjs || exit 1
 # one stray brace once closed the phone media block early and the page drew the desk on a phone; this is the
 # cheap catch, and it runs where a red can stop a package
 node check/phone-css.mjs || exit 1
