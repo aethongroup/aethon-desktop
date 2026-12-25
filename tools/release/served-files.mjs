@@ -59,6 +59,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
+import { freshRead } from './fresh-read.mjs';
 
 /* This file's self-test runs only when this file is the program: an importer run with --self-test must not
    run somebody else's suite on the import and exit (tools/ci/lint-gate-exit-adapter.mjs records that shape). */
@@ -131,7 +132,9 @@ async function readJson(source) {
   let status = 200;
   try {
     if (source.startsWith('http')) {
-      const r = await fetch(where, { headers: { 'user-agent': UA, 'cache-control': 'no-cache' }, cache: 'no-store' });
+      /* Through the one rule for reading a live document (fresh-read.mjs): no-store, the revalidation
+         headers and a per-read buster. This read used to send the header alone, with no buster and no bound. */
+      const r = await freshRead(where, { headers: { 'user-agent': UA } });
       status = r.status;
       if (!r.ok) return { ok: false, status, why: `HTTP ${r.status} from ${where}` };
       raw = Buffer.from(await r.arrayBuffer());
@@ -226,9 +229,8 @@ function referenceBytes(o, ref, rel) {
 async function fetchOnce(url, timeoutMs = 20000) {
   /* A SOCKET THAT NEVER ANSWERS IS THE FAILURE THIS TOOL WAS LEAST ABLE TO SEE. fetch has no default timeout,
      so one hung connection held the whole read-back open with no verdict and no end. */
-  const r = await fetch(url, {
-    headers: { 'user-agent': UA, 'cache-control': 'no-cache', pragma: 'no-cache' },
-    cache: 'no-store',
+  const r = await freshRead(url, {
+    headers: { 'user-agent': UA },
     /* MANUAL, because a redirect IS the answer for a path the tree serves as a rule. Following it hides the
        rule and compares the target's bytes with this path's file: measured 2026-12-23 on run 51379757816, all
        fourteen version/orbit/* paths answered 302 to /version/orion/* and every one of them was reported as
@@ -273,9 +275,9 @@ const NAMED_COMMIT_KEYS = ['source_commit', 'sourceCommit', 'commit'];
 
 async function commitNamedBy(source, timeoutMs) {
   try {
-    const r = await fetch(`${source}${source.includes('?') ? '&' : '?'}cb=${Date.now()}`, {
-      headers: { 'user-agent': UA, 'cache-control': 'no-cache', pragma: 'no-cache' },
-      cache: 'no-store', redirect: 'follow', signal: AbortSignal.timeout(Math.max(1000, timeoutMs)),
+    const r = await freshRead(source, {
+      headers: { 'user-agent': UA },
+      redirect: 'follow', signal: AbortSignal.timeout(Math.max(1000, timeoutMs)),
     });
     if (!r.ok) return { error: `answered ${r.status}` };
     const j = JSON.parse(Buffer.from(await r.arrayBuffer()).toString('utf8'));
