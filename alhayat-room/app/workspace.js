@@ -316,12 +316,9 @@ let renaming = null;                   // the path being renamed, while naming =
       const out = next + "\n" + lines.join("\n");
       put(v.slice(0, start) + out + v.slice(nextEnd), start + out.length);
     } else if (what === "goto") {
-      const want = window.prompt(t("ws_goto"), "1");
-      if (!want) return;
-      const n = Math.max(1, Math.min(parseInt(want, 10) || 1, v.split("\n").length));
-      const upto = v.split("\n").slice(0, n - 1).join("\n");
-      const at = n === 1 ? 0 : upto.length + 1;
-      ta.focus(); ta.selectionStart = ta.selectionEnd = at;
+      naming = "goto"; render();
+      const box = document.getElementById("wsNewName");
+      if (box) { box.focus(); try { box.select(); } catch (e) {} }
     } else if (what === "find") {
       const bar = document.querySelector(".ws-findbar, #wsFindBar");
       if (bar) bar.hidden = false;
@@ -392,7 +389,7 @@ let renaming = null;                   // the path being renamed, while naming =
           </div>
           ${naming ? `<div class="ws-new">
             <input id="wsNewName" class="ws-name" autocomplete="off" spellcheck="false"
-              placeholder="${esc(t(naming === "dir" ? "ws_folder_name" : "ws_file_name"))}" value="${naming === "rename" && renaming ? esc(renaming.split("/").pop()) : ""}"
+              placeholder="${esc(t(naming === "dir" ? "ws_folder_name" : naming === "goto" ? "ws_goto_ph" : "ws_file_name"))}" value="${naming === "rename" && renaming ? esc(renaming.split("/").pop()) : ""}"
               value="">
             <button class="btn-sm" data-wsnewok="1">${esc(t("ws_new_ok"))}</button>
             <button class="btn-sm ghost" data-wsnewcancel="1">${esc(t("ws_new_cancel"))}</button>
@@ -429,7 +426,7 @@ let renaming = null;                   // the path being renamed, while naming =
                It gets one small key mark at the edge of the editor that opens a list of the same commands, each row
                showing the key and its name in the words the lesson uses; tapping the row runs the command. -->
           <button type="button" class="ws-keys" data-wskeys="1" aria-expanded="false" aria-label="${esc(t("ws_cmd_title"))}" title="${esc(t("ws_cmd_title"))}">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5.5" width="20" height="13" rx="2.4"/><path d="M5.6 9.2h.01M8.8 9.2h.01M12 9.2h.01M15.2 9.2h.01M18.4 9.2h.01M5.6 12.2h.01M8.8 12.2h.01M12 12.2h.01M15.2 12.2h.01M18.4 12.2h.01M7.4 15.4h9.2"/></svg>
           </button>
           <div class="ws-keylist" id="wsKeys" hidden>${keyRows()}</div>
 
@@ -664,6 +661,24 @@ let renaming = null;                   // the path being renamed, while naming =
     const box = document.getElementById("wsNewName");
     const kind = naming;
     const typed = box ? String(box.value || "").trim() : "";
+    /* GO TO LINE ASKS IN THE PAGE, NOT IN A DIALOG. Measured 2026-12-25 by the room's own dialog gate: two
+       window.prompt() calls were still in this file, and a WebView with no onJsPrompt returns null from prompt(), so on
+       the phone those controls did nothing at all. The naming field the rename flow already uses is the same box, so the
+       question is asked where the student is looking and the answer lands in the editor. */
+    if (kind === "goto") {
+      naming = null;
+      render();
+      const ta = document.getElementById("wsTa");
+      if (ta) {
+        const n = Math.max(1, Math.min(parseInt(typed, 10) || 1, ta.value.split("\n").length));
+        const upto = ta.value.split("\n").slice(0, n - 1).join("\n");
+        const at = n === 1 ? 0 : upto.length + 1;
+        ta.focus(); ta.selectionStart = ta.selectionEnd = at;
+        const line = ta.value.slice(0, at).split("\n").length;
+        ta.scrollTop = Math.max(0, (line - 3) * 18);
+      }
+      return;
+    }
     /* an empty field is not a cancel: it takes the name the dialog used to offer, which is what a student who just
        pressed the button and pressed Enter expects. Cancel is the other button, or Escape. */
     const name = typed || (kind === "dir" ? "notes" : "file.js");
@@ -980,12 +995,9 @@ let renaming = null;                   // the path being renamed, while naming =
         /* Ctrl/Cmd + G : go to a line, asked in the same bar the find box uses. */
         if (mod && ev.key.toLowerCase() === "g") {
           ev.preventDefault();
-          const want = window.prompt(t("ws_goto"), "1");
-          if (!want) return;
-          const n = Math.max(1, Math.min(parseInt(want, 10) || 1, el.ta.value.split("\n").length));
-          const upto = el.ta.value.split("\n").slice(0, n - 1).join("\n");
-          const at = n === 1 ? 0 : upto.length + 1;
-          el.ta.focus(); el.ta.selectionStart = el.ta.selectionEnd = at;
+          naming = "goto"; render();
+          const box = document.getElementById("wsNewName");
+          if (box) { box.focus(); try { box.select(); } catch (e) {} }
           return;
         }
         /* Ctrl/Cmd + S : the file is already saved on every keystroke - that is how this editor works - so the key

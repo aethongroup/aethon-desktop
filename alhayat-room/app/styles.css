@@ -2093,6 +2093,15 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
 @media (max-width:900px){
   .ws-keys{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:44px;height:44px;
     border-radius:10px;cursor:pointer;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent)}
+  /* THE CODE CARD FILLS THE PHONE. Measured 2026-12-25 in a 720-wide render: the card stopped around half the height and
+     everything below it was empty ground - half a screen of nothing under the one thing the student came for. On the phone
+     the card takes the height between the header and the bottom bar, and the editor takes the card. */
+  .codefit{min-height:calc(100dvh - 168px)}
+  .codefit #wsHost{flex:1 1 auto;display:flex;min-height:0}
+  .codefit .ws{flex:1 1 auto;min-height:0}
+  .ws .ws-edit{display:flex;flex-direction:column;min-height:0}
+  .ws .ws-code{flex:1 1 auto;min-height:0}
+  .ws .ws-ta{height:100%}
 }
 }
 @media (max-width:900px){
