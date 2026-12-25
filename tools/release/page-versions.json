@@ -1,0 +1,38 @@
+{
+  "_note": "Which host each product's page serves from, and the desktop release tag prefixes that product publishes under. This is the one thing the sweep cannot derive, so it is a file rather than a rule buried in code: a wrong host is one line to fix, and the sweep refuses a product whose page it cannot read instead of printing a clean row for it. Hosts below are the ones the deploy workflows name; add a product here when its page host is confirmed, never by guessing.",
+  "cortex": {
+    "page_host": "cortex-datum.pages.dev",
+    "desktop_tags": [{ "name": "win", "prefix": "cortex-desktop-v" }]
+  },
+  "orion": {
+    "page_host": "orion-2t5.pages.dev",
+    "desktop_tags": [{ "name": "win", "prefix": "orion-desktop-v" }]
+  },
+  "forge": {
+    "page_host": "aethonforge.pages.dev",
+    "desktop_tags": [{ "name": "win", "prefix": "forge-desktop-v" }]
+  },
+  "prism": {
+    "page_host": "prism-axd.pages.dev",
+    "desktop_tags": [{ "name": "win", "prefix": "prism-desktop-v" }]
+  },
+  "lucid": {
+    "page_host": "lucid-aethon.pages.dev",
+    "desktop_tags": [{ "name": "win", "prefix": "lucid-desktop-v" }]
+  },
+  "eon": {
+    "page_host": "aethon-eon.pages.dev",
+    "desktop_tags": [{ "name": "win", "prefix": "eon-desktop-v" }]
+  },
+  "ident": {
+    "page_host": "ident-web.pages.dev",
+    "desktop_tags": [
+      { "name": "win", "prefix": "ident-v" },
+      { "name": "mac", "prefix": "ident-mac-v" }
+    ]
+  },
+  "nur": {
+    "page_host": "nur-bpc.pages.dev",
+    "desktop_tags": [{ "name": "win", "prefix": "nur-desktop-v" }]
+  }
+}
