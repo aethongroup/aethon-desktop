@@ -41,6 +41,12 @@
         <data android:scheme="https" android:host="alhayat-room.aethongroup.workers.dev"/>
       </intent-filter>
     </activity>
+    <!-- Screen recording: a foreground service with the mediaProjection type Android 14 and newer require
+         beside it, so the capture survives the app leaving the front and the notification that says it is
+         recording is the one Android insists on. Started only by the person pressing record, and it stops
+         itself when they stop. -->
+    <service android:name=".ScreenRecord" android:exported="false"
+             android:foregroundServiceType="mediaProjection" />
     <!-- Serves the downloaded update to the phone's own installer when the session path cannot commit. One
          file, this app's cache, not exported, every URI granted per press. -->
     <provider android:name=".ApkProvider" android:authorities="com.alhayat.room.apk"

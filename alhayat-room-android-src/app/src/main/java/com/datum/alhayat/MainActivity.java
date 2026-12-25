@@ -581,12 +581,75 @@ public class MainActivity extends Activity {
             });
         }
 
-        /* What this shell can actually capture. The page asks before it draws a control that would
-           lie: Android's WebView implements no getDisplayMedia at all, so screen sharing is a real no
-           here and the page disables the control instead of letting a tap fail. */
+        /* SCREEN RECORDING, WHICH THIS SHELL NOW HAS. Android's WebView implements no getDisplayMedia, so the
+           room's share button could only ever fail there; this is the feature under it. Android asks its own
+           consent question every time, the notification stays up for the whole capture, and the MP4 lands in
+           Movies/Al-Hayat, where the composer's attach button - the picker this shell now answers - finds it. */
+        @JavascriptInterface public String recordState() { return ScreenRecord.running() ? "on" : "off"; }
+
+        @JavascriptInterface public void startRecord() {
+            MainActivity.this.runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        /* the notification is how Android requires a capture to announce itself, so the
+                           permission for it is asked here, at the moment of use, and never at launch */
+                        if (Build.VERSION.SDK_INT >= 33
+                                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                            requestPermissions(new String[]{ "android.permission.POST_NOTIFICATIONS" }, REQ_NOTIFY);
+                        }
+                        MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                        startActivityForResult(mpm.createScreenCaptureIntent(), REQ_SCREEN);
+                    } catch (Exception e) {
+                        Log.w("AlHayat", "record intent: " + e);
+                        screenRecord("failed", "", 0);
+                    }
+                }
+            });
+        }
+
+        /* THE RECORDING HE JUST MADE, TO WHEREVER HE WANTS IT. The room's chat takes images, audio, PDF and
+           plain text up to 2 MiB and does not take video yet, so a finished recording is handed to Android's
+           own share sheet - the same gesture he uses for everything else on the phone. */
+        @JavascriptInterface public void shareRecording() {
+            final String where = prefs().getString("lastRecord", "");
+            if (where == null || where.isEmpty()) { screenRecord("failed", "", 0); return; }
+            MainActivity.this.runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType("video/mp4");
+                        send.putExtra(Intent.EXTRA_STREAM, Uri.parse(where));
+                        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(send, "ابعت التسجيل"));
+                    } catch (Exception e) {
+                        Log.w("AlHayat", "record share: " + e);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface public void stopRecord() {
+            MainActivity.this.runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        Intent i = new Intent(MainActivity.this, ScreenRecord.class);
+                        i.setAction(ScreenRecord.ACTION_STOP);
+                        startService(i);
+                    } catch (Exception e) {
+                        Log.w("AlHayat", "record stop: " + e);
+                        screenRecord("failed", "", 0);
+                    }
+                }
+            });
+        }
+
+        /* What this shell can actually capture. The page asks before it draws a control that would lie.
+           Screen said "no" while the shell had no recorder, because Android's WebView implements no
+           getDisplayMedia at all; it says "yes" now, because the shell records through MediaProjection
+           and the page's control starts that instead of a call that could only fail. */
         @JavascriptInterface
         public String canCapture(String what) {
-            if ("screen".equals(what)) return "no";
+            if ("screen".equals(what)) return "yes";
             if ("mic".equals(what) || "camera".equals(what)) return "yes";
             return "no";
         }
@@ -722,7 +785,7 @@ public class MainActivity extends Activity {
     }
 
     /* ---- permissions, one at a time, at the moment of use -------------------- */
-    private static final int REQ_NOTIFY = 9, REQ_MIC = 11, REQ_FILE = 501, REQ_CAPTURE = 91, REQ_WEB_FILE = 502;
+    private static final int REQ_NOTIFY = 9, REQ_MIC = 11, REQ_FILE = 501, REQ_CAPTURE = 91, REQ_WEB_FILE = 502, REQ_SCREEN = 77;
 
     /* THE PAGE'S OWN <input type="file">, WHICH NOTHING WAS ANSWERING. Measured 2026-12-25: alhayat-room/app/
        chat.js renders <input type="file" id="ahPickFile">, <input type="file" id="ahPickImage" accept="image/*">
@@ -779,6 +842,12 @@ public class MainActivity extends Activity {
                 try { live.web.evaluateJavascript(code, null); } catch (Throwable e) {}
             }
         });
+    }
+
+    /* the recorder reports from a worker thread; js() is the one door into the page, and it hops to the UI thread */
+    static void screenRecord(final String state, final String where, final long bytes) {
+        js("window.__screenRecord&&window.__screenRecord('" + state + "','"
+                + (where == null ? "" : where) + "'," + bytes + ")");
     }
 
     private void pushPerm(String kind, String state) {
@@ -992,6 +1061,24 @@ public class MainActivity extends Activity {
             /* back from the install switch: finish what he already asked for, do not make him
                find the button again */
             Updater.resume(this);
+            return;
+        }
+        if (code == REQ_SCREEN) {
+            /* the system's own consent answer. Denied is an answer, not an error: the page is told, and
+               nothing is recorded. */
+            if (result == RESULT_OK && data != null) {
+                try {
+                    Intent svc = new Intent(this, ScreenRecord.class);
+                    svc.putExtra("code", result);
+                    svc.putExtra("data", data);
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc); else startService(svc);
+                } catch (Exception e) {
+                    Log.w("AlHayat", "record service: " + e);
+                    screenRecord("failed", "", 0);
+                }
+            } else {
+                screenRecord("denied", "", 0);
+            }
             return;
         }
         if (code == REQ_WEB_FILE) {

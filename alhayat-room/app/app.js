@@ -1199,12 +1199,14 @@ ${window.CHAT ? window.CHAT.section() : ""}
       ${state.room.sharer && !state.room.sharing ? `<span class="chip">${state.room.remote ? t("watching") : t("connecting")}</span>` : ""}
     </div>
     <div class="share-row">
-      ${state.room.sharing
-        ? `<button class="btn-sm stop" id="stopShare">${t("stop_share")}</button>`
-        : `<button class="btn-sm" id="startShare">${t("share_screen")}</button>`}
+      ${(state.room.sharing || state.room.rec)
+        ? `<button class="btn-sm stop" id="stopShare">${t(state.room.rec ? "rec_stop" : "stop_share")}</button>`
+        : `<button class="btn-sm" id="startShare">${t(nativeRecord() ? "rec_screen" : "share_screen")}</button>`}
       <button class="btn-sm ghost" id="micBtn">${state.room.micOn ? t("mic_on") : t("mic_off")}</button>
     </div>
     ${state.room.remote || state.room.sharing ? `<div class="stage"><video id="remoteVid" autoplay playsinline muted></video>${state.room.degraded ? `<div class="stage-note">${t("degraded")}</div>` : ""}</div>` : `<div class="stage-empty">${state.room.sharer ? t("waiting_stream") : t("nobody_sharing")}</div>`}
+    ${state.room.saved ? `<div class="why" style="color:var(--txt-70)">${state.room.saved}</div>
+      <button class="btn-sm ghost" id="recShare" style="margin-top:9px">${t("rec_share")}</button>` : ""}
     ${state.room.note ? `<div class="why" style="color:var(--danger)">${state.room.note}</div>` : ""}
   </section>
 
@@ -2104,6 +2106,8 @@ function wire() {
   if (stp) stp.onclick = stopShare;
   const mb = document.getElementById("micBtn");
   if (mb) mb.onclick = toggleMic;
+  const rs = document.getElementById("recShare");
+  if (rs) rs.onclick = () => { const n = window.AlHayatNative; if (n && typeof n.shareRecording === "function") { try { n.shareRecording(); } catch (e) {} } };
   const rv = document.getElementById("remoteVid");
   if (rv && state.room.remoteStream && rv.srcObject !== state.room.remoteStream) {
     rv.srcObject = state.room.remoteStream;
@@ -2257,7 +2261,30 @@ function newPeer(peerDevice) {
   return pc;
 }
 
+/* IS THERE A RECORDER IN THIS SHELL. The app has one (the wrapper's own MediaProjection service); the
+   browser and the desktop do not, and there the real getDisplayMedia share below is what runs. */
+function nativeRecord() {
+  const n = window.AlHayatNative;
+  return !!(n && typeof n.startRecord === "function");
+}
+
 async function startShare() {
+  /* IN THE APP, THE RECORDING HE ASKED FOR. Android's WebView implements no getDisplayMedia, so this is the
+     only path that can work there: the shell's own MediaProjection recorder. Android asks its own consent
+     question, the notification stays up while it records, and the MP4 lands in Movies/Al-Hayat, where the
+     composer's attach button finds it. */
+  if (nativeRecord()) {
+    try {
+      window.AlHayatNative.startRecord();
+      /* rec, not sharing: a recording draws no stage, because there is no stream coming back to watch */
+      state.room.rec = true;
+      state.room.note = null;
+      state.room.saved = null;
+      state.room.degraded = false;
+      if (state.route === "room") render();
+      return;
+    } catch (e) { /* no recorder after all: fall through to the browser's own share */ }
+  }
   try {
     /* the real browser and system picker, every time */
     localStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false });
@@ -2284,6 +2311,14 @@ async function startShare() {
 }
 
 function stopShare() {
+  /* the shell's recorder stops itself and reports back through __screenRecord, so this only asks it to stop */
+  if (nativeRecord() && state.room.rec) {
+    state.room.rec = false;
+    state.room.note = t("rec_saving");
+    try { window.AlHayatNative.stopRecord(); } catch (e) {}
+    if (state.route === "room") render();
+    return;
+  }
   if (localStream) localStream.getTracks().forEach((t) => t.stop());
   localStream = null;
   state.room.sharing = false;
@@ -2291,6 +2326,22 @@ function stopShare() {
   signalSend(null, { type: "share-stop" });
   if (state.route === "room") render();
 }
+
+/* THE RECORDER'S ANSWER, FROM THE SHELL: saved with where and how many bytes, denied when the person said
+   no to Android's own consent question, or failed when the encoder could not start. The panel says which,
+   and where the file is, because a recording he cannot find is the same as no recording. */
+window.__screenRecord = (st, where, bytes) => {
+  state.room.rec = false;
+  state.room.sharing = false;
+  state.room.degraded = false;
+  /* a saved recording is not an error, so it is not drawn in the error colour */
+  if (st === "saved") {
+    state.room.note = null;
+    state.room.saved = t("rec_saved").replace("{mb}", (Math.max(0, Number(bytes) || 0) / 1048576).toFixed(1));
+  } else if (st === "denied") { state.room.saved = null; state.room.note = t("rec_denied"); }
+  else { state.room.saved = null; state.room.note = t("rec_failed"); }
+  if (state.route === "room") render();
+};
 
 async function toggleMic() {
   if (state.room.micOn) {
