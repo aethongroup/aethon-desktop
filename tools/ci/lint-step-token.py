@@ -346,7 +346,20 @@ def classify_token(expr, vars=None, run=''):
     return 'unknown', '%r, which this lint cannot resolve' % expr[:40]
 
 
-def script_token_hint(body, shaped, inner, job, step, run):
+def workflow_env(workflow):
+    """The workflow-level env, which every job and step inherits below its own.
+
+    Missed until 2026-12-25: redline-desktop-release.yml sets GH_TOKEN at the top of the file
+    (line 53) and the publish step declares none of its own, so the lint called a step that names
+    its token outright unreadable. Precedence is workflow < job < step, as GitHub runs it.
+    """
+    if not isinstance(workflow, dict):
+        return {}
+    env = workflow.get('env') or {}
+    return {str(k): str(v) for k, v in env.items()} if isinstance(env, dict) else {}
+
+
+def script_token_hint(body, shaped, inner, job, step, run, workflow=None):
     """What token the called script would use, said plainly, WITHOUT judging the step.
 
     Main's ruling 2026-12-25: the steps whose script this file cannot execute stay unmeasured, and the
@@ -361,11 +374,12 @@ def script_token_hint(body, shaped, inner, job, step, run):
     if inner == ['git push']:
         kind, why = checkout_token(job, step, run)
         return 'its only write is a git push, so it would use the checkout: %s' % why
-    env = dict({str(k): str(v) for k, v in (job.get('env') or {}).items()})
+    env = dict({str(k): str(v) for k, v in workflow_env(workflow).items()})
+    env.update({str(k): str(v) for k, v in (job.get('env') or {}).items()})
     env.update({str(k): str(v) for k, v in (step.get('env') or {}).items()})
     if any(k in env for k in TOKEN_ENV):
-        return "it would use the step's own %s" % (env.get('GH_TOKEN') or env.get('GITHUB_TOKEN'))[:60]
-    return 'no token for it is visible in the step or the job'
+        return "it would use %s" % (env.get('GH_TOKEN') or env.get('GITHUB_TOKEN'))[:60]
+    return 'no token for it is visible in the workflow, the job or the step'
 
 def classify(workflow, job, step):
     """('default'|'pat'|'unknown', why, [write kinds]) for one step, or None when it writes nothing."""
@@ -406,14 +420,16 @@ def classify(workflow, job, step):
                 # the write - one runs the script with --self-test, the other sets a flag the
                 # script's own comment says skips the upload entirely. So the script's writes are
                 # named here and judged by a reader, not guessed from its text.
-                return 'unknown', 'the write is inside %s (%s), which this lint does not execute - %s; read the script to judge the step' % (rel, ', '.join(inner), script_token_hint(body, shaped, inner, job, step, run)), inner
+                return 'unknown', 'the write is inside %s (%s), which this lint does not execute - %s; read the script to judge the step' % (rel, ', '.join(inner), script_token_hint(body, shaped, inner, job, step, run, workflow)), inner
         return None
     if 'graphql mutation' in kinds:
         return 'unknown', 'a graphql mutation, whose scope depends on the mutation and cannot be read from the YAML', kinds
 
+    wf_env = workflow_env(workflow)
     job_env = {str(k): str(v) for k, v in (job.get('env') or {}).items()}
     step_env = {str(k): str(v) for k, v in (step.get('env') or {}).items()}
-    env = dict(job_env)
+    env = dict(wf_env)
+    env.update(job_env)
     env.update(step_env)
 
     # 1. A token written into the command itself: https://x-access-token:${{ secrets.X }}@github.com
@@ -441,8 +457,8 @@ def classify(workflow, job, step):
         kind, why = checkout_token(job, step, run)
         return kind, why, kinds
 
-    seen = sorted(set(list(job_env) + list(step_env)))
-    return 'unknown', ('no token in the step or the job that this lint can read (it writes %s; its env names %s)'
+    seen = sorted(set(list(wf_env) + list(job_env) + list(step_env)))
+    return 'unknown', ('no token in the workflow, the job or the step that this lint can read (it writes %s; their env names %s)'
                        % (', '.join(kinds), ', '.join(seen) if seen else 'nothing')), kinds
 
 
@@ -471,6 +487,42 @@ def check_workflow(path, text):
 
 
 FIXTURES = {
+    # redline-desktop-release.yml sets GH_TOKEN at the top of the file and the publish step declares
+    # none of its own. Until 2026-12-25 the lint read only step and job env, so it called that step
+    # unreadable when the token was written out one line below the workflow name.
+    'a token declared at the workflow level reaches the step': (
+        """
+on: workflow_dispatch
+permissions: {contents: read}
+env:
+  GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release upload v1 out/* -R aethongroup/redline-downloads
+""",
+        'pass',
+    ),
+    # And the step's own env wins, as GitHub runs it: the workflow hands this job a PAT, the step
+    # overrides it with the default token, and the job declares only contents: read. Red here is the
+    # precedence working - if the workflow's PAT were used this would pass.
+    'a step env wins over the workflow env, so the default token in a read job is still red': (
+        """
+on: workflow_dispatch
+permissions: {contents: read}
+env:
+  GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release upload v1 out/* -R aethongroup/redline-downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+""",
+        'fail',
+    ),
     # Measured 2026-12-25 on pins-follow-releases.yml: this repository is checked out into harness/ with
     # no token, and the trees that get pushed are checked out with a PAT. The push runs in the PAT's
     # directory, so the PAT is the token - reading the job's first checkout called it uncovered.
