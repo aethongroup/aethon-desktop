@@ -174,6 +174,13 @@ on:
         default: ''
         type: string
   workflow_call:
+    # THE SECRET THE FINALIZE JOB NEEDS, DECLARED SO A CALLER CAN PASS IT BY NAME. Without this a caller that names it
+    # is a startup_failure (measured 2026-12-25, run 51763524448: the desktop release refused to start), and a caller
+    # that inherits everything passes it without either side ever saying what it is for. Optional: the build legs do not
+    # need it, only the job that writes the release, and that job refuses by name when it is empty.
+    secrets:
+      RELEASE_TOKEN:
+        required: false
     inputs:
       # Who the app credits as its maker. Declared here, in the block a caller's `with:` is checked
       # against: putting it only in the workflow_dispatch block above made every call fail at startup
