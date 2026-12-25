@@ -25,7 +25,7 @@ import { pathToFileURL } from 'node:url';
 import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { launchChrome, BrowserDown, browserVersion } from './lib/headless-chrome.mjs';
-import { tones } from './dot-tones.mjs';
+import { tones, delta, verify } from './dot-tones.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -170,13 +170,11 @@ try {
     return m ? '#' + [1, 2, 3].map((i) => Number(m[i]).toString(16).padStart(2, '0')).join('') : '';
   };
   const got = ordered.slice(0, 3).map((s) => hexOf(s.resting && s.resting.bg));
-  if (ACCENT) {
-    const want = tones(ACCENT);
-    if (!want.ok) problems.push(`the accent ${ACCENT} cannot give three separated tones: ${want.reason}`);
-    else {
-      const expect = [want.tones.close, want.tones.mid, want.tones.max];
-      got.forEach((c, i) => { if (c && c !== expect[i]) problems.push(`control ${i + 1} from the left is ${c}, and ${ACCENT} derives ${expect[i]}`); });
-    }
+  if (ACCENT && got.filter(Boolean).length === 3) {
+    /* THE FLOOR, CHECKED AS A FLOOR. The bar must carry three tones of this accent, every pair clear of the
+       distance, and nothing else - the step itself is the product's to choose above that. */
+    const v = verify(ACCENT, got);
+    if (!v.ok) problems.push(...v.problems);
   } else if (got.filter(Boolean).length === 3) {
     const near = [];
     for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
