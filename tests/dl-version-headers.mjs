@@ -64,4 +64,20 @@ const readAt = (t) => {
 const second = readAt(180);
 assert.equal(second, 'B', `a client reading at 180s across a ${row.maxAge}s window${row.swr ? ` and ${row.swr}s stale-while-revalidate` : ''} was still told A, so an installed app would be told there is no update while one exists`);
 console.log('the second read at 180s carries the new generation');
+/* THE DIGEST DOCUMENT IS THE SAME DISEASE WITH A WORSE SYMPTOM. A version row that is stored hides an update;
+   a digest document that is stored outlives a withdrawal. Measured 2026-12-25: /sha256/lucid/windows, whose
+   stable key was removed on 2026-12-24 so that a withdrawal could not be outlived, answered 200 from an edge
+   node with Age 176,442 s against a max-age of 60 while the origin answered 404 - a document we had stopped
+   publishing, still being handed out. Its type must stay text/plain: the file is the sha256sum line a client
+   checks its download with. */
+const dig = block('/sha256/*');
+assert.ok(dig, 'the generator has no rule block for /sha256/*, so the digest documents have no stated policy');
+const digCc = cache(dig);
+console.log(`/sha256/* -> ${digCc.trim()}`);
+assert.match(digCc, /no-store/, `a digest document must say no-store: a stored path outlives a withdrawal and there is no purge on a Pages hostname (found ${digCc.trim()})`);
+assert.equal(numbers(digCc).swr, 0, '/sha256/* must not carry stale-while-revalidate either');
+assert.match(dig, /Content-Type: text\/plain; charset=utf-8/, 'a digest document must still be typed text/plain - a host cannot know that a file called "windows" is text');
+
 console.log('PASS: the version row is not cached past the point where it would hide an update');
+console.log('PASS: the digest document is not storable, so a withdrawn key cannot keep answering from an edge copy');
+

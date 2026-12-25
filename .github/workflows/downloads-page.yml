@@ -1390,7 +1390,14 @@ jobs:
           grep -q '^/versions$' downloads/_headers || { echo "FAIL: no cache rule for /versions"; exit 1; }
           grep -q '^/version/\*' downloads/_headers || { echo "FAIL: no cache rule for the feeds"; exit 1; }
           grep -q 'max-age=' downloads/_headers || { echo "FAIL: no max-age in the headers"; exit 1; }
-          echo "cache rules present"
+          # THE TWO FAMILIES THAT MUST NOT BE STORED ARE ASSERTED HERE, IN THE FILE, BEFORE THE DEPLOY. The grep
+          # above still passes on /versions and the page, which is exactly why it cannot be the only check: a
+          # version row or a digest document that quietly came back with a lifetime satisfies "max-age= is
+          # present" while being the defect itself. Both say no-store since 2026-12-25; the measurements that
+          # decided it sit beside the two rules in derive-downloads.mjs.
+          awk '/^\/version\/\*$/,/^$/' downloads/_headers | grep -q 'no-store' || { echo "FAIL: the /version/* rule in the deployed _headers carries no no-store, so a version row can be stored and inherited by the next generation"; exit 1; }
+          awk '/^\/sha256\/\*$/,/^$/' downloads/_headers | grep -q 'no-store' || { echo "FAIL: the /sha256/* rule in the deployed _headers carries no no-store, so a withdrawn digest key can keep answering from an edge copy"; exit 1; }
+          echo "cache rules present, and the version and digest families are no-store"
 
       - name: Advertise one candidate, if this run was asked to
         # A draft release's assets are not downloadable by an app that is not authenticated, so the
@@ -3410,6 +3417,20 @@ jobs:
           else
             echo "the mirror and the Worker state the same digest for eon/windows"
           fi
+          # THE DIGEST DOCUMENT'S OWN HEADER, read from the live response and NOT cache-busted. The body read
+          # above carries ?cb=, which is right for comparing bytes and blind to the thing that went wrong here:
+          # a withdrawn key answering from the edge two days later. Measured 2026-12-25 on /sha256/lucid/windows
+          # - 200 at Age 176,442 s against a max-age of 60, while the origin answered 404 for the same path. A
+          # lifetime is a promise the edge keeps only while it remembers the object, so no-store is read back
+          # the same way the version row is: from the response, after the edge has turned over.
+          SHA_CC=""
+          for i in $(seq 1 12); do
+            SHA_CC=$(curl -A "$UA" -sSI --max-time 20 "$SITE/sha256/eon/windows/$DIGEST" | tr -d '\r' | grep -i '^cache-control:' || true)
+            case "$SHA_CC" in *no-store*) break;; esac
+            echo "sha256 cache-control not yet the new one ($i): $SHA_CC"; sleep 5
+          done
+          echo "live /sha256 cache-control: $SHA_CC"
+          grep -qi 'no-store' <<< "$SHA_CC" || { echo "FAIL: /sha256/eon/windows/$DIGEST carries '$SHA_CC', not no-store - a digest document that can be stored outlives the withdrawal that removed its key, and this hostname has no purge to name"; exit 1; }
 
           # /latest redirects to /dl on this same host, and /dl redirects to the release asset. Two hops,
           # neither of them a Function. The first hop must stay on datum-dl because /dl/<product>/<os> is
