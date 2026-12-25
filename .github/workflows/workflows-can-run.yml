@@ -236,6 +236,27 @@ jobs:
           fi
           bash tools/ci/expect-refusal.sh repo-script-without-checkout "a repo script with no checkout" -- python3 tools/ci/check-workflows.py "$tmp/nochk.yml"
           echo "PASS: the helper fails a wrong rule and an accepted case, and passes the rule it was asked for"
+      - name: The job graph can go red, both ways
+        # Measured 2026-12-25: i18n-fleet-sweep.yml lost its mint job and kept `needs: mint`. That is valid
+        # YAML, a fine string to PyYAML, and green to every lint here - and GitHub refused the file, so every
+        # run appeared named after its path with no job in it and a dispatch answered 422. Two plants and one
+        # accepted case, because a rule nobody has seen refuse is a rule nobody knows is wired.
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          printf 'name: planted\non: push\njobs:\n  a:\n    needs: b\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo a\n' > "$tmp/dangling.yml"
+          bash tools/ci/expect-refusal.sh needs-names-no-job \
+            "a job that needs a job which is not in the file" \
+            -- python3 tools/ci/check-workflows.py "$tmp/dangling.yml"
+          printf 'name: planted\non: push\njobs:\n  a:\n    needs: b\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo a\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo b\n' > "$tmp/cycle.yml"
+          bash tools/ci/expect-refusal.sh needs-cycle \
+            "two jobs that need each other" \
+            -- python3 tools/ci/check-workflows.py "$tmp/cycle.yml"
+          printf 'name: planted-ok\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo a\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo b\n' > "$tmp/chain.yml"
+          if ! python3 tools/ci/check-workflows.py "$tmp/chain.yml" >/dev/null 2>&1; then
+            echo "FAIL: the checker refused a job whose needs: names a job that exists"; exit 1
+          fi
+          echo "PASS: the checker refuses a dangling needs: and a cycle, and accepts a real chain"
       - name: The tree-wipe rule can go red
         # The rule that stops a step from following `git rm -rf .`. It has to refuse the planted case, or it is a
         # rule nobody has seen work - and the case it protects against cost a twelve-minute Windows build on

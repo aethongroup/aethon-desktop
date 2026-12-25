@@ -27,6 +27,10 @@ It also refuses a secret-guard assertion whose `if:` is broader than the guarded
 proving run the read is skipped, so the assertion has nothing to assert and no checkout to run from, and the
 run goes red at exit 127 for a step that was never needed. Measured on 2026-12-21 in cortex-desk-584.yml.
 
+It also refuses a job whose `needs:` names a job that is not in the file, or a cycle of them. Both are valid
+YAML and both make GitHub refuse the file: the run appears named after its path with no job in it, and a dispatch
+answers 422. Measured on 2026-12-25, i18n-fleet-sweep.yml kept `needs: mint` after its mint job was deleted.
+
 It also refuses a step that empties the working tree unless it is the last step of its job. On 2026-12-19 the
 CORTEX 5.87.7 Windows job ran its evidence-branch step (`git checkout --orphan`, `git rm -rf .`) and then the
 secret-guard assertion after it, which found no tools/ci/require-secret.sh to run and died at exit 127 - on a
@@ -122,6 +126,61 @@ def retired_state(path, doc, rel):
 # What empties a working tree. `git rm -rf .` and `git checkout --orphan` are the pair that produced the 127;
 # `git clean -fd` and a bare `rm -rf .` are the same act written three other ways, so all of them count.
 TREE_WIPE = re.compile(r"git\s+rm\s+-rf\s+[.\"']|git\s+checkout\s+--orphan|git\s+clean\s+-[a-z]*f|rm\s+-rf?\s+[.\"'](\s|$)")
+
+
+
+# A JOB THAT NEEDS A JOB WHICH DOES NOT EXIST IS A FILE GITHUB WILL NOT LOAD. It is valid YAML, it is a
+# perfectly good string to PyYAML, and every other rule here reads it without complaint - but GitHub
+# refuses the whole file, so the run appears named after its path with no job in it and a dispatch
+# answers 422. Measured 2026-12-25 on i18n-fleet-sweep.yml: the mint job was removed and `needs: mint`
+# stayed, which cost the sweep its ability to start at all. The same rule refuses a cycle, because two
+# jobs that need each other are a graph GitHub cannot order and refuses the same way.
+def job_graph(doc):
+    """[(job, 'unknown'|'cycle', detail)] for every needs: that names no job, and every cycle."""
+    jobs = doc.get("jobs") or {}
+    if not isinstance(jobs, dict):
+        return []
+    found = []
+    for job_name, job in jobs.items():
+        needs = (job or {}).get("needs") if isinstance(job, dict) else None
+        if needs is None:
+            continue
+        if isinstance(needs, str):
+            needs = [needs]
+        if not isinstance(needs, list):
+            found.append((job_name, "unknown", "needs: is neither a job name nor a list of them"))
+            continue
+        for n in needs:
+            if str(n) not in jobs:
+                found.append((job_name, "unknown", str(n)))
+    # cycles: depth-first over the graph the needs: lines describe
+    state = {}
+
+    def visit(n, trail):
+        if state.get(n) == "done":
+            return
+        if state.get(n) == "open":
+            cycle = trail[trail.index(n):] + [n] if n in trail else trail + [n]
+            found.append((n, "cycle", " -> ".join(cycle)))
+            return
+        state[n] = "open"
+        job = jobs.get(n)
+        needs = (job or {}).get("needs") if isinstance(job, dict) else None
+        if isinstance(needs, str):
+            needs = [needs]
+        for m in needs or []:
+            if str(m) in jobs:
+                visit(str(m), trail + [n])
+        state[n] = "done"
+
+    for n in jobs:
+        visit(str(n), [])
+    seen, uniq = set(), []
+    for item in found:
+        if item not in seen:
+            seen.add(item)
+            uniq.append(item)
+    return uniq
 
 
 def wipe_after_wipe(doc):
@@ -364,6 +423,21 @@ for f in files:
                   "The FORGE publish job did exactly that on 2026-12-21 and left forge-desktop-v1.0.50 a draft. "
                   "Add actions/checkout@v4 as the FIRST step - before any artifact download, because the "
                   "checkout cleans the workspace and would delete what was downloaded." % (f, job_name, call))
+        continue
+    graph = job_graph(doc)
+    if graph:
+        bad += 1
+        for job_name, kind, detail in graph:
+            if kind == "unknown":
+                print("FAIL [needs-names-no-job] %s: job %s needs `%s`, and no job of that name exists in this file. "
+                      "GitHub refuses the whole file rather than the job, so every run appears named after its path "
+                      "with no job in it and a dispatch answers 422 - the shape that made i18n-fleet-sweep.yml "
+                      "unloadable on 2026-12-25 after its mint job was removed and `needs: mint` stayed. Remove the "
+                      "needs:, or restore the job it names." % (f, job_name, detail))
+            else:
+                print("FAIL [needs-cycle] %s: jobs need each other in a cycle (%s). GitHub cannot order that graph and "
+                      "refuses the file, so no job in it ever runs. Break the cycle - a job that needs its own "
+                      "descendant has to be split or merged." % (f, detail))
         continue
     wipes = wipe_after_wipe(doc)
     if wipes:
