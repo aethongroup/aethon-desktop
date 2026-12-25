@@ -3026,7 +3026,16 @@ const WEB_APPS = {
   prism: 'https://prism-axd.pages.dev/',
   lucid: 'https://lucid-aethon.pages.dev/',
   eon: 'https://aethon-eon.pages.dev/',
-  ident: 'https://sentrix.aethongroup.workers.dev/',
+  /* IDENT'S WEB APP IS ident-web.pages.dev, NOT THE CONSOLE WORKER.
+     Measured 2026-12-25: this pointed at sentrix.aethongroup.workers.dev, which answers a CONSOLE document -
+     {"product":"sentrix","surface":"console","version":"4da6e44fc2af","pageStamp":...} - not a web build. So
+     every IDENT row was written notComparable against a host that publishes a different surface, and the APK
+     the phone installs packages ident-web's tree, whose own document says build v8a5ea12 / version 2.2.95 at
+     https://ident-web.pages.dev/version.json. The note in tools/release/products.json that called the console
+     Worker IDENT's web surface was measured on 2026-12-11, before ident-web existed; it now has a published
+     web tree and its own releases (ident-web-v9a96f56-s4ee37d3 among them), so the pair this reads is the
+     console page against the web build - two different surfaces, compared as if they were one. */
+  ident: 'https://ident-web.pages.dev/',
   /* FORGE was missing, and that one omission is why its web row answered "f17b3cd" to the question
      "what version". A product not listed here never enters the web loop at all, so its row is built
      from the tag alone - and a hash tag carries a build id, not a version. FORGE's app reports
