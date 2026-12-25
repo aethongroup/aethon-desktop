@@ -23,7 +23,11 @@ export async function onRequestGet() {
     const sha256 = typeof v.sha256 === 'string' ? v.sha256 : '';
     try { const h = await fetch(v.url, {method: 'HEAD'}); size = Number(h.headers.get('content-length')) || 0; } catch (e) {}
     return new Response(JSON.stringify({ok: true, version: v.version, size, sha256, file: v.file, publishedAt: v.published_at}), {
-      headers: {'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=300'}
+      /* NO-STORE ON THIS ANSWER TOO. A five-minute stored copy of a version row is the same defect in a smaller
+         window: the card would print a version and a hash the row has already moved past, and the whole reason
+         this route exists is that the card once kept offering a build two releases old. The route costs one
+         document read and one HEAD; a stored answer costs a person reading a version that is already gone. */
+      headers: {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'}
     });
   } catch (e) {
     return new Response(JSON.stringify({ok: false, error: 'apk_meta_unavailable'}), {
