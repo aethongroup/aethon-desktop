@@ -1,9 +1,9 @@
 {
-  "version": "1.5.194",
-  "webVersion": "1.5.194",
+  "version": "1.5.195",
+  "webVersion": "1.5.195",
   "date": "2026-12-25",
   "notes": {
-    "ar": "زر الحذف في الملفات يحذف بقى.",
-    "en": "The x in the files list deletes the file again."
+    "ar": "المايك يطلب إذن الجهاز قبل المكالمة.",
+    "en": "The mic asks the phone's own permission before the call."
   }
 }
