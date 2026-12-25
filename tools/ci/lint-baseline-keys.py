@@ -84,6 +84,82 @@ PROSE = {'why', 'reason', 'note', '_comment', '_doc', '_note', 'carried', 'retir
 # question gets answered: parts=[(kind, where)], note = what the key is, hint_line_ok = whether a "line"
 # field in this file has been checked against the reader that matches on it.
 BASELINES = {
+    # FIFTEEN THAT WERE NEVER CLASSIFIED, answered 2026-12-25. Each one had a reader and a key that
+    # names a thing; nobody had said which. The question for each is the one at the top of this file.
+    'artifact-names-baseline.txt': dict(
+        parts=[('lines', None)],
+        note='key is "<path> <platform>": the config whose published name carries no ${version} at all, and the '
+             'platform it is built for. The reader is tools/ci/lint-artifact-names.py, which matches on that pair; a '
+             'line leaves the file by fixing the name, and the file says so'),
+    'gate-baseline-main.json': dict(
+        parts=[('nested', 'rules')],
+        note='key is the rule name inside each section, with its state beside it; the reader is tools/ci/gate-baseline.sh. '
+             'The "_commit" field is the tree the baseline was taken on, which is a measurement beside the rows and not '
+             'their identity - the rows name rules, and a rule keeps its name when the tree moves under it'),
+    'gate-exit-unadopted.json': dict(
+        parts=[('records', 'unadopted')],
+        note='key is the workflow and the step that re-exits a gate code without going through gate-exit.sh - the step '
+             'is the defect, and converting it deletes its row. The reader is tools/ci/lint-gate-exit-adapter.mjs'),
+    'gate-rule-owners.json': dict(
+        parts=[('map', '.')],
+        note='key is the rule name and the value is the lane that owns fixing it, which is what the reader '
+             '(tools/ci/gate-baseline.sh) prints beside an unmeasured rule. The rule is the identity; the lane is a '
+             'decision recorded next to it'),
+    'i18n-version-literals-baseline.txt': dict(
+        parts=[('lines', None)],
+        note='key is the file, the key-or-value and the string itself, which is what the reader '
+             '(tools/ci/lint-i18n-version-literals.py) matches on; a line leaves when the string is deleted or the '
+             'version comes out of it, never by editing the line'),
+    'lucid-web-copy-baseline.json': dict(
+        parts=[('map', 'files')],
+        note='key is the path inside lucid-web and the value is the blob sha it had when the drift check was written. '
+             'The path is the identity; the sha is the measurement beside it, and the reader '
+             '(tools/ci/lucid-web-copy-drift.mjs) compares against it rather than matching on it'),
+    'product-list-baseline.json': dict(
+        parts=[('nested', 'names')],
+        note='key is the file that carries a copy of the product vocabulary and then the names it carries; the reader is '
+             'tools/ci/lint-product-lists.py. Each entry is a decision still owed, and the list may only shrink'),
+    'readback-baseline.json': dict(
+        parts=[('nested', 'named')],
+        note='key is the workflow, the job and the step that reads a host it just uploaded to without a named wait '
+             'window; the step is the debt. The reader is tools/ci/lint-readback-waits.py, which reports a named step '
+             'that stops reading as stale so the list can only shrink'),
+    'release-atomicity.json': dict(
+        parts=[('nested', 'workflows')],
+        note='key is the workflow, classified into "snapshots" (a tag written into the file, never meant to run again) '
+             'or "live" (a lane that must publish through publish-platforms.sh). The file is the identity and the list '
+             'it sits in is the classification; the reader is tools/ci/lint-release-atomicity.mjs'),
+    'step-phases-unadopted.json': dict(
+        parts=[('records', 'unadopted')],
+        note='key is the workflow, the job and the step whose body does more than one phase - upload, push, live proof, '
+             'deployment record - so it can only report that one of them failed. The step is the defect and splitting '
+             'it deletes the row; the reader is tools/ci/lint-step-phases.mjs'),
+    'step-token-unmeasured-baseline.txt': dict(
+        parts=[('lines', None)],
+        note='key is <workflow>::<job>::<step> with the reason its token cannot be read on the same line. The reader is '
+             'tools/ci/lint-step-token.py, which owns the shrink: a step that stops being unmeasured is reported stale '
+             'so it is deleted, and a new unmeasured step fails until it is named here with a reason. The count was 83 '
+             'on 2026-12-25 and the list may only fall'),
+    'suite-steps-baseline.json': dict(
+        parts=[('nested', 'counts')],
+        note='key is the workflow and the job, and the numbers beside it are how many of its steps are suites and how '
+             'many can be skipped - measurements beside the job, which is the identity. The reader is '
+             'tools/ci/suite-steps-can-be-skipped.py, which fails when the count grows'),
+    'version-owes-build.json': dict(
+        parts=[('map', 'products')],
+        note='key is the package.json whose version moved and the value is the output directory it owes in the same '
+             'commit. The manifest is the identity and the directory is what it owes; the reader is '
+             'tools/ci/version-owes-build.mjs, and adding a product is adding a line'),
+    'workflow-filename-baseline.txt': dict(
+        parts=[('lines', None)],
+        note='key is the workflow file whose name carries a version number, already in the tree when the rule landed. '
+             'The reader is tools/ci/lint-workflow-filenames.py, which reports a line for a file that no longer exists '
+             'as stale so the list shrinks with the retirement rather than aging into a pass'),
+    'workflow-steps.json': dict(
+        parts=[('nested', 'jobs')],
+        note='key is the workflow and the job, and the value is the ordered list of steps it is supposed to run; the '
+             'reader is tools/ci/check-workflow-steps.mjs, which matches the list, so a step cannot disappear as a side '
+             'effect of an edit. Adding a step is a deliberate change in two places'),
     'android-identity-baseline.json': dict(
         parts=[('records', 'unchecked')],
         identity=['workflow', 'job'],
