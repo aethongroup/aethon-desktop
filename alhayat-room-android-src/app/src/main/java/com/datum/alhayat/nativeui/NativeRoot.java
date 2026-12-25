@@ -180,10 +180,15 @@ public final class NativeRoot extends FrameLayout {
        session of its own and drew its own door - measured 2026-12-25, where the code screen asked a student
        who was already in to sign in again with a name and a PIN. Seeding the page's storage from the shell's
        account is the fix: one session, held once, the same token on the same server. */
-    static void seedPageSession(WebView web, String token, String name) {
+    static void seedPageSession(WebView web, String token, String name, String room) {
         if (web == null || token == null) return;
+        /* ah.room AS WELL AS THE ACCOUNT. The page picks its server from its own origin and, on anything but
+           https, falls back to a fixed localhost - which on a real phone is nothing at all. The shell already
+           knows the room it talks to, so the page is given that same address: one server, one token, one
+           session, whichever build this is. */
         String js = "(function(){try{localStorage.setItem('ah.token'," + JSONObject.quote(token)
                 + ");localStorage.setItem('ah.name'," + JSONObject.quote(name == null ? "" : name)
+                + ");localStorage.setItem('ah.room'," + JSONObject.quote(room == null ? "" : room)
                 + ");}catch(e){}})()";
         web.evaluateJavascript(js, null);
     }
@@ -191,11 +196,11 @@ public final class NativeRoot extends FrameLayout {
     /* Seeded before the page's own scripts read the session, and checked once after it loads: a page that
        still has no token (the seed landing before the document existed) is seeded again and reloaded once.
        One reload, never a loop. */
-    static WebViewClient seedingClient(final String token, final String name) {
+    static WebViewClient seedingClient(final String token, final String name, final String room) {
         return new WebViewClient() {
             private boolean checked = false;
             @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap fav) {
-                seedPageSession(v, token, name);
+                seedPageSession(v, token, name, room);
             }
             @Override public void onPageFinished(WebView v, String url) {
                 if (checked) return;
@@ -204,7 +209,7 @@ public final class NativeRoot extends FrameLayout {
                         new android.webkit.ValueCallback<String>() {
                             @Override public void onReceiveValue(String value) {
                                 if (value == null || value.equals("null") || value.equals("\"\"")) {
-                                    seedPageSession(v, token, name);
+                                    seedPageSession(v, token, name, room);
                                     v.reload();
                                 }
                             }
