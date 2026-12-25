@@ -695,12 +695,30 @@ public class MainActivity extends Activity {
 
     private void startServer() throws IOException {
         /* a fixed port, because the page's storage (the room this phone is in, the person's
-           name) is kept per origin and the origin includes the port: a random port each launch
-           would make every launch a brand new room */
-        try {
-            server = new ServerSocket(8731, 8, InetAddress.getByName("127.0.0.1"));
-        } catch (IOException busy) {
-            server = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"));
+           name, the account, the picture) is kept per origin and the origin includes the port: a
+           random port each launch would make every launch a brand new person, signed out.
+
+           AND A BUSY PORT IS NOT AN ANSWER. Measured 2026-12-25: this fell straight through to a
+           random port when 8731 was taken, and 8731 is taken for a moment after the app replaces
+           itself - the old process is still holding it when the new one starts. That is exactly the
+           launch after an update, so the origin changed, the storage was empty, and the student was
+           shown the sign-in form again as if he had never registered. It waits for the port now: an
+           update is a few hundred milliseconds of overlap, and two seconds of waiting costs less than
+           a registration. Only a port still held after that falls back, and it says so in logcat so
+           the case is visible instead of silent. */
+        long deadline = System.currentTimeMillis() + 3000;
+        while (true) {
+            try {
+                server = new ServerSocket(8731, 8, InetAddress.getByName("127.0.0.1"));
+                break;
+            } catch (IOException busy) {
+                if (System.currentTimeMillis() > deadline) {
+                    android.util.Log.w("AlHayatPort", "8731 still held after 3s; the page's storage is per origin and this launch gets a different one");
+                    server = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"));
+                    break;
+                }
+                try { Thread.sleep(120); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+            }
         }
         port = server.getLocalPort();
         Thread t = new Thread(new Runnable() {
