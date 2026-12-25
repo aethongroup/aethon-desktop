@@ -48,10 +48,15 @@ on:
         type: string
         default: 'write'
     secrets:
+      # Declared but not required, deliberately. A required secret that is absent makes GitHub refuse to
+      # start the job at all, with "Secret APP_ID is required, but not provided while calling" - a
+      # workflow-evaluation error that names neither the app nor what to do. Declared-not-required lets
+      # the job start and the first step say "COULD-NOT-RUN: the app secrets are missing: APP_ID" and
+      # point at where they go. Measured on run 51795247748, 2026-12-25.
       APP_ID:
-        required: true
+        required: false
       APP_PRIVATE_KEY:
-        required: true
+        required: false
     outputs:
       token:
         description: 'The installation token. Treat it as a secret; it is already short-lived.'
