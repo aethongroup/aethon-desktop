@@ -58,7 +58,7 @@ public final class PageUnavailable extends FrameLayout {
 
         TextView body = new TextView(c);
         body.setText(portHeld
-                ? "البرنامج مش قادر يبدأ دلوقتي. استنى لحظة ودوس حاول تاني - مش هيفتح بحساب جديد مكان حسابك."
+                ? "البرنامج مش قادر يبدأ دلوقتي. استنى لحظة ودوس حاول تاني. حسابك وشغلك زي ما هما."
                 : "الملفات اللي جوّه النسخة دي مش مقروءة، فالصفحة مش هتفتح. دوس حاول تاني، ولو فضلت واقفة نزّل النسخة تاني.");
         body.setTextColor(p.textDim);
         body.setTextSize(14f);
@@ -67,7 +67,7 @@ public final class PageUnavailable extends FrameLayout {
 
         TextView en = new TextView(c);
         en.setText(portHeld
-                ? "The app could not start just now. Wait a moment and try again - it will not open as a new account in place of yours."
+                ? "Al-Hayat can't start right now. Wait a moment and press try again. Your account and your work are safe."
                 : "The page this build carries could not be read.");
         en.setTextColor(p.textDim);
         en.setTextSize(12f);
