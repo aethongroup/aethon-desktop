@@ -24,7 +24,8 @@ const gmsgs = new Map();            // id -> that group's last messages, members
 const MAX_GMSGS = 200;
 let gidN = 1;
 const names = new Map();            // device -> the name that student chose on first open
-const accounts = new Map();         // name -> {name, salt, hash, token, progress}
+const accounts = new Map();
+const attachments = new Map();      // id -> the bytes of a chat attachment, the same two routes the deployed room carries         // name -> {name, salt, hash, token, progress}
 
 /* WHO MAY ANSWER ENQUIRIES, decided here and only here. The section this unlocks is an inbox of people
    talking to the centre on WhatsApp, Messenger and Instagram, so a role kept on the device would be a
@@ -618,6 +619,56 @@ const server = http.createServer((req, res) => {
   }
 
   /* his picture belongs to the account: one small square, replaced only when it is newer */
+  /* FILES IN THE CHAT, the same two routes the deployed room carries (/upload and /attach in deploy/src/room.js).
+     This mirror is what the route check spawns, so it has to answer them or the check reports a route with no answer -
+     and the check is the thing that refuses a deploy. The bytes live in a Map here; the deployed room keeps them in its
+     own Durable Object storage. Same limits, same membership test. */
+  if (url.pathname === "/upload" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 4 * 1024 * 1024) req.destroy(); });
+    req.on("end", () => {
+      let m = {}; try { m = JSON.parse(body || "{}"); } catch {}
+      const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+      const accName = tokens.get(String(m.token || ""));
+      if (!accName) return reply({ ok: false, error: "no_account" }, 401);
+      const MAX = 2 * 1024 * 1024;
+      const TYPES = ["image/jpeg", "image/png", "image/webp", "audio/webm", "audio/mp4", "audio/mpeg", "audio/ogg",
+                     "application/pdf", "text/plain"];
+      const type = String(m.type || "").toLowerCase();
+      if (TYPES.indexOf(type) < 0) return reply({ ok: false, error: "bad_type", allowed: TYPES, max: MAX }, 415);
+      const data = String(m.data || "").replace(/^data:[^,]*,/, "");
+      if (!data) return reply({ ok: false, error: "empty", max: MAX }, 400);
+      const size = Math.floor(data.length * 3 / 4);
+      if (size > MAX) return reply({ ok: false, error: "too_big", max: MAX, size }, 413);
+      const gid = String(m.group || "");
+      if (gid) {
+        const g = groups.get(gid);
+        if (!g) return reply({ ok: false, error: "no_group" }, 404);
+        if (g.members.indexOf(accName) < 0) return reply({ ok: false, error: "not_member" }, 403);
+      }
+      const id = "f" + crypto.randomBytes(10).toString("hex");
+      attachments.set(id, { id, from: accName, group: gid || null, type, size, data,
+                            name: String(m.name || "").slice(0, 120), at: Date.now() });
+      return reply({ ok: true, id, size, type, max: MAX });
+    });
+    return;
+  }
+
+  if (url.pathname === "/attach" && req.method === "GET") {
+    const id = String(url.searchParams.get("id") || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
+    const accName = tokens.get(String(url.searchParams.get("token") || ""));
+    if (!accName) { res.writeHead(401, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ ok: false, error: "no_account" })); }
+    const meta = attachments.get(id);
+    if (!meta) { res.writeHead(404); return res.end("not found"); }
+    if (meta.group) {
+      const g = groups.get(meta.group);
+      if (!g || g.members.indexOf(accName) < 0) { res.writeHead(403); return res.end("forbidden"); }
+    }
+    const bytes = Buffer.from(meta.data, "base64");
+    res.writeHead(200, { "Content-Type": meta.type, "Content-Length": bytes.length, "Cache-Control": "private, no-store" });
+    return res.end(bytes);
+  }
+
   if (url.pathname === "/pic" && req.method === "POST") {
     let body = "";
     req.on("data", (d) => { body += d; if (body.length > 300000) req.destroy(); });
