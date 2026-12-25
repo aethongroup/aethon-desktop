@@ -87,12 +87,17 @@ jobs:
         # of the package must carry the same page the package carries.
         run: |
           set -euo pipefail
+          # THE PAGE IS POINTED AT THIS RUN'S ROOM, THE SAME WAY THE SHELL IS POINTED AT IT WITH `base`. Measured
+          # 2026-12-25: the page's session check went to the PRODUCTION room with a harness token, production answered
+          # ok:false - a real, room-shaped refusal - and the page correctly signed the student out and drew the door.
+          # Every frame before this one was of that: not a bug in the app, a page talking to the wrong room. The
+          # shipped package composes with the production base; this lane composes with the runner's room.
           SHELL_V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
           echo "the shell this tree builds: alhayat-room-web-$SHELL_V"
           python3 alhayat-room-android-src/bundle-page.py \
             --src alhayat-room/app \
             --out alhayat-room-android-src/app/src/main/assets/app.html \
-            --room-base https://alhayat-room.aethongroup.workers.dev/room/hayat \
+            --room-base http://10.0.2.2:8100 \
             --version "$SHELL_V"
           echo "packaged page: $(wc -c < alhayat-room-android-src/app/src/main/assets/app.html) bytes"
           grep -c AlHayatNative alhayat-room-android-src/app/src/main/assets/app.html || true
