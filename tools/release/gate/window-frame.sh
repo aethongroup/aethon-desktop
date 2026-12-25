@@ -90,6 +90,23 @@ BARS=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -E 'isVisible|mI
 printf '%s\n' "$BARS" > "$EV/bars.txt"
 echo "  bars as the window manager reports them:"; printf '%s\n' "$BARS" | sed 's/^/    /'
 
+# THE TOP STRIP, KEPT AS A PICTURE AND AS NUMBERS. An edge-to-edge window says the app draws to the edges; it says
+# nothing about where the first row of content sits, and the strip people report is the first row sitting under the
+# status bar because the page padded from env() and env() answered 0. So: the status bar's own frame, the app's
+# frame, and the top 240px of the frame as an image, side by side in the evidence.
+SB=$(adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | awk '
+      /^  Window #[0-9]+ Window\{/ { inwin = ($0 ~ /StatusBar/) }
+      inwin && /mFrame=/ { if (match($0, /\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/)) { print substr($0, RSTART, RLENGTH); exit } }')
+echo "  status bar frame: ${SB:-not found}"
+adb exec-out screencap -p > "$EV/full.png" 2>/dev/null || true
+if [ -s "$EV/full.png" ] && command -v ffmpeg >/dev/null 2>&1; then
+  ffmpeg -y -loglevel error -i "$EV/full.png" -vf "crop=iw:240:0:0" "$EV/top-strip.png" 2>/dev/null \
+    && echo "  top strip: $EV/top-strip.png (240px of the frame, from the top)" \
+    || echo "  top strip: the crop failed, so only the full frame is kept"
+else
+  echo "  top strip: no screenshot or no ffmpeg, so the strip was not kept"
+fi
+
 # WHAT THE LINE MEANS. The frame is [x1,y1][x2,y2]; the display is WxH. Anything but [0,0][W,H] is an inset, and
 # an inset that the page also pads for is the strip.
 INSET=$(printf '%s' "$FRAME" | sed -n 's/^\[\([0-9-]*\),\([0-9-]*\)\]\[\([0-9-]*\),\([0-9-]*\)\]$/\1 \2 \3 \4/p')
