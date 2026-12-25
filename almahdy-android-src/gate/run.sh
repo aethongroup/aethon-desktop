@@ -2822,7 +2822,7 @@ while : ; do
   adb shell dumpsys window 2>/dev/null | grep -m1 "mCurrentFocus" >> /tmp/almahdy-cam-focus.txt || true
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log2.txt 2>/dev/null || true
   if grep -qE "$CAM_VERDICT_RE" /tmp/almahdy-cam-log2.txt; then
-    CAM_CALLBACK=$(grep -E "$CAM_VERDICT_RE" /tmp/almahdy-cam-log2.txt | tail -1)
+    CAM_CALLBACK=$(grep -E "$CAM_VERDICT_RE" /tmp/almahdy-cam-log2.txt | tail -1 || true)
     break
   fi
   [ $(( $(date +%s) - CAM_T0 )) -lt "$CAM_WAIT_S" ] || break

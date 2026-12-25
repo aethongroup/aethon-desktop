@@ -94,7 +94,7 @@ let rfHits = 0, rfOut = '', rfCode = null;
   const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'routefix-'));
   fs.writeFileSync(path.join(dir2, 'sn.json'), JSON.stringify({ 'Hello there': 'Hello there', 'Second key': 'Second key', 'Third key': 'Third key' }, null, 1));
   const ledger2 = path.join(dir2, 'spend.jsonl');
-  const child2 = spawn('node', ['tools/release/i18n_route_fill.mjs', 'prism', dir2, 'json', '2', '--route', 'instruct', '--locales', 'sn', '--batch=1', '--no-prove', '--no-spend-check', '--endpoint', 'http://127.0.0.1:' + port2], { cwd: process.cwd(), env: { ...process.env, AI_SPEND_LEDGER: ledger2 } });
+  const child2 = spawn('node', ['tools/release/i18n_route_fill.mjs', 'prism', dir2, 'json', '2', '--route', 'instruct', '--locales', 'sn', '--no-prove', '--no-spend-check', '--endpoint', 'http://127.0.0.1:' + port2], { cwd: process.cwd(), env: { ...process.env, AI_SPEND_LEDGER: ledger2 } });
   child2.stdout.on('data', (d) => { rfOut += d; });
   child2.stderr.on('data', (d) => { rfOut += d; });
   rfCode = await new Promise((r) => { const t = setTimeout(() => { child2.kill(); r('timeout'); }, 60000); child2.on('exit', (c) => { clearTimeout(t); r(c); }); });

@@ -58,7 +58,10 @@ export PYTHONUNBUFFERED=1
 gate_line() {
   local log="$1" line=""
   [ -f "$log" ] || { printf ''; return 0; }
-  line=$(grep -aE '^(FAIL|CANNOT MEASURE|COULD NOT LOOK|NOT APPLICABLE)' "$log" 2>/dev/null | tail -1)
+  # || true: grep exits 1 when the log carries no such line, and under set -e with pipefail that failure is the
+  # pipe's, so the assignment died on the ordinary case - a log with no FAIL in it. The next line is the fallback
+  # that exists for exactly that case. Measured 2026-12-25 by tools/ci/lint-pipefail-empty.py.
+  line=$(grep -aE '^(FAIL|CANNOT MEASURE|COULD NOT LOOK|NOT APPLICABLE)' "$log" 2>/dev/null | tail -1 || true)
   if [ -z "$line" ]; then line=$(grep -av '^[[:space:]]*$' "$log" 2>/dev/null | tail -1); fi
   printf '%s' "$line" | cut -c1-300
 }

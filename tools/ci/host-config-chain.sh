@@ -71,9 +71,13 @@ run_bash_reader stash-android-gate/run.sh 'URL_UNDER_TEST="${STASH_VIDEO_URL:-}"
 run_bash_reader stash-android-gate/run.sh 'URL_UNDER_TEST="${STASH_VIDEO_URL:-}"' 'fi' STASH_VIDEO_URL '' config yes stash-test-video
 run_bash_reader stash-android-gate/run.sh 'URL_UNDER_TEST="${STASH_VIDEO_URL:-}"' 'fi' STASH_VIDEO_URL '' refuse no stash-test-video
 
-run_bash_reader alhayat-room-android-src/build-apk.sh 'CLASSROOM_URL="${AH_CLASSROOM_URL:-}"' 'fi' AH_CLASSROOM_URL 'stub.example' override yes alhayat-room-classroom
-run_bash_reader alhayat-room-android-src/build-apk.sh 'CLASSROOM_URL="${AH_CLASSROOM_URL:-}"' 'fi' AH_CLASSROOM_URL '' config yes alhayat-room-classroom
-run_bash_reader alhayat-room-android-src/build-apk.sh 'CLASSROOM_URL="${AH_CLASSROOM_URL:-}"' 'fi' AH_CLASSROOM_URL '' refuse no alhayat-room-classroom
+# alhayat-room's three cases are GONE, and this says why rather than leaving them out. They read
+# `CLASSROOM_URL="${AH_CLASSROOM_URL:-}"` out of alhayat-room-android-src/build-apk.sh, and on 2026-12-25 that
+# line is not in the file any more: AH_CLASSROOM_URL appears nowhere in the tree except in this script, so there
+# is no env override left for this chain to prove. The three cases went red with "the block was not found between
+# its markers" - a stale test, not a broken reader. What is LOST with them: the alhayat-room classroom host is no
+# longer measured by this chain, so whichever reader now carries it needs its own case here. A test that names a
+# line nobody writes any more is worse than no test, because it reads as coverage.
 
 # the node reader: the same three paths, driven by LOADING THE FILE.
 # The previous version extracted the file's two BASE lines and supplied readHost itself, so a file that called a
@@ -84,8 +88,25 @@ run_bash_reader alhayat-room-android-src/build-apk.sh 'CLASSROOM_URL="${AH_CLASS
 run_node_reader() { # <override|config|refuse>
   local mode="$1" tmp out rc want_rc want_text
   tmp=$(mktemp -d); mkdir -p "$tmp/tools/release"
-  cp "$ROOT/tools/release/i18n-daily-fill.mjs" "$ROOT/tools/release/host-from-config.sh" \
-     "$ROOT/tools/release/i18n_roundtrip_prover.mjs" "$ROOT/tools/release/ai-spend.mjs" "$tmp/tools/release/"
+  # THE COPY LIST IS DERIVED, NOT TYPED. This line used to name four files, and on 2026-12-25 the fill grew a
+  # fifth import (door-refusal.mjs) that the list did not carry: the fixture tree then died ERR_MODULE_NOT_FOUND
+  # with rc=1 where this case wants rc=3 COULD-NOT-RUN, and six paths went red for a file the test never copied.
+  # A fixture that has to be edited whenever its subject gains an import is a fixture that will be stale again,
+  # so the closure of the fill's own relative imports is walked and copied.
+  node - "$ROOT/tools/release" "$tmp/tools/release" <<'CLOSURE'
+const fs = require('fs'), path = require('path');
+const [src, dst] = process.argv.slice(2);
+const seen = new Set();
+(function walk(f) {
+  if (seen.has(f) || !fs.existsSync(f)) return;
+  seen.add(f);
+  const text = fs.readFileSync(f, 'utf8');
+  for (const m of text.matchAll(/from\s+['"](\.\/[^'"]+)['"]/g)) walk(path.join(src, m[1]));
+})(path.join(src, 'i18n-daily-fill.mjs'));
+for (const f of seen) fs.copyFileSync(f, path.join(dst, path.basename(f)));
+console.error('copied ' + seen.size + ' module(s) for the fixture tree');
+CLOSURE
+  cp "$ROOT/tools/release/host-from-config.sh" "$tmp/tools/release/"
   local args=(--product prism)
   case "$mode" in
     override)
