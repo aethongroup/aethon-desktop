@@ -36,6 +36,21 @@ bash "$(dirname "$0")/emulator-state.sh" start || { echo "FAIL: the emulator is 
 # instead of a dialog, so nothing is left to dismiss: the proof that it is gone is the dump the caller takes
 # next, and the fallback for an image that ignores the setting is in the gate's device_ready.
 HOME_ACT=$(("$ADB" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null || true) | tr -d '\r' | tail -1)
+# A RESOLVER IS THE DIALOG, NOT AN ANSWER. Measured 2026-12-25 (CORTEX gate run 51818176998): the first phase
+# resolved to android/com.android.internal.app.ResolverActivity - the chooser itself - and set-home-activity
+# answered "Error: Failed to set default home", so the dialog stayed on the glass and the phase's taps never
+# reached the app. The candidates are listed instead and a real launcher is chosen from them.
+case "$HOME_ACT" in
+  *ResolverActivity*|"")
+    CANDIDATES=$(("$ADB" shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null || true) | tr -d '\r' | grep -E '^[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+$' | grep -v ResolverActivity || true)
+    HOME_ACT=""
+    for c in $CANDIDATES; do
+      case "$c" in *nexuslauncher*|*Launcher*) HOME_ACT="$c"; break ;; esac
+    done
+    [ -n "$HOME_ACT" ] || HOME_ACT=$(printf '%s\n' "$CANDIDATES" | head -1)
+    echo "device setup: the resolver answered instead of a launcher; chose ${HOME_ACT:-<none>} from $(printf '%s' "$CANDIDATES" | wc -w | tr -d ' ') candidate(s)"
+    ;;
+esac
 case "$HOME_ACT" in
   */*) if "$ADB" shell cmd package set-home-activity "$HOME_ACT" >/tmp/set-home.txt 2>&1; then
          echo "device setup: the home activity is set to $HOME_ACT, so Android has no home app to ask about"
