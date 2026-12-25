@@ -64,13 +64,18 @@ final class RoomScreen implements NativeRoot.Screen {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         r.headTitle(head, root.t("الغرفة","The room"), 22f);
+        /* THE MEMBER LINE GETS ITS OWN ROW. Measured 2026-12-25 on the installed 1.5.183 package: the count shared
+           the header row with the title and two buttons, so it was given only the leftover width and "1 \u0641\u064a \u0627\u0644\u063a\u0631\u0641\u0629"
+           was clipped mid-phrase under the \u0627\u0644\u0643\u0648\u062f button. The short case did not fit, and a count is a number
+           that grows - "12", "123" - so it takes the whole width on the line under the header instead of whatever the
+           buttons leave. No ellipsis: a count is never hidden, it wraps if it must. */
         count = new TextView(r.act);
         count.setTextSize(12f);
         count.setTextColor(r.p.headDim);
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         clp.setMarginStart(Palette.dp(r.act, 10));
-        head.addView(count, clp);
+        clp.setMarginTop(Palette.dp(r.act, 2));
         Button backBtn = new Button(r.act);
         backBtn.setText(root.t("رجوع","Back"));
         backBtn.setAllCaps(false);
@@ -99,6 +104,7 @@ final class RoomScreen implements NativeRoot.Screen {
         head.addView(codeBtn, cblp);
         head.addView(backBtn);
         outer.addView(head);
+        outer.addView(count, clp);
 
         scroll = new ScrollView(r.act);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
