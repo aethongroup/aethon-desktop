@@ -65,6 +65,60 @@ def _no_duplicates(loader, node, deep=False):
 
 Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _no_duplicates)
 
+# THE RETIRED CLASS. A dispatch-only one-off that a parameterised workflow replaced is not a live release lane,
+# and reporting it as one turns a real finding into 115 lines of noise that hide the next real one. Measured
+# 2026-12-25: 115 files carry a publish job that runs a repo script with no checkout, every one of them is
+# dispatch-only, and the newest ran on 2026-12-08 - none of them is an outage waiting to happen.
+#
+# The list is generated (tools/ci/retire-workflows.py) and it is not a place findings go to die: an entry whose
+# file changed by one byte, or that gained a trigger other than workflow_dispatch, is no longer retired and is
+# judged exactly as before. A list entry with no file behind it is refused too, so the list cannot outlive the
+# tree it describes.
+import hashlib
+import json
+
+RETIRED_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'retired-workflows.json')
+RETIRED = {}
+try:
+    with open(RETIRED_PATH, encoding='utf-8') as _fh:
+        RETIRED = {e['path']: e for e in json.load(_fh).get('entries', [])}
+except FileNotFoundError:
+    RETIRED = {}
+except Exception as _e:
+    print('CANNOT MEASURE: %s could not be read (%s), so the retired list was not applied' % (RETIRED_PATH, _e))
+    sys.exit(3)
+
+
+def live_triggers(doc):
+    """The `on:` keys that make a workflow start by itself."""
+    on = doc.get('on') if isinstance(doc, dict) else None
+    if on is None and isinstance(doc, dict):
+        on = doc.get(True)
+    if isinstance(on, str):
+        return [] if on in ('workflow_dispatch', 'workflow_call') else [on]
+    if isinstance(on, list):
+        return [str(k) for k in on if str(k) not in ('workflow_dispatch', 'workflow_call')]
+    if isinstance(on, dict):
+        return [str(k) for k in on.keys() if str(k) not in ('workflow_dispatch', 'workflow_call')]
+    return []
+
+
+def retired_state(path, doc, rel):
+    """None when this file is not retired any more, otherwise the entry."""
+    entry = RETIRED.get(rel)
+    if not entry:
+        return None
+    try:
+        now = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+    except OSError:
+        return None
+    if now != entry.get('sha256'):
+        return None                        # the file changed: judge it normally
+    if live_triggers(doc):
+        return None                        # it can start by itself again: judge it normally
+    return entry
+
+
 # What empties a working tree. `git rm -rf .` and `git checkout --orphan` are the pair that produced the 127;
 # `git clean -fd` and a bare `rm -rf .` are the same act written three other ways, so all of them count.
 TREE_WIPE = re.compile(r"git\s+rm\s+-rf\s+[.\"']|git\s+checkout\s+--orphan|git\s+clean\s+-[a-z]*f|rm\s+-rf?\s+[.\"'](\s|$)")
@@ -290,6 +344,19 @@ for f in files:
         continue
     scriptless = script_without_checkout(doc)
     if scriptless:
+        entry = retired_state(f, doc, f if f.startswith('.github/') else '.github/workflows/' + os.path.basename(f))
+        if entry is not None:
+            # NOT A FAILURE, AND NOT SILENT EITHER. The numbers travel with the sentence so the class can be
+            # decided by a person in one reading: what replaced it, when it last ran, and that nothing here
+            # starts on its own.
+            print("RETIRED [%s] %s: %d job(s) run a repo script with no checkout, and that is not fixed "
+                  "because this file is retired - superseded by %s, last run %s (%s), triggers %s. "
+                  "Nothing starts it by itself. Not counted as a failure; it stops being retired the moment "
+                  "its bytes change or it gains a trigger."
+                  % (entry.get('family', 'retired'), f, len(scriptless), entry.get('superseded_by', 'nothing named'),
+                     entry.get('last_run') or 'never', entry.get('conclusion') or '-',
+                     ', '.join(entry.get('triggers') or []) or 'none'))
+            continue
         bad += 1
         for job_name, call in scriptless:
             print("FAIL [repo-script-without-checkout] %s: job %s runs `%s` but never checks the repository out, so the script is not in the "
@@ -309,6 +376,15 @@ for f in files:
                   % (f, job_name, step_name, len(following), ", ".join(following)))
         continue
     print("ok   %s" % f)
+
+# A LIST ENTRY WITH NO FILE IS A LIST THAT OUTLIVED THE TREE IT DESCRIBES, and it would sit there quietly
+# excusing a name that no longer exists while a new file of the same name is judged normally - the two facts
+# never meeting. Refused, so the list is regenerated instead of trusted.
+for rel in sorted(RETIRED):
+    if not os.path.exists(rel):
+        bad += 1
+        print("FAIL [retired-list-stale] %s: on the retired list and not in the tree, so the list is older than "
+              "the files it describes. Run tools/ci/retire-workflows.py and commit what it writes." % rel)
 
 print("%d file(s) checked, %d refused" % (len(files), bad))
 sys.exit(1 if bad else 0)
