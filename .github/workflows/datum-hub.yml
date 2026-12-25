@@ -1031,7 +1031,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}   # release-guard-ok: bumps the pin on main after the release is public; it writes no release and changes no artifact
           HUB_REPO: aethongroup/datum-hub
         run: |
-          set -u
+          set -euo pipefail  # a failed add, commit or push stops the step; this is what the rule asks for
           git fetch -q origin main
           git checkout -q -B pin-bump origin/main
           CUR=$(tr -d ' \r\n' < tools/release/datum-hub.pin)

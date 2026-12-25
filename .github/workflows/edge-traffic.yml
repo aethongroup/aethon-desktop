@@ -66,7 +66,7 @@ jobs:
       - name: Commit the page, when it moved
         if: always()
         run: |
-          set -uo pipefail
+          set -euo pipefail  # a failed add, commit or push stops the step; this is what the rule asks for
           if [ ! -f tools/ci/edge-traffic.md ]; then
             echo "COULD-NOT-RUN: the page was not written, so there is nothing to commit"
             exit 3

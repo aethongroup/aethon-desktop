@@ -385,14 +385,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          set -uo pipefail
+          set -euo pipefail  # a failed add, commit or push stops the step; this is what the rule asks for
           if [ -z "$(git status --porcelain)" ]; then
             echo "nothing changed in this repository: the fill wrote no pack, so there is nothing to commit"
             exit 0
           fi
           N=$(git status --porcelain | wc -l)
           echo "$N path(s) changed by the fill:"
-          git status --porcelain | head -40
+          git status --porcelain | head -40 || true
           BRANCH_NAME="i18n-fill/${PRODUCT}-${ROUTE}-${{ github.run_id }}"
           git config user.name "i18n fill"
           git config user.email "ci@aethongroup.dev"
@@ -474,7 +474,7 @@ jobs:
         # (te 2, tg 4, ug 29) and lost them there, and ORBIT's 51242006667 lost 492 the same night.
         if: env.REPO_IN != '' && env.SELF_FILL != '1'
         run: |
-          set -uo pipefail
+          set -euo pipefail  # a failed add, commit or push stops the step; this is what the rule asks for
           cd site-repo
           if [ -z "$(git status --porcelain)" ]; then
             echo "nothing changed in $FILL_REPO: the fill wrote no pack, so there is nothing to commit"
