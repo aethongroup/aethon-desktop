@@ -252,8 +252,18 @@ elif [ "$MODE" = "gate" ] && [ -r tools/ci/gate-stages.py ] && command -v python
     fi
     if [ "$(date +%s)" -ge "$_deadline" ]; then
       printf '%s\n' "$_plan" | sed 's/^/  /'
-      echo "push.sh: COULD-NOT-RUN - the stages marked DONE above are measured and the pending ones are not, because the ${_budget}s stage budget ran out first. Nothing was pushed. Re-run the same command and it resumes at the first pending stage."
-      exit 3
+      # THE CEILING IS A DEFECT IN THE GATE, NOT AN UNMEASURABLE WORLD. This used to exit 3 with
+      # COULD-NOT-RUN, which reads as "nothing could be measured" - but the stages above WERE measured and
+      # they passed; what is missing is the gate's own budget being too small for this tree. Measured
+      # 2026-12-25: every caller this lane has (a sandbox shell, a CI step, an agent turn) dies at about
+      # 100s, so a tree whose stages need more than the ${_budget}s slice never produces a verdict at all,
+      # and the push neither lands nor learns anything. A ceiling that cannot conclude is a failure of the
+      # gate and it is reported as one, naming the stages it did not reach, so the next person fixes the
+      # budget or the slow stage instead of re-running a command that cannot answer.
+      _done=$(printf '%s\n' "$_plan" | sed -n 's/^ *stage [0-9]* done *//p' | paste -sd ';' -)
+      _left=$(printf '%s\n' "$_plan" | sed -n 's/^ *stage [0-9]* pending *//p' | paste -sd ';' -)
+      echo "push.sh: FAIL - the gate did not conclude: the ${_budget}s stage budget ran out before every stage ran. Recorded as passing: every stage not listed below. NOT RUN: ${_left:-none}. Nothing was pushed. This is the gate failing to answer, not the tree failing a rule: raise GATE_STAGE_BUDGET, or find the stage that eats the budget, and re-run."
+      exit 1
     fi
     _slice=$(python3 tools/ci/gate-stages.py next --tree "$_stree" --dir "$RECEIPT_DIR")
     _sn=$(basename "$_slice" .rules | sed 's/^slice-//')
