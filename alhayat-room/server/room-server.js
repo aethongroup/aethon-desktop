@@ -181,6 +181,13 @@ function broadcastGroups() {
 }
 
 const server = http.createServer((req, res) => {
+  /* WHAT WAS ASKED, SO A FRAME CAN BE READ WITH IT. A screen cannot say whether a page had no token or a token
+     this server refused; this line and the answer below can. The token is counted, never printed. */
+  try {
+    const u = new URL(req.url, "http://room.invalid");
+    console.log(new Date().toISOString(), req.method, u.pathname,
+      u.searchParams.has("token") ? "token=" + String(u.searchParams.get("token")).length + "ch" : "");
+  } catch (_) {}
   const url = new URL(req.url, "http://localhost");
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Headers", "content-type");
@@ -600,6 +607,7 @@ const server = http.createServer((req, res) => {
       return;
     }
     const acc = accounts.get(tokens.get(String(url.searchParams.get("token") || "")) || "");
+    console.log(new Date().toISOString(), "progress answer ok=" + !!acc + " tokens=" + tokens.size + " accounts=" + accounts.size);
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({ ok: !!acc, name: acc ? acc.name : null,
                                     role: acc ? roleOf(acc.name) : null, office: OFFICE,
