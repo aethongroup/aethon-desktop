@@ -1662,8 +1662,14 @@ function viewWelcome() {
       <div class="hero-main">
         <div class="hero-k">${t("enter_k")}</div>
         <div class="card wel-card">
-          <input id="nameIn" class="namein" placeholder="${t("name_ph")}" maxlength="40" autocomplete="username">
-          <input id="pinIn" class="namein" placeholder="${t("pin_ph")}" inputmode="numeric" maxlength="8" autocomplete="current-password">
+          <!-- THE TWO FIELDS HAVE NAMES A SCREEN READER CAN ANNOUNCE, NOT ONLY A PLACEHOLDER. His rule,
+               2026-12-25: every product exposes its page to accessibility. A placeholder is not a name - it
+               disappears the moment anything is typed, and a reader has nothing to say by then - and the
+               native entry screen has given these two the same names since it was written (EntryScreen.java,
+               setContentDescription("field:name") / ("field:pin")). With them the page and the native shell
+               are the same screen to a reader, and to a harness driving the app by label. -->
+          <input id="nameIn" class="namein" aria-label="field:name" placeholder="${t("name_ph")}" maxlength="40" autocomplete="username">
+          <input id="pinIn" class="namein" aria-label="field:pin" placeholder="${t("pin_ph")}" inputmode="numeric" maxlength="8" autocomplete="current-password">
           <div class="why" id="nameErr" hidden></div>
           <button class="btn" id="nameBtn">${t("enter")}</button>
         </div>
