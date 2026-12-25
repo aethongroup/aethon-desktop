@@ -85,6 +85,11 @@ on:
         required: false
         default: false
         type: boolean
+      release_note:
+        description: "One paragraph for the release body, when this cut needs to say something the generated notes cannot: why it exists, or what it makes agree. Empty means only the generated notes."
+        required: false
+        default: ""
+        type: string
       record_reason:
         description: "Why this run is recording the baseline. Required when record_contrast is on: the gate refuses --record with no reason, because the easiest way to make a contrast regression disappear is to regenerate the baseline on a day the row is red. Put the same sentence in the commit that carries the new file."
         required: false
@@ -826,6 +831,9 @@ jobs:
           # the gate reads "false" as off so a present-but-false env var cannot record anything.
           RECORD_CONTRAST: ${{ inputs.record_contrast }}
           RECORD_REASON: ${{ inputs.record_reason }}
+          # Through env, never interpolated into the script: an input is a string a person types, and a
+          # string spliced into a shell line is code.
+          RELEASE_NOTE: ${{ inputs.release_note }}
           # The proposed label scrim, off unless a run asks for it: the frames that pair is made of are the
           # only evidence a look change should be decided on, and a frame with it on a dark wallpaper would
           # look identical to one without it.
@@ -925,6 +933,10 @@ jobs:
             echo "signing: $CERT"
             echo ""
             echo "The app version and the web version are two different counters. The payload is the live site at the moment this package was cut, so it does not move after the APK is built; a newer web build reaches this phone only in a newer APK."
+            if [ -n "${RELEASE_NOTE:-}" ]; then
+              echo ""
+              printf '%s\n' "$RELEASE_NOTE"
+            fi
           } > "$NOTES"
           # A publish gate must never gate an asset that already exists under the version it is
           # about to publish (REDLINE, 2026-12-07: a re-run gated the draft's old installer and then
