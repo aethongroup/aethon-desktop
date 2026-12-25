@@ -151,6 +151,10 @@ jobs:
     secrets: inherit
     with:
       product: Nur
+      # The language this product is. Declared here, beside the product's name, because it is a fact about the
+      # product and not a choice per run: the shell sets Chromium's --lang from it and the page reads the same value, so
+      # neither can open in the machine's language. assemble.mjs refuses a package that does not name one.
+      lang: en
       slug: nur
       app_id: com.aethon.nur
       # Production is the main branch's alias. This used to name merged.nur-bpc.pages.dev, the alias of

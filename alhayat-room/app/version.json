@@ -1,9 +1,9 @@
 {
-  "version": "1.5.221",
-  "webVersion": "1.5.221",
+  "version": "1.5.222",
+  "webVersion": "1.5.222",
   "date": "2026-12-25",
   "notes": {
-    "ar": "زرار ادخل كان لونه غامق على خلفية غامقة ومش بيتقري؛ بقى لونه واضح.",
-    "en": "The enter button's label was dark on a dark fill and could not be read; it is readable now."
+    "ar": "البرنامج بقى بيفتح بالعربي على طول، واللغة اللي تختارها من الإعدادات هي اللي بتفضل.",
+    "en": "The app opens in Arabic by itself, and the language you pick in Settings is the one that stays."
   }
 }

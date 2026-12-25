@@ -149,7 +149,11 @@ const WANT_SCREEN = (QS.get("screen") || "").trim();
 const SCREEN_OK = /^(room|subjects|code|progress|settings|subject|lesson)(\/[A-Za-z0-9_-]+)?$/.test(WANT_SCREEN);
 
 const state = {
-  lang: (QS.get("lang") || "").startsWith("en") ? "en" : LS.get("ah.lang", "ar"),
+  /* THE APP'S LANGUAGE IS THE PRODUCT'S, NOT THE DEVICE'S. Main's rule, 2026-12-25: no app detects the device language;
+     each opens in its own default and the person changes it in Settings. In the packaged app the shell hands its declared
+     language over as window.__aethonLang before this script runs, so the two can never disagree; on the web there is no
+     shell and the default stays Arabic, which is what this centre's page is. */
+  lang: (QS.get("lang") || "").startsWith("en") ? "en" : LS.get("ah.lang", (window.__aethonLang || "ar")),
   progress: LS.get("ah.progress", {}),          // {lessonId:{ex:{i:true},done:true}}
   recent: LS.get("ah.recent", []),              // [{id, at}] newest first, the lessons he actually opened
   room: { connected: false, conn: 'idle', people: [], messages: [], me: null, beat: null,

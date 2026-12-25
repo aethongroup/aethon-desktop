@@ -92,6 +92,10 @@ jobs:
       RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
     with:
       product: Al-Hayat Room
+      # The language this product is. Declared here, beside the product's name, because it is a fact about the
+      # product and not a choice per run: the shell sets Chromium's --lang from it and the page reads the same value, so
+      # neither can open in the machine's language. assemble.mjs refuses a package that does not name one.
+      lang: ar
       slug: alhayat-room
       # The centre's app, not a DATUM product: the same empty credit the older Al-Hayat caller carries, so no
       # DATUM name appears in the menu entry, the copyright or the package author.

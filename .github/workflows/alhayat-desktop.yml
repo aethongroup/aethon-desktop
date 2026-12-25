@@ -81,6 +81,10 @@ jobs:
     secrets: inherit
     with:
       product: Al-Hayat
+      # The language this product is. Declared here, beside the product's name, because it is a fact about the
+      # product and not a choice per run: the shell sets Chromium's --lang from it and the page reads the same value, so
+      # neither can open in the machine's language. assemble.mjs refuses a package that does not name one.
+      lang: ar
       slug: alhayat
       # Not a DATUM product: a gift to the Sheikh's centre, and he said it does not want anything from
       # DATUM. "none" is what keeps that true in the menu entry and the package metadata.

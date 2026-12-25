@@ -203,6 +203,11 @@ on:
       version: { required: true, type: string }
       expected_shell: { required: false, type: string, default: '' }
       shell_kind: { required: false, type: string, default: '' }
+      # THE LANGUAGE THE PRODUCT IS. Required by assemble.mjs, which refuses a package that does not name one, because
+      # the shell sets Chromium's --lang from it instead of inheriting the machine's. It is a fact about the product, so
+      # it is declared once in the caller beside product and slug - never a dispatch input, where it would become a
+      # per-run choice.
+      lang: { required: false, type: string, default: '' }
       # Off unless a caller asks. The frame is evidence about the machine that produced it, so it is never part
       # of a normal release; a caller that wants one names it.
       capture_frames: { required: false, type: string, default: 'false' }
@@ -269,6 +274,9 @@ env:
   VERSION: ${{ inputs.version }}
   EXPECTED_SHELL: ${{ inputs.expected_shell }}
   SHELL_KIND: ${{ inputs.shell_kind }}
+  # The language the product declares. Empty means the product did not say, and the assemble step refuses by name rather
+  # than packaging a shell that would open in whatever language the machine speaks.
+  LANG_CODE: ${{ inputs.lang }}
   ICON: ${{ inputs.icon }}
   ICON_WIN: ${{ inputs.icon_win }}
   FETCHER: ${{ inputs.fetcher }}
@@ -1193,7 +1201,7 @@ jobs:
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \
-            "${WIN_ICON_ARG[@]}"
+            "${WIN_ICON_ARG[@]}" --lang "${LANG_CODE:?the product names no language, and assemble.mjs refuses a package that does not}"
       - name: Build the Windows installer
         shell: bash
         run: |

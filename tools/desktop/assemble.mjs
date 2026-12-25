@@ -192,7 +192,7 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     writeFileSync(join(d, 'renderer', 'index.html'), '<html><meta name="build" content="selftest"></html>');
     writeFileSync(join(d, 'icon.png'), 'not-really-a-png');
     const pkg = opts.pkg === undefined
-      ? { name: 'x', version: '1.0.0', author: { name: 'X', email: 'x@example.com' }, build: {} }
+      ? { name: 'x', version: '1.0.0', lang: '__LANG__', author: { name: 'X', email: 'x@example.com' }, build: {} }
       : opts.pkg;
     writeFileSync(join(d, 'template', 'package.json.tmpl'), opts.rawPkg !== undefined ? opts.rawPkg : JSON.stringify(pkg, null, 1));
     return d;
@@ -201,7 +201,7 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     const args = [join(d, 'template'), join(d, 'out'), join(d, 'renderer'), 'X', 'x', 'com.x.y', '1.2.3', 'https://x.example', join(d, 'icon.png'), ...extra]
       .filter((_, i) => !drop.includes(i));
     const r = spawnSync(process.execPath, [process.argv[1], '--template', args[0], '--out', args[1], '--renderer', args[2],
-      '--product', args[3], '--slug', args[4], '--appid', args[5], '--version', args[6], '--site', args[7], '--icon', args[8], ...extra], { encoding: 'utf8' });
+      '--product', args[3], '--slug', args[4], '--appid', args[5], '--version', args[6], '--site', args[7], '--icon', args[8], ...extra, '--lang', 'ar'], { encoding: 'utf8' });
     return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
   };
   const expectFail = (what, r, needle) => {
@@ -308,7 +308,7 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
   // 1. a required argument missing
   {
     const d = tree('missing-arg');
-    const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out')], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'), '--lang', 'ar'], { encoding: 'utf8' });
     fired('required-flag-missing');
     expectFail('a missing --renderer is refused by name', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'FAIL: --renderer is required');
   }
@@ -317,7 +317,7 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     const d = tree('bad-version');
     const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
       '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2',
-      '--site', 'https://x.example', '--icon', join(d, 'icon.png')], { encoding: 'utf8' });
+      '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--lang', 'ar'], { encoding: 'utf8' });
     fired('version-not-semver');
     expectFail('a version that is not x.y.z is refused', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'is not x.y.z');
   }
@@ -346,12 +346,12 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     const d = tree('sentinel');
     const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
       '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2.3',
-      '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none'], { encoding: 'utf8' });
+      '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none', '--lang', 'ar'], { encoding: 'utf8' });
     // "none" is translated to no credit, so the sentinel is only refused if it survives in a field; drive
     // it through the description instead, which the caller can set to the word itself.
     const r2 = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
       '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2.3',
-      '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none', '--description', 'none'], { encoding: 'utf8' });
+      '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none', '--description', 'none', '--lang', 'ar'], { encoding: 'utf8' });
     fired('shown-field-says-none');
     expectFail('the word "none" in a shown field is refused', { code: r2.status, out: (r2.stdout || '') + (r2.stderr || '') }, 'contains the word "none"');
     void r;
@@ -361,7 +361,7 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     const d = tree('datum-leak', { pkg: { name: 'x', version: '1.0.0', description: 'X by DATUM.', author: { name: 'X' }, build: {} } });
     const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
       '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2.3',
-      '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none'], { encoding: 'utf8' });
+      '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none', '--lang', 'ar'], { encoding: 'utf8' });
     fired('no-credit-package-names-datum');
     expectFail('a no-credit package that still names DATUM is refused', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'still names DATUM');
   }
@@ -385,7 +385,7 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     const d = tree('space-in-name');
     const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
       '--renderer', join(d, 'renderer'), '--product', 'Al-Hayat Room', '--slug', 'alhayat-room', '--appid', 'com.alhayat.room',
-      '--version', '1.5.11', '--site', 'https://x.example', '--icon', join(d, 'icon.png')], { encoding: 'utf8' });
+      '--version', '1.5.11', '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--lang', 'ar'], { encoding: 'utf8' });
     let got = null;
     try { got = JSON.parse(readFileSync(join(d, 'out', 'package.json'), 'utf8')); } catch { got = null; }
     const exe = got && got.build && got.build.linux && got.build.linux.executableName;
@@ -410,6 +410,24 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     else bad('a name with no space gets no executableName, so its install path does not move', `exited ${r.code}, executableName ${JSON.stringify(exe)}`);
   }
 
+  // 10. a product that names no language is refused: the shell would otherwise open in the machine's language,
+  //     which is the device detection main's rule removed.
+  {
+    const d = tree('no-language');
+    const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
+      '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2.3',
+      '--site', 'https://x.example', '--icon', join(d, 'icon.png')], { encoding: 'utf8' });
+    expectFail('a product that names no language is refused', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'has to name its own language');
+  }
+  {
+    const d = tree('declared-language');
+    const r = run(d);
+    let got = null;
+    try { got = JSON.parse(readFileSync(join(d, 'out', 'package.json'), 'utf8')); } catch { got = null; }
+    if (r.code === 0 && got && got.lang === 'ar') pass('a declared language reaches the package the shell reads it from');
+    else bad('a declared language reaches the package the shell reads it from', `exited ${r.code}, lang ${JSON.stringify(got && got.lang)}`);
+  }
+
   rmSync(root, { recursive: true, force: true });
   if (WANT_REFUSALS) dump();
   if (fails) { console.log(`SELF-TEST FAIL: ${fails} case(s)`); process.exit(1); }
@@ -431,6 +449,19 @@ function arg(name, required = true) {
 const template = arg('template');
 const out = arg('out');
 const renderer = arg('renderer');
+/* THE LANGUAGE A PRODUCT IS, NOT THE LANGUAGE THIS MACHINE SPEAKS. Main's rule, 2026-12-25: no app detects the
+ * device's language. Each one opens in a chosen default and the person changes it in Settings - Al-Hayat in Arabic,
+ * the global products in English - and the shell sets Chromium's --lang from that value instead of inheriting the
+ * operating system's. A product that does not say is refused rather than defaulted: a silent default is exactly how
+ * English crept back into an Arabic app. */
+const LANGUAGES = ['ar', 'en', 'fr'];
+const lang = arg('lang', false);
+if (!LANGUAGES.includes(lang)) {
+  console.error(`FAIL: --lang is ${JSON.stringify(lang || '')} and a product has to name its own language (${LANGUAGES.join(', ')}). ` +
+    'The shell sets Chromium\'s --lang from it and the page reads the same value, so a package that does not say what ' +
+    'language it is would open in whatever the machine speaks - which is the device detection this replaced.');
+  process.exit(1);
+}
 const product = arg('product');
 const slug = arg('slug');
 const appid = arg('appid');
@@ -630,6 +661,7 @@ if (missing.length) {
 // JSON" because a Windows path was substituted into text (run 48781100614), and every other field was still
 // text-spliced after that fix.
 const PLACEHOLDERS = {
+  __LANG__: lang,
   __SLUG__: slug,
   __PRODUCT__: product,
   __APPID__: appid,

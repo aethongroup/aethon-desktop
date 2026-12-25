@@ -51,6 +51,23 @@ const { aboutText } = require('./about.js');
    so nothing below runs and every package behaves exactly as it did. See tools/release/PAGE-CACHE.md. */
 const pageCache = require('./page-cache.js');
 
+/* THE LANGUAGE THIS PRODUCT IS, SET BEFORE ANY WINDOW EXISTS. Main's rule, 2026-12-25: no app detects the device's
+   language - each opens in its own default and the person changes it in Settings. Without this line Chromium inherits
+   the operating system's language, which is the device detection the rule removed; with it, --lang is a fact about the
+   product. The value comes from package.json, which assemble.mjs writes from the caller's declaration and refuses to
+   write without one, so a package that reaches a machine has already said which language it is. */
+const DECLARED_LANG = (() => {
+  try { return String(JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).lang || ''); }
+  catch (e) { return ''; }
+})();
+if (DECLARED_LANG) {
+  app.commandLine.appendSwitch('lang', DECLARED_LANG);
+  console.log('language: ' + DECLARED_LANG + ' (declared by the product, not read from this machine)');
+} else {
+  console.error('language: the package names no language, so Chromium will use this machine\'s - assemble.mjs refuses ' +
+    'that, so a package without one was not built by it');
+}
+
 const CONFIG = JSON.parse(fs.readFileSync(path.join(__dirname, 'app-config.json'), 'utf8'));
 const PRODUCT = CONFIG.product || 'DATUM';
 const BACKGROUND = CONFIG.background || '#05070f';

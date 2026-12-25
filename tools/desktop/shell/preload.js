@@ -10,6 +10,16 @@ const { ipcRenderer } = require('electron');
 
 const mac = process.platform === 'darwin';
 
+/* THE PRODUCT'S OWN LANGUAGE, FOR THE PAGE. The page keeps its own stored choice, but its default has to be the
+   product's language rather than a second opinion: main's rule, 2026-12-25, is that no app reads the device's language
+   and every app opens in the one it declares. Read here from package.json (written by assemble.mjs, which refuses a
+   package that does not declare one) and handed over before the document runs, so the page's first paint is already in
+   the right language rather than switching once its script loads. */
+try {
+  const declared = String(require(require('path').join(__dirname, 'package.json')).lang || '');
+  if (declared) window.__aethonLang = declared;
+} catch (e) { /* a package without the field is refused at assembly; nothing here should invent one */ }
+
 window.aethonDesktop = {
   info: () => ipcRenderer.invoke('app:info'),
   openExternal: (u) => ipcRenderer.invoke('app:open', u)
