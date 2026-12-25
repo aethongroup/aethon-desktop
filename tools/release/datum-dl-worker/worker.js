@@ -96,10 +96,38 @@ function countDocumentRead(env, kind) {
     if (a && typeof a.writeDataPoint === "function") a.writeDataPoint({ indexes: ["/document"], blobs: ["/document", String(kind)] });
   } catch (e) {}
 }
+/* HOW LONG A HELD COPY MAY ANSWER WITHOUT BEING RE-READ, AND IT IS THE STRICTER OF THE TWO BOUNDS.
+   Until 2026-12-25 this was Math.max(DOC_MAX_AGE_MS, doorMaxAgeSeconds) - the LOOSEST applicable bound won -
+   so a document that declared it could be silent for ninety minutes licensed this worker to serve a copy for
+   ninety minutes. Measured that day: the origin served a document generated 10:26:31Z naming
+   lucid-android-v1.10.161 while /version/lucid/android answered 1.10.157 from a copy generated 09:53:34Z, and
+   the answer carried stale:false, which was true by that contract and false about the world. A freshness bound
+   is the tightest thing that applies, never the most generous: the door's own 90 seconds and the document's
+   own promise are both promises, and a copy that satisfies only the weaker one is a copy nobody should serve.
+   The six-hour ceiling stays, and it is a different question: how long a copy may be KEPT before it is
+   evicted. Keeping is not answering. */
 function documentDoorBound(doc) {
   var stated = Number(doc && doc.doorMaxAgeSeconds);
-  if (isFinite(stated) && stated > 0) return Math.max(DOC_MAX_AGE_MS, Math.min(6 * 60 * 60 * 1000, stated * 1000));
+  if (isFinite(stated) && stated > 0) return Math.min(DOC_MAX_AGE_MS, stated * 1000);
   return DOC_MAX_AGE_MS;
+}
+
+/* The ceiling on how long a copy may be KEPT when the origin cannot be read: six hours, or the document's own
+   statement if that is shorter. Used for eviction only - never to decide whether a copy may answer. */
+function documentKeepCeiling(doc) {
+  var stated = Number(doc && doc.doorMaxAgeSeconds);
+  if (isFinite(stated) && stated > 0) return Math.min(6 * 60 * 60 * 1000, stated * 1000);
+  return 6 * 60 * 60 * 1000;
+}
+
+/* AND THE REVALIDATION IS THE TIGHTER OF THE BOUND AND FIVE MINUTES. Even a document that declares a very
+   short silence gets no more than five minutes here, because the cost of being wrong is an app telling a
+   person they are up to date on a build they are not. The read is conditional, coalesced to one in flight per
+   isolate, and bounded by DOC_FETCH_TIMEOUT_MS - the 504s recorded in this file came from GitHub reads on the
+   request path, not from reading this document. */
+var DOC_REVALIDATE_MS = 5 * 60 * 1000;
+function documentRevalidateBound(doc) {
+  return Math.min(documentDoorBound(doc), DOC_REVALIDATE_MS);
 }
 /* The one place this file talks to the document's origin. Conditional, bounded, and it reports why it
    failed instead of returning null: a document outage and a gap in the document are different answers. */
@@ -189,7 +217,7 @@ function documentRows(env, refresh) {
     var held = pair[0];
     var meta = pair[1] || {};
     var gen = Date.parse(String((held && held.generated) || ""));
-    var doorBound = documentDoorBound(held);
+    var doorBound = documentRevalidateBound(held);
     var confirmed = Number(meta.fetched_at) || 0;
     var confirmedAgo = confirmed > 0 ? Date.now() - confirmed : Infinity;
     var stale = !isFinite(gen) || (Date.now() - gen) > doorBound;

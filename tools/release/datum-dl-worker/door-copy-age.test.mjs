@@ -55,7 +55,8 @@ function extract(name) {
 }
 
 const needed = ['documentRows', 'edgeCache', 'readDocMeta', 'writeDocMeta', 'readHeldDocument',
-                'countDocumentRead', 'documentDoorBound', 'fetchDocument', 'fetchDocumentOnce'];
+                'countDocumentRead', 'documentDoorBound', 'documentRevalidateBound', 'documentKeepCeiling',
+                'fetchDocument', 'fetchDocumentOnce'];
 for (const fn of needed) {
   if (!extract(fn)) { console.log(`COULD-NOT-MEASURE the worker source has no ${fn}(), so the copy-age rule was not read`); process.exit(3); }
 }
@@ -66,12 +67,14 @@ function constant(name) {
 }
 const DOC_MAX_AGE_MS = eval(constant('DOC_MAX_AGE_MS'));
 const DOC_FETCH_TIMEOUT_MS = eval(constant('DOC_FETCH_TIMEOUT_MS'));
+const DOC_REVALIDATE_MS = eval(constant('DOC_REVALIDATE_MS'));
 
 const body = `
 const DOC_ORIGIN = "https://datum-dl.pages.dev";
 const CACHE_VERSION = "v-test";
 const DOC_MAX_AGE_MS = ${DOC_MAX_AGE_MS};
 const DOC_FETCH_TIMEOUT_MS = ${DOC_FETCH_TIMEOUT_MS};
+const DOC_REVALIDATE_MS = ${DOC_REVALIDATE_MS};
 const DOC_KEY = "https://dl.edge-cache/" + CACHE_VERSION + "/document/versions.json";
 const DOC_META_KEY = "https://dl.edge-cache/" + CACHE_VERSION + "/document/versions.meta.json";
 ${extract('edgeCache')}
@@ -80,6 +83,8 @@ ${extract('writeDocMeta')}
 ${extract('readHeldDocument')}
 ${extract('countDocumentRead')}
 ${extract('documentDoorBound')}
+${extract('documentRevalidateBound')}
+${extract('documentKeepCeiling')}
 var DOC_INFLIGHT = null;
 ${extract('fetchDocument')}
 ${extract('fetchDocumentOnce')}
@@ -145,11 +150,24 @@ function check(name, fn) { cases.push({ name, fn }); }
    case built on it passes against the code before the change and proves nothing. Three minutes is where the two
    rules disagree, and it is not exactly on a boundary: five minutes is exactly 300 seconds and flaked on the few
    milliseconds between building the timestamp and reading it. */
-check('a copy inside the stated bound, confirmed inside it too, is held and the origin is not asked', async () => {
+// THE STRICTER BOUND WINS, AND THIS IS THE CASE THAT MEASURES IT. Until 2026-12-25 a document declaring a
+// 300-second silence licensed this worker to serve a copy for 300 seconds; the door's own 90-second floor was
+// taken as a maximum instead of a minimum, so the looser promise won. A copy confirmed 3 minutes ago is now
+// re-read even under a 300-second stated bound, and one confirmed a minute ago is still held.
+check('a copy confirmed three minutes ago is re-read even under a 300-second stated bound, because the door bound is the stricter one', async () => {
   const stored = { generated: minutesAgo(3), staleAfter: minutesAgo(-87), doorMaxAgeSeconds: 300, products: [{ product: 'x', platforms: {} }] };
   const loc = makeLocation({ doc: stored, confirmedSecondsAgo: 3 * 60 });
   const read = await loc.read(false);
-  if (loc.state.fetches !== 0) return `asked the origin ${loc.state.fetches} time(s) for a copy confirmed 3 minutes ago under a 300-second bound`;
+  if (loc.state.fetches === 0) return 'answered from a copy confirmed 3 minutes ago under a 300-second bound: the stricter bound was not applied';
+  if (!read.ok) return 'the re-read did not answer';
+  return null;
+});
+
+check('a copy confirmed a minute ago is held and the origin is not asked', async () => {
+  const stored = { generated: minutesAgo(1), staleAfter: minutesAgo(-89), doorMaxAgeSeconds: 300, products: [{ product: 'x', platforms: {} }] };
+  const loc = makeLocation({ doc: stored, confirmedSecondsAgo: 60 });
+  const read = await loc.read(false);
+  if (loc.state.fetches !== 0) return `asked the origin ${loc.state.fetches} time(s) for a copy confirmed a minute ago, inside the 90-second floor`;
   if (!read.ok || read.doc.generated !== stored.generated) return 'returned a document that is not the stored copy';
   return null;
 });
