@@ -851,7 +851,13 @@ jobs:
             echo "PACKED UNMEASURED because ${UNMEASURED_REASON:-the freshness check could not measure this tree against the live site}. This is the last line of the publish step on purpose: a green run that packed unmeasured must say so where a person scanning it will read it."
           fi
 
-          bash tools/release/provenance-step.sh $PAYLOAD_TAG
+          # THE STEP ABOVE cd's INTO dist/payload, SO A RELATIVE PATH HERE CANNOT RESOLVE. Measured
+          # 2026-12-25 on run 51811254340: the payload release was created and published, and then this
+          # line died with "bash: tools/release/provenance-step.sh: No such file or directory" (exit 127),
+          # painting a red run on a release that had already succeeded - the same lie in the other
+          # direction as a green run that published nothing. The script resolves its own directory for
+          # the check beside it, so an absolute path is enough; no cd back is needed.
+          bash "$GITHUB_WORKSPACE/tools/release/provenance-step.sh" "$PAYLOAD_TAG"
       - name: Published means the assets read back, not that the upload returned
         shell: bash
         env:
