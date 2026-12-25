@@ -433,18 +433,18 @@ if [ "${1:-}" = "--self-test" ]; then
     # CLOUDFLARE_API_TOKEN. In a shell without that token the script must stop there rather than upload,
     # and that is a measured refusal rather than a pass, so the case names which ending it got.
     st_case "with nothing supplied the script stops at the address pre-flight as a could-not-run, before any upload (exit 3; no CLOUDFLARE_API_TOKEN in this shell)"
-  elif { [ "$rc" = "1" ] || [ "$rc" = "3" ]; } && grep -q 'the release list could not be read' "$FT/flow.txt"; then
+  elif { [ "$rc" = "1" ] || [ "$rc" = "3" ]; } && grep -q 'PRISM-STOP-AT-DEPLOY: version-gate-could-not-look' "$FT/flow.txt"; then
     # The version gate is before the deploy step and reads the release list with gh. A shell where gh is
     # installed but not authenticated cannot answer, and the gate stops rather than uploads a label nobody
     # measured - the same honest ending as the address pre-flight below, one step earlier. CI sets GH_TOKEN,
     # so a real run takes the branch after this one.
-    # THE SENTENCE THIS CASE LOOKED FOR WAS ONE THE GATE NO LONGER PRINTS. It matched "has anything
-    # installable behind it could not be read", and the gate writes "COULD NOT LOOK: the release list could
-    # not be read ... so whether prism-android-v1.0.156 is published was not measured" - so the branch never
-    # fired, and the tree-wide sweep on 2026-12-25 reported "SELF-TEST FAIL: the script did not reach the
-    # deploy step with nothing supplied (exit 3)". It accepts exit 3 as well as 1 because the gate says which
-    # it is and both are honest: 3 when the release list could not be read at all, 1 when it looked and the
-    # answer was wrong.
+    # THIS CASE MATCHES AN ID, NOT A SENTENCE. It used to recognise this ending by prose, and the prose was
+    # rewritten under it twice on 2026-12-25 - once by the could-not-look change and once by the release-list
+    # change - so the case failed for a reason that had nothing to do with the flow. The gate now prints
+    # PRISM-STOP-AT-DEPLOY: version-gate-could-not-look, and this matches that id plus the exit code. The
+    # sentence beside it can be rewritten as often as it needs to be.
+    # It accepts exit 3 as well as 1 because the gate says which it is and both are honest: 3 when the
+    # release list could not be read at all, 1 when it looked and the answer was wrong.
     st_case "with nothing supplied the script stops at the version gate before any upload (exit $rc; gh is present and not authenticated in this shell)"
   elif [ "$rc" != "0" ] || [ -z "$GOT" ]; then
     st_bad "the script did not reach the deploy step with nothing supplied (exit $rc); it stopped at: $(tail -3 "$FT/flow.txt" | tr '\n' ' ')"
@@ -699,7 +699,12 @@ case "$VHR_RC" in
   # annotation and the log, so "the gate could not look" and "the gate looked and the answer is no" are two
   # states a reader can tell apart at 2am. It still stops the deploy, and it still fails the step: the
   # contract settled on 2026-12-15 is that 3 is not a pass.
-  3) bash "$(dirname "$0")/gate-exit.sh" "whether PRISM $PV has anything installable behind it" 3 "$VHR_LOG"; exit 1 ;;
+  # A MARKER A TEST CAN MATCH, BECAUSE PROSE ROTS. The self-test's flow case used to recognise this ending by
+  # a sentence, and the sentence was rewritten under it twice in one day, so the case failed for a reason that
+  # had nothing to do with the flow. This id is the contract: the wording may change as often as it needs to,
+  # and a test that matches PRISM-STOP-AT-DEPLOY and the exit code still means what it says.
+  3) echo "PRISM-STOP-AT-DEPLOY: version-gate-could-not-look PRISM $PV (exit 3, nothing uploaded)" >&2
+     bash "$(dirname "$0")/gate-exit.sh" "whether PRISM $PV has anything installable behind it" 3 "$VHR_LOG"; exit 1 ;;
   *) echo "FAIL: this deploy would advertise PRISM $PV with no published Android release carrying an APK behind it, so the site would claim a build nobody can install. Publish it, or move the label back. Nothing was uploaded." >&2; exit 1 ;;
 esac
 # VERSION-FILE-ONLY EXCEPTION. The cache gate below refuses a build whose cache name is already live, because
