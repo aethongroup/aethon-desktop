@@ -4,6 +4,10 @@ import com.datum.alhayat.BuildConfig;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.graphics.Color;
 import android.os.Build;
 import android.view.Gravity;
@@ -303,6 +307,65 @@ public final class NativeRoot extends FrameLayout {
        right ink by asking for a header instead of by remembering which colour the header uses. */
     void headTitle(LinearLayout parent, String text, float sp) {
         text(parent, text, sp, true, p.headText);
+        attachNetChip(parent);
+    }
+
+    /* ONLINE OR NOT, SAID IN THE HEADER, ON EVERY SCREEN THAT HAS ONE. Measured 2026-12-25: the native shell had no
+       network state anywhere - no ConnectivityManager in any screen - so a student with no connection saw a room that
+       did not move and an app that looked broken, with nothing to tell them why. The chip is silent while there is a
+       connection and says غير متصل when there is not; it follows the phone's own network as it changes. */
+    private android.widget.TextView netChip;
+
+    private boolean online() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) act.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;                       // no manager to ask: do not invent an outage
+            Network n = cm.getActiveNetwork();
+            if (n == null) return false;
+            NetworkCapabilities caps = cm.getNetworkCapabilities(n);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    private void paintNet() {
+        if (netChip == null) return;
+        boolean up = online();
+        netChip.setText(up ? "" : t("غير متصل", "No connection"));
+        netChip.setVisibility(up ? View.GONE : View.VISIBLE);
+    }
+
+    private void attachNetChip(LinearLayout parent) {
+        netChip = new android.widget.TextView(act);
+        netChip.setTextSize(11f);
+        netChip.setTextColor(p.textDim);
+        netChip.setPadding(Palette.dp(act, 8), Palette.dp(act, 3), Palette.dp(act, 8), Palette.dp(act, 3));
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMarginStart(Palette.dp(act, 8));
+        parent.addView(netChip, lp);
+        paintNet();
+        watchNet();
+    }
+
+    /* ONE CALLBACK FOR THE LIFE OF THE APP, REPAINTING WHATEVER HEADER IS CURRENT. A poll would be a timer per screen;
+       the phone already tells us when its network changes. */
+    private boolean watchingNet;
+
+    private void watchNet() {
+        if (watchingNet) return;
+        watchingNet = true;
+        try {
+            ConnectivityManager cm = (ConnectivityManager) act.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return;
+            cm.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network n) { act.runOnUiThread(new Runnable() { @Override public void run() { paintNet(); } }); }
+                @Override public void onLost(Network n) { act.runOnUiThread(new Runnable() { @Override public void run() { paintNet(); } }); }
+                @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities c) { act.runOnUiThread(new Runnable() { @Override public void run() { paintNet(); } }); }
+            });
+        } catch (Throwable ignored) { }
     }
 
     void headSub(LinearLayout parent, String text) {
