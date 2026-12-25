@@ -16,6 +16,11 @@ alhayat-room/classroom/classroom.html -text
 # fixture for that check rather than a build hashing the file - but the answer is the same either way, and the line
 # is cheaper than teaching the heuristic the difference.
 alhayat-room/app/apk.json -text
+# The Windows setup host reads this file's sha256 and asset id and then fetches the asset; a
+# checkout on another platform must not rewrite its bytes. Measured 2026-12-25: Hygiene red with
+# "UNGUARDED tools/release/setup-kit-shipped.json (a sha256 line in .github/workflows/alhayat-win-setup.yml
+# names it)".
+tools/release/setup-kit-shipped.json -text
 alhayat-handout/index.html -text
 alhayat-room-android-src/app/src/main/assets/app.html -text
 ferry/page/index.html -text
