@@ -11,7 +11,7 @@ not guesses - read them before cutting, and replace the cell with what the file 
 | product | surface | repo | what it carries | verified |
 | --- | --- | --- | --- | --- |
 | FORGE | `VERSION` | aethongroup/forge | the plain string the web deploy reads | yes |
-| FORGE | `VERSION.json` | aethongroup/forge | `version` and `versionCode` (1.0.58 / 10058); the APK cut refuses when aethon-desktop's manifest disagrees | yes |
+| FORGE | `VERSION.json` | aethongroup/forge | `version` and `versionCode` (1.0.59 / 10059); the APK cut refuses when aethon-desktop's manifest disagrees | yes |
 | FORGE | `public/version.json` | aethongroup/forge | the document the deploy publishes; compared to the derived `build.json` and refused when they differ | yes |
 | FORGE | `forge-desk-src/package.json` | aethon-desktop | the desktop version; `forge-desktop2.yml` derives the cut from it and refuses unless the site serves the same number | yes |
 | FORGE | `forge-android-src/AndroidManifest.xml` | aethon-desktop | `versionName` and `versionCode`, must equal `VERSION.json` | yes |
