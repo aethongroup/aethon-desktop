@@ -2052,13 +2052,10 @@ html[data-theme="light"] .sw2,html[data-theme="light"] .opt{
    keeps the glass, which is his own exception to the rule. */
 html[data-theme] .ws .ws-acts .btn-sm,
 html[data-theme] .ws .ws-acts .btn-sm.ghost{
-  background:linear-gradient(180deg,
-    color-mix(in srgb, var(--accent) 86%, #FFFFFF) 0%,
-    var(--accent) 52%,
-    color-mix(in srgb, var(--accent) 84%, #00120C) 100%) !important;
+  background:linear-gradient(180deg, var(--accent) 0%, var(--accent) 55%, var(--accent-strong) 100%) !important;
   color:#06140E !important;
-  border:1px solid color-mix(in srgb, var(--accent) 70%, #00120C) !important;
-  box-shadow:0 8px 20px color-mix(in srgb, var(--accent) 45%, transparent),
+  border:1px solid var(--accent-line) !important;
+  box-shadow:0 8px 20px var(--accent-hair),
              inset 0 1px 0 rgba(255,255,255,.35) !important;
   transition:transform .09s ease, box-shadow .09s ease !important;
 }
