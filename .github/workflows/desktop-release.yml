@@ -1788,6 +1788,43 @@ jobs:
   # first one did: ORION desktop 0.5.2 was downloadable with two of its three platforms for the
   # minutes the mac leg was still building. Every leg now creates the release as a draft, and
   # this is the only thing that publishes it - after the assets every platform owes are there.
+  mac-requeue:
+    # A QUEUED LEG IS A WALL, NOT A FAILURE, AND IT HAS TO SAY SO. On 2026-12-25 the mac leg of two releases (ORION
+    # desktop, Al-Hayat room desktop) was cancelled while still queued: no runner name, zero steps recorded, about
+    # fifteen minutes between queue and cancel, while the same macos-15-intel label had run at 05:17 that morning.
+    # finalize then refused because a platform was missing, and what the run showed was a hole that looks like a
+    # missing platform rather than a missing runner. This job re-queues the mac job and nothing else: it never
+    # re-runs the release, it runs at most once per run (a job-level rerun re-runs only the job it names), and when
+    # it cannot help it says so in one line instead of leaving the hole unexplained.
+    needs: [mac]
+    if: always() && needs.mac.result == 'cancelled' && (inputs.platforms == 'all' || inputs.platforms == 'mac') && inputs.allow_missing != 'mac'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Re-queue the mac leg once, and only it
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          RUN="${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          JOB=$(gh api "$RUN/jobs?per_page=100" --jq '.jobs[] | select(.name | endswith("/ mac") or . == "mac") | .id' | head -1)
+          if [ -z "${JOB:-}" ]; then
+            echo "the mac leg was cancelled and this run has no mac job to re-queue - not retried"; exit 0
+          fi
+          RUNNER=$(gh api "${{ github.repository }}/actions/jobs/$JOB" --jq '.runner_name // ""')
+          if [ -n "$RUNNER" ]; then
+            # It got a machine and was cancelled on it, which is a different problem and not this job's to retry.
+            echo "mac leg job $JOB ran on [$RUNNER] and was cancelled there, not while queued - not retried"; exit 0
+          fi
+          echo "mac leg job $JOB was cancelled while queued: no runner was ever assigned, so nothing was built and nothing failed."
+          if gh api -X POST "${{ github.repository }}/actions/jobs/$JOB/rerun" >/dev/null 2>&1; then
+            echo "re-queued that job once. The release itself is not re-run and nothing here can publish."
+          else
+            echo "queued fifteen minutes, no runner, and the re-queue was refused - not retried"
+          fi
+
   finalize:
     needs: [linux, windows, mac]
     # ONE WRITER PER RELEASE FAMILY. This job writes the release body, and so does the Android lane that
