@@ -356,7 +356,65 @@ def image_diff(ref, new, spec, tol):
             findings.append({'control': key(box), 'kind': 'moved', 'changed_fraction': round(frac, 3),
                              'box': [x, y, w, h],
                              'detail': 'this control\'s area differs from the reference picture; the picture mode names the region, the page mode measures the distance'})
+    # PAINT OUTSIDE THE CONTROLS IS STILL PAINT. Measured 2026-12-25: a reference frame with the violet
+    # window dot painted red came back GREEN, because the only regions compared were the ones the spec
+    # has controls for, and a dot is not a control. Colour, a fade and a chevron are what these
+    # directions are partly made of, so the frame is compared whole: whatever changed outside every
+    # control's box is reported as a region with no control in it.
+    rest = changed.copy()
+    for box in spec['boxes']:
+        x, y, w, h = box['x'], box['y'], box['w'], box['h']
+        if w > 0 and h > 0:
+            rest[max(0, y):y + h, max(0, x):x + w] = False
+    regions = paint_regions(rest, minimum=40)
+    for r in regions[:12]:
+        findings.append({'control': '(paint %d,%d %dx%d)' % (r['x'], r['y'], r['w'], r['h']), 'kind': 'changed',
+                         'changed_fraction': r['fraction'], 'box': [r['x'], r['y'], r['w'], r['h']],
+                         'detail': 'this area is outside every control the direction records and differs from the reference picture: '
+                                   'colour, a fade, a rule or a mark moved here, and the page mode cannot see it'})
+    if len(regions) > 12:
+        findings.append({'control': '(paint)', 'kind': 'changed', 'detail': '%d further changed regions were not listed' % (len(regions) - 12)})
     return findings
+
+
+def paint_regions(mask, minimum=40, block=8):
+    """Group changed pixels into rectangles, so a recoloured dot is one finding and not 256."""
+    import numpy as np
+    h, w = mask.shape
+    gh, gw = (h + block - 1) // block, (w + block - 1) // block
+    grid = np.zeros((gh, gw), dtype=bool)
+    for gy in range(gh):
+        for gx in range(gw):
+            cell = mask[gy * block:(gy + 1) * block, gx * block:(gx + 1) * block]
+            grid[gy, gx] = cell.size > 0 and cell.sum() >= max(1, cell.size // 8)
+    seen = np.zeros_like(grid)
+    out = []
+    for gy in range(gh):
+        for gx in range(gw):
+            if not grid[gy, gx] or seen[gy, gx]:
+                continue
+            stack = [(gy, gx)]
+            seen[gy, gx] = True
+            ys, xs = [], []
+            while stack:
+                cy, cx = stack.pop()
+                ys.append(cy)
+                xs.append(cx)
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        ny, nx = cy + dy, cx + dx
+                        if 0 <= ny < gh and 0 <= nx < gw and grid[ny, nx] and not seen[ny, nx]:
+                            seen[ny, nx] = True
+                            stack.append((ny, nx))
+            y0, y1 = min(ys) * block, min(h, (max(ys) + 1) * block)
+            x0, x1 = min(xs) * block, min(w, (max(xs) + 1) * block)
+            area = mask[y0:y1, x0:x1]
+            if int(area.sum()) < minimum:
+                continue
+            out.append({'x': int(x0), 'y': int(y0), 'w': int(x1 - x0), 'h': int(y1 - y0),
+                        'fraction': round(float(area.mean()), 3)})
+    out.sort(key=lambda r: r['w'] * r['h'], reverse=True)
+    return out
 
 
 def cmd_record(args):
@@ -562,7 +620,19 @@ setTimeout(function(){document.getElementById('r').innerHTML =
               % ('measured after it settled' if late_ok else 'MEASURED TOO EARLY', len(late_boxes)))
         print('selftest: a page with no controls -> %s (exit %d)'
               % ('REFUSED, no empty direction written' if empty_ok else 'RECORDED AN EMPTY DIRECTION', rc_empty))
-        ok = green and red and named and marked and pic_hit and refused and rc_screens == 2 and late_ok and empty_ok
+        # 7. paint outside every control box is still paint: recolour a patch of the reference frame and
+        #    the picture mode must say so. Without this a violet dot going red came back GREEN.
+        from PIL import Image as _Im, ImageDraw as _Dr
+        rep = _Im.open(ref_png).convert('RGB')
+        _Dr.Draw(rep).rectangle([4, 4, 28, 28], fill=(255, 0, 0))
+        rep_path = os.path.join(d, 'recoloured.png')
+        rep.save(rep_path)
+        pic2 = image_diff(ref_png, rep_path, json.load(open(spec)), 2)
+        paint_ok = any(f['kind'] == 'changed' for f in pic2)
+        print('selftest: paint changed outside every control -> %s (%d finding(s))'
+              % ('RED, named as a region' if paint_ok else 'GREEN (wrong)', len(pic2)))
+        ok = (green and red and named and marked and pic_hit and refused and rc_screens == 2
+              and late_ok and empty_ok and paint_ok)
         print('selftest: a screen with no recorded direction -> %s (exit %d)' % ('REFUSED by name' if refused else 'NOT refused', rc_screens))
         print('selftest %s' % ('PASS' if ok else 'FAIL'))
         return 0 if ok else 1

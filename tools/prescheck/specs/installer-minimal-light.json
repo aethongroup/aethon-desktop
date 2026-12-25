@@ -127,5 +127,16 @@
    "samples": 3,
    "controls_seen": 101
   }
+ },
+ "frame": "frames/installer-minimal-light-language.png",
+ "paint_coverage": {
+  "covered": [
+   "language page at 640x440"
+  ],
+  "not_covered": [
+   "the folder page - still moving: a hole in the middle and a clipped browse label are being fixed for all eight directions, so a frame taken now would make the corrected page look like a regression"
+  ],
+  "how": "python3 tools/prescheck/prescheck.py diff --ref tools/prescheck/frames/installer-minimal-light-language.png --new <the new picture> --spec tools/prescheck/specs/installer-minimal-light.json",
+  "note": "a green from check means position, size and order held; only diff against this frame says anything about paint"
  }
 }

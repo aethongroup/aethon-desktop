@@ -62,17 +62,42 @@ Measured on the v12 page on 2026-12-25:
   paints the stage names with no numerals.
 - publisher line "DATUM": the installing screen prints the brand publisher, "DATUM".
 
-## What these specs do not cover
+## Paint coverage: the language page, and only the language page
 
-- **The window size the kit declares is not the direction's.** `styles/minimal-light/style.json` says
-  `"window": {"width": 560, "height": 340}` and dark-glass says 600x370, while the direction says
-  640x440 for both. The record above is taken at 640x440, the direction's window, so it measures the
-  direction's window and not the window the kit opens at.
-- **The two directions share their control geometry.** A dark-glass page passes the minimal-light spec
-  unchanged: the checker measures position, size and order, not paint. Colour, the fade and the
-  chevron are not boxes, so a style that lost its violet dots would still be green here. Recording
-  paint needs a picture comparison (`diff`) against a reference frame, which is the next step for
-  these two.
-- Directions 3 to 8 are refused by name: they exist as built workflow artifacts
-  (`installer-ui-*-windows`) and have no page in main to measure. A spec for a page that does not
-  exist would pass pictures nobody can reproduce.
+The page mode proves position, size and order. It cannot see colour, a fade or a chevron, so a style
+that lost its violet dots would still be green there. Paint is caught by comparing a picture against a
+reference frame, and there are two frames:
+
+- `frames/installer-minimal-light-language.png`
+- `frames/installer-dark-glass-language.png`
+
+Both taken from `setup-kit-v12`'s own page at 640x440 on the language page, the same render the specs
+were recorded from. To check paint:
+
+    python3 tools/prescheck/prescheck.py diff \
+      --ref tools/prescheck/frames/installer-minimal-light-language.png \
+      --new <the new picture> --spec tools/prescheck/specs/installer-minimal-light.json
+
+Picture mode compares the frame whole: a changed area inside a control's box is named as that control,
+and a changed area outside every control's box is named as a region with no control in it. Proved
+2026-12-25 by painting the violet dot red in a copy of the reference: `changed (paint 8,8 24x24) 0.384`,
+exit 1. Before that pass existed the same recolour came back GREEN, which is why it is there.
+
+**The folder page has no frame, deliberately.** It is still moving - a hole in the middle and a clipped
+browse label are being fixed for all eight directions - and a frame taken now would make the corrected
+page look like a regression. So paint coverage exists for the language page only, and a green on the
+folder page means the layout held, not that the paint is right. Take its frame once that lane's fix
+lands, not before.
+
+## The window size the kit declares is not the direction's
+
+`styles/minimal-light/style.json` says `"window": {"width": 560, "height": 340}` and dark-glass says
+600x370, while the direction says 640x440 for both. The record above is taken at 640x440, the
+direction's window, so it measures the direction's window and not the window the kit opens at. The
+direction and the pictures he has are 640x440; the kit's own declaration is the thing that disagrees.
+
+## Directions with no page
+
+Directions 3 to 8 are refused by name in `screens.json`: they exist as built workflow artifacts
+(`installer-ui-*-windows`) and have no page in main to measure. A spec for a page that does not exist
+would pass pictures nobody can reproduce.
