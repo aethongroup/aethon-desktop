@@ -148,6 +148,9 @@ COUNTER = re.compile(r'cases\s*=\s*\$\(\(\s*cases\s*\+\s*1\s*\)\)|\$?\(\(\s*case
 NON_SUITE = {
     'tools/ci/gates-local.sh': 'a runner, not a suite: it executes every rule in the tree and prints their '
                                'verdicts. It has no cases of its own, so a count here would measure nothing',
+    'tools/desktop/check-window-dots.mjs': 'a checker whose cases live beside it: every refusal in it is '
+                                           'driven by tools/ci/window-dots.test.sh, which renders a bar '
+                                           'through it and repaints one dot to prove the refusal fires',
     # Read on 2026-12-13, when the record counted these eight as gates nobody runs. They are not gates: asking
     # them for a case would be asking a report to prove itself. The reasons are the ones a reader needs.
     'tools/lang-census.mjs': 'a report, not a gate: how much of LUCID each language has, printed for a person '

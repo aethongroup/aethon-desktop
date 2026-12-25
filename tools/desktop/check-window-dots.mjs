@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /* The three window buttons, measured in a real browser rather than read off the CSS.
  *
- * The rule, in the user's own words: the three window buttons follow ORBIT's - Mac-style coloured dots, red
- * then yellow then green from the inline start, colour only with no glyph in any state, and the window title
- * on the opposite side. A source read cannot prove any of that: a rule can sit in a comment while a
+ * The rule, in the user's own words: minimise violet #6c5bff, maximise blue #5b8cff, close cyan #5bceff, read
+ * from the inline start, colour only with no glyph in any state, and the window title on the opposite side.
+ * macOS keeps Mac's own order (close, minimise, maximise) with the same three colours. The decision lives in
+ * window-dots-rule.mjs, which has no browser in it, so tools/ci/window-dots.test.sh can drive the same code
+ * and prove the verdict flips; this file only renders a bar and measures it. A source read cannot prove any of that: a rule can sit in a comment while a
  * `::before` puts an x inside the dot on hover, and a bar can carry a second set of controls the CSS never
  * mentions. So this renders the bar at 1x and measures it.
  *
@@ -17,7 +19,7 @@
  *   node tools/desktop/check-window-dots.mjs --file <html> [--os win32|linux|darwin] [--width 900]
  *                                            [--shot out.png] [--json]
  *   node tools/desktop/check-window-dots.mjs --url https://... --width 1440 --shot out.png
- * exit 0: the controls are three circles in red, yellow, green order with no glyph in any state;
+ * exit 0: the controls are three circles in violet, blue, cyan order with no glyph in any state;
  * exit 1: they are not, and every departure is named;
  * exit 3: the page could not be rendered, so nothing was measured.
  */
@@ -25,7 +27,7 @@ import { pathToFileURL } from 'node:url';
 import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { launchChrome, BrowserDown, browserVersion } from './lib/headless-chrome.mjs';
-import { tones, delta, verify } from './dot-tones.mjs';
+import { judge, TRIO, INLINE_START } from './window-dots-rule.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -34,7 +36,6 @@ const URLARG = opt('url', '');
 const OS = opt('os', 'win32');
 const WIDTH = Number(opt('width', '900'));
 const SHOT = opt('shot', '');
-const ACCENT = opt('accent', '');
 const JSONOUT = args.includes('--json');
 const CHROME = process.env.AETHON_CHROME || 'google-chrome';
 
@@ -96,6 +97,7 @@ try {
       const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
       return { i, tag: el.tagName.toLowerCase(), cls: el.className || '', id: el.id || '',
+               label: el.getAttribute('aria-label') || el.getAttribute('title') || '',
                x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10,
                w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10,
                bg: cs.backgroundColor, radius: cs.borderRadius, text: (el.textContent || '').trim(),
@@ -121,7 +123,7 @@ try {
       })()`);
       return v ? { state: label, ...v } : null;
     };
-    states.push({ el: el.cls || el.id || el.tag, order: el.x, resting: await read('resting') });
+    states.push({ el: el.cls || el.id || el.tag, order: el.x, id: el.id, cls: el.cls, label: el.label, tag: el.tag, resting: await read('resting') });
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cx, y: cy, button: 'none' });
     states[states.length - 1].hover = await read('hover');
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: cx, y: cy, button: 'left', clickCount: 1 });
@@ -153,50 +155,27 @@ try {
   const problems = [];
   const ordered = [...states].sort((a, b) => a.order - b.order);
   const round = found[0] ? Math.round(found[0].w) : 0;
-  if (ordered.length !== 3) problems.push(`${ordered.length} control(s) found where the rule has three`);
-  for (const s of ordered) {
-    for (const st of ['resting', 'hover', 'pressed', 'focused']) {
-      const g = glyphIn(s[st]);
-      if (g) problems.push(`${s.el}: a glyph in the ${st} state - ${g}`);
-    }
-  }
-  /* THE COLOURS ARE NOT A FIXED TRIO ANY MORE. Red, yellow and green was the Mac rule; since 2026-12-25 the
-     three are three tones of the product's own accent, separated by a measured OKLab distance rather than by
-     an angle. So with --accent the bar must carry exactly the trio dot-tones derives for that accent, and
-     without it the three must still be three colours a person can tell apart - which is the property the
-     angle-based rule failed to guarantee. */
-  const hexOf = (rgb) => {
-    const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(String(rgb || ''));
-    return m ? '#' + [1, 2, 3].map((i) => Number(m[i]).toString(16).padStart(2, '0')).join('') : '';
+  /* The verdict on colours and order is window-dots-rule.mjs's, driven by the same measurement a fixture
+     drives. Glyphs were collected above and are handed over with the rest, so one decision covers the bar. */
+  const bar = {
+    os: OS,
+    controls: ordered.map((st) => ({
+      color: st.resting && st.resting.bg,
+      label: st.label || '',
+      id: st.id || '',
+      cls: st.cls || '',
+      glyphs: ['resting', 'hover', 'pressed', 'focused'].map((k) => glyphIn(st[k]) && `${k}: ${glyphIn(st[k])}`).filter(Boolean).join('; '),
+    })),
   };
-  const got = ordered.slice(0, 3).map((s) => hexOf(s.resting && s.resting.bg));
-  /* ONE FIXED TRIO, IN EVERY PROGRAM. Red, yellow and green was the Mac rule; a per-product accent derivation
-     replaced it for part of 2026-12-25 and is gone. These three values are the rule: violet, blue, cyan from
-     the inline start, the same in every product and theme. --accent is kept only so an old trio can still be
-     judged against the floor; it is not what a bar is expected to carry any more. */
-  const FIXED = ['#6c5bff', '#5b8cff', '#5bceff'];
-  if (!ACCENT && got.filter(Boolean).length === 3) {
-    got.forEach((c, i) => { if (c && c !== FIXED[i]) problems.push(`control ${i + 1} from the left is ${c}, and the fixed trio is ${FIXED[i]}`); });
-  }
-  if (ACCENT && got.filter(Boolean).length === 3) {
-    /* THE FLOOR, CHECKED AS A FLOOR. The bar must carry three tones of this accent, every pair clear of the
-       distance, and nothing else - the step itself is the product's to choose above that. */
-    const v = verify(ACCENT, got);
-    if (!v.ok) problems.push(...v.problems);
-  } else if (got.filter(Boolean).length === 3) {
-    const near = [];
-    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
-      const d = tones(got[i]) && null; // placeholder, replaced below
-      near.push([i, j]);
-    }
-  }
+  const verdict = judge(bar, { os: OS });
+  problems.push(...verdict.problems);
   const circles = found.filter((e) => /50%|9999px/.test(e.radius));
   if (found.length && circles.length !== found.length) problems.push(`${found.length - circles.length} control(s) are not circles (border-radius is not 50%)`);
   if (found.length && new Set(found.map((e) => `${Math.round(e.w)}x${Math.round(e.h)}`)).size > 1) {
     problems.push(`the controls are not one size: ${[...new Set(found.map((e) => `${e.w}x${e.h}`))].join(', ')}`);
   }
 
-  const report = { source: target, os: OS, width: WIDTH, chrome: browserVersion(CHROME), dot: round ? `${round}x${Math.round(found[0].h)}` : 'none found', controls: ordered.map((s) => ({ control: s.el, order: Math.round(s.order), resting: s.resting && s.resting.bg, states: ['resting', 'hover', 'pressed', 'focused'].map((k) => `${k}:${glyphIn(s[k]) || 'no glyph'}`) })), screenshot: shot, problems };
+  const report = { source: target, os: OS, width: WIDTH, chrome: browserVersion(CHROME), trio: TRIO, orderChecked: verdict.orderChecked, actions: verdict.actions, dot: round ? `${round}x${Math.round(found[0].h)}` : 'none found', controls: ordered.map((s) => ({ control: s.el, order: Math.round(s.order), resting: s.resting && s.resting.bg, states: ['resting', 'hover', 'pressed', 'focused'].map((k) => `${k}:${glyphIn(s[k]) || 'no glyph'}`) })), screenshot: shot, problems };
   if (JSONOUT) console.log(JSON.stringify(report, null, 1));
   else {
     console.log(`${target}  os=${OS} width=${WIDTH}`);
@@ -207,7 +186,8 @@ try {
   }
   console.log(problems.length
     ? `FAIL: ${problems.length} departure(s) from the three-dots rule`
-    : `PASS: three circles${ACCENT ? ` carrying the tones ${ACCENT} derives` : ' separated by at least 0.08 in OKLab'}, no glyph in any state`);
+    : `PASS: three circles painted ${TRIO.min} ${TRIO.max} ${TRIO.close} from the inline start, no glyph in any state`
+      + (verdict.orderChecked ? `, actions in ${OS === 'darwin' ? "Mac's" : 'the Windows/Linux'} order` : ' (the order of the actions was not checked: this bar does not label its controls)'));
   process.exitCode = problems.length ? 1 : 0;
 } catch (e) {
   console.error(`COULD-NOT-RUN: ${e.message}`);
