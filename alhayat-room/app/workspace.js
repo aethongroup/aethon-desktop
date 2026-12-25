@@ -61,7 +61,8 @@ window.WS = (() => {
      plain WebChromeClient with no onJsPrompt, so prompt() returns null there and both buttons did nothing at all -
      his «والمجلد والملف مش بيدخلني على حاجة». A headless run blocks on it instead. The name is asked for in a field
      inside the tree, so the same code asks the same way in the browser, the phone and the desktop app. */
-  let naming = null;                     // null, "file" or "dir"
+  let naming = null;                     // null, "file", "dir" or "rename"
+let renaming = null;                   // the path being renamed, while naming === "rename"
   function state() {
     if (st) return st;
     try {
@@ -183,6 +184,28 @@ window.WS = (() => {
     save();
   }
 
+  /* RENAMING A FILE IS A REAL EDIT, NOT A LABEL. Measured 2026-12-25: the code section had create, open and delete and
+     nothing that renames, so the one thing a student does to a file they already have was missing. The row carries a
+     pencil beside its x, the same naming field the create flow uses opens with the current name in it, and the rename
+     rewrites the path in the files, the open tabs and the active file at once - then saves, so it survives a restart.
+     A folder renames by moving every path under it. */
+  function renamePath(from, typed) {
+    const s = state();
+    const name = String(typed || "").trim().replace(/[\\/]+/g, "").slice(0, 60);
+    if (!from || !name) return;
+    const cut = from.lastIndexOf("/");
+    const dir = cut >= 0 ? from.slice(0, cut + 1) : "";
+    const to = dir + name;
+    if (to === from) return;
+    if (s.nodes.some((n) => n.p === to)) return;
+    const under = (x) => x === from || x.startsWith(from + "/");
+    const move = (x) => (x === from ? to : to + x.slice(from.length));
+    s.nodes = s.nodes.map((n) => (under(n.p) ? Object.assign({}, n, { p: move(n.p) }) : n));
+    s.tabs = s.tabs.map((x) => (under(x) ? move(x) : x));
+    if (s.active && under(s.active)) s.active = move(s.active);
+    save();
+  }
+
   /* ---- the tree: dirs from the paths themselves, so a folder exists because a file is in it, and from
      explicit dir rows, so an empty folder exists too ---- */
   function buildTree() {
@@ -230,7 +253,7 @@ window.WS = (() => {
           + (shut ? "" : treeHTML(c, depth + 1));
       }
       const on = state().active === c.path ? " on" : "";
-      return `<div class="ws-file${on}" style="padding-left:${pad}px" data-wsopen="${esc(c.path)}">${ICON.file}<span>${esc(c.name)}</span><b class="ws-x" data-wsdel="${esc(c.path)}" title="delete">×</b></div>`;
+      return `<div class="ws-file${on}" style="padding-left:${pad}px" data-wsopen="${esc(c.path)}">${ICON.file}<span>${esc(c.name)}</span><b class="ws-r" data-wsrename="${esc(c.path)}" title="${esc(t("ws_rename"))}">✎</b><b class="ws-x" data-wsdel="${esc(c.path)}" title="delete">×</b></div>`;
     }).join("");
   }
   const ICON = {
@@ -297,7 +320,7 @@ window.WS = (() => {
           </div>
           ${naming ? `<div class="ws-new">
             <input id="wsNewName" class="ws-name" autocomplete="off" spellcheck="false"
-              placeholder="${esc(t(naming === "dir" ? "ws_folder_name" : "ws_file_name"))}"
+              placeholder="${esc(t(naming === "dir" ? "ws_folder_name" : "ws_file_name"))}" value="${naming === "rename" && renaming ? esc(renaming.split("/").pop()) : ""}"
               value="">
             <button class="btn-sm" data-wsnewok="1">${esc(t("ws_new_ok"))}</button>
             <button class="btn-sm ghost" data-wsnewcancel="1">${esc(t("ws_new_cancel"))}</button>
@@ -564,8 +587,11 @@ window.WS = (() => {
     /* an empty field is not a cancel: it takes the name the dialog used to offer, which is what a student who just
        pressed the button and pressed Enter expects. Cancel is the other button, or Escape. */
     const name = typed || (kind === "dir" ? "notes" : "file.js");
+    const from = renaming;
     naming = null;
-    if (name) { kind === "dir" ? addDir(name) : addFile(name); }
+    renaming = null;
+    if (kind === "rename" && from) renamePath(from, name);
+    else if (name) { kind === "dir" ? addDir(name) : addFile(name); }
     render();
     const again = document.getElementById("wsNewName");
     if (again) { again.focus(); try { again.select(); } catch (e) {} }
@@ -630,6 +656,8 @@ window.WS = (() => {
       if (dir) { ev.stopPropagation(); toggleDir(dir.dataset.wsdir); render(); return; }
       const op = q("[data-wsopen]");
       if (op) { open(op.dataset.wsopen); render(); return; }
+      const ren = q("[data-wsrename]");
+      if (ren) { ev.stopPropagation(); renaming = ren.dataset.wsrename; naming = "rename"; render(); return; }
       const del = q("[data-wsdel]");
       if (del) { ev.stopPropagation(); remove(del.dataset.wsdel); render(); return; }
       const tab = q("[data-wstab]");
