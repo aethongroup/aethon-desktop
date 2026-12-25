@@ -54,8 +54,14 @@ permissions:
   actions: write
 
 concurrency:
-  group: alhayat-room-web
-  cancel-in-progress: false
+  # CANCELLING THE OLDER DEPLOY IS THE POINT, ON ONE BRANCH. Measured 2026-12-25: run 51845968296 had already
+  # deployed the Worker and recorded the deployment, then sat inside "Commit the line" for thirteen minutes with
+  # cancel-in-progress false, and every later deploy of this product queued behind it. The site stayed on 1.5.235
+  # while the 1.5.237 deploy waited, and the only way out was a person deciding to cancel a running job - a queue
+  # with no drain. A newer commit's deploy replaces the whole Worker, so there is no half state an older run is
+  # protecting; the group is scoped to the branch so a deploy of one branch never cancels another's.
+  group: alhayat-room-web-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # An account made before the deploy, and the same account read after it. The only thing this proves is
@@ -402,6 +408,10 @@ jobs:
 
       - name: Commit the line
         if: env.HELD != '1' && steps.lineage.outputs.superseded != '1'
+        # A STEP THAT CAN HANG FOREVER INSIDE A SERIALISED GROUP IS THE DEFECT; the group only made it visible.
+        # This step pushed a record commit and did not return for thirteen minutes on run 51845968296. With a
+        # bound it fails here, loudly, and the next deploy proceeds instead of waiting on a person to notice.
+        timeout-minutes: 3
         # A record line that only ever existed on a runner is not a record. This is the step the room was missing:
         # the reader ran, refused or accepted honestly, and its line died with the checkout. The script asks the
         # remote whether its own line is already there and treats its own line as done rather than a conflict, so a
