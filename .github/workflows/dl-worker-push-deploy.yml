@@ -497,12 +497,31 @@ jobs:
         if: always()
         run: |
           set -uo pipefail
-          v=$(cat "$RUNNER_TEMP/verdict" 2>/dev/null || true)
-          case "$v" in
+          f="$RUNNER_TEMP/verdict"
+          # FOUR WAYS TO HAVE NO MEASUREMENT, AND EVERY ONE OF THEM IS RED. The verdict file is the only
+          # record of what the parity step decided, so its absence, its emptiness, a first word this step does
+          # not recognise, and a line written by some other step that overwrote the parity verdict all mean the
+          # same thing: the comparison was never recorded, so it was not measured. Passing on any of them is the
+          # silent green this step was added to remove, one layer quieter than the ones already fixed.
+          if [ ! -e "$f" ]; then
+            echo "::error::COULD-NOT-RUN: there is no verdict file at $f - the parity step wrote nothing at all, so worker parity was not measured. A push that cannot show parity must not report success."
+            exit 3
+          fi
+          if [ ! -s "$f" ]; then
+            echo "::error::COULD-NOT-RUN: the verdict file at $f exists and is empty - the parity step recorded no verdict, so worker parity was not measured. A push that cannot show parity must not report success."
+            exit 3
+          fi
+          v=$(cat "$f" 2>/dev/null || true)
+          first=${v%%[[:space:]]*}
+          case "$first" in
             worker-parity:not-measured)
               echo "::error::COULD-NOT-RUN: worker parity was not measured - some routes answered a copy older than this deploy or could not be read. The routes that did answer agreed with the document, so this is not a contradiction; it is a comparison that did not happen, and a push that cannot show parity must not report success."
               exit 3 ;;
-            *) echo "parity verdict recorded: ${v:-none}" ;;
+            worker-parity:pass|worker-parity:fail)
+              echo "parity verdict recorded: $v" ;;
+            *)
+              echo "::error::COULD-NOT-RUN: the verdict file at $f begins with '$first', which is not a worker-parity verdict - the parity step recorded nothing about worker parity, so the comparison was not measured. A push that cannot show parity must not report success."
+              exit 3 ;;
           esac
 
       - name: The live workers' vars are compared against the configs that were just deployed
