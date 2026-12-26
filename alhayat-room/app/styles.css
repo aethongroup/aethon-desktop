@@ -1748,11 +1748,17 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
    selector as it is is better («واختيار اللغة يكون زي ما هو افضل ومكان زر التشغيل يكون جمب اختيار اللغة»). So this
    control is untouched: same shape, same size, same place. What moved is the run button, which is now its neighbour
    in .code-tools. */
-.lang-pick{appearance:none;font-family:'Cairo',system-ui,sans-serif;font-size:12.5px;font-weight:700;
+/* NARROWER, NOT SMALLER WORDS. Measured 2026-12-26, his words: «بس عرض الازرار في شاشة الكود تكون أقصر في العرض»
+   - the buttons on the code screen should be narrower. Both controls in this row lose width and height together, so
+   the pair stays one baseline, and the run control keeps the picker's proportion it had (46 of 98, now 40 of 86).
+   THE WIDTH IS STILL THE CONTENT'S, NOT A NUMBER: a select sizes itself to its widest option, so the two longest
+   names in CODE.L - JavaScript and TypeScript - still decide the width and nothing clips them. The narrowing comes
+   from the padding and the type size, not from a cap that would cut "TypeScript" on the phone. */
+.lang-pick{appearance:none;font-family:'Cairo',system-ui,sans-serif;font-size:11.5px;font-weight:700;
   color:var(--txt-80);background:var(--s2);border:1px solid var(--line);border-radius:var(--r-ctl);
-  padding:7px 26px 7px 12px;max-width:44vw;cursor:pointer;
+  padding:5px 20px 5px 9px;max-width:44vw;cursor:pointer;
   background-image:linear-gradient(45deg,transparent 50%,var(--txt-55) 50%),linear-gradient(135deg,var(--txt-55) 50%,transparent 50%);
-  background-position:calc(100% - 15px) calc(50% + 1px),calc(100% - 10px) calc(50% + 1px);
+  background-position:calc(100% - 12px) calc(50% + 1px),calc(100% - 7px) calc(50% + 1px);
   background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 .lang-pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* THE PICKER AND THE RUN CONTROL ARE ONE ROW, AT EVERY WIDTH. They were two siblings of the header and wrapped onto
@@ -1968,9 +1974,9 @@ html[data-theme="light"] .ws .ws-acts .run:not(:disabled){
    the header row where the languages are and keeping its one shape: a square-ish glass control with the play mark,
    not a full-width pill. It carries its own theme rules at the end of the file for the same reason the column's
    version does - an older rule of equal specificity must not repaint it. */
-.run-glass{flex:0 0 auto;width:46px;height:40px;display:grid;place-items:center;
+.run-glass{flex:0 0 auto;width:40px;height:34px;display:grid;place-items:center;
   border-radius:var(--r-ctl);cursor:pointer;transition:background .2s,transform .12s}
-.run-glass svg{width:15px;height:15px;display:block}
+.run-glass svg{width:13px;height:13px;display:block}
 .run-glass:active{transform:translateY(1px)}
 .run-glass.busy{opacity:.6;pointer-events:none}
 html[data-theme] .run-glass{
