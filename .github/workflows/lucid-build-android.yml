@@ -361,7 +361,12 @@ jobs:
           # The comparison itself lives in a script so it can be shown to fail: the step above proves the
           # comparison rejects a stale pair, and this call is the real numbers. An inline shell comparison
           # with no planted fault is the shape of check that silently passes when it stops working.
-          node tools/release/stamp-fresh.mjs --payload "$HAVE" --at-pack "$AT_PACK" --live "$LIVE"
+          # THE TREE, NOT THE SITE, AND THE SAME COMMAND THE DESKTOP LEG RUNS. main's decision, 2026-12-26: the
+          # packer packs from the committed tree, so the payload must be the tree's build; comparing it to the
+          # live site closed a loop (the site may not serve a version no release carries). The derivation and the
+          # judgment both live in stamp-fresh.mjs, so the two legs cannot drift apart again - they did tonight,
+          # and run 52005499511 passed the desktop leg and failed here with the retired sentence.
+          node tools/release/stamp-fresh.mjs --payload "$HAVE" --tree-file lucid-web/sw.js
           # A payload release is readable a moment before its assets settle, so a hash that does not match
           # on the first read is not yet a wrong payload: LUCID's v789 build failed here on a mismatch that
           # hashed correctly a minute later. Re-read before calling it wrong - and if it is still wrong

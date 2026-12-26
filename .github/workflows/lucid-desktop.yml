@@ -165,9 +165,11 @@ jobs:
           # desktop release carries while the release could not be cut until the site served it. Measured on
           # run 52001958969: "the payload carries v294accd but the site now serves v709d86f". The question the
           # guard was always trying to ask is whether this APK ships the shell the TREE describes.
-          TREE=$(grep -o 'const C = "[^"]*"' lucid-web/sw.js | grep -o '"[^"]*"' | tr -d '"' || true)
-          test -n "$TREE" || { echo "COULD-NOT-RUN: this checkout's lucid-web/sw.js carries no build id, so whether the payload is the tree was not measured"; exit 3; }
-          node tools/release/stamp-fresh.mjs --payload "$HAVE" --tree "$TREE"
+          # ONE IMPLEMENTATION, TWO CALLERS. The derivation lives in stamp-fresh.mjs (--tree-file), so this leg and
+          # the Android leg run the same command and there is one place where the question is asked. Measured
+          # 2026-12-26 on run 52005499511: this leg was moved to the tree question and the Android leg was not,
+          # and the same release passed here and failed there with the sentence that had just been retired.
+          node tools/release/stamp-fresh.mjs --payload "$HAVE" --tree-file lucid-web/sw.js
 
       - name: The id-definition list, held to the kind of cut this is
         # The stores still deriving their build id under an older definition. The list may only shrink, and a

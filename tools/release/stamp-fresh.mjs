@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 /* Is the payload this APK is built from still the build the site serves?
  *
  * Three numbers decide it, and they answer different questions:
@@ -82,6 +83,19 @@ function judgeTree(payload, tree) {
   return { ok: true, note: `the payload carries ${payload}, the exact build this tree derives` };
 }
 
+/* ONE IMPLEMENTATION, TWO CALLERS. The desktop leg and the Android leg each carried their own derivation of the
+   tree's build and their own call into this file, and on 2026-12-26 the desktop copy was moved to the tree
+   question while the Android copy stayed on the site question - so run 52005499511 passed step 4 and failed in
+   the Android job with the sentence that had just been retired. The derivation lives here now: --tree-file
+   reads the build out of the tree's own sw.js, so a caller supplies a path and nothing else, and there is one
+   place where the question is asked. */
+function buildFromSw(file) {
+  let text;
+  try { text = readFileSync(file, 'utf8'); } catch (e) { return { error: `${file} could not be read (${e.code || e.message})` }; }
+  const m = text.match(/const C = "([^"]*)"/);
+  return m && m[1] ? { build: m[1] } : { error: `${file} carries no \`const C = "..."\` build id` };
+}
+
 if (args.selftest) {
   const treeCases = [
     ['a payload that is its tree passes', 'v294accd', 'v294accd', true],
@@ -119,6 +133,15 @@ if (args.selftest) {
   process.exit(0);
 }
 
+if (args['tree-file'] !== undefined) {
+  if (!args.payload) { console.error('usage: stamp-fresh.mjs --payload <vN> --tree-file <path to the tree sw.js> | --payload <vN> --tree <vN> | --payload <vN> --at-pack <vN> --live <vN> | --selftest'); process.exit(2); }
+  const derived = buildFromSw(args['tree-file']);
+  if (derived.error) { console.error(`COULD-NOT-RUN: ${derived.error}, so whether the payload is the tree was not measured`); process.exit(3); }
+  const t = judgeTree(args.payload, derived.build);
+  if (!t.ok) { console.error(`FAIL: ${t.why}. Pack the payload from the tree this release is cut from.`); process.exit(1); }
+  console.log(t.note);
+  process.exit(0);
+}
 if (args.tree !== undefined) {
   if (!args.payload) { console.error('usage: stamp-fresh.mjs --payload <vN> --tree <vN> | --payload <vN> --at-pack <vN> --live <vN> | --selftest'); process.exit(2); }
   const t = judgeTree(args.payload, args.tree);
