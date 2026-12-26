@@ -378,9 +378,12 @@ let renaming = null;                   // the path being renamed, while naming =
     /* THE FILE MANAGER IS BACK ON THE CODE SCREEN, BECAUSE HE SAID SO TWICE. At 10:23 he asked for the first code
        screen back and it was built as one class that hid the files column and the tab strip; at 11:17 he said
        «كل اللي انتشال رجعه تاني» - put back everything that was taken away - so the class is gone, with its rules,
-       and this screen draws exactly what it drew on 1.5.247: the column with +ملف, +مجدد, the template picker, the
+       and this screen draws exactly what it drew on 1.5.247: the column with +ملف, +مجلد, the template picker, the
        list, rename and delete, and the open files as tabs inside the window. Nothing else about the screen moves,
-       and nothing new is hidden to make room. */
+       and nothing new is hidden to make room.
+
+       THE STANDING RULE, IN HIS WORDS: «ومتشيلش اي حاجة من البرنامج» - do not remove anything from the program.
+       A control is not deleted to make a screen read cleaner; if something needs more room, the room grows. */
     return `<section class="card ws${wsOpen ? "" : " collapsed"}" id="ws">
       ${onCode ? "" : `<div class="ws-bar" data-wstoggle="1" role="button" tabindex="0">
         <span class="lbl">${t("ws_files")}</span>
