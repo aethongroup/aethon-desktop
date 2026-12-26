@@ -499,25 +499,13 @@ jobs:
           if [ -z "${SITE:-}" ]; then
             echo "site: none given, so this package carries the committed page - the fetcher is asked for it and must record committed:<path> as where the page came from"
           fi
-          FETCH_LOG=$(mktemp)
-          if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
-            # THE FETCHER'S OWN LINE IS THE CLASSIFICATION. This used to guess from three markers the fetcher
-            # no longer prints ('sha256 differs', 'request failed'), so every failure fell through to "exited
-            # without saying which files it compared" - which was simply false on 2026-12-19: the fetcher had
-            # printed all 29 paths it refused and the wrapper told the reader it had said nothing, sending the
-            # next person to look at the site instead of at the list. A gate that reports its subject as
-            # silent when the subject spoke is worse than no gate, so the subject's own first line is quoted
-            # and its whole output printed, untruncated: the fetcher already caps the list it prints.
-            said=$(grep -m1 -E '^(FAIL|COULD-NOT-RUN):' "$FETCH_LOG" || true)
-            echo "::error::${said:-the fetcher exited with no FAIL or COULD-NOT-RUN line, so its output below is the whole record of why}"
-            echo "the fetcher said, in full:"
-            cat "$FETCH_LOG"
-            # Which of the three it was, from this machine: the site answered an error, answered nothing, or
-            # this runner could not reach it. A later attempt succeeding is the finding - see gate-common.
-            bash "$GITHUB_WORKSPACE/gate-common/probe-site.sh" "$SITE" 3 5 || true
-            exit 1
-          fi
-          cat "$FETCH_LOG"
+          # THE CUT WAITS FOR THE DEPLOY IT NEEDS. tools/release/fetch-shell.sh runs the product's fetcher and,
+          # when the fetcher's refusal is the one a deploy still in flight produces, asks again, bounded:
+          # measured on the room's 1.5.248 cut, where the desktop dispatch and the web deploy were fired in the
+          # same minute and the linux leg read the previous page ninety seconds before the site moved. Every
+          # other refusal is reported at once with the fetcher's own sentence. One file for all three legs, so
+          # the windows and mac legs wait the same way and cannot drift from the rule.
+          sh "$GITHUB_WORKSPACE/tools/release/fetch-shell.sh" "$FETCHER" "${SITE:-}" work/renderer work/fetch.log
           # The package's version is its own number; the thing inside it is whatever the live
           # shell was at fetch time. Record which shell went in, so a regression in three
           # weeks can be traced to the shell that shipped with the package that shows it.
@@ -571,7 +559,7 @@ jobs:
           # The address named here is the one the fetcher actually read, not the one this job passed in: a
           # fetcher may pin itself to an immutable deployment named in its own manifest, and a line that
           # printed the argument would then report an address nothing was fetched from.
-          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' "$FETCH_LOG" | head -1)
+          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' work/fetch.log | head -1)
           # The note is written in a later step, and a variable set in this one does not cross that
           # boundary: every note so far fell back to $SITE, the alias, while the package records the
           # address the fetcher actually read. The check that refuses a note naming an address the
@@ -1104,25 +1092,13 @@ jobs:
           if [ -z "${SITE:-}" ]; then
             echo "site: none given, so this package carries the committed page - the fetcher is asked for it and must record committed:<path> as where the page came from"
           fi
-          FETCH_LOG=$(mktemp)
-          if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
-            # THE FETCHER'S OWN LINE IS THE CLASSIFICATION. This used to guess from three markers the fetcher
-            # no longer prints ('sha256 differs', 'request failed'), so every failure fell through to "exited
-            # without saying which files it compared" - which was simply false on 2026-12-19: the fetcher had
-            # printed all 29 paths it refused and the wrapper told the reader it had said nothing, sending the
-            # next person to look at the site instead of at the list. A gate that reports its subject as
-            # silent when the subject spoke is worse than no gate, so the subject's own first line is quoted
-            # and its whole output printed, untruncated: the fetcher already caps the list it prints.
-            said=$(grep -m1 -E '^(FAIL|COULD-NOT-RUN):' "$FETCH_LOG" || true)
-            echo "::error::${said:-the fetcher exited with no FAIL or COULD-NOT-RUN line, so its output below is the whole record of why}"
-            echo "the fetcher said, in full:"
-            cat "$FETCH_LOG"
-            # Which of the three it was, from this machine: the site answered an error, answered nothing, or
-            # this runner could not reach it. A later attempt succeeding is itself the finding.
-            bash "$GITHUB_WORKSPACE/gate-common/probe-site.sh" "$SITE" 3 5 || true
-            exit 1
-          fi
-          cat "$FETCH_LOG"
+          # THE CUT WAITS FOR THE DEPLOY IT NEEDS. tools/release/fetch-shell.sh runs the product's fetcher and,
+          # when the fetcher's refusal is the one a deploy still in flight produces, asks again, bounded:
+          # measured on the room's 1.5.248 cut, where the desktop dispatch and the web deploy were fired in the
+          # same minute and the linux leg read the previous page ninety seconds before the site moved. Every
+          # other refusal is reported at once with the fetcher's own sentence. One file for all three legs, so
+          # the windows and mac legs wait the same way and cannot drift from the rule.
+          sh "$GITHUB_WORKSPACE/tools/release/fetch-shell.sh" "$FETCHER" "${SITE:-}" work/renderer work/fetch.log
           # The package's version is its own number; the thing inside it is whatever the live
           # shell was at fetch time. Record which shell went in, so a regression in three
           # weeks can be traced to the shell that shipped with the package that shows it.
@@ -1190,7 +1166,7 @@ jobs:
           # second list beside the first and the same defect. Read the address the fetcher actually
           # used out of its own output, never the argument, and print the time this job fetched
           # beside the deployed_at of the tree it got.
-          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' "$FETCH_LOG" | head -1)
+          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' work/fetch.log | head -1)
           # The note is written in a later step, and a variable set in this one does not cross that
           # boundary: every note so far fell back to $SITE, the alias, while the package records the
           # address the fetcher actually read. The check that refuses a note naming an address the
@@ -1690,25 +1666,13 @@ jobs:
           if [ -z "${SITE:-}" ]; then
             echo "site: none given, so this package carries the committed page - the fetcher is asked for it and must record committed:<path> as where the page came from"
           fi
-          FETCH_LOG=$(mktemp)
-          if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
-            # THE FETCHER'S OWN LINE IS THE CLASSIFICATION. This used to guess from three markers the fetcher
-            # no longer prints ('sha256 differs', 'request failed'), so every failure fell through to "exited
-            # without saying which files it compared" - which was simply false on 2026-12-19: the fetcher had
-            # printed all 29 paths it refused and the wrapper told the reader it had said nothing, sending the
-            # next person to look at the site instead of at the list. A gate that reports its subject as
-            # silent when the subject spoke is worse than no gate, so the subject's own first line is quoted
-            # and its whole output printed, untruncated: the fetcher already caps the list it prints.
-            said=$(grep -m1 -E '^(FAIL|COULD-NOT-RUN):' "$FETCH_LOG" || true)
-            echo "::error::${said:-the fetcher exited with no FAIL or COULD-NOT-RUN line, so its output below is the whole record of why}"
-            echo "the fetcher said, in full:"
-            cat "$FETCH_LOG"
-            # Which of the three it was, from this machine: the site answered an error, answered nothing, or
-            # this runner could not reach it. A later attempt succeeding is itself the finding.
-            bash "$GITHUB_WORKSPACE/gate-common/probe-site.sh" "$SITE" 3 5 || true
-            exit 1
-          fi
-          cat "$FETCH_LOG"
+          # THE CUT WAITS FOR THE DEPLOY IT NEEDS. tools/release/fetch-shell.sh runs the product's fetcher and,
+          # when the fetcher's refusal is the one a deploy still in flight produces, asks again, bounded:
+          # measured on the room's 1.5.248 cut, where the desktop dispatch and the web deploy were fired in the
+          # same minute and the linux leg read the previous page ninety seconds before the site moved. Every
+          # other refusal is reported at once with the fetcher's own sentence. One file for all three legs, so
+          # the windows and mac legs wait the same way and cannot drift from the rule.
+          sh "$GITHUB_WORKSPACE/tools/release/fetch-shell.sh" "$FETCHER" "${SITE:-}" work/renderer work/fetch.log
           # The package's version is its own number; the thing inside it is whatever the live
           # shell was at fetch time. Record which shell went in, so a regression in three
           # weeks can be traced to the shell that shipped with the package that shows it.
@@ -1776,7 +1740,7 @@ jobs:
           # second list beside the first and the same defect. Read the address the fetcher actually
           # used out of its own output, never the argument, and print the time this job fetched
           # beside the deployed_at of the tree it got.
-          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' "$FETCH_LOG" | head -1)
+          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' work/fetch.log | head -1)
           # The note is written in a later step, and a variable set in this one does not cross that
           # boundary: every note so far fell back to $SITE, the alias, while the package records the
           # address the fetcher actually read. The check that refuses a note naming an address the

@@ -17,10 +17,16 @@ on:
     branches: [main]
     paths:
       - 'tools/release/apk-install-proof.sh'
+      - 'tools/release/fetch-shell.sh'
+      - 'tools/release/fetch-shell.test.sh'
+      - '.github/workflows/desktop-release.yml'
       - '.github/workflows/proof-selftests.yml'
   pull_request:
     paths:
       - 'tools/release/apk-install-proof.sh'
+      - 'tools/release/fetch-shell.sh'
+      - 'tools/release/fetch-shell.test.sh'
+      - '.github/workflows/desktop-release.yml'
       - '.github/workflows/proof-selftests.yml'
   workflow_dispatch:
 permissions:
@@ -44,6 +50,31 @@ jobs:
           set -euo pipefail
           out=$(mktemp)
           bash tools/release/apk-install-proof.sh --self-test | tee "$out"
+          line=$(grep -E '^self-test: [0-9]+/[0-9]+$' "$out" | tail -1 || true)
+          [ -n "$line" ] || { echo "FAIL: the self-test printed no summary line, so how many cases behaved is not known"; exit 1; }
+          ok=${line#self-test: }; ok=${ok%%/*}
+          total=${line##*/}
+          [ "$ok" = "$total" ] || { echo "FAIL: $ok of $total cases behaved - every case has to, because a case that does not is a check nobody is making"; exit 1; }
+          [ "$ok" -gt 0 ] || { echo "FAIL: the self-test ran zero cases and called that a pass"; exit 1; }
+          echo "every one of the $total cases behaved"
+
+  fetch-shell:
+    name: The cut still waits for a deploy that is landing, and only for that
+    # THE SECOND SELF-TEST IN THIS LANE, and the reason it is here rather than in the release workflow: on
+    # 2026-12-26 the room's 1.5.248 desktop cut was dispatched in the same minute as its web deploy, read the
+    # previous page ninety seconds before the site moved, and lost its linux leg. tools/release/fetch-shell.sh
+    # is the wait that ends that shape, and its self-test also asserts that all three legs call it - a rule
+    # that lives in one leg out of three is a rule two legs do not have.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The wait, its bound, and the three legs that call it
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=$(mktemp)
+          sh tools/release/fetch-shell.test.sh | tee "$out"
           line=$(grep -E '^self-test: [0-9]+/[0-9]+$' "$out" | tail -1 || true)
           [ -n "$line" ] || { echo "FAIL: the self-test printed no summary line, so how many cases behaved is not known"; exit 1; }
           ok=${line#self-test: }; ok=${ok%%/*}
