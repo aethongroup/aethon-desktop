@@ -45,7 +45,11 @@ const enFile = flag('--en');
  * hole, or worse, turn nothing into a hole and pass. It stops the run. */
 if (!fs.existsSync(RULES)) { console.error(`FAIL: the stays-English rules were not read: ${RULES} does not exist, so nothing here knows what a ruling is`); process.exit(3); }
 const rules = JSON.parse(fs.readFileSync(RULES, 'utf8'));
-const tokens = fs.existsSync(TOKENS) ? JSON.parse(fs.readFileSync(TOKENS, 'utf8')) : null;
+/* The token list is read or the run stops. It is the list that makes a product name or a unit an identifier
+ * rather than a hole; a pass without it would report thousands of holes it cannot explain, and a count nobody
+ * can act on is the same as no count. */
+if (!fs.existsSync(TOKENS)) { console.error(`FAIL: the invariant-token list was not read: ${TOKENS} does not exist, so this pass could not tell an identifier from a hole`); process.exit(3); }
+const tokens = JSON.parse(fs.readFileSync(TOKENS, 'utf8'));
 
 /* The identifiers class is the explicit token list plus the product and feature names, and it is the
  * only exemption this gate grants. Case is ignored: "OK" and "ok" are one token. */

@@ -15,6 +15,12 @@ const tool = path.join(here, 'en-pack.mjs');
 const run = (...args) => spawnSync(process.execPath, [tool, ...args], { encoding: 'utf8' });
 let failed = 0;
 const check = (name, ok, detail) => { if (!ok) { failed += 1; console.log(`FAIL ${name}: ${detail}`); } else console.log(`ok   ${name}`); };
+/* READ, OR STOP. This selftest's evidence is the pack the tool just wrote, so the read is the check: if the
+   file is not there the run ends naming it, rather than defaulting to an empty string and passing on nothing. */
+const readOrFail = (p) => {
+  try { return fs.readFileSync(p, 'utf8'); }
+  catch (e) { console.log(`FAIL the pack was not read: ${p} - ${e.code || e.message}`); process.exit(1); }
+};
 
 /* 1. a .js pack directory is read, and gets a .js English pack */
 const jsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'en-pack-js-'));
@@ -23,8 +29,9 @@ fs.writeFileSync(path.join(jsDir, 'de.js'),
 const first = run('--packs', jsDir, '--write');
 const enPath = path.join(jsDir, 'en.js');
 check('a .js pack is read, not counted as zero', /read 1 of 1 pack\(s\)/.test(first.stdout), first.stdout.trim() || first.stderr.trim());
-check('the English pack takes the shape of its neighbours', fs.existsSync(enPath) && /^window\.EONTR=window\.EONTR\|\|\{\};window\.EONTR\["en"\]=\{/.test(fs.readFileSync(enPath, 'utf8')),
-  fs.existsSync(enPath) ? fs.readFileSync(enPath, 'utf8').slice(0, 60) : 'en.js was not written');
+const enText = readOrFail(enPath);
+check('the English pack takes the shape of its neighbours', /^window\.EONTR=window\.EONTR\|\|\{\};window\.EONTR\["en"\]=\{/.test(enText),
+  enText.slice(0, 60));
 check('the pack it wrote is not counted as an input on the next run', !/read 2 of 2/.test(run('--packs', jsDir).stdout), 'en.js was read back as a locale');
 
 /* 2. nothing to read still refuses, and says so in its own words */

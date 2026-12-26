@@ -77,7 +77,14 @@ export function guardedFiles(root) {
 
 export function check(root) {
   const attrsPath = path.join(root, '.gitattributes');
-  const attrs = fs.existsSync(attrsPath) ? fs.readFileSync(attrsPath, 'utf8').split('\n') : [];
+  /* THE COVERAGE LIST IS READ, OR THE RUN STOPS. An absent .gitattributes is not "nothing is marked": it would
+     call every hash-guarded file unguarded, a red that names the wrong thing, and its mirror shape - a default
+     that reads as coverage - is the defect this check exists to catch. The CLI turns this throw into
+     COULD-NOT-RUN with exit 3, so a run that could not read the list never reports on coverage. */
+  if (!fs.existsSync(attrsPath)) {
+    throw new Error(`the coverage list was not read: ${attrsPath} does not exist, so every hash-guarded file would be called unguarded`);
+  }
+  const attrs = fs.readFileSync(attrsPath, 'utf8').split('\n');
   const guarded = guardedFiles(root);
   const uncovered = [];
   for (const [file, why] of guarded) {
@@ -115,6 +122,14 @@ function selfTest() {
   r = check(dir);
   if (r.uncovered.some((u) => u.file === 'page.html')) ok('a page named on a sha256 line in a script is guarded too');
   else no('the script-named page was not found: ' + JSON.stringify(r));
+
+  /* The coverage list is read or the run stops: an absent .gitattributes must not read as "nothing is marked". */
+  fs.renameSync(path.join(dir, '.gitattributes'), path.join(dir, 'attrs.moved'));
+  let threw = '';
+  try { check(dir); } catch (e) { threw = String((e && e.message) || e); }
+  if (threw.includes('.gitattributes')) ok('an absent .gitattributes stops the run and names the file it could not read');
+  else no('an absent .gitattributes did not stop the run: ' + (threw || 'no error was raised'));
+  fs.renameSync(path.join(dir, 'attrs.moved'), path.join(dir, '.gitattributes'));
 
   console.log(`\n${pass} passed, ${fail} failed`);
   return fail ? 1 : 0;

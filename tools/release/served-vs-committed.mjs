@@ -42,7 +42,19 @@ const products = JSON.parse(readFileSync(path.join(here, 'products.json'), 'utf8
    product by host, and the field it names is the field this check reads. A row that names a field the document
    does not carry says so rather than falling back to a name the registry did not choose. */
 const registryPath = path.join(here, 'web-builds.json');
-const registry = existsSync(registryPath) ? (JSON.parse(readFileSync(registryPath, 'utf8')).builds || {}) : {};
+/* READ, NOT DEFAULTED. With no registry every host is unmatched, every row says the registry names no row for
+   it, and the check reports a fleet of gaps it invented. A registry that is there but carries no builds is the
+   same defect one step later, so both stop the run. */
+if (!existsSync(registryPath)) {
+  console.log(`NOT RUN: the build registry was not read: ${registryPath} does not exist, so no row could be matched to a host`);
+  process.exit(3);
+}
+const registryDoc = JSON.parse(readFileSync(registryPath, 'utf8'));
+if (!registryDoc || typeof registryDoc.builds !== 'object' || !Object.keys(registryDoc.builds).length) {
+  console.log(`NOT RUN: the build registry at ${registryPath} carries no builds, so no row could be matched to a host`);
+  process.exit(3);
+}
+const registry = registryDoc.builds;
 const norm = (u) => String(u || '').trim().replace(/\/+$/, '').toLowerCase();
 const registryByHost = new Map(Object.entries(registry).map(([k, v]) => [norm(v && v.host), { key: k, ...v }]));
 /* A dotted path, because a registry row may name a nested field: the hub's version is "offered.android". */

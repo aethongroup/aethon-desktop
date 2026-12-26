@@ -202,12 +202,18 @@ function selftest() {
     const printed = (run.stdout || '').match(/the full list is in (.+)$/m)?.[1];
     const dir = readdirSync(work).find(d => d.startsWith('lucid-pack-gate-'));
     const expected = dir && join(work, dir, 'unreferenced.json');
-    const report = expected && existsSync(expected) ? JSON.parse(readFileSync(expected, 'utf8')) : null;
+    /* THE REPORT IS READ, NOT PROBED. If the gate did not write it, this read throws and the check below goes
+       red naming the path; a null default here would let the assertion below pass on nothing at all. */
+    let report = null, reportWhy = '';
+    if (expected) {
+      try { report = JSON.parse(readFileSync(expected, 'utf8')); }
+      catch (e) { reportWhy = ` (${e.code || e.message} reading ${expected})`; }
+    }
     ok('the gate writes and names its report outside the deploy tree',
        run.status === 0 && Boolean(expected) && printed === expected &&
        readdirSync(join(web, 'i18n')).join() === 'xx-ZZ.js' &&
        report?.packs?.['xx-ZZ']?.unreferenced?.includes('A key nothing asks for'),
-       'exit ' + run.status + '; report ' + (printed || 'not named'));
+       'exit ' + run.status + '; report ' + (printed || 'not named') + reportWhy);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
