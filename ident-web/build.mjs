@@ -293,7 +293,10 @@ try {
   const staged = flag => derive(flag, stage, '--file-list-from', here);
   build = staged('--from-tree');
   const server = staged('--server-of');
-  const definition = derive('--current-def');
+  /* --resolved-def, the question the derivation itself asks. --current-def names the newest definition the
+     tool knows, which is 6 today, and this product's id was derived under 4 - so the stamp labelled an id
+     with a rule that did not produce it, and the deploy rewrote the served record back to 4. */
+  const definition = derive('--resolved-def');
   if (!/^v[0-9a-f]{7}$/.test(build) || !/^v[0-9a-f]{7}$/.test(server) || !/^\d+$/.test(definition)) {
     throw new Error(`build-id.py returned an invalid identity: build ${build}, server ${server}, definition ${definition}`);
   }

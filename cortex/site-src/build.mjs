@@ -163,7 +163,12 @@ if (!/^(v[0-9a-f]{7}|none)$/.test(serverId)) {
   console.error('build: FAIL - the server id ' + JSON.stringify(serverId) + ' is neither a content id nor "none"');
   process.exit(1);
 }
-const idDef = execFileSync('python3', [new URL('../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', '--current-def'], { encoding: 'utf8' }).trim();
+/* --resolved-def, NOT --current-def: --current-def answers "the newest definition this tool knows", and
+   that stopped being the number this product is stamped under when ID_DEF moved ahead of products.json's
+   per-product declarations. The stamp then carried 6 beside an id derived under 4, which is a number a later
+   reader trusts to compare two ids that were never comparable. Measured 2026-12-26: this line wrote 6 into
+   the served document while the committed carrier named 4, and the second-tree check caught the pair. */
+const idDef = execFileSync('python3', [new URL('../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', '--resolved-def'], { encoding: 'utf8' }).trim();
 if (!/^\d+$/.test(idDef)) { console.error('build: FAIL - build-id.py reported the id definition as ' + JSON.stringify(idDef)); process.exit(1); }
 writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: PLACEHOLDER, version: pkgVersion, source_commit: sourceCommit, server: serverId, id_def: Number(idDef) }, null, 2) + '\n');
 
