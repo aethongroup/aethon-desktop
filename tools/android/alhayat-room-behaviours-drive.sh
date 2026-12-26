@@ -67,7 +67,16 @@ screen() {
 }
 # The entry screen's own words. If they are on the screen, the room was never reached, and a
 # behaviour measured here is a behaviour measured on the wrong screen.
-on_entry() { case "$LABELS" in *"نسيت الـ PIN"*|*"ادخل بسمك"*) return 0 ;; esac; return 1; }
+# The entry screen's own words, ACROSS BUILDS. 1.5.251 said "ادخل بسمك والـ PIN" and "نسيت الـ PIN";
+# 1.5.186 says "اكتب اسمك", "PIN من 4 لـ 8 أرقام" and "ادخل الغرفة" - measured in run 51945280520's own SCREEN
+# line. A check written against one build's words reports ENTERED=1 on the other build's entry screen, which
+# is the same defect this file exists to remove, one layer in.
+on_entry() {
+  case "$LABELS" in
+    *"اكتب اسمك"*|*"ادخل بسمك"*|*"PIN من 4 لـ 8 أرقام"*|*"نسيت الـ PIN"*) return 0 ;;
+  esac
+  return 1
+}
 # A CONTROL THAT IS NOT THERE IS COULD-NOT-RUN, AND IT NAMES THE SCREEN IT LOOKED AT.
 no_control() { # $1 = the step, $2 = the label it wanted
   screen
@@ -231,26 +240,51 @@ else
   ENTERED=1
   say "ENTRY: the entry screen's own words are gone, so the room is what is in front"
 fi
+# ---- THE SIX, EACH ONE RECORDED WHERE IT IS DECIDED ------------------------------------------------
+# He asked about six things, so the log answers six things, one line each, and every line names the screen
+# it was measured on. A verdict that has to be assembled by reading forty rows is a verdict the reader
+# builds for themselves, and the point of this lane is that he does not have to.
+vnote() { # $1 = item, $2 = works|broken|could-not-run, $3 = what was actually seen
+  eval "V_${1}_STATE=\$2"
+  eval "V_${1}_NOTE=\$3"
+  eval "V_${1}_SCR=\$(focus)"
+}
+vline() { # $1 = item key, $2 = the name he used
+  local st nt sc
+  eval "st=\${V_${1}_STATE:-}"
+  eval "nt=\${V_${1}_NOTE:-}"
+  eval "sc=\${V_${1}_SCR:-}"
+  say "VERDICT ${2}: ${st:-could-not-run} - ${nt:-this item was not reached, so nothing about it was measured}; screen: ${sc:-unknown}"
+}
+
 # THE MIC. Four questions: does the prompt appear, does it record, does the other side hear it, does it
 # survive leaving and rejoining. The first is asked here; "does the other side hear it" needs a second
 # client and this lane has one device, so that line is reported NOT MEASURED, never as working.
 timeout 30 adb logcat -c || true
-tap "شغّل المايك" || tap "Turn on the mic" || no_control "MIC" "شغّل المايك"
+MIC_FOUND=0
+if tap "شغّل المايك" || tap "Turn on the mic"; then MIC_FOUND=1; else no_control "MIC" "شغّل المايك"; fi
 sleep 4
 shot 2-mic-after-tap
 adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|GrantPermissions" | tee -a ev/REPORT.txt
 timeout 20 adb logcat -d > ev/mic-logcat.txt || true
 grep -iE "getUserMedia|AudioRecord|Permission|WebRTC|MediaStream" ev/mic-logcat.txt | tail -20 | tee -a ev/REPORT.txt || true
-tap "السماح" || tap "Allow" || say "MIC: no permission dialog appeared to allow"
+MIC_SHEET=no
+if tap "السماح" || tap "Allow"; then MIC_SHEET=yes; else say "MIC: no permission dialog appeared to allow"; fi
 sleep 3
 shot 3-mic-after-allow
 ensure_app
+if [ "$MIC_FOUND" = 1 ]; then
+  vnote MIC works "the control was on the room screen and was pressed, and the OS mic sheet appeared: $MIC_SHEET. Whether the other side hears it needs a second client and this lane has one device, so that half is not measured - the app's own audio lines are in ev/mic-logcat.txt"
+else
+  vnote MIC could-not-run "the control was not on the screen in front, so nothing about the microphone was measured"
+fi
 # THE SCREEN. This build records instead of pretending to share: the wrapper has its own
 # MediaProjection service, so the control reads "سجّل الشاشة" and Android asks its own consent
 # question. The verdict is a playable MP4 of non-zero length in Movies/Al-Hayat, read from the
 # device - not from the app's word for it.
 timeout 30 adb logcat -c || true
-tap "سجّل الشاشة" || tap "Record the screen" || tap "شارك شاشتك" || tap "Share your screen" || no_control "RECORD" "سجّل الشاشة"
+REC_FOUND=0
+if tap "سجّل الشاشة" || tap "Record the screen" || tap "شارك شاشتك" || tap "Share your screen"; then REC_FOUND=1; else no_control "RECORD" "سجّل الشاشة"; fi
 sleep 3
 shot 4-record-consent
 adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|MediaProjection|GrantPermissions" | tee -a ev/REPORT.txt
@@ -269,12 +303,25 @@ sleep 8
 shot 6-record-stopped
 # WHERE IT WENT. A recording he cannot find is the same as no recording.
 adb shell ls -l /sdcard/Movies/Al-Hayat 2>/dev/null | tee -a ev/REPORT.txt || say "RECORD: no Movies/Al-Hayat folder on the device"
-adb shell "head -c 12 /sdcard/Movies/Al-Hayat/*.mp4 | od -c" 2>/dev/null | tee -a ev/REPORT.txt || say "RECORD: no mp4 in Movies/Al-Hayat to read"
+MP4_LIST=$(adb shell ls /sdcard/Movies/Al-Hayat/*.mp4 2>/dev/null | tr -d '\r' || true)
+MP4_N=$(printf '%s\n' "${MP4_LIST:-}" | grep -c 'mp4' || true)
+MP4_HDR=$(adb shell "head -c 12 /sdcard/Movies/Al-Hayat/*.mp4 2>/dev/null | od -c" 2>/dev/null || true)
+say "RECORD: $MP4_N mp4 file(s) in Movies/Al-Hayat; first bytes: $(printf '%s' "${MP4_HDR:-unreadable}" | head -1)"
+printf '%s' "${MP4_HDR:-}" | grep -q 'f   t   y   p' && MP4_OK=1 || MP4_OK=0
 # the plain query, because --projection printed adb's usage text on this image rather than a row
 adb shell content query --uri content://media/external/video/media 2>/dev/null | tail -3 | cut -c1-300 | tee -a ev/REPORT.txt || say "RECORD: the media store lists no video"
 timeout 20 adb logcat -d > ev/record-stop-logcat.txt || true
 grep -iE "ScreenRecord|saved|failed|denied" ev/record-stop-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
 ensure_app
+if [ "$REC_FOUND" != 1 ]; then
+  vnote RECORDING could-not-run "the control was not on the screen in front, so nothing about screen recording was measured"
+elif [ "$MP4_N" -gt 0 ] && [ "$MP4_OK" = 1 ]; then
+  vnote RECORDING works "the control was pressed, and Movies/Al-Hayat holds $MP4_N mp4 file(s) whose first bytes are ftyp - a playable file on the device, not the app's word for it"
+elif [ "$MP4_N" -gt 0 ]; then
+  vnote RECORDING broken "the control was pressed and Movies/Al-Hayat holds $MP4_N file(s), but the first bytes are not ftyp, so what was written is not a playable mp4"
+else
+  vnote RECORDING broken "the control was pressed and the consent sheet answered, and Movies/Al-Hayat holds no mp4 at all - he would find no recording"
+fi
 # THE CODE SECTION: files and folders.
 tap "الكود" || tap "Code" || no_control "CODE" "الكود"
 sleep 12
@@ -282,7 +329,8 @@ shot 5-code
 ui 5-code
 say "FILES: the list before anything is created:"
 grep -o 'text="[^"]*"' ev/5-code.xml | sort -u | head -30 | tee -a ev/REPORT.txt || true
-tap "+ ملف" || tap "+ File" || no_control "FILES create-file" "+ ملف"
+FILE_FOUND=0
+if tap "+ ملف" || tap "+ File"; then FILE_FOUND=1; else no_control "FILES create-file" "+ ملف"; fi
 sleep 2
 adb shell input text "testfile"
 sleep 1
@@ -292,7 +340,8 @@ sleep 3
 shot 7-file-created
 ui 7-file-created
 grep -o 'text="testfile[^"]*"' ev/7-file-created.xml | head -5 | tee -a ev/REPORT.txt || say "FILES: testfile is not in the list after creating it"
-tap "+ مجلد" || tap "+ Folder" || no_control "FILES create-folder" "+ مجلد"
+FOLDER_FOUND=0
+if tap "+ مجلد" || tap "+ Folder"; then FOLDER_FOUND=1; else no_control "FILES create-folder" "+ مجلد"; fi
 sleep 2
 adb shell input text "testfolder"
 sleep 1
@@ -314,6 +363,20 @@ ui 10-after-delete
 say "FILES: occurrences of testfile after the delete:"
 grep -c 'text="testfile' ev/10-after-delete.xml | tee -a ev/REPORT.txt || true
 ensure_app
+if grep -q 'text="testfile' ev/7-file-created.xml 2>/dev/null; then
+  vnote FILES works "the file was created from the code section and appears in its list by name"
+elif [ "$FILE_FOUND" = 1 ]; then
+  vnote FILES broken "the create control was pressed, a name was typed and Create was confirmed, and the list does not carry the name afterwards"
+else
+  vnote FILES could-not-run "the create-file control was not on the screen in front, so nothing about files was measured"
+fi
+if grep -q 'text="testfolder' ev/8-folder-created.xml 2>/dev/null; then
+  vnote FOLDERS works "the folder was created from the code section and appears in its list by name"
+elif [ "$FOLDER_FOUND" = 1 ]; then
+  vnote FOLDERS broken "the create-folder control was pressed, a name was typed and Create was confirmed, and the list does not carry the name afterwards"
+else
+  vnote FOLDERS could-not-run "the create-folder control was not on the screen in front, so nothing about folders was measured"
+fi
 # PHOTOS AND CAMERA: THE PICKER ITSELF IS THE MEASUREMENT. Until 2026-12-25 the wrapper had no
 # onShowFileChooser, so every <input type="file"> in the page was dropped without a word: a tap, and
 # nothing at all happened. So the verdict here is "did Android's own picker, or the camera, come to
@@ -324,20 +387,39 @@ sleep 6
 shot 7-chat
 ui 7-chat
 timeout 20 adb logcat -c || true
-tap "صورة" || no_control "PHOTO" "صورة"
+PHOTO_FOUND=0
+if tap "صورة"; then PHOTO_FOUND=1; else no_control "PHOTO" "صورة"; fi
 sleep 4
 shot 8-photo-after-tap
 adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
 timeout 20 adb logcat -d > ev/photo-logcat.txt || true
 grep -iE "onShowFileChooser|ACTION_OPEN_DOCUMENT|DocumentsUI|FileChooser|START u0" ev/photo-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
+PHOTO_FRONT=$(focus)
+if [ "$PHOTO_FOUND" != 1 ]; then
+  vnote PHOTOS could-not-run "the control was not on the screen in front, so nothing about the photo picker was measured"
+elif printf '%s' "$PHOTO_FRONT" | grep -qiE 'documentsui|photopicker|gallery|com.google.android.apps.photos'; then
+  vnote PHOTOS works "pressing it brought the system picker to the front: $PHOTO_FRONT"
+else
+  vnote PHOTOS broken "pressing it left $PHOTO_FRONT in front, so no picker opened - the tap was accepted and nothing came of it"
+fi
 dismiss
 timeout 20 adb logcat -c || true
-tap "كاميرا" || no_control "CAMERA" "كاميرا"
+CAMERA_FOUND=0
+if tap "كاميرا"; then CAMERA_FOUND=1; else no_control "CAMERA" "كاميرا"; fi
 sleep 4
 shot 9-camera-after-tap
 adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|GrantPermissions" | tee -a ev/REPORT.txt
-tap "السماح" || tap "Allow" || say "CAMERA: no permission dialog (already granted, or never asked)"
+CAM_SHEET=no
+if tap "السماح" || tap "Allow"; then CAM_SHEET=yes; else say "CAMERA: no permission dialog (already granted, or never asked)"; fi
 sleep 5
+CAM_FRONT=$(focus)
+if [ "$CAMERA_FOUND" != 1 ]; then
+  vnote CAMERA could-not-run "the control was not on the screen in front, so nothing about the camera was measured"
+elif printf '%s' "$CAM_FRONT" | grep -qiE 'camera|permissioncontroller'; then
+  vnote CAMERA works "pressing it brought $CAM_FRONT to the front (permission sheet appeared: $CAM_SHEET)"
+else
+  vnote CAMERA broken "pressing it left $CAM_FRONT in front, so nothing was opened"
+fi
 shot 10-camera-after-allow
 adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
 timeout 20 adb logcat -d > ev/camera-logcat.txt || true
@@ -395,6 +477,15 @@ timeout 20 adb logcat -d > ev/picture-camera-logcat.txt || true
 grep -iE "getUserMedia|Camera|Permission|MediaStream" ev/picture-camera-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
 dismiss
 timeout 60 adb logcat -d > ev/logcat.txt || true
+# THE SIX, IN HIS WORDS, ON SIX LINES. ENTERED comes first because it decides whether any of them is about
+# the room: with ENTERED=0 every line below says could-not-run and names the entry screen it was stuck on.
+say "VERDICTS: entered the room: ${ENTERED:-0} (1 = the entry screen's own words were gone after the submit)"
+vline FILES "files"
+vline FOLDERS "folders"
+vline PHOTOS "photos"
+vline CAMERA "camera"
+vline MIC "microphone"
+vline RECORDING "screen recording"
 # THE SIX, ON ONE LINE EACH, AT THE END. A log whose verdicts are scattered through it is a log the
 # reader has to assemble. ENTERED decides whether any of them is about the room at all, so it comes
 # first; each behaviour's own line above names the screen it was measured on.
