@@ -128,6 +128,13 @@ if (!fs.existsSync(buildFileSrc)) { console.error(`FAIL [stamp-build]: no ${spec
  *
  * version.json is blanked out of the tree id (build-id.py), so writing this field cannot move the id - which
  * is why it can be added to every product's document without re-cutting anything. */
+/* A FIELD THE DEPLOY OWNS IS NOT THIS TOOL'S TO WRITE, in one function so --self-test drives the rule the
+ * run applies rather than a copy of it. */
+function dropDeployOwned(doc, owns) {
+  const dropped = [];
+  for (const k of owns) { if (k in doc) { delete doc[k]; dropped.push(k); } }
+  return dropped;
+}
 function versionDoc({ product, build, version, sourceCommit, server, idDef, repo }) {
   return {
     product,
@@ -325,7 +332,19 @@ function selfTest() {
     if (got !== want) { console.log(`FAIL  ${label}: wrote ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`); bad = 1; }
   }
   if (!bad) console.log(`ok    the version document names its tree: ${docCases.length} cases - the repository from the job, this repository outside CI, and a value with spaces around it trimmed`);
-  const expected = cases.length + authCases.length + followCases.length + docCases.length;
+  const ownCases = [
+    ['a deploy-owned field is not written by the stamper', ['source_commit'], ['source_commit']],
+    ['a field no deploy owns is written', [], []],
+  ];
+  for (const [label, owns, want] of ownCases) {
+    ran++;
+    const doc = { build: 'v1', version: '1.0.0', source_commit: 'abc' };
+    const dropped = dropDeployOwned(doc, owns);
+    const ok = JSON.stringify(dropped) === JSON.stringify(want) && ('source_commit' in doc) === (want.length === 0);
+    if (!ok) { console.log(`FAIL  ${label}: dropped ${JSON.stringify(dropped)} and the document is ${JSON.stringify(doc)}`); bad = 1; }
+    else console.log(`ok    ${label}: dropped ${JSON.stringify(dropped)}`);
+  }
+  const expected = cases.length + authCases.length + followCases.length + docCases.length + ownCases.length;
   if (ran !== expected) {
     console.log(`FAIL  ${ran} case(s) ran and ${expected} are declared, so "all passed" is not something this run can say`);
     return 1;
@@ -630,7 +649,15 @@ const servedBuild = opt('--served-build') || null;
     }
   }
 }
+/* FIELDS THE DEPLOY OWNS ARE NOT THIS TOOL'S TO WRITE. A deploy that writes a field into the copy it uploads,
+ * and never commits it back, is the only writer that can know it: source_commit names the commit a running
+ * deploy shipped, so a stamper writing it produces a value that is wrong before the deploy runs - and a deploy
+ * guard that refuses a committed copy is right to. Measured 2026-12-26: ident's carrier carried a stamped
+ * source_commit, ident-web-deploy refused it and wrote its own, and every bump failed once at the deploy after
+ * the number had already moved. The declaration is products.json's web.build.deploy_owns. */
+const deployOwns = new Set(((spec && spec.deploy_owns) || []).map(String));
 const version = versionDoc({ product, build, version: productVersion, sourceCommit: buildCommit, server, idDef, repo: process.env.GITHUB_REPOSITORY });
+for (const k of dropDeployOwned(version, deployOwns)) console.log(`version.json: ${k} belongs to the deploy, so this tool does not write it`);
 if ('commit' in version) { console.error('FAIL [stamp-build]: version.json would carry a field called commit; the source commit is recorded as source_commit and the build id is the identity'); process.exit(1); }
 const versionPath = path.join(out, 'version.json');
 /* MERGE, not replace. A tree's version.json may carry fields this tool knows nothing about - lucid-web carried
@@ -642,6 +669,7 @@ let previousVersion = null;
 try { previousVersion = JSON.parse(fs.readFileSync(versionPath, 'utf8')); } catch (e) { previousVersion = null; }
 const carried = (previousVersion && typeof previousVersion === 'object' && !Array.isArray(previousVersion)) ? previousVersion : {};
 if ('commit' in carried) { console.log('version.json: dropping the field named commit - the source commit is recorded as source_commit and the build id is the identity'); delete carried.commit; }
+for (const k of dropDeployOwned(carried, deployOwns)) console.log(`version.json: dropping ${k} - the deploy owns it, and a committed copy of it is a value that is wrong before the deploy runs`);
 const merged = { ...carried, ...version };
 if (Object.keys(merged).length !== Object.keys(version).length) {
   const kept = Object.keys(carried).filter((k) => !(k in version));
@@ -688,7 +716,7 @@ if (strays.length) {
   process.exit(1);
 }
 const reread = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
-if (reread.build !== build || reread.product !== product || reread.version !== productVersion || reread.source_commit !== buildCommit || reread.server !== server || reread.id_def !== Number(idDef) || 'commit' in reread || Object.keys(reread).length !== Object.keys(merged).length) {
+if (reread.build !== build || reread.product !== product || reread.version !== productVersion || (!deployOwns.has('source_commit') && reread.source_commit !== buildCommit) || reread.server !== server || reread.id_def !== Number(idDef) || 'commit' in reread || Object.keys(reread).length !== Object.keys(merged).length) {
   console.error(`FAIL [stamp-build]: version.json reads ${JSON.stringify(reread)}, expected build ${build}`);
   process.exit(1);
 }

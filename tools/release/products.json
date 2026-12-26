@@ -1247,7 +1247,11 @@
         "id_def": 4,
         "stamp_manifest": "tools/release/stamp-identity.mjs",
         "stamped_in_tree": true,
-        "owner": "aethon-desktop"
+        "owner": "aethon-desktop",
+        "deploy_owns": [
+          "source_commit"
+        ],
+        "_note_deploy_owns": "A field the deploy writes into the copy it uploads, and never commits back. Measured 2026-12-26: stamp-build.mjs wrote source_commit into the committed carrier while ident-web-deploy refuses a committed source_commit and writes its own - so every bump failed once, at the deploy, after the number had moved. Only the deploy knows the commit it shipped, so the field is the deploy's and the stamper leaves it alone."
       }
     },
     "_note_web": "A web build now exists: ident-web/ is the console as a static tree, generated from ident-console/src/063-console_default.mjs by ident-web/build.mjs so the page cannot drift from the one the Worker serves, carrying version.json, a service worker whose cache name is the build id, and _worker.js - the same-origin proxy without which the tree would load and could not sign in. Published as ident-web-v -s, which is the release the router resolves /version/ident/web from. History, kept because it is the finding this entry recorded on 2026-12-11: before the tree existed there was no zip web tree, no version.json in any IDENT tree, no ident-web-v* or sentrix-web-v* release, and GET /version.json on the console answered 404 - so the downloads page was right to show no web row for it.",
