@@ -2261,6 +2261,14 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
      it is not drawn, and both row actions get a target a finger can aim at instead of 8x11px of glyph. */
   .ws .ws-x{opacity:.6;pointer-events:auto}
   .ws .ws-r,.ws .ws-x{min-width:24px;min-height:24px;display:inline-flex;align-items:center;justify-content:center}
+  /* THE QUESTION IS ONE LINE HERE. The panel is the card's width on a phone, so the question and its two answers fit
+     on one row: the field rule above makes the question take a line of its own, which in a 196px column is right and
+     in a 391px panel leaves a box the height of a row and a half with nothing in its left half. Measured 2026-12-26 at a
+     393x851 frame: the box goes from 382x69 to 382x44, and the two buttons (32px tall, 48 and 40 wide) sit beside the
+     question instead of under it. */
+  .ws-del{flex-wrap:nowrap;gap:4px;padding:5px 8px}
+  .ws-del-q{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ws-del .btn-sm{padding:4px 8px}
   .ws .ws-edit{width:100%;max-width:100%}
   .ws .ws-code{max-width:100%}
   .ws .ws-layer{max-width:100%}
