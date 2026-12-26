@@ -448,6 +448,20 @@ jobs:
                 --product lucid --os "$_os" --version "${VERSION}" --wait 240
             done
           ) || rc=$?
+          if [ "$rc" = 3 ]; then
+            # 3 IS NOT "NOT SERVED", AND SAYING SO WAS THE DEFECT. The read-back answers 3 when it could not read
+            # the feed at all, and this step reported that as a release whose routes are behind - a red that names
+            # the wrong thing, which is the shape this repo has spent a week removing. A could-not-read says
+            # COULD-NOT-RUN, names the input it could not read, and exits 3 so the runner's red carries the number.
+            echo "COULD-NOT-RUN: the download feed could not be read for $CARRIED (exit 3 from the read-back), so whether the routes serve $TAG was not measured. The release is public and its bytes are unaffected; nothing here says a route serves it, and nothing here says it does not."
+            {
+              echo "### $TAG: the feed could not be read"
+              echo ""
+              echo "The read-back could not read the feed for: $CARRIED, so whether the routes serve this release"
+              echo "was not measured. This is not the release failing and not the routes being behind."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 3
+          fi
           if [ "$rc" != 0 ]; then
             echo "NOT SERVED: $TAG is public, and the feed does not name $VERSION on every platform it carries (exit $rc). The release is not un-shipped; the routes are still on the previous build."
             {
