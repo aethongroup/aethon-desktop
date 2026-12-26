@@ -375,14 +375,13 @@ let renaming = null;                   // the path being renamed, while naming =
        bar only exists where the card was a guest, which is no longer anywhere. */
     const onCode = /^#\/code/.test(location.hash);
     const wsOpen = onCode || LS.get("ah.wsopen", false);
-    /* THE CODE SCREEN IS THE CODE, NOT THE FILE MANAGER. Measured 2026-12-26: the owner asked for the first code
-       screen back («رجع شاشة الكود زي الاول انت عملتها لي كدا»), and the first screen had no files beside the code -
-       the column, its «+ ملف» and «+ مجلد», the tab strip, rename and delete all arrived with the workspace on
-       2026-12-20. What comes back is that layout, not that whole old screen: today's header, today's language
-       picker and today's bottom bar stay where they are, and only the file chrome leaves. The workspace itself is
-       untouched, so nothing he wrote is deleted - it is simply not drawn on this screen. The class is the whole
-       change; the rules that answer it are in styles.css beside .ws-tree. */
-    return `<section class="card ws${onCode ? " code-only" : ""}${wsOpen ? "" : " collapsed"}" id="ws">
+    /* THE FILE MANAGER IS BACK ON THE CODE SCREEN, BECAUSE HE SAID SO TWICE. At 10:23 he asked for the first code
+       screen back and it was built as one class that hid the files column and the tab strip; at 11:17 he said
+       «كل اللي انتشال رجعه تاني» - put back everything that was taken away - so the class is gone, with its rules,
+       and this screen draws exactly what it drew on 1.5.247: the column with +ملف, +مجدد, the template picker, the
+       list, rename and delete, and the open files as tabs inside the window. Nothing else about the screen moves,
+       and nothing new is hidden to make room. */
+    return `<section class="card ws${wsOpen ? "" : " collapsed"}" id="ws">
       ${onCode ? "" : `<div class="ws-bar" data-wstoggle="1" role="button" tabindex="0">
         <span class="lbl">${t("ws_files")}</span>
         <i class="ws-chev">${wsOpen ? "\u25b4" : "\u25be"}</i>

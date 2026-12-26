@@ -1,11 +1,11 @@
 {
-  "version": "1.5.249",
-  "webVersion": "1.5.249",
+  "version": "1.5.250",
+  "webVersion": "1.5.250",
   "date": "2026-12-26",
   "notes": {
-    "ar": "الخط اللي تحت البلوك بقى منقّط زي ما اخترته، وسطر «بيعد الاتصال» بيتقال مرة واحدة بدل مرتين.",
-    "en": "The line under the block is dashed, the way you picked it, and the connecting line is said once instead of twice.",
-    "fr": "La ligne sous le bloc est en pointillés, comme vous l’avez choisi, et la ligne de connexion n’est dite qu’une fois."
+    "ar": "شاشة الكود رجعت زي إصدار 47 بالكامل: عمود الملفات والتابات وزرار اللغة وزرار التشغيل، وكل حاجة كانت موجودة رجعت مكانها.",
+    "en": "The code screen is back to 47 in full: the files column, the tabs, the language selector and the run control, and everything that had been taken out is back where it was.",
+    "fr": "L'écran du code est de nouveau celui de la 47 : la colonne des fichiers, les onglets, le sélecteur de langue et la commande d'exécution, et tout ce qui avait été retiré est revenu à sa place."
   },
   "id_def": 4
 }

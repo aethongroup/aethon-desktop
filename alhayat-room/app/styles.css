@@ -1167,13 +1167,6 @@ html[dir="rtl"] .ws-acts .run svg{transform:none}
 .ws .ws-bar .run.busy{opacity:.6;pointer-events:none}
 .ws .ws-body{display:flex;flex:1;min-height:0;direction:ltr}
 .ws .ws-tree{width:120px;flex:0 0 120px;border-right:1px solid var(--line-2);padding:6px 4px;display:flex;flex-direction:column;min-height:0;direction:rtl}
-/* THE CODE SCREEN DRAWS THE CODE AND THE RESULT, AND NOTHING ELSE BESIDE THEM. The files column is where
-   rename, delete, new file, new folder, the template picker and the tabs all live, so hiding the column and
-   the tab strip takes the whole file manager off this screen in two rules, and leaves the editor and the
-   output pane the two things on it - which is the layout he asked for back. Nothing is deleted from the
-   workspace: the files are still there, still saved, and still open on every other screen that draws this card. */
-.ws.code-only .ws-tree{display:none}
-.ws.code-only .ws-tabs{display:none}
 .ws .ws-col-h{display:flex;align-items:center;gap:4px;padding:2px 4px 6px;font-size:10px;color:var(--txt-55)}
 .ws .ws-col-h .lbl{font-weight:600;color:var(--txt-80);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ws .ws-col-h .ws-chev{cursor:pointer;padding:0 3px;color:var(--txt-55)}
@@ -1751,17 +1744,17 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
    selector as it is is better («واختيار اللغة يكون زي ما هو افضل ومكان زر التشغيل يكون جمب اختيار اللغة»). So this
    control is untouched: same shape, same size, same place. What moved is the run button, which is now its neighbour
    in .code-tools. */
-/* NARROWER, NOT SMALLER WORDS. Measured 2026-12-26, his words: «بس عرض الازرار في شاشة الكود تكون أقصر في العرض»
-   - the buttons on the code screen should be narrower. Both controls in this row lose width and height together, so
-   the pair stays one baseline, and the run control keeps the picker's proportion it had (46 of 98, now 40 of 86).
-   THE WIDTH IS STILL THE CONTENT'S, NOT A NUMBER: a select sizes itself to its widest option, so the two longest
-   names in CODE.L - JavaScript and TypeScript - still decide the width and nothing clips them. The narrowing comes
-   from the padding and the type size, not from a cap that would cut "TypeScript" on the phone. */
-.lang-pick{appearance:none;font-family:'Cairo',system-ui,sans-serif;font-size:11.5px;font-weight:700;
+/* THE 1.5.247 METRICS, BECAUSE HE ASKED FOR THEM BACK. He said «اصدار 47 حلو بس انا مش عايز الازرار تكون عريضة»
+   and, after being told this screen had gone narrower, «رجع ازرار 47». So the two controls return to exactly the
+   sizes they had on 1.5.247: the picker 98 css px wide, the run control 46x40, the mark inside it 15. The narrowing
+   that sat here for one round is gone rather than overridden, so there is one set of numbers in this file and not
+   two that disagree. THE WIDTH IS STILL THE CONTENT'S: a select sizes itself to its widest option, so JavaScript and
+   TypeScript still decide it and nothing clips a name. */
+.lang-pick{appearance:none;font-family:'Cairo',system-ui,sans-serif;font-size:12.5px;font-weight:700;
   color:var(--txt-80);background:var(--s2);border:1px solid var(--line);border-radius:var(--r-ctl);
-  padding:5px 20px 5px 9px;max-width:44vw;cursor:pointer;
+  padding:7px 26px 7px 12px;max-width:44vw;cursor:pointer;
   background-image:linear-gradient(45deg,transparent 50%,var(--txt-55) 50%),linear-gradient(135deg,var(--txt-55) 50%,transparent 50%);
-  background-position:calc(100% - 12px) calc(50% + 1px),calc(100% - 7px) calc(50% + 1px);
+  background-position:calc(100% - 15px) calc(50% + 1px),calc(100% - 10px) calc(50% + 1px);
   background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 .lang-pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* THE PICKER AND THE RUN CONTROL ARE ONE ROW, AT EVERY WIDTH. They were two siblings of the header and wrapped onto
@@ -1977,9 +1970,9 @@ html[data-theme="light"] .ws .ws-acts .run:not(:disabled){
    the header row where the languages are and keeping its one shape: a square-ish glass control with the play mark,
    not a full-width pill. It carries its own theme rules at the end of the file for the same reason the column's
    version does - an older rule of equal specificity must not repaint it. */
-.run-glass{flex:0 0 auto;width:40px;height:34px;display:grid;place-items:center;
+.run-glass{flex:0 0 auto;width:46px;height:40px;display:grid;place-items:center;
   border-radius:var(--r-ctl);cursor:pointer;transition:background .2s,transform .12s}
-.run-glass svg{width:13px;height:13px;display:block}
+.run-glass svg{width:15px;height:15px;display:block}
 .run-glass:active{transform:translateY(1px)}
 .run-glass.busy{opacity:.6;pointer-events:none}
 html[data-theme] .run-glass{
