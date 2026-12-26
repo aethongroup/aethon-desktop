@@ -41,6 +41,39 @@ const table = flag('--table');
 const packs = flag('--packs');
 const enFile = flag('--en');
 
+/* A SELF-TEST FOR THE STOP ITSELF. The rule is "read the config or stop and name it", and a rule nobody has
+ * watched refuse is the rule that turns back into a default the next time somebody tidies the branch. This
+ * plants a tree with the rulings present and the invariant-token list missing, runs this file there, and
+ * requires exit 3 with the sentence naming the file - then plants the list and requires the run to get past
+ * that check. */
+if (has('--self-test')) {
+  const { spawnSync } = await import('node:child_process');
+  const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'english-carry-'));
+  fs.mkdirSync(path.join(dir, 'tools', 'release'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'tools', 'release', 'i18n-stays-english.json'),
+    JSON.stringify({ identifiers: { tokens: [] }, units: { tokens: [] }, feature_names: { names: [] } }));
+  let pass = 0, fail = 0;
+  const check = (name, ok, detail) => {
+    if (ok) { pass++; console.log('PASS: ' + name); }
+    else { fail++; console.log('FAIL: ' + name + (detail ? ' - ' + detail : '')); }
+  };
+  const run = () => spawnSync(process.execPath, [process.argv[1]], { cwd: dir, encoding: 'utf8' });
+  const missing = run();
+  check('a run with no invariant-token list stops with exit 3', missing.status === 3, 'exit ' + missing.status);
+  check('and names the file it could not read',
+    /invariant-token list was not read/.test(missing.stdout + missing.stderr) && /i18n-invariant-tokens\.json/.test(missing.stdout + missing.stderr),
+    (missing.stdout + missing.stderr).trim().slice(0, 240));
+  fs.writeFileSync(path.join(dir, 'tools', 'release', 'i18n-invariant-tokens.json'), JSON.stringify({ tokens: [], product_names: [] }));
+  const present = run();
+  check('with the list present the same run does not stop on it',
+    !/invariant-token list was not read/.test(present.stdout + present.stderr),
+    (present.stdout + present.stderr).trim().slice(0, 240));
+  fs.rmSync(dir, { recursive: true, force: true });
+  console.log(`english-carry self-test: ${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+}
+
 /* The rulings. A missing rules file is not "no rules" - it would silently turn every brand name into a
  * hole, or worse, turn nothing into a hole and pass. It stops the run. */
 if (!fs.existsSync(RULES)) { console.error(`FAIL: the stays-English rules were not read: ${RULES} does not exist, so nothing here knows what a ruling is`); process.exit(3); }

@@ -22,7 +22,8 @@
  * Exit 0 every measured product matches, 1 drift, 3 nothing could be measured.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync, existsSync } from 'node:fs';
+import os from 'node:os';
+import { readFileSync, existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 /* A child that failed says how it ended as well as what it printed: a build-id.py that exits 2 with nothing
@@ -45,16 +46,48 @@ const registryPath = path.join(here, 'web-builds.json');
 /* READ, NOT DEFAULTED. With no registry every host is unmatched, every row says the registry names no row for
    it, and the check reports a fleet of gaps it invented. A registry that is there but carries no builds is the
    same defect one step later, so both stop the run. */
-if (!existsSync(registryPath)) {
-  console.log(`NOT RUN: the build registry was not read: ${registryPath} does not exist, so no row could be matched to a host`);
-  process.exit(3);
+export function loadRegistry(file) {
+  if (!existsSync(file)) {
+    console.log(`NOT RUN: the build registry was not read: ${file} does not exist, so no row could be matched to a host`);
+    return null;
+  }
+  const doc = JSON.parse(readFileSync(file, 'utf8'));
+  if (!doc || typeof doc.builds !== 'object' || !Object.keys(doc.builds).length) {
+    console.log(`NOT RUN: the build registry at ${file} carries no builds, so no row could be matched to a host`);
+    return null;
+  }
+  return doc.builds;
 }
-const registryDoc = JSON.parse(readFileSync(registryPath, 'utf8'));
-if (!registryDoc || typeof registryDoc.builds !== 'object' || !Object.keys(registryDoc.builds).length) {
-  console.log(`NOT RUN: the build registry at ${registryPath} carries no builds, so no row could be matched to a host`);
-  process.exit(3);
+
+/* A SELF-TEST FOR THE STOP ITSELF: a registry that is missing, and one that is there but empty, must both end
+   the run naming the file rather than leaving every host unmatched and reporting gaps the check invented. */
+if (process.argv.includes('--self-test')) {
+  let out = '';
+  const say = console.log;
+  console.log = (...a) => { out += a.join(' ') + '\n'; };
+  let pass = 0, fail = 0;
+  const check = (name, ok, detail) => {
+    if (ok) { pass++; say('PASS: ' + name); } else { fail++; say('FAIL: ' + name + (detail ? ' - ' + detail : '')); }
+  };
+  const missing = loadRegistry(path.join(os.tmpdir(), 'no-such-registry-' + process.pid, 'web-builds.json'));
+  check('a missing registry stops instead of matching no host', missing === null, String(missing));
+  check('and names the file it could not read',
+    /build registry was not read/.test(out) && /web-builds\.json/.test(out), out.trim().slice(0, 240));
+  out = '';
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'svc-'));
+  const emptyPath = path.join(dir, 'web-builds.json');
+  writeFileSync(emptyPath, JSON.stringify({ builds: {} }));
+  const empty = loadRegistry(emptyPath);
+  check('a registry with no builds stops too', empty === null, String(empty));
+  check('and says that is why', /carries no builds/.test(out), out.trim().slice(0, 240));
+  rmSync(dir, { recursive: true, force: true });
+  console.log = say;
+  say(`served-vs-committed self-test: ${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
 }
-const registry = registryDoc.builds;
+
+const registry = loadRegistry(registryPath);
+if (!registry) process.exit(3);
 const norm = (u) => String(u || '').trim().replace(/\/+$/, '').toLowerCase();
 const registryByHost = new Map(Object.entries(registry).map(([k, v]) => [norm(v && v.host), { key: k, ...v }]));
 /* A dotted path, because a registry row may name a nested field: the hub's version is "offered.android". */
