@@ -178,13 +178,18 @@ jobs:
         run: |
           set -uo pipefail
           echo "skip=false" >> "$GITHUB_OUTPUT"
+          # A READ THAT FAILED IS NOT AN EMPTY LIST. Until 2026-12-26 both of these branches printed a line and
+          # exited 0, so a run that could not read either input went on to the cheap comparison with an empty
+          # one - and the comparison then said "nothing was published since the stamp" about a list it never got.
+          # Measured on run 51897499524: the step died on a parse error and the two always() steps after it
+          # reported FAIL as though the feed were stale. A blind run must stop here, naming the input.
           if ! curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/live-gate.json; then
-            echo "the live feed could not be fetched, so this run takes the full path"
-            exit 0
+            echo "COULD-NOT-RUN: the live feed could not be fetched from $SITE/versions.json, so whether anything was published since its stamp was not compared. Nothing here is a verdict about the feed."
+            exit 3
           fi
           if ! gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > /tmp/releases-gate.json 2>/tmp/releases-gate.err; then
-            echo "the release list could not be read ($(tail -1 /tmp/releases-gate.err 2>/dev/null || echo no reason)), so this run takes the full path"
-            exit 0
+            echo "COULD-NOT-RUN: the release list could not be read ($(tail -1 /tmp/releases-gate.err 2>/dev/null || echo no reason)), so whether anything was published since the live feed's stamp was not compared. Nothing here is a verdict about the feed."
+            exit 3
           fi
           node --input-type=module -e '
             import { newerThanFeed } from "./tools/release/feed-freshness.mjs";
@@ -280,9 +285,13 @@ jobs:
             *)
               # No result file at all: the assert died before it could write one, which is itself a
               # could-not-measure, and the exit code is the only thing left that says anything.
-              if [ "$rc" = 0 ]; then echo "the assert exited 0 and wrote no result file; nothing to judge"; exit 0; fi
-              echo "::warning title=the assert wrote no result file::it exited $rc and left no verdict, so this run measured nothing"
-              exit 0 ;;
+              # THIS BRANCH WAS A GREEN UNTIL 2026-12-26, and it is the same fault as the two always() steps
+              # below: a warning annotation and exit 0, so a run in which every row went unjudged reported
+              # success. A warning is not a signal anyone acts on; the honest verdict for "no verdict" is the
+              # could-not-run the rest of this file already uses.
+              printf 'COULD-NOT-RUN: the assert left no result file (exit %s), so no row was judged against the release that can serve it. Nothing here is a verdict about the feed.\n' "$rc" > "$LOG"
+              cat "$LOG"
+              bash tools/release/gate-exit.sh "whether every feed row names the newest release that can serve it" 3 "$LOG" ;;
           esac
 
       - name: Is the live feed behind the release feed?
@@ -505,7 +514,10 @@ jobs:
           # Past it, the edge naming the older file is not a slow deploy, it is a pipeline that stopped.
           # defaulted-input-ok: a tolerance with a right default, not a target that decides what was read - 45 is the measured publish-to-pointer latency plus the queue (see the comment above), the row still prints both timestamps and the gap it compared, and a run without the input should measure against that number rather than refuse to measure at all.
           TOLERANCE_MIN="${TOLERANCE_MIN:-45}"
-          test -f downloads/versions.json || { echo "FAIL: this run has no generated feed to compare the edge against, so its freshness was not measured"; exit 1; }
+          # THE INPUT THIS STEP LACKS IS NAMED, AND THE WORD IS COULD-NOT-RUN. It said FAIL here, so a run whose
+          # generate step was skipped - because the gate above could not read its own inputs - announced a stale
+          # feed. Measured 2026-12-26 on run 51897499524: nothing was stale, and the line that said so was a FAIL.
+          test -f downloads/versions.json || { echo "COULD-NOT-RUN: downloads/versions.json is not here, because the generate step did not run (the gate before it could not read the live feed or the release list), so the edge was not compared with anything. Nothing here is a verdict about the edge."; exit 3; }
           row=$(jq -r '[.products | to_entries[] | .key as $p | .value.platforms | to_entries[]
                         | select(.value.published != null and .value.file != null)
                         | {p: $p, os: .key, published: .value.published, file: .value.file, tag: .value.tag}]
@@ -732,11 +744,11 @@ jobs:
             echo "COULD-NOT-RUN: TOLERANCE_MIN is not set, so how long a release may take to reach the edge was not known and the live feed was not judged. Nothing was measured."
             exit 3
           fi
-          test -f downloads/versions.json || { echo "FAIL: this run generated no feed, so whether the live feed is behind was not measured"; exit 1; }
+          test -f downloads/versions.json || { echo "COULD-NOT-RUN: downloads/versions.json is not here, because the generate step did not run, so whether the live feed is behind was not measured. Nothing here is a verdict about the feed."; exit 3; }
           rel_at=$(jq -r '[.products | to_entries[] | .value.platforms | to_entries[]
                           | select(.value.published != null and .value.file != null) | .value.published]
                          | sort | .[-1] // empty' downloads/versions.json)
-          test -n "$rel_at" || { echo "FAIL: the generated feed carries no published row, so there is no age to judge against"; exit 1; }
+          test -n "$rel_at" || { echo "COULD-NOT-RUN: downloads/versions.json carries no published row with a file, so there is no release age to judge the live feed against. Nothing here is a verdict about the feed."; exit 3; }
           age=$(python3 -c "import sys,datetime; p=lambda s: datetime.datetime.fromisoformat(s.replace('Z','+00:00')); print(int((datetime.datetime.now(datetime.timezone.utc)-p(sys.argv[1])).total_seconds()//60))" "$rel_at")
           echo "the newest release in the generated feed was published ${rel_at} (${age} minute(s) ago)"
           curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/after.json || echo "the live feed could not be fetched at the end of this run, so the verdict below asks for a publish rather than claiming either answer"
