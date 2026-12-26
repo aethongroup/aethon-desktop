@@ -89,8 +89,15 @@ def load_record(path=None):
 
 # A gate's finding, as every lint in this tree prints it: a repository path, a line, then the objection.
 # The line number is dropped from the identity so a defect that only moved stays the same defect.
-FINDING = re.compile(r'^[ \t]*(?:\d+[ \t]+)?([A-Za-z0-9_.\-/]+\.(?:sh|bash|py|mjs|js|yml|yaml))'
+FINDING = re.compile(r'^[ \t]*(?:\d+[ \t]+)?([A-Za-z0-9_.\-/]+\.(?:sh|bash|py|mjs|js|yml|yaml|json|md|txt|html|css|svg|xml|toml))'
                      r':(\d+)(?::|[ \t]{1,4})(.+)$')
+# THIS LIST IS tools/ci/findings.py's, NOT THIS FILE'S TO CHOOSE. On 26 December 2026 it stopped at .yaml
+# while findings.py and findings.mjs printed json, md, txt, html, css, svg, xml and toml findings, so a gate
+# that named its finding exactly right was refused as if it had named nothing: the FORGE desk gate printed
+# "forge-desk-src/app/index.html:0 ... the picker no longer reads i18n/index.json" and this pattern dropped
+# the line, which read as "failed without naming a file, so the failure cannot be attributed to the base and
+# stays red" for ever. A finding the gate can print and the attributor cannot read is worse than a red,
+# because nobody can act on it. The two lists are one list; lint-finding-shape.py holds the gates to it.
 
 
 def findings(text):
@@ -498,6 +505,15 @@ def self_test():
     """Five directions, in a throwaway repository: new red, pre-existing red, mixed, recorded, stale."""
     tmp = tempfile.mkdtemp(prefix='gate-selftest-')
     problems = []
+    # The attributor must read what findings.py and findings.mjs print, or a gate that names its finding
+    # correctly is refused as if it had named nothing. The .html case is the FORGE desk picker finding as it
+    # was printed on 26 December 2026, through findings.mjs, in the shape findings.py parses.
+    for sample in ('forge-desk-src/app/index.html:0  (no line: this finding is about the whole file) the picker no longer reads i18n/index.json',
+                   'tools/release/x.json:7  the record and the tree disagree',
+                   'docs/x.md:3  the sentence is gone',
+                   'tools/ci/x.sh:12  a fixed bound of forty is below the maximum'):
+        if not FINDING.match(sample):
+            problems.append('the attributor cannot read a finding findings.py prints: %s' % sample)
 
     def sh(cmd, cwd=tmp):
         return subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True)
