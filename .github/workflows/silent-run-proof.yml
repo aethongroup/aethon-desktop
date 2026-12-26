@@ -1,0 +1,100 @@
+name: Silent-run proof
+
+# PROVES THE SILENCE WATCHDOG IN BOTH DIRECTIONS ON A LIVE RUN, WHICH IS THE ONLY THING A FIXTURE CANNOT DO.
+#
+# Measured 2026-12-26: ORION's ISO run 51913154277 sat on step 71 from 08:54:21Z and never printed another line. It
+# was cancelled at 10:20Z, 86 minutes later, and the only reason anyone knew was a person watching it. The fixtures
+# in test/fixtures/run-silent.json prove the arithmetic on a recorded run. They cannot prove that GitHub's own API
+# shows a sleeping job as quiet, or that the watchdog sees it from inside a workflow. This workflow is that proof.
+#
+# One dispatch, both directions, in one job:
+#
+#   1. the job talks for four minutes (a heartbeat every thirty seconds), and the watchdog is required NOT to fire on
+#      it. A watchdog that fires on a working run is the same instrument reading absence as a value.
+#   2. the job then says nothing for seven minutes, and the watchdog is required to fire, name the step that went
+#      quiet, and give the quiet duration.
+#
+# The late check runs in the background of the silent step on purpose: the API's run.updated_at moves when a STEP
+# starts or ends, not when a process prints, so the background reader does not wake the run it is measuring. A second
+# job in this workflow would, which is why there is only one.
+#
+# Keep it dispatch-only. A schedule would plant a silent run every time it fired.
+
+on:
+  workflow_dispatch:
+    inputs:
+      silence_minutes:
+        description: 'minutes of silence the watchdog must treat as silent'
+        required: false
+        default: '5'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  prove:
+    name: A run that talks, then goes quiet, measured both ways
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Talk for four minutes, one line every thirty seconds
+        shell: bash
+        run: |
+          # A working run: every poll prints, so the run's own last activity stays fresh. This is the state the
+          # watchdog must leave alone.
+          for i in $(seq 1 8); do
+            echo "heartbeat $i/8 at $(date -u +%H:%M:%SZ)"
+            sleep 30
+          done
+
+      - name: The watchdog does not fire on a run that is talking
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SILENCE: ${{ github.event.inputs.silence_minutes }}
+        run: |
+          rc=0
+          node tools/ci/silent-run-watchdog.mjs --run "$GITHUB_RUN_ID" --silence-minutes "$SILENCE" > /tmp/loud.txt 2>&1 || rc=$?
+          cat /tmp/loud.txt
+          case "$rc" in
+            0) grep -q '1 run(s) read' /tmp/loud.txt || { echo "::error::COULD-NOT-PROVE: the watchdog exited 0 without saying it read a run, so its silence proves nothing"; exit 1; }
+               echo "PROVEN ONE WAY: the watchdog read this run and did not fire, because this run was talking." ;;
+            1) echo "::error::FAIL: the watchdog fired on a run that was printing a line every thirty seconds. That is the defect it exists to prevent."; exit 1 ;;
+            3) echo "::error::COULD-NOT-RUN: the watchdog read no run at all. Its own message is above."; exit 3 ;;
+            *) echo "::error::FAIL: the watchdog exited $rc, which is not one of its three codes"; exit "$rc" ;;
+          esac
+
+      - name: Go quiet for seven minutes, and require the watchdog to fire
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SILENCE: ${{ github.event.inputs.silence_minutes }}
+        run: |
+          # The late reader runs in the background of this step. It starts checking after five and a half minutes,
+          # by which time this run has been quiet longer than the threshold, and it does not touch the run's own
+          # activity because nothing about a process starting moves run.updated_at.
+          (
+            sleep 330
+            rc=0
+            node tools/ci/silent-run-watchdog.mjs --run "$GITHUB_RUN_ID" --silence-minutes "$SILENCE" > /tmp/quiet.txt 2>&1 || rc=$?
+            echo "$rc" > /tmp/quiet.rc
+          ) &
+          LATE=$!
+          sleep 420
+          wait "$LATE" || true
+          cat /tmp/quiet.txt
+          rc=$(cat /tmp/quiet.rc 2>/dev/null || echo none)
+          case "$rc" in
+            1) grep -q 'SILENT: step ' /tmp/quiet.txt || { echo "::error::FAIL: the watchdog exited 1 without naming the step that went quiet"; exit 1; }
+               grep -q 'has said nothing for' /tmp/quiet.txt || { echo "::error::FAIL: the watchdog named a step but not how long it had been quiet"; exit 1; }
+               grep -q 'Go quiet for seven minutes' /tmp/quiet.txt || { echo "::error::FAIL: the watchdog named a different step than the one that was silent"; exit 1; }
+               echo "PROVEN THE OTHER WAY: the watchdog fired on this run while it was silent, named this step, and gave the quiet duration." ;;
+            0) echo "::error::COULD-NOT-PROVE: this run was silent past the threshold and the watchdog did not fire. That is the defect, live."; exit 1 ;;
+            3) echo "::error::COULD-NOT-RUN: the watchdog read no run at all. Its own message is above."; exit 3 ;;
+            *) echo "::error::FAIL: the watchdog exited $rc, which is not one of its three codes"; exit "$rc" ;;
+          esac
