@@ -2,7 +2,8 @@
    GET  /events?name=&device=  → server-sent events: presence + chat + history
    POST /send  {name, text, group?} → a message from one client: to the whole room, or to one group's members
    GET  /groups?token=        → the groups this account is in, with their last message
-   POST /group/create {token,title}        → a group owned by this account
+   POST /group/create {token,title,link}   → a group owned by this account, carrying its WhatsApp/Telegram link
+   POST /group/linked {token,id,members}   → the bridge reports the linked group's members; owner only
    POST /group/join   {token,id}           → this account joins a group
    POST /group/add    {token,id,name}      → a member puts another account in the group
    POST /group/leave  {token,id}           → this account leaves
@@ -124,14 +125,18 @@ function broadcastPresence() { broadcast("presence", { people: presence(), count
    account is a member of it, and its history is kept per group - filtering on the client would hand every
    student every other group's messages and call it privacy. Membership is the account name, never the
    device: a student who opens the app on a second phone is in the same groups. */
-function groupView(g) {
+function groupView(g, viewer) {
   const ms = gmsgs.get(g.id) || [];
-  return { id: g.id, title: g.title, owner: g.owner, members: g.members.slice(),
-           count: ms.length, last: ms.length ? ms[ms.length - 1] : null };
+  /* the link is an invite, so only the owner is given it back; everyone else sees the state */
+  const out = { id: g.id, title: g.title, owner: g.owner, members: g.members.slice(),
+                count: ms.length, last: ms.length ? ms[ms.length - 1] : null,
+                state: g.state || "app" };
+  if (viewer && viewer === g.owner) out.link = g.link || null;
+  return out;
 }
 function groupsFor(name) {
   const out = [];
-  for (const g of groups.values()) if (g.members.indexOf(name) >= 0) out.push(groupView(g));
+  for (const g of groups.values()) if (g.members.indexOf(name) >= 0) out.push(groupView(g, name));
   out.sort(function (a, b) { return String((b.last && b.last.at) || "").localeCompare(String((a.last && a.last.at) || "")); });
   return out;
 }
@@ -413,11 +418,39 @@ const server = http.createServer((req, res) => {
       if (url.pathname === "/group/create") {
         const title = String(m.title || "").trim().slice(0, 60);
         if (title.length < 2) return reply({ ok: false, error: "bad_title" }, 400);
-        const g = { id: "g" + (gidN++), title: title, owner: me, members: [me], at: new Date().toISOString() };
+        /* THE LINK IS THE GROUP'S IDENTITY, NOT A DECORATION. He said it on 26 December: a group is made by naming it
+           and supplying that group's link from WhatsApp or Telegram, and everyone in the linked group is in it. So the
+           link is validated here (a WhatsApp invite or a t.me group) and stored on the group. A group whose link the
+           bridge cannot read yet is still created, and it carries state "waiting" until the bridge reports the
+           members through /group/linked - the alternative, a group that silently becomes a list only inside this app,
+           would break the one promise the action makes. */
+        const link = String(m.link || "").trim().slice(0, 300);
+        const okLink = (() => {
+          if (!/^https?:\/\//i.test(link)) return false;
+          let u; try { u = new URL(link); } catch (e) { return false; }
+          const host = u.hostname.toLowerCase().replace(/^www\./, "");
+          if (host === "chat.whatsapp.com") return u.pathname.replace(/\//g, "").length >= 8;
+          if (host === "t.me" || host === "telegram.me") return u.pathname.replace(/\//g, "").length >= 3;
+          return false;
+        })();
+        if (!okLink) return reply({ ok: false, error: "bad_link" }, 400);
+        const g = { id: "g" + (gidN++), title: title, owner: me, members: [me], link: link, state: "waiting", at: new Date().toISOString() };
         groups.set(g.id, g);
         gmsgs.set(g.id, []);
         broadcastGroups();
         return reply({ ok: true, group: groupView(g) });
+      }
+      if (url.pathname === "/group/linked") {
+        const g0 = groups.get(String(m.id || ""));
+        if (!g0) return reply({ ok: false, error: "no_group" }, 404);
+        if (g0.owner !== me) return reply({ ok: false, error: "not_owner" }, 403);
+        if (!g0.link) return reply({ ok: false, error: "no_link" }, 400);
+        const names = Array.isArray(m.members) ? m.members.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 500) : [];
+        names.forEach((n) => { if (g0.members.indexOf(n) < 0) g0.members.push(n); });
+        g0.state = "linked";
+        g0.linkedAt = new Date().toISOString();
+        broadcastGroups();
+        return reply({ ok: true, group: groupView(g0, me) });
       }
       const g = groups.get(String(m.id || ""));
       if (!g) return reply({ ok: false, error: "no_group" }, 404);

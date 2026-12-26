@@ -42,7 +42,10 @@
           replies: "رسايل", first: "متوسط أول رد", resolved: "نسبة اللي خلص", requests: "طلبات", aishare: "رد آلي",
           last7: "آخر ٧ أيام", load: "حمل كل واحد", kind: "النوع", no_num: "لسه مفيش أرقام",
           tg: "تيليجرام", tg_hint: "ابعت الكود ده للبوت في تيليجرام، وهيتوصل بحسابك على طول. الكود صالح ١٠ دقايق.",
-          tg_fail: "مش قادر أعمل كود دلوقتي، جرب تاني" },
+          tg_fail: "مش قادر أعمل كود دلوقتي، جرب تاني",
+          link_ph: "لينك الجروب من واتساب أو تيليجرام", link_hint: "الصق لينك الجروب. الأعضاء بييجوا من الجروب نفسه، مش من قايمة هنا.",
+          bad_title: "اسم الجروب لازم حرفين على الأقل", bad_link: "ده مش لينك جروب من واتساب أو تيليجرام",
+          create_fail: "مش قادر أعمل الجروب دلوقتي، جرب تاني", waiting: "مستني الربط" },
     en: { unnamed: "Unnamed group", chat: "Chat", groups: "groups", members: "members", messages: "messages", newg: "New group", all: "All groups",
           nums: "Numbers", back: "Back", add: "Add", send: "Send", empty: "No groups yet. Make one and start.",
           att_file: "File", att_image: "Photo", att_cam: "Camera", att_voice: "Voice note",
@@ -53,8 +56,11 @@
           replies: "messages", first: "first reply", resolved: "resolved", requests: "requests", aishare: "AI replies",
           last7: "last 7 days", load: "per person", kind: "type", no_num: "no numbers yet",
           tg: "Telegram", tg_hint: "Send this code to the bot on Telegram and it links to your account. The code lasts 10 minutes.",
-          tg_fail: "Could not make a code, try again" },
-    fr: { unnamed: "Groupe sans nom", chat: "Discussion", groups: "groupes", members: "membres", messages: "messages", newg: "Nouveau groupe", all: "Tous les groupes", nums: "Chiffres", back: "Retour", add: "Ajouter", send: "Envoyer", empty: "Aucun groupe pour l’instant. Créez-en un et commencez.", att_file: "Fichier", att_image: "Photo", att_cam: "Appareil photo", att_voice: "Note vocale", att_big: "La limite est de 25 Mo. Ce fichier est plus gros.", att_bad: "Ce type n’est pas autorisé. Images, sons, vidéos, PDF et texte simple uniquement.", name_ph: "Nom du groupe", create: "Créer", msg_ph: "Écrivez un message", no_msgs: "Aucun message dans ce groupe", nobody: "Personne dans la salle en ce moment, écrivez le nom ci-dessus", who_ph: "Nom du compte", request: "demande", ask: "question", task: "devoir", issue: "problème", done: "fait", open: "ouvert", dm: "Message privé", signin: "Connectez-vous d’abord pour les groupes", you: "vous", replies: "messages", first: "première réponse", resolved: "résolus", requests: "demandes", aishare: "réponses auto", last7: "7 derniers jours", load: "par personne", kind: "type", no_num: "pas encore de chiffres", tg: "Telegram", tg_hint: "Envoyez ce code au bot sur Telegram et il se lie à votre compte. Le code dure 10 minutes.", tg_fail: "Impossible de créer un code pour l’instant, réessayez" }
+          tg_fail: "Could not make a code, try again",
+          link_ph: "The group link from WhatsApp or Telegram", link_hint: "Paste the group's link. The members come from that group, not from a list here.",
+          bad_title: "A group name needs at least two letters", bad_link: "That is not a WhatsApp or Telegram group link",
+          create_fail: "Could not create the group right now, try again", waiting: "waiting for the link" },
+    fr: { unnamed: "Groupe sans nom", chat: "Discussion", groups: "groupes", members: "membres", messages: "messages", newg: "Nouveau groupe", all: "Tous les groupes", nums: "Chiffres", back: "Retour", add: "Ajouter", send: "Envoyer", empty: "Aucun groupe pour l’instant. Créez-en un et commencez.", att_file: "Fichier", att_image: "Photo", att_cam: "Appareil photo", att_voice: "Note vocale", att_big: "La limite est de 25 Mo. Ce fichier est plus gros.", att_bad: "Ce type n’est pas autorisé. Images, sons, vidéos, PDF et texte simple uniquement.", name_ph: "Nom du groupe", create: "Créer", msg_ph: "Écrivez un message", no_msgs: "Aucun message dans ce groupe", nobody: "Personne dans la salle en ce moment, écrivez le nom ci-dessus", who_ph: "Nom du compte", request: "demande", ask: "question", task: "devoir", issue: "problème", done: "fait", open: "ouvert", dm: "Message privé", signin: "Connectez-vous d’abord pour les groupes", you: "vous", replies: "messages", first: "première réponse", resolved: "résolus", requests: "demandes", aishare: "réponses auto", last7: "7 derniers jours", load: "par personne", kind: "type", no_num: "pas encore de chiffres", tg: "Telegram", tg_hint: "Envoyez ce code au bot sur Telegram et il se lie à votre compte. Le code dure 10 minutes.", tg_fail: "Impossible de créer un code pour l’instant, réessayez", link_ph: "Le lien du groupe WhatsApp ou Telegram", link_hint: "Collez le lien du groupe. Les membres viennent de ce groupe, pas d’une liste ici.", bad_title: "Un nom de groupe demande au moins deux lettres", bad_link: "Ce n’est pas un lien de groupe WhatsApp ou Telegram", create_fail: "Impossible de créer le groupe pour l’instant, réessayez", waiting: "en attente du lien" }
   };
   const t = (k) => (T[langOf()] || T.en)[k] || T.en[k] || k;
 
@@ -137,7 +143,7 @@
     const tiles = gs.map((g) => `<button class="ah-tile" data-chat="open" data-id="${esc(g.id)}" style="--c:hsl(${hue(g.title)} 62% 58%)">
         <span class="ah-av">${esc(initials(g.title))}</span>
         <b dir="auto">${esc(g.title || t("unnamed"))}</b>
-        <i>${(g.members || []).length} ${t("members")}</i>
+        <i>${g.state === "waiting" ? t("waiting") : (g.members || []).length + " " + t("members")}</i>
         ${g.count ? `<em class="ah-badge">${g.count}</em>` : ""}
       </button>`).join("");
     return `<section class="sect chatsec">
@@ -148,11 +154,7 @@
         ${tiles}
       </div>
       ${gs.length ? "" : `<div class="pn ah-grid-none">${t("empty")}</div>`}
-      <div class="ah-acts">
-        <button class="ah-btn ghost" data-chat="sheet">${t("all")} · ${gs.length}</button>
-        <button class="ah-btn ghost" data-chat="stats">${t("nums")}</button>
-        <button class="ah-btn ghost" data-chat="tg">${t("tg")}</button>
-      </div>`}
+      `}
       ${S.tg ? tgCard() : ""}
       ${S.creating ? createForm() : ""}
       ${S.sheet ? sheet() : ""}
@@ -176,20 +178,29 @@
     </div>`;
   }
 
+  /* THE NAME IS HIS, THE LINK IS WHAT MAKES IT REAL. Two fields and one button: the group's name, and the link of
+     that same group in WhatsApp or Telegram. The link is stored on the group as its identity, so the members come
+     from the linked group rather than from a list typed in here. A group whose link the bridge cannot read yet is
+     created anyway, says so, and fills when the bridge reaches it - it never quietly becomes a local list, because
+     the promise of the action is that everyone in the linked group is in it. */
   function createForm() {
     return `<div class="card ah-form">
       <div class="cont-h"><span class="lbl">${t("newg")}</span></div>
-      <div class="ah-row"><input id="ahNewName" placeholder="${t("name_ph")}" maxlength="60"><button class="ah-btn" data-chat="create">${t("create")}</button></div>
-      ${S.err ? `<div class="pn" style="color:var(--danger)">${esc(S.err)}</div>` : ""}
+      <div class="ah-row"><input id="ahNewName" placeholder="${t("name_ph")}" maxlength="60"></div>
+      <div class="ah-row" style="margin-top:8px"><input id="ahNewLink" placeholder="${t("link_ph")}" maxlength="300" dir="ltr" inputmode="url"></div>
+      <div class="pn">${t("link_hint")}</div>
+      <div class="ah-row" style="margin-top:8px"><button class="ah-btn" data-chat="create">${t("create")}</button></div>
+      ${S.err ? `<div class="pn" style="color:var(--danger)">${esc(errText(S.err))}</div>` : ""}
     </div>`;
   }
+  const errText = (e) => (e === "bad_title" ? t("bad_title") : e === "bad_link" ? t("bad_link") : e === "failed" || e === "offline" ? t("create_fail") : e);
 
   function sheet() {
     return `<div class="card ah-sheet">
       <div class="cont-h"><span class="lbl">${t("all")} · ${S.groups.length}</span><button class="ah-x" data-chat="sheet">✕</button></div>
       ${S.groups.map((g) => `<button class="ah-srow" data-chat="open" data-id="${esc(g.id)}">
         <span class="ah-av sm" style="--c:hsl(${hue(g.title)} 62% 58%)">${esc(initials(g.title))}</span>
-        <span class="ah-smain"><b>${esc(g.title)}</b><i>${(g.members || []).length} ${t("members")}${g.last ? " · " + esc(g.last.text || "").slice(0, 40) : ""}</i></span>
+        <span class="ah-smain"><b>${esc(g.title)}</b><i>${g.state === "waiting" ? t("waiting") : (g.members || []).length + " " + t("members")}${g.last ? " · " + esc(g.last.text || "").slice(0, 40) : ""}</i></span>
         ${g.count ? `<b class="ah-badge">${g.count}</b>` : ""}
       </button>`).join("")}
     </div>`;
@@ -384,11 +395,26 @@
     else { S.err = d && d.error ? d.error : "send_failed"; inp.value = text; }
     paint();
   }
+  /* A GROUP LINK, NOT ANY URL. WhatsApp group invites are chat.whatsapp.com/<code>, Telegram ones are t.me/<name>
+     or t.me/+<code>; anything else is not a group this app can join, so it is refused here rather than stored and
+     found useless later. */
+  function isGroupLink(v) {
+    const raw = String(v || "").trim();
+    if (!/^https?:\/\//i.test(raw)) return false;
+    let u; try { u = new URL(raw); } catch (e) { return false; }
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    if (host === "chat.whatsapp.com") return u.pathname.replace(/\//g, "").length >= 8;
+    if (host === "t.me" || host === "telegram.me") return u.pathname.replace(/\//g, "").length >= 3;
+    return false;
+  }
   async function create() {
     const inp = document.getElementById("ahNewName");
     const title = inp ? inp.value.trim() : "";
     if (title.length < 2) { S.err = "bad_title"; paint(); return; }
-    const d = await api("/group/create", { token: token(), title: title });
+    const lk = document.getElementById("ahNewLink");
+    const link = lk ? lk.value.trim() : "";
+    if (!isGroupLink(link)) { S.err = "bad_link"; paint(); return; }
+    const d = await api("/group/create", { token: token(), title: title, link: link });
     if (d && d.ok) { S.creating = false; S.err = ""; await loadGroups(); S.open = d.group.id; await openGroup(d.group.id); }
     else { S.err = (d && d.error) || "failed"; paint(); }
   }

@@ -1,11 +1,11 @@
 {
-  "version": "1.5.245",
-  "webVersion": "1.5.245",
+  "version": "1.5.246",
+  "webVersion": "1.5.246",
   "date": "2026-12-26",
   "notes": {
-    "ar": "الأزرار الفارغة بقت زي ما اتعرّفت يوم 15 ديسمبر: لمعة بيضاء خفيفة بدل الحد الأخضر الفاضي.",
-    "en": "The empty buttons are what they were defined as on 15 December: a light white sheen instead of a bare green outline.",
-    "fr": "Les boutons vides sont ce qu’ils étaient le 15 décembre : un léger voile blanc au lieu d’un contour vert nu."
+    "ar": "الشات: مفيش أزرار تيليجرام وواتساب. جروب جديد باسمه ولينكه، والأعضاء بييجوا من الجروب نفسه.",
+    "en": "Chat: no Telegram or WhatsApp buttons. A new group is its name and its link, and the members come from that group itself.",
+    "fr": "Discussion : plus de boutons Telegram ni WhatsApp. Un nouveau groupe, c’est son nom et son lien, et les membres viennent de ce groupe."
   },
   "id_def": 4
 }
