@@ -1364,3 +1364,5 @@
 {"surface":"datum-dl","deployment_id":"2e9f1945-2698-40d5-8aa4-e820db7ce50c","commit":"569ec47957ff720f7d5ea709262d299eb24d03d5","run_id":51890971838,"workflow":"downloads-page.yml","at":"2026-12-26T03:41:18.478Z"}
 {"surface":"datum-dl","deployment_id":"c5968a36-30cb-4e37-93a6-bb6c68913a4b","commit":"0abfdd6963390f10fb8a012a382e4c2f3e0ca8a8","run_id":51891521585,"workflow":"downloads-page.yml","at":"2026-12-26T03:53:11.956Z"}
 {"surface":"datum-dl","deployment_id":"7e825157-9dea-47c3-beda-c13734728c12","commit":"401e5fd78c429ddb4eab4c4218b063ea22705b9f","run_id":51901973417,"workflow":"downloads-page.yml","at":"2026-12-26T05:24:52.110Z"}
+{"surface":"cortex-datum","deployment_id":"2b4e3528-3fb2-4006-b2a3-50a480320342","commit":"85fba37261a380e22bd28a22091e5b1081ae3a1b","run_id":51905573976,"workflow":"cortex-web-deploy.yml","at":"2026-12-26T05:54:46.505Z"}
+{"surface":"datum-dl","deployment_id":"718dff51-927e-4f6d-9c17-72f55b3c31a8","commit":"26c065ac334f308ddf0a67649d9414431f7a24e1","run_id":51907594691,"workflow":"downloads-page.yml","at":"2026-12-26T06:22:31.330Z"}
