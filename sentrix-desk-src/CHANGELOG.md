@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.97 - 2026-12-26
+- The app and the site now say which build they are by the same rule: the number written beside the build is the number that produced it, so the build the app carries and the build the site serves can be compared instead of looking like two different things. // التطبيق والموقع بقوا يقولوا هما أنهي بيلد بنفس القاعدة: الرقم المكتوب جانب البيلد بقى هو الرقم اللي طلّعه، فالبيلد اللي جوه التطبيق والبيلد اللي الموقع بيخدمه بقوا ينفعوا يتقارنوا بدل ما يبانوا حاجتين مختلفين.
+- The desktop carries the console page the site serves, at build vb2aa43b, so what you install and what you read about the product are the same page. // الديسكتوب شايل نفس صفحة الكونسول اللي الموقع بيخدمها، ببيلد vb2aa43b، فاللي بتثبته واللي بتقرا عنه بقوا نفس الصفحة.
 ## 2.2.96 - 2026-12-25
 - The console page and the desktop are the same build again: this release carries the page the site serves, regenerated under identity definition 6, so the build id inside the app is the one you can read on the site. // صفحة الكونسول والديسكتوب بقوا نفس البيلد تاني: الإصدار ده شايل الصفحة اللي الموقع بيخدمها، مولّدة تحت تعريف الهوية رقم 6، فمعرّف النسخة اللي جوه التطبيق هو نفسه اللي تقدر تقراه على الموقع.
 ## 2.2.95 - 2026-12-25
