@@ -23,10 +23,10 @@
       "rows": [
         {
           "state": "current",
-          "build": "1.5.262",
-          "commit": "295e8150f",
+          "build": "1.5.263",
+          "commit": "vfddee1a",
           "date": "2026-12-26",
-          "why": "re-pinned from the host, in the same run as its bytes: https://alhayat-room.aethongroup.workers.dev/version.json reports version 1.5.262, build v12e1069, versionCode 10760, id_def 4, and the page that host serves at / hashes to the served sha256 below. The look itself did not change - this is the same Lift, carried by a newer build. The row named 1.5.246 because the pin was written against that build; the room moved to 1.5.262 through the day's work and the pin did not move with it, which is what the release gate caught on run 51972842303."
+          "why": "re-pinned by the deploy that moved the bytes, from the host itself: https://alhayat-room.aethongroup.workers.dev/version.json reports version 1.5.263, build vfddee1a, and the page at https://alhayat-room.aethongroup.workers.dev/ hashes to 421b85bb5e4824e449125df829c600f7cfcb93e2bb61caf1a4082b64310ae92e. Read here, not chosen here."
         }
       ],
       "proved_by": {
@@ -68,7 +68,7 @@
       "served": {
         "version_url": "https://alhayat-room.aethongroup.workers.dev/version.json",
         "bytes_url": "https://alhayat-room.aethongroup.workers.dev/",
-        "sha256": "961bcea9a289d8d79fd7e1ad1a9608812a0cfd8856e284d2ea4625559b3be2a7"
+        "sha256": "421b85bb5e4824e449125df829c600f7cfcb93e2bb61caf1a4082b64310ae92e"
       },
       "rules": [
         {
