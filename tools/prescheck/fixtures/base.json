@@ -1,0 +1,43 @@
+{
+ "name": "fixture",
+ "source": "/workspace/prescheck/fixtures/base.html",
+ "size": [
+  500,
+  313
+ ],
+ "boxes": [
+  {
+   "tag": "button",
+   "label": "Files",
+   "x": 20,
+   "y": 40,
+   "w": 120,
+   "h": 44,
+   "dom": 0
+  },
+  {
+   "tag": "button",
+   "label": "Receive",
+   "x": 20,
+   "y": 100,
+   "w": 120,
+   "h": 44,
+   "dom": 1
+  },
+  {
+   "tag": "button",
+   "label": "Send",
+   "x": 20,
+   "y": 160,
+   "w": 120,
+   "h": 44,
+   "dom": 2
+  }
+ ],
+ "boot": {
+  "mainAreaHidden": null,
+  "homeHostHidden": null,
+  "homeHostChildren": null,
+  "scripts": 0
+ }
+}

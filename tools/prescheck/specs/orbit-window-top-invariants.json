@@ -1,0 +1,57 @@
+{
+ "name": "orbit-window-top-invariants",
+ "screen": "orbit/window-top",
+ "kind": "invariants, not a chosen design",
+ "note": "Recorded 2026-12-26 from what he actually said about the window-top cluster, and nothing else. This is a spec of his words, not of any frame: a directions round is ten variants he is choosing between, so it is measured against the invariants he has already stated and never against a design he has not picked. Every property he has not stated is listed under unrecorded and is not measured - a frame cannot fail an unrecorded rule, and this file must not be extended to match frames already drawn.",
+ "stated": [
+  {
+   "rule": "the dots sit on the left of the window top",
+   "source": "his words, 2026-12-25 13:51, on the approved ORBIT reference: dots stay in their original place, and he confirmed the swapped-colour version with 'حلو كدا'",
+   "measured_as": "the cluster is anchored to the left edge: its first dot begins within 0-25% of the frame width from the left"
+  },
+  {
+   "rule": "three controls, in the order minimise, maximise, close, read left to right",
+   "source": "the approved ORBIT reference crop, 2026-12-25 13:52: minimise at x=10, maximise at x=32, close at x=52, all in one row",
+   "measured_as": "three dots on one horizontal band, left to right: minimise, maximise, close"
+  },
+  {
+   "rule": "minimise is magenta",
+   "source": "approved reference crop, rgb(255,138,224)",
+   "measured_as": "the leftmost dot's fill is within 12 per channel of rgb(255,138,224)"
+  },
+  {
+   "rule": "maximise keeps its colour",
+   "source": "his words, 2026-12-25 13:51 - maximise keeps the colour it already has; the approved crop shows rgb(242,255,138)",
+   "measured_as": "the middle dot is neither the minimise colour nor the close colour, and differs from both by more than 24 per channel; its exact value is recorded from the approved crop but the rule is 'unchanged', not 'this value'"
+  },
+  {
+   "rule": "close is cyan",
+   "source": "approved reference crop, rgb(143,246,255)",
+   "measured_as": "the rightmost dot's fill is within 12 per channel of rgb(143,246,255)"
+  },
+  {
+   "rule": "nothing is drawn inside a dot",
+   "source": "his words on the cluster, carried from the same decision set as the colours: no glyph inside a dot, ever",
+   "measured_as": "the interior of each dot, sampled at 60% of its radius, is a single colour (per-channel standard deviation under 8)"
+  },
+  {
+   "rule": "no product or company name sits beside the dots",
+   "source": "his words, quoted in cortex's titlebar comment: no program puts its name or the company name next to the dots - that belongs on the other side",
+   "measured_as": "the band from the right edge of the cluster to 160 px further right, at the cluster's own height, carries no glyph-like marks: no run of 6 or more pixels that differs from the bar's background colour by more than 40 per channel"
+  }
+ ],
+ "unrecorded": [
+  "the bar's background colour",
+  "the bar's height and the vertical position of the cluster within it",
+  "dot radius and the gap between dots",
+  "hover, focus and pressed appearance",
+  "what the controls do when clicked, and whether a restore state exists",
+  "the colour and position of the product name (only that it is not beside the dots)",
+  "how the cluster differs on the Mac interface - he has said Mac keeps Mac's order, and has not said what ORBIT's Mac cluster should look like",
+  "any fourth control"
+ ],
+ "refused_by_name": [
+  "any frame that is red against a stated rule above is a finding, and the frame changes, not this file",
+  "any property in unrecorded above is not measured and cannot make a frame red"
+ ]
+}
