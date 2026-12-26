@@ -63,6 +63,11 @@ window.WS = (() => {
      inside the tree, so the same code asks the same way in the browser, the phone and the desktop app. */
   let naming = null;                     // null, "file", "dir" or "rename"
 let renaming = null;                   // the path being renamed, while naming === "rename"
+/* THE FILE A DELETE IS WAITING ON. Nothing removes a file on the tap that reaches it: the x opens a question that
+   names the file, and only the question's own button removes it. Measured 2026-12-26 at a 393x851 touch frame: the x
+   sat 8px from the pencil on a 99x22 row and was drawn at opacity:0, so a thumb could delete a file it could not
+   see. Two deliberate taps, and the second one says which file it is about. */
+let confirming = null;
   function state() {
     if (st) return st;
     try {
@@ -253,7 +258,7 @@ let renaming = null;                   // the path being renamed, while naming =
           + (shut ? "" : treeHTML(c, depth + 1));
       }
       const on = state().active === c.path ? " on" : "";
-      return `<div class="ws-file${on}" style="padding-left:${pad}px" data-wsopen="${esc(c.path)}">${ICON.file}<span>${esc(c.name)}</span><b class="ws-r" data-wsrename="${esc(c.path)}" title="${esc(t("ws_rename"))}">✎</b><b class="ws-x" data-wsdel="${esc(c.path)}" title="delete">×</b></div>`;
+      return `<div class="ws-file${on}" style="padding-left:${pad}px" data-wsopen="${esc(c.path)}">${ICON.file}<span>${esc(c.name)}</span><b class="ws-r" data-wsrename="${esc(c.path)}" title="${esc(t("ws_rename"))}">✎</b><b class="ws-x" data-wsdel="${esc(c.path)}" role="button" tabindex="0" title="${esc(t("ws_del_ask").replace("{name}", c.name))}">×</b></div>`;
     }).join("");
   }
   const ICON = {
@@ -421,6 +426,11 @@ let renaming = null;                   // the path being renamed, while naming =
               value="">
             <button class="btn-sm" data-wsnewok="1">${esc(t("ws_new_ok"))}</button>
             <button class="btn-sm ghost" data-wsnewcancel="1">${esc(t("ws_new_cancel"))}</button>
+          </div>` : ""}
+          ${confirming ? `<div class="ws-del" role="alertdialog" aria-label="${esc(t("ws_del_ask").replace("{name}", confirming.split("/").pop()))}">
+            <span class="ws-del-q">${esc(t("ws_del_ask").replace("{name}", confirming.split("/").pop()))}</span>
+            <button class="btn-sm" data-wsdelok="1">${esc(t("ws_del_yes"))}</button>
+            <button class="btn-sm ghost" data-wsdelcancel="1">${esc(t("ws_del_no"))}</button>
           </div>` : ""}
           <div class="ws-list">${treeHTML(buildTree(), 0)}</div>
           ${(() => {
@@ -789,8 +799,16 @@ let renaming = null;                   // the path being renamed, while naming =
          the open control; the delete x sat in the same row and was still asked AFTER it, so pressing x opened the file
          instead of deleting it - driven on 2026-12-25: a created file survived the press and the editor switched to it.
          Both controls inside the row are asked before the row's own open action. */
+      /* THE x ASKS; IT DOES NOT REMOVE. Measured 2026-12-26: the x is 8px from the pencil on a phone row and is drawn
+         at opacity:0 until a hover that a phone does not have, so one thumb could destroy a file it never saw a control
+         for. The first tap names the file and offers the two buttons; remove() is reached only from the button that
+         says it deletes, so no single tap on this row can destroy anything. */
       const del = q("[data-wsdel]");
-      if (del) { ev.stopPropagation(); remove(del.dataset.wsdel); render(); return; }
+      if (del) { ev.stopPropagation(); confirming = del.dataset.wsdel; naming = null; render(); return; }
+      const delok = q("[data-wsdelok]");
+      if (delok) { ev.stopPropagation(); const p = confirming; confirming = null; if (p) remove(p); render(); return; }
+      const delno = q("[data-wsdelcancel]");
+      if (delno) { ev.stopPropagation(); confirming = null; render(); return; }
       const op = q("[data-wsopen]");
       if (op) { open(op.dataset.wsopen); render(); return; }
       const tab = q("[data-wstab]");

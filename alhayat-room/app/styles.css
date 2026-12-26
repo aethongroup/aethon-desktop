@@ -1215,8 +1215,19 @@ html[data-theme="light"] .ws .ws-acts .run:disabled,html[data-theme="light"] .ws
 .ws .ws-file:hover,.ws .ws-dir:hover{background:var(--s2)}
 .ws .ws-file.on{background:var(--accent-soft);color:var(--accent)}
 .ws .ws-file span,.ws .ws-dir span{overflow:hidden;text-overflow:ellipsis}
-.ws .ws-x{margin-inline-start:auto;opacity:0;font-size:12px;padding:0 2px}
-.ws .ws-file:hover .ws-x{opacity:.6}
+/* AN ACTION THAT IS NOT DRAWN IS NOT A TAP TARGET EITHER. Measured 2026-12-26 on a 393x851 phone frame with touch
+   emulation, in the shipped stylesheet and the page's own row markup: the row is 99x22, the pencil sits at 75% of it
+   and the x at 90%, and document.elementFromPoint over the row's trailing quarter answers b.ws-x - a control at
+   opacity:0 that a finger cannot see and that deletes the file it lands on. opacity does not remove hit-testing; only
+   pointer-events does. The x is revealed by :hover, and a phone has no hover (hover:hover=false on that frame), so it
+   was never drawn there and was always live. It is off the tap path until it is drawn, and focus-within draws it too,
+   so a keyboard reaches it. */
+/* THE TWO ROW ACTIONS SIT TOGETHER AT THE FAR END, NOT ONE OF THEM BESIDE THE NAME. The row runs ltr, so the pencil
+   followed the filename and a tap just past the last letter renamed the file. Both are pushed to the end edge, where
+   the row's open action is everything to the left of them. */
+.ws .ws-r{margin-inline-start:auto}
+.ws .ws-x{margin-inline-start:0;opacity:0;pointer-events:none;font-size:12px;padding:0 2px}
+.ws .ws-file:hover .ws-x,.ws .ws-file:focus-within .ws-x{opacity:.6;pointer-events:auto}
 .ws .ws-edit{flex:1;min-width:0;display:flex;flex-direction:column}
 .ws .ws-tabs{display:flex;gap:2px;padding:6px 6px 0;overflow:auto;border-bottom:1px solid var(--line-2);direction:ltr}
 .ws .ws-tab{display:flex;align-items:center;gap:6px;font-size:11px;padding:5px 9px;border-radius:10px 10px 0 0;color:var(--txt-55);cursor:pointer;white-space:nowrap;font-family:'JetBrains Mono',ui-monospace,monospace}
@@ -1840,6 +1851,13 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
   background:var(--s2);color:var(--txt);padding:0 10px;font-size:12px;font-family:'IBM Plex Sans Arabic'}
 .ws-new .ws-name:focus{outline:none;border-color:var(--accent-line)}
 .ws-new .btn-sm{flex:0 0 auto}
+/* THE DELETE QUESTION IS DRAWN WHERE THE ROW IT IS ABOUT SITS, in the same place and shape as the name field, so the
+   ask and the answer are in one spot. It carries the file's own name in its text, which is the whole point: a question
+   that does not say which file it is about is no safer than the tap that asked it. */
+.ws-del{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px;padding:6px 8px;border-radius:10px;
+  border:1px solid var(--accent-line);background:var(--accent-soft)}
+.ws-del-q{flex:1 1 100%;font-size:11px;line-height:1.5;color:var(--text);overflow-wrap:anywhere}
+.ws-del .btn-sm{flex:0 0 auto}
 
 /* ---------- the Word page ----------
    A simulated Word exercise is a page, not a form: the tools he presses have to change the text on it. White sheet,
@@ -2233,7 +2251,16 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
      card. A block parent gives the editor its content height, which is how it ended up 118px tall in a 1048px card. */
   .ws .ws-body{display:flex;flex-direction:column;min-height:0}
   .ws .ws-tree{display:none}
-  .ws.files-open .ws-tree{display:block;border-inline-end:0;border-bottom:1px solid var(--line-2);max-height:42vh;overflow:auto}
+  /* THE PANEL IS THE WIDTH OF THE CARD, NOT THE WIDTH OF THE COLUMN. Measured 2026-12-26 on a 393x851 frame: the panel
+     opens as a block above the editor and still carries the desk column's 108px, so a row is 99px wide and the pencil
+     and the x cover its trailing quarter - two controls inside 8px of each other, on a row 22px tall. Opened as a
+     block, it has the card's whole width, so the name has room and the two actions sit at the far end where a tap has
+     to be aimed at them. */
+  .ws.files-open .ws-tree{display:block;width:auto;flex-basis:auto;border-inline-end:0;border-bottom:1px solid var(--line-2);max-height:42vh;overflow:auto}
+  /* NO HOVER ON A PHONE, SO NOTHING IS REVEALED BY IT. The x is drawn on touch and stays off the tap path only while
+     it is not drawn, and both row actions get a target a finger can aim at instead of 8x11px of glyph. */
+  .ws .ws-x{opacity:.6;pointer-events:auto}
+  .ws .ws-r,.ws .ws-x{min-width:24px;min-height:24px;display:inline-flex;align-items:center;justify-content:center}
   .ws .ws-edit{width:100%;max-width:100%}
   .ws .ws-code{max-width:100%}
   .ws .ws-layer{max-width:100%}
