@@ -223,6 +223,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onPermissionRequest(final PermissionRequest request) {
                 final String[] res = request.getResources();
+                Log.i("AlHayatPerm", "the page asked for " + java.util.Arrays.toString(res));
                 java.util.List<String> need = new java.util.ArrayList<>();
                 for (String r : res) {
                     if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)
@@ -232,7 +233,11 @@ public class MainActivity extends Activity {
                             && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
                         need.add(Manifest.permission.CAMERA);
                 }
-                if (need.isEmpty()) { request.grant(res); return; }
+                if (need.isEmpty()) {
+                    Log.i("AlHayatPerm", "page capture granted with no prompt: already held");
+                    request.grant(res);
+                    return;
+                }
                 if (pendingCapture != null) { try { pendingCapture.deny(); } catch (Exception e) {} }
                 pendingCapture = request;
                 requestPermissions(need.toArray(new String[0]), REQ_CAPTURE);
@@ -271,6 +276,7 @@ public class MainActivity extends Activity {
                             cam.putExtra(MediaStore.EXTRA_OUTPUT, webCaptureTarget);
                             cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
                         }
+                        Log.i("AlHayatPerm", "file chooser: camera, accept=" + (want.isEmpty() ? "*/*" : want));
                         startActivityForResult(cam, REQ_WEB_FILE);
                     } else {
                         webCaptureTarget = null;
@@ -279,6 +285,8 @@ public class MainActivity extends Activity {
                         pick.setType(want.isEmpty() ? "*/*" : want);
                         if (multiple) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                         pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        Log.i("AlHayatPerm", "file chooser: picker, accept=" + (want.isEmpty() ? "*/*" : want)
+                                + " multiple=" + multiple);
                         startActivityForResult(pick, REQ_WEB_FILE);
                     }
                     return true;
@@ -577,6 +585,10 @@ public class MainActivity extends Activity {
             MainActivity.this.runOnUiThread(new Runnable() {
                 @Override public void run() {
                     askedBefore(kind);
+                    /* which kind this dialog was raised for. One request code served every runtime
+                       permission and the reply was hardcoded to "mic", so a camera grant came back to the
+                       page as a microphone one and a camera refusal as a microphone refusal. */
+                    pendingPermKind = kind;
                     requestPermissions(new String[]{perm}, REQ_MIC);
                 }
             });
@@ -596,10 +608,14 @@ public class MainActivity extends Activity {
                            permission for it is asked here, at the moment of use, and never at launch */
                         if (Build.VERSION.SDK_INT >= 33
                                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                            /* ASKED FIRST, AND WAITED FOR. The consent dialog used to be raised in the
+                               same breath as this request, so two system dialogs were open at once and
+                               whichever arrived second was drawn behind the first. The consent now follows
+                               this answer, in onRequestPermissionsResult. */
                             requestPermissions(new String[]{ "android.permission.POST_NOTIFICATIONS" }, REQ_NOTIFY);
+                            return;
                         }
-                        MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
-                        startActivityForResult(mpm.createScreenCaptureIntent(), REQ_SCREEN);
+                        openCaptureConsent();
                     } catch (Exception e) {
                         Log.w("AlHayat", "record intent: " + e);
                         screenRecord("failed", "", 0);
@@ -796,6 +812,9 @@ public class MainActivity extends Activity {
        in the app while every browser did it. The callback is held here until the picker answers. */
     private ValueCallback<Uri[]> webFileCallback;
     private Uri webCaptureTarget;
+    /* which runtime permission the dialog now on screen was raised for: the reply arrives with a shared
+       request code and nothing else says whose answer it is */
+    private String pendingPermKind;
 
     private SharedPreferences prefs() { return getSharedPreferences("alhayat.perms", MODE_PRIVATE); }
     private void askedBefore(String kind) { prefs().edit().putBoolean("asked." + kind, true).apply(); }
@@ -803,6 +822,12 @@ public class MainActivity extends Activity {
 
     private String androidPermission(String kind) {
         if ("mic".equals(kind)) return Manifest.permission.RECORD_AUDIO;
+        /* THE CAMERA IS A RUNTIME PERMISSION TOO, AND IT WAS MISSING FROM THIS LIST UNTIL 2026-12-26.
+           A null from this function is read as "granted" by stateOf, so the page was told the camera was
+           granted before it had ever been asked, and its first-open loop - which only asks when the state
+           reads "unknown" - skipped the camera entirely while asking for the microphone. The camera prompt
+           did still appear, but only later, from the WebView's own capture request on first use. */
+        if ("camera".equals(kind)) return Manifest.permission.CAMERA;
         return null;
     }
 
@@ -822,16 +847,46 @@ public class MainActivity extends Activity {
         if (code == REQ_CAPTURE && pendingCapture != null) {
             boolean all = results.length > 0;
             for (int r : results) if (r != PackageManager.PERMISSION_GRANTED) all = false;
+            Log.i("AlHayatPerm", "page capture " + (all ? "granted" : "denied")
+                    + " for " + java.util.Arrays.toString(perms));
             try { if (all) pendingCapture.grant(pendingCapture.getResources()); else pendingCapture.deny(); }
             catch (Exception e) { Log.w("AlHayat", "page capture: " + e); }
             pendingCapture = null;
+            /* the page's capture request can be for the microphone, the camera or both, so both states go
+               back rather than the microphone's alone, which is what used to be sent whatever was asked */
             pushPerm("mic", stateOf("mic"));
+            pushPerm("camera", stateOf("camera"));
             return;
         }
-        String kind = code == REQ_MIC ? "mic" : null;
+        if (code == REQ_NOTIFY) {
+            /* THE ANSWER NOBODY READ. It was requested and the result dropped on the floor: no branch
+               matched it, so nothing recorded whether the phone would show the capture notification. A
+               refusal does not stop a recording - Android runs the service either way - but it means the
+               phone shows nothing while the screen is being captured, which from where the person stands is
+               the same as the button doing nothing. Written down here, and the consent follows it. */
+            boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            Log.i("AlHayatPerm", "notifications: " + (granted ? "granted" : "denied") + " (asked at record time)");
+            openCaptureConsent();
+            return;
+        }
+        String kind = code == REQ_MIC ? pendingPermKind : null;
+        pendingPermKind = null;
         if (kind == null) return;
         String state = (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) ? "granted" : stateOf(kind);
         pushPerm(kind, state);
+    }
+
+    /* the system's own screen-capture consent, which is the permission for a recording: asked every single
+       time it is used, remembered by nothing, and the only thing that turns a tap on record into a capture */
+    private void openCaptureConsent() {
+        try {
+            MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+            startActivityForResult(mpm.createScreenCaptureIntent(), REQ_SCREEN);
+        } catch (Exception e) {
+            Log.w("AlHayat", "record intent: " + e);
+            Log.i("AlHayatPerm", "screen: the consent dialog could not be raised - " + e);
+            screenRecord("failed", "", 0);
+        }
     }
 
     /* the updater talks to the page from a worker thread, so every message goes through the UI
@@ -852,6 +907,10 @@ public class MainActivity extends Activity {
     }
 
     private void pushPerm(String kind, String state) {
+        /* EVERY ANSWER GOES TO THE LOG AS WELL AS TO THE PAGE. Until 2026-12-26 it went to the page only,
+           so "which permissions work in the app" could not be answered from a log at all: the one place the
+           answer existed was inside a page that a test can only read by rendering it. */
+        Log.i("AlHayatPerm", kind + ": " + state);
         if (web == null) return;
         web.evaluateJavascript("window.__perm&&window.__perm('" + kind + "','" + state + "')", null);
     }
