@@ -102,7 +102,12 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
   const unknown = [];
   const lines = [];
   const fail = (s) => { findings.push(s); lines.push(`FAIL: ${s}`); };
-  const cannot = (s) => { unknown.push(s); lines.push(`COULD-NOT-CHECK: ${s}`); };
+  /* Every could-not-check carries a short tag as well as its sentence. The sentence is for the log; the tag is
+   * for the one line an annotation picks up, which is why the summary below names the products and the fields
+   * rather than only counting them. Measured 2026-12-26: the runner's annotation carried the count and nothing
+   * else, so a reader saw "3 things" and had to open the log to learn which. */
+  const tags = [];
+  const cannot = (s, tag) => { unknown.push(s); if (tag) tags.push(tag); lines.push(`COULD-NOT-CHECK: ${s}`); };
 
   if (!existsSync(pinsPath)) {
     cannot(`the pins file ${pinsPath} does not exist, so no look is pinned and nothing about a shipped look was measured`);
@@ -126,7 +131,7 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
     cannot(`${pinsPath} declares no products, so a product with no pin cannot be told from a product nobody asked about`);
   } else {
     for (const name of declared) {
-      if (!pins.some((p) => p.product === name)) cannot(`${pinsPath}: ${name}: no pin row at all - the file declares this product's look must be pinned and there is nothing here holding it`);
+      if (!pins.some((p) => p.product === name)) cannot(`${pinsPath}: ${name}: no pin row at all - the file declares this product's look must be pinned and there is nothing here holding it`, `${name}: no pin row`);
     }
     for (const pin of pins) {
       if (pin.product && !declared.includes(pin.product)) lines.push(`note: ${pin.product}/${pin.look} is pinned but not declared in products, so its absence would not be noticed`);
@@ -143,7 +148,7 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
      * recorded is not a pass and not a failure of the app: nothing here can be compared with what is shipped. */
     const noBuild = current.length === 0 || !current[0].build;
     if (noBuild) {
-      cannot(`${pinsPath}: ${who}: no pinned_build - ${current.length === 0 ? 'the pin has no current row' : 'the current row names no build'}, so nothing here can be compared with what is shipped`);
+      cannot(`${pinsPath}: ${who}: no pinned_build - ${current.length === 0 ? 'the pin has no current row' : 'the current row names no build'}, so nothing here can be compared with what is shipped`, `${who}: no pinned_build`);
     } else if (pin.claim_form !== 'first_carried_at' && pin.claim_form !== 'first_pinned_at') {
       fail(`${pinsPath}: ${who} declares claim_form ${JSON.stringify(pin.claim_form)}, which is neither first_carried_at nor first_pinned_at - a pin has to say which of the two forms it uses`);
       continue;
@@ -156,7 +161,7 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
      * Named separately from no pinned_build, because the two are different problems with different next steps. */
     const proved = pin.proved_by || {};
     const refs = [].concat(proved.approval_refs || [], proved.round_ref || [], proved.proof || []);
-    if (refs.length === 0) cannot(`${pinsPath}: ${who}: no approved look - no approval id, round reference or proof names the look, so there is nothing to hold a build to${pin.unpinned_reason ? ` (${pin.unpinned_reason})` : ''}`);
+    if (refs.length === 0) cannot(`${pinsPath}: ${who}: no approved look - no approval id, round reference or proof names the look, so there is nothing to hold a build to${pin.unpinned_reason ? ` (${pin.unpinned_reason})` : ''}`, `${who}: no approved look`);
     if (noBuild) continue;
     for (const r of rows.filter((x) => x.state !== 'current')) {
       if (!r.superseded_by || !MESSAGE_ID.test(String(r.superseded_by))) {
@@ -237,7 +242,7 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
   }
   const code = findings.length ? 1 : (unknown.length ? 3 : 0);
   if (code === 0) lines.push(`PASS: ${pins.length} pin(s) read, every one holding a shipped build and a tree that still carry the look`);
-  if (code === 3) lines.push(`COULD-NOT-CHECK: ${unknown.length} thing(s) about the pins could not be measured, so this is not a pass`);
+  if (code === 3) lines.push(`COULD-NOT-CHECK: ${unknown.length} thing(s) about the pins could not be measured, so this is not a pass${tags.length ? ' - ' + tags.join(', ') : ''}`);
   return { code, lines, findings, unknown, wrote };
 }
 
