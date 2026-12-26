@@ -250,7 +250,14 @@ echo "=== the walk"
 # the rest of the walk file: PRISM and EON each stopped after their first tap and the run reported
 # "0 captured, 0 kept, 0 dropped" with no drop to explain it. Reproduced outside the emulator with a stub
 # adb that reads stdin, which is why the same walk looked fine against a stub that did not.
+# THE WALK IS RUN BY A FUNCTION SO THE REFUSALS BELOW CAN BE TESTED WITHOUT A DEVICE.
+# walk_run <walk file>. It reads the file on fd 3, and every step knows its own line number, because a
+# refusal that cannot name the line is a refusal someone has to go looking for.
+walk_run() {
+  WALK_LINE=0; WALK_PREV_TYPE=0; WALK_LAST_TYPE=0
 while IFS= read -r step <&3; do
+  WALK_LINE=$((WALK_LINE + 1))
+  WALK_PREV_TYPE=$WALK_LAST_TYPE; WALK_LAST_TYPE=0
   case "$step" in
     ""|\#*) continue ;;
     tapexact\ *) # tapexact <text>: the node whose own label is exactly this word, for a nav item whose
@@ -272,6 +279,7 @@ while IFS= read -r step <&3; do
              # walk file can name an account without the account's password living in the repository.
              TXT=$(printf '%s' "${step#type }" | envsubst 2>/dev/null || printf '%s' "${step#type }")
              adb shell input text "$TXT" >/dev/null 2>&1 || echo "  NOT MEASURED: could not type"
+             WALK_LAST_TYPE=1
              sleep 1 ;;
     shot\ *) shot_keep "${step#shot }" ;;
     swipe\ *) # swipe up|down <px>: scroll the content. A phone screen is 450x800, so the drag is measured
@@ -282,8 +290,28 @@ while IFS= read -r step <&3; do
               sleep 2 ;;
     clear\ *) # clear the focused field: 40 deletes is more than any field here holds
               for i in $(seq 1 40); do adb shell input keyevent 67 >/dev/null 2>&1; done; sleep 1 ;;
-    key\ *) # key <NAME>: one Android key event, e.g. key ENTER to send what was typed
-             adb shell input keyevent "${step#key }" >/dev/null 2>&1 || echo "  NOT MEASURED: key ${step#key } failed"
+    key\ *) # key <NAME> [allow-after-type]: one Android key event, e.g. key ENTER to send what was typed
+             # A BACK STRAIGHT AFTER A TYPE IS REFUSED, and this is the one place that can refuse it. In a
+             # WebView with nothing open, back leaves the app: the room's behaviours run 51929977085
+             # (2026-12-26) pressed back to put the keyboard away after typing, the launcher came to the
+             # front, and five steps after it reported "no control" about a screen they were not on. A walk
+             # file is data, so a runner that carries out whatever it says turns one careless line into a
+             # set of frames of the home screen with the app's name on them. ESC (key 111) closes the
+             # keyboard without leaving the app; a walk that genuinely needs BACK here writes
+             # "key BACK allow-after-type" and the log carries that choice instead of the accident.
+             KEYARG="${step#key }"; KEYNAME="${KEYARG%% *}"; KEYALLOW=""
+             [ "$KEYARG" != "$KEYNAME" ] && KEYALLOW="${KEYARG#* }"
+             case "$(printf '%s' "$KEYNAME" | tr '[:lower:]' '[:upper:]')" in
+               BACK|4|KEYCODE_BACK)
+                 if [ "$WALK_PREV_TYPE" = "1" ] && [ "$KEYALLOW" != "allow-after-type" ]; then
+                   echo "  REFUSED: line $WALK_LINE of ${1:-$WALK} presses $KEYNAME immediately after a type. Back leaves the app when nothing is open, and every step after it would photograph the launcher under this app's name. Write \"key 111\" to close the keyboard, or \"key $KEYNAME allow-after-type\" if this walk really means it."
+                   WALK_FAILED=1; WALK_MISS="line $WALK_LINE of ${1:-$WALK}: $KEYNAME straight after a type"
+                   break
+                 fi
+                 [ "$KEYALLOW" = "allow-after-type" ] && echo "  ALLOWED: line $WALK_LINE of ${1:-$WALK} presses $KEYNAME after a type, because the walk file says allow-after-type"
+                 ;;
+             esac
+             adb shell input keyevent "$KEYNAME" >/dev/null 2>&1 || echo "  NOT MEASURED: key $KEYNAME failed"
              sleep 1 ;;
     ensure\ *) # ensure: if the app is not the focused window, start it again. Run 22 lost IDENT's English
              # pass to the launcher after the create tap: the app was gone and the next shot photographed the
@@ -299,7 +327,9 @@ while IFS= read -r step <&3; do
               sleep 4 ;;
     *) echo "  unknown step: $step" ;;
   esac
-done 3< "$WALK"
+done 3< "$1"
+}
+walk_run "$WALK"
 
 echo
 echo "=== $APP: $SHOTS captured, $KEPT kept, $DROPPED dropped, $HARNESS without the marker their name claims"
