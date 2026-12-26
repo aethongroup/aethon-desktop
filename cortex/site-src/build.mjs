@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, readdirSync } from 'fs';
 import { createHash } from 'crypto';
-import { execFileSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import { writeManifest } from './tools/stamp-manifest.mjs';
 import { emitPacks } from '../../tools/i18n/pack_source.mjs';
 import { BUNDLE_OPTIONS } from './tools/bundle-options.mjs';
@@ -277,6 +277,19 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
   }
   stamped = true;
   console.log('build id: ' + stamp);
+  /* THE SHEET THIS BUILD IS ABOUT TO SHIP MUST PARSE TO ITS LAST RULE. On 2026-12-26 the room shipped a
+     stylesheet whose comment closed itself early: 982 of 1088 rules reached the page, the build printed ok, the
+     page loaded, and the change it was cut for was simply absent. A browser does not report a dropped tail, so
+     the build does - against the built file, not the source, because that is the artifact a person gets. */
+  for (const sheet of ['public/app.css', 'public/structure.css', 'public/cortex-mix.css']) {
+    let present = true;
+    try { readFileSync(sheet); } catch (e) { present = false; }
+    if (!present) continue;
+    const r = spawnSync('node', [new URL('../../tools/release/css-parses.mjs', import.meta.url).pathname, sheet], { encoding: 'utf8' });
+    const out = String(r.stdout || '') + String(r.stderr || '');
+    process.stdout.write(out);
+    if (r.status !== 0) { console.error('build: FAIL - the sheet this build would ship does not parse (' + sheet + ')'); process.exit(1); }
+  }
   const { count: fileCount, fingerprint } = writeManifest('public', stamp);
   console.log('content fingerprint: ' + fingerprint);
   console.log('manifest-files.json: ' + fileCount + ' files');
