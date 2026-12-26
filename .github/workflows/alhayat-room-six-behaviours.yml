@@ -160,20 +160,45 @@ jobs:
 
             # SIGN IN WITH A THROWAWAY ACCOUNT. The fields are found by the page's own hooks, which is the one place a
             # label is still the right instrument: a text field has no coordinate in the table and its label is fixed.
+            # THE TWO FIELDS, ONE AT A TIME, AND THE KEYBOARD IS DISMISSED BETWEEN THEM. On run 52014004783 the
+            # pin never reached its own field: the name field took "khtibar2631730918" - the name and the pin
+            # concatenated - because the second field lookup came back with the first one, and the run then sat on
+            # the entry screen while its later frames were labelled the room. A TAB moves the focus to the next
+            # field without asking the tree, and the keyboard's own contacts dialog is put away by its own button.
+            ime_dialog() {
+              for label in "DON'T ALLOW" "ALLOW" "Allow" "OK" "السماح" "WHILE USING THE APP"; do
+                if python3 tools/android/tap-text.py "$label" --timeout 3 >/dev/null 2>&1; then
+                  echo "dismissed a keyboard or system dialog by pressing \"$label\""; sleep 1; return 0
+                fi
+              done
+              return 0
+            }
             python3 tools/android/tap-text.py "field:name" || echo "note: no field:name on this screen"
             adb shell input text "${{ inputs.account_name }}"
-            adb shell input keyevent 4
             sleep 1
-            python3 tools/android/tap-text.py "field:pin" || echo "note: no field:pin on this screen"
+            ime_dialog
+            adb shell input keyevent 61
+            sleep 1
+            ime_dialog
             adb shell input text "${{ inputs.account_pin }}"
+            sleep 1
+            ime_dialog
             adb shell input keyevent 4
             sleep 1
+            shot 1b-entry-filled
+            # THE FIELDS ARE READ BACK BEFORE ANYTHING IS PRESSED: a sign-in typed into one field is a frame of the
+            # entry screen pretending to be a room, and every behaviour after it would be photographed on the wrong
+            # screen.
+            { echo "--- what the entry screen holds ---"
+              python3 tools/android/tap-text.py "field:name" --dump 2>&1 | tail -5 || true
+            } | tee out/1c-entry-fields.txt
             python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || echo "note: no enter-the-room control"
             sleep 8
             ensure_app
             python3 tools/android/tap-text.py "افتح الغرفة" || python3 tools/android/tap-text.py "Open the room" || echo "note: no open-the-room control"
             sleep 6
             ensure_app
+            ime_dialog
             shot 2-room
 
             # ---------------------------------------------------------------- behaviour 1 and 2: a file, a folder
