@@ -1,0 +1,76 @@
+name: Record the ORION shell snapshot
+# Keep site.html at the repo root a copy of a page that was actually live, at a known time.
+#
+# Why this exists. site.html is the snapshot the web-parity gates read as "the ORION shell". Until now
+# nothing wrote it: it was recorded by hand once, so every deploy of the shell left it further behind the
+# page it claims to be a copy of, and a gate comparing the live page to it was comparing against an
+# unknown day. The alternative - delete it and let the gates read the deployed page - reads well until the
+# deployed page is the thing that is broken, and then the gate agrees with the bug. So the snapshot stays
+# and gets a writer.
+#
+# tools/release/record-site-html.mjs is the writer and it carries the rules: it refuses a page that is not
+# the shell (a Pages host answers a missing path with the app's own document and a 200, so a 200 proves
+# nothing), it refuses a stub or an error page wearing the shell's title, it writes the bytes verbatim so
+# the snapshot stays a snapshot, and it writes nothing when the deployed bytes have not moved - a commit
+# that changes nothing is noise, and noise in a snapshot's history is what stops people reading it.
+#
+# The provenance (URL, fetch time, build marker, sha256 of what was written) goes to
+# tools/release/site-html-record.json, beside the snapshot, because a header inside the file would mean
+# the file is not what the host served.
+#
+# Twenty minutes, the same interval as "Re-vendor the shell" in orion-os, so the two copies of the shell
+# this fleet keeps (the image's vendored tree and this snapshot) are refreshed on one rhythm.
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site-html-record
+  cancel-in-progress: true
+
+jobs:
+  # The name says it writes: this job holds contents: write, and the job-permissions lint asks for that
+  # to be visible in the name.
+  record-and-commit-the-shell-snapshot:
+    name: record the shell snapshot, then commit it
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Fails loudly on a host that does not answer, or that answers with something that is not the shell.
+      # Recording an error page as the shell would make every parity row that reads it agree with the error.
+      - name: Record the deployed shell
+        run: node tools/release/record-site-html.mjs
+
+      # The gate, not the recorder: a run that could not write still has to say so in the run's status,
+      # and a snapshot that is behind the deployed shell is the state this whole job exists to end.
+      # Green here means site.html is byte-for-byte what the host serves right now.
+      - name: Fail unless the snapshot is the deployed shell
+        run: sh tools/release/gate/site-html-fresh.sh
+
+      - name: Commit the snapshot if the shell moved
+        run: |
+          set -e
+          if git diff --quiet -- site.html tools/release/site-html-record.json; then
+            echo "the shell has not moved since the last record; nothing to commit"
+            exit 0
+          fi
+          BUILD=$(node -e "console.log(require('./tools/release/site-html-record.json').build || 'unknown')")
+          git config user.name "Instinct Agent"
+          git config user.email "agent@instinct.com"
+          git add site.html tools/release/site-html-record.json
+          git commit -m "site.html: record the deployed ORION shell (build $BUILD) [skip ci]"
+          git push origin HEAD:main
+          echo "recorded and pushed build $BUILD"
