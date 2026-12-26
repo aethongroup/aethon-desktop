@@ -653,33 +653,31 @@ jobs:
           set -e
           printf '%s\n' "$OUT"
           if [ "$RC" = 0 ]; then echo "GATE: a published desktop release carries the version this tree would serve"; exit 0; fi
-          # A PUBLISHED PAYLOAD IS A BUILD TOO. The web surface ships the payload - that is the thing its number
-          # describes - so a published payload carrying this version makes the page's claim true and its bytes
-          # real, without coupling a web fix to the Windows row, which fails for its own reasons. The desktop
-          # tag is an exact match on the version; a payload tag carries the build id after it
-          # (lucide-payload-v1.10.155-v9d7134e), so it is matched on the version prefix.
+          # THE PAYLOAD IS NOT A DEPLOY GATE. It used to be one here and nowhere else: a published payload
+          # carrying this version let the site deploy without a desktop release, which made LUCID the one
+          # product whose site could ship ahead of every installable build - and it closed a circle, because
+          # the payload's own name carries the build of the site it was packed against
+          # (lucide-payload-v{version}-{site_build}), so a version whose site had not shipped could not have
+          # a payload and a site whose payload did not exist could not ship. The chain is cut -> payload ->
+          # desktop release -> site deploy, and this gate looks for the desktop release, exactly as IDENT's
+          # does. The payload keeps the site build in its name as a record; a record does not decide whether a
+          # deploy may run.
           V=$(jq -r '.version // empty' lucid-web/version.json 2>/dev/null | head -1)
           if [ -z "$V" ]; then echo "COULD NOT MEASURE: the tree does not say which version it would serve, so no release could be looked for"; exit 3; fi
-          set +e
-          LIST=$(gh release list --repo "$REPO" --limit 100 --json tagName,isDraft 2>&1); LRC=$?
-          set -e
-          if [ "$LRC" != 0 ]; then echo "COULD NOT MEASURE: the release list could not be read ($LIST), so nothing is deployed on a guess"; exit 3; fi
-          PAY=$(printf '%s' "$LIST" | jq -r --arg p "lucide-payload-v${V}-" '.[] | select(.isDraft == false) | .tagName | select(startswith($p))' 2>/dev/null | head -1)
-          if [ -n "${PAY:-}" ]; then echo "GATE: the version this site would serve is carried by the published payload $PAY"; exit 0; fi
           # WAITING IS A STATE, NOT A FAILURE. CHAIN-ORDER.md puts the payload first and the site second, so a
           # deploy that runs in that window has nothing to do and nothing to report as broken. Saying so by
           # name - and skipping every deploy step - keeps green from meaning "deployed" and red from meaning
           # "broken". A red that everyone has learned to explain away is how a real one gets missed.
           waiting_for_payload() {
-            echo "WAITING FOR PAYLOAD $V: $1"
+            echo "WAITING FOR RELEASE $V: $1"
             echo "WAITING_FOR_PAYLOAD=$V" >> "$GITHUB_ENV"
-            { echo "### WAITING FOR PAYLOAD $V"; echo; echo "$1"; echo;
-              echo "Nothing was deployed and no gate refused: this run is waiting for the payload that carries $V, not red. Pack it, publish it, and run this deploy again."; } >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice title=WAITING FOR PAYLOAD $V::$1"
+            { echo "### WAITING FOR RELEASE $V"; echo; echo "$1"; echo;
+              echo "Nothing was deployed and no gate refused: this run is waiting for the desktop release that carries $V, not red. Cut it, publish it, and run this deploy again."; } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=WAITING FOR RELEASE $V::$1"
             exit 0
           }
           case "$RC" in
-            1) waiting_for_payload "no published release carries the version this tree would serve - not a desktop build and not a payload.";;
+            1) waiting_for_payload "no published desktop release carries the version this tree would serve.";;
             3) # Two things answer 3: the script could not measure, or it named the version-ahead case in its own
                # words before it was changed to answer 1. A named absence waits; a check that could not run is
                # not a pass and stays a refusal, and the message says which one it was.
