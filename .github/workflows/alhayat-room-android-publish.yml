@@ -590,7 +590,10 @@ jobs:
           set -euo pipefail
           # the release is published by now; the generation reads main, so a feed that names this version needs
           # this version's release to exist, which it does.
-          if ! gh workflow run downloads-page.yml --ref main; then
+          # -R IS LOAD-BEARING: this job checks nothing out, and `gh workflow run` resolves the workflow
+          # through the git repository it is standing in - without -R it dies with "fatal: not a git
+          # repository", which is what happened on 1.5.262's publish at 16:10Z.
+          if ! gh workflow run downloads-page.yml --ref main -R "$GITHUB_REPOSITORY"; then
             echo "::error::the release is published and the feed was not asked to regenerate, so the feed will keep advertising the previous version until some unrelated push to main. That is how a person installs an old APK and reports a bug that is already fixed."
             exit 1
           fi
