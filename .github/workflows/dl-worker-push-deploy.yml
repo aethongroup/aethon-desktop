@@ -488,6 +488,23 @@ jobs:
           fi
           exit "$rc"
 
+      - name: A parity that was not measured is not a pass
+        # THE VERDICT NEEDED A READER. The parity step records worker-parity:not-measured and exits 0, and the
+        # only thing that ever read that file was the rollback path - which runs when something else already
+        # failed. So a push whose parity could not be measured reported success and nothing anywhere said so:
+        # a silent green with a sentence in a log nobody opens. This step is the reader, and it reds with the
+        # number that means "the comparison did not happen" rather than borrowing a failure's words.
+        if: always()
+        run: |
+          set -uo pipefail
+          v=$(cat "$RUNNER_TEMP/verdict" 2>/dev/null || true)
+          case "$v" in
+            worker-parity:not-measured)
+              echo "::error::COULD-NOT-RUN: worker parity was not measured - some routes answered a copy older than this deploy or could not be read. The routes that did answer agreed with the document, so this is not a contradiction; it is a comparison that did not happen, and a push that cannot show parity must not report success."
+              exit 3 ;;
+            *) echo "parity verdict recorded: ${v:-none}" ;;
+          esac
+
       - name: The live workers' vars are compared against the configs that were just deployed
         # ONE CHECK FOR EVERY WORKER: --keep-vars keeps a var that the config stopped mentioning, so the file
         # cannot answer whether a route is still open - the worker has to be asked. Both workers this job
