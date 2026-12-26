@@ -587,8 +587,16 @@ if (!/^(v[0-9a-f]{7}|none)$/.test(server)) { console.error(`FAIL [stamp-build]: 
 /* The definition the id came from, written beside it. A derivation is only comparable with another id
  * produced by the same definition, and 0e8a4b68 changed it on 2026-12-09 - so an id with no definition
  * recorded cannot be checked against a fresh derivation. The number comes from build-id.py, not from a
- * copy here: one definition, in one file. */
-const idDef = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--current-def'], { encoding: 'utf8' }).trim();
+ * copy here: one definition, in one file.
+ *
+ * --resolved-def, NOT --current-def. They answer different questions: --current-def says which definition
+ * this tool knows newest, --resolved-def says which one this product's id is derived under (its declared
+ * id_def, else the tool's). The derivation in build-id.py asks the second question, so a carrier stamped
+ * with the first names a rule that did not produce its id. Measured 2026-12-26: ident-web/version.json
+ * carried build v00b9415 with id_def 6, derived under 4, and the deploy rewrote the served record to 4 -
+ * the repository and the site labelling one id two ways. tools/release/carrier-id-def.py is the assertion
+ * that now refuses that. */
+const idDef = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--resolved-def'], { encoding: 'utf8' }).trim();
 if (!/^[0-9]+$/.test(idDef)) { console.error(`FAIL [stamp-build]: build-id.py reported the id definition as ${JSON.stringify(idDef)}, which is not a number`); process.exit(1); }
 /* The field that records the source commit is called source_commit, not commit, and the build id is the
  * only identity in this file. Two builds of one payload record different source commits, so a reader who

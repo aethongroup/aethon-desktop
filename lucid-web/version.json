@@ -2,5 +2,6 @@
   "product": "lucid",
   "version": "1.10.167",
   "build": "v7b47eb8",
-  "web": "v7b47eb8"
+  "web": "v7b47eb8",
+  "id_def": 4
 }

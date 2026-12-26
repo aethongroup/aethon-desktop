@@ -24,6 +24,7 @@ on:
       - 'tools/release/build-id.py'
       - 'tools/release/lucid-stamp.mjs'
       - 'tools/release/stamp-build.mjs'
+      - 'tools/release/carrier-id-def.py'
       - 'tools/release/products.json'
       - 'tools/release/build-id-pins.json'
       - 'tools/ci/pin-freshness.py'
@@ -67,6 +68,7 @@ on:
       - 'tools/release/build-id.py'
       - 'tools/release/lucid-stamp.mjs'
       - 'tools/release/stamp-build.mjs'
+      - 'tools/release/carrier-id-def.py'
       - 'tools/release/products.json'
       - 'tools/release/build-id-pins.json'
       - 'tools/ci/pin-freshness.py'
@@ -207,6 +209,21 @@ jobs:
           set -e
           node tools/release/carrier-audit.mjs --selftest
           node tools/release/carrier-audit.mjs --tree eon=.trees/eon/web/public --tree hub=.trees/datum-hub/ui
+
+      - name: Every carrier's id_def is the definition its id was derived under
+        # THE NUMBER BESIDE AN ID IS ONLY USEFUL IF IT NAMES THE RULE THAT PRODUCED THE ID. Two ids are
+        # comparable only under one definition, and the number is what a later reader trusts to decide that -
+        # so a number written by a different rule makes an incomparable pair look comparable. Measured
+        # 2026-12-26 at 00:33: ident-web/version.json carried build v00b9415 with id_def 6, derived under
+        # definition 4, because stamp-build.mjs asked build-id.py --current-def ("the newest definition this
+        # tool knows") instead of --resolved-def ("the one this product is derived under"); the deploy
+        # rewrote the served record to 4 from products.json, so the repository and the site labelled one id
+        # two ways. LUCID's carrier named no definition at all. Both writers ask the derivation's own
+        # question now, and this is the assertion that notices if either asks the other one again.
+        run: |
+          set -e
+          python3 tools/release/carrier-id-def.py --self-test
+          python3 tools/release/carrier-id-def.py --root .
 
       - name: Every version.json names a commit a reader can resolve
         # Measured 2026-12-15: ident-web/version.json carried f0f32fa4, a throwaway local commit that no clone

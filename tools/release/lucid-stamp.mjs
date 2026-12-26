@@ -239,10 +239,18 @@ const allowDivergence = process.argv.includes('--allow-version-divergence');
   }
   if (v.code === 'note') console.error(`NOTE [lucid-stamp]: ${declaredPath} ${v.message}`);
 }
-const versionJson = JSON.stringify({ product: 'lucid', version: productVersion, build, web: build }, null, 2) + '\n';
+/* THE DEFINITION THE ID CAME FROM, written beside it. Two ids are comparable only when both were produced
+   under the same definition, and the number beside the id is what a later reader trusts to decide that.
+   LUCID's carrier carried none until 2026-12-26, which is the same fault ident-web had in the other
+   direction - a number written by a rule that did not produce the id. It comes from build-id.py's
+   --resolved-def, the question the derivation itself asks, not --current-def. */
+const { execFileSync } = await import('node:child_process');
+const idDef = execFileSync('python3', [path.join(path.dirname(new URL(import.meta.url).pathname), 'build-id.py'), 'lucid', '--resolved-def'], { encoding: 'utf8' }).trim();
+if (!/^[0-9]+$/.test(idDef)) { console.error(`FAIL [lucid-stamp]: build-id.py reported the id definition as ${JSON.stringify(idDef)}, which is not a number`); process.exit(1); }
+const versionJson = JSON.stringify({ product: 'lucid', version: productVersion, build, web: build, id_def: Number(idDef) }, null, 2) + '\n';
 fs.writeFileSync(path.join(dir, 'version.json'), versionJson);
 const versionReread = JSON.parse(fs.readFileSync(path.join(dir, 'version.json'), 'utf8'));
-if (versionReread.build !== build || versionReread.version !== productVersion) {
+if (versionReread.build !== build || versionReread.version !== productVersion || versionReread.id_def !== Number(idDef)) {
   console.error(`FAIL [lucid-stamp]: version.json reads ${JSON.stringify(versionReread)}, expected build ${build} and version ${productVersion}`);
   process.exit(1);
 }

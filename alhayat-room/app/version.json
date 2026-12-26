@@ -6,5 +6,6 @@
     "ar": "مربعات الألوان في اختيار الشكل رجعت تعرض ألوانها: سماوي وأزرق وبنفسجي، بعد ما كان زرار الـLift بيغطّي عليها ويخليهم كلهم أخضر.",
     "en": "The colour swatches in the picker show their own colours again - sky, blue and violet - instead of three mints, after the Lift rule painted over the one control whose job is to show a colour.",
     "fr": "Les pastilles de couleur du sélecteur montrent de nouveau leurs propres couleurs - ciel, bleu et violet - au lieu de trois verts, la règle Lift ayant recouvert le seul contrôle dont le rôle est de montrer une couleur."
-  }
+  },
+  "id_def": 4
 }
