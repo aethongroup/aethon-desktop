@@ -55,6 +55,12 @@
          build ${applicationId} is com.alhayat.room, so the authority is byte-for-byte what it always was. -->
     <provider android:name=".ApkProvider" android:authorities="${applicationId}.apk"
               android:exported="false" android:grantUriPermissions="true" />
+    <!-- A FILE THE PERSON WROTE, HANDED TO ANOTHER APP. The code section keeps every file in the page's own storage,
+         so a file could be created, renamed, run and found again and could never leave the app. This provider serves
+         this app's cache/share directory and nothing else, so the share sheet has a content:// URI to hand out; the
+         name is reduced to one path segment before it is joined to that directory. -->
+    <provider android:name=".ShareProvider" android:authorities="${applicationId}.share"
+              android:exported="false" android:grantUriPermissions="true" />
     <receiver android:name=".InstallReceiver" android:exported="false">
       <intent-filter><action android:name="com.datum.alhayat.INSTALL_STATUS"/></intent-filter>
     </receiver>

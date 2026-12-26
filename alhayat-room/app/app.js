@@ -1444,6 +1444,27 @@ function viewRoom() {
     <span class="live"><b>${Math.max(state.room.people.length, 1)}</b> ${t("live")}</span></div>
   ${state.picAsk ? picAskCard() : ""}
   ${heroHTML()}
+  <section class="card share">
+    <div class="share-h">
+      <span class="lbl">${t("screen")}</span>
+      ${state.room.sharer && !state.room.sharing ? `<span class="chip">${state.room.remote ? t("watching") : t("connecting")}</span>` : ""}
+    </div>
+    <div class="share-row">
+      ${(state.room.sharing || state.room.rec)
+        ? `<button class="btn-sm stop" id="stopShare">${t(state.room.rec ? "rec_stop" : "stop_share")}</button>`
+        : `<button class="btn-sm" id="startShare">${t(nativeRecord() ? "rec_screen" : "share_screen")}</button>`}
+      <button class="btn-sm ghost" id="micBtn">${state.room.micOn ? t("mic_on") : t("mic_off")}</button>
+      <!-- THE HAND. The room's object has applied raise-hand since the classroom app and broadcasts it inside
+           presence; the page stopped drawing it and stopped sending it. It sits with the mic because it is the
+           same kind of thing: something a student does in the room, not a place they go. -->
+      <button class="btn-sm ghost${state.room.myHand ? " on" : ""}" id="handBtn" aria-pressed="${state.room.myHand ? "true" : "false"}">&#9995; ${t(state.room.myHand ? "lower_hand" : "raise_hand")}</button>
+    </div>
+    ${nativeRecord() ? "" : `<div class="why" style="color:var(--txt-70)">${t("rec_unavailable")}</div>`}
+    ${state.room.remote || state.room.sharing ? `<div class="stage"><video id="remoteVid" autoplay playsinline muted></video>${state.room.degraded ? `<div class="stage-note">${t("degraded")}</div>` : ""}</div>` : `<div class="stage-empty">${state.room.sharer ? t("waiting_stream") : t("nobody_sharing")}</div>`}
+    ${state.room.saved ? `<div class="why" style="color:var(--txt-70)">${state.room.saved}</div>
+      <button class="btn-sm ghost" id="recShare" style="margin-top:9px">${t("rec_share")}</button>` : ""}
+    ${state.room.note ? `<div class="why" style="color:var(--danger)">${state.room.note}</div>` : ""}
+  </section>
   <div class="second">
   <!-- THE SAME SENTENCE TWICE IS A BUG, NOT A STATUS, AND AN EMPTY BOX IS NOT NOTHING. With nobody in the room
        this strip printed the connection state («بيعد الاتصال…»), and the chat prints its own line with the same
@@ -1489,27 +1510,6 @@ ${window.CHAT ? window.CHAT.section() : ""}
     ${window.CONTENT && window.CONTENT.subjects && window.CONTENT.subjects.length === 0 ? `<div class="coursestate">
       <b>${t("course_empty_t")}</b><span>${t("course_empty_m")}</span></div>` : ""}
   </section>
-  <section class="card share">
-    <div class="share-h">
-      <span class="lbl">${t("screen")}</span>
-      ${state.room.sharer && !state.room.sharing ? `<span class="chip">${state.room.remote ? t("watching") : t("connecting")}</span>` : ""}
-    </div>
-    <div class="share-row">
-      ${(state.room.sharing || state.room.rec)
-        ? `<button class="btn-sm stop" id="stopShare">${t(state.room.rec ? "rec_stop" : "stop_share")}</button>`
-        : `<button class="btn-sm" id="startShare">${t(nativeRecord() ? "rec_screen" : "share_screen")}</button>`}
-      <button class="btn-sm ghost" id="micBtn">${state.room.micOn ? t("mic_on") : t("mic_off")}</button>
-      <!-- THE HAND. The room's object has applied raise-hand since the classroom app and broadcasts it inside
-           presence; the page simply stopped drawing it and stopped sending it. It sits with the mic because it is
-           the same kind of thing: something a student does in the room, not a place they go. -->
-      <button class="btn-sm ghost${state.room.myHand ? " on" : ""}" id="handBtn" aria-pressed="${state.room.myHand ? "true" : "false"}">&#9995; ${t(state.room.myHand ? "lower_hand" : "raise_hand")}</button>
-    </div>
-    ${state.room.remote || state.room.sharing ? `<div class="stage"><video id="remoteVid" autoplay playsinline muted></video>${state.room.degraded ? `<div class="stage-note">${t("degraded")}</div>` : ""}</div>` : `<div class="stage-empty">${state.room.sharer ? t("waiting_stream") : t("nobody_sharing")}</div>`}
-    ${state.room.saved ? `<div class="why" style="color:var(--txt-70)">${state.room.saved}</div>
-      <button class="btn-sm ghost" id="recShare" style="margin-top:9px">${t("rec_share")}</button>` : ""}
-    ${state.room.note ? `<div class="why" style="color:var(--danger)">${state.room.note}</div>` : ""}
-  </section>
-
   </div>
   ${officeOpen() ? officeSection() : ``}`;
 }

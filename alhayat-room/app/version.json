@@ -1,11 +1,11 @@
 {
-  "version": "1.5.268",
-  "webVersion": "1.5.268",
+  "version": "1.5.269",
+  "webVersion": "1.5.269",
   "date": "2026-12-27",
   "notes": {
-    "ar": "زرار صغير للأرقام جنب عدد المجموعة في شاشة المجموعات، بيفتح شاشة الأرقام اللي كانت فقدت بابها لما شلنا شريط التابات في الشات - والشاشة نفسها زي ما هي، وفيها رجوع. ومعاها اللي في النسخة اللي قبلها: أيقونات شريط الكتابة اللي بقت مشبك ورق ومايك، والشات على اتصال واحد بدل اتنين فالحضور بيوصل وإيد الطالب بتظهر، والصورة الشخصية وشيت البروفايل والخروج، وشريط البحث، و«اشرح»، وزرار نَسّق، وأرقام البناء، وكروت الشات، وصف الفصل.",
-    "en": "A small numbers button beside the group count on the groups screen, opening the numbers view that lost its only door when the chat's tab bar went - the view itself is untouched and it has a back button. With it, from the version before: composer icons that now draw a paperclip and a microphone, the chat on one connection instead of two so presence arrives and the student's hand shows, the avatar and its profile sheet with sign-out, the find bar, explain, the format button, the build numbers, the chat cards, and the class row.",
-    "fr": "Un petit bouton des numeros a cote du nombre de groupes, qui ouvre la vue des numeros privee de sa seule porte quand la barre d'onglets du chat a disparu - la vue elle-meme est intacte et a un bouton retour. Avec, depuis la version precedente : les icones du compositeur qui dessinent un trombone et un microphone, le chat sur une seule connexion donc la presence arrive et la main s'affiche, l'avatar et sa feuille de profil avec deconnexion, la barre de recherche, « Expliquer », le bouton de mise en forme, les numeros de build, les cartes de chat et la ligne de classe."
+    "ar": "كل ملف في قسم الكود بقى ليه سهم مشاركة: بتدوسه فيفتح شيت المشاركة بتاع الأندرويد وتبعته لأي تطبيق، والملف بيتكتب في مساحة التطبيق ويتسلّم كـcontent:// - ومفيش ملف بيطلع بره المساحة دي. ومعاها زرار الأرقام في شاشة المجموعات، وأيقونات شريط الكتابة اللي بقت مشبك ورق ومايك، والشات على اتصال واحد بدل اتنين فالحضور بيوصل وإيد الطالب بتظهر، والصورة الشخصية والخروج، وشريط البحث، و«اشرح»، وزرار نَسّق، وأرقام البناء، وكروت الشات، وصف الفصل.",
+    "en": "Every file in the code section has a share arrow: it opens Android's own share sheet and hands the file to any app, written into the app's own cache and delivered as a content:// URI - nothing leaves that directory by another route. With it: the numbers button on the groups screen, composer icons that draw a paperclip and a microphone, the chat on one connection instead of two so presence arrives and the student's hand shows, the avatar and sign-out, the find bar, explain, the format button, the build numbers, the chat cards, and the class row.",
+    "fr": "Chaque fichier de la section code a une fleche de partage : elle ouvre la feuille de partage d'Android et remet le fichier a n'importe quelle application, ecrit dans le cache de l'application et remis en content:// - rien ne sort de ce dossier par un autre chemin. Avec : le bouton des numeros, les icones du compositeur qui dessinent un trombone et un microphone, le chat sur une seule connexion donc la presence arrive et la main s'affiche, l'avatar et la deconnexion, la barre de recherche, « Expliquer », le bouton de mise en forme, les numeros de build, les cartes de chat et la ligne de classe."
   },
   "id_def": 4
 }

@@ -258,7 +258,7 @@ let confirming = null;
           + (shut ? "" : treeHTML(c, depth + 1));
       }
       const on = state().active === c.path ? " on" : "";
-      return `<div class="ws-file${on}" style="padding-left:${pad}px" data-wsopen="${esc(c.path)}">${ICON.file}<span>${esc(c.name)}</span><b class="ws-r" data-wsrename="${esc(c.path)}" title="${esc(t("ws_rename"))}">✎</b><b class="ws-x" data-wsdel="${esc(c.path)}" role="button" tabindex="0" title="${esc(t("ws_del_ask").replace("{name}", c.name))}">×</b></div>`;
+      return `<div class="ws-file${on}" style="padding-left:${pad}px" data-wsopen="${esc(c.path)}">${ICON.file}<span>${esc(c.name)}</span><b class="ws-s" data-wsshare="${esc(c.path)}" role="button" tabindex="0" title="${esc(t("ws_share"))}" aria-label="${esc(t("ws_share"))}">⤴</b><b class="ws-r" data-wsrename="${esc(c.path)}" title="${esc(t("ws_rename"))}">✎</b><b class="ws-x" data-wsdel="${esc(c.path)}" role="button" tabindex="0" title="${esc(t("ws_del_ask").replace("{name}", c.name))}">×</b></div>`;
     }).join("");
   }
   const ICON = {
@@ -461,14 +461,18 @@ let confirming = null;
                inside the code window, in the slot main.js used to sit in - not in a strip above the window and not in
                the shell's header. This row was removed when the header drew a copy of it; the header's copy is gone
                with the strip, so the row is back where the tabs belong and it is the only one. -->
-          <div class="ws-tabs" id="wsTabs"><button class="ws-files" data-wsfiles="1" aria-expanded="false" aria-label="${esc(t("ws_files"))}" title="${esc(t("ws_files"))}">${ICON.files}</button>${tabs}</div>
+          <!-- THE KEY MARK IS IN THE ROW, NOT OVER IT. Measured 2026-12-26 at 360x800: this row reported 7px tall while
+               holding a 44px button and a tab, so the tab was drawn out of the row and the phone's shortcuts button
+               landed on top of it - a control hiding a control, with half a folder icon cut off behind it. The row now
+               sizes to its tallest child, the tabs scroll in their own box between the two fixed ends, and nothing is
+               laid over anything: [folder] [ open files, scrollable ] [keys]. -->
+          <div class="ws-tabs" id="wsTabs"><button class="ws-files" data-wsfiles="1" aria-expanded="false" aria-label="${esc(t("ws_files"))}" title="${esc(t("ws_files"))}">${ICON.files}</button><div class="ws-tabrow">${tabs}</div><button type="button" class="ws-keys" data-wskeys="1" aria-expanded="false" aria-label="${esc(t("ws_cmd_title"))}" title="${esc(t("ws_cmd_title"))}">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5.5" width="20" height="13" rx="2.4"/><path d="M5.6 9.2h.01M8.8 9.2h.01M12 9.2h.01M15.2 9.2h.01M18.4 9.2h.01M5.6 12.2h.01M8.8 12.2h.01M12 12.2h.01M15.2 12.2h.01M18.4 12.2h.01M7.4 15.4h9.2"/></svg>
+          </button></div>
           <!-- ONE GLYPH, NOT A STRIP. He asked for VS Code's own shortcuts, and he spent the morning making this
                screen quieter - so the phone does not get a row of Arabic buttons that teaches a different vocabulary.
                It gets one small key mark at the edge of the editor that opens a list of the same commands, each row
                showing the key and its name in the words the lesson uses; tapping the row runs the command. -->
-          <button type="button" class="ws-keys" data-wskeys="1" aria-expanded="false" aria-label="${esc(t("ws_cmd_title"))}" title="${esc(t("ws_cmd_title"))}">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5.5" width="20" height="13" rx="2.4"/><path d="M5.6 9.2h.01M8.8 9.2h.01M12 9.2h.01M15.2 9.2h.01M18.4 9.2h.01M5.6 12.2h.01M8.8 12.2h.01M12 12.2h.01M15.2 12.2h.01M18.4 12.2h.01M7.4 15.4h9.2"/></svg>
-          </button>
           <div class="ws-keylist" id="wsKeys" hidden>${keyRows()}</div>
 
 
@@ -785,6 +789,51 @@ let confirming = null;
     });
   }
 
+  /* THE FILE, HANDED TO ANDROID. Two routes, in this order, and it says which one it took:
+     - the shell's own share sheet, through a bridge call that writes the file into the app's cache and sends it as a
+       content:// URI. This is the route that works on the installed app whatever WebView it carries.
+     - the web share API, for a browser that has it, with the same File object.
+     If neither is there the card says so instead of pretending the press did something. */
+  async function shareFile(path) {
+    const n = node(path);
+    if (!n || n.d || isDir(path)) { say(t("ws_share_no")); return; }
+    const text = String(n.t == null ? "" : n.t);
+    const name = String(path).split("/").pop();
+    const nat = window.AlHayatNative;
+    try {
+      if (nat && typeof nat.shareText === "function") { nat.shareText(name, text); say(t("ws_shared")); return; }
+      if (navigator.canShare && navigator.share) {
+        const file = new File([text], name, { type: mimeOf(name) });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: name });
+          say(t("ws_shared"));
+          return;
+        }
+      }
+      say(t("ws_share_no"));
+    } catch (e) {
+      /* a cancelled share is an answer, not an error to show */
+      if (String(e && e.name) !== "AbortError") say(t("ws_share_no"));
+    }
+  }
+
+  function mimeOf(name) {
+    const ext = String(name).split(".").pop().toLowerCase();
+    return ({ js: "text/javascript", mjs: "text/javascript", ts: "text/typescript", json: "application/json",
+              py: "text/x-python", html: "text/html", htm: "text/html", css: "text/css", md: "text/markdown",
+              txt: "text/plain", sh: "text/x-shellscript", sql: "application/sql", php: "text/x-php" })[ext] || "text/plain";
+  }
+
+  /* the card already carries a quiet line for "where this runs"; it says one of these for a moment and goes, the
+     same way Ctrl+S says the file is saved rather than raising a toast for every press */
+  function say(msg) {
+    const w = document.querySelector(".ws-where");
+    if (!w) return;
+    const was = w.textContent;
+    w.textContent = msg;
+    setTimeout(() => { w.textContent = was; }, 1600);
+  }
+
   function wire(root) {
     wireName(root);
     el = {
@@ -849,6 +898,13 @@ let confirming = null;
          at opacity:0 until a hover that a phone does not have, so one thumb could destroy a file it never saw a control
          for. The first tap names the file and offers the two buttons; remove() is reached only from the button that
          says it deletes, so no single tap on this row can destroy anything. */
+      /* A FILE IN THIS APP CANNOT LEAVE IT UNLESS SOMETHING HANDS IT OUT. Measured 2026-12-26: every file lives in one
+         localStorage value (KEY = "ah.ws") and there is no download, share or export anywhere in the tree, so a file a
+         student writes here can be renamed, run and found again and cannot be sent to anybody. This control is that
+         way out: the file goes to Android's own share sheet, the same gesture the recording already uses, so it can
+         reach a message, a mail or a folder. It sits beside the pencil, not near the two creation buttons. */
+      const sh = q("[data-wsshare]");
+      if (sh) { ev.stopPropagation(); shareFile(sh.dataset.wsshare); return; }
       const del = q("[data-wsdel]");
       if (del) { ev.stopPropagation(); confirming = del.dataset.wsdel; naming = null; render(); return; }
       const delok = q("[data-wsdelok]");
