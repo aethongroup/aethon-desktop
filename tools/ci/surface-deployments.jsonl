@@ -1429,3 +1429,4 @@
 {"surface":"aethon-eon","deployment_id":"14ca164d-b35b-4a2a-9564-1d915ec52cbe","commit":"6679429e92b090021a7e4d3d1c33cc2d499afc7a","by":"host-watch","deployed_from":"aethongroup/eon","run_id":51972729130,"workflow":"heads","at":"2026-12-26T16:22:35.537Z"}
 {"surface":"datum-dl","deployment_id":"e01170cf-72f4-4f95-8137-e525dcdaa8c6","commit":"c87eb924d60816932adf49a63bba760a35aad9f0","run_id":51976940624,"workflow":"downloads-page.yml","at":"2026-12-26T16:48:21.597Z"}
 {"surface":"datum-dl","deployment_id":"c85d2cdc-8939-44ae-8092-671df8e678ad","commit":"81426da64ea8ca9bc09aeb961bbe57f5a3c226f3","run_id":51978621991,"workflow":"downloads-page.yml","at":"2026-12-26T17:12:58.360Z"}
+{"surface":"datum-dl","deployment_id":"ba5d964a-94bc-4305-bc7b-c2af35362efe","commit":"81426da64ea8ca9bc09aeb961bbe57f5a3c226f3","run_id":51980261393,"workflow":"downloads-page.yml","at":"2026-12-26T17:33:04.064Z"}
