@@ -361,17 +361,22 @@ jobs:
         # (no pack goes backwards), and neither was run because neither is called i18n-chrome.mjs. So the names are a
         # list, every one that exists is run, and the step says which ones it ran. A repository with none of them
         # still says so by name rather than passing quietly.
-        if: env.REPO_IN != '' && env.SELF_FILL != '1'
+        # THE STEP USED TO BE SKIPPED FOR EVERY SELF-FILL, which is half of the hole the preflight's blind gate
+        # was: a fill whose packs live in this repository ran no product check at all and the step never said so,
+        # because it never ran. Main's ruling on 2026-12-26: the same distinction as the preflight, on this side -
+        # a gate that should be here and is not is a failure; a product that ships no gate in this repository is
+        # NOT-APPLICABLE, printed with its reason so a fill that was not measured cannot read as measured.
         run: |
           set -uo pipefail
           ran=0
+          if [ "${SELF_FILL:-0}" = "1" ]; then root="."; else root="site-repo"; fi
           for gate in tools/i18n-chrome.mjs tools/check-tree.mjs tools/check-packs.mjs; do
-            if [ -f "site-repo/$gate" ]; then
+            if [ -f "$root/$gate" ]; then
               ran=$((ran + 1))
               echo "product check: $gate"
               case "$gate" in
-                tools/i18n-chrome.mjs) node "site-repo/$gate" check 2>&1 | tee -a /tmp/product-check.txt | tail -30 ;;
-                *) node "site-repo/$gate" 2>&1 | tee -a /tmp/product-check.txt | tail -30 ;;
+                tools/i18n-chrome.mjs) node "$root/$gate" check 2>&1 | tee -a /tmp/product-check.txt | tail -30 ;;
+                *) node "$root/$gate" 2>&1 | tee -a /tmp/product-check.txt | tail -30 ;;
               esac
               status=${PIPESTATUS[0]}
               echo "product check exit ($gate): $status"
@@ -379,7 +384,13 @@ jobs:
             fi
           done
           if [ "$ran" = "0" ]; then
-            echo "COULD-NOT-RUN: $FILL_REPO has none of tools/i18n-chrome.mjs, tools/check-tree.mjs or tools/check-packs.mjs, so the filled packs were not measured by the product's own check. Not a pass."
+            if [ "${SELF_FILL:-0}" = "1" ]; then
+              echo "NOT-APPLICABLE: the product's own check - this product's packs live in this repository and it ships none of tools/i18n-chrome.mjs, tools/check-tree.mjs or tools/check-packs.mjs here, so the filled packs were not measured by it"
+              echo "::warning title=NOT APPLICABLE - the product's own check::$FILL_REPO ships no product check in this repository, so this fill's packs were not measured by one. Named here so it cannot read as measured."
+            else
+              echo "FAIL: $FILL_REPO was checked out as the product's own tree and carries none of tools/i18n-chrome.mjs, tools/check-tree.mjs or tools/check-packs.mjs, so the product's own check should be here and is not - the filled packs are not committed"
+              exit 1
+            fi
           else
             echo "product check: $ran gate(s) ran on $FILL_REPO"
           fi

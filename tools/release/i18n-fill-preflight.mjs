@@ -174,7 +174,18 @@ export function checkGate(ctx) {
       return { ok: false, code: 'gate', line: `${g} is already red on this tree before the fill (exit ${r.status}): ${first.trim().slice(0, 240)} - a fill cannot turn it green, and this run would pay for the attempt` };
     }
   }
-  if (!ran.length) return { ok: null, code: 'gate', line: `none of ${GATES.join(', ')} is in this checkout, so the product's own gate cannot be read here; not a pass` };
+  if (!ran.length) {
+    /* A GATE THAT SHOULD BE HERE AND IS NOT IS A REFUSAL. A PRODUCT THAT SHIPS NO GATE HERE IS A FACT.
+       Measured 2026-12-26: every self-fill printed "none of ... is in this checkout, so the product's own gate
+       cannot be read here; not a pass" and then filled anyway - prism's packs live in this repository and none of
+       the three gate names exists anywhere in it, so the line was true every night and read as a warning. Main's
+       ruling: stop when the gate should be readable and is not, and say NOT-APPLICABLE with its reason when the
+       product ships none here. The difference is the repository, not the run. */
+    if (ctx.repoRoot) {
+      return { ok: false, code: 'gate', line: `${ctx.repoRoot} was checked out as the product's own tree and carries none of ${GATES.join(', ')}, so the product's own gate should be here and is not - this fill would pay for packs its own check cannot read` };
+    }
+    return { ok: 'na', code: 'gate', line: `NOT APPLICABLE: this product's packs live in this repository and it ships none of ${GATES.join(', ')} here, so the product's own gate cannot be run on the filled packs - nothing was measured by it, and that is a fact about this repository, not a pass` };
+  }
   return { ok: true, code: 'gate', line: `${ran.join(' and ')} green on the tree as it stands` };
 }
 
@@ -409,12 +420,18 @@ function main() {
      fill passed" on the next line, so the run read as green with its product gate unread. The names of the blind
      checks travel into the OK line, where the person about to spend money reads them. */
   const blind = [];
+  const na = [];
   for (const [name, fn] of checks) {
     const r = guard(name, fn);
-    console.log(`preflight: ${name} ${r.ok === true ? 'ok' : r.ok === null ? 'could not look' : 'REFUSED'} - ${r.line}`);
+    console.log(`preflight: ${name} ${r.ok === true ? 'ok' : r.ok === null ? 'could not look' : r.ok === 'na' ? 'NOT APPLICABLE' : 'REFUSED'} - ${r.line}`);
     if (r.ok === false) { console.error(`REFUSED-BEFORE-SPEND ${r.code}: ${r.line} (nothing was sent; nothing was spent)`); process.exit(3); }
     if (r.ok === null) blind.push(name);
+    if (r.ok === 'na') na.push(`${name}: ${r.line}`);
   }
+  /* NOT-APPLICABLE IS NOT SWALLOWED INTO THE GREEN. Main's condition on 2026-12-26: "A run that skipped the
+     product's own check must say so where someone will notice it, or in three weeks nobody will know which
+     products are being filled unchecked." So it gets its own line above the OK, every time. */
+  if (na.length) console.log(`PREFLIGHT NOT-APPLICABLE: ${na.join(' | ')}`);
   if (queue) console.log(`preflight: queue ${queue.cells} cell(s) across ${queue.locales} locale(s), which is the list the fill is handed`);
   if (ctx.land === 'patch') console.log(`preflight: landing mode patch - this run must write ${ctx.patchOut} and end by printing that path with the ${queue ? queue.cells : 0} cell(s) it bought, so the spend is traceable to the file it produced`);
   console.log(`PREFLIGHT OK: ${ctx.product} at ${ctx.dir}, route ${ctx.route}, every check that can refuse this fill passed before the first model call`
@@ -479,7 +496,11 @@ function selfTest() {
   const c10 = checkGate({ root: path.join(tmp, 'okgate'), repoRoot: '' });
   t('a green gate passes and is named', c10.ok === true && c10.line.includes('check-tree'), JSON.stringify(c10));
   const c11 = checkGate({ root: path.join(tmp, 'nogate'), repoRoot: '' });
-  t('a product with no gate is could-not-look, never a pass', c11.ok === null, JSON.stringify(c11));
+  t('a self-fill whose product ships no gate here is NOT APPLICABLE, never a pass', c11.ok === 'na' && /NOT APPLICABLE/.test(c11.line), JSON.stringify(c11));
+  /* THE OTHER HALF OF THE SAME DISTINCTION, and the one that refuses: a product repository WAS checked out and
+     the gate is not in it. Same absence, different fact - the gate should be there. */
+  const c11b = checkGate({ root: path.join(tmp, 'gate'), repoRoot: 'site-repo' });
+  t('a checked-out product tree with no gate refuses the fill', c11b.ok === false && c11b.code === 'gate' && /should be here and is not/.test(c11b.line), JSON.stringify(c11b));
 
   /* 7. the record: today's non-clearing code refuses, yesterday's does not */
   const rec = mk('rec/i18n-fill-record.json', JSON.stringify({ de: { Hello: { source: 'refused', code: 'product_cap_reached', at: TODAY } } }));
