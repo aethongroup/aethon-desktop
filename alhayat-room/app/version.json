@@ -1,11 +1,11 @@
 {
-  "version": "1.5.250",
-  "webVersion": "1.5.250",
+  "version": "1.5.251",
+  "webVersion": "1.5.251",
   "date": "2026-12-26",
   "notes": {
-    "ar": "شاشة الكود رجعت زي إصدار 47 بالكامل: عمود الملفات والتابات وزرار اللغة وزرار التشغيل، وكل حاجة كانت موجودة رجعت مكانها.",
-    "en": "The code screen is back to 47 in full: the files column, the tabs, the language selector and the run control, and everything that had been taken out is back where it was.",
-    "fr": "L'écran du code est de nouveau celui de la 47 : la colonne des fichiers, les onglets, le sélecteur de langue et la commande d'exécution, et tout ce qui avait été retiré est revenu à sa place."
+    "ar": "كل شاشة بقت تاخد الشاشة كلها: من تحت العنوان لحد الشريط اللي تحت، والمحتوى بيكبر معاها.",
+    "en": "Every screen fills the screen now: from under the title down to the bottom bar, with the content growing with it.",
+    "fr": "Chaque écran occupe désormais tout l’écran : du titre jusqu’à la barre du bas, le contenu grandissant avec lui."
   },
   "id_def": 4
 }

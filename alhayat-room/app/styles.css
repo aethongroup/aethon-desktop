@@ -1757,6 +1757,27 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
   background-position:calc(100% - 15px) calc(50% + 1px),calc(100% - 10px) calc(50% + 1px);
   background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 .lang-pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* EVERY SCREEN FILLS THE SCREEN. «كل شاشة تكون بحجم اكبر من كدا يغطي الشاشة» - measured on the live page at 1280x1400,
+   where the bottom bar starts at 1324: the code card was 560 css px tall (40% of the viewport, ending at 677), the
+   subjects screen ended at 1009 and the progress screen at 1117, so up to 300 css px of nothing sat under them.
+   #view already has a definite height and a padding-bottom the size of the bottom bar, so a flex column here hands
+   the remainder to the screen's last block and nothing is compressed to get there: `flex:1 0 auto` grows a body that
+   is short and never shrinks one that is long, which is why the settings screen still scrolls exactly as it did.
+   Measured after: code 1165 (83%, editor 465 -> 1077 px, 22 -> 52 lines), subjects -> 1282, progress -> 1282, room
+   unchanged at 1330, settings unchanged at 1412. On phones nothing moved, because the phone's own media rule was
+   already filling the card: 720x1400 1188 both ways, 390x844 632, 390x560 348. The route attribute is written by
+   render() in app.js. */
+#view[data-route]{display:flex;flex-direction:column}
+#view[data-route] > .second,
+#view[data-route] > .codefit{flex:1 0 auto}
+/* THE CODE SCREEN IS THE SCREEN, NOT A CARD IN THE MIDDLE OF IT. The card now takes what is left of the page after the
+   title row, and the editor inside it grows with the card. Nothing is removed and nothing is resized: the files column
+   keeps its 196 px width, the picker stays 98, the run control 46, and the column runs the card's full height because
+   .ws-tree is a flex child of .ws-body. */
+.codefit{display:flex;flex-direction:column}
+.codefit > .hd{flex:0 0 auto}
+.codefit #wsHost{flex:1 1 auto;min-height:0;display:flex}
+.codefit .ws:not(.collapsed){flex:1 1 auto;height:auto;min-height:0}
 /* THE PICKER AND THE RUN CONTROL ARE ONE ROW, AT EVERY WIDTH. They were two siblings of the header and wrapped onto
    two lines at 390 and at 1440 both - measured in the built page: picker at y=71 and the control at y=169 - so the
    button he asked to sit beside the picker sat under it. One flex row holds both, the picker keeps its own width and

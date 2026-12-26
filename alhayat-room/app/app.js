@@ -2009,6 +2009,12 @@ function render() {
      which it is: the route, and the first thing in the markup that was put on the glass. */
   try { console.log("paint route=" + state.route + " head=" + String(html).replace(/\s+/g, " ").slice(0, 70)); } catch (e) {}
   view.innerHTML = html;
+  /* THE SCREEN SAYS WHICH SCREEN IT IS, SO THE STYLESHEET CAN SIZE IT. «كل شاشة تكون بحجم اكبر من كدا يغطي الشاشة» -
+     every screen fills the screen. Each screen is drawn as a run of siblings directly under #view (a title row, a
+     hero, the fold, then the body), so a rule cannot tell one screen from another without knowing which one it is
+     looking at. One attribute answers that, and the filling rule in styles.css is written against it rather than
+     against the shape of the markup, which changes per screen. */
+  view.setAttribute("data-route", route);
   /* THE LIBRARY DRAWS ITSELF AFTER THE PAINT. Its views are async (a book is a file), so the route paints a holder
      and the reader fills it. The holder is never the screen: a book that fails to load leaves the reason in the log
      and the shelf behind it. */
