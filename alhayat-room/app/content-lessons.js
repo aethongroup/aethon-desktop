@@ -48156,5 +48156,16328 @@ window.CONTENT_LESSONS = {
      ]
     }
    ]
+  },
+  powerpoint: {
+   "units": [
+    {
+     "id": "p-u4",
+     "title": {
+      "ar": "الوحدة 4 — الأساسيات اللي بتتكرر",
+      "en": "Unit 4 — The basics you repeat"
+     },
+     "lessons": [
+      {
+       "id": "p11",
+       "mins": 15,
+       "title": {
+        "ar": "أول عرض في عشر دقايق",
+        "en": "A first presentation in ten minutes"
+       },
+       "goal": {
+        "ar": "تعمل عرض من الصفر: شريحة عنوان وشريحة محتوى وتحفظه باسم واضح.",
+        "en": "Make a presentation from nothing: a title slide, a content slide, saved with a clear name."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Open PowerPoint, choose Blank Presentation, and you get one slide with two boxes: one for the title, one for the subtitle. Click the title box and type the name of the talk, click the subtitle and type your name and the date. That is the first slide done, and it took less time than reading this paragraph.",
+         "ar": "افتح بوربوينت، واختار Blank Presentation، وتلاقي شريحة واحدة فيها مربعين: واحد للعنوان وواحد للعنوان الفرعي. دوس على مربع العنوان واكتب اسم العرض، ودوس على العنوان الفرعي واكتب اسمك والتاريخ. الشريحة الأولى خلصت، وأخدت وقت أقل من قراية الفقرة دي."
+        },
+        {
+         "t": "p",
+         "en": "Then Home, New Slide, and you get a slide with a title and a body. Type the title, press Tab to move into the body, and type the points. Tab again for a sub point, Shift+Tab to come back out. Enter makes a new point at the same level, and that is the whole of making slides.",
+         "ar": "وبعدها Home، New Slide، وتطلع شريحة فيها عنوان وجسم. اكتب العنوان، ودوس Tab تنزل للجسم، واكتب النقط. وTab تاني للنقطة الفرعية، وShift+Tab ترجع لفوق. وEnter بتعمل نقطة جديدة على نفس المستوى، وده كل حكاية عمل الشرائح."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Key",
+          "In the slide"
+         ],
+         "rows": [
+          [
+           "Enter",
+           "a new point at the same level"
+          ],
+          [
+           "Tab",
+           "one level down"
+          ],
+          [
+           "Shift+Tab",
+           "one level up"
+          ],
+          [
+           "Ctrl+M",
+           "a new slide"
+          ],
+          [
+           "Ctrl+S",
+           "save"
+          ],
+          [
+           "Esc",
+           "out of the text box"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عرض من شريحتين",
+          "en": "A two slide presentation"
+         },
+         "lines": [
+          {
+           "en": "Slide 1: the title, your name, the date.",
+           "ar": "شريحة ١: العنوان واسمك والتاريخ."
+          },
+          {
+           "en": "Ctrl+M for slide 2.",
+           "ar": "Ctrl+M للشريحة ٢."
+          },
+          {
+           "en": "Title: ليه بنتعلم بوربوينت.",
+           "ar": "العنوان: ليه بنتعلم بوربوينت."
+          },
+          {
+           "en": "Three points, each on its own line.",
+           "ar": "تلات نقط، كل واحدة في سطر."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "presentation",
+           "عرض"
+          ],
+          [
+           "slide",
+           "شريحة"
+          ],
+          [
+           "title",
+           "عنوان"
+          ],
+          [
+           "subtitle",
+           "عنوان فرعي"
+          ],
+          [
+           "text box",
+           "مربع نص"
+          ],
+          [
+           "blank",
+           "فاضي"
+          ],
+          [
+           "level",
+           "مستوى"
+          ],
+          [
+           "save",
+           "حفظ"
+          ],
+          [
+           "click",
+           "دوس"
+          ],
+          [
+           "type",
+           "اكتب"
+          ],
+          [
+           "draft",
+           "مسودة"
+          ],
+          [
+           "first",
+           "أول"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Save before you type the second slide, with a name you will recognise in a month: عرض-تعريفي-المركز-2026-01. A presentation that lives as Presentation1.pptx in the Downloads folder is a presentation nobody can find again, and it is the one you will need.",
+         "ar": "احفظ قبل ما تكتب الشريحة التانية، باسم هتعرفه بعد شهر: عرض-تعريفي-المركز-2026-01. والعرض اللي عايش باسم Presentation1.pptx في فولدر التنزيلات عرض محدش هيلاقيه تاني، وهو نفسه اللي هتحتاجه."
+        },
+        {
+         "t": "p",
+         "en": "Do not design anything on the first pass. Type all the words, all the slides, then look at it. Designing while writing means you spend an hour on a title that you delete when the second slide tells you what the talk is actually about.",
+         "ar": "ما تصممش أي حاجة في المرة الأولى. اكتب الكلام كله، والشرائح كلها، وبعدين بص عليه. والتصميم وانت بتكتب معناه إنك تصرف ساعة على عنوان هتمسحه لما الشريحة التانية تقولك العرض عن إيه فعلًا."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تكمل",
+          "en": "Before you carry on"
+         },
+         "lines": [
+          {
+           "en": "The file has a real name.",
+           "ar": "الملف باسم حقيقي."
+          },
+          {
+           "en": "Slide 1 has the title, your name and the date.",
+           "ar": "الشريحة ١ فيها العنوان واسمك والتاريخ."
+          },
+          {
+           "en": "Every slide has a title.",
+           "ar": "كل شريحة ليها عنوان."
+          },
+          {
+           "en": "Nothing is on a slide that you cannot say out loud.",
+           "ar": "مفيش حاجة على الشريحة مش قادر تقولها بصوتك."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "شريحة جديدة بالمفتاح:",
+          "en": "A new slide with the key:"
+         },
+         "opts": [
+          "Ctrl+M",
+          "Ctrl+N",
+          "Ctrl+S",
+          "Enter"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Ctrl+M شريحة جديدة.",
+          "en": "Ctrl+M is a new slide."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Tab جوّا النص بتعمل إيه؟",
+          "en": "What does Tab do inside the text?"
+         },
+         "opts": [
+          "تنزل مستوى",
+          "تطلع مستوى",
+          "تحفظ",
+          "تحذف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تنزل مستوى.",
+          "en": "It goes one level down."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أول حاجة تعملها في العرض:",
+          "en": "The first thing to do in a presentation:"
+         },
+         "opts": [
+          "احفظه باسم واضح",
+          "لوّنه",
+          "ضيف حركة",
+          "ضيف صورة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الحفظ باسم واضح.",
+          "en": "Save it with a clear name."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التصميم بيبدأ إمتى؟",
+          "en": "When does the design start?"
+         },
+         "opts": [
+          "بعد كتابة كل الكلام",
+          "مع أول شريحة",
+          "قبل أي كلام",
+          "مش مهم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الكلام الأول وبعده التصميم.",
+          "en": "Words first, design after."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: للخروج من مربع النص دوس ___.",
+          "en": "Complete: To leave the text box press ___."
+         },
+         "a": [
+          "Esc"
+         ],
+         "why": {
+          "ar": "Esc.",
+          "en": "Esc."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: شريحة العنوان فيها مربع عنوان ومربع ___.",
+          "en": "Complete: The title slide has a title box and a ___ box."
+         },
+         "a": [
+          "عنوان فرعي",
+          "subtitle"
+         ],
+         "why": {
+          "ar": "عنوان فرعي.",
+          "en": "A subtitle."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p12",
+       "mins": 14,
+       "title": {
+        "ar": "إضافة وحذف وترتيب الشرائح",
+        "en": "Adding, deleting and ordering slides"
+       },
+       "goal": {
+        "ar": "تتحكم في ترتيب الشرائح وتكررها وتنقلها من غير ما تخرب العرض.",
+        "en": "Control the order of the slides, duplicate and move them without breaking the deck."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The panel on the left is the deck's table of contents: every slide as a small picture. Click one to go to it, drag it to move it, Ctrl+click to pick several, and Delete to remove them. Everything you do in that panel is undoable with Ctrl+Z, so try the order you think is right and look at it.",
+         "ar": "اللوحة اللي على الشمال هي فهرس العرض: كل شريحة كصورة صغيرة. دوس على واحدة تروحلها، واسحبها تنقلها، وCtrl+كليك تختار كذا واحدة، وDelete تشيلهم. وكل حاجة بتعملها في اللوحة دي بترجع بـ Ctrl+Z، فجرّب الترتيب اللي شايفه صح وبص عليه."
+        },
+        {
+         "t": "p",
+         "en": "Duplicate rather than build from scratch when two slides are similar: Ctrl+D makes a copy right after the one you are on, keeping the layout and the formatting. Then change the words. It is faster and it keeps the deck looking like one deck instead of a set of slides somebody made on different days.",
+         "ar": "كرر بدل ما تبني من الأول لما الشريحتين متشابهين: Ctrl+D بتعمل نسخة بعد الشريحة اللي انت عليها، بنفس التخطيط والتنسيق. وبعدها غيّر الكلام. أسرع، وبيخلي العرض يبان عرض واحد مش مجموعة شرائح حد عملها في أيام مختلفة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Action",
+          "How"
+         ],
+         "rows": [
+          [
+           "new slide",
+           "Ctrl+M"
+          ],
+          [
+           "copy the current slide",
+           "Ctrl+D"
+          ],
+          [
+           "move a slide",
+           "drag it in the left panel"
+          ],
+          [
+           "pick several",
+           "Ctrl+click"
+          ],
+          [
+           "delete",
+           "Delete, or right click, Delete Slide"
+          ],
+          [
+           "go to slide n while presenting",
+           "type n, Enter"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "ترتيب عرض",
+          "en": "Ordering a deck"
+         },
+         "lines": [
+          {
+           "en": "Six slides, two of them similar.",
+           "ar": "ست شرائح، اتنين منهم متشابهين."
+          },
+          {
+           "en": "Duplicate the first of the two with Ctrl+D.",
+           "ar": "كرر أول واحدة بـ Ctrl+D."
+          },
+          {
+           "en": "Drag the last slide to the front.",
+           "ar": "اسحب آخر شريحة للأول."
+          },
+          {
+           "en": "Ctrl+Z if the order was better before.",
+           "ar": "Ctrl+Z لو الترتيب كان أحسن قبل."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "duplicate",
+           "يكرر"
+          ],
+          [
+           "delete",
+           "يحذف"
+          ],
+          [
+           "move",
+           "ينقل"
+          ],
+          [
+           "order",
+           "ترتيب"
+          ],
+          [
+           "panel",
+           "لوحة"
+          ],
+          [
+           "drag",
+           "يسحب"
+          ],
+          [
+           "layout",
+           "تخطيط"
+          ],
+          [
+           "copy",
+           "نسخة"
+          ],
+          [
+           "undo",
+           "تراجع"
+          ],
+          [
+           "deck",
+           "عرض كامل"
+          ],
+          [
+           "similar",
+           "متشابه"
+          ],
+          [
+           "front",
+           "الأمام"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Number the slides in your head as if you were the audience: what do I see first, what do I need next, what is the last thing I should remember. A deck ordered by when you wrote the slides is a deck ordered for you, and the audience can feel it in the first minute.",
+         "ar": "رقّم الشرائح في دماغك كأنك الجمهور: أشوف إيه الأول، ومحتاج إيه بعد كده، وإيه آخر حاجة المفروض أفتكرها. والعرض اللي مرتب بترتيب كتابتك للشرائح عرض مرتب لك، والجمهور بيحس بكده في أول دقيقة."
+        },
+        {
+         "t": "p",
+         "en": "Two rules that save a deck: never delete a slide you might need, hide it instead with right click, Hide Slide, and the show skips it while the slide stays in the file. And keep one spare slide at the end for questions, so the deck does not end on a thank you slide while people are still looking at it.",
+         "ar": "قاعدتين بيحفظوا العرض: ما تمسحش شريحة ممكن تحتاجها، خبيها بـ كليك يمين، Hide Slide، والعرض بيتخطاها والشريحة تفضل في الملف. وسيب شريحة زيادة في الآخر للأسئلة، عشان العرض ما يخلصش على شريحة شكر والناس لسه بتبص عليه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "The order tells a story from slide 1.",
+           "ar": "الترتيب بيحكي حكاية من الشريحة ١."
+          },
+          {
+           "en": "No slide is a copy with the old words left in.",
+           "ar": "مفيش شريحة نسخة والكلام القديم فيها."
+          },
+          {
+           "en": "Hidden slides are the ones you might skip.",
+           "ar": "الشرائح المخفية هي اللي ممكن تتخطاها."
+          },
+          {
+           "en": "A slide for questions at the end.",
+           "ar": "شريحة للأسئلة في الآخر."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Ctrl+D بتعمل إيه؟",
+          "en": "What does Ctrl+D do?"
+         },
+         "opts": [
+          "تكرر الشريحة",
+          "تحذف",
+          "تحفظ",
+          "تطبع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "نسخة من الشريحة.",
+          "en": "A copy of the slide."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "نقل شريحة أسهل طريقة:",
+          "en": "The easiest way to move a slide:"
+         },
+         "opts": [
+          "سحبها في اللوحة",
+          "إعادة كتابتها",
+          "نسخها",
+          "حذفها"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "السحب في اللوحة.",
+          "en": "Dragging it in the panel."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "شريحة مش متأكد منها: تعمل إيه؟",
+          "en": "A slide you are unsure about:"
+         },
+         "opts": [
+          "تخبيها",
+          "تمسحها",
+          "تسيبها",
+          "تنقلها لملف تاني"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الإخفاء بيسيبها في الملف.",
+          "en": "Hiding keeps it in the file."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عشان تروح لشريحة رقم ٧ وانت بتعرض:",
+          "en": "To jump to slide 7 while presenting:"
+         },
+         "opts": [
+          "اكتب ٧ وEnter",
+          "دوس Esc",
+          "دوس Tab",
+          "دوس B"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الرقم وEnter.",
+          "en": "The number then Enter."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: للتراجع عن ترتيب غلط دوس ___.",
+          "en": "Complete: To undo a wrong order press ___."
+         },
+         "a": [
+          "Ctrl+Z"
+         ],
+         "why": {
+          "ar": "Ctrl+Z.",
+          "en": "Ctrl+Z."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الشريحة الزيادة في الآخر تكون لـ ___.",
+          "en": "Complete: The spare slide at the end is for ___."
+         },
+         "a": [
+          "الأسئلة",
+          "questions"
+         ],
+         "why": {
+          "ar": "الأسئلة.",
+          "en": "Questions."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p13",
+       "mins": 14,
+       "title": {
+        "ar": "الكتابة والتنسيق السريع",
+        "en": "Typing and quick formatting"
+       },
+       "goal": {
+        "ar": "تنسّق نص الشريحة بسرعة بالغامق والحجم واللون والمحاذاة من غير ما تضيع وقت.",
+        "en": "Format slide text quickly with bold, size, colour and alignment without losing time."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Formatting on a slide has one purpose: to make the important words bigger than the other words. Ctrl+B for bold, Ctrl+I for italic, Ctrl+U for underline, and Ctrl+Shift+> or < to grow or shrink the text one step. That is enough for a whole deck if the layout is right.",
+         "ar": "التنسيق على الشريحة له غرض واحد: تخلي الكلام المهم أكبر من الكلام التاني. وCtrl+B للغامق، وCtrl+I للمائل، وCtrl+U للخط تحت، وCtrl+Shift+> أو < لتكبير أو تصغير النص درجة. وده كفاية لعرض كامل لو التخطيط صح."
+        },
+        {
+         "t": "p",
+         "en": "Alignment is the fastest improvement you can make: Ctrl+E centres, Ctrl+L left, Ctrl+R right, Ctrl+J justifies. Pick one for the whole deck, and pick the one that fits the language: a paragraph of Arabic reads better right aligned or centred, a line of English left aligned. Mixing them on one slide is what makes a deck look homemade.",
+         "ar": "المحاذاة أسرع تحسين تقدر تعمله: Ctrl+E توسيط، وCtrl+L شمال، وCtrl+R يمين، وCtrl+J ضبط. اختار واحدة للعرض كله، واختار اللي يناسب اللغة: فقرة عربي بتتقرا أحسن على اليمين أو في النص، وسطر إنجليزي على الشمال. والخلط بينهم في شريحة واحدة هو اللي بيخلي العرض يبان معمول في البيت."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Key",
+          "Does"
+         ],
+         "rows": [
+          [
+           "Ctrl+B / I / U",
+           "bold, italic, underline"
+          ],
+          [
+           "Ctrl+Shift+>",
+           "bigger"
+          ],
+          [
+           "Ctrl+Shift+<",
+           "smaller"
+          ],
+          [
+           "Ctrl+E / L / R / J",
+           "centre, left, right, justify"
+          ],
+          [
+           "Ctrl+A in a box",
+           "select all the text in it"
+          ],
+          [
+           "Ctrl+Z",
+           "undo"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تنسيق شريحة",
+          "en": "Formatting a slide"
+         },
+         "lines": [
+          {
+           "en": "Title 40, body 24.",
+           "ar": "العنوان ٤٠، والجسم ٢٤."
+          },
+          {
+           "en": "Bold only the two words that carry the point.",
+           "ar": "الغامق على كلمتين بس اللي شايلين المعنى."
+          },
+          {
+           "en": "Right aligned Arabic, one alignment for the deck.",
+           "ar": "عربي على اليمين، ومحاذاة واحدة للعرض."
+          },
+          {
+           "en": "One colour for emphasis, used twice at most.",
+           "ar": "لون واحد للتأكيد، مرتين على الأكثر."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "format",
+           "تنسيق"
+          ],
+          [
+           "bold",
+           "غامق"
+          ],
+          [
+           "italic",
+           "مائل"
+          ],
+          [
+           "underline",
+           "تحته خط"
+          ],
+          [
+           "align",
+           "محاذاة"
+          ],
+          [
+           "centre",
+           "وسط"
+          ],
+          [
+           "justify",
+           "ضبط"
+          ],
+          [
+           "emphasis",
+           "تأكيد"
+          ],
+          [
+           "paragraph",
+           "فقرة"
+          ],
+          [
+           "size",
+           "حجم"
+          ],
+          [
+           "colour",
+           "لون"
+          ],
+          [
+           "mixed",
+           "مخلوط"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Every extra font, colour and size on a slide is a decision the audience has to make, and they make it instead of listening. Two fonts, one size for the title and one for the body, and a single accent colour will carry a whole presentation, and it will look like somebody chose it on purpose.",
+         "ar": "كل خط ولون وحجم زيادة على الشريحة قرار الجمهور لازم ياخده، وخده بدل ما يسمعك. خطين، وحجم للعنوان وحجم للجسم، ولون تأكيد واحد، يشيلوا عرض كامل، والعرض يبان حد اختارهم بقصد."
+        },
+        {
+         "t": "p",
+         "en": "When the text does not fit, the fix is fewer words, not a smaller size. Drop to 18 point and the people at the back of the room are guessing; cut the sentence in half and they are reading. The slide is a note on the wall, not the report itself.",
+         "ar": "لما النص ما يدخلش، الحل كلام أقل مش حجم أصغر. انزل لـ ١٨ واللي في آخر القاعة بيخمن؛ واقطع الجملة نصهم وهما بيقروا. والشريحة ورقة على الحيطة، مش التقرير نفسه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تكمل",
+          "en": "Before you carry on"
+         },
+         "lines": [
+          {
+           "en": "One alignment for the whole deck.",
+           "ar": "محاذاة واحدة للعرض كله."
+          },
+          {
+           "en": "The body is not under 20 point.",
+           "ar": "الجسم مش أقل من ٢٠."
+          },
+          {
+           "en": "Bold on the point, not on everything.",
+           "ar": "الغامق على المعنى مش على كل حاجة."
+          },
+          {
+           "en": "One accent colour, used sparingly.",
+           "ar": "لون تأكيد واحد، بقليل."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Ctrl+Shift+> بتعمل إيه؟",
+          "en": "What does Ctrl+Shift+> do?"
+         },
+         "opts": [
+          "تكبر النص",
+          "تصغره",
+          "تلونه",
+          "تحفظ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تكبر درجة.",
+          "en": "One step bigger."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Ctrl+E بتعمل إيه؟",
+          "en": "What does Ctrl+E do?"
+         },
+         "opts": [
+          "توسط",
+          "تحفظ",
+          "تطبع",
+          "تحذف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "توسيط.",
+          "en": "Centre."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النص مش داخل الشريحة، الحل:",
+          "en": "The text does not fit. The fix:"
+         },
+         "opts": [
+          "كلام أقل",
+          "خط أصغر من ١٨",
+          "لون مختلف",
+          "حركة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "قلل الكلام.",
+          "en": "Cut the words."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد الخطوط الأحسن في العرض:",
+          "en": "The best number of fonts in a deck:"
+         },
+         "opts": [
+          "اتنين",
+          "أربعة",
+          "ستة",
+          "كل شريحة خط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "خطين.",
+          "en": "Two."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الغامق بـ ___.",
+          "en": "Complete: Bold is ___."
+         },
+         "a": [
+          "Ctrl+B"
+         ],
+         "why": {
+          "ar": "Ctrl+B.",
+          "en": "Ctrl+B."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: لون التأكيد بيتستخدم مرة أو ___.",
+          "en": "Complete: The accent colour is used once or ___."
+         },
+         "a": [
+          "مرتين",
+          "twice"
+         ],
+         "why": {
+          "ar": "مرتين على الأكثر.",
+          "en": "Twice at most."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p14",
+       "mins": 14,
+       "title": {
+        "ar": "حجم الخط والتباين والقراءة من آخر القاعة",
+        "en": "Size, contrast and reading from the back"
+       },
+       "goal": {
+        "ar": "تختار أحجام وألوان تخلي الشريحة تتقرا من آخر القاعة وعلى البروجكتور.",
+        "en": "Choose sizes and colours that can be read from the back of the room and on a projector."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The rule that works in a centre's classroom: the title no smaller than 36, the body no smaller than 24, and nothing under 20 at all. Test it the honest way: open the file, walk to the back of the room, and read it. If you have to lean forward, the number is wrong.",
+         "ar": "القاعدة اللي بتنفع في فصل المركز: العنوان مش أقل من ٣٦، والجسم مش أقل من ٢٤، ومفيش حاجة أقل من ٢٠ خالص. واختبرها بالطريقة الأمينة: افتح الملف، وامشي لآخر القاعة، واقرا. ولو اتكيت لقدام، يبقى الرقم غلط."
+        },
+        {
+         "t": "p",
+         "en": "Contrast matters more than colour: dark text on a light background or light text on a dark one, never grey on grey. A projector washes everything out, so what looks soft on your laptop screen can be invisible on the wall, and a dark red on a dark blue is a guess for the audience.",
+         "ar": "التباين أهم من اللون: نص غامق على خلفية فاتحة أو نص فاتح على خلفية غامقة، ومش رمادي على رمادي. والبروجكتور بيغسل كل حاجة، فاللي بيبان هادي على شاشة اللابتوب ممكن يبقى مش باين على الحيطة، وأحمر غامق على أزرق غامق تخمين للجمهور."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Element",
+          "Minimum",
+          "Better"
+         ],
+         "rows": [
+          [
+           "title",
+           "36",
+           "40"
+          ],
+          [
+           "body",
+           "24",
+           "28"
+          ],
+          [
+           "a caption under a picture",
+           "18",
+           "20"
+          ],
+          [
+           "a number you want seen",
+           "60",
+           "80"
+          ],
+          [
+           "a table of numbers",
+           "18",
+           "20 with fewer rows"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "اختبار القاعة",
+          "en": "The room test"
+         },
+         "lines": [
+          {
+           "en": "Title 40, body 28.",
+           "ar": "العنوان ٤٠، والجسم ٢٨."
+          },
+          {
+           "en": "Walk to the back and read it out loud.",
+           "ar": "امشي لآخر القاعة واقرا بصوتك."
+          },
+          {
+           "en": "Change the grey text to black or white.",
+           "ar": "غيّر النص الرمادي لأسود أو أبيض."
+          },
+          {
+           "en": "One number, huge, instead of a paragraph.",
+           "ar": "رقم واحد كبير بدل فقرة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "size",
+           "حجم"
+          ],
+          [
+           "contrast",
+           "تباين"
+          ],
+          [
+           "background",
+           "خلفية"
+          ],
+          [
+           "projector",
+           "بروجكتور"
+          ],
+          [
+           "screen",
+           "شاشة"
+          ],
+          [
+           "readable",
+           "مقروء"
+          ],
+          [
+           "caption",
+           "تعليق"
+          ],
+          [
+           "lean",
+           "يتكي"
+          ],
+          [
+           "wash out",
+           "يغسل الألوان"
+          ],
+          [
+           "audience",
+           "جمهور"
+          ],
+          [
+           "minimum",
+           "حد أدنى"
+          ],
+          [
+           "loud",
+           "واضح"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Arabic needs a bigger size than English for the same readability: the dots and the diacritics disappear first on a projector, and a 20 point English sentence that reads fine becomes a 20 point Arabic line nobody can follow. If the deck is Arabic, add two points to every number in the table.",
+         "ar": "العربي محتاج حجم أكبر من الإنجليزي لنفس الوضوح: النقط والتشكيل أول حاجة تختفي على البروجكتور، وسطر إنجليزي ٢٠ بيتقرا عادي يبقى سطر عربي ٢٠ محدش يقدر يتابعه. ولو العرض عربي، زوّد درجتين على كل رقم في الجدول."
+        },
+        {
+         "t": "p",
+         "en": "A slide that is one big number and three words beats a slide with a paragraph every time, because the audience reads the number in half a second and then listens to you for the rest. The paragraph competes with your voice and usually wins, which is the opposite of what you wanted.",
+         "ar": "الشريحة اللي فيها رقم كبير وتلات كلمات بتغلب الشريحة اللي فيها فقرة كل مرة، لأن الجمهور بيقرا الرقم في نص ثانية وبعدها يسمعك الباقي. والفقرة بتنافس صوتك وبتغلب غالبًا، وده عكس اللي انت عايزه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض على البروجكتور",
+          "en": "Before showing it on a projector"
+         },
+         "lines": [
+          {
+           "en": "Every size is at the minimum or above.",
+           "ar": "كل حجم على الحد الأدنى أو فوقه."
+          },
+          {
+           "en": "Read from the back, standing.",
+           "ar": "اتقرا من آخر القاعة وانت واقف."
+          },
+          {
+           "en": "No grey on grey anywhere.",
+           "ar": "مفيش رمادي على رمادي في أي مكان."
+          },
+          {
+           "en": "Checked on the actual projector if you can.",
+           "ar": "اتراجع على البروجكتور نفسه لو تقدر."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أقل حجم للعنوان:",
+          "en": "The smallest title size:"
+         },
+         "opts": [
+          "36",
+          "20",
+          "28",
+          "50"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "٣٦ حد أدنى.",
+          "en": "36 is the floor."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أقل حجم للجسم:",
+          "en": "The smallest body size:"
+         },
+         "opts": [
+          "24",
+          "14",
+          "18",
+          "40"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "٢٤.",
+          "en": "24."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أهم من اللون إيه؟",
+          "en": "What matters more than colour?"
+         },
+         "opts": [
+          "التباين",
+          "الخط",
+          "الحركة",
+          "الصور"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التباين.",
+          "en": "Contrast."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "العربي على البروجكتور محتاج:",
+          "en": "Arabic on a projector needs:"
+         },
+         "opts": [
+          "حجم أكبر من الإنجليزي",
+          "حجم أصغر",
+          "لون رمادي",
+          "خط مائل"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النقط والتشكيل بيختفوا.",
+          "en": "The dots vanish first."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: اختبر الشريحة من آخر ___ وانت واقف.",
+          "en": "Complete: Test the slide from the back of the ___ standing up."
+         },
+         "a": [
+          "القاعة",
+          "room"
+         ],
+         "why": {
+          "ar": "آخر القاعة.",
+          "en": "The room."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: رقم كبير وتلات كلمات أفضل من ___.",
+          "en": "Complete: A big number and three words beat a ___."
+         },
+         "a": [
+          "فقرة",
+          "paragraph"
+         ],
+         "why": {
+          "ar": "فقرة.",
+          "en": "Paragraph."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p15",
+       "mins": 13,
+       "title": {
+        "ar": "حفظ الملف وأسماؤه والنسخ الاحتياطي",
+        "en": "Saving, naming and keeping a spare copy"
+       },
+       "goal": {
+        "ar": "تحفظ العرض بأسماء واضحة وتحتفظ بنسخة تعمل لو الملف اتخرب.",
+        "en": "Save the deck under clear names and keep a spare copy that works if the file breaks."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Save As, not Save, the first time: choose the folder, type the name, and look at the file type. A .pptx opens in PowerPoint, a .pdf opens everywhere, and a .ppsx opens straight into the show which is what you want on the machine in the classroom.",
+         "ar": "Save As مش Save أول مرة: اختار الفولدر، واكتب الاسم، وبص على نوع الملف. والـ pptx بيتفتح في بوربوينت، والـ pdf بيتفتح في أي حاجة، والـ ppsx بيفتح على العرض على طول، وده اللي عايزه على جهاز الفصل."
+        },
+        {
+         "t": "p",
+         "en": "Name it so a stranger could find it: the subject, the audience, and the date. عرض-تعريفي-المركز-2026-01 says everything; العرض-الجديد-2-final-اخير says nothing and there will be three of them by Sunday. The name is the first thing you will be grateful for.",
+         "ar": "سمّيه بحيث حد غريب يلاقيه: الموضوع، والجمهور، والتاريخ. عرض-تعريفي-المركز-2026-01 بيقول كل حاجة؛ والعرض-الجديد-2-final-اخير مش بيقول حاجة وهيبقى منه تلاتة يوم الحد. والاسم أول حاجة هتحمد نفسك عليها."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Type",
+          "Opens"
+         ],
+         "rows": [
+          [
+           ".pptx",
+           "in PowerPoint, editable"
+          ],
+          [
+           ".ppsx",
+           "straight into the slide show"
+          ],
+          [
+           ".pdf",
+           "anywhere, read only"
+          ],
+          [
+           ".mp4",
+           "a video of the show"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "ثلاث نسخ",
+          "en": "Three copies"
+         },
+         "lines": [
+          {
+           "en": "The working file on the laptop.",
+           "ar": "ملف الشغل على اللابتوب."
+          },
+          {
+           "en": "A copy on a flash drive for the classroom.",
+           "ar": "نسخة على فلاشة للفصل."
+          },
+          {
+           "en": "A PDF in your email, in case both fail.",
+           "ar": "PDF في إيميلك، لو الاتنين خابوا."
+          },
+          {
+           "en": "All three with the same name.",
+           "ar": "التلاتة بنفس الاسم."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "save as",
+           "حفظ باسم"
+          ],
+          [
+           "folder",
+           "فولدر"
+          ],
+          [
+           "file type",
+           "نوع الملف"
+          ],
+          [
+           "backup",
+           "نسخة احتياطية"
+          ],
+          [
+           "flash drive",
+           "فلاشة"
+          ],
+          [
+           "editable",
+           "قابل للتعديل"
+          ],
+          [
+           "read only",
+           "للقراية بس"
+          ],
+          [
+           "version",
+           "نسخة"
+          ],
+          [
+           "name",
+           "اسم"
+          ],
+          [
+           "copy",
+           "نسخة"
+          ],
+          [
+           "recover",
+           "يسترجع"
+          ],
+          [
+           "lost",
+           "ضايع"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Version the file by date, not by the word final: 2026-01-05, 2026-01-12. Then the newest is the alphabetically last and the order is the truth. A folder with final, final2, final-بجد is a folder where nobody, including you, knows which one was presented.",
+         "ar": "اعمل نسخ بالتاريخ مش بكلمة نهائي: 2026-01-05، 2026-01-12. وساعتها الأحدث هو الأخير أبجديًا والترتيب هو الحقيقة. والفولدر اللي فيه نهائي ونهائي٢ ونهائي-بجد فولدر محدش فيه، وانت منهم، عارف أنهي واحد اتعرض."
+        },
+        {
+         "t": "p",
+         "en": "PowerPoint keeps a recovery copy in File, Info, Manage Presentation, Recover Unsaved Presentations, and AutoRecover in Options saves every ten minutes by default. If the machine dies in the classroom, that folder is where the work is, and knowing it exists is worth more than the ten minutes it takes to set.",
+         "ar": "بوربوينت بيحتفظ بنسخة استرداد في File، Info، Manage Presentation، Recover Unsaved Presentations، وAutoRecover في Options بيحفظ كل عشر دقايق افتراضيًا. ولو الجهاز وقع في الفصل، الفولدر ده هو مكان الشغل، ومعرفتك بوجوده أغلى من العشر دقايق اللي بتظبطه فيهم."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تخرج من البيت",
+          "en": "Before you leave the house"
+         },
+         "lines": [
+          {
+           "en": "The file has a name with a date.",
+           "ar": "الملف باسم فيه تاريخ."
+          },
+          {
+           "en": "A copy on a flash drive.",
+           "ar": "نسخة على فلاشة."
+          },
+          {
+           "en": "A PDF in the email.",
+           "ar": "PDF في الإيميل."
+          },
+          {
+           "en": "Open the flash copy on another machine once.",
+           "ar": "افتح نسخة الفلاشة على جهاز تاني مرة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الملف اللي بيفتح على العرض على طول:",
+          "en": "The file that opens straight into the show:"
+         },
+         "opts": [
+          ".ppsx",
+          ".pptx",
+          ".pdf",
+          ".docx"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "ppsx.",
+          "en": "ppsx."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أحسن اسم ملف:",
+          "en": "The best file name:"
+         },
+         "opts": [
+          "عرض-تعريفي-المركز-2026-01",
+          "العرض-الجديد-2",
+          "final",
+          "Presentation1"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الموضوع والجمهور والتاريخ.",
+          "en": "Subject, audience, date."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النسخ بتتميز بـ:",
+          "en": "Versions are told apart by:"
+         },
+         "opts": [
+          "التاريخ",
+          "كلمة نهائي",
+          "اللون",
+          "الحجم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التاريخ بيرتب نفسه.",
+          "en": "A date sorts itself."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد النسخ اللي تستاهل:",
+          "en": "How many copies are worth having?"
+         },
+         "opts": [
+          "تلاتة في أماكن مختلفة",
+          "واحدة",
+          "اتنين على نفس الجهاز",
+          "مفيش"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الجهاز والفلاشة والإيميل.",
+          "en": "Laptop, flash, email."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: ملف PDF بيتفتح في ___ مكان.",
+          "en": "Complete: A PDF opens ___."
+         },
+         "a": [
+          "أي",
+          "any"
+         ],
+         "why": {
+          "ar": "أي مكان.",
+          "en": "Anywhere."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: AutoRecover الافتراضي كل ___ دقايق.",
+          "en": "Complete: AutoRecover defaults to every ___ minutes."
+         },
+         "a": [
+          "10",
+          "١٠",
+          "عشر"
+         ],
+         "why": {
+          "ar": "عشر دقايق.",
+          "en": "Ten."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p16",
+       "mins": 16,
+       "title": {
+        "ar": "مسودة سريعة: من الفكرة لخمس شرائح",
+        "en": "A fast draft: from idea to five slides"
+       },
+       "goal": {
+        "ar": "تحوّل فكرة في دماغك لخمس شرائح في نص ساعة، بالورق الأول وبعدين البرنامج.",
+        "en": "Turn an idea in your head into five slides in half an hour, on paper first and then in the program."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Before you open PowerPoint, write five lines on paper: the problem, why it matters, what you suggest, what it costs, what you want the audience to do. Those five lines are the five slides, and writing them takes four minutes. Without them you open the program and start choosing colours, which is the slowest way to make a presentation.",
+         "ar": "قبل ما تفتح بوربوينت، اكتب خمس سطور على ورق: المشكلة، وليه مهمة، واللي تقترحه، وتكلفته، واللي عايز الجمهور يعمله. الخمس سطور دول هما الخمس شرائح، وكتابتهم بتاخد أربع دقايق. ومن غيرهم هتفتح البرنامج وتفضل تختار ألوان، وده أبطأ طريقة تعمل بيها عرض."
+        },
+        {
+         "t": "p",
+         "en": "Then one slide per line, and the title of each slide is the line itself, written as a sentence: الحضور نزل ٢٠٪ في الترم ده. A title that is a sentence says something; a title that is a word (الحضور) says nothing and leaves the audience waiting for you to explain it.",
+         "ar": "وبعدها شريحة لكل سطر، وعنوان كل شريحة هو السطر نفسه مكتوب جملة: الحضور نزل ٢٠٪ في الترم ده. والعنوان اللي جملة بيقول حاجة؛ والعنوان اللي كلمة (الحضور) مش بيقول حاجة وبيسيب الجمهور مستني إنك تشرحه."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Paper line",
+          "Slide"
+         ],
+         "rows": [
+          [
+           "the problem",
+           "slide 1, a sentence title and one number"
+          ],
+          [
+           "why it matters",
+           "slide 2, the consequence"
+          ],
+          [
+           "what you suggest",
+           "slide 3, three points at most"
+          ],
+          [
+           "what it costs",
+           "slide 4, a small table"
+          ],
+          [
+           "what you want",
+           "slide 5, one clear request"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "خمس سطور لخمس شرائح",
+          "en": "Five lines to five slides"
+         },
+         "lines": [
+          {
+           "en": "Write the five lines on paper first.",
+           "ar": "اكتب الخمس سطور على ورق الأول."
+          },
+          {
+           "en": "One slide per line, title is the line.",
+           "ar": "شريحة لكل سطر، والعنوان هو السطر."
+          },
+          {
+           "en": "No design until the five slides exist.",
+           "ar": "مفيش تصميم لحد ما الخمس شرائح توجد."
+          },
+          {
+           "en": "Then one font, one size, one accent colour.",
+           "ar": "وبعدها خط واحد وحجم واحد ولون تأكيد واحد."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "draft",
+           "مسودة"
+          ],
+          [
+           "problem",
+           "مشكلة"
+          ],
+          [
+           "suggest",
+           "يقترح"
+          ],
+          [
+           "cost",
+           "تكلفة"
+          ],
+          [
+           "audience",
+           "جمهور"
+          ],
+          [
+           "sentence",
+           "جملة"
+          ],
+          [
+           "title",
+           "عنوان"
+          ],
+          [
+           "request",
+           "طلب"
+          ],
+          [
+           "consequence",
+           "نتيجة"
+          ],
+          [
+           "paper",
+           "ورق"
+          ],
+          [
+           "design",
+           "تصميم"
+          ],
+          [
+           "clear",
+           "واضح"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "If a slide has nothing to say, it is not a slide, it is a divider. Merge it with the one after, or delete it. Five slides that each say something beat fifteen that are all headings waiting for a paragraph that never comes.",
+         "ar": "لو الشريحة مفيهاش حاجة تتقال، فهي مش شريحة، هي فاصل. ادمجها مع اللي بعدها، أو امسحها. وخمس شرائح كل واحدة بتقول حاجة بيغلبوا خمسطاشر كلهم عناوين مستنية فقرة مش هتيجي."
+        },
+        {
+         "t": "p",
+         "en": "Say the five lines out loud to somebody before you build anything. The place where you stumble is the slide that is missing, and finding it on paper costs a minute while finding it in front of the class costs the class's respect for the whole talk.",
+         "ar": "قول الخمس سطور بصوتك لحد قبل ما تبني أي حاجة. والمكان اللي بتتلخبط فيه هو الشريحة الناقصة، ولقاها على الورق بتكلف دقيقة، ولقاها قدام الفصل بتكلف الفصل ثقته في العرض كله."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تفتح البرنامج",
+          "en": "Before opening the program"
+         },
+         "lines": [
+          {
+           "en": "Five lines on paper, one per slide.",
+           "ar": "خمس سطور على ورق، سطر لكل شريحة."
+          },
+          {
+           "en": "Each title is a sentence with a fact in it.",
+           "ar": "كل عنوان جملة فيها حقيقة."
+          },
+          {
+           "en": "The last line is a clear request.",
+           "ar": "آخر سطر طلب واضح."
+          },
+          {
+           "en": "Said out loud once, to a person.",
+           "ar": "اتقالت بصوت مرة، لحد."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "قبل البرنامج بنعمل إيه؟",
+          "en": "Before the program we do what?"
+         },
+         "opts": [
+          "خمس سطور على ورق",
+          "نختار ألوان",
+          "نضيف صور",
+          "نحفظ الملف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الورق أسرع من الشاشة.",
+          "en": "Paper is faster than the screen."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عنوان الشريحة الأحسن:",
+          "en": "The better slide title:"
+         },
+         "opts": [
+          "الحضور نزل ٢٠٪",
+          "الحضور",
+          "مقدمة",
+          "شريحة ٣"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "جملة فيها حقيقة.",
+          "en": "A sentence with a fact."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الشريحة اللي مفيهاش حاجة:",
+          "en": "A slide with nothing to say:"
+         },
+         "opts": [
+          "تندمج أو تتمسح",
+          "تتساب",
+          "تتلون",
+          "تتحرك"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مش شريحة، دي فاصل.",
+          "en": "It is a divider, not a slide."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "آخر شريحة الأحسن تكون:",
+          "en": "The last slide is best as:"
+         },
+         "opts": [
+          "طلب واضح",
+          "شكرًا",
+          "صورة",
+          "فارغة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الطلب هو الهدف.",
+          "en": "The request is the point."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: خمس سطور = ___ شرائح.",
+          "en": "Complete: Five lines = ___ slides."
+         },
+         "a": [
+          "٥",
+          "5",
+          "خمس"
+         ],
+         "why": {
+          "ar": "سطر لكل شريحة.",
+          "en": "One per slide."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التصميم بيبدأ بعد ما الشرائح ___.",
+          "en": "Complete: Design starts after the slides ___."
+         },
+         "a": [
+          "توجد",
+          "exist"
+         ],
+         "why": {
+          "ar": "بعد وجودها.",
+          "en": "After they exist."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "p-u5",
+     "title": {
+      "ar": "الوحدة 5 — التخطيطات والمحتوى",
+      "en": "Unit 5 — Layouts and content"
+     },
+     "lessons": [
+      {
+       "id": "p17",
+       "mins": 14,
+       "title": {
+        "ar": "التخطيط: تختار الشكل قبل ما تكتب",
+        "en": "The layout: choose the shape before the words"
+       },
+       "goal": {
+        "ar": "تختار التخطيط المناسب لكل شريحة وتفهم ليه التخطيط بيحل مشاكل الترتيب.",
+        "en": "Choose the right layout for each slide and see how a layout solves arrangement problems."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A layout is a ready made arrangement: where the title sits, where the text sits, and how many boxes there are. Home, Layout opens the list, and choosing one before you type saves you from dragging boxes around afterwards, which is the work nobody enjoys and everybody does badly.",
+         "ar": "التخطيط ترتيب جاهز: العنوان فين، والنص فين، وكام مربع. وHome، Layout بتفتح القايمة، واختيار واحد قبل ما تكتب بيغنيك عن سحب المربعات بعدين، وهو الشغل اللي محدش بيحبه والكل بيعمله وحش."
+        },
+        {
+         "t": "p",
+         "en": "Four layouts cover almost everything a centre needs: Title Slide for the cover, Title and Content for a normal slide, Two Content when you are comparing two things side by side, and Title Only for a slide that will hold a picture or a chart and nothing else.",
+         "ar": "أربع تخطيطات بيغطوا تقريبًا كل اللي المركز محتاجه: Title Slide للغلاف، وTitle and Content لشريحة عادية، وTwo Content لما تقارن حاجتين جنب بعض، وTitle Only لشريحة هتشيل صورة أو مخطط ومش هتشيل حاجة تانية."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Layout",
+          "Use it for"
+         ],
+         "rows": [
+          [
+           "Title Slide",
+           "the cover: talk name, your name, the date"
+          ],
+          [
+           "Title and Content",
+           "the ordinary slide"
+          ],
+          [
+           "Two Content",
+           "before and after, two options, two groups"
+          ],
+          [
+           "Title Only",
+           "a picture, a chart or a big number"
+          ],
+          [
+           "Blank",
+           "a slide you will build by hand"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تخطيط لكل شريحة",
+          "en": "A layout for each slide"
+         },
+         "lines": [
+          {
+           "en": "Cover: Title Slide.",
+           "ar": "الغلاف: Title Slide."
+          },
+          {
+           "en": "Three points: Title and Content.",
+           "ar": "تلات نقط: Title and Content."
+          },
+          {
+           "en": "Our centre and another: Two Content.",
+           "ar": "مركزنا ومركز تاني: Two Content."
+          },
+          {
+           "en": "One chart: Title Only.",
+           "ar": "مخطط واحد: Title Only."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "layout",
+           "تخطيط"
+          ],
+          [
+           "title slide",
+           "شريحة عنوان"
+          ],
+          [
+           "content",
+           "محتوى"
+          ],
+          [
+           "blank",
+           "فاضي"
+          ],
+          [
+           "compare",
+           "يقارن"
+          ],
+          [
+           "arrangement",
+           "ترتيب"
+          ],
+          [
+           "box",
+           "مربع"
+          ],
+          [
+           "cover",
+           "غلاف"
+          ],
+          [
+           "side by side",
+           "جنب بعض"
+          ],
+          [
+           "choose",
+           "يختار"
+          ],
+          [
+           "reset",
+           "يعيد ضبط"
+          ],
+          [
+           "consistent",
+           "متسق"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "If you have dragged boxes by hand and the slide looks wrong, Layout, Reset puts the placeholders back where the design says they belong. It is faster than dragging them back one by one, and it teaches you what the layout was trying to do in the first place.",
+         "ar": "لو سحبت المربعات بالإيد والشريحة بانت غلط، Layout، Reset بيرجع الأماكن زي ما التصميم بيقول. أسرع من سحبهم واحد واحد، وبيوريك التخطيط كان عايز يعمل إيه من الأول."
+        },
+        {
+         "t": "p",
+         "en": "Keep one layout per kind of slide through the whole deck. A deck where slide 3 has the title on the left and slide 7 has it in the middle looks like two decks stapled together, and the audience feels the jolt without being able to name it.",
+         "ar": "خلي تخطيط واحد لكل نوع شريحة في العرض كله. والعرض اللي فيه الشريحة ٣ عنوانها على الشمال والشريحة ٧ في النص بيبان عرضين متدبسين في بعض، والجمهور بيحس بالخبطة من غير ما يعرف يسميها."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تكتب",
+          "en": "Before you type"
+         },
+         "lines": [
+          {
+           "en": "The cover uses Title Slide.",
+           "ar": "الغلاف Title Slide."
+          },
+          {
+           "en": "One layout per kind of slide.",
+           "ar": "تخطيط واحد لكل نوع شريحة."
+          },
+          {
+           "en": "No box dragged by hand unless it had to be.",
+           "ar": "مفيش مربع اتسحب بالإيد إلا لو لزم."
+          },
+          {
+           "en": "Every slide has a title box with something in it.",
+           "ar": "كل شريحة فيها مربع عنوان فيه حاجة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "powerpoint",
+         "q": {
+          "ar": "طبّق تخطيط شريحة العنوان على الشريحة الحالية.",
+          "en": "Apply the title slide layout to the current slide."
+         },
+         "need": {
+          "layout": "title"
+         },
+         "why": {
+          "ar": "تخطيط شريحة العنوان من Home ثم Layout.",
+          "en": "The title layout is on Home, then Layout."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التخطيط بيتغير من:",
+          "en": "The layout is changed from:"
+         },
+         "opts": [
+          "Home ثم Layout",
+          "Insert",
+          "Design",
+          "View"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Home ثم Layout.",
+          "en": "Home then Layout."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "شريحة فيها صورتين للمقارنة:",
+          "en": "A slide comparing two things:"
+         },
+         "opts": [
+          "Two Content",
+          "Title Slide",
+          "Blank",
+          "Title Only"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Two Content للجنب بعض.",
+          "en": "Two Content for side by side."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Reset بترجع إيه؟",
+          "en": "What does Reset restore?"
+         },
+         "opts": [
+          "أماكن المربعات",
+          "الألوان",
+          "الخط",
+          "النص"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأماكن زي التصميم.",
+          "en": "The placeholders go back."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: شريحة المخطط بس تبقى ___.",
+          "en": "Complete: A chart-only slide uses the ___ layout."
+         },
+         "a": [
+          "Title Only"
+         ],
+         "why": {
+          "ar": "Title Only.",
+          "en": "Title Only."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: تخطيط واحد لكل ___ شريحة.",
+          "en": "Complete: One layout per ___ of slide."
+         },
+         "a": [
+          "نوع",
+          "kind"
+         ],
+         "why": {
+          "ar": "لكل نوع.",
+          "en": "For each kind."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p18",
+       "mins": 14,
+       "title": {
+        "ar": "النقط والمستويات: كلام أقل",
+        "en": "Bullets and levels: fewer words"
+       },
+       "goal": {
+        "ar": "تكتب نقط قصيرة بمستويين على الأكثر وتشيل الكلام اللي بيتقال مش بيتكتب.",
+        "en": "Write short points with at most two levels and cut what is said rather than written."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A bullet is a promise that the rest of the sentence is coming out of your mouth. Six words on the slide, the sentence spoken. When the bullet is a full sentence with a comma in it, the audience reads it and stops listening, and you become the person reading your own slides out loud.",
+         "ar": "النقطة وعد إن باقي الجملة هتطلع من بقك. ست كلمات على الشريحة، والجملة تتقال. ولما النقطة تبقى جملة كاملة فيها فاصلة، الجمهور بيقراها وبيبطّل يسمع، وانت تبقى اللي بيقرا شرائحه بصوت عالي."
+        },
+        {
+         "t": "p",
+         "en": "Two levels is the maximum: the point and the detail under it. A third level is a paragraph in disguise, and the font gets so small that nobody at the back can read it. If a point needs a third level, it needs its own slide.",
+         "ar": "مستويين هو الحد الأقصى: النقطة والتفصيل اللي تحتها. والمستوى التالت فقرة متنكرة، والخط بيصغر لدرجة محدش في الآخر يقدر يقراه. ولو النقطة محتاجة مستوى تالت، فهي محتاجة شريحة لوحدها."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Too much",
+          "Better"
+         ],
+         "rows": [
+          [
+           "الحضور نزل بسبب إن الطلبة بتشتغل بعد الظهر ومش بتقدر تيجي",
+           "الحضور نزل ٢٠٪"
+          ],
+          [
+           "المركز بيقدم كورسات في: الوورد، الإكسل، والبوربوينت",
+           "تلات كورسات: وورد، إكسل، بوربوينت"
+          ],
+          [
+           "نحن نهدف إلى تحسين مستوى الطلاب من خلال برامج تدريبية متكاملة",
+           "هدفنا: تدريب يقابله شغل"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "من فقرة لنقط",
+          "en": "From paragraph to points"
+         },
+         "lines": [
+          {
+           "en": "Take a paragraph of five lines.",
+           "ar": "خد فقرة خمس سطور."
+          },
+          {
+           "en": "Keep the fact in each line, drop the rest.",
+           "ar": "سيب الحقيقة في كل سطر، وشيل الباقي."
+          },
+          {
+           "en": "Six words or fewer where you can.",
+           "ar": "ست كلمات أو أقل لو تقدر."
+          },
+          {
+           "en": "Two levels maximum.",
+           "ar": "مستويين على الأكثر."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "bullet",
+           "نقطة"
+          ],
+          [
+           "level",
+           "مستوى"
+          ],
+          [
+           "paragraph",
+           "فقرة"
+          ],
+          [
+           "fact",
+           "حقيقة"
+          ],
+          [
+           "detail",
+           "تفصيل"
+          ],
+          [
+           "sentence",
+           "جملة"
+          ],
+          [
+           "short",
+           "قصير"
+          ],
+          [
+           "audience",
+           "جمهور"
+          ],
+          [
+           "disguise",
+           "تنكر"
+          ],
+          [
+           "cut",
+           "يحذف"
+          ],
+          [
+           "promise",
+           "وعد"
+          ],
+          [
+           "spoken",
+           "منطوق"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Arabic bullets read better without a full stop at the end and with a space after the dash the app puts there. Keep the points parallel: all starting with a verb, or all starting with a noun. A list that mixes the two looks like it was written by three people in a hurry.",
+         "ar": "النقط العربي بيتقرا أحسن من غير نقطة في الآخر، ومع مسافة بعد الشرطة اللي البرنامج بيحطها. وخلي النقط متوازية: كلها تبدأ بفعل، أو كلها تبدأ باسم. والقايمة اللي بتخلط الاتنين بتبان مكتوبة من تلاتة على عجل."
+        },
+        {
+         "t": "p",
+         "en": "The test for a bullet list: cover the slide, and see if you can say the points from memory. If you cannot, the list is too long, and the audience will not remember it either. Three to five points is what a person holds in their head for the length of a talk.",
+         "ar": "اختبار قايمة النقط: غطي الشريحة، وشوف تقدر تقول النقط من دماغك. لو مش قادر، فالقايمة طويلة، والجمهور مش هيفتكرها برضه. وتلات لخمس نقط هي اللي الواحد بيشيلها في دماغه طول العرض."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "Three to five points per slide.",
+           "ar": "تلات لخمس نقط لكل شريحة."
+          },
+          {
+           "en": "No third level anywhere.",
+           "ar": "مفيش مستوى تالت في أي مكان."
+          },
+          {
+           "en": "Each point is a fact, not a sentence.",
+           "ar": "كل نقطة حقيقة، مش جملة."
+          },
+          {
+           "en": "You can say the list from memory.",
+           "ar": "تقدر تقول القايمة من دماغك."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد المستويات الأقصى:",
+          "en": "The maximum number of levels:"
+         },
+         "opts": [
+          "اتنين",
+          "تلاتة",
+          "أربعة",
+          "بلا حد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مستويين.",
+          "en": "Two."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النقطة الأحسن:",
+          "en": "The better bullet:"
+         },
+         "opts": [
+          "الحضور نزل ٢٠٪",
+          "الحضور نزل بسبب إن الطلبة بتشتغل",
+          "الحضور",
+          "شريحة الحضور"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "حقيقة قصيرة.",
+          "en": "A short fact."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد النقط الأحسن في الشريحة:",
+          "en": "The best number of bullets:"
+         },
+         "opts": [
+          "٣ لـ ٥",
+          "٨",
+          "١٠",
+          "١٢"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تلات لخمس.",
+          "en": "Three to five."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النقطة الطويلة محتاجة إيه؟",
+          "en": "A long point needs what?"
+         },
+         "opts": [
+          "شريحة لوحدها",
+          "خط أصغر",
+          "لون",
+          "حركة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "شريحة لوحدها.",
+          "en": "Its own slide."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: النقط لازم تكون ___ في الشكل.",
+          "en": "Complete: The bullets should be ___ in form."
+         },
+         "a": [
+          "متوازية",
+          "parallel"
+         ],
+         "why": {
+          "ar": "متوازية.",
+          "en": "Parallel."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: غطي الشريحة وقول النقط من ___.",
+          "en": "Complete: Cover the slide and say the points from ___."
+         },
+         "a": [
+          "دماغك",
+          "memory"
+         ],
+         "why": {
+          "ar": "من الدماغ.",
+          "en": "Memory."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p19",
+       "mins": 15,
+       "title": {
+        "ar": "الصور: إدخال وقص وحجم",
+        "en": "Pictures: insert, crop and size"
+       },
+       "goal": {
+        "ar": "تحط صورة في الشريحة بقص وحجم صح، وتضغطها عشان الملف ما يكبرش.",
+        "en": "Put a picture on a slide with the right crop and size, and compress it so the file stays small."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Insert, Pictures, This Device, and choose the file. Then drag a corner, never a side: a corner keeps the shape, and a side stretches the picture into something that looks like a mistake. Hold Shift while dragging a corner and it stays exactly in proportion.",
+         "ar": "Insert، Pictures، This Device، واختار الملف. وبعدها اسحب ركن، مش ضلع: الركن بيحفظ الشكل، والضلع بيشد الصورة لحاجة شكلها غلطة. وامسك Shift وانت بتسحب ركن وتبقى بنفس النسبة بالظبط."
+        },
+        {
+         "t": "p",
+         "en": "Crop is how you get rid of what you do not want without deleting anything: Picture Format, Crop, and drag the black handles in. Cropping a photo to a square or a wide strip makes it fit the layout instead of the layout bending around the photo.",
+         "ar": "القص هو طريقتك تشيل اللي مش عايزه من غير ما تمسح حاجة: Picture Format، Crop، واسحب المقابض السودة لجوّا. وقص الصورة لمربع أو شريط عريض بيخليها تناسب التخطيط بدل ما التخطيط يتلوى حواليها."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Task",
+          "Where"
+         ],
+         "rows": [
+          [
+           "insert a picture",
+           "Insert, Pictures"
+          ],
+          [
+           "crop",
+           "Picture Format, Crop"
+          ],
+          [
+           "keep the proportion",
+           "Shift while dragging a corner"
+          ],
+          [
+           "bring to front",
+           "Picture Format, Bring Forward"
+          ],
+          [
+           "make the file smaller",
+           "Picture Format, Compress Pictures"
+          ],
+          [
+           "a transparent background",
+           "Picture Format, Remove Background"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "صورة على شريحة",
+          "en": "A picture on a slide"
+         },
+         "lines": [
+          {
+           "en": "Insert the picture, drag a corner with Shift.",
+           "ar": "أدخل الصورة، واسحب ركن مع Shift."
+          },
+          {
+           "en": "Crop the empty side away.",
+           "ar": "اقص الجناب الفاضي."
+          },
+          {
+           "en": "Compress to 150 ppi.",
+           "ar": "اضغط لـ ١٥٠ ppi."
+          },
+          {
+           "en": "Look at the file size before and after.",
+           "ar": "بص على حجم الملف قبل وبعد."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "picture",
+           "صورة"
+          ],
+          [
+           "insert",
+           "إدخال"
+          ],
+          [
+           "crop",
+           "قص"
+          ],
+          [
+           "resize",
+           "تغيير الحجم"
+          ],
+          [
+           "corner",
+           "ركن"
+          ],
+          [
+           "proportion",
+           "نسبة"
+          ],
+          [
+           "compress",
+           "يضغط"
+          ],
+          [
+           "background",
+           "خلفية"
+          ],
+          [
+           "transparent",
+           "شفاف"
+          ],
+          [
+           "stretch",
+           "يشد"
+          ],
+          [
+           "sharp",
+           "واضح"
+          ],
+          [
+           "blurry",
+           "مشوش"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Compress Pictures is the one step that decides whether the deck opens on the classroom machine. Ten phone photos at full size make a 60 megabyte file that takes two minutes to open and sometimes does not open at all; compressed to 150 ppi the same deck is four megabytes and looks the same on a projector.",
+         "ar": "Compress Pictures هي الخطوة اللي بتحدد العرض هيفتح على جهاز الفصل ولا لأ. عشر صور موبايل بالحجم الكامل بيعملوا ملف ٦٠ ميجا بيفتح في دقيقتين وأحيانًا مش بيفتح خالص؛ ومضغوطين لـ ١٥٠ ppi نفس العرض يبقى ٤ ميجا وشكله زي ما هو على البروجكتور."
+        },
+        {
+         "t": "p",
+         "en": "One picture per slide, filling half the slide, says more than four small pictures in a row. If you need four, give each one its own slide, or put them in a grid of four equal squares so the eye can compare them instead of hunting for the order.",
+         "ar": "صورة واحدة في الشريحة، واخدة نصها، بتقول أكتر من أربع صور صغيرة في صف. ولو محتاج أربعة، ادي كل واحدة شريحتها، أو حطهم في شبكة أربع مربعات متساوية عشان العين تقارنهم بدل ما تدور على الترتيب."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تسلّم",
+          "en": "Before handing it over"
+         },
+         "lines": [
+          {
+           "en": "No picture stretched from a side.",
+           "ar": "مفيش صورة اتشدت من ضلع."
+          },
+          {
+           "en": "Compressed, and the file size checked.",
+           "ar": "مضغوطة، وحجم الملف اتراجع."
+          },
+          {
+           "en": "Every picture has a reason to be there.",
+           "ar": "كل صورة ليها سبب وجودها."
+          },
+          {
+           "en": "A caption under any picture that needs one.",
+           "ar": "تعليق تحت أي صورة محتاجة تعليق."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "powerpoint",
+         "q": {
+          "ar": "أدخل صورة على الشريحة الحالية.",
+          "en": "Insert a picture on the current slide."
+         },
+         "need": {
+          "picture": true
+         },
+         "why": {
+          "ar": "Insert ثم Pictures.",
+          "en": "Insert then Pictures."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عشان الصورة تفضل بنسبتها:",
+          "en": "To keep a picture in proportion:"
+         },
+         "opts": [
+          "اسحب ركن مع Shift",
+          "اسحب ضلع",
+          "اسحب الركن بسرعة",
+          "مش مهم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الركن مع Shift.",
+          "en": "A corner with Shift."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "القص بيعمل إيه؟",
+          "en": "What does crop do?"
+         },
+         "opts": [
+          "يشيل أجزاء من غير مسح",
+          "يغير الحجم",
+          "يلون",
+          "يحفظ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "قص مش مسح.",
+          "en": "Crop, not delete."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الملف كبير جدًا بسبب الصور:",
+          "en": "The file is huge because of pictures:"
+         },
+         "opts": [
+          "Compress Pictures",
+          "Crop",
+          "Bring Forward",
+          "Remove Background"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الضغط بيقلل الحجم.",
+          "en": "Compression cuts the size."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الضغط لـ ___ ppi كفاية للبروجكتور.",
+          "en": "Complete: Compressing to ___ ppi is enough for a projector."
+         },
+         "a": [
+          "150"
+         ],
+         "why": {
+          "ar": "١٥٠ ppi.",
+          "en": "150 ppi."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: صورة واحدة بتاخد ___ الشريحة أحسن من أربع صغيرة.",
+          "en": "Complete: One picture filling ___ the slide beats four small ones."
+         },
+         "a": [
+          "نص",
+          "half"
+         ],
+         "why": {
+          "ar": "نص الشريحة.",
+          "en": "Half the slide."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p20",
+       "mins": 14,
+       "title": {
+        "ar": "الأشكال والأسهم والخطوط",
+        "en": "Shapes, arrows and lines"
+       },
+       "goal": {
+        "ar": "ترسم شكل يشرح فكرة: مستطيلات وخطوط وأسهم، محاذاة صح ومش كركبة.",
+        "en": "Draw a shape that explains an idea: boxes, lines and arrows, aligned and not crooked."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Three boxes with two arrows between them explains a process better than a paragraph, and it takes two minutes: Insert, Shapes, Rectangle, type in it, Ctrl+D twice for the other two, then a line with an arrow head between them. Copy, not draw, is the rule: copies are the same size.",
+         "ar": "تلات مستطيلات وسهمين بينهم بيشرحوا عملية أحسن من فقرة، وبياخدوا دقيقتين: Insert، Shapes، Rectangle، واكتب فيه، وCtrl+D مرتين للتانيين، وبعدها خط برأس سهم بينهم. النسخ مش الرسم هو القاعدة: النسخ بنفس الحجم."
+        },
+        {
+         "t": "p",
+         "en": "Then align them properly: select all three, Shape Format, Align, Align Middle, and Distribute Horizontally. Two clicks turn three hand placed boxes into a diagram, and the difference between a diagram and a mess is exactly those two clicks.",
+         "ar": "وبعدها حاذيهم صح: حدد التلاتة، Shape Format، Align، Align Middle، وDistribute Horizontally. كليكتين بيحولوا تلات مستطيلات محطوطة بالإيد لمخطط، والفرق بين المخطط والكركبة هو الكليكتين دول بالظبط."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Shape",
+          "Use it for"
+         ],
+         "rows": [
+          [
+           "rectangle",
+           "a step, a system, a group"
+          ],
+          [
+           "arrow",
+           "what happens next"
+          ],
+          [
+           "line",
+           "a link that has no direction"
+          ],
+          [
+           "bracket",
+           "two things that belong together"
+          ],
+          [
+           "circle",
+           "the thing you want noticed"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عملية من تلات خطوات",
+          "en": "A three step process"
+         },
+         "lines": [
+          {
+           "en": "Three rectangles, same size, Ctrl+D.",
+           "ar": "تلات مستطيلات بنفس الحجم، Ctrl+D."
+          },
+          {
+           "en": "Align Middle, Distribute Horizontally.",
+           "ar": "Align Middle، Distribute Horizontally."
+          },
+          {
+           "en": "An arrow between each pair.",
+           "ar": "سهم بين كل اتنين."
+          },
+          {
+           "en": "The words inside, centred.",
+           "ar": "الكلام جوّا، في النص."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "shape",
+           "شكل"
+          ],
+          [
+           "rectangle",
+           "مستطيل"
+          ],
+          [
+           "arrow",
+           "سهم"
+          ],
+          [
+           "line",
+           "خط"
+          ],
+          [
+           "align",
+           "يحاذي"
+          ],
+          [
+           "distribute",
+           "يوزع"
+          ],
+          [
+           "circle",
+           "دايرة"
+          ],
+          [
+           "step",
+           "خطوة"
+          ],
+          [
+           "diagram",
+           "مخطط"
+          ],
+          [
+           "process",
+           "عملية"
+          ],
+          [
+           "crooked",
+           "مايل"
+          ],
+          [
+           "group",
+           "مجموعة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Group the shapes when the diagram is finished: select all, right click, Group. Then it moves as one thing, and you stop nudging one box and leaving the arrow behind. Ungroup when you need to change one word, then group again before moving.",
+         "ar": "اعمل Group للأشكال لما المخطط يخلص: حدد الكل، كليك يمين، Group. وساعتها بيتحرك كحاجة واحدة، وتبطّل تحرك مستطيل وتسيب السهم. واعمل Ungroup لما تحتاج تغير كلمة، وبعدها Group تاني قبل ما تحرك."
+        },
+        {
+         "t": "p",
+         "en": "Two colours in a diagram: one for the normal steps, one for the step you are talking about. Colour the step you are on and the audience follows your voice without having to find the place on the slide, which they will not do quickly on a diagram they have never seen.",
+         "ar": "لونين في المخطط: واحد للخطوات العادية، وواحد للخطوة اللي بتتكلم عنها. لوّن الخطوة اللي انت فيها والجمهور يتابع صوتك من غير ما يدور على المكان في الشريحة، وهو مش هيعمل ده بسرعة في مخطط أول مرة يشوفه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "Boxes the same size, aligned.",
+           "ar": "مستطيلات بنفس الحجم ومحاذية."
+          },
+          {
+           "en": "Every arrow points one way.",
+           "ar": "كل سهم بيشاور في اتجاه."
+          },
+          {
+           "en": "The shapes are grouped.",
+           "ar": "الأشكال متجمعة."
+          },
+          {
+           "en": "Two colours, no more.",
+           "ar": "لونين، مش أكتر."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "لتوزيع المستطيلات بالتساوي:",
+          "en": "To space the boxes evenly:"
+         },
+         "opts": [
+          "Distribute Horizontally",
+          "Align Left",
+          "Group",
+          "Crop"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Distribute.",
+          "en": "Distribute."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عشان المخطط يتحرك كحاجة واحدة:",
+          "en": "To move the diagram as one thing:"
+         },
+         "opts": [
+          "Group",
+          "Align",
+          "Crop",
+          "Compress"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Group.",
+          "en": "Group."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الشكل اللي بيقول \"الخطوة الجاية\":",
+          "en": "The shape that says what happens next:"
+         },
+         "opts": [
+          "سهم",
+          "مستطيل",
+          "دايرة",
+          "خط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "السهم للاتجاه.",
+          "en": "An arrow shows direction."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد ألوان المخطط الأحسن:",
+          "en": "The best number of colours in a diagram:"
+         },
+         "opts": [
+          "اتنين",
+          "خمسة",
+          "سبعة",
+          "كل خطوة لون"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "لونين.",
+          "en": "Two."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: محاذاة المستطيلات من Shape Format ثم ___.",
+          "en": "Complete: Aligning boxes is Shape Format then ___."
+         },
+         "a": [
+          "Align"
+         ],
+         "why": {
+          "ar": "Align.",
+          "en": "Align."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: بدل رسم تلات مستطيلات نستخدم ___ على الأول.",
+          "en": "Complete: Instead of drawing three boxes we use ___ on the first."
+         },
+         "a": [
+          "Ctrl+D",
+          "نسخ"
+         ],
+         "why": {
+          "ar": "النسخ بنفس الحجم.",
+          "en": "Copies are the same size."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p21",
+       "mins": 15,
+       "title": {
+        "ar": "الأرقام والجداول الصغيرة",
+        "en": "Numbers and small tables"
+       },
+       "goal": {
+        "ar": "تحط رقم أو جدول صغير على الشريحة بحيث يتقرا في ثانية واحدة.",
+        "en": "Put a number or a small table on a slide so it is read in one second."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A number on a slide is a design decision, not a data decision: 85% at 120 point says everything, and the same figure inside a sentence at 24 point says nothing. One number per slide, big, with three words under it explaining what it is.",
+         "ar": "الرقم على الشريحة قرار تصميم مش قرار بيانات: ٨٥٪ بحجم ١٢٠ بتقول كل حاجة، ونفس الرقم جوّا جملة بحجم ٢٤ مش بيقول حاجة. رقم واحد في الشريحة، كبير، وتحته تلات كلمات بيشرحوا هو إيه."
+        },
+        {
+         "t": "p",
+         "en": "A table on a slide is different from a table in a report: four or five rows, three columns, no gridlines, and the heading row in a heavier weight. Insert, Table, pick the size, and delete the extra rows before you type anything, because typing into a ten by five table and then cutting it down wastes the time you saved.",
+         "ar": "الجدول على الشريحة غير الجدول في التقرير: أربع أو خمس صفوف، وتلات أعمدة، ومن غير خطوط شبكة، وصف العناوين أثقل. Insert، Table، اختار المقاس، وامسح الصفوف الزيادة قبل ما تكتب أي حاجة، لأن الكتابة في جدول ١٠×٥ وبعدها تقصه بتضيع الوقت اللي وفرته."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Table size",
+          "Verdict"
+         ],
+         "rows": [
+          [
+           "3 rows, 3 columns",
+           "reads at a glance"
+          ],
+          [
+           "5 rows, 4 columns",
+           "the practical limit"
+          ],
+          [
+           "8 rows, 6 columns",
+           "a report, not a slide"
+          ],
+          [
+           "20 rows",
+           "give it as a handout"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "جدول على شريحة",
+          "en": "A table on a slide"
+         },
+         "lines": [
+          {
+           "en": "Insert, Table, 4 rows by 3 columns.",
+           "ar": "Insert، Table، ٤ صفوف × ٣ أعمدة."
+          },
+          {
+           "en": "Heading row bold.",
+           "ar": "صف العناوين غامق."
+          },
+          {
+           "en": "Gridlines off, one line under the heading only.",
+           "ar": "خطوط الشبكة مقفولة، وخط واحد تحت العناوين بس."
+          },
+          {
+           "en": "The numbers right aligned, the words right aligned for Arabic.",
+           "ar": "الأرقام على اليمين، والكلام على اليمين في العربي."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "table",
+           "جدول"
+          ],
+          [
+           "row",
+           "صف"
+          ],
+          [
+           "column",
+           "عمود"
+          ],
+          [
+           "heading",
+           "عنوان"
+          ],
+          [
+           "gridlines",
+           "خطوط الشبكة"
+          ],
+          [
+           "figure",
+           "رقم"
+          ],
+          [
+           "glance",
+           "نظرة"
+          ],
+          [
+           "handout",
+           "ورقة توزيع"
+          ],
+          [
+           "align",
+           "يحاذي"
+          ],
+          [
+           "limit",
+           "حد"
+          ],
+          [
+           "emphasise",
+           "يؤكد"
+          ],
+          [
+           "readable",
+           "مقروء"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A table with a lot of numbers is a table the audience will photograph with their phone and read later, which means they stopped listening while they did it. If the numbers matter that much, print them: hand out the table and put one line on the slide saying what it shows.",
+         "ar": "الجدول اللي فيه أرقام كتير جدول الجمهور هيصوّره بالموبايل ويقراه بعدين، وده معناه إنه بطّل يسمع وانت بتتكلم. ولو الأرقام مهمة للدرجة دي، اطبعها: وزّع الجدول وحط سطر واحد على الشريحة بيقول بيوري إيه."
+        },
+        {
+         "t": "p",
+         "en": "Never paste a screenshot of an Excel table into a slide. It is unreadable at projector size, it cannot be edited, and the fonts inside it do not match the deck. Paste the numbers into a PowerPoint table, or paste the chart as a picture, and keep the workbook as the source.",
+         "ar": "ما تلزقش صورة سكرين شوت لجدول إكسل في الشريحة. مش مقروء بحجم البروجكتور، ومش قابل للتعديل، والخطوط اللي جوّاه مش زي العرض. الزق الأرقام في جدول بوربوينت، أو الزق المخطط كصورة، وسيب الملف هو المصدر."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "Five rows or fewer.",
+           "ar": "خمس صفوف أو أقل."
+          },
+          {
+           "en": "No gridlines on paper or screen.",
+           "ar": "مفيش خطوط شبكة على الشاشة أو الورق."
+          },
+          {
+           "en": "One number per slide where a number matters.",
+           "ar": "رقم واحد في الشريحة لما الرقم يهم."
+          },
+          {
+           "en": "No screenshot of a spreadsheet.",
+           "ar": "مفيش سكرين شوت لجدول بيانات."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "powerpoint",
+         "q": {
+          "ar": "أدخل جدول على الشريحة الحالية.",
+          "en": "Insert a table on the current slide."
+         },
+         "need": {
+          "table": true
+         },
+         "why": {
+          "ar": "Insert ثم Table.",
+          "en": "Insert then Table."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الجدول على الشريحة أقصى حجم عملي:",
+          "en": "The practical maximum table on a slide:"
+         },
+         "opts": [
+          "٥ صفوف × ٤ أعمدة",
+          "١٠ × ٨",
+          "٢٠ صف",
+          "بلا حد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "٥×٤ هو الحد.",
+          "en": "5 by 4 is the limit."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الرقم المهم على الشريحة:",
+          "en": "An important number on a slide:"
+         },
+         "opts": [
+          "كبير لوحده",
+          "جوّا جملة",
+          "في جدول ٢٠ صف",
+          "في التعليق"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "كبير لوحده.",
+          "en": "Big and alone."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "سكرين شوت من إكسل:",
+          "en": "A screenshot from Excel:"
+         },
+         "opts": [
+          "مش مقروء على البروجكتور",
+          "أحسن من الجدول",
+          "أسرع",
+          "مطلوب"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مش مقروء ومش قابل للتعديل.",
+          "en": "Unreadable and uneditable."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الجدول الكبير يتوزع كـ ___.",
+          "en": "Complete: A big table is given out as a ___."
+         },
+         "a": [
+          "ورقة توزيع",
+          "handout"
+         ],
+         "why": {
+          "ar": "ورقة توزيع.",
+          "en": "A handout."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: خطوط الشبكة تتقفل من Table ___.",
+          "en": "Complete: Gridlines are turned off in Table ___."
+         },
+         "a": [
+          "Design",
+          "تصميم"
+         ],
+         "why": {
+          "ar": "Table Design.",
+          "en": "Table Design."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p22",
+       "mins": 14,
+       "title": {
+        "ar": "ملاحظات المتحدث",
+        "en": "Speaker notes"
+       },
+       "goal": {
+        "ar": "تكتب ملاحظاتك في مكانها الصح وتستخدمها وانت بتعرض من غير ما الجمهور يشوفها.",
+        "en": "Put your notes where they belong and use them while presenting without the audience seeing them."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The notes pane under the slide is for you, and it never appears on the projected screen. Put the sentence you want to say, the number you might forget, and the name of the person you are about to mention. What goes there is not a script: it is the three things you would kick yourself for losing.",
+         "ar": "لوحة الملاحظات تحت الشريحة لك، ومش بتظهر على الشاشة المعروضة أبدًا. حط الجملة اللي عايز تقولها، والرقم اللي ممكن تنساه، واسم الشخص اللي هتذكره. واللي بيتحط هناك مش نص كامل: هو التلات حاجات اللي هتزعل على نفسك لو ضاعوا."
+        },
+        {
+         "t": "p",
+         "en": "View, Notes Page shows you how the notes print: the slide at the top and the notes under it. Print those for yourself and you have a paper backup for the day the projector does not agree with the laptop, which is a day that comes more often than anybody plans for.",
+         "ar": "View، Notes Page بتوريك الملاحظات هتطبع إزاي: الشريحة فوق والملاحظات تحتها. اطبعهم لنفسك ويبقى عندك بديل ورقي لليوم اللي البروجكتور فيه مش متفق مع اللابتوب، وهو يوم بييجي أكتر مما حد بيخطط له."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Where",
+          "Who sees it"
+         ],
+         "rows": [
+          [
+           "the slide",
+           "everybody"
+          ],
+          [
+           "the notes pane",
+           "you, on your own screen"
+          ],
+          [
+           "Notes Page printout",
+           "you, on paper"
+          ],
+          [
+           "Presenter View",
+           "you, on the laptop while the projector shows the slides"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "ملاحظات ثلاث شرائح",
+          "en": "Notes for three slides"
+         },
+         "lines": [
+          {
+           "en": "Slide 1: the sentence that opens the talk.",
+           "ar": "الشريحة ١: الجملة اللي بتفتح العرض."
+          },
+          {
+           "en": "Slide 3: the number you always mix up.",
+           "ar": "الشريحة ٣: الرقم اللي بتلخبط فيه دايمًا."
+          },
+          {
+           "en": "Slide 5: the request, word for word.",
+           "ar": "الشريحة ٥: الطلب، بالكلمة."
+          },
+          {
+           "en": "Nothing in the notes that you would mind the audience reading.",
+           "ar": "مفيش في الملاحظات حاجة تزعل لو الجمهور قراها."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "notes",
+           "ملاحظات"
+          ],
+          [
+           "speaker",
+           "متحدث"
+          ],
+          [
+           "script",
+           "نص كامل"
+          ],
+          [
+           "pane",
+           "لوحة"
+          ],
+          [
+           "projector",
+           "بروجكتور"
+          ],
+          [
+           "backup",
+           "بديل"
+          ],
+          [
+           "printout",
+           "نسخة مطبوعة"
+          ],
+          [
+           "mention",
+           "يذكر"
+          ],
+          [
+           "forget",
+           "ينسى"
+          ],
+          [
+           "slide",
+           "شريحة"
+          ],
+          [
+           "audience",
+           "جمهور"
+          ],
+          [
+           "reminder",
+           "تذكير"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Writing the whole talk in the notes and reading it off the laptop is the fastest way to sound like somebody reading. Write the first sentence and the last sentence of each slide in full, and three keywords for the middle. The full sentences carry the hard moments and the keywords carry the rest.",
+         "ar": "كتابة العرض كله في الملاحظات وقراءته من اللابتوب أسرع طريقة تبان حد بيقرا. اكتب أول جملة وآخر جملة من كل شريحة كاملين، وتلات كلمات مفتاحية للنص. والجمل الكاملة بتشيل اللحظات الصعبة والكلمات بتشيل الباقي."
+        },
+        {
+         "t": "p",
+         "en": "Notes also make the deck reusable: the person who presents it next month reads your notes and says the same thing you said. A deck without notes is a deck that only works in the hands of the person who made it, which in a centre means it works once.",
+         "ar": "والملاحظات كمان بتخلي العرض قابل لإعادة الاستخدام: اللي هيعرضه الشهر الجاي يقرا ملاحظاتك ويقول نفس اللي قلته. والعرض اللي من غير ملاحظات عرض بيشتغل بس في إيد اللي عمله، واللي في المركز معناه إنه بيشتغل مرة واحدة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "Every slide has something in the notes.",
+           "ar": "كل شريحة فيها حاجة في الملاحظات."
+          },
+          {
+           "en": "The opening sentence is written in full.",
+           "ar": "جملة الافتتاح مكتوبة كاملة."
+          },
+          {
+           "en": "The numbers you might forget are there.",
+           "ar": "الأرقام اللي ممكن تنساها موجودة."
+          },
+          {
+           "en": "Notes Page printed as a backup.",
+           "ar": "Notes Page مطبوعة كبديل."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "ملاحظات المتحدث بتظهر لمين؟",
+          "en": "Who sees the speaker notes?"
+         },
+         "opts": [
+          "لك انت بس",
+          "للجمهور",
+          "على البروجكتور",
+          "في الطباعة للجمهور"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "لك انت على شاشتك.",
+          "en": "You, on your screen."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الملاحظات الأحسن تكون:",
+          "en": "The notes are best as:"
+         },
+         "opts": [
+          "جمل وتذكيرات",
+          "العرض كله مكتوب",
+          "فاضية",
+          "صور"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مش نص كامل.",
+          "en": "Not a full script."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Notes Page بتوري إيه؟",
+          "en": "What does Notes Page show?"
+         },
+         "opts": [
+          "الشريحة والملاحظات للطباعة",
+          "الشرائح بس",
+          "الحركات",
+          "الألوان"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "شكل الطباعة.",
+          "en": "How it prints."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "ليه الملاحظات بتخلي العرض قابل لإعادة الاستخدام؟",
+          "en": "Why do notes make a deck reusable?"
+         },
+         "opts": [
+          "حد تاني يقدر يعرضه",
+          "بيبقى أقصر",
+          "بيبقى أصغر",
+          "بيبقى أسرع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "اللي بعده يقدر يعرضه.",
+          "en": "Somebody else can present it."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: ملاحظاتك بتتكتب في لوحة ___ الشريحة.",
+          "en": "Complete: Your notes go in the ___ under the slide."
+         },
+         "a": [
+          "تحت",
+          "notes pane"
+         ],
+         "why": {
+          "ar": "لوحة الملاحظات.",
+          "en": "The notes pane."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: اكتب أول جملة وآخر جملة ___.",
+          "en": "Complete: Write the first and last sentence ___."
+         },
+         "a": [
+          "كاملة",
+          "in full"
+         ],
+         "why": {
+          "ar": "كاملة.",
+          "en": "In full."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "p-u6",
+     "title": {
+      "ar": "الوحدة 6 — التصميم",
+      "en": "Unit 6 — Design"
+     },
+     "lessons": [
+      {
+       "id": "p23",
+       "mins": 14,
+       "title": {
+        "ar": "الثيم: تغيّر شكل العرض كله من مكان واحد",
+        "en": "The theme: change the whole deck from one place"
+       },
+       "goal": {
+        "ar": "تختار ثيم وتغيّر ألوانه وخطوطه من غير ما تلمس شريحة شريحة.",
+        "en": "Choose a theme and change its colours and fonts without touching slides one by one."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A theme is a set of colours, fonts and backgrounds that every slide follows. Design, Themes shows them, and hovering over one previews it on your own slides. Pick one before you build, not after: changing the theme at the end moves things you spent an hour placing by hand.",
+         "ar": "الثيم مجموعة ألوان وخطوط وخلفيات كل الشرائح بتتبعها. Design، Themes بتوريهم، والوقوف على واحد بيعرضه على شرائحك. اختار واحد قبل ما تبني مش بعده: تغيير الثيم في الآخر بيحرك حاجات صرفت ساعة تحطها بالإيد."
+        },
+        {
+         "t": "p",
+         "en": "The three variants under the theme are the same design with the colours arranged differently: light background, dark background, accent bar. Variants are the fastest way to get a deck that looks designed, and they cost nothing because the layout stays the same.",
+         "ar": "التلات variants تحت الثيم نفس التصميم بألوان مترتبة بشكل مختلف: خلفية فاتحة، وخلفية غامقة، وشريط لون. والـ variants أسرع طريقة تخلي العرض يبان مصمم، ومش بتكلفك حاجة لأن التخطيط زي ما هو."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Where",
+          "Changes"
+         ],
+         "rows": [
+          [
+           "Design, Themes",
+           "everything, in one click"
+          ],
+          [
+           "Design, Variants",
+           "the same theme, colours rearranged"
+          ],
+          [
+           "Design, Colors",
+           "the palette only"
+          ],
+          [
+           "Design, Fonts",
+           "the two fonts only"
+          ],
+          [
+           "Slide Master",
+           "the layout itself"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "ثيم قبل البناء",
+          "en": "A theme before building"
+         },
+         "lines": [
+          {
+           "en": "Design, Themes, choose one with a light background.",
+           "ar": "Design، Themes، اختار واحد بخلفية فاتحة."
+          },
+          {
+           "en": "Look at the variants.",
+           "ar": "بص على الـ variants."
+          },
+          {
+           "en": "Pick a variant with a clear title area.",
+           "ar": "اختار variant فيه مساحة عنوان واضحة."
+          },
+          {
+           "en": "Build the slides after that.",
+           "ar": "ابني الشرائح بعد كده."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "theme",
+           "ثيم"
+          ],
+          [
+           "variant",
+           "نسخة من الثيم"
+          ],
+          [
+           "background",
+           "خلفية"
+          ],
+          [
+           "palette",
+           "لوحة ألوان"
+          ],
+          [
+           "font",
+           "خط"
+          ],
+          [
+           "layout",
+           "تخطيط"
+          ],
+          [
+           "design",
+           "تصميم"
+          ],
+          [
+           "preview",
+           "معاينة"
+          ],
+          [
+           "accent",
+           "لون مميز"
+          ],
+          [
+           "consistent",
+           "متسق"
+          ],
+          [
+           "choose",
+           "يختار"
+          ],
+          [
+           "change",
+           "يغير"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A projector in a bright room wants a light background with dark text, and a dark hall wants the opposite. The theme is the one decision that fixes this for the whole deck, and choosing the wrong one means every slide is wrong in the same way, which is at least consistent and easy to fix once.",
+         "ar": "البروجكتور في قاعة منورة عايز خلفية فاتحة ونص غامق، والقاعة الضلمة عايزة العكس. والثيم هو القرار الوحيد اللي بيظبط ده للعرض كله، واختيار الغلط معناه إن كل شريحة غلط بنفس الطريقة، وده على الأقل متسق وسهل يتصلح مرة واحدة."
+        },
+        {
+         "t": "p",
+         "en": "Do not mix themes. A deck where four slides came from a template somebody sent and six were built from blank is a deck that looks assembled rather than made, and the audience reads that as carelessness even when the content is good.",
+         "ar": "ما تخلطش ثيمات. العرض اللي أربع شرائح فيه من قالب حد بعته وست اتبنوا من فاضي عرض شكله متجمع مش معمول، والجمهور بيقرا ده إهمال حتى لو المحتوى كويس."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تكمل",
+          "en": "Before you carry on"
+         },
+         "lines": [
+          {
+           "en": "One theme for the whole deck.",
+           "ar": "ثيم واحد للعرض كله."
+          },
+          {
+           "en": "Chosen before the slides were built.",
+           "ar": "اتختار قبل بناء الشرائح."
+          },
+          {
+           "en": "The background suits the room.",
+           "ar": "الخلفية مناسبة للقاعة."
+          },
+          {
+           "en": "No slide from another template.",
+           "ar": "مفيش شريحة من قالب تاني."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "powerpoint",
+         "q": {
+          "ar": "طبّق ثيم على العرض كله.",
+          "en": "Apply a theme to the whole presentation."
+         },
+         "need": {
+          "theme": true
+         },
+         "why": {
+          "ar": "الثيم من Design ثم Themes.",
+          "en": "Themes are on Design."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الثيم بيتغير من:",
+          "en": "The theme is changed from:"
+         },
+         "opts": [
+          "Design",
+          "Home",
+          "Insert",
+          "View"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تاب Design.",
+          "en": "The Design tab."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إمتى نختار الثيم؟",
+          "en": "When do we choose the theme?"
+         },
+         "opts": [
+          "قبل بناء الشرائح",
+          "بعد آخر شريحة",
+          "وقت الطباعة",
+          "مش مهم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "قبل، عشان ما يحركش حاجة.",
+          "en": "Before, so it moves nothing."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Variants بتغيّر إيه؟",
+          "en": "What do variants change?"
+         },
+         "opts": [
+          "ترتيب الألوان في نفس الثيم",
+          "الخطوط بس",
+          "التخطيط",
+          "النص"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الألوان في نفس التصميم.",
+          "en": "The colours, same design."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: قاعة منورة تحتاج خلفية ___.",
+          "en": "Complete: A bright room needs a ___ background."
+         },
+         "a": [
+          "فاتحة",
+          "light"
+         ],
+         "why": {
+          "ar": "فاتحة.",
+          "en": "Light."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: العرض كله بثيم ___ مش أكتر.",
+          "en": "Complete: The whole deck uses ___ theme, no more."
+         },
+         "a": [
+          "واحد",
+          "one"
+         ],
+         "why": {
+          "ar": "ثيم واحد.",
+          "en": "One."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p24",
+       "mins": 14,
+       "title": {
+        "ar": "الألوان: لون واحد بيشيل المعنى",
+        "en": "Colour: one colour carries the meaning"
+       },
+       "goal": {
+        "ar": "تستخدم ألوان الثيم وتخلي لون واحد للتأكيد، من غير ما الشريحة تبقى ملونة بلا معنى.",
+        "en": "Use the theme's colours with one accent for meaning, without a slide that is coloured for no reason."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Colour on a slide has a job: to point at the thing you are talking about. Everything else should be the theme's text colour. If six things are coloured, nothing is pointed at, and the audience spends the slide working out why each one is a different shade instead of listening.",
+         "ar": "اللون على الشريحة له شغل: يشاور على اللي بتتكلم عنه. وأي حاجة تانية تبقى بلون النص في الثيم. ولو ست حاجات ملونة، فمفيش حاجة متشاور عليها، والجمهور بيصرف الشريحة وهو يفكر كل واحدة ليه درجة مختلفة بدل ما يسمع."
+        },
+        {
+         "t": "p",
+         "en": "Stick to the theme's palette: Design, Colors gives you the same six colours everywhere, and the colour picker offers them at the top so you cannot drift. A colour picked from the wheel by eye is a colour that will not match the one on the next slide, and the deck looks like it was coloured by two people.",
+         "ar": "التزم بلوحة الثيم: Design، Colors بيديك نفس الست ألوان في كل مكان، والمنتقي بيعرضهم فوق فمش هتزحلق. واللون اللي تختاره من العجلة بالعين لون مش هيتطابق مع اللي في الشريحة اللي بعدها، والعرض يبان ملون من اتنين."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Colour",
+          "Use it for"
+         ],
+         "rows": [
+          [
+           "the theme's dark text",
+           "everything that is not the point"
+          ],
+          [
+           "the accent",
+           "the one thing you are talking about"
+          ],
+          [
+           "red",
+           "a warning, a fall, a problem"
+          ],
+          [
+           "green",
+           "a rise, a pass, a done"
+          ],
+          [
+           "grey",
+           "old data, something to ignore"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "شريحة بلون واحد",
+          "en": "A slide with one colour"
+         },
+         "lines": [
+          {
+           "en": "Text in the theme's dark colour.",
+           "ar": "النص بلون الثيم الغامق."
+          },
+          {
+           "en": "One number in the accent colour.",
+           "ar": "رقم واحد بلون التأكيد."
+          },
+          {
+           "en": "Red only for the fall, green only for the rise.",
+           "ar": "أحمر للنزول بس، وأخضر للطلوع بس."
+          },
+          {
+           "en": "Grey for last year's numbers.",
+           "ar": "رمادي لأرقام السنة اللي فاتت."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "colour",
+           "لون"
+          ],
+          [
+           "accent",
+           "لون مميز"
+          ],
+          [
+           "palette",
+           "لوحة"
+          ],
+          [
+           "shade",
+           "درجة"
+          ],
+          [
+           "warning",
+           "تحذير"
+          ],
+          [
+           "grey",
+           "رمادي"
+          ],
+          [
+           "contrast",
+           "تباين"
+          ],
+          [
+           "point at",
+           "يشاور على"
+          ],
+          [
+           "match",
+           "يطابق"
+          ],
+          [
+           "drift",
+           "يزحلق"
+          ],
+          [
+           "meaning",
+           "معنى"
+          ],
+          [
+           "dull",
+           "باهت"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Red and green together are the worst pair for anybody in the room who cannot tell them apart, which is about one man in twelve. If the meaning matters, add the word or the arrow as well: a red ٢٠٪ down and a green ٢٠٪ up says the same thing to everybody.",
+         "ar": "الأحمر والأخضر مع بعض أسوأ ثنائي لأي حد في القاعة ما يفرقش بينهم، وده واحد من كل اتناشر راجل تقريبًا. ولو المعنى مهم، ضيف الكلمة أو السهم كمان: ٢٠٪ نزول بالأحمر و٢٠٪ طلوع بالأخضر بيقولوا نفس الحاجة للكل."
+        },
+        {
+         "t": "p",
+         "en": "The background is a colour decision too, and the safest one is white or a very light grey. A deck with a strong coloured background and text on top is a deck that looks fine on your laptop and unreadable on a projector that is older than the laptop, which is every projector in every centre.",
+         "ar": "الخلفية قرار لون برضه، وأأمن واحد أبيض أو رمادي فاتح جدًا. والعرض اللي خلفيته لون قوي والنص فوقه عرض بيبان تمام على اللابتوب ومش مقروء على بروجكتور أقدم من اللابتوب، وهو كل بروجكتور في كل مركز."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "One accent colour, used for the point.",
+           "ar": "لون تأكيد واحد، للمعنى."
+          },
+          {
+           "en": "Every colour comes from the theme.",
+           "ar": "كل لون من الثيم."
+          },
+          {
+           "en": "Red and green carry a word or an arrow too.",
+           "ar": "الأحمر والأخضر معاهم كلمة أو سهم."
+          },
+          {
+           "en": "The background is light enough for an old projector.",
+           "ar": "الخلفية فاتحة كفاية لبروجكتور قديم."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "اللون على الشريحة غرضه:",
+          "en": "Colour on a slide is for:"
+         },
+         "opts": [
+          "يشاور على المعنى",
+          "يزين",
+          "يملا الفراغ",
+          "يبان حديث"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "يشاور على اللي بتتكلم عنه.",
+          "en": "Pointing at the point."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد ألوان التأكيد الأحسن:",
+          "en": "The best number of accent colours:"
+         },
+         "opts": [
+          "واحد",
+          "تلاتة",
+          "خمسة",
+          "كل شريحة لون"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "لون واحد.",
+          "en": "One."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أحمر وأخضر لوحدهم مشكلة ليه؟",
+          "en": "Why are red and green alone a problem?"
+         },
+         "opts": [
+          "ناس كتير مش بتفرق بينهم",
+          "بيتطبعوا غلط",
+          "بيبانوا فاقعين",
+          "مشكلة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "عمى الألوان شائع.",
+          "en": "Colour blindness is common."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أأمن خلفية:",
+          "en": "The safest background:"
+         },
+         "opts": [
+          "أبيض أو رمادي فاتح",
+          "أحمر",
+          "أسود دايمًا",
+          "صورة ملونة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "فاتحة وواضحة.",
+          "en": "Light and clear."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الأرقام القديمة بلون ___.",
+          "en": "Complete: Old numbers go in ___."
+         },
+         "a": [
+          "رمادي",
+          "grey"
+         ],
+         "why": {
+          "ar": "رمادي.",
+          "en": "Grey."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: لوحة الألوان من Design ثم ___.",
+          "en": "Complete: The palette is Design then ___."
+         },
+         "a": [
+          "Colors",
+          "Variants"
+         ],
+         "why": {
+          "ar": "Colors.",
+          "en": "Colors."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p25",
+       "mins": 14,
+       "title": {
+        "ar": "الخطوط: العربي والإنجليزي في عرض واحد",
+        "en": "Fonts: Arabic and English in one deck"
+       },
+       "goal": {
+        "ar": "تختار خط عربي مقروء وتظبط الاتجاه في شريحة فيها عربي وإنجليزي.",
+        "en": "Choose a readable Arabic font and set the direction on a slide that mixes Arabic and English."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The Arabic fonts that read well on a projector are the simple ones: Cairo, Tajawal, Noto Naskh Arabic, or the classic Traditional Arabic for headings. The decorative ones, and anything with a thin stroke, disappear at distance and turn a slide into a guess.",
+         "ar": "الخطوط العربية اللي بتتقرا كويس على البروجكتور هي البسيطة: Cairo، Tajawal، Noto Naskh Arabic، أو Traditional Arabic للعناوين. والخطوط المزخرفة، وأي خط رفيع، بتختفي من بعيد وبتخلي الشريحة تخمين."
+        },
+        {
+         "t": "p",
+         "en": "Mixing Arabic and English on one line works when the direction is set for each run, not for the paragraph: select the Arabic and set it right to left, select the English and set it left to right. Left as one direction, the full stop and the brackets land on the wrong side, and a sentence with a number in it reads backwards.",
+         "ar": "خلط العربي والإنجليزي في سطر واحد بيشتغل لما الاتجاه يتظبط لكل جزء، مش للفقرة: حدد العربي وخليه من اليمين للشمال، وحدد الإنجليزي وخليه من الشمال لليمين. ولو سايبه اتجاه واحد، النقطة والأقواس بتقع في الجناب الغلط، والجملة اللي فيها رقم بتتقرا بالعكس."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Need",
+          "Do"
+         ],
+         "rows": [
+          [
+           "the Arabic font for the deck",
+           "Design, Fonts, Customize, Arabic"
+          ],
+          [
+           "a run right to left",
+           "select it, then the right to left paragraph button"
+          ],
+          [
+           "a run left to right",
+           "select it, then the left to right button"
+          ],
+          [
+           "numbers inside Arabic",
+           "keep them as numbers, do not type Arabic words for them"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "سطر مختلط",
+          "en": "A mixed line"
+         },
+         "lines": [
+          {
+           "en": "كورس Excel للمبتدئين في 6 أسابيع.",
+           "ar": "كورس Excel للمبتدئين في ٦ أسابيع."
+          },
+          {
+           "en": "Excel is set left to right, the rest right to left.",
+           "ar": "Excel اتجاهها شمال يمين، والباقي يمين شمال."
+          },
+          {
+           "en": "The full stop sits at the left end of the line.",
+           "ar": "النقطة بتقع في آخر السطر على الشمال."
+          },
+          {
+           "en": "The number 6 stays a number.",
+           "ar": "الرقم ٦ يفضل رقم."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "font",
+           "خط"
+          ],
+          [
+           "direction",
+           "اتجاه"
+          ],
+          [
+           "right to left",
+           "من اليمين للشمال"
+          ],
+          [
+           "left to right",
+           "من الشمال لليمين"
+          ],
+          [
+           "paragraph",
+           "فقرة"
+          ],
+          [
+           "bracket",
+           "قوس"
+          ],
+          [
+           "stroke",
+           "سُمك الخط"
+          ],
+          [
+           "decorative",
+           "مزخرف"
+          ],
+          [
+           "readable",
+           "مقروء"
+          ],
+          [
+           "install",
+           "تثبيت"
+          ],
+          [
+           "default",
+           "افتراضي"
+          ],
+          [
+           "mix",
+           "يخلط"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A font you installed on your laptop is not on the classroom machine, and PowerPoint will quietly swap it for something else. If the deck has to look the same everywhere, either use fonts that come with Windows, or export the PDF, which carries the letters inside it and cannot change.",
+         "ar": "الخط اللي ثبته على لابتوبك مش موجود على جهاز الفصل، وبوربوينت بيستبدله في صمت بحاجة تانية. ولو العرض لازم يبان زي ما هو في كل مكان، استخدم خطوط موجودة مع ويندوز، أو صدّر PDF، وهو شايل الحروف جوّاه ومش بيتغير."
+        },
+        {
+         "t": "p",
+         "en": "Two fonts for the whole deck: one for titles, one for everything else. Using the same font for both is fine and is what most good decks do; using four is what makes a deck look like a school project, which is the last thing a student at a vocational centre needs an employer to think.",
+         "ar": "خطين للعرض كله: واحد للعناوين وواحد لكل حاجة تانية. واستخدام نفس الخط للاتنين عادي وهو اللي معظم العروض الكويسة بتعمله؛ واستخدام أربعة هو اللي بيخلي العرض يبان مشروع مدرسة، وهو آخر حاجة طالب في مركز مهني عايز صاحب العمل يفكرها."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تسلّم",
+          "en": "Before handing it over"
+         },
+         "lines": [
+          {
+           "en": "One Arabic font, one for the titles.",
+           "ar": "خط عربي واحد، وواحد للعناوين."
+          },
+          {
+           "en": "Every mixed line has its runs set.",
+           "ar": "كل سطر مختلط اتجاهاته مظبوطة."
+          },
+          {
+           "en": "No font that only your laptop has.",
+           "ar": "مفيش خط موجود على لابتوبك بس."
+          },
+          {
+           "en": "A PDF copy for the classroom machine.",
+           "ar": "نسخة PDF لجهاز الفصل."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الخطوط العربية المقروءة على البروجكتور:",
+          "en": "Arabic fonts that read on a projector:"
+         },
+         "opts": [
+          "البسيطة زي Cairo",
+          "المزخرفة",
+          "الرفيعة جدًا",
+          "المائلة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "البسيطة بتتقرا من بعيد.",
+          "en": "Simple ones read at distance."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الاتجاه بيتظبط لكل:",
+          "en": "Direction is set per:"
+         },
+         "opts": [
+          "جزء من النص",
+          "العرض كله",
+          "الملف",
+          "الطابعة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "لكل جزء.",
+          "en": "Each run."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "خط مش موجود على جهاز الفصل:",
+          "en": "A font missing on the classroom machine:"
+         },
+         "opts": [
+          "بيتستبدل في صمت",
+          "بيمنع الفتح",
+          "بيتلون",
+          "بيتحرك"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بيتستبدل.",
+          "en": "It gets swapped silently."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد الخطوط الأحسن:",
+          "en": "The best number of fonts:"
+         },
+         "opts": [
+          "اتنين",
+          "أربعة",
+          "ستة",
+          "كل شريحة خط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "خطين.",
+          "en": "Two."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الخطوط الافتراضية من Design ثم ___.",
+          "en": "Complete: The default fonts are Design then ___."
+         },
+         "a": [
+          "Fonts"
+         ],
+         "why": {
+          "ar": "Fonts.",
+          "en": "Fonts."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الـ PDF شايل الحروف ___ ومش بيتغير.",
+          "en": "Complete: A PDF carries the letters ___ and cannot change."
+         },
+         "a": [
+          "جوّاه",
+          "inside"
+         ],
+         "why": {
+          "ar": "جوّاه.",
+          "en": "Inside it."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p26",
+       "mins": 15,
+       "title": {
+        "ar": "الشريحة الأم: تعديل واحد يسري على الكل",
+        "en": "The slide master: one edit that reaches every slide"
+       },
+       "goal": {
+        "ar": "تعدل الشريحة الأم عشان تضيف شعار أو تغير مكان العنوان في كل الشرائح مرة واحدة.",
+        "en": "Edit the slide master to add a logo or move the title on every slide at once."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "View, Slide Master shows the design behind the slides: the big master at the top and one layout under it for each kind of slide. Anything you change there changes on every slide that uses that layout, which is what you want for a logo, a footer, or the position of the title.",
+         "ar": "View، Slide Master بيوري التصميم اللي ورا الشرائح: الأم الكبيرة فوق وتحت كل تخطيط من تخطيطات الشرائح. وأي حاجة تغيرها هناك بتتغير في كل شريحة بتستخدم التخطيط ده، وده اللي عايزه لشعار أو فوتر أو مكان العنوان."
+        },
+        {
+         "t": "p",
+         "en": "The master is where you put things that repeat: the centre's logo bottom left, the page number bottom right, the name of the course in a thin line under the title. Put them on the master once, and a new slide arrives with them already there, which is the whole point of having a master.",
+         "ar": "الأم هي مكان الحاجات اللي بتتكرر: شعار المركز تحت على الشمال، ورقم الصفحة تحت على اليمين، واسم الكورس في خط رفيع تحت العنوان. حطهم على الأم مرة، والشريحة الجديدة تيجي وهم موجودين، وده كل الهدف من وجود أم أصلًا."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "On the master",
+          "On the slide"
+         ],
+         "rows": [
+          [
+           "the logo",
+           "nothing"
+          ],
+          [
+           "the page number",
+           "nothing"
+          ],
+          [
+           "the fonts and sizes",
+           "one word in bold if it matters"
+          ],
+          [
+           "the background",
+           "nothing"
+          ],
+          [
+           "a picture for one slide only",
+           "on that slide, not the master"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "شعار ورقم صفحة",
+          "en": "A logo and a page number"
+         },
+         "lines": [
+          {
+           "en": "View, Slide Master.",
+           "ar": "View، Slide Master."
+          },
+          {
+           "en": "Insert the logo on the big master, bottom left.",
+           "ar": "أدخل الشعار على الأم الكبيرة، تحت على الشمال."
+          },
+          {
+           "en": "Insert, Slide Number, bottom right.",
+           "ar": "Insert، Slide Number، تحت على اليمين."
+          },
+          {
+           "en": "Close Master View and check three slides.",
+           "ar": "Close Master View وراجع تلات شرائح."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "master",
+           "شريحة أم"
+          ],
+          [
+           "layout",
+           "تخطيط"
+          ],
+          [
+           "logo",
+           "شعار"
+          ],
+          [
+           "footer",
+           "تذييل"
+          ],
+          [
+           "page number",
+           "رقم صفحة"
+          ],
+          [
+           "placeholder",
+           "مربع محجوز"
+          ],
+          [
+           "repeat",
+           "يتكرر"
+          ],
+          [
+           "edit",
+           "يعدل"
+          ],
+          [
+           "apply",
+           "يسري"
+          ],
+          [
+           "position",
+           "مكان"
+          ],
+          [
+           "check",
+           "يراجع"
+          ],
+          [
+           "once",
+           "مرة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "If something appears on every slide that you cannot select, it is on the master. Right click it, or View, Slide Master, and it becomes selectable there. Knowing this saves the half hour people spend trying to delete a line that is not on the slide at all.",
+         "ar": "لو حاجة ظاهرة في كل شريحة ومش قادر تحددها، فهي على الأم. كليك يمين عليها، أو View، Slide Master، وتبقى قابلة للتحديد هناك. ومعرفة ده بتوفر نص ساعة الناس بيصرفوها في محاولة مسح خط مش على الشريحة أصلًا."
+        },
+        {
+         "t": "p",
+         "en": "Editing one slide by hand instead of the master is the mistake that costs the most time in PowerPoint: you fix the title on slide four, then slide five looks different, then somebody asks why slide six is in another font. Fix the master once and the deck stops disagreeing with itself.",
+         "ar": "تعديل شريحة بالإيد بدل الأم هو الغلطة اللي بتكلف أكتر وقت في بوربوينت: تصلح العنوان في الشريحة ٤، والشريحة ٥ تبان مختلفة، وبعدها حد يسأل الشريحة ٦ ليه بخط تاني. صلح الأم مرة والعرض يبطّل يختلف مع نفسه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تسلّم",
+          "en": "Before handing it over"
+         },
+         "lines": [
+          {
+           "en": "The logo is on the master, not pasted six times.",
+           "ar": "الشعار على الأم، مش ملزوق ست مرات."
+          },
+          {
+           "en": "Page numbers are on every slide but the cover.",
+           "ar": "أرقام الصفحات في كل شريحة إلا الغلاف."
+          },
+          {
+           "en": "Every slide uses a layout, not a blank.",
+           "ar": "كل شريحة بتستخدم تخطيط، مش فاضي."
+          },
+          {
+           "en": "Close Master View before saving.",
+           "ar": "Close Master View قبل الحفظ."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الشريحة الأم بتتفتح من:",
+          "en": "The slide master is opened from:"
+         },
+         "opts": [
+          "View",
+          "Insert",
+          "Design",
+          "Home"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "View، Slide Master.",
+          "en": "View, Slide Master."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الشعار مكانه:",
+          "en": "The logo belongs:"
+         },
+         "opts": [
+          "على الأم مرة",
+          "على كل شريحة بالإيد",
+          "في الملاحظات",
+          "في اسم الملف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مرة على الأم.",
+          "en": "Once, on the master."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "حاجة ظاهرة في كل شريحة ومش قادر تحددها:",
+          "en": "Something on every slide you cannot select:"
+         },
+         "opts": [
+          "على الأم",
+          "مخفي",
+          "في الخلفية المقفولة",
+          "خطأ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "على الأم.",
+          "en": "It is on the master."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "صورة لشريحة واحدة بس مكانها:",
+          "en": "A picture for one slide only goes:"
+         },
+         "opts": [
+          "على الشريحة نفسها",
+          "على الأم",
+          "في الملاحظات",
+          "في التخطيط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "على الشريحة.",
+          "en": "On that slide."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: رقم الصفحة من Insert ثم ___.",
+          "en": "Complete: The page number is Insert then ___."
+         },
+         "a": [
+          "Slide Number",
+          "Header & Footer"
+         ],
+         "why": {
+          "ar": "Slide Number.",
+          "en": "Slide Number."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: بعد التعديل بنعمل Close ___.",
+          "en": "Complete: After editing we use Close ___."
+         },
+         "a": [
+          "Master View"
+         ],
+         "why": {
+          "ar": "Close Master View.",
+          "en": "Close Master View."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p27",
+       "mins": 14,
+       "title": {
+        "ar": "الفراغ والمحاذاة: الشريحة اللي بتتنفس",
+        "en": "Space and alignment: a slide that breathes"
+       },
+       "goal": {
+        "ar": "توزّع العناصر على الشريحة بفراغ كافي ومحاذاة واحدة تريّح العين.",
+        "en": "Lay out a slide with enough space and one alignment that rests the eye."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Empty space is not wasted space. A slide with a wide margin on every side and one clear block of content is read in a second; the same content pushed to the edges and filled with boxes takes five seconds to find the start of, and the audience has already lost the first sentence.",
+         "ar": "الفراغ مش مساحة ضايعة. الشريحة اللي فيها هامش واسع من كل ناحية وبلوك محتوى واحد واضح بتتقرا في ثانية؛ ونفس المحتوى مزنوق على الجناب ومليان مربعات بياخد خمس ثواني تلاقي بدايته، والجمهور سمع أول جملة وضاعت منه."
+        },
+        {
+         "t": "p",
+         "en": "One alignment line for the whole slide: everything starts at the same place. Select the boxes, Shape Format, Align, Align Left, and the eye stops hunting. Two alignment lines, one for the title and one for the content, is what a designed slide looks like.",
+         "ar": "خط محاذاة واحد للشريحة كلها: كل حاجة تبدأ في نفس المكان. حدد المربعات، Shape Format، Align، Align Left، والعين تبطّل تدور. وخطين محاذاة، واحد للعنوان وواحد للمحتوى، هو شكل الشريحة المصممة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Rule",
+          "Why"
+         ],
+         "rows": [
+          [
+           "a margin on all four sides",
+           "the content does not fall off the projector"
+          ],
+          [
+           "one alignment line",
+           "the eye knows where to start"
+          ],
+          [
+           "equal gaps between boxes",
+           "uneven gaps look like a mistake"
+          ],
+          [
+           "more space above a title than below it",
+           "the title belongs to what follows"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "شريحة بتتنفس",
+          "en": "A slide that breathes"
+         },
+         "lines": [
+          {
+           "en": "Leave a margin of a finger's width all round.",
+           "ar": "سيب هامش بعرض صباع من كل ناحية."
+          },
+          {
+           "en": "Align every box to one line.",
+           "ar": "حاذي كل مربع على خط واحد."
+          },
+          {
+           "en": "Distribute the gaps evenly.",
+           "ar": "وزّع المسافات بالتساوي."
+          },
+          {
+           "en": "If it does not fit, cut a point.",
+           "ar": "ولو مش داخل، اقطع نقطة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "space",
+           "فراغ"
+          ],
+          [
+           "margin",
+           "هامش"
+          ],
+          [
+           "alignment",
+           "محاذاة"
+          ],
+          [
+           "gap",
+           "مسافة"
+          ],
+          [
+           "edge",
+           "حرف"
+          ],
+          [
+           "breathe",
+           "يتنفس"
+          ],
+          [
+           "crowded",
+           "مزنوق"
+          ],
+          [
+           "even",
+           "متساوي"
+          ],
+          [
+           "hunt",
+           "يدور"
+          ],
+          [
+           "layout",
+           "تخطيط"
+          ],
+          [
+           "balance",
+           "توازن"
+          ],
+          [
+           "cut",
+           "يقطع"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Guides make alignment visible: View, Guides draws two lines you can drag anywhere, and every box snaps to them. Put a guide at the title's start and one at the content's start, and every slide you build after that lines up without you thinking about it.",
+         "ar": "الخطوط الإرشادية بتخلي المحاذاة مرئية: View، Guides بيرسم خطين تقدر تسحبهم في أي مكان، وكل مربع بيتلزق فيهم. حط خط عند بداية العنوان وخط عند بداية المحتوى، وكل شريحة تبنيها بعدها تتظبط من غير ما تفكر."
+        },
+        {
+         "t": "p",
+         "en": "The test for a crowded slide: stand back from the screen and squint. What you see first should be the thing you are talking about, and it usually is not, because the biggest object on the slide is a table you copied from somewhere. Move it, or cut it, and the slide starts working.",
+         "ar": "اختبار الشريحة المزنوقة: ابعد عن الشاشة وضيّق عينك. اللي بتشوفه الأول المفروض يكون الحاجة اللي بتتكلم عنها، وغالبًا مش هي، لأن أكبر حاجة في الشريحة جدول نسخته من مكان. حركه أو اقطعه، والشريحة تبدأ تشتغل."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "A margin on all four sides.",
+           "ar": "هامش من الأربع جهات."
+          },
+          {
+           "en": "One alignment line.",
+           "ar": "خط محاذاة واحد."
+          },
+          {
+           "en": "Gaps even, not eyeballed.",
+           "ar": "المسافات متساوية، مش بالتخمين."
+          },
+          {
+           "en": "Nothing touching the edge of the slide.",
+           "ar": "مفيش حاجة لامسة حرف الشريحة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الفراغ في الشريحة:",
+          "en": "Empty space on a slide is:"
+         },
+         "opts": [
+          "مفيد، بيخلي الشريحة تتقرا",
+          "ضايع",
+          "غلط",
+          "لازم يتملا"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الفراغ بيساعد القراية.",
+          "en": "Space helps reading."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد خطوط المحاذاة الأحسن:",
+          "en": "The best number of alignment lines:"
+         },
+         "opts": [
+          "اتنين",
+          "خمسة",
+          "واحد لكل مربع",
+          "بلا محاذاة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "خط للعنوان وخط للمحتوى.",
+          "en": "One for the title, one for content."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الشريحة مش داخلة، الحل:",
+          "en": "The slide does not fit. The fix:"
+         },
+         "opts": [
+          "اقطع نقطة",
+          "صغّر الخط تحت ١٨",
+          "شيل الهوامش",
+          "حط صورة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "كلام أقل.",
+          "en": "Fewer words."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Guides مكانها في:",
+          "en": "Guides are found in:"
+         },
+         "opts": [
+          "View",
+          "Insert",
+          "Design",
+          "Home"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "View، Guides.",
+          "en": "View, Guides."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: المسافات بين المربعات لازم تكون ___.",
+          "en": "Complete: The gaps between boxes must be ___."
+         },
+         "a": [
+          "متساوية",
+          "even"
+         ],
+         "why": {
+          "ar": "متساوية.",
+          "en": "Even."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: المسافة فوق العنوان أكبر من المسافة ___.",
+          "en": "Complete: The space above the title is bigger than the space ___."
+         },
+         "a": [
+          "تحته",
+          "below"
+         ],
+         "why": {
+          "ar": "تحته.",
+          "en": "Below it."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p28",
+       "mins": 13,
+       "title": {
+        "ar": "شريحة الفاصل والقسم",
+        "en": "The divider and the section slide"
+       },
+       "goal": {
+        "ar": "تستخدم شريحة فاصل تقسم العرض لأقسام وتريّح الجمهور.",
+        "en": "Use a divider slide to break the deck into parts and give the audience a rest."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A divider slide has three words on it and nothing else: الجزء التاني: التكلفة. It tells the audience where they are, gives them a second to breathe, and gives you a second to change your notes. A deck of forty slides without dividers feels like one long sentence.",
+         "ar": "شريحة الفاصل فيها تلات كلمات ومفيش حاجة تانية: الجزء التاني: التكلفة. بتقول للجمهور هو فين، وبتديه ثانية يتنفس، وبتديك ثانية تغير ملاحظاتك. والعرض اللي فيه أربعين شريحة من غير فواصل بيبان جملة طويلة واحدة."
+        },
+        {
+         "t": "p",
+         "en": "Three or four dividers is right for a twenty minute talk. More than that and the dividers become the deck. Fewer and the audience loses the shape of the argument somewhere in the middle, which is exactly where they stop following and start checking their phone.",
+         "ar": "تلات أو أربع فواصل مناسبين لعرض عشرين دقيقة. وأكتر من كده والفاصل يبقى هو العرض. وأقل، والجمهور يضيع شكل الحجة في النص، وهو بالظبط المكان اللي بيبطّل فيه يتابع ويبدأ يبص على الموبايل."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Divider",
+          "Holds"
+         ],
+         "rows": [
+          [
+           "the part number",
+           "الجزء ٢"
+          ],
+          [
+           "the part name",
+           "التكلفة"
+          ],
+          [
+           "nothing else",
+           "no bullets, no picture, no logo bigger than usual"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "ثلاث فواصل",
+          "en": "Three dividers"
+         },
+         "lines": [
+          {
+           "en": "After the opening: الجزء ١: المشكلة.",
+           "ar": "بعد الافتتاح: الجزء ١: المشكلة."
+          },
+          {
+           "en": "In the middle: الجزء ٢: الحل.",
+           "ar": "في النص: الجزء ٢: الحل."
+          },
+          {
+           "en": "Before the end: الجزء ٣: التكلفة والطلب.",
+           "ar": "قبل الآخر: الجزء ٣: التكلفة والطلب."
+          },
+          {
+           "en": "Same layout, same font, every time.",
+           "ar": "نفس التخطيط ونفس الخط كل مرة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "divider",
+           "فاصل"
+          ],
+          [
+           "section",
+           "قسم"
+          ],
+          [
+           "part",
+           "جزء"
+          ],
+          [
+           "breathe",
+           "يتنفس"
+          ],
+          [
+           "audience",
+           "جمهور"
+          ],
+          [
+           "argument",
+           "حجة"
+          ],
+          [
+           "follow",
+           "يتابع"
+          ],
+          [
+           "shape",
+           "شكل"
+          ],
+          [
+           "same",
+           "نفس"
+          ],
+          [
+           "middle",
+           "النص"
+          ],
+          [
+           "rest",
+           "راحة"
+          ],
+          [
+           "clear",
+           "واضح"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A divider is also the cheapest way to hide a bad transition. When two ideas do not join, put a divider between them instead of a sentence like وبعد كده هننتقل لموضوع تاني, which nobody has ever said out loud without sounding uncomfortable.",
+         "ar": "الفاصل كمان أرخص طريقة تخبي انتقال ضعيف. لما فكرتين مش متوصلين، حط فاصل بينهم بدل جملة زي وبعد كده هننتقل لموضوع تاني، وهي جملة محدش قالها بصوت عالي من غير ما يبان مش مرتاح."
+        },
+        {
+         "t": "p",
+         "en": "Use the same divider layout every time, with the number and the name in the same place. Repetition is what makes the audience recognise it in half a second, and half a second is all the rest you get before you have to be interesting again.",
+         "ar": "استخدم نفس تخطيط الفاصل كل مرة، والرقم والاسم في نفس المكان. التكرار هو اللي بيخلي الجمهور يعرفه في نص ثانية، ونص ثانية هي كل الراحة اللي بتاخدها قبل ما تحتاج تبقى مشوق تاني."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "Three or four dividers, no more.",
+           "ar": "تلات أو أربع فواصل، مش أكتر."
+          },
+          {
+           "en": "The same layout every time.",
+           "ar": "نفس التخطيط كل مرة."
+          },
+          {
+           "en": "Nothing else on the slide.",
+           "ar": "مفيش حاجة تانية على الشريحة."
+          },
+          {
+           "en": "The part names match the words you say.",
+           "ar": "أسماء الأجزاء زي الكلام اللي بتقوله."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "شريحة الفاصل فيها:",
+          "en": "A divider slide holds:"
+         },
+         "opts": [
+          "رقم الجزء واسمه",
+          "نقط",
+          "صورة",
+          "جدول"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "رقم واسم بس.",
+          "en": "A number and a name."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد الفواصل لعرض ٢٠ دقيقة:",
+          "en": "Dividers for a 20 minute talk:"
+         },
+         "opts": [
+          "٣ أو ٤",
+          "١٠",
+          "٠",
+          "٢٠"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تلات أو أربع.",
+          "en": "Three or four."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الفاصل بيفيد في إيه؟",
+          "en": "What does a divider do?"
+         },
+         "opts": [
+          "يقول للجمهور هو فين",
+          "يزين",
+          "يطول العرض",
+          "يشيل الصور"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بيحدد الموقع.",
+          "en": "It says where they are."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الفاصل بيخبي إيه؟",
+          "en": "What does a divider hide?"
+         },
+         "opts": [
+          "انتقال ضعيف",
+          "الأرقام",
+          "الشعار",
+          "الملاحظات"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "انتقال ضعيف بين فكرتين.",
+          "en": "A weak transition."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الفاصل بيستخدم ___ تخطيط كل مرة.",
+          "en": "Complete: The divider uses the ___ layout every time."
+         },
+         "a": [
+          "نفس",
+          "same"
+         ],
+         "why": {
+          "ar": "نفس التخطيط.",
+          "en": "The same one."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الفاصل بيدي الجمهور ثانية ___.",
+          "en": "Complete: A divider gives the audience a second to ___."
+         },
+         "a": [
+          "يتنفس",
+          "breathe"
+         ],
+         "why": {
+          "ar": "يتنفس.",
+          "en": "Breathe."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "p-u7",
+     "title": {
+      "ar": "الوحدة 7 — الرسوم والبيانات",
+      "en": "Unit 7 — Charts and data"
+     },
+     "lessons": [
+      {
+       "id": "p29",
+       "mins": 15,
+       "title": {
+        "ar": "مخطط من إكسل على الشريحة",
+        "en": "A chart from Excel onto a slide"
+       },
+       "goal": {
+        "ar": "تنقل مخطط من إكسل لبوربوينت وتحافظ على ارتباطه بالبيانات.",
+        "en": "Bring a chart from Excel into PowerPoint and keep it tied to the data."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "There are two ways to get a chart onto a slide, and they are not the same thing. Insert, Chart draws a PowerPoint chart with a small spreadsheet inside it: editable, but separate from your workbook. Copy and Paste Special, Keep Source Formatting and Link Data brings the Excel chart as a live link.",
+         "ar": "فيه طريقتين تجيب بيهم مخطط على شريحة، وهما مش نفس الحاجة. Insert، Chart بيرسم مخطط بوربوينت جواه جدول صغير: قابل للتعديل، لكن منفصل عن ملفك. وCopy ثم Paste Special، Keep Source Formatting and Link Data بيجيب مخطط إكسل كرابط حي."
+        },
+        {
+         "t": "p",
+         "en": "Use Insert, Chart for a chart you will only ever show, and use the linked copy when the numbers change every month and you want the slide to follow the workbook. The link is also its weakness: open the deck on a machine without the workbook and the chart shows the last numbers it saw, or nothing.",
+         "ar": "استخدم Insert، Chart لمخطط هتعرضه بس، واستخدم النسخة المرتبطة لما الأرقام تتغير كل شهر وعايز الشريحة تتبع الملف. والربط ضعفه برضه: افتح العرض على جهاز مفيهوش الملف والمخطط يوري آخر أرقام شافها، أو مفيش."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Method",
+          "Editable",
+          "Follows the workbook"
+         ],
+         "rows": [
+          [
+           "Insert, Chart",
+           "yes, in PowerPoint",
+           "no"
+          ],
+          [
+           "Paste, Use Destination Theme",
+           "yes, in PowerPoint",
+           "no"
+          ],
+          [
+           "Paste Special, link",
+           "yes, in Excel",
+           "yes, while the file is reachable"
+          ],
+          [
+           "a picture of the chart",
+           "no",
+           "no"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مخطط شهري",
+          "en": "A monthly chart"
+         },
+         "lines": [
+          {
+           "en": "Select the data in Excel, copy it.",
+           "ar": "حدد البيانات في إكسل، وانسخها."
+          },
+          {
+           "en": "In PowerPoint: Paste Special, Use Destination Theme.",
+           "ar": "في بوربوينت: Paste Special، Use Destination Theme."
+          },
+          {
+           "en": "Delete the legend if there is only one series.",
+           "ar": "امسح الـ legend لو فيه سلسلة واحدة."
+          },
+          {
+           "en": "Type the point of the chart in the title.",
+           "ar": "اكتب معنى المخطط في العنوان."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "chart",
+           "مخطط"
+          ],
+          [
+           "series",
+           "سلسلة"
+          ],
+          [
+           "legend",
+           "دليل المخطط"
+          ],
+          [
+           "axis",
+           "محور"
+          ],
+          [
+           "data",
+           "بيانات"
+          ],
+          [
+           "link",
+           "ربط"
+          ],
+          [
+           "paste special",
+           "لزق خاص"
+          ],
+          [
+           "editable",
+           "قابل للتعديل"
+          ],
+          [
+           "workbook",
+           "ملف إكسل"
+          ],
+          [
+           "monthly",
+           "شهري"
+          ],
+          [
+           "source",
+           "مصدر"
+          ],
+          [
+           "separate",
+           "منفصل"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Delete the legend when there is only one series: a box saying المبيعات next to a chart called المبيعات is a box that says nothing. The same goes for the gridlines: they help when the reader needs to read a value off the chart, and they are noise when the point is the shape of the line.",
+         "ar": "امسح دليل المخطط لما تكون سلسلة واحدة: مربع مكتوب فيه المبيعات جنب مخطط اسمه المبيعات مربع مش بيقول حاجة. ونفس الكلام على خطوط الشبكة: بتفيد لما القارئ محتاج يقرا قيمة من المخطط، وهي ضجة لما المعنى يبقى شكل الخط."
+        },
+        {
+         "t": "p",
+         "en": "One chart per slide, and the chart is the slide. Not a chart next to four bullets, and not two charts to save space. Two charts on one slide means the audience compares them instead of reading either, and the comparison is usually the one you did not want them to make.",
+         "ar": "مخطط واحد في الشريحة، والمخطط هو الشريحة. مش مخطط جنب أربع نقط، ومش اتنين عشان توفر مساحة. والمخططين في شريحة معناهم إن الجمهور يقارن بينهم بدل ما يقرا أي واحد فيهم، والمقارنة غالبًا هي اللي ما كنتش عايزه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "One chart on the slide.",
+           "ar": "مخطط واحد في الشريحة."
+          },
+          {
+           "en": "The legend gone if it repeats the title.",
+           "ar": "الدليل اتمسح لو بيكرر العنوان."
+          },
+          {
+           "en": "The title says what the chart shows.",
+           "ar": "العنوان بيقول المخطط بيوري إيه."
+          },
+          {
+           "en": "The file opens on a machine without the workbook.",
+           "ar": "الملف بيفتح على جهاز من غير ملف الإكسل."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "مخطط بيتعمل من جوه بوربوينت من:",
+          "en": "A chart built inside PowerPoint comes from:"
+         },
+         "opts": [
+          "Insert ثم Chart",
+          "Home ثم Layout",
+          "Design ثم Themes",
+          "View ثم Master"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Insert ثم Chart، وجواه جدول صغير.",
+          "en": "Insert then Chart, with a small sheet inside."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "مخطط من إكسل مربوط بالبيانات:",
+          "en": "An Excel chart tied to the data:"
+         },
+         "opts": [
+          "Paste Special ثم link",
+          "Insert Chart",
+          "صورة",
+          "نسخ عادي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الربط في Paste Special.",
+          "en": "The link is in Paste Special."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الربط ضعفه إيه؟",
+          "en": "What is the link's weakness?"
+         },
+         "opts": [
+          "بيحتاج الملف يكون متاح",
+          "بيبطأ العرض",
+          "بيغير الألوان",
+          "بيشيل الأرقام"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "من غير الملف بيورّي أرقام قديمة.",
+          "en": "Without the file it shows old numbers."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد المخططات في الشريحة:",
+          "en": "How many charts on a slide?"
+         },
+         "opts": [
+          "واحد",
+          "اتنين",
+          "تلاتة",
+          "بلا حد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "واحد.",
+          "en": "One."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: المخطط اللي فيه سلسلة واحدة مش محتاج ___.",
+          "en": "Complete: A one series chart does not need a ___."
+         },
+         "a": [
+          "legend",
+          "دليل"
+         ],
+         "why": {
+          "ar": "دليل المخطط.",
+          "en": "A legend."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: عنوان المخطط بيقول المخطط بيوري ___.",
+          "en": "Complete: The chart title says what the chart ___."
+         },
+         "a": [
+          "إيه",
+          "shows"
+         ],
+         "why": {
+          "ar": "بيوري إيه.",
+          "en": "Shows."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p30",
+       "mins": 14,
+       "title": {
+        "ar": "تنسيق المخطط: عنوان ومحاور وأرقام",
+        "en": "Formatting a chart: title, axes and numbers"
+       },
+       "goal": {
+        "ar": "تنسق مخطط بحيث يتقرا في ثانية: عنوان بيقول حاجة وأرقام مختصرة.",
+        "en": "Format a chart so it reads in a second: a title with a point and short numbers."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The title of a chart is not the name of the data, it is the sentence the chart proves: الإيرادات نزلت في مارس وأرجع في أبريل. A title that says الإيرادات الشهرية is a label, and labels make the audience read the chart themselves, which they will do badly.",
+         "ar": "عنوان المخطط مش اسم البيانات، هو الجملة اللي المخطط بيثبتها: الإيرادات نزلت في مارس وأرجع في أبريل. والعنوان اللي بيقول الإيرادات الشهرية ده لافتة، واللافتات بتخلي الجمهور يقرا المخطط بنفسه، وهو هيعمل ده وحش."
+        },
+        {
+         "t": "p",
+         "en": "Then cut the numbers down: ١٢٠٠٠٠ is ١٢٠ ألف, and ٠٫٢٥ is ٢٥٪. Format the axis with thousands, drop the decimals, and the chart stops looking like a spreadsheet. Nobody in the audience can compare ١٢٠٣٤٥ with ١١٨٩٧٦ in their head, and nobody will try.",
+         "ar": "وبعدها اختصر الأرقام: ١٢٠٠٠٠ يبقى ١٢٠ ألف، و٠٫٢٥ يبقى ٢٥٪. نسّق المحور بالآلاف، وشيل الكسور، والمخطط يبطّل يبان جدول بيانات. ومحدش في الجمهور يقدر يقارن ١٢٠٣٤٥ بـ ١١٨٩٧٦ في دماغه، ومحدش هيحاول."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Element",
+          "Set it to"
+         ],
+         "rows": [
+          [
+           "title",
+           "the sentence the chart proves"
+          ],
+          [
+           "vertical axis",
+           "numbers, no currency word repeated"
+          ],
+          [
+           "horizontal axis",
+           "short labels, no rotation if it can be avoided"
+          ],
+          [
+           "data labels",
+           "only on the bar you are talking about"
+          ],
+          [
+           "gridlines",
+           "off, unless a value must be read"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مخطط مقروء",
+          "en": "A readable chart"
+         },
+         "lines": [
+          {
+           "en": "Title: الحضور نزل ٢٠٪ من أكتوبر.",
+           "ar": "العنوان: الحضور نزل ٢٠٪ من أكتوبر."
+          },
+          {
+           "en": "Axis: thousands, no decimals.",
+           "ar": "المحور: آلاف، بلا كسور."
+          },
+          {
+           "en": "One data label, on the lowest bar.",
+           "ar": "label واحد، على أقل عمود."
+          },
+          {
+           "en": "Gridlines off.",
+           "ar": "خطوط الشبكة مقفولة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "title",
+           "عنوان"
+          ],
+          [
+           "axis",
+           "محور"
+          ],
+          [
+           "label",
+           "لافتة"
+          ],
+          [
+           "data label",
+           "قيمة على العمود"
+          ],
+          [
+           "decimal",
+           "كسر"
+          ],
+          [
+           "thousand",
+           "ألف"
+          ],
+          [
+           "gridlines",
+           "خطوط الشبكة"
+          ],
+          [
+           "format",
+           "تنسيق"
+          ],
+          [
+           "prove",
+           "يثبت"
+          ],
+          [
+           "short",
+           "مختصر"
+          ],
+          [
+           "compare",
+           "يقارن"
+          ],
+          [
+           "read off",
+           "يقرا من"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A chart with the vertical axis starting above zero makes a small change look enormous, and it is the oldest trick in presenting. If the difference is small, say it is small. Starting at zero is the honest default, and the one an employer will trust after the first time they catch the other kind.",
+         "ar": "المخطط اللي محوره الرأسي بيبدأ فوق الصفر بيخلي التغيير الصغير يبان ضخم، وهي أقدم حيلة في العروض. ولو الفرق صغير، قول إنه صغير. والبداية من الصفر هي الافتراض الأمين، واللي صاحب العمل هيثق فيه بعد أول مرة يمسك فيها النوع التاني."
+        },
+        {
+         "t": "p",
+         "en": "Colour the one bar you are talking about and leave the rest in the theme's grey. The eye goes to the coloured bar, the sentence you say explains it, and the chart has done its job. Colour four bars and the audience spends the slide deciding which one matters.",
+         "ar": "لوّن العمود اللي بتتكلم عنه وسيب الباقي برمادي الثيم. والعين تروح للعمود الملون، والجملة اللي بتقولها تشرحه، والمخطط عمل شغله. ولو لونت أربع أعمدة، الجمهور بيصرف الشريحة يقرر أنهي واحد المهم."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "The title is a sentence with a fact in it.",
+           "ar": "العنوان جملة فيها حقيقة."
+          },
+          {
+           "en": "The axis starts at zero.",
+           "ar": "المحور بيبدأ من الصفر."
+          },
+          {
+           "en": "One bar coloured.",
+           "ar": "عمود واحد ملون."
+          },
+          {
+           "en": "No decimals anybody has to squint at.",
+           "ar": "مفيش كسور حد يحتاج يضيّق عينه عليها."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عنوان المخطط الأحسن:",
+          "en": "The better chart title:"
+         },
+         "opts": [
+          "الحضور نزل ٢٠٪ في نوفمبر",
+          "الحضور الشهري",
+          "مخطط ١",
+          "بيانات الحضور"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "جملة بتقول حقيقة.",
+          "en": "A sentence with a fact."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المحور الرأسي يبدأ من:",
+          "en": "The vertical axis starts at:"
+         },
+         "opts": [
+          "الصفر",
+          "أقل رقم",
+          "أعلى رقم",
+          "أي مكان"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الصفر أأمن.",
+          "en": "Zero is the honest default."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد الأعمدة الملونة:",
+          "en": "How many bars are coloured?"
+         },
+         "opts": [
+          "واحد",
+          "اتنين",
+          "أربعة",
+          "كلهم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "اللي بتتكلم عنه.",
+          "en": "The one you are on."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الأرقام على المحور تتكتب إزاي؟",
+          "en": "How are the axis numbers written?"
+         },
+         "opts": [
+          "بالآلاف من غير كسور",
+          "بالكسر الكامل",
+          "بحروف عربية",
+          "من غير أرقام"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مختصرة.",
+          "en": "Short."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: المخطط اللي محوره فوق الصفر بيخلي التغيير يبان ___.",
+          "en": "Complete: An axis starting above zero makes a change look ___."
+         },
+         "a": [
+          "ضخم",
+          "bigger"
+         ],
+         "why": {
+          "ar": "أكبر من حقيقته.",
+          "en": "Bigger than it is."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: خطوط الشبكة تتقفل لو مش محتاجين نقرا ___.",
+          "en": "Complete: Gridlines go off unless we need to read a ___."
+         },
+         "a": [
+          "قيمة",
+          "value"
+         ],
+         "why": {
+          "ar": "قيمة.",
+          "en": "A value."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p31",
+       "mins": 14,
+       "title": {
+        "ar": "نوع المخطط اللي بيقول حاجة",
+        "en": "The chart type that says something"
+       },
+       "goal": {
+        "ar": "تختار نوع المخطط على حسب السؤال: مقارنة، تغير، نسبة، أو توزيع.",
+        "en": "Pick the chart type from the question: comparison, change, share or spread."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The question decides the chart. Comparing things: a bar chart. Change over time: a line. Parts of a whole: a pie, and only when there are four slices or fewer. A distribution: a column chart. Picking the chart before knowing the question is how a pie ends up showing twelve slices nobody can tell apart.",
+         "ar": "السؤال هو اللي بيحدد المخطط. مقارنة: أعمدة. تغير مع الوقت: خط. أجزاء من كل: دايرة، وبس لما يكون فيه أربع قطع أو أقل. توزيع: أعمدة. واختيار المخطط قبل معرفة السؤال هو اللي بيخلي الدايرة توري اتناشر قطعة محدش يفرق بينهم."
+        },
+        {
+         "t": "p",
+         "en": "A pie is the most misused chart in a centre: it works for four slices that add to a hundred per cent, and it fails for anything else. Twelve slices of a pie is a table drawn in a circle, and the audience cannot compare two slices that are not next to each other.",
+         "ar": "الدايرة أكتر مخطط بيتساء استخدامه في المركز: بتنفع لأربع قطع بتجمع مية في المية، وبتفشل في أي حاجة تانية. واتناشر قطعة في دايرة جدول مرسوم في دايرة، والجمهور مش قادر يقارن قطعتين مش جنب بعض."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Question",
+          "Chart"
+         ],
+         "rows": [
+          [
+           "which is bigger",
+           "bar"
+          ],
+          [
+           "what happened over the months",
+           "line"
+          ],
+          [
+           "what share of the total",
+           "pie, four slices at most"
+          ],
+          [
+           "how the numbers are spread",
+           "column"
+          ],
+          [
+           "two things against each other over time",
+           "line with two series"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "سؤال ومخطط",
+          "en": "A question and a chart"
+         },
+         "lines": [
+          {
+           "en": "Which branch sold more: bars, sorted.",
+           "ar": "أنهي فرع باع أكتر: أعمدة، مرتبة."
+          },
+          {
+           "en": "Sales across the year: a line.",
+           "ar": "المبيعات على مدار السنة: خط."
+          },
+          {
+           "en": "Our share of the centre's income: a pie of four.",
+           "ar": "نصيبنا من دخل المركز: دايرة أربع قطع."
+          },
+          {
+           "en": "Twelve branches: bars, never a pie.",
+           "ar": "اتناشر فرع: أعمدة، مش دايرة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "bar chart",
+           "مخطط أعمدة"
+          ],
+          [
+           "line",
+           "خط"
+          ],
+          [
+           "pie",
+           "دايرة"
+          ],
+          [
+           "slice",
+           "قطعة"
+          ],
+          [
+           "series",
+           "سلسلة"
+          ],
+          [
+           "compare",
+           "يقارن"
+          ],
+          [
+           "share",
+           "نصيب"
+          ],
+          [
+           "spread",
+           "توزيع"
+          ],
+          [
+           "sort",
+           "يرتب"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "question",
+           "سؤال"
+          ],
+          [
+           "misuse",
+           "سوء استخدام"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Sort a bar chart before you draw it, largest at the top. The same data sorted is a ranking and answers which one is biggest without the audience counting; unsorted it is a puzzle with a correct answer that nobody bothers to find.",
+         "ar": "رتّب الأعمدة قبل ما ترسمها، الأكبر فوق. ونفس البيانات مرتبة تبقى ترتيب وبتجاوب مين الأكبر من غير ما الجمهور يعد؛ وغير مرتبة تبقى لغز ليه إجابة صح ومحدش بيتعب نفسه يدور عليها."
+        },
+        {
+         "t": "p",
+         "en": "If a chart needs a legend, a caption and a sentence to explain it, it is the wrong chart. Change the type before you add the explanation, because the explanation will not be read and the chart will be remembered as complicated, which is worse than being wrong.",
+         "ar": "لو المخطط محتاج دليل وتعليق وجملة تشرحه، فهو المخطط الغلط. غيّر النوع قبل ما تضيف الشرح، لأن الشرح مش هيتقرا والمخطط هيتفتكر معقد، وده أسوأ من إنه غلط."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "The chart type matches the question.",
+           "ar": "نوع المخطط على حسب السؤال."
+          },
+          {
+           "en": "No pie with more than four slices.",
+           "ar": "مفيش دايرة بأكتر من أربع قطع."
+          },
+          {
+           "en": "Bars sorted.",
+           "ar": "الأعمدة مرتبة."
+          },
+          {
+           "en": "No explanation longer than the title.",
+           "ar": "مفيش شرح أطول من العنوان."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التغير مع الوقت:",
+          "en": "Change over time:"
+         },
+         "opts": [
+          "خط",
+          "دايرة",
+          "أعمدة أفقية",
+          "جدول"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الخط للتغير.",
+          "en": "A line."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "نصيب من الإجمالي:",
+          "en": "A share of the total:"
+         },
+         "opts": [
+          "دايرة",
+          "خط",
+          "أعمدة",
+          "نقط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الدايرة للنصيب.",
+          "en": "A pie."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أقصى عدد قطع في الدايرة:",
+          "en": "The most slices in a pie:"
+         },
+         "opts": [
+          "٤",
+          "٨",
+          "١٢",
+          "بلا حد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "أربع.",
+          "en": "Four."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المقارنة بين ١٢ فرع:",
+          "en": "Comparing 12 branches:"
+         },
+         "opts": [
+          "أعمدة مرتبة",
+          "دايرة",
+          "خط",
+          "نقط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "أعمدة.",
+          "en": "Bars."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الأعمدة بتترتب من ___ للأصغر.",
+          "en": "Complete: Bars are sorted from ___ to smallest."
+         },
+         "a": [
+          "الأكبر",
+          "largest"
+         ],
+         "why": {
+          "ar": "الأكبر الأول.",
+          "en": "Largest first."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: مخطط محتاج شرح طويل يبقى النوع ___.",
+          "en": "Complete: A chart needing a long explanation has the wrong ___."
+         },
+         "a": [
+          "غلط",
+          "type"
+         ],
+         "why": {
+          "ar": "النوع غلط.",
+          "en": "The type is wrong."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p32",
+       "mins": 15,
+       "title": {
+        "ar": "SmartArt للعمليات والهياكل",
+        "en": "SmartArt for processes and structures"
+       },
+       "goal": {
+        "ar": "تعمل مخطط عملية أو هيكل تنظيمي بـ SmartArt وتعدل ألوانه بشكل مرتب.",
+        "en": "Build a process or an org chart with SmartArt and colour it tidily."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "SmartArt is a set of ready made diagrams that stay tidy while you type: Insert, SmartArt, and pick from Process, Hierarchy, Cycle or List. You type in a text pane on the left and the shapes arrange themselves, which is faster and straighter than drawing five boxes and aligning them.",
+         "ar": "SmartArt مجموعة مخططات جاهزة بتفضل مرتبة وانت بتكتب: Insert، SmartArt، واختار من Process أو Hierarchy أو Cycle أو List. بتكتب في لوحة نص على الشمال والأشكال بترتب نفسها، وده أسرع وأعدل من رسم خمس مستطيلات ومحاذاتهم."
+        },
+        {
+         "t": "p",
+         "en": "The one thing to change after inserting is the colour: SmartArt Design, Change Colors, and pick a variant of the theme's palette. The default is usually loud, and one colour for the first step and a lighter shade for the rest is what makes a process look like a process instead of a decoration.",
+         "ar": "الحاجة الوحيدة اللي تتغير بعد الإدخال هي اللون: SmartArt Design، Change Colors، واختار variant من لوحة الثيم. والافتراضي عادةً فاقع، ولون للخطوة الأولى ودرجة أفتح للباقي هو اللي بيخلي العملية تبان عملية مش زينة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Kind",
+          "Use it for"
+         ],
+         "rows": [
+          [
+           "Process",
+           "steps in order"
+          ],
+          [
+           "Hierarchy",
+           "who reports to whom"
+          ],
+          [
+           "Cycle",
+           "something that repeats"
+          ],
+          [
+           "List",
+           "items with no order"
+          ],
+          [
+           "Relationship",
+           "two things that overlap"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عملية تسجيل طالب",
+          "en": "A student registration process"
+         },
+         "lines": [
+          {
+           "en": "Insert, SmartArt, Process, Basic Process.",
+           "ar": "Insert، SmartArt، Process، Basic Process."
+          },
+          {
+           "en": "Type the four steps in the text pane.",
+           "ar": "اكتب الأربع خطوات في لوحة النص."
+          },
+          {
+           "en": "Change Colors to a theme variant.",
+           "ar": "Change Colors لـ variant من الثيم."
+          },
+          {
+           "en": "One font size for all the steps.",
+           "ar": "حجم خط واحد لكل الخطوات."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "smartart",
+           "رسوم جاهزة"
+          ],
+          [
+           "process",
+           "عملية"
+          ],
+          [
+           "hierarchy",
+           "هيكل"
+          ],
+          [
+           "cycle",
+           "دورة"
+          ],
+          [
+           "step",
+           "خطوة"
+          ],
+          [
+           "pane",
+           "لوحة"
+          ],
+          [
+           "variant",
+           "نسخة"
+          ],
+          [
+           "arrange",
+           "يرتب"
+          ],
+          [
+           "decorative",
+           "زينة"
+          ],
+          [
+           "tidy",
+           "مرتب"
+          ],
+          [
+           "repeat",
+           "يتكرر"
+          ],
+          [
+           "overlap",
+           "يتداخل"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "SmartArt text is small by default because the shapes are small: click the border of the SmartArt, then use the font size on the Home tab once for all of it. Doing it shape by shape is how a diagram ends up with four different sizes, which is the thing the audience notices first.",
+         "ar": "نص SmartArt صغير افتراضيًا لأن الأشكال صغيرة: دوس على حدود الـ SmartArt، وبعدها استخدم حجم الخط من تاب Home مرة على الكله. وعمله شكل شكل هو اللي بيخلي المخطط فيه أربع أحجام مختلفة، وهي أول حاجة الجمهور بياخد باله منها."
+        },
+        {
+         "t": "p",
+         "en": "When the diagram is right, and only then, you can convert it to shapes to move things by hand. Converting too early is the mistake: SmartArt that has been converted is a group of boxes, and adding a sixth step afterwards means drawing and aligning it yourself.",
+         "ar": "لما المخطط يبقى صح، وبعدها بس، تقدر تحوله لأشكال عشان تحرك حاجات بالإيد. والتحويل بدري هو الغلطة: الـ SmartArt اللي اتحول مجموعة مستطيلات، وإضافة خطوة سادسة بعدها معناه إنك ترسمها وتحاذيها بنفسك."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "The steps are in the right order.",
+           "ar": "الخطوات بترتيبها الصح."
+          },
+          {
+           "en": "One font size throughout.",
+           "ar": "حجم خط واحد في الكل."
+          },
+          {
+           "en": "The colours come from the theme.",
+           "ar": "الألوان من الثيم."
+          },
+          {
+           "en": "It still fits the slide with a margin.",
+           "ar": "لسه داخل الشريحة بهامش."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "powerpoint",
+         "q": {
+          "ar": "أدخل رسم SmartArt على الشريحة الحالية.",
+          "en": "Insert a SmartArt graphic on the current slide."
+         },
+         "need": {
+          "smartart": true
+         },
+         "why": {
+          "ar": "Insert ثم SmartArt.",
+          "en": "Insert then SmartArt."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الهيكل التنظيمي بيستخدم:",
+          "en": "An org chart uses:"
+         },
+         "opts": [
+          "Hierarchy",
+          "Process",
+          "Cycle",
+          "List"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Hierarchy.",
+          "en": "Hierarchy."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النص بيتكتب فين؟",
+          "en": "Where is the text typed?"
+         },
+         "opts": [
+          "لوحة النص على الشمال",
+          "في الملاحظات",
+          "في الجدول",
+          "في التخطيط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "لوحة النص.",
+          "en": "The text pane."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تحويل SmartArt لأشكال إمتى؟",
+          "en": "When do you convert SmartArt to shapes?"
+         },
+         "opts": [
+          "بعد ما يبقى صح",
+          "قبل الكتابة",
+          "على طول",
+          "أبدًا"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "في الآخر.",
+          "en": "At the end."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الألوان من SmartArt Design ثم ___.",
+          "en": "Complete: Colours are SmartArt Design then ___."
+         },
+         "a": [
+          "Change Colors"
+         ],
+         "why": {
+          "ar": "Change Colors.",
+          "en": "Change Colors."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: العملية اللي بتتكرر تبقى ___.",
+          "en": "Complete: Something that repeats is a ___."
+         },
+         "a": [
+          "Cycle",
+          "دورة"
+         ],
+         "why": {
+          "ar": "Cycle.",
+          "en": "Cycle."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p33",
+       "mins": 15,
+       "title": {
+        "ar": "جدول كبير يتحول لشرائح متتابعة",
+        "en": "Turning a big table into a series of slides"
+       },
+       "goal": {
+        "ar": "تقسّم جدول كبير على شرائح بحيث كل شريحة تقول حاجة واحدة.",
+        "en": "Split a big table across slides so each slide says one thing."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A table of twenty rows is not a slide, it is a report. The fix is not a smaller font: split it by the question it answers. If the table has a branch column, one slide per branch with its own four rows, and the total on a final slide, says more than the whole table ever could.",
+         "ar": "الجدول اللي فيه عشرين صف مش شريحة، ده تقرير. والحل مش خط أصغر: قسّمه بالسؤال اللي بيجاوبه. ولو الجدول فيه عمود فرع، شريحة لكل فرع بأربع صفوف بتاعته، والإجمالي في شريحة أخيرة، بيقول أكتر من الجدول كله."
+        },
+        {
+         "t": "p",
+         "en": "Duplicating the slide and changing the rows is the fastest way: Ctrl+D, then type over the rows that changed. Ten slides that each show one branch look deliberate, and the audience follows one line at a time instead of scanning a wall of numbers and giving up.",
+         "ar": "تكرار الشريحة وتغيير الصفوف أسرع طريقة: Ctrl+D، وبعدها اكتب فوق الصفوف اللي اتغيرت. وعشر شرائح كل واحدة بتوري فرع بتبان مقصودة، والجمهور بيتابع سطر في المرة بدل ما يمسح حيطة أرقام ويسيب."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Table size",
+          "Turn it into"
+         ],
+         "rows": [
+          [
+           "4 rows",
+           "one slide, keep the table"
+          ],
+          [
+           "8 rows",
+           "two slides, or a chart"
+          ],
+          [
+           "20 rows",
+           "one slide per group, and a summary"
+          ],
+          [
+           "50 rows",
+           "a handout, and one number on the slide"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تقسيم جدول فروع",
+          "en": "Splitting a branch table"
+         },
+         "lines": [
+          {
+           "en": "Slide 1: the total for all branches.",
+           "ar": "الشريحة ١: إجمالي الفروع كلها."
+          },
+          {
+           "en": "Slides 2-5: one branch each.",
+           "ar": "الشرائح ٢-٥: فرع في كل شريحة."
+          },
+          {
+           "en": "Same table shape, same columns.",
+           "ar": "نفس شكل الجدول ونفس الأعمدة."
+          },
+          {
+           "en": "The last slide: which branch needs attention.",
+           "ar": "الشريحة الأخيرة: أنهي فرع محتاج انتباه."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "table",
+           "جدول"
+          ],
+          [
+           "row",
+           "صف"
+          ],
+          [
+           "split",
+           "يقسم"
+          ],
+          [
+           "summary",
+           "ملخص"
+          ],
+          [
+           "branch",
+           "فرع"
+          ],
+          [
+           "group",
+           "مجموعة"
+          ],
+          [
+           "deliberate",
+           "مقصود"
+          ],
+          [
+           "scan",
+           "يمسح بعينه"
+          ],
+          [
+           "handout",
+           "ورقة توزيع"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "attention",
+           "انتباه"
+          ],
+          [
+           "series",
+           "سلسلة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Keep the columns identical across the split slides: the audience learns the shape on slide two and reads slides three and four faster. Change the order of the columns between slides and every slide is a new puzzle, which is the opposite of what splitting was for.",
+         "ar": "خلي الأعمدة زي ما هي في كل الشرائح المقسومة: الجمهور بيتعلم الشكل في الشريحة التانية ويقرا التالتة والرابعة أسرع. ولو غيّرت ترتيب الأعمدة بين الشرائح، كل شريحة تبقى لغز جديد، وده عكس اللي قسمنا عشانه."
+        },
+        {
+         "t": "p",
+         "en": "If the audience needs the whole table, print it. A handout in their hand is a hundred times more useful than the same table at twelve point on a screen they cannot photograph properly, and it leaves the slide free to say the one sentence the table is evidence for.",
+         "ar": "ولو الجمهور محتاج الجدول كله، اطبعه. والورقة في إيده أنفع مية مرة من نفس الجدول بحجم ١٢ على شاشة مش قادر يصورها صح، وبتسيب الشريحة حرة تقول الجملة الواحدة اللي الجدول دليل عليها."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "No slide has more than five rows.",
+           "ar": "مفيش شريحة فيها أكتر من خمس صفوف."
+          },
+          {
+           "en": "The columns are identical across the slides.",
+           "ar": "الأعمدة زي ما هي في كل الشرائح."
+          },
+          {
+           "en": "A summary slide at the start or the end.",
+           "ar": "شريحة ملخص في الأول أو الآخر."
+          },
+          {
+           "en": "The full table printed if it is needed.",
+           "ar": "الجدول الكامل مطبوع لو محتاج."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "جدول ٢٠ صف بيتحول لإيه؟",
+          "en": "A 20 row table becomes what?"
+         },
+         "opts": [
+          "شرائح لكل مجموعة وملخص",
+          "خط أصغر",
+          "صورة",
+          "تعليق"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تقسيم وملخص.",
+          "en": "Split plus a summary."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أسرع طريقة لتقسيم الشريحة:",
+          "en": "The fastest way to split the slide:"
+         },
+         "opts": [
+          "Ctrl+D وتغيير الصفوف",
+          "إعادة بناء كل شريحة",
+          "نسخ من ملف تاني",
+          "الرسم بالإيد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التكرار والتعديل.",
+          "en": "Duplicate and retype."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الأعمدة في الشرائح المقسومة:",
+          "en": "The columns on the split slides:"
+         },
+         "opts": [
+          "زي ما هي",
+          "مختلفة",
+          "أقل",
+          "أكتر"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "ثبات الشكل بيسرّع القراية.",
+          "en": "A steady shape reads faster."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الجدول الكبير للجمهور:",
+          "en": "A big table for the audience:"
+         },
+         "opts": [
+          "مطبوع كورقة توزيع",
+          "على الشريحة بحجم ١٠",
+          "صورة",
+          "ملاحظات"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الورقة أنفع.",
+          "en": "A handout is more useful."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: أقصى عدد صفوف في شريحة ___.",
+          "en": "Complete: The most rows on a slide is ___."
+         },
+         "a": [
+          "٥",
+          "5",
+          "خمس"
+         ],
+         "why": {
+          "ar": "خمس صفوف.",
+          "en": "Five."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الشريحة الأخيرة تقول أنهي فرع محتاج ___.",
+          "en": "Complete: The last slide says which branch needs ___."
+         },
+         "a": [
+          "انتباه",
+          "attention"
+         ],
+         "why": {
+          "ar": "انتباه.",
+          "en": "Attention."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p34",
+       "mins": 14,
+       "title": {
+        "ar": "رسم بالإشكال لما مفيش بيانات",
+        "en": "Drawing with shapes when there is no data"
+       },
+       "goal": {
+        "ar": "توصل فكرة بمستطيلات وأسهم من غير ما تحتاج جدول أو مخطط.",
+        "en": "Explain an idea with boxes and arrows without needing a table or a chart."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Some things have no numbers: how the centre receives a request, who decides, what happens if the student fails. Those are explained with shapes, not charts. Three boxes and two arrows, or a box with two boxes under it, and the audience understands in one look what would take a paragraph.",
+         "ar": "فيه حاجات ملهاش أرقام: المركز بيستقبل الطلب إزاي، ومين بيقرر، وبيحصل إيه لو الطالب رسب. والحاجات دي بتتشرح بأشكال مش بمخططات. تلات مستطيلات وسهمين، أو مستطيل وتحته اتنين، والجمهور بيفهم في نظرة اللي هياخد فقرة."
+        },
+        {
+         "t": "p",
+         "en": "Draw it with the theme's shapes and the theme's colours, and stop at five boxes. A diagram with nine boxes is a document; the slide's job is to show the shape of the thing, and the details go in what you say out loud.",
+         "ar": "ارسمها بأشكال الثيم وألوان الثيم، وقف عند خمس مستطيلات. والمخطط اللي فيه تسع مستطيلات ده مستند؛ وشغل الشريحة إنها توري شكل الحاجة، والتفاصيل تروح في اللي بتقوله بصوتك."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Idea",
+          "Shape"
+         ],
+         "rows": [
+          [
+           "a sequence",
+           "boxes in a row with arrows"
+          ],
+          [
+           "one thing leads to two",
+           "a box above two boxes"
+          ],
+          [
+           "a loop",
+           "boxes in a circle"
+          ],
+          [
+           "who is inside what",
+           "a box inside a bigger box"
+          ],
+          [
+           "before and after",
+           "two boxes, an arrow between"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مسار طلب",
+          "en": "A request path"
+         },
+         "lines": [
+          {
+           "en": "الطالب بيقدم، المركز بيراجع، المدرب بيوافق.",
+           "ar": "الطالب بيقدم، المركز بيراجع، المدرب بيوافق."
+          },
+          {
+           "en": "Three boxes, two arrows.",
+           "ar": "تلات مستطيلات، سهمين."
+          },
+          {
+           "en": "The step that takes longest, in the accent colour.",
+           "ar": "الخطوة اللي بتاخد أطول وقت، بلون التأكيد."
+          },
+          {
+           "en": "The words inside, short.",
+           "ar": "الكلام جوّا، قصير."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "shape",
+           "شكل"
+          ],
+          [
+           "diagram",
+           "مخطط"
+          ],
+          [
+           "arrow",
+           "سهم"
+          ],
+          [
+           "sequence",
+           "تسلسل"
+          ],
+          [
+           "loop",
+           "دورة"
+          ],
+          [
+           "decision",
+           "قرار"
+          ],
+          [
+           "path",
+           "مسار"
+          ],
+          [
+           "inside",
+           "جوّا"
+          ],
+          [
+           "label",
+           "لافتة"
+          ],
+          [
+           "simple",
+           "بسيط"
+          ],
+          [
+           "document",
+           "مستند"
+          ],
+          [
+           "explain",
+           "يشرح"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Give the shapes a border and a fill from the theme, not two colours you picked: a white box with a grey border and dark text looks like a diagram, and the same box filled in bright yellow looks like a warning. The shape carries a meaning, so it has to look like the meaning.",
+         "ar": "ادي الأشكال حدود وتعبئة من الثيم، مش لونين انت اخترتهم: مستطيل أبيض بحد رمادي ونص غامق بيبان مخطط، ونفس المستطيل مليان أصفر فاقع بيبان تحذير. والشكل شايل معنى، فلازم يبان زي المعنى."
+        },
+        {
+         "t": "p",
+         "en": "Then say it once in words as well, in the notes: the diagram is the picture, and the sentence is the point. A slide where the diagram is the whole message gets read as a picture of an org chart and remembered as a picture of an org chart.",
+         "ar": "وبعدها قولها مرة بالكلام كمان، في الملاحظات: المخطط هو الصورة، والجملة هي المعنى. والشريحة اللي المخطط فيها هو الرسالة كلها بتتقرا كصورة هيكل تنظيمي وتتفتكر كصورة هيكل تنظيمي."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "Five boxes at most.",
+           "ar": "خمس مستطيلات على الأكثر."
+          },
+          {
+           "en": "The words inside are short.",
+           "ar": "الكلام جوّا قصير."
+          },
+          {
+           "en": "Arrows all point the same way.",
+           "ar": "الأسهم كلها في نفس الاتجاه."
+          },
+          {
+           "en": "The point said in a sentence in the notes.",
+           "ar": "المعنى مكتوب جملة في الملاحظات."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "فكرة ملهاش أرقام تتشرح بـ:",
+          "en": "An idea with no numbers is explained with:"
+         },
+         "opts": [
+          "أشكال وأسهم",
+          "مخطط دائري",
+          "جدول",
+          "خط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "أشكال وأسهم.",
+          "en": "Shapes and arrows."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أقصى عدد مستطيلات:",
+          "en": "The most boxes:"
+         },
+         "opts": [
+          "٥",
+          "٩",
+          "١٢",
+          "بلا حد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "خمس.",
+          "en": "Five."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "مستطيل مليان أصفر فاقع بيبان:",
+          "en": "A bright yellow box looks like:"
+         },
+         "opts": [
+          "تحذير",
+          "خطوة عادية",
+          "عنوان",
+          "ملاحظة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "اللون شايل معنى.",
+          "en": "Colour carries meaning."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الشكل اللي بيوري \"حاجة جوه حاجة\":",
+          "en": "The shape for one thing inside another:"
+         },
+         "opts": [
+          "مستطيل جوّا مستطيل أكبر",
+          "دايرة",
+          "سهم",
+          "خط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التداخل.",
+          "en": "Nesting."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التسلسل يترسم مستطيلات في ___ بأسهم.",
+          "en": "Complete: A sequence is boxes in a ___ with arrows."
+         },
+         "a": [
+          "صف",
+          "row"
+         ],
+         "why": {
+          "ar": "صف.",
+          "en": "A row."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: معنى المخطط يتقال كمان في ___.",
+          "en": "Complete: The diagram's point is also written in the ___."
+         },
+         "a": [
+          "الملاحظات",
+          "notes"
+         ],
+         "why": {
+          "ar": "الملاحظات.",
+          "en": "The notes."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "p-u8",
+     "title": {
+      "ar": "الوحدة 8 — الحركة والعرض الحركي",
+      "en": "Unit 8 — Animation"
+     },
+     "lessons": [
+      {
+       "id": "p35",
+       "mins": 14,
+       "title": {
+        "ar": "الانتقالات بين الشرائح",
+        "en": "Transitions between slides"
+       },
+       "goal": {
+        "ar": "تختار انتقال واحد بسيط وتطبقه على العرض كله من غير ما تشتت الجمهور.",
+        "en": "Choose one simple transition and apply it to the whole deck without distracting anybody."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A transition is what happens when you move from one slide to the next: Transitions tab, pick one, and Apply To All. Fade is the one that works everywhere, because it looks like nothing happened, which is exactly what you want between two slides about the same thing.",
+         "ar": "الانتقال هو اللي بيحصل لما تروح من شريحة للتانية: تاب Transitions، اختار واحد، وApply To All. وFade هو اللي بينفع في كل مكان، لأنه بيبان كأنه مفيش حاجة حصلت، وده بالظبط اللي عايزه بين شريحتين عن نفس الموضوع."
+        },
+        {
+         "t": "p",
+         "en": "The default in recent versions is Morph or a push, and either is fine if the deck is short. What is never fine is a different transition on each slide: the audience notices the movement instead of the slide, and after the third one they are waiting for the next trick instead of listening.",
+         "ar": "الافتراضي في النسخ الحديثة Morph أو push، والاتنين عاديين لو العرض قصير. واللي مش عادي أبدًا انتقال مختلف في كل شريحة: الجمهور بياخد باله من الحركة بدل الشريحة، وبعد التالتة بيبقى مستني الحركة اللي بعدها بدل ما يسمع."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Transition",
+          "Use it"
+         ],
+         "rows": [
+          [
+           "Fade",
+           "the safe default, everywhere"
+          ],
+          [
+           "Push",
+           "moving between sections"
+          ],
+          [
+           "Morph",
+           "when two slides share an object that moves"
+          ],
+          [
+           "Wipe",
+           "rarely, and only one direction"
+          ],
+          [
+           "Random",
+           "never"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "انتقال واحد",
+          "en": "One transition"
+         },
+         "lines": [
+          {
+           "en": "Transitions, Fade.",
+           "ar": "Transitions، Fade."
+          },
+          {
+           "en": "Duration 0.5 seconds, not 2.",
+           "ar": "المدة نصف ثانية، مش ٢."
+          },
+          {
+           "en": "Apply To All.",
+           "ar": "Apply To All."
+          },
+          {
+           "en": "Check the last slide is not a surprise.",
+           "ar": "راجع إن آخر شريحة مش مفاجأة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "transition",
+           "انتقال"
+          ],
+          [
+           "fade",
+           "تلاشي"
+          ],
+          [
+           "duration",
+           "مدة"
+          ],
+          [
+           "slide",
+           "شريحة"
+          ],
+          [
+           "section",
+           "قسم"
+          ],
+          [
+           "distract",
+           "يششتت"
+          ],
+          [
+           "default",
+           "افتراضي"
+          ],
+          [
+           "apply to all",
+           "يطبق على الكل"
+          ],
+          [
+           "direction",
+           "اتجاه"
+          ],
+          [
+           "movement",
+           "حركة"
+          ],
+          [
+           "short",
+           "قصير"
+          ],
+          [
+           "safe",
+           "آمن"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Half a second is a transition and two seconds is a wait. At two seconds, a twenty slide deck has forty seconds of nothing in it, which is the length of a whole point you could have made. Set the duration once and leave it.",
+         "ar": "نص ثانية انتقال، وثانيتين انتظار. وبثانيتين، عرض عشرين شريحة فيه أربعين ثانية مفيش فيهم حاجة، وده طول نقطة كاملة كنت تقدر تقولها. ظبط المدة مرة وسيبها."
+        },
+        {
+         "t": "p",
+         "en": "Sound effects on transitions are the fastest way to lose a room of adults. A whoosh between slides makes the deck feel like a school project from ten years ago, and the one person who laughs is laughing at the deck, not with it.",
+         "ar": "المؤثرات الصوتية على الانتقالات أسرع طريقة تخسر بيها قاعة كبار. والصوت اللي بين الشرائح بيخلي العرض يبان مشروع مدرسة من عشر سنين، والواحد اللي بيضحك بيضحك على العرض مش معاه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "One transition, on every slide.",
+           "ar": "انتقال واحد، في كل الشرائح."
+          },
+          {
+           "en": "Half a second.",
+           "ar": "نص ثانية."
+          },
+          {
+           "en": "No sound.",
+           "ar": "مفيش صوت."
+          },
+          {
+           "en": "Watched the whole deck once to feel the pace.",
+           "ar": "شفت العرض كله مرة تحس بالإيقاع."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "task",
+         "app": "powerpoint",
+         "q": {
+          "ar": "طبّق انتقال Fade على الشريحة.",
+          "en": "Apply the Fade transition."
+         },
+         "need": {
+          "transition": "fade"
+         },
+         "why": {
+          "ar": "Fade من تاب Transitions.",
+          "en": "Fade is on the Transitions tab."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أأمن انتقال:",
+          "en": "The safest transition:"
+         },
+         "opts": [
+          "Fade",
+          "Random",
+          "Wipe",
+          "بلا انتقال"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التلاشي أهدى.",
+          "en": "Fade is the quiet one."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "مدة الانتقال المناسبة:",
+          "en": "The right duration:"
+         },
+         "opts": [
+          "نص ثانية",
+          "ثانيتين",
+          "٣ ثواني",
+          "٥ ثواني"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "نص ثانية.",
+          "en": "Half a second."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "انتقال مختلف في كل شريحة:",
+          "en": "A different transition on each slide:"
+         },
+         "opts": [
+          "بيششتت الجمهور",
+          "بيبان حديث",
+          "أسرع",
+          "مطلوب"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الحركة بتسحب الانتباه.",
+          "en": "The movement pulls attention."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: تطبيق الانتقال على الكل من ___.",
+          "en": "Complete: Applying to every slide is ___."
+         },
+         "a": [
+          "Apply To All"
+         ],
+         "why": {
+          "ar": "Apply To All.",
+          "en": "Apply To All."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: المؤثرات الصوتية على الانتقالات ___.",
+          "en": "Complete: Sound effects on transitions are ___."
+         },
+         "a": [
+          "ممنوعة",
+          "a mistake"
+         ],
+         "why": {
+          "ar": "بتخسر القاعة.",
+          "en": "They lose the room."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p36",
+       "mins": 15,
+       "title": {
+        "ar": "الحركات: إظهار النقط واحدة واحدة",
+        "en": "Animations: showing points one at a time"
+       },
+       "goal": {
+        "ar": "تحرك النقط بحيث تظهر مع كلامك، وتشيل الحركة اللي بتشتت.",
+        "en": "Animate the bullets so they arrive with your voice, and remove the animation that distracts."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "An animation on a bullet does one useful job: it keeps the audience on the point you are saying instead of reading ahead to the fourth one. Animations tab, select the text box, Appear or Fade, and On Click so each point arrives when you are ready.",
+         "ar": "الحركة على النقطة بتعمل شغل مفيد واحد: بتخلي الجمهور مع النقطة اللي بتقولها بدل ما يقرا الرابعة قبلها. تاب Animations، حدد مربع النص، Appear أو Fade، وOn Click عشان كل نقطة توصل لما تكون جاهز."
+        },
+        {
+         "t": "p",
+         "en": "Flying in from the left, spinning, bouncing: all of it is the same mistake at different speeds. The movement is bigger than the words, so the audience watches the box travel and forgets what was in it by the time it lands. Appear and Fade are the only two you need.",
+         "ar": "الطيران من الشمال، واللف، والتنطيط: كلهم نفس الغلطة بسرعات مختلفة. والحركة أكبر من الكلام، فالجمهور بيتفرج على المربع وهو بيسافر وينسى اللي كان فيه لما يوصل. وAppear وFade هما الاتنين اللي محتاجهم."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Effect",
+          "Use it for"
+         ],
+         "rows": [
+          [
+           "Appear",
+           "bullets, no movement at all"
+          ],
+          [
+           "Fade",
+           "a picture or a chart arriving quietly"
+          ],
+          [
+           "Wipe",
+           "a line revealing a diagram"
+          ],
+          [
+           "Fly In",
+           "nothing on a slide about work"
+          ],
+          [
+           "Spin / Bounce",
+           "nothing at all"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "نقط بتظهر مع الكلام",
+          "en": "Points arriving with the voice"
+         },
+         "lines": [
+          {
+           "en": "Select the body text box.",
+           "ar": "حدد مربع النص."
+          },
+          {
+           "en": "Animations, Appear, On Click.",
+           "ar": "Animations، Appear، On Click."
+          },
+          {
+           "en": "Each point arrives on its own click.",
+           "ar": "كل نقطة توصل بكليك لوحدها."
+          },
+          {
+           "en": "Four clicks for four points, no more.",
+           "ar": "أربع كليكات لأربع نقط، مش أكتر."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "animation",
+           "حركة"
+          ],
+          [
+           "appear",
+           "ظهور"
+          ],
+          [
+           "fade",
+           "تلاشي"
+          ],
+          [
+           "on click",
+           "بالكليك"
+          ],
+          [
+           "spin",
+           "لف"
+          ],
+          [
+           "bounce",
+           "تنطيط"
+          ],
+          [
+           "distract",
+           "يششتت"
+          ],
+          [
+           "effect",
+           "تأثير"
+          ],
+          [
+           "audience",
+           "جمهور"
+          ],
+          [
+           "travel",
+           "يسافر"
+          ],
+          [
+           "quiet",
+           "هادي"
+          ],
+          [
+           "reveal",
+           "يكشف"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Count your clicks before you present: a slide with eleven animations is eleven clicks, and if you forget one the last point never appears. The rule of thumb is one click for every point you intend to make, and if that is more than five, the slide has too much on it.",
+         "ar": "عد كليكاتك قبل ما تعرض: الشريحة اللي فيها حداشر حركة حداشر كليك، ولو نسيت واحد آخر نقطة مش هتظهر. والقاعدة كليك لكل نقطة عايز تقولها، ولو أكتر من خمس، فالشريحة فيها حاجة زيادة."
+        },
+        {
+         "t": "p",
+         "en": "Use animation where the order matters: a process, a calculation, a before and after. A list of three unrelated facts does not need animation, and animating it makes the deck feel slow without making it clearer, which is the worst trade in presenting.",
+         "ar": "استخدم الحركة لما الترتيب يهم: عملية، أو حساب، أو قبل وبعد. وقايمة تلات حقائق مش مرتبطة مش محتاجة حركة، وتحريكها بيخلي العرض بطيء من غير ما يبقى أوضح، وده أسوأ مقايضة في العروض."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "Only Appear or Fade.",
+           "ar": "Appear أو Fade بس."
+          },
+          {
+           "en": "No fly in, no spin.",
+           "ar": "مفيش طيران ولا لف."
+          },
+          {
+           "en": "Clicks counted.",
+           "ar": "الكليكات معدودة."
+          },
+          {
+           "en": "Nothing animates that the order does not matter for.",
+           "ar": "مفيش حركة لحاجة الترتيب مش مهم فيها."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الحركة المفيدة على النقط:",
+          "en": "The useful animation on bullets:"
+         },
+         "opts": [
+          "ظهور واحد واحد",
+          "طيران من الشمال",
+          "لف",
+          "تنطيط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الظهور بيحفظ التركيز.",
+          "en": "Appearing keeps the focus."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Fly In على شريحة شغل:",
+          "en": "Fly In on a work slide:"
+         },
+         "opts": [
+          "مش مستحبة",
+          "مطلوبة",
+          "بتسرّع",
+          "بتوضح"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الحركة أكبر من الكلام.",
+          "en": "The movement beats the words."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "خيار On Click معناه:",
+          "en": "On Click means:"
+         },
+         "opts": [
+          "كل نقطة بكليك",
+          "الكل مرة واحدة",
+          "تلقائي",
+          "بلا حركة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "انت اللي بتتحكم.",
+          "en": "You control the pace."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الحركة بتفيد إمتى؟",
+          "en": "When does animation help?"
+         },
+         "opts": [
+          "لما الترتيب يهم",
+          "دايمًا",
+          "في كل شريحة",
+          "مع الصور بس"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "لما الترتيب يحمل معنى.",
+          "en": "When the order carries meaning."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: أقصى عدد كليكات معقول في الشريحة ___.",
+          "en": "Complete: The most sensible clicks on a slide is ___."
+         },
+         "a": [
+          "٥",
+          "5",
+          "خمس"
+         ],
+         "why": {
+          "ar": "خمس.",
+          "en": "Five."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الحركتين اللي يكفوا: Appear و___.",
+          "en": "Complete: The two that are enough: Appear and ___."
+         },
+         "a": [
+          "Fade"
+         ],
+         "why": {
+          "ar": "Fade.",
+          "en": "Fade."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p37",
+       "mins": 14,
+       "title": {
+        "ar": "الحركة على النص: بالكلمة أو بالسطر",
+        "en": "Animating text: by word or by line"
+       },
+       "goal": {
+        "ar": "تظبط الحركة تظهر بالسطر أو بالكلمة حسب المعنى، وتعرف إمتى تكون الكلمة أوفر.",
+        "en": "Set text to arrive by line or by word, and know when by word is too much."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The Effect Options under an animation decide the unit: As One Object, By Paragraph, or By Word. By Paragraph is right for bullets, because each bullet is a paragraph. As One Object is right for a title. By Word is right for one sentence you are reading out loud slowly, and for almost nothing else.",
+         "ar": "خيارات التأثير تحت الحركة بتحدد الوحدة: As One Object، أو By Paragraph، أو By Word. والـ By Paragraph صح للنقط، لأن كل نقطة فقرة. والـ As One Object صح للعنوان. والـ By Word صح لجملة واحدة بتقراها بصوت عالي ببطء، وتقريبًا مش صح لحاجة تانية."
+        },
+        {
+         "t": "p",
+         "en": "By Word on a whole slide is the effect everybody has seen and nobody has enjoyed: forty clicks, and the sentence arrives like a slow printer. It makes a two minute point take four, and the audience starts reading the words before they appear, which is not possible and yet they try.",
+         "ar": "الـ By Word على شريحة كاملة هو التأثير اللي كلنا شفناه ومحدش استمتع بيه: أربعين كليك، والجملة بتوصل زي طابعة بطيئة. بيخلي نقطة دقيقتين تاخد أربعة، والجمهور يبدأ يقرا الكلام قبل ما يظهر، وده مش ممكن وبرضه بيحاولوا."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Unit",
+          "Use it for"
+         ],
+         "rows": [
+          [
+           "As One Object",
+           "a title, a picture, a chart"
+          ],
+          [
+           "By Paragraph",
+           "bullets, one click each"
+          ],
+          [
+           "By Word",
+           "one short sentence, and rarely"
+          ],
+          [
+           "By Letter",
+           "never in a work deck"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "سطر سطر",
+          "en": "Line by line"
+         },
+         "lines": [
+          {
+           "en": "Animation: Fade, Effect Options, By Paragraph.",
+           "ar": "الحركة: Fade، Effect Options، By Paragraph."
+          },
+          {
+           "en": "Each bullet on its own click.",
+           "ar": "كل نقطة بكليك."
+          },
+          {
+           "en": "The title: As One Object, no animation.",
+           "ar": "العنوان: As One Object، بلا حركة."
+          },
+          {
+           "en": "One sentence at most by word, if any.",
+           "ar": "جملة واحدة على الأكثر بالكلمة، لو فيه أصلًا."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "effect options",
+           "خيارات التأثير"
+          ],
+          [
+           "paragraph",
+           "فقرة"
+          ],
+          [
+           "by word",
+           "بالكلمة"
+          ],
+          [
+           "object",
+           "عنصر"
+          ],
+          [
+           "sentence",
+           "جملة"
+          ],
+          [
+           "title",
+           "عنوان"
+          ],
+          [
+           "printer",
+           "طابعة"
+          ],
+          [
+           "slow",
+           "بطيء"
+          ],
+          [
+           "unit",
+           "وحدة"
+          ],
+          [
+           "arrive",
+           "يوصل"
+          ],
+          [
+           "reading ahead",
+           "قراية متقدمة"
+          ],
+          [
+           "rarely",
+           "نادرًا"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The animation pane shows every effect in order with its trigger. Open it, and read it as a list: if the list is longer than the slide's points, there is an effect nobody needs, and it will be the one that surprises you in front of the class.",
+         "ar": "لوحة الحركة بتوري كل تأثير بترتيبه وبمحفزه. افتحها، واقراها كقايمة: لو القايمة أطول من نقط الشريحة، يبقى فيه تأثير محدش محتاجه، وهو اللي هيفاجئك قدام الفصل."
+        },
+        {
+         "t": "p",
+         "en": "For a quote or one sentence you want the room to read with you, a single Fade on the whole sentence is better than By Word. The sentence arrives, the room reads it in silence, and then you say the thing that makes it matter, which is the part they will remember.",
+         "ar": "لاقتباس أو جملة واحدة عايز القاعة تقراها معاك، Fade واحد على الجملة كلها أحسن من By Word. والجملة توصل، والقاعة تقراها في صمت، وبعدها تقول الحاجة اللي بتخليها مهمة، وهي الجزء اللي هيفتكروه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "Bullets by paragraph.",
+           "ar": "النقط بالفقرة."
+          },
+          {
+           "en": "Titles not animated.",
+           "ar": "العناوين من غير حركة."
+          },
+          {
+           "en": "By word on one sentence at most.",
+           "ar": "بالكلمة على جملة واحدة على الأكثر."
+          },
+          {
+           "en": "The animation pane read as a list.",
+           "ar": "لوحة الحركة اتقرت كقايمة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النقط بتتحرك بـ:",
+          "en": "Bullets animate with:"
+         },
+         "opts": [
+          "By Paragraph",
+          "By Word",
+          "By Letter",
+          "As One Object"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "كل نقطة فقرة.",
+          "en": "Each bullet is a paragraph."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "العنوان بيتحرك إزاي؟",
+          "en": "How does the title animate?"
+         },
+         "opts": [
+          "مش بيتحرك",
+          "بالحرف",
+          "بالكلمة",
+          "بالفقرة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "العنوان مالوش لازمة يتحرك.",
+          "en": "It does not need to."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "By Word على شريحة كاملة:",
+          "en": "By Word on a whole slide:"
+         },
+         "opts": [
+          "بيطوّل الوقت ويشتت",
+          "أوضح",
+          "أسرع",
+          "مطلوب"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "أربعين كليك.",
+          "en": "Forty clicks."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "لوحة الحركة بتوريك إيه؟",
+          "en": "What does the animation pane show?"
+         },
+         "opts": [
+          "كل تأثير بترتيبه",
+          "الألوان",
+          "الخطوط",
+          "الملاحظات"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الترتيب والمحفز.",
+          "en": "Order and trigger."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: للاقتباس نستخدم Fade على الجملة ___.",
+          "en": "Complete: For a quote we use one Fade on the whole ___."
+         },
+         "a": [
+          "كلها",
+          "sentence"
+         ],
+         "why": {
+          "ar": "الجملة كلها.",
+          "en": "The whole sentence."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: By Letter في عرض شغل ___.",
+          "en": "Complete: By Letter in a work deck is ___."
+         },
+         "a": [
+          "ممنوع",
+          "never"
+         ],
+         "why": {
+          "ar": "ممنوع.",
+          "en": "Never."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p38",
+       "mins": 14,
+       "title": {
+        "ar": "الترتيب الزمني: حركة ورا حركة",
+        "en": "Timing: one animation after another"
+       },
+       "goal": {
+        "ar": "تظبط ترتيب الحركات وتبدأ حركة مع حركة تانية من غير كليك.",
+        "en": "Set the order of the animations and start one with another without a click."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Each animation has a Start setting: On Click, With Previous, or After Previous. On Click waits for you. With Previous starts at the same moment as the one before it, which is what you want for two objects arriving together. After Previous runs by itself, which is what you want for a sequence nobody needs to control.",
+         "ar": "كل حركة ليها إعداد Start: On Click، أو With Previous، أو After Previous. والـ On Click بيستناك. والـ With Previous بيبدأ في نفس لحظة اللي قبله، وده اللي عايزه لعنصرين يوصلوا مع بعض. والـ After Previous بيمشي لوحده، وده اللي عايزه لسلسلة محدش محتاج يتحكم فيها."
+        },
+        {
+         "t": "p",
+         "en": "The Duration and Delay boxes next to it are the fine control: half a second to arrive, a quarter second of delay, and the second object follows the first by a beat. Two objects appearing with a beat between them looks deliberate; two appearing at exactly the same moment looks like they were one object all along.",
+         "ar": "ومربعات المدة والتأخير جنبه هما التحكم الدقيق: نص ثانية للوصول، وربع ثانية تأخير، والتاني يتبع الأول بنبضة. وعنصرين بيوصلوا بنبضة بينهم بيبان مقصود؛ واتنين بيوصلوا في نفس اللحظة بالظبط بيبان كأنهم كانوا عنصر واحد من الأول."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Start",
+          "Means"
+         ],
+         "rows": [
+          [
+           "On Click",
+           "wait for me"
+          ],
+          [
+           "With Previous",
+           "at the same time as the one before"
+          ],
+          [
+           "After Previous",
+           "immediately after it, no click"
+          ],
+          [
+           "a delay of 0.25s",
+           "a beat between two objects"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "اتنين ورا بعض",
+          "en": "Two in a row"
+         },
+         "lines": [
+          {
+           "en": "First object: On Click.",
+           "ar": "العنصر الأول: On Click."
+          },
+          {
+           "en": "Second: With Previous, delay 0.25.",
+           "ar": "التاني: With Previous، تأخير ٠٫٢٥."
+          },
+          {
+           "en": "A third that follows alone: After Previous.",
+           "ar": "تالت بيمشي لوحده: After Previous."
+          },
+          {
+           "en": "Rehearse the timing once with a timer.",
+           "ar": "اتمرن على التوقيت مرة بساعة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "timing",
+           "توقيت"
+          ],
+          [
+           "delay",
+           "تأخير"
+          ],
+          [
+           "duration",
+           "مدة"
+          ],
+          [
+           "previous",
+           "السابق"
+          ],
+          [
+           "sequence",
+           "تسلسل"
+          ],
+          [
+           "beat",
+           "نبضة"
+          ],
+          [
+           "rehearse",
+           "يتمرن"
+          ],
+          [
+           "trigger",
+           "محفز"
+          ],
+          [
+           "order",
+           "ترتيب"
+          ],
+          [
+           "automatic",
+           "تلقائي"
+          ],
+          [
+           "control",
+           "تحكم"
+          ],
+          [
+           "moment",
+           "لحظة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "After Previous is the setting that gets forgotten, and it is the one that runs the deck on its own while you are still talking about the previous slide. If a slide moves without you touching anything, that is why: open the animation pane and change the start to On Click.",
+         "ar": "الـ After Previous هو الإعداد اللي بيتنسي، وهو اللي بيمشي العرض لوحده وانت لسه بتتكلم عن الشريحة اللي فاتت. ولو شريحة اتحركت من غير ما تلمس حاجة، ده السبب: افتح لوحة الحركة وغير الـ start لـ On Click."
+        },
+        {
+         "t": "p",
+         "en": "Rehearse once with the Rehearse Timings button and then throw the timings away: the point of the rehearsal is to find the slide that takes too long, not to lock the deck to a stopwatch. A deck that advances by itself is a deck that keeps going while the room is asking a question.",
+         "ar": "اتمرن مرة بزر Rehearse Timings وبعدها ارمي التوقيت: الهدف من التمرين إنك تلاقي الشريحة اللي بتاخد وقت زيادة، مش إنك تقفل العرض على ساعة. والعرض اللي بيتقدم لوحده عرض بيكمل وانت القاعة بتسأل سؤال."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "Nothing on After Previous unless it must be.",
+           "ar": "مفيش حاجة على After Previous إلا لو لازم."
+          },
+          {
+           "en": "Objects arriving together have a beat between them.",
+           "ar": "العناصر اللي بتوصل مع بعض بينها نبضة."
+          },
+          {
+           "en": "The timings are not saved into the deck.",
+           "ar": "التوقيتات مش محفوظة في العرض."
+          },
+          {
+           "en": "Rehearsed once, out loud.",
+           "ar": "اتمرن مرة، بصوت عالي."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "حركة تبدأ مع اللي قبلها:",
+          "en": "An animation starting with the one before it:"
+         },
+         "opts": [
+          "With Previous",
+          "On Click",
+          "After Previous",
+          "بلا بداية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "With Previous.",
+          "en": "With Previous."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "شريحة بتتحرك لوحدها، السبب:",
+          "en": "A slide moves by itself. The cause:"
+         },
+         "opts": [
+          "After Previous",
+          "On Click",
+          "الفأرة",
+          "الملف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بداية تلقائية.",
+          "en": "An automatic start."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التأخير بيعمل إيه؟",
+          "en": "What does the delay do?"
+         },
+         "opts": [
+          "نبضة بين عنصرين",
+          "يسرّع الحركة",
+          "يلغيها",
+          "يغير اللون"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "نبضة بينهم.",
+          "en": "A beat between them."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Rehearse Timings الهدف منه:",
+          "en": "Rehearse Timings is for:"
+         },
+         "opts": [
+          "تلاقي الشريحة الطويلة",
+          "تقفل العرض على ساعة",
+          "تحفظ التوقيت",
+          "تطبع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تلاقي البطء.",
+          "en": "Finding the slow slide."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: المدة المناسبة للوصول ___.",
+          "en": "Complete: A good arrival duration is ___."
+         },
+         "a": [
+          "نص ثانية",
+          "0.5"
+         ],
+         "why": {
+          "ar": "نص ثانية.",
+          "en": "Half a second."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الحركة اللي بتستناك اسمها ___.",
+          "en": "Complete: The start that waits for you is ___."
+         },
+         "a": [
+          "On Click"
+         ],
+         "why": {
+          "ar": "On Click.",
+          "en": "On Click."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p39",
+       "mins": 14,
+       "title": {
+        "ar": "Morph: تحول بين شريحتين",
+        "en": "Morph: a transition between two slides"
+       },
+       "goal": {
+        "ar": "تستخدم Morph تخلي عنصر يتحرك من مكان لمكان بين شريحتين.",
+        "en": "Use Morph to make an object travel from one place to another between two slides."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Morph is a transition, not an animation, and it does one clever thing: it takes an object that is on both slides and moves it from where it was to where it is now. Duplicate a slide, move the box, set the second slide's transition to Morph, and the box travels instead of jumping.",
+         "ar": "Morph انتقال مش حركة، وبيعمل حاجة شاطرة واحدة: بياخد عنصر موجود في الشريحتين ويحركه من مكانه القديم لمكانه الجديد. كرر شريحة، وحرك المربع، وخلي انتقال الشريحة التانية Morph، والمربع يسافر بدل ما ينط."
+        },
+        {
+         "t": "p",
+         "en": "It only works when the object is the same object: a copy of the slide keeps it, and a freshly drawn box does not, because PowerPoint has no reason to think the two are related. That is why Morph is easy when you start from Ctrl+D and confusing when you build two slides separately.",
+         "ar": "بيشتغل بس لما العنصر يبقى هو هو: نسخة الشريحة بتحفظه، والمربع المرسوم جديد مش بيحفظه، لأن بوربوينت مش عنده سبب يفكر إن الاتنين مرتبطين. وعشان كده Morph سهل لما تبدأ بـ Ctrl+D ومحيّر لما تبني شريحتين منفصلين."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Step",
+          "Why"
+         ],
+         "rows": [
+          [
+           "Ctrl+D the slide",
+           "the object stays the same object"
+          ],
+          [
+           "move or resize it",
+           "that is the movement"
+          ],
+          [
+           "Transitions, Morph on the second slide",
+           "the travel happens here"
+          ],
+          [
+           "Morph, Effect Options",
+           "choose the object if there are several"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مربع بيسافر",
+          "en": "A box that travels"
+         },
+         "lines": [
+          {
+           "en": "Slide 1: a box on the right.",
+           "ar": "الشريحة ١: مربع على اليمين."
+          },
+          {
+           "en": "Ctrl+D, drag the box to the left.",
+           "ar": "Ctrl+D، اسحب المربع للشمال."
+          },
+          {
+           "en": "Transitions, Morph on slide 2.",
+           "ar": "Transitions، Morph على الشريحة ٢."
+          },
+          {
+           "en": "Present it: the box moves, nothing else does.",
+           "ar": "اعرضها: المربع بيتحرك، ومفيش حاجة تانية."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "morph",
+           "تحول"
+          ],
+          [
+           "transition",
+           "انتقال"
+          ],
+          [
+           "object",
+           "عنصر"
+          ],
+          [
+           "travel",
+           "يسافر"
+          ],
+          [
+           "duplicate",
+           "يكرر"
+          ],
+          [
+           "resize",
+           "يغير الحجم"
+          ],
+          [
+           "related",
+           "مرتبط"
+          ],
+          [
+           "confusing",
+           "محيّر"
+          ],
+          [
+           "movement",
+           "حركة"
+          ],
+          [
+           "separate",
+           "منفصل"
+          ],
+          [
+           "effect options",
+           "خيارات التأثير"
+          ],
+          [
+           "clever",
+           "شاطر"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Morph is worth one moment in a whole talk: a map where one region grows, a diagram where one box becomes a whole section, a number that splits into two. Used on every slide it becomes the deck's personality, and the audience stops noticing the content.",
+         "ar": "Morph يستاهل لحظة واحدة في عرض كامل: خريطة منطقة فيها بتكبر، أو مخطط مربع فيه بيبقى قسم كامل، أو رقم بيتقسم لاتنين. ومستخدم في كل شريحة بيبقى شخصية العرض، والجمهور بيبطّل ياخد باله من المحتوى."
+        },
+        {
+         "t": "p",
+         "en": "If Morph does not work, check three things in order: is it a Morph transition or an animation, is the object on both slides, and is it the same object rather than a copy drawn again. Those three cover every case I have seen, and the second one is almost always it.",
+         "ar": "لو Morph مش شغال، راجع تلات حاجات بالترتيب: هو انتقال Morph ولا حركة، والعنصر موجود في الشريحتين ولا لأ، وهو نفس العنصر ولا نسخة مرسومة تاني. والتلاتة دول بيغطوا كل حالة شفتها، والتانية هي السبب تقريبًا دايمًا."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض",
+          "en": "Before you present"
+         },
+         "lines": [
+          {
+           "en": "Built from Ctrl+D, not from two separate slides.",
+           "ar": "مبني من Ctrl+D، مش من شريحتين منفصلين."
+          },
+          {
+           "en": "Morph on the second slide only.",
+           "ar": "Morph على الشريحة التانية بس."
+          },
+          {
+           "en": "Used once or twice in the deck.",
+           "ar": "مستخدم مرة أو مرتين في العرض."
+          },
+          {
+           "en": "Watched it once before the class.",
+           "ar": "اتشاف مرة قبل الفصل."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Morph نوعه إيه؟",
+          "en": "Morph is a kind of what?"
+         },
+         "opts": [
+          "انتقال",
+          "حركة",
+          "تخطيط",
+          "ثيم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "انتقال بين شريحتين.",
+          "en": "A transition."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "شرط شغل Morph:",
+          "en": "The condition for Morph to work:"
+         },
+         "opts": [
+          "نفس العنصر في الشريحتين",
+          "نفس اللون",
+          "نفس الخط",
+          "نفس الملاحظات"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "العنصر هو هو.",
+          "en": "The same object."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أسهل طريقة تعمل شريحتين لـ Morph:",
+          "en": "The easiest way to build the two slides:"
+         },
+         "opts": [
+          "Ctrl+D وتحريك العنصر",
+          "رسم كل شريحة من جديد",
+          "نسخ من ملف تاني",
+          "الرسم بالإيد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التكرار بيحفظ العنصر.",
+          "en": "Duplicating keeps the object."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Morph في كل شريحة:",
+          "en": "Morph on every slide:"
+         },
+         "opts": [
+          "بيبقى شخصية العرض",
+          "أوضح",
+          "أسرع",
+          "مطلوب"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الحركة بتبقى هي الحكاية.",
+          "en": "The movement becomes the story."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: Morph موجود في تاب ___.",
+          "en": "Complete: Morph is on the ___ tab."
+         },
+         "a": [
+          "Transitions"
+         ],
+         "why": {
+          "ar": "Transitions.",
+          "en": "Transitions."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: لو Morph مش شغال، اتأكد إن العنصر في الشريحتين ___.",
+          "en": "Complete: If Morph fails, check the object is on ___ slides."
+         },
+         "a": [
+          "الاتنين",
+          "both"
+         ],
+         "why": {
+          "ar": "الاتنين.",
+          "en": "Both."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p40",
+       "mins": 13,
+       "title": {
+        "ar": "إمتى ما تستخدمش حركة خالص",
+        "en": "When not to animate at all"
+       },
+       "goal": {
+        "ar": "تقرر تسيب عرضك من غير حركة لما الحركة تضر، وتدافع عن القرار.",
+        "en": "Decide to leave a deck unanimated when animation hurts it, and defend the choice."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Some decks should have no animation: a report read in a meeting, a document somebody will open on their own, a deck that will be printed, and any presentation where the audience already knows the content and is there for the numbers. Movement adds nothing to a page somebody is reading.",
+         "ar": "فيه عروض المفروض تكون من غير حركة: تقرير بيتقرا في اجتماع، أو مستند حد هيفتحه لوحده، أو عرض هيتطبع، وأي عرض الجمهور فيه عارف المحتوى أصلًا وجاي عشان الأرقام. والحركة مش بتضيف حاجة لصفحة حد بيقراها."
+        },
+        {
+         "t": "p",
+         "en": "Animation also costs you control: every click is a chance to click twice, and every automatic start is a chance the slide moves while somebody is asking a question. A deck with no animation cannot go wrong in front of the class, which on a bad day is worth more than the effect.",
+         "ar": "والحركة كمان بتكلفك تحكم: كل كليك فرصة إنك تدوس مرتين، وكل بداية تلقائية فرصة إن الشريحة تتحرك وحد بيسأل سؤال. والعرض اللي من غير حركة مش ممكن يغلط قدام الفصل، وده في يوم وحش أغلى من التأثير."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Situation",
+          "Animation"
+         ],
+         "rows": [
+          [
+           "a talk in front of a room",
+           "one transition, Appear on bullets"
+          ],
+          [
+           "a deck that will be printed",
+           "none"
+          ],
+          [
+           "a deck sent by email",
+           "none, it plays badly everywhere"
+          ],
+          [
+           "a training session with a demo",
+           "only where the order matters"
+          ],
+          [
+           "a report read in a meeting",
+           "none"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قرار: بلا حركة",
+          "en": "The decision: no animation"
+         },
+         "lines": [
+          {
+           "en": "The deck is going to be printed: no animation.",
+           "ar": "العرض هيتطبع: بلا حركة."
+          },
+          {
+           "en": "Sent by email: no animation.",
+           "ar": "هيتبعت بالإيميل: بلا حركة."
+          },
+          {
+           "en": "Read in a meeting: no animation.",
+           "ar": "هيتقرا في اجتماع: بلا حركة."
+          },
+          {
+           "en": "Presented to a class: one transition, Appear on bullets.",
+           "ar": "هيتعرض على فصل: انتقال واحد، وAppear على النقط."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "animation",
+           "حركة"
+          ],
+          [
+           "print",
+           "طباعة"
+          ],
+          [
+           "document",
+           "مستند"
+          ],
+          [
+           "control",
+           "تحكم"
+          ],
+          [
+           "cost",
+           "تكلفة"
+          ],
+          [
+           "effect",
+           "تأثير"
+          ],
+          [
+           "meeting",
+           "اجتماع"
+          ],
+          [
+           "audience",
+           "جمهور"
+          ],
+          [
+           "decision",
+           "قرار"
+          ],
+          [
+           "defend",
+           "يدافع عن"
+          ],
+          [
+           "mistake",
+           "غلط"
+          ],
+          [
+           "simple",
+           "بسيط"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A deck sent by email arrives with the animations working on some machines and not on others, and the first slide that does not advance is the one the reader gives up on. Send a PDF for reading, and keep the animated file for the day you present it yourself.",
+         "ar": "العرض اللي بيتبعت بالإيميل بيوصل والحركات شغالة على أجهزة ومش شغالة على تانية، وأول شريحة مش بتتقدم هي اللي القارئ بيسيب عندها. ابعت PDF للقراية، وسيب الملف المتحرك لليوم اللي هتعرضه فيه بنفسك."
+        },
+        {
+         "t": "p",
+         "en": "When somebody in the room asks why there is no animation, the answer is one sentence: the deck is for reading, not for watching. That answer is respected, and it is a better answer than an effect nobody asked for.",
+         "ar": "ولما حد في القاعة يسأل ليه مفيش حركة، الإجابة جملة واحدة: العرض للقراية مش للفرجة. والإجابة دي بتتحترم، وهي أحسن من تأثير محدش طلبه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تسلّم",
+          "en": "Before handing it over"
+         },
+         "lines": [
+          {
+           "en": "A deck for reading has no animation.",
+           "ar": "عرض القراية من غير حركة."
+          },
+          {
+           "en": "A deck for presenting has one transition.",
+           "ar": "عرض التقديم فيه انتقال واحد."
+          },
+          {
+           "en": "The emailed copy is a PDF.",
+           "ar": "نسخة الإيميل PDF."
+          },
+          {
+           "en": "You can say why in one sentence.",
+           "ar": "تقدر تقول السبب في جملة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عرض هيتطبع:",
+          "en": "A deck that will be printed:"
+         },
+         "opts": [
+          "بلا حركة",
+          "حركة في كل شريحة",
+          "Morph",
+          "صوت"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الطباعة مش بتوري حركة.",
+          "en": "Print cannot show animation."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عرض بيتبعت بالإيميل:",
+          "en": "A deck sent by email:"
+         },
+         "opts": [
+          "PDF للقراية",
+          "الملف المتحرك",
+          "ppsx",
+          "لينك"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الـ PDF بيفتح زي ما هو.",
+          "en": "A PDF opens as it is."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الحركة بتكلفك إيه؟",
+          "en": "What does animation cost you?"
+         },
+         "opts": [
+          "تحكم",
+          "ألوان",
+          "خطوط",
+          "ملاحظات"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "كل كليك فرصة غلط.",
+          "en": "Every click is a chance to slip."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عرض بيتعرض على فصل:",
+          "en": "A deck presented to a class:"
+         },
+         "opts": [
+          "انتقال واحد وAppear",
+          "Morph في كل شريحة",
+          "بلا انتقال",
+          "صوت"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بسيط ومحكوم.",
+          "en": "Simple and controlled."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: العرض للقراية مش لل___.",
+          "en": "Complete: The deck is for reading, not for ___."
+         },
+         "a": [
+          "فرجة",
+          "watching"
+         ],
+         "why": {
+          "ar": "فرجة.",
+          "en": "Watching."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: عرض الاجتماعات بيتقرا، فمحتاجش ___.",
+          "en": "Complete: A meeting deck is read, so it needs no ___."
+         },
+         "a": [
+          "حركة",
+          "animation"
+         ],
+         "why": {
+          "ar": "حركة.",
+          "en": "Animation."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "p-u9",
+     "title": {
+      "ar": "الوحدة 9 — العرض والتقديم",
+      "en": "Unit 9 — Presenting"
+     },
+     "lessons": [
+      {
+       "id": "p41",
+       "mins": 15,
+       "title": {
+        "ar": "Presenter View: شاشتك انت وشاشة الجمهور",
+        "en": "Presenter View: your screen and theirs"
+       },
+       "goal": {
+        "ar": "تعرض بشاشتين: الجمهور يشوف الشريحة وانت تشوف الشريحة والملاحظات والوقت.",
+        "en": "Present on two screens: the audience sees the slide and you see the slide, the notes and the clock."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "When a projector is connected, PowerPoint can show the slides on the projector and Presenter View on your laptop: the current slide, the next slide, your notes, and a clock. Slide Show, Presenter View, and Use Presenter View, and the laptop stops being a mirror of the wall.",
+         "ar": "لما البروجكتور يتوصل، بوربوينت يقدر يوري الشرائح على البروجكتور وPresenter View على لابتوبك: الشريحة الحالية، واللي بعدها، وملاحظاتك، وساعة. Slide Show، Presenter View، وUse Presenter View، واللابتوب يبطّل يبقى مراية للحيطة."
+        },
+        {
+         "t": "p",
+         "en": "The two things that make it worth setting up are the notes and the clock. Notes on your screen and not on the wall means you can write what you actually want to say, and the clock tells you that a five minute slide has taken twelve while you still have fifteen minutes of talk left.",
+         "ar": "الحاجتين اللي بيخلوه يستاهل: الملاحظات والساعة. الملاحظات على شاشتك مش على الحيطة معناه إنك تكتب اللي عايز تقوله فعلًا، والساعة بتقولك شريحة الخمس دقايق أخدت اتناشر ولسه عندك خمسطاشر دقيقة كلام."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "On the wall",
+          "On your laptop"
+         ],
+         "rows": [
+          [
+           "the current slide",
+           "the current slide, smaller"
+          ],
+          [
+           "nothing else",
+           "the next slide"
+          ],
+          [
+           "nothing else",
+           "your notes"
+          ],
+          [
+           "nothing else",
+           "the clock and the slide number"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل العرض",
+          "en": "Before the talk"
+         },
+         "lines": [
+          {
+           "en": "Connect the projector, then Windows+P, Duplicate to check.",
+           "ar": "وصل البروجكتور، وبعدها Windows+P، Duplicate للتأكد."
+          },
+          {
+           "en": "Slide Show, Use Presenter View.",
+           "ar": "Slide Show، Use Presenter View."
+          },
+          {
+           "en": "Look at the laptop: notes on the right, clock at the top.",
+           "ar": "بص على اللابتوب: الملاحظات على اليمين، والساعة فوق."
+          },
+          {
+           "en": "Look at the wall: only the slide.",
+           "ar": "بص على الحيطة: الشريحة بس."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "presenter view",
+           "عرض المقدم"
+          ],
+          [
+           "projector",
+           "بروجكتور"
+          ],
+          [
+           "notes",
+           "ملاحظات"
+          ],
+          [
+           "clock",
+           "ساعة"
+          ],
+          [
+           "screen",
+           "شاشة"
+          ],
+          [
+           "mirror",
+           "مراية"
+          ],
+          [
+           "duplicate",
+           "تكرار الشاشة"
+          ],
+          [
+           "extend",
+           "تمديد"
+          ],
+          [
+           "slide number",
+           "رقم الشريحة"
+          ],
+          [
+           "audience",
+           "جمهور"
+          ],
+          [
+           "timer",
+           "مؤقت"
+          ],
+          [
+           "connect",
+           "يوصل"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "If the wall shows your notes and the slide at the same time, the laptop is mirroring instead of extending. Windows+P, Extend, and try again. It happens in front of every class at least once, and knowing the two keys turns a disaster into five seconds.",
+         "ar": "لو الحيطة بتوري ملاحظاتك والشريحة مع بعض، فاللابتوب بيعمل مراية مش تمديد. Windows+P، Extend، وجرب تاني. وده بيحصل قدام كل فصل مرة على الأقل، ومعرفة المفتاحين بيحولوا كارثة لخمس ثواني."
+        },
+        {
+         "t": "p",
+         "en": "Presenter View also lets you jump: click any slide in the strip under the current one and the wall goes there, while the audience sees a clean cut. That is how you answer a question by going back two slides without scrolling in front of everybody and losing your place.",
+         "ar": "Presenter View كمان بيخليك تنط: دوس على أي شريحة في الشريط تحت الحالية والحيطة تروحلها، والجمهور شايف قطع نضيف. وبكده تجاوب على سؤال بالرجوع شريحتين من غير ما تعمل سكرول قدام الكل وتضيع مكانك."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تدخل",
+          "en": "Before you walk in"
+         },
+         "lines": [
+          {
+           "en": "Tried it on the room's machine, not yours.",
+           "ar": "جربته على جهاز القاعة، مش جهازك."
+          },
+          {
+           "en": "Extend, not duplicate.",
+           "ar": "Extend مش Duplicate."
+          },
+          {
+           "en": "Notes readable at a glance.",
+           "ar": "الملاحظات مقروءة في نظرة."
+          },
+          {
+           "en": "Clock visible without hunting.",
+           "ar": "الساعة باينة من غير ما تدور عليها."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Presenter View بتوري مين؟",
+          "en": "Who sees Presenter View?"
+         },
+         "opts": [
+          "انت على اللابتوب",
+          "الجمهور",
+          "الاتنين",
+          "الطابعة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "انت بس.",
+          "en": "You only."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "شاشة اللابتوب بتتمدد بـ:",
+          "en": "The laptop screen is extended with:"
+         },
+         "opts": [
+          "Windows+P ثم Extend",
+          "Ctrl+P",
+          "Alt+F4",
+          "F5"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Windows+P.",
+          "en": "Windows+P."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أهم حاجتين في Presenter View:",
+          "en": "The two most useful things in Presenter View:"
+         },
+         "opts": [
+          "الملاحظات والساعة",
+          "الألوان والخط",
+          "الصور والجداول",
+          "الأرقام والحركة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "ملاحظات ووقت.",
+          "en": "Notes and the clock."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الحيطة بتوري ملاحظاتك، السبب:",
+          "en": "The wall shows your notes. The cause:"
+         },
+         "opts": [
+          "اللابتوب بيعمل مراية",
+          "الملف تلف",
+          "البروجكتور قديم",
+          "الملاحظات في الشرائح"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مراية بدل تمديد.",
+          "en": "Mirroring instead of extending."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: العرض بيبدأ بمفتاح ___.",
+          "en": "Complete: The slide show starts with ___."
+         },
+         "a": [
+          "F5"
+         ],
+         "why": {
+          "ar": "F5 من الأول.",
+          "en": "F5 from the start."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الرجوع لشريحة قديمة من غير سكرول بيتم من ___ تحت الشريحة.",
+          "en": "Complete: Jumping back without scrolling is done from the strip ___ the slide."
+         },
+         "a": [
+          "تحت",
+          "below"
+         ],
+         "why": {
+          "ar": "الشريط اللي تحت.",
+          "en": "The strip below."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p42",
+       "mins": 14,
+       "title": {
+        "ar": "المؤقت وإدارة الوقت",
+        "en": "The clock and managing time"
+       },
+       "goal": {
+        "ar": "توزّع وقت العرض على الشرائح وتوقف في الوقت من غير ما تجري في الآخر.",
+        "en": "Split the talk's time across the slides and finish on time instead of rushing the end."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Twenty minutes is eighteen minutes of talking and two of questions, and the last two slides always take longer than you think. Write the time each section should end on a card: ١٠:٠٥ مقدمة، ١٠:١٣ المشكلة، ١٠:٢٢ الحل. Then the clock tells you the truth instead of your optimism.",
+         "ar": "العشرين دقيقة تمنتاشر كلام واتنين أسئلة، وآخر شريحتين بياخدوا وقت أطول مما تتوقع دايمًا. اكتب الوقت اللي كل قسم المفروض يخلص فيه على كارت: ١٠:٠٥ مقدمة، ١٠:١٣ المشكلة، ١٠:٢٢ الحل. والساعة تقولك الحقيقة بدل تفاؤلك."
+        },
+        {
+         "t": "p",
+         "en": "The Rehearse Timings button records how long you spend on each slide and then tells you the total. Use it once, look at the slide that took the longest, and cut that slide rather than talking faster: speed is what makes a talk sound nervous, and cutting is what makes it sound prepared.",
+         "ar": "زر Rehearse Timings بيسجل وقتك في كل شريحة وبعدها يقولك الإجمالي. استخدمه مرة، وبص على الشريحة اللي أخدت أطول وقت، واقطعها بدل ما تتكلم أسرع: السرعة هي اللي بتخلي العرض يبان متوتر، والقطع هو اللي بيخليه يبان مجهز."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Talk length",
+          "Slides",
+          "Minutes each"
+         ],
+         "rows": [
+          [
+           "5 minutes",
+           "5 to 7",
+           "about 1"
+          ],
+          [
+           "10 minutes",
+           "8 to 12",
+           "about 1"
+          ],
+          [
+           "20 minutes",
+           "12 to 18",
+           "1 to 1.5"
+          ],
+          [
+           "40 minutes",
+           "20 to 25",
+           "1.5 to 2"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "خطة وقت",
+          "en": "A time plan"
+         },
+         "lines": [
+          {
+           "en": "A card with the section times.",
+           "ar": "كارت فيه أوقات الأقسام."
+          },
+          {
+           "en": "Rehearse once, note the slow slide.",
+           "ar": "اتمرن مرة، وسجل الشريحة البطيئة."
+          },
+          {
+           "en": "Cut that slide, rehearse again.",
+           "ar": "اقطعها، واتمرن تاني."
+          },
+          {
+           "en": "Leave two minutes at the end.",
+           "ar": "سيب دقيقتين في الآخر."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "clock",
+           "ساعة"
+          ],
+          [
+           "time",
+           "وقت"
+          ],
+          [
+           "section",
+           "قسم"
+          ],
+          [
+           "card",
+           "كارت"
+          ],
+          [
+           "rehearse",
+           "يتمرن"
+          ],
+          [
+           "cut",
+           "يقطع"
+          ],
+          [
+           "speed",
+           "سرعة"
+          ],
+          [
+           "nervous",
+           "متوتر"
+          ],
+          [
+           "prepared",
+           "مجهز"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "leave",
+           "يسيب"
+          ],
+          [
+           "finish",
+           "يخلص"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "If you are running late, cut a whole slide, do not compress five. Skipping one slide and saying وبعدين نيجي للنتيجة keeps the talk clear; squeezing five slides into three minutes makes every one of them incomprehensible and the ending worse than the middle.",
+         "ar": "لو متأخر، اقطع شريحة كاملة، ما تضغطش خمسة. وتخطي شريحة وقول وبعدين نيجي للنتيجة بيخلي العرض واضح؛ وحشر خمس شرائح في تلات دقايق بيخلي كل واحدة منهم غير مفهومة والنهاية أسوأ من النص."
+        },
+        {
+         "t": "p",
+         "en": "Watch the clock at the section breaks, not every thirty seconds. A glance at each divider is enough to know whether you are ahead or behind, and a presenter who looks at the clock constantly makes the room feel like the talk is being timed, which it is, but nobody needs to see it.",
+         "ar": "بص على الساعة عند فواصل الأقسام، مش كل تلاتين ثانية. ونظرة عند كل فاصل كفاية تعرف انت متقدم ولا متأخر، والمقدم اللي بيبص على الساعة دايمًا بيخلي القاعة تحس إن العرض بيتوقت، وهو بيتوقت فعلًا، بس محدش محتاج يشوف ده."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تدخل",
+          "en": "Before you walk in"
+         },
+         "lines": [
+          {
+           "en": "Section times on a card.",
+           "ar": "أوقات الأقسام على كارت."
+          },
+          {
+           "en": "Rehearsed to the minute.",
+           "ar": "اتمرن بالدقيقة."
+          },
+          {
+           "en": "A slide ready to cut if late.",
+           "ar": "شريحة جاهزة للقطع لو اتأخر."
+          },
+          {
+           "en": "Two minutes spare for questions.",
+           "ar": "دقيقتين احتياطي للأسئلة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عرض ٢٠ دقيقة فيه كام دقيقة كلام؟",
+          "en": "In a 20 minute talk, how much is talking?"
+         },
+         "opts": [
+          "١٨",
+          "٢٠",
+          "١٢",
+          "٥"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "اتمنتاشر واتنين أسئلة.",
+          "en": "Eighteen, two for questions."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "متأخر في الوقت، تعمل إيه؟",
+          "en": "Running late. What do you do?"
+         },
+         "opts": [
+          "تقطع شريحة كاملة",
+          "تتكلم أسرع",
+          "تحذف الأرقام",
+          "تطول الوقت"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "القطع أوضح من السرعة.",
+          "en": "Cutting beats speeding up."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Rehearse Timings بيعمل إيه؟",
+          "en": "What does Rehearse Timings do?"
+         },
+         "opts": [
+          "يسجل وقت كل شريحة",
+          "يلون الشرائح",
+          "يحفظ الملف",
+          "يطبع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بيسجل الوقت.",
+          "en": "It times each slide."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "بتبص على الساعة إمتى؟",
+          "en": "When do you look at the clock?"
+         },
+         "opts": [
+          "عند فواصل الأقسام",
+          "كل ٣٠ ثانية",
+          "أبدًا",
+          "في الآخر بس"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "عند الفواصل.",
+          "en": "At the section breaks."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: ١٠ دقايق تعني ٨ لـ ١٢ ___.",
+          "en": "Complete: 10 minutes means 8 to 12 ___."
+         },
+         "a": [
+          "شريحة",
+          "slides"
+         ],
+         "why": {
+          "ar": "شرائح.",
+          "en": "Slides."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: سيب دقيقتين في الآخر لـ ___.",
+          "en": "Complete: Leave two minutes at the end for ___."
+         },
+         "a": [
+          "الأسئلة",
+          "questions"
+         ],
+         "why": {
+          "ar": "الأسئلة.",
+          "en": "Questions."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p43",
+       "mins": 13,
+       "title": {
+        "ar": "مفاتيح العرض اللي بتحتاجها",
+        "en": "The keys you need while presenting"
+       },
+       "goal": {
+        "ar": "تعرض من الكيبورد من غير ماوس: تنقل، تخفي، تسوّد الشاشة، وتقف.",
+        "en": "Present from the keyboard with no mouse: move, hide, black the screen, and stop."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Five keys do everything you need in front of a class. F5 starts from the beginning, Shift+F5 from the current slide, the arrows or the space bar move, B blacks the screen, and Esc stops. A presenter who knows those five never fumbles for a mouse in front of a room.",
+         "ar": "خمس مفاتيح بيعملوا كل اللي محتاجه قدام فصل. F5 بيبدأ من الأول، وShift+F5 من الشريحة الحالية، والأسهم أو المسافة بيتحركوا، وB بتسوّد الشاشة، وEsc بتوقف. والمقدم اللي عارف الخمسة دول مش بيتلخبط على ماوس قدام قاعة."
+        },
+        {
+         "t": "p",
+         "en": "B is the one that earns its place: black the screen when somebody asks a hard question, and the audience looks at you instead of the slide they were reading. Press B again and the slide comes back exactly where it was, which is the part people do not know.",
+         "ar": "B هي اللي بتستاهل مكانها: سوّد الشاشة لما حد يسأل سؤال صعب، والجمهور يبص عليك بدل الشريحة اللي كانوا بيقروا فيها. ودوس B تاني والشريحة ترجع مكانها بالظبط، ودي الحاجة اللي الناس مش عارفاها."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Key",
+          "Does"
+         ],
+         "rows": [
+          [
+           "F5",
+           "start from slide 1"
+          ],
+          [
+           "Shift+F5",
+           "start from this slide"
+          ],
+          [
+           "space / right arrow",
+           "next"
+          ],
+          [
+           "left arrow",
+           "back"
+          ],
+          [
+           "B",
+           "black the screen, press again to come back"
+          ],
+          [
+           "W",
+           "white the screen"
+          ],
+          [
+           "number + Enter",
+           "jump to that slide"
+          ],
+          [
+           "Esc",
+           "end the show"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "خمس مفاتيح",
+          "en": "Five keys"
+         },
+         "lines": [
+          {
+           "en": "Shift+F5 from the slide you are on.",
+           "ar": "Shift+F5 من الشريحة اللي انت عليها."
+          },
+          {
+           "en": "Space to move on.",
+           "ar": "المسافة للتقدم."
+          },
+          {
+           "en": "B when a question comes.",
+           "ar": "B لما يجي سؤال."
+          },
+          {
+           "en": "B again to come back, Esc to finish.",
+           "ar": "B تاني للرجوع، وEsc للإنهاء."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "key",
+           "مفتاح"
+          ],
+          [
+           "start",
+           "يبدأ"
+          ],
+          [
+           "arrow",
+           "سهم"
+          ],
+          [
+           "space bar",
+           "مفتاح المسافة"
+          ],
+          [
+           "black",
+           "يسوّد"
+          ],
+          [
+           "screen",
+           "شاشة"
+          ],
+          [
+           "question",
+           "سؤال"
+          ],
+          [
+           "end",
+           "ينهي"
+          ],
+          [
+           "jump",
+           "ينط"
+          ],
+          [
+           "keyboard",
+           "كيبورد"
+          ],
+          [
+           "mouse",
+           "ماوس"
+          ],
+          [
+           "fumble",
+           "يتلخبط"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A presenter remote is two buttons and a laser, and the two buttons are forward and back. If the room has one, use it, and keep your hand off the laptop: standing still next to the screen with a remote is better than walking back to the laptop every time you change a slide.",
+         "ar": "الريموت زرين وليزر، والزرين هما قدّام وورا. ولو القاعة فيها واحد، استخدمه، وسيب إيدك بعيد عن اللابتوب: الوقوف جنب الشاشة بريموت أحسن من المشي للابتوب كل ما تغير شريحة."
+        },
+        {
+         "t": "p",
+         "en": "Practise the five keys once on an empty room. The keys you use under pressure are the ones your hands already know, and the moment in front of the class is not the moment to be reading a slide about keyboard shortcuts.",
+         "ar": "اتمرن على الخمسة مرة في قاعة فاضية. والمفاتيح اللي بتستخدمها وانت تحت ضغط هي اللي إيدك عارفاها، واللحظة قدام الفصل مش اللحظة اللي تقرا فيها شريحة عن اختصارات الكيبورد."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تدخل",
+          "en": "Before you walk in"
+         },
+         "lines": [
+          {
+           "en": "The five keys tried once.",
+           "ar": "الخمسة اتجربوا مرة."
+          },
+          {
+           "en": "B and back known.",
+           "ar": "B والرجوع معروفين."
+          },
+          {
+           "en": "A remote if the room has one.",
+           "ar": "ريموت لو القاعة فيه."
+          },
+          {
+           "en": "The laptop within reach of one step.",
+           "ar": "اللابتوب على خطوة واحدة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "F5 بتعمل إيه؟",
+          "en": "What does F5 do?"
+         },
+         "opts": [
+          "تبدأ من الشريحة الأولى",
+          "من الحالية",
+          "توقف",
+          "تسوّد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "من الأول.",
+          "en": "From slide 1."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Shift+F5 بتعمل إيه؟",
+          "en": "What does Shift+F5 do?"
+         },
+         "opts": [
+          "تبدأ من الشريحة الحالية",
+          "من الأول",
+          "تطبع",
+          "تحفظ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "من اللي انت عليها.",
+          "en": "From the current slide."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "B بتعمل إيه؟",
+          "en": "What does B do?"
+         },
+         "opts": [
+          "تسوّد الشاشة",
+          "تبيضها",
+          "توقف",
+          "تنقل"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "شاشة سودة.",
+          "en": "Blacks the screen."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "للانتقال لشريحة ٧ وانت بتعرض:",
+          "en": "To jump to slide 7:"
+         },
+         "opts": [
+          "٧ ثم Enter",
+          "F7",
+          "Ctrl+7",
+          "Alt+7"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الرقم وEnter.",
+          "en": "The number then Enter."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: لإنهاء العرض دوس ___.",
+          "en": "Complete: To end the show press ___."
+         },
+         "a": [
+          "Esc"
+         ],
+         "why": {
+          "ar": "Esc.",
+          "en": "Esc."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الريموت فيه زرين: قدّام و___.",
+          "en": "Complete: A remote has two buttons: forward and ___."
+         },
+         "a": [
+          "ورا",
+          "back"
+         ],
+         "why": {
+          "ar": "ورا.",
+          "en": "Back."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p44",
+       "mins": 14,
+       "title": {
+        "ar": "أسئلة الجمهور: إزاي تتعامل",
+        "en": "Audience questions: how to handle them"
+       },
+       "goal": {
+        "ar": "تجاوب على الأسئلة بثقة، وتتعامل مع السؤال اللي مش عارف إجابته.",
+        "en": "Answer questions with confidence, and handle the one you do not know."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Repeat the question before you answer it. It does three things at once: everybody in the room hears it, you get four seconds to think, and the person who asked knows you understood. Most bad answers in a presentation are bad because the presenter answered a different question than the one asked.",
+         "ar": "كرر السؤال قبل ما تجاوب. بيعمل تلات حاجات مرة واحدة: القاعة كلها تسمعه، وانت تاخد أربع ثواني تفكر، واللي سأل يعرف إنك فهمت. وأغلب الإجابات الوحشة في العروض وحشة لأن المقدم جاوب على سؤال تاني غير اللي اتسأل."
+        },
+        {
+         "t": "p",
+         "en": "For the question you cannot answer, say so in one sentence and offer the next step: الرقم ده مش معايا دلوقتي، هبعتهولك بكرة. That is a complete answer. Guessing an answer to protect your image is the one thing that costs the image, and it is always found out.",
+         "ar": "وللسؤال اللي مش قادر تجاوبه، قول كده في جملة واعرض الخطوة اللي بعدها: الرقم ده مش معايا دلوقتي، هبعتهولك بكرة. دي إجابة كاملة. والتخمين عشان تحمي صورتك هو الحاجة الوحيدة اللي بتكسر الصورة، وبتتكشف دايمًا."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Question kind",
+          "Your move"
+         ],
+         "rows": [
+          [
+           "a fact you know",
+           "repeat it, answer in one sentence"
+          ],
+          [
+           "a fact you do not have",
+           "say so, offer to send it"
+          ],
+          [
+           "a challenge to your idea",
+           "agree with the part that is true, then answer"
+          ],
+          [
+           "two people at once",
+           "pick one, name them, answer the other after"
+          ],
+          [
+           "a question about something off topic",
+           "answer briefly or offer to talk after"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "سؤال صعب",
+          "en": "A hard question"
+         },
+         "lines": [
+          {
+           "en": "Listen to the end without planning your answer.",
+           "ar": "اسمع للآخر من غير ما تجهز إجابتك."
+          },
+          {
+           "en": "Repeat it in your own words.",
+           "ar": "كرره بكلامك."
+          },
+          {
+           "en": "Answer in one sentence, then stop.",
+           "ar": "جاوب في جملة، وبعدها اسكت."
+          },
+          {
+           "en": "If you do not know: say it, and when you will send it.",
+           "ar": "ولو مش عارف: قولها، وامتى هتبعتها."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "question",
+           "سؤال"
+          ],
+          [
+           "answer",
+           "إجابة"
+          ],
+          [
+           "repeat",
+           "يكرر"
+          ],
+          [
+           "guess",
+           "يخمن"
+          ],
+          [
+           "offer",
+           "يعرض"
+          ],
+          [
+           "challenge",
+           "اعتراض"
+          ],
+          [
+           "image",
+           "صورة"
+          ],
+          [
+           "confident",
+           "واثق"
+          ],
+          [
+           "honest",
+           "أمين"
+          ],
+          [
+           "next step",
+           "الخطوة اللي بعدها"
+          ],
+          [
+           "briefly",
+           "باختصار"
+          ],
+          [
+           "find out",
+           "يتكشف"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Agreeing with the true part of a challenge is the strongest move there is: عندك حق إن التكلفة عالية، وده بالظبط سبب إننا بنقترحها على مراحل. You have given the questioner something, and you have not given up your point, and the room notices both.",
+         "ar": "الموافقة على الجزء الصح في أي اعتراض أقوى حركة موجودة: عندك حق إن التكلفة عالية، وده بالظبط سبب إننا بنقترحها على مراحل. انت اديت اللي سأل حاجة، وماسيبتش نقطتك، والقاعة بتاخد بالها من الاتنين."
+        },
+        {
+         "t": "p",
+         "en": "Do not take a question as an attack, even when it is one. Answering the content and ignoring the tone wins the room, and answering the tone loses it in one sentence. The audience is deciding who to believe, and the calm person is the one they believe.",
+         "ar": "ما تاخدش السؤال كهجوم، حتى لو هو كده. والرد على المحتوى وتجاهل النبرة بيكسب القاعة، والرد على النبرة بيخسرها في جملة. والجمهور بيقرر يصدق مين، والهادي هو اللي بيصدقوه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تدخل",
+          "en": "Before you walk in"
+         },
+         "lines": [
+          {
+           "en": "A slide at the end for questions.",
+           "ar": "شريحة في الآخر للأسئلة."
+          },
+          {
+           "en": "Three numbers you might be asked, memorised.",
+           "ar": "تلات أرقام ممكن تتسأل عنها، محفوظة."
+          },
+          {
+           "en": "The sentence for I do not know, ready.",
+           "ar": "جملة مش عارف، جاهزة."
+          },
+          {
+           "en": "Your email on the last slide.",
+           "ar": "إيميلك في الشريحة الأخيرة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أول حاجة تعملها بالسؤال:",
+          "en": "First thing to do with a question:"
+         },
+         "opts": [
+          "تكرره",
+          "تجاوب فورًا",
+          "تسأل تاني",
+          "تتجاهله"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التكرار بيكسب وقت وفهم.",
+          "en": "Repeating buys time and clarity."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "سؤال مش عارف إجابته:",
+          "en": "A question you cannot answer:"
+         },
+         "opts": [
+          "تقول مش عارف وتبعتها بعدين",
+          "تخمن",
+          "تغير الموضوع",
+          "تسكت"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الصدق بيحمي الصورة.",
+          "en": "Honesty protects your standing."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "اعتراض على فكرتك، أحسن رد:",
+          "en": "A challenge to your idea. Best reply:"
+         },
+         "opts": [
+          "توافق على الجزء الصح وترد",
+          "تدافع بسرعة",
+          "تتجاهل",
+          "تزعل"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الموافقة على الصح بتفتح الباب.",
+          "en": "Agreeing with the true part opens the door."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "نبرة السؤال عدوانية:",
+          "en": "The question's tone is aggressive:"
+         },
+         "opts": [
+          "ترد على المحتوى",
+          "ترد على النبرة",
+          "تسكت",
+          "تخرج"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المحتوى هو اللي بيتجاوب.",
+          "en": "Answer the content."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الإجابة تكون في ___ واحدة.",
+          "en": "Complete: The answer is one ___."
+         },
+         "a": [
+          "جملة",
+          "sentence"
+         ],
+         "why": {
+          "ar": "جملة.",
+          "en": "A sentence."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: إيميلك يكون في الشريحة ___.",
+          "en": "Complete: Your email goes on the ___ slide."
+         },
+         "a": [
+          "الأخيرة",
+          "last"
+         ],
+         "why": {
+          "ar": "الأخيرة.",
+          "en": "The last one."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p45",
+       "mins": 14,
+       "title": {
+        "ar": "تسجيل العرض كفيديو",
+        "en": "Recording the deck as a video"
+       },
+       "goal": {
+        "ar": "تسجل عرضك بصوتك وتصدّره فيديو يتبعت لحد يشوفه في أي وقت.",
+        "en": "Record the deck with your voice and export a video somebody can watch any time."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Slide Show, Record Slide Show records the slides with your voice and your timings, and saves it inside the file. Export it as an MP4 and you have a video that plays on a phone, which is what a student who missed the session actually needs.",
+         "ar": "Slide Show، Record Slide Show بيسجل الشرائح بصوتك وتوقيتاتك، وبيحفظه جوّا الملف. وصدّره MP4 ويبقى عندك فيديو بيتشغل على موبايل، وهو اللي الطالب اللي غاب عن الحصة محتاجه فعلًا."
+        },
+        {
+         "t": "p",
+         "en": "Record in one take, with the notes on the screen, and do not stop for a cough. A two minute stumble in a twenty minute video is nothing; ten restarts because you wanted a perfect sentence is a lost afternoon and a video nobody finishes watching.",
+         "ar": "سجل مرة واحدة، والملاحظات على الشاشة، وما تقفش عشان كحة. تلخبط دقيقتين في فيديو عشرين دقيقة ولا حاجة؛ وعشر إعادات عشان جملة كاملة هو بعد ضهر ضايع وفيديو محدش بيكمله."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Step",
+          "Where"
+         ],
+         "rows": [
+          [
+           "record the slides with voice",
+           "Slide Show, Record Slide Show"
+          ],
+          [
+           "clear one slide's recording",
+           "Record, Clear, Clear Recording on Current Slide"
+          ],
+          [
+           "export a video",
+           "File, Export, Create a Video"
+          ],
+          [
+           "a smaller video",
+           "Full HD 1080p down to HD 720p"
+          ],
+          [
+           "the timings only",
+           "Rehearse Timings"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "فيديو لدرس",
+          "en": "A video for a lesson"
+         },
+         "lines": [
+          {
+           "en": "Notes written first, so you are not inventing.",
+           "ar": "الملاحظات مكتوبة الأول، عشان ما تخترعش."
+          },
+          {
+           "en": "Record in one take.",
+           "ar": "سجل مرة واحدة."
+          },
+          {
+           "en": "Export 720p for WhatsApp.",
+           "ar": "صدّر 720p للواتساب."
+          },
+          {
+           "en": "Watch it once yourself, with the sound.",
+           "ar": "شوفه مرة بنفسك، بالصوت."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "record",
+           "يسجل"
+          ],
+          [
+           "video",
+           "فيديو"
+          ],
+          [
+           "voice",
+           "صوت"
+          ],
+          [
+           "take",
+           "مرة تصوير"
+          ],
+          [
+           "export",
+           "تصدير"
+          ],
+          [
+           "timing",
+           "توقيت"
+          ],
+          [
+           "stumble",
+           "تلخبط"
+          ],
+          [
+           "restart",
+           "إعادة"
+          ],
+          [
+           "subtitles",
+           "ترجمة"
+          ],
+          [
+           "file size",
+           "حجم الملف"
+          ],
+          [
+           "watch",
+           "يشاهد"
+          ],
+          [
+           "clear",
+           "يمسح"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A recorded deck is the one form of presentation that has to work without you: no notes on the wall, no pointing at the screen, no saying ده اللي تحت. Say what you would point at, and the recording becomes useful instead of confusing.",
+         "ar": "العرض المسجل هو الشكل الوحيد اللي لازم يشتغل من غيرك: مفيش ملاحظات على الحيطة، ومفيش إشارة للشاشة، ومفيش قول ده اللي تحت. قول اللي كنت هتشاور عليه، والتسجيل يبقى مفيد بدل ما يبقى محيّر."
+        },
+        {
+         "t": "p",
+         "en": "Check the sound before the content: a video with bad audio is unwatchable, and a video with a plain picture and clear voice is fine. Record ten seconds, play them back, and only then record the twenty minutes, because finding out at the end is the expensive way.",
+         "ar": "اتأكد من الصوت قبل المحتوى: فيديو صوته وحش مش بيتشاف، وفيديو صورته عادية وصوته واضح تمام. سجل عشر ثواني، وسمعهم، وبعدها بس سجل العشرين دقيقة، لأن الاكتشاف في الآخر هو الطريقة الغالية."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تبعت الفيديو",
+          "en": "Before sending the video"
+         },
+         "lines": [
+          {
+           "en": "Sound tested on ten seconds.",
+           "ar": "الصوت اتجرب على عشر ثواني."
+          },
+          {
+           "en": "Watched to the end yourself.",
+           "ar": "اتشاف للآخر بنفسك."
+          },
+          {
+           "en": "720p, and the size checked.",
+           "ar": "720p، والحجم اتراجع."
+          },
+          {
+           "en": "The file name says what it is.",
+           "ar": "اسم الملف بيقول هو إيه."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التسجيل بيتم من:",
+          "en": "Recording happens from:"
+         },
+         "opts": [
+          "Slide Show ثم Record",
+          "Insert",
+          "Design",
+          "View"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Slide Show، Record Slide Show.",
+          "en": "Slide Show, Record Slide Show."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الفيديو بيتصدّر من:",
+          "en": "The video is exported from:"
+         },
+         "opts": [
+          "File ثم Export",
+          "Home",
+          "Insert",
+          "Review"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "File، Export.",
+          "en": "File, Export."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الصوت ولا الصورة أهم؟",
+          "en": "Which matters more, sound or picture?"
+         },
+         "opts": [
+          "الصوت",
+          "الصورة",
+          "الاتنين زي بعض",
+          "مش مهم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الصوت الوحش بيمنع المشاهدة.",
+          "en": "Bad sound stops people watching."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "غلطة في التسجيل:",
+          "en": "A stumble in the recording:"
+         },
+         "opts": [
+          "تسيبها وتكمل",
+          "تعيد من الأول",
+          "تقف",
+          "تمسح الملف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الكمال مش الهدف.",
+          "en": "Perfection is not the goal."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: للواتساب نصدّر بجودة ___.",
+          "en": "Complete: For WhatsApp we export at ___."
+         },
+         "a": [
+          "720p"
+         ],
+         "why": {
+          "ar": "720p أخف.",
+          "en": "720p is lighter."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: في التسجيل قول اللي كنت هتشاور ___.",
+          "en": "Complete: In a recording, say what you would have ___ at."
+         },
+         "a": [
+          "عليه",
+          "pointed"
+         ],
+         "why": {
+          "ar": "عليه.",
+          "en": "Pointed at."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p46",
+       "mins": 13,
+       "title": {
+        "ar": "التمرين الأخير قبل العرض",
+        "en": "The last rehearsal before the talk"
+       },
+       "goal": {
+        "ar": "تعمل تمرين أخير كامل مرة واحدة وتصلّح اللي بيوقف.",
+        "en": "Do one full final rehearsal and fix what actually stops you."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The last rehearsal is not for learning the content, it is for finding the four things that will stop you: a slide that does not advance, a video that does not play, a font that is not on that machine, and a sentence you cannot say without reading it. Those four are found in ten minutes and cost nothing.",
+         "ar": "التمرين الأخير مش لتعلم المحتوى، هو للقا الأربع حاجات اللي هتوقفك: شريحة مش بتتقدم، وفيديو مش بيشتغل، وخط مش موجود على الجهاز، وجملة مش قادر تقولها من غير ما تقراها. والأربعة دول بيتلاقوا في عشر دقايق ومش بيكلفوا حاجة."
+        },
+        {
+         "t": "p",
+         "en": "Do it standing up, out loud, with a timer, and with the same file you will present, not a copy. Sitting down and reading the slides is not a rehearsal: the voice you use sitting is not the voice you use in front of twenty people, and the timing is half of the real one.",
+         "ar": "اعمله واقف، بصوت عالي، وبساعة، وبنفس الملف اللي هتعرضه، مش نسخة. والقراية وانت قاعد مش تمرين: الصوت اللي بتستخدمه وانت قاعد مش الصوت اللي بتستخدمه قدام عشرين واحد، والتوقيت نص الحقيقي."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Check",
+          "How"
+         ],
+         "rows": [
+          [
+           "every slide advances",
+           "click through all of them"
+          ],
+          [
+           "video and sound play",
+           "play the video once in the room"
+          ],
+          [
+           "fonts are on the machine",
+           "open the file on the classroom PC"
+          ],
+          [
+           "the opening sentence",
+           "say it out loud, five times"
+          ],
+          [
+           "the closing sentence",
+           "say it out loud, five times"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عشر دقايق تمرين",
+          "en": "Ten minutes of rehearsal"
+         },
+         "lines": [
+          {
+           "en": "Click through every slide once.",
+           "ar": "دوس على كل شريحة مرة."
+          },
+          {
+           "en": "Play the video if there is one.",
+           "ar": "شغل الفيديو لو فيه."
+          },
+          {
+           "en": "Say the first and last sentence five times.",
+           "ar": "قول أول وآخر جملة خمس مرات."
+          },
+          {
+           "en": "Note the time, and cut if it is over.",
+           "ar": "سجل الوقت، واقطع لو زاد."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "rehearsal",
+           "تمرين"
+          ],
+          [
+           "standing",
+           "واقف"
+          ],
+          [
+           "out loud",
+           "بصوت عالي"
+          ],
+          [
+           "timer",
+           "مؤقت"
+          ],
+          [
+           "advance",
+           "يتقدم"
+          ],
+          [
+           "font",
+           "خط"
+          ],
+          [
+           "opening",
+           "افتتاح"
+          ],
+          [
+           "closing",
+           "ختام"
+          ],
+          [
+           "copy",
+           "نسخة"
+          ],
+          [
+           "fix",
+           "يصلح"
+          ],
+          [
+           "ready",
+           "جاهز"
+          ],
+          [
+           "nervous",
+           "متوتر"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The two sentences worth knowing by heart are the first and the last. The first gets you through the moment your voice shakes, and the last is what the room remembers on the way out. Everything between them can be improvised, and usually is.",
+         "ar": "الجملتين اللي يستاهلوا يكونوا في دماغك هما الأولى والأخيرة. الأولى بتعديك من اللحظة اللي صوتك بيرتعش فيها، والأخيرة هي اللي القاعة بتفتكرها وهي خارجة. وأي حاجة بينهم ممكن تتقال من غير تحضير، وبتتقال كده غالبًا."
+        },
+        {
+         "t": "p",
+         "en": "Then stop. Another rehearsal after a good one makes you more nervous, not more ready, and the tenth time you say the opening sentence it stops sounding like a person. Two full rehearsals is the right number: one a week before, one the night before.",
+         "ar": "وبعدها قف. والتمرين الزيادة بعد تمرين كويس بيخليك متوتر أكتر مش جاهز أكتر، والمرة العاشرة اللي تقول فيها جملة الافتتاح بتبطّل تبان من إنسان. وتمرينين كاملين هو الرقم الصح: واحد قبل بأسبوع وواحد قبل بيوم."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تنام",
+          "en": "Before you sleep"
+         },
+         "lines": [
+          {
+           "en": "Two full rehearsals, not ten.",
+           "ar": "تمرينين كاملين، مش عشرة."
+          },
+          {
+           "en": "Every slide clicked through.",
+           "ar": "كل شريحة اتجربت."
+          },
+          {
+           "en": "First and last sentences known.",
+           "ar": "أول وآخر جملة معروفين."
+          },
+          {
+           "en": "The file on a flash drive and in the email.",
+           "ar": "الملف على فلاشة وفي الإيميل."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التمرين الأخير هدفه:",
+          "en": "The last rehearsal is for:"
+         },
+         "opts": [
+          "تلاقي اللي هيوقفك",
+          "تحفظ المحتوى",
+          "تحسن الألوان",
+          "تطول الوقت"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المشاكل العملية.",
+          "en": "The practical problems."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التمرين يكون:",
+          "en": "The rehearsal should be:"
+         },
+         "opts": [
+          "واقف وبصوت عالي",
+          "قاعد وبتقرا",
+          "في دماغك",
+          "قصير جدًا"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "زي العرض الحقيقي.",
+          "en": "Like the real thing."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد التمرينات الكامل الصح:",
+          "en": "The right number of full rehearsals:"
+         },
+         "opts": [
+          "اتنين",
+          "عشرة",
+          "واحد",
+          "بلا حد"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "اتنين.",
+          "en": "Two."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أهم جملتين تحفظهم:",
+          "en": "The two sentences to know:"
+         },
+         "opts": [
+          "الأولى والأخيرة",
+          "الوسطى",
+          "كلهم",
+          "مفيش"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الافتتاح والختام.",
+          "en": "The opening and the closing."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التمرين بنفس ___ اللي هتعرضه.",
+          "en": "Complete: Rehearse with the same ___ you will present."
+         },
+         "a": [
+          "الملف",
+          "file"
+         ],
+         "why": {
+          "ar": "نفس الملف.",
+          "en": "The same file."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الفيديو يتشغل مرة في ___ نفسه.",
+          "en": "Complete: Play the video once in the ___ itself."
+         },
+         "a": [
+          "الفصل",
+          "room"
+         ],
+         "why": {
+          "ar": "في القاعة.",
+          "en": "The room."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "p-u10",
+     "title": {
+      "ar": "الوحدة 10 — المشاركة والتسليم",
+      "en": "Unit 10 — Sharing and delivery"
+     },
+     "lessons": [
+      {
+       "id": "p47",
+       "mins": 14,
+       "title": {
+        "ar": "تصدير PDF: النسخة اللي مش بتتغير",
+        "en": "Exporting a PDF: the copy that cannot change"
+       },
+       "goal": {
+        "ar": "تصدّر العرض PDF وتتأكد إن الخطوط والشرائح زي ما هي على أي جهاز.",
+        "en": "Export the deck as a PDF and check the fonts and slides hold on any machine."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "File, Export, Create PDF/XPS gives you the deck as a document: the same slides, the same fonts, no animations, and nothing to install. It is the version you send to somebody who needs to read it, and the version you keep on a flash drive for the classroom machine that is older than your laptop.",
+         "ar": "File، Export، Create PDF/XPS بيديك العرض كمستند: نفس الشرائح، ونفس الخطوط، ومن غير حركة، ومفيش حاجة تتثبت. وهو النسخة اللي تبعتها لحد محتاج يقرا، والنسخة اللي تحتفظ بيها على فلاشة لجهاز الفصل اللي أقدم من لابتوبك."
+        },
+        {
+         "t": "p",
+         "en": "Before you export, look at the options: Publish What, All slides or a range, and whether to include the hidden slides. Hidden slides are excluded by default, which is what you want for the classroom and not what you want for the file you send to the manager who asked for the whole thing.",
+         "ar": "قبل التصدير، بص على الخيارات: Publish What، كل الشرائح أو نطاق، وهل تشيل الشرائح المخفية. والمخفية مستبعدة افتراضيًا، وده اللي عايزه للفصل ومش اللي عايزه للملف اللي تبعته للمدير اللي طلب كل حاجة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Need",
+          "Setting"
+         ],
+         "rows": [
+          [
+           "all slides",
+           "All"
+          ],
+          [
+           "pages 3 to 8",
+           "Slide range 3-8"
+          ],
+          [
+           "include the hidden ones",
+           "tick Include hidden slides"
+          ],
+          [
+           "smaller file",
+           "Standard, not Minimum size"
+          ],
+          [
+           "print quality",
+           "High"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "PDF للفصل",
+          "en": "A PDF for the classroom"
+         },
+         "lines": [
+          {
+           "en": "File, Export, Create PDF/XPS.",
+           "ar": "File، Export، Create PDF/XPS."
+          },
+          {
+           "en": "Options: All slides, hidden excluded.",
+           "ar": "Options: كل الشرائح، والمخفية مستبعدة."
+          },
+          {
+           "en": "Publish, then open the PDF on the phone.",
+           "ar": "Publish، وبعدها افتح الـ PDF على الموبايل."
+          },
+          {
+           "en": "Check the Arabic letters are not broken.",
+           "ar": "راجع إن الحروف العربية مش مكسورة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "export",
+           "تصدير"
+          ],
+          [
+           "pdf",
+           "بي دي إف"
+          ],
+          [
+           "hidden slide",
+           "شريحة مخفية"
+          ],
+          [
+           "range",
+           "نطاق"
+          ],
+          [
+           "font",
+           "خط"
+          ],
+          [
+           "publish",
+           "ينشر"
+          ],
+          [
+           "quality",
+           "جودة"
+          ],
+          [
+           "install",
+           "تثبيت"
+          ],
+          [
+           "portable",
+           "محمول"
+          ],
+          [
+           "broken",
+           "مكسور"
+          ],
+          [
+           "send",
+           "يبعت"
+          ],
+          [
+           "keep",
+           "يحتفظ"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A PDF is the only version that cannot disagree with you: no font swaps, no missing video, no slide that fails to advance. If somebody asks for the file, send the PDF and the pptx together and say which is which, because the pptx will look different on their machine and they will blame the deck.",
+         "ar": "الـ PDF هو النسخة الوحيدة اللي مش ممكن تختلف معاك: مفيش خطوط بتتبدل، ومفيش فيديو ناقص، ومفيش شريحة مش بتتقدم. ولو حد طلب الملف، ابعت الـ PDF والـ pptx مع بعض وقول أنهي أنهي، لأن الـ pptx هيبان مختلف على جهازه وهيلوم العرض."
+        },
+        {
+         "t": "p",
+         "en": "Check the PDF on a phone before you send it. That is the screen most people will read it on, and a slide whose body text was 24 point on a projector is unreadable at phone width. If it is unreadable, the deck needs fewer words, not a different export.",
+         "ar": "راجع الـ PDF على موبايل قبل ما تبعته. دي الشاشة اللي معظم الناس هتقرا عليها، والشريحة اللي نصها ٢٤ على البروجكتور مش مقروءة بعرض الموبايل. ولو مش مقروءة، العرض محتاج كلام أقل، مش تصدير مختلف."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تبعت",
+          "en": "Before sending"
+         },
+         "lines": [
+          {
+           "en": "The PDF opens on a phone.",
+           "ar": "الـ PDF بيفتح على موبايل."
+          },
+          {
+           "en": "Arabic letters joined correctly.",
+           "ar": "الحروف العربية متوصلة صح."
+          },
+          {
+           "en": "Hidden slides left out on purpose.",
+           "ar": "المخفية مستبعدة بقصد."
+          },
+          {
+           "en": "The file name says what it is.",
+           "ar": "اسم الملف بيقول هو إيه."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تصدير PDF من:",
+          "en": "PDF export is under:"
+         },
+         "opts": [
+          "File ثم Export",
+          "Home",
+          "Insert",
+          "Design"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "File، Export.",
+          "en": "File, Export."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الشرائح المخفية في التصدير:",
+          "en": "Hidden slides in the export:"
+         },
+         "opts": [
+          "مستبعدة افتراضيًا",
+          "متضمنة دايمًا",
+          "بتتمسح",
+          "بتتحول لصور"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مستبعدة إلا لو اخترت.",
+          "en": "Excluded unless you tick it."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الـ PDF بيفيد في إيه؟",
+          "en": "What does a PDF guarantee?"
+         },
+         "opts": [
+          "نفس الشكل على أي جهاز",
+          "حركة أحسن",
+          "ملف أصغر",
+          "تعديل أسهل"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "ثبات الشكل.",
+          "en": "The same look everywhere."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المراجعة على إيه قبل الإرسال؟",
+          "en": "What do you check before sending?"
+         },
+         "opts": [
+          "موبايل",
+          "البروجكتور",
+          "الطابعة",
+          "الفلاشة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "أغلب الناس بتقرا على الموبايل.",
+          "en": "Most people read on a phone."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الـ PDF مش بيتغير لأن الحروف ___ فيه.",
+          "en": "Complete: A PDF cannot change because the letters are ___ in it."
+         },
+         "a": [
+          "جوّاه",
+          "inside"
+         ],
+         "why": {
+          "ar": "جوّاه.",
+          "en": "Inside it."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: لو مش مقروء على الموبايل، العرض محتاج كلام ___.",
+          "en": "Complete: If it is unreadable on a phone, the deck needs ___ words."
+         },
+         "a": [
+          "أقل",
+          "fewer"
+         ],
+         "why": {
+          "ar": "كلام أقل.",
+          "en": "Fewer."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p48",
+       "mins": 14,
+       "title": {
+        "ar": "النشرات: ورقة للجمهور",
+        "en": "Handouts: paper for the audience"
+       },
+       "goal": {
+        "ar": "تطبع نشرة فيها الشرائح وملاحظات أو مساحة للكتابة، بشكل مقروء.",
+        "en": "Print a handout with the slides and notes or writing space that is actually readable."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "File, Print, and the second dropdown is what you are printing: Full Page Slides, Notes Pages, or Handouts. Handouts puts two, three, four, six or nine slides on a page. Three slides a page is the one to use, because it leaves a column of lines beside each slide for the audience to write on.",
+         "ar": "File، Print، والقايمة التانية هي اللي بتطبعها: Full Page Slides، أو Notes Pages، أو Handouts. والـ Handouts بتحط اتنين، تلاتة، أربعة، ستة، أو تسعة شرائح في الصفحة. وتلاتة في الصفحة هي اللي تستخدمها، لأنها بتسيب عمود سطور جنب كل شريحة الجمهور يكتب فيه."
+        },
+        {
+         "t": "p",
+         "en": "Six slides on a page is a page nobody can read: at A4 the text on each slide is about six point. The handout is not a backup of the deck, it is a place for the audience to write, so give them room and give them the slides at a size they can look at later.",
+         "ar": "ست شرائح في الصفحة صفحة محدش يقدر يقراها: على A4 نص كل شريحة يبقى حوالي ٦. والنشرة مش نسخة احتياطية من العرض، هي مكان الجمهور يكتب فيه، فاديهم مساحة واديهم الشرائح بحجم يقدروا يبصوا عليه بعدين."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Print what",
+          "Gives"
+         ],
+         "rows": [
+          [
+           "Full Page Slides",
+           "one slide per sheet"
+          ],
+          [
+           "Notes Pages",
+           "the slide with your notes under it, for you"
+          ],
+          [
+           "Handouts 3 per page",
+           "three slides and lines to write on"
+          ],
+          [
+           "Handouts 6 per page",
+           "too small to read"
+          ],
+          [
+           "Outline",
+           "the text only, no design"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "نشرة بثلاث شرائح",
+          "en": "A three slide handout"
+         },
+         "lines": [
+          {
+           "en": "File, Print, Handouts, 3 slides.",
+           "ar": "File، Print، Handouts، ٣ شرائح."
+          },
+          {
+           "en": "Grayscale if the printer is black only.",
+           "ar": "Grayscale لو الطابعة أبيض وأسود."
+          },
+          {
+           "en": "Print one page and look at it first.",
+           "ar": "اطبع صفحة واحدة وبص عليها الأول."
+          },
+          {
+           "en": "Staple, or number the pages.",
+           "ar": "دبّس، أو رقّم الصفحات."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "handout",
+           "نشرة"
+          ],
+          [
+           "print",
+           "طباعة"
+          ],
+          [
+           "slide",
+           "شريحة"
+          ],
+          [
+           "page",
+           "صفحة"
+          ],
+          [
+           "notes",
+           "ملاحظات"
+          ],
+          [
+           "grayscale",
+           "تدرج رمادي"
+          ],
+          [
+           "outline",
+           "مخطط نصي"
+          ],
+          [
+           "staple",
+           "يدبس"
+          ],
+          [
+           "readable",
+           "مقروء"
+          ],
+          [
+           "room",
+           "مساحة"
+          ],
+          [
+           "audience",
+           "جمهور"
+          ],
+          [
+           "printout",
+           "نسخة مطبوعة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A coloured deck printed on a black and white printer turns into grey mud, and the one line you coloured for emphasis disappears. Choose Grayscale in the print dialog, look at one page, and if it is unreadable, print the Outline instead: the words matter more than the design on paper.",
+         "ar": "العرض الملون مطبوع على طابعة أبيض وأسود بيبقى طين رمادي، والسطر اللي لونته للتأكيد بيختفي. اختار Grayscale في نافذة الطباعة، وبص على صفحة واحدة، ولو مش مقروءة اطبع الـ Outline بدالها: الكلام على الورق أهم من التصميم."
+        },
+        {
+         "t": "p",
+         "en": "Say on the first page what the handout is: the name of the talk, the date, and where the slides can be found. A stack of paper with no title on it is a stack of paper somebody throws away when they get home, and your talk is gone with it.",
+         "ar": "قول في أول صفحة النشرة دي إيه: اسم العرض، والتاريخ، والشرائح موجودة فين. ورزمة ورق من غير عنوان رزمة حد بيرميها لما يوصل البيت، وعرضك بيروح معاها."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تطبع",
+          "en": "Before printing"
+         },
+         "lines": [
+          {
+           "en": "One test page looked at.",
+           "ar": "صفحة تجريبية اتشافت."
+          },
+          {
+           "en": "Three slides a page, not six.",
+           "ar": "تلات شرائح في الصفحة، مش ستة."
+          },
+          {
+           "en": "The title and date on page one.",
+           "ar": "العنوان والتاريخ في الصفحة الأولى."
+          },
+          {
+           "en": "Enough copies, plus five.",
+           "ar": "نسخ كفاية، وزود خمسة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النشرة بتتطبع من:",
+          "en": "Handouts are printed from:"
+         },
+         "opts": [
+          "File ثم Print",
+          "Insert",
+          "Design",
+          "View"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "File، Print.",
+          "en": "File, Print."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أنسب عدد شرائح في الصفحة:",
+          "en": "The best slides per handout page:"
+         },
+         "opts": [
+          "٣",
+          "٦",
+          "٩",
+          "١"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تلاتة وبتسيب مساحة كتابة.",
+          "en": "Three, with room to write."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النشرة غرضها:",
+          "en": "A handout is for:"
+         },
+         "opts": [
+          "الجمهور يكتب عليه",
+          "نسخة احتياطية",
+          "الطباعة الملونة",
+          "التصميم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مكان للكتابة.",
+          "en": "A place to write."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "طابعة أبيض وأسود مع عرض ملون:",
+          "en": "A black and white printer with a coloured deck:"
+         },
+         "opts": [
+          "Grayscale ثم مراجعة",
+          "طباعة عادي",
+          "إلغاء الطباعة",
+          "تصدير PDF"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "رمادي وبعدها راجع.",
+          "en": "Grayscale, then look."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: النشرة لازم يبقى عليها اسم العرض و___.",
+          "en": "Complete: The handout needs the talk name and the ___."
+         },
+         "a": [
+          "التاريخ",
+          "date"
+         ],
+         "why": {
+          "ar": "التاريخ.",
+          "en": "The date."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: نسخة الملاحظات لك انت اسمها ___ Pages.",
+          "en": "Complete: The copy with your notes is ___ Pages."
+         },
+         "a": [
+          "Notes"
+         ],
+         "why": {
+          "ar": "Notes Pages.",
+          "en": "Notes Pages."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p49",
+       "mins": 13,
+       "title": {
+        "ar": "حجم الملف: صورة واحدة تقيلة",
+        "en": "File size: the one heavy picture"
+       },
+       "goal": {
+        "ar": "تصغّر ملف العرض من غير ما الشكل يخسر، وتعرف سبب كل ميجا.",
+        "en": "Shrink the deck without losing the look, and know where every megabyte came from."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A deck of four megabytes opens anywhere and a deck of sixty does not open at all on a phone. The weight is almost always pictures: a phone photo is four megabytes, and six of them in a deck is a file you cannot email and a slide that takes a second to appear.",
+         "ar": "العرض اللي أربع ميجا بيفتح في أي مكان، واللي ستين ميجا مش بيفتح خالص على موبايل. والوزن غالبًا صور: صورة موبايل أربع ميجا، وستة منهم في عرض ملف مش ممكن تبعته بإيميل وشريحة بتاخد ثانية تظهر."
+        },
+        {
+         "t": "p",
+         "en": "Compress Pictures once, for all the pictures at the same time: click a picture, Picture Format, Compress Pictures, untick Apply only to this picture, choose 150 ppi, and OK. That single step is usually the difference between sixty megabytes and five, and the difference on a projector is nothing.",
+         "ar": "اضغط الصور مرة واحدة، لكل الصور في نفس الوقت: دوس على صورة، Picture Format، Compress Pictures، شيل علامة Apply only to this picture، اختار ١٥٠ ppi، وOK. والخطوة الواحدة دي غالبًا الفرق بين ستين ميجا وخمسة، والفرق على البروجكتور مفيش."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Where the weight is",
+          "What to do"
+         ],
+         "rows": [
+          [
+           "photos straight from a phone",
+           "compress to 150 ppi"
+          ],
+          [
+           "a video inserted in the file",
+           "put it on a link, or accept the size"
+          ],
+          [
+           "an old deck pasted in",
+           "re-insert its pictures compressed"
+          ],
+          [
+           "fonts embedded",
+           "embed only the ones used"
+          ],
+          [
+           "the same picture six times",
+           "keep one, or crop one"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "من ٦٠ لـ ٥",
+          "en": "From 60 to 5"
+         },
+         "lines": [
+          {
+           "en": "Note the file size before.",
+           "ar": "سجل حجم الملف قبل."
+          },
+          {
+           "en": "Compress Pictures, all pictures, 150 ppi.",
+           "ar": "Compress Pictures، كل الصور، ١٥٠ ppi."
+          },
+          {
+           "en": "Save, and look at the size again.",
+           "ar": "احفظ، وبص على الحجم تاني."
+          },
+          {
+           "en": "Open one slide full screen to check it still looks right.",
+           "ar": "افتح شريحة بكامل الشاشة تتأكد إنها لسه كويسة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "file size",
+           "حجم الملف"
+          ],
+          [
+           "compress",
+           "يضغط"
+          ],
+          [
+           "picture",
+           "صورة"
+          ],
+          [
+           "weight",
+           "وزن"
+          ],
+          [
+           "embed",
+           "يدمج"
+          ],
+          [
+           "email",
+           "إيميل"
+          ],
+          [
+           "open",
+           "يفتح"
+          ],
+          [
+           "slow",
+           "بطيء"
+          ],
+          [
+           "quality",
+           "جودة"
+          ],
+          [
+           "projector",
+           "بروجكتور"
+          ],
+          [
+           "megabyte",
+           "ميجا"
+          ],
+          [
+           "share",
+           "يشارك"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A video inside a deck is the one thing compression cannot fix, and a twenty megabyte video makes the file a hundred. Put it on a link and paste the link on the slide, or keep the video in the same folder and play it from there; either way the deck stays small enough to send.",
+         "ar": "الفيديو جوّا العرض هو الحاجة الوحيدة اللي الضغط مش بيصلحها، وفيديو عشرين ميجا بيخلي الملف مية. حطه على لينك والزق اللينك على الشريحة، أو سيب الفيديو في نفس الفولدر وشغله من هناك؛ في الحالتين العرض يفضل صغير كفاية يتبعت."
+        },
+        {
+         "t": "p",
+         "en": "Check the size after every group of slides you add, not at the end. Finding out at the end that the deck is fifty megabytes means going back through slides you have already finished, and that is an hour you did not need to spend.",
+         "ar": "راجع الحجم بعد كل مجموعة شرائح تضيفها، مش في الآخر. والاكتشاف في الآخر إن العرض خمسين ميجا معناه رجوع على شرائح خلصتها، وده ساعة ما كنتش محتاج تصرفها."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تبعت",
+          "en": "Before sending"
+         },
+         "lines": [
+          {
+           "en": "Under ten megabytes.",
+           "ar": "أقل من عشر ميجا."
+          },
+          {
+           "en": "Compressed once, for all pictures.",
+           "ar": "مضغوط مرة، لكل الصور."
+          },
+          {
+           "en": "One slide checked at full screen.",
+           "ar": "شريحة اتراجعت بكامل الشاشة."
+          },
+          {
+           "en": "Any video on a link, not inside.",
+           "ar": "أي فيديو على لينك، مش جوّا."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الضغط بيتم من:",
+          "en": "Compression is under:"
+         },
+         "opts": [
+          "Picture Format",
+          "Insert",
+          "View",
+          "Review"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Picture Format.",
+          "en": "Picture Format."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الجودة الكافية للبروجكتور:",
+          "en": "Enough quality for a projector:"
+         },
+         "opts": [
+          "١٥٠ ppi",
+          "٦٠٠ ppi",
+          "٩٦ ppi",
+          "بلا ضغط"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "١٥٠ كفاية.",
+          "en": "150 is enough."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أثقل حاجة في العرض عادة:",
+          "en": "The heaviest thing in a deck is usually:"
+         },
+         "opts": [
+          "الصور",
+          "النص",
+          "الألوان",
+          "الملاحظات"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الصور.",
+          "en": "Pictures."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "فيديو ٢٠ ميجا جوّا العرض:",
+          "en": "A 20 MB video inside the deck:"
+         },
+         "opts": [
+          "يخلي الملف مية ميجا",
+          "مش بيأثر",
+          "بيصغّر الملف",
+          "بيتلغي"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الفيديو بيتقل الملف جدًا.",
+          "en": "It dominates the file."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الضغط بيتطبق على كل الصور لو شيلنا علامة ___.",
+          "en": "Complete: Compression hits every picture if you untick ___."
+         },
+         "a": [
+          "Apply only to this picture"
+         ],
+         "why": {
+          "ar": "خيار الصورة الواحدة.",
+          "en": "The single picture option."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الحجم نراجعه بعد كل ___ شرائح.",
+          "en": "Complete: We check the size after each ___ of slides."
+         },
+         "a": [
+          "مجموعة",
+          "group"
+         ],
+         "why": {
+          "ar": "مجموعة.",
+          "en": "Group."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p50",
+       "mins": 14,
+       "title": {
+        "ar": "القالب: عرض المركز الجاهز",
+        "en": "The template: the centre's ready made deck"
+       },
+       "goal": {
+        "ar": "تعمل قالب من عرض خلص ويبقى أساس كل عرض جاي، بالعربي والإنجليزي.",
+        "en": "Turn a finished deck into a template that becomes the base of every later deck, in Arabic and English."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A template is a deck with the master, the theme, the fonts and the layouts already right, and no content: File, Save As, PowerPoint Template (.potx). Save it in the custom templates folder and it appears under New, so the next presentation starts correct instead of starting from blank and being corrected later.",
+         "ar": "القالب عرض فيه الأم والثيم والخطوط والتخطيطات مظبوطة، ومفيش محتوى: File، Save As، PowerPoint Template (.potx). احفظه في فولدر القوالب المخصصة ويظهر تحت New، فالعرض الجاي يبدأ صح بدل ما يبدأ فاضي ويتصلح بعدين."
+        },
+        {
+         "t": "p",
+         "en": "Build the template from a deck that already worked: the one you presented last month, with its logo on the master, its dividers and its title layout. A template made from a real deck carries the decisions you actually made, and a template designed from nothing carries hopes.",
+         "ar": "ابني القالب من عرض نجح فعلًا: اللي عرضته الشهر اللي فات، بشعاره على الأم وفواصله وتخطيط عنوانه. والقالب المبني من عرض حقيقي شايل القرارات اللي خدتها فعلًا، والقالب المصمم من الصفر شايل أمنيات."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "In the template",
+          "Why"
+         ],
+         "rows": [
+          [
+           "the master with the logo",
+           "every slide arrives branded"
+          ],
+          [
+           "the theme colours",
+           "no picking colours per slide"
+          ],
+          [
+           "the title layout",
+           "the cover is right in one click"
+          ],
+          [
+           "a divider layout",
+           "sections are consistent"
+          ],
+          [
+           "two or three sample slides",
+           "the shape is obvious to the next person"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قالب المركز",
+          "en": "The centre's template"
+         },
+         "lines": [
+          {
+           "en": "Open the deck that worked, delete its content slides.",
+           "ar": "افتح العرض اللي نجح، وامسح شرائح محتواه."
+          },
+          {
+           "en": "Leave the cover, a divider and one content slide as samples.",
+           "ar": "سيب الغلاف وفاصل وشريحة محتوى كنماذج."
+          },
+          {
+           "en": "File, Save As, .potx.",
+           "ar": "File، Save As، .potx."
+          },
+          {
+           "en": "File, New, Personal, and open it to test.",
+           "ar": "File، New، Personal، وافتحه للتجربة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "template",
+           "قالب"
+          ],
+          [
+           "master",
+           "شريحة أم"
+          ],
+          [
+           "theme",
+           "ثيم"
+          ],
+          [
+           "layout",
+           "تخطيط"
+          ],
+          [
+           "sample",
+           "نموذج"
+          ],
+          [
+           "save as",
+           "حفظ باسم"
+          ],
+          [
+           "branded",
+           "بشعار المؤسسة"
+          ],
+          [
+           "consistent",
+           "متسق"
+          ],
+          [
+           "custom",
+           "مخصص"
+          ],
+          [
+           "start",
+           "يبدأ"
+          ],
+          [
+           "reuse",
+           "يعيد الاستخدام"
+          ],
+          [
+           "decide",
+           "يقرر"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Keep two templates, not ten: one Arabic right to left and one English left to right. The direction is set on the master, so a template made in the wrong direction makes every deck built from it wrong, and fixing it later means fixing every slide.",
+         "ar": "خلي قالبين، مش عشرة: واحد عربي من اليمين للشمال وواحد إنجليزي من الشمال لليمين. والاتجاه بيتظبط على الأم، فالقالب اللي اتجاهه غلط بيخلي كل عرض مبني عليه غلط، وتصليحه بعدين معناه تصليح كل شريحة."
+        },
+        {
+         "t": "p",
+         "en": "Write on the template's first slide, in the notes, what it is for and who made it: قالب عروض المركز، غلاف وفاصل ومحتوى، عربي. The person who opens it in a year will not guess, and a template nobody understands is a template nobody uses.",
+         "ar": "اكتب في أول شريحة في القالب، في الملاحظات، هو لمين ومين عمله: قالب عروض المركز، غلاف وفاصل ومحتوى، عربي. واللي هيفتحه بعد سنة مش هيخمن، والقالب اللي محدش فاهمه قالب محدش بيستخدمه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تسلّم القالب",
+          "en": "Before handing the template over"
+         },
+         "lines": [
+          {
+           "en": "Two templates: Arabic and English.",
+           "ar": "قالبين: عربي وإنجليزي."
+          },
+          {
+           "en": "The master carries the logo and the direction.",
+           "ar": "الأم شايلة الشعار والاتجاه."
+          },
+          {
+           "en": "Three sample slides, no more.",
+           "ar": "تلات شرائح نماذج، مش أكتر."
+          },
+          {
+           "en": "Notes say what it is for.",
+           "ar": "الملاحظات بتقول هو لمين."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "امتداد القالب:",
+          "en": "The template extension:"
+         },
+         "opts": [
+          ".potx",
+          ".pptx",
+          ".ppsx",
+          ".pdf"
+         ],
+         "a": 0,
+         "why": {
+          "ar": ".potx.",
+          "en": ".potx."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "القالب الأحسن يتبني من:",
+          "en": "The best template is built from:"
+         },
+         "opts": [
+          "عرض نجح فعلًا",
+          "ملف فاضي",
+          "قالب حد تاني",
+          "صورة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "من شغل حقيقي.",
+          "en": "From work that worked."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد القوالب المعقولة:",
+          "en": "A sensible number of templates:"
+         },
+         "opts": [
+          "اتنين: عربي وإنجليزي",
+          "عشرة",
+          "واحد لكل كورس",
+          "بلا قوالب"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "اتنين بحسب الاتجاه.",
+          "en": "Two, by direction."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الاتجاه بيتظبط فين؟",
+          "en": "Where is direction set?"
+         },
+         "opts": [
+          "على الأم",
+          "على كل شريحة",
+          "في اسم الملف",
+          "في الطباعة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "على الشريحة الأم.",
+          "en": "On the master."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: القالب بيظهر تحت File ثم ___.",
+          "en": "Complete: The template appears under File then ___."
+         },
+         "a": [
+          "New"
+         ],
+         "why": {
+          "ar": "New.",
+          "en": "New."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: القالب من غير محتوى لكن فيه ___ وثيم وخطوط.",
+          "en": "Complete: A template has no content but has the ___ , theme and fonts."
+         },
+         "a": [
+          "الأم",
+          "master"
+         ],
+         "why": {
+          "ar": "الأم.",
+          "en": "The master."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p51",
+       "mins": 14,
+       "title": {
+        "ar": "حماية العرض والمشاركة الآمنة",
+        "en": "Protecting the deck and sharing it safely"
+       },
+       "goal": {
+        "ar": "تحمي ملف العرض بكلمة سر أو للقراية فقط، وتعرف حدود الحماية.",
+        "en": "Protect the file with a password or read only, and know what protection can and cannot do."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "File, Info, Protect Presentation gives four options: Always Open Read Only, Encrypt with Password, Restrict Permission, and Add a Digital Signature. For a centre, the useful two are Read Only, which stops the accidental edit, and a password, which stops somebody opening it at all.",
+         "ar": "File، Info، Protect Presentation بيدي أربع خيارات: Always Open Read Only، وEncrypt with Password، وRestrict Permission، وAdd a Digital Signature. وللمركز، المفيدين هما Read Only، اللي بيمنع التعديل بالغلط، وكلمة سر، اللي بتمنع الفتح خالص."
+        },
+        {
+         "t": "p",
+         "en": "A password on a presentation is not security in the sense of protecting a secret: anybody determined can open it. What it does well is stop the file being read by the wrong person in a shared folder, and that is the case you actually have: an offer, a salary sheet, a student's results.",
+         "ar": "كلمة السر على العرض مش أمان بمعنى حماية سر: أي حد مصمم يقدر يفتحه. واللي بتعمله كويس إنها تمنع الملف يتقرا من الشخص الغلط في فولدر مشترك، ودي الحالة اللي عندك فعلًا: عرض سعر، أو كشف رواتب، أو نتيجة طالب."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Option",
+          "Stops"
+         ],
+         "rows": [
+          [
+           "Always Open Read Only",
+           "the accidental edit"
+          ],
+          [
+           "Encrypt with Password",
+           "opening it without the password"
+          ],
+          [
+           "Mark as Final",
+           "nothing, it is a note to the reader"
+          ],
+          [
+           "a PDF with a password",
+           "the same, and it survives sending"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "ملف بنتيجة طالب",
+          "en": "A file with a student's results"
+         },
+         "lines": [
+          {
+           "en": "File, Info, Protect Presentation, Encrypt with Password.",
+           "ar": "File، Info، Protect Presentation، Encrypt with Password."
+          },
+          {
+           "en": "A password you can say on the phone.",
+           "ar": "كلمة سر تقدر تقولها في التليفون."
+          },
+          {
+           "en": "Send the password in a different message.",
+           "ar": "ابعت كلمة السر في رسالة تانية."
+          },
+          {
+           "en": "Keep one copy without the password, in a safe place.",
+           "ar": "احتفظ بنسخة من غير كلمة سر، في مكان آمن."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "protect",
+           "يحمي"
+          ],
+          [
+           "password",
+           "كلمة سر"
+          ],
+          [
+           "read only",
+           "للقراية فقط"
+          ],
+          [
+           "encrypt",
+           "يشفر"
+          ],
+          [
+           "share",
+           "يشارك"
+          ],
+          [
+           "folder",
+           "فولدر"
+          ],
+          [
+           "edit",
+           "تعديل"
+          ],
+          [
+           "mark as final",
+           "تعليم كنهائي"
+          ],
+          [
+           "determined",
+           "مصمم"
+          ],
+          [
+           "safe",
+           "آمن"
+          ],
+          [
+           "send",
+           "يبعت"
+          ],
+          [
+           "note",
+           "ملاحظة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Never send the password in the same message as the file: a locked file and its key in one envelope is an unlocked file. Send the file on WhatsApp and the password by voice, or the file by email and the password in a text, and the two have to meet to be useful.",
+         "ar": "ما تبعتش كلمة السر في نفس رسالة الملف: ملف مقفول ومفتاحه في نفس الظرف ملف مفتوح. ابعت الملف على واتساب وكلمة السر بالصوت، أو الملف بالإيميل وكلمة السر في رسالة، والاتنين لازم يتقابلوا عشان يفيدوا."
+        },
+        {
+         "t": "p",
+         "en": "Mark as Final is the option people mistake for protection: it only says the file is finished, and anybody can click through the warning and edit. It is useful as a note to a colleague, and useless as a lock, so do not use it where a lock is what you need.",
+         "ar": "Mark as Final هو الخيار اللي الناس بتفتكره حماية: هو بس بيقول إن الملف خلص، وأي حد يقدر يعدي التحذير ويعدل. مفيد كملاحظة لزميل، ومش مفيد كقفل، فما تستخدمهوش في مكان محتاج قفل."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تبعت ملف محمي",
+          "en": "Before sending a protected file"
+         },
+         "lines": [
+          {
+           "en": "A copy kept without the password.",
+           "ar": "نسخة محفوظة من غير كلمة السر."
+          },
+          {
+           "en": "The password sent separately.",
+           "ar": "كلمة السر مبعوتة لوحدها."
+          },
+          {
+           "en": "The file opened once with the password, on another device.",
+           "ar": "الملف اتفتح مرة بكلمة السر، على جهاز تاني."
+          },
+          {
+           "en": "The recipient told what to do with it.",
+           "ar": "اللي بيستلم اتعرف يعمل إيه بيه."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "منع الفتح من غير كلمة سر:",
+          "en": "Stopping it opening without a password:"
+         },
+         "opts": [
+          "Encrypt with Password",
+          "Mark as Final",
+          "Read Only",
+          "Export"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التشفير بكلمة سر.",
+          "en": "Encrypt with Password."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Mark as Final بيعمل إيه؟",
+          "en": "What does Mark as Final do?"
+         },
+         "opts": [
+          "ملاحظة للقارئ بس",
+          "يقفل الملف",
+          "يشفر",
+          "يمسح"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "ملاحظة مش قفل.",
+          "en": "A note, not a lock."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "كلمة السر تتبعت إزاي؟",
+          "en": "How is the password sent?"
+         },
+         "opts": [
+          "في رسالة منفصلة",
+          "مع الملف",
+          "في اسم الملف",
+          "على الشريحة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "منفصلة.",
+          "en": "Separately."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Always Open Read Only بتمنع إيه؟",
+          "en": "What does Always Open Read Only stop?"
+         },
+         "opts": [
+          "التعديل بالغلط",
+          "الفتح",
+          "الطباعة",
+          "الإرسال"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التعديل بالغلط.",
+          "en": "The accidental edit."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الحماية من File ثم Info ثم ___.",
+          "en": "Complete: Protection is File, Info, then ___."
+         },
+         "a": [
+          "Protect Presentation"
+         ],
+         "why": {
+          "ar": "Protect Presentation.",
+          "en": "Protect Presentation."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: احتفظ بنسخة من غير كلمة سر في مكان ___.",
+          "en": "Complete: Keep a copy without the password in a ___ place."
+         },
+         "a": [
+          "آمن",
+          "safe"
+         ],
+         "why": {
+          "ar": "آمن.",
+          "en": "Safe."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p52",
+       "mins": 14,
+       "title": {
+        "ar": "المشاركة: لينك ولا ملف",
+        "en": "Sharing: a link or a file"
+       },
+       "goal": {
+        "ar": "تختار بين لينك وملف حسب الحاجة، وتشارك صح مع من يعدل ومن يقرا.",
+        "en": "Choose between a link and a file by need, and share with the right people and the right rights."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Two ways to share, and they answer different questions. A file is a copy: it goes by email or WhatsApp, it works offline, and it stops being the same document the moment somebody edits their copy. A link is one document everybody looks at: it stays current, and it stops working when the internet does.",
+         "ar": "طريقتين للمشاركة، وبيردوا على سؤالين مختلفين. الملف نسخة: بيمشي بالإيميل أو الواتساب، وبيشتغل من غير نت، وبيبطّل يبقى نفس المستند أول ما حد يعدل نسخته. واللينك مستند واحد الكل بيبص عليه: بيفضل محدث، وبيبطّل يشتغل لما النت يقطع."
+        },
+        {
+         "t": "p",
+         "en": "For a deck that will be presented once, send the PDF: it is a copy and it is enough. For a deck three people are still editing, put it on OneDrive or SharePoint and share the link with edit rights, because three copies of an editable file is three versions and a meeting about which is right.",
+         "ar": "لعرض هيتعرض مرة، ابعت الـ PDF: نسخة وكفاية. ولعرض تلاتة لسه بيعدلوا فيه، حطه على OneDrive أو SharePoint وشارك اللينك بحق التعديل، لأن تلات نسخ من ملف قابل للتعديل تلات نسخ واجتماع على أنهي واحدة الصح."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Situation",
+          "Send"
+         ],
+         "rows": [
+          [
+           "one person reads it",
+           "a PDF"
+          ],
+          [
+           "three people edit it",
+           "a link with edit rights"
+          ],
+          [
+           "presenting in a room with no internet",
+           "the file on a flash drive"
+          ],
+          [
+           "a client outside the centre",
+           "a PDF, or a view only link"
+          ],
+          [
+           "a colleague who will present it",
+           "the pptx and the PDF"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قرار المشاركة",
+          "en": "The sharing decision"
+         },
+         "lines": [
+          {
+           "en": "Readers: a PDF.",
+           "ar": "القراء: PDF."
+          },
+          {
+           "en": "Editors: a link with edit rights.",
+           "ar": "المعدلين: لينك بحق التعديل."
+          },
+          {
+           "en": "A room with no internet: the file on a flash drive.",
+           "ar": "قاعة من غير نت: الملف على فلاشة."
+          },
+          {
+           "en": "Anyone outside: view only.",
+           "ar": "أي حد من بره: قراية بس."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "share",
+           "يشارك"
+          ],
+          [
+           "link",
+           "لينك"
+          ],
+          [
+           "file",
+           "ملف"
+          ],
+          [
+           "copy",
+           "نسخة"
+          ],
+          [
+           "edit rights",
+           "حق التعديل"
+          ],
+          [
+           "view only",
+           "قراية بس"
+          ],
+          [
+           "version",
+           "نسخة"
+          ],
+          [
+           "offline",
+           "من غير نت"
+          ],
+          [
+           "current",
+           "محدث"
+          ],
+          [
+           "client",
+           "عميل"
+          ],
+          [
+           "access",
+           "صلاحية"
+          ],
+          [
+           "send",
+           "يبعت"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A view only link is not a secret either: anybody who receives it can screenshot a slide, and a link forwarded twice is a link in a group chat. Share it with the people who need it, and for anything confidential send the file with a password instead of a link that lives for ever.",
+         "ar": "اللينك للقراية بس مش سر برضه: أي حد يوصله يقدر يصوّر شريحة، واللينك اللي اتبعت مرتين لينك في جروب. شاركه مع اللي محتاجينه، ولأي حاجة سرية ابعت الملف بكلمة سر بدل لينك عايش للأبد."
+        },
+        {
+         "t": "p",
+         "en": "Name the file so the version is in the name, and say in the message which version you sent. Three days later somebody will have three files called عرض-المركز and will present the oldest one, and the only defence is a date in the name and a sentence in the message.",
+         "ar": "سمّي الملف بحيث النسخة تبقى في الاسم، وقول في الرسالة أنهي نسخة بعتها. وبعد تلات أيام حد هيبقى عنده تلات ملفات اسمها عرض-المركز وهيعرض أقدمهم، والدفاع الوحيد تاريخ في الاسم وجملة في الرسالة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تشارك",
+          "en": "Before sharing"
+         },
+         "lines": [
+          {
+           "en": "The right kind for the situation.",
+           "ar": "النوع الصح للموقف."
+          },
+          {
+           "en": "The version in the file name.",
+           "ar": "النسخة في اسم الملف."
+          },
+          {
+           "en": "Edit rights only for editors.",
+           "ar": "حق التعديل للمعدلين بس."
+          },
+          {
+           "en": "Confidential files password protected.",
+           "ar": "الملفات السرية بكلمة سر."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "واحد هيقرا بس:",
+          "en": "One person will only read it:"
+         },
+         "opts": [
+          "PDF",
+          "لينك بتعديل",
+          "pptx",
+          "ppsx"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "نسخة للقراية.",
+          "en": "A copy to read."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تلاتة بيعدلوا:",
+          "en": "Three people are editing:"
+         },
+         "opts": [
+          "لينك بحق التعديل",
+          "تلات PDF",
+          "تلات ملفات",
+          "صورة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مستند واحد.",
+          "en": "One document."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "قاعة من غير نت:",
+          "en": "A room with no internet:"
+         },
+         "opts": [
+          "الملف على فلاشة",
+          "لينك",
+          "بريد سحابي",
+          "فيديو"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الملف محلي.",
+          "en": "The file locally."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "اللينك للقراية بس:",
+          "en": "A view only link is:"
+         },
+         "opts": [
+          "مش سر",
+          "سر مضمون",
+          "أقوى من كلمة سر",
+          "مش بيتشارك"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "ممكن يتصوّر ويتنقل.",
+          "en": "It can be photographed and forwarded."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: النسخة تتكتب في ___ الملف.",
+          "en": "Complete: The version goes in the file ___."
+         },
+         "a": [
+          "اسم",
+          "name"
+         ],
+         "why": {
+          "ar": "الاسم.",
+          "en": "Name."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: أي حد من بره ياخد صلاحية ___.",
+          "en": "Complete: Anyone outside gets ___ only access."
+         },
+         "a": [
+          "قراية",
+          "view"
+         ],
+         "why": {
+          "ar": "قراية.",
+          "en": "View."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "p-u11",
+     "title": {
+      "ar": "الوحدة 11 — مشاريع عملية 1",
+      "en": "Unit 11 — Projects 1"
+     },
+     "lessons": [
+      {
+       "id": "p53",
+       "mins": 18,
+       "title": {
+        "ar": "عرض تعريفي بالمركز",
+        "en": "A presentation about the centre"
+       },
+       "goal": {
+        "ar": "تبني عرض تعريف بالمركز في عشر شرائح يقنع زائر أو شريك.",
+        "en": "Build a ten slide presentation that convinces a visitor or a partner."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The centre's introduction has one job: make the listener ask a second question. It is not a list of courses. Ten slides: who we are, the problem we solve for a student, what we teach, who teaches it, how a student registers, what it costs, what happens after, and one clear ask.",
+         "ar": "التعريف بالمركز له شغل واحد: يخلي اللي بيسمع يسأل سؤال تاني. وهو مش قايمة كورسات. عشر شرائح: إحنا مين، والمشكلة اللي بنحلها للطالب، وبنعلّم إيه، ومين بيعلّم، والطالب بيسجل إزاي، والتكلفة، وبيحصل إيه بعدين، وطلب واحد واضح."
+        },
+        {
+         "t": "p",
+         "en": "The slide that decides the meeting is the one after the courses: what happens to the student afterwards. A number, a name, a job: خمسة من عشرة اتوظفوا في ست شهور. That sentence is the whole presentation, and every other slide exists to make it believable.",
+         "ar": "الشريحة اللي بتحسم الاجتماع هي اللي بعد الكورسات: بيحصل للطالب إيه بعدين. رقم، واسم، وشغل: خمسة من عشرة اتوظفوا في ست شهور. الجملة دي هي العرض كله، وكل شريحة تانية موجودة عشان تخليها مقنعة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Slide",
+          "Says"
+         ],
+         "rows": [
+          [
+           "1",
+           "the name and one line about who you are"
+          ],
+          [
+           "2-3",
+           "the problem a student has"
+          ],
+          [
+           "4-6",
+           "the courses and who teaches them"
+          ],
+          [
+           "7",
+           "how to register, in three steps"
+          ],
+          [
+           "8",
+           "the cost, plainly"
+          ],
+          [
+           "9",
+           "what happened to the last group"
+          ],
+          [
+           "10",
+           "the one ask"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "العشر شرائح",
+          "en": "The ten slides"
+         },
+         "lines": [
+          {
+           "en": "Slide 1: المركز and one line.",
+           "ar": "الشريحة ١: المركز وسطر واحد."
+          },
+          {
+           "en": "Slide 9: five of ten got work.",
+           "ar": "الشريحة ٩: خمسة من عشرة اتوظفوا."
+          },
+          {
+           "en": "Slide 10: one ask.",
+           "ar": "الشريحة ١٠: طلب واحد."
+          },
+          {
+           "en": "Every number on a slide is one you can defend.",
+           "ar": "كل رقم على شريحة رقم تقدر تدافع عنه."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "introduce",
+           "يعرّف"
+          ],
+          [
+           "centre",
+           "مركز"
+          ],
+          [
+           "course",
+           "كورس"
+          ],
+          [
+           "register",
+           "يسجل"
+          ],
+          [
+           "cost",
+           "تكلفة"
+          ],
+          [
+           "graduate",
+           "خريج"
+          ],
+          [
+           "employ",
+           "يوظف"
+          ],
+          [
+           "ask",
+           "طلب"
+          ],
+          [
+           "believe",
+           "يصدق"
+          ],
+          [
+           "plainly",
+           "بوضوح"
+          ],
+          [
+           "visitor",
+           "زائر"
+          ],
+          [
+           "partner",
+           "شريك"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Never put a number on a slide you cannot explain if asked. سبعين في المية توظيف is a strong line and a trap: if the visitor asks seventy out of how many, and the answer is seven out of ten from one group, say it that way on the slide. Small and true beats big and soft.",
+         "ar": "ما تحطش رقم على شريحة مش قادر تشرحه لو اتسألت. سبعين في المية توظيف سطر قوي وفخ: ولو الزائر سأل سبعين من كام، والإجابة سبعة من عشرة من مجموعة واحدة، قولها كده على الشريحة. الصغير والحقيقي بيغلب الكبير والضعيف."
+        },
+        {
+         "t": "p",
+         "en": "The last slide is not شكرًا. It is the ask: سجل ابنك في الدورة اللي جاية، أو خلينا نتقابل الأسبوع الجاي، or a phone number big enough to read from the back. A presentation that ends on a thank you ends without telling anybody what to do next.",
+         "ar": "آخر شريحة مش شكرًا. هي الطلب: سجل ابنك في الدورة اللي جاية، أو خلينا نتقابل الأسبوع الجاي، أو رقم تليفون كبير يتقرا من آخر القاعة. والعرض اللي بيخلص على شكرًا بيخلص من غير ما يقول لحد يعمل إيه بعد كده."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرضه على زائر",
+          "en": "Before showing a visitor"
+         },
+         "lines": [
+          {
+           "en": "Ten slides, no more.",
+           "ar": "عشر شرائح، مش أكتر."
+          },
+          {
+           "en": "One number you can defend.",
+           "ar": "رقم واحد تقدر تدافع عنه."
+          },
+          {
+           "en": "The ask on the last slide.",
+           "ar": "الطلب في آخر شريحة."
+          },
+          {
+           "en": "The cost stated plainly.",
+           "ar": "التكلفة مكتوبة بوضوح."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الغرض من عرض التعريف:",
+          "en": "The purpose of an introduction deck:"
+         },
+         "opts": [
+          "يسيب سؤال تاني",
+          "يسرد الكورسات",
+          "يعرض الألوان",
+          "يطول"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "يفتح سؤال.",
+          "en": "It opens a question."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أهم شريحة:",
+          "en": "The most important slide:"
+         },
+         "opts": [
+          "اللي بعد الكورسات: بيحصل إيه بعدين",
+          "الغلاف",
+          "الشكر",
+          "التكلفة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "النتيجة للطالب.",
+          "en": "What happens to the student."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "آخر شريحة تكون:",
+          "en": "The last slide is:"
+         },
+         "opts": [
+          "طلب واضح",
+          "شكرًا",
+          "صورة",
+          "فارغة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الطلب.",
+          "en": "The ask."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "رقم مش قادر تدافع عنه:",
+          "en": "A number you cannot defend:"
+         },
+         "opts": [
+          "متكتبوش",
+          "تكتبه بلون فاتح",
+          "تكتبه في الملاحظات",
+          "تكتبه بالتقريب"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "ما تحطهوش.",
+          "en": "Leave it out."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: عدد شرائح التعريف ___.",
+          "en": "Complete: The introduction deck is ___ slides."
+         },
+         "a": [
+          "عشر",
+          "10",
+          "عشرة"
+         ],
+         "why": {
+          "ar": "عشر.",
+          "en": "Ten."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التكلفة تتكتب ___.",
+          "en": "Complete: The cost is written ___."
+         },
+         "a": [
+          "بوضوح",
+          "plainly"
+         ],
+         "why": {
+          "ar": "بوضوح.",
+          "en": "Plainly."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p54",
+       "mins": 18,
+       "title": {
+        "ar": "عرض درس: الشرائح اللي بتعلّم",
+        "en": "A lesson deck: slides that teach"
+       },
+       "goal": {
+        "ar": "تحوّل درس من ساعة لشرائح بتعلّم، بسؤال ومثال وتمرين وتلخيص.",
+        "en": "Turn a one hour lesson into slides that teach: a question, an example, an exercise and a summary."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A teaching deck is not a talking deck. In a talk the slides follow your argument; in a lesson they follow the student's work. Every lesson deck has the same four parts: a question that makes the room think, a worked example, an exercise the students do, and a summary of three lines.",
+         "ar": "عرض التدريس مش عرض كلام. في العرض الشرائح بتتبع حجتك؛ وفي الدرس بتتبع شغل الطالب. وكل عرض درس فيه نفس الأربع أجزاء: سؤال بيخلي القاعة تفكر، ومثال محلول، وتمرين الطلبة بيعملوه، وتلخيص تلات سطور."
+        },
+        {
+         "t": "p",
+         "en": "Keep the slides behind you and the work in front of them: the exercise slide stays on the screen while they work, and it holds the instruction and the time, nothing else. Five minutes on a slide that says اعمل الجدول ده في ٥ دقايق is worth twenty minutes of you explaining it.",
+         "ar": "سيب الشرائح وراك والشغل قدامهم: شريحة التمرين تفضل على الشاشة وهما بيشتغلوا، وفيها التعليمات والوقت، ومفيش حاجة تانية. خمس دقايق على شريحة مكتوب فيها اعمل الجدول ده في ٥ دقايق بتساوي عشرين دقيقة شرح منك."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Part",
+          "Slides"
+         ],
+         "rows": [
+          [
+           "the question",
+           "1"
+          ],
+          [
+           "the example, step by step",
+           "3 to 5"
+          ],
+          [
+           "the exercise",
+           "1, staying on screen"
+          ],
+          [
+           "the answer",
+           "1, shown after they try"
+          ],
+          [
+           "the summary",
+           "1, three lines"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "درس إكسل",
+          "en": "An Excel lesson"
+         },
+         "lines": [
+          {
+           "en": "Question: إزاي نجمع ٤٠ صف في ثانية؟",
+           "ar": "سؤال: إزاي نجمع ٤٠ صف في ثانية؟"
+          },
+          {
+           "en": "Example: SUM, one step per slide.",
+           "ar": "مثال: SUM، خطوة في كل شريحة."
+          },
+          {
+           "en": "Exercise: اعمل الجدول ده في ٥ دقايق.",
+           "ar": "تمرين: اعمل الجدول ده في ٥ دقايق."
+          },
+          {
+           "en": "Answer shown, then three lines of summary.",
+           "ar": "الإجابة تتعرض، وبعدها تلات سطور تلخيص."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "teach",
+           "يعلّم"
+          ],
+          [
+           "lesson",
+           "درس"
+          ],
+          [
+           "exercise",
+           "تمرين"
+          ],
+          [
+           "example",
+           "مثال"
+          ],
+          [
+           "summary",
+           "تلخيص"
+          ],
+          [
+           "question",
+           "سؤال"
+          ],
+          [
+           "step",
+           "خطوة"
+          ],
+          [
+           "answer",
+           "إجابة"
+          ],
+          [
+           "instruction",
+           "تعليمات"
+          ],
+          [
+           "try",
+           "يحاول"
+          ],
+          [
+           "screen",
+           "شاشة"
+          ],
+          [
+           "practise",
+           "يتمرن"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Show the answer only after they have tried. A deck that reveals the answer on the same slide as the exercise teaches the room to wait instead of to work, and after two lessons nobody opens the file to try anything.",
+         "ar": "اعرض الإجابة بعد ما يحاولوا بس. والعرض اللي بيوري الإجابة على نفس شريحة التمرين بيعلم القاعة تستنى بدل ما تشتغل، وبعد درسين محدش بيفتح الملف عشان يحاول حاجة."
+        },
+        {
+         "t": "p",
+         "en": "Say the lesson's one thing in the title of every slide, not the topic: =SUM بتجمع نطاق, not الدالة SUM. A student who missed the lesson reads the titles on their own and gets the whole lesson back, which is the test of whether the deck was a lesson or a decoration.",
+         "ar": "قول الحاجة الواحدة للدرس في عنوان كل شريحة، مش الموضوع: =SUM بتجمع نطاق، مش الدالة SUM. والطالب اللي غاب بيقرا العناوين لوحده ويستعيد الدرس كله، وده اختبار إذا كان العرض درس ولا زينة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تدخل الفصل",
+          "en": "Before entering the class"
+         },
+         "lines": [
+          {
+           "en": "Four parts, in order.",
+           "ar": "أربع أجزاء، بالترتيب."
+          },
+          {
+           "en": "The exercise slide holds only the instruction and the time.",
+           "ar": "شريحة التمرين فيها التعليمات والوقت بس."
+          },
+          {
+           "en": "The answer is on its own slide.",
+           "ar": "الإجابة في شريحة لوحدها."
+          },
+          {
+           "en": "The titles read as a lesson on their own.",
+           "ar": "العناوين بتتقرا كدرس لوحدها."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أجزاء عرض الدرس:",
+          "en": "The parts of a lesson deck:"
+         },
+         "opts": [
+          "سؤال ومثال وتمرين وتلخيص",
+          "غلاف ومحتوى وشكر",
+          "مقدمة ونهاية",
+          "صور وجداول"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأربع أجزاء.",
+          "en": "Those four."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "شريحة التمرين فيها:",
+          "en": "The exercise slide holds:"
+         },
+         "opts": [
+          "التعليمات والوقت",
+          "الإجابة",
+          "الشرح",
+          "الصور"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تعليمات ووقت بس.",
+          "en": "Instruction and time only."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الإجابة تتعرض إمتى؟",
+          "en": "When is the answer shown?"
+         },
+         "opts": [
+          "بعد المحاولة",
+          "مع التمرين",
+          "قبل التمرين",
+          "مش بتتعرض"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بعد المحاولة.",
+          "en": "After they try."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "العنوان الأحسن:",
+          "en": "The better title:"
+         },
+         "opts": [
+          "=SUM بتجمع نطاق",
+          "الدالة SUM",
+          "الدرس ٣",
+          "جداول"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "جملة بتعلّم.",
+          "en": "A sentence that teaches."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التلخيص تلات ___.",
+          "en": "Complete: The summary is three ___."
+         },
+         "a": [
+          "سطور",
+          "lines"
+         ],
+         "why": {
+          "ar": "تلات سطور.",
+          "en": "Three lines."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التمرين مدته ___ دقايق.",
+          "en": "Complete: The exercise runs for ___ minutes."
+         },
+         "a": [
+          "٥",
+          "5",
+          "خمس"
+         ],
+         "why": {
+          "ar": "خمس دقايق في المثال.",
+          "en": "Five in the example."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p55",
+       "mins": 17,
+       "title": {
+        "ar": "عرض نتائج الشهر",
+        "en": "The month's results"
+       },
+       "goal": {
+        "ar": "تعرض نتائج شهر في ست شرائح: الرقم، والتفسير، والقرار المطلوب.",
+        "en": "Present a month's results in six slides: the number, the reason, the decision you want."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A results deck answers three questions in that order: what happened, why, and what we do now. Six slides is enough: the number, the trend, the two things that moved it, the cost, the decision, and the plan for next month. Anything longer is a report somebody has to read, not a meeting.",
+         "ar": "عرض النتائج بيجاوب تلات أسئلة بالترتيب: حصل إيه، وليه، وبنعمل إيه دلوقتي. وست شرائح كفاية: الرقم، والاتجاه، والحاجتين اللي حركوه، والتكلفة، والقرار، وخطة الشهر الجاي. وأي حاجة أطول تقرير حد لازم يقراه، مش اجتماع."
+        },
+        {
+         "t": "p",
+         "en": "Lead with the number and say it out loud before the slide appears: الحضور نزل ٢٠٪. Then the slide shows it once, big, and the rest of the deck is the explanation. A presenter who builds up to the number makes the room wait, and the room uses the wait to worry.",
+         "ar": "ابدأ بالرقم وقوله بصوتك قبل ما الشريحة تظهر: الحضور نزل ٢٠٪. وبعدها الشريحة توريه مرة، كبير، وباقي العرض هو التفسير. والمقدم اللي بيبني للرقم بيخلي القاعة تستنى، والقاعة بتستخدم الانتظار في القلق."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Slide",
+          "Holds"
+         ],
+         "rows": [
+          [
+           "1",
+           "the number, alone"
+          ],
+          [
+           "2",
+           "the trend over six months, one line"
+          ],
+          [
+           "3",
+           "the two reasons, two points"
+          ],
+          [
+           "4",
+           "what it cost, one table row"
+          ],
+          [
+           "5",
+           "the decision you are asking for"
+          ],
+          [
+           "6",
+           "next month's plan, three lines"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "ست شرائح",
+          "en": "Six slides"
+         },
+         "lines": [
+          {
+           "en": "1: الحضور ٦٨٪.",
+           "ar": "١: الحضور ٦٨٪."
+          },
+          {
+           "en": "2: a line from يونيو to نوفمبر.",
+           "ar": "٢: خط من يونيو لنوفمبر."
+          },
+          {
+           "en": "3: الشغل بعد الظهر، والمواصلات.",
+           "ar": "٣: الشغل بعد الظهر، والمواصلات."
+          },
+          {
+           "en": "5: نفتح مجموعة مسائية؟",
+           "ar": "٥: نفتح مجموعة مسائية؟"
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "results",
+           "نتائج"
+          ],
+          [
+           "trend",
+           "اتجاه"
+          ],
+          [
+           "reason",
+           "سبب"
+          ],
+          [
+           "decision",
+           "قرار"
+          ],
+          [
+           "plan",
+           "خطة"
+          ],
+          [
+           "cost",
+           "تكلفة"
+          ],
+          [
+           "attend",
+           "يحضر"
+          ],
+          [
+           "drop",
+           "ينزل"
+          ],
+          [
+           "month",
+           "شهر"
+          ],
+          [
+           "meeting",
+           "اجتماع"
+          ],
+          [
+           "ask for",
+           "يطلب"
+          ],
+          [
+           "explain",
+           "يفسر"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Give one reason per slide, not five in one. Five reasons on a slide means nobody believes any of them, because a presenter with five reasons is a presenter who has not decided which one is true. Pick the two that matter and say what you would do about each.",
+         "ar": "ادي سبب لكل شريحة، مش خمسة في واحدة. وخمسة أسباب في شريحة معناها إن محدش بيصدق أي واحد فيهم، لأن المقدم اللي عنده خمسة أسباب مقدم لسه مقررش أنهي واحد الصح. اختار الاتنين المهمين وقول هتعمل إيه في كل واحد."
+        },
+        {
+         "t": "p",
+         "en": "End with a decision, not a discussion: نفتح مجموعة مسائية من الأسبوع الجاي، محتاج موافقة على القاعة. A meeting that ends with we will look into it has produced nothing, and next month's deck will have the same number in it.",
+         "ar": "اختم بقرار مش مناقشة: نفتح مجموعة مسائية من الأسبوع الجاي، محتاج موافقة على القاعة. والاجتماع اللي بيخلص بـ هنشوف، مش بينتج حاجة، وعرض الشهر الجاي هيكون فيه نفس الرقم."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الاجتماع",
+          "en": "Before the meeting"
+         },
+         "lines": [
+          {
+           "en": "Six slides.",
+           "ar": "ست شرائح."
+          },
+          {
+           "en": "The number said out loud first.",
+           "ar": "الرقم يتقال بصوت الأول."
+          },
+          {
+           "en": "Two reasons, not five.",
+           "ar": "سببين، مش خمسة."
+          },
+          {
+           "en": "One decision on slide five.",
+           "ar": "قرار واحد في الشريحة الخامسة."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الترتيب الصح لعرض النتائج:",
+          "en": "The right order for a results deck:"
+         },
+         "opts": [
+          "الرقم ثم السبب ثم القرار",
+          "الخطة ثم الرقم",
+          "الشكر ثم الأرقام",
+          "الأسباب بس"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "حصل إيه، ليه، وبعدين إيه.",
+          "en": "What, why, then what next."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد أسباب الانخفاض في الشريحة:",
+          "en": "How many reasons per slide?"
+         },
+         "opts": [
+          "واحد أو اتنين",
+          "خمسة",
+          "عشرة",
+          "بلا أسباب"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "اتنين على الأكثر.",
+          "en": "Two at most."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الاجتماع لازم يخلص بـ:",
+          "en": "The meeting must end with:"
+         },
+         "opts": [
+          "قرار",
+          "مناقشة",
+          "شكر",
+          "موعد تاني"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "قرار.",
+          "en": "A decision."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الرقم يتقال إمتى؟",
+          "en": "When is the number said?"
+         },
+         "opts": [
+          "قبل الشريحة",
+          "بعد الشرح",
+          "في الآخر",
+          "مش بيتقال"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأول.",
+          "en": "First."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: عرض النتائج ___.",
+          "en": "Complete: A results deck is ___ slides."
+         },
+         "a": [
+          "ست",
+          "6",
+          "ستة"
+         ],
+         "why": {
+          "ar": "ست.",
+          "en": "Six."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الشريحة الأخيرة فيها خطة الشهر ___.",
+          "en": "Complete: The last slide holds next ___ plan."
+         },
+         "a": [
+          "الجاي",
+          "month"
+         ],
+         "why": {
+          "ar": "الجاي.",
+          "en": "Month."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p56",
+       "mins": 17,
+       "title": {
+        "ar": "عرض مقترح مشروع",
+        "en": "A project proposal"
+       },
+       "goal": {
+        "ar": "تعرض فكرة مشروع في خمس شرائح: المشكلة والحل والتكلفة والجدول والطلب.",
+        "en": "Pitch a project in five slides: problem, solution, cost, timeline, ask."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A proposal is five slides and one number: the problem in the room, what you will do, what it costs, when it finishes, and what you need agreed today. The order matters, because a proposal that starts with the cost is a proposal about money instead of about a problem.",
+         "ar": "المقترح خمس شرائح ورقم واحد: المشكلة اللي في القاعة، واللي هتعمله، وتكلفته، وامتى يخلص، واللي محتاج موافقة عليه النهاردة. والترتيب مهم، لأن المقترح اللي بيبدأ بالتكلفة مقترح عن فلوس مش عن مشكلة."
+        },
+        {
+         "t": "p",
+         "en": "The cost slide is one row, not a spreadsheet: الإجمالي ١٨ ألف، منها ١٢ أجهزة و٦ تدريب. If they want the detail, they will ask, and the detail is in the file behind you. A cost slide with fourteen rows invites fourteen questions and answers none of them.",
+         "ar": "شريحة التكلفة صف واحد، مش جدول بيانات: الإجمالي ١٨ ألف، منها ١٢ أجهزة و٦ تدريب. ولو عايزين التفصيل هيسألوا، والتفصيل في الملف اللي وراك. وشريحة التكلفة اللي فيها أربعتاشر صف بتدعي أربعتاشر سؤال ومبتجاوبش ولا واحد."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Slide",
+          "Holds"
+         ],
+         "rows": [
+          [
+           "1",
+           "the problem, with one number"
+          ],
+          [
+           "2",
+           "what you will do, three steps"
+          ],
+          [
+           "3",
+           "the total and its two parts"
+          ],
+          [
+           "4",
+           "the timeline, four dates"
+          ],
+          [
+           "5",
+           "what you need agreed today"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "مقترح مجموعة مسائية",
+          "en": "A proposal for an evening group"
+         },
+         "lines": [
+          {
+           "en": "1: ٣٢٪ من الطلبة بيسيبوا قبل نص الكورس.",
+           "ar": "١: ٣٢٪ من الطلبة بيسيبوا قبل نص الكورس."
+          },
+          {
+           "en": "2: مجموعة مسائية، مدرّب تاني، تسويق للشغل.",
+           "ar": "٢: مجموعة مسائية، مدرّب تاني، تسويق للشغل."
+          },
+          {
+           "en": "3: ١٨ ألف، أجهزة وتدريب.",
+           "ar": "٣: ١٨ ألف، أجهزة وتدريب."
+          },
+          {
+           "en": "5: موافقة على القاعة والمدرّب النهاردة.",
+           "ar": "٥: موافقة على القاعة والمدرّب النهاردة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "proposal",
+           "مقترح"
+          ],
+          [
+           "problem",
+           "مشكلة"
+          ],
+          [
+           "solution",
+           "حل"
+          ],
+          [
+           "cost",
+           "تكلفة"
+          ],
+          [
+           "timeline",
+           "جدول زمني"
+          ],
+          [
+           "approve",
+           "يوافق"
+          ],
+          [
+           "total",
+           "إجمالي"
+          ],
+          [
+           "step",
+           "خطوة"
+          ],
+          [
+           "detail",
+           "تفصيل"
+          ],
+          [
+           "agree",
+           "يوافق على"
+          ],
+          [
+           "invite",
+           "يدعو"
+          ],
+          [
+           "finish",
+           "ينتهي"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Give the timeline four dates with things happening on them, not four phases: ١ يناير القاعة جاهزة، ١٥ يناير أول مجموعة، ١ مارس تقييم أول. A phase chart tells the room you have thought about order; dates tell them you have thought about the calendar, which is what they are actually deciding.",
+         "ar": "ادي الجدول الزمني أربع تواريخ بيحصل فيها حاجات، مش أربع مراحل: ١ يناير القاعة جاهزة، ١٥ يناير أول مجموعة، ١ مارس تقييم أول. ومخطط المراحل بيقول للقاعة إنك فكرت في الترتيب؛ والتواريخ بتقولهم إنك فكرت في التقويم، وهو اللي بيقرروا فيه فعلًا."
+        },
+        {
+         "t": "p",
+         "en": "Then stop talking and ask for the decision on the last slide, in one sentence, with the date in it: محتاج موافقة على القاعة والمدرّب النهاردة عشان نبدأ ١٥ يناير. The date is what makes it a decision instead of a wish.",
+         "ar": "وبعدها بطّل كلام واطلب القرار في الشريحة الأخيرة، في جملة واحدة، وفيها التاريخ: محتاج موافقة على القاعة والمدرّب النهاردة عشان نبدأ ١٥ يناير. والتاريخ هو اللي بيخليه قرار مش أمنية."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض المقترح",
+          "en": "Before presenting the proposal"
+         },
+         "lines": [
+          {
+           "en": "Five slides.",
+           "ar": "خمس شرائح."
+          },
+          {
+           "en": "One number in the problem.",
+           "ar": "رقم واحد في المشكلة."
+          },
+          {
+           "en": "The cost in one row.",
+           "ar": "التكلفة في صف واحد."
+          },
+          {
+           "en": "Four dates, and the ask with a date.",
+           "ar": "أربع تواريخ، والطلب بتاريخ."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المقترح بيبدأ بـ:",
+          "en": "A proposal starts with:"
+         },
+         "opts": [
+          "المشكلة",
+          "التكلفة",
+          "الشكر",
+          "الجدول الزمني"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المشكلة أولًا.",
+          "en": "The problem."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "شريحة التكلفة:",
+          "en": "The cost slide:"
+         },
+         "opts": [
+          "صف واحد",
+          "جدول ١٤ صف",
+          "بلا أرقام",
+          "صورة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "صف واحد.",
+          "en": "One row."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الجدول الزمني:",
+          "en": "The timeline:"
+         },
+         "opts": [
+          "تواريخ بحاجات بتحصل",
+          "مراحل بأسماء",
+          "أسبوع واحد",
+          "مش مطلوب"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التواريخ بتحسم.",
+          "en": "Dates settle it."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الطلب لازم يكون فيه:",
+          "en": "The ask must include:"
+         },
+         "opts": [
+          "تاريخ",
+          "صورة",
+          "جدول",
+          "شكر"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التاريخ بيعمل قرار.",
+          "en": "The date makes it a decision."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: المقترح ___ شرائح.",
+          "en": "Complete: A proposal is ___ slides."
+         },
+         "a": [
+          "خمس",
+          "5",
+          "خمسة"
+         ],
+         "why": {
+          "ar": "خمس.",
+          "en": "Five."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: التفصيل موجود في الملف اللي ___.",
+          "en": "Complete: The detail is in the file behind ___."
+         },
+         "a": [
+          "وراك",
+          "you"
+         ],
+         "why": {
+          "ar": "وراك.",
+          "en": "You."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p57",
+       "mins": 16,
+       "title": {
+        "ar": "عرض التكريم وشهادة التقديم",
+        "en": "An award or certificate slide"
+       },
+       "goal": {
+        "ar": "تعمل شريحة تكريم أو شهادة بسيطة تتبان محترمة وتتطبع صح.",
+        "en": "Make an award or certificate slide that looks respectable and prints correctly."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A certificate has four things and nothing else: the name of the centre, the sentence, the name of the person, and the date. The sentence is one line: شهادة تقدير لاجتياز دورة إكسل المتقدمة. Everything else that people add, borders and ribbons and four fonts, makes it look printed from a template rather than given.",
+         "ar": "الشهادة فيها أربع حاجات ومفيش غيرهم: اسم المركز، والجملة، واسم الشخص، والتاريخ. والجملة سطر واحد: شهادة تقدير لاجتياز دورة إكسل المتقدمة. وأي حاجة تانية الناس بتضيفها، حدود وأشرطة وأربع خطوط، بتخليها تبان مطبوعة من قالب مش مهداة."
+        },
+        {
+         "t": "p",
+         "en": "For a slide at a ceremony, the name is the biggest thing on it: 60 point or more, centred, and the sentence under it at half that. A slide where the centre's logo is bigger than the student's name is a slide about the centre, and the student's family in the room will notice.",
+         "ar": "ولشريحة في حفل، الاسم أكبر حاجة فيها: ٦٠ أو أكتر، في النص، والجملة تحته بنص الحجم. والشريحة اللي شعار المركز فيها أكبر من اسم الطالب شريحة عن المركز، وأهل الطالب في القاعة هياخدوا بالهم."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Element",
+          "Size"
+         ],
+         "rows": [
+          [
+           "the person's name",
+           "60 to 80"
+          ],
+          [
+           "the sentence",
+           "28 to 32"
+          ],
+          [
+           "the centre's name",
+           "24"
+          ],
+          [
+           "the date",
+           "20"
+          ],
+          [
+           "the logo",
+           "small, one corner"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "شريحة شهادة",
+          "en": "A certificate slide"
+         },
+         "lines": [
+          {
+           "en": "Name at 72, centred.",
+           "ar": "الاسم ٧٢، في النص."
+          },
+          {
+           "en": "The sentence at 30 under it.",
+           "ar": "الجملة ٣٠ تحته."
+          },
+          {
+           "en": "Centre name and date at the bottom.",
+           "ar": "اسم المركز والتاريخ تحت."
+          },
+          {
+           "en": "One border, thin, and nothing else.",
+           "ar": "حد واحد، رفيع، ومفيش حاجة تانية."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "certificate",
+           "شهادة"
+          ],
+          [
+           "award",
+           "تكريم"
+          ],
+          [
+           "name",
+           "اسم"
+          ],
+          [
+           "date",
+           "تاريخ"
+          ],
+          [
+           "centre",
+           "مركز"
+          ],
+          [
+           "border",
+           "حد"
+          ],
+          [
+           "centred",
+           "في النص"
+          ],
+          [
+           "print",
+           "طباعة"
+          ],
+          [
+           "ceremony",
+           "حفل"
+          ],
+          [
+           "family",
+           "أهل"
+          ],
+          [
+           "respectable",
+           "محترم"
+          ],
+          [
+           "template",
+           "قالب"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Print one certificate on the real paper before printing thirty. A design that looks right on a screen is often too close to the edge for the printer's margin, and thirty certificates with the date cut off is a mistake you cannot undo at the ceremony.",
+         "ar": "اطبع شهادة واحدة على الورق الحقيقي قبل ما تطبع تلاتين. والتصميم اللي بيبان صح على الشاشة غالبًا قريب أوي من الحرف بالنسبة لهامش الطابعة، وتلاتين شهادة والتاريخ مقصوص غلطة مش هتقدر تصلحها في الحفل."
+        },
+        {
+         "t": "p",
+         "en": "Keep the file: one slide per person, the name in the same place, and the rest of the deck duplicated. That way next month's certificates are a name change and a print, and the design does not have to be invented again by somebody who is in a hurry.",
+         "ar": "احتفظ بالملف: شريحة لكل شخص، والاسم في نفس المكان، وباقي الشريحة مكرر. وبكده شهادات الشهر الجاي تغيير اسم وطباعة، والتصميم مش محتاج حد يستنبطه تاني وهو مستعجل."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تطبع",
+          "en": "Before printing"
+         },
+         "lines": [
+          {
+           "en": "The name is the biggest thing.",
+           "ar": "الاسم أكبر حاجة."
+          },
+          {
+           "en": "The sentence is one line.",
+           "ar": "الجملة سطر واحد."
+          },
+          {
+           "en": "One test print on the real paper.",
+           "ar": "طبعة تجريبية على الورق الحقيقي."
+          },
+          {
+           "en": "The name spelled as the student writes it.",
+           "ar": "الاسم مكتوب زي ما الطالب بيكتبه."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أكبر حاجة في شريحة التكريم:",
+          "en": "The biggest thing on an award slide:"
+         },
+         "opts": [
+          "اسم الشخص",
+          "شعار المركز",
+          "التاريخ",
+          "الحدود"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "اسم الشخص.",
+          "en": "The person's name."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "حجم الاسم:",
+          "en": "The name's size:"
+         },
+         "opts": [
+          "٦٠ لـ ٨٠",
+          "٢٤",
+          "٣٦",
+          "١٢"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "٦٠ وأكبر.",
+          "en": "60 and up."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الجملة في الشهادة:",
+          "en": "The certificate's sentence:"
+         },
+         "opts": [
+          "سطر واحد",
+          "فقرة",
+          "نقط",
+          "جدول"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "سطر واحد.",
+          "en": "One line."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "قبل طباعة ٣٠ شهادة:",
+          "en": "Before printing 30 certificates:"
+         },
+         "opts": [
+          "طبعة تجريبية على الورق",
+          "مراجعة على الشاشة",
+          "تصدير PDF بس",
+          "مفيش"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الورق بيبان الحقيقة.",
+          "en": "Paper shows the truth."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الاسم في ___ الشريحة.",
+          "en": "Complete: The name is ___ on the slide."
+         },
+         "a": [
+          "النص",
+          "centred"
+         ],
+         "why": {
+          "ar": "في النص.",
+          "en": "Centred."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: شريحة لكل ___ في نفس الملف.",
+          "en": "Complete: One slide per ___ in the same file."
+         },
+         "a": [
+          "شخص",
+          "person"
+         ],
+         "why": {
+          "ar": "شخص.",
+          "en": "Person."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p58",
+       "mins": 17,
+       "title": {
+        "ar": "عرض ورشة تدريب",
+        "en": "A workshop deck"
+       },
+       "goal": {
+        "ar": "تجهز عرض ورشة ساعتين فيه شغل ووقفات وأدوات، مش كلام متصل.",
+        "en": "Prepare a two hour workshop deck with work, breaks and materials, not continuous talk."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A workshop is not a long talk: it alternates eight minutes of you and twelve minutes of them, four or five times. The deck holds the instructions and the time, and stays out of the way while they work. If your slides could be sent by email and the session would still make sense, it was a talk.",
+         "ar": "الورشة مش عرض طويل: بتتبادل تمن دقايق منك واتناشر منهم، أربع أو خمس مرات. والعرض شايل التعليمات والوقت، وبيبقى بعيد وهم بيشتغلوا. ولو شرائحك ممكن تتبعت بإيميل والحصة تبقى مفهومة، يبقى كانت عرض مش ورشة."
+        },
+        {
+         "t": "p",
+         "en": "Each block needs three slides: what we do, how long, and what done looks like. اعمل جدول فيه ٣ أعمدة، ١٠ دقايق، وريح حد جنبك لما تخلص. The third one is the one people forget, and it is the one that stops the room asking is this right every two minutes.",
+         "ar": "كل بلوك محتاج تلات شرائح: بنعمل إيه، وكام دقيقة، وشكل الخلاص إيه. اعمل جدول فيه ٣ أعمدة، ١٠ دقايق، وريح حد جنبك لما تخلص. والتالتة هي اللي الناس بتنساها، وهي اللي بتمنع القاعة تسأل ده صح كل دقيقتين."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Slide",
+          "Holds"
+         ],
+         "rows": [
+          [
+           "the block",
+           "the task, one line"
+          ],
+          [
+           "the time",
+           "10 دقايق, big"
+          ],
+          [
+           "done looks like",
+           "one example of a finished result"
+          ],
+          [
+           "the break",
+           "a slide with the time you come back"
+          ],
+          [
+           "the close",
+           "three things they leave with"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "ورشة ساعتين",
+          "en": "A two hour workshop"
+         },
+         "lines": [
+          {
+           "en": "Four blocks of twenty minutes.",
+           "ar": "أربع بلوكات عشرين دقيقة."
+          },
+          {
+           "en": "Each block: task, time, done.",
+           "ar": "كل بلوك: المهمة، والوقت، والخلاص."
+          },
+          {
+           "en": "A break slide with the return time.",
+           "ar": "شريحة استراحة بوقت الرجوع."
+          },
+          {
+           "en": "Three things they leave with.",
+           "ar": "تلات حاجات بيخرجوا بيها."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "workshop",
+           "ورشة"
+          ],
+          [
+           "block",
+           "بلوك"
+          ],
+          [
+           "task",
+           "مهمة"
+          ],
+          [
+           "time",
+           "وقت"
+          ],
+          [
+           "break",
+           "استراحة"
+          ],
+          [
+           "done",
+           "خلص"
+          ],
+          [
+           "result",
+           "نتيجة"
+          ],
+          [
+           "instruction",
+           "تعليمات"
+          ],
+          [
+           "close",
+           "ختام"
+          ],
+          [
+           "leave with",
+           "يخرج بيه"
+          ],
+          [
+           "alternate",
+           "يتبادل"
+          ],
+          [
+           "example",
+           "مثال"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Put the return time on the break slide and leave it up: ١١:٤٠ نرجع. A room that can see the time comes back on time, and a room that has to ask comes back in twos and threes for ten minutes while you wait with a slide nobody is looking at.",
+         "ar": "حط وقت الرجوع على شريحة الاستراحة وسيبها معروضة: ١١:٤٠ نرجع. والقاعة اللي شايفة الوقت بترجع في الوقت، واللي لازم تسأل بترجع اتنين وتلاتة على عشر دقايق وانت مستني بشريحة محدش بيبص عليها."
+        },
+        {
+         "t": "p",
+         "en": "End with what they leave with, said as three things they can do, not three topics you covered: تعمل جدول محوري، تربط ورقتين، تطبع على صفحة واحدة. Those three lines are the workshop's promise, and they are what people repeat when somebody asks them how it was.",
+         "ar": "اختم باللي بيخرجوا بيه، متقال تلات حاجات يقدروا يعملوها، مش تلات مواضيع اتغطت: تعمل جدول محوري، تربط ورقتين، تطبع على صفحة واحدة. والتلات سطور دول وعد الورشة، وهما اللي الناس بتكررهم لما حد يسألهم كانت إزاي."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل الورشة",
+          "en": "Before the workshop"
+         },
+         "lines": [
+          {
+           "en": "Four blocks, each with a task and a time.",
+           "ar": "أربع بلوكات، كل واحد بمهمة ووقت."
+          },
+          {
+           "en": "A done example for each block.",
+           "ar": "مثال خلاص لكل بلوك."
+          },
+          {
+           "en": "The break with a return time.",
+           "ar": "الاستراحة بوقت رجوع."
+          },
+          {
+           "en": "Three things they leave with.",
+           "ar": "تلات حاجات بيخرجوا بيها."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الورشة بتبدّل بين:",
+          "en": "A workshop alternates between:"
+         },
+         "opts": [
+          "كلامك وشغلهم",
+          "صور وجداول",
+          "شرح وشرح",
+          "أسئلة وأجوبة بس"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "كلام وشغل.",
+          "en": "Talk and their work."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "كل بلوك محتاج كام شريحة؟",
+          "en": "How many slides per block?"
+         },
+         "opts": [
+          "تلات",
+          "عشرة",
+          "واحدة",
+          "بلا شرائح"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تلات.",
+          "en": "Three."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "شريحة الاستراحة فيها:",
+          "en": "The break slide holds:"
+         },
+         "opts": [
+          "وقت الرجوع",
+          "صورة",
+          "جدول",
+          "شكر"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "وقت الرجوع.",
+          "en": "The return time."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الختام يكون:",
+          "en": "The close is:"
+         },
+         "opts": [
+          "تلات حاجات يعملوها",
+          "تلات مواضيع",
+          "شكر",
+          "صورة جماعية"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "أفعال مش مواضيع.",
+          "en": "Doings, not topics."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: شكل الخلاص بيتقال في شريحة ___.",
+          "en": "Complete: What done looks like is said on the ___ slide."
+         },
+         "a": [
+          "الثالثة",
+          "third"
+         ],
+         "why": {
+          "ar": "التالتة.",
+          "en": "The third."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: أربع بلوكات في ورشة ___.",
+          "en": "Complete: Four blocks in a ___ workshop."
+         },
+         "a": [
+          "ساعتين",
+          "two hour"
+         ],
+         "why": {
+          "ar": "ساعتين.",
+          "en": "Two hours."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "p-u12",
+     "title": {
+      "ar": "الوحدة 12 — مشاريع عملية 2",
+      "en": "Unit 12 — Projects 2"
+     },
+     "lessons": [
+      {
+       "id": "p59",
+       "mins": 16,
+       "title": {
+        "ar": "عرض خمس دقايق",
+        "en": "A five minute talk"
+       },
+       "goal": {
+        "ar": "تبني عرض خمس دقايق بخمس شرائح ورسالة واحدة تفضل في الدماغ.",
+        "en": "Build a five minute talk on five slides with one message that stays."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Five minutes is about six hundred words, which is one idea and one example. Five slides: the idea, why it matters, the example, the number, and the ask. A five minute talk that tries to cover a course covers nothing, and the room leaves with the shape of a list instead of one thought.",
+         "ar": "خمس دقايق حوالي ستمية كلمة، يعني فكرة واحدة ومثال واحد. وخمس شرائح: الفكرة، وليه مهمة، والمثال، والرقم، والطلب. والعرض اللي بيحاول يغطي كورس في خمس دقايق مش بيغطي حاجة، والقاعة بتخرج بشكل قايمة بدل فكرة واحدة."
+        },
+        {
+         "t": "p",
+         "en": "Write the one sentence first, on paper: الطالب اللي بيتدرب على مشروع حقيقي بيلاقي شغل أسرع. If you cannot write it, you do not have a five minute talk yet, you have five minutes of topics, and the audience will hear five minutes of topics.",
+         "ar": "اكتب الجملة الواحدة الأول، على ورق: الطالب اللي بيتدرب على مشروع حقيقي بيلاقي شغل أسرع. ولو مش قادر تكتبها، معندكش عرض خمس دقايق لسه، عندك خمس دقايق مواضيع، والجمهور هيسمع خمس دقايق مواضيع."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Minute",
+          "Slide"
+         ],
+         "rows": [
+          [
+           "0-1",
+           "the idea, said out loud before the slide"
+          ],
+          [
+           "1-2",
+           "why it matters, one number"
+          ],
+          [
+           "2-4",
+           "the example, one story with a name"
+          ],
+          [
+           "4-5",
+           "the ask"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "خمس دقايق",
+          "en": "Five minutes"
+         },
+         "lines": [
+          {
+           "en": "One sentence on paper.",
+           "ar": "جملة واحدة على ورق."
+          },
+          {
+           "en": "Five slides, no more.",
+           "ar": "خمس شرائح، مش أكتر."
+          },
+          {
+           "en": "One story with a real name.",
+           "ar": "حكاية واحدة باسم حقيقي."
+          },
+          {
+           "en": "The ask in the last minute.",
+           "ar": "الطلب في الدقيقة الأخيرة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "idea",
+           "فكرة"
+          ],
+          [
+           "example",
+           "مثال"
+          ],
+          [
+           "story",
+           "حكاية"
+          ],
+          [
+           "minute",
+           "دقيقة"
+          ],
+          [
+           "message",
+           "رسالة"
+          ],
+          [
+           "cover",
+           "يغطي"
+          ],
+          [
+           "topic",
+           "موضوع"
+          ],
+          [
+           "ask",
+           "طلب"
+          ],
+          [
+           "short",
+           "قصير"
+          ],
+          [
+           "remember",
+           "يتذكر"
+          ],
+          [
+           "paper",
+           "ورق"
+          ],
+          [
+           "sentence",
+           "جملة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The example is the part that makes people remember, and it has to have one detail that is too specific to be invented: اسمه محمود، وكان بيشتغل بعد الظهر. A general example about students in general is heard as an opinion; one name and one detail is heard as a fact.",
+         "ar": "المثال هو الجزء اللي بيخلي الناس تفتكر، ولازم يكون فيه تفصيلة محددة أوي لدرجة إنها مش مخترعة: اسمه محمود، وكان بيشتغل بعد الظهر. والمثال العام عن الطلبة عمومًا بيتسمع كرأي؛ واسم واحد وتفصيلة بيتسمعوا كحقيقة."
+        },
+        {
+         "t": "p",
+         "en": "Cut the introduction. In five minutes you cannot afford a slide that says مين أنا and what we will cover; say your name in one sentence while the first slide appears and start with the idea. The room gives you about fifteen seconds before it decides whether to listen.",
+         "ar": "اقطع المقدمة. في خمس دقايق مش ممكن تتحمل شريحة بتقول مين أنا وهنتكلم عن إيه؛ قول اسمك في جملة وانت بتفتح الشريحة الأولى وابدأ بالفكرة. والقاعة بتديك حوالي خمسطاشر ثانية قبل ما تقرر تسمع ولا لأ."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تقف",
+          "en": "Before you stand up"
+         },
+         "lines": [
+          {
+           "en": "One sentence, written and said out loud.",
+           "ar": "جملة واحدة، مكتوبة ومتقولة بصوت."
+          },
+          {
+           "en": "No agenda slide.",
+           "ar": "مفيش شريحة أجندة."
+          },
+          {
+           "en": "One story with a name and a detail.",
+           "ar": "حكاية واحدة باسم وتفصيلة."
+          },
+          {
+           "en": "Rehearsed to five minutes exactly.",
+           "ar": "اتمرن على خمس دقايق بالظبط."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عرض ٥ دقايق فيه كام فكرة؟",
+          "en": "How many ideas in a 5 minute talk?"
+         },
+         "opts": [
+          "واحدة",
+          "تلاتة",
+          "خمسة",
+          "عشرة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "فكرة واحدة.",
+          "en": "One."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "شريحة الأجندة في ٥ دقايق:",
+          "en": "An agenda slide in 5 minutes:"
+         },
+         "opts": [
+          "تتشال",
+          "لازمة",
+          "في الآخر",
+          "مرتين"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "وقت ضايع.",
+          "en": "Wasted time."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المثال لازم فيه:",
+          "en": "The example needs:"
+         },
+         "opts": [
+          "اسم وتفصيلة",
+          "أرقام كتير",
+          "صور",
+          "جدول"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التفصيلة بتخليه حقيقة.",
+          "en": "A detail makes it a fact."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد كلمات ٥ دقايق تقريبًا:",
+          "en": "Words in about 5 minutes:"
+         },
+         "opts": [
+          "٦٠٠",
+          "٢٠٠",
+          "١٥٠٠",
+          "٣٠٠٠"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "حوالي ٦٠٠.",
+          "en": "About 600."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: العرض ٥ دقايق ___ شرائح.",
+          "en": "Complete: A 5 minute talk is ___ slides."
+         },
+         "a": [
+          "خمس",
+          "5",
+          "خمسة"
+         ],
+         "why": {
+          "ar": "خمس.",
+          "en": "Five."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الجملة الواحدة تتكتب على ___ الأول.",
+          "en": "Complete: The one sentence is written on ___ first."
+         },
+         "a": [
+          "ورق",
+          "paper"
+         ],
+         "why": {
+          "ar": "ورق.",
+          "en": "Paper."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p60",
+       "mins": 16,
+       "title": {
+        "ar": "عرض عشرين دقيقة",
+        "en": "A twenty minute talk"
+       },
+       "goal": {
+        "ar": "توزّع عشرين دقيقة على تلات أجزاء وتخلي لكل جزء نهاية واضحة.",
+        "en": "Split twenty minutes into three parts with a clear end to each."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Twenty minutes is three parts of six minutes and a minute between them: the situation, what we did, what it means. Each part ends on a slide that could be the last slide of a shorter talk, so if you lose the room at minute twelve, they still leave with something complete.",
+         "ar": "عشرين دقيقة تلات أجزاء ست دقايق ودقيقة بينهم: الوضع، واللي عملناه، ومعناه إيه. وكل جزء بيخلص على شريحة تصلح تكون آخر شريحة لعرض أقصر، فلو خسرت القاعة في الدقيقة اتناشر، لسه بيخرجوا بحاجة كاملة."
+        },
+        {
+         "t": "p",
+         "en": "Twelve to eighteen slides is the range, and the slides are the shape of the argument, not the argument. If you find yourself with twenty five slides, you have written the report again: cut to the slides you would keep if the meeting were moved to ten minutes, and keep the rest in the notes.",
+         "ar": "المدى من اتناشر لتمنتاشر شريحة، والشرائح شكل الحجة مش الحجة. ولو لقيت نفسك عندك خمسة وعشرين شريحة، فانت كتبت التقرير تاني: اقطع للشرائح اللي هتحتفظ بيها لو الاجتماع اتحول لعشر دقايق، وسيب الباقي في الملاحظات."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Part",
+          "Minutes",
+          "Ends on"
+         ],
+         "rows": [
+          [
+           "the situation",
+           "6",
+           "the problem, one slide"
+          ],
+          [
+           "what we did",
+           "6",
+           "the result, one number"
+          ],
+          [
+           "what it means",
+           "6",
+           "the decision you want"
+          ],
+          [
+           "questions",
+           "2",
+           "a slide with your contact"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عشرين دقيقة",
+          "en": "Twenty minutes"
+         },
+         "lines": [
+          {
+           "en": "Three parts of six minutes.",
+           "ar": "تلات أجزاء ست دقايق."
+          },
+          {
+           "en": "Each part ends on a slide that stands alone.",
+           "ar": "كل جزء بيخلص على شريحة تقف لوحدها."
+          },
+          {
+           "en": "Fifteen slides, not twenty five.",
+           "ar": "خمسطاشر شريحة، مش خمسة وعشرين."
+          },
+          {
+           "en": "Two minutes for questions.",
+           "ar": "دقيقتين للأسئلة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "part",
+           "جزء"
+          ],
+          [
+           "situation",
+           "وضع"
+          ],
+          [
+           "result",
+           "نتيجة"
+          ],
+          [
+           "decision",
+           "قرار"
+          ],
+          [
+           "minute",
+           "دقيقة"
+          ],
+          [
+           "stand alone",
+           "يقف لوحده"
+          ],
+          [
+           "cut",
+           "يقطع"
+          ],
+          [
+           "range",
+           "مدى"
+          ],
+          [
+           "argument",
+           "حجة"
+          ],
+          [
+           "report",
+           "تقرير"
+          ],
+          [
+           "lose",
+           "يخسر"
+          ],
+          [
+           "complete",
+           "كامل"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The minute between parts is not empty: it is where you say نيجي للجزء التاني and let the room move. A talk with no seams is exhausting to follow, and the seams are free: a divider, a pause, a change of voice.",
+         "ar": "الدقيقة اللي بين الأجزاء مش فاضية: هي اللي بتقول فيها نيجي للجزء التاني وتسيب القاعة تتحرك. والعرض اللي مفيهوش فواصل متعب في المتابعة، والفواصل ببلاش: فاصل، وسكتة، وتغيير في الصوت."
+        },
+        {
+         "t": "p",
+         "en": "Rehearse the last part first. Most talks fall apart at minute fifteen because the first two parts took nineteen, and the only defence is knowing exactly what the third part sounds like so you can cut the second one short when you have to.",
+         "ar": "اتمرن على الجزء الأخير الأول. وأغلب العروض بتتفك في الدقيقة خمستاشر لأن أول جزئين أخدوا تسعتاشر، والدفاع الوحيد إنك عارف الجزء التالت بيبان إزاي بالظبط عشان تقصر التاني لما تحتاج."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تقف",
+          "en": "Before you stand up"
+         },
+         "lines": [
+          {
+           "en": "Three parts, six minutes each.",
+           "ar": "تلات أجزاء، ست دقايق كل واحد."
+          },
+          {
+           "en": "A slide that stands alone ends each part.",
+           "ar": "شريحة تقف لوحدها بتختم كل جزء."
+          },
+          {
+           "en": "Fifteen slides or fewer.",
+           "ar": "خمسطاشر شريحة أو أقل."
+          },
+          {
+           "en": "The last part rehearsed first.",
+           "ar": "الجزء الأخير اتمرن عليه الأول."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عشرين دقيقة تتقسم إزاي؟",
+          "en": "Twenty minutes splits how?"
+         },
+         "opts": [
+          "تلات أجزاء ست دقايق",
+          "جزءين عشرة",
+          "أربع أجزاء خمسة",
+          "بلا تقسيم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تلاتة في ستة.",
+          "en": "Three of six."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد الشرائح المناسب:",
+          "en": "A sensible slide count:"
+         },
+         "opts": [
+          "١٢-١٨",
+          "٢٥",
+          "٤٠",
+          "٥"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "من ١٢ لـ ١٨.",
+          "en": "12 to 18."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "نهاية كل جزء:",
+          "en": "The end of each part:"
+         },
+         "opts": [
+          "شريحة تقف لوحدها",
+          "شريحة فاضية",
+          "صورة",
+          "سؤال"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "شريحة كاملة المعنى.",
+          "en": "A slide that stands alone."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الجزء اللي يتمرن عليه الأول:",
+          "en": "The part rehearsed first:"
+         },
+         "opts": [
+          "الأخير",
+          "الأول",
+          "الأوسط",
+          "مفيش"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأخير عشان تتقطع لو لازم.",
+          "en": "The last, so it survives a cut."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: بين الأجزاء دقيقة ___.",
+          "en": "Complete: Between the parts there is a minute of ___."
+         },
+         "a": [
+          "انتقال",
+          "seam"
+         ],
+         "why": {
+          "ar": "انتقال.",
+          "en": "A seam."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: آخر جزء معناه اللي عايز ___ عليه.",
+          "en": "Complete: The last part is the decision you want ___."
+         },
+         "a": [
+          "موافقة",
+          "agreed"
+         ],
+         "why": {
+          "ar": "موافقة.",
+          "en": "Agreed."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p61",
+       "mins": 16,
+       "title": {
+        "ar": "عرض بالإنجليزي",
+        "en": "A deck in English"
+       },
+       "goal": {
+        "ar": "تعمل عرض إنجليزي من عرض عربي صح: اتجاه، وترجمة مختصرة، ومصطلحات.",
+        "en": "Turn an Arabic deck into an English one properly: direction, short translation, terms."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The English version is not a translation of the Arabic deck, it is the same argument in fewer words: English needs about twenty per cent less text for the same content. Translate the sentence, then cut it, and if the slide looks empty, it is the right size.",
+         "ar": "النسخة الإنجليزية مش ترجمة للعرض العربي، هي نفس الحجة بكلام أقل: الإنجليزي محتاج حوالي عشرين في المية نص أقل لنفس المحتوى. اترجم الجملة، وبعدها اقطعها، ولو الشريحة بانت فاضية، فهي بالمقاس الصح."
+        },
+        {
+         "t": "p",
+         "en": "Two things to set before typing: the direction on the master, left to right, and the font, because an Arabic font set on English text gives spacing that looks wrong without anybody being able to say why. Design, Fonts, Customize, Latin, and pick one that is on every Windows machine: Calibri or Arial.",
+         "ar": "حاجتين تتظبطوا قبل الكتابة: الاتجاه على الأم، من الشمال لليمين، والخط، لأن خط عربي متظبط على نص إنجليزي بيدي مسافات شكلها غلط من غير ما حد يعرف يقول ليه. Design، Fonts، Customize، Latin، واختار خط موجود على كل ويندوز: Calibri أو Arial."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Arabic",
+          "English, not literal"
+         ],
+         "rows": [
+          [
+           "مركز تدريب مهني",
+           "vocational training centre"
+          ],
+          [
+           "دورة إكسل المتقدمة",
+           "Advanced Excel"
+          ],
+          [
+           "بيسجل",
+           "enrols"
+          ],
+          [
+           "الشهادة معتمدة",
+           "the certificate is accredited"
+          ],
+          [
+           "مدة الكورس ٦ أسابيع",
+           "6 weeks"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "شريحة إنجليزية",
+          "en": "An English slide"
+         },
+         "lines": [
+          {
+           "en": "Master direction: left to right.",
+           "ar": "اتجاه الأم: من الشمال لليمين."
+          },
+          {
+           "en": "Font: Calibri, 40 and 28.",
+           "ar": "الخط: Calibri، ٤٠ و٢٨."
+          },
+          {
+           "en": "Title: 20% of students leave before week four.",
+           "ar": "العنوان: 20% of students leave before week four."
+          },
+          {
+           "en": "Three bullets, six words each.",
+           "ar": "تلات نقط، ست كلمات كل واحدة."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "translate",
+           "يترجم"
+          ],
+          [
+           "direction",
+           "اتجاه"
+          ],
+          [
+           "font",
+           "خط"
+          ],
+          [
+           "spacing",
+           "مسافات"
+          ],
+          [
+           "accredited",
+           "معتمد"
+          ],
+          [
+           "enrol",
+           "يسجل"
+          ],
+          [
+           "literal",
+           "حرفي"
+          ],
+          [
+           "term",
+           "مصطلح"
+          ],
+          [
+           "version",
+           "نسخة"
+          ],
+          [
+           "argument",
+           "حجة"
+          ],
+          [
+           "size",
+           "مقاس"
+          ],
+          [
+           "short",
+           "قصير"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Do not translate the centre's name or the course names into English you invented: use the names the centre already uses on its certificate and its website. An English deck that renames the courses makes the reader wonder whether it is the same centre.",
+         "ar": "ما تترجمش اسم المركز ولا أسماء الكورسات لإنجليزي من عندك: استخدم الأسماء اللي المركز بيستخدمها على شهادته وموقعه. والعرض الإنجليزي اللي بيغير أسماء الكورسات بيخلي القارئ يتساءل هو نفس المركز ولا لأ."
+        },
+        {
+         "t": "p",
+         "en": "Keep the two decks in one folder with the same date, and say which is which in the file name: عرض-المركز-EN-2026-01. The day somebody sends the Arabic one to an English speaking partner, the name is the only thing that stops it.",
+         "ar": "خلي العرضين في فولدر واحد بنفس التاريخ، وقول أنهي أنهي في اسم الملف: عرض-المركز-EN-2026-01. واليوم اللي حد يبعت فيه العربي لشريك بيتكلم إنجليزي، الاسم هو الحاجة الوحيدة اللي هتمنعه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تبعت النسخة الإنجليزية",
+          "en": "Before sending the English version"
+         },
+         "lines": [
+          {
+           "en": "The master is left to right.",
+           "ar": "الأم من الشمال لليمين."
+          },
+          {
+           "en": "A Latin font, not the Arabic one.",
+           "ar": "خط لاتيني، مش العربي."
+          },
+          {
+           "en": "Course names as the centre writes them.",
+           "ar": "أسماء الكورسات زي ما المركز بيكتبها."
+          },
+          {
+           "en": "The file name says EN and the date.",
+           "ar": "اسم الملف فيه EN والتاريخ."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النسخة الإنجليزية محتاجة نص:",
+          "en": "The English version needs:"
+         },
+         "opts": [
+          "أقل ٢٠٪",
+          "أكتر",
+          "نفس الكمية",
+          "ضعف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "أقل بحوالي الخُمس.",
+          "en": "About a fifth less."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "اتجاه الأم للإنجليزي:",
+          "en": "The master direction for English:"
+         },
+         "opts": [
+          "من الشمال لليمين",
+          "من اليمين للشمال",
+          "مختلط",
+          "بلا اتجاه"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "شمال يمين.",
+          "en": "Left to right."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "خط إنجليزي آمن:",
+          "en": "A safe English font:"
+         },
+         "opts": [
+          "Calibri",
+          "خط عربي",
+          "خط مش موجود",
+          "خط مزخرف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "موجود على كل ويندوز.",
+          "en": "On every Windows."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أسماء الكورسات بالإنجليزي:",
+          "en": "Course names in English:"
+         },
+         "opts": [
+          "زي ما المركز بيكتبها",
+          "ترجمة من عندك",
+          "بأرقام",
+          "بلا أسماء"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "نفس الأسماء الرسمية.",
+          "en": "The official ones."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الخطوط بتتظبط من Design ثم Fonts ثم ___.",
+          "en": "Complete: Fonts are Design, Fonts, then ___."
+         },
+         "a": [
+          "Customize"
+         ],
+         "why": {
+          "ar": "Customize.",
+          "en": "Customize."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: اسم الملف فيه EN والتاريخ عشان ___.",
+          "en": "Complete: The file name carries EN and the date so nobody ___ them."
+         },
+         "a": [
+          "يخلط",
+          "confuses"
+         ],
+         "why": {
+          "ar": "ما يخلطش بينهم.",
+          "en": "They are not confused."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p62",
+       "mins": 16,
+       "title": {
+        "ar": "عرض تفاعلي: أسئلة في النص",
+        "en": "An interactive deck: questions in the middle"
+       },
+       "goal": {
+        "ar": "تحط أسئلة وتصويت جوه العرض وتستخدم النتيجة في نفس اللحظة.",
+        "en": "Put questions and a vote inside the deck and use the result on the spot."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "A question slide in the middle of a talk does two things: it wakes the room up, and it tells you what they already believe, which is what your next three slides should answer. Put one question after the first part and one before the ask, not more.",
+         "ar": "شريحة سؤال في نص العرض بتعمل حاجتين: بتصحّي القاعة، وبتقولك هم مصدقين إيه من الأول، وهو اللي لازم التلات شرائح الجايين يجاوبوه. حط سؤال بعد الجزء الأول وسؤال قبل الطلب، ومش أكتر."
+        },
+        {
+         "t": "p",
+         "en": "Ask a question with two answers, not an open one: مين فيكم سمع عن المجموعة المسائية؟ رفع الإيد كفاية. An open question in a room of twenty gets one answer from the loudest person and silence from the rest, and the silence is read as disagreement.",
+         "ar": "اسأل سؤال ليه إجابتين، مش مفتوح: مين فيكم سمع عن المجموعة المسائية؟ ورفع الإيد كفاية. والسؤال المفتوح في قاعة عشرين بياخد إجابة من أعلى واحد صوتًا وسكوت من الباقي، والسكوت بيتقرا اعتراض."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Kind",
+          "Example"
+         ],
+         "rows": [
+          [
+           "a hand raise",
+           "مين اشتغل بإكسل قبل كده؟"
+          ],
+          [
+           "two options",
+           "إيه أهم حاجة: السرعة ولا الدقة؟"
+          ],
+          [
+           "a show of hands counted",
+           "عدّ الإيدين وقول الرقم"
+          ],
+          [
+           "a written answer",
+           "اكتب سطر واحد على الورقة اللي قدامك"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "سؤال في النص",
+          "en": "A question mid-deck"
+         },
+         "lines": [
+          {
+           "en": "After part one: مين فيكم سمع عن المسائي؟",
+           "ar": "بعد الجزء الأول: مين فيكم سمع عن المسائي؟"
+          },
+          {
+           "en": "Count the hands out loud.",
+           "ar": "عد الإيدين بصوتك."
+          },
+          {
+           "en": "Say what the number tells you.",
+           "ar": "قول الرقم بيقولك إيه."
+          },
+          {
+           "en": "Use it in the next slide.",
+           "ar": "استخدمه في الشريحة اللي بعدها."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "question",
+           "سؤال"
+          ],
+          [
+           "vote",
+           "تصويت"
+          ],
+          [
+           "hand raise",
+           "رفع إيد"
+          ],
+          [
+           "answer",
+           "إجابة"
+          ],
+          [
+           "open",
+           "مفتوح"
+          ],
+          [
+           "count",
+           "يعد"
+          ],
+          [
+           "silence",
+           "سكوت"
+          ],
+          [
+           "audience",
+           "جمهور"
+          ],
+          [
+           "result",
+           "نتيجة"
+          ],
+          [
+           "wake up",
+           "يصحّي"
+          ],
+          [
+           "believe",
+           "يصدق"
+          ],
+          [
+           "loudest",
+           "أعلى صوتًا"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Count the hands out loud and say the number: حوالين تمانية من عشرين. The number is the slide's content, and saying it makes the room feel that the question changed something. A question nobody counts is a question the room decides was decoration.",
+         "ar": "عد الإيدين بصوتك وقول الرقم: حوالين تمانية من عشرين. والرقم هو محتوى الشريحة، وقوله بيخلي القاعة تحس إن السؤال غير حاجة. والسؤال اللي محدش عده سؤال القاعة قررت إنه زينة."
+        },
+        {
+         "t": "p",
+         "en": "Then use the answer: eight of twenty means the other twelve are the ones you are talking to, and the next slide can say فالتاني عشر مش عارفين، وده اللي بيتكلم عنه الجزء الجاي. That is what a live question buys you, and no prepared slide can buy it.",
+         "ar": "وبعدها استخدم الإجابة: تمانية من عشرين معناها إن التاني عشر هما اللي بتتكلم ليهم، والشريحة اللي بعدها تقول فالتاني عشر مش عارفين، وده اللي بيتكلم عنه الجزء الجاي. ده اللي بيجيبه السؤال الحي، ومفيش شريحة مجهزة بتجيبه."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تستخدم سؤال",
+          "en": "Before using a question"
+         },
+         "lines": [
+          {
+           "en": "Two answers, not an open question.",
+           "ar": "إجابتين، مش سؤال مفتوح."
+          },
+          {
+           "en": "A hand count said out loud.",
+           "ar": "عد إيدين بصوت."
+          },
+          {
+           "en": "The next slide uses the answer.",
+           "ar": "الشريحة اللي بعدها بتستخدم الإجابة."
+          },
+          {
+           "en": "Two questions in the whole talk.",
+           "ar": "سؤالين في العرض كله."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "السؤال في نص العرض بيعمل إيه؟",
+          "en": "A mid-deck question does what?"
+         },
+         "opts": [
+          "يصحّي القاعة ويوريك رأيها",
+          "يطول الوقت",
+          "يزين",
+          "يشيل الشرائح"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تنبيه ومعلومة.",
+          "en": "It wakes them and informs you."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "السؤال المفتوح في قاعة ٢٠:",
+          "en": "An open question in a room of 20:"
+         },
+         "opts": [
+          "بياخد إجابة واحدة وسكوت",
+          "بياخد ٢٠ إجابة",
+          "أسرع",
+          "أفضل"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "أعلى صوتًا بس.",
+          "en": "Only the loudest."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد الأسئلة في عرض ٢٠ دقيقة:",
+          "en": "Questions in a 20 minute talk:"
+         },
+         "opts": [
+          "اتنين",
+          "ستة",
+          "عشرة",
+          "بلا أسئلة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "اتنين.",
+          "en": "Two."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "بعد عد الإيدين تعمل إيه؟",
+          "en": "After counting hands you:"
+         },
+         "opts": [
+          "تقول الرقم وتستخدمه",
+          "تسكت",
+          "تسأل تاني",
+          "تغير الموضوع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الرقم هو المحتوى.",
+          "en": "The number is the content."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: السؤال يكون ليه ___ إجابتين.",
+          "en": "Complete: The question has ___ answers."
+         },
+         "a": [
+          "اتنين",
+          "two"
+         ],
+         "why": {
+          "ar": "اتنين.",
+          "en": "Two."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الإجابة بتتستخدم في الشريحة ___.",
+          "en": "Complete: The answer is used on the ___ slide."
+         },
+         "a": [
+          "اللي بعدها",
+          "next"
+         ],
+         "why": {
+          "ar": "اللي بعدها.",
+          "en": "The next one."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p63",
+       "mins": 16,
+       "title": {
+        "ar": "عرض فيه بيانات كتير",
+        "en": "A deck with a lot of data"
+       },
+       "goal": {
+        "ar": "تعرض بيانات كثيرة على شرائح من غير ما الجمهور يتوه: سؤال، ورقم، وتفصيل في الورق.",
+        "en": "Present a lot of data without losing the room: a question, a number, and the detail on paper."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "When the data is bigger than a slide, the slide stops being the data and becomes the guide to it. One slide per question the data answers, one number per slide, and the tables in a handout. The deck's job is to say which question matters; the paper's job is to hold the answer.",
+         "ar": "لما البيانات تبقى أكبر من شريحة، الشريحة تبطّل تبقى البيانات وتبقى دليل ليها. شريحة لكل سؤال البيانات بتجاوبه، ورقم واحد في الشريحة، والجداول في ورقة توزيع. وشغل العرض يقول أنهي سؤال مهم؛ وشغل الورق يشيل الإجابة."
+        },
+        {
+         "t": "p",
+         "en": "Choose the three numbers that change a decision and build the deck around them: الحضور، والتكلفة للطالب، ونسبة اللي بيكملوا. The other forty numbers are the evidence behind those three, and evidence goes in the handout with a page number on the slide: التفصيل في الورقة، صفحة ٢.",
+         "ar": "اختار التلات أرقام اللي بيغيروا قرار وابني العرض حواليهم: الحضور، والتكلفة للطالب، ونسبة اللي بيكملوا. والأربعين رقم التانيين هما الدليل ورا التلاتة دول، والدليل يروح في الورقة، ورقم الصفحة على الشريحة: التفصيل في الورقة، صفحة ٢."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Where",
+          "What goes"
+         ],
+         "rows": [
+          [
+           "the slide",
+           "one number, one sentence"
+          ],
+          [
+           "the chart",
+           "the shape of one trend"
+          ],
+          [
+           "the handout",
+           "the full table, with page numbers"
+          ],
+          [
+           "the notes",
+           "the numbers you might be asked"
+          ],
+          [
+           "the appendix",
+           "everything else, after the last slide"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "من ٤٠ رقم لـ ٣",
+          "en": "From 40 numbers to 3"
+         },
+         "lines": [
+          {
+           "en": "List every number the data has.",
+           "ar": "اكتب كل رقم في البيانات."
+          },
+          {
+           "en": "Mark the three that change a decision.",
+           "ar": "علّم التلاتة اللي بيغيروا قرار."
+          },
+          {
+           "en": "One slide each, one sentence each.",
+           "ar": "شريحة لكل واحد، وجملة لكل واحد."
+          },
+          {
+           "en": "The rest in a handout with page numbers.",
+           "ar": "الباقي في ورقة بأرقام صفحات."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "data",
+           "بيانات"
+          ],
+          [
+           "number",
+           "رقم"
+          ],
+          [
+           "evidence",
+           "دليل"
+          ],
+          [
+           "handout",
+           "ورقة توزيع"
+          ],
+          [
+           "appendix",
+           "ملحق"
+          ],
+          [
+           "trend",
+           "اتجاه"
+          ],
+          [
+           "decision",
+           "قرار"
+          ],
+          [
+           "page",
+           "صفحة"
+          ],
+          [
+           "table",
+           "جدول"
+          ],
+          [
+           "guide",
+           "دليل"
+          ],
+          [
+           "shape",
+           "شكل"
+          ],
+          [
+           "full",
+           "كامل"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "An appendix after the last slide is not cheating, it is where the questions live: slide 21 is the ask, and slides 22 to 30 are the tables somebody will ask about. The deck ends on the ask, and the answer to the difficult question is two clicks away instead of two days away.",
+         "ar": "الملحق بعد آخر شريحة مش غش، هو المكان اللي الأسئلة ساكنة فيه: الشريحة ٢١ هي الطلب، والشرائح من ٢٢ لـ ٣٠ هي الجداول اللي حد هيسأل عنها. والعرض بيخلص على الطلب، وإجابة السؤال الصعب على بعد كليكتين مش يومين."
+        },
+        {
+         "t": "p",
+         "en": "Say the number, then say what it means, then stop. الحضور ٦٨٪، يعني تلاتة من كل عشرة سابوا. A number without a meaning is a number the room has to interpret, and they will interpret it as worse than it is, because that is what rooms do with numbers nobody explains.",
+         "ar": "قول الرقم، وبعدها قول معناه، وبعدها اسكت. الحضور ٦٨٪، يعني تلاتة من كل عشرة سابوا. والرقم من غير معنى رقم القاعة لازم تفسره، وهتفسره أسوأ مما هو، لأن ده اللي القاعات بتعمله بأرقام محدش شرحها."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تعرض بيانات",
+          "en": "Before presenting data"
+         },
+         "lines": [
+          {
+           "en": "Three numbers, not forty.",
+           "ar": "تلات أرقام، مش أربعين."
+          },
+          {
+           "en": "A handout with page numbers.",
+           "ar": "ورقة بأرقام صفحات."
+          },
+          {
+           "en": "An appendix for the questions.",
+           "ar": "ملحق للأسئلة."
+          },
+          {
+           "en": "Every number followed by its meaning.",
+           "ar": "كل رقم وراه معناه."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الشريحة لما البيانات كبيرة بتبقى:",
+          "en": "When the data is big, the slide becomes:"
+         },
+         "opts": [
+          "دليل للبيانات",
+          "البيانات نفسها",
+          "صورة",
+          "جدول كامل"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "دليل مش بيانات.",
+          "en": "A guide, not the data."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عدد الأرقام المهمة في العرض:",
+          "en": "How many numbers carry the deck?"
+         },
+         "opts": [
+          "٣",
+          "١٠",
+          "٤٠",
+          "كلهم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تلاتة بتغير قرار.",
+          "en": "Three that change a decision."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الملحق مكانه:",
+          "en": "The appendix goes:"
+         },
+         "opts": [
+          "بعد آخر شريحة",
+          "قبل الغلاف",
+          "في النص",
+          "مش موجود"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بعد الطلب.",
+          "en": "After the ask."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "بعد قول الرقم:",
+          "en": "After saying the number:"
+         },
+         "opts": [
+          "تقول معناه",
+          "تسكت",
+          "تقول رقم تاني",
+          "تغير الشريحة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المعنى هو الرسالة.",
+          "en": "The meaning is the message."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الجداول الكاملة تروح في ___.",
+          "en": "Complete: The full tables go in the ___."
+         },
+         "a": [
+          "ورقة توزيع",
+          "handout"
+         ],
+         "why": {
+          "ar": "ورقة التوزيع.",
+          "en": "The handout."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: ٦٨٪ معناها تلاتة من كل ___ سابوا.",
+          "en": "Complete: 68% means three in every ___ left."
+         },
+         "a": [
+          "عشرة",
+          "ten"
+         ],
+         "why": {
+          "ar": "عشرة.",
+          "en": "Ten."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p64",
+       "mins": 17,
+       "title": {
+        "ar": "إعادة تصميم عرض قديم",
+        "en": "Redesigning an old deck"
+       },
+       "goal": {
+        "ar": "تاخد عرض قديم وتخليه يبان حديث من غير ما تخسر محتواه.",
+        "en": "Take an old deck and make it look current without losing its content."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "An old deck has two problems and they need different fixes: the content, which is usually too much, and the look, which is usually four fonts and a clipart. Fix the content first, because a beautiful deck with forty bullets is still forty bullets.",
+         "ar": "العرض القديم فيه مشكلتين وصلاحهم مختلف: المحتوى، وهو عادةً كتير، والشكل، وهو عادةً أربع خطوط وصورة كليب آرت. صلح المحتوى الأول، لأن عرض جميل فيه أربعين نقطة لسه أربعين نقطة."
+        },
+        {
+         "t": "p",
+         "en": "The content pass: read every slide and ask what decision it supports. Slides that support nothing get merged or cut, bullets become one sentence, and the sentence becomes the title. Most old decks lose a third of their slides in this pass and get clearer, not thinner.",
+         "ar": "مرحلة المحتوى: اقرا كل شريحة واسأل بتدعم أنهي قرار. والشرائح اللي مش بتدعم حاجة تتدمج أو تتقطع، والنقط تبقى جملة، والجملة تبقى العنوان. وأغلب العروض القديمة بتخسر تلت شرائحها في المرحلة دي وتبقى أوضح مش أقل."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Old",
+          "New"
+         ],
+         "rows": [
+          [
+           "four fonts",
+           "two"
+          ],
+          [
+           "clipart",
+           "nothing, or one real photo"
+          ],
+          [
+           "bullets everywhere",
+           "one sentence and a number"
+          ],
+          [
+           "gradient background",
+           "white"
+          ],
+          [
+           "a slide per point",
+           "three points on one slide"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تمريرتان",
+          "en": "Two passes"
+         },
+         "lines": [
+          {
+           "en": "Pass one: cut and merge, no design.",
+           "ar": "المرة الأولى: قطع ودمج، بلا تصميم."
+          },
+          {
+           "en": "Pass two: one theme, two fonts, white background.",
+           "ar": "المرة التانية: ثيم واحد، خطين، خلفية بيضا."
+          },
+          {
+           "en": "Re-type every title as a sentence.",
+           "ar": "أعد كتابة كل عنوان كجملة."
+          },
+          {
+           "en": "Compare the slide count before and after.",
+           "ar": "قارن عدد الشرائح قبل وبعد."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "redesign",
+           "إعادة تصميم"
+          ],
+          [
+           "content",
+           "محتوى"
+          ],
+          [
+           "look",
+           "شكل"
+          ],
+          [
+           "clipart",
+           "صور جاهزة"
+          ],
+          [
+           "bullet",
+           "نقطة"
+          ],
+          [
+           "merge",
+           "يدمج"
+          ],
+          [
+           "cut",
+           "يقطع"
+          ],
+          [
+           "theme",
+           "ثيم"
+          ],
+          [
+           "background",
+           "خلفية"
+          ],
+          [
+           "clearer",
+           "أوضح"
+          ],
+          [
+           "old",
+           "قديم"
+          ],
+          [
+           "current",
+           "حديث"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Do not redesign by applying a theme and pressing Apply To All: that changes the clothes and keeps the forty bullets. The order is cut first, then theme, and if you do it the other way round you will spend an hour making forty bullets look tidy and then delete thirty of them.",
+         "ar": "ما تعملش إعادة التصميم بتطبيق ثيم وApply To All: ده بيغير الهدوم ويسيب الأربعين نقطة. الترتيب اقطع الأول وبعدها الثيم، ولو عملتها بالعكس هتصرف ساعة تخلي أربعين نقطة مرتبة وبعدها تمسح تلاتين منهم."
+        },
+        {
+         "t": "p",
+         "en": "Keep the old file. Somebody in the centre remembers a slide from it, and the day they ask where the old version went is the day you need it. Save the new one with a new date and say in the message which is which.",
+         "ar": "احتفظ بالملف القديم. فيه حد في المركز فاكر شريحة منه، واليوم اللي هيسأل راح فين القديم هو اليوم اللي هتحتاجه. احفظ الجديد بتاريخ جديد وقول في الرسالة أنهي أنهي."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تسلّم النسخة الجديدة",
+          "en": "Before handing over the new version"
+         },
+         "lines": [
+          {
+           "en": "A third of the slides gone.",
+           "ar": "تلت الشرائح اتمسح."
+          },
+          {
+           "en": "Two fonts, one theme.",
+           "ar": "خطين وثيم واحد."
+          },
+          {
+           "en": "Every title a sentence.",
+           "ar": "كل عنوان جملة."
+          },
+          {
+           "en": "The old file kept.",
+           "ar": "الملف القديم محفوظ."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "نبدأ بإيه في إعادة التصميم؟",
+          "en": "What comes first in a redesign?"
+         },
+         "opts": [
+          "المحتوى",
+          "الألوان",
+          "الخطوط",
+          "الصور"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "المحتوى الأول.",
+          "en": "The content."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Apply To All لوحدها:",
+          "en": "Apply To All on its own:"
+         },
+         "opts": [
+          "بتغير الشكل وتسيب النقط",
+          "بتصلح كل حاجة",
+          "بتشيل الشرائح",
+          "بتغير المحتوى"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "هدوم جديدة ونفس الجسم.",
+          "en": "New clothes, same body."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "عرض قديم بيفقد كام من شرائحه عادة؟",
+          "en": "An old deck usually loses how much?"
+         },
+         "opts": [
+          "التلت",
+          "١٠٪",
+          "النص",
+          "مفيش"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التلت.",
+          "en": "A third."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الملف القديم:",
+          "en": "The old file:"
+         },
+         "opts": [
+          "يتحفظ",
+          "يتمسح",
+          "يتعدل في مكانه",
+          "يتنسخ فوقه"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "يتحفظ للرجوع.",
+          "en": "Keep it to go back to."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: عدد الخطوط بعد التصميم ___.",
+          "en": "Complete: Fonts after the redesign: ___."
+         },
+         "a": [
+          "اتنين",
+          "two"
+         ],
+         "why": {
+          "ar": "اتنين.",
+          "en": "Two."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: النقطة تبقى ___، والجملة تبقى العنوان.",
+          "en": "Complete: The bullet becomes a ___, and the sentence becomes the title."
+         },
+         "a": [
+          "جملة",
+          "sentence"
+         ],
+         "why": {
+          "ar": "جملة.",
+          "en": "A sentence."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "p-u13",
+     "title": {
+      "ar": "الوحدة 13 — الاختصارات والمشروع النهائي",
+      "en": "Unit 13 — Shortcuts and the final project"
+     },
+     "lessons": [
+      {
+       "id": "p65",
+       "mins": 14,
+       "title": {
+        "ar": "اختصارات بوربوينت اللي بتوفر وقت",
+        "en": "The PowerPoint shortcuts that save time"
+       },
+       "goal": {
+        "ar": "تحفظ عشر اختصارات بتستخدمها في كل عرض وتشتغل بيهم بدل الماوس.",
+        "en": "Learn ten shortcuts you use in every deck and work with them instead of the mouse."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The ten that matter are the ones you press twenty times a deck: Ctrl+M for a new slide, Ctrl+D to duplicate, Ctrl+Shift+D to duplicate the slide you are on, Ctrl+G to group, Ctrl+Shift+G to ungroup, and F4 to repeat the last thing you did.",
+         "ar": "العشرة اللي بتفرق هي اللي بتدوسها عشرين مرة في العرض: Ctrl+M لشريحة جديدة، وCtrl+D للتكرار، وCtrl+Shift+D لتكرار الشريحة اللي انت عليها، وCtrl+G للتجميع، وCtrl+Shift+G للفك، وF4 لتكرار آخر حاجة عملتها."
+        },
+        {
+         "t": "p",
+         "en": "F4 is the one people miss: draw a box, colour it, then press F4 on the next three boxes and each one arrives with the same fill and border. It repeats whatever the last action was, which in a design pass is almost always exactly what you want next.",
+         "ar": "F4 هي اللي الناس بتفوتها: ارسم مستطيل، ولونه، وبعدها دوس F4 على التلاتة اللي بعده وكل واحد ييجي بنفس التعبئة والحد. بتكرر آخر خطوة، وهي في مرحلة التصميم غالبًا بالظبط اللي عايزه بعدها."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Key",
+          "Does"
+         ],
+         "rows": [
+          [
+           "Ctrl+M",
+           "a new slide"
+          ],
+          [
+           "Ctrl+D",
+           "duplicate the selected object"
+          ],
+          [
+           "Ctrl+Shift+D",
+           "duplicate the current slide"
+          ],
+          [
+           "F4",
+           "repeat the last action"
+          ],
+          [
+           "Ctrl+G / Ctrl+Shift+G",
+           "group / ungroup"
+          ],
+          [
+           "Ctrl+Shift+C / V",
+           "copy and paste formatting"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عشرة في عرض واحد",
+          "en": "Ten in one deck"
+         },
+         "lines": [
+          {
+           "en": "Ctrl+Shift+D three times for three similar slides.",
+           "ar": "Ctrl+Shift+D تلات مرات لتلات شرائح متشابهة."
+          },
+          {
+           "en": "F4 on each shape after the first.",
+           "ar": "F4 على كل شكل بعد الأول."
+          },
+          {
+           "en": "Ctrl+Shift+C then V to copy a look.",
+           "ar": "Ctrl+Shift+C وبعدها V لنسخ الشكل."
+          },
+          {
+           "en": "Ctrl+G before moving a diagram.",
+           "ar": "Ctrl+G قبل تحريك مخطط."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "shortcut",
+           "اختصار"
+          ],
+          [
+           "duplicate",
+           "يكرر"
+          ],
+          [
+           "group",
+           "يجمع"
+          ],
+          [
+           "ungroup",
+           "يفك"
+          ],
+          [
+           "repeat",
+           "يكرر خطوة"
+          ],
+          [
+           "format",
+           "تنسيق"
+          ],
+          [
+           "select",
+           "يحدد"
+          ],
+          [
+           "key",
+           "مفتاح"
+          ],
+          [
+           "speed",
+           "سرعة"
+          ],
+          [
+           "habit",
+           "عادة"
+          ],
+          [
+           "deck",
+           "عرض"
+          ],
+          [
+           "action",
+           "خطوة"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Ctrl+Shift+C and Ctrl+Shift+V copy the look of one object and paste it onto another, which is how you make twenty boxes match in a minute. It is faster and more accurate than the Format Painter, because the keyboard does not lose the selection when you scroll.",
+         "ar": "Ctrl+Shift+C وCtrl+Shift+V بينسخوا شكل عنصر ويلزقوه على تاني، وده اللي بيخلي عشرين مستطيل يتطابقوا في دقيقة. أسرع وأدق من Format Painter، لأن الكيبورد مش بيضيع التحديد لما تعمل سكرول."
+        },
+        {
+         "t": "p",
+         "en": "Pick three and use them for a week: Ctrl+M, Ctrl+Shift+D and F4. The rest follow on their own, because the ones you use often enough stop being shortcuts and become how you work, and you stop noticing that you are pressing anything at all.",
+         "ar": "اختار تلاتة واستخدمهم أسبوع: Ctrl+M، وCtrl+Shift+D، وF4. والباقي هييجي لوحده، لأن اللي بتستخدمه كفاية بيبطّل اختصار ويبقى طريقتك في الشغل، وتبطّل تلاحظ إنك بتدوس على حاجة أصلًا."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تمرين",
+          "en": "A drill"
+         },
+         "lines": [
+          {
+           "en": "Build four similar slides with Ctrl+Shift+D.",
+           "ar": "ابني أربع شرائح متشابهة بـ Ctrl+Shift+D."
+          },
+          {
+           "en": "Colour one shape, then F4 on three more.",
+           "ar": "لوّن شكل، وبعدها F4 على تلاتة."
+          },
+          {
+           "en": "Copy a look with Ctrl+Shift+C and V.",
+           "ar": "انسخ شكل بـ Ctrl+Shift+C وV."
+          },
+          {
+           "en": "Group a diagram before you move it.",
+           "ar": "جمّع مخطط قبل ما تحركه."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "Ctrl+Shift+D بتعمل إيه؟",
+          "en": "What does Ctrl+Shift+D do?"
+         },
+         "opts": [
+          "تكرر الشريحة",
+          "تحذف",
+          "تحفظ",
+          "تطبع"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "نسخة من الشريحة.",
+          "en": "A slide copy."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "F4 بتعمل إيه؟",
+          "en": "What does F4 do?"
+         },
+         "opts": [
+          "تكرر آخر خطوة",
+          "تفتح ملف",
+          "تحفظ",
+          "تغلق"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تكرار الخطوة.",
+          "en": "Repeats the last action."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تجميع الأشكال بـ:",
+          "en": "Grouping shapes:"
+         },
+         "opts": [
+          "Ctrl+G",
+          "Ctrl+D",
+          "F4",
+          "Ctrl+M"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Ctrl+G.",
+          "en": "Ctrl+G."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "نسخ شكل عنصر لزقه على تاني:",
+          "en": "Copying one object's look onto another:"
+         },
+         "opts": [
+          "Ctrl+Shift+C ثم V",
+          "Ctrl+C ثم V",
+          "F4",
+          "Ctrl+G"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "نسخ التنسيق.",
+          "en": "Copy formatting."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: شريحة جديدة بـ ___.",
+          "en": "Complete: A new slide is ___."
+         },
+         "a": [
+          "Ctrl+M"
+         ],
+         "why": {
+          "ar": "Ctrl+M.",
+          "en": "Ctrl+M."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: فك التجميع بـ ___.",
+          "en": "Complete: Ungroup is ___."
+         },
+         "a": [
+          "Ctrl+Shift+G"
+         ],
+         "why": {
+          "ar": "Ctrl+Shift+G.",
+          "en": "Ctrl+Shift+G."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p66",
+       "mins": 14,
+       "title": {
+        "ar": "إعدادات بوربوينت المفيدة",
+        "en": "The PowerPoint settings worth changing"
+       },
+       "goal": {
+        "ar": "تظبط أربع إعدادات بتحمي شغلك وتمنع الأخطاء المتكررة.",
+        "en": "Set four settings that protect your work and stop the repeated mistakes."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The first is insurance, not preference: File, Options, Save, AutoRecover every 5 minutes. Ten is the default and ten minutes is a lot of typing to lose when the power goes in a centre, which it does, usually in the last hour before a presentation.",
+         "ar": "الأول تأمين مش تفضيل: File، Options، Save، AutoRecover كل ٥ دقايق. والعشر هو الافتراضي، وعشر دقايق كتير من الكتابة تخسرها لما الكهربا تقطع في مركز، وبتقطع، غالبًا في آخر ساعة قبل عرض."
+        },
+        {
+         "t": "p",
+         "en": "Then three that stop repeated mistakes: turn off the spelling check's habit of marking Arabic names, set the default font once instead of every deck, and turn on the ruler and guides so you can see where things line up. None is exciting and all of them save an hour a week.",
+         "ar": "وبعدها تلاتة بتمنع أخطاء متكررة: اقفل عادة تدقيق الإملاء في تعليم الأسماء العربية، وظبط الخط الافتراضي مرة بدل كل عرض، وشغّل المسطرة والخطوط الإرشادية عشان تشوف حاجات بتتصطف فين. مفيش واحدة فيهم مشوقة وكلهم بيوفروا ساعة في الأسبوع."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Setting",
+          "Where",
+          "Why"
+         ],
+         "rows": [
+          [
+           "AutoRecover 5 minutes",
+           "File, Options, Save",
+           "less lost work"
+          ],
+          [
+           "default font",
+           "File, Options, General",
+           "every new deck is right"
+          ],
+          [
+           "ruler and guides",
+           "View",
+           "alignment you can see"
+          ],
+          [
+           "spelling: ignore Arabic names",
+           "File, Options, Proofing",
+           "no red lines on names"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تبدأ عرض كبير",
+          "en": "Before starting a big deck"
+         },
+         "lines": [
+          {
+           "en": "AutoRecover to 5 minutes.",
+           "ar": "AutoRecover على ٥ دقايق."
+          },
+          {
+           "en": "Save once with a real name.",
+           "ar": "احفظ مرة باسم حقيقي."
+          },
+          {
+           "en": "Ruler and guides on.",
+           "ar": "المسطرة والخطوط شغالة."
+          },
+          {
+           "en": "Default font matches the centre.",
+           "ar": "الخط الافتراضي زي المركز."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "settings",
+           "إعدادات"
+          ],
+          [
+           "options",
+           "خيارات"
+          ],
+          [
+           "autorecover",
+           "استرداد تلقائي"
+          ],
+          [
+           "default",
+           "افتراضي"
+          ],
+          [
+           "proofing",
+           "تدقيق"
+          ],
+          [
+           "ruler",
+           "مسطرة"
+          ],
+          [
+           "guides",
+           "خطوط إرشادية"
+          ],
+          [
+           "save",
+           "حفظ"
+          ],
+          [
+           "insurance",
+           "تأمين"
+          ],
+          [
+           "preference",
+           "تفضيل"
+          ],
+          [
+           "align",
+           "يصطف"
+          ],
+          [
+           "repeat",
+           "يتكرر"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Settings live with the program on that computer, not with the file, so the deck you send does not carry them. That is why a well made deck does not depend on them: fonts, guides and colours that matter are in the file, and the settings only make your own hour faster.",
+         "ar": "الإعدادات بتتبع البرنامج على الجهاز مش الملف، فالعرض اللي تبعته مش شايلها. وعشان كده العرض المصنوع صح مش معتمد عليها: الخطوط والخطوط الإرشادية والألوان المهمة في الملف، والإعدادات بتسرّع ساعتك انت بس."
+        },
+        {
+         "t": "p",
+         "en": "Turn off the animation and transition previews if the program feels slow on the classroom machine: they redraw the slide every time you click a slide in the panel, and on an old laptop that is a second of nothing for every click.",
+         "ar": "اقفل معاينة الحركات والانتقالات لو البرنامج بيبان بطيء على جهاز الفصل: بيعيدوا رسم الشريحة كل ما تدوس على شريحة في اللوحة، وعلى لابتوب قديم دي ثانية من مفيش مع كل كليك."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تسلّم الجهاز",
+          "en": "Before handing the machine over"
+         },
+         "lines": [
+          {
+           "en": "AutoRecover at 5 minutes.",
+           "ar": "AutoRecover على ٥ دقايق."
+          },
+          {
+           "en": "The default font is the centre's.",
+           "ar": "الخط الافتراضي بتاع المركز."
+          },
+          {
+           "en": "One test: close without saving, reopen, is it there?",
+           "ar": "اختبار: اقفل من غير حفظ، افتح، موجود؟"
+          },
+          {
+           "en": "Guides on, so the next person lines up.",
+           "ar": "الخطوط شغالة، فاللي بعدك يصطف صح."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أهم إعداد تحفظه أول حاجة:",
+          "en": "The first setting to change:"
+         },
+         "opts": [
+          "AutoRecover كل ٥ دقايق",
+          "لون الشريط",
+          "اللغة",
+          "الصوت"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الحفظ التلقائي.",
+          "en": "AutoRecover."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الإعدادات بتتخزن مع:",
+          "en": "Settings are stored with:"
+         },
+         "opts": [
+          "البرنامج على الجهاز",
+          "الملف",
+          "الشريحة",
+          "الطابعة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "مع البرنامج.",
+          "en": "With the program."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "الخطوط الإرشادية مكانها في:",
+          "en": "Guides are on which tab?"
+         },
+         "opts": [
+          "View",
+          "Insert",
+          "Design",
+          "Home"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "View.",
+          "en": "View."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "تدقيق الإملاء بيعمل إيه مع الأسماء العربية؟",
+          "en": "What does the spell check do to Arabic names?"
+         },
+         "opts": [
+          "بيعلّمهم بأحمر",
+          "بيصلحهم",
+          "بيشيلهم",
+          "مش بيأثر"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "خطوط حمرا مش مفيدة.",
+          "en": "Useless red lines."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الحفظ التلقائي من File ثم ___.",
+          "en": "Complete: AutoRecover is File then ___."
+         },
+         "a": [
+          "Options"
+         ],
+         "why": {
+          "ar": "Options.",
+          "en": "Options."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الافتراضي للحفظ التلقائي ___ دقايق.",
+          "en": "Complete: AutoRecover defaults to ___ minutes."
+         },
+         "a": [
+          "10",
+          "١٠",
+          "عشر"
+         ],
+         "why": {
+          "ar": "عشر، والأفضل ٥.",
+          "en": "Ten; five is better."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p67",
+       "mins": 14,
+       "title": {
+        "ar": "تنظيم الملف والشرائح قبل التسليم",
+        "en": "Tidying the file before handing it over"
+       },
+       "goal": {
+        "ar": "تسلّم ملف نظيف: أسماء واضحة، بلا شرائح مكررة، وبلا محتوى متروك.",
+        "en": "Hand over a clean file: clear names, no leftover slides, nothing abandoned in it."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The last ten minutes before handing a deck over are not design, they are tidying: unused masters, empty placeholders, a slide somebody duplicated and left half edited, and a file called العرض-النهائي-بجد. All four are what make a good deck look careless.",
+         "ar": "آخر عشر دقايق قبل تسليم العرض مش تصميم، هي ترتيب: شريحة أم مش مستخدمة، ومربعات فاضية، وشريحة حد كررها وسابها نص معدلة، وملف اسمه العرض-النهائي-بجد. والأربعة دول هما اللي بيخلوا عرض كويس يبان مهمل."
+        },
+        {
+         "t": "p",
+         "en": "Use View, Slide Sorter to see every slide at once. From there the leftovers are obvious: two slides that say the same thing, a divider with nothing after it, a slide with a title and no content. It takes five minutes and it is the difference between a deck and a draft.",
+         "ar": "استخدم View، Slide Sorter تشوف كل الشرائح مرة واحدة. ومن هناك البواقي واضحة: شريحتين بيقولوا نفس الحاجة، وفاصل مفيش بعده حاجة، وشريحة فيها عنوان ومفيش محتوى. بياخد خمس دقايق وهو الفرق بين عرض ومسودة."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Check",
+          "Where"
+         ],
+         "rows": [
+          [
+           "duplicate slides",
+           "View, Slide Sorter"
+          ],
+          [
+           "unused masters",
+           "View, Slide Master"
+          ],
+          [
+           "empty placeholders",
+           "delete them on the slide"
+          ],
+          [
+           "file name and date",
+           "File, Save As"
+          ],
+          [
+           "the notes on every slide",
+           "View, Notes Page"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "عشر دقايق ترتيب",
+          "en": "Ten minutes of tidying"
+         },
+         "lines": [
+          {
+           "en": "Slide Sorter: cut the duplicates.",
+           "ar": "Slide Sorter: اقطع المكرر."
+          },
+          {
+           "en": "Slide Master: delete unused layouts.",
+           "ar": "Slide Master: امسح التخطيطات غير المستخدمة."
+          },
+          {
+           "en": "Every slide has a title and something in it.",
+           "ar": "كل شريحة فيها عنوان وحاجة جوّاها."
+          },
+          {
+           "en": "A name with the date in it.",
+           "ar": "اسم فيه التاريخ."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "tidy",
+           "يرتب"
+          ],
+          [
+           "duplicate",
+           "مكرر"
+          ],
+          [
+           "master",
+           "شريحة أم"
+          ],
+          [
+           "placeholder",
+           "مربع محجوز"
+          ],
+          [
+           "draft",
+           "مسودة"
+          ],
+          [
+           "hand over",
+           "يسلّم"
+          ],
+          [
+           "unused",
+           "غير مستخدم"
+          ],
+          [
+           "leftover",
+           "باقي"
+          ],
+          [
+           "name",
+           "اسم"
+          ],
+          [
+           "date",
+           "تاريخ"
+          ],
+          [
+           "empty",
+           "فاضي"
+          ],
+          [
+           "careless",
+           "مهمل"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Delete the empty placeholders by hand on the slides where they show, because a placeholder with nothing in it prints as an empty box on some printers and as nothing on others. The one that prints is the one you find out about after the copies are made.",
+         "ar": "امسح المربعات الفاضية بالإيد في الشرائح اللي بتبان فيها، لأن المربع الفاضي بيطبع كمستطيل فاضي على بعض الطابعات ومش بيطبع على غيرها. واللي بيطبع هو اللي هتعرف بيه بعد ما النسخ تتطبع."
+        },
+        {
+         "t": "p",
+         "en": "Then look at the deck the way the next person will: open it, do not touch the mouse, and see what the first three slides tell you. If you cannot say what the deck is about after three slides, the tidying is not the problem, the first three slides are.",
+         "ar": "وبعدها بص على العرض بالطريقة اللي اللي بعده هيبص بيها: افتحه، وما تلمسش الماوس، وشوف التلات شرائح الأولى بيقولوا إيه. ولو مش قادر تقول العرض عن إيه بعد تلات شرائح، فالترتيب مش المشكلة، التلات شرائح الأولى هي المشكلة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل التسليم",
+          "en": "Before handing over"
+         },
+         "lines": [
+          {
+           "en": "No duplicate slides.",
+           "ar": "مفيش شرائح مكررة."
+          },
+          {
+           "en": "No empty placeholders.",
+           "ar": "مفيش مربعات فاضية."
+          },
+          {
+           "en": "The file name has the date.",
+           "ar": "اسم الملف فيه التاريخ."
+          },
+          {
+           "en": "The first three slides say what it is.",
+           "ar": "التلات شرائح الأولى بتقول هو إيه."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "كل الشرائح مرة واحدة في:",
+          "en": "Every slide at once is:"
+         },
+         "opts": [
+          "Slide Sorter",
+          "Notes Page",
+          "Slide Master",
+          "Reading View"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "Slide Sorter.",
+          "en": "Slide Sorter."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المربع الفاضي:",
+          "en": "An empty placeholder:"
+         },
+         "opts": [
+          "بيطبع عند بعض الطابعات",
+          "مش بيأثر",
+          "بيتشال لوحده",
+          "بيتلون"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بيبان على ورق.",
+          "en": "It prints for some."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التخطيطات غير المستخدمة:",
+          "en": "Unused layouts:"
+         },
+         "opts": [
+          "تتمسح من الأم",
+          "تتساب",
+          "تتطبع",
+          "تتنسخ"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "تتمسح.",
+          "en": "Delete them."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التسليم بيتقاس بـ:",
+          "en": "A handover is judged by:"
+         },
+         "opts": [
+          "التلات شرائح الأولى",
+          "عدد الشرائح",
+          "الألوان",
+          "حجم الملف"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "أول تلاتة بيقولوا كل حاجة.",
+          "en": "The first three say it all."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: الشريحة المكررة بتتشال من Slide ___.",
+          "en": "Complete: Duplicate slides are cut in Slide ___."
+         },
+         "a": [
+          "Sorter"
+         ],
+         "why": {
+          "ar": "Sorter.",
+          "en": "Sorter."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: اسم الملف لازم فيه ___.",
+          "en": "Complete: The file name must carry the ___."
+         },
+         "a": [
+          "التاريخ",
+          "date"
+         ],
+         "why": {
+          "ar": "التاريخ.",
+          "en": "The date."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p68",
+       "mins": 18,
+       "title": {
+        "ar": "المشروع النهائي 1: عرض المركز من الصفر",
+        "en": "Final project 1: the centre's deck from nothing"
+       },
+       "goal": {
+        "ar": "تبني عرض عشر شرائح كامل للمركز: محتوى وتصميم وملاحظات وجاهز للعرض.",
+        "en": "Build a complete ten slide deck for the centre: content, design, notes, ready to present."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "The project is the centre's introduction deck, ten slides, built in the order this course taught: the five lines on paper, then the slides, then the design, then the notes. Doing it in that order takes about two hours; doing it in the other order takes an afternoon and ends worse.",
+         "ar": "المشروع عرض تعريف المركز، عشر شرائح، مبني بالترتيب اللي الكورس علمه: الخمس سطور على ورق، وبعدها الشرائح، وبعدها التصميم، وبعدها الملاحظات. والعمل بالترتيب ده بياخد ساعتين؛ وبالترتيب العكس بياخد بعد ضهر وبينتهي أسوأ."
+        },
+        {
+         "t": "p",
+         "en": "The ten slides: cover, the problem, the courses, who teaches, how to register, the cost, what happened to the last group, one number that matters, a quote from a student, and the ask. Every one of them has a title that is a sentence, and every number on them is one you can defend.",
+         "ar": "العشر شرائح: الغلاف، والمشكلة، والكورسات، ومين بيعلّم، والتسجيل، والتكلفة، واللي حصل للمجموعة اللي فاتت، ورقم واحد مهم، وكلمة من طالب، والطلب. وكل واحدة فيهم عنوانها جملة، وكل رقم عليها رقم تقدر تدافع عنه."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Stage",
+          "Time",
+          "Output"
+         ],
+         "rows": [
+          [
+           "the five lines on paper",
+           "10 minutes",
+           "the argument"
+          ],
+          [
+           "the slides, text only",
+           "40 minutes",
+           "10 slides"
+          ],
+          [
+           "the theme and the master",
+           "20 minutes",
+           "the look"
+          ],
+          [
+           "the notes",
+           "20 minutes",
+           "what you say"
+          ],
+          [
+           "the rehearsal",
+           "15 minutes",
+           "the timing"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "خط البناء",
+          "en": "The build line"
+         },
+         "lines": [
+          {
+           "en": "Paper first: ten lines.",
+           "ar": "ورق الأول: عشر سطور."
+          },
+          {
+           "en": "Text only, no design.",
+           "ar": "نص بس، بلا تصميم."
+          },
+          {
+           "en": "Theme and master after the words.",
+           "ar": "الثيم والأم بعد الكلام."
+          },
+          {
+           "en": "Notes, then one full rehearsal.",
+           "ar": "ملاحظات، وبعدها تمرين كامل."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "project",
+           "مشروع"
+          ],
+          [
+           "cover",
+           "غلاف"
+          ],
+          [
+           "problem",
+           "مشكلة"
+          ],
+          [
+           "course",
+           "كورس"
+          ],
+          [
+           "register",
+           "يسجل"
+          ],
+          [
+           "cost",
+           "تكلفة"
+          ],
+          [
+           "quote",
+           "كلمة"
+          ],
+          [
+           "ask",
+           "طلب"
+          ],
+          [
+           "stage",
+           "مرحلة"
+          ],
+          [
+           "rehearsal",
+           "تمرين"
+          ],
+          [
+           "output",
+           "ناتج"
+          ],
+          [
+           "defend",
+           "يدافع عن"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "The student quote is the slide people remember: one sentence in a student's own words, with their name and their course under it. Ask for permission to use it, and write it exactly as they said it, because a quote that has been tidied into good Arabic reads as something the centre wrote about itself.",
+         "ar": "كلمة الطالب هي الشريحة اللي الناس بتفتكرها: جملة واحدة بكلام الطالب نفسه، وتحتها اسمه وكورسه. خد إذن باستخدامها، واكتبها زي ما قالها بالظبط، لأن الكلمة اللي اتظبطت لعربي فصيح بتتقرا كحاجة المركز كتبها عن نفسه."
+        },
+        {
+         "t": "p",
+         "en": "Then present it once to somebody who was not in the course and watch where they look. The place their eyes go when you are not talking about it is the place that is wrong, and it is usually a slide with too much on it that you stopped seeing three hours ago.",
+         "ar": "وبعدها اعرضه مرة على حد مش في الكورس وبص عينه بتروح فين. والمكان اللي عينه بتروح له وانت مش بتتكلم عنه هو المكان الغلط، وهو غالبًا شريحة فيها حاجة زيادة انت بطّلت تشوفها من تلات ساعات."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "تسليم المشروع",
+          "en": "Handing the project in"
+         },
+         "lines": [
+          {
+           "en": "Ten slides, ten sentence titles.",
+           "ar": "عشر شرائح، وعشر عناوين جمل."
+          },
+          {
+           "en": "One theme, two fonts.",
+           "ar": "ثيم واحد، وخطين."
+          },
+          {
+           "en": "Notes on every slide.",
+           "ar": "ملاحظات في كل شريحة."
+          },
+          {
+           "en": "Rehearsed once, out loud.",
+           "ar": "اتمرن مرة، بصوت عالي."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أول مرحلة في المشروع:",
+          "en": "The first stage of the project:"
+         },
+         "opts": [
+          "عشر سطور على ورق",
+          "التصميم",
+          "الصور",
+          "الملاحظات"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الورق الأول.",
+          "en": "Paper first."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التصميم بيبدأ إمتى؟",
+          "en": "When does the design start?"
+         },
+         "opts": [
+          "بعد الكلام",
+          "قبل الكلام",
+          "مع أول شريحة",
+          "مش مهم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بعد النص.",
+          "en": "After the text."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "كلمة الطالب تتكتب:",
+          "en": "The student quote is written:"
+         },
+         "opts": [
+          "زي ما قالها",
+          "بعربي فصيح",
+          "باختصار",
+          "بترجمة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "بكلامه.",
+          "en": "In their words."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "اختبار العرض على حد مش في الكورس ليه؟",
+          "en": "Why show it to somebody outside the course?"
+         },
+         "opts": [
+          "تشوف عينه بتروح فين",
+          "يعدل التصميم",
+          "يمدح",
+          "يطبعه"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "عينه بتوريك الغلط.",
+          "en": "Their eyes find the flaw."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: عدد شرائح المشروع ___.",
+          "en": "Complete: The project is ___ slides."
+         },
+         "a": [
+          "عشر",
+          "10",
+          "عشرة"
+         ],
+         "why": {
+          "ar": "عشر.",
+          "en": "Ten."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: كل عنوان في المشروع ___.",
+          "en": "Complete: Every title in the project is a ___."
+         },
+         "a": [
+          "جملة",
+          "sentence"
+         ],
+         "why": {
+          "ar": "جملة.",
+          "en": "A sentence."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p69",
+       "mins": 17,
+       "title": {
+        "ar": "المشروع النهائي 2: عرض ٥ دقايق من المشروع",
+        "en": "Final project 2: the five minute version"
+       },
+       "goal": {
+        "ar": "تختصر عرض العشر شرائح لخمس دقايق من غير ما تخسر الرسالة.",
+        "en": "Cut the ten slide deck to five minutes without losing the message."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "Take the ten slide deck and make the five minute version of it: five slides, one idea, one example, one ask. The exercise is not about deleting five slides, it is about deciding which sentence is the talk, and everything else in the deck is evidence for it.",
+         "ar": "خد عرض العشر شرائح واعمل منه نسخة الخمس دقايق: خمس شرائح، وفكرة واحدة، ومثال واحد، وطلب. والتمرين مش إنك تمسح خمس شرائح، هو إنك تقرر أنهي جملة هي العرض، وأي حاجة تانية في العرض دليل عليها."
+        },
+        {
+         "t": "p",
+         "en": "The five slides: the one sentence, the problem in one number, the example with a name, the result, the ask. The courses slide, the team slide and the registration slide all go: they are answers to questions, and in five minutes the questions come after, not during.",
+         "ar": "الخمس شرائح: الجملة الواحدة، والمشكلة في رقم واحد، والمثال باسم، والنتيجة، والطلب. وشريحة الكورسات وشريحة الفريق وشريحة التسجيل كلهم بيتشالوا: هما إجابات لأسئلة، وفي خمس دقايق الأسئلة بتيجي بعدين، مش في النص."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Kept",
+          "Cut"
+         ],
+         "rows": [
+          [
+           "the one sentence",
+           "the cover with four logos"
+          ],
+          [
+           "the problem number",
+           "the courses list"
+          ],
+          [
+           "the student example",
+           "the team slide"
+          ],
+          [
+           "the result",
+           "the registration steps"
+          ],
+          [
+           "the ask",
+           "the second ask"
+          ]
+         ]
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "من ١٠ لـ ٥",
+          "en": "From 10 to 5"
+         },
+         "lines": [
+          {
+           "en": "Say the one sentence out loud and time it.",
+           "ar": "قول الجملة الواحدة بصوت ووقتها."
+          },
+          {
+           "en": "Pick the one number.",
+           "ar": "اختار الرقم الواحد."
+          },
+          {
+           "en": "Pick the one example.",
+           "ar": "اختار المثال الواحد."
+          },
+          {
+           "en": "Say the ask, then stop.",
+           "ar": "قول الطلب، وبعدها اسكت."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "cut",
+           "يختصر"
+          ],
+          [
+           "keep",
+           "يحتفظ"
+          ],
+          [
+           "evidence",
+           "دليل"
+          ],
+          [
+           "example",
+           "مثال"
+          ],
+          [
+           "result",
+           "نتيجة"
+          ],
+          [
+           "ask",
+           "طلب"
+          ],
+          [
+           "team",
+           "فريق"
+          ],
+          [
+           "register",
+           "تسجيل"
+          ],
+          [
+           "decision",
+           "قرار"
+          ],
+          [
+           "version",
+           "نسخة"
+          ],
+          [
+           "sentence",
+           "جملة"
+          ],
+          [
+           "stop",
+           "يتوقف"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "Both versions stay in the same file as two decks, or two files with 5min and 20min in the names. The five minute one is what you will actually be asked for at a meeting that was supposed to be twenty minutes and became seven, and having it ready is the difference between a good impression and an apology.",
+         "ar": "النسختين يفضلوا في نفس الملف كعرضين، أو ملفين في اسمهم 5min و20min. ونسخة الخمس دقايق هي اللي هتتطلب منك فعلًا في اجتماع كان المفروض عشرين دقيقة وبقى سبعة، ووجودها جاهزة هو الفرق بين انطباع كويس واعتذار."
+        },
+        {
+         "t": "p",
+         "en": "Rehearse the short one first even if you are presenting the long one, because the short version is the deck you understand: when you can say the whole argument in five minutes without notes, the twenty minute version becomes the same argument with room to breathe.",
+         "ar": "اتمرن على القصير الأول حتى لو هتعرض الطويل، لأن النسخة القصيرة هي العرض اللي انت فاهمه: ولما تقدر تقول الحجة كلها في خمس دقايق من غير ورق، نسخة العشرين دقيقة تبقى نفس الحجة وفيها مساحة تتنفس."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "قبل ما تسلّم النسختين",
+          "en": "Before handing over both versions"
+         },
+         "lines": [
+          {
+           "en": "Five slides, one sentence.",
+           "ar": "خمس شرائح، وجملة واحدة."
+          },
+          {
+           "en": "One number, one example, one ask.",
+           "ar": "رقم واحد، ومثال واحد، وطلب واحد."
+          },
+          {
+           "en": "Both files named with their length.",
+           "ar": "الملفين باسم فيهم طولهم."
+          },
+          {
+           "en": "The short one rehearsed first.",
+           "ar": "القصير اتمرن عليه الأول."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "التمرين هدفه:",
+          "en": "The exercise is about:"
+         },
+         "opts": [
+          "تقرر الجملة اللي هي العرض",
+          "تمسح ٥ شرائح",
+          "تغير الألوان",
+          "تطول الوقت"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الجملة الواحدة.",
+          "en": "Deciding the one sentence."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "شريحة التسجيل في نسخة ٥ دقايق:",
+          "en": "The registration slide in the 5 minute version:"
+         },
+         "opts": [
+          "بتتشال",
+          "تفضل",
+          "تتطول",
+          "تتكرر"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "إجابة لسؤال، بتيجي بعدين.",
+          "en": "An answer, it comes later."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "النسخة القصيرة تتمرن إمتى؟",
+          "en": "When is the short version rehearsed?"
+         },
+         "opts": [
+          "الأول",
+          "الأخير",
+          "مش بتتمرن",
+          "مع الطويل"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأول.",
+          "en": "First."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "نسخة ٥ دقايق بتفيد في إيه؟",
+          "en": "The 5 minute version helps when:"
+         },
+         "opts": [
+          "الاجتماع بيقصر",
+          "الطباعة",
+          "التصدير",
+          "التصميم"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الوقت بيقل.",
+          "en": "The meeting shrinks."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: خمس شرائح فيها رقم واحد ومثال واحد و___.",
+          "en": "Complete: Five slides with one number, one example and one ___."
+         },
+         "a": [
+          "طلب",
+          "ask"
+         ],
+         "why": {
+          "ar": "طلب واحد.",
+          "en": "One ask."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: اسم الملف فيه ___ النسخة.",
+          "en": "Complete: The file name carries the version's ___."
+         },
+         "a": [
+          "طول",
+          "length"
+         ],
+         "why": {
+          "ar": "الطول.",
+          "en": "Length."
+         }
+        }
+       ]
+      },
+      {
+       "id": "p70",
+       "mins": 15,
+       "title": {
+        "ar": "مراجعة شاملة: قايمة مهارات بوربوينت",
+        "en": "Final review: the PowerPoint skills list"
+       },
+       "goal": {
+        "ar": "تتأكد إنك بتعرف كل مهارة في الكورس، وتعمل خطة للأسبوع اللي بعده.",
+        "en": "Check that you can do every skill in the course, and make a plan for the week after."
+       },
+       "blocks": [
+        {
+         "t": "p",
+         "en": "This lesson is a list to test yourself against, not to read. Go down it, and for each line ask: can I do this now, without notes, on a computer? Anything you cannot do is what to practise this week, and the ones you can are what you put on a CV.",
+         "ar": "الدرس ده قايمة تختبر نفسك بيها مش تقراها. امشي عليها، وكل سطر اسأل: أقدر أعمل ده دلوقتي من غير ورق وعلى جهاز؟ واللي مش قادر عليه هو اللي تتمرن عليه الأسبوع ده، واللي قادر عليه هو اللي تكتبه في سيرتك."
+        },
+        {
+         "t": "tbl",
+         "head": [
+          "Skill",
+          "Lesson"
+         ],
+         "rows": [
+          [
+           "a deck from nothing, saved with a name",
+           "p11, p15"
+          ],
+          [
+           "add, duplicate, reorder, hide slides",
+           "p12"
+          ],
+          [
+           "format text, alignment, sizes",
+           "p13"
+          ],
+          [
+           "sizes and contrast for a room",
+           "p14"
+          ],
+          [
+           "layouts and placeholders",
+           "p17"
+          ],
+          [
+           "bullets that are facts, two levels",
+           "p18"
+          ],
+          [
+           "pictures: crop, proportion, compress",
+           "p19, p49"
+          ],
+          [
+           "shapes, alignment, grouping",
+           "p20"
+          ],
+          [
+           "small tables and big numbers",
+           "p21"
+          ],
+          [
+           "speaker notes and Notes Page",
+           "p22"
+          ],
+          [
+           "theme, colour, fonts in two languages",
+           "p23, p24, p25"
+          ],
+          [
+           "the slide master",
+           "p26"
+          ],
+          [
+           "space, alignment, dividers",
+           "p27, p28"
+          ],
+          [
+           "a chart from Excel, formatted",
+           "p29, p30, p31"
+          ],
+          [
+           "SmartArt and diagrams",
+           "p32, p34"
+          ],
+          [
+           "transitions and animations",
+           "p35, p36, p37, p38"
+          ],
+          [
+           "Presenter View, keys, timing",
+           "p41, p42, p43"
+          ],
+          [
+           "questions, recording, rehearsal",
+           "p44, p45, p46"
+          ],
+          [
+           "PDF, handouts, links, protection",
+           "p47, p48, p51, p52"
+          ],
+          [
+           "a template for the centre",
+           "p50"
+          ],
+          [
+           "the five minute version",
+           "p59, p69"
+          ]
+         ]
+        },
+        {
+         "t": "p",
+         "en": "The four that get used every day are the layouts, the notes, the master and the PDF export. If the week after the course only gives you time for four things, make it those, because they are the ones that turn a deck that looks handmade into one that looks like the centre's.",
+         "ar": "الأربعة اللي بيتستخدموا كل يوم هما التخطيطات، والملاحظات، والأم، وتصدير الـ PDF. ولو الأسبوع اللي بعد الكورس مدّك وقت لأربعة بس، خليهم هما، لأنهم اللي بيحولوا عرض شكله معمول بالإيد لعرض شكله بتاع المركز."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "اختبر نفسك",
+          "en": "Test yourself"
+         },
+         "lines": [
+          {
+           "en": "Ten slide deck in 40 minutes, from paper.",
+           "ar": "عرض عشر شرائح في ٤٠ دقيقة، من ورق."
+          },
+          {
+           "en": "A template that a colleague can use without asking.",
+           "ar": "قالب زميلك يستخدمه من غير ما يسأل."
+          },
+          {
+           "en": "A five minute version of the same deck.",
+           "ar": "نسخة خمس دقايق من نفس العرض."
+          },
+          {
+           "en": "Present it to a room with Presenter View and no mouse.",
+           "ar": "اعرضه على قاعة بـ Presenter View ومن غير ماوس."
+          }
+         ]
+        },
+        {
+         "t": "words",
+         "items": [
+          [
+           "skill",
+           "مهارة"
+          ],
+          [
+           "review",
+           "مراجعة"
+          ],
+          [
+           "practice",
+           "تمرين"
+          ],
+          [
+           "confident",
+           "واثق"
+          ],
+          [
+           "template",
+           "قالب"
+          ],
+          [
+           "layout",
+           "تخطيط"
+          ],
+          [
+           "master",
+           "شريحة أم"
+          ],
+          [
+           "handout",
+           "نشرة"
+          ],
+          [
+           "employer",
+           "صاحب عمل"
+          ],
+          [
+           "habit",
+           "عادة"
+          ],
+          [
+           "improve",
+           "يحسّن"
+          ],
+          [
+           "portfolio",
+           "ملف أعمال"
+          ]
+         ]
+        },
+        {
+         "t": "note",
+         "en": "A skill practised once is a skill you have seen, not one you have. Do the same deck three times on three different subjects, and by the third time your hands know where the layout button is and your eyes are on the content instead of the ribbon.",
+         "ar": "المهارة اللي اتمرنت عليها مرة واحدة مهارة شفتها، مش مهارة عندك. اعمل نفس العرض تلات مرات على تلات مواضيع، والمرة التالتة إيدك تبقى عارفة زر التخطيط فين وعينك على المحتوى مش على الشريط."
+        },
+        {
+         "t": "p",
+         "en": "Keep a folder of your own decks: the centre's introduction, the lesson, the results, the five minute version. When an employer asks what you can do, that folder is the answer, and it is more convincing than any sentence in an interview.",
+         "ar": "خلي فولدر فيه عروضك: تعريف المركز، والدرس، والنتائج، ونسخة الخمس دقايق. ولما صاحب عمل يسأل بتعرف تعمل إيه، الفولدر ده هو الإجابة، وهو أقنع من أي جملة في مقابلة."
+        },
+        {
+         "t": "ex",
+         "title": {
+          "ar": "الأسبوع اللي بعد الكورس",
+          "en": "The week after the course"
+         },
+         "lines": [
+          {
+           "en": "Day 1: the ten slide deck from paper.",
+           "ar": "يوم ١: عرض العشر شرائح من ورق."
+          },
+          {
+           "en": "Day 2: the template.",
+           "ar": "يوم ٢: القالب."
+          },
+          {
+           "en": "Day 3: the five minute version.",
+           "ar": "يوم ٣: نسخة الخمس دقايق."
+          },
+          {
+           "en": "Day 4: present it, with a timer and a person watching.",
+           "ar": "يوم ٤: اعرضه، بساعة وحد بيتفرج."
+          },
+          {
+           "en": "Day 5: rebuild one slide you were unhappy with.",
+           "ar": "يوم ٥: أعد بناء شريحة مش عاجبتك."
+          }
+         ]
+        }
+       ],
+       "ex": [
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إزاي تعرف إنك بتعرف مهارة؟",
+          "en": "How do you know you can do a skill?"
+         },
+         "opts": [
+          "تعملها من غير ورق على جهاز",
+          "تقرا عنها",
+          "تحفظ الدرس",
+          "تشوف فيديو"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التطبيق من غير مساعدة هو الاختبار.",
+          "en": "Doing it unaided is the test."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "أهم أربع مهارات كل يوم:",
+          "en": "The four daily skills:"
+         },
+         "opts": [
+          "التخطيطات والملاحظات والأم والـ PDF",
+          "الصور والحركة والانتقالات والمخططات",
+          "الألوان والخطوط والثيم والقوالب",
+          "الطباعة والتصدير والحماية والمشاركة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الأربعة دول بيتستخدموا كل يوم.",
+          "en": "Those four come up daily."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "إيه اللي يقنع صاحب العمل أكتر؟",
+          "en": "What convinces an employer more?"
+         },
+         "opts": [
+          "فولدر فيه عروضك",
+          "كلام في المقابلة",
+          "شهادة بس",
+          "صورة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "الشغل نفسه هو الدليل.",
+          "en": "The work itself is the evidence."
+         }
+        },
+        {
+         "type": "choice",
+         "q": {
+          "ar": "المهارة اللي اتمرنت عليها مرة واحدة:",
+          "en": "A skill practised once is:"
+         },
+         "opts": [
+          "شفتها مش عندك",
+          "بقت عادة",
+          "كافية",
+          "أحسن من التلاتة"
+         ],
+         "a": 0,
+         "why": {
+          "ar": "التكرار هو اللي بيثبتها.",
+          "en": "Repetition fixes it."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: اعمل نفس العرض ___ مرات على مواضيع مختلفة.",
+          "en": "Complete: Do the same deck ___ times on different subjects."
+         },
+         "a": [
+          "٣",
+          "3",
+          "تلات"
+         ],
+         "why": {
+          "ar": "تلات مرات.",
+          "en": "Three times."
+         }
+        },
+        {
+         "type": "fill",
+         "q": {
+          "ar": "أكمل: كل مهارة في القايمة معاها رقم ___.",
+          "en": "Complete: Every skill in the list has its ___ number."
+         },
+         "a": [
+          "الدرس",
+          "lesson"
+         ],
+         "why": {
+          "ar": "رقم الدرس.",
+          "en": "The lesson number."
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
   }
 };
