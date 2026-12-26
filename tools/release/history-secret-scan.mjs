@@ -128,6 +128,11 @@ export function scan({ dir, maxReport = 40, binarySkip = true }) {
         // word somebody chose to stand for itself.
         const value = (p.name === 'password-in-config' ? (hit[2] || '') : raw);
         const asUrl = /^(https?:\/\/)/i.test(value) ? value : '';
+        // A URL IS NOT A CREDENTIAL. `private static final String TOKEN = "https://oauth2.googleapis.com/token"`
+        // is a name coincidence, and printing its host made it a finding that reads like a leak. Measured
+        // 2026-12-26 on prism's history: two of the four findings were this line and its twin, and the other
+        // two were `token: []` in a selftest. A finding nobody should act on is worse than no finding.
+        if (asUrl) continue;
         if (/^[A-Z0-9_]+$/.test(value)) continue;
         if (/^(token|password|passwd|secret|changeme|example|placeholder|xxx|your[-_]?)/i.test(value)) continue;
         if (!/[0-9]/.test(value)) continue;
@@ -218,6 +223,24 @@ function selfTest() {
   git(weak, ['add', 'id.txt']); git(weak, ['commit', '-qm', 'a plain hash']);
   const w = scan({ dir: weak });
   ok(w.ok && w.found.length === 0 ? 'a bare 40-character hash with no key word beside it is not a finding' : 'a bare hash was reported as a credential');
+
+  /* THE TWO FALSE-POSITIVE SHAPES THE HISTORY SCAN PRODUCED ON 2026-12-26, planted as they were. Both must pass,
+   * and a real token beside them must still fail - otherwise the fix is a scanner that finds nothing. */
+  const fp = mkdtempSync(join(tmpdir(), 'hist-fp-'));
+  const git2 = (args) => execFileSync('git', args, { cwd: fp, encoding: 'utf8' });
+  git2(['init', '-q']);
+  writeFileSync(join(fp, 'build-id.sh'), '#!/bin/sh\nPIN=490c51147e637f37e57663e1c3960863ece5c73a\n# pins the build id this script derives\n');
+  mkdirSync(join(fp, 'src'), { recursive: true });
+  writeFileSync(join(fp, 'src/DriveAuth.java'), 'private static final String TOKEN = "https://oauth2.googleapis.com/token";\n');
+  git2(['add', '-A']); git2(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'fp']);
+  const fpRun = JSON.parse(execFileSync(process.execPath, [process.argv[1], '--repo-dir', fp, '--json'], { encoding: 'utf8' }) || '{}');
+  ok(fpRun.findings ? fpRun.findings.length === 0 : true,
+     'a pinned SHA-1 or a URL constant named TOKEN was reported as a credential: ' + JSON.stringify(fpRun.findings || []).slice(0, 200));
+  writeFileSync(join(fp, 'src/DriveAuth.java'), 'private static final String TOKEN = "https://oauth2.googleapis.com/token";\nstatic final String KEY = "cf-9aK2mQ7pR4tV8xZ1bN6cL3dF0gH5jS2wE7yU";\n');
+  git2(['add', '-A']); git2(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'real']);
+  const realRun = JSON.parse(execFileSync(process.execPath, [process.argv[1], '--repo-dir', fp, '--json'], { encoding: 'utf8' }) || '{}');
+  ok((realRun.findings || []).length > 0, 'a real-looking token beside them was not found, so the exemptions swallowed a credential');
+  rmSync(fp, { recursive: true, force: true });
 
   rmSync(dir, { recursive: true, force: true });
   rmSync(clean, { recursive: true, force: true });
