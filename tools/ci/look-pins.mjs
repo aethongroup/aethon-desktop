@@ -282,6 +282,9 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
     }
   }
 
+  const defaults = Array.isArray(doc.defaults) ? doc.defaults : [];
+  for (const row of defaults) checkDefaultRow(row, pinsPath, { cannot, fail, lines });
+
   if (wrote) {
     writeFileSync(pinsPath, JSON.stringify(doc, null, 2) + '\n');
     lines.push(`wrote the hashes back into ${pinsPath}`);
@@ -290,6 +293,63 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
   if (code === 0) lines.push(`PASS: ${pins.length} pin(s) read, every one holding a shipped build and a tree that still carry the look`);
   if (code === 3) lines.push(`COULD-NOT-CHECK: ${unknown.length} thing(s) about the pins could not be measured, so this is not a pass${tags.length ? ' - ' + tags.join(', ') : ''}`);
   return { code, lines, findings, unknown, wrote };
+}
+
+/* ------------------------------------------------------------------------------------------ defaults rows */
+
+/**
+ * A DEFAULTS ROW PINS WHAT SOMETHING FALLS BACK TO. It is read from the source, never from a built page and
+ * never from a comment, and the row names the file, the line it was measured at, and a pattern whose first
+ * capture is the constant. Three outcomes, and the middle one is why this exists:
+ *
+ *   the captured value is the pinned token     one ok line
+ *   it is something else                       FAIL, naming the file, the line and the value it found
+ *   it could not be read at all                COULD-NOT-CHECK, never a pass
+ *
+ * "Could not be read" covers the four ways a default goes quiet: the file is not in this tree, the row has no
+ * pattern yet, nothing in the file matches the shape the row pins, and the shape matches in more than one place.
+ * That last one matters most: a default that lives in two places will disagree with itself one day, and pinning
+ * one of the two would be a false pass.
+ */
+function checkDefaultRow(row, pinsPath, { cannot, fail, lines }) {
+  const who = `${row.product}/default`;
+  if (!row.product) { cannot(`${pinsPath}: a defaults row names no product, so nothing here can be held to it`, 'a defaults row names no product'); return; }
+  if (!row.value || typeof row.value.token !== 'string') { cannot(`${pinsPath}: ${who} names no token, so there is nothing to compare`, `${who}: no token`); return; }
+  const tok = row.value.token;
+  const src = row.source_of_truth || {};
+  const pattern = row.gate && row.gate.pattern;
+  const where = `${src.file || '(no file named)'}${src.line ? ':' + src.line : ''}`;
+  if (!src.file) { cannot(`${pinsPath}: ${who} names no source file, so the default was not measured`, `${who}: no source file`); return; }
+  if (!pattern) { cannot(`${pinsPath}: ${who} the row has no pattern for ${where}, so the constant was not read - a row that cannot be read is not a row that agrees`, `${who}: no pattern`); return; }
+  if (!existsSync(src.file)) { cannot(`${pinsPath}: ${who} ${src.file} is not in this tree, so the default at ${where} was not measured`, `${who}: source not in this tree`); return; }
+  const text = readFileSync(src.file, 'utf8');
+  let hits;
+  try { hits = [...text.matchAll(new RegExp(pattern, 'g'))]; }
+  catch (e) { cannot(`${pinsPath}: ${who} the row's pattern does not compile (${e.message}), so ${where} was not read`, `${who}: pattern does not compile`); return; }
+  if (hits.length === 0) {
+    cannot(`${pinsPath}: ${who} nothing in ${src.file} matches the shape this row pins, so the constant at ${where} was not read - it was removed or rewritten`, `${who}: constant not found`);
+    return;
+  }
+  if (hits.length > 1) {
+    const at = hits.map((h) => text.slice(0, h.index).split('\n').length).join(', ');
+    cannot(`${pinsPath}: ${who} the shape this row pins matches ${hits.length} times in ${src.file} (lines ${at}), so which of them is the default is not established`, `${who}: constant in ${hits.length} places`);
+    return;
+  }
+  const line = text.slice(0, hits[0].index).split('\n').length;
+  const found = hits[0][1];
+  if (found !== tok) {
+    fail(`${pinsPath}: ${who} ${src.file}:${line} carries ${JSON.stringify(found)}, and the pinned default is ${JSON.stringify(tok)}`);
+    return;
+  }
+  lines.push(`ok ${who}: the fallback is ${JSON.stringify(tok)} at ${src.file}:${line}${line !== src.line ? ` (the row says :${src.line}, so the constant moved - re-pin it deliberately rather than editing the number)` : ''}`);
+  for (const must of (row.gate && row.gate.must_contain) || []) {
+    if (!text.includes(must.text)) fail(`${pinsPath}: ${who} ${src.file} no longer carries ${JSON.stringify(must.text)}, and that line is what makes ${must.why}`);
+    else lines.push(`ok ${who}: ${must.why}`);
+  }
+  for (const nd of (row.gate && row.gate.not_drift) || []) {
+    if (!text.includes(nd.text)) fail(`${pinsPath}: ${who} ${src.file} no longer carries ${JSON.stringify(nd.text)}, and that line is what makes ${nd.why}`);
+    else lines.push(`note ${who}: ${nd.why}, and that is not drift`);
+  }
 }
 
 /* ---------------------------------------------------------------------------------------------- self-test */
@@ -444,6 +504,92 @@ async function selfTest() {
   after.pins[0].rules[0].sha256 === sha256('linear-gradient(180deg,#8FE9CE,#2FBFA6) !important;')
     ? ok('--write-hashes writes the computed hash back into the file')
     : no('--write-hashes did not write the hash back');
+
+  // ---- DEFAULTS ROWS. A default is a fallback, not a lock, and these are the cases that decide whether a row
+  // holds it or merely describes it. The fifth is the one that would have made a correct build go red.
+  writeCss(css);
+  const roomFile = join(dir, 'app', 'library.js');
+  const roomSrc = (tok, opts = {}) => {
+    const l = [
+      '  const LSKEY = "ah.booklook";',
+      '  function setting() {',
+      '    try { const v = JSON.parse(localStorage.getItem(LSKEY) || \'"auto"\'); return v == null ? "auto" : v; } catch (e) { return "auto"; }',
+      '  }',
+      '  function materialFor(b) {',
+      '    if (b && b.id != null) { const p = pickOf(b.id); if (p) return p; }',
+      '    const s = setting();',
+      '    if (s === "room") return "room";',
+      '    if (s === "auto") { const m = b && b.material; return m == null || m === "" ? "' + tok + '" : String(m); }',
+      '    return String(s);',
+      '  }'
+    ];
+    if (opts.noPattern) l.splice(8, 1);
+    if (opts.noPick) l[5] = '    /* the pick is gone */';
+    if (opts.noRoom) l[7] = '    /* the room branch is gone */';
+    if (opts.duplicate) l.push('    if (s === "auto") { return m === "" ? "6" : String(m); }');
+    return l.join('\n') + '\n';
+  };
+  const defaultsDoc = () => ({
+    schema: 1,
+    products: ['p'],
+    pins: base().pins,
+    defaults: [{
+      kind: 'default',
+      product: 'alhayat-room',
+      value: { token: '6' },
+      source_of_truth: { file: roomFile, line: 9 },
+      gate: {
+        pattern: 'm === "" \\? "([^"]*)"',
+        must_contain: [{ text: 'if (p) return p;', why: "the reader's own pick for a book is checked before any setting" }],
+        not_drift: [{ text: 'if (s === "room") return "room";', why: "the 'room' setting is the absence of a material, not a wrong one" }]
+      }
+    }]
+  });
+
+  writeFileSync(roomFile, roomSrc('6'));
+  r = await run(defaultsDoc());
+  case_('the pinned default passes and names the file and line it read', r.code === 0 && r.lines.some((l) => /the fallback is "6" at .*library\.js:9/.test(l)));
+
+  writeFileSync(roomFile, roomSrc('7'));
+  r = await run(defaultsDoc());
+  case_('another value goes red, naming the file, the line and the value it found',
+    r.code === 1 && r.findings.some((f) => /library\.js:9 carries "7", and the pinned default is "6"/.test(f)));
+  writeFileSync(roomFile, roomSrc('6'));
+
+  writeFileSync(roomFile, roomSrc('6', { noPattern: true }));
+  r = await run(defaultsDoc());
+  case_('a removed constant is could-not-check, never a pass', r.code === 3 && r.lines.some((l) => /nothing in .*matches the shape this row pins/.test(l)));
+
+  writeFileSync(roomFile, roomSrc('6', { duplicate: true }));
+  r = await run(defaultsDoc());
+  case_('a duplicated constant is could-not-check and names both lines',
+    r.code === 3 && r.lines.some((l) => /matches 2 times in .*\(lines 9, 12\)/.test(l)));
+  writeFileSync(roomFile, roomSrc('6'));
+
+  r = await run(defaultsDoc());
+  case_('a book carrying his own choice passes: the pick is checked before the setting', r.code === 0 && r.lines.some((l) => /own pick for a book is checked before any setting/.test(l)));
+  writeFileSync(roomFile, roomSrc('6', { noPick: true }));
+  r = await run(defaultsDoc());
+  case_('and the same row goes red when the pick stops being checked first',
+    r.code === 1 && r.findings.some((f) => /no longer carries/.test(f)));
+  writeFileSync(roomFile, roomSrc('6'));
+
+  r = await run(defaultsDoc());
+  case_("the room's 'room' setting is not drift: it is noted, not failed", r.code === 0 && r.lines.some((l) => /the 'room' setting is the absence of a material/.test(l)));
+  writeFileSync(roomFile, roomSrc('6', { noRoom: true }));
+  r = await run(defaultsDoc());
+  case_('and the same row goes red when the room branch disappears', r.code === 1 && r.findings.some((f) => /no longer carries/.test(f)));
+  writeFileSync(roomFile, roomSrc('6'));
+
+  const noPatternRow = defaultsDoc();
+  delete noPatternRow.defaults[0].gate.pattern;
+  r = await run(noPatternRow);
+  case_('a row with no pattern yet is could-not-check, not a silent agreement', r.code === 3 && r.lines.some((l) => /has no pattern for/.test(l)));
+
+  const absentFile = defaultsDoc();
+  absentFile.defaults[0].source_of_truth.file = join(dir, 'app', 'not-here.js');
+  r = await run(absentFile);
+  case_('a source file that is not in this tree is could-not-check, named', r.code === 3 && r.lines.some((l) => /not-here\.js is not in this tree/.test(l)));
 
   rmSync(dir, { recursive: true, force: true });
   if (bad === 0) { console.log(`selftest passed: ${pass} cases, none of them needing the network`); return 0; }

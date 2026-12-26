@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "what": "The looks he chose, pinned to the build that carries them, so the evidence survives a workspace reset, a compaction and a lane going quiet. Read by tools/ci/look-pins.mjs, never edited by it except to write a hash back.",
+  "kinds": "Two kinds of row live here. A look row pins how something appears. A defaults row pins what something falls back to. Both record his instructions, not our preferences - a row without the message id where he said it is not a row. A third kind, when it comes, belongs here too, with one line saying what it pins.",
   "rules_for_a_reader": [
     "A pin names a product, the look, the build that carries it, and the message ids or commit that prove it.",
     "rows[0] is the current claim. Every later row is a deliberate change and must carry superseded_by, the message id where he approved it. A superseded row with no id is a finding, not a change.",
@@ -166,6 +167,172 @@
         "sha256": null
       },
       "rules": []
+    }
+  ],
+  "defaults": [
+    {
+      "kind": "default",
+      "product": "maktab-library",
+      "scope": "every book and every file in the library",
+      "value": {
+        "option_number": 6,
+        "name_ar": "زجاج مضيء",
+        "name_en": "light glass",
+        "token": "6",
+        "token_note": "the string '6', not a number and not a translated name"
+      },
+      "semantics": "fallback, not lock: a book or file that carries his own choice keeps it; a book set to follow the library follows this value",
+      "instruction_ref": "ingressevent-01MASGEC06E0GCCPHCJNDQPY6B",
+      "instruction_date": "2026-12-26T17:45:22+02:00",
+      "confirmed_ref": "chatevent-01MASGEPFC0000000000000000",
+      "override_ref": "chatevent-01MASGNXG00000000000000000",
+      "first_shipped_build": {
+        "product": "alhayat-room",
+        "version": "1.5.262",
+        "reported_by": "Main at 18:15 on 26 Dec",
+        "proved": false,
+        "note": "This is what he was told, not evidence about the bytes. The gate proves it; the row does not assert it."
+      },
+      "gate": {
+        "reads": "the product's own default-material constant - the value the code falls back to when nothing is chosen",
+        "fails_when": "the constant at src/app.js:52 is not '6'",
+        "must_not": [
+          "search a built page for a string",
+          "read a comment",
+          "compare a user's stored override"
+        ],
+        "if_not_single_source": "print COULD-NOT-CHECK naming every place the constant appears. A default that lives in three places will disagree with itself, and pinning one of the three would be a false pass.",
+        "names": "the file and the line it disagreed with, not a bare value",
+        "pattern_state": "NOT WRITTEN, and this is the third fill the delta left to source. src/app.js is not in aethon-desktop - grepped the whole tree for 'lib-look' and 'LOOK_KEY' and neither string exists anywhere in it - so this lane cannot read the line it would pin, and a pattern invented from a description would be a guess wearing a measurement's clothes. The gate prints COULD-NOT-CHECK for this row until the library's own tree is readable from here, which is the honest state rather than a pass."
+      },
+      "source_of_truth": {
+        "file": "src/app.js",
+        "line": 52,
+        "what": "localStorage.getItem('lib-look') || '6', then a test that accepts only 6/7/8/room/auto and otherwise returns '6'",
+        "also": [
+          "src/app.js:53 - the storage-blocked path returns '6' in its catch",
+          "src/app.js:68 - the per-book fallback used only when the library setting is auto: (b && b.material) ? String(b.material) : '6'"
+        ],
+        "declared_key": "LOOK_KEY = 'lib-look' at src/app.js:49",
+        "tree": "not in aethongroup/aethon-desktop; the library's own source tree",
+        "single_source": true,
+        "measured_by": "the library lane, read from the source, reported by Main 26 Dec 18:52"
+      },
+      "precedence": {
+        "where": "bookMat, src/app.js:63-69",
+        "order": [
+          "the reader's per-book pick, lib-mat, a map by book id",
+          "the library setting unless it is auto",
+          "the book's own material",
+          "'6'"
+        ],
+        "note": "one readable place, which is why the gate can point at a line instead of a bare value"
+      },
+      "not_defaults": [
+        "build.js:25 passes material through as b.material || null and does not decide 6",
+        "build.js:20 logs any complete book whose file has no material, so that path is loud rather than silent",
+        "the shelf and settings pages carry no material at all by design"
+      ],
+      "data_state": {
+        "books_with_material_6": "34 of 34, counted not spot-checked, books/*.json line 3"
+      }
+    },
+    {
+      "kind": "default",
+      "product": "alhayat-room",
+      "scope": "every file and every book surface inside Al-Hayat Room",
+      "value": {
+        "option_number": 6,
+        "name_ar": "زجاج مضيء",
+        "name_en": "light glass",
+        "token": "6",
+        "token_note": "the string '6', returned at library.js:67 as the fallback when the setting is auto and the book carries no material"
+      },
+      "semantics": "fallback, not lock, same as the library",
+      "instruction_ref": "ingressevent-01MASGEC06E0GCCPHCJNDQPY6B",
+      "instruction_date": "2026-12-26T17:45:22+02:00",
+      "confirmed_ref": "chatevent-01MASGEPFC0000000000000000",
+      "override_ref": "chatevent-01MASGNXG00000000000000000",
+      "first_shipped_build": {
+        "product": "alhayat-room",
+        "version": "1.5.262",
+        "reported_by": "Main at 18:15 on 26 Dec",
+        "proved": false,
+        "note": "This is what he was told, not evidence about the bytes. The gate proves the constant in the tree; it does not prove the published APK carries it."
+      },
+      "gate": {
+        "reads": "the same constant in the room's own tree",
+        "fails_when": "the constant at library.js:67 is not '6', or the setting default at library.js:40 is not 'auto'",
+        "must_not": [
+          "search a built page for a string",
+          "read a comment",
+          "compare a user's stored override",
+          "treat the 'room' setting as drift - it is the absence of a material, not a wrong one"
+        ],
+        "pattern": "m === \"\" \\? \"([^\"]*)\"",
+        "pattern_note": "the first capture of the line that decides the fallback, read off alhayat-room/app/library.js:67 in this tree at 81426da: m == null || m === \"\" ? \"6\" : String(m)",
+        "must_contain": [
+          {
+            "text": "if (p) return p;",
+            "why": "the reader's own pick for a book is checked before any setting, so a book that carries his choice keeps it"
+          },
+          {
+            "text": "localStorage.getItem(LSKEY) || '\"auto\"'",
+            "why": "the setting's own default is 'auto', which is what makes the fallback reachable on a fresh open"
+          }
+        ],
+        "not_drift": [
+          {
+            "text": "if (s === \"room\") return \"room\";",
+            "why": "the 'room' setting is the absence of a material, not a wrong one"
+          }
+        ]
+      },
+      "source_of_truth": {
+        "file": "alhayat-room/app/library.js",
+        "function": "materialFor(b) at :61",
+        "line": 67,
+        "tree": "origin/main 81426da",
+        "order": [
+          ":62 the book's own pick - wins, never overwritten",
+          ":66 if the setting is 'room' return 'room' - the absence of a material, not a fourth palette",
+          ":67 if the setting is 'auto' return the book's material, fallback token the string '6'",
+          ":68 return the explicit 6, 7 or 8"
+        ],
+        "setting_default": {
+          "file": "alhayat-room/app/library.js",
+          "line": 40,
+          "what": "localStorage 'ah.booklook' parsed with a default of 'auto', and the same 'auto' on the storage-blocked catch path",
+          "line_corrected": "the delta said :39, which is the line of function setting() {; the default itself is on :40, read in this tree at 81426da. A pin that names the wrong line is a pin the gate would have disagreed with for the wrong reason."
+        },
+        "fresh_open": "nothing stored, then 'auto', then the book's own material, then 6 - and all 34 books carry 6",
+        "single_source": true,
+        "measured_by": "the lane that owns the room's source, reported by Main 26 Dec 18:53, and re-read in this tree before landing the pattern"
+      },
+      "pin_points": {
+        "token": "library.js:67",
+        "setting_default": "library.js:40"
+      },
+      "test_to_write": "a book with no material field still opens glass",
+      "materials_json_finding": {
+        "status": "not a second source",
+        "evidence": "materials.json is fetched at :31 but the only thing read from it is :72 mat.names[m], the display name. No auto, default, override or token is read anywhere in alhayat-room/app/*.js, grepped across the tree.",
+        "still_true": [
+          "the file still carries auto, default, override, override_values and tokens",
+          "the generator still rewrites the auto map",
+          "the gate still requires it to equal the books and the catalogue"
+        ],
+        "what_it_is_now": "a written record, not a source the reader consults",
+        "watch": "if a future rebuild starts reading it again, the gate is what should notice"
+      },
+      "two_real_files": {
+        "files": [
+          "books/<id>.json, read by the book and chapter pages at :164 and :177",
+          "catalogue.json, read by the shelf at :140"
+        ],
+        "why_they_cannot_disagree": "both are generator-written, both are required by the gate to equal the library, and both carry 6 on all 34, so a disagreement turns sync-books.py --check red"
+      },
+      "dead_value_note": "The shelf computes that material and does not use it: its rows carry no data-mat, because the shelf is one plain surface by his instruction. The value is dead on that surface today and only matters if the shelf starts drawing it again."
     }
   ]
 }
