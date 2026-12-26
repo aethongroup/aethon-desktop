@@ -1,0 +1,76 @@
+{
+ "entries": [
+  {
+   "product": "ident",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "51510914953",
+   "at": "2026-12-24T04:41:44.458Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 product_cap_reached); 14 locale(s) were not asked: haw ku ky la mi mt ny rw sm sn te tg tk ug"
+  },
+  {
+   "product": "ident",
+   "code": "preflight:repeat",
+   "ok": false,
+   "run": "51514730026",
+   "at": "2026-12-24T05:06:55.030Z",
+   "line": "REFUSED-BEFORE-SPEND repeat: ident failed 0.4h ago in run 51510914953 with \"fill:door-refusal\" and nothing has succeeded since, so this dispatch would repeat it at the same price; fix the cause, or dispatch again with override_reason saying what changed (nothing was sent; nothing was spent)"
+  },
+  {
+   "product": "sentrix",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "51726140220",
+   "at": "2026-12-25T04:45:26.562Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 rate_limited); 89 locale(s) were not asked: ca ceb cs cy da de el eo es et eu fa fi fr fy ga gl gu ha haw he hi hr ht hu hy id ig is it ja ka kk km kn ko ku ky la lb lo lt lv mg mk ml mn mr ms mt my ne nl no ny pa pl ps pt ro ru rw sd si sk sl sm sn"
+  },
+  {
+   "product": "sentrix",
+   "code": "preflight:repeat",
+   "ok": false,
+   "run": "51729655566",
+   "at": "2026-12-25T05:09:55.453Z",
+   "line": "REFUSED-BEFORE-SPEND repeat: sentrix failed 0.4h ago in run 51726140220 with \"fill:door-refusal\" and nothing has succeeded since, so this dispatch would repeat it at the same price; fix the cause, or dispatch again with override_reason saying what changed (nothing was sent; nothing was spent)"
+  },
+  {
+   "product": "sentrix",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "51739526945",
+   "at": "2026-12-25T06:32:08.344Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 rate_limited); 89 locale(s) were not asked: ca ceb cs cy da de el eo es et eu fa fi fr fy ga gl gu ha haw he hi hr ht hu hy id ig is it ja ka kk km kn ko ku ky la lb lo lt lv mg mk ml mn mr ms mt my ne nl no ny pa pl ps pt ro ru rw sd si sk sl sm sn"
+  },
+  {
+   "product": "prism",
+   "code": "fill:unnamed",
+   "ok": false,
+   "run": "51897152505",
+   "at": "2026-12-26T04:35:23.845Z",
+   "line": "REFUSED RECORD: prism/desk-src/app/i18n-fill-record.json names commit 1619b4f, which this tree does not have. Not used: this run has no memory and will pay for those cells again, and the record it writes will carry a digest of its own packs."
+  },
+  {
+   "product": "prism",
+   "code": "preflight:scope",
+   "ok": false,
+   "run": "51899173646",
+   "at": "2026-12-26T04:52:00.830Z",
+   "line": "REFUSED-BEFORE-SPEND scope: the queue holds 3377 cell(s) across 97 locale(s) but this run was asked for 397 cell(s) across 12 (ky, la, mi, mt, ny, rw, sm, sn, te, tg, tk, ug); the 88 other locale(s) hold 2980 cell(s) the request did not name; the list narrowed to this run's scope is /home/runner/wor"
+  },
+  {
+   "product": "prism",
+   "code": "preflight:repeat",
+   "ok": false,
+   "run": "51899832580",
+   "at": "2026-12-26T04:58:30.963Z",
+   "line": "REFUSED-BEFORE-SPEND repeat: prism failed 0.1h ago in run 51899173646 with \"preflight:scope\" and nothing has succeeded since, so this dispatch would repeat it at the same price; fix the cause, or dispatch again with override_reason saying what changed (nothing was sent; nothing was spent)"
+  },
+  {
+   "product": "prism",
+   "code": "preflight:scope",
+   "ok": false,
+   "run": "51938079610",
+   "at": "2026-12-26T11:00:30.874Z",
+   "line": "REFUSED-BEFORE-SPEND scope: the queue holds 3377 cell(s) across 97 locale(s) but this run was asked for 397 cell(s) across 12 (ky, la, mi, mt, ny, rw, sm, sn, te, tg, tk, ug); the 88 other locale(s) hold 2980 cell(s) the request did not name; the list narrowed to this run's scope is /home/runner/wor"
+  }
+ ]
+}
