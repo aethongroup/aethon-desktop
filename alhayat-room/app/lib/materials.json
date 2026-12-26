@@ -1,1 +1,114 @@
-{"version":1,"default":"auto","names":{"6":"زجاج","7":"مجلة","8":"مصباح"},"auto":{"23":7,"32":7,"15":7,"26":7,"28":7,"29":7,"2":6,"1":6,"3":6,"21":6,"31":6,"7":6,"11":6,"5":6,"19":6,"20":6,"22":6,"30":6,"13":6,"12":6,"25":8,"17":8,"18":8,"9":8,"24":8,"6":8,"33":8,"8":8,"16":8,"27":8,"4":8,"10":8,"14":8,"34":8},"tokens":{"6":{"name":"زجاج","surface":"rgba(255,255,255,.66)","line":"rgba(255,255,255,.9)","ink":"#171b26","ink2":"#59627a","accent":"#2f6fed","radius":"16px","font_display":"'Tajawal',system-ui,sans-serif","font_body":"'Tajawal',system-ui,sans-serif","night":{"surface":"rgba(255,255,255,.06)","line":"rgba(255,255,255,.14)","ink":"#eef2ff","ink2":"#a3aec8","accent":"#8ab4ff"}},"7":{"name":"مجلة","surface":"#101012","line":"rgba(255,255,255,.16)","ink":"#f7f7f4","ink2":"rgba(247,247,244,.62)","accent":"#e8402c","radius":"0px","font_display":"'Aref Ruqaa',serif","font_body":"'Tajawal',system-ui,sans-serif","night":{"surface":"#f7f7f4","line":"rgba(16,16,18,.14)","ink":"#101012","ink2":"rgba(16,16,18,.6)","accent":"#ff5340"}},"8":{"name":"مصباح","surface":"#f8f1e3","line":"#e4d7c0","ink":"#2a2419","ink2":"#6e6250","accent":"#b8722a","radius":"12px","font_display":"'Amiri',serif","font_body":"'Amiri',serif","night":{"surface":"#171209","line":"#2c2318","ink":"#ecdfc7","ink2":"#a99a80","accent":"#ffb457"}}},"override_values":["auto",6,7,8,"room"],"override":"auto: each book keeps the material above. 6/7/8: that material on every book. room: no material at all - the renderer applies nothing from this file and the caller styles the book from its own tokens. The data is the same in all five cases.","room":{"meaning":"no material; the room styles it","library_applies":[],"renderer_gets":"the same book and chapter structure as any other case: title, intro, chapters with title/goal/sections[].blocks[] and exercises/summary. No colours, no fonts, no class names from the library are needed to render it."}}
+{
+ "version": 1,
+ "default": "auto",
+ "names": {
+  "6": "زجاج",
+  "7": "مجلة",
+  "8": "مصباح"
+ },
+ "auto": {
+  "1": 6,
+  "2": 6,
+  "3": 6,
+  "4": 6,
+  "5": 6,
+  "6": 6,
+  "7": 6,
+  "8": 6,
+  "9": 6,
+  "10": 6,
+  "11": 6,
+  "12": 6,
+  "13": 6,
+  "14": 6,
+  "15": 6,
+  "16": 6,
+  "17": 6,
+  "18": 6,
+  "19": 6,
+  "20": 6,
+  "21": 6,
+  "22": 6,
+  "23": 6,
+  "24": 6,
+  "25": 6,
+  "26": 6,
+  "27": 6,
+  "28": 6,
+  "29": 6,
+  "30": 6,
+  "31": 6,
+  "32": 6,
+  "33": 6,
+  "34": 6
+ },
+ "tokens": {
+  "6": {
+   "name": "زجاج",
+   "surface": "rgba(255,255,255,.66)",
+   "line": "rgba(255,255,255,.9)",
+   "ink": "#171b26",
+   "ink2": "#59627a",
+   "accent": "#2f6fed",
+   "radius": "16px",
+   "font_display": "'Tajawal',system-ui,sans-serif",
+   "font_body": "'Tajawal',system-ui,sans-serif",
+   "night": {
+    "surface": "rgba(255,255,255,.06)",
+    "line": "rgba(255,255,255,.14)",
+    "ink": "#eef2ff",
+    "ink2": "#a3aec8",
+    "accent": "#8ab4ff"
+   }
+  },
+  "7": {
+   "name": "مجلة",
+   "surface": "#101012",
+   "line": "rgba(255,255,255,.16)",
+   "ink": "#f7f7f4",
+   "ink2": "rgba(247,247,244,.62)",
+   "accent": "#e8402c",
+   "radius": "0px",
+   "font_display": "'Aref Ruqaa',serif",
+   "font_body": "'Tajawal',system-ui,sans-serif",
+   "night": {
+    "surface": "#f7f7f4",
+    "line": "rgba(16,16,18,.14)",
+    "ink": "#101012",
+    "ink2": "rgba(16,16,18,.6)",
+    "accent": "#ff5340"
+   }
+  },
+  "8": {
+   "name": "مصباح",
+   "surface": "#f8f1e3",
+   "line": "#e4d7c0",
+   "ink": "#2a2419",
+   "ink2": "#6e6250",
+   "accent": "#b8722a",
+   "radius": "12px",
+   "font_display": "'Amiri',serif",
+   "font_body": "'Amiri',serif",
+   "night": {
+    "surface": "#171209",
+    "line": "#2c2318",
+    "ink": "#ecdfc7",
+    "ink2": "#a99a80",
+    "accent": "#ffb457"
+   }
+  }
+ },
+ "override_values": [
+  "auto",
+  6,
+  7,
+  8,
+  "room"
+ ],
+ "override": "auto: each book keeps the material above. 6/7/8: that material on every book. room: no material at all - the renderer applies nothing from this file and the caller styles the book from its own tokens. The data is the same in all five cases.",
+ "room": {
+  "meaning": "no material; the room styles it",
+  "library_applies": [],
+  "renderer_gets": "the same book and chapter structure as any other case: title, intro, chapters with title/goal/sections[].blocks[] and exercises/summary. No colours, no fonts, no class names from the library are needed to render it."
+ }
+}
