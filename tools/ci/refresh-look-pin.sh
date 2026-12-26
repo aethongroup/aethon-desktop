@@ -64,11 +64,30 @@ print('refresh %s/%s: %s' % (product, look, '; '.join(changes)))
 if check:
     sys.exit(1)
 row['build'] = build
-row['commit'] = version.get('build') or version.get('id') or row.get('commit')
+# THE COMMIT IS THE HOST'S COMMIT, AND A BUILD ID IS NOT ONE. This wrote
+# `version.get('build') or version.get('id')` into a field named commit, so the pin for
+# alhayat-room/lift read "commit vfddee1a" while the host's own /version/web.json said
+# commit 149077b3d - the name and the content disagreed and the next reader takes it for a
+# commit. Measured 2026-12-26. The composed /version.json carries no commit field at all
+# (apk, build, date, id, id_def, notes, sha256, size, version, versionCode, versionName,
+# webVersion), so the commit is read from the surface's own web document beside it, and a
+# host that names none is a could-not-run rather than a field filled with something else.
+wurl = vurl.replace('/version.json', '/version/web.json')
+commit = version.get('commit')
+if not commit and wurl != vurl:
+    try:
+        commit = json.loads(get(wurl)).get('commit')
+    except Exception:
+        commit = None
+if not commit:
+    print('COULD-NOT-RUN: neither %s nor %s names a commit, so the pin\'s commit field was not written '
+          '(a build id in that field is the defect this line closes)' % (vurl, wurl))
+    sys.exit(3)
+row['commit'] = commit
 row['date'] = datetime.date.today().isoformat()
 row['why'] = ('re-pinned by the deploy that moved the bytes, from the host itself: %s reports version %s, '
-              'build %s, and the page at %s hashes to %s. Read here, not chosen here.'
-              % (vurl, build, row['commit'], burl, sha))
+              'build %s, commit %s, and the page at %s hashes to %s. Read here, not chosen here.'
+              % (vurl, build, build, commit, burl, sha))
 served['sha256'] = sha
 open(pins_path, 'w', encoding='utf-8').write(json.dumps(doc, indent=2, ensure_ascii=False) + '\n')
 print('wrote %s' % pins_path)

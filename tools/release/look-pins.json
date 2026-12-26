@@ -24,9 +24,9 @@
         {
           "state": "current",
           "build": "1.5.263",
-          "commit": "vfddee1a",
+          "commit": "149077b3d",
           "date": "2026-12-26",
-          "why": "re-pinned by the deploy that moved the bytes, from the host itself: https://alhayat-room.aethongroup.workers.dev/version.json reports version 1.5.263, build vfddee1a, and the page at https://alhayat-room.aethongroup.workers.dev/ hashes to 421b85bb5e4824e449125df829c600f7cfcb93e2bb61caf1a4082b64310ae92e. Read here, not chosen here."
+          "why": "re-pinned by the deploy that moved the bytes, from the host itself: https://alhayat-room.aethongroup.workers.dev/version.json reports version 1.5.263, build vfddee1a, its /version/web.json names commit 149077b3d, and the page at https://alhayat-room.aethongroup.workers.dev/ hashes to 421b85bb5e4824e449125df829c600f7cfcb93e2bb61caf1a4082b64310ae92e. Read here, not chosen here."
         }
       ],
       "proved_by": {
