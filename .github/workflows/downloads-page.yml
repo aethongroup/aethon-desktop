@@ -70,6 +70,20 @@ on:
     # It sits in the window the door has actually answered in, one sweep per half hour
     # (docs/decisions/2026-12-23-the-quota-has-no-reset-hour.md).
     - cron: '37 10 * * *'
+    # EVERY FOUR HOURS, added 2026-12-26, because the feed's own staleAfter is now six hours and a clock that
+    # fires once a day cannot keep a six-hour promise. Measured twice on 2026-12-25/26: the feed sat 95
+    # minutes between generations (ended by a dispatch at 01:25:25.957Z) and then 94 minutes, expiring its
+    # then-90-minute staleAfter at 03:26:28.131Z with nothing in flight and every route still agreeing with
+    # every row. Nothing was broken; the trigger set - a release, a dispatch, a push touching the release
+    # tooling, one daily cron - simply had no cadence to meet a 90-minute deadline at night. Six fires a day
+    # is the cadence the deadline is now written against, and six hours still catch a stopped generator
+    # inside one shift.
+    # WHAT THIS CRON IS NOT: a guarantee. The measured delivery rate for a cron in this repository is 23% of
+    # the fires it asks for (32 fires where */30 asked for 138, 2026-12-11 to 2026-12-14, median gap 91
+    # minutes - tools/release/SCHEDULE-DELIVERY.md). So this is six requests a day, not six generations, and
+    # the thing that actually catches a dead generator is route-freshness.py asserting the age of the last
+    # SUCCESSFUL run as well as the document's own stamp.
+    - cron: '37 */4 * * *'
     # The sweep, every 30 minutes, and it is not a second full rebuild. The page is what every install
     # link points at, and on 10 Dec it stood stale for an hour after two generations died on GitHub 504s
     # and the only thing that moved it was another commit landing; a daily clock means up to twelve hours

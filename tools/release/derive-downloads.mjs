@@ -3428,19 +3428,23 @@ function esc(s) {
 // rebuilds daily whatever happens; three missed sweeps is the point at which "nothing changed" stops
 // being a plausible reason for the same answers. The page reads this and says so when the moment passes,
 // because a stale feed does not fail: every link on it still resolves, to an older build.
-/* SIX HOURS, from 2026-12-26, and the reason is a cadence the old number never had. The triggers for a
-   generation are a published release, a manual dispatch, a push touching one of the release tooling files
-   named in downloads-page.yml, and one daily cron - and on a quiet night none of them fires. Measured twice
-   on 2026-12-25/26: the feed sat at 23:50:23.799Z until a dispatch rescued it at 01:25:25.957Z (95 minutes),
-   then at 01:56:28.131Z until its own 90-minute staleAfter expired at 03:26:28.131Z with nothing in flight
-   (94 minutes, four minutes past at 03:30Z). Both times every route still agreed with every row: the
-   document was old, nothing was broken. A deadline the cadence cannot meet is a nightly false red, and a
-   check that cries every quiet night is one people stop reading.
-   With a cron every four hours (downloads-page.yml, 37 * /4 * * *) a quiet night regenerates six times, and
-   six hours still catches a genuinely stopped generator inside one shift. The old 90 was measured against
-   deployment gaps during a working stretch; this is measured against the trigger cadence over a whole day,
-   which is the clock that actually governs it. */
-const STALE_AFTER_MINUTES = 360;
+/* TWENTY-SIX HOURS, from 2026-12-26, and this is a different question from the one it looked like.
+
+   staleAfter is the ROUTERS' TOLERANCE: how old this document may be before a consumer refuses to serve it
+   rather than serving an old answer. It is not the liveness alarm - that is the age of the last successful
+   generation run, asserted at six hours by route-freshness.py, and it is the only thing that can tell a
+   stopped generator from a quiet night. Sharing one number between the two got it wrong twice in one day:
+   at 90 minutes a quiet night made the check red (two windows, 95 and 94 minutes, every route still
+   agreeing with every row), and at six hours a quiet night would have made every app's update check refuse
+   instead of answering with an old but honest document. A stale document with an old generated stamp is
+   useful; a refused one is not.
+
+   Why 26 and not some other large number: the routers stop answering once this expires, and cron delivery
+   in this account is 23% of the fires it asks for (tools/release/SCHEDULE-DELIVERY.md), so the interval has
+   to survive a missed day, not a missed shift. 26 hours is one missed daily clock plus two hours. The
+   six-hour liveness alarm is what makes that safe: a generator that stops is named inside a shift, long
+   before any consumer would be told to refuse. */
+const STALE_AFTER_MINUTES = 1560;
 /* staleAfter is a BACKSTOP, not a freshness claim. Read the freshness block written beside it: a document is
    behind when the release list holds a release published after the newest one it names, and only a reader with
    the release list can know that. This number can say "may be behind" and can never say "current".
