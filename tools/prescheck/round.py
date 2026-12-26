@@ -27,6 +27,8 @@ import argparse
 import glob
 import json
 import os
+import re
+import subprocess
 import sys
 import tempfile
 
@@ -76,14 +78,80 @@ def produce(screen, page, size, out, manifest_path=MANIFEST, tol=2, pre=None):
                                         annotated=None, screen=screen, pre=pre))
     verdict = 'GREEN' if rc == 0 else 'RED'
     files = [os.path.abspath(picture)] if rc == 0 else []
+    # A FRAME WITHOUT ITS SIDECAR IS NOT PRODUCED. Measured 2026-12-26: 71 pictures on one disk, 22 attributable
+    # to a product by name, not one carrying the tree it came from and none carrying the layout width - so the
+    # whole set was unreadable as evidence, and a lane had already reported a defect from a 720x1280 frame that
+    # had been laid out at desktop rules. The sidecar is written here, in the path that takes the picture, so
+    # "not recorded" cannot happen again. The 71 old pictures are not retro-fitted: a guessed sidecar is worse
+    # than an empty one.
+    if os.path.exists(picture):
+        side = sidecar_for(screen, page, size, picture, spec)
+        json.dump(side, open(picture + '.frame.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     record = {'screen': screen, 'spec': os.path.abspath(spec), 'page': os.path.abspath(page) if page else None,
               'picture': os.path.abspath(picture) if os.path.exists(picture) else None,
+              'sidecar': (os.path.abspath(picture) + '.frame.json') if os.path.exists(picture) else None,
               'verdict': verdict, 'files': files}
     json.dump(record, open(os.path.join(out, ROUND_FILE), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     if rc != 0:
         lines.append('RED      %s: the frame was made and did not pass. Nothing here is attachable.' % screen)
     return rc, files, lines
 
+
+
+def _git(where, *args):
+    try:
+        r = subprocess.run(['git', '-C', where] + list(args), capture_output=True, text=True, timeout=15)
+        return r.stdout.strip() if r.returncode == 0 else None
+    except Exception:
+        return None
+
+
+def sidecar_for(screen, page, size, picture, spec):
+    """What a picture is evidence OF: the tree, the layout width, and the moment.
+
+    layout_width is the width the page was LAID OUT at, which is not the picture's pixel width - a 720x1280
+    crop of a page laid out at desktop rules is the failure this field exists to make impossible to hide.
+    A field that cannot be read is written as "not recorded" with nothing invented: an empty field is honest,
+    a guessed one is worse than none.
+    """
+    import datetime
+    from PIL import Image
+    w = h = None
+    m = re.match(r'^(\d+)x(\d+)$', size or '')
+    if m:
+        w, h = int(m.group(1)), int(m.group(2))
+    px = [None, None]
+    try:
+        with Image.open(picture) as im:
+            px = [im.size[0], im.size[1]]
+    except Exception:
+        pass
+    where = os.path.dirname(os.path.abspath(page)) if page else HERE
+    commit = _git(where, 'rev-parse', 'HEAD')
+    build = None
+    for cand in ('version.json', 'build-identity.json'):
+        p2 = os.path.join(where, cand)
+        if os.path.exists(p2):
+            try:
+                build = json.load(open(p2, encoding='utf-8')).get('build') or \
+                        json.load(open(p2, encoding='utf-8')).get('buildId')
+            except Exception:
+                build = None
+            break
+    return {
+        'product': screen.split('/')[0],
+        'screen': screen,
+        'spec': os.path.abspath(spec),
+        'tree_commit': commit or 'not recorded',
+        'tree_dirty': bool(_git(where, 'status', '--porcelain', '--', os.path.abspath(page) or '.')) if commit else 'not recorded',
+        'tree_build_id': build or 'not recorded',
+        'layout_width': w if w else 'not recorded',
+        'layout_height': h if h else 'not recorded',
+        'picture_px': px,
+        'language': 'not recorded',
+        'theme': 'not recorded',
+        'shot_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+    }
 
 def verify(directory):
     """Every picture in a round directory must be one this tool made and cleared."""
@@ -97,6 +165,16 @@ def verify(directory):
     if strays:
         print('REFUSED  %d picture(s) in %s were not made and cleared by this tool:' % (len(strays), directory))
         for p in strays:
+            print('         %s' % p)
+        return 2
+    # A CLEARED PICTURE WITH NO SIDECAR IS NOT EVIDENCE EITHER. The sidecar says which tree, at which layout
+    # width, and when; without it the picture is a claim about a screen with no subject attached.
+    noside = [p for p in sorted(glob.glob(os.path.join(directory, '*.png')))
+              if not os.path.exists(p + '.frame.json')]
+    if noside:
+        print('REFUSED  %d cleared picture(s) in %s carry no sidecar, so nothing says which tree or which '
+              'layout width they are of:' % (len(noside), directory))
+        for p in noside:
             print('         %s' % p)
         return 2
     print('ok       every picture in %s was made and cleared here (%d)' % (directory, len(made)))
@@ -162,15 +240,31 @@ def selftest():
     with contextlib.redirect_stdout(buf):
         rc7 = verify(r4)
     cases.append(('a directory this tool filled passes --verify', rc7 == 0, buf.getvalue().splitlines()))
+    # 8. a cleared picture whose sidecar is gone is refused: the picture alone is not evidence
+    gone = sorted(glob.glob(os.path.join(r4, '*.png')))
+    if gone:
+        os.remove(gone[0] + '.frame.json')
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc8 = verify(r4)
+        cases.append(('a cleared picture with no sidecar is refused', rc8 == 2, buf.getvalue().splitlines()))
 
+    # THE COUNT IS NAMED, NOT COUNTED FROM THE LIST. A self-test that reports len(cases) of len(cases) passes
+    # when a case is deleted, and on 2026-12-26 a suite that threw while building its list ran zero cases and
+    # printed success. So the number of cases this file is supposed to run is written here, and a list that
+    # shrinks fails rather than reporting 7/7.
+    expected_cases = 8
     for name, good, lines in cases:
         print(('PASS  ' if good else 'FAIL  ') + name)
         if not good:
             for l in lines:
                 print('        ' + l)
         ok += 1 if good else 0
-    print('round self-test: %d/%d' % (ok, len(cases)))
-    return 0 if ok == len(cases) else 1
+    if len(cases) != expected_cases:
+        print('FAIL  %d case(s) ran and %d are named in this file' % (len(cases), expected_cases))
+        return 1
+    print('round self-test: %d/%d' % (ok, expected_cases))
+    return 0 if ok == expected_cases else 1
 
 
 def main(argv):
