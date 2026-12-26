@@ -14,6 +14,10 @@ test('the ad\'s own sentence becomes a plan: send a file to a person', async () 
 
 test('opening an app, converting, cleaning up, looking at the screen', async () => {
   assert.deepStrictEqual(kinds(await planner.plan('افتح الوورد', {})), ['open_app']);
+  // The same order in English: the verb test used to be Arabic-only, so this planned nothing.
+  assert.deepStrictEqual(kinds(await planner.plan('open chrome', {})), ['open_app']);
+  assert.deepStrictEqual(kinds(await planner.plan('launch notepad', {})), ['open_app']);
+  assert.deepStrictEqual(kinds(await planner.plan('open the settings', {})), ['open_app']);
   assert.deepStrictEqual(kinds(await planner.plan('حوّل التقرير.docx لـ PDF', {})), ['convert']);
   assert.deepStrictEqual(kinds(await planner.plan('امسح الملفات القديمة من التنزيلات', {})), ['delete_files']);
   assert.deepStrictEqual(kinds(await planner.plan('شوف الشاشة', {})), ['screenshot']);

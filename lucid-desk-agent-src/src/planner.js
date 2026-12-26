@@ -255,7 +255,10 @@ function planFromRules(instruction, ctx) {
   // open an app
   const app = findApp(text);
   const fileName = findFileName(text);
-  if (app && /افتح|شغل|شغّل|هات|روح/.test(text)) {
+  /* THE SAME ORDER IN ENGLISH. The verb test was Arabic-only, so "open chrome" reached this file, found the
+     app in APP_ALIASES, and was then dropped because no Arabic verb was present - the page routed it and the
+     agent answered nothing. Measured 2026-12-26, when the reader was taught to forward open orders. */
+  if (app && /افتح|شغل|شغّل|هات|روح|\bopen\b|\blaunch\b/i.test(text)) {
     steps.push(makeStep('open_app', { app, detail_ar: 'فتح ' + app }));
     if (fileName) steps.push(makeStep('open_path', { path: fileName, detail_ar: 'فتح ' + fileName }));
     return { steps, needs, refused: null };

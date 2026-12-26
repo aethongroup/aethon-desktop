@@ -20,9 +20,24 @@ const cases = [
   ['اقرأ الشاشة', 'task', 'Arabic, read the screen'],
   ['ايه اللي على الشاشة؟', 'chat', 'Arabic question about the screen is a question'],
   ['شوف الشاشة', 'task', 'Egyptian "look at the screen"'],
+  // AN OPEN ORDER IS THE SECOND THING THE AGENT CAN DO, so it is routed, not refused. Measured 2026-12-26:
+  // the agent's planner already plans open_app, and the reader refused it before the agent was asked.
+  ['open settings', 'task', 'an open order: the agent plans it and shows the card'],
+  ['open chrome', 'task', 'a program by name'],
+  ['افتح الإعدادات', 'task', 'Arabic open order'],
+  ['افتح كروم', 'task', 'Arabic, a program by name'],
+  ['launch notepad', 'task', 'the other verb for the same action'],
+  ['شغل السبوتيفاي', 'task', 'Egyptian Arabic for opening a program'],
+  // The app's own objects are not the machine's: opening a chat is this page's business, not the agent's.
+  ['open a new chat', 'refuse', "the app's own noun, not a program"],
+  ['افتح محادثة جديدة', 'refuse', "Arabic, the app's own noun"],
+  ['open a conversation about the sea and everything else in the world', 'refuse', 'too long to be a program name'],
+  // Negated or asked, an open order is neither.
+  ['do not open chrome', 'chat', 'negated open order is not an order'],
+  ['مش عايز تفتح كروم', 'chat', 'Arabic negation of the same'],
+  ['should I open chrome?', 'chat', 'a question about opening is a question'],
   // Orders the agent has no step for: refused, never sent to the model as if they happened.
-  ['open settings', 'refuse', 'a machine order with no step behind it'],
-  ['افتح الإعدادات', 'refuse', 'Arabic machine order with no step behind it'],
+  ['close chrome', 'refuse', 'a machine order with no step behind it yet'],
   // "اكتب رسالة لوالدتي" is a request to compose a message, not an order for the machine, and the
   // reader must not refuse to write. It was planted as a refusal first and that was the reader being
   // wrong about the person's meaning, not the app protecting him.
