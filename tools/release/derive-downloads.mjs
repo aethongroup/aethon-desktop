@@ -3623,6 +3623,22 @@ function productSection(product) {
     // A platform left out of a newer release says so here, in the release's own words, rather than showing a
     // bare older version that reads like a product which has not shipped.
     const heldNote = r.held ? `<span class="held">${esc(r.held.reason)}</span>` : '';
+    /* A ROW THAT IS NOT ITS PRODUCT'S NEWEST BUILD SAYS SO, AND UNTIL NOW IT NEVER DID.
+     *
+     * annotateRowsBehindProduct() has attached row.behindProduct since 2026-12-24 17:22 (287062cfa) and the
+     * self-test asserted the annotation both ways - so the fact was computed, tested and never rendered. The
+     * served page on 2026-12-26 carried no behind marker on any row while alhayat-room's two macOS rows read
+     * 1.5.247 three lines under windows, AppImage and deb all saying 1.5.254. A test that proves the deriver
+     * proves nothing about what a visitor reads, which is why the assertion for this lives in
+     * tools/release/page-is-the-feed.mjs and reads the served document rather than this function's output.
+     *
+     * Short by design: the version the row serves is already in .ver beside it and the build's own date is in
+     * .meta, so this says the one thing neither can: that something newer exists, which version, and where.
+     * dir="ltr" for the same reason the meta carries it - the page is served in Arabic too, and a Latin version
+     * inside an RTL line reorders without its own direction. */
+    const behindNote = r.behindProduct
+      ? `<span class="behind" dir="ltr">not the newest build · newest is <bdi>${esc(r.behindProduct.newest)}</bdi> on ${esc(OS_LABEL[r.behindProduct.newestPlatform] || r.behindProduct.newestPlatform || 'another platform')}</span>`
+      : '';
     /* dir="ltr" on the meta, because the meta is "77.3 MB - 2026-12-12" and the page is also served in
        Arabic with dir="rtl". Bidi reordered that run and the screenshot on 2026-12-12 15:40Z shows the
        card reading "MB 2026-12-12 77.3": the number lands after the date and the line says nothing. The
@@ -3634,7 +3650,7 @@ function productSection(product) {
        through one metered host fails completely when that host does. Both, then: href is ours, the
        fallback is the file itself, and the handler below uses it only when the door does not answer. */
     const fallback = directHref((PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT, r.tag, r.file, r) || '';
-    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}"${fallback ? ` data-fallback="${esc(fallback)}"` : ''} rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span>${liveNote}<span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
+    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}"${fallback ? ` data-fallback="${esc(fallback)}"` : ''} rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span>${liveNote}<span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}${behindNote}</li>`;
   }).join('\n');
   /* THE SENTENCE AND THE REASON, both from the feed.
    *
@@ -3832,6 +3848,7 @@ li.none{padding:9px 13px;border:1px dashed #232734;border-radius:10px;min-width:
 li.none .os{color:#6f7688}
 .why{display:block;font-size:12px}
 .held{display:block;margin-top:4px;color:#fbbf24;font-size:.82em}
+.behind{display:block;margin-top:6px;font-size:12px;line-height:1.45;color:#93c5fd}
 .stale{display:block;margin-top:6px;font-size:12px;line-height:1.45;color:#fca5a5}
 footer{margin-top:44px;color:#5b6172;font-size:12px}
 footer a{display:inline;border:0;padding:0;color:#8f95a6;min-width:0}

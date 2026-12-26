@@ -47,6 +47,58 @@ function stampOf(html) {
   return said ? said[1] : '';
 }
 
+
+/* A ROW THAT IS NOT ITS PRODUCT'S NEWEST BUILD HAS TO SAY SO ON THE ROW, AND THIS READS THE SERVED DOCUMENT.
+ *
+ * 2026-12-26: derive-downloads.mjs had computed row.behindProduct since 2026-12-24 and its self-test asserted the
+ * annotation both ways, and the served page carried no marker at all - alhayat-room's two macOS rows read 1.5.247
+ * three lines under windows, AppImage and deb all saying 1.5.254. A test that asserts on the deriver proves the
+ * deriver; it proves nothing about what a visitor reads. So the assertion lives here, on the HTML the host serves,
+ * and it needs nothing from the feed: within one product's section the highest version printed is the newest this
+ * page offers, and every lower row must carry the marker.
+ *
+ * It is not a check that a product's rows agree - a product legitimately has a Mac row a release behind when the
+ * Mac leg did not run. It is a check that the page SAYS so. */
+function cmpVersion(a, b) {
+  const pa = String(a).split(/[.+-]/);
+  const pb = String(b).split(/[.+-]/);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] === undefined ? '0' : pa[i];
+    const y = pb[i] === undefined ? '0' : pb[i];
+    const nx = /^\d+$/.test(x);
+    const ny = /^\d+$/.test(y);
+    if (nx && ny) { if (Number(x) !== Number(y)) return Number(x) - Number(y); continue; }
+    if (x !== y) return String(x) < String(y) ? -1 : 1;
+  }
+  return 0;
+}
+
+export function unmarkedBehindRows(html) {
+  const out = [];
+  const marks = [...html.matchAll(/<section>[\s\S]*?<h2>([^<]*)<\/h2>/g)];
+  for (let i = 0; i < marks.length; i++) {
+    const label = marks[i][1].trim();
+    const from = marks[i].index;
+    const to = i + 1 < marks.length ? marks[i + 1].index : html.length;
+    const body = html.slice(from, to);
+    const rows = [...body.matchAll(/<li[\s\S]*?<\/li>/g)].map((m) => m[0]).filter((row) => /<span class="ver">/.test(row));
+    const versions = rows.map((row) => {
+      const m = /<span class="ver">([^<]*)<\/span>/.exec(row);
+      return m ? m[1].trim() : '';
+    }).filter((v) => /^\d+(\.\d+)+/.test(v));
+    if (versions.length < 2) continue;
+    const newest = versions.reduce((best, v) => (cmpVersion(v, best) > 0 ? v : best), versions[0]);
+    rows.forEach((row, idx) => {
+      const v = versions[idx];
+      if (!v || cmpVersion(v, newest) >= 0) return;
+      if (!/class="behind"/.test(row)) {
+        out.push(`${label}: a row serves ${v} while this page serves ${newest} for the same product, and the row does not say so`);
+      }
+    });
+  }
+  return out;
+}
+
 /* The product sections, by the label the feed gives them. A version is printed as <span class="ver">X</span>
    inside the section for that product, so the section decides which product a number belongs to - a page
    wide set of numbers would let one product's version answer for another's. */
@@ -151,6 +203,7 @@ export function judge({ feed, page, finalUrl, canonical, unlisted = UNLISTED }) 
       if (!printed.includes(v)) bad.push(`${b.key}: the feed calls ${v} a build and the page prints ${[...new Set(printed)].join(', ') || 'nothing'} for it`);
     }
   }
+  for (const line of unmarkedBehindRows(page)) bad.push(line);
   if (notOffered.length) notOfferedNote = `not offered on this page: ${notOffered.join('; ')}`;
   if (canonical && finalUrl && finalUrl.replace(/\/+$/, '') !== canonical.replace(/\/+$/, '')) {
     bad.push(`this host served its own copy from ${finalUrl} instead of redirecting to ${canonical}: two documents answer, and the older one can be the one a person gets`);
@@ -198,6 +251,20 @@ if (args.includes('--self-test') && IS_PROGRAM) {
   ok(unexplained.length === 1 && /alhayat-room has a build/.test(unexplained[0]) && /no reason is recorded/.test(unexplained[0]), 'a product with a build, no section and no recorded reason is refused, and the refusal says where the reason belongs');
   const nobuild = judge({ feed: { generated: feed.generated, products: { 'orion-sim': { label: 'ORION Simulator', platforms: { windows: { state: 'reason', reason: 'prerelease only' } } } } }, page: `<meta name="generated" content="${feed.generated}">`, finalUrl: canon, canonical: canon, unlisted: new Map() });
   ok(nobuild.length === 0 && /orion-sim \(no build to offer\)/.test(notOfferedNote), 'a product with nothing to download is named as having no build, and is not a failure');
+
+  /* THE MARKER, ASSERTED ON THE DOCUMENT. The deriver's own self-test proved the annotation was attached and the
+     served page carried none, so these three cases read the HTML a host would serve: a row below the newest must
+     carry class="behind", the newest must not be marked, and a product whose rows agree needs nothing. */
+  const rowHtml = (v, behind) => `<li><a href="u"><span class="os">macOS (Intel)</span><span class="ver">${v}</span>`
+    + `<span class="meta" dir="ltr">103.5 MB · 2026-12-26</span></a>${behind ? `<span class="behind" dir="ltr">not the newest build · newest is 1.5.254 on Windows</span>` : ''}</li>`;
+  const behindPage = `<section><h2>Al-Hayat Room</h2>${rowHtml('1.5.247', false)}${rowHtml('1.5.254', false)}</section>`;
+  const markedPage = `<section><h2>Al-Hayat Room</h2>${rowHtml('1.5.247', true)}${rowHtml('1.5.254', false)}</section>`;
+  const agreedPage = `<section><h2>Al-Hayat Room</h2>${rowHtml('1.5.254', false)}${rowHtml('1.5.254', false)}</section>`;
+  const unmarked = unmarkedBehindRows(behindPage);
+  ok(unmarked.length === 1 && /serves 1\.5\.247/.test(unmarked[0]) && /1\.5\.254/.test(unmarked[0]),
+    'a row below the newest on the same page and not marked behind is refused, and the refusal names both versions');
+  ok(unmarkedBehindRows(markedPage).length === 0, 'the same row with the marker is accepted');
+  ok(unmarkedBehindRows(agreedPage).length === 0, 'a product whose rows agree needs no marker');
 
   /* AN UNREADABLE LIST IS NOT AN EMPTY ONE. judge() is handed null, which is what an unreadable list now
      becomes, and it must refuse rather than call every product the page does not offer unexplained. */
