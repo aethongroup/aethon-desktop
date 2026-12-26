@@ -24,7 +24,28 @@ android {
         // builds B (a dark band with light ink) from the same source, so the two sets of frames differ by
         // one value rather than by two trees.
         buildConfigField "boolean", "HEADER_LOOK_B", ((findProperty('ahHeaderLookB') ?: 'false').toString())
-        buildConfigField "String", "ROOM_BASE", '"https://alhayat-room.aethongroup.workers.dev/room/hayat"'
+        // WHICH ROOM THIS APK TALKS TO, AND WHY IT IS A PROPERTY NOW INSTEAD OF A LITERAL.
+        // A literal meant a release APK could only ever talk to production: a test lane that installs the published
+        // package writes real accounts into the live room, and there was no way to point it anywhere else short of
+        // patching the source. So the base travels as -PahRoomBase, which build-apk.sh fills from AH_ROOM_BASE, and
+        // the default is the production base, so an ordinary cut behaves exactly as it did.
+        // IT IS GUARDED, because the same switch could point a shipped artifact at somebody else's server: https
+        // only, or 127.0.0.1 for a harness on the runner. Anything else stops the build with a sentence rather than
+        // producing an APK that signs people in somewhere nobody expects.
+        def ahRoomProd = 'https://alhayat-room.aethongroup.workers.dev/room/hayat'
+        def ahRoomBase = (findProperty('ahRoomBase') ?: ahRoomProd).toString().trim()
+        if (!(ahRoomBase ==~ /^https:\/\/[^\s]+$/) && !(ahRoomBase ==~ /^http:\/\/127\.0\.0\.1(:[0-9]+)?(\/[^\s]*)?$/)) {
+            throw new GradleException('refusing to build: ahRoomBase=' + ahRoomBase +
+                ' is neither an https base nor 127.0.0.1. A release artifact may not be pointed at an arbitrary host.')
+        }
+        buildConfigField "String", "ROOM_BASE", '"' + ahRoomBase + '"'
+        // A BUILD POINTED SOMEWHERE ELSE IS A DIFFERENT APP ON THE PHONE, and that is the whole point. A test cut
+        // carries the fleet key and the same package id, so without this it would install OVER his copy and quietly
+        // repoint his app at a harness. Keyed off the same value as the base, in the same block, so the two cannot
+        // drift: a non-default base means a suffixed id, and nobody has to remember to set it.
+        if (ahRoomBase != ahRoomProd) {
+            applicationIdSuffix '.harness'
+        }
         // WHICH SHELL THIS APK DRAWS. false is the page in the WebView, and that is what ships: it is the
         // design the owner approved, and the native screens are not parity yet - settings, progress, the
         // picture card and the about sheet exist only in the page. true draws the native screens, and it

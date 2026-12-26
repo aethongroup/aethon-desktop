@@ -33,6 +33,11 @@ on:
         required: false
         default: false
         type: boolean
+      room_base:
+        description: 'the room this APK talks to. Empty means production. https only, or http://127.0.0.1 for a harness on the runner: a device lane that installs the published package writes real accounts into the live room unless it is pointed somewhere else, and this is the one switch that moves it.'
+        required: false
+        default: ''
+        type: string
       build_only:
         description: 'build, sign and keep the APK as this run''s artifact, and publish nothing. This is the run a device pass names by id: on 23 and 24 December every phone pass measured the retired 2.7.14 package because it installed a baseline from a published URL first and quoted that install''s Success.'
         required: false
@@ -243,6 +248,8 @@ jobs:
         env:
           GRADLE: ./gradlew
           AH_WEB_BUILD: ${{ steps.webbuild.outputs.id }}
+          # empty means production; build-apk.sh refuses anything that is not https or loopback
+          AH_ROOM_BASE: ${{ inputs.room_base }}
         run: |
           set -euo pipefail
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties

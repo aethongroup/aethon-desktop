@@ -67,6 +67,21 @@ echo "classroom page: $STAMP, $(wc -c < "$CLASSROOM") bytes, sha256 $(sha256sum 
 # The page guards and the capability list come from one file, page-guards.py, so what the build refuses and what the
 # package declares cannot drift apart. The list is written into build-identity.json, and the device gate asserts it
 # against the bytes actually installed instead of grepping the payload for words somebody chose from reading this file.
+# WHICH ROOM THIS PACKAGE TALKS TO. Production unless the caller says otherwise, and only https or loopback may be
+# named: this is the switch that lets a device lane install a release build against a harness server instead of
+# writing real accounts into the live room, and the same switch must not be able to send a shipped APK elsewhere.
+# It is exported before the identity document is written, because that document records it: an artifact should say
+# which room it points at in its own bytes.
+AH_ROOM_BASE="${AH_ROOM_BASE:-https://alhayat-room.aethongroup.workers.dev/room/hayat}"
+case "$AH_ROOM_BASE" in
+  *[[:space:]]*) echo "FAIL: AH_ROOM_BASE contains whitespace - it is a base URL, not a sentence"; exit 1 ;;
+  https://*) ;;
+  http://127.0.0.1*) ;;
+  *) echo "FAIL: AH_ROOM_BASE=$AH_ROOM_BASE is neither https nor 127.0.0.1 - a release artifact may not be pointed at an arbitrary host"; exit 1 ;;
+esac
+export AH_ROOM_BASE
+echo "room base: $AH_ROOM_BASE"
+
 CAPS="$(python3 "$HERE/page-guards.py" --page "$PAGE" --capabilities)" \
   || { echo "FAIL: could not read the capability list out of page-guards.py"; exit 1; }
 python3 "$HERE/page-guards.py" --page "$PAGE"
@@ -115,6 +130,9 @@ ident = {
     # local build that has no room tree beside it, and then the reader falls back to the page stamp.
     **({'build': env('AH_WEB_BUILD', '')} if env('AH_WEB_BUILD', '') else {}),
     'workflow': env('GITHUB_WORKFLOW', 'local'),
+    # WHERE THIS PACKAGE POINTS. A test cut against a harness server says so in its own bytes, so nobody has to
+    # guess from the tag which room an artifact writes to.
+    'roomBase': env('AH_ROOM_BASE', 'https://alhayat-room.aethongroup.workers.dev/room/hayat'),
     'payload': hashlib.sha256(raw).hexdigest(),
     'payloadBytes': len(raw),
     'runId': env('GITHUB_RUN_ID', 'local'),
@@ -158,7 +176,7 @@ fi
 read -r AH_VC AH_VN <<VER
 $("$ROOT/tools/apk-version.sh" "$PAGE")
 VER
-echo "gradle: -PahVersionCode=$AH_VC -PahVersionName=$AH_VN"
+echo "gradle: -PahVersionCode=$AH_VC -PahVersionName=$AH_VN -PahRoomBase=$AH_ROOM_BASE"
 
 cd "$HERE"
 # ONE BOUNDED RETRY ON THE FETCH, AND ONLY ON A FETCH. Run 50642556595 died here on 2026-12-20 with
@@ -167,4 +185,4 @@ cd "$HERE"
 # it once more ONLY when the failure names a fetch - printing the url and the attempt either way, and failing with
 # that url when the second attempt fails too. A compile error or a refused guard is not retried.
 bash "$HERE/../tools/ci/fetch-retry.sh" --name 'the room APK build (assembleRelease)' -- \
-  "${GRADLE:-gradle}" --no-daemon -q -PahVersionCode="$AH_VC" -PahVersionName="$AH_VN" assembleRelease "$@"
+  "${GRADLE:-gradle}" --no-daemon -q -PahVersionCode="$AH_VC" -PahVersionName="$AH_VN" -PahRoomBase="$AH_ROOM_BASE" assembleRelease "$@"
