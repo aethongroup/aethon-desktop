@@ -2195,6 +2195,65 @@ jobs:
           pattern: source-origin-*
           path: ${{ runner.temp }}/source-origin
           merge-multiple: true
+      - name: The page in the package is the page the deployment serves
+        # IN FRONT OF THE RELEASE, NOT BEHIND IT. Until 2026-12-26 this lived in the caller as a job with
+        # `needs: release`, so it ran after the release had been created, published and had its feed
+        # rebuilt: on run 51915634102 it started at 08:07:55Z and failed at 08:08:08Z, twenty-one minutes
+        # after alhayat-room-desktop-v1.5.246 was public. A check that runs after the thing it guards is a
+        # report. The .deb is already here - the step above downloads every leg's artifact - so the same
+        # comparison costs one unpack and stops the cut before a single asset is attached.
+        #
+        # TWO HALVES, and the order matters. The package is read against itself first, with no network: the
+        # build stamp on the page it carries must name the version it publishes under. That half cannot be
+        # fooled by a deployment moving while the check looks, and it is the one that catches a package
+        # assembled from an older fetch. The second half compares bytes with the deployment and, when they
+        # differ, names both builds so the verdict reads "the package wraps X and the site now serves Y,
+        # re-cut" rather than "the package is broken".
+        #
+        # THE LINUX PACKAGE IS THE ONE READ, AND THIS IS THE LIMIT OF THE GATE. A .deb unpacks with ar and
+        # tar, so it needs no container; the Windows installer and the macOS dmg each need their own
+        # extractor and this step does not pretend to have one. So a cut that carries only Windows, or only
+        # macOS, is NOT gated by this rule - the step prints a ::warning:: and carries on, because refusing
+        # a platform it cannot read would block a release for a reason that has nothing to do with the
+        # release. If a product ever cuts Windows-only and someone wonders why the page-in-the-package rule
+        # went quiet, this paragraph is the answer: it is the linux package that is read, and a cut without
+        # one was never measured. Extending it means writing an extractor for that container, not removing
+        # the warning.
+        run: |
+          set -e
+          deb=$(ls "$GITHUB_WORKSPACE"/assets/*.deb 2>/dev/null | head -1 || true)
+          if [ -z "$deb" ]; then
+            echo "::warning::this release carries no .deb, so the page-in-the-package rule was not applied to this cut - it reads the linux package and this cut has none"
+            exit 0
+          fi
+          echo "reading the page out of $deb"
+          work="$RUNNER_TEMP/payload-vs-deployment"
+          rm -rf "$work" && mkdir -p "$work" && cd "$work"
+          ar x "$deb"
+          tar xf data.tar.xz
+          ASAR=$(find . -name app.asar -path '*resources*' | head -1)
+          [ -n "$ASAR" ] || { echo "::error::the package carries no resources/app.asar, so there is no page to read"; exit 1; }
+          npx --yes @electron/asar@3 extract "$ASAR" rb >/dev/null
+          [ -f rb/renderer/index.html ] || { echo "::error::the package carries no renderer/index.html"; ls -la rb; exit 1; }
+          echo "packaged page: $(wc -c < rb/renderer/index.html) bytes"
+
+          rc=0
+          python3 "$GITHUB_WORKSPACE/tools/release/check-package-matches-deployment.py" --asar-dir rb --self-consistent || rc=$?
+          case "$rc" in
+            0) ;;
+            1) echo "::error::the package carries a page from a different tree than the version it publishes under - rebuild it from the deployment that serves that version"; exit 1 ;;
+            *) echo "::error::the package could not be read against itself, so nothing in this run says the page inside it is the page it claims"; exit 1 ;;
+          esac
+
+          site=$(node -p "require('./rb/renderer/version.json').site")
+          echo "the package says it wraps: $site"
+          rc=0
+          python3 "$GITHUB_WORKSPACE/tools/release/check-package-matches-deployment.py" --asar-dir rb --site "$site" || rc=$?
+          case "$rc" in
+            0) ;;
+            1) echo "::error::the package does not match the deployment it wraps (see the two build stamps above): if the site has moved, re-cut this release from the current deployment"; exit 1 ;;
+            *) echo "::error::the comparison could not be made, so nothing in this run says the package matches the deployment"; exit 1 ;;
+          esac
       - name: The release token, read through the guard before the release is written with it
         # THE GUARD SITS IN THE JOB THAT USES THE TOKEN, and that is the whole point of it. The marker
         # it leaves lives in $RUNNER_TEMP/secret-guard, which is one job's temp directory: a guard call

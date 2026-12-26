@@ -13,6 +13,11 @@ This compares bytes: sha256 of each file inside the package against sha256 of th
 deployment, printing both hashes, both sizes and the URL each side came from, so a report of this row
 can be audited later without guessing which address was read.
 
+The package is also read against itself, with no network at all (--self-consistent): the shell stamp the
+page inside the package carries must name the version the package says it carries. That is the half that
+cannot be fooled by a deployment moving while the check looks, and it is the half that catches a package
+built from the wrong tree - a page from an older fetch inside a package published under a newer number.
+
 Three answers, kept apart:
   0  every file compared matches
   1  a file the deployment serves differs from the copy in the package
@@ -28,6 +33,8 @@ import argparse
 import hashlib
 import re
 import json
+import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -48,10 +55,25 @@ except Exception:  # pragma: no cover - the guard is best effort, the run must n
 
 PATHS = ("index.html", "manifest.webmanifest")
 UA = "aethon-ci-agent/1 (package-vs-deployment check)"
+STAMP = re.compile(r'<meta\s+name="build"\s+content="([^"]*)"')
 
 
 def sha(b):
     return hashlib.sha256(b).hexdigest()
+
+
+def build_stamp(html):
+    """The page's own claim about which build it is, or "" when it makes none."""
+    if not html:
+        return ""
+    m = STAMP.search(html.decode("utf-8", "replace"))
+    return (m.group(1) if m else "").strip()
+
+
+def version_of_stamp(stamp):
+    """alhayat-web-1.5.246 -> 1.5.246. The trailing number is the version; anything before it is the product."""
+    m = re.search(r"(\d+(?:\.\d+)+)\s*$", stamp or "")
+    return m.group(1) if m else ""
 
 
 def fetch(url):
@@ -116,6 +138,8 @@ def compare(asar_dir, site, as_json=False):
     """
     rows, verdict = [], 0
     compared = 0
+    packed_stamp = ""      # what the page inside the package says it is
+    live_stamp = ""        # what the deployment serves now
     for path in PATHS:
         local = "%s/renderer/%s" % (asar_dir.rstrip("/"), path)
         url = "%s/%s" % (site.rstrip("/"), path)
@@ -148,11 +172,16 @@ def compare(asar_dir, site, as_json=False):
             print("%-22s normalised: %s" % (path, note))
         same = sha(packed_cmp) == sha(live)
         compared += 1
+        if path == "index.html":
+            packed_stamp, live_stamp = build_stamp(packed), build_stamp(live)
         rows.append({"path": path, "state": "match" if same else "differs", "url": final_url,
                      "package_sha256": sha(packed), "package_bytes": len(packed),
                      "site_sha256": sha(live), "site_bytes": len(live)})
-        print("%-22s package %d bytes sha256 %s%s | %s %d bytes sha256 %s | %s"
-              % (path, len(packed), sha(packed_cmp)[:16], " (normalised)" if note else "", final_url, len(live), sha(live)[:16],
+        print("%-22s package %d bytes sha256 %s%s%s | %s %d bytes sha256 %s%s | %s"
+              % (path, len(packed), sha(packed_cmp)[:16], " (normalised)" if note else "",
+                 (" (build " + build_stamp(packed) + ")") if path == "index.html" and build_stamp(packed) else "",
+                 final_url, len(live), sha(live)[:16],
+                 (" (build " + build_stamp(live) + ")") if path == "index.html" and build_stamp(live) else "",
                  "MATCH" if same else "DIFFERS"))
         if not same and verdict == 0:
             verdict = 1
@@ -171,10 +200,74 @@ def compare(asar_dir, site, as_json=False):
     elif verdict == 0:
         print("PASS: the package carries the bytes %s serves, read from that address (%d path(s) compared)" % (site, compared))
     elif verdict == 1:
-        print("FAIL: the package carries bytes %s does not serve - an installed app would show a page the deployment has moved past" % site)
+        # NAME BOTH BUILDS. On 2026-12-26 this check failed a cut whose package was correct: it wrapped
+        # alhayat-room-web-1.5.246 and the site had moved to 1.5.247 six minutes after the release went
+        # public. The message said "a page the deployment has moved past", which reads as a broken package,
+        # so the next person debugs the package. Both numbers turn it into the one instruction it is.
+        if packed_stamp and live_stamp and packed_stamp != live_stamp:
+            print("FAIL: the package wraps %s and %s now serves %s - the deployment moved after this package "
+                  "was cut, so the cut is stale: re-cut it from the current deployment rather than looking "
+                  "for a fault in the package" % (packed_stamp, site, live_stamp))
+        elif packed_stamp and live_stamp:
+            print("FAIL: the package and %s both call themselves %s, and the bytes still differ - the page was "
+                  "edited without its build stamp moving, so the stamp is not a version and only the bytes "
+                  "settle it" % (site, packed_stamp))
+        elif packed_stamp:
+            print("FAIL: the package wraps %s and %s serves bytes that differ from it (that page names no build) - "
+                  "re-cut the package from the current deployment" % (packed_stamp, site))
+        else:
+            print("FAIL: the package carries bytes %s does not serve - an installed app would show a page the deployment has moved past" % site)
     else:
         print("COULD-NOT-RUN: the comparison could not be made, which is not a pass and not a difference")
     return verdict
+
+
+def self_consistent(asar_dir, as_json=False):
+    """The package against itself: does the page it carries name the version it publishes under?
+
+    No network, so a deployment moving while this runs cannot change the answer. The two facts come from
+    the package: renderer/version.json is written by the assembler and carries the version the release
+    publishes under, and renderer/index.html carries the shell's own <meta name="build">. A package built
+    from the wrong tree - an older fetch inside a newer release - has these two disagree, and nothing else
+    in this file would notice, because the deployment it is compared against may well be the newer one.
+
+      0  the page names the version the package carries
+      1  it names a different version
+      3  the package does not say enough to tell (no version.json, or a page with no build stamp)
+    """
+    vj = os.path.join(asar_dir.rstrip("/"), "renderer", "version.json")
+    page = os.path.join(asar_dir.rstrip("/"), "renderer", "index.html")
+    try:
+        with open(vj, "r", encoding="utf-8") as f:
+            record = json.load(f)
+    except (OSError, ValueError):
+        print("COULD-NOT-RUN: the package carries no readable renderer/version.json, so it does not say which version it publishes under")
+        return 3
+    try:
+        with open(page, "rb") as f:
+            html = f.read()
+    except OSError:
+        print("COULD-NOT-RUN: the package carries no renderer/index.html, so there is no page to read")
+        return 3
+    want = str(record.get("version") or "").strip()
+    stamp = build_stamp(html)
+    got = version_of_stamp(stamp)
+    if not want:
+        print("COULD-NOT-RUN: renderer/version.json names no version, so nothing says which version this package publishes under")
+        return 3
+    if not stamp:
+        print("COULD-NOT-RUN: the packaged page carries no <meta name=\"build\">, so it makes no claim to compare with %s" % want)
+        return 3
+    if as_json:
+        print(json.dumps({"version": want, "page_build": stamp, "page_version": got,
+                          "verdict": 0 if got == want else 1}, ensure_ascii=False))
+    if got == want:
+        print("PASS: the packaged page is %s, which is the version this package carries (%s)" % (stamp, want))
+        return 0
+    print("FAIL: the package carries %s but publishes under %s - the page inside it came from a different "
+          "tree than the package it was put in: rebuild the package from the deployment that serves %s"
+          % (stamp, want, want))
+    return 1
 
 
 def selftest():
@@ -243,8 +336,15 @@ def selftest():
 
             write(os.path.join(pkg, "renderer", "index.html"), page + " ")
             case("one changed byte is a difference, not a pass", 1,
-                 "an installed app would show a page the deployment has moved past", pkg, base)
+                 "the page was edited without its build stamp moving", pkg, base)
             write(os.path.join(pkg, "renderer", "index.html"), page)
+
+            # 2026-12-26: the site moved after the package was cut, and the message read as a broken package.
+            # Both numbers in it, so the next person re-cuts instead of debugging a package that is correct.
+            write(os.path.join(site_dir, "index.html"), '<!doctype html><meta name="build" content="alhayat-web-0.0.2">')
+            case("a deployment that moved after the cut names both builds and says re-cut", 1,
+                 "the deployment moved after this package was cut", pkg, base)
+            write(os.path.join(site_dir, "index.html"), page)
 
             empty = os.path.join(d, "empty")
             os.makedirs(empty, exist_ok=True)
@@ -264,6 +364,48 @@ def selftest():
         finally:
             srv.shutdown()
 
+    # the package against itself: no server, no network, and the two facts both live in the package
+    with tempfile.TemporaryDirectory() as d:
+        pkg = os.path.join(d, "pkg", "rb")
+        write(os.path.join(pkg, "renderer", "version.json"), json.dumps({"product": "Al-Hayat Room", "version": "1.5.246"}))
+        write(os.path.join(pkg, "renderer", "index.html"), '<!doctype html><meta name="build" content="alhayat-web-1.5.246">')
+        cases += 1
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            v = self_consistent(pkg)
+        if v == 0 and "which is the version this package carries" in buf.getvalue():
+            print("PASS self-test a package whose page names the version it carries")
+        else:
+            failures += 1
+            print("FAIL self-test a package whose page names the version it carries: verdict %d" % v)
+            print(buf.getvalue())
+
+        # the defect this half exists for: an older page inside a newer package
+        write(os.path.join(pkg, "renderer", "index.html"), '<!doctype html><meta name="build" content="alhayat-web-1.5.245">')
+        cases += 1
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            v = self_consistent(pkg)
+        if v == 1 and "came from a different tree" in buf.getvalue():
+            print("PASS self-test an older page inside a newer package")
+        else:
+            failures += 1
+            print("FAIL self-test an older page inside a newer package: verdict %d" % v)
+            print(buf.getvalue())
+
+        # a page that makes no claim is not a pass
+        write(os.path.join(pkg, "renderer", "index.html"), '<!doctype html><p>no stamp</p>')
+        cases += 1
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            v = self_consistent(pkg)
+        if v == 3 and "makes no claim" in buf.getvalue():
+            print("PASS self-test a page with no build stamp is not a pass")
+        else:
+            failures += 1
+            print("FAIL self-test a page with no build stamp is not a pass: verdict %d" % v)
+            print(buf.getvalue())
+
     print("self-test: %d case(s), %d failure(s)" % (cases, failures))
     return 0 if failures == 0 else 1
 
@@ -273,11 +415,17 @@ def main(argv):
     ap.add_argument("--asar-dir", help="directory the asar was extracted into")
     ap.add_argument("--site", help="the address the package says it wraps")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--self-consistent", action="store_true",
+                    help="read the package against itself, with no network: the page's build stamp against the version it carries")
     ap.add_argument("--selftest", action="store_true",
                     help="run the cases in this file against a local deployment and exit")
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
+    if a.self_consistent:
+        if not a.asar_dir:
+            ap.error("--self-consistent needs --asar-dir")
+        return self_consistent(a.asar_dir, a.json)
     if not a.asar_dir or not a.site:
         ap.error("--asar-dir and --site are both required unless --selftest is given")
     return compare(a.asar_dir, a.site, a.json)
