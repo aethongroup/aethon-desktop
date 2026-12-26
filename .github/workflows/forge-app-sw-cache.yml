@@ -48,6 +48,6 @@ jobs:
           case "$rc" in
             0) echo "PASS: both guards hold - no literal cache name, and the second build's worker replaces the first's cache" ;;
             1) echo "::error::FAIL: the export builder writes a cache name that does not change with the build" ; exit 1 ;;
-            3) echo "::warning::NOT RUN: the behavioural half did not run - the tool could not find a browser or its driver. This run proves nothing about an update reaching an installed app." ; exit 0 ;;
+            3) echo "::error::COULD-NOT-RUN: the behavioural half did not run - the tool could not find a browser or its driver, so whether an update reaches an installed app was not measured. This run proves nothing about that, and it must not read as a pass." ; exit 3 ;;
             *) echo "::error::FAIL: the tool exited $rc, which is not a result it defines" ; exit 1 ;;
           esac

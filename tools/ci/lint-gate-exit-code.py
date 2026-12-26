@@ -31,8 +31,11 @@ CALL = re.compile(r'gate-exit\.sh\s+(?:"[^"]*"|\'[^\']*\')\s+(\S+)')
 # A CODE CAN ARRIVE THROUGH ANOTHER VARIABLE, AND MISSING THAT MADE THIS LINT LIE. Until 2026-12-26 this
 # accepted only $?, ${PIPESTATUS[0]} and $PIPESTATUS, so the two steps that accumulate a code the way every
 # loop in this repo does - [ "$r" -eq 0 ] || rc=$r - were reported as 'never assigned' and a gate that can
-# produce a code was called a gate that can only be green. The value still has to come from a variable, never
-# from a literal typed into the call, so a step that only ever sets rc=0 is still refused by the rule below.
+# produce a code was called a gate that can only be green.
+# WHAT THE RULE ACTUALLY REFUSES, said plainly because the first version of this comment got it wrong: a
+# variable the step never sets at all, which reaches the call as an empty string and exits on nothing. A code
+# written straight into the call is not that - "gate-exit.sh "..." 3 log" is a decision taken in the step,
+# and the planted case 'a literal code passes' has always asserted it passes.
 ASSIGN = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:\$\?|\$\{PIPESTATUS\[0\]\}|\$PIPESTATUS|\$[A-Za-z_][A-Za-z0-9_]*)')
 SUMMARISER = re.compile(r'verdict-summary\.sh')
 # The one channel this repo uses to carry a gate's code from the step that ran it to a step that summarises it:
