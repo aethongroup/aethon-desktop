@@ -72,6 +72,52 @@ def save_seen(doc):
 FEED_STALE_MINUTES = 360
 
 
+def generation_cause(feed_stamp):
+    """Why the feed is old: generations failing, a generation running, or unmeasured.
+
+    A stale feed has two very different causes and two different owners - the generator is red, or nothing is
+    running at all - and the check can tell them apart only by reading the workflow's runs, which needs a
+    token. Where there is no token it says so and prints only what it can prove, rather than guessing at an
+    owner from an age.
+    """
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
+    repo = os.environ.get("GITHUB_REPOSITORY") or "aethongroup/aethon-desktop"
+    if not token:
+        return ("CAUSE: unmeasured. No GitHub token here, so this run cannot see whether generations are "
+                "failing or simply not running; the feed's own stamp cannot tell those apart. CI holds "
+                "GITHUB_TOKEN and this line will name the run there.")
+    url = f"https://api.github.com/repos/{repo}/actions/workflows/downloads-page.yml/runs?per_page=5"
+    try:
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}",
+                                                   "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            doc = json.loads(r.read().decode())
+    except Exception as e:
+        return f"CAUSE: unmeasured. The generation runs could not be read ({e}), so the owner is not known."
+    return classify_generation(doc.get("workflow_runs") or [], feed_stamp)
+
+
+def classify_generation(runs, feed_stamp):
+    """Name the owner of a stale feed from the generation runs, or say the owner is unmeasured."""
+    if not runs:
+        return "CAUSE: no generation run is recorded at all, so nothing is generating this feed."
+    newest = runs[0]
+    state = newest.get("status")
+    concl = newest.get("conclusion")
+    when = newest.get("created_at")
+    if state in ("in_progress", "queued", "pending", "requested", "waiting"):
+        return (f"CAUSE: a generation is {state} - run {newest.get('id')} started {when} - and has not "
+                f"deployed, so the feed is waiting on a run that has not finished.")
+    if concl and concl != "success":
+        return (f"CAUSE: generations are running and FAILING - the newest run {newest.get('id')} ended "
+                f"{concl} at {when}. The generator is red; the feed cannot move until it is fixed.")
+    if concl == "success":
+        return (f"CAUSE: a generation SUCCEEDED - run {newest.get('id')} at {when} - after the feed's own "
+                f"stamp of {feed_stamp}, so the deploy did not publish what the run built. That is a deploy "
+                f"fault, not a generator fault.")
+    return f"CAUSE: unmeasured. The newest generation run {newest.get('id')} is {state} with no conclusion."
+
+
 def stamp_dt(value):
     """A generation or publication stamp as an aware datetime, or None when it cannot be read."""
     if not value:
@@ -291,7 +337,8 @@ def main():
     # The feed's own date prints on EVERY run, not only when a rule fires: a reader who sees it going stale
     # notices it without waiting for a check to say so.
     print(f"FEED: generated {feed_stamp or 'unknown'}"
-          + (f" ({feed_age} min old)" if feed_age is not None else " (age unmeasured: no readable stamp)")
+          + (f" ({feed_age} min old, bound {FEED_STALE_MINUTES} min)" if feed_age is not None
+             else " (age unmeasured: no readable stamp, bound %d min)" % FEED_STALE_MINUTES)
           + f" | {sum(len(v) for v in feed_rows.values())} build row(s) over {len(feed_rows)} product(s)")
     if feed_age is None:
         fails.append(f"FAIL feed: the generation stamp is {feed_stamp or 'missing'}, which this check cannot "
@@ -303,6 +350,7 @@ def main():
                      f"hours by cron. A feed this old has stopped being regenerated, and every row in it is "
                      f"stale whatever the version numbers say - FEED LAG cannot excuse it, because a lag "
                      f"measured against a dead feed is not a lag")
+        print(generation_cause(feed_stamp))
 
     # A heading match is on letters and digits only. The page writes the product names as a person reads
     # them ("Al-Hayat", "LUCID AI") while this list holds the feed's slugs ("ALHAYAT", "LUCID"), and a
@@ -645,6 +693,11 @@ def _selftest():
         BASE, WORKER, SEEN = saved
         qsrv.shutdown()
     text = out.getvalue()
+    if os.environ.get("SELFTEST_DUMP"):
+        # Evidence, not decoration: with this set, each fixture's own output is written out so a person can
+        # read what it failed on rather than trusting a fixture that was adjusted until it passed.
+        with open(os.environ["SELFTEST_DUMP"], "a", encoding="utf-8") as fh:
+            fh.write("=== quota fixture ===\n" + text + "\n")
     if feed_is_this_generation({"generated": "2026-12-22T23:26:43.799Z"}, {"generated": "2026-12-23T00:42:19.584Z"}):
         print("FAIL selftest: a feed body older than build.json was accepted as this generation's feed")
         return 1
@@ -657,6 +710,11 @@ def _selftest():
         return 1
     if "COULD-NOT-MEASURE" not in text or "429" not in text:
         print("FAIL selftest: exit 3 without a COULD-NOT-MEASURE line naming the 429")
+        print(text[-1200:])
+        return 1
+    if "FAIL feed" in text:
+        print("FAIL selftest: the quota fixture is now answering about the feed's age, so it no longer tests "
+              "the quota path it is named for")
         print(text[-1200:])
         return 1
     if "FAIL" in text:
@@ -753,6 +811,15 @@ def _selftest():
             os.unlink(SEEN)
         except OSError:
             pass
+    if os.environ.get("SELFTEST_DUMP"):
+        with open(os.environ["SELFTEST_DUMP"], "a", encoding="utf-8") as fh:
+            fh.write("=== healthy fixture, run 1 ===\n" + runs[0][2])
+            fh.write("=== healthy fixture, run 2 ===\n" + runs[1][2])
+    if "FAIL feed" in runs[0][2] or "FAIL feed" in runs[1][2]:
+        print("FAIL selftest: the healthy-host fixture is now answering about the feed's age, so it no longer "
+              "tests the back-off it is named for")
+        print(runs[0][2][-1200:])
+        return 1
     if runs[0][0] != 0:
         print(f"FAIL selftest: a healthy host exited {runs[0][0]} on the first run, so the back-off was "
               f"never reached")
@@ -905,9 +972,33 @@ def _selftest():
                 pass
         return code6, out4.getvalue()
 
+    # THE CAUSE LINE'S THREE BRANCHES, PROVED WITHOUT A TOKEN. The probe reads the generation runs when CI
+    # gives it one; here the classification is exercised on fixtures so the branch that names a red generator
+    # is not shipped untested just because this sandbox has no token.
+    if "FAILING" not in classify_generation([{"id": 1, "status": "completed", "conclusion": "failure",
+                                             "created_at": "2026-12-26T14:57:37Z"}], "2026-12-26T14:29:09Z"):
+        print("FAIL selftest: a failing newest generation run was not named as the cause")
+        return 1
+    if "in_progress" not in classify_generation([{"id": 2, "status": "in_progress", "conclusion": None,
+                                                 "created_at": "2026-12-26T15:08:36Z"}], "2026-12-26T14:29:09Z"):
+        print("FAIL selftest: a running generation was not named as the cause")
+        return 1
+    if "SUCCEEDED" not in classify_generation([{"id": 3, "status": "completed", "conclusion": "success",
+                                               "created_at": "2026-12-26T15:00:00Z"}], "2026-12-26T14:29:09Z"):
+        print("FAIL selftest: a successful generation that did not publish was not named as a deploy fault")
+        return 1
+    if "no generation run" not in classify_generation([], "2026-12-26T14:29:09Z"):
+        print("FAIL selftest: an empty run list was not named as nothing generating")
+        return 1
+
     old_stamp = (datetime.now(timezone.utc) - timedelta(minutes=FEED_STALE_MINUTES + 30)).strftime(
         "%Y-%m-%dT%H:%M:%S.000Z")
     code7, text7 = run_stale_case(old_stamp)
+    if "CAUSE:" not in text7:
+        print("FAIL selftest: a stale feed did not print a CAUSE line saying whether generations are failing "
+              "or idle")
+        print(text7[-1200:])
+        return 1
     if code7 != 1 or "FAIL feed:" not in text7:
         print(f"FAIL selftest: a feed {FEED_STALE_MINUTES + 30} min old with every version matching exited "
               f"{code7} and did not FAIL the feed")
