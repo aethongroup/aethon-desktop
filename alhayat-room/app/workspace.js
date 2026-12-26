@@ -401,6 +401,9 @@ let confirming = null;
           <div class="ws-acts">
             <button class="btn-sm" data-wsnew="file">${t("ws_new_file")}</button>
             <button class="btn-sm ghost" data-wsnew="dir">${t("ws_new_folder")}</button>
+            <!-- نَسّق: the old build's format button, which re-indented the whole file on demand. The editor already
+                 re-indents what is pasted; this is the same re-indent asked for on the file that is already there. -->
+            <button class="btn-sm ghost" data-wsformat="1" title="${esc(t("format_code"))}" aria-label="${esc(t("format_code"))}">${esc(t("format_code"))}</button>
             ${(() => { const tp = (window.CODE && CODE.templates) || [];
               if (!tp.length) return "";
               /* «قوالب لكل مادة» - one control, and choosing a subject adds that subject's starting files. A select
@@ -688,6 +691,19 @@ let confirming = null;
     write(state().active, el.ta.value);
     paint();
     count();
+  }
+
+  /* نَسّق: the whole file, re-indented by the same rules that indent a paste. One undo step, written through
+     write() so the file on disk and the highlight layer move with the text. */
+  function formatAll() {
+    const p = state().active;
+    const n = p ? node(p) : null;
+    if (!n) return;
+    const out = reindent(n.t, langOf(p));
+    if (out === n.t) return;
+    write(p, out);
+    if (el.ta) el.ta.value = out;
+    paint(); count();
   }
 
   async function run() {
@@ -1101,6 +1117,7 @@ let confirming = null;
     if (el.find) el.find.addEventListener("input", count);
     if (el.rep) el.rep.addEventListener("input", count);
     /* THE BAR'S OWN CONTROLS. One handler for the four of them, because they are four verbs on one bar. */
+    root.querySelectorAll("[data-wsformat]").forEach((b) => { b.onclick = () => formatAll(); });
     root.querySelectorAll("[data-find]").forEach((b) => {
       b.onclick = () => {
         const what = b.dataset.find;
@@ -1188,5 +1205,5 @@ let confirming = null;
     btn.setAttribute("aria-expanded", open ? "true" : "false");
   });
 
-  return { card, wire, render, run, state, currentLang, pickLang, reset: () => { try { LS.set(KEY, fresh()); } catch (e) {} st = null; } };
+  return { card, wire, render, run, format: formatAll, state, currentLang, pickLang, reset: () => { try { LS.set(KEY, fresh()); } catch (e) {} st = null; } };
 })();

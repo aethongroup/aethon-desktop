@@ -874,6 +874,9 @@ export class Room {
     const entry = { id: await this.mid(), from, text, at: new Date().toISOString(), clientId: String(body.device || ""),
                     pic: accS && accS.pic ? accS.pic.data : null };
     if (kind && kind !== "msg") { entry.kind = kind; entry.state = "open"; }
+    /* THE SENDER SAYS WHAT IT IS. code / link / table / number / date / image, or nothing for plain text - carried on
+       the message so every phone draws the same card rather than guessing again from the words. */
+    if (body.fmt && body.fmt !== "plain") entry.fmt = String(body.fmt).slice(0, 8);
     if (body.ai) entry.ai = true;
     if (att) {
       entry.att = att;

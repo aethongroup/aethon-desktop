@@ -45,6 +45,8 @@
           nums: "الأرقام", back: "رجوع", add: "إضافة", send: "إرسال", empty: "مفيش جروبات لسه. اعمل جروب وابدأ.",
           att_file: "ملف", att_image: "صورة", att_cam: "كاميرا", att_voice: "تسجيل صوتي",
           att_big: "الحد ٢٥ ميجا. الملف ده أكبر.", att_bad: "النوع ده مش مسموح. الصور والصوت والفيديو والـPDF والملفات النصية بس.",
+          fmt_code: "كود", fmt_link: "لينك", fmt_table: "جدول", fmt_number: "رقم", fmt_date: "تاريخ", fmt_image: "صورة",
+          sending_as: "هتتبعت كـ", as_plain: "كـ نص عادي", use_type: "رجّعها نوع",
           name_ph: "اسم الجروب", create: "إنشاء", msg_ph: "اكتب رسالة", no_msgs: "مفيش رسايل في الجروب ده",
           nobody: "مفيش حد في الغرفة دلوقتي، اكتب الاسم فوق", who_ph: "اسم الحساب", request: "طلب", ask: "سؤال", task: "واجب", issue: "مشكلة",
           done: "تم", open: "مفتوح", dm: "رسالة خاصة", signin: "سجّل دخول الأول عشان الجروبات", you: "أنت",
@@ -63,6 +65,8 @@
           nums: "Numbers", back: "Back", add: "Add", send: "Send", empty: "No groups yet. Make one and start.",
           att_file: "File", att_image: "Photo", att_cam: "Camera", att_voice: "Voice note",
           att_big: "The limit is 25 MB. This file is bigger.", att_bad: "That type is not allowed. Images, audio, video, PDF and plain text only.",
+          fmt_code: "code", fmt_link: "link", fmt_table: "table", fmt_number: "number", fmt_date: "date", fmt_image: "image",
+          sending_as: "sending as", as_plain: "as plain text", use_type: "as its type",
           name_ph: "Group name", create: "Create", msg_ph: "Write a message", no_msgs: "No messages in this group yet",
           nobody: "Nobody is in the room right now, type the name above", who_ph: "Account name", request: "request", ask: "question", task: "homework", issue: "problem",
           done: "done", open: "open", dm: "Direct", signin: "Sign in to use groups", you: "you",
@@ -77,7 +81,9 @@
           self_save: "Save", self_empty: "Nothing here yet. Anything you write stays, and is here when you come back.",
           self_copy: "Copy", self_copied: "Copied", self_del: "Delete", self_fail: "Could not save right now, try again",
           self_copy_fail: "Could not copy, select the text and copy it yourself", self_count: "saved" },
-    fr: { unnamed: "Groupe sans nom", chat: "Discussion", groups: "groupes", members: "membres", messages: "messages", newg: "Nouveau groupe", all: "Tous les groupes", nums: "Chiffres", back: "Retour", add: "Ajouter", send: "Envoyer", empty: "Aucun groupe pour l’instant. Créez-en un et commencez.", att_file: "Fichier", att_image: "Photo", att_cam: "Appareil photo", att_voice: "Note vocale", att_big: "La limite est de 25 Mo. Ce fichier est plus gros.", att_bad: "Ce type n’est pas autorisé. Images, sons, vidéos, PDF et texte simple uniquement.", name_ph: "Nom du groupe", create: "Créer", msg_ph: "Écrivez un message", no_msgs: "Aucun message dans ce groupe", nobody: "Personne dans la salle en ce moment, écrivez le nom ci-dessus", who_ph: "Nom du compte", request: "demande", ask: "question", task: "devoir", issue: "problème", done: "fait", open: "ouvert", dm: "Message privé", signin: "Connectez-vous d’abord pour les groupes", you: "vous", replies: "messages", first: "première réponse", resolved: "résolus", requests: "demandes", aishare: "réponses auto", last7: "7 derniers jours", load: "par personne", kind: "type", no_num: "pas encore de chiffres", tg: "Telegram", tg_hint: "Envoyez ce code au bot sur Telegram et il se lie à votre compte. Le code dure 10 minutes.", tg_fail: "Impossible de créer un code pour l’instant, réessayez", link_ph: "Le lien du groupe WhatsApp ou Telegram", link_hint: "Collez le lien du groupe. Les membres viennent de ce groupe, pas d’une liste ici.", bad_title: "Un nom de groupe demande au moins deux lettres", bad_link: "Ce n’est pas un lien de groupe WhatsApp ou Telegram", create_fail: "Impossible de créer le groupe pour l’instant, réessayez", waiting: "en attente du lien",
+    fr: { unnamed: "Groupe sans nom", chat: "Discussion", groups: "groupes", members: "membres", messages: "messages", newg: "Nouveau groupe", all: "Tous les groupes", nums: "Chiffres", back: "Retour", add: "Ajouter", send: "Envoyer", empty: "Aucun groupe pour l’instant. Créez-en un et commencez.", att_file: "Fichier", att_image: "Photo", att_cam: "Appareil photo", att_voice: "Note vocale", att_big: "La limite est de 25 Mo. Ce fichier est plus gros.", att_bad: "Ce type n’est pas autorisé. Images, sons, vidéos, PDF et texte simple uniquement.",
+          fmt_code: "code", fmt_link: "lien", fmt_table: "tableau", fmt_number: "nombre", fmt_date: "date", fmt_image: "image",
+          sending_as: "envoyé comme", as_plain: "en texte simple", use_type: "comme son type", name_ph: "Nom du groupe", create: "Créer", msg_ph: "Écrivez un message", no_msgs: "Aucun message dans ce groupe", nobody: "Personne dans la salle en ce moment, écrivez le nom ci-dessus", who_ph: "Nom du compte", request: "demande", ask: "question", task: "devoir", issue: "problème", done: "fait", open: "ouvert", dm: "Message privé", signin: "Connectez-vous d’abord pour les groupes", you: "vous", replies: "messages", first: "première réponse", resolved: "résolus", requests: "demandes", aishare: "réponses auto", last7: "7 derniers jours", load: "par personne", kind: "type", no_num: "pas encore de chiffres", tg: "Telegram", tg_hint: "Envoyez ce code au bot sur Telegram et il se lie à votre compte. Le code dure 10 minutes.", tg_fail: "Impossible de créer un code pour l’instant, réessayez", link_ph: "Le lien du groupe WhatsApp ou Telegram", link_hint: "Collez le lien du groupe. Les membres viennent de ce groupe, pas d’une liste ici.", bad_title: "Un nom de groupe demande au moins deux lettres", bad_link: "Ce n’est pas un lien de groupe WhatsApp ou Telegram", create_fail: "Impossible de créer le groupe pour l’instant, réessayez", waiting: "en attente du lien",
           self: "Notes personnelles", self_sub: "privé · vous seul le voyez", self_ph: "Écrivez-vous… un lien, un prompt, une idée",
           self_save: "Enregistrer", self_empty: "Rien encore. Tout ce que vous écrivez ici reste, et vous le retrouverez.",
           self_copy: "Copier", self_copied: "Copié", self_del: "Supprimer", self_fail: "Impossible d’enregistrer pour l’instant, réessayez",
@@ -151,7 +157,11 @@
       try { const d = JSON.parse(e.data); S.self = S.self.filter((x) => x.id !== d.id); cacheSelf(); paint(); } catch (err) {}
     });
   }
-  function appStream() { try { return (typeof es !== "undefined" && es) ? es : null; } catch (e) { return null; } }
+  /* THE PAGE'S OWN STREAM, BY NAME. `typeof es` inside this module found this module's own es, which is null until
+     the chat opens one - so the chat opened a second /events for the same device and the room, which keeps one row per
+     device, closed the other one. Each reconnect cancelled the other stream, and presence - the thing a raised hand
+     travels on - reached whichever one happened to be current. */
+  function appStream() { try { return (typeof window !== "undefined" && window.AH_ES) ? window.AH_ES : null; } catch (e) { return null; } }
   function connect() {
     const own = appStream();
     if (own) { attach(own); return; }
@@ -456,6 +466,7 @@
           <div class="ah-who"><b>${t("self")}</b><small>${t("self_sub")}</small></div>
         </div>
         <div class="ah-msgs">${notes || `<div class="pn">${t("self_empty")}</div>`}</div>
+        <div class="ah-fmtbar" id="ahFmt" hidden></div>
         <div class="ah-comp">
           <input id="ahSelfMsg" placeholder="${t("self_ph")}" maxlength="4000">
           <button class="ah-btn" data-chat="selfsend">${t("self_save")}</button>
@@ -463,6 +474,23 @@
         ${S.selfErr ? `<div class="ah-att-err">${esc(S.selfErr)}</div>` : ""}
       </div>
     </section>`;
+  }
+
+  /* WHAT KIND OF THING IS BEING SENT. He asked for this on 9 Dec, before there were accounts: what you type is
+     recognised - code, a link, a table, a number, a date, an image - and it goes as a card with its own symbol instead
+     of a paragraph that has to be read to be understood. The type travels on the message (fmt) so every phone draws the
+     same card, and the composer says what it is about to send, with one way to send it as plain text instead. */
+  const FMT = { code: "</>", link: "\u{1F517}", table: "\u25A6", number: "#", date: "\u{1F5D3}", image: "\u{1F5BC}" };
+  function fmtOf(text) {
+    const t = String(text || "").trim();
+    if (!t) return "plain";
+    if (/^https?:\/\/\S+$/i.test(t)) return /\.(png|jpe?g|gif|webp|svg)(\?|#|$)/i.test(t) ? "image" : "link";
+    if (/^\d{4}-\d{2}-\d{2}/.test(t) || /^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(t)) return "date";
+    if (/^[\d.,\s%+\-\u0660-\u0669]+$/.test(t) && /\d|\u0660-\u0669/.test(t)) return "number";
+    if (t.indexOf("\n") >= 0 && (t.indexOf("|") >= 0 || t.indexOf("\t") >= 0)
+        && t.split("\n").every((l) => !l.trim() || l.indexOf("|") >= 0 || l.indexOf("\t") >= 0)) return "table";
+    if (/[;{}]|=>|\b(function|const|let|var|def|class|import|print|console\.log|SELECT|INSERT)\b/.test(t) || /\n\s{2,}\S/.test(t)) return "code";
+    return "plain";
   }
 
   function thread() {
@@ -473,7 +501,9 @@
       const mine = m.from === myName();
       return `<div class="ah-m ${mine ? "mine" : ""}">
         <div class="ah-mtop"><b>${esc(m.from)}</b>${m.kind ? `<span class="ah-chip ${m.state === "done" ? "done" : ""}" ${m.state === "done" ? "" : `data-chat="done" data-id="${esc(m.id)}"`}>${t(m.kind)}${m.state === "done" ? " · " + t("done") : ""}</span>` : ""}<i>${when(m.at)}</i></div>
-        <p dir="auto">${esc(m.text)}</p>${attHtml(m)}
+        ${m.fmt && m.fmt !== "plain"
+          ? `<div class="ah-card fmt-${esc(m.fmt)}"><span class="ah-fmt-ic">${FMT[m.fmt] || ""}</span><span class="ah-fmt-l">${t("fmt_" + m.fmt)}</span><pre dir="auto">${esc(m.text)}</pre></div>`
+          : `<p dir="auto">${esc(m.text)}</p>`}${attHtml(m)}
       </div>`;
     }).join("");
     return `<section class="sect chatsec">
@@ -556,7 +586,9 @@
     const text = inp.value.trim();
     const kind = S.kind;
     S.busy = true; inp.value = "";
-    const d = await api("/send", { token: token(), name: myName(), group: S.open, text: text, kind: kind });
+    const fmt = S.plain ? "plain" : fmtOf(text);
+    S.plain = false;
+    const d = await api("/send", { token: token(), name: myName(), group: S.open, text: text, kind: kind, fmt: fmt });
     S.busy = false;
     if (d && d.ok) { S.kind = "msg"; }
     else { S.err = d && d.error ? d.error : "send_failed"; inp.value = text; }
@@ -617,6 +649,7 @@
     else if (act === "selfcopy") { ev.preventDefault(); copyNote(el.getAttribute("data-id")); }
     else if (act === "send") { ev.preventDefault(); send(); }
     else if (act === "kind") { S.kind = el.getAttribute("data-kind"); paint(); }
+    else if (act === "plain") { ev.preventDefault(); S.plain = true; paintFmtChip(); }
     else if (act === "done") { ev.preventDefault(); markDone(el.getAttribute("data-id")); }
     else if (act === "att-file") { ev.preventDefault(); var f1 = document.getElementById("ahPickFile"); if (f1) f1.click(); }
     else if (act === "att-image") { ev.preventDefault(); var f2 = document.getElementById("ahPickImage"); if (f2) f2.click(); }
@@ -630,6 +663,28 @@
     if (ev.target && ev.target.id === "ahNewName") { ev.preventDefault(); create(); }
     if (ev.target && ev.target.id === "ahAddName") { ev.preventDefault(); var nm = ev.target.value.trim(); if (nm) addWho(nm); }
   });
+
+  /* THE CHIP ABOVE THE COMPOSER: what this message is about to be, and the one way to say otherwise. It is painted
+     from the field's own text on every keystroke, so it can never describe a message that has already changed. */
+  function paintFmtChip() {
+    const box = document.getElementById("ahFmt");
+    const inp = document.getElementById("ahMsg");
+    if (!box) return;
+    const text = inp ? inp.value : "";
+    const k = fmtOf(text);
+    if (!text.trim() || k === "plain") { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    box.innerHTML = S.plain
+      ? `<span class="ah-fmt-ic">${FMT[k]}</span><span>${t("as_plain")}</span><button class="ah-fmt-b" data-chat="plain">${t("use_type")}</button>`
+      : `<span class="ah-fmt-ic">${FMT[k]}</span><span>${t("sending_as")} <b>${t("fmt_" + k)}</b></span><button class="ah-fmt-b" data-chat="plain">${t("as_plain")}</button>`;
+  }
+  document.addEventListener("input", (ev) => {
+    if (ev.target && ev.target.id === "ahMsg") paintFmtChip();
+  });
+  document.addEventListener("click", (ev) => {
+    const el = ev.target.closest ? ev.target.closest("[data-chat]") : null;
+    if (el && el.getAttribute("data-chat") === "plain" && S.plain) { ev.preventDefault(); S.plain = false; paintFmtChip(); }
+  }, true);
 
   /* a token that arrives after the page has drawn (sign-in) starts the stream */
   let lastTok = token();

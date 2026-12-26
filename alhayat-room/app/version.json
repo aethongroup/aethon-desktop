@@ -1,11 +1,11 @@
 {
-  "version": "1.5.265",
-  "webVersion": "1.5.265",
+  "version": "1.5.266",
+  "webVersion": "1.5.266",
   "date": "2026-12-27",
   "notes": {
-    "ar": "شريط البحث اتّرسم في الكارت فوق الكود، والأوامر اللي كانت بتقول بحث وبس بقت بتنفّذ: بحث واختيار، وتالي، وسابق، واستبدال واحد أو الكل، والإغلاق بيرجّعك للمحرر. و«اشرح» بقى شغّال: لوحة تحت المحرر بتشرح السطور وانت بتكتب، وشيت من الهيدر فيه الشرح للمحدد أو الملف كله أو رسالة خطأ.",
-    "en": "The find bar is drawn in the card above the code, and the commands that only claimed to find now do: search and select, next, previous, replace one or all, and close back to the editor. «Explain» works too: a live panel under the editor explains the lines as you type, and a sheet from the header explains the selection, the whole file, or a pasted error.",
-    "fr": "La barre de recherche est dessinee dans la carte au-dessus du code, et les commandes qui ne faisaient que promettre de chercher fonctionnent : chercher et selectionner, suivant, precedent, remplacer un ou tout, et fermer pour revenir a l'editeur. « Expliquer » fonctionne aussi : un panneau sous l'editeur explique les lignes pendant la frappe, et une feuille depuis l'en-tete explique la selection, tout le fichier ou une erreur collee."
+    "ar": "الشات بقى بيفتح اتصال واحد بدل اتنين: كان بيفتح ستريم أحداث تاني على نفس الجهاز، والغرفة بتحتفظ بسطر واحد لكل جهاز، فكل ستريم كان بيقفل التاني، والحضور كان بيضيع - وده سبب إن إيد الطالب ماكانتش بتظهر أصلاً. ورجع كمان: الصورة الشخصية وشيت البروفايل والخروج، وشريط البحث، و«اشرح»، وإيد مرفوعة، وزرار نَسّق، وأرقام البناء مع زرار نسخ، وكروت الشات اللي بتعرف الكود واللينكات والجداول والأرقام والتواريخ والصور، وصف الفصل. إجراءات الفصل القديمة التلاتة مش راجعة لأن الغرفة دي مافيهاش مستند مشترك ولا إشارة حذف، مش لأن حد نسيها.",
+    "en": "The chat now opens one connection instead of two: it was opening a second events stream on the same device, the room keeps one row per device, and each stream closed the other, so presence was being lost - which is why the student's hand could never have shown. Also back: the avatar with its profile sheet and sign-out, the find bar, explain, the raised hand, the format button, the build numbers with a copy button, chat cards that recognise code, links, tables, numbers, dates and images, and the class row. The class row's three old actions are not back because this room has no shared document and no removal signal, not because a control was forgotten.",
+    "fr": "Le chat ouvre desormais une seule connexion au lieu de deux : il ouvrait un second flux d'evenements sur le meme appareil, la salle ne garde qu'une ligne par appareil, et chaque flux fermait l'autre, donc la presence se perdait - c'est pourquoi la main de l'eleve n'aurait jamais pu s'afficher. Revenus aussi : l'avatar avec sa feuille de profil et la deconnexion, la barre de recherche, « Expliquer », la main levee, le bouton de mise en forme, les numeros de build avec un bouton de copie, des cartes de chat qui reconnaissent code, liens, tableaux, nombres, dates et images, et la ligne de classe. Les trois anciennes actions de la ligne de classe ne reviennent pas parce que cette salle n'a pas de document partage ni de signal de suppression, pas parce qu'un controle a ete oublie."
   },
   "id_def": 4
 }

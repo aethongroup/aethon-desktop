@@ -160,7 +160,7 @@ const state = {
   lang: langFrom(QS.get("lang")) || LS.get("ah.lang", (window.__aethonLang || "ar")),
   progress: LS.get("ah.progress", {}),          // {lessonId:{ex:{i:true},done:true}}
   recent: LS.get("ah.recent", []),              // [{id, at}] newest first, the lessons he actually opened
-  room: { connected: false, conn: 'idle', people: [], messages: [], me: null, beat: null,
+  room: { connected: false, conn: 'idle', people: [], messages: [], me: null, beat: null, myHand: false,
           sharer: null, sharing: false, micOn: false, remote: false, note: null, degraded: false },
   authMode: LS.get("ah.authMode", "login"),
   role: LS.get("ah.role", "student"),     // decided by the server, never by the device
@@ -937,6 +937,30 @@ function wirePic() {
   if (v && state.cam) { v.srcObject = state.cam; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
 }
 
+/* THE NUMBERS THIS SCREEN IS DRAWN WITH, one tap from the clipboard. The old build carried this and the new one lost
+   it: a student reporting "it does not work" is answered by one line he can paste, not by ten questions. Every value
+   is read at the moment the line is built, so it cannot describe a build the app is no longer running. */
+function diagLine() {
+  const people = (state.room.people || []).length;
+  const c = state.colour || {};
+  return [
+    /* a page served straight from the tree has no build stamp and answers 0.0.0; saying "unknown" is honest, and the
+       deployed page answers its own version */
+    "app=" + (APP_VERSION && APP_VERSION !== "0.0.0" ? APP_VERSION : "unknown"),
+    "build=" + ((state.banner && state.banner.build) || (state.banner && state.banner.version) || "-"),
+    "device=" + DEVICE,
+    "lang=" + state.lang,
+    "theme=" + state.theme,
+    "colour=" + (c.mode === "cycle" ? "cycle" : (c.pick || "-")),
+    "room=" + (state.room.conn || "idle") + "/" + people,
+    "account=" + (LS.get("ah.token", null) ? "yes" : "no"),
+    "screen=" + innerWidth + "x" + innerHeight,
+    "shell=" + (window.AlHayatNative ? "native" : "web"),
+    "content=" + (window.CONTENT ? (window.CONTENT.version || "loaded") : "none"),
+    "route=" + state.route
+  ].join(" \u00b7 ");
+}
+
 /* THE PROFILE SHEET: the avatar, the picture's three routes, and the way out. He asked for sign-out in the profile
    slot at 23:58 on 26 Dec and for the avatar back in the same breath, so they are one sheet with one door - a slot
    whose two halves live on two screens is not a profile. */
@@ -1166,6 +1190,11 @@ function connect() {
   state.room.conn = "connecting";
   es = new EventSource(ROOM + "/events?name=" + encodeURIComponent(MY_NAME()) + "&device=" + DEVICE +
     (tok ? "&token=" + encodeURIComponent(tok) : ""));
+  /* ONE STREAM PER DEVICE, AND THE CHAT RIDES IT. The chat module opened a second /events for the same device, and
+     the room keeps one row per device - so the two streams cancelled each other in a loop and whichever was not
+     current lost its events. Presence is how a raised hand reaches everyone, so the second stream was not a detail:
+     it is why a hand could be raised and nobody saw it. The page's stream is handed over here, by name. */
+  try { window.AH_ES = es; } catch (e) {}
   es.addEventListener("hello", (e) => {
     const d = JSON.parse(e.data);
     state.room.retryMs = 5000;
@@ -1180,6 +1209,10 @@ function connect() {
   es.addEventListener("presence", (e) => {
     const d = JSON.parse(e.data);
     state.room.people = d.people;
+    /* THE SERVER IS THE TRUTH ABOUT MY OWN HAND TOO. It applies the raise to this device's record and answers with
+       presence, so the button follows what the room holds rather than what the last tap hoped. */
+    const mine = (d.people || []).find((p) => p.id === state.room.me);
+    state.room.myHand = !!(mine && mine.hand);
     state.room.connected = true;
     state.room.conn = "connected";
     if (state.route === "room") render(); else if (state.route !== "welcome") nav();
@@ -1424,8 +1457,16 @@ function viewRoom() {
         /* THE HAND IS THE SERVER'S OWN FIELD. presence carries {id, name, pic, hand} - the room's object has applied
            raise-hand since the classroom app - and this strip used to throw the hand away. */
         const hand = !!p.hand;
-        return `<div class="pi${hand ? " up" : ""}"><span class="avwrap">${avatarHTML(p.name, pp, "sm")}${p.id === state.room.me ? '<i class="adot"></i>' : ""}${hand ? '<i class="hand">✋</i>' : ""}</span><span class="pn" dir="auto">${escH(p.name)}</span></div>`;
+        const me = p.id === state.room.me;
+        /* THE CLASS LIST IS THIS ROW, AND IT SAYS WHAT THE ROOM KNOWS. The old build had a الفصل tab: every student's
+           avatar, name, mentor badge, hand and the lines of their code, and for a mentor, open / present / remove.
+           Presence carries id, name, picture and hand - so the avatar, the name, the hand, who is you and who is staff
+           are all here, and the three actions are not, because this room has no shared document and no kick. A control
+           that cannot do what its name says is the defect this project keeps finding, so the row carries what is true. */
+        return `<div class="pi${hand ? " up" : ""}${me ? " me" : ""}"><span class="avwrap">${avatarHTML(p.name, pp, "sm")}${me ? '<i class="adot"></i>' : ""}${hand ? '<i class="hand">✋</i>' : ""}</span><span class="pn" dir="auto">${escH(p.name)}${me ? `<i class="py">${escH(t("you"))}</i>` : ""}</span></div>`;
       }).join("")}</div>` : ""}
+${(state.role === "admin" || state.role === "teacher") && state.room.people.some((p) => p.hand)
+    ? `<div class="handline">&#9995; ${state.room.people.filter((p) => p.hand).map((p) => escH(p.name)).join(" &middot; ")} &mdash; ${t("hand_up")}</div>` : ""}
 ${window.CHAT ? window.CHAT.section() : ""}
   <section class="sect">
     <div class="sect-h"><h2>${t("subjects")}</h2><span>${t("subjects_hint")}</span></div>
@@ -1458,6 +1499,10 @@ ${window.CHAT ? window.CHAT.section() : ""}
         ? `<button class="btn-sm stop" id="stopShare">${t(state.room.rec ? "rec_stop" : "stop_share")}</button>`
         : `<button class="btn-sm" id="startShare">${t(nativeRecord() ? "rec_screen" : "share_screen")}</button>`}
       <button class="btn-sm ghost" id="micBtn">${state.room.micOn ? t("mic_on") : t("mic_off")}</button>
+      <!-- THE HAND. The room's object has applied raise-hand since the classroom app and broadcasts it inside
+           presence; the page simply stopped drawing it and stopped sending it. It sits with the mic because it is
+           the same kind of thing: something a student does in the room, not a place they go. -->
+      <button class="btn-sm ghost${state.room.myHand ? " on" : ""}" id="handBtn" aria-pressed="${state.room.myHand ? "true" : "false"}">&#9995; ${t(state.room.myHand ? "lower_hand" : "raise_hand")}</button>
     </div>
     ${state.room.remote || state.room.sharing ? `<div class="stage"><video id="remoteVid" autoplay playsinline muted></video>${state.room.degraded ? `<div class="stage-note">${t("degraded")}</div>` : ""}</div>` : `<div class="stage-empty">${state.room.sharer ? t("waiting_stream") : t("nobody_sharing")}</div>`}
     ${state.room.saved ? `<div class="why" style="color:var(--txt-70)">${state.room.saved}</div>
@@ -1935,6 +1980,14 @@ function viewSettings() {
     <div class="tx"><b>${t("office")}</b><small>${t("office_hint_student")}</small></div>
     <span class="srow-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 5 L8 12 L15 19"/></svg></span>
   </div></section>` : ""}
+  <section class="sect setlist" id="diagBlock">
+    <div class="row" style="border-bottom:0;display:block">
+      <b style="font-size:13px;color:var(--ink-text)">${escH(t("diag"))}</b>
+      <small style="display:block;font-size:11px;color:var(--txt-55);margin-top:2px">${escH(t("diag_hint"))}</small>
+      <pre class="diag" id="diagLine" dir="ltr">${escH(diagLine())}</pre>
+      <button class="btn-sm ghost" id="diagCopy">${escH(t("diag_copy"))}</button>
+    </div>
+  </section>
   ${legalRow()}
   </div>`;
 }
@@ -2423,6 +2476,8 @@ function wire() {
   if (stp) stp.onclick = stopShare;
   const mb = document.getElementById("micBtn");
   if (mb) mb.onclick = toggleMic;
+  const hb = document.getElementById("handBtn");
+  if (hb) hb.onclick = toggleHand;
   const rs = document.getElementById("recShare");
   if (rs) rs.onclick = () => { const n = window.AlHayatNative; if (n && typeof n.shareRecording === "function") { try { n.shareRecording(); } catch (e) {} } };
   const rv = document.getElementById("remoteVid");
@@ -2442,6 +2497,12 @@ function wire() {
   document.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => {
     state.lang = b.dataset.lang; LS.set("ah.lang", state.lang); render();
   });
+  const dg = document.getElementById("diagCopy");
+  if (dg) dg.onclick = async () => {
+    const ok = await copyText(diagLine());
+    dg.textContent = ok ? t("copied") : t("copy_failed");
+    setTimeout(() => { dg.textContent = t("diag_copy"); }, 1600);
+  };
   const sw = document.getElementById("cycleSw");
   if (sw) sw.onclick = () => { setCycle(state.colour.mode !== "cycle"); };
   document.querySelectorAll("[data-colour]").forEach((b) => b.onclick = () => setColour(b.dataset.colour));
@@ -2548,6 +2609,16 @@ let localStream = null;           // screen (and mic when on)
 
 function myDevice() { return DEVICE; }
 function otherDevices() { return state.room.people.filter((p) => p.id !== state.room.me); }
+
+/* RAISE THE HAND, OR PUT IT DOWN. One signal, no payload beyond its type: the room's object turns it into this
+   person's presence and every listener learns it the same way, including one that joins later and reads it from the
+   hello it is sent. Nothing here decides who sees it - that is presence's job. */
+function toggleHand() {
+  const up = !state.room.myHand;
+  state.room.myHand = up;
+  signalSend(null, { type: up ? "raise-hand" : "lower-hand" });
+  if (state.route === "room") render();
+}
 
 async function signalSend(to, data) {
   try {

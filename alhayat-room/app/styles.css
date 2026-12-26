@@ -172,7 +172,7 @@ body.gated::after{display:none}
   background:var(--accent);color:#10251F;border:0;cursor:pointer;white-space:nowrap}
 .hd-act:active{transform:translateY(1px)}
 /* people */
-.ppl{display:flex;gap:12px;padding:16px 0 6px}
+.ppl{display:flex;flex-wrap:wrap;gap:12px;padding:16px 0 6px}
 .ppl .pi{display:flex;flex-direction:column;align-items:center;gap:6px}
 .av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--s4);border:1px solid var(--hair);font-size:12px;color:#fff;position:relative;backdrop-filter:blur(6px)}
 .av.w{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
@@ -213,6 +213,8 @@ body.gated::after{display:none}
 .avwrap{position:relative;display:inline-flex}
 .avwrap .hand{position:absolute;inset-inline-start:-7px;top:-7px;font-size:12px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 .ppl .pi.up .pn{color:var(--accent)}
+.ppl .py{display:block;font-size:9px;font-style:normal;color:var(--txt-55);margin-top:1px}
+.ppl .pi.me .pn{font-weight:700;color:var(--txt-80)}
 /* THE LIVE EXPLANATION UNDER THE EDITOR, and the sheet behind «اشرح». Same voice as the rest of the page: a hairline,
    a quiet label, and the code in its own monospace face, LTR inside an Arabic page. */
 .live .live-h{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
@@ -238,6 +240,23 @@ body.gated::after{display:none}
 .ex-hints{display:block}
 .ex-hints ul{margin:5px 0 0;padding-inline-start:18px}
 .ex-hints li{font-size:11.5px;line-height:1.7;color:var(--txt-80)}
+.share-row .btn-sm.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+.handline{margin:6px 0 0;font-size:11.5px;color:var(--accent);font-family:'Cairo'}
+.diag{margin:8px 0 8px;padding:8px 10px;border-radius:9px;background:var(--glass-2);border:1px solid var(--s4);
+  font-family:'JetBrains Mono',ui-monospace,monospace;font-size:10.5px;line-height:1.7;color:var(--txt-80);
+  white-space:pre-wrap;word-break:break-word;text-align:left}
+.ah-fmtbar{display:flex;align-items:center;gap:7px;padding:6px 2px 4px;font-size:11px;color:var(--txt-55)}
+.ah-fmtbar[hidden]{display:none}
+.ah-fmtbar b{color:var(--accent)}
+.ah-fmt-ic{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:var(--accent)}
+.ah-fmt-b{margin-inline-start:auto;background:none;border:1px solid var(--line);border-radius:999px;color:var(--txt-70);
+  font-family:'Cairo';font-size:10.5px;padding:3px 9px;cursor:pointer}
+.ah-card{position:relative;margin:5px 0 0;border:1px solid var(--line);border-radius:11px;background:var(--glass-2);padding:8px 10px}
+.ah-card .ah-fmt-l{display:block;font-size:9.5px;letter-spacing:.6px;color:var(--txt-55);margin-bottom:4px}
+.ah-card pre{margin:0;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;line-height:1.7;
+  color:#E8F1F6;white-space:pre-wrap;word-break:break-word;text-align:start}
+.ah-card.fmt-link pre,.ah-card.fmt-image pre{color:var(--accent)}
+.ah-m .ah-card{margin-top:5px}
 /* glass cards */
 .card{background:var(--glass);border:1px solid var(--line);border-radius:var(--r-sfc);padding:12px 14px;backdrop-filter:blur(16px);box-shadow:0 8px 26px rgba(0,0,0,.22),0 0 22px hsl(var(--h) var(--s) var(--l) / .05)}
 .card+.card{margin-top:12px}
