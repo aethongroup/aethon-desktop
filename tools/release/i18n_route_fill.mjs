@@ -645,6 +645,11 @@ let askedTotal = 0;   /* batches actually sent: an empty backlog and a silent ro
  * other lane sharing the account. A refusal therefore stops the run, names the locales that were not asked, and
  * exits non-zero, because the night was refused rather than empty. */
 let poolRefusal = null; const notAsked = [];
+/* LOCALES THE RATE LIMITER TOOK OUT OF THIS RUN, named so the next dispatch does not read their unchanged packs
+   as "nothing to do here". A 429 is not a pool window: it clears on its own schedule, and one language hitting it
+   must not end a queue of ninety-seven. Measured 2026-12-26, run 51897152505: two refusals ninety seconds apart in
+   ku ended a 3,377-cell fill over 97 locales, and twelve locales were never asked. */
+const rateSkipped = [];
 /* every refusal, in the order it happened, so the run says which came first */
 const refusalLog = [];
 const unmarkedTotal = [];
@@ -741,6 +746,10 @@ for (const code of targets) {
   if (!keys.length && !q.held.length) continue;
   /* The cells written into the pack as they are accepted; the loop below pushes to it and the write-back reads it. */
   const add = [];
+  /* THIS LOCALE, NOT THE RUN. The retry budget and the abandon flag are per locale: a limiter that takes out one
+     language must not also spend the next language's second attempt. */
+  let abandon = false;
+  rateRetried = false;
   let text = fs.readFileSync(p, 'utf8');
   let filled = 0; const slp = []; const kept = [];
   for (const r of q.held) kept.push({ key: r.key, why: 'plural: ' + r.why, note: r.note });
@@ -751,7 +760,7 @@ for (const code of targets) {
        refused and booked again: measured 2026-12-23 with a stub answering 4006, 75 cells over two batches printed
        "STOPPED after one attempt" twice and made two calls, and a 1,097-cell locale would have made twenty-eight
        after the day's allocation was already spent. The refusal is a fact about the run, not about the batch. */
-    if (poolRefusal) break;
+    if (poolRefusal || abandon) break;
     const batchKeys = keys.slice(i, i + size);
     /* A CELL WITH NO ENGLISH SOURCE IS NOT ASKED FOR AT ALL. An identifier key has nothing to translate, and
        sending it both invites the model to answer the key - the 87-cell defect - and pays for the cell. It is
@@ -852,6 +861,22 @@ for (const code of targets) {
       console.error(`second attempt in ${code}: asking ${endpoint} again after ${wait}s`);
       continue;
     }
+    if (pool && classifyRefusal(pool).code === 'rate_limited') {
+      /* THE SECOND ATTEMPT WAS REFUSED TOO, SO THIS LOCALE IS SKIPPED AND THE RUN CARRIES ON. A run that fills
+         eighty-five languages and names twelve it could not is worth more than a run that fills one and stops, and
+         the twelve are recorded as owed rather than lost: the cells are written into the record as refused with
+         this code, which is what makes the next run ask them again. The exit stays 0 so the packs this run did fill
+         are committed - a non-zero exit here would throw away eighty-five languages' work to report a limiter. */
+      rateSkipped.push({ code, why: pool });
+      abandon = true;
+      if (prov) {
+        prov[code] = prov[code] || {};
+        for (const k of batchKeys) if (!prov[code][k]) prov[code][k] = { source: 'refused', code: 'rate_limited', at: RECORD_DAY, note: 'not asked: the door was rate limiting after two attempts' };
+        try { prov._packs_digest = packsDigest(dir); fs.writeFileSync(provFile, JSON.stringify(prov, null, 1)); } catch (e) { /* written again at the end of the locale */ }
+      }
+      console.error(`${code}: still rate limited on the second attempt (${pool}) - skipped, and the run carries on with the rest; its cells stay owed and are recorded as refused`);
+      break;
+    }
     if (pool) {
       poolRefusal = pool;
       /* The batch was never asked, so every cell in it is recorded as refused with this code: the next run
@@ -880,7 +905,7 @@ for (const code of targets) {
        2026-12-25 against a stub that refuses every call: the same batch, byte-identical, sent twice at the same
        second, and only then the STOPPED line. The batch loop's own `if (poolRefusal) break` at the top is one
        iteration too late - the money is spent inside the iteration that was refused. */
-    if (poolRefusal) break;
+    if (poolRefusal || abandon) break;
     /* A BATCH THE ROUTE NEVER ANSWERED HAS NO BODY TO READ. The timeout fix above promised that an unreachable
        route ends the run with "COULD-NOT-RUN: the route did not answer this run" - and the next line dereferenced
        the null body, so the run still died on a stack trace and the promised line never printed. Measured
@@ -1219,6 +1244,17 @@ if (askedTotal === 0) {
   process.exit(1);
 }
 if (emptyLocales.length) console.log(emptyLocales.length + ' of ' + targets.length + ' locale(s) wrote nothing: ' + emptyLocales.join(' '));
+/* A SKIPPED LOCALE IS NOT A QUIET NIGHT AND IT IS NOT A FAILED RUN. The work this run did is committed - the exit
+   stays 0 - and the gap is named where a person and the next dispatch both see it: an annotation on the run, the
+   count in the log, and the list in the fill log the workflow keeps. Twelve locales left unasked with no line
+   saying so is how the queue went quiet the first time. */
+if (rateSkipped.length) {
+  const owedList = rateSkipped.map((x) => x.code).join(' ');
+  log.rate_skipped = rateSkipped.map((x) => ({ code: x.code, why: String(x.why).slice(0, 160) }));
+  try { fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(log, null, 1)); } catch (e) { /* the per-locale write already has the packs */ }
+  console.error('::warning::PARTIAL: ' + rateSkipped.length + ' locale(s) hit the rate limiter on both attempts and were skipped, so the rest of the queue ran: ' + owedList);
+  console.error('PARTIAL: filled ' + wroteTotal + ' cell(s) across ' + Object.keys(log.filled).length + ' locale(s) reached, ' + askedTotal + ' batch(es) asked; still owed: ' + owedList + '. Re-ask them - the strings were never refused, only the door was busy.');
+}
 
 // A fill changes the bytes a content-addressed build id derives from, so the tree must be restamped
 // and the invariant must pass before anything is committed. This runs, it is not a note.

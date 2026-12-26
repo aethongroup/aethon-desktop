@@ -290,6 +290,13 @@ jobs:
           echo "PREFLIGHT_STALE=${RUNNER_TEMP:-/tmp}/stale-slots.json" >> "$GITHUB_ENV"
           exit "$rc"
 
+      - name: The rate-limit skip, proved against a stub before anything is spent
+        # ONE 429 ENDED A QUEUE OF 97 LOCALES ON 2026-12-26 (run 51897152505): two refusals ninety seconds apart in ku
+        # stopped a 3,377-cell fill and twelve locales were never asked. The fix - retry once, then skip that locale
+        # and carry on, with the run exiting 0 so the packs it did fill are committed - is graded here, against a
+        # stub, before the real door is asked for anything. It costs about twenty seconds and no neurons.
+        run: node tools/release/i18n-rate-skip.test.mjs
+
       - name: Fill
         # The script writes the packs it fills into the checkout; nothing is committed from here.
         run: |
