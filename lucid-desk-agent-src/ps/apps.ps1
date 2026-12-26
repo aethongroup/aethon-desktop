@@ -235,11 +235,31 @@ public class LucidWin {
     exit 0
   }
 
+  # A LAUNCH IS A PROCESS, NOT A REQUEST. The Start-menu and protocol routes answered ok with no pid, so the agent
+  # marked the step done while holding no evidence that anything ran - run 52018369601, in its own words: "the
+  # open_app step reported done but the app made no claim about what it opened (no pid in the trace)". A program
+  # that says "done" and cannot say what it opened has not opened it. So every route here waits for the process it
+  # started and answers with that process, or answers no.
+  function Start-And-Prove([string]$pattern, [scriptblock]$start) {
+    $before = @{}
+    foreach ($pr in @(Get-Process -ErrorAction SilentlyContinue)) { $before[$pr.Id] = $true }
+    & $start
+    $deadline = (Get-Date).AddMilliseconds(8000)
+    while ((Get-Date) -lt $deadline) {
+      $new = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { -not $before.ContainsKey($_.Id) })
+      $hit = $new | Where-Object { $_.ProcessName -and ($pattern -eq '' -or $_.ProcessName -like "*$pattern*") } | Select-Object -First 1
+      if (-not $hit) { $hit = $new | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }
+      if ($hit) { return @{ ok = $true; pid = $hit.Id; title = $hit.MainWindowTitle } }
+      Start-Sleep -Milliseconds 250
+    }
+    return @{ ok = $false; reason = 'no_process' }
+  }
   if ($Mode -eq 'launch') {
     $app = $Name
     if ($app -match '^ms-settings:') {
-      Start-Process $app | Out-Null
-      @{ ok = $true; via = 'protocol'; target = $app } | ConvertTo-Json -Compress
+      $r = Start-And-Prove 'SystemSettings' { Start-Process $app | Out-Null }
+      $r.via = 'protocol'; $r.target = $app
+      $r | ConvertTo-Json -Compress
       exit 0
     }
     $startApps = @()
@@ -247,8 +267,11 @@ public class LucidWin {
     $hit = $startApps | Where-Object { $_.Name -eq $app } | Select-Object -First 1
     if (-not $hit) { $hit = $startApps | Where-Object { $_.Name -like "*$app*" } | Select-Object -First 1 }
     if ($hit) {
-      Start-Process ("shell:AppsFolder\" + $hit.AppID) | Out-Null
-      @{ ok = $true; via = 'startmenu'; target = $hit.Name } | ConvertTo-Json -Compress
+      # The Start-menu route is the one that produced "done" with nothing behind it for Chrome, because Chrome is
+      # in Get-StartApps and this branch used to answer ok without ever looking at a process.
+      $r = Start-And-Prove '' { Start-Process ("shell:AppsFolder\" + $hit.AppID) | Out-Null }
+      $r.via = 'startmenu'; $r.target = $hit.Name
+      $r | ConvertTo-Json -Compress
       exit 0
     }
     try {

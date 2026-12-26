@@ -161,7 +161,15 @@ async function run(step, deps, ctx) {
 
     case 'open_app': {
       const r = await deps.win.apps.launch(step.app, { signal });
-      if (!r.ok) return fail('مش لاقي البرنامج ده على الجهاز.', r.reason, r.detail);
+      if (!r.ok) {
+        /* NO PROCESS, NO CLAIM, NO "DONE". The launch used to answer ok from the Start-menu and protocol routes
+           without ever naming a process, so the step said done while holding nothing - run 52018319601's own
+           words: "the open_app step reported done but the app made no claim about what it opened". If we cannot
+           say what is running, we have not opened it, and the sentence says so instead of claiming success. */
+        if (r.reason === 'no_process') return fail('شغّلت ' + (step.detail_ar || step.app).replace(/^فتح\s*/, '') + ' بس مش شايفه شغال، فمش هقولك إنه اتفتح.', 'no_process', r.detail);
+        return fail('مش لاقي البرنامج ده على الجهاز.', r.reason, r.detail);
+      }
+      if (!(r.pid > 0)) return fail('البرنامج قال إنه اتشغّل من غير ما يقول أنهي برنامج، فمش هقولك إنه اتفتح.', 'no_pid', r);
       return ok('فتحت ' + (step.detail_ar || step.app).replace(/^فتح\s*/, ''), r);
     }
 

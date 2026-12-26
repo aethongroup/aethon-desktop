@@ -217,6 +217,39 @@ test('a failed step names itself and stops the plan instead of improvising', asy
   assert.match(res.message_ar, /مش لاقي البرنامج/);
 });
 
+// DONE IS NOT A WORD THE APP GETS TO USE WITHOUT A PROCESS BEHIND IT.
+// Run 52018369601: approveSent true, stepStatus done, claim null - the open_app step reported done and the app
+// could not say what it opened, because the Start-menu route answered ok without ever naming a process. A person
+// reads "done" and believes it. Three cases, one rule: no process, no done.
+test('an open that names no process is not done, and one that names it is', async () => {
+  const cases = [];
+  const mk = (launch) => new Harness({ win: fakeWin({ apps: { launch } }) });
+
+  const none = mk(async () => ({ ok: false, reason: 'no_process' }));
+  let plan = await none.task('افتح كروم');
+  let res = await none.approve(plan.planId);
+  assert.strictEqual(res.ok, false);
+  assert.match(res.message_ar, /مش شايفه شغال/);
+  assert.strictEqual(none.steps().filter((s) => s.status === 'done').length, 0, 'a launch that found no process must leave no done step');
+  cases.push('no process');
+
+  const zero = mk(async () => ({ ok: true, pid: 0 }));
+  plan = await zero.task('افتح كروم');
+  res = await zero.approve(plan.planId);
+  assert.strictEqual(res.ok, false, 'ok with no pid is not an open');
+  assert.strictEqual(zero.steps().filter((s) => s.status === 'done').length, 0, 'ok with no pid must leave no done step');
+  cases.push('a launch that reported ok with no pid');
+
+  const real = mk(async () => ({ ok: true, pid: 4242, title: 'Chrome' }));
+  plan = await real.task('افتح كروم');
+  res = await real.approve(plan.planId);
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.completed, 1);
+  cases.push('a launch that named its process');
+
+  assert.strictEqual(cases.length, 3, 'CASES RUN: ' + cases.length + ' (' + cases.join(', ') + ')');
+});
+
 // THE WIRE FIELD, NOT THE READER'S MOOD. Seven Windows runs (51471574538 .. 51504628237) typed the
 // sentence, routed it as a task, started the agent, and got {ok:true, result:{}} back with no plan,
 // because the page sent {text:...} while onTask reads msg.instruction. An empty instruction used to
