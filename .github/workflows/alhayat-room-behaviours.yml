@@ -66,6 +66,32 @@ jobs:
             shot() { adb exec-out screencap -p > "ev/$1.png"; say "picture: ev/$1.png"; }
             ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml > "ev/$1.xml" 2>/dev/null || true; }
             tap() { python3 tools/android/tap-text.py "$1"; }
+            # WHICH WINDOW IS IN FRONT. Every decision below about pressing back or starting the app again is
+            # made from this, because the 1.5.248 run pressed back with nothing open, left the app for the
+            # launcher, and then reported "no control" for five steps that were aimed at the home screen.
+            focus() { adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | sed 's/.*u0 //; s/}.*//'; }
+            # THE APP IS THE THING BEING MEASURED, SO IT IS PUT BACK BEFORE EACH BLOCK rather than assumed to
+            # have survived the last one. Waits for it to actually be in front, and says so either way.
+            ensure_app() {
+              case "$(focus)" in com.alhayat.room/*) return 0 ;; esac
+              say "APP: not in front ($(focus)), starting it again"
+              adb shell am start -n "$ACT"
+              i=0
+              while [ "$i" -lt 10 ]; do
+                case "$(focus)" in com.alhayat.room/*) say "APP: in front after ${i}s"; return 0 ;; esac
+                i=$((i + 1)); sleep 1
+              done
+              say "APP: still not in front after 10s ($(focus)) - this block cannot run"
+              return 0
+            }
+            # BACK ONLY CLOSES SOMETHING THAT IS OPEN. With the app in front and no dialog, back exits the app.
+            dismiss() {
+              case "$(focus)" in
+                com.alhayat.room/*) say "DISMISS: the app is in front, so back is not pressed" ;;
+                "") say "DISMISS: no window to close" ;;
+                *) say "DISMISS: closing $(focus)"; adb shell input keyevent 4; sleep 2 ;;
+              esac
+            }
 
             adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
             adb shell "su 0 setprop persist.sys.timezone Africa/Cairo" >/dev/null 2>&1 || true
@@ -78,6 +104,8 @@ jobs:
             shot 0-entry
             tap "field:name" || say "no field:name"
             adb shell input text "${{ inputs.account_name }}"
+            # THE KEYBOARD, NOT A DIALOG. This back closes the soft keyboard so the next field is reachable; it is
+            # the one place a bare back is right, and it is named here so it is not "fixed" into a no-op later.
             adb shell input keyevent 4
             sleep 1
             tap "field:pin" || say "no field:pin"
@@ -89,6 +117,7 @@ jobs:
             tap "افتح الغرفة" || tap "Open the room" || say "no open-the-room control"
             sleep 6
             shot 1-room
+            ensure_app
             # THE MIC. Four questions: does the prompt appear, does it record, does the other side hear it, does it
             # survive leaving and rejoining. The first is asked here; "does the other side hear it" needs a second
             # client and this lane has one device, so that line is reported NOT MEASURED, never as working.
@@ -102,6 +131,7 @@ jobs:
             tap "السماح" || tap "Allow" || say "MIC: no permission dialog appeared to allow"
             sleep 3
             shot 3-mic-after-allow
+            ensure_app
             # THE SCREEN. This build records instead of pretending to share: the wrapper has its own
             # MediaProjection service, so the control reads "سجّل الشاشة" and Android asks its own consent
             # question. The verdict is a playable MP4 of non-zero length in Movies/Al-Hayat, read from the
@@ -127,9 +157,11 @@ jobs:
             # WHERE IT WENT. A recording he cannot find is the same as no recording.
             adb shell ls -l /sdcard/Movies/Al-Hayat 2>/dev/null | tee -a ev/REPORT.txt || say "RECORD: no Movies/Al-Hayat folder on the device"
             adb shell "head -c 12 /sdcard/Movies/Al-Hayat/*.mp4 | od -c" 2>/dev/null | tee -a ev/REPORT.txt || say "RECORD: no mp4 in Movies/Al-Hayat to read"
-            adb shell content query --uri content://media/external/video/media --projection _display_name:_size:duration --sort "_id DESC" 2>/dev/null | head -3 | tee -a ev/REPORT.txt || say "RECORD: the media store lists no video"
+            # the plain query, because --projection printed adb's usage text on this image rather than a row
+            adb shell content query --uri content://media/external/video/media 2>/dev/null | tail -3 | cut -c1-300 | tee -a ev/REPORT.txt || say "RECORD: the media store lists no video"
             timeout 20 adb logcat -d > ev/record-stop-logcat.txt || true
             grep -iE "ScreenRecord|saved|failed|denied" ev/record-stop-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
+            ensure_app
             # THE CODE SECTION: files and folders.
             tap "الكود" || tap "Code" || say "CODE: no code control"
             sleep 12
@@ -168,6 +200,7 @@ jobs:
             ui 10-after-delete
             say "FILES: occurrences of testfile after the delete:"
             grep -c 'text="testfile' ev/10-after-delete.xml | tee -a ev/REPORT.txt || true
+            ensure_app
             # PHOTOS AND CAMERA: THE PICKER ITSELF IS THE MEASUREMENT. Until 2026-12-25 the wrapper had no
             # onShowFileChooser, so every <input type="file"> in the page was dropped without a word: a tap, and
             # nothing at all happened. So the verdict here is "did Android's own picker, or the camera, come to
@@ -184,8 +217,7 @@ jobs:
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
             timeout 20 adb logcat -d > ev/photo-logcat.txt || true
             grep -iE "onShowFileChooser|ACTION_OPEN_DOCUMENT|DocumentsUI|FileChooser|START u0" ev/photo-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
-            adb shell input keyevent 4
-            sleep 2
+            dismiss
             timeout 20 adb logcat -c || true
             tap "كاميرا" || say "CAMERA: no camera control in the composer"
             sleep 4
@@ -197,8 +229,7 @@ jobs:
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
             timeout 20 adb logcat -d > ev/camera-logcat.txt || true
             grep -iE "ACTION_IMAGE_CAPTURE|MediaStore|Permission|camera" ev/camera-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
-            adb shell input keyevent 4
-            sleep 2
+            dismiss
             timeout 20 adb logcat -c || true
             tap "ملف" || say "FILE: no file control in the composer"
             sleep 4
@@ -206,8 +237,7 @@ jobs:
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
             timeout 20 adb logcat -d > ev/file-logcat.txt || true
             grep -iE "onShowFileChooser|ACTION_OPEN_DOCUMENT|DocumentsUI|FileChooser|START u0" ev/file-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
-            adb shell input keyevent 4
-            sleep 2
+            dismiss
             adb shell am force-stop com.alhayat.room
             sleep 2
             adb shell am start -n "$ACT"
@@ -218,6 +248,7 @@ jobs:
             ui 11-after-restart
             say "FILES after a restart - what the list holds:"
             grep -o 'text="[^"]*"' ev/11-after-restart.xml | sort -u | head -30 | tee -a ev/REPORT.txt || true
+            ensure_app
             # THE PROFILE PICTURE. His own ask on 2026-12-25 10:54: «يدخلني اختار صورة للملف الشخصي». Its photos
             # route is the same <input type="file"> and so the same chooser; its camera route is getUserMedia,
             # which is the WebView permission grant and a different mechanism from the camera intent. This block
@@ -237,8 +268,7 @@ jobs:
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
             timeout 20 adb logcat -d > ev/picture-photos-logcat.txt || true
             grep -iE "onShowFileChooser|ACTION_OPEN_DOCUMENT|DocumentsUI|FileChooser|START u0" ev/picture-photos-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
-            adb shell input keyevent 4
-            sleep 2
+            dismiss
             timeout 20 adb logcat -c || true
             tap "الكاميرا" || say "PICTURE: no camera control on the picture card"
             sleep 4
@@ -250,8 +280,7 @@ jobs:
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
             timeout 20 adb logcat -d > ev/picture-camera-logcat.txt || true
             grep -iE "getUserMedia|Camera|Permission|MediaStream" ev/picture-camera-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
-            adb shell input keyevent 4
-            sleep 2
+            dismiss
             timeout 60 adb logcat -d > ev/logcat.txt || true
             ls -l ev
           logcat-declared: none
