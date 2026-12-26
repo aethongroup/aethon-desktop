@@ -117,7 +117,11 @@ export function scan({ dir, maxReport = 40, binarySkip = true }) {
         // "token:" pattern and holds no credential; so does a process.env read. Measured 26 Dec 2026: the first
         // run on a real history reported eight of these and two SRI hashes, and a scanner whose findings are
         // mostly noise is a scanner whose findings get ignored.
-        if (/\$\{\{|secrets\.|process\.env|\$[A-Z_]{3,}/.test(raw)) continue;
+        if (/\$\{\{|secrets\.|process\.env|System\.getenv|getenv\(|\$[A-Z_]{3,}/.test(raw)) continue;
+        // A SHA1 DIGEST IS NOT A CLOUDFLARE TOKEN. A 40-character string of lowercase hex is a commit hash or a
+        // checksum, and the first run of this scanner on forge reported ten of them out of scripts/build-id.sh -
+        // which is a script full of hashes. Cloudflare tokens are mixed-case with - and _.
+        if (/^[0-9a-f]{40}$/.test(raw)) continue;
         if (/sha(256|384|512)-|integrity=/i.test(around)) continue;
         // A NAME IS NOT A VALUE. `token: 'TOKEN'`, `password = 'PASSWORD'` and `secret: 'changeme'` are the
         // shapes that fill a scanner's report with nothing. A credential has letters and digits and is not a
