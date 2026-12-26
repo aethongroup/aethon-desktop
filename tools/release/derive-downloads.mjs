@@ -3593,10 +3593,17 @@ function emptyLine(any, reasons) {
 }
 function productSection(product) {
   const label = LABEL[product] || product;
-  // Native platform rows remain visible even when no file has landed yet; the status
-  // client then has a stable place for the first genuine cut. Do not change the product roster.
-  const rows = PAGE_PLATFORMS.map((os) => [os, resolved[product][os]]).filter(([os, r]) =>
-    os !== 'web' || Boolean(r?.ok) || everShipped(product, os));
+  // A PLATFORM THE PRODUCT DOES NOT CLAIM IS NOT A ROW. Rendering every native platform made
+  // single-platform products read as a wall of absence on the live page (ALMAHDY: one real row and
+  // six "Not offered"; ORION Simulator: seven identical reason lines and no download at all).
+  // The rule that stood before stands: a platform is shown when it resolves, or when this product has
+  // shipped it before and the newest release does not carry it. What changed is only that a shown row
+  // now carries the build-status slot. A first-ever build of a platform that never shipped has no row
+  // until its artifact lands; that is the cost of not printing six empty rows on every page.
+  const rows = PAGE_PLATFORMS.map((os) => [os, resolved[product][os]]).filter(([os, r]) => {
+    if (r && r.ok) return true;
+    return everShipped(product, os);
+  });
   const statusSlot = (os,r) => `<small hidden class="build-status" data-datum-build-product="${esc(product)}" data-datum-build-platform="${esc(os)}" data-datum-build-published="${esc(r?.ok ? (r.version || '') : '')}"></small>`;
   if (!rows.length) return '';
   const any = rows.some(([, r]) => r.ok);
