@@ -6327,3 +6327,32 @@ ends with a document the routers refuse, and this gate still skipped every half 
   published" and "the document is still inside its own lifetime" are different facts, and only the second one
   is what the routers judge by. Where a gate decides whether to act on a document, it has to read the document's
   own expiry as well as its content, or it will keep skipping exactly while the thing it guards goes stale.
+
+## A version may be re-cut under the same number until it reaches a host, and never after (2026-12-26)
+
+Two products produced the same defect on the same morning, in opposite directions.
+
+LUCID 1.10.169 named build `vf7eb57b` for a few minutes and then build `v294accd`: the second cut carried the same
+theme fix plus a change the first did not, and the lane cut it as the same version. Nothing was wrong with the
+bytes - the first cut never reached a host, so no person could see two trees under one number. IDENT 2.2.97 was
+the other direction: two builds shipped under that number, one after the other, with nothing able to order them,
+and the APK-behind gate can only report `order unreadable, version not bumped` because the number is the only
+thing a reader has.
+
+So the rule is about where the number has been, not about what anyone intended:
+
+  a version may be re-cut under the same number until it reaches a host or a release; once any host serves it or
+  any release carries it, the number is spent and the next tree takes the next number.
+
+It is enforceable because the question is a fact, not a judgement: does this version appear on a host or in a
+release? A cut that has not been deployed and has no published tag may be replaced. A cut that has either may not,
+and the remedy is the next number - not a re-upload, not a re-cut, not a note explaining that the first one did
+not count.
+
+Two corollaries, both learned the hard way:
+
+- "It did not reach a host" is only knowable by someone who checks. The cut that replaces one must say which host
+  and which tag it looked at, or the replacement is a guess that happens to be right.
+- A number that names two trees is worse than a number that names none: every downstream reader - the APK-behind
+  gate, the feed, the router, a person comparing two screens - is built to compare versions, and none of them can
+  recover an order the numbering threw away.
