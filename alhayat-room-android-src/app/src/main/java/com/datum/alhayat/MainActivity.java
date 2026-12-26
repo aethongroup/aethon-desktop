@@ -937,21 +937,63 @@ public class MainActivity extends Activity {
                     + " touchExploration=" + (am != null && am.isTouchExplorationEnabled())
                     + " importantForAccessibility=" + v.isImportantForAccessibility()
                     + " nodeProvider=" + (v.getAccessibilityNodeProvider() != null));
-            if (on) {
-                /* the tree is built on the next pass, not inside this callback */
-                v.post(new Runnable() {
-                    @Override public void run() {
-                        v.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-                        v.sendAccessibilityEvent(
-                                android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
-                        android.util.Log.i("AlHayatA11y", "asked the page to publish its tree: nodeProvider="
-                                + (v.getAccessibilityNodeProvider() != null));
-                    }
-                });
-            }
+            if (on) publishTree(v, "page finished");
         } catch (Throwable t) {
             android.util.Log.w("AlHayatA11y", "could not report the accessibility state: " + t);
         }
+    }
+
+    /* THE TREE, ASKED FOR IN THE ORDER THAT MAKES IT APPEAR, AND CHECKED WHEN IT CAN HAVE APPEARED.
+
+       Measured 2026-12-26, run 51963311254: the page finished with the manager off, the client arrived
+       afterwards, the app told the view it was important and sent it a content-changed event - and the
+       provider was still null, read inside the same runnable that had just asked for it. Two things were
+       wrong with that, and both are here.
+
+       ONE: the read was in the wrong moment. Chromium builds its provider on the next traversal of the
+       view root, not inside the call that asks for it, so a check made immediately afterwards reports
+       null whether or not the tree is on its way. So this asks, then looks again at 150ms, at 800ms and
+       at 2.5s, and says which attempt produced it. A single sample taken too early is how "the tree is
+       never published" became a conclusion that the next run would have disproved.
+
+       TWO: a content-changed event is not a request to build. The sequence that does make a WebView
+       re-create its provider is the one below: take the view out of the accessibility tree and put it
+       back (that invalidates the cached provider), ask it for a node info (that is what makes chromium
+       answer), then announce a window-state change, which is the event a screen reader rebuilds from.
+       Nothing here is a guess about the page; every step is a framework call on the view. */
+    private void publishTree(final WebView v, final String why) {
+        final int[] tries = { 150, 800, 2500 };
+        v.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    v.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    v.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                    android.view.accessibility.AccessibilityNodeInfo info =
+                            android.view.accessibility.AccessibilityNodeInfo.obtain();
+                    v.onInitializeAccessibilityNodeInfo(info);
+                    info.recycle();
+                    v.requestLayout();
+                    v.invalidate();
+                    v.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
+                    v.sendAccessibilityEvent(
+                            android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+                } catch (Throwable t) {
+                    android.util.Log.w("AlHayatA11y", "could not ask for the tree: " + t);
+                }
+                for (final int ms : tries) {
+                    v.postDelayed(new Runnable() {
+                        @Override public void run() {
+                            boolean got = false;
+                            try { got = v.getAccessibilityNodeProvider() != null; } catch (Throwable t) { }
+                            android.util.Log.i("AlHayatA11y", "tree " + (got ? "published" : "still absent")
+                                    + " at " + ms + "ms after " + why
+                                    + ": nodeProvider=" + got
+                                    + " importantForAccessibility=" + v.isImportantForAccessibility());
+                        }
+                    }, ms);
+                }
+            }
+        });
     }
 
     /* AND WHEN THE CLIENT ARRIVES LATER, THE PAGE IS TOLD THEN. This is the path a launch-time dump takes: the
@@ -968,15 +1010,10 @@ public class MainActivity extends Activity {
                     android.util.Log.i("AlHayatA11y", "accessibility client state changed: enabled=" + enabled);
                     final WebView v = web;
                     if (!enabled || v == null) return;
-                    v.post(new Runnable() {
-                        @Override public void run() {
-                            v.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-                            v.sendAccessibilityEvent(
-                                    android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
-                            android.util.Log.i("AlHayatA11y", "a client arrived after the paint: nodeProvider="
-                                    + (v.getAccessibilityNodeProvider() != null));
-                        }
-                    });
+                    /* the same routine, for the same reason: the client arriving late is the case this
+                       was written for, and the check has to happen after the traversal, not inside it */
+                    android.util.Log.i("AlHayatA11y", "a client arrived after the paint");
+                    publishTree(v, "a client arrived after the paint");
                 }
             });
         } catch (Throwable t) {
