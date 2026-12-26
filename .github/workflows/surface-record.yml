@@ -214,8 +214,19 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # So a cross-repository surface can name the run that deployed it instead of saying "its deploy run lives
-          # in another repository". The token this repository already has reads aethongroup/site-datum's runs.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # in another repository".
+          #
+          # WHAT THIS TOKEN CAN AND CANNOT REACH, measured 2026-12-26 on the clock's own warnings. A workflow's
+          # GITHUB_TOKEN is scoped to THIS repository, so it reads the runs of a PUBLIC deploying repository and
+          # answers 404 for a private one. In that run: aethongroup/eon (5 runs), aethongroup/orion-web and
+          # aethongroup/datum-legal (2 runs) answered, and aethongroup/nur-web and aethongroup/site-datum both
+          # answered 404 - they are private, and no grant to this workflow would change that.
+          #
+          # This comment used to say "The token this repository already has reads aethongroup/site-datum's runs",
+          # which was not true when it was written and is what made a 404 there look impossible. SURFACE_RECORD_TOKEN
+          # is a token with read on those private repositories; it is preferred when it exists, and the fallback is
+          # named in the recorder's own warning ("the run list in <repo> answered 404") rather than hidden here.
+          GITHUB_TOKEN: ${{ secrets.SURFACE_RECORD_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
           # Only surfaces this repository cannot hear: its own are recorded by the listener above, and the ones

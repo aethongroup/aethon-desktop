@@ -73,7 +73,7 @@
       "surface": "aethon-eon",
       "project": "aethon-eon",
       "repo": "aethongroup/eon",
-      "workflow": "",
+      "workflow": "site-deploy.yml",
       "doc": "https://aethon-eon.pages.dev/version.json",
       "recorded_by": "this repository's surface-record.yml watch job: it reads the host on a clock and appends the line here, because the workflow_run listener cannot see another repository's workflows at all",
       "unverified_accepted_by": "the main agent (accepted in this file, 2026-12-20)",
@@ -101,7 +101,8 @@
       "recorded_by": "this repository's surface-record.yml watch job: it reads the host on a clock and appends the line here, because the workflow_run listener cannot see another repository's workflows at all",
       "unverified_accepted_by": "the release lane owner (accepted in this file, 2026-12-18)",
       "unverified_until": "2026-12-25",
-      "_unverified_note": "Measured 2026-12-18: aethongroup/nur-web has run zero Actions jobs (actions/runs total_count 0) and its deployments are published outside Actions, so no run id can ever be named for this surface. The clock's own run ids were being written into its lines (50304067105, 50338081189, both Surface record runs) and provenance read that as a deploy whose run failed; the recorder no longer writes the reader's id. Until the deploy moves into a workflow, this surface is unverified by declaration, like datum-legal."
+      "_unverified_note": "Measured 2026-12-18: aethongroup/nur-web has run zero Actions jobs (actions/runs total_count 0) and its deployments are published outside Actions, so no run id can ever be named for this surface. The clock's own run ids were being written into its lines (50304067105, 50338081189, both Surface record runs) and provenance read that as a deploy whose run failed; the recorder no longer writes the reader's id. Until the deploy moves into a workflow, this surface is unverified by declaration, like datum-legal.",
+      "_closes_when": "Not by a run id, and not by a token: measured again 2026-12-26, aethongroup/nur-web still answers 404 to the clock's workflow token because the repository is private, and a read-only token for it would still find zero runs to name, because it has never run a job. This surface closes only when its deploy moves into a workflow that runs in a repository the record can read. That work is its own item on the hygiene list. The acceptance date above passed on 2026-12-25 and this commit does not renew it - an expired acceptance that nobody renews is meant to read as red, and nur-bpc staying red until its deploy moves into a workflow is the true state rather than a reminder someone forgot to clear."
     },
     {
       "surface": "almahdy-store",
@@ -128,7 +129,7 @@
       "surface": "datum-legal",
       "project": "datum-legal",
       "repo": "aethongroup/datum-legal",
-      "workflow": "",
+      "workflow": "deploy.yml",
       "_cnr_note": "Measured 2026-12-17: the clock records this surface from the host, and the run that deployed it lives in aethongroup/site-datum, which this repository's listener cannot read. So its line can carry no run id, and the check must say that rather than imply a missing run. Owner and date are here because a surface nobody can read needs both, or the run is red.",
       "_record_note": "aethongroup/datum-legal deploys through the shared aethongroup/.github .github/workflows/pages-deploy.yml and keeps no tools/ci/surface-deployments.jsonl, so this surface cannot be traced to a run yet. The check reports that as COULD-NOT-RUN naming the missing record rather than as a deployment nothing recorded - the debt is the record file, and it belongs to whoever owns datum-legal's deploy.",
       "unverified_accepted_by": "the release lane owner (accepted in this file, 2026-12-17)",
@@ -171,6 +172,15 @@
       "workflow": "redline-site-deploy.yml",
       "doc": "https://redline-monitor.pages.dev/version.json",
       "why": "The tree is redline-site/ in this repository and the deploy workflow is redline-site-deploy.yml, so this surface has an owner and a record. Measured 2026-12-22 by the audit, both ways: the served index.html hashes to 05192feb3d9e, which is the build id in this document (source_commit 46df403b, builtAt 2026-12-22T10:36Z), and redline-site/index.html is byte-identical to the served page at 23,103 bytes. This file said nothing about it until now, which is how a live surface ends up watched by nobody."
+    },
+    {
+      "surface": "ident-web",
+      "project": "ident",
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "ident-web-deploy.yml",
+      "host": "ident-web.pages.dev",
+      "doc": "https://ident-web.pages.dev/version.json",
+      "why": "Registered 2026-12-26. The host serves 2.2.97 at build vb2aa43b and had no entry in this file at all, so nothing was ever going to write a line for it: the record could not tell a surface that was never deployed from one deployed without provenance, and ident was the surface an operator would most want to check. It deploys from this repository, so the workflow_run listener records it with its own run id and the clock does not watch it - its repo is this one."
     }
   ],
   "_note_projects": "The project name is NOT the pages.dev host name: the account lists prism, alhayat, nur and orion, whose hosts are prism-axd, alhayat-789, nur-bpc and orion-2t5. Measured from /accounts/<acct>/pages/projects on 2026-12-15 with --projects; a name that is not a project answers 404 exactly like a token that cannot read one.",
