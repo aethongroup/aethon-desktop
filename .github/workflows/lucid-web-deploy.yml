@@ -1010,7 +1010,7 @@ jobs:
             exit 1
           fi
           echo "[web-release] the packed zip carries version $ZV, the same number this release is cut as"
-          DL_DOC_ORIGIN="${{ vars.DL_DOC_ORIGIN }}" node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --version "$VERSION" --zip "/tmp/lucid-$BUILD-web.zip" --publish-only | tee /tmp/publish.txt
+          DL_DOC_ORIGIN="${{ vars.DL_DOC_ORIGIN }}" node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --version "$VERSION" --zip "/tmp/lucid-$BUILD-web.zip" --commit "$GITHUB_SHA" --publish-only | tee /tmp/publish.txt
           # Under `set -e` the status of a pipeline is tee's, so this line's failure was invisible: run
           # 48679362485 printed "[web-release] FAIL: ... nothing is replaced here" and the step went green.
           # The publisher's own exit code is read through the pipeline, and the log is read too, because a

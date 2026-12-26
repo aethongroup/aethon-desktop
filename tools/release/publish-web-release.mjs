@@ -428,11 +428,17 @@ export function pairFromBody(body) {
   return { build: b ? b[1] : '', server: s ? s[1] : '', version: v ? v[1] : '' };
 }
 
-async function ensureRelease({ repo, tag, product, build, token, server, version }) {
+async function ensureRelease({ repo, tag, product, build, token, server, version, commit }) {
   const existing = await gh(`/repos/${repo}/releases/tags/${tag}`, { token }).catch(() => null);
   if (existing) return { release: existing, created: false };
+  /* THE COMMIT SENTENCE. This body named a web build id and a server id and no commit, and on 2026-12-26 it was
+     one of exactly two releases that day whose body named none - the other being the payload packed for the same
+     build. A build id is derived from a commit but it is not one: a reader cannot resolve v709d86f to a tree, and
+     the release-body rule asks for the commit the release was built from. Named when the caller gives it, and the
+     body says "unread" rather than staying silent when it does not, because silence is what this line was. */
   const body = `${product} web build v${build}, server ${server || 'none'}${version ? `, version ${version}` : ''}. Published by the product's web deploy so the download ` +
-    `router resolves /latest/${product}/web to a file instead of answering 404.`;
+    `router resolves /latest/${product}/web to a file instead of answering 404. ` +
+    `provenance: published from commit ${commit || 'unread'}.`;
   const release = await gh(`/repos/${repo}/releases`, {
     token, method: 'POST', body: { tag_name: tag, name: `${product.toUpperCase()} web v${build}`, body, draft: false, prerelease: false },
   });
@@ -447,6 +453,9 @@ async function main() {
   const repo = String(arg('repo') || DEFAULT_REPO);
   const worker = String(arg('worker') || DEFAULT_WORKER).replace(/\/$/, '');
   const payloadTag = arg('payload-tag');
+  /* The commit the release was built from: the caller passes it, or it is the runner's own. Empty is allowed and
+     the body then says "unread" - which is a visible gap rather than the silence this line used to have. */
+  const commit = String(arg('commit') || process.env.GITHUB_SHA || '');
   const zipPath = arg('zip');
   /* The other half of the build identity: build-id.py --server-of is the one place that hashes the host
      files, so this never computes it itself. Absent means the caller did not pass it, and then the pair is
@@ -525,7 +534,7 @@ async function main() {
     console.log(`[web-release] NOTE: ${carried.why}, so the tag's id is compared against nothing in the bytes it publishes`);
   }
 
-  const { release, created } = await ensureRelease({ repo, tag, product, build, token, server, version });
+  const { release, created } = await ensureRelease({ repo, tag, product, build, token, server, version, commit });
   console.log(`[web-release] release ${created ? 'created' : 'reused'}: ${release.id}`);
   if (server) console.log(`[web-release] the pair this deploy publishes: build v${build} server ${server}`);
 

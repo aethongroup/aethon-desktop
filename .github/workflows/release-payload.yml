@@ -815,6 +815,16 @@ jobs:
               echo "Two numbers: the tag $PAYLOAD_TAG is a counter, and the web build inside is the manifest's web_build. The manifest also records site_build_at_pack, the build $SITE was serving when this was packed, which is what the APK job holds this payload to."
             fi
             echo
+            # THE COMMIT SENTENCE, WHICH THIS WRITER NEVER WROTE. Measured 2026-12-26: lucide-payload-v1.10.168-v709d86f
+            # and lucid-web-v1.10.168-709d86f-s01f1743 were the only two of twenty releases published that day whose
+            # bodies named no commit, and both are written by a writer that believes a build id is provenance. v709d86f
+            # is not a commit and a payload sha256 is not a commit. Two commits are named here on purpose, because
+            # this release has two: the run that published it, which is what its tag points at, and the tree the
+            # payload actually holds, which is the commit the site was serving when it was packed. Naming only the
+            # second would read as the tag's commit and be wrong; naming only the first would lose the one fact a
+            # reader of a payload needs.
+            echo "provenance: published from commit ${GITHUB_SHA:-unread}; the payload holds the tree at ${PACKED_COMMIT:-unread}, the commit the site was serving when it was packed."
+            echo
             cat payload.stamp.txt
             if [ "${FRESHNESS:-}" = "unmeasured" ]; then
               echo

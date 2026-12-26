@@ -132,6 +132,11 @@ export function readHistory(text) {
   for (const line of String(text).split('\n')) {
     const t = line.trim();
     if (!t || t.startsWith('#')) continue;
+    /* THE FAIL-COUNT SERIES IS NOT A TAG LIST, AND A LINE IT DOES NOT RECOGNISE IS READ AS A TAG. Measured
+       2026-12-26: the rule is "the count must never grow", and nothing recorded the count between runs, so a
+       reader could say today added two and could not say 555 became 557. The series lives in this same file
+       because the file is already the record of this rule; it is skipped here and read by readFailCounts. */
+    if (/^failcount\s/.test(t)) continue;
     const m = /^(debt|seen)\s+(\S+)$/.exec(t);
     /* A bare tag line is debt: the file was written that way before the seen half existed, and reading an old
        file as "nothing was ever fine" would report every good old tag as having joined the debt. */
@@ -139,6 +144,19 @@ export function readHistory(text) {
     else debt.add(t);
   }
   return { debt, seen };
+}
+
+/* THE COUNT, WRITTEN DOWN EACH TIME IT IS READ. One line per reading: "failcount <iso> <n> <m>", n releases that
+   failed the rule and m releases read. A series rather than a single number, so the next reader can see whether it
+   grew rather than being told that it did or did not. */
+export function readFailCounts(text) {
+  const out = [];
+  for (const line of String(text).split('\n')) {
+    const t = line.trim();
+    const m = /^failcount\s+(\S+)\s+(\d+)(?:\s+of\s+(\d+))?$/.exec(t);
+    if (m) out.push({ at: m[1], count: Number(m[2]), of: m[3] ? Number(m[3]) : null });
+  }
+  return out;
 }
 
 /* What the run says about the debt, and whether it grew. Split out so its cases can be proved without the
@@ -199,6 +217,16 @@ function selftest() {
   const H = readHistory('# a comment\ndebt v1\ndebt v2\nseen v3\n');
   want(H.debt.size === 2 && H.debt.has('v1') && H.debt.has('v2'), 'the recorded debt is read, and a comment is not a tag');
   want(H.seen.size === 1 && H.seen.has('v3'), 'the recorded seen half is read, so a tag that was fine at the seed is known');
+
+  /* THE FAIL-COUNT SERIES: a line that is not a tag must not become one. The parser reads any unrecognised line as
+     a bare tag, so a "failcount ..." line written into the same file would have entered the debt set as a tag
+     called "failcount" - and the count that exists to catch growth would have grown by one every time it was
+     recorded. Both halves are asserted: the line is skipped by readHistory, and readFailCounts reads it back. */
+  const H2 = readHistory('# a comment\ndebt v1\nfailcount 2026-12-26T11:30:43Z 557 of 2113\n');
+  want(H2.debt.size === 1 && H2.debt.has('v1') && !H2.debt.has('failcount'), 'a failcount line is not read as a tag in the debt set');
+  const fc = readFailCounts('failcount 2026-12-26T11:30:43Z 557 of 2113\nfailcount 2026-12-26T09:00:00Z 555 of 2100\n');
+  want(fc.length === 2 && fc[0].count === 557 && fc[0].of === 2113 && fc[1].count === 555, 'the count series is read in order with both numbers');
+  want(readFailCounts('debt v1\nseen v2\n').length === 0, 'a file with no count lines reads as no series rather than as a zero');
   const BARE = readHistory('# old file shape\nv1\nv2\n');
   want(BARE.debt.size === 2 && BARE.seen.size === 0, 'a bare tag line in an older file reads as debt, not as a tag nobody ever saw');
   let j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }, { verdict: 'LEGACY', tag: 'v2', named: null }], H);
