@@ -100,7 +100,13 @@ jobs:
             done
             adb install -r "$PROBE"
             adb install -r "$APK"
-            adb shell pm grant com.alhayat.room android.permission.RECORD_AUDIO || true
+            # EVERY PERMISSION THE APP ASKS FOR AT FIRST LAUNCH IS GRANTED BEFORE IT STARTS. RECORD_AUDIO alone was
+            # not enough: run 52010064908 granted the microphone and the app then put up "Allow الحياة to take
+            # pictures and record video?", which stood in front of the whole app exactly as the microphone dialog
+            # had on the run before it. A dialog nobody dismissed is a frame of the dialog with a green job over it.
+            for perm in RECORD_AUDIO CAMERA READ_EXTERNAL_STORAGE READ_MEDIA_IMAGES POST_NOTIFICATIONS; do
+              adb shell pm grant com.alhayat.room "android.permission.$perm" >/dev/null 2>&1 || echo "note: could not grant $perm (not declared, or not grantable on this image)"
+            done
             adb shell pm grant com.alhayat.room android.permission.INTERNET || true
             # a record from an earlier attempt must never be read as this attempt's answer
             adb shell rm -f "/sdcard/$REC" >/dev/null 2>&1 || true
@@ -125,6 +131,20 @@ jobs:
               done
               return 0
             }
+            # A SCREEN THAT NEVER IDLES IS A SCREEN uiautomator REFUSES. The dump is tried three ways and each
+            # failure's words are kept, so "not there" is only ever said after the screen was actually read.
+            tree_has() {
+              for attempt in 1 2 3; do
+                adb shell uiautomator dump /sdcard/probe-tree.xml >/tmp/dump.err 2>&1 || true
+                adb exec-out cat /sdcard/probe-tree.xml > out/tree.xml 2>/dev/null || true
+                grep -q '<hierarchy' out/tree.xml || adb exec-out uiautomator dump /dev/tty > out/tree.xml 2>>/tmp/dump.err || true
+                grep -q '<hierarchy' out/tree.xml && break
+                echo "the tree dump came back unreadable on attempt $attempt: $(tr '\n' ' ' < /tmp/dump.err | cut -c1-200)" >&2
+                sleep 2
+              done
+              grep -q '<hierarchy' out/tree.xml || { echo "COULD-NOT-RUN: no tree could be read, so what is on screen was not measured" >&2; return 2; }
+              grep -qF "$1" out/tree.xml
+            }
             ensure_app
             dismiss_dialog
             python3 tools/android/tap-text.py "field:name" || echo "note: no field:name on this screen"
@@ -147,14 +167,14 @@ jobs:
             dismiss_dialog
             # THE COLUMN IS OPENED IF IT IS NOT ALREADY: the code screen opens with its files in front of it, and a
             # blind tap on the toggle would close them.
-            if ! (adb shell uiautomator dump /sdcard/ws.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ws.xml 2>/dev/null | grep -qF '+ ملف'); then
+            if ! tree_has '+ ملف'; then
               python3 tools/android/tap-text.py "الملفات" || python3 tools/android/tap-text.py "Files" || echo "note: no files toggle"
               sleep 3
               ensure_app
             fi
             adb exec-out screencap -p > out/1-files-column.png
             # A FILE TO SHARE. The workspace may start empty; the card's own "+ ملف" then "إنشاء" makes one.
-            if ! (adb shell uiautomator dump /sdcard/ws2.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ws2.xml 2>/dev/null | grep -qF 'شارك الملف'); then
+            if ! tree_has 'شارك الملف'; then
               python3 tools/android/tap-text.py "+ ملف" || echo "note: no + ملف"
               sleep 2
               adb shell input text "share.txt"
