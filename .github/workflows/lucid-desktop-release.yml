@@ -95,8 +95,18 @@ jobs:
         run: bash tools/release/assert-tag-is-free.sh "$TAG"
 
   win:
+    # A CALLER'S GRANT HAS TO COVER WHAT THE CALLEE ASKS FOR. These three jobs call a reusable workflow that
+    # declares permissions: actions: write, contents: write, and each one granted contents: read - so GitHub
+    # refused the whole run at startup with no job and no log to read:
+    #   Invalid workflow file: .github/workflows/lucid-desktop-release.yml#L97
+    #   Error calling workflow '.../lucid-build-win.yml@...'. The workflow is requesting 'actions: write,
+    #   contents: write', but is only allowed 'actions: none, contents: read'.
+    # Measured 2026-12-26: two dispatches were accepted (HTTP 204) and produced two runs with zero jobs. The
+    # workflow-level permissions block above does not pass through to a called workflow; the calling job's own
+    # block is what the callee is checked against.
     permissions:
-      contents: read   # this job only reads; the workflow-level write does not reach it
+      actions: write
+      contents: write
     needs: free-tag
     if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',win,')
     uses: ./.github/workflows/lucid-build-win.yml
@@ -109,8 +119,18 @@ jobs:
       announce: false
 
   linux:
+    # A CALLER'S GRANT HAS TO COVER WHAT THE CALLEE ASKS FOR. These three jobs call a reusable workflow that
+    # declares permissions: actions: write, contents: write, and each one granted contents: read - so GitHub
+    # refused the whole run at startup with no job and no log to read:
+    #   Invalid workflow file: .github/workflows/lucid-desktop-release.yml#L97
+    #   Error calling workflow '.../lucid-build-win.yml@...'. The workflow is requesting 'actions: write,
+    #   contents: write', but is only allowed 'actions: none, contents: read'.
+    # Measured 2026-12-26: two dispatches were accepted (HTTP 204) and produced two runs with zero jobs. The
+    # workflow-level permissions block above does not pass through to a called workflow; the calling job's own
+    # block is what the callee is checked against.
     permissions:
-      contents: read   # this job only reads; the workflow-level write does not reach it
+      actions: write
+      contents: write
     needs: free-tag
     if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,')
     uses: ./.github/workflows/lucid-build-linux.yml
@@ -123,8 +143,18 @@ jobs:
       announce: false
 
   mac:
+    # A CALLER'S GRANT HAS TO COVER WHAT THE CALLEE ASKS FOR. These three jobs call a reusable workflow that
+    # declares permissions: actions: write, contents: write, and each one granted contents: read - so GitHub
+    # refused the whole run at startup with no job and no log to read:
+    #   Invalid workflow file: .github/workflows/lucid-desktop-release.yml#L97
+    #   Error calling workflow '.../lucid-build-win.yml@...'. The workflow is requesting 'actions: write,
+    #   contents: write', but is only allowed 'actions: none, contents: read'.
+    # Measured 2026-12-26: two dispatches were accepted (HTTP 204) and produced two runs with zero jobs. The
+    # workflow-level permissions block above does not pass through to a called workflow; the calling job's own
+    # block is what the callee is checked against.
     permissions:
-      contents: read   # this job only reads; the workflow-level write does not reach it
+      actions: write
+      contents: write
     needs: free-tag
     if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',mac,')
     uses: ./.github/workflows/lucid-build-mac.yml
