@@ -66,6 +66,59 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import findings  # noqa: E402
 
+# THE OTHER PARSER. findings.parse is what this check certifies readability WITH; gate-vs-base's own FINDING
+# pattern is what actually decides whether a finding can be attributed. On 26 December 2026 the two lists
+# disagreed: findings.py and findings.mjs printed json, md, txt, html, css, svg, xml and toml findings while
+# gate-vs-base stopped at yaml, so a gate that named its finding exactly right was refused as if it had named
+# nothing - certified readable here, unreadable there. A check that reads with one parser while the thing that
+# matters reads with another is not a check, so this one now runs both and refuses to pass while they differ.
+def _load_attributor(path=None):
+    import importlib.util
+    here = os.path.dirname(os.path.abspath(__file__))
+    path = path or os.path.join(here, 'gate-vs-base.py')
+    spec = importlib.util.spec_from_file_location('gate_vs_base_attributor', path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+ATTRIBUTOR = _load_attributor()
+
+
+def extensions(pattern):
+    """The file extensions a SHAPE/FINDING pattern accepts, as a set, read out of the pattern itself."""
+    m = re.search(r'\.\(\?:([a-z0-9|]+)\)', pattern)
+    return set(m.group(1).split('|')) if m else set()
+
+
+# One finding per extension either printer can emit, in the shape both print: path:line  objection.
+SAMPLES = ['tools/ci/x.%s:12  the record and the tree disagree' % e
+           for e in sorted(extensions(findings.SHAPE.pattern) | extensions(ATTRIBUTOR.FINDING.pattern))]
+
+
+def parser_disagreements(attributor=None, samples=None):
+    """Every way the printer's parser and the attributor's parser disagree on the same text."""
+    att = ATTRIBUTOR if attributor is None else attributor
+    out = []
+    mine, theirs = extensions(findings.SHAPE.pattern), extensions(att.FINDING.pattern)
+    if mine != theirs:
+        out.append('findings.py accepts %s and gate-vs-base accepts %s - a finding in %s is certified readable '
+                   'here and dropped there'
+                   % (', '.join(sorted(mine)) or 'nothing', ', '.join(sorted(theirs)) or 'nothing',
+                      ', '.join(sorted(mine - theirs)) or 'nothing'))
+    for text in (SAMPLES if samples is None else samples):
+        printed = findings.parse(text)
+        read = att.findings(text)
+        if len(printed) != len(read):
+            out.append('"%s" is %d finding(s) to findings.parse and %d to gate-vs-base'
+                       % (text[:80], len(printed), len(read)))
+            continue
+        for (path, _line, objection), (apath, aobjection) in zip(printed, read):
+            if path != apath or ' '.join(objection.split()) != aobjection:
+                out.append('"%s" reads as %s / %s to findings.parse and %s / %s to gate-vs-base'
+                           % (text[:60], path, objection[:40], apath, aobjection[:40]))
+    return out
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # The hygiene family, not one file. A gate added to workflow-hygiene-push.yml is still a gate this check
 # is about, and a lint that names one file stops covering a sibling the day the sibling appears.
@@ -124,6 +177,10 @@ def judge(pairs, runner=run_gate, gates=None, quiet=False, fixtures=None):
     known_fixtures = load_fixtures() if fixtures is None else fixtures
     bad, notes = [], []
     green = could_not = read = compared = 0
+    # THE TWO PARSERS FIRST, BECAUSE EVERY LINE BELOW IS JUDGED THROUGH ONE OF THEM.
+    disagreements = parser_disagreements()
+    for d in disagreements:
+        bad.append('the two parsers disagree: ' + d)
     labels = [label for label, _ in pairs]
     for label in known_fixtures:
         if label not in labels:
@@ -212,7 +269,7 @@ def judge(pairs, runner=run_gate, gates=None, quiet=False, fixtures=None):
 
 
 def self_test():
-    """Eight planted cases in one throwaway set, and never the fixtures on disk: the self-test proves the
+    """Ten planted cases in one throwaway set, and never the fixtures on disk: the self-test proves the
     rules, so it must not depend on what a run recorded."""
     bad = 0
     pairs = [('planted/a.py', 'a'), ('planted/b.py', 'b'), ('planted/c.py', 'c'), ('planted/d.py', 'd')]
@@ -262,13 +319,36 @@ def self_test():
     if judge([pairs[1]], runner=runner, gates={}, quiet=True, fixtures=orphan) != 1:
         print('SELF-TEST FAIL: a fixture for a gate the workflow no longer runs did not fail')
         bad += 1
+    # THE TWO PARSERS, PLANTED. A wrapper whose pattern stops one extension short of the printers is exactly
+    # the state of 26 December 2026, and it has to fail here rather than be certified readable by the parser
+    # that is not the one attributing anything.
+    class _Short:
+        import re as _re
+        FINDING = _re.compile(r'^[ \t]*(?:\d+[ \t]+)?([A-Za-z0-9_.\-/]+\.(?:sh|bash|py|mjs|js|yml|yaml))'
+                              r':(\d+)(?::|[ \t]{1,4})(.+)$')
+
+        @staticmethod
+        def findings(text):
+            out = []
+            for line in text.splitlines():
+                m = _Short.FINDING.match(line)
+                if m:
+                    out.append((m.group(1), ' '.join(m.group(3).split())))
+            return out
+    if not parser_disagreements(attributor=_Short):
+        print('SELF-TEST FAIL: a wrapper one extension short of the printers was reported as agreeing')
+        bad += 1
+    if parser_disagreements():
+        print('SELF-TEST FAIL: the tree\'s own two parsers disagree, so this check cannot pass on it')
+        bad += 1
     if bad:
         print('SELF-TEST FAIL: %d case(s) wrong' % bad)
         return 1
-    print('SELF-TEST PASS: a red gate with no readable finding fails, one recorded as unreadable passes, an '
-          'entry that now reads fails as stale, a green or could-not-run gate is not counted as either, a '
-          'fixture that agrees passes and one whose line moved still passes, a finding that is no longer '
-          'printed passes as a fix, and a drifted or orphaned fixture fails')
+    print('SELF-TEST PASS: 10 cases - a red gate with no readable finding fails, one recorded as unreadable '
+          'passes, an entry that now reads fails as stale, a green or could-not-run gate is not counted as '
+          'either, a fixture that agrees passes and one whose line moved still passes, a finding that is no '
+          'longer printed passes as a fix, a drifted or orphaned fixture fails, a wrapper one extension short '
+          'of the printers is caught by the parser comparison, and this tree\'s own two parsers agree')
     return 0
 
 
