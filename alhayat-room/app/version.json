@@ -1,11 +1,11 @@
 {
-  "version": "1.5.263",
-  "webVersion": "1.5.263",
-  "date": "2026-12-26",
+  "version": "1.5.264",
+  "webVersion": "1.5.264",
+  "date": "2026-12-27",
   "notes": {
-    "ar": "شاشة الدخول بقت تكتب في اللوج اللي شايفه قارئ الشاشة بالظبط، عشان نفرّق بين شجرة فاضية وشجرة محدش سألها.",
-    "en": "The entry screen now logs what the accessibility tree actually holds, so an empty tree can be told apart from a tree nothing ever asked for.",
-    "fr": "L'ecran d'entree journalise desormais ce que contient reellement l'arbre d'accessibilite, pour distinguer un arbre vide d'un arbre que personne n'a interroge."
+    "ar": "الصورة الشخصية رجعت: دايرة فيها أول حرفين من الاسم بلون منه، أو صورتك في نفس الدايرة، وبتظهر في هيدر كل الشاشات من مكان واحد. وفيها شيت واحد فيه طرق الصورة وتسجيل الخروج، والخروج بيفضي الجلسة ويرجعك للباب بالخانتين فاضيين.",
+    "en": "The avatar is back: a circle with the first two letters of the name in a colour taken from it, or your picture in the same circle, drawn on every header from one place. One sheet holds the picture routes and sign-out, and sign-out clears the session, closes the socket and lands on the door with both fields empty.",
+    "fr": "L'avatar est de retour : un cercle avec les deux premieres lettres du nom dans une couleur tiree du nom, ou votre photo dans le meme cercle, sur chaque en-tete depuis un seul endroit. Une feuille regroupe les choix de photo et la deconnexion, qui vide la session, ferme le socket et ramene a la porte, les deux champs vides."
   },
   "id_def": 4
 }

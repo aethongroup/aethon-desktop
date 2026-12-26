@@ -132,6 +132,8 @@ window.I18N = {
     pic_open_settings: 'افتح إعدادات البرنامج',
     pic_cam_fail: 'مش قادر أفتح الكاميرا دلوقتي.',
     pic_photos_fail: 'مش قادر أفتح صورك. جرّب تاني، أو اختار أفاتار.',
+    profile: 'الملف الشخصي', sign_out: 'تسجيل الخروج', sign_out_ask: 'متأكد؟ دوس تاني للخروج',
+    guest: 'زائر',
     err_lesson: 'الدرس مش موجود',
     splash_loading: 'بيحمّل…'
   },
@@ -263,6 +265,8 @@ window.I18N = {
     pic_open_settings: 'Open the app settings',
     pic_cam_fail: 'I cannot open the camera right now.',
     pic_photos_fail: 'I cannot open your photos. Try again, or pick an avatar.',
+    profile: 'Profile', sign_out: 'Sign out', sign_out_ask: 'Sure? Tap again to sign out',
+    guest: 'Guest',
     err_lesson: 'Lesson not found',
     splash_loading: 'Loading…'
   },
@@ -528,6 +532,8 @@ window.I18N = {
     pic_open_settings: 'Ouvrir les réglages de l’application',
     pic_cam_fail: 'Je ne peux pas ouvrir l’appareil photo pour l’instant.',
     pic_photos_fail: 'Je ne peux pas ouvrir vos photos. Réessayez, ou choisissez un avatar.',
+    profile: 'Profil', sign_out: 'Se déconnecter', sign_out_ask: 'Sûr ? Touchez encore pour sortir',
+    guest: 'Invité',
     err_lesson: 'Leçon introuvable',
     splash_loading: 'Chargement…',
     rec_screen: 'Enregistrer l’écran', rec_stop: 'Arrêter l’enregistrement', rec_saving: 'On termine l’enregistrement…',

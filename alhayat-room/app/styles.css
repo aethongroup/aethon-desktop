@@ -178,6 +178,41 @@ body.gated::after{display:none}
 .av.w{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
 .av .adot{position:absolute;bottom:0;right:0;width:9px;height:9px;border-radius:50%;background:var(--accent);border:2px solid #16263a}
 .pn{font-size:10px;color:var(--txt-70)}
+/* THE AVATAR, ONE DRAWING FOR ONE IDENTITY. The colour is derived from the name, so it is the same circle on every
+   screen, in every language and after every restart - and the picture, when there is one, sits inside the same
+   circle rather than beside a second drawing of the person. Sizes: default 36, .sm 26, .lg 64. */
+.avt{--h:200;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;position:relative;
+  font-family:'Cairo';font-weight:800;font-size:13px;letter-spacing:.2px;color:#fff;overflow:hidden;
+  background:linear-gradient(150deg,hsl(var(--h) 58% 46%),hsl(var(--h) 52% 27%));
+  border:1px solid hsl(var(--h) 55% 60% / .5);
+  box-shadow:0 3px 10px hsl(var(--h) 50% 22% / .38),inset 0 1px 0 hsl(var(--h) 60% 88% / .22)}
+.avt.sm{width:26px;height:26px;font-size:10px}
+.avt.lg{width:64px;height:64px;font-size:23px}
+.avt.has{background:none;padding:0}
+.avt.has img{width:100%;height:100%;object-fit:cover;display:block}
+/* THE PROFILE SLOT: the avatar in the header of every screen, at the trailing edge, out of the flex flow so no
+   screen's own header is rearranged to make room for it. */
+.hd.has-prof{position:relative;padding-inline-end:52px}
+.hd.has-prof > .prof{position:absolute;inset-inline-end:0;top:0;display:flex;align-items:center;gap:8px;
+  padding:3px 8px 3px 4px;border-radius:999px;border:1px solid var(--hair);background:var(--s3);cursor:pointer;
+  backdrop-filter:blur(8px);z-index:2;max-width:52vw}
+.hd.has-prof > .prof:active{transform:scale(.97)}
+.prof .pnm{display:none;font-family:'Cairo';font-size:12px;font-weight:700;color:var(--txt-80);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:132px}
+@media (min-width:640px){ .hd.has-prof{padding-inline-end:190px} .prof .pnm{display:inline} }
+.prof-in{max-width:340px}
+.prof-h{display:flex;align-items:center;gap:12px}
+.prof-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.prof-id b{font-family:'Cairo';font-size:16px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prof-id small{font-size:10.5px;color:var(--txt-55)}
+.prof-x{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--s3);
+  color:var(--txt-80);font-size:13px;line-height:1;cursor:pointer}
+.prof-out{margin-top:2px}
+.prof-out .btn-sm{width:100%}
+/* people: the hand the room's object already carries */
+.avwrap{position:relative;display:inline-flex}
+.avwrap .hand{position:absolute;inset-inline-start:-7px;top:-7px;font-size:12px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.ppl .pi.up .pn{color:var(--accent)}
 /* glass cards */
 .card{background:var(--glass);border:1px solid var(--line);border-radius:var(--r-sfc);padding:12px 14px;backdrop-filter:blur(16px);box-shadow:0 8px 26px rgba(0,0,0,.22),0 0 22px hsl(var(--h) var(--s) var(--l) / .05)}
 .card+.card{margin-top:12px}

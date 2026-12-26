@@ -174,6 +174,8 @@ const state = {
      just entered, and the question is one row with the same three routes the settings card offers: from his photos,
      the camera, or an avatar. Once answered or skipped it is never asked again; the card in the settings stays. */
   picAsk: false,
+  profile: false,          // the profile sheet, opened from the avatar in the header
+  signOutAsk: false,       // the sign-out's second tap: the first one asks, the second one ends the session
   officeMsgs: null,          // the student's own thread with the centre, null until it has been read
   officeErr: null,
   officeBusy: false,
@@ -853,7 +855,7 @@ function picCard() {
      they were three unrelated choices. They are one choice with three routes, so they sit together on one edge. */
   return `<section class="sect setlist" id="picCard">
     <div class="row picrow">
-      <span class="avbig">${state.pic ? `<img src="${state.pic}" alt="">` : initialOf(nm)}</span>
+      ${avatarHTML(nm, state.pic, "lg")}
       <div class="tx"><b>${t("pic_title")}</b><small>${t("pic_hint")}</small></div>
     </div>
     <div class="picbtns">
@@ -932,6 +934,107 @@ function wirePic() {
   if (camShot) camShot.onclick = shootPhoto;
   const v = document.getElementById("camVid");
   if (v && state.cam) { v.srcObject = state.cam; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+}
+
+/* THE PROFILE SHEET: the avatar, the picture's three routes, and the way out. He asked for sign-out in the profile
+   slot at 23:58 on 26 Dec and for the avatar back in the same breath, so they are one sheet with one door - a slot
+   whose two halves live on two screens is not a profile. */
+function profileSheet() {
+  const nm = (LS.get("ah.name", "") || "").trim();
+  const name = nm || t("guest");
+  return `<div class="modal" id="profSheet"><div class="modal-in prof-in">
+    <div class="prof-h">
+      ${avatarHTML(name, state.pic, "lg")}
+      <div class="prof-id"><b dir="auto">${escH(name)}</b><small>${escH(t("licence"))}</small></div>
+      <button class="prof-x" id="profClose" aria-label="${escA(t("pic_cancel"))}">&#10005;</button>
+    </div>
+    <div class="lbl">${escH(t("pic_title"))}</div>
+    <div class="picbtns">
+      <button class="btn-sm ghost" id="profPhotos">${t("pic_photos")}</button>
+      <button class="btn-sm ghost" id="profCamera">${t("pic_camera")}</button>
+      <button class="btn-sm ghost" id="profAvatars">${t("pic_avatars")}</button>
+    </div>
+    <input type="file" id="profFile" accept="image/*" style="display:none">
+    ${state.picMsg ? `<div class="why" style="color:var(--danger)">${escH(state.picMsg)}</div>` : ""}
+    ${state.picMsgCode === "pic_cam_blocked" ? `<button class="btn-sm ghost" id="profOpenSettings">${escH(t("pic_open_settings"))}</button>` : ""}
+    ${state.camBusy ? `<div class="why" style="color:var(--txt-70)">${escH(t("pic_working"))}</div>` : ""}
+    <div class="prof-out">
+      <button class="btn-sm stop" id="profOut">${escH(t(state.signOutAsk ? "sign_out_ask" : "sign_out"))}</button>
+      ${state.signOutAsk ? `<button class="btn-sm ghost" id="profCancelOut">${escH(t("pic_cancel"))}</button>` : ""}
+    </div>
+  </div></div>`;
+}
+function wireProfile() {
+  const c = document.getElementById("profClose");
+  if (c) c.onclick = () => { state.profile = false; state.signOutAsk = false; state.avatars = false; state.picMsg = ""; closeCamera(); };
+  const ph = document.getElementById("profPhotos");
+  if (ph) ph.onclick = () => {
+    state.picMsg = "";
+    const f = document.getElementById("profFile");
+    if (!f) { state.picMsg = t("pic_photos_fail"); return render(); }
+    try { f.click(); } catch { state.picMsg = t("pic_photos_fail"); render(); }
+  };
+  const pf = document.getElementById("profFile");
+  if (pf) pf.onchange = () => { if (pf.files && pf.files[0]) picFromFile(pf.files[0]); };
+  const pc = document.getElementById("profCamera");
+  if (pc) pc.onclick = openCamera;
+  const pv = document.getElementById("profAvatars");
+  if (pv) pv.onclick = () => { state.avatars = true; state.picMsg = ""; render(); };
+  const ps = document.getElementById("profOpenSettings");
+  if (ps) ps.onclick = () => { const n = nativeUpd(); if (n && n.openAppSettings) { try { n.openAppSettings(); return; } catch (e) {} } };
+  const out = document.getElementById("profOut");
+  if (out) out.onclick = () => {
+    if (!state.signOutAsk) { state.signOutAsk = true; return render(); }
+    signOut();
+  };
+  const cancel = document.getElementById("profCancelOut");
+  if (cancel) cancel.onclick = () => { state.signOutAsk = false; render(); };
+}
+/* THE SLOT ITSELF IS THE AVATAR. Not a word beside an avatar, not a menu item: his picture when he has one and his
+   initials in his name's colour when he has not, in the header of every screen, opening the one sheet. */
+function mountProfile(root) {
+  const slot = document.getElementById("sheetSlot");
+  if (slot) {
+    slot.innerHTML = state.profile
+      ? profileSheet() + (state.avatars ? avatarSheet() : "") + (state.cam ? camSheet() : "")
+      : "";
+    if (state.profile) wireProfile();
+  }
+  if (state.route === "welcome" || !root) return;
+  const hd = root.querySelector(".hd");
+  if (!hd || hd.querySelector("#profBtn")) return;
+  const nm = (LS.get("ah.name", "") || "").trim() || t("guest");
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "prof"; btn.id = "profBtn";
+  btn.setAttribute("aria-label", t("profile"));
+  btn.title = t("profile");
+  btn.innerHTML = avatarHTML(nm, state.pic, "sm") + `<span class="pnm" dir="auto">${escH(nm)}</span>`;
+  btn.onclick = () => { state.profile = true; state.signOutAsk = false; state.picMsg = ""; render(); };
+  hd.classList.add("has-prof");
+  hd.appendChild(btn);
+}
+/* END THE SESSION, NOT JUST THE SCREEN. The token is the session: /progress and the room's socket answer to it, and
+   in this build it lives only in the page's own storage, so clearing it here is the whole sign-out. Everything the
+   account owns on this device goes with it - the name, the room, the picture, the progress, the place in each
+   section - because a phone that keeps them hands the next student the last student's progress, and that is the
+   failure this must not have. What is not the account's stays: the language, the theme, the colour, and the files in
+   the code screen, which were the device's before there were accounts. */
+function signOut() {
+  if (es) { try { es.close(); } catch (e) {} }
+  es = null;
+  try { if (state.room.sharing) stopShare(); } catch (e) {}
+  try { if (state.room.micOn) toggleMic(); } catch (e) {}
+  ["ah.token", "ah.pending", "ah.name", "ah.room", "ah.role", "ah.office", "ah.pic", "ah.picAt", "ah.picAsked",
+   "ah.progress", "ah.view", "ah.recent", "ah.refusedUntil"].forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+  state.pic = null; state.picAt = 0; state.picAsk = false;
+  state.progress = {}; state.view = {}; state.recent = [];
+  state.role = "student"; state.office = false;
+  state.room.people = []; state.room.messages = []; state.room.connected = false;
+  state.room.conn = "idle"; state.room.me = null; state.room.sharer = null; state.room.sharing = false; state.room.micOn = false;
+  state.profile = false; state.signOutAsk = false; state.avatars = false; state.picMsg = ""; state.picMsgCode = null;
+  state.route = "welcome";
+  try { if (location.hash !== "#/welcome") location.hash = "#/welcome"; } catch (e) {}
+  render();
 }
 
 /* ---------- views ---------- */
@@ -1216,7 +1319,10 @@ function viewRoom() {
        missing element. So the strip is not rendered at all when there is nobody to draw. -->
   ${state.room.people.length ? `<div class="ppl">${state.room.people.map((p) => {
         const pp = (p.id === state.room.me ? state.pic : p.pic) || null;
-        return `<div class="pi"><span class="av ${p.id === state.room.me ? "w" : ""} ${pp ? "has" : ""}">${pp ? `<img src="${pp}" alt="">` : initialOf(p.name)}${p.id === state.room.me ? '<i class="adot"></i>' : ""}</span><span class="pn" dir="auto">${p.name}</span></div>`;
+        /* THE HAND IS THE SERVER'S OWN FIELD. presence carries {id, name, pic, hand} - the room's object has applied
+           raise-hand since the classroom app - and this strip used to throw the hand away. */
+        const hand = !!p.hand;
+        return `<div class="pi${hand ? " up" : ""}"><span class="avwrap">${avatarHTML(p.name, pp, "sm")}${p.id === state.room.me ? '<i class="adot"></i>' : ""}${hand ? '<i class="hand">✋</i>' : ""}</span><span class="pn" dir="auto">${escH(p.name)}</span></div>`;
       }).join("")}</div>` : ""}
 ${window.CHAT ? window.CHAT.section() : ""}
   <section class="sect">
@@ -1721,8 +1827,8 @@ function viewSettings() {
     <div class="row"><div class="tx"><b>${t("about_name")}</b><small>${t("licence")}</small></div><img class="cmark sm" src="brand/alhayat-mark-148.png" alt=""></div>
     <div class="row" style="border-bottom:0"><div class="tx"><b>${t("updates")}</b><small>${t("about_hint")}</small></div></div>
   </section>
-  ${state.avatars ? avatarSheet() : ""}
-  ${state.cam ? camSheet() : ""}
+  ${state.avatars && !state.profile ? avatarSheet() : ""}
+  ${state.cam && !state.profile ? camSheet() : ""}
   ${state.office ? `<section class="sect setlist"><div class="srow" data-go="office">
     <div class="tx"><b>${t("office")}</b><small>${t("office_hint_student")}</small></div>
     <span class="srow-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 5 L8 12 L15 19"/></svg></span>
@@ -1998,6 +2104,34 @@ function initialOf(name) {
   return ch;
 }
 
+/* THE AVATAR: one drawing for one identity, in one place, so the header, the room, the chat and the settings can
+   never disagree about who somebody is. It is the classroom app's own avatar brought forward: the person's own
+   initials in a circle whose colour is derived from the name, so two students are told apart before anyone reads a
+   label - and his picture, when he has set one, in the same circle. The colour is a function of the name, not of the
+   order people arrived in, so it survives a restart and looks the same on every screen and on every phone. */
+function initialsOf(name) {
+  const nm = String(name || "").trim();
+  if (!nm) return "?";
+  if (state.lang !== "ar") {
+    const parts = nm.split(/\s+/).filter(Boolean).slice(0, 2);
+    return parts.map((w) => AR_INITIAL[w.charAt(0)] || w.charAt(0).toUpperCase()).join("");
+  }
+  return nm.replace(/\s+/g, " ").slice(0, 2).toUpperCase();
+}
+function hueOf(name) {
+  let h = 0;
+  for (const ch of String(name || "?")) h = (h * 31 + ch.codePointAt(0)) % 360;
+  return h;
+}
+/* `cls` is the size: sm (26), default (36), lg (64) */
+function avatarHTML(name, pic, cls) {
+  const nm = String(name || "").trim() || "?";
+  const base = "avt" + (cls ? " " + cls : "");
+  const h = hueOf(nm);
+  if (pic) return `<span class="${base} has" style="--h:${h}"><img src="${escA(pic)}" alt=""></span>`;
+  return `<span class="${base}" style="--h:${h}">${escH(initialsOf(nm))}</span>`;
+}
+
 /* ---------- render ---------- */
 function render() {
   const [route, arg] = state.route.split("/");
@@ -2061,6 +2195,10 @@ function render() {
      looking at. One attribute answers that, and the filling rule in styles.css is written against it rather than
      against the shape of the markup, which changes per screen. */
   view.setAttribute("data-route", route);
+  /* THE PROFILE SLOT IS MOUNTED ON EVERY SCREEN FROM ONE PLACE, so no screen can be the one that forgot it, and the
+     avatar it draws is the same avatar the room and the settings draw. Filled before wire() so the sheet's own
+     controls are wired in the same pass as everything else on the screen. */
+  mountProfile(view);
   /* THE LIBRARY DRAWS ITSELF AFTER THE PAINT. Its views are async (a book is a file), so the route paints a holder
      and the reader fills it. The holder is never the screen: a book that fails to load leaves the reason in the log
      and the shelf behind it. */
