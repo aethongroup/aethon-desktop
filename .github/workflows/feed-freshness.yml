@@ -517,7 +517,7 @@ jobs:
           # THE INPUT THIS STEP LACKS IS NAMED, AND THE WORD IS COULD-NOT-RUN. It said FAIL here, so a run whose
           # generate step was skipped - because the gate above could not read its own inputs - announced a stale
           # feed. Measured 2026-12-26 on run 51897499524: nothing was stale, and the line that said so was a FAIL.
-          test -f downloads/versions.json || { echo "COULD-NOT-RUN: downloads/versions.json is not here, because the generate step did not run (the gate before it could not read the live feed or the release list), so the edge was not compared with anything. Nothing here is a verdict about the edge."; exit 3; }
+          test -f downloads/versions.json || { bash tools/ci/cannot-run.sh "COULD-NOT-RUN: downloads/versions.json is not here, because the generate step did not run (the gate before it could not read the live feed or the release list), so the edge was not compared with anything. Nothing here is a verdict about the edge."; }
           row=$(jq -r '[.products | to_entries[] | .key as $p | .value.platforms | to_entries[]
                         | select(.value.published != null and .value.file != null)
                         | {p: $p, os: .key, published: .value.published, file: .value.file, tag: .value.tag}]
@@ -617,7 +617,7 @@ jobs:
           done
           case "${code:-}" in
             200|206) ;;
-            5*|"") echo "COULD-NOT-RUN: /latest/${p}/${os} on $SITE answered ${code:-nothing} on all three attempts, so this host could not be read. Nothing here says the release is stale or that the edge is behind; it says the edge did not answer."; exit 3 ;;
+            5*|"") bash tools/ci/cannot-run.sh "COULD-NOT-RUN: /latest/${p}/${os} on $SITE answered ${code:-nothing} on all three attempts, so this host could not be read. Nothing here says the release is stale or that the edge is behind; it says the edge did not answer." ;;
             *) echo "FAIL: following /latest/${p}/${os} end to end answered ${code} at ${url:-<no url>}, so the route does not lead to a file"; exit 1 ;;
           esac
           printf '%s\n' "${url:-}" >> "$chainf"
@@ -744,11 +744,11 @@ jobs:
             echo "COULD-NOT-RUN: TOLERANCE_MIN is not set, so how long a release may take to reach the edge was not known and the live feed was not judged. Nothing was measured."
             exit 3
           fi
-          test -f downloads/versions.json || { echo "COULD-NOT-RUN: downloads/versions.json is not here, because the generate step did not run, so whether the live feed is behind was not measured. Nothing here is a verdict about the feed."; exit 3; }
+          test -f downloads/versions.json || { bash tools/ci/cannot-run.sh "COULD-NOT-RUN: downloads/versions.json is not here, because the generate step did not run, so whether the live feed is behind was not measured. Nothing here is a verdict about the feed."; }
           rel_at=$(jq -r '[.products | to_entries[] | .value.platforms | to_entries[]
                           | select(.value.published != null and .value.file != null) | .value.published]
                          | sort | .[-1] // empty' downloads/versions.json)
-          test -n "$rel_at" || { echo "COULD-NOT-RUN: downloads/versions.json carries no published row with a file, so there is no release age to judge the live feed against. Nothing here is a verdict about the feed."; exit 3; }
+          test -n "$rel_at" || { bash tools/ci/cannot-run.sh "COULD-NOT-RUN: downloads/versions.json carries no published row with a file, so there is no release age to judge the live feed against. Nothing here is a verdict about the feed."; }
           age=$(python3 -c "import sys,datetime; p=lambda s: datetime.datetime.fromisoformat(s.replace('Z','+00:00')); print(int((datetime.datetime.now(datetime.timezone.utc)-p(sys.argv[1])).total_seconds()//60))" "$rel_at")
           echo "the newest release in the generated feed was published ${rel_at} (${age} minute(s) ago)"
           curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/after.json || echo "the live feed could not be fetched at the end of this run, so the verdict below asks for a publish rather than claiming either answer"
@@ -797,7 +797,7 @@ jobs:
           bash tools/release/ask-router-deploy.sh "$GITHUB_SHA" || rc=$?
           case "$rc" in
             0) echo "the router deploy was asked for $GITHUB_SHA, or one for that commit is already in flight" ;;
-            3) echo "COULD-NOT-RUN: the router deploy could not be asked (exit 3), so whether the static /latest rules move was not measured"; exit 3 ;;
+            3) bash tools/ci/cannot-run.sh "COULD-NOT-RUN: the router deploy could not be asked (exit 3), so whether the static /latest rules move was not measured" ;;
             *) echo "FAIL: the router deploy dispatch was refused (exit $rc), so the /latest rules stay on the previous feed"; exit 1 ;;
           esac
 
