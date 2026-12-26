@@ -28,14 +28,13 @@ jobs:
   behaviours:
     runs-on: ubuntu-latest
     # THIS CEILING EXISTS AND IT DID NOT HOLD. On 2026-12-26 run 51936601913 sat inside one step for 2h06m with
-    # timeout-minutes: 45 in force, and the job was still "in_progress" when it was cancelled by hand. A ceiling
-    # the platform enforces at job level is not a ceiling on a wedged step, so the drive step below carries its
-    # own watchdog and its own exit 3. Keep both: the job timeout is the outer bound, the watchdog is the one
-    # that names the step and the minutes.
+    # timeout-minutes: 45 in force, and the job was still in_progress when it was cancelled by hand. A job-level
+    # timeout is not a ceiling on a wedged step, so the drive step also passes the action's own
+    # gate-timeout-minutes, which exits 3 with the rows it printed instead of the job dying with no verdict.
     #
     # AND A RUNNING JOB HAS NO READABLE LOG. The logs API answers BlobNotFound for a job that has not finished,
-    # so from outside a long step and a hung one look exactly alike - 2h06m of "in_progress" with nothing to
-    # read. That is why the ceiling has to be inside the job: nothing outside it can tell the difference.
+    # so from outside a long step and a hung one look exactly alike - which is why the bound has to be inside
+    # the job: nothing outside it can tell the difference.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -72,47 +71,14 @@ jobs:
         with:
           target: default
           panel: 720x1280@280
+          # THE ACTION ALREADY HAS THIS CEILING AND IT WAS NOT BEING USED. 75 minutes is 2x the 37m06s drive
+          # step of the reference run 51929977085 (whole job 42m31s), so a wedged emulator stops there with
+          # COULD-NOT-RUN and the rows it printed, rather than sitting for two hours with no readable log.
+          gate-timeout-minutes: 75
           script: |
             set -e
             mkdir -p ev
             say() { echo "$*" | tee -a ev/REPORT.txt; }
-            # A STEP THAT CANNOT BE SEEN FROM OUTSIDE HAS TO BOUND ITSELF. Two bounds, both measured on this
-            # step's own output rather than on a clock someone outside is watching:
-            #   - CEILING: three times the reference drive step. The reference is run 51929977085 on
-            #     2026-12-26, whose drive step ran 09:50:05Z to 10:27:11Z, 37m06s, and whose whole job was
-            #     42m31s. 3 x 37m06s is 111m18s, rounded to 112 minutes.
-            #   - SILENCE: ten minutes with nothing written to ev/REPORT.txt. The reference run said something
-            #     every couple of minutes; ten minutes of nothing is the emulator, not the app.
-            # Either one ends the step with exit 3 and a sentence naming which bound and how long, because a
-            # COULD-NOT-RUN must never arrive as a FAIL about the product.
-            STEP_START=$(date +%s)
-            CEILING=6720
-            watchdog() { while :; do
-                sleep 20
-                now=$(date +%s); el=$((now - STEP_START))
-                beat=$(stat -c %Y ev/REPORT.txt 2>/dev/null || echo "$STEP_START")
-                quiet=$((now - beat))
-                why=""
-                if [ "$el" -gt "$CEILING" ]; then why="passed its ${CEILING}s ceiling (3x the 37m06s reference drive step, run 51929977085) at ${el}s"
-                elif [ "$quiet" -gt 600 ]; then why="said nothing for ${quiet}s, more than the 600s silence bound, at ${el}s into the step"
-                fi
-                if [ -n "$why" ]; then
-                  echo "COULD-NOT-RUN: the drive $why. The emulator is the likely place; nothing about the app is measured by this run." | tee -a ev/REPORT.txt
-                  echo "::error::COULD-NOT-RUN: the drive $why"
-                  # TERM first so the trap below can exit 3; KILL only if the shell is wedged inside a syscall
-                  # and cannot run its trap. A KILL exits 137, and the sentence above still names the reason.
-                  : > ev/.wedged
-                  kill -TERM $BODY 2>/dev/null
-                  sleep 15
-                  kill -KILL $BODY 2>/dev/null
-                  break
-                fi
-              done ; }
-            # THE BODY RUNS IN THE BACKGROUND SO THE STEP CAN STILL CHOOSE ITS OWN EXIT CODE. A trap on TERM
-            # does not run while the shell is blocked in a foreground command, and a wedged adb call is exactly
-            # that - measured in a local fixture, where the trap was deferred and the step died 137. With the
-            # body in a subshell the parent is always free to wait, read the watchdog's verdict, and exit 3.
-            main_body() {
             shot() { adb exec-out screencap -p > "ev/$1.png"; say "picture: ev/$1.png"; }
             ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml > "ev/$1.xml" 2>/dev/null || true; }
             tap() { python3 tools/android/tap-text.py "$1"; }
@@ -470,17 +436,6 @@ jobs:
             say "VERDICTS: entered the room: $ENTERED (1 = the entry screen's own words were gone after pressing ادخل)"
             say "VERDICTS: files, folders, photos, camera, microphone and screen recording are each answered on the lines above; where a behaviour has no measured line, it is COULD-NOT-RUN with the screen it was on"
             ls -l ev
-            }
-            main_body & BODY=$!
-            watchdog & WATCHDOG=$!
-            rc=0
-            wait "$BODY" || rc=$?
-            kill "$WATCHDOG" 2>/dev/null || true
-            if [ -f ev/.wedged ]; then
-              echo "COULD-NOT-RUN: the drive was stopped by its own watchdog - it went silent for more than 600s or passed 112 minutes (3x the 37m06s reference drive step, run 51929977085). Nothing about the app is measured here, and this run is not a verdict on any of the six." | tee -a ev/REPORT.txt
-              exit 3
-            fi
-            exit "$rc"
           logcat-declared: none
       - name: Keep what happened
         if: always()
