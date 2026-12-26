@@ -27,6 +27,14 @@ node check/no-native-dialogs.mjs || exit 1
 # THE PIN PATH: a pepper from the Worker env, an iteration count that fits the plan, and the two older forms still
 # logging in and upgrading. Planted cases, because each one is a way to lock a student out of their own account.
 node check/account-hash.mjs
+# DELETING AN ACCOUNT IS A DECISION ABOUT A PERSON, so the five cases it was asked for are measured, not assumed:
+# a student token refused, a staff token accepted, a second call a success no-op, a deleted name that cannot sign in,
+# and a purge after the window that leaves nothing behind - plus the message that keeps its text and loses its sender.
+node check/account-delete.mjs || exit 1
+# AND THE SAME CASES WHERE IT DEPLOYS: a Durable Object behind a Worker, under Miniflare's workerd. The Node check
+# proves the logic; this one proves the storage. It prints a SKIPPED line and exits 0 when miniflare is not installed
+# here, so the gap is visible in the log instead of being assumed away.
+node check/account-delete-worker.mjs || exit 1
 # NO LIST INHERITS A SURFACE IT DID NOT ASK FOR. Twice on 2026-12-23 a shared rule landed on a list it was never
 # written for, the second time putting a 140px card on the oldest message in the office thread. The rule now
 # requires .lead, every list declares lead or plain, and this check fails the build when one does not - with its

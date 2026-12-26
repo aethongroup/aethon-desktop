@@ -23,6 +23,22 @@ const history = [];                 // last messages, replayed to anyone who joi
 const groups = new Map();           // id -> {id, title, owner, members:[name], at}
 const gmsgs = new Map();            // id -> that group's last messages, members only
 const MAX_GMSGS = 200;
+/* the same two windows the Worker carries: hidden at once, purged after thirty days, and the sender line of a
+   deleted account's messages becomes this instead of the name */
+/* AH_TEST_* because they are not settings: only a check sets them, and this server says so at startup when one is
+   present, the same sentence the Worker's object logs on construction. */
+const TEST_GRACE = Number(process.env.AH_TEST_DELETE_GRACE_MS || 0);
+const TEST_SWEEP = Number(process.env.AH_TEST_SWEEP_MS || 0);
+const DELETE_GRACE_MS = TEST_GRACE || 30 * 24 * 60 * 60 * 1000;
+const SWEEP_MS = TEST_SWEEP || 24 * 60 * 60 * 1000;
+if (TEST_GRACE || TEST_SWEEP) {
+  console.log("[alhayat-room] TEST-ONLY window in use: AH_TEST_DELETE_GRACE_MS=" + (TEST_GRACE || "unset") +
+    " AH_TEST_SWEEP_MS=" + (TEST_SWEEP || "unset") + " - this server is not running the production grace of " +
+    DELETE_GRACE_MS + "ms");
+}
+const TOMBSTONE_NAME = "حساب محذوف";
+let lastSweepAt = 0;
+const auditAcct = [];
 /* the same exemption the deployed room carries: the newest ten messages that hold a file are kept beside the
    window instead of inside it, so a shared recording does not vanish when the conversation moves on */
 const MAX_ATT_KEEP = 10;
@@ -44,6 +60,31 @@ function trimBox(box, limit) {
 let gidN = 1;
 const names = new Map();            // device -> the name that student chose on first open
 const accounts = new Map();
+
+/* THE PURGE, THE ONE PLACE AN ACCOUNT LEAVES THIS SERVER FOR GOOD. Same rule as the Worker's daily sweep: only a
+   staff delete marks deletedAt, only thirty days later does the record go, and the messages it wrote stay with the
+   sender line tombstoned. Called on requests, throttled, so the standalone mirror ages an account the way the
+   deployed room does without a timer of its own. */
+function purgeDeleted() {
+  const now = Date.now();
+  if (now - lastSweepAt < SWEEP_MS) return 0;
+  lastSweepAt = now;
+  let purged = 0;
+  for (const [name, acc] of accounts) {
+    if (!acc || !acc.deletedAt || now - Number(acc.deletedAt) < DELETE_GRACE_MS) continue;
+    accounts.delete(name);
+    tokens.delete(acc.token);
+    for (const [tk, who] of tokens) if (who === name) tokens.delete(tk);
+    officeThreads.delete(String(name).toLowerCase());
+    linkBy.delete(name);
+    for (const g of groups.values()) {
+      if ((g.members || []).indexOf(name) < 0) continue;
+      g.members = g.members.filter((x) => x !== name);
+    }
+    purged++;
+  }
+  return purged;
+}
 const attachments = new Map();      // id -> the bytes of a chat attachment, the same two routes the deployed room carries         // name -> {name, salt, hash, token, progress}
 
 /* WHO MAY ANSWER ENQUIRIES, decided here and only here. The section this unlocks is an inbox of people
@@ -212,6 +253,7 @@ const server = http.createServer((req, res) => {
     console.log(new Date().toISOString(), req.method, u.pathname,
       u.searchParams.has("token") ? "token=" + String(u.searchParams.get("token")).length + "ch" : "");
   } catch (_) {}
+  purgeDeleted();
   const url = new URL(req.url, "http://localhost");
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Headers", "content-type");
@@ -612,6 +654,43 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  /* the staff's delete, the same route, answers and audit line the Worker carries */
+  if (url.pathname === "/account/delete" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 4000) req.destroy(); });
+    req.on("end", () => {
+      let m = {}; try { m = JSON.parse(body || "{}"); } catch { m = {}; }
+      const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+      const me = tokens.get(String(m.token || ""));
+      if (!me) return reply({ ok: false, error: "no_account" }, 401);
+      const role = roleOf(me);
+      if (role !== "admin" && role !== "teacher") return reply({ ok: false, error: "not_staff" }, 403);
+      const target = String(m.name || "").trim();
+      const confirm = String(m.confirm || "").trim();
+      if (!target || confirm.toLowerCase() !== target.toLowerCase()) return reply({ ok: false, error: "confirm_mismatch" }, 400);
+      const acc = accounts.get(target) || accounts.get([...accounts.keys()].find((k) => k.toLowerCase() === target.toLowerCase()) || "");
+      if (!acc || acc.deletedAt) return reply({ ok: true, already: true });
+      const at = Date.now();
+      acc.deletedAt = at; acc.deletedBy = me; acc.dormant = true; acc.dormantAt = acc.dormantAt || at;
+      tokens.delete(acc.token);
+      for (const [tk, who] of tokens) if (who === acc.name) tokens.delete(tk);
+      linkBy.delete(acc.name);
+      for (const m2 of history) if (m2 && m2.from === acc.name) { m2.from = TOMBSTONE_NAME; m2.tomb = 1; }
+      for (const [gid, box] of gmsgs) {
+        let changed = false;
+        for (const m2 of box) if (m2 && m2.from === acc.name) { m2.from = TOMBSTONE_NAME; m2.tomb = 1; changed = true; }
+        if (changed) gmsgs.set(gid, box);
+      }
+      for (const g of groups.values()) if ((g.members || []).indexOf(acc.name) >= 0) g.members = g.members.filter((x) => x !== acc.name);
+      officeThreads.delete(String(acc.name).toLowerCase());
+      for (const [id, c] of clients) if (c.name === acc.name) { try { c.res.end(); } catch {} clients.delete(id); }
+      auditAcct.push({ at: new Date(at).toISOString(), who: me, name: acc.name, action: "delete" });
+      while (auditAcct.length > 500) auditAcct.shift();
+      return reply({ ok: true, deleted: true, at });
+    });
+    return;
+  }
+
   if (url.pathname === "/account" && req.method === "POST") {
     let body = "";
     req.on("data", (d) => { body += d; if (body.length > 100000) req.destroy(); });
@@ -631,6 +710,8 @@ const server = http.createServer((req, res) => {
         return reply({ ok: true, created: true, token, name, role: roleOf(name), office: OFFICE, progress: {}, view: {}, pic: null, picAt: 0 });
       }
       if (!existing) return reply({ ok: false, error: "no_account" });
+      /* a deleted account answers exactly like one that never existed */
+      if (existing.deletedAt) return reply({ ok: false, error: "no_account" });
       if (existing.hash !== hashPin(pin, existing.salt)) return reply({ ok: false, error: "wrong_pin" });
       tokens.set(existing.token, name);
       return reply({ ok: true, token: existing.token, name, role: roleOf(name), office: OFFICE,

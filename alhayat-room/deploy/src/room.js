@@ -24,6 +24,18 @@ const ATT_GRACE_MS = 60 * 60 * 1000;
    everyone who is not named durability-*. */
 const PROBE_PREFIX = "durability-";
 const PROBE_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+/* A DELETED ACCOUNT IS HIDDEN FIRST AND GONE LATER, AND THE GAP IS THIRTY DAYS. A staff delete is a decision about a
+   person, and the person on the other end of it is often a student who is about to ask why his work disappeared - so
+   the account stops working at once (every token revoked, the name off the rosters, the door shut) and the record
+   itself survives a month, which is long enough for somebody to notice a mistake and short enough that a name does not
+   sit in this object for ever. The purge is the daily sweep's job, the same one that marks dormant accounts.
+   Both windows have a TEST-ONLY override, AH_TEST_DELETE_GRACE_MS and AH_TEST_SWEEP_MS, named so that nobody reads
+   them as settings: nothing in production sets them, and the object says so on its first construction if one is
+   present, because a production deploy carrying a five-minute grace would otherwise delete people quietly. */
+const DELETE_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
+/* THE SENDER LINE, NOT THE MESSAGE. Emptying other students' conversations would damage people who did nothing, and
+   leaving the name would mean the delete never happened - so the words and the files stay and the name becomes this. */
+const TOMBSTONE_NAME = "حساب محذوف";
 
 const MAX_HISTORY = 60;
 const MAX_GMSGS = 60;
@@ -80,6 +92,16 @@ export class Room {
     this.liveSince = 0;
     this.nextId = 1;
     this.history = null;
+    /* A TEST WINDOW IN PRODUCTION HAS TO SAY ITS NAME. If a deploy ever carries one of the two overrides, the object
+       announces it once, in the log, in the same breath as the number it is running - so a delete that happened after
+       five minutes instead of thirty days has a line pointing at the reason. */
+    const testGrace = Number((env && env.AH_TEST_DELETE_GRACE_MS) || 0);
+    const testSweep = Number((env && env.AH_TEST_SWEEP_MS) || 0);
+    if (testGrace || testSweep) {
+      console.log("[alhayat-room] TEST-ONLY window in use: AH_TEST_DELETE_GRACE_MS=" + (testGrace || "unset") +
+        " AH_TEST_SWEEP_MS=" + (testSweep || "unset") + " - this object is not running the production grace of " +
+        DELETE_GRACE_MS + "ms");
+    }
   }
 
   async ensure() {
@@ -103,10 +125,33 @@ export class Room {
      year - or a week, for the deploy probe's own durability-* accounts. */
   async sweepDormant() {
     const now = Date.now();
+    const every = Number((this.env && this.env.AH_TEST_SWEEP_MS) || 0) || SWEEP_EVERY_MS;
     const last = Number(await this.ctx.storage.get("sweepAt")) || 0;
-    if (now - last < SWEEP_EVERY_MS) return;
+    if (now - last < every) return;
     await this.ctx.storage.put("sweepAt", now);
     const all = await this.ctx.storage.list({ prefix: "acc:" });
+    /* THE PURGE COMES BEFORE THE MARKING, and it is the only thing in this object that removes an account for good.
+       An account is eligible only when a staff delete set deletedAt and the grace has passed; the record goes, the
+       tokens that pointed at it go, the office thread goes, and the name comes out of every group's member list. The
+       messages stay, tombstoned, because they belong to the people who were in the conversation. */
+    const grace = Number((this.env && this.env.AH_TEST_DELETE_GRACE_MS) || 0) || DELETE_GRACE_MS;
+    let purged = 0;
+    for (const [key, acc] of all) {
+      if (!acc || !acc.deletedAt) continue;
+      if (now - Number(acc.deletedAt) < grace) continue;
+      const name = String(acc.name || key.slice(4));
+      await this.ctx.storage.delete(key);
+      await this.ctx.storage.delete("ofc:" + name.toLowerCase());
+      for (const [tk, who] of await this.ctx.storage.list({ prefix: "tok:" })) if (who === name) await this.ctx.storage.delete(tk);
+      await this.revokeLinkTokens(name);
+      for (const g of await this.allGroups()) {
+        if ((g.members || []).indexOf(name) < 0) continue;
+        g.members = g.members.filter((m) => m !== name);
+        await this.groupPut(g);
+      }
+      purged++;
+    }
+    if (purged) await this.ctx.storage.put("purged", Number(await this.ctx.storage.get("purged") || 0) + purged);
     let marked = 0;
     for (const [key, acc] of all) {
       if (!acc || acc.dormant) continue;
@@ -530,6 +575,9 @@ export class Room {
       return new Response(JSON.stringify({ ok: true, created: true, token, name, role: this.roleOf(name), office: this.officeServed(), progress: {}, view: {}, pic: null, picAt: 0 }), { headers: this.cors(json) });
     }
     if (!existing) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { headers: this.cors(json) });
+    /* A DELETED ACCOUNT ANSWERS LIKE ONE THAT NEVER EXISTED. The name is not a hint that somebody was here: the same
+       body, the same status, and no sentence about a delete, because the person typing may be the student himself. */
+    if (existing.deletedAt) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { headers: this.cors(json) });
     /* the check, in whichever form the account is stored, and the migration on the one login where the PIN is
        in hand. A failed check changes nothing - a wrong PIN must not rewrite the account. */
     if (existing.alg === "pbkdf2-sha256") {
@@ -898,6 +946,83 @@ export class Room {
     await this.ctx.storage.put("history", this.history);
     this.broadcast("delete", { id });
     return new Response(JSON.stringify({ ok: true, removed: 1 }), { headers: this.cors(json) });
+  }
+
+  /* ---------- deleting an account ----------
+     THE ROOM HAD NO WAY TO REMOVE ONE. sweepDormant marks a year-idle account and deletes nothing, so a student who
+     leaves the centre keeps a row in this object for ever. This is the staff's door, and it is deliberately narrow.
+
+       POST /room/<room>/account/delete   {token, name, confirm}
+         -> 401 {error:"no_account"}        the caller's token is not ours
+         -> 403 {error:"not_staff"}         the caller is not in AH_STAFF as admin or teacher
+         -> 400 {error:"confirm_mismatch"}  name empty, or confirm does not repeat it
+         -> 200 {ok:true, deleted:true, at} the account is soft-deleted now
+         -> 200 {ok:true, already:true}     it was already deleted, or there is no such account
+
+     A MISSING ACCOUNT IS SUCCESS. The staff's intent is "this person is not in the room", and an account that is
+     already gone has already satisfied it - a 404 would make the caller go and check whether the name was spelled
+     right, and the second call after a dropped response would read as a failure when the first one worked.
+     SELF-DELETE IS NOT THIS ROUTE. A student deleting himself is a different decision with a different confirmation,
+     and it does not ride in on a staff tool. */
+  async accountDelete(request) {
+    const json = { "content-type": "application/json" };
+    let body = {};
+    try { body = await request.json(); } catch {}
+    const me = await this.accNameOf(body.token);
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
+      { status: 401, headers: this.cors(json) });
+    const role = this.roleOf(me);
+    if (role !== "admin" && role !== "teacher") return new Response(JSON.stringify({ ok: false, error: "not_staff" }),
+      { status: 403, headers: this.cors(json) });
+    const target = String(body.name || "").trim();
+    const confirm = String(body.confirm || "").trim();
+    if (!target || confirm.toLowerCase() !== target.toLowerCase())
+      return new Response(JSON.stringify({ ok: false, error: "confirm_mismatch" }),
+        { status: 400, headers: this.cors(json) });
+    const key = "acc:" + target.toLowerCase();
+    const acc = await this.ctx.storage.get(key);
+    if (!acc || acc.deletedAt) return new Response(JSON.stringify({ ok: true, already: true }),
+      { headers: this.cors(json) });
+    const at = Date.now();
+    acc.deletedAt = at;
+    acc.deletedBy = me;
+    acc.dormant = true;
+    acc.dormantAt = acc.dormantAt || at;
+    /* the record keeps its hash and nothing else that can be used: every token that pointed at this name goes, so a
+       phone that is still signed in stops being signed in on its next request rather than at the end of its life */
+    await this.ctx.storage.put(key, acc);
+    for (const [tk, who] of await this.ctx.storage.list({ prefix: "tok:" })) if (who === acc.name || who === target) await this.ctx.storage.delete(tk);
+    await this.revokeLinkTokens(acc.name || target);
+    /* THE NAME LEAVES THE ROOM, THE WORDS STAY. Every message this account wrote keeps its text and its files and
+       loses its sender: the conversation is other people's record too. */
+    await this.ensure();
+    let touched = 0;
+    for (const m of this.history) if (m && m.from === (acc.name || target)) { m.from = TOMBSTONE_NAME; m.tomb = 1; touched++; }
+    if (touched) await this.ctx.storage.put("history", this.history);
+    for (const g of await this.allGroups()) {
+      let changed = false;
+      const box = await this.gbox(g.id);
+      for (const m of box) if (m && m.from === (acc.name || target)) { m.from = TOMBSTONE_NAME; m.tomb = 1; changed = true; }
+      if (changed) await this.gboxPut(g.id, box);
+      if ((g.members || []).indexOf(acc.name) >= 0) {
+        g.members = g.members.filter((x) => x !== acc.name);
+        await this.groupPut(g);
+        changed = true;
+      }
+      if (changed) this.broadcast("message", { group: g.id, id: "tombstone", from: TOMBSTONE_NAME, text: "", at });
+    }
+    /* the office thread is the deleted person's, so it goes with them */
+    await this.ctx.storage.delete("ofc:" + String(acc.name || target).toLowerCase());
+    /* out of the room's presence, now rather than at the next beat */
+    for (const [id, c] of this.clients) if (c.acc === acc.name) this.clients.delete(id);
+    this.broadcastPresence();
+    /* ONE AUDIT LINE, WHO AND WHEN, kept beside the refusals log and bounded the same way */
+    const log = (await this.ctx.storage.get("audit:acct")) || [];
+    log.push({ at: new Date(at).toISOString(), who: me, name: acc.name || target, action: "delete" });
+    while (log.length > 500) log.shift();
+    await this.ctx.storage.put("audit:acct", log);
+    await this.broadcastGroups();
+    return new Response(JSON.stringify({ ok: true, deleted: true, at }), { headers: this.cors(json) });
   }
 
   /* A GROUP CAN BE DISSOLVED BY THE ACCOUNT THAT MADE IT, and by nobody else. Same shape as msg/delete:
