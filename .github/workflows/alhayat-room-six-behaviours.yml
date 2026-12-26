@@ -193,10 +193,15 @@ jobs:
             # every tap landed on the card with nothing focused, so the typed name went nowhere and the six
             # behaviours were photographed on the entry screen. The app now says which state it is in, so this
             # reads it, presses the retry the card offers, and stops the run if the door never becomes ready.
+            # READY IS THE COURSE ARRIVING, NOT THE WORD. The page logs "AlHayatContent: loaded subjects=N" when
+            # the course lands on a normal boot; it logs "state=ready" only when the retry button did the loading.
+            # So a run that looked for state=ready called a working door "unknown" and stopped - run 52022715825,
+            # whose own capture carried "AlHayatContent: loaded subjects=6" beside "DOOR: unknown". A gate has to
+            # read what the product actually prints.
             door_state() {
-              for st in ready failed slow; do
-                if grep -q "AlHayatContent: state=$st" out/logcat-door.txt 2>/dev/null; then echo "$st"; return 0; fi
-              done
+              if grep -q "AlHayatContent: loaded subjects=" out/logcat-door.txt 2>/dev/null; then echo "ready"; return 0; fi
+              if grep -q "AlHayatContent: state=failed" out/logcat-door.txt 2>/dev/null; then echo "failed"; return 0; fi
+              if grep -q "AlHayatContent: state=slow" out/logcat-door.txt 2>/dev/null; then echo "slow"; return 0; fi
               echo "unknown"; return 0
             }
             # NOT CLEARED: the page logged its state when it booted, which is before this line runs.

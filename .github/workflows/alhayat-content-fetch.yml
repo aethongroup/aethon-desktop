@@ -25,6 +25,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # THE ACTION RUNS CHECKERS FROM harness/tools, and a job that does not check the tree out twice has none of
+      # them - run 52023085074, in its own words: "FAIL: this workspace has no harness/tools, so the checkers this
+      # action runs would come from the". Every other emulator job in this repository carries this second checkout.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
