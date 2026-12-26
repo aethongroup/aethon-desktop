@@ -127,6 +127,7 @@ export function scan({ dir, maxReport = 40, binarySkip = true }) {
         // shapes that fill a scanner's report with nothing. A credential has letters and digits and is not a
         // word somebody chose to stand for itself.
         const value = (p.name === 'password-in-config' ? (hit[2] || '') : raw);
+        const asUrl = /^(https?:\/\/)/i.test(value) ? value : '';
         if (/^[A-Z0-9_]+$/.test(value)) continue;
         if (/^(token|password|passwd|secret|changeme|example|placeholder|xxx|your[-_]?)/i.test(value)) continue;
         if (!/[0-9]/.test(value)) continue;
@@ -158,7 +159,11 @@ export function scan({ dir, maxReport = 40, binarySkip = true }) {
           identifier: ident,
           kind,
           blob: b.sha,
-          match: mask(raw),
+          /* A URL IS NOT A SECRET, AND ITS HOST IS NOT ONE EITHER. prism's DriveAuth.java holds two TOKEN values
+           * that end in "token" - an OAuth endpoint, most likely - and neither the mask nor the shape can say
+           * so. The host can: it names the service without revealing a path or a query, which is where a
+           * credential would live if there were one. */
+          match: asUrl ? 'url-host=' + (() => { try { return new URL(asUrl).host; } catch { return '(unparsable url)'; } })() : mask(raw),
           commit: found.length < maxReport ? commitFor(dir, b.sha) : '',
         });
         if (found.length >= maxReport) break;
@@ -224,14 +229,24 @@ function selfTest() {
 if (has('self-test')) process.exit(selfTest());
 
 const dir = opt('repo-dir');
-if (!dir) { console.error('COULD-NOT-RUN: no --repo-dir, so there is nothing to scan'); process.exit(3); }
+if (!dir) { console.error('::error title=history scan could not run::COULD-NOT-RUN: no --repo-dir, so there is nothing to scan'); process.exit(3); }
 try { git(dir, ['rev-parse', '--git-dir']); }
-catch (e) { console.error(`COULD-NOT-RUN: ${dir} is not a git repository (${String(e.message).split('\n')[0]})`); process.exit(3); }
+catch (e) { console.error(`::error title=history scan could not run::COULD-NOT-RUN: ${dir} is not a git repository (${String(e.message).split('\n')[0]})`); process.exit(3); }
 const out = scan({ dir, maxReport: Number(opt('max-report', '40')) });
-if (!out.ok) { console.error(`COULD-NOT-RUN: ${out.why}`); process.exit(3); }
+if (!out.ok) { console.error(`::error title=history scan could not run::COULD-NOT-RUN: ${out.why}`); process.exit(3); }
+/* A SCAN THAT REPORTS "exit code 1" AND NOTHING ELSE IS THE DEFECT THIS WHOLE MORNING IS ABOUT. The run page
+ * shows annotations, not stdout, so every finding gets one - and a could-not-run path gets one too, because a
+ * scanner that cannot look must not borrow the words of a failure. Emitted inside Actions, or with --annotate
+ * so the self-test can prove the text without pretending to be CI. */
+const ANNOTATE = has('annotate') || process.env.GITHUB_ACTIONS === 'true';
+const esc = (t) => String(t).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 if (has('json')) console.log(JSON.stringify(out, null, 1));
 else {
   for (const f of out.found) console.log(`FINDING ${f.pattern} ${f.path}:${f.line} [${f.kind}] identifier=${f.identifier || '(none)'} (blob ${f.blob.slice(0, 10)}${f.commit ? ', first reached by ' + f.commit : ''}): ${f.why} - ${f.match}`);
   console.log(`scanned ${out.read} object(s), ${out.skippedBinary} binary skipped, ${out.found.length} finding(s)${out.truncated ? ' (report capped)' : ''}`);
+  if (ANNOTATE) {
+    for (const f of out.found) console.log(`::error title=${esc('possible secret: ' + f.pattern + ' in ' + f.path + ':' + f.line)}::${esc(f.path + ':' + f.line + ' [' + f.kind + '] identifier=' + (f.identifier || '(none)') + ' - ' + f.why + ' - ' + f.match)}`);
+    if (out.found.length) console.log(`::error title=${esc(out.found.length + ' possible secret(s) in the history')}::every line above names a file, a line and what the match is; nothing is uploaded and no whole secret is printed`);
+  }
 }
 process.exit(out.found.length ? 1 : 0);
