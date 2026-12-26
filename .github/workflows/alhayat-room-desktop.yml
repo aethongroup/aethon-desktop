@@ -106,6 +106,13 @@ jobs:
       version: ${{ inputs.version }}
       icon: alhayat-mark/alhayat-mark-1024-clear.png
       fetcher: alhayat-room-desktop/fetch-alhayat-room-web.py
+      # THE PAGE FETCHES ITS OWN FILES, AND file:// FORBIDS IT. Chromium refuses fetch() of a file:// URL outright, so
+      # a package loaded with loadFile ships every screen that reads a local file as a broken one. Measured 2026-12-26
+      # in the published 1.5.248 deb: app-config.json carried "serveScheme": "" and the page loaded from file://, where
+      # its own fetch of lib/catalogue.json threw "Failed to fetch" and the shelf drew nothing. Nur has been served
+      # from app://bundle for this exact reason; the room now is too. The shell's handler serves only files inside the
+      # bundle and answers 404 for anything else, so the origin is the package and nothing wider.
+      serve_scheme: app
       # THE PAGE MOVES BETWEEN CUTS. The room ships several times a day; a package wraps the page that was live
       # when it was cut, so the shell refreshes it at startup and caches a newer one for the next launch, with
       # the package's own copy as the offline fallback. The office is one reason: it is a page on this site.
