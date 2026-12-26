@@ -1225,11 +1225,28 @@ html[data-theme="light"] .ws .ws-acts .run:disabled,html[data-theme="light"] .ws
 /* THE TWO ROW ACTIONS SIT TOGETHER AT THE FAR END, NOT ONE OF THEM BESIDE THE NAME. The row runs ltr, so the pencil
    followed the filename and a tap just past the last letter renamed the file. Both are pushed to the end edge, where
    the row's open action is everything to the left of them. */
-.ws .ws-r{margin-inline-start:auto}
+/* THE WAY OUT SITS WITH THE OTHER TWO, AT THE FAR END OF THE ROW. One more control beside the pencil, not near the
+   two creation buttons at the top of the column: a file can be handed to Android's share sheet from here, which is
+   the only way a file made in this app reaches anything else. */
+.ws .ws-s{margin-inline-start:auto;font-size:12px;padding:0 2px;opacity:.55}
+.ws .ws-file:hover .ws-s,.ws .ws-file:focus-within .ws-s{opacity:.95}
+.ws .ws-r{margin-inline-start:0}
 .ws .ws-x{margin-inline-start:0;opacity:0;pointer-events:none;font-size:12px;padding:0 2px}
 .ws .ws-file:hover .ws-x,.ws .ws-file:focus-within .ws-x{opacity:.6;pointer-events:auto}
 .ws .ws-edit{flex:1;min-width:0;display:flex;flex-direction:column}
-.ws .ws-tabs{display:flex;gap:2px;padding:6px 6px 0;overflow:auto;border-bottom:1px solid var(--line-2);direction:ltr}
+/* THE STRIP KEEPS ITS OWN HEIGHT, AND ITS CHILDREN STAY INSIDE IT. Measured 2026-12-26 at 360x800: the strip reported
+   7px tall while holding a 44px folder button and a tab, so both overflowed out of it - the tab was drawn across the
+   editor's top edge and the phone's shortcuts button (44x44) landed on top of it, hiding half a tab behind a glyph.
+   The strip is a row that sizes to its tallest child and never shrinks; the buttons inside it are centred in it. */
+.ws .ws-tabs{display:flex;gap:2px;padding:6px 6px 0;overflow:visible;border-bottom:1px solid var(--line-2);direction:ltr;
+  flex:0 0 auto;min-height:44px;align-items:center}
+/* THE TABS SCROLL IN THEIR OWN BOX. The row has a fixed button at each end, so the middle is the only part that may
+   move; it takes what is left of the width and scrolls sideways when the open files do not fit. */
+.ws .ws-tabrow{display:flex;gap:2px;align-items:center;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none}
+/* THE CUT TAB IS THE CUE, SO NO BAR IS DRAWN. A tab half out of the row says there is more; a scrollbar under three
+   icons is a fourth thing to read. */
+.ws .ws-tabrow::-webkit-scrollbar{display:none;width:0;height:0}
 .ws .ws-tab{display:flex;align-items:center;gap:6px;font-size:11px;padding:5px 9px;border-radius:10px 10px 0 0;color:var(--txt-55);cursor:pointer;white-space:nowrap;font-family:'JetBrains Mono',ui-monospace,monospace}
 .ws .ws-tab.on{background:var(--s3);color:var(--txt)}
 .ws .ws-tab b{opacity:.45;font-weight:400}
@@ -1273,6 +1290,10 @@ html[data-theme="light"] .ws .ws-guides i{border-inline-start-color:hsl(var(--h)
 .ws .ws-hl .str{color:#9BE3A8}
 .ws .ws-hl .cm{color:var(--txt-40);font-style:italic}
 .ws .ws-sug{position:absolute;z-index:5;background:var(--s4);border:1px solid var(--hair);border-radius:10px;padding:3px;display:flex;flex-direction:column;min-width:120px;box-shadow:0 8px 20px rgba(0,0,0,.35);direction:ltr}
+/* A HIDDEN POPUP IS NOT DRAWN. This box carries `hidden` in the markup and this rule set display:flex, which outranks
+   the browser's [hidden] rule - so an empty suggestion popup sat over the first line of code as a 120x8 bar with a
+   border, measured 2026-12-26 at 360x800 (rect [15,500,120,8], no children). Nothing in it, nothing to read, drawn. */
+.ws .ws-sug[hidden]{display:none}
 .ws .ws-sug span{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:10px;cursor:pointer;color:var(--txt-70)}
 .ws .ws-sug span.on{background:var(--accent-soft);color:var(--accent)}
 .ws .ws-out{margin:0;border-top:1px solid var(--line-2);padding:9px 12px;background:var(--s1);font-size:11px;direction:rtl}
@@ -2298,7 +2319,13 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
   /* NO HOVER ON A PHONE, SO NOTHING IS REVEALED BY IT. The x is drawn on touch and stays off the tap path only while
      it is not drawn, and both row actions get a target a finger can aim at instead of 8x11px of glyph. */
   .ws .ws-x{opacity:.6;pointer-events:auto}
-  .ws .ws-r,.ws .ws-x{min-width:24px;min-height:24px;display:inline-flex;align-items:center;justify-content:center}
+  /* THE GLYPH IS THE GLYPH; THE TARGET IS A THUMB. Measured 2026-12-26 at 360x800: the share arrow was a 14x18 tap
+     target, the pencil and the x were 24x24, on a row 32px tall - three marks a finger has to aim at. The glyph sizes
+     stay exactly as they are and the three marks get a 44x44 box to be hit in, the same target the folder and keys
+     buttons have; the row grows to 44 to hold them so two rows never overlap, and its side padding goes so the row
+     does not also grow in width. */
+  .ws .ws-s,.ws .ws-r,.ws .ws-x{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+  .ws .ws-list .ws-file{padding:0 4px;min-height:44px}
   /* THE QUESTION IS ONE LINE HERE. The panel is the card's width on a phone, so the question and its two answers fit
      on one row: the field rule above makes the question take a line of its own, which in a 196px column is right and
      in a 391px panel leaves a box the height of a row and a half with nothing in its left half. Measured 2026-12-26 at a

@@ -627,6 +627,34 @@ public class MainActivity extends Activity {
         /* THE RECORDING HE JUST MADE, TO WHEREVER HE WANTS IT. The room's chat takes images, audio, PDF and
            plain text up to 2 MiB and does not take video yet, so a finished recording is handed to Android's
            own share sheet - the same gesture he uses for everything else on the phone. */
+        /* A FILE FROM THE CODE SECTION, TO ANDROID'S OWN SHARE SHEET. The page keeps every file in one localStorage
+           value, so this is the only way one reaches another app: write it into this app's cache/share, hand the sheet
+           a content:// URI for it, and let the person pick where it goes. The name is reduced to one path segment by
+           ShareProvider, so nothing in it can climb out of that directory. */
+        @JavascriptInterface public void shareText(final String name, final String text) {
+            MainActivity.this.runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        String n = ShareProvider.safe(name);
+                        java.io.File f = new java.io.File(ShareProvider.dir(MainActivity.this), n);
+                        java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+                        try { out.write((text == null ? "" : text).getBytes("UTF-8")); } finally { out.close(); }
+                        android.net.Uri u = ShareProvider.uriFor(MainActivity.this, n);
+                        android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                        send.setType(ShareProvider.mimeOf(MainActivity.this, u));
+                        send.putExtra(android.content.Intent.EXTRA_STREAM, u);
+                        send.putExtra(android.content.Intent.EXTRA_TITLE, n);
+                        send.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(android.content.Intent.createChooser(send, n));
+                        Log.i("AlHayatShare", "shared " + n + " (" + f.length() + " bytes) as " + u);
+                    } catch (Exception e) {
+                        Log.w("AlHayat", "share text: " + e);
+                        Log.i("AlHayatShare", "could not share " + name + ": " + e);
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface public void shareRecording() {
             final String where = prefs().getString("lastRecord", "");
             if (where == null || where.isEmpty()) { screenRecord("failed", "", 0); return; }

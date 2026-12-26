@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A RECEIVER THAT RECORDS WHAT IT WAS HANDED, so a share can be judged by the app on the other end instead of by
+     the app that sent it. Test-only: it is never installed on anyone's phone, it declares no permission, and it
+     writes nothing outside its own external files directory. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.datum.shareprobe">
+  <application android:label="ShareProbe" android:allowBackup="false">
+    <activity android:name=".ShareProbe" android:exported="true" android:theme="@android:style/Theme.NoDisplay">
+      <intent-filter>
+        <action android:name="android.intent.action.SEND"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="*/*"/>
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
