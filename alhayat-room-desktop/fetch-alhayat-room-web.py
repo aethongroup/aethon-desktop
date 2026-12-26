@@ -264,6 +264,35 @@ def main():
             continue
         refs.add(p.path)
 
+    # THE LIBRARY IS DATA THE PAGE ASKS FOR AT RUNTIME, SO A CRAWL CANNOT SEE IT.
+    #
+    # Everything above is discovered by reading index.html and following what it names. The library is not named
+    # there: library.js builds "lib/catalogue.json" and "lib/books/<id>.json" as strings and asks for them when the
+    # shelf is drawn. Measured 2026-12-26 on Al-Hayat.Room-1.5.248-amd64.deb (sha256 72af65cd...): the packaged
+    # renderer held 60 files and no lib/ at all - no catalogue, no materials, no search index, no books - so the
+    # library screen in the desktop app had nothing to draw, and the message it printed ("the library is not
+    # downloaded") was the literal truth. The book ids are read out of the catalogue rather than listed here, so a
+    # new book needs no change to this file and a catalogue that names no books stops the build instead of shipping
+    # an empty shelf.
+    LIB_FIXED = ['/lib/catalogue.json', '/lib/materials.json', '/lib/search-index.json']
+    try:
+        cbody, _cct, _cfinal = get(site + '/lib/catalogue.json', timeout=20)
+        cj = json.loads(cbody.decode('utf-8'))
+    except Exception as e:
+        fail('the library catalogue could not be read from %s/lib/catalogue.json: %s\n'
+             '  The page asks for its books at runtime, so this list is the only thing that carries them into the\n'
+             '  package: without it the desktop app ships a library screen with nothing behind it.' % (site, e))
+    ids = [str(b.get('id')) for b in (cj.get('books') or []) if isinstance(b, dict) and b.get('id')]
+    if not ids:
+        fail('the library catalogue at %s/lib/catalogue.json names no books, so the package would carry an empty\n'
+             '  shelf. The catalogue is the list the books are taken from; a build that cannot read it has no\n'
+             '  library to ship.' % site)
+    for p in LIB_FIXED:
+        refs.add(p)
+    for i in ids:
+        refs.add('/lib/books/%s.json' % i)
+    print('library: %d books named by the catalogue, %d files to carry' % (len(ids), len(ids) + len(LIB_FIXED)))
+
     files = [{'path': 'index.html', 'bytes': len(page), 'sha256': sha}]
     open(os.path.join(dest, 'index.html'), 'wb').write(page)
 
