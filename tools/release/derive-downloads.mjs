@@ -4623,7 +4623,13 @@ for (const product of Object.keys(PRODUCTS)) {
       /* door beside url from the moment the row exists: the field-drop check runs before the pass that
          turns url into the release asset, so a row that only gained door there was a row that had lost it
          as far as that check could see - which is exactly how 73 rows came to be reported as dropped. */
-      platforms[os] = { state: 'build', version: r.version, tag: r.tag, file: r.file, url: r.url, door: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
+      /* A ROW THE RUN DID NOT READ IS NOT A ROW THE RUN VERIFIED. When the release this row names was outside
+         what this generation read, the row is carried forward from the live feed (carriedForward above) and
+         nothing in this run can say whether a newer release for this platform exists - the one that could
+         supersede it is exactly the one the read stopped before. Marking it here is the difference between
+         "nothing is behind" and "we did not look", which the parity block must be able to tell apart. */
+      platforms[os] = { state: 'build', version: r.version, tag: r.tag, file: r.file, url: r.url, door: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes,
+                        ...(r.carriedForward ? { unverified_in_read: true } : {}) };
       /* The row must be the file the door would hand out for the release it names. Resolved rows agree by
          construction; a row that was carried forward or read from a previous feed does not, and that is exactly
          the row that told a phone to install the 99 MB file. */
@@ -5547,7 +5553,7 @@ for (const pr of parity.problems) {
     console.log(`  ${pr.product}/${r.os} is on ${r.version}: ${r.held ? `held for ${r.held}, so the release says why` : 'no held marker, so nothing says why'}`);
   }
 }
-console.log(`version parity: ${parity.count} of ${parity.products_checked} ${parity.count_unit} carry more than one version; ${parity.unexplained_count} ${parity.unexplained_unit} have a platform behind with nothing saying why (${parity.unexplained_rows} row(s)); ${parity.lagging_rows} row(s) behind in total, ${parity.held_declared_rows} of them explained by a declared reason${parity.separate_series_rows ? `, and ${parity.separate_series_rows} row(s) on a declared separate series (${parity.separate_series_direction.ahead} ahead, ${parity.separate_series_direction.behind} behind)` : ''}`);
+console.log(`version parity: ${parity.count} of ${parity.products_checked} ${parity.count_unit} carry more than one version; ${parity.unexplained_count} ${parity.unexplained_unit} have a platform behind with nothing saying why (${parity.unexplained_rows} row(s)); ${parity.lagging_rows} row(s) below their family's newest in total, ${parity.held_declared_rows} of them explained by a declared reason, ${parity.family_ahead_rows} of them at the top of their own platform series (the family moved, this platform did not cut - context, not a gap)${parity.separate_series_rows ? `, and ${parity.separate_series_rows} row(s) on a declared separate series (${parity.separate_series_direction.ahead} ahead, ${parity.separate_series_direction.behind} behind)` : ''}`);
 
 /* THE GATE RUNS AFTER THE DIAGNOSTICS, so a reader sees every product that is split before the run refuses. */
   /* THE NUMBER THAT MUST REACH ZERO. Every product split today has the same shape: every desktop platform on

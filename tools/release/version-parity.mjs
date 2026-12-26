@@ -373,7 +373,18 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
     if (!platforms || typeof platforms !== 'object') continue;
     const all = Object.entries(platforms)
       .filter(([, r]) => r && r.version)
-      .map(([os, r]) => ({ os, version: r.version, held: (r.held && r.held.version) || null, published: r.published || null }));
+      .map(([os, r]) => ({ os, version: r.version, held: (r.held && r.held.version) || null,
+                                 published: r.published || null,
+                                 /* A ROW'S OWN EVIDENCE THAT SOMETHING NEWER EXISTS FOR ITS PLATFORM. Without
+                                    this the only thing the block can see is that a SIBLING moved, which says
+                                    nothing about this row: every row here is already the newest release that
+                                    platform has. */
+                                 superseded: r.superseded || null,
+                                 /* A ROW THIS GENERATION DID NOT READ. Its release was outside what the run
+                                    read, so the row was carried forward and nothing here can say whether a
+                                    newer release for its platform exists. Unverified is its own state: not a
+                                    pass, not a gap. */
+                                 unverified: r.unverified_in_read === true }));
     if (!all.length) { checked += 1; withoutVersions.push(product); continue; }
     checked += 1;
     const own = (seriesDecl && seriesDecl[product]) || null;
@@ -422,7 +433,22 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
       if (r.held) return 'held';
       if (!dotted(r.version)) return 'unorderable';
       if (vcmp(r.version, top) >= 0) return 'top';
-      return declaredFor(r) ? 'held-declared' : 'behind';
+      /* A ROW AT THE TOP OF ITS OWN PLATFORM SERIES IS NOT BEHIND.
+       *
+       * Measured 2026-12-26 20:09 on the served document: eon's windows, linux and linux-deb rows were all
+       * 1.12.35 - the newest desktop release there is, tag eon-desktop-v1.12.35 - and all three were reported
+       * as "behind" with no reason, because android and web carried 1.12.36. The same shape flagged orbit's
+       * and orion's android rows, alhayat-room's two mac rows and redline's two linux rows: ten rows called
+       * problems that were the top of their own series, which is what a document reports when it compares a
+       * row to its family's best instead of to the series the row belongs to. Twenty-six lagging rows and
+       * three real ones teaches a reader to ignore the block.
+       *
+       * So the family's newest is carried as context - family_top, and which platforms carry it - and a row
+       * below it is only "behind" when the row itself says a newer release for that platform exists. A row
+       * with no such evidence is family-ahead: the family moved, this platform did not cut, and the row is
+       * the newest that platform has. */
+      if (declaredFor(r)) return 'held-declared';
+      return r.superseded ? 'behind' : 'family-ahead';
     };
     entries.push({
       product,
@@ -444,6 +470,18 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
       // A platform behind the newest number is only a lie when nothing says why. A held marker names the
       // release that skipped it and the release note's reason; without one, the gap is the drift.
       unexplained: lagging.filter((r) => whyOf(r) === 'behind'),
+      /* THE SPREAD IS CONTEXT. A reader comparing the page with the block needs to see that the family has a
+         newer number and which platforms carry it - that is the fact the old "behind" rows were trying to
+         say, and it stays, named as what it is rather than as a defect in the row. */
+      family_top: top,
+      ...(all.some((r) => r.unverified)
+        ? { unverified_rows: all.filter((r) => r.unverified).map((r) => ({ os: r.os, version: r.version })) }
+        : {}),
+      ...(all.some((r) => whyOf(r) === 'family-ahead')
+        ? { family_ahead: all.filter((r) => whyOf(r) === 'family-ahead')
+              .map((r) => ({ os: r.os, version: r.version, family_top: top,
+                             carried_by: compared.filter((x) => vcmp(x.version, top) === 0).map((x) => x.os) })) }
+        : {}),
       ...(all.some((r) => whyOf(r) === 'held-declared')
         ? { held_declared: all.filter((r) => whyOf(r) === 'held-declared')
               .map((r) => ({ os: r.os, version: r.version, reason: declaredFor(r).reason, since: declaredFor(r).since,
@@ -466,6 +504,7 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
   const behindRows = entries.reduce((n, e) => n + e.lagging.length, 0);
   const unexplainedRows = entries.reduce((n, e) => n + e.unexplained.length, 0);
   const declaredRows = entries.reduce((n, e) => n + (e.held_declared || []).length, 0);
+  const familyAheadRows = entries.reduce((n, e) => n + (e.family_ahead || []).length, 0);
   const seriesRows = entries.reduce((n, e) => n + (e.separate_series_detail || []).length, 0);
   const seriesAhead = entries.reduce((n, e) => n + (e.separate_series_detail || []).filter((x) => x.direction === 'ahead').length, 0);
   /* A DECLARATION THAT EXPLAINS NOTHING IS ITSELF A FINDING: the platform published, or the row moved, and
@@ -476,6 +515,17 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
   return { products_checked: checked, count: entries.length, unexplained_count, problems: entries,
            count_unit: 'products', unexplained_unit: 'products',
            lagging_rows: behindRows, unexplained_rows: unexplainedRows, held_declared_rows: declaredRows,
+           family_ahead_rows: familyAheadRows,
+           unverified_row_count: entries.reduce((n, e) => n + ((e.unverified_rows || []).length), 0),
+           /* WHAT THIS BLOCK CANNOT SEE, SAID WHERE A READER MEETS IT.
+              A quiet block is not a clean fleet. Two things are outside what it can measure:
+              1. a row carried forward from the live feed is unverified in this read - the release that could
+                 supersede it is outside what the run read, so its row is neither confirmed nor accused;
+              2. this block compares a product's rows with the releases it read, and by construction a row IS
+                 the newest release carrying that platform. A surface advertising a version with no download
+                 behind it is therefore not a case this block can see at all; that belongs to the check that
+                 compares each product's surface version against the newest release. */
+           scope: 'rows against releases: a row is the newest release carrying its platform by construction, so a surface advertising a version with nothing downloadable behind it is not visible here; a row carried forward from the live feed is unverified in this read, not verified',
            separate_series_rows: seriesRows,
            ...(seriesRows ? { separate_series_direction: { ahead: seriesAhead, behind: seriesRows - seriesAhead } } : {}),
            ...(unusedDeclarations.length ? { held_declarations_unused: unusedDeclarations } : {}),
@@ -618,8 +668,15 @@ if (!isMain) {
   if (!(identRowsRt.count === 1 && ipr && ipr.versions.join(',') === '2.2.13,2.2.16,2.2.29')) {
     failures.push('rows at three versions were not one problem naming all three: ' + JSON.stringify(identRowsRt.problems));
   }
-  if (!(ipr && ipr.unexplained.length === 5 && ipr.lagging.length === 5)) {
-    failures.push('rows behind with no held marker were not reported as unexplained: ' + JSON.stringify(ipr));
+  /* THE FIXTURE MOVED WITH THE RULE. This case used to assert five unexplained rows, and it was asserting the
+     fault: every one of those five was the newest release its own platform had, and they were only below the
+     family's best because android had moved. The row that IS behind is the one carrying evidence of a newer
+     release for its own platform, and that case is planted below. */
+  if (!(ipr && ipr.lagging.length === 5 && ipr.unexplained.length === 0 && (ipr.family_ahead || []).length === 5)) {
+    failures.push('a row at the top of its own platform series was reported as unexplained because a sibling moved: ' + JSON.stringify(ipr));
+  }
+  if (!(ipr && ipr.family_top === '2.2.29' && (ipr.family_ahead || []).every((r) => r.family_top === '2.2.29' && r.carried_by.includes('android')))) {
+    failures.push('the family newest was not carried as context beside the rows: ' + JSON.stringify(ipr && ipr.family_ahead));
   }
   if (ipr && ipr.versions.includes('816')) failures.push('the web build id was counted as a product version: ' + JSON.stringify(ipr));
 
@@ -636,10 +693,54 @@ if (!isMain) {
   if (!(ep && ep.lagging.filter((r) => r.held).map((r) => r.os).join(',') === 'mac,mac-intel')) {
     failures.push('the held rows were not the ones reported as explained: ' + JSON.stringify(ep && ep.lagging));
   }
-  if (!(ep && ep.unexplained.map((r) => r.os).join(',') === 'windows,linux,linux-deb')) {
-    failures.push('the unexplained rows were not the ones with no marker: ' + JSON.stringify(ep && ep.unexplained));
+  if (!(ep && ep.unexplained.length === 0 && (ep.family_ahead || []).map((r) => r.os).join(',') === 'windows,linux,linux-deb')) {
+    failures.push('rows at the top of their own series were not carried as context instead of being called gaps: '
+      + JSON.stringify({ unexplained: ep && ep.unexplained, ahead: ep && ep.family_ahead }));
   }
-  if (!(eonRows.unexplained_count === 1)) failures.push('the unexplained count was not 1: ' + eonRows.unexplained_count);
+  if (!(eonRows.unexplained_count === 0)) failures.push('the unexplained count was not 0: ' + eonRows.unexplained_count);
+
+  /* THE ROW THAT IS ACTUALLY BEHIND, planted so the narrowing cannot swallow it. eon's windows row states
+     1.12.35 while eon-desktop-v1.12.36 exists - the row itself says so - and that is a gap a publish lane
+     owns. A narrowing that only looked at the family would lose it; a narrowing that only looked at the row
+     would lose the three above. Both are here. */
+  const supersededRows = parityFromRows({
+    eon: {
+      windows: { version: '1.12.35', superseded: '1.12.36' },
+      linux: { version: '1.12.35' },
+      android: { version: '1.12.36' },
+    },
+  });
+  const sp = supersededRows.problems[0];
+  if (!(sp && sp.unexplained.map((r) => r.os).join(',') === 'windows' && (sp.family_ahead || []).map((r) => r.os).join(',') === 'linux')) {
+    failures.push('a row superseded for its own platform was not reported as behind, or a row at the top of its series was: '
+      + JSON.stringify({ unexplained: sp && sp.unexplained, ahead: sp && sp.family_ahead }));
+  }
+  if (!(supersededRows.unexplained_rows === 1 && supersededRows.family_ahead_rows === 1)) {
+    failures.push('the row counts did not follow the narrowing: '
+      + JSON.stringify({ u: supersededRows.unexplained_rows, f: supersededRows.family_ahead_rows }));
+  }
+
+  /* A ROW THIS RUN DID NOT READ IS UNVERIFIED, NOT CLEAN AND NOT ACCUSED. The generator marks a row it carried
+     forward from the live feed (its release was outside what this generation read), and the block must carry
+     that state rather than let a quiet block read as a clean fleet. Planted both ways: one row unverified, one
+     row read. */
+  const unverifiedRows = parityFromRows({
+    forge: {
+      windows: { version: '1.0.59', unverified_in_read: true },
+      linux: { version: '1.0.60' },
+    },
+  });
+  const uv = unverifiedRows.problems ? unverifiedRows.problems[0] : null;
+  if (!(unverifiedRows.unverified_row_count === 1 && uv && (uv.unverified_rows || []).map((r) => r.os).join(',') === 'windows')) {
+    failures.push('a row carried forward was not marked unverified in this read: '
+      + JSON.stringify({ n: unverifiedRows.unverified_row_count, rows: uv && uv.unverified_rows }));
+  }
+  if (!(typeof unverifiedRows.scope === 'string' && /unverified in this read/.test(unverifiedRows.scope)
+        && /not visible here/.test(unverifiedRows.scope))) {
+    failures.push('the block did not say what it cannot see: ' + JSON.stringify(unverifiedRows.scope));
+  }
+  const verifiedRows = parityFromRows({ forge: { windows: { version: '1.0.59' }, linux: { version: '1.0.59' } } });
+  if (verifiedRows.unverified_row_count !== 0) failures.push('a read row was marked unverified: ' + JSON.stringify(verifiedRows.unverified_row_count));
 
   // A DECLARED REASON IS A REASON THE BLOCK CAN WRITE, and it is bounded by the moment it names. Measured
   // 2026-12-24: 36 rows were behind and none carried a marker, so unexplained_count was the total.
@@ -660,8 +761,11 @@ if (!isMain) {
   }
 
   // A ROW PUBLISHED AFTER THE DECLARED MOMENT IS STILL UNEXPLAINED, so a stale reason cannot hide a new gap.
+  // The mac row carries its own evidence of a newer mac cut, because a row below the family's newest is only a
+  // gap when something says a newer release for ITS platform exists - that is the narrowing, and this case is
+  // about the declaration's bound, not about the spread.
   const afterSince = parityFromRows({
-    forge: { windows: { version: '1.0.59' }, mac: { version: '1.0.56', published: '2026-12-24T10:00:00Z' } },
+    forge: { windows: { version: '1.0.59' }, mac: { version: '1.0.56', published: '2026-12-24T10:00:00Z', superseded: '1.0.59' } },
   }, undefined, undefined, decl);
   if (!(afterSince.problems[0].unexplained.map((r) => r.os).join(',') === 'mac')) {
     failures.push('a row published after the declared moment was explained away: ' + JSON.stringify(afterSince.problems[0].unexplained));
@@ -681,7 +785,7 @@ if (!isMain) {
                        keys: ['mac', 'forge:android'] };
   const scopedRows = parityFromRows({
     forge: { windows: { version: '1.0.59' }, android: { version: '1.0.57', published: '2026-12-23T03:02:02Z' } },
-    ident: { windows: { version: '2.2.90' }, android: { version: '2.2.86', published: '2026-12-23T03:46:35Z' } },
+    ident: { windows: { version: '2.2.90' }, android: { version: '2.2.86', published: '2026-12-23T03:46:35Z', superseded: '2.2.90' } },
   }, undefined, undefined, scopedDecl);
   const scopedForge = scopedRows.problems.find((e) => e.product === 'forge');
   const scopedIdent = scopedRows.problems.find((e) => e.product === 'ident');
@@ -697,7 +801,7 @@ if (!isMain) {
     failures.push('an unused product-scoped declaration was not named by its own spelling: ' + JSON.stringify(scopedUnused.held_declarations_unused));
   }
   // And a product-scoped reason still cannot explain a row published after the moment it names.
-  const scopedLate = parityFromRows({ forge: { windows: { version: '1.0.59' }, android: { version: '1.0.57', published: '2026-12-24T10:00:00Z' } } }, undefined, undefined, scopedDecl);
+  const scopedLate = parityFromRows({ forge: { windows: { version: '1.0.59' }, android: { version: '1.0.57', published: '2026-12-24T10:00:00Z', superseded: '1.0.59' } } }, undefined, undefined, scopedDecl);
   if ((scopedLate.problems[0].unexplained.map((r) => r.os).join(',') || '') !== 'android') {
     failures.push('a product-scoped reason explained a row published after the moment it names: ' + JSON.stringify(scopedLate.problems[0].unexplained));
   }
@@ -721,7 +825,7 @@ if (!isMain) {
   // A product that agrees is not drift, and a version with a revision suffix still orders numerically.
   const prismRows = parityFromRows({ prism: { windows: { version: '1.0.122' }, mac: { version: '1.0.122' }, android: { version: '1.0.122' } } });
   if (prismRows.count !== 0) failures.push('rows that agree were reported as drift: ' + JSON.stringify(prismRows.problems));
-  const cortexRows = parityFromRows({ cortex: { windows: { version: '5.87.1-r29' }, android: { version: '5.16.20' } } });
+  const cortexRows = parityFromRows({ cortex: { windows: { version: '5.87.1-r29' }, android: { version: '5.16.20', superseded: '5.87.1-r29' } } });
   if (!(cortexRows.count === 1 && cortexRows.problems[0].unexplained.map((r) => r.os).join(',') === 'android')) {
     failures.push('a revision suffix was not ordered numerically, or the behind row was not named: ' + JSON.stringify(cortexRows.problems));
   }
@@ -845,7 +949,7 @@ if (!isMain) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('version-parity self-test: EON macOS is read from the desktop tag that carries it; at the row level a product at three versions is one problem naming all three, the web build id is context and not a version, a held row is explained and an unheld one is not, a declared reason explains only rows published at or before the moment it names and an unused declaration is named, both directions of a separate series are counted, and the block states its unit, a product that agrees is not drift, a revision suffix orders numerically, and a cut under a retired prefix is a failure only above the version that finished the rename');
+  console.log('version-parity self-test: EON macOS is read from the desktop tag that carries it; at the row level a product at three versions is one problem naming all three, the web build id is context and not a version, a held row is explained and an unheld one is not, a declared reason explains only rows published at or before the moment it names and an unused declaration is named, both directions of a separate series are counted, and the block states its unit, a product that agrees is not drift, a revision suffix orders numerically, and a cut under a retired prefix is a failure only above the version that finished the rename, a row below the family newest is family-ahead unless the row itself says a newer cut exists for its platform, and a row this generation carried forward is unverified in this read rather than clean');
 } else {
   const REPO = arg('repo', 'aethongroup/aethon-desktop');
   const ONLY = arg('product', null);
