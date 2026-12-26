@@ -434,6 +434,17 @@ jobs:
           console.log('the staged tree agrees with itself: version ' + v.version + ', build ' + v.build + ' in both documents');
           JS
 
+      - name: The sheets about to be published parse to their last rule
+        shell: bash
+        run: |
+          set -uo pipefail
+          failed=0
+          for f in forge-desk-src/app/looks.css; do
+            [ -f "$f" ] || { echo "COULD-NOT-RUN: $f is not in this tree, so its parse was not measured"; failed=1; continue; }
+            node tools/release/css-parses.mjs "$f" || failed=1
+          done
+          exit "$failed"
+
       - name: Publish
         if: inputs.publish == 'true'
         env:

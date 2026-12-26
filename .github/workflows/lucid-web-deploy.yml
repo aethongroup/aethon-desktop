@@ -711,6 +711,20 @@ jobs:
       - name: No page in this tree is an empty file, before any of it is uploaded
         run: node tools/release/check-deploy.mjs lucid-web
 
+      - name: The sheets this deploy is about to ship parse to their last rule
+        shell: bash
+        # The room shipped a stylesheet whose comment closed itself early on 2026-12-26: 982 of 1088 rules
+        # reached the page, the build printed ok, and the change it was cut for was simply absent. A browser
+        # does not report a dropped tail, so the deploy does, against the files it is about to upload.
+        run: |
+          set -uo pipefail
+          failed=0
+          for f in lucid-web/looks.css lucid-web/palette-glass.css; do
+            [ -f "$f" ] || { echo "COULD-NOT-RUN: $f is not in this tree, so its parse was not measured"; failed=1; continue; }
+            node tools/release/css-parses.mjs "$f" || failed=1
+          done
+          exit "$failed"
+
       - name: Deploy
         id: deploy
         if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1' && env.WAITING_FOR_PAYLOAD == ''
