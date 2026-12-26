@@ -28,6 +28,36 @@ function arg(name, dflt = '') {
   return i >= 0 && i + 1 < ARGV.length ? ARGV[i + 1] : dflt;
 }
 
+/* THE FALLBACK IS TIME-BOXED BY THE PAGE'S OWN STAMP, NOT TRUSTED TO STAY UNUSED.
+ *
+ * version.json carries a stamp that moves by one on every deploy (orion-web-v883 and up), and the deploy
+ * from a tree carrying this resolver is the one that first writes the product block. Before that stamp a
+ * page legitimately has no block and the web version is the only number there is; from it onwards, a page
+ * without a block is a page that lost it - a bad merge, a hand edit, a deploy from an older branch - and
+ * reading the web number there would put the drift back with nothing refusing it. So the floor is a stamp,
+ * not a date, because a stamp is ordered by the same thing the page is ordered by and cannot be edited by
+ * a clock. The window is exactly one deploy wide and closes on its own. */
+const PRODUCT_BLOCK_FLOOR_STAMP = 884;
+
+function productBlockState({ hasBlock, stamp, floor = PRODUCT_BLOCK_FLOOR_STAMP }) {
+  if (hasBlock) return { ok: true, transition: false };
+  const m = /(\d+)\s*$/.exec(String(stamp || '').trim());
+  const n = m ? Number(m[1]) : NaN;
+  if (!Number.isFinite(n)) {
+    return {
+      ok: false,
+      why: `the page carries no product block and no readable stamp (${stamp ? "'" + stamp + "'" : 'none'}), so whether this is the one deploy before the split or a page that lost the block cannot be told - and a page that cannot say which is not one to number a cut from`,
+    };
+  }
+  if (n >= floor) {
+    return {
+      ok: false,
+      why: `the page (stamp ${stamp}) carries no product block, and the block is written from stamp orion-web-v${floor} onwards: this page has lost it, so reading its web version as the product's would put the drift back`,
+    };
+  }
+  return { ok: true, transition: true };
+}
+
 /* resolve() returns {ok, tag, version, versionCode, source} or {ok: false, why}. It never exits, so a
  * case can ask it what it does instead of spawning a process to find out. */
 const bumpPatch = (v) => {
@@ -185,6 +215,23 @@ function selfTest() {
   case_('a caller version the page does not serve is refused, naming both numbers',
     !pageDisagree.ok && /0\.6\.42/.test(pageDisagree.why) && /0\.6\.32/.test(pageDisagree.why));
 
+  /* THE FALLBACK'S FLOOR: one deploy wide, closed by the page's own stamp. */
+  const beforeFloor = productBlockState({ hasBlock: false, stamp: 'orion-web-v883' });
+  case_('a page stamped before the block existed falls back, and says it is the transition',
+    beforeFloor.ok && beforeFloor.transition === true);
+  const atFloor = productBlockState({ hasBlock: false, stamp: 'orion-web-v884' });
+  case_('a page stamped at the floor with no product block is refused, naming the stamp it lost',
+    !atFloor.ok && /v884/.test(atFloor.why));
+  const afterFloor = productBlockState({ hasBlock: false, stamp: 'orion-web-v900' });
+  case_('a page stamped well after the floor with no block is refused too',
+    !afterFloor.ok && /lost it/.test(afterFloor.why));
+  const withBlock = productBlockState({ hasBlock: true, stamp: 'orion-web-v900' });
+  case_('a page that carries the block is read normally whatever its stamp',
+    withBlock.ok && withBlock.transition === false);
+  const unstamped = productBlockState({ hasBlock: false, stamp: '' });
+  case_('a page with no block and no stamp is refused rather than guessed at',
+    !unstamped.ok && /no readable stamp/.test(unstamped.why));
+
   const missing = resolve({ product: 'x', family: 'x', file: '/nonexistent/VERSION-ORDER' });
   case_('a declared VERSION-ORDER that is not there is refused',
     !missing.ok && /is not there/.test(missing.why));
@@ -219,6 +266,15 @@ if (pageUrl) {
      * resolved from the per-platform feeds. Reading the web number here is how the desktop came to be
      * numbered from a page that had run ahead of anything downloadable. */
     const pv = j.product && j.product.version ? String(j.product.version).trim() : '';
+    const state = productBlockState({ hasBlock: !!pv, stamp: j.stamp });
+    if (!state.ok) {
+      console.error(`FAIL: ${pageUrl}: ${state.why}`);
+      process.exit(1);
+    }
+    if (state.transition) {
+      /* ONE DEPLOY WIDE, AND IT SAYS SO IN THE LOG. A fallback nobody can see is the same as no floor. */
+      console.log(`TRANSITION: the page (stamp ${j.stamp || 'none'}) has no product block yet, so this cut reads the web version ${j.version} once; from stamp orion-web-v${PRODUCT_BLOCK_FLOOR_STAMP} onwards a page without the block is refused`);
+    }
     declared = pv || String(j.version || '').trim();
     if (!declared) throw new Error('the page version.json carries no version and no product version');
     declaredSource = pageUrl;
