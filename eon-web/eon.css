@@ -178,7 +178,7 @@ b,strong,.stat b{font-weight:400}
 h1{font-weight:200;font-size:30px;letter-spacing:.06em;margin:14px 0 14px}h2{font-weight:300;font-size:20px;letter-spacing:.05em}
 .wrap{padding:calc(22px + var(--sat)) calc(22px + var(--sar)) calc(110px + var(--sab)) calc(22px + var(--sal))}
 .top{padding:14px 0 30px}
-.brand b{font-weight:200;letter-spacing:.5em;font-size:20px}.brand small{font-size:10px;letter-spacing:.3em}
+.brand b{font-weight:200;letter-spacing:.5em;font-size:20px}.brand small{font-size:10px;letter-spacing:.3em;text-transform:lowercase}
 .logo{filter:none;width:30px;height:30px}
 .card,.stat{background:transparent!important;backdrop-filter:none!important;border:0;border-top:1px solid var(--line);border-radius:0;padding:22px 2px;margin:0 0 26px;box-shadow:none}
 .stat{padding:18px 2px;border:0;border-top:1px solid var(--line)}
@@ -191,26 +191,26 @@ h1{font-weight:200;font-size:30px;letter-spacing:.06em;margin:14px 0 14px}h2{fon
 .btn:hover:not(:disabled){background:var(--c1)!important;color:var(--on)}
 .btn.g{color:var(--tx);border-color:var(--line)}.btn.g:hover:not(:disabled){background:transparent!important;border-color:var(--c1);color:var(--c1)}
 .btn.d{border-color:var(--bad);color:var(--bad)}.btn.d:hover:not(:disabled){background:var(--bad)!important;color:var(--bg)}
-.tab{border-radius:0;background:transparent!important;border:0!important;border-bottom:1px solid transparent!important;letter-spacing:.14em;font-size:12px}
+.tab{border-radius:0!important;background:transparent!important;border:0!important;border-bottom:1px solid transparent!important;letter-spacing:.14em;font-size:12px}
 .tab.on{background:transparent!important;color:var(--c1)!important;border-bottom:1px solid var(--c1)!important}
-.m{border-radius:2px}.m.u{background:transparent!important;border:1px solid var(--c1);color:var(--tx)}
-input,textarea,select{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0;padding:10px 2px;outline:none;font-weight:300}
+.m{border-radius:2px!important}.m.u{background:transparent!important;border:1px solid var(--c1);color:var(--tx)}
+input,textarea,select{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;padding:10px 2px;outline:none;font-weight:300}
 input:focus,textarea:focus,select:focus{border-bottom-color:var(--c1)!important}
 .orb b{background:none;box-shadow:none;border:1px solid var(--c1);animation:none;inset:62px}
 .orb i{opacity:.35;animation-duration:40s}.orb i:nth-child(2){border-style:solid;animation-duration:60s}.orb i:nth-child(3){animation-duration:30s}
 .ring{background:conic-gradient(var(--c1) calc(var(--p)*1%),var(--line) 0)}.ring b{background:var(--bg)}
-.qc{border-radius:0;background:transparent!important;border:0!important;border-top:1px solid var(--line)!important;padding:14px 2px!important;letter-spacing:.06em}.qc:hover{color:var(--c1)}
+.qc{border-radius:0!important;background:transparent!important;border:0!important;border-top:1px solid var(--line)!important;padding:14px 2px!important;letter-spacing:.06em}.qc:hover{color:var(--c1)}
 svg{stroke-width:1}
 .wrap>*{animation:fin .8s ease both}@keyframes fin{from{opacity:0}to{opacity:1}}
-*{border-radius:0}.dot,.orb i,.orb b,.ring,.ring b,.tl i{border-radius:50%}
+*{border-radius:0}.dot,.orb i,.orb b,.ring,.ring b,.tl i{border-radius:50%!important}
 ::selection{background:var(--c1);color:var(--on)}
 .brand small{text-transform:none!important;letter-spacing:.2em}
 .ct{font-weight:200;text-shadow:none;font-size:34px}
 .nav a.on{background:transparent!important;box-shadow:none}
 @media(min-width:900px){.nav a{position:relative}.nav a.on::after{content:"";position:absolute;inset-inline-start:0;top:50%;transform:translateY(-50%);width:2px;height:20px;background:var(--c1);border-radius:2px}}
-.pill,.sstat,[class*=badge]{border-radius:0}
+.pill,.sstat,[class*=badge]{border-radius:0!important}
 @media(max-width:899px){.nav a.on{box-shadow:inset 0 2px 0 var(--c1)}}
-.sw{border-radius:99px;border:1px solid var(--line)!important}.sw::after{border-radius:50%;background:var(--tx)}.sw.on{background:var(--c1)}.sw.on::after{background:var(--on)}
+.sw{border-radius:99px!important;border:1px solid var(--line)!important}.sw::after{border-radius:50%!important;background:var(--tx)}.sw.on{background:var(--c1)}.sw.on::after{background:var(--on)}
 .tg.has-sw{font-size:inherit;font-weight:inherit;letter-spacing:inherit;padding:8px 0;border-radius:0;margin:0}
 
 .aeth-auth{display:none!important}
@@ -345,13 +345,13 @@ svg{stroke-width:1}
 .top.tight #bT{display:none}
 /* Same shape as the header's own buttons (.ib: 36px, thin line, square corner) so the account control reads as
    part of the bar rather than a pill dropped on top of it. */
-/* Doubled (.dacc) and !important on the properties the shared account script also sets: that
+/* Doubled (.dacc.dacc) and !important on the properties the shared account script also sets: that
    script appends its own <style> after this file, so at equal specificity it wins by order - the same
    reason the modal rules above are doubled. Without this the gradient vanished in light mode only. */
-.dacc .datum-account-btn{height:38px!important;border-radius:12px;border:0!important;background-image:linear-gradient(135deg,var(--btn1),var(--btn2))!important;background-color:transparent!important;color:var(--btn-on)!important;font-size:13.5px!important;letter-spacing:.02em!important;font-weight:700!important;padding:0 20px!important;max-width:none!important;box-shadow:0 1px 0 rgba(255,255,255,.22) inset}
-.dacc .datum-account-btn:hover{filter:brightness(1.07)}
-.dacc .datum-account-btn .dot{width:6px;height:6px;background:currentColor;opacity:.7}
-.dacc .datum-account-btn.on{background-image:linear-gradient(135deg,var(--btn1),var(--btn2))!important;color:var(--btn-on)!important}
+.dacc.dacc .datum-account-btn{height:38px!important;border-radius:12px!important;border:0!important;background-image:linear-gradient(135deg,var(--btn1),var(--btn2))!important;background-color:transparent!important;color:var(--btn-on)!important;font-size:13.5px!important;letter-spacing:.02em!important;font-weight:700!important;padding:0 20px!important;max-width:none!important;box-shadow:0 1px 0 rgba(255,255,255,.22) inset}
+.dacc.dacc .datum-account-btn:hover{filter:brightness(1.07)}
+.dacc.dacc .datum-account-btn .dot{width:6px;height:6px;background:currentColor;opacity:.7}
+.dacc.dacc .datum-account-btn.on{background-image:linear-gradient(135deg,var(--btn1),var(--btn2))!important;color:var(--btn-on)!important}
 @media(max-width:420px){
   /* The sign-in control is a primary button: its label never truncates. Give it the room by
      tightening the icon buttons beside it, and let the label keep its natural width. */
@@ -376,12 +376,12 @@ html[data-theme=dark] .aam.aam .obtn:hover{border-color:#22d3ee}
 /* The shared modal reuses plain class names (.btn, .note, label, input) that EON's shell styles globally, and a
    few of those rules carry !important, so they leak into the modal and flatten it. These put the modal back to
    the design it ships with, using the modal's own tokens (--fg, --mut, --bd, --c2) so both themes keep working. */
-.aam .note{border:0!important;background:none!important;padding:0!important;border-radius:0;color:var(--mut);font-size:13px;line-height:1.6}
+.aam .note{border:0!important;background:none!important;padding:0!important;border-radius:0!important;color:var(--mut);font-size:13px;line-height:1.6}
 .aam label{display:block;font-size:12px;color:var(--mut);margin:12px 0 6px;letter-spacing:.02em}
 .aam label>span{display:block;margin:0 0 6px}
-.aam input,.aam textarea,.aam select{width:100%!important;background:transparent!important;border:1px solid var(--bd)!important;border-bottom:1px solid var(--bd)!important;border-radius:10px;padding:13px 14px!important;color:inherit!important;font:inherit!important;font-weight:400!important;outline:none}
+.aam input,.aam textarea,.aam select{width:100%!important;background:transparent!important;border:1px solid var(--bd)!important;border-bottom:1px solid var(--bd)!important;border-radius:10px!important;padding:13px 14px!important;color:inherit!important;font:inherit!important;font-weight:400!important;outline:none}
 .aam input:focus,.aam textarea:focus{border-color:var(--c2)!important;outline:2px solid var(--c2)!important;outline-offset:1px}
-.aam .btn{border-radius:12px;padding:12px 16px!important;font-size:14px!important;letter-spacing:0!important;text-transform:none!important;font-weight:600!important;border:0}
+.aam .btn{border-radius:12px!important;padding:12px 16px!important;font-size:14px!important;letter-spacing:0!important;text-transform:none!important;font-weight:600!important;border:0}
 .aam .btn.ghost{background:rgba(112,224,240,.08)!important;color:var(--fg)!important;border:1px solid var(--bd)!important}
 .aam .lnk{color:var(--c3);background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer}
 .aam .ax{background:none;border:0;color:var(--mut);font-size:22px;line-height:1;cursor:pointer;padding:2px 6px}
