@@ -439,9 +439,24 @@ let confirming = null;
        was active, which is how a card ended up with an empty tab row and a file's code in the editor: the tab set
        is what "open" means, and a file that exists on disk is not an open file. */
     const active = s.active && node(s.active) && s.tabs.indexOf(s.active) >= 0 ? s.active : null;
+    /* THE SAME RULE AS THE HEADER'S TABS: a basename that appears more than once carries its path, so two files called
+       main.js - one of them brought in from the device inside a folder - can be told apart. */
+    const tabBase = (p) => p.split("/").pop();
+    const tabSeen = {};
+    s.tabs.forEach((p) => { const b = tabBase(p); tabSeen[b] = (tabSeen[b] || 0) + 1; });
+    const tabLabel = (p) => {
+      const b = tabBase(p);
+      if (tabSeen[b] === 1) return b;
+      const parts = p.split("/");
+      for (let k = parts.length - 2; k >= 0; k--) {
+        const cand = parts.slice(k).join("/");
+        if (!s.tabs.some((q) => q !== p && q.endsWith("/" + cand))) return cand;
+      }
+      return p;
+    };
     const tabs = s.tabs.filter((p) => node(p)).map((p) => {
       const on = p === active ? " on" : "";
-      const name = p.split("/").pop();
+      const name = tabLabel(p);
       return `<span class="ws-tab${on}" data-wstab="${esc(p)}">${esc(name)}<b data-wsclosetab="${esc(p)}">×</b></span>`;
     }).join("");
     const l = active ? langOf(active) : null;
@@ -1288,9 +1303,28 @@ let confirming = null;
     requestAnimationFrame(fitLines);
     const box = document.getElementById("codeTabs");
     if (!box) return;
+    /* TWO FILES CALLED main.js ARE NOT TWO TABS CALLED main.js. A folder brought in from the device arrives with its
+       own names, and a real project has an index.js in every folder: two tabs reading the same word cannot be told
+       apart, and the tab is the only handle a student has on which file he is editing. So when a basename appears more
+       than once, every tab that carries it shows its path from the first folder that makes it unique - project/main.js
+       beside main.js. A name that is unique keeps the short label it always had. */
+    const base = (p) => p.split("/").pop();
+    const seen = {};
+    state().tabs.forEach((p) => { const b = base(p); seen[b] = (seen[b] || 0) + 1; });
+    const label = (p) => {
+      const b = base(p);
+      if (seen[b] === 1) return b;
+      const parts = p.split("/");
+      for (let k = parts.length - 2; k >= 0; k--) {
+        const cand = parts.slice(k).join("/");
+        const clash = state().tabs.some((q) => q !== p && q.endsWith("/" + cand));
+        if (!clash) return cand;
+      }
+      return p;
+    };
     const tabs = state().tabs.map((p) => {
       const on = state().active === p ? " on" : "";
-      return `<span class="ws-tab${on}" data-wstab="${esc(p)}">${esc(p.split("/").pop())}<b data-wsclosetab="${esc(p)}">×</b></span>`;
+      return `<span class="ws-tab${on}" data-wstab="${esc(p)}">${esc(label(p))}<b data-wsclosetab="${esc(p)}">×</b></span>`;
     }).join("");
     box.innerHTML = tabs || `<span class="ws-tab on">${t("ws_no_file")}</span>`;
     if (box.__wsClick) box.removeEventListener("click", box.__wsClick);
