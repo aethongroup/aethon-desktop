@@ -1,1 +1,4 @@
-0.6.32
+# The served page owns this number: https://orion-2t5.pages.dev/version.json is the one place it is
+# written down, and the desktop release reads it with --from-page. This file mirrors it, refreshed by the
+# release that reads the page, so a reader who opens it is not told a number eighteen versions old.
+0.6.50
