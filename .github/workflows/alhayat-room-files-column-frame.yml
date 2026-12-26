@@ -107,7 +107,13 @@ jobs:
             # launch and sat in front of every tap for seven minutes: each step said COULD-NOT-RUN carrying the
             # dialog's own labels ("Allow الحياة to record audio?"), the job stayed green, and the frame was the
             # dialog. A grant stops it happening; the dismiss below handles anything else the system puts up.
-            adb shell pm grant com.alhayat.room android.permission.RECORD_AUDIO || true
+            # EVERY PERMISSION THE APP ASKS FOR AT FIRST LAUNCH IS GRANTED BEFORE IT STARTS. RECORD_AUDIO alone was
+            # not enough: run 52010064908 granted the microphone and the app then put up "Allow الحياة to take
+            # pictures and record video?", which stood in front of the whole app exactly as the microphone dialog
+            # had on the run before it. A dialog nobody dismissed is a frame of the dialog with a green job over it.
+            for perm in RECORD_AUDIO CAMERA READ_EXTERNAL_STORAGE READ_MEDIA_IMAGES POST_NOTIFICATIONS; do
+              adb shell pm grant com.alhayat.room "android.permission.$perm" >/dev/null 2>&1 || echo "note: could not grant $perm (not declared, or not grantable on this image)"
+            done
             ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
             [ -n "$ACT" ] || { echo "COULD-NOT-RUN: no launchable activity for com.alhayat.room"; exit 3; }
             echo "the device resolves $ACT"
@@ -164,8 +170,18 @@ jobs:
             # screen's labels had been reading a stale file from an earlier dump.
             has_wsnew() {
               for attempt in 1 2 3; do
+                # uiautomator dump refuses on a screen that never idles, and a WebView screen is that screen. The
+                # dump is tried three ways before it is called unreadable, and each failure's own words are kept.
                 adb shell uiautomator dump /sdcard/ws.xml >/tmp/dump.err 2>&1 || true
                 adb exec-out cat /sdcard/ws.xml > frames/2-tree.xml 2>/dev/null || true
+                if [ ! -s frames/2-tree.xml ]; then
+                  adb exec-out uiautomator dump /dev/tty > frames/2-tree.xml 2>>/tmp/dump.err || true
+                  grep -q '<hierarchy' frames/2-tree.xml || : > frames/2-tree.xml
+                fi
+                if [ ! -s frames/2-tree.xml ]; then
+                  adb exec-out cat /sdcard/window_dump.xml > frames/2-tree.xml 2>>/tmp/dump.err || true
+                  grep -q '<hierarchy' frames/2-tree.xml || : > frames/2-tree.xml
+                fi
                 [ -s frames/2-tree.xml ] && break
                 echo "the tree dump came back empty on attempt $attempt: $(tr '\n' ' ' < /tmp/dump.err | cut -c1-200)" >&2
                 sleep 2
