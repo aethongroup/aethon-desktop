@@ -721,6 +721,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # THE INSTRUMENT THAT KEEPS THE REPORTER'S LIST TRUE WAS NEVER RUN. report-red's comment below says the
+      # needs list must name every job "which is why tools/ci/check-reporter-needs.mjs fails when this list and
+      # the file disagree" - and nothing in this workflow calls it. Measured 2026-12-26 23:24Z, run 52024210992:
+      # expression-cap failed, "Publish a red receipt" was skipped, and the red reached nobody; the checker, run
+      # by hand on this file, names five jobs the reporters do not wait for. A rule that only lives in a comment
+      # is a rule with no verdict, so it runs here, in the job that already has the tree.
+      - name: The red reporter waits for every job in this file
+        shell: bash
+        run: node tools/ci/check-reporter-needs.mjs .github/workflows/hygiene-checks.yml
       - name: Which files this push touched
         shell: bash
         run: |
@@ -1123,7 +1132,11 @@ jobs:
     # when this list and the file disagree. This job reports a failure; the cancelled case has its own
     # caller below, because the `job` context is not available in a job's `with:` block and a literal is.
     if: failure()
-    needs: [gate-rules, touched, publish-coverage-record, stuck-runs]
+    # EVERY JOB ABOVE, IN THE ORDER THEY RUN. Five were missing - expression-cap, rule-fixtures,
+    # hash-guarded-binary, dialog-gate and desk-copy - so a red in any of them was reported to nobody; the run
+    # on 2026-12-26 23:24Z failed in expression-cap and this job never ran. tools/ci/check-reporter-needs.mjs
+    # now runs in the touched job above, so the next job added without being listed here is a red in this file.
+    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules, touched, desk-copy, publish-coverage-record, stuck-runs]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
@@ -1142,7 +1155,7 @@ jobs:
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
     # says the run measured nothing instead of listing failures it did not have.
     if: cancelled()
-    needs: [gate-rules, touched, publish-coverage-record, stuck-runs]
+    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules, touched, desk-copy, publish-coverage-record, stuck-runs]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
