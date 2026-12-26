@@ -53,13 +53,31 @@ const baseRule = (sel) => {
 const xRule = baseRule(".ws .ws-x");
 check("the row's x is off the tap path while it is not drawn",
   /opacity:0/.test(xRule) && /pointer-events:none/.test(xRule), { rule: xRule });
-const phoneFlat = phone.replace(/\s+/g, " ");
+// COMMENTS OUT FIRST. A selector list captured from a stylesheet that carries a comment above the rule begins with
+// the comment, and a matcher that splits on commas then reads "/* ... */ .ws .ws-s" as a selector that is not there.
+const phoneFlat = phone.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\s+/g, " ");
 check("the phone panel takes the card's width, not the 108px column",
   /\.ws\.files-open \.ws-tree\{[^}]*width:auto/.test(phoneFlat), { phone: phoneFlat.slice(0, 200) });
 check("the phone block draws the row's x, because a phone has no hover to reveal it",
   /\.ws \.ws-x\{opacity:\.6/.test(phoneFlat), {});
-check("the phone block gives both row actions a target a finger can aim at",
-  /\.ws \.ws-r,\.ws \.ws-x\{[^}]*min-width:24px[^}]*min-height:24px/.test(phoneFlat), {});
+/* EVERY ROW ACTION, DERIVED FROM THE STYLESHEET RATHER THAN NAMED HERE. This check used to spell out
+ * ".ws .ws-r,.ws .ws-x" and the sizes 24px, so the day a third action was added to a file row - the share arrow in
+ * 1.5.269 - it went red on a stylesheet that gave all three of them a better target (44px) than the pair it was
+ * written for. A check that names the exact selector list it expects is a check that breaks when the product grows,
+ * and it reports the growth as a defect. So the actions are found where they are declared, and the phone block has
+ * to size every one of them to at least 24px. */
+const rowActions = [...new Set([...css.matchAll(/\.ws \.(ws-[a-z]+)\{/g)].map((m) => m[1]))]
+  .filter((c) => /^ws-(s|r|x)$/.test(c));
+check("the file row's actions were found in the stylesheet at all, so this check is not vacuous",
+  rowActions.length >= 2, { rowActions });
+for (const action of rowActions) {
+  const rule = (phoneFlat.match(new RegExp("\\.ws \\.ws-[a-z]+(?:,\\.ws \\.ws-[a-z]+)*\\{[^}]*min-width:(\\d+)px[^}]*min-height:(\\d+)px")) || []);
+  const sized = [...phoneFlat.matchAll(/([^{}]+)\{([^}]*min-width:(\d+)px[^}]*min-height:(\d+)px[^}]*)\}/g)]
+    .filter((m) => m[1].split(",").map((x) => x.trim()).includes(".ws ." + action))
+    .map((m) => ({ w: Number(m[3]), h: Number(m[4]) }));
+  const ok = sized.some((s) => s.w >= 24 && s.h >= 24);
+  check(`the phone block gives the ${action} action a target a finger can aim at`, ok, { action, sized, rule: rule[0] || null });
+}
 
 console.log(`CASES RUN: ${cases}`);
 process.exit(failed ? 1 : 0);
