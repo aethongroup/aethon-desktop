@@ -38,7 +38,14 @@ HUB          9ed070de06c73cdc4c6949cd368ef6ee9ca08ef9d64e1f843d86719cd58617e5   
 # HUB was checked back to its first release, hub-v1.1.0 (2026-12-16T21:14:56Z): 9ed070de there too, so it
 # never rotated - the line was simply missing. ORBIT publishes the same file ORION does, hence ORION's key.
 ORBIT        d7794091de8f72e505f37b35fe34bda79b5b9316fdc68990a611ed2c01a8e180    orion-android-v0.6.37
-# MAJLIS is not listed: the signing workflow produced a signed CI artifact, not a published APK.
+# MAJLIS (Majlis Rooms, the Android app the Rooms lane builds and this repository signs) is a real package,
+# not a fixture. Nothing of it is published yet - both majlis signing workflows have never run and no
+# majlis-rooms-* release exists - so its key could not be read out of a shipped file the way every other
+# line here was. The value below is the certificate the signing workflow itself demands
+# (.github/workflows/majlis-rooms-sign.yml, expect_cert), written down so that the FIRST build is checked
+# against the intended key instead of against nothing. Replace it with a measured digest as soon as a
+# signed build exists, and say in that commit that it was measured rather than declared.
+MAJLIS       28646094a0e5bfab0a69c45d1c5fe51c59428dfcd7f0e1a4e075760fe187ae9a    declared by majlis-rooms-sign.yml, no published build yet
 
 # Known outlier, kept as a fact and not as a pin: ferry-v3ef9d64 (11 Dec 09:50) carries
 # c6c1edea50f27571d83a1f20f87793f4a31dece10b47d97615106cd5bcdfeaec, a different key, between two

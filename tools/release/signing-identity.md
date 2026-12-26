@@ -20,6 +20,15 @@ them with `apksigner verify --print-certs`.
 | SENTRIX | https://datum-dl.pages.dev/dl/sentrix/android | 1404860 | CN=Sentrix, O=Aethon Group, C=EG | fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76 |
 | IDENT | https://datum-dl.pages.dev/dl/ident/android | 1404860 | CN=Sentrix, O=Aethon Group, C=EG | fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76 |
 
+**These six share one certificate on purpose, and its subject is stale.** CORTEX, CORTEX-FULL, EON,
+FORGE, IDENT and PRISM are all signed by the same key, `fa3ea50e...`, whose subject still reads
+`CN=Sentrix, O=Aethon Group, C=EG` from before the company took the DATUM name. The subject is a label
+inside a certificate that already exists; the key is what Android compares, and it is the key that lets a
+build install over the copy already on a phone. So do not regenerate the keystore, re-sign these builds,
+or "fix" the name to make a console look tidy: any of those ends the update path for six products at once,
+and the only symptom on the phone is "App not installed". If a store asks about the subject, the answer is
+that the certificate predates the rename and the key is unchanged.
+
 Measured the same day, the rest of the products:
 
 | product | shipped file | bytes | certificate DN | SHA-256 |
