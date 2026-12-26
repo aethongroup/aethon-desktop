@@ -34,8 +34,15 @@ jobs:
     #
     # AND A RUNNING JOB HAS NO READABLE LOG. The logs API answers BlobNotFound for a job that has not finished,
     # so from outside a long step and a hung one look exactly alike - which is why the bound has to be inside
-    # the job: nothing outside it can tell the difference.
-    timeout-minutes: 45
+    # the job: nothing outside it can tell the difference. That is also why a run of twelve minutes and a run
+    # of seventy look the same from the API, and on 26 December one was reported as wedged on that basis.
+    #
+    # THE JOB'S CEILING SITS ABOVE THE STEP'S, WITH A MARGIN. It was 45 with the drive step's own bound at 75,
+    # so a drive that hung was killed by the job at 45 minutes and the step's exit-3-with-rows path - the whole
+    # reason that path exists - could never be reached. The job's clock starts before the step's, so the margin
+    # is not the difference between the two numbers: 90 leaves the step its full 75 and fifteen minutes of
+    # checkout, SDK and teardown around it.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
