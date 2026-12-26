@@ -524,10 +524,19 @@
           ${["msg", "ask", "task", "issue"].map((k) => `<button class="ah-k ${S.kind === k ? "on" : ""}" data-chat="kind" data-kind="${k}">${k === "msg" ? t("messages") : t(k)}</button>`).join("")}
         </div>
         <div class="ah-comp">
-          <button class="ah-att" data-chat="att-file" title="${t("att_file")}" aria-label="${t("att_file")}">&#128206;</button>
-          <button class="ah-att" data-chat="att-image" title="${t("att_image")}" aria-label="${t("att_image")}">&#128444;</button>
-          <button class="ah-att" data-chat="att-cam" title="${t("att_cam")}" aria-label="${t("att_cam")}">&#128247;</button>
-          <button class="ah-att${S.rec ? " rec" : ""}" data-chat="att-voice" title="${t("att_voice")}" aria-label="${t("att_voice")}">&#127908;</button>
+          <!-- TWO OF THESE DREW NOTHING. Measured 2026-12-27: rendered in the app's own font stack at the composer's
+               own size, the paperclip (U+1F4CE) and the microphone (U+1F3A4) came out as the missing-glyph box - a
+               hollow rectangle - while the camera and the picture drew. An emoji is a glyph the device's font has to
+               have, and this device does not have those two. They are drawn now as the app's own marks, in the same
+               34x34 button and the same colour, so what they look like no longer depends on which fonts are installed.
+               THE ROW IS ONE SET. Two line icons beside two solid emoji read as half-finished, which is the same
+               complaint one level down, so all four are drawn now: same 24 grid, same 1.8 stroke, same 18px inside
+               the same 34px button, in the app's own stroke language - the nav, the files column and the header are
+               all strokes, so a row of outlines is the family this row belongs to. -->
+          <button class="ah-att" data-chat="att-file" title="${t("att_file")}" aria-label="${t("att_file")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5 12.3 19.2a5 5 0 0 1-7.1-7.1l8-8a3.3 3.3 0 0 1 4.7 4.7l-8 8a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4"/></svg></button>
+          <button class="ah-att" data-chat="att-image" title="${t("att_image")}" aria-label="${t("att_image")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.6" width="18" height="14.8" rx="2.6"/><circle cx="8.6" cy="9.8" r="1.7"/><path d="M3.6 17.2l4.9-4.6 3.5 3.2 3.4-3 4.9 4.4"/></svg></button>
+          <button class="ah-att" data-chat="att-cam" title="${t("att_cam")}" aria-label="${t("att_cam")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.2" y="6.6" width="19.6" height="13" rx="2.6"/><path d="M8.4 6.6l1.5-2.2h4.2l1.5 2.2"/><circle cx="12" cy="13.2" r="3.6"/></svg></button>
+          <button class="ah-att${S.rec ? " rec" : ""}" data-chat="att-voice" title="${t("att_voice")}" aria-label="${t("att_voice")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/></svg></button>
           <input id="ahMsg" placeholder="${t("msg_ph")}" maxlength="500"><button class="ah-btn" data-chat="send">${t("send")}</button>
           <input type="file" id="ahPickFile" hidden>
           <input type="file" id="ahPickImage" accept="image/*" hidden>
