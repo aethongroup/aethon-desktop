@@ -16,6 +16,18 @@ name: private repo runner watch
 # newest run, which is a no-runner failure and would read as "it ran and failed".
 on:
   workflow_dispatch:
+    inputs:
+      history_scan:
+        # A SCAN THAT RUNS ON A SCHEDULE KEEPS BEING TRUE; a dispatch job answers once. This mode exists because
+        # the three private repositories were about to be made public on 26 Dec 2026 and a key that was committed
+        # and removed is still in the history. It reads the OBJECTS, not the working copy, and it prints one line
+        # per finding with the match cut to its first and last four characters. Nothing is uploaded: a scan for
+        # secrets that publishes them would be the joke that writes itself.
+        description: 'Scan the full history of every watched private repository for credential shapes (yes/no)'
+        required: false
+        default: 'no'
+        type: choice
+        options: [no, yes]
   schedule:
     - cron: '17 6 * * *'
   push:
@@ -48,3 +60,43 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: node tools/release/private-repo-runner-watch.mjs
+
+  # The history scan, run on demand before a private repository is made public.
+  history-scan:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.history_scan == 'yes' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: The scanner finds a token that was removed, and stays quiet on a clean history
+        run: node tools/release/history-secret-scan.mjs --self-test
+      - name: The token this job needs, read before it is used
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "cloning the fleet's private repositories to read every blob in their history"
+      - name: Every blob in every ref of every watched private repository
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          # The token is handed to git as a header, never in the remote URL: a URL is written to .git/config and
+          # survives the job, and a rotated credential then leaves a dead copy behind.
+          AUTH=$(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 -w0)
+          rc=0
+          for repo in $(awk -F'\t' 'NR>1 && $2=="checks" {print $1}' tools/release/private-repo-runner-watch.tsv); do
+            dir="$(mktemp -d)"
+            echo "=== $repo ==="
+            if ! git -c http.extraheader="Authorization: Basic $AUTH" clone --quiet --mirror \
+                 "https://github.com/aethongroup/$repo.git" "$dir/$repo.git"; then
+              echo "COULD-NOT-RUN $repo: the clone failed, so its history was not read"
+              rc=3
+              continue
+            fi
+            set +e
+            node tools/release/history-secret-scan.mjs --repo-dir "$dir/$repo.git"
+            code=$?
+            set -e
+            [ "$code" = 0 ] || rc=$code
+            rm -rf "$dir"
+          done
+          exit "$rc"
