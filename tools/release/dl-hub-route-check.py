@@ -231,15 +231,20 @@ def fetch_text(url, timeout=30):
         return r.status, r.read().decode("utf-8", "replace")
 
 
-def chain(url, timeout=25):
+ERR_REASONS = {}
+RETRIES = 1
+
+
+def chain(url, timeout=45):
     """Follow a click path to its end. Returns (final_url, status, content_type, length, hops).
 
     A relative Location is resolved against the URL that sent it. A destination that is not a
     redirect is returned as-is, including an HTTP error, so the caller grades the thing a person
     would actually get. status is "ERR" only when nothing could be measured, and the reason is
-    kept in the fourth slot as text so a report can say what happened instead of "failed".
+    kept in ERR_REASONS against the URL so a report can say what happened instead of "failed".
     """
     cur, hops = url, 0
+    tries = 0
     while True:
         try:
             # Built inside the try: a Location that cannot be made into a URL is a fact about the
@@ -257,9 +262,20 @@ def chain(url, timeout=25):
                     return cur, "LOOP", "", 0, hops
                 cur = resolve(cur, loc)
                 hops += 1
+                tries = 0
                 continue
             return cur, e.code, e.headers.get("content-type") or "", 0, hops
         except Exception as e:  # DNS, TLS, timeout - not a route fault, and said so
+            # ONE RETRY AND A LONGER BUDGET, BECAUSE A SLOW LINK IS NOT A DEAD ONE. Measured
+            # 2026-12-26 22:16 EET: /latest/eon/linux took 19.93 s to first byte for a one-byte range
+            # against the 25 s socket timeout this used to carry, and two shards of the same run graded
+            # it "ERR - 0b" while curl read the same route 206 application/octet-stream. A read that
+            # never happened is not a fact about the link, so it is retried once and then reported as
+            # nothing measured, with the reason kept here for the line that says so.
+            tries += 1
+            if tries <= RETRIES:
+                continue
+            ERR_REASONS[cur] = f"{type(e).__name__}: {e}"
             return cur, "ERR", "", 0, hops
 
 
@@ -359,6 +375,15 @@ def route_verdict(kind, slug, plat, status, ctype, length, hops, final):
     if is_quota(status):
         return "quota", (f"COULD-NOT-MEASURE route {kind} {slug}/{plat} answered 429 {ctype or '-'} "
                          f"{length}b after {hops} hop(s) (ends at {final}) - a quota answer, not a dead link")
+    if status == "ERR":
+        # NOTHING WAS MEASURED, SO NOTHING IS CLAIMED. Before this, "ERR" fell through to the "bad"
+        # branch below and a link that was never read came out as a dead route at exit 1 - measured
+        # 2026-12-26 on /latest/eon/linux and /latest/alhayat-room/linux, both of which answered 206
+        # when read directly seconds later. A red no action can clear teaches people to ignore reds.
+        why = ERR_REASONS.get(final) or "the reason was not recorded"
+        return "unmeasured", (f"COULD-NOT-MEASURE route {kind} {slug}/{plat} could not be read after "
+                              f"{hops} hop(s) (ends at {final}): {why} - nothing was measured, so this is "
+                              f"not a dead link")
     if is_function_fallthrough(status, ctype):
         return "fallthrough", (f"COULD-NOT-MEASURE route {kind} {slug}/{plat} answered 404 with the site's own "
                                f"HTML after {hops} hop(s) (ends at {final}) - the router answers its own paths in "
@@ -817,7 +842,7 @@ def main():
             continue
         slug, plat, kind = owner[u]
         graded, message = route_verdict(kind, slug, plat, status, ctype, length, hops, final)
-        if graded in ("quota", "fallthrough"):
+        if graded in ("quota", "fallthrough", "unmeasured"):
             could_not_run.append(message)
             continue
         age, tag, ts = release_age(slug, plat)
@@ -952,6 +977,8 @@ def self_test():
 
     # 3. A real redirect chain, on a local fixture: relative hop -> file bytes is a pass, and the same
     #    chain ending at an HTML page is a fail. This is the pair that proves the rule can go red.
+    FLAKY = {}
+
     class H(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path.startswith("/latest/x/android"):
@@ -963,6 +990,18 @@ def self_test():
                 self.send_header("Location", "/asset.apk")
                 self.end_headers()
             elif self.path.startswith("/asset.apk"):
+                self.send_response(206)
+                self.send_header("Content-Type", "application/vnd.android.package-archive")
+                self.send_header("Content-Length", "1")
+                self.end_headers()
+                self.wfile.write(b"\0")
+            elif self.path.startswith("/flaky"):
+                # A route that fails its first read and answers its second: the retry's own fixture, so
+                # "a slow link is not a dead one" is proved rather than asserted.
+                FLAKY["n"] = FLAKY.get("n", 0) + 1
+                if FLAKY["n"] == 1:
+                    self.close_connection = True
+                    return
                 self.send_response(206)
                 self.send_header("Content-Type", "application/vnd.android.package-archive")
                 self.send_header("Content-Length", "1")
@@ -1036,6 +1075,29 @@ def self_test():
                 bad.append("a real fault among quota refusals did not outrank them, so a dead link would pass")
             if verdict_exit([], []) != 0:
                 bad.append("a run that measured everything and found nothing wrong does not exit 0")
+
+            # AN UNMEASURED READ IS NOT A FAILURE, AND A DEAD ROUTE STILL IS. Both directions are
+            # planted, because a classifier that turns every silence into an excuse is as wrong as the
+            # one that turned silence into a red: on 2026-12-26 two shards reported "ERR - 0b" as FAIL
+            # for routes that answered 206 when read directly, and the whole point of the fix is that
+            # the next such read says could-not-measure while a real 404 keeps failing.
+            _f5, st5, ct5, ln5, hops5 = chain(f"http://127.0.0.1:{port}/flaky")
+            if not serves_bytes(st5, ct5, ln5):
+                bad.append(f"a route that fails its first read and answers its second came back {st5!r}, "
+                           f"so the retry does not happen and a slow link is still graded dead")
+            # Port 1 on the loopback refuses immediately, which is the shape of a read that never
+            # happened: no listener, no answer, nothing measured.
+            dead_url = "http://127.0.0.1:1/latest/x/android"
+            _f6, st6, ct6, ln6, hops6 = chain(dead_url, timeout=5)
+            if st6 != "ERR":
+                bad.append(f"a refused connection was graded {st6!r}, not ERR, so this case proves nothing")
+            graded_e, msg_e = route_verdict("route", "eon", "android", st6, ct6, ln6, hops6, dead_url)
+            if graded_e != "unmeasured" or "COULD-NOT-MEASURE" not in msg_e or "not a dead link" not in msg_e:
+                bad.append(f"an unmeasured read was graded {graded_e!r} ({msg_e!r}) instead of could-not-measure")
+            if verdict_exit([], [msg_e]) != 3:
+                bad.append(f"a run whose only finding is an unmeasured read exits {verdict_exit([], [msg_e])}, not 3")
+            if verdict_exit([msg_b], [msg_e]) != 1:
+                bad.append("a dead route among unmeasured reads did not outrank them, so a dead link would pass")
         finally:
             srv.shutdown()
 
@@ -1141,6 +1203,8 @@ def self_test():
     print("SELFTEST OK: relative Location resolved, Al-Hayat and Al-Hayat Room kept apart, "
           "a relative two-hop chain to bytes passes, an HTML page and a 404 both fail, a real 429 off the wire "
           "is COULD-NOT-MEASURE exit 3 while a JSON 404 is still a dead route exit 1 and outranks it, "
+          "a route that fails its first read answers on the retry, an unmeasured read is COULD-NOT-MEASURE "
+          "exit 3 and a dead route among unmeasured reads still exits 1, "
           "route floor positive, a cached row counts only while the feed still states its digest")
     return 0
 
