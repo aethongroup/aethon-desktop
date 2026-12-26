@@ -201,6 +201,14 @@ jobs:
           fi
 
           FILED=0
+          # WHAT REACHED A PERSON, ASKED SEPARATELY FROM WHAT THE SCRIPT DID. FILED counts rows and per-check
+          # issues; it has never said whether the consolidated receipt itself landed, so a job that commented on
+          # #4032 and then died on a redirect was indistinguishable from one that filed nothing. Measured
+          # 2026-12-26 22:53Z, run 52020542142: receipt filed, job red. The last line now names which of the three
+          # happened and the exit code follows it, because a red that can mean either "nobody was told" or
+          # "everybody was told and then the script tripped" is a red that gets ignored on the night it is real.
+          RECEIPT=""
+          PER_CHECK=0
           {
             echo "**Every file a check names, in one place.**"
             echo
@@ -242,14 +250,22 @@ jobs:
             DUP=$(printf '%s' "$CJ" | jq --arg s "${SHA:-no-sha}" '[.[] | select(.body | contains($s))] | length' 2>/dev/null || echo 0)
             if [ "${DUP:-0}" != "0" ]; then
               echo "already reported: #$CONSOLIDATED_NUM already names ${SHA:0:9}"
+              RECEIPT="already recorded"
             else
               mut issue reopen "$CONSOLIDATED_NUM" --repo "$REPO" >/dev/null 2>&1 || true
-              mut issue comment "$CONSOLIDATED_NUM" --repo "$REPO" --body-file /tmp/consolidated.md
-              echo "commented on the consolidated issue #$CONSOLIDATED_NUM"
+              if mut issue comment "$CONSOLIDATED_NUM" --repo "$REPO" --body-file /tmp/consolidated.md; then
+                RECEIPT="consolidated"
+                echo "commented on the consolidated issue #$CONSOLIDATED_NUM"
+              else
+                echo "::error::the consolidated issue #$CONSOLIDATED_NUM could not be commented on, so this red reached nobody"
+              fi
             fi
           else
-            mut issue create --repo "$REPO" --title "$CONSOLIDATED" --body-file /tmp/consolidated.md >/dev/null \
-              || echo "::error::the consolidated issue could not be opened, so this red reached nobody"
+            if mut issue create --repo "$REPO" --title "$CONSOLIDATED" --body-file /tmp/consolidated.md >/dev/null; then
+              RECEIPT="consolidated"
+            else
+              echo "::error::the consolidated issue could not be opened, so this red reached nobody"
+            fi
             echo "opened the consolidated issue: $CONSOLIDATED"
             CONSOLIDATED_NUM=$(gh issue list --repo "$REPO" --state open --limit 200 --json number,title \
               --jq --arg t "$CONSOLIDATED" '.[] | select(.title == $t) | .number' 2>/dev/null | head -1)
@@ -258,23 +274,44 @@ jobs:
           # A check that names no file keeps its own issue: there is no row to put in the list, and a red must never be
           # lost for want of a path.
           if [ ! -s /tmp/files.txt ]; then
-            while read -r job; do
-              [ -n "$job" ] || continue
-              TITLE="[$TAG] $job"
-              NUM=$(jq -r --arg t "$TITLE" '[.[] | select(.title == $t)] | sort_by(.number) | first | .number // empty' /tmp/issues.json)
-              if [ -z "${NUM:-}" ]; then
-                {
-                  echo "**\`$job\` is red.**"
-                  echo
-                  echo "Newest: [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`."
-                  echo
-                  echo "This check named no file, so this issue is keyed on the check."
-                } > /tmp/body.md
-                mut issue create --repo "$REPO" --title "$TITLE" --body-file /tmp/body.md >/dev/null
-                echo "opened an issue for check: $job"
+            # A JOB LIST THAT NOTHING WRITES IS NOT A JOB LIST, AND A BRANCH WITH NO INPUT IS NOT A BRANCH. This loop
+            # read /tmp/jobs.txt, which no step in this file produces: on every run that named no file - the stuck-runs
+            # check names runs and steps, never paths - the redirect failed and killed the reporter AFTER it had
+            # already filed. Measured 2026-12-26 22:53Z, run 52020542142: the receipt landed as
+            # #4032#issuecomment-8105409270 and the job still went red with "line 196: /tmp/jobs.txt: No such file or
+            # directory". A reporter that goes red after filing teaches a reader that its red means the receipt
+            # failed, which is the opposite of what happened. The failing job names are in the API this script already
+            # reads elsewhere, so they are fetched here rather than assumed; a fetch that fails leaves the list empty
+            # and the branch says so in its own line instead of dying on a redirect.
+            if [ ! -s /tmp/jobs.txt ]; then
+              if JOBS_JSON=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" 2>/dev/null); then
+                printf '%s' "$JOBS_JSON" | jq -r '.jobs[] | select(.conclusion == "failure") | .name' > /tmp/jobs.txt 2>/dev/null || : > /tmp/jobs.txt
+              else
+                : > /tmp/jobs.txt
               fi
-              FILED=$((FILED + 1))
-            done < /tmp/jobs.txt
+            fi
+            if [ -s /tmp/jobs.txt ]; then
+              while read -r job; do
+                [ -n "$job" ] || continue
+                TITLE="[$TAG] $job"
+                NUM=$(jq -r --arg t "$TITLE" '[.[] | select(.title == $t)] | sort_by(.number) | first | .number // empty' /tmp/issues.json)
+                if [ -z "${NUM:-}" ]; then
+                  {
+                    echo "**\`$job\` is red.**"
+                    echo
+                    echo "Newest: [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`."
+                    echo
+                    echo "This check named no file, so this issue is keyed on the check."
+                  } > /tmp/body.md
+                  mut issue create --repo "$REPO" --title "$TITLE" --body-file /tmp/body.md >/dev/null
+                  PER_CHECK=$((PER_CHECK + 1))
+                  echo "opened an issue for check: $job"
+                fi
+                FILED=$((FILED + 1))
+              done < /tmp/jobs.txt
+            else
+              echo "note: this run named no file and its failing jobs could not be listed, so no per-check issue was filed - the consolidated receipt above is the whole record for it"
+            fi
           fi
 
           # THE PER-FILE RECEIPTS ARE CLOSED WITH A POINTER, not deleted and not silently: each keeps its history and
@@ -303,4 +340,24 @@ jobs:
             echo "note: no failing log was read, so no receipt was closed: a run that cannot read the logs cannot say a file is fixed"
           fi
 
-          echo "red: $FILED file(s) filed or updated, $CLOSED closed for run $RUN"
+          # THE LAST LINE IS THE JOB'S VERDICT, IN WORDS, AND THE EXIT CODE AGREES WITH IT.
+          # Three states, and only one of them is a failure of this job:
+          #   consolidated (or already recorded)  - a person can read what went wrong. Green.
+          #   consolidated + per-check issues     - same, with each red check keyed on its own issue. Green.
+          #   nothing                             - no receipt reached anyone. Red, with the reason on the line.
+          case "${RECEIPT:-}" in
+            consolidated)
+              if [ "${PER_CHECK:-0}" -gt 0 ]; then
+                echo "red: the consolidated receipt landed and $PER_CHECK per-check issue(s) were filed as well; $FILED row(s) in the list, $CLOSED receipt(s) closed, run $RUN"
+              else
+                echo "red: the consolidated receipt landed; no per-check issue was needed; $FILED row(s) in the list, $CLOSED receipt(s) closed, run $RUN"
+              fi
+              ;;
+            "already recorded")
+              echo "red: already recorded - #$CONSOLIDATED_NUM already names ${SHA:0:9}, so nothing new was filed and nothing needed to be; $CLOSED receipt(s) closed, run $RUN"
+              ;;
+            *)
+              echo "::error::red: NOTHING REACHED A PERSON for run $RUN - the consolidated receipt was not filed (see the ::error:: above for which write failed) and $PER_CHECK per-check issue(s) were filed. This red is not recorded anywhere a reader will look."
+              exit 1
+              ;;
+          esac
