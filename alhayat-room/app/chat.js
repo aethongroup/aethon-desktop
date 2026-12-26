@@ -23,10 +23,11 @@
      localhost has no room server on it. Kept in step with app.js:919 - two copies of this rule is how a chat
      panel ends up talking to a server the room screen is not on. */
   const HOSTED_ROOM = "https://alhayat-room.aethongroup.workers.dev";
-  const ROOM = LSGET("ah.room", null) ||
-    (location.protocol === "https:" ? location.origin + "/room/hayat"
-      : location.protocol === "http:" ? "http://127.0.0.1:8100"
-        : HOSTED_ROOM + "/room/hayat");
+  /* ONE LINE, ON PURPOSE - same reason as app.js: tools/desktop/shell/page-cache.js rewrites a room
+     declaration with /^([ \t]*)const ROOM = (.*);[ \t]*$/ and refuses a script that names the fallback port in
+     any other shape. The desktop cut refused on this file after app.js was fixed, which is the rule doing its
+     job on the second file it covers rather than a second defect. */
+  const ROOM = LSGET("ah.room", null) || (location.protocol === "https:" ? location.origin + "/room/hayat" : location.protocol === "http:" ? "http://127.0.0.1:8100" : HOSTED_ROOM + "/room/hayat");
   const token = () => LSGET("ah.token", null);
   const myName = () => LSGET("ah.name", null) || "";
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
