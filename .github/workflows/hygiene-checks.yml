@@ -814,6 +814,14 @@ jobs:
         run: node .github/scripts/no-literal-worker-host.mjs .
       # actionlint is fetched by the check itself, pinned by version and sha256, and a fetch that
       # cannot happen exits 3 with COULD-NOT-RUN - never a green that measured nothing.
+      - name: A calling job grants what the reusable workflow it calls asks for
+        # Measured 2026-12-26, and it cost two dispatches and a morning: lucid-desktop-release called three legs
+        # that each declare permissions: actions: write, contents: write while every calling job granted
+        # contents: read. GitHub refused the run before creating a job - accepted dispatch, HTTP 204, a run with
+        # zero jobs and no log - and said so only on the run page. The file parsed and actionlint passed it,
+        # because neither compares a caller's grant with its callee's request.
+        run: python3 tools/ci/lint-reusable-permissions.py .
+
       - name: Every file in a served tree is tracked, or ignored, and nothing is left undeclared
         # A push run reads only what it changed; the hourly full run carries this one.
         if: github.event_name != 'push'
