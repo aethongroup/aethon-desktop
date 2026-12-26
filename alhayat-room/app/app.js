@@ -916,11 +916,13 @@ function wirePic() {
    machine for a room server that nothing starts, and chat, presence and the classroom iframe have never had a
    server there. The address it should talk to is the hosted one the web page itself uses; the local port stays
    reachable by hand through ah.room or NATIVE.room, which is what the two branches above are for. */
+/* ONE LINE, ON PURPOSE. tools/desktop/shell/page-cache.js rewrites a room declaration with the rule
+   /^([ \t]*)const ROOM = (.*);[ \t]*$/ - a single line - and refuses a script that names the fallback port in
+   any other shape, because a packaged page that computes a dead port opens and never connects. The first cut of
+   this change spread the ternary over four lines and the desktop build refused with exactly that sentence, so the
+   declaration stays one line and the expression carries the same three branches. */
 const HOSTED_ROOM = "https://alhayat-room.aethongroup.workers.dev";
-const ROOM = (NATIVE && NATIVE.room) || LS.get("ah.room",
-  location.protocol === "https:" ? location.origin + "/room/hayat"
-    : location.protocol === "http:" ? "http://127.0.0.1:8100"
-      : HOSTED_ROOM + "/room/hayat");
+const ROOM = (NATIVE && NATIVE.room) || LS.get("ah.room", location.protocol === "https:" ? location.origin + "/room/hayat" : location.protocol === "http:" ? "http://127.0.0.1:8100" : HOSTED_ROOM + "/room/hayat");
 const DEVICE = (() => { let d = LS.get("ah.device", null); if (!d) { d = Math.random().toString(36).slice(2, 8); LS.set("ah.device", d); } return d; })();
 const MY_NAME = () => LS.get("ah.name", null) || ("طالب " + DEVICE.slice(0, 2));
 let es = null;
