@@ -19,7 +19,25 @@ shot() { adb exec-out screencap -p > "ev/$1.png"; say "picture: ev/$1.png"; }
 # permission dialog sitting over it. A number on the line answers it: about eleven seconds means the
 # animation is the cost, about one means it is innocent and the bound is doing the rounds.
 UI_MS=0
-ui() { local t0 t1; t0=$(date +%s%3N); adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml > "ev/$1.xml" 2>/dev/null || true; t1=$(date +%s%3N); UI_MS=$((t1 - t0)); }
+# AND WHAT UIAUTOMATOR SAID, KEPT RATHER THAN THROWN AWAY. On 2026-12-26 both pre-grant runs returned an empty
+# file from every dump - nodes=0, an empty package string, 96 samples in a row - while the app's own window was in
+# front on all 38 SCREEN lines and every dump cost about eleven seconds. "The dump failed" and "the dump succeeded
+# and the tree was empty" are different faults with different fixes, and this line could not tell them apart
+# because uiautomator's output and exit status went to /dev/null. They are kept now and printed on the census
+# line: the err string is quoted, not summarised, because the wording is the evidence.
+UI_RC=0
+UI_ERR=""
+UI_BYTES=0
+ui() {
+  local t0 t1 out
+  t0=$(date +%s%3N)
+  out=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1); UI_RC=$?
+  adb shell cat /sdcard/ui.xml > "ev/$1.xml" 2>/dev/null || true
+  t1=$(date +%s%3N); UI_MS=$((t1 - t0))
+  UI_BYTES=$(wc -c < "ev/$1.xml" 2>/dev/null || echo 0)
+  # one line, quotes and all: an ERROR line is the thing being measured here, so it is not tidied away
+  UI_ERR=$(printf '%s' "$out" | tr '\n' ' ' | sed 's/  */ /g' | cut -c1-240)
+}
 # WHICH WINDOW A DUMP IS OF. A dump of a permission dialog is not a dump of the app, and on run 51973788627
 # that is exactly what the entry screen was measured from: 4 strings, 0 editable boxes, package
 # com.android.permissioncontroller. "The page publishes nothing" and "the dump is another app's window" are
@@ -32,7 +50,7 @@ dump_census() { # $1 = the dump, $2 = a name for the line
   n=$(grep -o '<node ' "$1" 2>/dev/null | wc -l)
   e=$(grep -o 'class="android.widget.EditText"' "$1" 2>/dev/null | wc -l)
   cls=$(grep -o 'class="[^"]*"' "$1" 2>/dev/null | sed 's/class="//; s/"//' | sed 's/.*\.//' | sort | uniq -c | sort -rn | head -6 | awk '{printf "%s x%d ", $2, $1}')
-  say "CENSUS $2: nodes=$n editable=$e package=$(dump_pkg "$1") classes=${cls:-none}"
+  say "CENSUS $2: nodes=$n editable=$e package=$(dump_pkg "$1") bytes=${UI_BYTES:-0} ui=${UI_MS:-0}ms uia=exit:${UI_RC:-?} err=\"${UI_ERR:-none}\" classes=${cls:-none}"
 }
 tap() { python3 tools/android/tap-text.py "$1"; }
 # WHICH WINDOW IS IN FRONT. Every decision below about pressing back or starting the app again is
@@ -162,7 +180,7 @@ LABELS=""
 screen() {
   ui screen
   LABELS=$(grep -o 'text="[^"]\+"' ev/screen.xml 2>/dev/null | sed 's/text="//; s/"$//' | head -14 | tr '\n' '|')
-  say "SCREEN: in front $(focus); packages in the dump: $(grep -o 'package="[^"]*"' ev/screen.xml 2>/dev/null | sed 's/package="//; s/"//' | sort -u | tr '\n' ' ')"
+  say "SCREEN: in front $(focus); packages in the dump: $(grep -o 'package="[^"]*"' ev/screen.xml 2>/dev/null | sed 's/package="//; s/"//' | sort -u | tr '\n' ' ') bytes=$(wc -c < ev/screen.xml 2>/dev/null || echo 0) uia=exit:${UI_RC:-?} err=\"${UI_ERR:-none}\""
   say "SCREEN: it carries: ${LABELS:-nothing readable}"
 }
 # The entry screen's own words. If they are on the screen, the room was never reached, and a
