@@ -1135,6 +1135,26 @@ if (process.argv.includes('--self-test')) {
     if (retiredRows.alhayat.platforms.mac.behindProduct) {
       failures.push('a retired row was told it is behind live work');
     }
+    /* THE GRAPH THE PAGE RENDERS. The cases above prove the document's rows are annotated; they proved
+       nothing about resolved, which is what productSection() reads, and that gap is why the served page
+       carried the CSS for this marker and no marker. */
+    const resolvedLike = { alhayat: {
+      windows: { ok: true, version: '1.5.254' },
+      linux: { ok: true, version: '1.5.254' },
+      mac: { ok: true, version: '1.5.247' },
+      'mac-intel': { ok: true, version: '1.5.247' },
+      android: { ok: false, why: 'no build published' },
+    } };
+    annotateResolvedBehindProduct(resolvedLike, '2026-12-24T15:00:00Z');
+    if (!resolvedLike.alhayat.mac.behindProduct || resolvedLike.alhayat.mac.behindProduct.newest !== '1.5.254') {
+      failures.push('a row the page renders was not annotated as behind: ' + JSON.stringify(resolvedLike.alhayat.mac));
+    }
+    if (resolvedLike.alhayat.windows.behindProduct) {
+      failures.push('a page row that carries the newest build was annotated as behind');
+    }
+    if (resolvedLike.alhayat.android.behindProduct) {
+      failures.push('a page row with no build was annotated as behind');
+    }
     /* THE RETIRED STAMP, all three sources in order, because the defect was that it silently took the third. */
     const ownStamp = retiredPublished({ published: '2026-12-22T01:58:04Z' }, { published: '2026-12-25T10:06:55Z' },
                                       { state: 'retired', published: '2026-12-24T00:00:00Z' });
@@ -1983,6 +2003,11 @@ import { parityFromRows, PRODUCTS as PARITY_PRODUCTS, RENAMES as PARITY_RENAMES,
    so any run that reached the asset-read branch with these flags died with "Cannot access 'generated'
    before initialization" instead of generating. */
 const generated = new Date().toISOString();
+/* WHEN THIS HTML WAS BUILT, AS ITS OWN FACT. It is the same instant as the generation stamp in a run that
+   builds the document and the page together - and that is the point of keeping it separate: a stamp that is
+   identical because the writer made it so is a fact a reader can see, while a stamp that is identical
+   because nobody separated the two is what let a page carry a feed's generation as its own for weeks. */
+const PAGE_BUILT_AT = new Date().toISOString();
 const ALIASES = R.ALIASES;        // permanent names only; timed compatibility is routed through the Worker
 /* A RETIREMENT IS NOT A RENAME, so it is not folded into ALIASES. The download layer sends an old link to the
    app that replaced the product; the version layer keeps answering for the retired family so an installed copy
@@ -3812,7 +3837,11 @@ function liveVersionLabel(cmp) {
     + `<span class="lbl ar" dir="rtl" lang="ar">للتنزيل <bdi>${a}</bdi> · العاملة <bdi>${l}</bdi></span></span>`;
 }
 
-const renderPage = () => `<!doctype html>
+const renderPage = () => {
+  /* Before the rows are read, not after they are written: both write sites call this function, so the first
+     body and the second body cannot disagree about what the page says. */
+  annotateResolvedBehindProduct();
+  return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -3820,6 +3849,9 @@ const renderPage = () => `<!doctype html>
 <title>DATUM downloads</title>
 <meta name="generated" content="${generated}">
 <meta name="build-commit" content="${esc(COMMIT)}">
+<meta name="page-built-at" content="${esc(PAGE_BUILT_AT)}">
+<meta name="page-build-commit" content="${esc(COMMIT)}">
+<meta name="feed-generated" content="${esc(generated)}">
 <style>
 :root{color-scheme:dark}
 body{margin:0;background:#08090c;color:#e8eaf0;font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -3885,6 +3917,7 @@ html.feed-stale #feedstale{display:block}
 <div id="routernotice" role="status">${esc(routerGenerationLine())}</div>
 ${visible.map(productSection).join('\n')}
 ${absentExplained.map(absenceSection).join('\n')}
+<p class="lead" id="pagestamp" dir="ltr">This page was built at <bdi>${esc(PAGE_BUILT_AT)}</bdi> from commit <bdi>${esc(String(COMMIT).slice(0, 12))}</bdi>. The feed it read was generated at <bdi>${esc(generated)}</bdi>. Three facts, because a fresh page over a stale feed and a stale page over a fresh feed are different problems.</p>
 <footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one. &middot; <a href="https://datum-legal.pages.dev/datum-site/privacy">Privacy</a> &middot; <a href="https://datum-legal.pages.dev/datum-site/terms">Terms</a></footer>
 </main>
 <script>
@@ -3918,7 +3951,11 @@ ${absentExplained.map(absenceSection).join('\n')}
      earlier was served saying "The download router is not answering. Every link below points at it, so
      none of them will work right now" while every route answered. Past ROUTER_STALE_MS the page says it
      is stale and gives the time it was built instead; only a fresh page may accuse the router. */
-  var genMeta=document.querySelector('meta[name="generated"]');
+  /* The page's own build time. This read the generation meta until 2026-12-26, which is the feed's
+     generation: a page built once over a feed generated days earlier measured its age from the feed and
+     called itself fresh. The two stamps are separate now, and this is the one that answers how old this
+     copy is. */
+  var genMeta=document.querySelector('meta[name="page-built-at"]')||document.querySelector('meta[name="generated"]');
   var genAt=genMeta?Date.parse(genMeta.getAttribute('content')):NaN;
   var pageAge=isFinite(genAt)?(Date.now()-genAt):Infinity;
   var STALE_MS=${ROUTER_STALE_MS};
@@ -3997,6 +4034,7 @@ ${absentExplained.map(absenceSection).join('\n')}
 </body>
 </html>
 `;
+};
 // ---- one bad row must not freeze every door --------------------------------------------------
 // 2026-12-10, from 14:41Z: one row's asset answered 404 and every downloads-page run stopped at the
 // link check before writing anything. The feed is one document per product plus one redirect table for
@@ -5390,6 +5428,31 @@ export function behindProductDropAllowed(nextRow, productRows) {
   const newest = newestRowOf(productRows);
   if (!newest || !newest.version) return false;
   return String(nextRow.version) === String(newest.version);
+}
+
+/* THE PAGE'S ROWS ARE A DIFFERENT GRAPH FROM THE DOCUMENT'S, AND THE ANNOTATION LANDED ON ONLY ONE.
+   annotateRowsBehindProduct() annotates `all`, which is what /versions.json is written from. The page is
+   rendered from `resolved` - built separately by resolveOne() and never annotated - so a row could be
+   behind its product's newest build, be annotated in the document a client reads, and print nothing on the
+   page beside it. Measured on the served page 2026-12-26: alhayat-room's two macOS rows read 1.5.247 three
+   lines under three rows reading 1.5.254, the document carried behindProduct on both of them, and the page
+   carried the marker's CSS and not one marker. The fact has to be computed on the rows the reader is
+   looking at, so it is computed here by the same document-local rule, on `resolved`. */
+function annotateResolvedBehindProduct(rowsByProduct = resolved, measuredAt = generated) {
+  const view = {};
+  for (const product of Object.keys(rowsByProduct || {})) {
+    const platforms = {};
+    for (const os of Object.keys(rowsByProduct[product] || {})) {
+      const row = rowsByProduct[product][os];
+      /* A cell with no build has no version to be behind: it says "no build published" and that is its
+         whole statement. Annotating it would add a second, weaker sentence about a build it does not have. */
+      if (!row || !row.ok || !row.version) continue;
+      platforms[os] = row;
+    }
+    if (Object.keys(platforms).length) view[product] = { platforms };
+  }
+  annotateRowsBehindProduct(view, null, measuredAt);
+  return view;
 }
 
 function annotateRowsBehindProduct(products, parity, measuredAt = null) {
