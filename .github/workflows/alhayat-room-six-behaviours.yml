@@ -13,7 +13,10 @@ name: Al-Hayat Room Android - six behaviours, tapped by measured coordinates
 # that one line instead of implying it was measured.
 #
 # THE FOUR CAUTIONS THAT COST A WRONG FRAME IF SKIPPED, from the lane that measured the boxes:
-#   - every box belongs to 360x800; the panel is set to 720x1280 at 320dpi, which is 360dp and dpr 2;
+#   - every box belongs to 360x800, which is TWO numbers: the panel is 720x1600 at 320dpi, so the CSS frame is
+#     360 by 800 exactly and every constant below is the measured one with no scaling. 720x1280 at 320dpi is 360 by
+#     640, and a height that goes missing that way puts الكود (y 1506) below the last pixel of the screen: the tap
+#     does nothing and the run photographs the room while believing it is on the code screen;
 #   - #startShare reads «سجّل الشاشة» with a recorder and «شارك شاشتك» without, same box, so it is tapped by id
 #     through its own coordinates and never by its words;
 #   - the recording state and the camera sheet were forced in the harness, so those boxes are the layout's and prove
@@ -84,7 +87,7 @@ jobs:
         uses: ./.github/actions/android-emu
         with:
           target: default
-          panel: 720x1280@320
+          panel: 720x1600@320
           script: |
             set -e
             mkdir -p out
@@ -205,6 +208,11 @@ jobs:
 
             # ---------------------------------------------------------------- behaviours 3 and 4: camera preview, a photo
             tap "648,1506" 4
+            ensure_app
+            # ON A FIRST RUN THE ROOM DRAWS THE PICTURE CARD and pushes the capture card down, so the card is put away
+            # before any room control is tapped: «بعدين» at 112,768. Without this the mic and the share box are not
+            # where the table says, and a tap at their numbers lands on the lesson list.
+            tap "112,768" 3
             ensure_app
             tap "$MIC" 3
             shot 7-room-before-camera
