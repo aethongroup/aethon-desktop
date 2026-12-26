@@ -4496,205 +4496,25 @@ jobs:
     steps:
       - name: Green means the site job ran and passed
         env:
+          GH_REPOSITORY: ${{ github.repository }}
+          GH_RUN_ID: ${{ github.run_id }}
+          GH_SHA: ${{ github.sha }}
+          NEEDS_ALIAS_RESULT: ${{ needs.alias.result }}
+          NEEDS_DECIDE_OUTPUT_SUPERSEDED: ${{ needs.decide.outputs.superseded }}
+          NEEDS_DECIDE_RESULT: ${{ needs.decide.result }}
+          NEEDS_DEPLOY_OUTPUT_DEPLOYMENT: ${{ needs.deploy.outputs.deployment }}
+          NEEDS_DEPLOY_OUTPUT_UPLOADED: ${{ needs.deploy.outputs.uploaded }}
+          NEEDS_DEPLOY_RESULT: ${{ needs.deploy.result }}
+          NEEDS_PAGE_OUTPUT_DEPLOYED: ${{ needs.page.outputs.deployed }}
+          NEEDS_PAGE_OUTPUT_LIVE: ${{ needs.page.outputs.live }}
+          NEEDS_PAGE_RESULT: ${{ needs.page.result }}
+          NEEDS_SITE_RESULT: ${{ needs.site.result }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -euo pipefail
-          echo "decide=${{ needs.decide.result }} page=${{ needs.page.result }} deploy=${{ needs.deploy.result }} site=${{ needs.site.result }} alias=${{ needs.alias.result }}"
-          # A SKIPPED JOB HAS NO STEPS, SO A NOTICE INSIDE IT CANNOT FIRE. "Say the read-back did not run" lives
-          # in the deploy job and covers the read-back being skipped within a running job; when the deploy job
-          # itself is skipped - a newer generation superseded this one, which is what runs 3181 and 3183 did on
-          # 2026-12-22 - nothing inside it runs and the run completes green having measured nothing. This job
-          # always runs, so the notice belongs here too: it does not change the verdict, it says which
-          # measurement this run did not make.
-          # WHAT THIS RUN MEASURED, BY NAME, AND WHAT IT DID NOT. A colour cannot say this and a reader should
-          # not have to reconstruct it from six job results: the workflow knows its own intended set, so it says
-          # it - measured N of M, and for each one that did not run, which and why. The reason is the first
-          # prerequisite that did not pass, because that is the one that decided it.
-          {
-            measured=0; total=0; rows=""
-            note() { # note <name> <result> <because-if-not-run>
-              total=$((total + 1))
-              if [ "$2" = "success" ]; then measured=$((measured + 1)); rows="$rows| $1 | measured | |\n"
-              else rows="$rows| $1 | NOT MEASURED | $2: $3 |\n"; fi
-            }
-            note "the decide step: is the feed behind this generation" "${{ needs.decide.result }}" "the run could not decide, so nothing after it was asked"
-            note "the page and feed generation" "${{ needs.page.result }}" "decide said the feed was already current, or the generation refused itself"
-            # THE ROWS ABOVE THE VERDICT HAVE TO AGREE WITH IT. Measured 2026-12-22 on run 51128131409: the
-            # verdict printed "PUBLISHED THEN FAILED ... deployment https://1c034fb7.datum-l.pages.dev" and
-            # the table three lines above it still said "the deploy job did not publish, so the site had
-            # nothing to carry" and "NOT MEASURED - failure". The host was serving that generation while the
-            # summary denied it, which is the same defect the branch below was added to fix, one layer in.
-            if [ "${{ needs.deploy.outputs.uploaded }}" = "yes" ]; then
-              UPLOADED="published generation ${{ needs.deploy.outputs.deployment }}"
-            else
-              UPLOADED="did not publish"
-            fi
-            note "the deploy of that generation" "${{ needs.deploy.result }}" "a newer generation superseded this one, or the page job did not produce one"
-            note "the held-path check and the read-back" "${{ needs.deploy.result }}" "both run inside the deploy job, which did not run"
-            note "the site deploy" "${{ needs.site.result }}" "the deploy job $UPLOADED, so the site had nothing to carry"
-            note "the alias and the edge read" "${{ needs.alias.result }}" "nothing was published for it to point at"
-            echo "MEASURED $measured of $total"
-            echo "| what | verdict | why not |"
-            echo "|---|---|---|"
-            printf "$rows"
-          } | tee /tmp/measured.txt
-          { echo "### What this run measured"; echo; sed -n '/^| what/,$p' /tmp/measured.txt; echo; echo "**$(grep '^MEASURED' /tmp/measured.txt)**"; } >> "$GITHUB_STEP_SUMMARY"
-          if [ "${{ needs.deploy.result }}" = "skipped" ]; then
-            echo "::warning title=This run measured nothing::The deploy job was skipped (decide=${{ needs.decide.result }}, page=${{ needs.page.result }}), so this run neither published a generation nor read the live page and feeds back. A green here means only that nothing broke. The run that published the newest generation is the one that measures them."
-            {
-              echo "### This run measured nothing"
-              echo ""
-              echo "The deploy job was skipped, so this run published no generation and read nothing back."
-              echo "The run that published the newest generation is the one that measures it."
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-          # Skipped is its own answer. The page job runs only when the decide job finds the feed behind, so a
-          # skipped page means nothing the workflow watches changed and nothing about the page or the site was
-          # measured in this run. Counting that as a failure - which this job did until 2026-12-12, three runs
-          # in a row - puts a red on main that nobody can act on, and a red nobody can act on teaches everyone
-          # to skim. It is COULD-NOT-RUN, it says why, and it is neither a pass nor a failure.
-          if [ "${{ needs.decide.result }}" != "success" ]; then
-            echo "FAIL: the decide job ended as '${{ needs.decide.result }}', so nothing downstream could run and this run proves nothing. A decide job that ran and failed is a red."
-            exit 1
-          fi
-          if [ "${{ needs.page.result }}" = "skipped" ]; then
-            # TWO SKIPS, TWO ANSWERS. A run that stood down for a newer push generated nothing and answered
-            # nothing: the newer run answers for that tree. A run that generated and found the live feed equal to
-            # its own generation is a real "nothing changed". They shared one string until 2026-12-21, and the
-            # first wore the words of the second, so a stale feed read as an honest skip.
-            if [ "${{ needs.decide.outputs.superseded }}" = "true" ]; then
-              echo "SUPERSEDED: this arrival stood down for a newer push already in flight, so it generated nothing and the newer run answers for this tree. This run is not evidence about the feed - neither that it is current nor that it is behind."
-              exit 0
-            fi
-            echo "NOTHING TO PUBLISH: the decide job generated this tree's feed and found the live feed equal to it on every compared field, so the page job was skipped and nothing was deployed. The comparison is in the decide job's log, field by field."
-            exit 0
-          fi
-          if [ "${{ needs.page.result }}" != "success" ]; then
-            echo "FAIL: the page job ended as '${{ needs.page.result }}', so this run proves nothing about the page or the site. A page job that ran and failed is a red."
-            exit 1
-          fi
-          # A generation identical to the live one is the correct result of a sweep that found nothing, not a
-          # failure. Measured on run 48810416694: page succeeded with deployed=no and the notice "the edge already
-          # serves 1bc8d1ee; this run had nothing to add", deploy skipped, site skipped because it needs a deploy,
-          # and this job went red on the site's absence - which teaches everyone to ignore this lane's reds in
-          # exactly the quiet quarter hours when nothing is wrong. The distinction is `deployed`: 'no' means there
-          # was nothing to publish, so a skipped site is its consequence and says so; 'yes' with a site that did
-          # not pass is still a failure, and that is the whole check.
-          if [ "${{ needs.page.outputs.deployed }}" = "no" ] && [ "${{ needs.site.result }}" = "skipped" ]; then
-            # The evidence, named: this run generated ${{ github.sha }}, the edge was serving
-            # '${{ needs.page.outputs.live }}' when it looked, and the page job compared the two and found
-            # them equal - which is why it had nothing to publish. 'unreadable' here means the comparison
-            # could not be made, so the quiet path is not taken on a read that failed.
-            if [ "${{ needs.page.outputs.live }}" = "unreadable" ] || [ -z "${{ needs.page.outputs.live }}" ]; then
-              echo "FAIL: the page job found nothing to deploy but could not read which generation the edge serves, so there is no evidence that this run matched it."
-              exit 1
-            fi
-            # A QUIET GREEN IS NOT EVIDENCE ABOUT THE VERSION DOCUMENTS. The check that compares the feed's rows
-            # with the Worker's /version documents lives in the deploy job, so a run that deployed nothing never
-            # made it. Measured 2026-12-23 on run 51206107088: every job green, the deploy job skipped, and that
-            # check absent from the whole run - while the lane's open question was whether the 429 fix (ec1e6ad)
-            # works. A reader can take such a green for proof of that fix. It proves the generation, not the fix.
-            # So the run says it in its own summary, where the colour is read, and not only in a report.
-            {
-              echo
-              echo "**Not measured by this run:** the version documents the feed describes. That check runs inside the deploy job, and this run deployed nothing, so the feed's rows were never compared with the Worker's /version documents here. The green above is a statement about this generation, not about those documents, and not about any fix to the check that reads them."
-            } >> "$GITHUB_STEP_SUMMARY"
-            echo "green: generation ${{ github.sha }} matched the generation the edge already serves (${{ needs.page.outputs.live }}), so the page had nothing to publish and the site job was skipped - a quiet run that found nothing, not a run that did not try"
-            exit 0
-          fi
-          # A deploy job that never started is not a deploy that failed, and the run's conclusion does not
-          # know the difference. The deploy job's group holds one in-progress and one pending run, so a
-          # newer arrival replaces the waiting one - the file says so two hundred lines up - and the job
-          # reports `cancelled` with zero steps. The run then concludes `cancelled` while its page and feed
-          # DID ship: on 2026-12-12 runs 48931509376 and 48931047551 both published the feed at 04:50:59Z
-          # and both read as "cancelled" to anybody looking at the list. So this branch reads reality
-          # instead of the conclusion: it asks whether a newer run of this same workflow has since
-          # deployed the edge, and only then does it call the supersession harmless.
-          if [ "${{ needs.deploy.result }}" = "cancelled" ] && [ "${{ needs.site.result }}" = "skipped" ] && [ "${{ needs.page.outputs.deployed }}" = "yes" ]; then
-            # This branch used to answer by asking the run list whether a newer run of THIS workflow had
-            # concluded success. Measured on 2026-12-16, run 49787067535: it printed "replaced in the
-            # edge-deploy group by run null (null null ...)" - jq's `last` on an empty array yields null,
-            # and the string interpolation turned that null into a non-empty answer, so the green fired on
-            # nothing. The run that really superseded it (49788807059) was a scheduled run of a different
-            # workflow, which that query's own filter can never return. A green naming a run id nobody can
-            # look up is worse than no green at all.
-            #
-            # So this asks the question the FAIL sentence states, from the two live documents rather than
-            # from a run list: is the site behind the feed? build.json carries the generation stamp the
-            # site was deployed from, versions.json the stamp the feed was generated from. A site stamp at
-            # or after the feed's means the cancelled deploy was superseded by a later tree and nothing is
-            # behind; an older one means the site IS behind, whatever any run somewhere concluded.
-            site_gen=$(curl -A "$UA" -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
-              | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
-            feed_gen=$(curl -A "$UA" -sS --max-time 20 "$SITE/versions.json" 2>/dev/null \
-              | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
-            if [ -z "${site_gen:-}" ] || [ -z "${feed_gen:-}" ]; then
-              echo "COULD-NOT-MEASURE: the downloads-site deploy was cancelled before it started, and the live site's build.json (generated '${site_gen:-unreadable}') or the feed (generated '${feed_gen:-unreadable}') could not be read, so whether the site is behind the feed was not measured. Neither a pass nor a failure, and not green."
-              exit 1
-            fi
-            if [[ "$site_gen" < "$feed_gen" ]]; then
-              echo "FAIL: this run published the page and the feed, and its downloads-site deploy was cancelled before it started. The site serves generation $site_gen while the feed is generated $feed_gen, so the site is behind the feed - and a reader would have seen 'cancelled' and concluded the opposite."
-              exit 1
-            fi
-            echo "green: the page and feed shipped from this run, its downloads-site deploy was cancelled before it started, and the site is not behind it: the site serves generation $site_gen, at or after the feed's $feed_gen - superseded while waiting, not stopped, and nothing was left half-done because the job never started"
-            exit 0
-          fi
-          # One cause, not two findings. The site job carries `needs: [decide, page, deploy]`, and GitHub
-          # skips a job whose needs failed before the job's own `if:` is evaluated - so a refused deploy
-          # makes the site job `skipped` without the `if: needs.page.result == 'success'` ever getting a
-          # say. That skip is correct: deploying the pin table from a generation the deploy just refused
-          # would publish pins from a feed that was not allowed to publish. But the old sentence below
-          # read it as a second, separate defect and sent two people looking for a skipped-job cause when
-          # the cause was the red row above it. On 2026-12-13 that was one cause and four shadows: deploy
-          # refused, site skipped, generation red, every lane's feed rebuild red, pin never moved.
-          # A COULD-NOT-MEASURE IS ITS OWN VERDICT: never a red, never a pass.
-          #
-          # Ruled 2026-12-18, after run 50273004245: the deploy published, its own link read-back answered
-          # exit 3 "at least one pair was not measured, so nothing is claimed about it", and this job turned
-          # that into a red because it only knew that a job had failed. A red must mean the thing was measured
-          # and it is wrong; UNMEASURED means nobody knows yet, and collapsing the two is how a fleet looks
-          # monitored while nothing is measured.
-          #
-          # So when a failing job's own annotations say COULD-NOT-RUN or COULD-NOT-MEASURE, this prints
-          # UNMEASURED with those sentences and does not red. It reads the annotations rather than guessing:
-          # if they cannot be read nothing matches and the FAIL branches below run exactly as before, so a
-          # read that fails can never buy a green.
-          # A RUN THAT UPLOADED AND THEN FAILED IS NOT A RUN THAT MEASURED NOTHING. Measured 2026-12-22: run
-          # 51117076584 uploaded a generation to the live project and then exited 3, and this job called it
-          # "the deploy of that generation: NOT MEASURED - failure" and "this run published no generation and
-          # read nothing back". Both were false, and the live host moved while two runs denied it - which is
-          # why an hour went into looking for a rewrite that did not happen. The upload records itself, so
-          # this says what actually happened: published, then failed, and it names the deployment.
-          if [ "${{ needs.deploy.outputs.uploaded }}" = "yes" ] && [ "${{ needs.deploy.result }}" = "failure" ]; then
-            echo "PUBLISHED THEN FAILED: this run uploaded a generation to the live project (deployment ${{ needs.deploy.outputs.deployment }}) and a later step failed after it. The host serves this generation, so the red is about what was checked after the upload, not about whether the site moved."
-            exit 1
-          fi
-          if [ "${{ needs.deploy.result }}" = "failure" ] || [ "${{ needs.site.result }}" = "failure" ] || [ "${{ needs.alias.result }}" = "failure" ]; then
-            ANS=""
-            for u in $(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion=="failure") | .check_run_url] | .[]' 2>/dev/null || true); do
-              T="$(gh api "${u#https://api.github.com/}" --jq '.[].message' 2>/dev/null || true)"
-              ANS="${ANS}${T}"$'\n'
-            done
-            if [ -n "${ANS:-}" ] && grep -qE 'COULD-NOT-RUN|COULD-NOT-MEASURE|UNMEASURED' <<< "$ANS"; then
-              echo "UNMEASURED: a job failed because it could not measure, not because what it measured was wrong. Its own sentence:"
-              printf '%s\n' "$ANS" | grep -E 'COULD-NOT-RUN|COULD-NOT-MEASURE|UNMEASURED' | sed -n '1,5p' | sed 's/^/    /'
-              echo "This run is neither a pass nor a failure. The hourly watch counts UNMEASURED on its own line, and an UNMEASURED older than a day is a defect in the instrument rather than in the product."
-              exit 0
-            fi
-          fi
-          if [ "${{ needs.deploy.result }}" = "failure" ] && [ "${{ needs.site.result }}" = "skipped" ]; then
-            echo "FAIL: the site job was skipped because the deploy job failed. That red is the cause and this skip is its consequence, not a second problem: the deploy refused this generation, so the pin table and the page are unproven until it passes."
-            exit 1
-          fi
-          if [ "${{ needs.site.result }}" != "success" ]; then
-            echo "FAIL: the site job ended as '${{ needs.site.result }}' with every job it needs concluding success and the page reporting deployed='${{ needs.page.outputs.deployed }}'. This is the hole this gate exists to catch: nothing upstream failed, and the site was still not deployed."
-            exit 1
-          fi
-          if [ "${{ needs.deploy.result }}" = "skipped" ]; then
-            echo "note: the downloads tree was unchanged, so deploy was skipped - and the site job ran anyway, which is the point of this job."
-          fi
-          echo "green: the page was built and the site deployed from it"
-
+          # The body lives in tools/ci/downloads-page-green-means-site-ran.sh: at 18,457 characters this value was
+          # 2,543 below GitHub's 21,000-character cap on one expression, and the cap is a wall, not a warning - it
+          # stops the workflow parsing at all. tools/ci/workflow-expression-cap.py measures it on every push.
+          bash "$GITHUB_WORKSPACE/tools/ci/downloads-page-green-means-site-ran.sh"
   # A quarantined row is one product's problem, and it must not become everyone's - but it must not go
   # quiet either. This job is the last thing the workflow does, after the deploy and after the site
   # rebuild, for two reasons: the generation that quarantined the row is still worth publishing (every
