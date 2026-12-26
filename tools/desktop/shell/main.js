@@ -328,7 +328,14 @@ function showSplash() {
       .replace(/background: #[0-9a-fA-F]{6}/, 'background: ' + safeBg)
       .replace('src="icon.png"', 'src="' + iconUrl + '"'));
     splashFile = runtimeSplash;
-    console.log('opening screen: the runtime copy names the mark as ' + iconUrl);
+    /* WHAT WAS WRITTEN, NOT ONLY THAT IT WAS WRITTEN. The linux leg of the room's 1.5.274 cut wrote this copy and
+       then failed to load it - "opening screen could not be loaded: ERR_FAILED (-2) loading
+       file:///home/runner/.config/alhayat-room/splash-runtime-4672.html" - and fell back to the packaged splash, so
+       the first thing a user sees is the fallback. Nothing in that log said whether the file existed, how big it
+       was, or whether the path was the one written. This line says all three, so the next run answers the question
+       instead of leaving it to a guess. */
+    const st = fs.statSync(runtimeSplash);
+    console.log('opening screen: the runtime copy names the mark as ' + iconUrl + ' (' + runtimeSplash + ', ' + st.size + ' bytes)');
   } catch (e) {
     console.error('opening screen: could not prepare the runtime copy, loading the packaged one (' + e.message + ')');
   }
@@ -338,7 +345,21 @@ function showSplash() {
       // worse than no splash at all, and it is what shipped in run 48762711168 because assemble.mjs did
       // not copy this file.
       console.error('opening screen could not be loaded: ' + (e && e.message) + ' - retrying once with ' + splashPath);
-      return loadSplash(splashPath).catch((e2) => {
+      /* THE COPY IS TRIED AGAIN THE OTHER WAY ROUND BEFORE IT IS ABANDONED. loadFile resolves a path itself; a
+         file URL does not, and the two can disagree about the same file. The failure above names a file:// URL, so
+         the second attempt asks for exactly that URL rather than asking loadFile to build it again. */
+      const retrySame = () => {
+        if (!splash || splash.isDestroyed()) return Promise.resolve();
+        return splash.loadURL(require('url').pathToFileURL(runtimeSplash).href);
+      };
+      return (splashFile === runtimeSplash
+        ? retrySame().catch((e0) => {
+            let said = '';
+            try { said = ' (the copy is ' + (fs.existsSync(runtimeSplash) ? fs.statSync(runtimeSplash).size + ' bytes on disk' : 'not on disk') + ')'; } catch (err) { said = ' (and it could not be stat-ed: ' + err.message + ')'; }
+            console.error('opening screen: the runtime copy failed as a file URL too: ' + (e0 && e0.message) + said + ' - falling back to the packaged one');
+            return loadSplash(splashPath);
+          })
+        : loadSplash(splashPath)).catch((e2) => {
         console.error('opening screen could not be loaded twice: ' + (e2 && e2.message) + ', so none is shown');
         dropSplash();
       });
