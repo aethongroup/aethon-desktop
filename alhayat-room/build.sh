@@ -204,6 +204,11 @@ fs.writeFileSync("deploy/public/version/build.json", WEB_BODY);
 console.log("web version document: /version/web.json " + doc.build + (doc.commit ? " at " + doc.commit.slice(0, 8) : ""));
 '
 node check/build-stamp.mjs deploy/public
+# the sheet must parse to its last rule, and every ghost class the templates use must have a rule that wins:
+# 2026-12-26 a comment closed itself early, the page shipped 982 of 1088 rules, and two rounds of pictures were
+# taken of a build that did not contain the change.
+node check/css-parses.mjs deploy/public/styles.css || exit 1
+node check/ghost-classes.mjs app deploy/public/styles.css || exit 1
 cp server/room-server.js deploy/room-server.js
 # THE INBOX TRAVELS WITH THE WORKER, NOT BESIDE IT. wrangler's main lives in deploy/, and a module outside
 # that directory is not bundled with it - so the inbox's worker/ and server/ are copied in. Both, because
