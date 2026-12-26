@@ -195,7 +195,7 @@ jobs:
             if (!v.measurable) { console.log("no readable generated stamp in the live feed (" + v.why + "), so this run takes the full path"); process.exit(0); }
             console.log("live feed generated " + live.generated + "; releases published since: " + v.newer.length + (v.newer.length ? " (" + v.newer.map(r => r.tag).join(", ") + ")" : ""));
             if (v.newer.length === 0) {
-              // AND THE DOCUMENT'S OWN AGE. The question above is "is the feed behind the releases"; the routers
+              // AND THE AGE OF THE DOCUMENT ITSELF. The question above is "is the feed behind the releases"; the routers
               // refuse on a different one - whether the document is past its own staleAfter. On a quiet night the
               // two answers diverge: nothing is published, so this gate skipped, and the document aged out under
               // it. Measured 2026-12-26: generated 23:50:23.799Z with staleAfter 01:20:23.799Z, the 00:36Z run
