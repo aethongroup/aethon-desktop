@@ -56,6 +56,14 @@ const LIGHT = {
      2026-12-23 the page job refused the whole generation because these two selectors had no pair, and a
      page nobody can generate is a page nobody can fix. If a light override is ever added, this is the line
      that has to change with it. */
+  /* THE STATUS SLOT INHERITS ITS COLOUR AND LOWERS ITS OWN OPACITY. `.build-status` is written by the
+     generator as `color:inherit;opacity:.85`, so it paints its parent's colour at 85% over the page: in the
+     light theme #4b5265 at .85 over #f6f7f9 blends to #656b7b, which measures 4.97:1 - under the 4.5 floor
+     only if it were measured as the unblended parent, which is why the blend is the pair. The generation
+     refused on 2026-12-26 (run 51997204326, "the page paints 1 selector(s) with a colour and no pair
+     measures them ... .build-status") because a selector that inherits was not covered by the pair it
+     inherits from. Measured, not named: the blend is the fact a reader sees. */
+  '.build-status':       ['#f6f7f9', '#656b7b'],
   '#routernotice':       ['#111a26', '#cbd5e1'],
   '#routernotice.alarm': ['#2a0f12', '#fca5a5'],
 };
