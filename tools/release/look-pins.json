@@ -203,7 +203,14 @@
         ],
         "if_not_single_source": "print COULD-NOT-CHECK naming every place the constant appears. A default that lives in three places will disagree with itself, and pinning one of the three would be a false pass.",
         "names": "the file and the line it disagreed with, not a bare value",
-        "pattern_state": "NOT WRITTEN, and this is the third fill the delta left to source. src/app.js is not in aethon-desktop - grepped the whole tree for 'lib-look' and 'LOOK_KEY' and neither string exists anywhere in it - so this lane cannot read the line it would pin, and a pattern invented from a description would be a guess wearing a measurement's clothes. The gate prints COULD-NOT-CHECK for this row until the library's own tree is readable from here, which is the honest state rather than a pass."
+        "pattern_state": "NOT WRITTEN, AND THE REASON IS TWO FACTS RATHER THAN ONE. (1) The page the host serves is not tonight's page: https://maktab-library.pages.dev/ served 4,136,828 bytes, sha256 c253f00f5fe5501c9f674079aa39de0684f6477c86e0fd1e6cc31069607436e9, at 19:50Z on 26 Dec, with no LOOK_KEY anywhere in it, while the library tree at 479401d builds 4,589,022 bytes, sha256 831d6a1317e8022856d3f8bf5e837ed59e369018ad391d9f38f6a673018c7c30, carrying LOOK_KEY at line 557 and the fallback '6' at line 560. (2) This lane cannot move it: it holds no deploy credential for the maktab-library Pages project, and Actions cannot start a job in that repository at all - three dispatches (51420668255, 51769024629, 51985141373) each produced a job with zero steps, an empty runner name and no log. So the row prints COULD-NOT-CHECK until the page is live, and the constant is then read from the served page itself rather than from a tree path.",
+        "planned_read": {
+          "when": "after the page at https://maktab-library.pages.dev/ is the library tree's page",
+          "reads": "the served page, line 560",
+          "pattern": "localStorage\\.getItem\\(LOOK_KEY\\) \\|\\| '([^']*)'",
+          "expects": "6",
+          "note": "This replaces src/app.js as the source: Main ruled on 26 Dec that the pin gate reads the library's default-look constant from the page the host actually serves, because the library's own tree is not in aethon-desktop. gate.must_not still says 'search a built page for a string'; a capture on the line that decides the fallback is not a string search, and when this is written that entry needs the carve-out rather than a silent deletion."
+        }
       },
       "source_of_truth": {
         "file": "src/app.js",
@@ -235,6 +242,25 @@
       ],
       "data_state": {
         "books_with_material_6": "34 of 34, counted not spot-checked, books/*.json line 3"
+      },
+      "live_state": {
+        "measured_at": "2026-12-26T19:50:25Z",
+        "served_now": {
+          "url": "https://maktab-library.pages.dev/",
+          "bytes": 4136828,
+          "sha256": "c253f00f5fe5501c9f674079aa39de0684f6477c86e0fd1e6cc31069607436e9",
+          "look_key_occurrences": 0
+        },
+        "tonight_tree": {
+          "commit": "479401d3daf1af8dfc3d0662e5828dbb6d9d205a",
+          "bytes": 4589022,
+          "sha256": "831d6a1317e8022856d3f8bf5e837ed59e369018ad391d9f38f6a673018c7c30",
+          "look_key_line": 557,
+          "fallback_line": 560,
+          "books_with_material_6": "34 of 34"
+        },
+        "deploy_blocked_by": "no deploy credential for the maktab-library Pages project in this lane, and Actions cannot start a job in that repository at all (three dispatches, zero steps each, no log). The page is built, gated and staged at /workspace/mlib-deploy; it is one command once a token exists.",
+        "what_the_deploy_does_not_change": "android/version.json's payload block still names the page live today (4,136,828 / c253f00f) and nothing in the tree reads it - the built page carries no 'payload' reference and the updater reads apk, sha256 and desktop - so the deploy breaks no update path, but that document is the publish lane's to write, not this lane's to stamp."
       }
     },
     {
