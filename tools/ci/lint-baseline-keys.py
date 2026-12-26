@@ -369,6 +369,13 @@ BASELINES = {
     'step-token-baseline.txt': dict(
         parts=[('lines', None)],
         note='key is <workflow>::<job>::<step>; the comment on the same line carries why that step is accepted'),
+    'sh-script-inputs-allowlist.txt': dict(
+        parts=[('lines', None)],
+        key_words=1,
+        note='key is the script path and the count of bash-only constructs it may carry, with the reason after it; '
+             'the reader is tools/ci/lint-sh-script-inputs.py, which fails a file that grows past its count, fails a '
+             'file not listed that has any, and reports a line whose construct is gone so it gets removed. The path '
+             'is the identity; the number is how much of that file is still carried'),
     'workflow-needs-baseline.json': dict(
         parts=[('records', 'offenders')],
         note='key is the job and the need it names, which is the pair the lint reads'),
