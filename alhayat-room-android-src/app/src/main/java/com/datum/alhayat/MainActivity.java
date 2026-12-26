@@ -209,7 +209,7 @@ public class MainActivity extends Activity {
                its top bar sat 4px from the top on a phone with a 128px cutout). pushInsets() also drops a
                repeat of numbers it has already sent, so a push lost that way was never sent again. Once
                the page is up, the numbers it missed are handed over. */
-            @Override public void onPageFinished(WebView v, String url) { repushInsets(); }
+            @Override public void onPageFinished(WebView v, String url) { repushInsets(); a11yAfterPaint(v); }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
@@ -338,6 +338,7 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+        watchAccessibility();
         web.loadUrl("http://127.0.0.1:" + port + path);
         /* Did this launch follow an update? Asked after the page is handed its URL, so the notice lands
            over a page that is on its way, and answered from the installed package rather than from a
@@ -853,6 +854,75 @@ public class MainActivity extends Activity {
     private void pushPerm(String kind, String state) {
         if (web == null) return;
         web.evaluateJavascript("window.__perm&&window.__perm('" + kind + "','" + state + "')", null);
+    }
+
+    /* THE PAGE IS PAINTED AND STILL INVISIBLE TO EVERYTHING BUT AN EYE.
+       Measured 2026-12-26 on the shipped 1.5.254, run 51954161528: the entry screen is fully drawn - the mark,
+       the note, both fields, the button, the credit line - and uiautomator's dump of the same moment is four
+       nodes: the window, a LinearLayout, android:id/content, and android.webkit.WebView with NAF="true" and no
+       children at all. Forty-five dumps over ninety seconds said the same thing, and the picture proves the
+       pixels were there.
+       IMPORTANT_FOR_ACCESSIBILITY_YES is already set on this view (line above) and it is in the shipped APK -
+       checked in its classes.dex - so that setting is necessary and not sufficient. A WebView builds its
+       accessibility tree when the accessibility layer is switched on, and a client can switch it on after the
+       page has finished loading, which is exactly what a dump taken at launch does. Nothing in this app told
+       the page that a client had arrived, so the tree it never built was never asked for again.
+       So: the state is written to logcat by name on every page finish, and when a client is present the page is
+       told its content changed, which is what makes chromium build the tree it has not built yet. */
+    private void a11yAfterPaint(final WebView v) {
+        try {
+            final android.view.accessibility.AccessibilityManager am =
+                    (android.view.accessibility.AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
+            final boolean on = am != null && am.isEnabled();
+            android.util.Log.i("AlHayatA11y", "page finished: managerEnabled=" + on
+                    + " touchExploration=" + (am != null && am.isTouchExplorationEnabled())
+                    + " importantForAccessibility=" + v.isImportantForAccessibility()
+                    + " nodeProvider=" + (v.getAccessibilityNodeProvider() != null));
+            if (on) {
+                /* the tree is built on the next pass, not inside this callback */
+                v.post(new Runnable() {
+                    @Override public void run() {
+                        v.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                        v.sendAccessibilityEvent(
+                                android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+                        android.util.Log.i("AlHayatA11y", "asked the page to publish its tree: nodeProvider="
+                                + (v.getAccessibilityNodeProvider() != null));
+                    }
+                });
+            }
+        } catch (Throwable t) {
+            android.util.Log.w("AlHayatA11y", "could not report the accessibility state: " + t);
+        }
+    }
+
+    /* AND WHEN THE CLIENT ARRIVES LATER, THE PAGE IS TOLD THEN. This is the path a launch-time dump takes: the
+       page finishes loading while nothing is watching, the service connects a moment later, and the tree that
+       was never built is never asked for. The listener is the one place that can see that happen. */
+    private void watchAccessibility() {
+        try {
+            final android.view.accessibility.AccessibilityManager am =
+                    (android.view.accessibility.AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
+            if (am == null) { android.util.Log.w("AlHayatA11y", "no accessibility manager on this device"); return; }
+            am.addAccessibilityStateChangeListener(
+                    new android.view.accessibility.AccessibilityManager.AccessibilityStateChangeListener() {
+                @Override public void onAccessibilityStateChanged(boolean enabled) {
+                    android.util.Log.i("AlHayatA11y", "accessibility client state changed: enabled=" + enabled);
+                    final WebView v = web;
+                    if (!enabled || v == null) return;
+                    v.post(new Runnable() {
+                        @Override public void run() {
+                            v.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                            v.sendAccessibilityEvent(
+                                    android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+                            android.util.Log.i("AlHayatA11y", "a client arrived after the paint: nodeProvider="
+                                    + (v.getAccessibilityNodeProvider() != null));
+                        }
+                    });
+                }
+            });
+        } catch (Throwable t) {
+            android.util.Log.w("AlHayatA11y", "could not watch the accessibility state: " + t);
+        }
     }
 
     private void startServer() throws IOException {
