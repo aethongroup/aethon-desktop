@@ -171,12 +171,12 @@ jobs:
             # photographed on the entry screen - which the run called green. A WebView's inputs arrive in the
             # accessibility tree as EditText nodes in page order, carrying their value, so field 0 is the name and
             # field 1 is the PIN, wherever the layout has moved them.
-            field_tap() {
-              python3 tools/android/tap-text.py --edit "$1" --tap
-            }
-            field_value() {
-              python3 tools/android/tap-text.py --edit "$1" --value
-            }
+            # THE PAGE DRAWS ITS OWN FIELDS, so uiautomator sees no EditText: run 52023435320 said "the screen
+            # exposes 0 edit field(s) and field 0 was asked for" on an entry screen that was plainly there. So the
+            # field is tapped by the placeholder a person reads, and the value is proved by finding the typed text in
+            # the tree - the two things a person could check by looking.
+            field_tap() { python3 tools/android/tap-text.py "$1"; }
+            field_has() { python3 tools/android/tap-text.py --has "$1" --timeout 10; }
             # the door's own retry, which only exists when the course did not arrive (measured 360x800, failed state)
             RETRY_BOX="522,570"
             ime_dialog() {
@@ -188,60 +188,74 @@ jobs:
               return 0
             }
 
-            # THE DOOR IS READ BEFORE IT IS TOUCHED. Run 6 tapped the name field at its ready-state coordinate
-            # while the door was in its failed state - the notice card was up, the form sat 125 CSS px lower, and
-            # every tap landed on the card with nothing focused, so the typed name went nowhere and the six
-            # behaviours were photographed on the entry screen. The app now says which state it is in, so this
-            # reads it, presses the retry the card offers, and stops the run if the door never becomes ready.
-            # READY IS THE COURSE ARRIVING, NOT THE WORD. The page logs "AlHayatContent: loaded subjects=N" when
-            # the course lands on a normal boot; it logs "state=ready" only when the retry button did the loading.
-            # So a run that looked for state=ready called a working door "unknown" and stopped - run 52022715825,
-            # whose own capture carried "AlHayatContent: loaded subjects=6" beside "DOOR: unknown". A gate has to
-            # read what the product actually prints.
+            # THE DOOR IS READ BEFORE IT IS TOUCHED, AND IT IS GIVEN TIME. Run 6 tapped the name field at its
+            # ready-state coordinate while the door was in its failed state: the notice card was up, the form sat
+            # 125 CSS px lower, every tap landed on the card and the typed name went nowhere.
+            #
+            # WHAT THIS WAITS FOR AND HOW LONG: the app's own `AlHayatContent: state=ready` line, for up to 120
+            # seconds, polled every 3 seconds. `slow` means the course has not arrived YET and is not a failure, so it
+            # keeps waiting. `failed` is the page saying it tried and could not, so the retry the card offers is
+            # pressed once, and the wait starts again from that point. Nothing is pressed while the door is merely
+            # slow. The first version of this check read the log once, eight seconds after launch, and stopped - which
+            # would have failed a working app that took twenty-five seconds, as the content job shows it can.
+            DOOR_WAIT="${DOOR_WAIT:-120}"
+
             door_state() {
               if grep -q "AlHayatContent: loaded subjects=" out/logcat-door.txt 2>/dev/null; then echo "ready"; return 0; fi
               if grep -q "AlHayatContent: state=failed" out/logcat-door.txt 2>/dev/null; then echo "failed"; return 0; fi
               if grep -q "AlHayatContent: state=slow" out/logcat-door.txt 2>/dev/null; then echo "slow"; return 0; fi
               echo "unknown"; return 0
             }
-            # NOT CLEARED: the page logged its state when it booted, which is before this line runs.
-            timeout 60 adb logcat -d > out/logcat-door.txt 2>/dev/null || true
+            door_log() { timeout 60 adb logcat -d > out/logcat-door.txt 2>/dev/null || true; }
+            WAITED=0
+            RETRIED=0
+            # THE RETRY IS PRESSED THE MOMENT THE PAGE SAYS FAILED, not on the next poll: a deadline that lands
+            # between the two would otherwise stop the run on a door it could still have recovered.
+            door_maybe_retry() {
+              if [ "$1" = "failed" ] && [ "$RETRIED" = "0" ]; then
+                echo "the door says failed: the course did not arrive. Pressing the retry the card offers, once."
+                RETRIED=1
+                tap "$RETRY_BOX" 3
+                ensure_app
+              fi
+              return 0
+            }
+            door_log
             DOOR="$(door_state)"
-            if [ "$DOOR" = "failed" ] || [ "$DOOR" = "slow" ]; then
-              echo "the door is in its $DOOR state: the course has not arrived. Pressing the retry the card offers."
-              tap "$RETRY_BOX" 3
-              sleep 10
-              ensure_app
-              timeout 60 adb logcat -d > out/logcat-door.txt 2>/dev/null || true
+            door_maybe_retry "$DOOR"
+            while [ "$DOOR" != "ready" ] && [ "$WAITED" -lt "$DOOR_WAIT" ]; do
+              sleep 3
+              WAITED=$((WAITED + 3))
+              door_log
               DOOR="$(door_state)"
-            fi
-            echo "DOOR: $DOOR" | tee out/1d-door-state.txt
+              echo "door after ${WAITED}s: $DOOR"
+              door_maybe_retry "$DOOR"
+            done
+            echo "DOOR: $DOOR after ${WAITED}s, retried=$RETRIED" | tee out/1d-door-state.txt
             if [ "$DOOR" != "ready" ]; then
               grep -E "AlHayatContent" out/logcat-door.txt | tail -8 | tee -a out/1d-door-state.txt || true
-              echo "COULD-NOT-RUN: the door never became ready (state=$DOOR), so no behaviour could be reached. The lines above are what the page said about the course."
+              echo "COULD-NOT-RUN: the door was still '$DOOR' after ${DOOR_WAIT}s, so no behaviour could be reached. The lines above are what the page said about the course."
               exit 3
             fi
             NAME="${{ inputs.account_name }}"
             PIN="${{ inputs.account_pin }}"
-            field_tap 0 || { echo "COULD-NOT-RUN: the name field could not be found in the accessibility tree, so nothing was typed and nothing below this line is a verdict about the app"; exit 3; }
+            field_tap "اكتب اسمك" || { echo "COULD-NOT-RUN: the name field's own placeholder is not on the entry screen, so nothing was tapped and nothing below this line is a verdict about the app"; exit 3; }
+            sleep 2
             adb shell input text "$NAME"
-
             sleep 2
             ime_dialog
-            GOT_NAME="$(field_value 0)" || { echo "COULD-NOT-RUN: the name field could not be read back after typing, so whether the sign-in happened is unknown"; exit 3; }
-            if [ "$GOT_NAME" != "$NAME" ]; then
-              echo "COULD-NOT-RUN: the name field holds '$GOT_NAME' after typing '$NAME' - the tap did not land in the field, so nothing below this line is a verdict about the app"
+            if ! field_has "$NAME"; then
+              echo "COULD-NOT-RUN: '$NAME' is not in the accessibility tree after typing it - the tap did not land in the field, so nothing below this line is a verdict about the app"
               exit 3
             fi
             echo "the name field holds the name it typed"
-            field_tap 1 || { echo "COULD-NOT-RUN: the PIN field could not be found in the accessibility tree"; exit 3; }
+            field_tap "PIN" || { echo "COULD-NOT-RUN: the PIN field's own placeholder is not on the entry screen"; exit 3; }
             sleep 2
             adb shell input text "$PIN"
             sleep 2
             ime_dialog
-            GOT_PIN="$(field_value 1)" || { echo "COULD-NOT-RUN: the PIN field could not be read back after typing"; exit 3; }
-            if [ "$GOT_PIN" != "$PIN" ]; then
-              echo "COULD-NOT-RUN: the PIN field holds '$GOT_PIN' after typing it - the tap did not land in the field"
+            if ! field_has "$PIN"; then
+              echo "COULD-NOT-RUN: the PIN is not in the accessibility tree after typing it - the tap did not land in the field"
               exit 3
             fi
             echo "the PIN field holds the PIN it typed"
@@ -261,10 +275,10 @@ jobs:
             # screen.
             # THE DOOR HAS TO HAVE SHUT. A frame of the entry screen is not a room, and the six behaviours below
             # would be photographed on it. If an edit field is still on screen, the sign-in did not happen.
-            { echo "--- what the entry screen holds after pressing the door ---"
-              python3 tools/android/tap-text.py --edit 0 --value 2>&1 | sed 's/^/field 0 now: /'
+            { echo "--- is the entry screen still up after pressing the door? ---"
+              if python3 tools/android/tap-text.py --has "اكتب اسمك" --timeout 6 >/dev/null 2>&1; then echo "the name field's placeholder is still on screen"; else echo "the entry screen is gone"; fi
             } | tee out/1c-entry-fields.txt
-            if python3 tools/android/tap-text.py --edit 0 --value >/dev/null 2>&1; then
+            if python3 tools/android/tap-text.py --has "اكتب اسمك" --timeout 6 >/dev/null 2>&1; then
               echo "COULD-NOT-RUN: the entry screen is still up after pressing the door - its name field is still on screen - so the room was never entered and nothing below this line is a verdict about the app"
               exit 3
             fi

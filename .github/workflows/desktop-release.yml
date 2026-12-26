@@ -163,6 +163,11 @@ on:
         required: false
         default: ''
         type: string
+      window_controls_probe:
+        description: 'true asks the windows leg to press the built app middle window control twice and read the window state back from the OS. Off by default because it is a fact about one product until its caller declares it: a product whose shell does not draw the dots would red here for a reason that is not a defect. The caller that declares it is saying its window has the dots.'
+        required: false
+        default: 'false'
+        type: string
       capture_frames:
         description: 'true asks the windows leg to start the built app, wait for its window and upload one frame of it. Off by default: it costs a step and it can only speak about the machine it ran on.'
         required: false
@@ -1263,6 +1268,24 @@ jobs:
           npx electron-builder@26.18.0 --win --publish never
           ls -la dist
           ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
+      - name: The window controls, pressed twice on the built window
+        # THE DOTS WERE PAINTED AND DID NOTHING for as long as anyone has looked, because a headless runner that
+        # only screenshots a window cannot see a press that moves nothing. This presses the middle dot through the
+        # app's own debugging port with a real mouse event and reads the window state back from the OS after each
+        # press: out of full screen and back into it. Its own self-test runs first, so a broken instrument reds
+        # here on the instrument's sentence and not on the product's.
+        if: inputs.window_controls_probe == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $probe = 'tools/release/window-controls-probe.ps1'
+          if (-not (Test-Path $probe)) { Write-Output '::error::FAIL: the window-controls probe is not in this tree'; exit 1 }
+          & pwsh -NoProfile -ExecutionPolicy Bypass -File $probe -SelfTest
+          if ($LASTEXITCODE -ne 0) { Write-Output '::error::FAIL: the window-controls probe self-test did not behave, so its verdict about the dots would be about nothing'; exit 1 }
+          $exe = Get-ChildItem -Path 'work/app/dist/win-unpacked' -Filter '*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Write-Output '::error::FAIL: no unpacked executable to press the dots on'; exit 1 }
+          & pwsh -NoProfile -ExecutionPolicy Bypass -File $probe -Exe $exe.FullName
+          exit $LASTEXITCODE
       - name: A frame of the built window, when this run asked for one
         # ASKED FOR, NOT ASSUMED. "It works on my machine" is not a claim anyone can check: the window this app
         # draws is drawn by a shell that ships inside the installer, so the only honest picture of it comes from

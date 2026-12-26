@@ -112,8 +112,38 @@ def edit_main(argv):
     return 0
 
 
+# ---- IS THIS TEXT IN THE TREE? -----------------------------------------------------------
+# The WebView's inputs do not arrive as EditText nodes: uiautomator reports 0 edit fields on the entry screen
+# (run 52023435320, "the screen exposes 0 edit field(s) and field 0 was asked for"), because the page draws its
+# own fields. So the value is proved the way a person would prove it - the text is in the tree or it is not -
+# instead of by the widget class the page never claimed to use.
+def has_main(argv):
+    needle = argv[0]
+    timeout = 15
+    if "--timeout" in argv:
+        timeout = int(argv[argv.index("--timeout") + 1])
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        xml = dump()
+        try:
+            root = ET.fromstring(xml)
+        except Exception:
+            root = None
+        if root is not None:
+            for node in root.iter("node"):
+                text = node.get("text", "") or ""
+                desc = node.get("content-desc", "") or ""
+                if needle in text or needle in desc:
+                    print("found: " + (text or desc)[:80])
+                    return 0
+        time.sleep(1)
+    print("not found: " + needle)
+    return 1
+
 def main_entry():
     argv = sys.argv[1:]
+    if "--has" in argv:
+        return has_main([a for a in argv if a != "--has"])
     if "--edit" in argv:
         return edit_main(argv)
     return None
