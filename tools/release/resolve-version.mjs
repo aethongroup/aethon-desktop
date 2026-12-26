@@ -30,6 +30,12 @@ function arg(name, dflt = '') {
 
 /* resolve() returns {ok, tag, version, versionCode, source} or {ok: false, why}. It never exits, so a
  * case can ask it what it does instead of spawning a process to find out. */
+const bumpPatch = (v) => {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '').trim());
+  if (!m) return '';
+  return `${m[1]}.${m[2]}.${Number(m[3]) + 1}`;
+};
+
 function resolve({ product, family, file = '', given = '', declared = '', declaredSource = '' }) {
   if (!product || !family) return { ok: false, why: 'a product and a tag family are both required' };
 
@@ -62,14 +68,25 @@ function resolve({ product, family, file = '', given = '', declared = '', declar
      * the desktop was level with the file and four versions behind the page it packages. A caller that
      * passes a version the page does not carry is refused here for the same reason a caller that
      * disagrees with a file is: neither number is silently preferred. */
+    /* THE CUT PUBLISHES THE NUMBER AFTER THE PRODUCT'S, AND ONLY THE NUMBER AFTER IT. The page carries the
+     * newest published installer's version; a cut that republished it would ship the same number twice, and a
+     * cut that wrote the page would be a second writer of a file the resolver owns. So the cut reads the
+     * product version, adds one, and hands that here - and this refuses anything else, including one patch
+     * further, so a number cannot drift by arithmetic nobody checked. */
     if (given && given !== declared) {
-      return {
-        ok: false,
-        why: `${product}'s page serves ${declared} (${declaredSource}) and the caller passed ${given}: the page and the dispatch disagree, and neither is silently preferred`,
-      };
+      const next = bumpPatch(declared);
+      if (given !== next) {
+        return {
+          ok: false,
+          why: `${product}'s page carries the product version ${declared} (${declaredSource}) and the caller passed ${given}: a cut publishes ${next || 'the number after it'} and nothing else, so neither number is silently preferred`,
+        };
+      }
+      version = given;
+      source = `${declaredSource} (product ${declared}) plus one: the cut's own number`;
+    } else {
+      version = declared;
+      source = declaredSource;
     }
-    version = declared;
-    source = declaredSource;
   }
 
   if (!version) {
@@ -154,6 +171,16 @@ function selfTest() {
   const pageAgree = resolve({ product: 'orion', family: 'orion-desktop', declared: '0.6.42', declaredSource: 'page', given: '0.6.42' });
   case_('a caller that passes the version the page serves is accepted',
     pageAgree.ok && pageAgree.version === '0.6.42');
+  /* THE CUT'S OWN NUMBER: one patch above the product's, accepted; anything else refused. */
+  const oneUp = resolve({ product: 'orion', family: 'orion-desktop', declared: '0.6.42', declaredSource: 'https://x/version.json', given: '0.6.43' });
+  case_('a cut one patch above the product version is accepted and names the page as its base',
+    oneUp.ok && oneUp.version === '0.6.43' && /plus one/.test(oneUp.source));
+  const twoUp = resolve({ product: 'orion', family: 'orion-desktop', declared: '0.6.42', declaredSource: 'https://x/version.json', given: '0.6.44' });
+  case_('a cut two patches above the product version is refused, naming both',
+    !twoUp.ok && /0\.6\.42/.test(twoUp.why) && /0\.6\.44/.test(twoUp.why));
+  const behind = resolve({ product: 'orion', family: 'orion-desktop', declared: '0.6.42', declaredSource: 'https://x/version.json', given: '0.6.41' });
+  case_('a cut below the product version is refused',
+    !behind.ok);
   const pageDisagree = resolve({ product: 'orion', family: 'orion-desktop', declared: '0.6.42', declaredSource: 'page', given: '0.6.32' });
   case_('a caller version the page does not serve is refused, naming both numbers',
     !pageDisagree.ok && /0\.6\.42/.test(pageDisagree.why) && /0\.6\.32/.test(pageDisagree.why));
@@ -187,8 +214,13 @@ if (pageUrl) {
     const r = await fetch(pageUrl, { headers: { 'cache-control': 'no-cache' } });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
-    declared = String(j.version || '').trim();
-    if (!declared) throw new Error('the page version.json carries no version');
+    /* THE PRODUCT'S NUMBER, NOT THE WEB BUILD'S. version.json carries both: `version` is the web build's
+     * number and the stamp moves it on every deploy, `product.version` is the newest published installer,
+     * resolved from the per-platform feeds. Reading the web number here is how the desktop came to be
+     * numbered from a page that had run ahead of anything downloadable. */
+    const pv = j.product && j.product.version ? String(j.product.version).trim() : '';
+    declared = pv || String(j.version || '').trim();
+    if (!declared) throw new Error('the page version.json carries no version and no product version');
     declaredSource = pageUrl;
   } catch (e) {
     console.error(`COULD-NOT-RUN: ${pageUrl} could not be read (${e.message}), so the version this build would carry is not known - nothing is built on a guess`);

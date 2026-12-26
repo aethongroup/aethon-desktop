@@ -55,6 +55,8 @@ jobs:
       - name: Resolve the version from the page this build packages
         id: resolve
         shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           # THE VERSION COMES FROM THE PAGE THIS BUILD PACKAGES, NOT FROM A FILE BESIDE THE PRODUCT.
@@ -62,8 +64,22 @@ jobs:
           # own file and four versions behind the page it ships, and nothing in the build could tell.
           # The resolver reads the served version.json and refuses (exit 3, naming the URL) if it cannot,
           # so a build with no known version does not start rather than falling back to the file.
+          # THE CUT PUBLISHES THE NUMBER AFTER THE PRODUCT'S, AND IT IS THE CUT THAT ADDS THE ONE.
+          # The page carries the newest published installer as version.json's product.version; a cut that
+          # republished that number would ship it twice, and a cut that wrote the page would be a second
+          # writer of a file the resolver owns. So this reads the product's number, adds one, and hands it
+          # over; resolve-version accepts exactly that number and refuses anything else, including one
+          # further, so the increment cannot drift by arithmetic nobody checked.
+          page="https://orion-2t5.pages.dev/version.json?v=$(date +%s)"
+          product=$(curl -fsS "$page" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);process.stdout.write(String((j.product&&j.product.version)||j.version||""))})')
+          test -n "$product" || { echo "COULD-NOT-RUN: the page carries no product version and no version, so this cut has nothing to count from"; exit 3; }
+          next=$(node -e 'const m=/^(\d+)\.(\d+)\.(\d+)$/.exec(process.argv[1]||"");if(!m){console.error("COULD-NOT-RUN: the product version "+process.argv[1]+" is not ordered");process.exit(3)}process.stdout.write(m[1]+"."+m[2]+"."+(Number(m[3])+1))' "$product")
+          echo "the page's product version is $product, so this cut publishes $next"
+          # A person may still pass a version at dispatch; when they do it is handed over as-is and
+          # resolve-version refuses it unless it is exactly the number above the product's.
+          want="${INPUT_VERSION:-$next}"
           out=$(node tools/release/resolve-version.mjs --product orion --family orion-desktop \
-                  --from-page "https://orion-2t5.pages.dev/version.json?v=$(date +%s)" --version "${{ inputs.version }}")
+                  --from-page "$page" --version "$want")
           printf '%s\n' "$out"
           tag=$(printf '%s\n' "$out" | sed -n 's/^tag=//p')
           version=$(printf '%s\n' "$out" | sed -n 's/^version=//p')
