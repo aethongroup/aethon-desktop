@@ -27,6 +27,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      # THE HARNESS IS CHECKED OUT BESIDE THE TREE, AND THE ACTION REFUSES WITHOUT IT. .github/actions/android-emu
+      # starts with a guard: it copies tools/ from a `harness` checkout and deletes the tree's own, so the checkers
+      # that judge a build are the committed ones and not the ones the build just wrote. The probe had one checkout,
+      # so the guard stopped it 22 seconds in with "this workspace has no harness/tools ... Nothing was measured" -
+      # run 51938894991, and the guard was right. The behaviours workflow has carried this second checkout all along.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
