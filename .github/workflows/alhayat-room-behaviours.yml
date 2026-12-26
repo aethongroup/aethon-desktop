@@ -84,6 +84,36 @@ jobs:
               say "APP: still not in front after 10s ($(focus)) - this block cannot run"
               return 0
             }
+            # THE SYSTEM DIALOG IS THE ONE THING ON THAT SCREEN UIAUTOMATOR CAN READ. The 1.5.248 run shot its
+            # entry frame at 10:55 with "Allow الحياة to record audio?" on top of the page. So the dialogs are
+            # answered first, by their own words, before anything else is attempted.
+            handle_perm() {
+              n=0
+              while [ "$n" -lt 4 ]; do
+                n=$((n + 1))
+                if tap "WHILE USING THE APP"; then say "PERM: allowed (while using the app)"
+                elif tap "أثناء استخدام التطبيق"; then say "PERM: allowed (أثناء استخدام التطبيق)"
+                elif tap "ONLY THIS TIME"; then say "PERM: allowed (only this time)"
+                elif tap "السماح"; then say "PERM: allowed (السماح)"
+                elif tap "Allow"; then say "PERM: allowed (Allow)"
+                else say "PERM: no permission dialog on screen (pass $n)"; break
+                fi
+                sleep 2
+              done
+            }
+            # A FIELD IS TAPPED BY ITS NAME WHEN THE PAGE CAN BE READ, AND BY ITS PLACE WHEN IT CANNOT.
+            # $1 is the needle, or "-" to go straight to the coordinate; $2 $3 the point; $4 the text.
+            field() {
+              if [ "$1" = "-" ]; then say "ENTRY: tapping ($2,$3) directly"
+              elif tap "$1"; then say "ENTRY: $1 found by name"
+              else say "ENTRY: $1 is not readable, tapping ($2,$3)"; adb shell input tap "$2" "$3"
+              fi
+              sleep 1
+              adb shell input text "$4"
+              sleep 1
+              adb shell input keyevent 4      # the keyboard, not a dialog
+              sleep 1
+            }
             # BACK ONLY CLOSES SOMETHING THAT IS OPEN. With the app in front and no dialog, back exits the app.
             dismiss() {
               case "$(focus)" in
@@ -100,23 +130,29 @@ jobs:
             adb shell pm grant com.alhayat.room android.permission.INTERNET || true
             ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
             adb shell am start -n "$ACT"
-            sleep 10
+            sleep 12
+            handle_perm
+            sleep 2
             shot 0-entry
-            tap "field:name" || say "no field:name"
-            adb shell input text "${{ inputs.account_name }}"
-            # THE KEYBOARD, NOT A DIALOG. This back closes the soft keyboard so the next field is reachable; it is
-            # the one place a bare back is right, and it is named here so it is not "fixed" into a no-op later.
-            adb shell input keyevent 4
-            sleep 1
-            tap "field:pin" || say "no field:pin"
-            adb shell input text "${{ inputs.account_pin }}"
-            adb shell input keyevent 4
-            sleep 1
-            tap "ادخل الغرفة" || tap "Enter the room" || say "no enter-the-room control"
-            sleep 8
-            tap "افتح الغرفة" || tap "Open the room" || say "no open-the-room control"
-            sleep 6
+            ui 0-entry
+            say "PROBE: text nodes uiautomator reads on the entry screen: $(grep -o 'text="[^"]*"' ev/0-entry.xml 2>/dev/null | wc -l)"
+            say "PROBE: content-desc nodes: $(grep -o 'content-desc="[^"]*"' ev/0-entry.xml 2>/dev/null | wc -l)"
+            adb shell dumpsys webviewupdate 2>/dev/null | head -6 | tee -a ev/REPORT.txt || say "PROBE: no webviewupdate service to ask"
+            # THE ENTRY, IN THIS APP'S OWN WORDS. The 1.5.248 drive looked for "field:name", "field:pin" and
+            # "ادخل الغرفة" - labels this page has never carried (zero occurrences of each in its own bytes) - so
+            # its first tap failed, the text went wherever the focus already was, and every step after it was
+            # aimed at an entry screen nobody had entered. These are the page's own words: اكتب اسمك on the name
+            # box, ادخل on the button; the PIN box is tapped by its place, because the word PIN also appears in
+            # the "forgot the PIN" line at the bottom of that screen and a text search would find that first.
+            field "اكتب اسمك" 360 737 "${{ inputs.account_name }}"
+            field "-" 360 851 "${{ inputs.account_pin }}"
+            if tap "ادخل"; then :; else say "ENTRY: ادخل is not readable, tapping (360,951)"; adb shell input tap 360 951; fi
+            sleep 12
+            handle_perm
             shot 1-room
+            ui 1-room
+            say "PROBE: text nodes after entry: $(grep -o 'text="[^"]*"' ev/1-room.xml 2>/dev/null | wc -l)"
+            say "PROBE: what is in front after entry: $(focus)"
             ensure_app
             # THE MIC. Four questions: does the prompt appear, does it record, does the other side hear it, does it
             # survive leaving and rejoining. The first is asked here; "does the other side hear it" needs a second
