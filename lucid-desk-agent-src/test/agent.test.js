@@ -250,6 +250,20 @@ test('an open that names no process is not done, and one that names it is', asyn
   assert.strictEqual(cases.length, 3, 'CASES RUN: ' + cases.length + ' (' + cases.join(', ') + ')');
 });
 
+// THE PID HAS TO REACH THE RECORD, NOT ONLY THE EXECUTOR. Run 52023783898 carried claim null on all three approve
+// runs after the launch was fixed to answer a pid: the executor's result held it and the trace block dropped it,
+// because only path and the OCR fields were copied. The step block is what the probe and the card read, so a pid
+// that stops at the executor is a pid nobody can check.
+test('an open that named its process carries that pid into the trace', async () => {
+  const h = new Harness({ win: fakeWin({ apps: { launch: async () => ({ ok: true, pid: 4242, title: 'Chrome' }) } }) });
+  const plan = await h.task('افتح كروم');
+  await h.approve(plan.planId);
+  const done = h.steps().filter((s) => s.status === 'done' && s.kind === 'open_app');
+  assert.strictEqual(done.length, 1, 'the open_app step should be done once');
+  assert.strictEqual(done[0].pid, 4242, 'the trace block must carry the pid the launch reported');
+  assert.strictEqual(done[0].title, 'Chrome', 'and the title beside it');
+});
+
 // THE WIRE FIELD, NOT THE READER'S MOOD. Seven Windows runs (51471574538 .. 51504628237) typed the
 // sentence, routed it as a task, started the agent, and got {ok:true, result:{}} back with no plan,
 // because the page sent {text:...} while onTask reads msg.instruction. An empty instruction used to

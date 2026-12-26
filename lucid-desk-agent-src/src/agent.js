@@ -451,6 +451,14 @@ class Agent {
         const produced = {};
         if (result.data) {
           if (result.data.path) produced.path = result.data.path;
+          /* WHAT AN OPEN ACTUALLY OPENED HAS TO REACH THE TRACE. Run 52023783898 carried approveSent true,
+             stepStatus done and claim null on all three approve runs, with the launch fixed to answer a pid: the
+             executor's result held the pid and this block dropped it, because only path and the OCR fields were
+             copied. A step that says done has to say what it did, in the record someone can check. */
+          if (step.kind === 'open_app') {
+            if (result.data.pid) produced.pid = result.data.pid;
+            if (result.data.title) produced.title = String(result.data.title).slice(0, 200);
+          }
           // A read that came back empty has to carry what the reader said. On run 48693385110 the event
           // carried the sentence and nothing else, so the only record of why was the word bad_json, and
           // the string the engine printed was gone. These three fields are that record.
