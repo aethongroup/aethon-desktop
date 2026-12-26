@@ -103,23 +103,40 @@ jobs:
           # the installation budget was out. It retries with backoff and quotes gh's own words when it gives
           # up, so a budget never reads as a missing payload again.
           ok=0
+          # THE PAYLOAD IS PUBLISHED AS A ZIP NOW, AND THIS STEP ONLY KNEW THE TARBALL.
+          # On 2026-12-26 the 1.10.169 cut's guard died on "no assets match the file pattern" against
+          # lucid-web-v1.10.168-709d86f-s01f1743, whose assets are lucid-v1.10.168-709d86f-web.zip and
+          # SHA256SUMS.txt - a payload that is present, readable and the right version, refused because the
+          # pattern named a shape the publisher stopped using. The cut never reached its version comparison, so
+          # the run read as a bad payload. Both shapes are accepted and the step says which one it read.
           for i in 1 2 3 4 5 6; do
             if gh release download "$LUCID_PAYLOAD_TAG" --repo "${{ github.repository }}" \
                  --pattern '*-web.tar.gz' --dir "$work" --clobber 2>"$work/gh.err"; then ok=1; break; fi
+            if gh release download "$LUCID_PAYLOAD_TAG" --repo "${{ github.repository }}" \
+                 --pattern '*-web.zip' --dir "$work" --clobber 2>"$work/gh.err"; then ok=1; break; fi
             if grep -qiE 'rate limit|HTTP 403' "$work/gh.err"; then
               echo "rate limited, retrying in $((i * 20))s (attempt $i of 6)"
               sleep $((i * 20)); continue
             fi
-            echo "FAIL: the payload release could not be read: $(tail -1 "$work/gh.err")"; exit 1
+            echo "FAIL: the payload release could not be read as a web tarball or a web zip: $(tail -1 "$work/gh.err")"; exit 1
           done
           if [ "$ok" -ne 1 ]; then
             echo "FAIL: still rate limited after 6 attempts: $(tail -1 "$work/gh.err") - nothing here is a verdict about the payload"
             exit 1
           fi
-          TAR=$(ls "$work"/*-web.tar.gz | head -1)
-          [ -n "$TAR" ] || { echo "FAIL: $LUCID_PAYLOAD_TAG carries no web tarball, so the version was not measured"; exit 3; }
+          TAR=$(ls "$work"/*-web.tar.gz 2>/dev/null | head -1 || true)
+          ZIP=$(ls "$work"/*-web.zip 2>/dev/null | head -1 || true)
           mkdir -p "$work/x"
-          tar xzf "$TAR" -C "$work/x"
+          if [ -n "$TAR" ]; then
+            echo "payload shape: tarball $(basename "$TAR")"
+            tar xzf "$TAR" -C "$work/x"
+          elif [ -n "$ZIP" ]; then
+            echo "payload shape: zip $(basename "$ZIP")"
+            command -v unzip >/dev/null || { echo "COULD NOT MEASURE: the payload is a zip and unzip is not on this runner, so the version was not read"; exit 3; }
+            unzip -q "$ZIP" -d "$work/x" || { echo "FAIL: $(basename "$ZIP") could not be unpacked, so the version was not measured"; exit 1; }
+          else
+            echo "FAIL: $LUCID_PAYLOAD_TAG carries no web tarball and no web zip, so the version was not measured"; exit 3
+          fi
           PV=$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d.get("version",""))' "$work/x/version.json")
           echo "payload $LUCID_PAYLOAD_TAG version.json says: ${PV:-<empty>}; this cut: ${{ inputs.version }}"
           if [ -z "$PV" ]; then
