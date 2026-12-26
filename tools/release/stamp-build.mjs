@@ -135,11 +135,44 @@ function dropDeployOwned(doc, owns) {
   for (const k of owns) { if (k in doc) { delete doc[k]; dropped.push(k); } }
   return dropped;
 }
-function versionDoc({ product, build, version, sourceCommit, server, idDef, repo }) {
+/* THE CACHE NAME IS THE ID, SO THIS TOOL WRITES IT. It is derived, not carried: the service worker's own
+ * CACHE is where the id is read FROM, so a version.json that carries a cache the id did not produce is the
+ * same field written twice with two answers. Measured 2026-12-26 on a planted tree: version.json carried
+ * "cache": "eon-vSTALE000", a restamp wrote build ve734d3e8 and sw.js CACHE 'eon-ve734d3e8', and this tool
+ * printed "kept ... cache from the file that was there" over the contradiction and called it a successful
+ * write. A tool that prints two carriers disagreeing is worse than one that writes neither. */
+export function cacheNameFor(product, build) {
+  return `${product}-${build}`;
+}
+
+/* THE CACHE STRING THE SERVICE WORKER ITSELF CARRIES WINS, because that is where the id is read from and a
+ * reconstruction is a second opinion. EON proved it within the hour: its sw.js says 'eon-ve734d3e8' while the
+ * id this tool reports is e734d3e8 - the v is in the cache name and not in the id - so a cache built from
+ * `${product}-${build}` would have written eon-e734d3e8 and created the very disagreement this fix removes.
+ * The reconstruction stays only as a fallback for a tree whose regex names no quoted cache string. */
+export function cacheField({ product, build, swCache }) {
+  const got = (swCache == null ? '' : String(swCache)).trim();
+  return got || cacheNameFor(product, build);
+}
+
+/* What a restamp writes and what it merely carries, in one function so --self-test drives the code the run
+ * uses. Everything the id produces is written; a field the tool cannot derive is carried and NAMED, because
+ * a silent carry is how the cache contradiction survived - nothing in the output said the value came from
+ * the tree rather than from the id. */
+export function mergeVersionDoc(carried, version) {
+  const source = (carried && typeof carried === 'object' && !Array.isArray(carried)) ? carried : {};
+  const own = new Set(Object.keys(version));
+  const kept = Object.keys(source).filter((k) => !own.has(k));
+  const replaced = Object.keys(source).filter((k) => own.has(k) && source[k] !== version[k]);
+  return { merged: { ...source, ...version }, kept, replaced };
+}
+
+function versionDoc({ product, build, version, sourceCommit, server, idDef, repo, cache }) {
   return {
     product,
     repository: (repo && String(repo).trim()) || 'aethongroup/aethon-desktop',
     build,
+    cache: cache,
     version,
     source_commit: sourceCommit,
     server,
@@ -344,13 +377,38 @@ function selfTest() {
     if (!ok) { console.log(`FAIL  ${label}: dropped ${JSON.stringify(dropped)} and the document is ${JSON.stringify(doc)}`); bad = 1; }
     else console.log(`ok    ${label}: dropped ${JSON.stringify(dropped)}`);
   }
-  const expected = cases.length + authCases.length + followCases.length + docCases.length + ownCases.length;
+  /* THE PLANTED STALE CACHE, as a fixture. This is the defect the merge above was: a tree carried
+   * "cache": "eon-vSTALE000", a restamp wrote build ve734d3e8 and sw.js CACHE 'eon-ve734d3e8', and
+   * version.json kept the stale value while the tool printed that it had kept it - two carriers it exists to
+   * keep in step, disagreeing, over the word "wrote". The fixture plants exactly that and requires the id's
+   * cache to win, and the field the tool cannot derive to be carried and named rather than lost. */
+  const carrierCases = [
+    ['the cache string the worker carries wins', cacheField({ product: 'cortex', build: 'vaaa4dd8', swCache: 'cortex-vaaa4dd8' }), 'cortex-vaaa4dd8'],
+    ['eon: the v lives in the cache name, not in the id', cacheField({ product: 'eon', build: 'e734d3e8', swCache: 'eon-ve734d3e8' }), 'eon-ve734d3e8'],
+    ['a tree with no quoted cache string falls back to product and id', cacheField({ product: 'eon', build: 'e734d3e8', swCache: null }), 'eon-e734d3e8'],
+  ];
+  for (const [label, got, want] of carrierCases) {
+    ran++;
+    if (got !== want) { console.log(`FAIL  ${label}: got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`); bad = 1; }
+    else console.log(`ok    ${label}: ${got}`);
+  }
+  {
+    ran++;
+    const carried = { cache: 'eon-vSTALE000', build: 've6eca25e7', packs: 'f0bcf3638b27f7b7' };
+    const version = { build: 've734d3e8', cache: cacheField({ product: 'eon', build: 'e734d3e8', swCache: 'eon-ve734d3e8' }), version: '1.12.35' };
+    const { merged, kept, replaced } = mergeVersionDoc(carried, version);
+    const ok = merged.cache === 'eon-ve734d3e8' && merged.cache !== carried.cache
+      && kept.join(',') === 'packs' && replaced.includes('cache') && replaced.includes('build');
+    if (!ok) { console.log(`FAIL  a planted stale cache is replaced by the id and the underivable field is kept: merged ${JSON.stringify(merged)}, kept ${JSON.stringify(kept)}, replaced ${JSON.stringify(replaced)}`); bad = 1; }
+    else console.log(`ok    a planted stale cache (${carried.cache}) is replaced by the id (${merged.cache}), and ${kept.join(', ')} is carried and named`);
+  }
+  const expected = cases.length + authCases.length + followCases.length + docCases.length + ownCases.length + carrierCases.length + 1;
   if (ran !== expected) {
     console.log(`FAIL  ${ran} case(s) ran and ${expected} are declared, so "all passed" is not something this run can say`);
     return 1;
   }
   if (bad) return 1;
-  console.log(`stamp-build self-test: ${ran} cases ran and passed (${cases.length} version, ${authCases.length} authority, ${followCases.length} build-follows): a tree behind the site refuses and names the file, level and ahead pass, a version that cannot be ordered refuses, the version authority is named rather than guessed, the version follows the build or refuses to move it, and the document names the repository that wrote it`);
+  console.log(`stamp-build self-test: ${ran} cases ran and passed (${cases.length} version, ${authCases.length} authority, ${followCases.length} build-follows, ${carrierCases.length + 1} carrier): a tree behind the site refuses and names the file, level and ahead pass, a version that cannot be ordered refuses, the version authority is named rather than guessed, the version follows the build or refuses to move it, and the document names the repository that wrote it`);
   return 0;
 }
 
@@ -545,6 +603,9 @@ const stampedFile = fs.readFileSync(buildFilePath, 'utf8');
 const m = stampedFile.match(specRe);
 if (!m) { console.error(`FAIL [stamp-build]: ${spec.file} carries no line matching ${spec.regex} (products.json, ${product})`); process.exit(1); }
 const build = m[1];
+/* The service worker's own cache string, taken from the line the id was just read out of - the quoted string,
+   not a reconstruction of it. See cacheField above for why the difference is load-bearing. */
+const swCache = (m[0].match(/['"]([^'"]+)['"]/) || [])[1] || null;
 /* The packs' .js are generated here, not tracked. The page loads i18n/<code>.js as a script tag and
  * keeps the .json as its fetch fallback, so the two used to be hand-maintained copies that drifted:
  * a fix written into one of them reached half the readers. Generating at the moment the payload is
@@ -656,7 +717,7 @@ const servedBuild = opt('--served-build') || null;
  * source_commit, ident-web-deploy refused it and wrote its own, and every bump failed once at the deploy after
  * the number had already moved. The declaration is products.json's web.build.deploy_owns. */
 const deployOwns = new Set(((spec && spec.deploy_owns) || []).map(String));
-const version = versionDoc({ product, build, version: productVersion, sourceCommit: buildCommit, server, idDef, repo: process.env.GITHUB_REPOSITORY });
+const version = versionDoc({ product, build, version: productVersion, sourceCommit: buildCommit, server, idDef, repo: process.env.GITHUB_REPOSITORY, cache: cacheField({ product, build, swCache }) });
 for (const k of dropDeployOwned(version, deployOwns)) console.log(`version.json: ${k} belongs to the deploy, so this tool does not write it`);
 if ('commit' in version) { console.error('FAIL [stamp-build]: version.json would carry a field called commit; the source commit is recorded as source_commit and the build id is the identity'); process.exit(1); }
 const versionPath = path.join(out, 'version.json');
@@ -670,11 +731,9 @@ try { previousVersion = JSON.parse(fs.readFileSync(versionPath, 'utf8')); } catc
 const carried = (previousVersion && typeof previousVersion === 'object' && !Array.isArray(previousVersion)) ? previousVersion : {};
 if ('commit' in carried) { console.log('version.json: dropping the field named commit - the source commit is recorded as source_commit and the build id is the identity'); delete carried.commit; }
 for (const k of dropDeployOwned(carried, deployOwns)) console.log(`version.json: dropping ${k} - the deploy owns it, and a committed copy of it is a value that is wrong before the deploy runs`);
-const merged = { ...carried, ...version };
-if (Object.keys(merged).length !== Object.keys(version).length) {
-  const kept = Object.keys(carried).filter((k) => !(k in version));
-  if (kept.length) console.log(`version.json: kept ${kept.join(', ')} from the file that was there`);
-}
+const { merged, kept, replaced } = mergeVersionDoc(carried, version);
+for (const k of replaced) console.log(`version.json: ${k} was written from the id (${JSON.stringify(version[k])}), replacing the value the tree carried (${JSON.stringify(carried[k])})`);
+for (const k of kept) console.log(`version.json: carried ${k} from the tree - this tool cannot derive it from the id, so it was not rewritten`);
 fs.writeFileSync(versionPath, JSON.stringify(merged, null, 2) + '\n');
 
 /* Every carrier of the id this tool did not write, named before anything is called done. Measured 2026-12-14:
