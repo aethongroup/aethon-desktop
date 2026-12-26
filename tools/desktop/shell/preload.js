@@ -105,7 +105,10 @@ window.addEventListener('DOMContentLoaded', () => {
    to the other side of the screen because the language changed. */
 #datum-winbar{position:fixed;top:0;left:0;right:0;height:30px;z-index:2147483600;display:flex;
   align-items:center;-webkit-app-region:drag;user-select:none;background:transparent;direction:ltr}
-#datum-winbar{justify-content:flex-end}
+/* HIS NEWEST WORD ON THE SIDE, 2026-12-26 11:31: «التلات ازرار يكونو في الجمب الشمال» - the three buttons go on the
+   left. That wins over the 25 December decision to put them at the trailing edge like Windows; the ORDER stays
+   minimise, maximise, close, and the Mac build keeps its own side and order because its lights are the system's. */
+#datum-winbar{justify-content:flex-start}
 #datum-winbar .datum-dots{display:flex;direction:ltr;gap:8px;padding:0 12px 0 6px;-webkit-app-region:no-drag}
 #datum-winbar .datum-dot{width:12px;height:12px;min-width:12px;border:0;border-radius:50%;padding:0;
   cursor:pointer;-webkit-app-region:no-drag}
@@ -131,7 +134,7 @@ window.addEventListener('DOMContentLoaded', () => {
    render could show because the dots only exist inside the shell. The page keeps its clock and its battery; the status
    row gets the width of the controls on the side the controls are on, and only when this bar is present and only in a
    right-to-left page, because in a left-to-right one the clock is at the other end and there is nothing to clear. */
-html.datum-shell[dir="rtl"] .sb{padding-right:84px}`;
+html.datum-shell[dir="ltr"] .sb{padding-left:84px}`;
   document.documentElement.classList.add('datum-shell');
   document.head.appendChild(st);
   const bar = document.createElement('div');
@@ -169,6 +172,14 @@ html.datum-shell[dir="rtl"] .sb{padding-right:84px}`;
      every product and every theme - chosen so the three window buttons are not an imitation of any other
      system's own three. This replaced a per-product accent derivation on 2026-12-25 at his word; the colour
      is in the style above, so nothing here has to decide it. */
+  /* THE THREE DOTS DO WHAT THEY SAY. These three calls were here without the function they call, so every launch threw
+     "bind is not defined" from this preload: the bar drew, the dots painted, and none of the three was connected to
+     anything. His words, 26 December 11:31: «التلات ازرار يكونو في الجمب الشمال وهما اصلا مش شغالين». The command
+     channel was already there (ipcMain.on('win:cmd') with min, max and close); only the page end was missing. */
+  const bind = (id, cmd) => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', (e) => { e.preventDefault(); ipcRenderer.send('win:cmd', cmd); });
+  };
   bind('datum-min', 'min');
   bind('datum-max', 'max');
   bind('datum-close', 'close');
