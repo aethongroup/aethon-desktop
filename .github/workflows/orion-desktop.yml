@@ -52,13 +52,18 @@ jobs:
       tag: ${{ steps.resolve.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
-      - name: Resolve the version from orion/VERSION-ORDER
+      - name: Resolve the version from the page this build packages
         id: resolve
         shell: bash
         run: |
           set -euo pipefail
+          # THE VERSION COMES FROM THE PAGE THIS BUILD PACKAGES, NOT FROM A FILE BESIDE THE PRODUCT.
+          # orion/VERSION-ORDER said 0.6.32 while the site served 0.6.42: the desktop was level with its
+          # own file and four versions behind the page it ships, and nothing in the build could tell.
+          # The resolver reads the served version.json and refuses (exit 3, naming the URL) if it cannot,
+          # so a build with no known version does not start rather than falling back to the file.
           out=$(node tools/release/resolve-version.mjs --product orion --family orion-desktop \
-                  --file orion/VERSION-ORDER --version "${{ inputs.version }}")
+                  --from-page "https://orion-2t5.pages.dev/version.json?v=$(date +%s)" --version "${{ inputs.version }}")
           printf '%s\n' "$out"
           tag=$(printf '%s\n' "$out" | sed -n 's/^tag=//p')
           version=$(printf '%s\n' "$out" | sed -n 's/^version=//p')

@@ -30,7 +30,7 @@ function arg(name, dflt = '') {
 
 /* resolve() returns {ok, tag, version, versionCode, source} or {ok: false, why}. It never exits, so a
  * case can ask it what it does instead of spawning a process to find out. */
-function resolve({ product, family, file = '', given = '' }) {
+function resolve({ product, family, file = '', given = '', declared = '', declaredSource = '' }) {
   if (!product || !family) return { ok: false, why: 'a product and a tag family are both required' };
 
   let version = given;
@@ -53,6 +53,23 @@ function resolve({ product, family, file = '', given = '' }) {
     }
     version = declared;
     source = file;
+  }
+
+  if (declared) {
+    /* THE VERSION A SERVED PAGE CARRIES IS THE ONE PLACE IT IS WRITTEN DOWN when the product is a page.
+     * A hand-kept VERSION-ORDER beside a product whose page moves on its own is a number somebody can
+     * type wrong, and on 26 Dec 2026 orion's page had reached 0.6.42 while the file still said 0.6.32 -
+     * the desktop was level with the file and four versions behind the page it packages. A caller that
+     * passes a version the page does not carry is refused here for the same reason a caller that
+     * disagrees with a file is: neither number is silently preferred. */
+    if (given && given !== declared) {
+      return {
+        ok: false,
+        why: `${product}'s page serves ${declared} (${declaredSource}) and the caller passed ${given}: the page and the dispatch disagree, and neither is silently preferred`,
+      };
+    }
+    version = declared;
+    source = declaredSource;
   }
 
   if (!version) {
@@ -131,6 +148,16 @@ function selfTest() {
   case_('a caller version the tree does not carry is refused, naming both numbers',
     !disagree.ok && /0\.6\.32/.test(disagree.why) && /0\.5\.2/.test(disagree.why));
 
+  const fromPage = resolve({ product: 'orion', family: 'orion-desktop', declared: '0.6.42', declaredSource: 'https://orion-2t5.pages.dev/version.json', given: '' });
+  case_('a version read from the page the build packages resolves to it, and names the page as its source',
+    fromPage.ok && fromPage.version === '0.6.42' && fromPage.tag === 'orion-desktop-v0.6.42' && /version\.json$/.test(fromPage.source));
+  const pageAgree = resolve({ product: 'orion', family: 'orion-desktop', declared: '0.6.42', declaredSource: 'page', given: '0.6.42' });
+  case_('a caller that passes the version the page serves is accepted',
+    pageAgree.ok && pageAgree.version === '0.6.42');
+  const pageDisagree = resolve({ product: 'orion', family: 'orion-desktop', declared: '0.6.42', declaredSource: 'page', given: '0.6.32' });
+  case_('a caller version the page does not serve is refused, naming both numbers',
+    !pageDisagree.ok && /0\.6\.42/.test(pageDisagree.why) && /0\.6\.32/.test(pageDisagree.why));
+
   const missing = resolve({ product: 'x', family: 'x', file: '/nonexistent/VERSION-ORDER' });
   case_('a declared VERSION-ORDER that is not there is refused',
     !missing.ok && /is not there/.test(missing.why));
@@ -149,7 +176,26 @@ if (ARGV.includes('--self-test')) {
 
 const product = arg('product');
 const family = arg('family');
-const out = resolve({ product, family, file: arg('file'), given: arg('version') });
+/* THE PAGE IS READ HERE, ONCE, AND ITS FAILURE IS COULD-NOT-RUN. A build that cannot read the page it
+ * packages has no version, and falling back to a file beside the product is how the two numbers drift
+ * apart in the first place. Exit 3, naming the URL, and nothing is built. */
+const pageUrl = arg('from-page');
+let declared = '';
+let declaredSource = '';
+if (pageUrl) {
+  try {
+    const r = await fetch(pageUrl, { headers: { 'cache-control': 'no-cache' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    declared = String(j.version || '').trim();
+    if (!declared) throw new Error('the page version.json carries no version');
+    declaredSource = pageUrl;
+  } catch (e) {
+    console.error(`COULD-NOT-RUN: ${pageUrl} could not be read (${e.message}), so the version this build would carry is not known - nothing is built on a guess`);
+    process.exit(3);
+  }
+}
+const out = resolve({ product, family, file: arg('file'), given: arg('version'), declared, declaredSource });
 if (!out.ok) {
   console.error(`FAIL: ${out.why}`);
   process.exit(/both required/.test(out.why) ? 2 : 1);
