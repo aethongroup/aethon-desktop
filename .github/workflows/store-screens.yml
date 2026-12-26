@@ -33,6 +33,12 @@ on:
         description: Path to the walk file in this repo
         required: true
         type: string
+      seed:
+        description: Give this run its own disposable account with real content (true), for a walk that signs in
+        required: false
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
 permissions:
   contents: read
 concurrency:
@@ -79,6 +85,36 @@ jobs:
           [ -n "$F" ] || { echo "FAIL: ${{ inputs.tag }} holds no .apk"; exit 1; }
           echo "downloaded $F ($(stat -c%s "$F") bytes)"
           echo "sha256 $(sha256sum "$F" | cut -d' ' -f1)"
+      - name: A disposable account with real content, when the walk signs in
+        # nur-android-gate/walks/ident-content.walk shows the app doing work while signed in - a canvas with
+        # real nodes, a runs list, an approval waiting on a person - and it starts by logging in, so the walk
+        # needs an account that exists. Nothing used to create one, so the walk could only ever land on the
+        # login screen. Measured 2026-12-26: signup on the live console answers 201 with a token and no email
+        # verification, and ident-seed.sh then wrote 3 workflows, 3 runs (1 finished) and 1 pending approval
+        # through the console's own /api routes.
+        #
+        # The account is disposable and named as such: one per run, keyed by the run id, under example.com,
+        # which is reserved for exactly this and can never belong to a person. The content it seeds is
+        # synthetic too - Northwind Supply, INV-2291, a February statement - so a frame cannot be mistaken
+        # for a real customer's or a student's data.
+        if: inputs.seed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The host the app under test talks to, read from the APK's own source at this commit rather than
+          # remembered: ident-seed.sh refuses without a BASE, because a seed that fell back to a remembered
+          # host would write content into an app nobody is testing and leave the app under test empty.
+          BASE=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' android/sentrix/src/app/sentrix/MainActivity.java | head -1 || true)
+          [ -n "$BASE" ] || { echo "::error::COULD-NOT-RUN: the APK source names no host, so the seed has nowhere to write. Nothing was seeded."; exit 3; }
+          EMAIL="store-capture-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.com"
+          PW="cap-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-Aa1"
+          echo "::add-mask::$PW"
+          echo "seed account: $EMAIL on $BASE - created by this run, disposable, and named as such"
+          BASE="$BASE" EMAIL="$EMAIL" PW="$PW" NAME="DATUM Store Capture (disposable)" bash nur-android-gate/ident-seed.sh
+          {
+            echo "SCREENS_EMAIL=$EMAIL"
+            echo "SCREENS_PW=$PW"
+          } >> "$GITHUB_ENV"
       - name: Install, walk and capture
         uses: ./.github/actions/android-emu
         env:
@@ -88,6 +124,8 @@ jobs:
           WALK: ${{ github.workspace }}/${{ inputs.walk }}
           WANT_SHA256: ${{ inputs.expect_sha256 }}
           OUT: ${{ github.workspace }}/screens/${{ inputs.app }}
+          SCREENS_EMAIL: ${{ env.SCREENS_EMAIL }}
+          SCREENS_PW: ${{ env.SCREENS_PW }}
         with:
           script: bash nur-android-gate/screens.sh
           api-level: '33'
