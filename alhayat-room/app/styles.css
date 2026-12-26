@@ -1484,7 +1484,13 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    resolved to a transparent background with inherited colour - measured in the render at 1440: background
    rgba(0,0,0,0), 86x50, on المواد. It now takes the accent and the ink the rest of the app puts on it, which
    exist in both themes. */
-.hero-btn{font-size:15px;font-weight:700;padding:14px 30px;border-radius:10px;background:var(--accent);color:#10251F;border:none;cursor:pointer;font-family:'Cairo'}
+/* THE ACTION IS THE ONE WORD ON THE SCREEN NOBODY MAY MISREAD. At 15px the shadda over the م in كمّل renders as a mark
+   too small to see, and م plus its mark reads as ف - the button said كفل to every reader while the string was correct all
+   along. The size carries the mark; nothing else about the button changed. */
+.hero-btn{font-size:20px;letter-spacing:.2px;font-weight:700;padding:14px 30px;border-radius:10px;background:var(--accent);color:#10251F;border:none;cursor:pointer}
+/* THE BUTTON INHERITS THE PAGE'S ARABIC STACK, IT DOES NOT NAME ITS OWN. With font-family:'Cairo' the shadda in كمّل was
+   not drawn at button size, so the action read كفل while the heading above it - same word, the page's own stack - drew it
+   correctly. A word with a mark is not the same word without it, so the button now uses the stack that draws it. */
 /* a hairline, not a dashed line: the rule separates two parts of one list, and it has no reason to look different
    from the six hairlines under it. Dashes read as decoration, which is the thing being removed. */
 /* THE LABEL SITS UNDER ITS RULE. It used to sit ON the line with `background:var(--bg)` to punch a hole in it - and
@@ -2519,12 +2525,17 @@ html[data-theme="light"] .lib .row[data-mat="6"] .mt{background:rgba(90,140,220,
    the buttons wear the running cycle. The run button is NOT in this list: the rule makes it glass, and it keeps its own
    rule. The empty buttons are the same shape with no fill - a hairline of the accent, the accent as ink, the same press -
    and they were taken from the pre-round control block at dcfcaf2d4, the last commit before today's button round. */
-.btn,.btn-sm,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.expbtn,.opt,.acchip,.sw2{
-  background:linear-gradient(180deg,var(--accent),var(--accent-strong)) !important;
+.btn,.btn-sm,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.expbtn{
+  /* HIS OWN LIFT, from 15 December: "تدرّج من النعناعي للتركواز، ولما تدوس الزرار ينزل ٣ بكسل ويشيل ظله" - mint to
+     turquoise, a 3px drop on press, and the shadow gone while pressed. Fixed colours, not the cycle: he named the two. */
+  background:linear-gradient(180deg,#8FE9CE,#2FBFA6) !important;
   color:#10251F !important;
   border:0 !important;
   font-weight:800;
-  box-shadow:0 8px 18px rgba(0,0,0,.30), 0 2px 4px rgba(0,0,0,.22) !important;
+  /* THE APP ALREADY HAD A LIFT SHADOW AND I THREW IT AWAY. --btn-lift carries an INSET top highlight plus two drop
+     shadows; a gradient with only an outer shadow reads flat on a phone, which is what the frame showed. The raised
+     look is the highlight, so it is back, and the drop is deeper than the family rule's. */
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.38), 0 10px 22px rgba(0,0,0,.42), 0 3px 6px rgba(0,0,0,.28) !important;
   transition:transform 90ms ease, box-shadow 90ms ease, filter 90ms ease;
 }
 .btn:hover:not(:disabled),.btn-sm:hover:not(:disabled),.go:hover:not(:disabled),.hd-act:hover:not(:disabled),
@@ -2534,16 +2545,19 @@ html[data-theme="light"] .lib .row[data-mat="6"] .mt{background:rgba(90,140,220,
 .btn:active:not(:disabled),.btn-sm:active:not(:disabled),.go:active:not(:disabled),.hd-act:active:not(:disabled),
 .hero-btn:active:not(:disabled),.ah-btn:active:not(:disabled),.expbtn:active:not(:disabled),.opt:active:not(:disabled){
   transform:translateY(3px);
-  box-shadow:0 2px 6px rgba(0,0,0,.26), 0 1px 2px rgba(0,0,0,.18) !important;
+  box-shadow:none !important;
 }
 .btn:disabled,.btn-sm:disabled,.go:disabled,.hd-act:disabled,.hero-btn:disabled,.expbtn:disabled,.opt:disabled{
   background:var(--panel) !important; color:var(--txt-55) !important; box-shadow:none !important; transform:none;
 }
+/* THE SWATCHES ARE NOT IN THIS LIST, AND THAT IS THE FIX. .opt and .sw2 are the colour swatches - controls whose job is
+   to show a colour. Lift painted them mint, so the one control that exists to show him three colours showed one colour
+   three times. A button that displays a colour is not a button that performs an action. */
 /* THE EMPTY BUTTONS: the same shape with nothing in it. */
 .btn.ghost,.btn-sm.ghost,.go.ghost,.banner .go.ghost,.banner .quiet,.hd-act.quiet,.hero-btn.ghost{
   background:transparent !important;
-  color:var(--accent-strong) !important;
-  border:1px solid var(--accent) !important;
+  color:#8FE9CE !important;
+  border:1px solid rgba(143,233,206,.65) !important;
   box-shadow:none !important;
   font-weight:700;
 }
@@ -2821,3 +2835,7 @@ html[data-theme="light"] .lib .row[data-mat="6"] .mt{background:rgba(90,140,220,
 [data-mat="8"] .ex .lab,[data-mat="8"] .ex summary{color:var(--mat-amber)}
 [data-mat="8"] .sum{border-top:1px solid var(--line,rgba(23,27,38,.12))}
 [data-mat="8"] .sum b{font-family:var(--serif,serif)}
+
+/* THE LIST CLEARS THE FLOATING DOCK. On a computer the dock floats over the page and the last subject rows sat under it -
+   measured in the 1.5.240 desktop frame, where أكسس and أوتلاب were cut. The content column now keeps room for it. */
+@media (min-width:760px){ .second{padding-bottom:96px} }
