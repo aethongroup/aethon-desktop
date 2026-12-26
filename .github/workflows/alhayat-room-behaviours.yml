@@ -37,6 +37,14 @@ on:
         description: 'the sha256 the downloaded APK must have. Empty measures whatever the tag serves and says so; set it to pin the artifact the run is about.'
         type: string
         default: ''
+      dialog_probe:
+        description: 'answer the permission-dialog question and nothing else: which of the three cases it is - a press that lands nowhere, an app that re-asks, or a button id that is not the one being pressed. Ends the run after the verdict.'
+        type: boolean
+        default: false
+      pregrant:
+        description: 'grant the camera, the microphone, the media reads and the storage appop before the launch, so the behaviour pass measures the app instead of the permission dialog. A dialog that appears anyway is a finding.'
+        type: boolean
+        default: false
 permissions:
   contents: read
 
@@ -123,6 +131,8 @@ jobs:
             export BH_ROWS='${{ inputs.rows }}'
             export BH_FILE_BOX='${{ inputs.file_box }}'
             export BH_DIR_BOX='${{ inputs.dir_box }}'
+            export BH_DIALOG_PROBE='${{ inputs.dialog_probe }}'
+            export BH_PREGRANT='${{ inputs.pregrant }}'
             bash "$GITHUB_WORKSPACE/tools/android/alhayat-room-behaviours-drive.sh"
           logcat-declared: none
       - name: Keep what happened

@@ -6,6 +6,11 @@
 # shut and nothing in the log said so. The caller now passes the three inputs as BH_* environment variables
 # and runs this file by absolute path, so the cap cannot be reached by editing the drive.
 set -e
+# THE TWO SWITCHES THIS FILE NOW CARRIES, NAMED HERE SO AN UNSET ONE CANNOT BE MISTAKEN FOR OFF BY ACCIDENT.
+# BH_DIALOG_PROBE=true runs the dialog diagnostic and ends the run with its verdict; BH_PREGRANT=true
+# grants the runtime permissions and appops before the launch so the behaviour pass never sees a dialog.
+: "${BH_DIALOG_PROBE:=false}"
+: "${BH_PREGRANT:=false}"
 mkdir -p ev
 say() { echo "$*" | tee -a ev/REPORT.txt; }
 shot() { adb exec-out screencap -p > "ev/$1.png"; say "picture: ev/$1.png"; }
@@ -60,9 +65,29 @@ PKG=com.alhayat.room
 # from a dialog that was still up, because it never read what it was looking at. The app asks for the microphone
 # and then the camera in one forEach behind an ah.permsAsked guard (app.js:629-637), so a cleared device queues
 # exactly two dialogs, in that order - and a third, or the same title a third time, is a finding.
+# A PRESS IS PROVED BY THE WINDOW LOSING FOCUS, NOT BY A DUMP THAT COSTS ELEVEN SECONDS.
+# Run 51983943541 answered the same microphone dialog 172 times in 74 minutes: each pass read the title
+# back from a uiautomator dump, and a dump on this image costs about 11s, so "the title was still there
+# 3000ms later" was measuring the dump rather than the press. The window manager answers in a few
+# hundred milliseconds, so presence is asked of it and polled every 150ms: a press that changes nothing
+# within 300ms is a miss, not a slow dismiss.
+PERM_VERDICT=no-dialog
+perm_present() { python3 tools/android/perm-dialog.py --present; }
+perm_wait_gone() { # $1 = bound in ms; prints gone=<ms> or still=<ms>
+  local t0 t1
+  t0=$(date +%s%3N)
+  while [ $(( $(date +%s%3N) - t0 )) -lt "$1" ]; do
+    if perm_present 2>/dev/null | grep -q '^present=no'; then t1=$(date +%s%3N); echo "gone=$((t1 - t0))"; return 0; fi
+    sleep 0.15
+  done
+  t1=$(date +%s%3N); echo "still=$((t1 - t0))"; return 1
+}
+perm_app_line() { # the app's own account of the request, with logcat's timestamp
+  adb logcat -d -v threadtime 2>/dev/null | grep -E 'AlHayatPerm' | tail -1 | sed 's/^ *//' || true
+}
 handle_perm() {
-  local i=0 answered=0 title id gone t0 t1 polls elapsed P
-  while [ "$i" -lt 4 ]; do
+  local i=0 answered=0 title title2 strat res dismissed P P2
+  while [ "$i" -lt 3 ]; do
     i=$((i + 1))
     ui "perm-$i"
     if ! P=$(python3 tools/android/perm-dialog.py --dump "ev/perm-$i.xml"); then
@@ -70,33 +95,53 @@ handle_perm() {
       break
     fi
     title=${P#title=}; title=${title% pkg=*}
-    id=permission_allow_foreground_only_button
-    if ! python3 tools/android/perm-dialog.py --dump "ev/perm-$i.xml" --tap "$id" >/dev/null; then
-      say "PERM: dialog $i '$title' could not be answered with $id; it carries: $(python3 tools/android/perm-dialog.py --dump "ev/perm-$i.xml" --ids | tr '\n' ' ')"
-      break
-    fi
     answered=$((answered + 1))
-    t0=$(date +%s%3N); gone=""; polls=0
-    # GONE IS THE TITLE DISAPPEARING, NOT THE TAP RETURNING. Polled for up to three seconds of wall clock,
-    # not ten rounds of a loop that would itself take ten minutes if a dump costs a minute.
-    while [ $(( $(date +%s%3N) - t0 )) -lt 3000 ]; do
-      sleep 0.3
-      polls=$((polls + 1))
-      ui "perm-$i-poll"
-      if ! python3 tools/android/perm-dialog.py --dump "ev/perm-$i-poll.xml" >/dev/null; then t1=$(date +%s%3N); gone=$((t1 - t0)); break; fi
+    # THE APP'S OWN LINE, BESIDE THE DIALOG'S. If a request lands within a second of an answer the app is
+    # asking again; if none lands, the dialog is the same one and the press is what failed.
+    say "PERM: dialog $i '$title' is up at $(date -u +%H:%M:%S)Z; the app's own last line: $(perm_app_line)"
+    dismissed=""
+    for strat in id text bounds; do
+      if ! python3 tools/android/perm-dialog.py --dump "ev/perm-$i.xml" --tap-mode "$strat" > "ev/perm-$i-$strat.txt" 2>&1; then
+        say "PERM: strategy $strat had nothing to press on dialog $i: $(tr '\n' ' ' < "ev/perm-$i-$strat.txt")"
+        continue
+      fi
+      res=$(perm_wait_gone 2500)
+      say "PERM: strategy $strat $(tr '\n' ' ' < "ev/perm-$i-$strat.txt") -> $res (polled every 150ms, bound 2500ms)"
+      case "$res" in
+        gone=*) dismissed="$strat"; break ;;
+      esac
     done
-    # THE NUMBER ON THIS LINE IS THE TIME THAT PASSED, NOT THE WINDOW THAT WAS SET. The window is tested before
-    # the dump, so one round can outlast it by a minute when a dump is slow; printing "after 3000ms" beside a
-    # check that finished 66 seconds later is a right conclusion carrying a false number, on a line written to
-    # be trusted. So elapsed is measured after the loop and the last dump's own cost is printed beside it.
-    t1=$(date +%s%3N); elapsed=$((t1 - t0))
-    if [ -n "$gone" ]; then
-      say "PERM: dialog $i '$title' answered with $id, and its title was gone after ${gone}ms (${polls} poll(s), last dump ${UI_MS}ms)"
-    else
-      say "PERM: dialog $i '$title' answered with $id, and its title was STILL THERE when the check ended ${elapsed}ms later (${polls} poll(s), last dump ${UI_MS}ms) - the window is 3000ms and a dump can outlast it, so the elapsed number is the measurement; that is a finding about the app, not a retry"
+    if [ -n "$dismissed" ]; then
+      PERM_VERDICT="dismissed-by-$dismissed"
+      say "PERM: dialog $i '$title' was dismissed by the $dismissed press - that is the strategy that works, and the record of it is the point of this pass"
+      sleep 0.3
+      continue
     fi
+    # NONE OF THE THREE DISMISSED IT. Same title means the press is not landing; a different title means
+    # the app asked again and the dialog is not the one that was pressed.
+    ui "perm-$i-after"
+    if P2=$(python3 tools/android/perm-dialog.py --dump "ev/perm-$i-after.xml"); then
+      title2=${P2#title=}; title2=${title2% pkg=*}
+      if [ "$title2" = "$title" ]; then
+        PERM_VERDICT=not-dismissed
+        say "PERM: FINDING the same dialog '$title' survived all three presses (id, text, bounds) and is still up - the press is not landing, the app is not re-asking"
+      else
+        PERM_VERDICT=reappeared
+        say "PERM: FINDING a different dialog appeared after the three presses: '$title2' (was '$title') at $(date -u +%H:%M:%S)Z; the app's own last line: $(perm_app_line) - the app asked again"
+      fi
+    else
+      PERM_VERDICT=not-dismissed
+      say "PERM: FINDING no dialog is in the dump after the three presses, yet the presence probe still had the permission window focused - the dump and the window manager disagree, which is itself the finding"
+    fi
+    break
   done
-  say "PERM: answered $answered dialog(s) in this pass; the dump's package is now $(dump_pkg "ev/perm-$i.xml")"
+  # A FOURTH APPEARANCE IN ONE PASS IS A FINDING, NOT A RETRY. The loop that ate 74 minutes began with a
+  # fourth attempt treated as another try; here it is named and the pass ends.
+  ui "perm-4"
+  if python3 tools/android/perm-dialog.py --dump "ev/perm-4.xml" >/dev/null 2>&1; then
+    say "PERM: FINDING a 4th dialog is up in this pass after three attempts - not pressing again; this is where the 74-minute loop started"
+  fi
+  say "PERM: answered $answered dialog(s) in this pass; verdict $PERM_VERDICT; the dump's package is now $(dump_pkg "ev/perm-4.xml")"
 }
 # BACK ONLY CLOSES SOMETHING THAT IS OPEN. With the app in front and no dialog, back exits the app.
 dismiss() {
@@ -161,10 +206,41 @@ T0=$(date +%s)
 # until the line was read by hand. The app's data and its permission state are cleared before the launch, which
 # is the state a person gets from a fresh install - the only state in which "the app asks" is a real question.
 adb shell pm clear "$PKG" >/dev/null 2>&1 && say "CLEAN: cleared $PKG's data and permission state before the launch, so every prompt this run sees is one the app raised"
+# THE BEHAVIOUR PASS DOES NOT NEED THE DIALOG, AND THE DIALOG PASS DOES NOT NEED THE BEHAVIOURS.
+# BH_PREGRANT=true grants the runtime permissions and the appops before the launch, so the dialog never
+# appears and the drive measures the app instead of Android's permission controller. That is not cheating
+# the test: it is testing a different thing, and the dialog flow gets its own bounded run with
+# BH_DIALOG_PROBE. A dialog that appears in a pre-granted run is a finding and is answered once.
+if [ "${BH_PREGRANT}" = "true" ]; then
+  for perm in android.permission.CAMERA android.permission.RECORD_AUDIO \
+              android.permission.READ_MEDIA_IMAGES android.permission.READ_MEDIA_VIDEO \
+              android.permission.READ_MEDIA_AUDIO android.permission.POST_NOTIFICATIONS; do
+    if adb shell pm grant "$PKG" "$perm" 2>/dev/null; then say "PREGRANT: $perm granted"
+    else say "PREGRANT: $perm was not granted (the app does not declare it, or this platform refuses it)"; fi
+  done
+  for op in CAMERA RECORD_AUDIO MANAGE_EXTERNAL_STORAGE LEGACY_STORAGE READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_AUDIO; do
+    if adb shell appops set "$PKG" "$op" allow 2>/dev/null; then say "PREGRANT: appops $op allow"
+    else say "PREGRANT: appops $op was refused by this platform"; fi
+  done
+  say "PREGRANT: the permission dialog is not expected in this run; a dialog that appears anyway is a finding and is answered once"
+fi
 adb shell am start -n "$ACT"
 sleep 12
 handle_perm
 sleep 2
+# ONE RUN THAT ANSWERS THE QUESTION THE 74-MINUTE RUN COULD NOT: WHICH OF THE THREE CASES IS THIS?
+# The three are a press that lands nowhere, an app that re-asks the moment it is answered, and a dialog
+# whose button id is not the one being pressed. Each has its own line above; this block turns them into
+# one verdict and ends the run, so the behaviours are not judged on a screen this run could not reach.
+if [ "${BH_DIALOG_PROBE}" = "true" ]; then
+  say "PROBE: dialog diagnostic only - the behaviours are not judged in this run"
+  case "$PERM_VERDICT" in
+    dismissed-by-*) say "PROBE: VERDICT the dialog was dismissed by the $PERM_VERDICT press; the press lands, and the 74-minute loop was the dump-based reading rather than the press"; exit 0 ;;
+    reappeared) say "PROBE: VERDICT a different dialog appeared after the presses - the app is asking again when it is answered"; exit 0 ;;
+    not-dismissed) say "PROBE: VERDICT three presses (id, text, bounds) left the same dialog up - the press is not landing on the button"; exit 0 ;;
+    *) say "PROBE: COULD-NOT-RUN no permission dialog appeared in the first pass, so which of the three cases this is was not measured"; exit 3 ;;
+  esac
+fi
 # THE ENTRY DUMP IS TAKEN FROM THE APP'S OWN WINDOW. Run 51973788627 measured the entry screen from a dump of
 # com.android.permissioncontroller - a permission dialog the app had just raised - and read 0 editable boxes off
 # it. So the dialogs are cleared until the dump is the app's, and if it never is, the run says which package it
