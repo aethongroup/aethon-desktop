@@ -211,13 +211,28 @@ if (-not $exe) {
 }
 $installRoot = Split-Path -Parent $exe
 $pkgPath = Join-Path $installRoot 'resources\app\package.json'
+$asarPath = Join-Path $installRoot 'resources\app.asar'
+# WHEN A CHECK CANNOT READ THE THING IT IS CHECKING, THAT IS A FACT ABOUT THE CHECK.
+# An electron-builder app keeps package.json inside resources\app.asar; resources\app\package.json is where an
+# unpacked app keeps it. This probe looked only for the unpacked path, so on every packaged build the version was
+# unreadable and the leg reported it as a failure of the product - run 52014954228, in its own words:
+# "COULD-NOT-RUN: the installed package.json could not be read, so which version this measured is unknown."
+# The archive is read through the same helper the first-install sweep already uses, so there is one implementation
+# of "what version is packed in this app" and both callers pass it a path.
 $installedVersion = ''
+$readFrom = $pkgPath
 if (Test-Path -LiteralPath $pkgPath) {
   try { $installedVersion = (Get-Content -LiteralPath $pkgPath -Raw | ConvertFrom-Json).version } catch { $installedVersion = '' }
 }
-Say ("installed: {0} ; version {1} (read from {2})" -f $exe, $(if ($installedVersion) { $installedVersion } else { 'unreadable' }), $pkgPath)
+if (-not $installedVersion -and (Test-Path -LiteralPath $asarPath)) {
+  $reader = Join-Path $env:GITHUB_WORKSPACE 'tools/release/read-asar-version.mjs'
+  $readOut = (& node $reader $asarPath 2>&1 | Out-String).Trim()
+  if ($LASTEXITCODE -eq 0 -and $readOut) { $installedVersion = $readOut; $readFrom = "$asarPath (package.json inside app.asar)" }
+  else { $readFrom = "$asarPath, which read-asar-version exited $LASTEXITCODE on: $readOut" }
+}
+Say ("installed: {0} ; version {1} (read from {2})" -f $exe, $(if ($installedVersion) { $installedVersion } else { 'unreadable' }), $readFrom)
 if (-not $installedVersion) {
-  Say 'COULD-NOT-RUN: the installed package.json could not be read, so which version this measured is unknown. This is not a pass.'
+  Say "COULD-NOT-RUN: the installed version could not be read from $pkgPath or from $asarPath, so which version this measured is unknown. This is not a pass."
   exit 3
 }
 if ($ExpectVersion -and $installedVersion -ne $ExpectVersion) {
