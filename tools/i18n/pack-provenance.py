@@ -93,6 +93,22 @@ def pack_pairs(path):
             elif isinstance(meta, dict):
                 d = {k: v for k, v in d.items() if k != '_meta'}
             return [(k, v) for k, v in d.items() if isinstance(v, str)], meta
+    if path.endswith('.properties'):
+        # STASH's shape: one key=value per line. Read with the same rules as the two readers that already
+        # exist for it (i18n-key-parity.mjs and i18n-daily-fill.mjs): skip blanks, # and ! comments, split on
+        # the first '='. Java's format also allows ':' and backslash escapes; no pack in the tree uses either,
+        # and a reader that invented rules the gates do not share would disagree with them about one file.
+        pairs = []
+        for line in txt.split('\n'):
+            s = line.rstrip()
+            t = s.strip()
+            if not t or t[0] in '#!':
+                continue
+            i = s.find('=')
+            if i < 0:
+                continue
+            pairs.append((s[:i].strip(), s[i + 1:].strip()))
+        return pairs, {'_header': txt[:1200]}
     pairs = []
     for m in re.finditer(r'"((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"', txt):
         pairs.append((m.group(1), m.group(2)))
@@ -119,7 +135,7 @@ def scan(root, packs_rel, en_name=None):
     for f in sorted(os.listdir(d)):
         if f.startswith('README') or f.endswith('.README.md') or '.provenance.' in f:
             continue
-        if not (f.endswith('.json') or f.endswith('.js')):
+        if not (f.endswith('.json') or f.endswith('.js') or f.endswith('.properties')):
             continue
         if en_name and f == en_name:
             continue
@@ -264,6 +280,17 @@ def fixtures():
     check('an origin recorded survives a re-run', r1['origin'].get('a'), 'machine')
     check('a review recorded survives a re-run', r1['reviewed_keys'], ['b'])
     shutil.rmtree(d)
+    # A .PROPERTIES PACK IS A PACK. STASH ships one key=value file per locale and 97 records that name
+    # them; before this reader existed the tool read 0 packs there and answered COULD-NOT-RUN, so the one
+    # product with a different pack shape was the one product the gate could not see.
+    d3 = tempfile.mkdtemp()
+    open(os.path.join(d3, 'en.properties'), 'w').write('a=A\nb=B\n# a comment\n\n! another\nc=C\n')
+    open(os.path.join(d3, 'ar.properties'), 'w').write('# header\na=\u0623\nb=\u0628\nc=\u062c\n')
+    rows3 = scan(d3, '.', 'en.properties')
+    check('a .properties pack is read as a pack', [r['locale'] for r in rows3], ['ar'])
+    check('its cells are counted', rows3[0]['keys'], 3)
+    check('a comment line is not a cell', 'a comment' in str(rows3[0]), False)
+    shutil.rmtree(d3)
     # exit 3 when nothing was read
     empty = tempfile.mkdtemp()
     check('empty dir reads nothing', scan(empty, '.') , [])
