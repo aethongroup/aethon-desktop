@@ -2338,7 +2338,12 @@ def main():
     # Duplicated names are a standing condition reported above, not a failure: the green line is about
     # routes being current and the payload class not growing, and it carries the feed's generation and
     # age because a green with no freshness stamp is a green nobody can check.
-    if not behind and not payload_grew and not other_grew and rev and not QUIET:
+    # A GREEN LINE INSIDE A RED RUN IS THE WORST OF BOTH. Measured 2026-12-26: with a fresh document and a
+    # stopped generator the run printed "ok: every route serves the newest published release ..." and then
+    # exited 1 on the generator's age - two true sentences, and a reader who stops at the ok line reads a
+    # green. So the age is read before the green line and the line is withheld when the age is the fault.
+    generator_stale, _ = generator_age_fault(generator_runs())
+    if not behind and not payload_grew and not other_grew and rev and not QUIET and not generator_stale:
         churn_note = ""
         if payload_churn or other_churn:
             churn_note = ("; %s moved by %d with no name entering the class (churn, named above)"
@@ -2364,6 +2369,12 @@ def main():
     # red nobody's caller recognises is a red that gets ignored.
     if retired_moved:
         return 1
+    # THE GENERATOR'S OWN AGE, read here as well as printed beside the GENERATOR row. The print lives in
+    # source_stamp_guard, which runs before this and has no way to hand a value back, so this is a second
+    # read of the same endpoint rather than a module global: both are "how long ago did the generator last
+    # succeed", a second apart, and they cannot disagree in a way that matters. Measured 2026-12-26: the
+    # first version of this referenced a name that existed only in the other function, and the whole check
+    # died with a NameError AFTER printing a green - a crash that reads as a red exit with no verdict line.
     if generator_stale:
         print("GENERATOR STALE: the generator has not produced a document inside its own limit - this is a "
               "stopped generator, not a quiet night, and it is a fault of the clock rather than of any route")
