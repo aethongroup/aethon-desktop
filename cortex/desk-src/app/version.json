@@ -2,6 +2,7 @@
   "product": "cortex",
   "repository": "aethongroup/aethon-desktop",
   "build": "v0431554",
+  "cache": "cortex-v0431554",
   "version": "5.162.33",
   "source_commit": "93f8b3c6023fb0825d2c03a01e4684d4f650f8e0",
   "server": "vf3d9d1c",
