@@ -2585,6 +2585,63 @@ html[data-theme] .simtools button:active:not(:disabled){transform:translateY(3px
 .lib-en{font-size:11px;color:var(--muted)}
 .lib-meta{font-size:11px;color:var(--muted)}
 .lib-chs{display:flex;flex-direction:column;gap:6px}
+/* ===== مظهر الكتاب الواحد، آخر صفحة الفهرس =====
+   THE LIBRARY'S OWN CONTROL, COPIED RATHER THAN REDRAWN. Same place under the chapter list, same four entries with
+   زي المكتبة first and marked, same order, same swatches, same marking. He picked this control by asking why there
+   was no choice at all, so a variation on it would be a second answer to a question he has already answered.
+
+   TWO THINGS ARE THIS APP'S AND NOTHING ELSE. The tokens are the library wrapper's (--lib-card, --lib-line, --lib-ink),
+   so the picker sits inside the book's own material instead of ignoring it. And every rule is scoped under .matpick,
+   because this stylesheet already spends .sw on the switch in settings - the same three letters for a different
+   drawing - and an unscoped copy would have turned every switch into a material swatch.
+
+   44 IS THE ONE MEASURED CHANGE. The library's chip is 30 CSS px tall on a phone and 40 on a desktop, which is below
+   what a thumb hits reliably; a material picker that is hard to press is a picker he will report as broken. The chip
+   grows to 44 and everything inside it - swatch size, gap, padding, label, the ring on the chosen one - stays as it
+   was drawn. */
+.matpick{margin-top:24px;padding-top:16px;border-top:1px solid var(--lib-line)}
+.matpick .mp-lab{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:9px}
+.matpick .mp-row{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.matpick .mp-row::-webkit-scrollbar{display:none}
+.matpick .mp{appearance:none;flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:6px 11px 6px 6px;
+  min-height:44px;box-sizing:border-box;
+  border-radius:999px;border:1px solid var(--lib-line);background:var(--lib-card);color:var(--lib-ink);
+  font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;transition:border-color .12s,box-shadow .12s}
+.matpick .mp b{font-weight:700}
+.matpick .mp .sw{width:30px;height:26px;border-radius:8px;position:relative;overflow:hidden;box-sizing:border-box;
+  display:grid;place-items:center;flex:0 0 auto;background:var(--s4)}
+.matpick .mp .sw-auto{background:#eef1f8;display:flex;align-items:flex-end;justify-content:center;gap:3px;padding-bottom:5px}
+.matpick .mp .sw-auto i{width:5px;border-radius:2px}
+.matpick .mp .sw-auto i:nth-child(1){height:10px;background:#2f6fed}
+.matpick .mp .sw-auto i:nth-child(2){height:14px;background:#e8402c}
+.matpick .mp .sw-auto i:nth-child(3){height:12px;background:#b8722a}
+.matpick .mp .sw-6{background:#eaf1ff;border:1px solid #cfe0ff}
+.matpick .mp .sw-6 i{width:18px;height:9px;border-radius:5px;background:#2f6fed;opacity:.9}
+.matpick .mp .sw-7{background:#101012}
+.matpick .mp .sw-7 i{position:absolute;inset-inline-start:0;top:0;bottom:0;width:4px;background:#e8402c}
+.matpick .mp .sw-8{background:#f8f1e3;border:1px solid #e4d7c0}
+.matpick .mp .sw-8 i{width:18px;height:2px;border-radius:2px;background:#b8722a;box-shadow:0 5px 0 #dfd0b4}
+.matpick .mp.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent)}
+.matpick .mp.on b{color:var(--accent)}
+@media(max-width:420px){
+  .matpick .mp-row{gap:5px}
+  .matpick .mp{font-size:11px;padding:4px 7px 4px 4px;gap:4px}
+  .matpick .mp .sw{width:22px;height:20px;border-radius:6px}
+  .matpick .mp .sw-auto{padding-bottom:4px;gap:2px}
+  .matpick .mp .sw-auto i{width:4px}
+  .matpick .mp .sw-auto i:nth-child(1){height:7px}
+  .matpick .mp .sw-auto i:nth-child(2){height:10px}
+  .matpick .mp .sw-auto i:nth-child(3){height:8px}
+  .matpick .mp .sw-6 i{width:13px;height:7px}
+  .matpick .mp .sw-7 i{width:3px}
+  .matpick .mp .sw-8 i{width:13px;box-shadow:0 4px 0 #dfd0b4}
+}
+@media(max-width:345px){
+  .matpick .mp-row{gap:4px}
+  .matpick .mp{font-size:10.5px;padding:3px 6px 3px 3px;gap:3px}
+  .matpick .mp .sw{width:19px;height:18px}
+}
+
 .lib-ch{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:right;background:var(--lib-card);
   border:1px solid var(--lib-line);border-radius:12px;padding:10px 12px;cursor:pointer;color:var(--lib-ink);font-family:inherit}
 .lib-ch .n{font-family:'JetBrains Mono';font-size:11px;color:var(--accent)}

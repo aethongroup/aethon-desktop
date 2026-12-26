@@ -17,6 +17,10 @@
 window.LIB = (function () {
   const BASE = "lib/";
   const LSKEY = "ah.booklook";
+  /* ONE BOOK'S OWN CHOICE, ON TOP OF THE ROOM-WIDE ONE. Kept by book id, and the same four values the library's
+     own فهرس page offers. A pick wins over the settings; a book set back to "زي المكتبة" carries no pick at all,
+     which is how it follows the settings again - there is no third state to keep in step. */
+  const PICKKEY = "ah.bookpick";
   let cat = null, mat = null, idx = null;
   const cache = Object.create(null);
   const j = (u) => fetch(u, { cache: "force-cache" }).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
@@ -36,10 +40,31 @@ window.LIB = (function () {
     try { const v = JSON.parse(localStorage.getItem(LSKEY) || '"auto"'); return v == null ? "auto" : v; } catch (e) { return "auto"; }
   }
   function setSetting(v) { try { localStorage.setItem(LSKEY, JSON.stringify(v)); } catch (e) {} }
+  /* THE MATERIAL IS THE BOOK'S OWN, NOT A MAP IN THIS DIRECTORY. Until 2026-12-26 the reader carried its own assignment
+     in materials.json's `auto` map, so the library tree and this reader were two sources for one fact: a book the
+     library lane moved to another material kept the old one here until somebody remembered to edit the map as well.
+     The library now writes the material into books/<id>.json beside the id, which is the copy this reader already
+     loads, so it reads that and nothing else. 6 is the default for a book that carries none - glass is what a fresh
+     open shows - and `mat` is still read for the material's NAME, which is a label and not an assignment. */
+  function picks() {
+    try { const v = JSON.parse(localStorage.getItem(PICKKEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; }
+  }
+  function pickOf(id) {
+    const v = picks()[String(id)];
+    return (v === "6" || v === "7" || v === "8" || v === "room") ? v : "";
+  }
+  function setPick(id, v) {
+    const p = picks();
+    if (v === "6" || v === "7" || v === "8" || v === "room") p[String(id)] = v; else delete p[String(id)];
+    try { localStorage.setItem(PICKKEY, JSON.stringify(p)); } catch (e) {}
+  }
   function materialFor(b) {
+    /* the book's own choice first, and it is never overwritten by the settings: this is the one place the two
+       orders could disagree, so it is the one place the order is written down */
+    if (b && b.id != null) { const p = pickOf(b.id); if (p) return p; }
     const s = setting();
     if (s === "room") return "room";
-    if (s === "auto") { const a = mat && mat.auto ? mat.auto[String(b.id)] : null; return a ? String(a) : "room"; }
+    if (s === "auto") { const m = b && b.material; return m == null || m === "" ? "6" : String(m); }
     return String(s);
   }
   function materialName(m) {
@@ -88,6 +113,27 @@ window.LIB = (function () {
     return '<div class="lib' + (inverts(m) ? " night" : "") + '" data-mat="' + esc(m) + '">' + inner + "</div>";
   }
 
+  /* THE LIBRARY'S OWN PICKER, DRAWN HERE. Same place (last thing on the فهرس page, under the chapter list), same
+     four entries with "زي المكتبة" first and marked, same order, same marking, same storage behaviour. He asked for
+     this control by asking why there was no choice at all, and two readers with two pickers is how the room and the
+     library came to disagree about material in the first place - so it is the library's markup and the library's
+     swatches, not a second design of them. */
+  const PICK_NAME = { "6": "زجاج", "7": "مجلة", "8": "مصباح" };
+  function matPicker(id) {
+    const cur = pickOf(id);
+    const opt = (v, label, sw) =>
+      '<button type="button" class="mp' + (cur === v ? " on" : "") + '" data-pick="' + v +
+      '" role="radio" aria-checked="' + (cur === v ? "true" : "false") + '">' + sw + "<b>" + label + "</b></button>";
+    return '<div class="matpick" data-for="' + esc(id) + '" role="radiogroup" aria-label="مظهر الكتاب">' +
+      '<div class="mp-lab">مظهر الكتاب</div>' +
+      '<div class="mp-row">' +
+      opt("", "زي المكتبة", '<span class="sw sw-auto"><i></i><i></i><i></i></span>') +
+      opt("6", PICK_NAME["6"], '<span class="sw sw-6"><i></i></span>') +
+      opt("7", PICK_NAME["7"], '<span class="sw sw-7"><i></i></span>') +
+      opt("8", PICK_NAME["8"], '<span class="sw sw-8"><i></i></span>') +
+      "</div></div>";
+  }
+
   async function viewShelf() {
     await load();
     const books = cat.books.map((b) => {
@@ -121,7 +167,7 @@ window.LIB = (function () {
     return shell(m, '<button class="back" data-lib="shelf">→ المكتبة</button>' +
       '<div class="lib-hd"><h2>' + esc(b.title) + "</h2>" + (b.intro ? '<p class="lb-p">' + b.intro + "</p>" : "") +
       '<div class="lib-meta">' + esc(materialName(m)) + " · " + (b.chapters || []).length + " فصل</div></div>" +
-      '<div class="lib-chs">' + chs + "</div>");
+      '<div class="lib-chs">' + chs + "</div>" + matPicker(b.id));
   }
   async function viewChapter(id, n) {
     await load();
@@ -150,5 +196,5 @@ window.LIB = (function () {
     return hits.map((e) => '<button class="lib-hit" data-lib="ch" data-book="' + esc(e.b) + '" data-ch="' + esc(e.n) + '">' +
       '<span class="lib-meta">' + esc(e.bt) + " · " + esc(e.n) + "</span><span>" + esc(e.t) + "</span></button>").join("");
   }
-  return { load: load, book: book, viewShelf: viewShelf, viewBook: viewBook, viewChapter: viewChapter, search: search, setting: setting, setSetting: setSetting, materialFor: materialFor, materialName: materialName };
+  return { load: load, book: book, viewShelf: viewShelf, viewBook: viewBook, viewChapter: viewChapter, search: search, setting: setting, setSetting: setSetting, materialFor: materialFor, materialName: materialName, pickOf: pickOf, setPick: setPick };
 })();

@@ -28,6 +28,13 @@ This mode exists so the material rule can land tonight without the text moving b
 nothing else, prints the sha256 of each book's text before and after to show it did not move, and REFUSES to run on a
 tree whose text already matches the library's - at which point the mode is dead and the plain copy is the only writer.
 
+--check NOW REQUIRES BOTH HALVES. Until 2026-12-26 the text was a named pending state, printed with its count and
+allowed to pass, because the library's books carried no isolation marks and a red that is guaranteed until another
+lane finishes is a red nobody reads. The library moved the same 84,934 marks into its own books on 2026-12-26
+(42,467 LRI and 42,467 PDI, reached independently and agreeing exactly), the copy was regenerated in that commit,
+and from that commit a text difference is a FAIL - the copy is generated from the library, and disagreeing with its
+source is the one thing this gate refuses. Two verdicts still print on two lines: TEXT and MATERIAL.
+
 Exit 0 written (or already in step), 1 drift found with --check, 3 could-not-run.
 """
 import argparse
@@ -147,40 +154,85 @@ def main():
               % (changed, len(src) - changed))
         return 0
 
-    drift = []
+    # TWO VERDICTS, NOT ONE. The material is this gate's whole reason to exist and it must be zero today. The text is
+    # a debt another lane is paying: the library's books do not carry the isolation marks yet, and a red that is
+    # guaranteed until that lane finishes is a red nobody reads. So the text is a named pending state with a count,
+    # and it becomes required in the same commit that regenerates the copy - not before.
+    fatal = []
+    text_books = []
+    text_lines = 0
+
+    def differing_strings(a, b, path=""):
+        n = 0
+        if isinstance(a, str) and isinstance(b, str):
+            return 0 if a == b else 1
+        if isinstance(a, list) and isinstance(b, list):
+            for i in range(max(len(a), len(b))):
+                n += differing_strings(a[i] if i < len(a) else None, b[i] if i < len(b) else None)
+            return n
+        if isinstance(a, dict) and isinstance(b, dict):
+            for k in set(a) | set(b):
+                n += differing_strings(a.get(k), b.get(k))
+            return n
+        return 0 if a == b else 1
+
     for i in sorted(src, key=int):
         name, d = src[i]
         if i not in dst:
-            drift.append("book %s is in the library and not in the room" % i)
+            fatal.append("book %s is in the library and not in the room" % i)
             continue
         here = load(os.path.join(BOOKS, dst[i]))
-        if here != d:
-            drift.append("book %s differs (%s)" % (i, "material %r -> %r" % (here.get("material"), d.get("material"))
-                                                   if str(here.get("material")) != str(d.get("material"))
-                                                   else "content"))
+        if str(here.get("material")) != str(d.get("material")):
+            fatal.append("book %s: material %r in the room, %r in the library" % (i, here.get("material"), d.get("material")))
+        n = differing_strings({k: v for k, v in here.items() if k != "material"},
+                              {k: v for k, v in d.items() if k != "material"})
+        if n:
+            text_books.append(i)
+            text_lines += n
     for i in sorted(set(dst) - set(src), key=int):
-        drift.append("book %s is in the room and not in the library" % i)
+        fatal.append("book %s is in the room and not in the library" % i)
 
     mat = load(MATERIALS)
     auto = mat.get("auto") or {}
     want_auto = {i: src[i][1]["material"] for i in src}
     if {k: v for k, v in auto.items()} != want_auto:
-        drift.append("materials.json auto map disagrees with the library's books")
+        fatal.append("materials.json auto map disagrees with the library's books")
 
     cat = load(CATALOGUE)
     rows = cat.get("books") or []
     cat_drift = [r.get("id") for r in rows if str(r.get("material")) != str(want_auto.get(str(r.get("id"))))]
     if cat_drift:
-        drift.append("catalogue.json disagrees on material for %d book(s): %s"
+        fatal.append("catalogue.json disagrees on material for %d book(s): %s"
                      % (len(cat_drift), ", ".join(str(x) for x in cat_drift[:8])))
 
     if a.check:
-        if drift:
-            for d in drift:
-                print("DRIFT: " + d)
-            print("\n%d drift(s). Nothing was changed: --check only looks." % len(drift))
+        for d in fatal:
+            print("FAIL: " + d)
+        # BOTH HALVES ARE REQUIRED NOW, AND THEY ARE STILL TWO VERDICTS ON TWO LINES.
+        # The text was a named debt while the library's books carried no isolation marks: 84,934 of them live in this
+        # copy and a twenty-line test showed they are load-bearing, so a verbatim copy would have reordered real
+        # lines. On 2026-12-26 the library moved the same 84,934 into its own books - 42,467 LRI and 42,467 PDI,
+        # reached by an independent route and agreeing exactly - so the copy was regenerated in that commit and this
+        # half became required in it. It is a fault now, not a debt: the copy is generated from the library, and a
+        # copy that disagrees with its source is the one thing this gate exists to refuse.
+        if text_books:
+            print("TEXT: FAIL - %d line(s) across %d book(s) differ from the library (%s). The copy is generated from "
+                  "the library's books, so a difference here means it was not regenerated after the source moved: run "
+                  "this script without --check."
+                  % (text_lines, len(text_books), ", ".join(text_books[:8]) + ("..." if len(text_books) > 8 else "")))
+            for b in text_books[:8]:
+                print("FAIL: book %s: its text differs from the library's" % b)
+            if len(text_books) > 8:
+                print("FAIL: and %d more book(s) whose text differs" % (len(text_books) - 8))
+        else:
+            print("TEXT: PASS - the marks and the text match the library on all %d books" % len(src))
+        if fatal:
+            print("\nMATERIAL: %d fault(s). The material is this gate's reason to exist and must be zero." % len(fatal))
             return 1
-        print("PASS: the room's books, materials.json and catalogue.json agree with the library on all %d books" % len(src))
+        print("MATERIAL: PASS - the room's books, materials.json and catalogue.json agree with the library on all %d books"
+              % len(src))
+        if text_books:
+            return 1
         return 0
 
     for i in sorted(src, key=int):

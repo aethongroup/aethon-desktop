@@ -688,6 +688,16 @@ async function mountBooks(arg) {
       };
       q.onkeydown = (e) => { if (e.key === "Escape") { q.value = ""; const b = document.getElementById("libQr"); if (b) b.innerHTML = ""; } };
     }
+    /* the book's own material picker: the choice is stored, then the page is drawn again so the material the
+       reader applies is the one just chosen. Re-rendering the same route is the whole of it - no state to
+       keep in step, because the pick IS the state. */
+    root.querySelectorAll("[data-pick]").forEach((el) => {
+      el.onclick = () => {
+        const box = el.closest(".matpick");
+        if (box) window.LIB.setPick(box.dataset.for, el.dataset.pick);
+        mountBooks(libArg);
+      };
+    });
     root.querySelectorAll("[data-lib]").forEach((el) => {
       el.onclick = () => {
         const k = el.dataset.lib;
