@@ -110,6 +110,18 @@ input{font-family:inherit}
 /* bottom nav */
 .nav{position:absolute;left:calc(12px + var(--sa-l));right:calc(12px + var(--sa-r));bottom:calc(12px + var(--sa-b));height:64px;display:flex;align-items:center;justify-content:space-around;
   background:rgba(19,26,35,.97);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(18px);box-shadow:0 10px 30px rgba(0,0,0,.28)}
+/* THE BAR'S BAND IS OPAQUE, SO THE CONTENT ENDS AT IT INSTEAD OF PASSING BESIDE IT. The bar itself was already
+   97% opaque, and that was never the fault: it is a floating pill 12px in from each edge, so a row running the width
+   of the page showed above it, below it and around both rounded ends and read as sliced by glass - main's words on
+   the 11:49 library frame, and the same on every screen whose content scrolls under the bar. This paints the app's
+   own ground in the strip the bar occupies, wider and taller than the pill by the same 12px margin, so a row stops
+   at the band and the pill sits on it. The band is the page's background colour, so on a screen with nothing under
+   the bar it is invisible; nothing is added to the page and no element moves. */
+/* The band is on the body, not on the bar: on a wide window the bar is centred and 720px wide, so a band drawn from
+   the bar covers only the middle and the row still shows at both edges - measured on the first attempt at this frame.
+   Fixed to the viewport, full width, one step under the bar in the stack, and it takes no clicks. */
+body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(64px + var(--sa-b,0px) + 24px);background:var(--bg);z-index:1;pointer-events:none}
+body.gated::after{display:none}
 .nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px;color:var(--txt-55);padding:6px 12px;border-radius:14px;transition:color .3s,background .3s}
 .nav button svg{width:19px;height:19px}
 /* HIS WORDS, 23 Dec: «ازرار الاقسام ترجع زي ما هي كانت» - the section buttons back as they were. They were a
