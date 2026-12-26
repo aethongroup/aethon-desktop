@@ -30,6 +30,14 @@ NUR          a79789081692efbf81ddc22fe735a14ee3638f2635b47d6729169ffbba191c8d   
 REDLINE      59c08e3b0037f07812338db05a598895c3ec58f991ccc1d95bee1ae8c61c87f8    v0.8.43
 ORION        d7794091de8f72e505f37b35fe34bda79b5b9316fdc68990a611ed2c01a8e180    orion-android-v0.5.2
 STASH        6d1a0123f59c6dd0b1e7075ce2269e92b830992e04ec5a7aafe9131b0221d1fb    stash-android-v1.1.5
+# Measured 2026-12-26 by reading the certificate out of each published APK. These three shipped with no
+# line, which is not the same as shipping with a wrong key: signer-identity.py could only answer "no
+# record" for them, and a package nothing can compare is a package a publish path cannot refuse.
+CORTEX-FULL  fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76    cortex-full-android-v5.162.29
+HUB          9ed070de06c73cdc4c6949cd368ef6ee9ca08ef9d64e1f843d86719cd58617e5    hub-v1.1.25
+# HUB was checked back to its first release, hub-v1.1.0 (2026-12-16T21:14:56Z): 9ed070de there too, so it
+# never rotated - the line was simply missing. ORBIT publishes the same file ORION does, hence ORION's key.
+ORBIT        d7794091de8f72e505f37b35fe34bda79b5b9316fdc68990a611ed2c01a8e180    orion-android-v0.6.37
 # MAJLIS is not listed: the signing workflow produced a signed CI artifact, not a published APK.
 
 # Known outlier, kept as a fact and not as a pin: ferry-v3ef9d64 (11 Dec 09:50) carries

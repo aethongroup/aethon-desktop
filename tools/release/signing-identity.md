@@ -57,6 +57,25 @@ certificate read with `openssl pkcs7 -inform DER -in META-INF/CERT.RSA -print_ce
 its own fingerprint independently: it reproduces `alhayat-android-src/publish/accepted-signer.txt` exactly,
 which is why this number is written down rather than guessed.
 
+## What the record refuses now, and what a rotation has to say
+
+Three things changed on 2026-12-26, because the two rotations above cost real people their updates:
+
+- **A package with no line is a refusal, not a could-not-check.** `signer-identity.py` answered 3 for a
+  product the record does not name, and a publish path can read 3 as "no verdict" and carry on. It now
+  answers 1 and prints the line to add. CORTEX-FULL, HUB and ORBIT were in exactly that state and are now
+  recorded; HUB was measured back to its first release, `hub-v1.1.0`, and has never rotated.
+- **A rotation has to be written down where a person reads it.** A build whose key differs from the record
+  passes only when the commit carrying it says, on its own line:
+
+      Signer-Rotation: PRODUCT <old sha256> -> <new sha256>: why the key is changing
+
+  Both digests must match the record and the APK, the product must match, and the reason has to be a
+  sentence. Anything less is refused with both digests named. A deliberate rotation is fine; a silent one
+  is what ALHAYAT's phones and FERRY's one stranded build are still paying for.
+- **An unreadable file no longer crashes.** A file that is not a zip now answers 3 with the reason instead
+  of raising, so the verdict line prints and the run exits with the code it earned.
+
 Two products ship under a key named for another: NUR under the Mishkat key, and the six above under the
 Sentrix key. `ident` and `sentrix` serve byte-identical files (sha256 522d9dab9c468da3b931...), so
 `/dl/ident/android` is a second download path for the SENTRIX app rather than a separate product. That
