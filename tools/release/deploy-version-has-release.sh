@@ -80,6 +80,9 @@ self_test() {
   printf '%s %s\n' lucid-desktop-v1.10.15 published > "$d/fixtures/has"
   printf '%s %s\n' lucid-desktop-v1.10.15 draft > "$d/fixtures/draft"
   printf '%s %s\n' lucid-desktop-v1.10.14 published > "$d/fixtures/lacks"
+  # A list where the only thing published for this version is a payload. This is the shape that shipped
+  # 1.10.168: the payload was published, the desktop release was not, and the site went out anyway.
+  printf '%s %s\n' lucide-payload-v1.10.15-vd1af17a published > "$d/fixtures/payloadonly"
 
   out=$(RELEASES_FILE="$d/fixtures/has" check "$d/tree"); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a version with a release behind it was refused (rc=$rc)"; fails=$((fails+1)); }
@@ -94,6 +97,10 @@ self_test() {
   printf '%s' "$out" | grep -q 'the tree says 1.10.15' || { echo "self-test FAILED: the refusal does not name the tree's version"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'lucid-desktop-v1.10.15' || { echo "self-test FAILED: the refusal does not name the release it looked for"; fails=$((fails+1)); }
 
+  out=$(RELEASES_FILE="$d/fixtures/payloadonly" check "$d/tree"); rc=$?
+  [ $rc -eq 1 ] || { echo "self-test FAILED: a published payload was accepted in place of the desktop release (rc=$rc, expected 1) - the payload is a record of the site build, not the build a person installs"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'lucid-desktop-v1.10.15' || { echo "self-test FAILED: refusing a payload-only list does not name the desktop release it looked for"; fails=$((fails+1)); }
+
   out=$(RELEASES_FILE="$d/fixtures/nonexistent" check "$d/tree"); rc=$?
   [ $rc -eq 3 ] || { echo "self-test FAILED: an unreadable release list was not stopped (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'could not be read' || { echo "self-test FAILED: an unreadable release list does not say so"; fails=$((fails+1)); }
@@ -104,7 +111,7 @@ self_test() {
 
   rm -rf "$d"
   if [ $fails -ne 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: a published release passes and names it; a draft is refused as a draft with the measured verdict (1), naming the 404 its links would give; a version with no release is stopped naming both, also 1; an unreadable release list is could-not-measure (3); a tree that does not say its version is stopped (3)"
+  echo "self-test passed: a published release passes and names it; a draft is refused as a draft with the measured verdict (1), naming the 404 its links would give; a version with no release is stopped naming both, also 1; a published payload is refused in place of the desktop release, also 1, naming the desktop tag; an unreadable release list is could-not-measure (3); a tree that does not say its version is stopped (3)"
   return 0
 }
 
@@ -132,20 +139,17 @@ check() {  # check <tree>; 0 or 3
     # the failure this gate exists to prevent. So a draft is refused and named as what it is, which is a
     # different sentence from "no release exists" and tells the reader what to do next.
     STATE=$(jq -r --arg t "$tag" '([.[] | select(.tag_name == $t)] | if length == 0 then "absent" elif (.[0].draft) then "draft" else "published" end)' /tmp/.dvr.json)
-    # The payload is a build too, and for the web it is the build: the site is deployed FROM it. Requiring a
-    # desktop installer before the site may serve a version made the two gates wait on each other - the cut
-    # needs the site on the version, the site needs the cut published - and on 12 December that deadlock left
-    # a published payload (lucide-payload-v892, 7 assets, record says 1.10.18) with no site that could serve
-    # it. So when the desktop release is absent, a published payload whose record names this version is
-    # accepted, and the log says which artifact answered.
-    if [ "$STATE" = "absent" ]; then
-      PL=$(jq -r '.[] | select(.draft==false) | select(.tag_name|test("-payload-v")) | [.tag_name, (.body // "")] | @tsv' /tmp/.dvr.json 2>/dev/null \
-        | awk -F'\t' -v v="$v" 'index($2, "version " v) || index($2, " " v ",") || index($2, " " v ".") {print $1; exit}')
-      if [ -n "$PL" ]; then
-        echo "the tree would serve $v, and $tag does not exist yet; $PL is published and its record names $v, and the site is deployed from that payload, so the version has a build behind it on the platforms the payload serves"
-        return 0
-      fi
-    fi
+    # THE PAYLOAD IS NOT A PASS HERE, and it used to be. When the desktop release was absent this branch
+    # accepted a published payload whose record named the version, on the reasoning that the site is deployed
+    # from the payload. That reasoning only held while the payload was packed AFTER the site had shipped the
+    # version, which is the circle the ordering removed: the payload's own name carries the site build it was
+    # packed against, so a version whose site had not shipped could not have a payload and a site whose payload
+    # did not exist could not ship. The chain is now cut -> payload -> desktop release -> site deploy, so the
+    # desktop release is the artifact that has to exist, for every product, and the payload is a record of the
+    # site build - a record does not decide whether a deploy may run. 26 Dec 2026: this branch let
+    # lucid-web-deploy publish 1.10.168 while lucid-desktop-v1.10.168 did not exist, which is the exact hole
+    # the workflow edit above it was meant to close; the edit took the fallback out of the workflow and left
+    # this one in the script it calls.
     judge_state "$STATE" "$v" "$tag"
   fi
   return 0
