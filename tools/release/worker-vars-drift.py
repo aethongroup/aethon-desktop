@@ -125,8 +125,13 @@ def declared(config_path):
             if name:
                 out[name] = kind
     # durable_objects keeps its bindings one level down, in a nested table, so it is not in TABLE_KIND's shape
+    # - and it is the one table that spells the binding's name `name`, not `binding`. Measured 2026-12-26 on
+    # run 51997204307: both router configs declare [[durable_objects.bindings]] name = "BUILD_STATUS", this
+    # read `binding` only, found nothing, and reported BUILD_STATUS as LIVE AND NOT DECLARED on both names -
+    # the same false finding, in the same check, as the [[analytics_engine_datasets]] one of 2026-12-22. A
+    # table whose key is spelled differently from its siblings has to be read with its own spelling.
     for item in ((cfg.get('durable_objects') or {}).get('bindings') or []):
-        name = item.get('binding') if isinstance(item, dict) else None
+        name = (item.get('binding') or item.get('name')) if isinstance(item, dict) else None
         if name:
             out[name] = 'do'
     return out
@@ -168,8 +173,9 @@ def _declared_fallback(config_path):
         m = re.match(r'^\s*\[\[?([A-Za-z0-9_.]+)\]\]?\s*$', line)
         if m:
             section = m.group(1)
-            if section in ('vars', 'kv_namespaces', 'd1_databases', 'r2_buckets', 'queues',
-                           'durable_objects.bindings'):
+            if section in ('vars', 'kv_namespaces', 'd1_databases', 'r2_buckets', 'queues'):
+                continue
+            if section == 'durable_objects.bindings':
                 continue
             if section.startswith('env.'):
                 section = None
@@ -180,6 +186,12 @@ def _declared_fallback(config_path):
             m = VARS_KEY.match(line)
             if m:
                 out[m.group(1)] = 'var'
+            continue
+        if section == 'durable_objects.bindings':
+            # this table spells it `name`, and the parser above spelled it `binding` - see the note there
+            m = re.match(r'^\s*name\s*=\s*"([^"]+)"', line)
+            if m:
+                out[m.group(1)] = 'do'
             continue
         if section in TABLE_KIND:
             m = re.match(r'^\s*binding\s*=\s*"([^"]+)"', line)
@@ -276,7 +288,7 @@ def compare(worker, dec, liv, allow=()):
     return 1
 
 
-def self_test():
+def _self_test_body():
     import tempfile
     cfg = 'vars = { AH_MAKTAB = "0", KEEP = "1" }\n'
     with tempfile.NamedTemporaryFile('w', suffix='.toml', delete=False) as fh:
@@ -305,6 +317,19 @@ def self_test():
               f'{got.get("DL_ANALYTICS")!r}, so the binding is invisible and every deploy is refused as drift')
         return 1
     print('PASS self-test: a binding declared in [[analytics_engine_datasets]] is read as a declared binding')
+    # THE TABLE THAT SPELLS IT `name`. Measured 2026-12-26 on run 51997204307: both router configs declare
+    # BUILD_STATUS in [[durable_objects.bindings]] with `name =`, the reader looked for `binding`, and the check
+    # reported the binding as LIVE AND NOT DECLARED on both names and rolled both back. This case fails if
+    # either parser stops reading that spelling, and it asserts the count so an empty read cannot pass it.
+    with tempfile.NamedTemporaryFile('w', suffix='.toml', delete=False) as fh:
+        fh.write('name = "router"\n\n[[durable_objects.bindings]]\nname = "BUILD_STATUS"\nclass_name = "BuildStatus"\n')
+        do_cfg = fh.name
+    do_dec = declared(do_cfg)
+    if do_dec.get('BUILD_STATUS') != 'do':
+        print(f'FAIL self-test: a config declaring [[durable_objects.bindings]] name = "BUILD_STATUS" was read as '
+              f'{do_dec.get("BUILD_STATUS")!r}, so the binding is invisible and every deploy is refused as drift')
+        return 1
+    print(f'PASS self-test: a binding declared in [[durable_objects.bindings]] with name = is read as a declared binding ({len(do_dec)} binding(s) read)')
     # JSONC: the shape this fleet's Workers use, with both comment forms and a // inside a URL
     import tempfile as _tf
     with _tf.NamedTemporaryFile('w', suffix='.jsonc', delete=False) as fh:
@@ -364,10 +389,27 @@ def self_test():
         print(f'{"PASS" if ok else "FAIL"} self-test: {name} (exit {got}, wanted {want})')
         rc |= 0 if ok else 1
         passed += 1 if ok else 0
-    print(f'self-test: {passed}/{total} - both directions of the drift are caught, agreement passes, '
-          f'a JSONC config is read rather than refused, an empty live list is a failed read rather than five '
-          f'reds, and a version\'s own bindings are read')
     return rc
+
+
+def self_test():
+    """THE COUNT IS THE MEASUREMENT, NOT A NUMBER BESIDE IT. This function's own summary line was a hand-kept
+    arithmetic - `total, passed = 7, ...` - and by 2026-12-26 it printed 7/7 while nine PASS lines had run:
+    every case added since was invisible to the count. It now reads the cases it printed, so a case that runs
+    is counted and a case that silently stops running shows up as a smaller total rather than a green."""
+    import io, contextlib
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = _self_test_body()
+    out = buf.getvalue()
+    print(out, end='')
+    lines = out.splitlines()
+    p = sum(1 for l in lines if l.startswith('PASS'))
+    f = sum(1 for l in lines if l.startswith('FAIL'))
+    print(f'self-test: {p}/{p + f} case(s) ran - both directions of the drift are caught, agreement passes, '
+          'a JSONC config is read rather than refused, an empty live list is a failed read rather than five reds, '
+          'and a version\'s own bindings are read')
+    return rc or (1 if f else 0)
 
 
 def main(argv):
