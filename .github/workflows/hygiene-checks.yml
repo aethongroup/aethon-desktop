@@ -90,6 +90,26 @@ jobs:
   # ran on pull requests ran never. Measured 2026-12-24: hygiene run 51473124920 on 64bea338 was green
   # with gate-rules SKIPPED, and the twenty-three fixtures that night had added were not executed by
   # any CI run at all. A fixture nobody runs is the same defect as the rule it was written for.
+  # THE CAP NOBODY WAS WATCHING. GitHub refuses a workflow when one expression value exceeds 21,000
+  # characters, and a `with:` or `run:` value that carries an expression counts in full. On 2026-12-26 two
+  # workflows in this repo were over it at once - alhayat-room-behaviours.yml at 27,769 and forge-desktop2.yml
+  # at 22,560 - so neither could be parsed and every dispatch of them was refused with "Exceeded max expression
+  # length 21000" while nothing in the run list said why. A limit discovered only by a 422 at dispatch time is a
+  # limit nobody is watching, so it is checked on every push to main, and the number lives in the checker.
+  expression-cap:
+    name: No workflow expression value is over GitHub's 21,000-character cap
+    concurrency:
+      group: expression-cap-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The cap is 21,000 characters, and the checker names the largest value it saw
+        shell: bash
+        run: python3 tools/ci/workflow-expression-cap.py
   rule-fixtures:
     name: Every rule's own fixture passes, and each one refuses when its rule is broken
     concurrency:
