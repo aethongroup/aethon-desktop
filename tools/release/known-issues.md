@@ -2223,3 +2223,38 @@ run green and destroys the only property the table has, which is that a row mean
 To settle it: read the redline-monitor Pages project's deployment history for a0481ccf1d68 and see which
 workflow, if any, produced it. The other five unrecorded surfaces need the same read one at a time; they are not
 one defect, and the run that names them is the place to start rather than a fresh inventory.
+
+## orion-2t5 serves a commit whose own deploy run refused to ship it (measured 2026-12-26)
+
+The host-watch recorder's line for orion-2t5, written by run 51924669411 at 08:56:00Z:
+
+  recorded orion-2t5 deployment 3854655f-21c2-44c7-9525-42a2078ef902 on 4acb706670b0 (read from the host;
+  deployed from aethongroup/orion-web; no successful run of orion-web-deploy.yml exists on that commit in
+  aethongroup/orion-web)
+
+The deploy time, named so the next person can look at what was running then: commit 4acb706670b0 was authored at
+2026-12-26T08:24:38Z, the previous orion-2t5 row was written at 2026-12-25T17:56:45Z, and this row at
+2026-12-26T08:56:00Z - so the deployment landed between 08:24:38Z and 08:56:00Z on 26 December. The `at` field in
+the record is when the host-watch wrote the row, not when the host deployed.
+
+What was running in that window, and it is not a hand deploy: orion-web run 51921451708, "ORBIT site deploy" on
+that exact commit, job "deploy" 160535203154, concluded failure at 08:44:32Z. Its own last words:
+
+  REFUSED: ship: commit the bytes the ship writes and ship again - a writer whose output the repository does not
+  hold makes the tree this ship grades one no commit can match
+  PUSHED, NOT SHIPPED: d307c0f6a759b74ed58d62f01d45dc2afd4c9cc7 is a descendant of the pushed
+  4acb706670b06195711fe0652a62c71eaaa5fb50, and the ship step ended 'failure'
+
+So the one run that names the served commit refused to ship it, and the host serves that commit anyway. That is a
+different shape from "someone deployed by hand": the workflow said no and the bytes are live. Two deployers for one
+host, and the one with a verdict is the one whose verdict is not being honoured. Until it is settled, the
+provenance gate can only report "no successful run on that commit", which is true and points at the wrong thing.
+
+The scale of the gap, counted rather than described: 52 of orion-2t5's rows in
+tools/ci/surface-deployments.jsonl carry no run_id, and 19 rows across all surfaces since 25 December do. The
+lookup is not broken - one orion-2t5 row does name a run (deployment caf7d0c8, run 51792425684) - it simply finds
+a run only when a successful one exists on that commit.
+
+Next step, for whoever picks this up: read the Pages deployment 3854655f's own trigger and creation time in the
+account (958e5017e0e74e6858938ea978382ae9, project orion), and say which of the two deployers made it. The fix
+belongs on whichever path can put bytes live after the workflow that owns them refused.
