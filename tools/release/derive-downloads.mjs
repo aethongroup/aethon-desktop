@@ -3593,14 +3593,11 @@ function emptyLine(any, reasons) {
 }
 function productSection(product) {
   const label = LABEL[product] || product;
-  const rows = PAGE_PLATFORMS.map((os) => [os, resolved[product][os]]).filter(([os, r]) => {
-    // Show a platform when it resolves, or when this product has shipped that platform before and
-    // the newest release does not carry it: that is a real gap and worth saying out loud. A family
-    // that has never had a release is not a gap, and printing "no build published" for it would
-    // invite someone to go and build a thing nobody asked for.
-    if (r && r.ok) return true;
-    return everShipped(product, os);
-  });
+  // Native platform rows remain visible even when no file has landed yet; the status
+  // client then has a stable place for the first genuine cut. Do not change the product roster.
+  const rows = PAGE_PLATFORMS.map((os) => [os, resolved[product][os]]).filter(([os, r]) =>
+    os !== 'web' || Boolean(r?.ok) || everShipped(product, os));
+  const statusSlot = (os,r) => `<small hidden class="build-status" data-datum-build-product="${esc(product)}" data-datum-build-platform="${esc(os)}" data-datum-build-published="${esc(r?.ok ? (r.version || '') : '')}"></small>`;
   if (!rows.length) return '';
   const any = rows.some(([, r]) => r.ok);
   if (!any && PRODUCTS[product].hidden) return '';
@@ -3611,7 +3608,7 @@ function productSection(product) {
        So it renders as a line with no link, in the same shape as a cell that has no build. */
     if (r.state === 'withheld') {
       const why = String(r.versionNote || '').trim() || 'this build was withheld';
-      return `<li class="none"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="why">${esc(why)}</span></li>`;
+      return `<li class="none"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="why">${esc(why)}</span>${statusSlot(os,r)}</li>`;
     }
     if (!r.ok) {
       // A cell with a recorded reason says the reason. "no build published" is true of every gap and
@@ -3620,7 +3617,7 @@ function productSection(product) {
       // a microphone, and the sentence that explained it was already written in the feed.
       const why = (AVAILABILITY[product] || {})[os];
       const line = (why && String(why.reason || '').trim()) || 'no build published';
-      return `<li class="none"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="why">${esc(line)}</span></li>`;
+      return `<li class="none"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="why">${esc(line)}</span>${statusSlot(os,r)}</li>`;
     }
     const meta = [bytes(r.size), day(r.published)].filter(Boolean).join(' · ');
     // A web build is tagged by build number (lucid-web-v816), and its version field is either the
@@ -3675,7 +3672,7 @@ function productSection(product) {
        through one metered host fails completely when that host does. Both, then: href is ours, the
        fallback is the file itself, and the handler below uses it only when the door does not answer. */
     const fallback = directHref((PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT, r.tag, r.file, r) || '';
-    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}"${fallback ? ` data-fallback="${esc(fallback)}"` : ''} rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span>${liveNote}<span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}${behindNote}</li>`;
+    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}"${fallback ? ` data-fallback="${esc(fallback)}"` : ''} rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span>${liveNote}<span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}${behindNote}${statusSlot(os,r)}</li>`;
   }).join('\n');
   /* THE SENTENCE AND THE REASON, both from the feed.
    *
@@ -3884,6 +3881,7 @@ li.none .os{color:#6f7688}
 html[data-theme="light"] .behind{color:#1d4ed8}
 .stale{display:block;margin-top:6px;font-size:12px;line-height:1.45;color:#fca5a5}
 footer{margin-top:44px;color:#5b6172;font-size:12px}
+.build-status{display:block;padding:.25rem .55rem;color:inherit;opacity:.85}.build-status[hidden]{display:none}
 footer a{display:inline;border:0;padding:0;color:#8f95a6;min-width:0}
 /* This page is static and every link on it points at the router. If the router stops answering the
    page keeps rendering links that are all dead - a page that looks fine and downloads nothing, which
@@ -4031,6 +4029,7 @@ ${absentExplained.map(absenceSection).join('\n')}
   }, true);
 })();
 </script>
+<script defer src="${PUBLIC_BASE}/build-status.js?v=1"></script>
 </body>
 </html>
 `;
@@ -5910,6 +5909,7 @@ const versionsPayload = () => ({
   generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS,
   release_list: releaseListCompleteness(FULL_RELEASE_LIST),
   freshness, generator: GENERATOR, version_parity: parity, products: all, parts,
+  buildStatusUrl: `${PUBLIC_BASE}/build-status.json`,
 });
 const versionsBody = JSON.stringify(versionsPayload(), null, 2) + '\n';
 // A windowed generation cannot write the served report, but the tree it deploys must still carry one:

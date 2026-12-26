@@ -62,6 +62,10 @@ on:
 
 jobs:
   android:
+    permissions:
+      id-token: write
+      actions: write
+      contents: write
     # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
     # still signs without a person. The same names also exist at repo scope today; this declaration is what
     # applies the branch restriction, and it becomes the only source when those copies are removed.
@@ -486,6 +490,15 @@ jobs:
         # 2026-12-15 four permissions came back with their call sites and this file's copy said they had
         # nothing using them, which blocked the build.
         run: node tools/android/permissions-agree.mjs --spec forge-android-src/permissions.json --manifest forge-android-src/AndroidManifest.xml
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: forge
+          DATUM_BUILD_PLATFORMS: android
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+
       - name: Build the signed APK
         id: build
         shell: bash
@@ -954,6 +967,11 @@ jobs:
           fi
           echo "FAIL: the route answered HTTP $CODE with $SIZE bytes (sha256 ${GOT:-none}) and this run published ${WANT:-none}; the release forge-android-v$VERSION exists, so the route is serving something other than the bytes this run published. Both readings are printed above."
           exit 1
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        run: node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" finish cut
 
   provenance:
     # The publish in the job above is only allowed to stand on a measurement, and the measurement is in

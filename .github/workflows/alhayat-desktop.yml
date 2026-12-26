@@ -73,6 +73,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
+    permissions:
+      id-token: write
+      contents: write
+      actions: write
     uses: ./.github/workflows/desktop-release.yml
     # The shared publish path writes a tag and a release with RELEASE_TOKEN: the installation token may
     # only write a ref at the current tip of a branch, which a long build has usually left behind. A

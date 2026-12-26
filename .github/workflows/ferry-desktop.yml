@@ -144,6 +144,10 @@ jobs:
           echo "OK: version $FILE_VERSION, and the committed page copies byte for byte"
 
   release:
+    permissions:
+      id-token: write
+      contents: write
+      actions: write
     needs: guard
     uses: ./.github/workflows/desktop-release.yml
     secrets: inherit

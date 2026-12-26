@@ -31,3 +31,12 @@ dataset = "dl_requests"
 # by it, on purpose: the host waking itself must not look like traffic to a product.
 [triggers]
 crons = ["* * * * *"]
+
+# Both public worker names read and write this same lease store. No GitHub API on reads.
+[[durable_objects.bindings]]
+name = "BUILD_STATUS"
+class_name = "BuildStatus"
+
+[[migrations]]
+tag = "build-status-v1"
+new_sqlite_classes = ["BuildStatus"]

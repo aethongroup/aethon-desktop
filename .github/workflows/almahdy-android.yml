@@ -139,6 +139,10 @@ on:
 
 jobs:
   android:
+    permissions:
+      id-token: write
+      actions: write
+      contents: write
     # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
     # still signs without a person. The same names also exist at repo scope today; this declaration is what
     # applies the branch restriction, and it becomes the only source when those copies are removed.
@@ -639,6 +643,15 @@ jobs:
         # The APK wraps a page, so the page's label is part of the build. A tree at a release number that still
         # says DEV builds a package no deploy can name; refused here rather than one workflow later at the gate.
         run: node tools/release/label-not-dev.mjs --version-file almahdy-store-src/version.json --sw almahdy-store-src/sw.js --page almahdy-store-src/index.html
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: almahdy
+          DATUM_BUILD_PLATFORMS: android
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+
       - name: Build the APK
         id: build
         shell: bash
@@ -1052,6 +1065,17 @@ jobs:
   # windowBackground, inflated by the system before onCreate. That is the only
   # place the SplashMarkDrawable is what the person actually sees, so it gets
   # its own phone and its own picture. Publishing waits for it.
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        env:
+          CUT_JOB_STATUS: ${{ job.status }}
+        run: |
+          mode=finish
+          if [ "$CUT_JOB_STATUS" = success ]; then mode=end-phase; fi
+          node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" "$mode" cut
+
   opening-pre12:
     needs: android
     runs-on: ubuntu-latest

@@ -51,6 +51,9 @@ on:
 
 jobs:
   android:
+    permissions:
+      id-token: write
+      contents: write
     # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
     # still signs without a person. The same names also exist at repo scope today; this declaration is what
     # applies the branch restriction, and it becomes the only source when those copies are removed.
@@ -425,6 +428,15 @@ jobs:
         # that had to agree by memory is how a release failed on 15 December; the file is now where a permission
         # and its reason are written together, and this refuses a manifest that moved without it.
         run: node tools/android/permissions-agree.mjs --spec prism-android-src/gate/permissions.json --manifest prism-android-src/app/src/main/AndroidManifest.xml
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: prism
+          DATUM_BUILD_PLATFORMS: android
+          DATUM_BUILD_VERSION: ${{ inputs.version }}
+        run: node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+
       - name: Build the APK
         shell: bash
         id: build
@@ -848,6 +860,17 @@ jobs:
         # boundary, so this step sits in the job that called it. In any other job it exits 3 on
         # every run - a real check measuring a job that cannot satisfy it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        env:
+          CUT_JOB_STATUS: ${{ job.status }}
+        run: |
+          mode=finish
+          if [ "$CUT_JOB_STATUS" = success ]; then mode=end-phase; fi
+          node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" "$mode" cut
+
   promote:
     needs: android
     # A RUN THAT MEASURED NOTHING PUBLISHES NOTHING - AND THIS IS THE SECOND OF TWO CHECKS FOR THAT ONE RULE.

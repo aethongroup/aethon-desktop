@@ -100,6 +100,10 @@ env:
 
 jobs:
   android:
+    permissions:
+      id-token: write
+      contents: write
+      actions: write
     # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
     # still signs without a person. The same names also exist at repo scope today; this declaration is what
     # applies the branch restriction, and it becomes the only source when those copies are removed.
@@ -374,6 +378,15 @@ jobs:
         # the app uses. One file decides both now (orion-android-src/permissions.json), the manifest's block is
         # generated from it, and this runs before the build so a disagreement costs seconds.
         run: node tools/android/permissions-agree.mjs --spec orion-android-src/permissions.json --manifest orion-android-src/app/src/main/AndroidManifest.xml
+
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: orion
+          DATUM_BUILD_PLATFORMS: android
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
 
       - name: Build the APK
         id: build
@@ -1333,6 +1346,12 @@ jobs:
         # boundary, so this step sits in the job that called it. In any other job it exits 3 on
         # every run - a real check measuring a job that cannot satisfy it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        run: node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" finish cut
+
   updater:
     # Proves the in-app updater on a real Android runtime: install the older published build, let the
     # app find this run's newer release by itself, and read the installed version back afterwards.

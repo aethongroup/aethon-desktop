@@ -216,6 +216,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Build leases clear on finish, expire on dead runs and preserve the release document
+        run: node --test tools/release/datum-dl-worker/build-status.test.mjs
       - name: The resolver does not confuse ORION with the Simulator
         if: ${{ !cancelled() }}
         run: node tests/dl-route-families.mjs
@@ -459,6 +461,21 @@ jobs:
           # production at five in the morning to look at a change that never happened.
           touch "$RUNNER_TEMP/deployed"
           sleep 5
+
+      - name: Both deployed names can read the same live build status contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          cb="rb-$GITHUB_RUN_ID-$(date +%s)"
+          for host in aethon-dl datum-dl; do
+            base="https://$host.aethongroup.workers.dev"
+            curl -fsS --max-time 20 "$base/build-status.json?cb=$cb" -o "$RUNNER_TEMP/build-status-$host.json"
+            jq -e '.schema == 1 and .verified == true and (.products | type == "object")' "$RUNNER_TEMP/build-status-$host.json"
+            curl -fsS --max-time 20 "$base/build-status.js?cb=$cb" -o "$RUNNER_TEMP/build-status-$host.js"
+            node --check "$RUNNER_TEMP/build-status-$host.js"
+            cmp "$RUNNER_TEMP/build-status-aethon-dl.js" "$RUNNER_TEMP/build-status-$host.js"
+            echo "status feed and browser script verified at $base (cache buster $cb)"
+          done
 
       - name: The served script answers its own document row, and says how old it is
         # THE ONLY CHECK THAT MAY ROLL THIS WORKER BACK. It asks one question: for every product and

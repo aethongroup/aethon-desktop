@@ -27,6 +27,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    permissions:
+      id-token: write
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -262,6 +265,16 @@ jobs:
         env:
           DATUMTV_KEYSTORE_B64: ${{ secrets.DATUMTV_KEYSTORE_B64 }}
 
+      - name: Record this public build as in progress
+        if: ${{ steps.key.outputs.present == 'true' && inputs.publish }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: datum-tv
+          DATUM_BUILD_PLATFORMS: android
+        run: |
+          release_version=$(jq -r .version "$GITHUB_WORKSPACE/datum-tv/android/VERSION.json")
+          DATUM_BUILD_VERSION="$release_version" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+
       - name: Build and sign the release
         if: steps.key.outputs.present == 'true'
         working-directory: datum-tv/android
@@ -337,3 +350,8 @@ jobs:
           echo "published $TAG, with the APK verified on the draft first"
 
           bash tools/release/provenance-step.sh $TAG
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        run: node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" finish cut

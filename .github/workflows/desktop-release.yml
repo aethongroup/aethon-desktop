@@ -352,6 +352,9 @@ jobs:
           esac
 
   linux:
+    permissions:
+      id-token: write
+      contents: write
     needs: [dispatch-guard]
     # A release builds all three; finishing a release whose other legs already published builds one.
     if: inputs.platforms == 'all' || inputs.platforms == 'linux'
@@ -643,6 +646,15 @@ jobs:
           if [ -n "${EXPECTED_SHELL:-}" ]; then
             echo "shell demanded by the caller: $EXPECTED_SHELL, and $SITE is serving exactly that"
           fi
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: ${{ inputs.slug }}
+          DATUM_BUILD_PLATFORMS: linux,linux-deb
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+
       - name: Build the Linux packages
         run: |
           set -e
@@ -905,7 +917,21 @@ jobs:
           name: source-origin-${{ github.job }}
           path: ${{ runner.temp }}/source-origin/${{ github.job }}.txt
           if-no-files-found: error
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        env:
+          CUT_JOB_STATUS: ${{ job.status }}
+        run: |
+          mode=finish
+          if [ "$CUT_JOB_STATUS" = success ]; then mode=end-phase; fi
+          node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" "$mode" cut
+
   windows:
+    permissions:
+      id-token: write
+      contents: write
     needs: [dispatch-guard]
     # A release builds all three; finishing a release whose other legs already published builds one.
     if: inputs.platforms == 'all' || inputs.platforms == 'windows'
@@ -1215,6 +1241,15 @@ jobs:
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \
             "${WIN_ICON_ARG[@]}" --lang "${LANG_CODE:?the product names no language, and assemble.mjs refuses a package that does not}"
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: ${{ inputs.slug }}
+          DATUM_BUILD_PLATFORMS: windows
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+
       - name: Build the Windows installer
         shell: bash
         run: |
@@ -1507,7 +1542,21 @@ jobs:
           name: source-origin-${{ github.job }}
           path: ${{ runner.temp }}/source-origin/${{ github.job }}.txt
           if-no-files-found: error
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        env:
+          CUT_JOB_STATUS: ${{ job.status }}
+        run: |
+          mode=finish
+          if [ "$CUT_JOB_STATUS" = success ]; then mode=end-phase; fi
+          node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" "$mode" cut
+
   mac:
+    permissions:
+      id-token: write
+      contents: write
     needs: [dispatch-guard]
     # A release builds all three; finishing a release whose other legs already published builds one.
     # AND A RELEASE DECLARED FINISHED-WITHOUT-MACOS DOES NOT SCHEDULE THE LEG AT ALL. allow_missing said the
@@ -1785,6 +1834,15 @@ jobs:
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \
             --lang "${LANG_CODE:?the product names no language, and assemble.mjs refuses a package that does not}"
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: ${{ inputs.slug }}
+          DATUM_BUILD_PLATFORMS: mac,mac-intel
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+
       - name: Build the macOS images
         run: |
           set -e
@@ -1941,6 +1999,17 @@ jobs:
   # first one did: ORION desktop 0.5.2 was downloadable with two of its three platforms for the
   # minutes the mac leg was still building. Every leg now creates the release as a draft, and
   # this is the only thing that publishes it - after the assets every platform owes are there.
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        env:
+          CUT_JOB_STATUS: ${{ job.status }}
+        run: |
+          mode=finish
+          if [ "$CUT_JOB_STATUS" = success ]; then mode=end-phase; fi
+          node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" "$mode" cut
+
   mac-requeue:
     # A QUEUED LEG IS A WALL, NOT A FAILURE, AND IT HAS TO SAY SO. On 2026-12-25 the mac leg of two releases (ORION
     # desktop, Al-Hayat room desktop) was cancelled while still queued: no runner name, zero steps recorded, about

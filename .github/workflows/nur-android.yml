@@ -56,6 +56,10 @@ on:
         type: string
 jobs:
   android:
+    permissions:
+      id-token: write
+      actions: write
+      contents: write
     # The MISHKAT signing keystore lives in the `signing` environment: a job that has not declared it cannot read
     # a keystore. Branch policy is main only, no required reviewer, so a dispatch still signs without a person.
     environment: signing
@@ -465,6 +469,15 @@ jobs:
         # permission and the feature that needs it are written together, so a declaration without a reason and a
         # reason without a declaration both stop the build instead of one of them quietly winning.
         run: node tools/android/permissions-agree.mjs --spec nur-android-src/permissions.json --manifest nur-android-src/app/src/main/AndroidManifest.xml
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: nur
+          DATUM_BUILD_PLATFORMS: android
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+
       - name: Build the APK
         id: build
         shell: bash
@@ -1322,6 +1335,17 @@ jobs:
           path: '*.apk'
           if-no-files-found: error
           retention-days: 7
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        env:
+          CUT_JOB_STATUS: ${{ job.status }}
+        run: |
+          mode=finish
+          if [ "$CUT_JOB_STATUS" = success ]; then mode=end-phase; fi
+          node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" "$mode" cut
+
   publish:
     needs: [android]
     runs-on: ubuntu-latest

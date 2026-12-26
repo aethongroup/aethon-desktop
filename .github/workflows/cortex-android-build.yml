@@ -79,6 +79,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   android:
+    permissions:
+      id-token: write
+      actions: write
+      contents: write
     # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
     # still signs without a person. The same names also exist at repo scope today; this declaration is what
     # applies the branch restriction, and it becomes the only source when those copies are removed.
@@ -406,6 +410,15 @@ jobs:
             exit 1
           fi
           echo "the build will carry $WANT_VN/$WANT_VC, read from $PJ by $G - the tree is not rewritten"
+
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' && (inputs.edition == 'plain' || inputs.edition == 'full') }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: ${{ inputs.edition == 'full' && 'cortex-full' || 'cortex' }}
+          DATUM_BUILD_PLATFORMS: android
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
 
       - name: Build and sign
         # -PfeedBase only when a dispatch names one: an empty input must leave the default alone rather
@@ -1050,3 +1063,8 @@ jobs:
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        run: node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" finish cut

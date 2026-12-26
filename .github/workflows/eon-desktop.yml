@@ -82,6 +82,10 @@ jobs:
           echo "OK: the site serves ${{ inputs.version }}, so the package and the window it loads agree"
 
   release:
+    permissions:
+      id-token: write
+      contents: write
+      actions: write
     needs: guard
     uses: ./.github/workflows/desktop-release.yml
     # The shared publish path writes a tag and a release with RELEASE_TOKEN: the installation token may

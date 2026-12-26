@@ -63,6 +63,9 @@ on:
 
 jobs:
   android:
+    permissions:
+      id-token: write
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # The key is an environment secret, so the job has to declare the environment or the secret is not
@@ -190,6 +193,15 @@ jobs:
         # share are the two places a permission and its feature can drift apart, so the file is where each one is
         # written with the feature behind it, and this refuses a manifest that moved without the file.
         run: node tools/android/permissions-agree.mjs --spec alhayat-android-src/permissions.json --manifest alhayat-android-src/app/src/main/AndroidManifest.xml
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: alhayat
+          DATUM_BUILD_PLATFORMS: android
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+
       - name: Build the APK from the source in this repository
         shell: bash
         env:
@@ -325,6 +337,16 @@ jobs:
             meta.json
           if-no-files-found: error
           retention-days: 7
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        env:
+          CUT_JOB_STATUS: ${{ job.status }}
+        run: |
+          mode=finish
+          if [ "$CUT_JOB_STATUS" = success ]; then mode=end-phase; fi
+          node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" "$mode" cut
 
   finalize:
     # This job dispatches: the feed ask runs `gh workflow run` through tools/release/ask-feed-rebuild.sh, and

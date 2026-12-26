@@ -190,6 +190,10 @@ jobs:
 
   # Named for what it does: it dispatches one workflow run per leg, which is a write.
   android:
+    permissions:
+      id-token: write
+      actions: write
+      contents: write
     # A reusable publish lane: the called workflow builds and publishes the Android package.
     name: Build and publish the Android package
     # Every LUCID version that ships desktop also ships Android, and a payload tag typed by a person is how
@@ -211,7 +215,6 @@ jobs:
       # string literal to both actionlint and GitHub.
       publish: ${{ 'false' }}
     secrets: inherit
-
   dispatch-legs:
     needs: guard
     if: inputs.platforms != 'guard'

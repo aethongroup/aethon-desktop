@@ -92,6 +92,9 @@ jobs:
           echo "ok: dispatched from main; the tree to build is the ref input, not this branch"
 
   release:
+    permissions:
+      id-token: write
+      contents: write
     needs: preflight
     # ONE WRITER PER RELEASE FAMILY, the same group desktop finalize takes. This job writes the release body
     # through gh release create --notes-file, and the desktop lane rewrites that body after it; with no shared
@@ -254,6 +257,15 @@ jobs:
             "$VERSION" "$SRC" "${SRC:0:7}" "$VERSION_CODE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" \
             > "$GITHUB_WORKSPACE/ferry-build-identity.json"
           cat "$GITHUB_WORKSPACE/ferry-build-identity.json"
+
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: ferry
+          DATUM_BUILD_PLATFORMS: android
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
 
       - name: Build and sign with the product's own script
         shell: bash
@@ -572,3 +584,8 @@ jobs:
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        run: node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" finish cut

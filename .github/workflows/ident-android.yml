@@ -61,6 +61,10 @@ env:
 
 jobs:
   build:
+    permissions:
+      id-token: write
+      contents: write
+      actions: write
     # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
     # still signs without a person. The same names also exist at repo scope today; this declaration is what
     # applies the branch restriction, and it becomes the only source when those copies are removed.
@@ -319,6 +323,15 @@ jobs:
         # android/sentrix/permissions.json; the manifest's block is generated from it, and this refuses a
         # manifest that has moved without the file.
         run: node tools/android/permissions-agree.mjs --spec android/sentrix/permissions.json --manifest android/sentrix/AndroidManifest.xml
+
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish != 'false' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: ident
+          DATUM_BUILD_PLATFORMS: android
+        run: |
+          DATUM_BUILD_VERSION="$CHANNEL_VN" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
 
       - name: Build the store APK, then the channel APK
         shell: bash
@@ -986,6 +999,12 @@ jobs:
         # boundary, so this step sits in the job that called it. In any other job it exits 3 on
         # every run - a real check measuring a job that cannot satisfy it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        run: node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" finish cut
+
   close-the-door:
     needs: build
     runs-on: ubuntu-latest

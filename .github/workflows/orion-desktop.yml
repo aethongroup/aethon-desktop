@@ -98,6 +98,10 @@ jobs:
           set -euo pipefail
           node tools/release/refuse-spent-version.mjs --repo "${{ github.repository }}" --tag "${{ steps.resolve.outputs.tag }}"
   release:
+    permissions:
+      id-token: write
+      contents: write
+      actions: write
     needs: version
     uses: ./.github/workflows/desktop-release.yml
     # The shared publish path writes a tag and a release with RELEASE_TOKEN: the installation token may

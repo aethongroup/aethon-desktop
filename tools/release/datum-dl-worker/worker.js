@@ -29,6 +29,264 @@
 // dashboard by the account owner. Do not plan around an R2 bucket until someone has turned it on.
 // Until then /gh must not fail alone, so it does not: see fallback().
 
+// Keep the deployed worker self-contained: route and deployment gates import a temporary copy.
+// Build status is deliberately separate from the updater's published artifact rows.
+// Same issuer, dedicated audience and branch binding as ORION's lang-fill verifier. This
+// writer also binds the immutable repo IDs and check run ID. It is never called on a read.
+const ISSUER = 'https://token.actions.githubusercontent.com';
+const REPO = 'aethongroup/aethon-desktop';
+const AUDIENCE = 'datum-build-status-v1';
+const EVENTS = new Set(['workflow_dispatch', 'repository_dispatch', 'push', 'release', 'schedule']);
+let cache = { keys: null, until: 0, pending: null };
+function bytes(s) {
+  return Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+}
+function decode(s) { return JSON.parse(new TextDecoder().decode(bytes(s))); }
+const denied = (status = 401) => ({ status });
+const numericId = s => typeof s === 'string' && /^[1-9][0-9]{0,23}$/.test(s);
+async function publicKeys(now) {
+  if (cache.keys && now < cache.until) return cache.keys;
+  if (!cache.pending) cache.pending = (async () => {
+    const r = await fetch(`${ISSUER}/.well-known/jwks`, {
+      headers: { accept: 'application/json' }, signal: AbortSignal.timeout(2500), redirect: 'error',
+    });
+    if (!r.ok) throw new Error('issuer unavailable');
+    const {keys} = await r.json();
+    if (!Array.isArray(keys) || !keys.length) throw new Error('issuer returned no keys');
+    cache = {keys, until: now + 300_000, pending: null};
+    return keys;
+  })().finally(() => { cache.pending = null; });
+  return cache.pending;
+}
+export async function verifyBuildWriter(request, now = Date.now()) {
+  const token = request.headers.get('authorization') || '';
+  if (token.length > 12_000 || !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/i.test(token)) return denied();
+  const parts = token.slice(7).split('.');
+  let h, c;
+  try { h = decode(parts[0]); c = decode(parts[1]); } catch { return denied(); }
+  if (!h || !c || h.alg !== 'RS256' || typeof h.kid !== 'string' || !/^[\w-]{1,160}$/.test(h.kid)) return denied();
+  const t = Math.floor(now / 1000);
+  const aud = Array.isArray(c.aud) ? c.aud : [c.aud];
+  const workflow = new RegExp(`^${REPO}/\\.github/workflows/[a-zA-Z0-9_.-]+\\.ya?ml@refs/heads/main$`);
+  if (c.iss !== ISSUER || aud.length !== 1 || aud[0] !== AUDIENCE || c.repository !== REPO ||
+      c.repository_id !== '1475921676' || c.repository_owner_id !== '362444838' ||
+      c.ref !== 'refs/heads/main' || !EVENTS.has(c.event_name) ||
+      !workflow.test(c.workflow_ref || '') || (c.job_workflow_ref && !workflow.test(c.job_workflow_ref)) ||
+      ![c.exp,c.iat,c.nbf].every(Number.isInteger) || c.exp <= t || c.exp <= c.iat || c.exp - c.iat > 600 ||
+      c.iat > t + 20 || c.nbf > t + 20 || !numericId(c.run_id) || !numericId(c.run_attempt) || !numericId(c.check_run_id)) return denied();
+  let list;
+  try { list = await publicKeys(now); } catch { return denied(503); }
+  const jwk = list.find(k => k.kid === h.kid && k.kty === 'RSA' && (!k.alg || k.alg === 'RS256') && (!k.use || k.use === 'sig'));
+  if (!jwk) return denied();
+  try {
+    const alg = {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'};
+    const key = await crypto.subtle.importKey('jwk', {kty:'RSA', n:jwk.n, e:jwk.e}, alg, false, ['verify']);
+    if (!await crypto.subtle.verify(alg, key, bytes(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]))) return denied();
+  } catch { return denied(); }
+  return { status: 200, job: [c.run_id,c.run_attempt,c.check_run_id].join(':') };
+}
+
+export const BUILD_PLATFORMS = ['android','windows','linux','linux-deb','mac','mac-intel','web'];
+export const LEASE_MS = 125_000;
+const MAX_CUT_MS = 3 * 60 * 60_000;
+const SESSION = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const VERSION = /^[0-9][a-zA-Z0-9.+-]{0,47}$/;
+const NO_STORE = {'cache-control':'no-store', 'access-control-allow-origin':'*'};
+
+// Only the Workers' private bindings reach this class. Public writes first verify GitHub's
+// assertion and derive the job identity from it, never from a request body or a read URL.
+export class BuildStatus {
+  constructor(ctx) {
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS builds (
+      id TEXT NOT NULL, product TEXT NOT NULL, platform TEXT NOT NULL, version TEXT NOT NULL,
+      started INTEGER NOT NULL, expires INTEGER NOT NULL, finished INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY(id, platform))`);
+  }
+  async fetch(request) {
+    const now = Date.now();
+    if (request.method === 'GET') {
+      const product = new URL(request.url).searchParams.get('product') || '';
+      const rows = this.sql.exec(`SELECT product,platform,version,started,expires FROM builds
+                                   WHERE finished=0 AND expires>? AND (?='' OR product=?)
+                                   ORDER BY started DESC, version ASC`, now, product, product).toArray();
+      return Response.json(rows);
+    }
+    const {op,id,product,version,platforms} = await request.json();
+    this.sql.exec('DELETE FROM builds WHERE started <= ?', now - MAX_CUT_MS);
+    // After a lease expires, a delayed heartbeat cannot resurrect it. A finish tombstone also
+    // prevents an in-flight heartbeat getting to the store after the job's terminal step.
+    for (const platform of platforms) {
+      if (op === 'begin') {
+        this.sql.exec(`INSERT OR IGNORE INTO builds(id,product,platform,version,started,expires) VALUES(?,?,?,?,?,?)`,
+          id,product,platform,version,now,now+LEASE_MS);
+      } else if (op === 'heartbeat') {
+        this.sql.exec(`UPDATE builds SET expires=min(started+?,?) WHERE id=? AND product=? AND platform=? AND version=? AND finished=0 AND expires>?`,
+          MAX_CUT_MS,now+LEASE_MS,id,product,platform,version,now);
+      } else {
+        this.sql.exec(`INSERT INTO builds(id,product,platform,version,started,expires,finished) VALUES(?,?,?,?,?,?,1)
+          ON CONFLICT(id,platform) DO UPDATE SET finished=1,expires=0 WHERE product=excluded.product AND version=excluded.version`,
+          id,product,platform,version,now,0);
+      }
+    }
+    return new Response(null,{status:204});
+  }
+}
+
+function statusStore(env) {
+  return env?.BUILD_STATUS?.get(env.BUILD_STATUS.idFromName('primary-build-status-v1'));
+}
+export async function readBuildLeases(env, product = '') {
+  try {
+    const store = statusStore(env);
+    if (!store) return {verified:false, rows:[]};
+    const result = await store.fetch(`https://build-status.internal/?product=${encodeURIComponent(product)}`);
+    if (!result.ok) return {verified:false, rows:[]};
+    return {verified:true, rows:await result.json()};
+  } catch { return {verified:false, rows:[]}; }
+}
+
+export async function writeBuildLease(request, env, knownProduct) {
+  if (request.method !== 'POST') return new Response(null, {status:405,headers:{allow:'POST',...NO_STORE}});
+  const writer = await verifyBuildWriter(request);
+  if (writer.status !== 200) return Response.json({error:'build_writer_not_verified'}, {status:writer.status,headers:NO_STORE});
+  let m;
+  try {
+    const raw = await request.text();
+    if (raw.length > 1024) throw new Error('too long');
+    m = JSON.parse(raw);
+  } catch { return Response.json({error:'invalid_build_lease'},{status:400,headers:NO_STORE}); }
+  if (!m || !['begin','heartbeat','finish'].includes(m.op) || !knownProduct(m.product) ||
+      typeof m.version !== 'string' || !VERSION.test(m.version) || typeof m.session !== 'string' || !SESSION.test(m.session) ||
+      !Array.isArray(m.platforms) || m.platforms.length < 1 || m.platforms.length > BUILD_PLATFORMS.length ||
+      !m.platforms.every(p=>BUILD_PLATFORMS.includes(p)) || new Set(m.platforms).size !== m.platforms.length) {
+    return Response.json({error:'invalid_build_lease'},{status:400,headers:NO_STORE});
+  }
+  try {
+    const store = statusStore(env);
+    if (store) return await store.fetch('https://build-status.internal/', {method:'POST', body:JSON.stringify({
+      op:m.op, id:writer.job+':'+m.session, product:m.product, version:m.version, platforms:m.platforms,
+    })});
+  } catch { /* public downloads must stay up when reporting is down */ }
+  return Response.json({error:'build_store_unavailable'},{status:503,headers:NO_STORE});
+}
+
+export function buildStates(doc, leases, product = '', now = Date.now()) {
+  // Keep metadata additive: consumers of `platforms` expect that its entries are actual published artifacts.
+  const products = Object.create(null);
+  const put = (key, os) => ((products[key] ||= Object.create(null))[os] ||= {state:'absent', published:null, building:[]});
+  for (const [key,d] of Object.entries(doc?.products || {})) {
+    if (product && product !== key) continue;
+    for (const os of BUILD_PLATFORMS) {
+      const p = d?.platforms?.[os];
+      const r = put(key,os);
+      if (p?.state === 'retired') { r.state = 'retired'; continue; }
+      if (p?.version && (!p.state || p.state === 'build')) {
+        r.state = 'published'; r.published = p.version;
+      }
+    }
+  }
+  for (const x of leases.rows || []) {
+    if ((!product || x.product === product) && BUILD_PLATFORMS.includes(x.platform) && VERSION.test(x.version) &&
+        Number.isFinite(x.started) && Number.isFinite(x.expires) && x.started <= now && x.expires > now) {
+      const r = put(x.product,x.platform);
+      if (r.state === 'retired' || r.published === x.version || r.building.some(b=>b.version === x.version)) continue;
+      r.building.push({version:x.version,startedAt:new Date(x.started).toISOString(),expiresAt:new Date(x.expires).toISOString()});
+    }
+  }
+  for (const [alias,target] of Object.entries(ALIASES)) {
+    if (!products[alias] || !products[target]) continue;
+    for (const os of BUILD_PLATFORMS) {
+      const row = products[alias][os];
+      if (row?.state !== 'retired') row.building = (products[target][os]?.building || []).filter(b=>b.version !== row.published);
+    }
+  }
+  return {schema:1, verified:leases.verified, observedAt:new Date(now).toISOString(), products};
+}
+
+// Pure browser entrypoint served by the door. Mark a spot beside an existing download with
+// data-datum-build-product and data-datum-build-platform. Never touch its href, text or enabled state.
+export const BUILD_STATUS_CLIENT_JS = String.raw`(function mountDatumBuildStatus() {
+  const script = document.currentScript;
+  const endpoint = new URL('/build-status.json', script.src);
+  const selector = '[data-datum-build-product][data-datum-build-platform]';
+  let at = 0, received = 0, wall = 0;
+  let snapshot = null, currentRead = null, poll = null, expire = null;
+  const painted = new WeakMap();
+  function visible() { return document.visibilityState !== 'hidden'; }
+  function paint() {
+    clearTimeout(expire);
+    let nextExpiry = Infinity;
+    const now = at + Math.max(performance.now()-received, Date.now()-wall, 0);
+    const arabic = /^ar(?:-|$)/i.test(document.documentElement.lang || '') ||
+      (!document.documentElement.lang && document.documentElement.dir === 'rtl');
+    document.querySelectorAll(selector).forEach(slot => {
+      const {datumBuildProduct:p,datumBuildPlatform:os,datumBuildPublished:published} = slot.dataset;
+      const builds = snapshot?.products?.[p]?.[os]?.building || [];
+      const active = builds.filter(b => {
+        const end = Date.parse(b.expiresAt);
+        if (b.version === published || !Number.isFinite(end) || end <= now) return false;
+        nextExpiry = Math.min(nextExpiry,end);
+        return true;
+      });
+      const key = JSON.stringify([arabic,active.map(b=>[b.version,b.startedAt])]);
+      if (key === painted.get(slot)) return;
+      painted.set(slot,key);
+      slot.hidden = !active.length;
+      slot.setAttribute('aria-live','polite');
+      slot.replaceChildren();
+      for (const b of active) {
+        const started = new Date(b.startedAt);
+        if (!Number.isFinite(+started)) continue;
+        const line = document.createElement('span');
+        line.style.display = 'block';
+        const version = document.createElement('bdi');
+        version.textContent = b.version;
+        const time = document.createElement('time');
+        time.dateTime = b.startedAt;
+        time.textContent = new Intl.DateTimeFormat(arabic ? 'ar-EG' : 'en', {
+          month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short',
+        }).format(started);
+        line.append(arabic ? 'نسخة ' : 'Version ',version,
+          arabic ? ' لسه بتتبني. بدأت ' : ' is still building. Started ',time);
+        slot.appendChild(line);
+      }
+    });
+    if (Number.isFinite(nextExpiry)) expire = setTimeout(paint,Math.max(0,nextExpiry-now)+5);
+    return Number.isFinite(nextExpiry);
+  }
+  function refresh() {
+    if (currentRead || !visible()) return;
+    clearTimeout(poll);
+    if (!document.querySelector(selector)) return;
+    currentRead = fetch(endpoint,{cache:'no-store',signal:AbortSignal.timeout(4000)})
+      .then(r=>r.ok ? r.json() : null)
+      .then(s=>{
+        at = Date.parse(s?.observedAt); received = performance.now(); wall = Date.now();
+        snapshot = s?.verified === true && Number.isFinite(at) ? s : null;
+      })
+      .catch(()=>{ snapshot = null; })
+      .finally(()=>{
+        currentRead = null;
+        if (paint() && visible()) poll = setTimeout(refresh,35_000);
+      });
+  }
+  let sawSlots = Boolean(document.querySelector(selector));
+  const observer = new MutationObserver(()=>{
+    const hasSlots = Boolean(document.querySelector(selector));
+    const added = hasSlots && !sawSlots;
+    sawSlots = hasSlots;
+    paint();
+    if (added) refresh();
+  });
+  observer.observe(document.documentElement,{
+    childList:true,subtree:true,attributes:true,
+    attributeFilter:['lang','dir','data-datum-build-product','data-datum-build-platform','data-datum-build-published'],
+  });
+  document.addEventListener('visibilitychange',()=>{ if (visible()) { paint(); refresh(); } else clearTimeout(poll); });
+  refresh();
+})();`;
+
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
 var CACHE_VERSION = "v35";
 
@@ -2520,7 +2778,8 @@ var PAGE_CSS = [
   'li .ver{color:#7fb0ff;white-space:nowrap}',
   'li>span.row .ver{color:#6d7885;font-size:.83rem;text-align:right;white-space:normal;max-width:62%}',
   '.note{color:#6d7885;font-size:.83rem;margin:.9rem 0 0}',
-  '.what{color:#c3ccd8;margin:-.1rem 0 .6rem;font-size:.98rem}'
+  '.what{color:#c3ccd8;margin:-.1rem 0 .6rem;font-size:.98rem}',
+  '.build-status{display:block;color:#a8b6cd;padding:0 0 .55rem;font-size:.83rem}.build-status[hidden]{display:none}'
 ].join("\n");
 
 function pageOut(html, status) {
@@ -2649,6 +2908,11 @@ async function productPage(request, env, product, refresh) {
   });
   var sharedWhy = distinct.length === 1 ? distinct[0] : "";
 
+  function statusSlot(x) {
+    return '<small hidden class="build-status" data-datum-build-product="' + escHtml(key) +
+      '" data-datum-build-platform="' + escHtml(x.pp.os) + '" data-datum-build-published="' +
+      escHtml(x.row && x.row.version || '') + '"></small>';
+  }
   var items = rows.map(function (x) {
     var name = "<b>" + escHtml(x.pp.label) + "</b>" + (x.pp.note ? "<em>" + escHtml(x.pp.note) + "</em>" : "");
     if (x.moved) {
@@ -2658,15 +2922,16 @@ async function productPage(request, env, product, refresh) {
     }
     if (!x.row) {
       return "<li><span class=\"row\"><span>" + name + "</span><span class=\"ver\">" +
-        escHtml(sharedWhy ? "Not offered" : (x.why || "Not offered")) + "</span></span></li>";
+        escHtml(sharedWhy ? "Not offered" : (x.why || "Not offered")) + "</span></span>" + statusSlot(x) + "</li>";
     }
     var tail = escHtml(x.row.version || "download") + (x === primary ? " · your device" : "");
-    return "<li><a class=\"row\" href=\"/latest/" + escHtml(key) + "/" + escHtml(x.pp.os) + "\"><span>" + name + "</span><span class=\"ver\">" + tail + "</span></a></li>";
+    return "<li><a class=\"row\" href=\"/latest/" + escHtml(key) + "/" + escHtml(x.pp.os) + "\"><span>" + name + "</span><span class=\"ver\">" + tail + "</span></a>" + statusSlot(x) + "</li>";
   }).join("");
 
   body += "<h2>All platforms</h2><ul>" + items + "</ul>";
   if (sharedWhy) body += "<p class=\"note\">" + escHtml(sharedWhy) + "</p>";
   if (anyBuild) body += "<p class=\"sub\" style=\"margin-top:2rem\">Every link here is a direct download; nothing starts until you tap it. Files are served from our own download door.</p>";
+  body += '<script defer src="/build-status.js?v=1"></script>';
   return pageOut(pageShell(label + " downloads", body));
 }
 
@@ -2719,6 +2984,25 @@ async function handle(request, env, sentrixCompat) {
     var origin = url.origin;
     // /dl/version/... and /dl/sha256/... mean the same as /version/... and /sha256/...
     var path = url.pathname.replace(/^\/dl\/(?=(?:version|sha256)\/)/, "/");
+
+    if (path === '/build-status.js' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return new Response(request.method === 'HEAD' ? null : BUILD_STATUS_CLIENT_JS, {
+        headers: {'content-type':'application/javascript; charset=utf-8', 'cache-control':'public, max-age=300'},
+      });
+    }
+    if (path === '/build-status/write') {
+      return writeBuildLease(request, env, p => typeof p === 'string' && Object.hasOwn(PRODUCTS,p) && canonical(p) === p);
+    }
+    const compactBuildState = path === '/build-status.json';
+    const expandedBuildState = /^\/(?:document\/)?versions\.json$/.test(path) && url.searchParams.get('include') === 'build-status';
+    if (compactBuildState || expandedBuildState) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null,{status:405,headers:{allow:'GET, HEAD'}});
+      const [releaseDoc,leases] = await Promise.all([documentRows(env,refresh), readBuildLeases(env)]);
+      if (!releaseDoc.ok) return jsonOut({error:'document_unreadable'},503,'no-store');
+      const status = buildStates(releaseDoc.doc,leases);
+      if (compactBuildState) return jsonOut(status,leases.verified ? 200 : 503,'no-store');
+      return jsonOut({...releaseDoc.doc, buildStatus:status},200,'no-store');
+    }
 
     /* Build artifacts, published once by a run and read by whoever needs them. Before the router,
        because /artifacts is not a product route and must never be resolved as one. */

@@ -83,6 +83,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
+    permissions:
+      id-token: write
+      contents: write
+      actions: write
     uses: ./.github/workflows/desktop-release.yml
     # NAMED, NOT INHERITED. `secrets: inherit` was here and the finalize job still read RELEASE_TOKEN as empty
     # (run on 1.5.208, 2026-12-25), while the Android lane read the same secret successfully 35 minutes earlier

@@ -69,6 +69,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
+    permissions:
+      id-token: write
+      contents: write
     environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -210,6 +213,15 @@ jobs:
           }, indent=2))
           PY
           cat android/app/src/main/assets/version.json
+
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: redline
+          DATUM_BUILD_PLATFORMS: android
+          DATUM_BUILD_VERSION: ${{ inputs.version }}
+        run: node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
 
       - name: Build the release APK
         shell: bash
@@ -497,3 +509,8 @@ jobs:
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        run: node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" finish cut
