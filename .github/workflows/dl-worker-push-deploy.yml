@@ -576,6 +576,12 @@ jobs:
             # the script - so the printf below never ran, and gate-exit.sh never got to print the log either. The diff
             # naming the binding was in $out and died with the step. `|| r=$?` keeps the failure from aborting the step,
             # and $out is printed to the console as well as the log so no later abort can swallow it.
+            # r IS RESET EVERY ITERATION. The `|| r=$?` above leaves r unassigned when the check PASSES, and the
+            # step runs under `set -u`, so the first name that agreed made `[ "$r" -eq 0 ]` an unbound variable and
+            # killed the step - measured on run 51997964931, which printed "ok aethon-dl: 2 declared binding(s), 3
+            # live, the same names" and then exited 1 without ever reaching datum-dl. A fix that makes the failing
+            # side visible must not make the passing side fatal.
+            r=0
             out=$(python3 tools/release/worker-vars-drift.py --config "$1" --worker "$2" --allow-live-only GH_TOKEN 2>&1) || r=$?
             printf '%s\n' "$out" | tee -a "$LOG"
             printf '%s\n' "$out"
