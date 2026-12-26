@@ -1,6 +1,6 @@
 {
  "measured_at": "2026-12-26",
- "measured_from": "run 51887861264 on 45b4e13, a completed full run read job by job on 2026-12-26: 95 jobs, 61 succeeded, 31 failed, 1 cancelled, 2 skipped. 30 of the 31 failures are entries below; the 31st is the red-receipt reporter, which not_counted excludes. Nine entries were green in this run and only two of them were fixed: pipefail-pipes and workflow-parse are in fixed, with the evidence. The other seven stay red below, because gate-vs-base returns green for a finding the base commit already had, which is absorption and not a fix; each of those seven names the count its lint still prints at 45b4e13. The previous text, kept for the reason it was written: run 51825080206 on a95c73e, a completed full run read job by job on 2026-12-25: 41 of its 95 jobs failed, 40 distinct by name. 19 of those are entries below that were already recorded and still hold, with their owners and reasons kept; 21 were not in this record at all and are now named here with the standing review as their owner, because a red with no owner is what this file exists to prevent. The six that the previous measurement recorded and that now pass are in `fixed` rather than deleted, so a red that was once real stays visible. The previous text, kept for the reason it was written: run 50742009440 on 2026-12-21 was the measurement before this one.",
+ "measured_from": "run 51887861264 on 45b4e13, a completed full run read job by job on 2026-12-26: 95 jobs, 61 succeeded, 31 failed, 1 cancelled, 2 skipped. 30 of the 31 failures are entries below; the 31st is the red-receipt reporter, which not_counted excludes. Nine entries were green in this run and only two of them were fixed: pipefail-pipes and workflow-parse are in fixed, with the evidence. The other seven stay red below, because gate-vs-base returns green for a finding the base commit already had, which is absorption and not a fix; each of those seven names the count its lint still prints at 45b4e13. Those seven now carry a gate field naming the gate-vs-base row they belong to, and the wrapper refuses to excuse a declared red by the base having it too, so the absorption that made them green is closed at the wrapper and not only written down here. The previous text, kept for the reason it was written: run 51825080206 on a95c73e, a completed full run read job by job on 2026-12-25: 41 of its 95 jobs failed, 40 distinct by name. 19 of those are entries below that were already recorded and still hold, with their owners and reasons kept; 21 were not in this record at all and are now named here with the standing review as their owner, because a red with no owner is what this file exists to prevent. The six that the previous measurement recorded and that now pass are in `fixed` rather than deleted, so a red that was once real stays visible. The previous text, kept for the reason it was written: run 50742009440 on 2026-12-21 was the measurement before this one.",
  "not_counted": {
   "Publish a cancelled receipt (files an issue)": "Same job by another name, same reason.",
   "Publish a red receipt (files an issue)": "The reporter, not a gate. It fails when the run is red because that is its job, so counting it would make the record self-referential: every red run would add a red that the next run has to match. A broken reporter shows up as a missing receipt instead."
@@ -67,6 +67,7 @@
    "reason": "cortex-desk-publish.yml's step \"Publish the tag only when every required platform is on it\" re-exits a gate's code without gate-exit.sh and without a COULD-NOT-RUN sentence, so a 3 arrives as a red that says only a number. Two unadopted-list entries no longer match a step and must come out: cortex-desk-mac.yml \"Everything the packaged app loads is in the app bundle\" and desktop-release.yml \"The updater manifest does not name a version the feed cannot serve\"."
   },
   "id-def-record": {
+   "gate": "id-def-record",
    "owner": "this lane, to make the lint name a file, and the product that declares an unrecorded definition",
    "reason": "One product declares a definition tools/release/id-def-baseline.json does not record, and lint-id-def-record.py failed without naming a file, so the failure cannot be attributed to the base. A finding a reader cannot attribute is a red that stays red: naming the file is this lane's first job."
   },
@@ -107,10 +108,12 @@
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "checkout": {
+   "gate": "checkout",
    "owner": "standing review",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 113 step(s) at 45b4e13, the same count as at a95c73e."
   },
   "defaulted-inputs": {
+   "gate": "defaulted-inputs",
    "owner": "standing review",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 44 finding(s) and 3 stale frozen entries at 45b4e13, the same as at a95c73e."
   },
@@ -123,10 +126,12 @@
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "forge-desk-source": {
+   "gate": "forge-desk-source",
    "owner": "standing review",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "lost-reason": {
+   "gate": "lost-reason",
    "owner": "standing review",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 115 file(s) at 45b4e13, the same as at a95c73e."
   },
@@ -139,6 +144,7 @@
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "publish-gate": {
+   "gate": "publish-gate",
    "owner": "standing review",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 56 publish site(s) at 45b4e13, the same as at a95c73e."
   },
@@ -155,6 +161,7 @@
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "swallowed-failures": {
+   "gate": "swallowed-failures",
    "owner": "standing review",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 276 swallowed failure(s) in 84 file(s) at 45b4e13, 275 in 84 at a95c73e."
   },

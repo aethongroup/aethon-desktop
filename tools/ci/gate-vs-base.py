@@ -21,6 +21,16 @@ lane that has to fix it. A count with no written reason is red on its own, becau
 is not a decision, and the reason is printed on every run that uses the record - a debt whose owner lives
 only in a commit message is a debt nobody picks up.
 
+The declared reds are the other half of that rule, and the base is not what excuses them. A job listed in
+tools/ci/hygiene-full-known-reds.json is red in a completed full run, with a lane named against it; if the
+base had the same finding, that is the debt being old, not the finding being somebody else's. So the excuse
+is the entry itself - the owner, the reason and the deadline it prints - and never the comparison, because
+the comparison is what let the red go quiet the first time. The entry says which row it belongs to in a
+"gate" field naming that row's label exactly; an entry named after a row but carrying no "gate" is refused
+rather than compared. A row that passes while its entry still exists is red, because a record that outlives
+the defect is room for the next one to land quietly. Only a finding with no entry at all is written off as
+pre-existing.
+
 A gate that fails on the head and passed on the base is red, and says how many findings this push
 introduced. A gate that could not run (exit 3) is never excused by the base: nothing was measured.
 
@@ -55,6 +65,27 @@ import tempfile
 # directory is the tree; taking it from the environment instead would be a second place to get wrong.
 TREE = os.getcwd()
 BASELINE = os.path.join(TREE, 'tools/ci/pre-existing-gates.json')
+
+# The declared reds: one entry per job that is red in a completed full run, with the lane that owns it and
+# the reason it is still red. It is a second record and it answers a different question from the baseline
+# above: the baseline is how many findings a gate is allowed to carry, this is which reds are known at all.
+# The link between an entry and a gate-vs-base row is the entry's own "gate" field, naming the row's label
+# exactly. It used to be nothing at all: the wrapper compared the head against the base and excused whatever
+# the base also had, so a red declared in this file went green on the next push with nothing fixed, and the
+# record's count never moved. Seven of nine entries measured on 2026-12-26 were green that way.
+RECORD = os.path.join(TREE, 'tools/ci/hygiene-full-known-reds.json')
+
+
+def load_record(path=None):
+    """{job name: entry} from the declared-reds record. An unreadable record is an empty one here and a
+    finding in its own lint; the wrapper only needs to know what is declared, and inventing declarations
+    from a file it could not read is worse than having none."""
+    try:
+        data = json.load(open(path or os.environ.get('GATE_RECORD', RECORD)))
+    except (OSError, ValueError):
+        return {}
+    reds = data.get('reds')
+    return reds if isinstance(reds, dict) else {}
 
 # A gate's finding, as every lint in this tree prints it: a repository path, a line, then the objection.
 # The line number is dropped from the identity so a defect that only moved stays the same defect.
@@ -265,6 +296,14 @@ def main(argv):
     recorded = load_baseline(baseline_path).get(label, 0)
     carried = load_carried(baseline_path).get(label, '')
     deadlines = load_deadlines(baseline_path)
+    record = load_record()
+    # Matched on the field, exactly: an entry belongs to the row whose label it names, and to no other.
+    declared = {name: e for name, e in record.items() if isinstance(e, dict) and e.get('gate') == label}
+    # An entry whose name is this label and which carries no "gate" at all. It is almost certainly this row's
+    # red, and the record does not say so. Refusing is the point: falling through to the base comparison is
+    # exactly how it went green without being fixed.
+    ungated = [name for name, e in record.items()
+               if isinstance(e, dict) and name == label and 'gate' not in e]
     if recorded and not carried.strip():
         print('FAIL: %s records %d pre-existing finding(s) and carries no reason for them. Write why the '
               'debt is being carried, and whose file it is, under "carried" in '
@@ -276,6 +315,13 @@ def main(argv):
     print(out, end='' if out.endswith('\n') else '\n')
 
     if rc == 0:
+        if declared:
+            name, entry = sorted(declared.items())[0]
+            print('FAIL: %s passes, and tools/ci/hygiene-full-known-reds.json still declares it red: "%s". '
+                  'A record that outlives the defect is room for the next one to land quietly: remove the '
+                  'entry in the commit that fixed it. owner: %s'
+                  % (label, name, (entry.get('owner') or 'nobody is named')))
+            return 1
         if recorded:
             print('FAIL: %s passes, and tools/ci/pre-existing-gates.json still records %d pre-existing '
                   'finding(s) for it. Lower that entry in this commit: a record that outlives the defect '
@@ -384,6 +430,26 @@ def main(argv):
     # Carried debt needs a date it has to be gone by. Without one an entry is a place to put a defect so
     # nobody looks at it again, which is the difference between carrying debt and forgetting it.
     deadline = deadlines.get(label, '').strip()
+    if ungated:
+        print('FAIL: %s fails, and tools/ci/hygiene-full-known-reds.json has an entry named after this row '
+              '("%s") with no "gate" field, so nothing here can say whether the finding is the declared red '
+              'or a new one. Add "gate": "%s" to that entry. An entry with no gate is an error, not an '
+              'excuse.' % (label, ungated[0], label))
+        return 1
+    if declared:
+        name, entry = sorted(declared.items())[0]
+        due = deadlines.get(label, '').strip()
+        print('PRE-EXISTING, DECLARED: %s has %d finding(s) the base %s already had, and '
+              'tools/ci/hygiene-full-known-reds.json declares this row red: "%s". The entry is the excuse, '
+              'not the comparison - the base is what let it go quiet the first time. owner: %s'
+              % (label, len(pre), base[:9], name, (entry.get('owner') or 'nobody is named')))
+        print('  declared because: %s' % ' '.join((entry.get('reason') or 'no reason written').split()))
+        if due:
+            print('  deadline: %s' % due)
+        else:
+            print('  deadline: none recorded for %s in tools/ci/pre-existing-gates.json - the debt is named '
+                  'and owned, and nothing says when it is gone by.' % label)
+        return 0
     if not recorded:
         # Red here meant a push that touched something unrelated went red for debt it did not create, which
         # is the one thing a base comparison exists to prevent. The finding is named, counted and printed;
@@ -476,12 +542,15 @@ def self_test():
         env = dict(os.environ, GATE_BASE=base, GATE_BASELINE=os.path.join(tmp, 'baseline.json'))
         env_clean = dict(env, GATE_BASE=clean_base)
 
-        def case(name, head_text, baseline, want, carried=None, deadlines=None, base_env=None):
+        def case(name, head_text, baseline, want, carried=None, deadlines=None, base_env=None,
+                 record=None):
             open(os.path.join(tmp, 'findings.txt'), 'w').write(head_text)
             open(os.path.join(tmp, 'baseline.json'), 'w').write(
                 json.dumps({'entries': baseline, 'carried': carried or {}, 'deadlines': deadlines or {}}))
+            open(os.path.join(tmp, 'record.json'), 'w').write(json.dumps({'reds': record or {}}))
+            case_env = dict(base_env or env, GATE_RECORD=os.path.join(tmp, 'record.json'))
             r = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
-                                os.path.join(tmp, 'gate.sh')], env=base_env or env, cwd=tmp,
+                                os.path.join(tmp, 'gate.sh')], env=case_env, cwd=tmp,
                                capture_output=True, text=True)
             got = 'red' if r.returncode != 0 else 'green'
             if got != want:
@@ -492,6 +561,26 @@ def self_test():
              'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red', base_env=env_clean)
         r = case('a gate that could not run against the base',
                  'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red', base_env=env_clean)
+        # The declared reds. Every one of these four had the finding on the base as well, which is the
+        # comparison that used to excuse it whatever the record said.
+        r_declared = case('a declared red is excused by its entry, not by the base',
+                          'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'green',
+                          record={'probe': {'gate': 'probe', 'owner': 'the lane that owns it',
+                                            'reason': 'not fixed yet'}})
+        # Green is not enough: the excuse has to be visible, or it is the silence this replaced.
+        for want in ('DECLARED', 'owner: the lane that owns it', 'declared because: not fixed yet',
+                     'deadline:'):
+            if want not in r_declared.stdout:
+                problems.append('a declared red must print %r; it printed:\n%s' % (want, r_declared.stdout))
+        case('an entry that names another row is not this row\'s red',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'green',
+             record={'probe': {'gate': 'some-other-row', 'owner': 'x', 'reason': 'y'}})
+        case('an entry named after the row with no gate field is refused, not compared',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red',
+             record={'probe': {'owner': 'x', 'reason': 'y'}})
+        case('a record that outlives the defect is red even when the gate passes',
+             '', {}, 'red',
+             record={'probe': {'gate': 'probe', 'owner': 'x', 'reason': 'y'}})
         # and the exit code of that case is the verdict, not just non-zero
         r2 = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
                              os.path.join(tmp, 'gate-unmeasured.sh')], env=env_clean, cwd=tmp,
@@ -598,7 +687,11 @@ def self_test():
           'this push\'s, so it is green whether or not it is recorded, and it is named and counted either '
           'way; a recorded one with no reason written down is red because the record is the defect, and one '
           'whose deadline passed is red because the date is the enforcement; a record left behind after a '
-          'fix is red; and a base that could not run is COULD-NOT-RUN exit 3, not a red about this push')
+          'fix is red; a base that could not run is COULD-NOT-RUN exit 3, not a red about this push; a red the '
+          'record declares is excused by its entry, with the owner and the deadline printed, and never by the '
+          'base having it too; an entry that names another row is '
+          'not this row\'s red; an entry named after a row with no gate field is refused rather than '
+          'compared; and a record left behind after the gate passes is red')
     return 0
 
 
