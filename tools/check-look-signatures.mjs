@@ -133,8 +133,11 @@ for (const look of LOOKS) {
   /* wait for the look to actually boot before reading its skeleton - a probe that photographs the previous
      look and labels it with the next one is the exact defect this set was held up by earlier today */
   let booted = null;
-  for (let i = 0; i < 30; i++){ booted = await ev("document.documentElement.getAttribute('data-look')");
-    if (String(booted) === String(look)) break; await sleep(400); }
+  /* the first state of a run boots cold: a four-second wait was enough for every state except that one, which
+     is how look 11 was refused on CI while 12 through 21 booted in the same run */
+  const bootDeadline = Date.now() + 30000;
+  for (let i = 0; Date.now() < bootDeadline; i++){ booted = await ev("document.documentElement.getAttribute('data-look')");
+    if (String(booted) === String(look)) break; await sleep(200); }
   if (String(booted) !== String(look)) { console.log("REFUSED look " + look + ": the page booted as look " + booted); continue; }
   await sleep(350);
   const raw = await ev(PROBE);

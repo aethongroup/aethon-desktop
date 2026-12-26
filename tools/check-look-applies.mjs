@@ -160,8 +160,13 @@ for (const look of LOOKS) for (const theme of ["dark", "light"]) {
   /* the look must actually boot before it is measured - a probe that measures the previous look and files it
      under the next one is the defect this whole set was held up by */
   let booted = null;
-  for (let i = 0; i < 40; i++){ booted = await ev("document.documentElement.getAttribute('data-look')");
-    if (String(booted) === String(look)) break; await sleep(100); }
+  /* THE FIRST STATE OF A RUN BOOTS COLD. A four-second wait was enough for every state except the first one,
+     which is the one that pays for a cold start - that is how look 11 was refused on CI while 12 through 21
+     booted in the same run, and it reads exactly like "the page has no look 11" when it is only "not yet".
+     Thirty seconds, and the wait is on the page saying which look it is, so a fast boot costs nothing. */
+  const bootDeadline = Date.now() + 30000;
+  for (let i = 0; Date.now() < bootDeadline; i++){ booted = await ev("document.documentElement.getAttribute('data-look')");
+    if (String(booted) === String(look)) break; await sleep(200); }
   if (String(booted) !== String(look)) { console.log("REFUSED look " + look + " " + theme + ": the page booted as look " + booted); continue; }
   await sleep(350);
   const raw = await ev(`${PROBE}(${look})`);
