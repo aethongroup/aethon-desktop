@@ -46,7 +46,10 @@ on:
         type: boolean
         default: false
 permissions:
-  contents: read
+  # contents: write is for ONE thing: the report below, committed to reports/ so a plain fetch can read it.
+  # A green job whose only evidence sits behind a token is evidence nobody can read - measured 2026-12-26, when
+  # the permissions lane could not open either artifact from tonight's two runs and had to ask for the file.
+  contents: write
 
 jobs:
   behaviours:
@@ -143,3 +146,39 @@ jobs:
           path: ev/
           if-no-files-found: warn
           retention-days: 14
+      # THE REPORT IS EVIDENCE, AND EVIDENCE BEHIND A TOKEN IS NOT EVIDENCE. Artifacts need an authenticated
+      # download, so on 2026-12-26 the permissions lane could not open either of the night's two reports and had
+      # to ask for the file by hand. The frames belong in the artifact where their size does; the report is
+      # small and belongs where `curl` can reach it. Committed to reports/ on main, one file per run, never
+      # rewritten: the run id and the commit it measured are in the name.
+      - name: The report is where a plain fetch can read it
+        if: always()
+        run: |
+          set -uo pipefail
+          src=ev/REPORT.txt
+          if [ ! -s "$src" ]; then
+            echo "COULD-NOT-RUN: $src is missing or empty, so there is no report to publish; the artifact above is the only copy and it needs a token to read"
+            exit 3
+          fi
+          sha=$(git rev-parse --short=8 HEAD)
+          dest="reports/alhayat-behaviours/${GITHUB_RUN_ID}-${sha}.txt"
+          git config user.name "instinct-lane"
+          git config user.email "instinct@aethongroup.local"
+          for attempt in 1 2 3; do
+            git fetch -q origin main || { echo "COULD-NOT-RUN: main could not be fetched on attempt $attempt, so the report was not published"; continue; }
+            git checkout -q -B report-publish origin/main
+            mkdir -p "$(dirname "$dest")"
+            cp "$src" "$dest"
+            git add "$dest"
+            if git diff --cached --quiet; then
+              echo "ok: this run's report is already on main at $dest"
+              break
+            fi
+            git commit -q -m "report: alhayat-room behaviours run $GITHUB_RUN_ID on $sha"
+            if git push -q origin HEAD:main; then
+              echo "report: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/$dest"
+              break
+            fi
+            echo "attempt $attempt could not push the report to main; retrying"
+            sleep 5
+          done
