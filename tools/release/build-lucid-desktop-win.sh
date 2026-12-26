@@ -640,6 +640,24 @@ if [ $_oa_rc -ne 0 ]; then
   if [ $_oa_rc -eq 3 ]; then echo "COULD NOT MEASURE: the open-app action could not be exercised on this build (see the probe's own COULD-NOT-RUN line), so nothing is published from it"; exit 3; fi
   echo "FAIL: a sentence typed into LUCID's own window did not open Chrome on this build; nothing is published from it"; exit 1
 fi
+# THE DOTS WERE PAINTED AND DID NOTHING. preload.js called bind() three times and never defined it, and a headless
+# runner that only screenshots the window cannot see that - which is how they stayed broken through every release
+# that carried them. So the middle dot (full screen) is pressed twice through the app's own debugging port with a
+# real mouse event, and after each press the OS is asked what the window is. A press that moves nothing is red here,
+# before the tag, because the alternative is telling him the controls work when nobody has clicked one on Windows.
+# The instrument proves itself first: a probe whose failing side has never been seen to fail is not a probe.
+_wc_self=0
+pwsh -NoProfile -ExecutionPolicy Bypass -File tools/release/window-controls-probe.ps1 -SelfTest || _wc_self=$?
+if [ $_wc_self -ne 0 ]; then
+  echo "FAIL: the window-controls probe's own self-test did not behave, so any verdict it gave about the dots would be a verdict about nothing; nothing is published from this build"
+  exit 1
+fi
+_wc_rc=0
+pwsh -NoProfile -ExecutionPolicy Bypass -File tools/release/window-controls-probe.ps1 -Installer "$INSTALLER" -ExpectVersion "$VERSION" || _wc_rc=$?
+if [ $_wc_rc -ne 0 ]; then
+  if [ $_wc_rc -eq 3 ]; then echo "COULD NOT MEASURE: the window controls could not be pressed on this build (see the probe's own COULD-NOT-RUN line), so nothing is published from it"; exit 3; fi
+  echo "FAIL: a press on the middle dot did not move the window on this build; nothing is published from it"; exit 1
+fi
 TAG="$TAG"
 if [ "$DIAG_ONECLICK" = "1" ]; then
   echo "DIAG BUILD COMPLETE: oneClick=true. Nothing is tagged, nothing is created, nothing is uploaded."

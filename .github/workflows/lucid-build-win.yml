@@ -378,6 +378,10 @@ jobs:
           # carry the install evidence without it: the probe's instrument line and its verdict must both be here.
           grep -q 'instrument: lucid-open-app-probe.ps1 sha256 ' "$OUT" || { echo "FAIL: the log carries no open-app probe evidence (no 'instrument: lucid-open-app-probe.ps1' line), so this release cannot say whether a sentence typed into the window opened anything. Not publishing."; exit 1; }
           grep -qE '^(PASS: every approve run|FAIL: [0-9]+ run|COULD-NOT-RUN:)' "$OUT" || { echo "FAIL: the open-app probe's instrument line is in the log but its verdict is not, so the row did not finish. Not publishing."; exit 1; }
+          # The three dots were painted and did nothing for as long as anyone has looked, so "the window opened" is
+          # not the row that answers him: the row is a press on the middle dot moving the window and a second press
+          # bringing it back. The build refuses to tag without it, so the log must carry its verdict.
+          grep -q '^PASS: window controls - ' "$OUT" || { echo "FAIL: the log carries no window-controls verdict (no 'PASS: window controls' line), so this release cannot say whether the dots on its window do anything. Not publishing."; exit 1; }
           echo "probe evidence for $NAME, $(wc -l < "$OUT") line(s):"
           tail -6 "$OUT"
           gh release upload "$TAG" "$OUT" --repo "$REPO" --clobber
