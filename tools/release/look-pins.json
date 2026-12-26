@@ -22,10 +22,10 @@
       "rows": [
         {
           "state": "current",
-          "build": "1.5.246",
-          "commit": "76a4d677",
+          "build": "1.5.262",
+          "commit": "295e8150f",
           "date": "2026-12-26",
-          "why": "re-pinned after the 15 December Al-Hayat rule that the button colour follows the program's own colour: the mint fill (#8FE9CE to #2FBFA6) was a fixed colour sitting where the accent belonged, and this pin froze it for eleven days. The fill is now the accent gradient and the depth is the treatment-3 shadow."
+          "why": "re-pinned from the host, in the same run as its bytes: https://alhayat-room.aethongroup.workers.dev/version.json reports version 1.5.262, build v12e1069, versionCode 10760, id_def 4, and the page that host serves at / hashes to the served sha256 below. The look itself did not change - this is the same Lift, carried by a newer build. The row named 1.5.246 because the pin was written against that build; the room moved to 1.5.262 through the day's work and the pin did not move with it, which is what the release gate caught on run 51972842303."
         }
       ],
       "proved_by": {
@@ -33,17 +33,17 @@
           {
             "id": "ingressevent-01MAPR347RJ18RC06CQ2FEC8E2",
             "at": "2026-12-25T16:01:19",
-            "said": "\u064a\u0628\u0646\u064a \u062f\u0627 \u0645\u0634 \u0634\u0643\u0644 \u0627\u0628\u0631\u0646\u0627\u0645\u062c \u0627\u0644\u0644\u064a \u0627\u0646\u0627 \u0639\u0627\u064a\u0632\u0648 \u0645\u0646\u0643"
+            "said": "يبني دا مش شكل ابرنامج اللي انا عايزو منك"
           },
           {
             "id": "ingressevent-01MAPR398MFA06H6M9T91CK4AZ",
             "at": "2026-12-25T16:01:24",
-            "said": "\u0627\u0644\u0634\u0643\u0644 \u0627\u0644\u0644\u064a \u0642\u0628\u0644\u064a\u0647"
+            "said": "الشكل اللي قبليه"
           },
           {
             "id": "ingressevent-01MAPR4XABBXN2VJM7VEMF8A6W",
             "at": "2026-12-25T16:02:17",
-            "said": "\u0627\u0644\u0644\u064a \u0647\u0648 \u0644\u0645\u0627 \u0627\u0639\u062a\u062f\u0645\u062a \u0627\u0644\u0634\u0643\u0644 \u0648\u0642\u0648\u0644\u062a\u0644\u0643 \u0647\u0639\u062a\u0645\u062f \u062f\u0627 \u0648\u0627\u0644\u0627\u0632\u0631\u0627\u0631 \u0643\u0645\u0627\u0646"
+            "said": "اللي هو لما اعتدمت الشكل وقولتلك هعتمد دا والازرار كمان"
           }
         ],
         "round_ref": {
@@ -67,7 +67,7 @@
       "served": {
         "version_url": "https://alhayat-room.aethongroup.workers.dev/version.json",
         "bytes_url": "https://alhayat-room.aethongroup.workers.dev/",
-        "sha256": "5e2e03625c479281ac607ae09804e1369bde038219750ee7063c484f96ffa3b0"
+        "sha256": "961bcea9a289d8d79fd7e1ad1a9608812a0cfd8856e284d2ea4625559b3be2a7"
       },
       "rules": [
         {
@@ -123,12 +123,12 @@
           {
             "id": "ingressevent-01MAHVWCVQFYCR6C4FVKVYFJHD",
             "at": "2026-12-23T18:31:20",
-            "said": "\u062f\u0627 \u0645\u0634 \u0643\u0648\u0631\u062a\u0643\u0633 \u0627\u0644\u0644\u064a \u0627\u0646\u0627 \u0627\u062e\u062a\u0631\u062a\u0647 \u0631\u0627\u062c\u0639 \u0643\u0648\u064a\u0633"
+            "said": "دا مش كورتكس اللي انا اخترته راجع كويس"
           },
           {
             "id": "ingressevent-01MAHW3B4GDHMVBV4QR09C3MN1",
             "at": "2026-12-23T18:35:08",
-            "said": "9 \u0648\u0639\u0627\u064a\u0632 \u0627\u0641\u0636\u0644 \u0643\u062f\u0627 \u0628\u0633 \u0627\u0648\u0631\u0648\u0631\u0627 \u0628\u0631\u062f\u0648"
+            "said": "9 وعايز افضل كدا بس اورورا بردو"
           }
         ],
         "round_ref": null,
