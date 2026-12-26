@@ -43,9 +43,13 @@ permissions:
   contents: write
 
 concurrency:
-  # One cut at a time, and nothing cancels a publish: a group keyed on the run is the only way to say
-  # "wait, never supersede" (tools/release/gate-lessons.md).
-  group: ${{ github.workflow }}-${{ github.run_id }}
+  # ONE VERSION, ONE CUT. This said `group: ${{ github.workflow }}-${{ github.run_id }}`, which reads like
+  # "wait, never supersede" and is the opposite: a group keyed on the run id is unique per run, so nothing
+  # ever queues behind anything. Measured 2026-12-26: two dispatches of 1.5.246 four seconds apart both ran,
+  # both passed the spent-number gate - neither had published when the other checked - and the repository
+  # now holds alhayat-room-android-v1.5.246 twice, once published and once as a draft. Keyed on the version
+  # the cut is for, the second waits for the first and then meets a spent number it can refuse.
+  group: ${{ github.workflow }}-${{ inputs.version || github.ref }}
   cancel-in-progress: false
 
 jobs:
