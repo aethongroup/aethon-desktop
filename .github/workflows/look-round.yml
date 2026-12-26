@@ -54,4 +54,10 @@ jobs:
         with:
           name: look-round-log
           path: .look-round-*.log
+          # THE GLOB MATCHED AND THE UPLOAD STILL FOUND NOTHING. Run 51946725434 wrote
+          # .look-round-lookround-2026-12-26T12-19-42-530Z.log into the job's working directory and the step
+          # still reported "No files were found with the provided path: .look-round-*.log" - upload-artifact
+          # skips hidden files unless it is told not to, and a dot-leading name is hidden. So a red from this
+          # gate would arrive with no log at all, which is the shape this artifact exists to prevent.
+          include-hidden-files: true
           if-no-files-found: warn
