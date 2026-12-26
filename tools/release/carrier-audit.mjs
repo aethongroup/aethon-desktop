@@ -361,6 +361,26 @@ function selfTest() {
   ok(run.status === 0, 'with the findings exit removed the stale tree passes, so the case tests the refusal',
     `exit ${run.status}: ${(run.stdout || '').trim().split('\n').pop()}`);
 
+  /* THE DECLARATION IS THE RULE, AND THIS IS THE CASE THAT MAKES IT ONE. A product whose products.json entry says
+   * stamped_in_tree: false must not be audited for a stale carrier even when its tree carries a real id - that is
+   * the shape that redded PRISM on 2026-12-26 after someone satisfied this audit by committing the served id.
+   * Without the skip in the loop, the first case below reports STALE and this suite fails. */
+  {
+    const git = (d) => { for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.email=a@b', '-c', 'user.name=a', 'commit', '-q', '-m', 'x']]) spawnSync('git', ['-C', d, ...args], { encoding: 'utf8' }); };
+    const realId = tree('stamped-at-build-real-id', { 'index.html': '<meta name="build" content="vdeadbee">\n', 'sw.js': 'const C = "vdeadbee";\n' });
+    git(realId);
+    const o1 = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--product', 'prism', '--tree', `prism=${realId}`], { encoding: 'utf8' });
+    const said1 = (o1.stdout || '') + (o1.stderr || '');
+    ok(!/STALE/.test(said1) && o1.status === 0,
+      'a product stamped at build time is not audited for a stale carrier, even when its tree carries a real id', said1.slice(0, 300));
+    ok(/STAMPED AT BUILD/.test(said1), 'and the tool names the declaration as the reason it was skipped', said1.slice(0, 300));
+    const placeholder = tree('stamped-at-build-placeholder', { 'index.html': '<meta name="build" content="unstamped">\n', 'sw.js': 'const C = "vunstamped";\n' });
+    git(placeholder);
+    const o2 = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--product', 'prism', '--tree', `prism=${placeholder}`], { encoding: 'utf8' });
+    const said2 = (o2.stdout || '') + (o2.stderr || '');
+    ok(!/STALE/.test(said2) && o2.status === 0, 'a placeholder is not reported stale', said2.slice(0, 300));
+  }
+
   rmSync(tmp, { recursive: true, force: true });
   console.log('');
   if (fail) { console.log(`FAIL self-test: ${fail} case(s) wrong`); process.exit(1); }
@@ -411,6 +431,18 @@ for (const [product, entry] of Object.entries(spec)) {
   const web = entry.web || {};
   const build = web.build || {};
   if (!build.content_addressed) continue;
+  /* A PRODUCT STAMPED AT BUILD TIME CARRIES A PLACEHOLDER, NOT AN ID, IN ITS SOURCE TREE - SO ITS SOURCE TREE HAS
+   * NOTHING THAT CAN BE STALE. products.json declares stamped_in_tree: false for PRISM and page-integrity.mjs
+   * enforces exactly that (the tree must say "unstamped", the build writes the id). This audit read only
+   * content_addressed, so it demanded a real id in a tree that must not hold one: on 2026-12-25 someone satisfied
+   * it by committing the served id, and this audit then redded that id as stale the moment prism's bytes moved
+   * again. One declaration, two instruments, and only one of them was reading it. Skipping cannot hide a stale
+   * carrier: a tree that carries no id has none to be stale, and the tree that is SERVED is checked where it is
+   * stamped, by the build's own gate. */
+  if (build.stamped_in_tree === false) {
+    results.push({ product, state: 'stamped-at-build', why: 'products.json declares web.build.stamped_in_tree false, so this tree carries the placeholder and the build stamps the id - there is no carrier here to be stale' });
+    continue;
+  }
   const given = treeArgs[product] ? (isAbsolute(treeArgs[product]) ? treeArgs[product] : join(ROOT, treeArgs[product])) : '';
   /* The served directory can be a BUILD OUTPUT rather than a committed tree: alhayat-room's web.dir is
    * deploy/public, which build.sh writes from app/ and git ignores, so that path either is absent in a fresh
@@ -475,6 +507,7 @@ else {
          measured in run 50134742364, where prism, cortex, eon and ident were red on a clean audit. */
       if (r.undeclared && r.undeclared.length) for (const u of r.undeclared) console.log(`UNDECLARED  ${r.product}: index.html carries <meta name="${u.name}" content="${u.token}">, which products.json does not declare - it agrees today and is checked as a carrier, but a carrier nobody declared is one a rename can leave behind`);
     }
+    else if (r.state === 'stamped-at-build') console.log(`STAMPED AT BUILD  ${r.product}: ${r.why}`);
     else if (r.state === 'excluded') console.log(`EXCLUDED  ${r.product}: ${r.why}`);
     else if (r.state === 'stale-exclusion') console.log(`STALE EXCLUSION  ${r.product}: ${r.why}`);
     else if (r.state === 'not-measured') console.log(`NOT MEASURED  ${r.product}: ${r.why}`);
@@ -488,9 +521,10 @@ const stale = results.filter((r) => r.state === 'stale');
 const measured = results.filter((r) => r.state !== 'not-measured' && r.state !== 'excluded');
 const uncovered = results.filter((r) => r.state === 'not-measured').map((r) => r.product);
 const excluded = results.filter((r) => r.state === 'excluded').map((r) => r.product);
+const stampedAtBuild = results.filter((r) => r.state === 'stamped-at-build').map((r) => r.product);
 const staleExcl = results.filter((r) => r.state === 'stale-exclusion');
 console.log('');
-console.log(`carrier audit: ${results.length} product(s), ${measured.length} measured, ${stale.length} with a stale carrier, ${excluded.length} excluded by declaration, ${uncovered.length} not covered by this run`);
+console.log(`carrier audit: ${results.length} product(s), ${measured.length} measured, ${stale.length} with a stale carrier, ${excluded.length} excluded by declaration, ${stampedAtBuild.length} stamped at build, ${uncovered.length} not covered by this run`);
 if (excluded.length) console.log(`      excluded by declaration (${EXCL_PATH.replace(ROOT + '/', '')}): ${excluded.join(', ')}`);
 if (staleExcl.length) {
   console.log('FAIL: an exclusion outlived its reason - the product can be audited now, so the entry hides a check that would run.');
