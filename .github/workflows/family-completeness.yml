@@ -88,6 +88,11 @@ jobs:
           case "$LINE" in
             PASS:*) echo 'no FAIL line and nothing unreadable in the output' ;;
             "") echo "COULD-NOT-RUN: the output could not be read at all, so this job cannot conclude success"; exit 3 ;;
+            # THE LINE ABOVE IS THE FINDING, SO THIS ONE POINTS AT IT. It used to re-print it verbatim, which
+            # put two identical FAIL lines in the log and read as two products short of their family when it
+            # was one. Measured 2026-12-26 on run 51915024814: FERRY 0.1.26's missing APK looked like two
+            # findings. When the verdict already starts with FAIL the reader has just read it; say so and stop.
+            FAIL:*) echo "FAIL: the line above stops a green - the same finding, not a second one"; exit 1 ;;
             *) echo "FAIL: the check printed a line that stops a green: $LINE"; exit 1 ;;
           esac
 
