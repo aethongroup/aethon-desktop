@@ -16,7 +16,7 @@ Exit 3 when the source itself cannot be read, so a broken run is never a green.
 """
 import json
 import contextlib, io, os, re, sys, time, urllib.error, urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # The host is a variable so a fixture can point this at a stub that answers a quota page. Measured
@@ -54,6 +54,22 @@ def save_seen(doc):
         os.replace(tmp, SEEN)
     except Exception as e:
         print(f"INFO could not record what this run walked ({e}); the next run walks every row again")
+
+
+# THE FEED'S OWN AGE IS A SEPARATE QUESTION FROM A ROW'S LAG, and it has to be bounded or a dead feed looks
+# healthy: every row would read FEED LAG, the run would exit 0, and this check would have replaced a red that
+# could not clear with a green that cannot fail (main, 2026-12-26 17:18).
+#
+# Where 360 comes from, measured rather than guessed. downloads-page.yml regenerates on a push, on a release
+# and on its own cron, and its crons are '37 */4 * * *' and '37 10 * * *' - so four hours is the longest gap
+# the design promises when nothing else happens, and the cron is what a quiet night relies on. Measured over
+# 2026-12-26 while pushes were driving it, the gaps between successful generations were 12.7 minutes at the
+# median and 20.4 at the longest (feed stamps 03:39, 05:19, 06:14, 07:04, 08:20, 08:56, 10:11, 11:14, 12:15,
+# 13:26, 14:29; successful runs 51901973417 and 51939494074 among them), which is the busy case and not the
+# one the bound has to survive. Four hours of cron plus half again covers a slow run and GitHub's scheduling
+# drift, and it stays far below the 26-hour staleAfter, which is the routers' tolerance and a different
+# number for a different question.
+FEED_STALE_MINUTES = 360
 
 
 def stamp_dt(value):
@@ -269,8 +285,24 @@ def main():
                 if isinstance(row, dict) and row.get("state") == "build"}
         if rows:
             feed_rows[prod] = rows
-    print(f"FEED: generated {feed.get('generated', 'unknown')} | {sum(len(v) for v in feed_rows.values())} "
-          f"build row(s) over {len(feed_rows)} product(s)")
+    feed_stamp = feed.get("generated")
+    stamp_when = stamp_dt(feed_stamp)
+    feed_age = int((datetime.now(stamp_when.tzinfo) - stamp_when).total_seconds() // 60) if stamp_when else None
+    # The feed's own date prints on EVERY run, not only when a rule fires: a reader who sees it going stale
+    # notices it without waiting for a check to say so.
+    print(f"FEED: generated {feed_stamp or 'unknown'}"
+          + (f" ({feed_age} min old)" if feed_age is not None else " (age unmeasured: no readable stamp)")
+          + f" | {sum(len(v) for v in feed_rows.values())} build row(s) over {len(feed_rows)} product(s)")
+    if feed_age is None:
+        fails.append(f"FAIL feed: the generation stamp is {feed_stamp or 'missing'}, which this check cannot "
+                     f"read as a time - so the feed's age is unmeasured and no row below is judged against a "
+                     f"document of unknown age")
+    elif feed_age > FEED_STALE_MINUTES:
+        fails.append(f"FAIL feed: generated {feed_stamp}, {feed_age} min old, past the {FEED_STALE_MINUTES} "
+                     f"min bound for a feed that regenerates on every push, on every release and every four "
+                     f"hours by cron. A feed this old has stopped being regenerated, and every row in it is "
+                     f"stale whatever the version numbers say - FEED LAG cannot excuse it, because a lag "
+                     f"measured against a dead feed is not a lag")
 
     # A heading match is on letters and digits only. The page writes the product names as a person reads
     # them ("Al-Hayat", "LUCID AI") while this list holds the feed's slugs ("ALHAYAT", "LUCID"), and a
@@ -491,6 +523,11 @@ def main():
 def _selftest():
     """Prove the retry can fail and can succeed, on a server this file starts itself."""
     import http.server, socketserver, threading
+    # The stubs below whose subject is not feed age carry a stamp from a few minutes ago: since 2026-12-26 a
+    # feed past FEED_STALE_MINUTES fails the run by design, and a fixture stamped days ago would be testing
+    # that rule instead of its own.
+    FRESH_STAMP = (datetime.now(timezone.utc) - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
     hits = {"n": 0}
 
     class H(http.server.BaseHTTPRequestHandler):
@@ -550,7 +587,7 @@ def _selftest():
             if path == "/versions.json":
                 # Six rows over two products: enough that a walk with no cap would spend six requests, so the
                 # cap below is a measured number and not a claim about a feed this stub happens to be small.
-                body = json.dumps({"generated": "2026-12-22T16:35:59.312Z", "products": {
+                body = json.dumps({"generated": FRESH_STAMP, "products": {
                     "eon": {"platforms": {
                         "android": {"state": "build", "version": "1.12.35", "tag": "eon-android-v1.12.35"},
                         "windows": {"state": "build", "version": "1.12.35", "tag": "eon-desktop-v1.12.35"},
@@ -563,7 +600,7 @@ def _selftest():
                 ctype = "application/json"
                 code = 200
             elif path == "/build.json":
-                body = json.dumps({"commit": "da8034c5e" * 4, "generated": "2026-12-22T16:35:59.312Z",
+                body = json.dumps({"commit": "da8034c5e" * 4, "generated": FRESH_STAMP,
                                    "generator": "derive-downloads"}).encode()
                 ctype = "application/json"
                 code = 200
@@ -652,7 +689,7 @@ def _selftest():
             if path.startswith("/version/"):
                 hhits["version"] += 1
             if path == "/versions.json":
-                body = json.dumps({"generated": "2026-12-22T16:35:59.312Z", "products": {
+                body = json.dumps({"generated": FRESH_STAMP, "products": {
                     "eon": {"platforms": {p: {"state": "build", "version": v, "tag": f"eon-{p}-v{v}"}
                                           for (sl, p), v in FEEDV.items() if sl == "eon"}},
                     "alhayatroom": {"platforms": {p: {"state": "build", "version": v,
@@ -661,7 +698,7 @@ def _selftest():
                 }).encode()
                 ctype, code = "application/json", 200
             elif path == "/build.json":
-                body = json.dumps({"commit": "da8034c5e" * 4, "generated": "2026-12-22T16:35:59.312Z",
+                body = json.dumps({"commit": "da8034c5e" * 4, "generated": FRESH_STAMP,
                                    "generator": "derive-downloads"}).encode()
                 ctype, code = "application/json", 200
             elif path in ("", "/"):
@@ -806,6 +843,83 @@ def _selftest():
                 pass
         return code3, out3.getvalue()
 
+    # A FEED THAT STOPPED MUST FAIL EVEN WHEN EVERY VERSION MATCHES. This is the hole the lag split opened:
+    # with the generation workflow red, every row reads FEED LAG, the run exits 0, and a dead feed looks
+    # healthy. The stub's route and feed agree exactly; only the feed's stamp is past the bound.
+    def run_stale_case(feed_generated):
+        global BASE, WORKER, SEEN
+        feed = {"generated": feed_generated, "products": {"eon": {"platforms": {
+            "android": {"state": "build", "version": "1.12.35", "tag": "eon-android-v1.12.35"}}}}}
+
+        class T(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                path = self.path.split("?")[0]
+                if path == "/versions.json":
+                    body, ctype, code = json.dumps(feed).encode(), "application/json", 200
+                elif path == "/build.json":
+                    body = json.dumps({"commit": "da8034c5e" * 4, "generated": feed_generated,
+                                       "generator": "derive-downloads"}).encode()
+                    ctype, code = "application/json", 200
+                elif path in ("", "/"):
+                    body, ctype, code = b"<html><body><h2>EON</h2></body></html>", "text/html; charset=utf-8", 200
+                elif path == "/version/eon/android":
+                    body = json.dumps({"version": "1.12.35", "published": feed_generated,
+                                       "tag": "eon-android-v1.12.35"}).encode()
+                    ctype, code = "application/json", 200
+                elif path == "/version/eon":
+                    body, ctype, code = json.dumps({"platforms": {}}).encode(), "application/json", 200
+                else:
+                    body, ctype, code = b"{}", "application/json", 404
+                self.send_response(code)
+                self.send_header("content-type", ctype)
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                try:
+                    self.wfile.write(body)
+                except BrokenPipeError:
+                    pass
+
+            def log_message(self, *a):
+                pass
+
+        srv3 = socketserver.TCPServer(("127.0.0.1", 0), T)
+        threading.Thread(target=srv3.serve_forever, daemon=True).start()
+        stub3 = f"http://127.0.0.1:{srv3.server_address[1]}"
+        saved3 = (BASE, WORKER, SEEN)
+        BASE = WORKER = stub3
+        SEEN = os.path.join("/tmp", f"page-version-seen-selftest-stale-{os.getpid()}.json")
+        try:
+            os.unlink(SEEN)
+        except OSError:
+            pass
+        out4 = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out4):
+                code6 = main()
+        finally:
+            BASE, WORKER, SEEN = saved3
+            srv3.shutdown()
+            try:
+                os.unlink(SEEN)
+            except OSError:
+                pass
+        return code6, out4.getvalue()
+
+    old_stamp = (datetime.now(timezone.utc) - timedelta(minutes=FEED_STALE_MINUTES + 30)).strftime(
+        "%Y-%m-%dT%H:%M:%S.000Z")
+    code7, text7 = run_stale_case(old_stamp)
+    if code7 != 1 or "FAIL feed:" not in text7:
+        print(f"FAIL selftest: a feed {FEED_STALE_MINUTES + 30} min old with every version matching exited "
+              f"{code7} and did not FAIL the feed")
+        print(text7[-1200:])
+        return 1
+    fresh_stamp = (datetime.now(timezone.utc) - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    code8, text8 = run_stale_case(fresh_stamp)
+    if code8 != 0 or "FAIL feed:" in text8:
+        print(f"FAIL selftest: a five-minute-old feed with every version matching exited {code8}")
+        print(text8[-1200:])
+        return 1
+
     code4, text4 = run_split_case("1.12.34", "2026-12-26T14:20:00Z", "1.12.35", "2026-12-26T14:29:09.040Z")
     if code4 != 1 or "FAIL version" not in text4 or "FEED LAG" in text4:
         print(f"FAIL selftest: a route behind a feed that already carries the newer version exited {code4} "
@@ -831,8 +945,8 @@ def _selftest():
           "COULD-NOT-MEASURE (exit 3) with the rows named, never a FAIL and never a green, and a walk that "
           "meets a quota answer stops at three requests instead of one per row, a second run over "
           "unchanged rows asks the worker nothing, a route behind a feed that already carries the newer "
-          "version still FAILs, and a release newer than the feed prints FEED LAG with both stamps and "
-          "exits 0")
+          "version still FAILs, a release newer than the feed prints FEED LAG with both stamps and exits 0, "
+          "and a feed past the age bound FAILs even when every version matches")
     return 0
 
 
