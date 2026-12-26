@@ -68,25 +68,21 @@ decide() { # <served_version> <served_build> <tree_version> <tree_build> [<reid_
   esac
   if [ -z "$sv" ] || [ -z "$sb" ] || [ -z "$tv" ] || [ -z "$tb" ]; then printf 'couldnotrun\n'; return; fi
   if [ "$tb" = "$sb" ]; then printf 'same\n'; return; fi
-  # A LABEL DERIVED FROM THE FEED IS NOT AN ASSERTION, SO IT CANNOT BE WHAT A COLLISION COLLIDES ON (main's
-  # ruling, 2026-12-23). When the deploy takes its version from the download feed, the site's build moving
-  # while the family's number stands still is the normal state between a deploy and the family's cut - and a
-  # guard that refuses it is what made three gates refuse each other in a circle on 2026-12-23. The build is
-  # still compared: what fails a deploy is the read-back of the bytes the host serves after the promote.
-  if [ "${lf:-0}" = "1" ]; then printf 'moved\n'; return; fi
-  if [ "$tv" != "$sv" ]; then printf 'moved\n'; return; fi
-  # A DECLARED ONE-TIME RE-ID. When the derivation itself was wrong, the id the site serves was derived by the
-  # old rule and no tree can reproduce it: on 2026-12-16 the room's id was mixed from the Android pointer's
-  # version, so the 1.5.20 publish moved the web id from vaa9248f to v9e0a206 with the page untouched. The
-  # correction is in build-id.py; this is the single deploy that re-establishes the id under it.
-  #
-  # All three conditions are exact string comparisons and all three must hold: the served build is exactly the
-  # declared "from", the tree derives exactly the declared "to", and the labels agree (reaching here means they
-  # do, because a moved label returned above). Any other pair at this label is the collision it always was.
-  # The entry is single-use by construction: once the site serves "to", "from" no longer matches and this
-  # cannot fire again - and the real path prints a line telling the next lane to delete it.
-  if [ -n "$rf" ] && [ -n "$rt" ] && [ "$sb" = "$rf" ] && [ "$tb" = "$rt" ]; then printf 'reid\n'; return; fi
-  printf 'collision\n'
+  # THE WEB IS GATED ON ITS OWN HASH, NOT ON THE FAMILY'S LABEL (main's ruling, 2026-12-26). The label is the
+  # APK's: it is burned into a shipped binary and into the door page that has to agree with it. The web tree is
+  # a different artifact that moves every time a page is edited, and it already has its own identity - this
+  # hash. Asking the two to share one name made every third page push a refusal: measured three times on
+  # 2026-12-26, at 16:28 (1.5.262, i18n.js) and twice at 1.5.263 (95a3d8d98, 6b890fff0), each time with the
+  # site serving correct bytes and the deploy refusing to publish the next ones.
+  # So: same hash, nothing to do; different hash, deploy. The label is printed beside both ids and never
+  # decides anything here. What still fails a deploy is the read-back of the bytes the host serves after the
+  # promote, which is a fact about the deployment rather than about a name.
+  printf 'moved\n'; return
+  # THE ONE-TIME RE-ID IS RETIRED WITH THE COLLISION IT EXISTED TO EXCUSE. It allowed one declared pair of ids
+  # at one unchanged label, because the derivation itself had been wrong. With the label out of the verdict a
+  # changed id is simply a deploy, so there is nothing left for an exception to excuse - and a spent exception
+  # that cannot fire is the dead rule this file's own note tells the next lane to delete.
+  printf 'moved\n'
 }
 
 # Two ids about the same build, spelled differently, are one build. The host writes the product prefix into
@@ -124,7 +120,11 @@ if [ "$SELFTEST" = "1" ]; then
   # being passed and the old refusal cannot silently come back.
   wantlf moved    1.10.65 vc3144b7 1.10.65 vdb5bc68   # feed-derived label: new bytes under the family's number
   wantlf same     1.10.65 vc3144b7 1.10.65 vc3144b7   # feed-derived label: nothing moved
-  want collision  1.10.65 vc3144b7 1.10.65 vdb5bc68   # the LUCID case this was written for
+  # THE LUCID CASE, WHICH THIS GUARD WAS WRITTEN FOR, IS NOW A DEPLOY (main's ruling, 2026-12-26): new bytes
+  # under an unchanged label are the web moving, and the label belongs to the APK and the door page. The
+  # refusal that used to sit here deadlocked three page pushes on 2026-12-26 while the site served correct
+  # bytes, so what is proved now is that a changed hash deploys and an unchanged one does not.
+  want moved      1.10.65 vc3144b7 1.10.65 vdb5bc68   # new bytes at the same label: deploy
   want moved      1.10.65 vc3144b7 1.10.66 va20d303   # a release being named
   want couldnotrun ''      ''       1.10.66 va20d303   # the host said nothing
   want couldnotrun 1.10.65 vc3144b7 ''      ''         # the tree could not be derived
@@ -137,10 +137,10 @@ if [ "$SELFTEST" = "1" ]; then
   want couldnotrun 1.0.4   '<none>' ''      v9d5d24b   # no served version either: still nothing compared
   # The declared one-time re-id, and the three ways it must NOT fire. These are the cases that keep the
   # exception single-use: it is one named pair, at one label, and nothing else gets through.
-  want reid       1.5.20 vaa9248f 1.5.20 v9e0a206 vaa9248f v9e0a206   # the declared pair, exactly
-  want collision  1.5.20 vaa9248f 1.5.20 vdeadbee vaa9248f v9e0a206   # same label, a build the entry does not name
-  want collision  1.5.20 vOTHER01 1.5.20 v9e0a206 vaa9248f v9e0a206   # the entry's "from" is spent: the site moved
-  want collision  1.5.20 vaa9248f 1.5.20 v9e0a206                    # no entry declared at all
+  want moved      1.5.20 vaa9248f 1.5.20 v9e0a206 vaa9248f v9e0a206   # the old declared pair is now just a move
+  want moved      1.5.20 vaa9248f 1.5.20 vdeadbee vaa9248f v9e0a206   # and so is any other pair at one label
+  want moved      1.5.20 vOTHER01 1.5.20 v9e0a206 vaa9248f v9e0a206
+  want moved      1.5.20 vaa9248f 1.5.20 v9e0a206                    # no entry declared, and none needed
   # The served-side pre-check: two spellings of one id are one build, and two ids are two builds. Run 50079763528
   # is the first case - FORGE's site deploy refused for a prefix.
   same_id() { # <a> <b> <want same|differ>
@@ -156,7 +156,7 @@ if [ "$SELFTEST" = "1" ]; then
     echo "SELF-TEST FAIL: $N case(s) ran and $WANT_CASES are declared, so 'all passed' is not something this run can say"
     exit 1
   fi
-  [ "$F" = 0 ] && { echo "self-test: $N of $N cases correct, a collision is one of them, a site that names no build gets one without a collision, the one declared re-id fires for exactly one pair, and two spellings of one served id are one build"; exit 0; }
+  [ "$F" = 0 ] && { echo "self-test: $N of $N cases correct, a changed hash deploys and an unchanged one does not, a site that names no build gets one, an unreadable side refuses, and two spellings of one served id are one build"; exit 0; }
   echo "self-test: $F of $N outcome(s) wrong"; exit 1
 fi
 
@@ -404,34 +404,20 @@ case "$(decide "$SERVED_VERSION" "$SERVED_BUILD" "$TREE_VERSION" "$TREE_BUILD" "
     echo "$PRODUCT: this tree is the bytes the site already serves ($TREE_BUILD, $TREE_VERSION); nothing moves"
     exit 0 ;;
   moved)
-    if [ "$LABEL_FROM_FEED" = "1" ] && [ "$SERVED_VERSION" = "$TREE_VERSION" ]; then
-      echo "$PRODUCT: the bytes move and the label does not, because the label is the feed's: $SERVED_BUILD -> $TREE_BUILD at $TREE_VERSION"
-      echo "  A label derived from the feed is not an assertion, so new bytes under it is not a collision. What fails a"
-      echo "  deploy is the read-back of the bytes the host serves, after the promote."
+    if [ "$SERVED_VERSION" = "$TREE_VERSION" ]; then
+      echo "$PRODUCT: the bytes move: $SERVED_BUILD -> $TREE_BUILD, at the unchanged label $TREE_VERSION"
+      echo "  The label is the family's - the APK and the door page carry it - and this tree is the web artifact,"
+      echo "  which has its own identity: the hash. So new bytes under the same label are a deploy, not a collision."
     else
       echo "$PRODUCT: the bytes move and the version moves with them: $SERVED_BUILD/$SERVED_VERSION -> $TREE_BUILD/$TREE_VERSION"
     fi
+    moved_files "$SERVED_COMMIT"
     exit 0 ;;
   firstbuild)
     echo "$PRODUCT: the site names no build yet (it serves version $SERVED_VERSION with no build field), and this tree derives"
     echo "  $TREE_BUILD. This deploy is the one that gives the site an id, so there is nothing for it to collide with - and"
     echo "  until it lands, no check downstream can say which build the site holds."
     exit 0 ;;
-  reid)
-    echo "$PRODUCT: THE ID DERIVATION CHANGED, and this is the one deploy that re-establishes the id."
-    echo "  The site serves $SERVED_BUILD, this tree derives $TREE_BUILD, both labelled $TREE_VERSION - which is the"
-    echo "  collision below, allowed once because the product declares it in tools/release/products.json:"
-    echo "    ${REID_WHY:-<no reason recorded>}"
-    echo "  The deploy proceeds, and the site serves $TREE_BUILD from here on. This entry is now spent: delete"
-    echo "  web.reid for $PRODUCT in the same change, or the next lane inherits an exception that cannot fire."
-    exit 0 ;;
-  collision)
-    echo "FAIL: $PRODUCT's web tree derives $TREE_BUILD and $SITE already serves $SERVED_BUILD, and both are labelled $TREE_VERSION."
-    echo "      An installed app compares versions, so a payload cut at $TREE_VERSION would be refused by its own guard and this"
-    echo "      release would reach nobody - and $TREE_VERSION is one number for the whole $PRODUCT family, so it is burned for the"
-    echo "      desktop payload and the APK too. Bump the web label and the desk package, re-stamp, then deploy."
-    moved_files "$SERVED_COMMIT"
-    exit 1 ;;
   *)
     echo "COULD-NOT-RUN: $SITE said version '${SERVED_VERSION:-<none>}' build '${SERVED_BUILD:-<none>}', this tree says version '${TREE_VERSION:-<none>}' build '${TREE_BUILD:-<none>}'. Not every value was read, so nothing was compared."
     exit 3 ;;
