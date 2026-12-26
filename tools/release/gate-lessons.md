@@ -6356,3 +6356,26 @@ Two corollaries, both learned the hard way:
 - A number that names two trees is worse than a number that names none: every downstream reader - the APK-behind
   gate, the feed, the router, a person comparing two screens - is built to compare versions, and none of them can
   recover an order the numbering threw away.
+
+## A self-test must name how many cases it ran (2026-12-26)
+
+Written after a self-test passed having run nothing. tools/release/lucid-open-app-probe.ps1 builds its case list,
+runs each case through the real verdict function and prints a PASS line per case. Its first version threw while
+building the list - a hashtable merge on a duplicate key - so the list was empty, the loop ran zero times, no case
+was called wrong, and the script printed "PASS: every planted case was called correctly" and exited 0. The one
+thing it existed to catch was itself.
+
+The rule: a self-test asserts how many cases it ran against a named number, and fails when the two disagree. The
+count is the test's own subject - a fixture set that shrinks silently is a test that gets greener as it covers
+less. In the probe it is `$expectCases = 11`, a refusal to build fewer (a thrown case is a failure, not a skip),
+and a final line that names the number: "PASS: all 11 planted cases were called correctly".
+
+Measured on 2026-12-26 with the file-name pattern and a grep for a count token, which is a proxy for the property
+and not the property itself: 93 files in this repository are named as tests (.test.sh, .test.mjs, -test.sh,
+-self-test, selftest), 13 of them name a case count, and 80 do not. The 80 are not 80 broken tests - a linear
+script whose steps must each run is not the same as a case list that can come back empty - but none of the 80 can
+show a reader that it ran what it claims to run, and the one that failed today was in that set.
+
+Where this belongs next: the hygiene check, not a grep over prose. A test-named file must end with a line naming
+the number of cases it ran, and the check requires that line; a file that has no case list says so in that line
+("one path, no case list") rather than being exempt by silence.
