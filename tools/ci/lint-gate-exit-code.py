@@ -28,7 +28,12 @@ exit 1 = at least one is not
 import argparse, glob, os, re, sys
 
 CALL = re.compile(r'gate-exit\.sh\s+(?:"[^"]*"|\'[^\']*\')\s+(\S+)')
-ASSIGN = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:\$\?|\$\{PIPESTATUS\[0\]\}|\$PIPESTATUS)')
+# A CODE CAN ARRIVE THROUGH ANOTHER VARIABLE, AND MISSING THAT MADE THIS LINT LIE. Until 2026-12-26 this
+# accepted only $?, ${PIPESTATUS[0]} and $PIPESTATUS, so the two steps that accumulate a code the way every
+# loop in this repo does - [ "$r" -eq 0 ] || rc=$r - were reported as 'never assigned' and a gate that can
+# produce a code was called a gate that can only be green. The value still has to come from a variable, never
+# from a literal typed into the call, so a step that only ever sets rc=0 is still refused by the rule below.
+ASSIGN = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:\$\?|\$\{PIPESTATUS\[0\]\}|\$PIPESTATUS|\$[A-Za-z_][A-Za-z0-9_]*)')
 SUMMARISER = re.compile(r'verdict-summary\.sh')
 # The one channel this repo uses to carry a gate's code from the step that ran it to a step that summarises it:
 # the gate step writes GATE_EXIT to $GITHUB_ENV, so a later step reading $GATE_EXIT is reading the gate's code
@@ -182,6 +187,38 @@ jobs:
           bash tools/gate.sh 2>&1 | tee /tmp/v.log
           rc=${PIPESTATUS[0]}
           bash tools/release/gate-exit.sh "the gate" "$rc" /tmp/v.log
+'''),
+        ('a code carried out of a loop passes', 0, '''
+jobs:
+  a:
+    steps:
+      - name: drive
+        run: |
+          rc=0
+          for pair in a b; do
+            set -- $pair
+            python3 tools/release/worker-vars-drift.py --worker "$2" > /tmp/v.log 2>&1
+            r=$?
+            [ "$r" -eq 0 ] || rc=$r
+          done
+          bash tools/release/gate-exit.sh "the live workers' vars against the configs just deployed" "$rc" /tmp/v.log
+'''),
+        ('a code set inside a function passes', 0, '''
+jobs:
+  a:
+    steps:
+      - name: drive
+        run: |
+          LOG=/tmp/p.log
+          rc=0
+          run_phase() {
+            dir=$1
+            python3 tools/gate.py "$dir" > /tmp/p.log 2>&1
+            p=$?
+            [ "$p" -eq 0 ] || rc=$p
+          }
+          run_phase evidence
+          bash tools/release/gate-exit.sh "the page the app opened" "$rc" "$LOG"
 '''),
     ]
     fails = 0
