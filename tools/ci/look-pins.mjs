@@ -118,20 +118,46 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
     return { code: 3, lines, findings, unknown, wrote: false };
   }
 
+  /* A FILE THAT DECLARES ONLY WHAT IS ALREADY PINNED CANNOT TELL "not yet pinned" FROM "nothing to check" -
+   * the same shape as a could-not-check that reads as green. So the file declares the products whose looks must
+   * be pinned, and a declared product with no pin row is printed by name. */
+  const declared = Array.isArray(doc.products) ? doc.products.filter((x) => typeof x === 'string' && x) : null;
+  if (!declared || declared.length === 0) {
+    cannot(`${pinsPath} declares no products, so a product with no pin cannot be told from a product nobody asked about`);
+  } else {
+    for (const name of declared) {
+      if (!pins.some((p) => p.product === name)) cannot(`${pinsPath}: ${name}: no pin row at all - the file declares this product's look must be pinned and there is nothing here holding it`);
+    }
+    for (const pin of pins) {
+      if (pin.product && !declared.includes(pin.product)) lines.push(`note: ${pin.product}/${pin.look} is pinned but not declared in products, so its absence would not be noticed`);
+    }
+  }
+
   let wrote = false;
   for (const pin of pins) {
     const who = `${pin.product || '(no product)'}/${pin.look || '(no look)'}`;
     if (!pin.product || !pin.look) { cannot(`${pinsPath}: a pin has no product or no look, so it names nothing to hold`); continue; }
-    if (pin.claim_form !== 'first_carried_at' && pin.claim_form !== 'first_pinned_at') {
+    const rows = Array.isArray(pin.rows) ? pin.rows : [];
+    const current = rows.filter((r) => r.state === 'current');
+    /* NO PINNED BUILD IS NAMED, AND IT IS SAID BY NAME. A product whose look is chosen but whose build is not yet
+     * recorded is not a pass and not a failure of the app: nothing here can be compared with what is shipped. */
+    const noBuild = current.length === 0 || !current[0].build;
+    if (noBuild) {
+      cannot(`${pinsPath}: ${who}: no pinned_build - ${current.length === 0 ? 'the pin has no current row' : 'the current row names no build'}, so nothing here can be compared with what is shipped`);
+    } else if (pin.claim_form !== 'first_carried_at' && pin.claim_form !== 'first_pinned_at') {
       fail(`${pinsPath}: ${who} declares claim_form ${JSON.stringify(pin.claim_form)}, which is neither first_carried_at nor first_pinned_at - a pin has to say which of the two forms it uses`);
       continue;
     }
-    const rows = Array.isArray(pin.rows) ? pin.rows : [];
-    const current = rows.filter((r) => r.state === 'current');
-    if (current.length !== 1) {
+    if (!noBuild && current.length !== 1) {
       fail(`${pinsPath}: ${who} has ${current.length} current row(s); exactly one claim is current and every other row is a superseded change`);
       continue;
     }
+    /* NO APPROVED LOOK: the product's look is chosen but the record names no message or commit that proves it.
+     * Named separately from no pinned_build, because the two are different problems with different next steps. */
+    const proved = pin.proved_by || {};
+    const refs = [].concat(proved.approval_refs || [], proved.round_ref || [], proved.proof || []);
+    if (refs.length === 0) cannot(`${pinsPath}: ${who}: no approved look - no approval id, round reference or proof names the look, so there is nothing to hold a build to${pin.unpinned_reason ? ` (${pin.unpinned_reason})` : ''}`);
+    if (noBuild) continue;
     for (const r of rows.filter((x) => x.state !== 'current')) {
       if (!r.superseded_by || !MESSAGE_ID.test(String(r.superseded_by))) {
         fail(`${pinsPath}: ${who} carries a superseded row (build ${r.build || 'unnamed'}) with superseded_by ${JSON.stringify(r.superseded_by ?? null)} - a deliberate change passes only with the message id where he approved it`);
@@ -141,9 +167,6 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
     if (!versionParts(row.build)) fail(`${pinsPath}: ${who} current row build ${JSON.stringify(row.build)} is not a version`);
     if (!row.commit || !/^[0-9a-f]{7,40}$/.test(String(row.commit))) fail(`${pinsPath}: ${who} current row names no commit`);
     if (!row.date) fail(`${pinsPath}: ${who} current row names no date`);
-    const proved = pin.proved_by || {};
-    const refs = [].concat(proved.approval_refs || [], proved.round_ref || [], proved.proof || []);
-    if (refs.length === 0) cannot(`${pinsPath}: ${who} names no message or commit that proves it, so the pin is a claim with nothing behind it`);
 
     // The served document, and whether the build it serves is older than the pin.
     const served = pin.served || {};
@@ -240,6 +263,7 @@ async function selfTest() {
   writeCss(css);
   const base = () => ({
     schema: 1,
+    products: ['p'],
     pins: [{
       product: 'p', look: 'lift', claim_form: 'first_carried_at',
       rows: [{ state: 'current', build: '1.5.243', commit: '9cbd1433', date: '2026-12-26' }],
@@ -308,7 +332,30 @@ async function selfTest() {
   const noProof = base();
   noProof.pins[0].proved_by = {};
   r = await run(noProof);
-  r.code === 3 && r.lines.some((l) => l.includes('nothing behind it')) ? ok('a pin with no proof is could-not-check') : no(`no proof gave ${r.code}: ${r.lines.join(' | ')}`);
+  r.code === 3 && r.lines.some((l) => l.includes('no approved look')) ? ok('a pin with no proof is could-not-check, and says no approved look') : no(`no proof gave ${r.code}: ${r.lines.join(' | ')}`);
+
+  const noProducts = base();
+  delete noProducts.products;
+  r = await run(noProducts);
+  r.code === 3 && r.lines.some((l) => l.includes('declares no products')) ? ok('a file that declares no products cannot tell an unpinned product from one nobody asked about') : no(`no products gave ${r.code}: ${r.lines.join(' | ')}`);
+
+  const missingPin = base();
+  missingPin.products = ['p', 'q'];
+  r = await run(missingPin);
+  r.code === 3 && r.lines.some((l) => l.includes('q: no pin row at all')) ? ok('a declared product with no pin is could-not-check, named') : no(`missing pin gave ${r.code}: ${r.lines.join(' | ')}`);
+
+  const noBuild = base();
+  noBuild.pins[0].rows = [];
+  r = await run(noBuild);
+  r.code === 3 && r.lines.some((l) => l.includes('no pinned_build')) ? ok('a pin with no build is could-not-check, and says no pinned_build') : no(`no build gave ${r.code}: ${r.lines.join(' | ')}`);
+
+  const noBuildNoLook = base();
+  noBuildNoLook.pins[0].rows = [];
+  noBuildNoLook.pins[0].proved_by = {};
+  r = await run(noBuildNoLook);
+  r.code === 3 && r.lines.some((l) => l.includes('no pinned_build')) && r.lines.some((l) => l.includes('no approved look'))
+    ? ok('the two missing things are named separately, not merged into one line')
+    : no(`both missing gave ${r.code}: ${r.lines.join(' | ')}`);
 
   const writeBack = base();
   writeBack.pins[0].rules[0].sha256 = null;

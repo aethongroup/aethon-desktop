@@ -5,7 +5,13 @@
     "A pin names a product, the look, the build that carries it, and the message ids or commit that prove it.",
     "rows[0] is the current claim. Every later row is a deliberate change and must carry superseded_by, the message id where he approved it. A superseded row with no id is a finding, not a change.",
     "claim_form is first_carried_at when the commit that first carried the look is known, and first_pinned_at when only the earliest build we can date is known. The weaker form is written down rather than guessed at.",
-    "sha256 fields are written by the gate from the bytes it read: served_sha256 from the bytes the server sends, never from a normalised copy. A null hash is COULD-NOT-CHECK until the gate writes it."
+    "sha256 fields are written by the gate from the bytes it read: served_sha256 from the bytes the server sends, never from a normalised copy. A null hash is COULD-NOT-CHECK until the gate writes it.",
+    "products is the list of products whose look must be pinned. A declared product with no pin row is printed by name, because a file that declares only what is already pinned cannot tell 'not yet pinned' from 'nothing to check'."
+  ],
+  "products": [
+    "alhayat-room",
+    "cortex",
+    "lucid"
   ],
   "pins": [
     {
@@ -109,6 +115,62 @@
           "why": "the colour swatches are the one control whose job is to show a colour, and the Lift painted all three mint"
         }
       ]
+    },
+    {
+      "product": "cortex",
+      "look": "the 9 direction, with aurora",
+      "claim_form": null,
+      "claim_note": "Chosen on 23 Dec and not yet pinned to a build. The row exists so the gap is printed rather than forgotten.",
+      "unpinned_reason": "no pinned_build and no round reference. The id previously carried as CORTEX's round is LUCID's ten-directions list at 18:34:37, so round_ref is null and must stay null rather than cite a round that is not CORTEX's.",
+      "rows": [],
+      "proved_by": {
+        "approval_refs": [
+          {
+            "id": "ingressevent-01MAHVWCVQFYCR6C4FVKVYFJHD",
+            "at": "2026-12-23T18:31:20",
+            "said": "دا مش كورتكس اللي انا اخترته راجع كويس"
+          },
+          {
+            "id": "ingressevent-01MAHW3B4GDHMVBV4QR09C3MN1",
+            "at": "2026-12-23T18:35:08",
+            "said": "9 وعايز افضل كدا بس اورورا بردو"
+          }
+        ],
+        "round_ref": null,
+        "proof": []
+      },
+      "served": {
+        "version_url": null,
+        "bytes_url": null,
+        "sha256": null
+      },
+      "rules": []
+    },
+    {
+      "product": "lucid",
+      "look": "not direction 4",
+      "claim_form": null,
+      "claim_note": "The direction he turned down on 18 Dec is recorded; the look he chose in its place is not yet pinned to a build.",
+      "unpinned_reason": "the hold quote has no message id in the record, so it is written here and not cited as an approval",
+      "rows": [],
+      "proved_by": {
+        "approval_refs": [],
+        "round_ref": null,
+        "proof": [],
+        "uncited": [
+          {
+            "at": "2026-12-18",
+            "said": "direction 4 is not it",
+            "why_uncited": "the quote has no message id in the record, so citing it as an approval would be citing something nobody can look up. It stays a statement until an id exists."
+          }
+        ]
+      },
+      "served": {
+        "version_url": null,
+        "bytes_url": null,
+        "sha256": null
+      },
+      "rules": []
     }
   ]
 }
