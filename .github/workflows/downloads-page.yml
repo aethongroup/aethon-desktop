@@ -4494,6 +4494,20 @@ jobs:
     # 90s sidecar budget, and a job cap that kills it would end the run with no line saying what happened.
     timeout-minutes: 8
     steps:
+      # THE CHECKOUT COMES FIRST BECAUSE THE STEP BELOW RUNS A FILE FROM THIS REPOSITORY, AND IT DID NOT EXIST.
+      # Measured 2026-12-26: run 51963681271 deployed and published a generation, and this job died at its first
+      # step with "bash: .../tools/ci/downloads-page-green-means-site-ran.sh: No such file or directory" and exit
+      # 127, because the checkout was listed after the step that needs it and its sparse list named tools/release
+      # only. A publisher that published was called a failure, and feed-freshness.yml's remedy step, which watches
+      # this run's conclusion, failed with it. Both directories are named now: tools/ci for the verdict script,
+      # tools/release for the route-freshness read further down.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/ci
+            tools/release
+          sparse-checkout-cone-mode: false
+
       - name: Green means the site job ran and passed
         env:
           GH_REPOSITORY: ${{ github.repository }}
@@ -4527,14 +4541,6 @@ jobs:
   # Nothing cancels now: runs queue serially and the last one wins, which is the one with the newest
   # releases anyway. The cap moved to the trigger - feed-freshness.yml does not dispatch when a
   # regeneration is already queued or running.
-
-      # The step below reads tools/release/route-freshness.py, and this job otherwise reads only other jobs'
-      # results, so the checkout is scoped to the one directory it needs.
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: |
-            tools/release
-          sparse-checkout-cone-mode: false
 
       # THE GENERATOR'S DUPLICATE REPORT AGAINST A LIVE READ OF THE RELEASE LISTS, run where a token exists.
       # This comparison used to be made outside Actions, and after 2026-12-25 that cannot be trusted: the CI PAT

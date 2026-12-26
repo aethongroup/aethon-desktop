@@ -48,6 +48,22 @@ echo "decide=${NEEDS_DECIDE_RESULT} page=${NEEDS_PAGE_RESULT} deploy=${NEEDS_DEP
   printf "$rows"
 } | tee /tmp/measured.txt
 { echo "### What this run measured"; echo; sed -n '/^| what/,$p' /tmp/measured.txt; echo; echo "**$(grep '^MEASURED' /tmp/measured.txt)**"; } >> "$GITHUB_STEP_SUMMARY"
+# NOT EVERY SKIPPED DEPLOY IS THE SAME EVENT, AND TREATING THEM AS ONE IS HOW A TAG PUSH READ AS A BROKEN DEPLOY.
+# Measured 2026-12-26: run 51964569755 pushed the tag alhayat-room-desktop-v1.5.257. downloads-page's deploy job
+# requires github.ref == refs/heads/main, so deploy, edge, alias and quarantine all skipped by design - and this
+# job red'd the run anyway, with a sentence about the site. Nothing was wrong with the tree or with the deploy;
+# the ref was a tag. A run that cannot deploy measures nothing about the deploy, so it says that in its own words
+# and exits 0. The case this gate exists for - a deploy skipped on main when it should have run - is untouched
+# below, and so is the unchanged-tree note that follows it.
+if [ "${NEEDS_DEPLOY_RESULT}" = "skipped" ] && [ "${GITHUB_REF:-}" != "refs/heads/main" ]; then
+  echo "NOT A DEPLOYING REF: this run is on ${GITHUB_REF:-an unnamed ref}, and only a run on refs/heads/main deploys the site, so the deploy job never runs here. Nothing was published and nothing about the deploy or the site was measured - this is neither a green nor a red."
+  {
+    echo "### Not a deploying ref"
+    echo ""
+    echo "This run is on ${GITHUB_REF:-an unnamed ref}. Only a run on refs/heads/main deploys the site, so nothing was published here and nothing measured the deploy."
+  } >> "$GITHUB_STEP_SUMMARY"
+  exit 0
+fi
 if [ "${NEEDS_DEPLOY_RESULT}" = "skipped" ]; then
   echo "::warning title=This run measured nothing::The deploy job was skipped (decide=${NEEDS_DECIDE_RESULT}, page=${NEEDS_PAGE_RESULT}), so this run neither published a generation nor read the live page and feeds back. A green here means only that nothing broke. The run that published the newest generation is the one that measures them."
   {
