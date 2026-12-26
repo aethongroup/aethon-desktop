@@ -179,6 +179,10 @@ i18n-half-strings: cortex pack keys are the English keys|node tools/release/i18n
 i18n-half-strings: cortex packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir cortex/desk-src/app/i18n|cortex/
 i18n-half-strings: prism packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir prism/desk-src/app/i18n|prism/
 i18n-half-strings: lucid packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir lucid-web/i18n|lucid-web/
+# A COMMIT THAT TOUCHES lucid-web MUST STAMP IT. On 2026-12-26 two commits moved the tree without moving the
+# carrier (the 1.10.168 cut and the readme patch), and the disagreement surfaced only after the push, as three
+# gates going red with three different ids. The rule compares the carrier to the derivation, not to a number.
+lucid-stamp: the carrier names the build its tree derives|bash tools/ci/lucid-stamp-current.sh lucid-web|lucid-web/
 # A plural is one phrase in several states, and the states belong to the language: Arabic has six categories
 # and English two, so a pack can carry one form for every state and pass every key count. --packs-only, because
 # the source-level half of the same instrument (counts written into sentences, form sets keyed one/other/zero)
