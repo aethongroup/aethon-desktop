@@ -13,7 +13,11 @@
     font: 12px -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     -webkit-app-region: drag; user-select: none; border-bottom: 1px solid rgba(255,255,255,.06);
   }
-  .dots { display: flex; gap: 8px; -webkit-app-region: no-drag; }
+  /* The cluster takes the far side on Windows and the near side on the Mac, and the title keeps the free
+     space: without this the flex row gave the space to the title and the dots sat left on a Windows build. */
+  .dots { display: flex; gap: 8px; -webkit-app-region: no-drag; order: 1; margin-inline-start: auto; }
+  html[data-os="darwin"] .dots { order: -1; margin-inline-start: 0; }
+  html[data-os="darwin"] #bClose { order: 1 } html[data-os="darwin"] #bMin { order: 2 } html[data-os="darwin"] #bMax { order: 3 }
   /* Colour only: no glyph inside a dot, ever. One fixed trio in every program - violet, blue, cyan from the
      inline start - chosen so the three are not an imitation of any system's own three. Fixed values: they do
      not move with the product or the theme. Red/yellow/green until 2026-12-25, and a per-product accent
@@ -38,12 +42,11 @@ html:not([data-os="darwin"]) .dots #bClose{order:3;background:#5bceff}
 <body>
 <div id="bar">
   <div class="dots">
-    <button class="dot red" id="bClose" aria-label="Close"></button>
     <button class="dot yellow" id="bMin" aria-label="Minimize"></button>
     <button class="dot green" id="bMax" aria-label="Maximize"></button>
+    <button class="dot red" id="bClose" aria-label="Close"></button>
   </div>
   <div class="title">FERRY by DATUM</div>
-  <div style="width:52px"></div>
 </div>
 <iframe id="frame" title="FERRY"></iframe>
 <script>(function(){var o=new URLSearchParams(location.search).get('os');if(!o){var p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'';o=/mac/i.test(p)?'darwin':/win/i.test(p)?'win32':'linux'}document.documentElement.dataset.os=o})();</script>

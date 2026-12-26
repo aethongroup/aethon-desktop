@@ -10,7 +10,14 @@ html,body{height:36px;overflow:hidden;background:var(--bg);font:600 12.5px/1 sys
 #t img{width:17px;height:17px;border-radius:4.5px;box-shadow:0 0 0 1px color-mix(in srgb,var(--ac) 38%,transparent)}
 #t span{opacity:.94;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #t i{width:3px;height:14px;border-radius:2px;background:var(--ac);display:block}
-#dots{display:flex;align-items:center;gap:8px;padding-inline-start:12px;-webkit-app-region:no-drag;z-index:2}
+#dots{display:flex;align-items:center;gap:8px;padding-inline-start:12px;-webkit-app-region:no-drag;z-index:2;order:1;margin-inline-start:auto}
+/* THE CLUSTER TAKES THE FAR SIDE ON WINDOWS AND THE NEAR SIDE ON THE MAC. Measured 2026-12-26: the order
+   rules below were right and the side was wrong, because the title's flex ate the free space and the dots
+   sat left on a Windows build. The dots are emitted in Windows order (minimise, maximise, close) and the
+   order property places them; darwin reverses both the cluster and the trio, so the Mac build keeps the
+   Mac arrangement it is judged by. */
+html[data-os="darwin"] #dots{order:-1;margin-inline-start:0}
+html[data-os="darwin"] #c{order:1}html[data-os="darwin"] #m{order:2}html[data-os="darwin"] #x{order:3}
 .d{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;display:block;cursor:default;outline:none;transition:filter .14s ease,box-shadow .14s ease;box-shadow:0 0 0 0 rgba(255,255,255,0)}
 /* One fixed trio in every program - violet, blue, cyan from the inline start - and these three values
    are where it was picked from: IDENT was the bar the options were drawn on. Red/yellow/green until
@@ -30,7 +37,7 @@ html,body{height:36px;overflow:hidden;background:var(--bg);font:600 12.5px/1 sys
 html:not([data-os="darwin"]) #dots #m{order:1;background:#6c5bff}
 html:not([data-os="darwin"]) #dots #x{order:2;background:#5b8cff}
 html:not([data-os="darwin"]) #dots #c{order:3;background:#5bceff}
-</style></head><body><div id="bar"><div id="dots"><button class="d" id="c" aria-label="Close"></button><button class="d" id="m" aria-label="Minimize"></button><button class="d" id="x" aria-label="Maximize"></button></div><div id="t"><img id="ic" alt="" hidden><span id="tt"></span><i></i></div></div>
+</style></head><body><div id="bar"><div id="dots"><button class="d" id="m" aria-label="Minimize"></button><button class="d" id="x" aria-label="Maximize"></button><button class="d" id="c" aria-label="Close"></button></div><div id="t"><img id="ic" alt="" hidden><span id="tt"></span><i></i></div></div>
 <script>(function(){var o=new URLSearchParams(location.search).get('os');if(!o){var p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'';o=/mac/i.test(p)?'darwin':/win/i.test(p)?'win32':'linux'}document.documentElement.dataset.os=o})();</script>
 <script>
 const $=id=>document.getElementById(id);
