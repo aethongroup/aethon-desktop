@@ -3849,6 +3849,7 @@ li.none .os{color:#6f7688}
 .why{display:block;font-size:12px}
 .held{display:block;margin-top:4px;color:#fbbf24;font-size:.82em}
 .behind{display:block;margin-top:6px;font-size:12px;line-height:1.45;color:#93c5fd}
+html[data-theme="light"] .behind{color:#1d4ed8}
 .stale{display:block;margin-top:6px;font-size:12px;line-height:1.45;color:#fca5a5}
 footer{margin-top:44px;color:#5b6172;font-size:12px}
 footer a{display:inline;border:0;padding:0;color:#8f95a6;min-width:0}

@@ -46,6 +46,7 @@ const LIGHT = {
   '.meta, .file':    ['#f6f7f9', '#525969'],
   '.held':           ['#f6f7f9', '#7a4b00'],
   '.stale':          ['#f6f7f9', '#a11419'],
+  '.behind':         ['#f6f7f9', '#1d4ed8'],
   'li.none':         ['#f6f7f9', '#525969'],
   'p.desc':          ['#f6f7f9', '#4b5265'],
   'footer':          ['#f6f7f9', '#4b5265'],
@@ -250,6 +251,10 @@ function darkPairs(html) {
   pairs.push(['.meta, .file', bg, pick(/\.meta,\.file\{[^}]*color:(#[0-9a-f]{6})/i)]);
   pairs.push(['.held', bg, pick(/\.held\{[^}]*color:(#[0-9a-f]{6})/i)]);
   pairs.push(['.stale', bg, pick(/\.stale\{[^}]*color:(#[0-9a-f]{6})/i)]);
+  /* THE MARKER ON A ROW THAT IS NOT ITS PRODUCT'S NEWEST BUILD. Added 2026-12-26 with the marker itself: the
+     page job refused the whole generation on "the page paints 1 selector(s) with a colour and no pair measures
+     them ... .behind", which is this check doing exactly its job on a class somebody added without measuring it. */
+  pairs.push(['.behind', bg, pick(/\.behind\{[^}]*color:(#[0-9a-f]{6})/i)]);
   pairs.push(['footer', bg, pick(/footer\{[^}]*color:(#[0-9a-f]{6})/i)]);
   pairs.push(['footer a', bg, pick(/footer a\{[^}]*color:(#[0-9a-f]{6})/i)]);
   /* The router banner paints its own background, so its pair is read from its own rule rather than against
