@@ -17,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       shell_dir:
-        description: "Directory holding the shell's index.html (default: the repository root)"
+        description: "Directory holding the shell's index.html (default: the shell checkout beside this one)"
         required: false
-        default: "."
+        default: "shell"
 permissions:
   contents: read
 jobs:
@@ -28,6 +28,14 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      # THE SHELL IS A DIFFERENT REPOSITORY. This file lives in the CI repository, which holds no index.html;
+      # the units serve the shell's own tree and measure it there, so the shell is checked out beside this one
+      # and the gate is pointed at it. Without this the dispatch runs, the server answers 404 for index.html,
+      # and a gate that measured nothing would report whatever the units do with an empty page.
+      - uses: actions/checkout@v4
+        with:
+          repository: aethongroup/orion-web
+          path: shell
       - uses: actions/setup-node@v4
         with:
           node-version: 22
