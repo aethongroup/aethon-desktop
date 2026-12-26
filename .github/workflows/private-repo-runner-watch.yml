@@ -27,7 +27,9 @@ on:
         required: false
         default: 'no'
         type: choice
-        options: [no, yes]
+        # QUOTED, BECAUSE YAML 1.1 READS no AND yes AS BOOLEANS. Unquoted, the option list became [false, true]
+        # and GitHub answered a dispatch of "yes" with "not in the list of allowed values" - measured 26 Dec 2026.
+        options: ['no', 'yes']
   schedule:
     - cron: '17 6 * * *'
   push:
