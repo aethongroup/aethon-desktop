@@ -291,6 +291,24 @@ def version_in_exe(get):
 IDENTITY_FILE = {"linux": "build-identity-linux.json", "mac": "build-identity-mac.json",
                  "mac-intel": "build-identity-mac.json", "windows": "build-identity-win.json"}
 
+# The identity beside an artefact has shipped under two names. LUCID, FORGE and PRISM upload the bare
+# build-identity-<platform>.json; the Al-Hayat Room desktop release uploads the same document prefixed with
+# its own artefact name (Al-Hayat.Room-1.5.239.build-identity-linux.json). On 2026-12-26 that prefix read as
+# "no identity" and moved alhayat-room/linux from agree to uncovered, which was the reader's blind spot and
+# not a gap in what the build published. Both names are tried, the content is graded the same way, and the
+# line names the file that was actually read so the two cannot be confused.
+_ARCH_TAIL = re.compile(r"[-.](x86_64|x64|amd64|aarch64|arm64|universal|intel|silicon|armhf)$", re.I)
+
+
+def identity_candidates(url, fname):
+    art = url.rsplit("/", 1)[-1].split("?")[0]
+    stem = art.rsplit(".", 1)[0] if "." in art else art
+    cands = [fname]
+    for s in (stem, _ARCH_TAIL.sub("", stem)):
+        if s and f"{s}.{fname}" not in cands:
+            cands.append(f"{s}.{fname}")
+    return cands
+
 
 def grade_identity(product, os_, row, opener=fetch_bytes):
     """Grade a row whose artefact carries no identity this file can open, from the identity BESIDE it.
@@ -306,21 +324,28 @@ def grade_identity(product, os_, row, opener=fetch_bytes):
     fname = IDENTITY_FILE.get(os_)
     if not stated or not url or not fname:
         return ("uncovered", "", None)
-    ident_url = url.rsplit("/", 1)[0] + "/" + fname
-    try:
-        doc = json.loads(opener(ident_url).decode("utf-8", "replace"))
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return ("uncovered", "", None)
-        return ("unread", f"{product}/{os_}: the identity beside the artefact answered {e.code}", None)
-    except Exception as e:
-        return ("unread", f"{product}/{os_}: the identity beside the artefact could not be read ({e})", None)
+    base = url.rsplit("/", 1)[0]
+    doc = None
+    used = fname
+    for cand in identity_candidates(url, fname):
+        try:
+            doc = json.loads(opener(base + "/" + cand).decode("utf-8", "replace"))
+            used = cand
+            break
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                continue
+            return ("unread", f"{product}/{os_}: the identity beside the artefact answered {e.code}", None)
+        except Exception as e:
+            return ("unread", f"{product}/{os_}: the identity beside the artefact could not be read ({e})", None)
+    if doc is None:
+        return ("uncovered", "", None)
     carried = doc.get("version")
     if not carried:
-        return ("unread", f"{product}/{os_}: {fname} states no version", None)
+        return ("unread", f"{product}/{os_}: {used} states no version", None)
     if str(carried) == str(stated):
-        return ("agree", f"{product}/{os_}: row states {stated}, {fname} beside the artefact carries {carried}", "n/a")
-    return ("disagree", f"{product}/{os_}: row states {stated}, {fname} beside the artefact carries {carried}", "n/a")
+        return ("agree", f"{product}/{os_}: row states {stated}, {used} beside the artefact carries {carried}", "n/a")
+    return ("disagree", f"{product}/{os_}: row states {stated}, {used} beside the artefact carries {carried}", "n/a")
 
 
 def shape_of(where):
@@ -668,6 +693,44 @@ def _selftest():
                                       urllib.error.HTTPError(u, 404, "Not Found", None, None)))
     if st != "uncovered":
         print(f"FAIL selftest: a row with no identity beside it graded {st}, expected uncovered")
+        bad += 1
+
+    # THE PREFIXED NAME IS THE SAME DOCUMENT. The Al-Hayat Room desktop release uploads
+    # Al-Hayat.Room-1.5.239.build-identity-linux.json beside an artefact called
+    # Al-Hayat.Room-1.5.239-x86_64.AppImage, and on 2026-12-26 the bare-name-only lookup called that row
+    # uncovered while the identity sat there. Planted here as the live shape, so the reader is proved to find
+    # it, to name the file it read, and to grade its content rather than trusting the name.
+    want_names = identity_candidates("https://example.invalid/r/t/Al-Hayat.Room-1.5.239-x86_64.AppImage",
+                                     "build-identity-linux.json")
+    if want_names != ["build-identity-linux.json", "Al-Hayat.Room-1.5.239-x86_64.build-identity-linux.json",
+                      "Al-Hayat.Room-1.5.239.build-identity-linux.json"]:
+        print(f"FAIL selftest: identity_candidates returned {want_names}")
+        bad += 1
+
+    def prefixed_opener(url):
+        if url.endswith("Al-Hayat.Room-1.5.239.build-identity-linux.json"):
+            return json.dumps({"version": "1.5.239"}).encode()
+        raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+
+    st, line, _ = grade_identity("alhayat-room", "linux",
+                                 {"version": "1.5.239",
+                                  "url": "https://example.invalid/r/t/Al-Hayat.Room-1.5.239-x86_64.AppImage"},
+                                 opener=prefixed_opener)
+    if st != "agree" or "Al-Hayat.Room-1.5.239.build-identity-linux.json" not in line:
+        print(f"FAIL selftest: a prefixed identity graded {st} ({line}), expected agree naming the prefixed file")
+        bad += 1
+
+    def prefixed_disagree(url):
+        if url.endswith("Al-Hayat.Room-1.5.239.build-identity-linux.json"):
+            return json.dumps({"version": "1.5.238"}).encode()
+        raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+
+    st, line, _ = grade_identity("alhayat-room", "linux",
+                                 {"version": "1.5.239",
+                                  "url": "https://example.invalid/r/t/Al-Hayat.Room-1.5.239-x86_64.AppImage"},
+                                 opener=prefixed_disagree)
+    if st != "disagree":
+        print(f"FAIL selftest: a prefixed identity stating another version graded {st} ({line}), expected disagree")
         bad += 1
 
     # A ZERO MUST PRINT. Run the whole document over a feed whose only row is a web row, so the uncovered
