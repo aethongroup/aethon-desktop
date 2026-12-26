@@ -10,6 +10,20 @@ mkdir -p ev
 say() { echo "$*" | tee -a ev/REPORT.txt; }
 shot() { adb exec-out screencap -p > "ev/$1.png"; say "picture: ev/$1.png"; }
 ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml > "ev/$1.xml" 2>/dev/null || true; }
+# WHICH WINDOW A DUMP IS OF. A dump of a permission dialog is not a dump of the app, and on run 51973788627
+# that is exactly what the entry screen was measured from: 4 strings, 0 editable boxes, package
+# com.android.permissioncontroller. "The page publishes nothing" and "the dump is another app's window" are
+# different faults with different fixes, and the package attribute is what tells them apart.
+dump_pkg() { grep -o 'package="[^"]*"' "$1" 2>/dev/null | sed 's/package="//; s/"//' | sort -u | tr '\n' ' ' | sed 's/ $//'; }
+# THE CENSUS. Total nodes, editable boxes and the classes present, so "no nodes at all", "nodes but no
+# EditText" and "another package's nodes" read as three different lines instead of one empty count.
+dump_census() { # $1 = the dump, $2 = a name for the line
+  local n e cls
+  n=$(grep -o '<node ' "$1" 2>/dev/null | wc -l)
+  e=$(grep -o 'class="android.widget.EditText"' "$1" 2>/dev/null | wc -l)
+  cls=$(grep -o 'class="[^"]*"' "$1" 2>/dev/null | sed 's/class="//; s/"//' | sed 's/.*\.//' | sort | uniq -c | sort -rn | head -6 | awk '{printf "%s x%d ", $2, $1}')
+  say "CENSUS $2: nodes=$n editable=$e package=$(dump_pkg "$1") classes=${cls:-none}"
+}
 tap() { python3 tools/android/tap-text.py "$1"; }
 # WHICH WINDOW IS IN FRONT. Every decision below about pressing back or starting the app again is
 # made from this, because the 1.5.248 run pressed back with nothing open, left the app for the
@@ -32,6 +46,9 @@ ensure_app() {
 # THE SYSTEM DIALOG IS THE ONE THING ON THAT SCREEN UIAUTOMATOR CAN READ. The 1.5.248 run shot its
 # entry frame at 10:55 with "Allow الحياة to record audio?" on top of the page. So the dialogs are
 # answered first, by their own words, before anything else is attempted.
+# the package the app runs as. Fixed here as well as read from the component below, because the dialogs are
+# handled before that component is resolved and a dump compared against an empty package would match nothing.
+PKG=com.alhayat.room
 handle_perm() {
   n=0
   while [ "$n" -lt 4 ]; do
@@ -93,6 +110,7 @@ adb shell am broadcast -a android.intent.action.TIMEZONE_CHANGED >/dev/null 2>&1
 adb install -r /tmp/apk/*.apk
 adb shell pm grant com.alhayat.room android.permission.INTERNET || true
 ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
+[ -n "$ACT" ] && PKG="${ACT%%/*}"
 # ---- THE ENTRY SCREEN'S OWN VOICE, FROM THE FIRST SECOND --------------------------------
 # On 1.5.254 the entry screen paints completely and publishes nothing to the accessibility tree:
 # a full picture and an empty dump at the same moment. Which half is broken cannot be read off
@@ -102,12 +120,33 @@ adb logcat -c >/dev/null 2>&1 || true
 adb logcat -v threadtime > ev/entry-logcat.txt 2>/dev/null &
 LOGCAT_PID=$!
 T0=$(date +%s)
+# A DEVICE THAT HAS ALREADY ANSWERED IS NOT A DEVICE THAT CAN BE ASKED. Run 51973788627 logged
+# `AlHayatPerm: camera: blocked` at 18:17:48: an earlier run had refused the camera and Android had stopped
+# offering the dialog, so on that phone the camera could not be measured at all and nothing in the run said so
+# until the line was read by hand. The app's data and its permission state are cleared before the launch, which
+# is the state a person gets from a fresh install - the only state in which "the app asks" is a real question.
+adb shell pm clear "$PKG" >/dev/null 2>&1 && say "CLEAN: cleared $PKG's data and permission state before the launch, so every prompt this run sees is one the app raised"
 adb shell am start -n "$ACT"
 sleep 12
 handle_perm
 sleep 2
+# THE ENTRY DUMP IS TAKEN FROM THE APP'S OWN WINDOW. Run 51973788627 measured the entry screen from a dump of
+# com.android.permissioncontroller - a permission dialog the app had just raised - and read 0 editable boxes off
+# it. So the dialogs are cleared until the dump is the app's, and if it never is, the run says which package it
+# kept getting instead of counting that package's strings as a page.
+EP=0
+while [ "$EP" -lt 6 ]; do
+  EP=$((EP + 1))
+  ui 0-entry
+  EPKG=$(dump_pkg ev/0-entry.xml)
+  [ "$EPKG" = "$PKG" ] && break
+  say "ENTRY: dump $EP is $EPKG, not $PKG - clearing it"
+  handle_perm
+  sleep 2
+done
+[ "$EPKG" = "$PKG" ] || say "ENTRY: COULD-NOT-RUN - six dumps and none of them was $PKG; the last was $EPKG, so the entry screen was never in a dump and nothing below is a measurement of the app"
 shot 0-entry
-ui 0-entry
+dump_census ev/0-entry.xml entry
 # the first minute, counted from the launch, and then the capture is closed and read
 while [ $(( $(date +%s) - T0 )) -lt 60 ]; do sleep 2; done
 kill "$LOGCAT_PID" 2>/dev/null || true
@@ -231,8 +270,19 @@ wait_page() { # $1 = a name for the dumps and the lines, $2 = bound in seconds
     ui "wait-$1"
     rt=$(grep -o 'text="[^"]\+"' "ev/wait-$1.xml" 2>/dev/null | wc -l)
     rb=$(grep -o 'class="android.widget.EditText"' "ev/wait-$1.xml" 2>/dev/null | wc -l)
+    rp=$(dump_pkg "ev/wait-$1.xml")
     n=$((n + 1))
-    say "PAGE: $1 t=${t}s text=$rt boxes=$rb in front $(focus)"
+    say "PAGE: $1 t=${t}s text=$rt boxes=$rb dump=$rp in front $(focus)"
+    # A DUMP OF SOMETHING ELSE IS NOT A PAGE THAT HAS NOT ARRIVED. The permission dialog the app raises at first
+    # open sits over the entry screen and is what the dump carries; it has strings, so the old test called the page
+    # up and went on to type at a dialog. Anything that is not the app's own package is dismissed and the wait goes on.
+    if [ -n "$rp" ] && [ "$rp" != "$PKG" ]; then
+      say "PAGE: $1 t=${t}s the dump is $rp, not $PKG - a window is over the app; handling it and waiting again"
+      handle_perm
+      sleep 1
+      t=$((t + 2))
+      continue
+    fi
     if [ "$rt" -gt 0 ]; then
       PAGE_LAST="ev/wait-$1.xml"
       PAGE_TEXT=$rt
@@ -341,6 +391,7 @@ sleep 12
 handle_perm
 shot 1-room
 ui 1-room
+dump_census ev/1-room.xml room
 say "PROBE: nodes carrying text after entry: $(grep -o 'text="[^"]\+"' ev/1-room.xml 2>/dev/null | wc -l)"
 say "PROBE: packages in that dump: $(grep -o 'package="[^"]*"' ev/1-room.xml 2>/dev/null | sed 's/package="//; s/"//' | sort -u | tr '\n' ' ')"
 say "PROBE: what is in front after entry: $(focus)"
