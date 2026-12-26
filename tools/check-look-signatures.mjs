@@ -116,7 +116,12 @@ const PROBE = String.raw`(function(){
   var wid = document.getElementById('mxw');
   var wr = wid ? wid.getBoundingClientRect() : null;
   var widgets = wr && wr.width > 4 && wr.height > 4 ? 'on' : 'off';
-  var sig = ['launcher:' + kind + (kind === 'none' ? '' : '/cols' + Math.min(cols, 5)),
+  /* THE COLUMN COUNT IS NOT IN THE SIGNATURE. It comes from the shell's own layout pass, written inline at
+     layout time, and it lands as one column or two depending on how loaded the machine is - measured on
+     2026-12-26: look 14 read cols1 on a quiet run and cols2 on a loaded one, same look. A field that wobbles
+     under load lets this gate fail on nothing, and worse, lets a look that differs only in a number it did not
+     read pass. The skeleton keeps the launcher's KIND, which is what a look declares. */
+  var sig = ['launcher:' + kind,
     'tile:' + (plate ? 'plate' : 'bare') + (edge ? '+edge' : ''),
     'label:' + labelPos,
     'dock:' + dockKind + (dockKind === 'none' ? '' : '/' + dockPos),
