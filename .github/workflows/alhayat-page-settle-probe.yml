@@ -1,0 +1,147 @@
+name: Al-Hayat page settle probe - how long until uiautomator reads the page
+# ONE QUESTION, ASKED EVERY TWO SECONDS: does the page inside the WebView expose readable nodes on arrival,
+# or does it expose them later?
+#
+# Why it exists. Run 51929977085 (26 Dec) dumped the entry screen late in its walk and the dump carried 12
+# non-empty strings from the page. Run 51937566434, whose self-check dumps on arrival, read the same screen
+# with the app's own activity in front and got "packages: com.alhayat.room" with "carries: nothing readable"
+# and zero editable boxes. One of those two is not what it looks like, and the difference that would explain
+# both is when the dump was taken. This probe settles it with a series instead of an argument: thirty samples,
+# two seconds apart, then a bounded wait that says how long the page took if it took any time at all.
+#
+# It judges nothing. It prints numbers and keeps every dump it read.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'the published version to probe (tag alhayat-room-android-v<version>)'
+        required: true
+        default: '1.5.251'
+permissions:
+  contents: read
+jobs:
+  settle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: The published APK, from the release page
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/apk
+          gh release download "alhayat-room-android-v${{ inputs.version }}" \
+            --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir /tmp/apk
+          sha256sum /tmp/apk/*.apk
+      - name: The Android SDK this lane needs
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          test -n "$SM" || { echo "FAIL: no sdkmanager"; exit 1; }
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+      - name: Dump the page every two seconds for a minute, then wait for it, bounded
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          panel: 720x1280@280
+          app-id: com.alhayat.room
+          script: |
+            set -e
+            mkdir -p ev
+            say() { echo "$*" | tee -a ev/REPORT.txt; }
+            shot() { adb exec-out screencap -p > "ev/$1.png"; say "picture: ev/$1.png"; }
+            tap() { python3 tools/android/tap-text.py "$1"; }
+            focus() { adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | sed 's/.*u0 //; s/}.*//'; }
+            # ONE SAMPLE: dump, count what is readable, and keep the dump so the count can be checked later.
+            # text and desc are counted only when they carry something - an empty text="" is an attribute, not
+            # a node a screen reader can read, and counting it was the mistake in the v5 probe line.
+            sample() { # $1 = label, $2 = seconds since launch
+              adb shell uiautomator dump /sdcard/s.xml >/dev/null 2>&1 || true
+              adb shell cat /sdcard/s.xml > "ev/s-$1.xml" 2>/dev/null || true
+              local T D B P F
+              T=$(grep -o 'text="[^"]\+"' "ev/s-$1.xml" 2>/dev/null | wc -l)
+              D=$(grep -o 'content-desc="[^"]\+"' "ev/s-$1.xml" 2>/dev/null | wc -l)
+              B=$(grep -o 'class="android.widget.EditText"' "ev/s-$1.xml" 2>/dev/null | wc -l)
+              P=$(grep -o 'package="[^"]*"' "ev/s-$1.xml" 2>/dev/null | sed 's/package="//; s/"//' | sort -u | tr '\n' ' ')
+              F=$(grep -o 'text="[^"]\+"' "ev/s-$1.xml" 2>/dev/null | sed 's/text="//; s/"$//' | head -4 | tr '\n' '|')
+              say "SAMPLE $1 t=${2}s text=$T desc=$D boxes=$B focus=$(focus) packages=${P:-none} first=${F:-none}"
+            }
+            adb install -r /tmp/apk/*.apk
+            ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
+            say "PROBE: the activity this build resolves to: $ACT"
+            adb shell am start -n "$ACT"
+            # The permission dialog is answered first, bounded, so the series measures the page and not the
+            # dialog sitting over it. The composite grants the package's permissions already; this is for the
+            # dialog that appears anyway on a first launch.
+            i=0
+            while [ "$i" -lt 6 ]; do
+              i=$((i + 1))
+              if tap "WHILE USING THE APP" || tap "أثناء استخدام التطبيق" || tap "Allow" || tap "السماح"; then
+                say "PROBE: answered a permission dialog before the series (pass $i)"
+                sleep 2
+              else
+                say "PROBE: no permission dialog on screen before the series (pass $i)"
+                break
+              fi
+            done
+            say "PROBE: series starts, in front: $(focus)"
+            i=0
+            while [ "$i" -lt 30 ]; do
+              i=$((i + 1))
+              sample "$(printf '%02d' "$i")" $(( (i - 1) * 2 ))
+              sleep 2
+            done
+            # WHAT THE SERIES SAYS, IN ONE LINE. No verdict: a number, and the sample it came from.
+            W=$(grep '^SAMPLE ' ev/REPORT.txt 2>/dev/null | grep -vc ' text=0 ' || true)
+            say "PROBE: samples carrying text: ${W:-0} of $i"
+            F1=$(grep '^SAMPLE ' ev/REPORT.txt 2>/dev/null | grep -v ' text=0 ' | head -1 || true)
+            if [ -n "${F1:-}" ]; then say "PROBE: the first sample that carried text: $F1"
+            else say "PROBE: no sample in sixty seconds carried text, with the app's activity in front"; fi
+            B1=$(grep '^SAMPLE ' ev/REPORT.txt 2>/dev/null | grep -v ' boxes=0 ' | head -1 || true)
+            if [ -n "${B1:-}" ]; then say "PROBE: the first sample that carried an editable box: $B1"
+            else say "PROBE: no sample in sixty seconds carried an editable box"; fi
+            # AND THEN THE WAIT A DRIVE WOULD ACTUALLY NEED, BOUNDED. If the page arrives at all, this says how
+            # long it took; if it does not arrive in two minutes, that is the answer and it says so with the
+            # number of looks it took rather than waiting forever.
+            if [ -n "${F1:-}" ]; then
+              say "PROBE: the page was readable inside the series, so no further wait was measured"
+            else
+              say "PROBE: waiting for the page, bounded at 120s, one look every 2s"
+              w=0; GOT=""
+              while [ "$w" -lt 60 ]; do
+                w=$((w + 1)); sleep 2
+                adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1 || true
+                adb shell cat /sdcard/w.xml > ev/w.xml 2>/dev/null || true
+                WT=$(grep -o 'text="[^"]\+"' ev/w.xml 2>/dev/null | wc -l)
+                if [ "$WT" -gt 0 ]; then
+                  GOT=$((w * 2))
+                  say "PROBE: the page carried text after ${GOT}s of waiting ($WT readable string(s)), look $w"
+                  break
+                fi
+                if [ $((w % 10)) -eq 0 ]; then say "PROBE: still nothing after $((w * 2))s of waiting, look $w"; fi
+              done
+              if [ -z "${GOT:-}" ]; then
+                say "PROBE: COULD-NOT-RUN - $((w * 2))s of looking, $w dumps, and not one readable string on the app's own screen. The series and the wait agree."
+              fi
+            fi
+            shot 99-last
+            ls -l ev | tail -5
+          logcat-declared: none
+      - name: Keep what happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-page-settle-${{ inputs.version }}
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 14
