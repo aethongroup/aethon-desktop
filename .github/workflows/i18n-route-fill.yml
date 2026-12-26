@@ -274,6 +274,10 @@ jobs:
           set -uo pipefail
           args=( "$PRODUCT" "$FILL_DIR" "$KIND" --route "$ROUTE" )
           [ -n "${LOCALES:-}" ] && args+=( --locales "$LOCALES" )
+          # THE NIGHTLY SLOT ASKS FOR THE WHOLE QUEUE. A scheduled run that carries a narrowed scope fills a handful
+          # of locales and reports a night's work that left the rest behind - five nights of PRISM's 3,377 cells
+          # stayed 3,377 that way. The preflight refuses it by name; this is what tells it which kind of run this is.
+          [ "${GITHUB_EVENT_NAME:-}" = "schedule" ] && args+=( --scheduled )
           args+=( --record "$(dirname "$FILL_DIR")/i18n-fill-record.json" )
           args+=( --state "${STATE_FILE:-}" --override-reason "${OVERRIDE_REASON:-}" )
           args+=( --sources-out "${RUNNER_TEMP:-/tmp}/missing-slots.json" --stale-out "${RUNNER_TEMP:-/tmp}/stale-slots.json" )

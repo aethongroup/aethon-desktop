@@ -113,6 +113,19 @@ export function checkRoute(ctx) {
   return { ok: true, code: 'route', line: `route ${ctx.route}: ${can.length} of ${asked.length} locale(s) are in m2m100's vocabulary` };
 }
 
+/* 0. A SCHEDULED RUN ASKS FOR THE WHOLE QUEUE, AND SAYS SO WHEN IT CANNOT.
+   The nightly slot exists to drain the queue. A scheduled run that carries a narrowed scope fills twelve locales
+   and reports a night's work that left the rest behind, which is the shape that kept PRISM's 3,377 cells at 3,377
+   for five nights - each one refused here, correctly, and none of them a night's progress. The rule is not "the
+   scope is wrong": it is that a scheduled run has no business naming one. A narrowed run is a dispatch, and a
+   dispatch says why it is narrowed in its own inputs. */
+export function checkScheduledScope(ctx) {
+  if (!ctx.scheduled) return { ok: true, code: 'scheduled', line: 'a dispatch: the scope it names is the scope it asked for' };
+  const named = (ctx.locales || []).filter(Boolean);
+  if (!named.length) return { ok: true, code: 'scheduled', line: 'a scheduled run with no --locales: it asks for the whole queue' };
+  return { ok: false, code: 'scheduled', line: `this is a SCHEDULED run and it was handed a narrowed scope (${named.join(', ')}); the nightly slot exists to drain the queue, so it either asks for all of it or it is a dispatch with a reason - nothing was sent` };
+}
+
 /* 3. The build-id invariant, read from the guard's own --check output. A stale tree restamps after the fill and
    a tree that cannot be restamped fails the guard then - which is after the money. */
 export function staleLines(text) {
@@ -303,6 +316,7 @@ function main() {
     route: opt('route', 'auto'),
     locales: (opt('locales', '') || '').split(',').filter(Boolean),
     selfFill: has('self-fill'),
+    scheduled: has('scheduled'),
     repo: opt('repo', ''),
     repoIn: opt('repo-in', ''),
     releaseToken: opt('release-token', ''),
@@ -321,6 +335,10 @@ function main() {
     console.error('COULD-NOT-RUN: usage is <product> <dir> <json|js> --route <auto|translate|instruct>; nothing was checked');
     process.exit(3);
   }
+  const sched = checkScheduledScope(ctx);
+  if (!sched.ok) { console.error(`REFUSED-BEFORE-SPEND ${sched.code}: ${sched.line}`); process.exit(3); }
+  if (ctx.scheduled) console.log(`preflight: ${sched.line}`);
+
   const tree = checkTree(ctx);
   console.log(`preflight: ${tree.line}`);
   if (!tree.ok) { console.error(`REFUSED-BEFORE-SPEND ${tree.code}: ${tree.line}`); process.exit(3); }
@@ -513,6 +531,12 @@ function selfTest() {
   t('a queue that is the scope passes', s2.ok === true && s2.cells === 2, JSON.stringify(s2));
   const s3 = checkScope({ locales: [] }, narrow);
   t('no scope named is could-not-look, not a pass', s3.ok === null, JSON.stringify(s3));
+  const sc1 = checkScheduledScope({ scheduled: true, locales: ['ky', 'la'] });
+  t('a scheduled run handed a narrowed scope is refused, by name', sc1.ok === false && sc1.line.includes('ky, la'), JSON.stringify(sc1));
+  const sc2 = checkScheduledScope({ scheduled: true, locales: [] });
+  t('a scheduled run with no --locales asks for the whole queue', sc2.ok === true, JSON.stringify(sc2));
+  const sc3 = checkScheduledScope({ scheduled: false, locales: ['ky'] });
+  t('a dispatch may name a scope', sc3.ok === true, JSON.stringify(sc3));
   const s5 = checkScope({ locales: ['id'], expectCells: 5 }, narrow);
   t('a queue narrower than the expected count refuses and says how many would be left', s5.ok === false && s5.line.includes('leave 3'), JSON.stringify(s5));
   const s6 = checkScope({ locales: ['id'], expectCells: 2 }, narrow);
@@ -537,7 +561,7 @@ function selfTest() {
   t('the queue counts cells across locales and skips metadata', q.cells === 3 && q.locales === 2, JSON.stringify(q));
 
   if (bad) { console.log(`SELF-TEST FAIL: ${bad} case(s) did not hold`); return 1; }
-  console.log(`self-test passed: ${ran} cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a cap from today refused and one from another day not, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, and the queue count`);
+  console.log(`self-test passed: ${ran} cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a cap from today refused and one from another day not, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, the queue count, and a scheduled run refusing a narrowed scope while a dispatch may name one`);
   return 0;
 }
 
