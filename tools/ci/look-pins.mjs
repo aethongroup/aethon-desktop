@@ -79,7 +79,7 @@ function declarationValue(block, property) {
 function declarationsAnywhere(text, property) {
   const out = [];
   // Not anchored to the start of a line: a sheet may carry a declaration on the same line as its selector.
-  const re = new RegExp('(?:^|[;{\\s])' + property.replace(/[-]/g, '\\-') + '\\s*:\\s*([^;}]*;)', 'gm');
+  const re = new RegExp('(?:^|[;{\\s])' + property.replace(/[-]/g, '\\-') + '\\s*:\\s*([^;}]+;?)', 'gm');
   let m;
   while ((m = re.exec(text)) !== null) out.push(m[1].trim());
   return out;
@@ -234,6 +234,18 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
           continue;
         }
         lines.push(`ok ${who}: ${where} ${rule.property} is the pinned declaration, under whatever selector carries it`);
+        continue;
+      }
+      if (rule.kind === 'absent_anywhere') {
+        /* A LOOK THAT WAS REMOVED MUST NOT COME BACK ANYWHERE. The Lift's mint fill (#8FE9CE to #2FBFA6) was a
+         * fixed colour sitting where the app's own accent belonged, and it was pinned as if it were the look for
+         * eleven days. This says the opposite of a pin: these bytes appear nowhere in the sheet, under any
+         * selector, so the deviation cannot return without a red. */
+        if (!existsSync(rule.file)) { cannot(`${pinsPath}: ${who} ${where} - the file is not in this tree, so the rule was not read`); continue; }
+        const text3 = readFileSync(rule.file, 'utf8');
+        const back = (rule.must_not_contain || []).filter((x) => text3.includes(x));
+        if (back.length) fail(`${pinsPath}: ${who} ${where} - ${back.join(', ')} ${back.length === 1 ? 'is' : 'are'} back in ${rule.file}${rule.why ? ` (${rule.why})` : ''}`);
+        else lines.push(`ok ${who}: ${where} ${(rule.must_not_contain || []).join(', ')} appears nowhere in ${rule.file}`);
         continue;
       }
       if (!rule.block) { fail(`${pinsPath}: ${who} a rule names no block`); continue; }

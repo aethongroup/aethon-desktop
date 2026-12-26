@@ -22,12 +22,10 @@
       "rows": [
         {
           "state": "current",
-          "build": "1.5.243",
-          "version_code": 10743,
-          "page_build_id": "v093daa4",
-          "commit": "9cbd143392eb98512b35ca28c6a1fec37be238e0",
+          "build": "1.5.246",
+          "commit": "76a4d677",
           "date": "2026-12-26",
-          "superseded_by": null
+          "why": "re-pinned after the 15 December Al-Hayat rule that the button colour follows the program's own colour: the mint fill (#8FE9CE to #2FBFA6) was a fixed colour sitting where the accent belonged, and this pin froze it for eleven days. The fill is now the accent gradient and the depth is the treatment-3 shadow."
         }
       ],
       "proved_by": {
@@ -35,17 +33,17 @@
           {
             "id": "ingressevent-01MAPR347RJ18RC06CQ2FEC8E2",
             "at": "2026-12-25T16:01:19",
-            "said": "يبني دا مش شكل ابرنامج اللي انا عايزو منك"
+            "said": "\u064a\u0628\u0646\u064a \u062f\u0627 \u0645\u0634 \u0634\u0643\u0644 \u0627\u0628\u0631\u0646\u0627\u0645\u062c \u0627\u0644\u0644\u064a \u0627\u0646\u0627 \u0639\u0627\u064a\u0632\u0648 \u0645\u0646\u0643"
           },
           {
             "id": "ingressevent-01MAPR398MFA06H6M9T91CK4AZ",
             "at": "2026-12-25T16:01:24",
-            "said": "الشكل اللي قبليه"
+            "said": "\u0627\u0644\u0634\u0643\u0644 \u0627\u0644\u0644\u064a \u0642\u0628\u0644\u064a\u0647"
           },
           {
             "id": "ingressevent-01MAPR4XABBXN2VJM7VEMF8A6W",
             "at": "2026-12-25T16:02:17",
-            "said": "اللي هو لما اعتدمت الشكل وقولتلك هعتمد دا والازرار كمان"
+            "said": "\u0627\u0644\u0644\u064a \u0647\u0648 \u0644\u0645\u0627 \u0627\u0639\u062a\u062f\u0645\u062a \u0627\u0644\u0634\u0643\u0644 \u0648\u0642\u0648\u0644\u062a\u0644\u0643 \u0647\u0639\u062a\u0645\u062f \u062f\u0627 \u0648\u0627\u0644\u0627\u0632\u0631\u0627\u0631 \u0643\u0645\u0627\u0646"
           }
         ],
         "round_ref": {
@@ -73,20 +71,18 @@
       },
       "rules": [
         {
-          "kind": "declaration",
+          "kind": "declaration_anywhere",
           "file": "alhayat-room/app/styles.css",
-          "block": ".btn,.btn-sm,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.expbtn",
           "property": "background",
-          "value": "linear-gradient(180deg,#8FE9CE,#2FBFA6) !important;",
-          "sha256": "b9c6d7c1b45d861fb5aa3c838488e74b3a9dbdfc46db39544a345f849e8d427a"
+          "value": "linear-gradient(180deg,hsl(var(--h) var(--s) calc(var(--l) + 4%)) 0%,hsl(var(--h) var(--s) calc(var(--l) - 6%)) 100%);",
+          "sha256": "8f1d4fe6dcc4e718b7aeeed3bdb5fbbd64ee8144e4f2ea7793d8023be40b5c19"
         },
         {
-          "kind": "declaration",
+          "kind": "declaration_anywhere",
           "file": "alhayat-room/app/styles.css",
-          "block": ".btn,.btn-sm,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.expbtn",
           "property": "box-shadow",
-          "value": "inset 0 1px 0 rgba(255,255,255,.38), 0 10px 22px rgba(0,0,0,.42), 0 3px 6px rgba(0,0,0,.28) !important;",
-          "sha256": "f95fd8f6af44ba598455e491ea91750efaae396513a5d0084a9e787c50889c9f"
+          "value": "0 3px 0 hsl(var(--h) 40% calc(var(--l) - 22%)),0 10px 22px rgba(0,0,0,.35),inset 0 1px 0 var(--hair)",
+          "sha256": "2480ad5e08e5eb8c59dea2903518d285e4f48c1055110e39e174165defe82234"
         },
         {
           "kind": "declaration",
@@ -105,14 +101,13 @@
           "sha256": "bc4416db6be117971d9e173ea932b7cd66245e9cb41a921eb49c4fb36cb4f66c"
         },
         {
-          "kind": "not_in_block",
+          "kind": "absent_anywhere",
           "file": "alhayat-room/app/styles.css",
-          "block": ".btn,.btn-sm,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.expbtn",
           "must_not_contain": [
-            ".sw2",
-            ".opt"
+            "#8FE9CE",
+            "#2FBFA6"
           ],
-          "why": "the colour swatches are the one control whose job is to show a colour, and the Lift painted all three mint"
+          "why": "the mint fill was a fixed colour where the app's own accent belonged; it is the deviation this pin froze, so it must not come back under any selector"
         }
       ]
     },
@@ -128,12 +123,12 @@
           {
             "id": "ingressevent-01MAHVWCVQFYCR6C4FVKVYFJHD",
             "at": "2026-12-23T18:31:20",
-            "said": "دا مش كورتكس اللي انا اخترته راجع كويس"
+            "said": "\u062f\u0627 \u0645\u0634 \u0643\u0648\u0631\u062a\u0643\u0633 \u0627\u0644\u0644\u064a \u0627\u0646\u0627 \u0627\u062e\u062a\u0631\u062a\u0647 \u0631\u0627\u062c\u0639 \u0643\u0648\u064a\u0633"
           },
           {
             "id": "ingressevent-01MAHW3B4GDHMVBV4QR09C3MN1",
             "at": "2026-12-23T18:35:08",
-            "said": "9 وعايز افضل كدا بس اورورا بردو"
+            "said": "9 \u0648\u0639\u0627\u064a\u0632 \u0627\u0641\u0636\u0644 \u0643\u062f\u0627 \u0628\u0633 \u0627\u0648\u0631\u0648\u0631\u0627 \u0628\u0631\u062f\u0648"
           }
         ],
         "round_ref": null,
