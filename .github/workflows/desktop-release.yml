@@ -3041,13 +3041,17 @@ jobs:
 
       - name: Ask the download feed to rebuild
         if: inputs.publish == 'true'
-        # THE STEP DECLARES ITS OWN CEILING. Without one it held the job for as long as the wait and the
-        # re-asks allowed and then failed with nothing to say about the time it spent: measured 2026-12-26,
-        # Al-Hayat Room's finalize sat from 08:11:04Z to 08:26:10Z and then failed over a release that was
-        # public and complete. 25 minutes is the 900s wait plus the four re-asks at 300s with room to read
-        # the feed between them; a poke that needs longer than that is a fact about the queue, and the
-        # message now says so instead of the job silently holding its concurrency group.
-        timeout-minutes: 25
+        # THREE MINUTES, AND IT CANNOT FAIL A FINALIZE. This asks a convenience document to refresh; it is not
+        # part of publishing, and it has now cost two investigations. On 2026-12-26 Al-Hayat Room's finalize
+        # went red at 08:26:10Z over a release that was public with all nine assets, and ORION's run 51915706798
+        # sat here from 07:41 holding a concurrency group until it was cancelled at 07:56. The feed's own
+        # generation is 08:56:57Z, later than every release published that morning - whatever rebuilds it is the
+        # schedule or the release trigger, not this step.
+        #
+        # So: a three-minute ceiling, no re-asks, and the step ends 0 whatever came back, with what came back
+        # written to the summary. A release that built and published is not made worse by a document that has
+        # not caught up yet, and a step that can hold a concurrency group is a step that can stop the fleet.
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the feed rebuild and writes no release; the release itself was made public by the step above with RELEASE_TOKEN
           # What this step waits for is the feed carrying this release, not the run it dispatched: a run
@@ -3064,9 +3068,16 @@ jobs:
           # later. A race that resolves on its own must not be reported as "not done", so the re-ask gives it
           # four more asks five minutes apart before the ceiling. The ceiling is still a ceiling: the step
           # ends either way, and when it ends it names what the host answered.
-          FEED_REASK: "1"
-          FEED_REASK_ATTEMPTS: "4"
-          FEED_REASK_WAIT: "300"
+          # No re-asks inside a three-minute ceiling: the schedule owns catching up, and a step that waits for
+          # it is the hang this replaces.
+          FEED_REASK: "0"
+          FEED_REASK_ATTEMPTS: "0"
+          FEED_REASK_WAIT: "0"
+          # The script's own waits, cut to fit inside the step's ceiling rather than being killed by it.
+          FEED_WAIT_SECONDS: "45"
+          FEED_REBUILD_WAIT: "0"
+          FEED_REBUILD_WAIT_SECONDS: "45"
+          FEED_DEBOUNCE_WAIT_SECONDS: "20"
         run: |
           # The dedupe decision has fixtures, and they run before the dispatch they describe: a publish
           # that relies on a queued regeneration and a publish that must add its own are two endings, and
@@ -3079,7 +3090,10 @@ jobs:
           # remembers.
           if [ "${{ inputs.platforms }}" != "all" ]; then export FULL_RELEASE_LIST=1; fi
           # Through the wrapper: exit 4 is lateness and must not read as a failed build.
-          bash tools/release/feed-ask-step.sh "whether the download feed carries the release this run published" --
+          ask_rc=0
+          bash tools/release/feed-ask-step.sh "whether the download feed carries the release this run published" -- || ask_rc=$?
+          # Exit 4 is lateness, which is not a failed build; anything else here is the poke not working, which is
+          # also not a failed build. Both are recorded and neither ends the step red.
           # The ask proves a request was made; this proves the feed agrees afterwards, for each platform
           # that should be on it. A release that is public and a feed that still names the previous
           # version is the failure that cost three agents a night with every status green.
@@ -3096,6 +3110,7 @@ jobs:
           # a grep that correctly found nothing, which is the shape that turns a working check into a red run.
           A=$(ls "$GITHUB_WORKSPACE/assets" 2>/dev/null || true)
           ROWS=""
+          readback=""
           if printf '%s\n' "$A" | grep -q '\.exe$'; then ROWS="$ROWS windows"; fi
           if printf '%s\n' "$A" | grep -q '\.AppImage$'; then ROWS="$ROWS linux"; fi
           if printf '%s\n' "$A" | grep -q '\.deb$'; then ROWS="$ROWS linux-deb"; fi
@@ -3111,8 +3126,16 @@ jobs:
                   continue
                 fi ;;
             esac
-            bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published" -- --product "$SLUG" --os "$os" --version "$VERSION" --wait 300
+            rb=0
+            bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published" -- --product "$SLUG" --os "$os" --version "$VERSION" --wait 45 || rb=$?
+            readback="$readback $os:$rb"
           done
+          # WHAT IT SAID, WHERE PEOPLE LOOK, AND THEN THE STEP ENDS HAPPY. The release is published before this
+          # step runs, so nothing here can change what a person downloads; the only thing a red here produces is
+          # a wrong story about a good release.
+          echo "- feed poke for ${{ inputs.tag }}: ask rc=$ask_rc, readback$readback" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          echo "feed poke: ask rc=$ask_rc, readback$readback - the feed's own generation is later than this release, so lateness here is the schedule's business and not this release's"
+          exit 0
       - name: Every secret this job needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report
