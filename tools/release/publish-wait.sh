@@ -176,6 +176,10 @@ echo "publish-wait: tag=$tag need=$need watching since $since; siblings=${siblin
 
 not_started_printed=""
 for i in $(seq 1 "$checks"); do
+  # ONE LINE PER POLL. A waiting job that says nothing is indistinguishable from a stuck one to everyone but the
+  # person staring at it: measured 2026-12-26, a run sat silent on one step for 86 minutes and the only reason
+  # anyone knew was that someone was watching. The line carries the check, the elapsed minutes and what it watches.
+  printf 'publish-wait: check %s/%s, %s minute(s) elapsed, watching %s\n' "$i" "$checks" "$(( i * interval / 60 ))" "$tag"
   # This is the poll. An empty read is either the release not existing yet or the call failing, and both
   # are the state the loop exists to wait out: the emptiness is what `missing` reports below, so
   # discarding the message loses no verdict.

@@ -1079,6 +1079,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node tools/ci/stuck-run-watchdog.mjs
+      # A CEILING IS NOT A SILENCE. The step above compares a run's age with the largest timeout-minutes in its
+      # workflow - a number that belongs to some other job - so a run that stopped printing at 08:54 stayed quiet
+      # until the ceiling and then named the wrong job. Measured 2026-12-26: run 51913154277 sat on step 71 for 86
+      # minutes and a person watching was the only alarm. This one measures the run's own last activity and names
+      # the step that has been open since before it.
+      - name: No in-progress run has said nothing for fifteen minutes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/ci/silent-run-watchdog.mjs --silence-minutes 15
+      - name: The silence rule fires on a run that stopped talking, and not on one that has not
+        shell: bash
+        run: |
+          node tools/ci/silent-run-watchdog.mjs --fixture test/fixtures/run-silent.json --silence-minutes 15 && exit 1
+          node tools/ci/silent-run-watchdog.mjs --fixture test/fixtures/run-working.json --silence-minutes 15
 
   report-red:
     name: Publish a red receipt (files an issue)

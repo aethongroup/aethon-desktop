@@ -1,0 +1,28 @@
+{
+ "now": "2026-12-26T09:09:21Z",
+ "run": {
+  "id": 51913154277,
+  "name": "orion-os iso",
+  "status": "in_progress",
+  "updated_at": "2026-12-26T08:54:21Z"
+ },
+ "jobs": [
+  {
+   "name": "iso",
+   "steps": [
+    {
+     "number": 70,
+     "name": "Build the ISO",
+     "started_at": "2026-12-26T08:31:00Z",
+     "completed_at": "2026-12-26T08:54:21Z"
+    },
+    {
+     "number": 71,
+     "name": "Install to a disk, boot the installed system, prove the kernel rules",
+     "started_at": "2026-12-26T08:54:21Z",
+     "completed_at": null
+    }
+   ]
+  }
+ ]
+}
