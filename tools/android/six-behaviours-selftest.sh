@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Self-test for tools/android/six-behaviours.sh - runs with no device, no emulator and no runner.
+#
+# Why this file exists: the six behaviours lived as an inline script in the workflow until it crossed GitHub's
+# 21,000-character cap on one expression value (21,941 at alhayat-room-six-behaviours.yml:91 on 2026-12-26),
+# and a red about the cap cost a run without saying anything about the product. A script in a file can be run
+# by hand and tested here; an inline one could not be tested at all.
+#
+# What it proves, and why each one can fail:
+#   1. every coordinate the script taps is "x,y" and lands inside the panel the workflow declares, because a
+#      coordinate outside the panel is a tap that hits nothing and reads as a product failure;
+#   2. all six behaviours reach the verdict function, because a behaviour that is never asserted is a silent
+#      pass in a run that says "6 of 6";
+#   3. the verdict function itself counts a fail and a could-not-run as failures and a works as not one,
+#      because a verdict that cannot fail is the disease this whole repo keeps killing;
+#   4. the workflow step calls this file and no longer carries the body inline, because re-inlining is how the
+#      cap comes back.
+#
+# Usage: bash tools/android/six-behaviours-selftest.sh
+# exit 0 all cases pass; exit 1 a case failed; exit 3 could not run (a file it needs is missing)
+
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+SCRIPT="$HERE/six-behaviours.sh"
+WORKFLOW="$HERE/../../.github/workflows/alhayat-room-six-behaviours.yml"
+PANEL_W=720
+PANEL_H=1600
+FAILED=0
+PASSED=0
+
+fail() { echo "FAIL: $*"; FAILED=$((FAILED + 1)); }
+pass() { echo "PASS: $*"; PASSED=$((PASSED + 1)); }
+
+[ -f "$SCRIPT" ] || { echo "COULD-NOT-RUN: $SCRIPT is missing, so there is nothing to test"; exit 3; }
+
+# 1. coordinates
+COORDS=$(grep -E '^[A-Z_]+="[0-9]+,[0-9]+"$' "$SCRIPT" | wc -l)
+if [ "${COORDS:-0}" -lt 10 ]; then
+  fail "only ${COORDS:-0} coordinate(s) parsed out of the script - the parse broke, not the script"
+else
+  BAD=""
+  while IFS= read -r line; do
+    name=${line%%=*}
+    val=${line#*=\"}; val=${val%\"}
+    x=${val%%,*}; y=${val#*,}
+    if [ "$x" -gt "$PANEL_W" ] || [ "$y" -gt "$PANEL_H" ]; then
+      BAD="$BAD $name=$val"
+    fi
+  done < <(grep -E '^[A-Z_]+="[0-9]+,[0-9]+"$' "$SCRIPT")
+  if [ -n "$BAD" ]; then
+    fail "coordinate(s) outside the ${PANEL_W}x${PANEL_H} panel the workflow declares:$BAD"
+  else
+    pass "$COORDS coordinate(s) parse as x,y and all sit inside ${PANEL_W}x${PANEL_H}"
+  fi
+fi
+
+# 2. six behaviours, each asserted
+MISSING=""
+for b in file folder camera photo recording microphone; do
+  grep -q "verdict $b " "$SCRIPT" || MISSING="$MISSING $b"
+done
+if [ -n "$MISSING" ]; then
+  fail "behaviour(s) never reach the verdict function:$MISSING"
+else
+  pass "all six behaviours reach the verdict function"
+fi
+
+# 3. the verdict function can fail. Extracted from the script itself, so the test proves the shipped function
+#    rather than a copy of it.
+FN=$(awk '/^verdict\(\) *\{/{f=1} f{print} f&&/^\}/{exit}' "$SCRIPT")
+if [ -z "$FN" ]; then
+  fail "the verdict function could not be extracted from $SCRIPT, so whether it can fail is unknown"
+else
+  OUT=$(bash -c 'FAILED=0; '"$FN"'; verdict file works "a file was created" >/dev/null 2>&1; echo "$FAILED"' 2>&1)
+  if [ "$OUT" != "0" ]; then fail "a passing verdict counted as a failure (FAILED=$OUT)"; else pass "a passing verdict does not count as a failure"; fi
+  OUT=$(bash -c 'FAILED=0; '"$FN"'; verdict file fails "no file" >/dev/null 2>&1; echo "$FAILED"' 2>&1)
+  if [ "$OUT" != "1" ]; then fail "a failing verdict did not count (FAILED=$OUT)"; else pass "a failing verdict counts as one failure"; fi
+  OUT=$(bash -c 'FAILED=0; COULD_NOT_RUN=0; '"$FN"'; verdict file could-not-run "no logcat" >/dev/null 2>&1; echo "$COULD_NOT_RUN"' 2>&1)
+  if [ "$OUT" != "1" ]; then fail "a could-not-run verdict was not counted as unmeasured (COULD_NOT_RUN=$OUT)"; else pass "a could-not-run verdict counts as one unmeasured behaviour, not as a failure"; fi
+fi
+
+# 4. the workflow calls the file
+if [ -f "$WORKFLOW" ]; then
+  if grep -q 'six-behaviours\.sh' "$WORKFLOW" && ! grep -q '^ *script: |' "$WORKFLOW"; then
+    pass "the workflow step calls six-behaviours.sh and carries no inline script"
+  else
+    fail "the workflow does not call six-behaviours.sh, or still carries an inline script block"
+  fi
+  SIZE=$(wc -c < "$WORKFLOW")
+  if [ "$SIZE" -gt 21000 ]; then fail "the workflow is $SIZE bytes, over the 21,000-character cap"; else pass "the workflow is $SIZE bytes, under the cap"; fi
+else
+  echo "note: $WORKFLOW not found, so the workflow half of this test did not run"
+fi
+
+echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
+[ "$FAILED" -eq 0 ] || exit 1
+exit 0
