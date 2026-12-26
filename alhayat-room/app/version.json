@@ -1,11 +1,11 @@
 {
-  "version": "1.5.267",
-  "webVersion": "1.5.267",
+  "version": "1.5.268",
+  "webVersion": "1.5.268",
   "date": "2026-12-27",
   "notes": {
-    "ar": "أربع أيقونات في شريط الكتابة اتّرسمت من جديد بخطوط البرنامج نفسه: اللي كانت بتطلع مربع فاضي بقت مشبك ورق ومايك، والأربعة بقوا على نفس الشكل. الشات بقى اتصال واحد بدل اتنين، والحضور بقى بيوصل، وإيد الطالب بتظهر. ومعاها الصورة الشخصية وشيت البروفايل والخروج، وشريط البحث، و«اشرح»، وزرار نَسّق، وأرقام البناء بزرار نسخ، وكروت الشات اللي بتعرف الكود واللينكات والجداول والأرقام والتواريخ والصور، وصف الفصل.",
-    "en": "Four composer icons are drawn again as the app's own outlines: the two that came out as hollow boxes now draw a paperclip and a microphone, and all four match each other. The chat is one connection instead of two, so presence arrives and the student's hand shows. With it: the avatar and its profile sheet with sign-out, the find bar, explain, the format button, the build numbers with a copy button, chat cards that recognise code, links, tables, numbers, dates and images, and the class row.",
-    "fr": "Quatre icones du compositeur sont redessinees avec les contours de l'application : les deux qui sortaient en carre vide dessinent maintenant un trombone et un microphone, et les quatre s'accordent. Le chat tient une seule connexion au lieu de deux, donc la presence arrive et la main de l'eleve s'affiche. Avec : l'avatar et sa feuille de profil avec deconnexion, la barre de recherche, « Expliquer », le bouton de mise en forme, les numeros de build avec un bouton de copie, des cartes de chat qui reconnaissent code, liens, tableaux, nombres, dates et images, et la ligne de classe."
+    "ar": "زرار صغير للأرقام جنب عدد المجموعة في شاشة المجموعات، بيفتح شاشة الأرقام اللي كانت فقدت بابها لما شلنا شريط التابات في الشات - والشاشة نفسها زي ما هي، وفيها رجوع. ومعاها اللي في النسخة اللي قبلها: أيقونات شريط الكتابة اللي بقت مشبك ورق ومايك، والشات على اتصال واحد بدل اتنين فالحضور بيوصل وإيد الطالب بتظهر، والصورة الشخصية وشيت البروفايل والخروج، وشريط البحث، و«اشرح»، وزرار نَسّق، وأرقام البناء، وكروت الشات، وصف الفصل.",
+    "en": "A small numbers button beside the group count on the groups screen, opening the numbers view that lost its only door when the chat's tab bar went - the view itself is untouched and it has a back button. With it, from the version before: composer icons that now draw a paperclip and a microphone, the chat on one connection instead of two so presence arrives and the student's hand shows, the avatar and its profile sheet with sign-out, the find bar, explain, the format button, the build numbers, the chat cards, and the class row.",
+    "fr": "Un petit bouton des numeros a cote du nombre de groupes, qui ouvre la vue des numeros privee de sa seule porte quand la barre d'onglets du chat a disparu - la vue elle-meme est intacte et a un bouton retour. Avec, depuis la version precedente : les icones du compositeur qui dessinent un trombone et un microphone, le chat sur une seule connexion donc la presence arrive et la main s'affiche, l'avatar et sa feuille de profil avec deconnexion, la barre de recherche, « Expliquer », le bouton de mise en forme, les numeros de build, les cartes de chat et la ligne de classe."
   },
   "id_def": 4
 }

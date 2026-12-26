@@ -303,6 +303,12 @@ body.gated::after{display:none}
 .sect-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:var(--gap-head)}
 .sect-h h2{margin:0;font-size:13px;font-weight:700;font-family:'Cairo';letter-spacing:-.2px}
 .sect-h span{font-size:10px;color:var(--txt-55)}
+/* THE NUMBERS NEED A DOOR. The chat's numbers view survived the round that took the three-tab bar away, and with the
+   bar gone nothing opened it: a view that still fetches and cannot be reached is not a feature. The door is one small
+   button on the group screen, beside the count - not the bar back, which he asked to go. */
+.sect-h .ah-hright{display:flex;align-items:center;gap:8px}
+.ah-nums{font:inherit;font-size:10px;line-height:1;color:var(--txt-70);background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 9px;cursor:pointer}
+.ah-nums:active{background:var(--accent-soft);border-color:var(--accent-line);color:var(--txt-100)}
 /* THE COUNT BELONGS BESIDE THE HEADING, ON THE READING SIDE. .sect-h is space-between, which is right where the
    heading and its number are the two ends of a section (the room's chat), and wrong inside a column whose
    heading and count are one thought: «التمارين» at the right edge and «0/4» at the far left, at both widths -

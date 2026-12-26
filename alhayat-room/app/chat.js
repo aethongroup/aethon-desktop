@@ -197,7 +197,7 @@
         ${g.count ? `<em class="ah-badge">${g.count}</em>` : ""}
       </button>`).join("");
     return `<section class="sect chatsec">
-      <div class="sect-h"><h2>${t("chat")}</h2><span>${gs.length} ${t("groups")}</span></div>
+      <div class="sect-h"><h2>${t("chat")}</h2><span class="ah-hright">${gs.length} ${t("groups")}${token() ? `<button class="ah-nums" data-chat="stats">${t("nums")}</button>` : ""}</span></div>
       ${!token() ? `<div class="card"><div class="pn">${t("signin")}</div></div>` : `
       ${selfEntry()}
       <div class="ah-grid" style="--cols:${Math.min(4, Math.max(2, gs.length + 1))}">

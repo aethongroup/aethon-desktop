@@ -18,7 +18,8 @@ const crypto = require("crypto");
 const PORT = process.env.PORT || 8100;
 
 const clients = new Map();          // id -> {id, name, device, res, since, seen}
-const ALIVE_MS = 120000;   // keeps the local mirror equal to deploy/src/room.js
+const ALIVE_MS = 120000;
+const HAND_MS = 90000;         // the same window the Worker holds a raised hand for   // keeps the local mirror equal to deploy/src/room.js
 const history = [];                 // last messages, replayed to anyone who joins
 const groups = new Map();           // id -> {id, title, owner, members:[name], at}
 const gmsgs = new Map();            // id -> that group's last messages, members only
@@ -144,7 +145,11 @@ function presence() {
     const key = c.device || c.id;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ id: c.device || c.id, name: c.name, since: c.since, pic: c.pic || null });
+    /* THE HAND IS PRESENCE, AND IT EXPIRES BY BEING OLD. The Worker has carried this since the classroom app
+       (deploy/src/room.js): the raise is applied to the device's record, a stale one is simply not reported, and the
+       broadcast that already exists carries it. This mirror had drifted and reported no hand at all. */
+    const hand = c.hand && (Date.now() - c.hand) <= HAND_MS ? c.hand : null;
+    out.push({ id: c.device || c.id, name: c.name, since: c.since, pic: c.pic || null, hand });
   }
   return out;
 }
@@ -315,6 +320,9 @@ const server = http.createServer((req, res) => {
       const entry = { id: "m" + nextId++, from, text, at: new Date().toISOString(), clientId,
                       pic: accS && accS.pic ? accS.pic.data : null };
       if (kind && kind !== "msg") { entry.kind = kind; entry.state = "open"; }
+      /* WHAT KIND OF THING IT IS: code, a link, a table, a number, a date or an image. The sender names it, the
+         message carries it, and every phone draws the same card instead of re-guessing from the text. */
+      if (msg.fmt && msg.fmt !== "plain") entry.fmt = String(msg.fmt).slice(0, 8);
       if (msg.ai) entry.ai = true;
       if (g) entry.group = g.id;
       let delivered = 0;
@@ -575,6 +583,16 @@ const server = http.createServer((req, res) => {
       let m = {}; try { m = JSON.parse(body || "{}"); } catch {}
       const from = String(m.from || "");
       for (const c of clients.values()) if (c.device === from) c.seen = Date.now();
+      /* THE HAND IS SET HERE AND NOT RELAYED, exactly as the Worker does it: a raise or a lower is a change to this
+         person's presence, answered with the presence broadcast, so a client that does not know the type has nothing
+         to ignore. */
+      const kind = m.data && m.data.type;
+      if (kind === "raise-hand" || kind === "lower-hand") {
+        for (const c of clients.values()) if (c.device === from) c.hand = kind === "raise-hand" ? Date.now() : null;
+        broadcastPresence();
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ ok: true, hand: kind === "raise-hand" }));
+      }
       const to = m.to ? String(m.to) : null;
       for (const c of clients.values()) {
         if (c.device === from) continue;
