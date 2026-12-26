@@ -72,6 +72,19 @@ function declarationValue(block, property) {
   return null;
 }
 
+/* Every value this file declares for one property, under any selector at all. A pin that names a list of
+ * class names is a pin that breaks whenever somebody restructures a stylesheet - on 26 Dec 2026 the Lift's
+ * block was rewritten with specificity-based rules, the fill and the depth were still there, and the gate
+ * went red saying the look was gone. The look is the declaration; the selectors are how it is delivered. */
+function declarationsAnywhere(text, property) {
+  const out = [];
+  // Not anchored to the start of a line: a sheet may carry a declaration on the same line as its selector.
+  const re = new RegExp('(?:^|[;{\\s])' + property.replace(/[-]/g, '\\-') + '\\s*:\\s*([^;}]*;)', 'gm');
+  let m;
+  while ((m = re.exec(text)) !== null) out.push(m[1].trim());
+  return out;
+}
+
 async function servedHash(url) {
   try {
     const res = await fetch(url, { redirect: 'follow' });
@@ -202,7 +215,28 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
     if (rules.length === 0) cannot(`${pinsPath}: ${who} pins no rule, so there is nothing that says what the look is made of`);
     for (const rule of rules) {
       const where = `${rule.file || '(no file)'} :: ${rule.block || '(no block)'}`;
-      if (!rule.file || !rule.block) { fail(`${pinsPath}: ${who} a rule names no file or no block`); continue; }
+      if (!rule.file) { fail(`${pinsPath}: ${who} a rule names no file`); continue; }
+      if (rule.kind === 'declaration_anywhere') {
+        /* NO BLOCK. The declaration has to be in the file somewhere, under whatever selector now carries it,
+         * and the hash is the same hash: the value is the look, not the block that delivers it. */
+        if (!rule.property) { fail(`${pinsPath}: ${who} ${where} - a declaration_anywhere rule names no property`); continue; }
+        if (!existsSync(rule.file)) { cannot(`${pinsPath}: ${who} ${where} - the file is not in this tree, so the rule was not read`); continue; }
+        const text2 = readFileSync(rule.file, 'utf8');
+        const vals = declarationsAnywhere(text2, rule.property);
+        if (vals.length === 0) { fail(`${pinsPath}: ${who} ${where} - nothing in ${rule.file} declares ${rule.property} at all, so the look it carries is not in this tree`); continue; }
+        if (!rule.sha256) {
+          cannot(`${pinsPath}: ${who} ${where} ${rule.property} has no hash yet; it reads "${vals[0]}" (sha256 ${sha256(vals[0])}) and the gate can write that back with --write-hashes`);
+          if (writeHashes) { rule.sha256 = sha256(vals[0]); rule.value = vals[0]; wrote = true; }
+          continue;
+        }
+        if (!vals.some((v) => sha256(v) === rule.sha256)) {
+          fail(`${pinsPath}: ${who} ${where} - no ${rule.property} in ${rule.file} is the pinned one: pinned "${rule.value ?? '(no value recorded)'}" (${rule.sha256}), and the file declares ${vals.map((v) => JSON.stringify(v)).slice(0, 3).join(', ')}${vals.length > 3 ? ` and ${vals.length - 3} more` : ''} (${vals.length} declaration(s) of ${rule.property})`);
+          continue;
+        }
+        lines.push(`ok ${who}: ${where} ${rule.property} is the pinned declaration, under whatever selector carries it`);
+        continue;
+      }
+      if (!rule.block) { fail(`${pinsPath}: ${who} a rule names no block`); continue; }
       if (!existsSync(rule.file)) { cannot(`${pinsPath}: ${who} ${where} - the file is not in this tree, so the rule was not read`); continue; }
       const text = readFileSync(rule.file, 'utf8');
       const block = findBlock(text, rule.block);
@@ -284,6 +318,33 @@ async function selfTest() {
     if (doc === null) { try { rmSync(p); } catch {} } else writeFileSync(p, JSON.stringify(doc, null, 2));
     return check(p, { offline: true, writeHashes: false, ...opts });
   };
+
+  const case_ = (name, cond) => { if (cond) ok(name); else no(name); };
+
+  // THE LOOK WITHOUT ITS SELECTORS. A pin that names a block goes red when the block is rewritten even
+  // though the fill and the depth are still shipped - measured 26 Dec 2026 on the Lift. These two cases are
+  // the pair that makes the anywhere-form worth having: rewritten selectors stay quiet, a missing fill fails.
+  const anywhere = () => ({
+    schema: 1,
+    products: ['p'],
+    pins: [{
+      product: 'p', look: 'lift', claim_form: 'first_carried_at',
+      rows: [{ state: 'current', build: '1.5.243', commit: '9cbd1433', date: '2026-12-26' }],
+      proved_by: { approval_refs: [{ id: 'ingressevent-01MAPR347RJ18RC6CQ2FEC8E2' }] },
+      rules: [
+        { kind: 'declaration_anywhere', file: join(dir, 'app', 'styles.css'), property: 'background', value: 'linear-gradient(180deg,#8FE9CE,#2FBFA6) !important;', sha256: sha256('linear-gradient(180deg,#8FE9CE,#2FBFA6) !important;') }
+      ]
+    }]
+  });
+  writeCss('.ah-primary{background:linear-gradient(180deg,#8FE9CE,#2FBFA6) !important;}\n.some-new-block{color:#fff}\n');
+  const rw = await run(anywhere());
+  case_('rewritten selectors with the fill intact stay quiet', rw.lines.some((l) => /under whatever selector carries it/.test(l)) && !rw.findings.some((f) => /no background in/.test(f)));
+  writeCss('.ah-primary{background:#eee}\n');
+  const rf = await run(anywhere());
+  case_('the same pin fails when the fill is gone, naming what the file declares instead',
+    rf.findings.some((f) => /no background in .* is the pinned one/.test(f)));
+  writeCss(css);
+
 
   let r = await run(null);
   r.code === 3 && r.lines.some((l) => l.includes('does not exist')) ? ok('a missing pins file is could-not-check, never a pass') : no(`missing file gave ${r.code}: ${r.lines.join(' | ')}`);
