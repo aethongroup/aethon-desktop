@@ -570,8 +570,15 @@ jobs:
             # and is not drift. DL_ANALYTICS is deliberately NOT excused here: it is declared in
             # [[analytics_engine_datasets]], and the reason it looked undeclared was this check's own parser, which is
             # fixed in tools/release/worker-vars-drift.py rather than excused in a list.
-            out=$(python3 tools/release/worker-vars-drift.py --config "$1" --worker "$2" --allow-live-only GH_TOKEN 2>&1); r=$?
+            # A CHECK THAT THROWS AWAY ITS OWN SENTENCE IS A RED THAT SAYS "exit 1". Measured 2026-12-26 on run
+            # 51994617781: this step printed "== aethon-dl" and "Process completed with exit code 1" and nothing else,
+            # because the runner's shell is `bash -e` and a failing command substitution in a simple assignment aborts
+            # the script - so the printf below never ran, and gate-exit.sh never got to print the log either. The diff
+            # naming the binding was in $out and died with the step. `|| r=$?` keeps the failure from aborting the step,
+            # and $out is printed to the console as well as the log so no later abort can swallow it.
+            out=$(python3 tools/release/worker-vars-drift.py --config "$1" --worker "$2" --allow-live-only GH_TOKEN 2>&1) || r=$?
             printf '%s\n' "$out" | tee -a "$LOG"
+            printf '%s\n' "$out"
             [ "$r" -eq 0 ] || rc=$r
           done
           # A 3 USED TO PASS HERE, AND THAT WAS THE BUG. This step turned could-not-run into ::warning:: and exit 0, so a
