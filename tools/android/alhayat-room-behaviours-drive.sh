@@ -93,12 +93,32 @@ adb shell am broadcast -a android.intent.action.TIMEZONE_CHANGED >/dev/null 2>&1
 adb install -r /tmp/apk/*.apk
 adb shell pm grant com.alhayat.room android.permission.INTERNET || true
 ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
+# ---- THE ENTRY SCREEN'S OWN VOICE, FROM THE FIRST SECOND --------------------------------
+# On 1.5.254 the entry screen paints completely and publishes nothing to the accessibility tree:
+# a full picture and an empty dump at the same moment. Which half is broken cannot be read off
+# either of those, and the drive's own greps would miss the line that says it - so the whole
+# buffer is kept, unfiltered, for the first minute of this run, and a filtered copy beside it.
+adb logcat -c >/dev/null 2>&1 || true
+adb logcat -v threadtime > ev/entry-logcat.txt 2>/dev/null &
+LOGCAT_PID=$!
+T0=$(date +%s)
 adb shell am start -n "$ACT"
 sleep 12
 handle_perm
 sleep 2
 shot 0-entry
 ui 0-entry
+# the first minute, counted from the launch, and then the capture is closed and read
+while [ $(( $(date +%s) - T0 )) -lt 60 ]; do sleep 2; done
+kill "$LOGCAT_PID" 2>/dev/null || true
+wait "$LOGCAT_PID" 2>/dev/null || true
+grep -E 'AlHayatA11y|chromium|cr_' ev/entry-logcat.txt > ev/entry-a11y.txt 2>/dev/null || true
+if grep -q 'AlHayatA11y' ev/entry-logcat.txt 2>/dev/null; then
+  say "A11Y: $(grep 'AlHayatA11y' ev/entry-logcat.txt | tail -1 | sed 's/^ *//')"
+else
+  say "A11Y: the app wrote no AlHayatA11y line in the first minute, so the entry screen's own account of its tree was not measured"
+fi
+say "LOGCAT: ev/entry-logcat.txt, $(wc -l < ev/entry-logcat.txt 2>/dev/null || echo 0) line(s) unfiltered from the launch; the filtered copy is ev/entry-a11y.txt, $(wc -l < ev/entry-a11y.txt 2>/dev/null || echo 0) line(s)"
 # COUNTED AS NODES THAT CARRY SOMETHING, NOT AS ATTRIBUTES THAT EXIST. The v5 line counted every
 # text="..." including text="", so "5 text nodes" could be five empty ones - and on run 51929977085
 # it was a dump taken before the page had painted. The package line is the other half: a dump of the
