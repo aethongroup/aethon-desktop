@@ -165,18 +165,20 @@ jobs:
             # the path. Four runs failed here for one reason - text was typed into a field that had no focus,
             # because nothing has focus until the field itself is tapped - so the fields are tapped by their measured
             # boxes and the tree is not consulted at all. Device pixels, 360x800, dpr 2.
-            # NO TAP COORDINATES HERE ANY MORE. The boxes this block used were right when they were written and
-            # went stale when a notice card appeared above the field: on run 52016302130 the tap for the name field
-            # landed 258 px above it, inside the card, the text went nowhere, and every behaviour after it was
-            # photographed on the entry screen - which the run called green. So the harness asks the page where the
-            # field is. A WebView's inputs arrive in the accessibility tree as EditText nodes in page order, carrying
-            # their value, so field 0 is the name and field 1 is the PIN, wherever the layout has moved them.
+            # NO TAP COORDINATES FOR THE FORM ANY MORE. The boxes this block used were right when they were written
+            # and went stale when the notice card appeared above the field: on run 52016302130 the tap for the name
+            # field landed 258 px above it, inside the card, the text went nowhere, and every behaviour after it was
+            # photographed on the entry screen - which the run called green. A WebView's inputs arrive in the
+            # accessibility tree as EditText nodes in page order, carrying their value, so field 0 is the name and
+            # field 1 is the PIN, wherever the layout has moved them.
             field_tap() {
               python3 tools/android/tap-text.py --edit "$1" --tap
             }
             field_value() {
               python3 tools/android/tap-text.py --edit "$1" --value
             }
+            # the door's own retry, which only exists when the course did not arrive (measured 360x800, failed state)
+            RETRY_BOX="522,570"
             ime_dialog() {
               for label in "DON'T ALLOW" "ALLOW" "Allow" "OK" "السماح" "WHILE USING THE APP"; do
                 if python3 tools/android/tap-text.py "$label" --timeout 3 >/dev/null 2>&1; then
@@ -185,11 +187,40 @@ jobs:
               done
               return 0
             }
+
+            # THE DOOR IS READ BEFORE IT IS TOUCHED. Run 6 tapped the name field at its ready-state coordinate
+            # while the door was in its failed state - the notice card was up, the form sat 125 CSS px lower, and
+            # every tap landed on the card with nothing focused, so the typed name went nowhere and the six
+            # behaviours were photographed on the entry screen. The app now says which state it is in, so this
+            # reads it, presses the retry the card offers, and stops the run if the door never becomes ready.
+            door_state() {
+              for st in ready failed slow; do
+                if grep -q "AlHayatContent: state=$st" out/logcat-door.txt 2>/dev/null; then echo "$st"; return 0; fi
+              done
+              echo "unknown"; return 0
+            }
+            # NOT CLEARED: the page logged its state when it booted, which is before this line runs.
+            timeout 60 adb logcat -d > out/logcat-door.txt 2>/dev/null || true
+            DOOR="$(door_state)"
+            if [ "$DOOR" = "failed" ] || [ "$DOOR" = "slow" ]; then
+              echo "the door is in its $DOOR state: the course has not arrived. Pressing the retry the card offers."
+              tap "$RETRY_BOX" 3
+              sleep 10
+              ensure_app
+              timeout 60 adb logcat -d > out/logcat-door.txt 2>/dev/null || true
+              DOOR="$(door_state)"
+            fi
+            echo "DOOR: $DOOR" | tee out/1d-door-state.txt
+            if [ "$DOOR" != "ready" ]; then
+              grep -E "AlHayatContent" out/logcat-door.txt | tail -8 | tee -a out/1d-door-state.txt || true
+              echo "COULD-NOT-RUN: the door never became ready (state=$DOOR), so no behaviour could be reached. The lines above are what the page said about the course."
+              exit 3
+            fi
             NAME="${{ inputs.account_name }}"
             PIN="${{ inputs.account_pin }}"
             field_tap 0 || { echo "COULD-NOT-RUN: the name field could not be found in the accessibility tree, so nothing was typed and nothing below this line is a verdict about the app"; exit 3; }
-            sleep 2
             adb shell input text "$NAME"
+
             sleep 2
             ime_dialog
             GOT_NAME="$(field_value 0)" || { echo "COULD-NOT-RUN: the name field could not be read back after typing, so whether the sign-in happened is unknown"; exit 3; }

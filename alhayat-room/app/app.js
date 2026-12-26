@@ -897,8 +897,8 @@ function wireDoorRetry() {
   const b = document.getElementById("doorRetry");
   if (b) b.onclick = () => {
     b.disabled = true;
-    ensureContent().then(() => { state.contentState = 'ready'; firstScreen(); })
-                   .catch(() => { state.contentState = 'failed'; render(); });
+    ensureContent().then(() => { state.contentState = 'ready'; try { console.log('AlHayatContent: state=ready'); } catch (e) {} firstScreen(); })
+                   .catch(() => { state.contentState = 'failed'; try { console.log('AlHayatContent: state=failed'); } catch (e) {} render(); });
   };
 }
 function wirePicAsk() {
@@ -3138,9 +3138,24 @@ function ensureContent() {
          it does not have - loads, fails to parse, and fires onload anyway. Resolving on onload alone sent the
          caller round again with no course and no error, which is how a press on the door froze the page on
          2026-12-19. The promise is kept only when the course is actually there. */
-      el.onload = () => { if (window.CONTENT) { /* the items join the course here, because this is the first moment both
-         files exist in the page (see content-merge.js) */ if (window.ahMergeItems) window.ahMergeItems(); if (window.ahMergeLessons) window.ahMergeLessons(); res(); } else { contentLoad = null; rej(new Error("content.js loaded but carried no course")); } };
-      el.onerror = () => { contentLoad = null; rej(new Error("content.js did not load")); };
+      el.onload = () => { if (window.CONTENT) {
+        /* THE COURSE ARRIVED, AND HOW BIG IT IS. Without this line a door that never got its course and a door that
+           got one and drew it look the same in a frame, and the only way to tell was to guess. */
+        try { console.log("AlHayatContent: loaded subjects=" + ((window.CONTENT.subjects || []).length)); } catch (e) {} /* the items join the course here, because this is the first moment both
+         files exist in the page (see content-merge.js) */ if (window.ahMergeItems) window.ahMergeItems(); if (window.ahMergeLessons) window.ahMergeLessons(); res(); } else { console.log("AlHayatContent: loaded but carried no course"); contentLoad = null; rej(new Error("content.js loaded but carried no course")); } };
+      el.onerror = () => {
+        contentLoad = null;
+        /* WHAT THE SERVER SAID, NOT ONLY THAT IT SAID NO. A script tag reports no status, so the same URL is asked
+           for once more and its status and type are logged: 404 means the package has no course file, 200 with
+           text/html means the server answered with the page, and a network error means the request never left. */
+        try {
+          fetch("content.js", { cache: "no-store" }).then((r) => {
+            console.log("AlHayatContent: failed status=" + r.status + " type=" + (r.headers.get("content-type") || "?") +
+                        " len=" + (r.headers.get("content-length") || "?"));
+          }).catch((e) => { console.log("AlHayatContent: failed to reach content.js " + (e && e.message ? e.message : e)); });
+        } catch (e) {}
+        rej(new Error("content.js did not load"));
+      };
       document.head.appendChild(el);
     });
   }
@@ -3256,12 +3271,12 @@ clock(); setInterval(clock, 20000);
        behind it, so nothing needs saying. A slow one sits on a door that says nothing about the subjects being
        on their way - so if they have not arrived after a second, the door says so, and it is taken away again
        the moment they do. */
-    setTimeout(() => { if (!window.CONTENT && state.contentState !== 'failed') { state.contentState = 'slow'; render(); } }, 1000);
+    setTimeout(() => { if (!window.CONTENT && state.contentState !== 'failed') { state.contentState = 'slow'; try { console.log('AlHayatContent: state=slow'); } catch (e) {} render(); } }, 1000);
     ensureContent().then(() => {
       try { console.log("content-ok " + (window.CONTENT ? "content" : "none")); } catch (_) {}
       if (settled) { if (LS.get("ah.name", null)) firstScreen(); return; }
       settled = true; clearTimeout(patience); firstScreen();
-    }).catch((e) => { try { console.log("content-failed " + (e && e.message ? e.message : e)); } catch (_) {} clearTimeout(patience); state.contentState = 'failed'; toDoor(); });
+    }).catch((e) => { try { console.log("content-failed " + (e && e.message ? e.message : e)); } catch (_) {} clearTimeout(patience); state.contentState = 'failed'; try { console.log('AlHayatContent: state=failed'); } catch (e) {} toDoor(); });
   } else {
     firstScreen();
     /* THE SAME SECOND ON A RETURNING STUDENT'S SCREEN. This branch is a route that needs no course, so the door
@@ -3269,7 +3284,7 @@ clock(); setInterval(clock, 20000);
        first written as a block inside the room - measured 2026-12-23: unreachable, because a cold landing on a
        course route is taken over by the door at 700 ms, so the block could never render and was removed rather
        than shipped unproved. The sentence a student actually reads is this one. */
-    setTimeout(() => { if (!window.CONTENT && !needsContent(state.route)) { state.contentState = 'slow'; render(); } }, 1000);
+    setTimeout(() => { if (!window.CONTENT && !needsContent(state.route)) { state.contentState = 'slow'; try { console.log('AlHayatContent: state=slow'); } catch (e) {} render(); } }, 1000);
     /* The course is walked once here, behind the door, so that the tap on ادخل does not pay for the first
        walk of it. Measured: the room's first render went from 114 ms to 193 ms when the course stopped
        loading with the document, because that walk moved from the boot to the tap. */
