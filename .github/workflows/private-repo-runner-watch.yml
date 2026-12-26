@@ -17,6 +17,15 @@ name: private repo runner watch
 on:
   workflow_dispatch:
     inputs:
+      flip_repo:
+        # MAKING A REPOSITORY PUBLIC IS A MUTATION AND IT IS ONE LINE, so it lives here with the token that can
+        # already read these repositories rather than in a person's settings page. Approved by the owner on
+        # 2026-12-26 after the history scan came back clean for overdrive, forge and prism. It refuses a name
+        # the TSV does not carry, prints the visibility before and after, and touches nothing else.
+        description: 'Name of a watched private repository to make public (empty = do nothing)'
+        required: false
+        default: ''
+        type: string
       history_scan:
         # A SCAN THAT RUNS ON A SCHEDULE KEEPS BEING TRUE; a dispatch job answers once. This mode exists because
         # the three private repositories were about to be made public on 26 Dec 2026 and a key that was committed
@@ -102,3 +111,33 @@ jobs:
             rm -rf "$dir"
           done
           exit "$rc"
+
+  # One repository, one visibility change, and the answer printed rather than assumed.
+  flip-visibility:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.flip_repo != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: The token this job needs, read before it is used
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "changing a repository's visibility, which the job token cannot do"
+      - name: Make the named repository public, and say what it was and what it is
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          REPO: ${{ inputs.flip_repo }}
+        run: |
+          set -uo pipefail
+          if ! awk -F'\t' 'NR>1 && $1==ENVIRON["REPO"] {found=1} END {exit found?0:1}' tools/release/private-repo-runner-watch.tsv; then
+            echo "::error title=not a watched repository::$REPO is not a row in private-repo-runner-watch.tsv, so nothing was changed"
+            exit 3
+          fi
+          before=$(gh api "repos/aethongroup/$REPO" --jq '.private' 2>&1) || { echo "::error title=could not read the repository::COULD-NOT-RUN: repos/aethongroup/$REPO answered: $before"; exit 3; }
+          echo "before: private=$before"
+          if [ "$before" = "false" ]; then echo "$REPO is already public; nothing to change"; exit 0; fi
+          out=$(gh api -X PATCH "repos/aethongroup/$REPO" -f private=false 2>&1) || { echo "::error title=the visibility change was refused::COULD-NOT-RUN: PATCH repos/aethongroup/$REPO answered: $out"; exit 3; }
+          after=$(gh api "repos/aethongroup/$REPO" --jq '.private')
+          echo "after: private=$after"
+          if [ "$after" != "false" ]; then echo "::error title=still private::$REPO still reports private=$after after the change"; exit 1; fi
+          echo "$REPO is public."
