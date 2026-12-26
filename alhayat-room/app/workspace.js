@@ -375,7 +375,14 @@ let renaming = null;                   // the path being renamed, while naming =
        bar only exists where the card was a guest, which is no longer anywhere. */
     const onCode = /^#\/code/.test(location.hash);
     const wsOpen = onCode || LS.get("ah.wsopen", false);
-    return `<section class="card ws${wsOpen ? "" : " collapsed"}" id="ws">
+    /* THE CODE SCREEN IS THE CODE, NOT THE FILE MANAGER. Measured 2026-12-26: the owner asked for the first code
+       screen back («رجع شاشة الكود زي الاول انت عملتها لي كدا»), and the first screen had no files beside the code -
+       the column, its «+ ملف» and «+ مجلد», the tab strip, rename and delete all arrived with the workspace on
+       2026-12-20. What comes back is that layout, not that whole old screen: today's header, today's language
+       picker and today's bottom bar stay where they are, and only the file chrome leaves. The workspace itself is
+       untouched, so nothing he wrote is deleted - it is simply not drawn on this screen. The class is the whole
+       change; the rules that answer it are in styles.css beside .ws-tree. */
+    return `<section class="card ws${onCode ? " code-only" : ""}${wsOpen ? "" : " collapsed"}" id="ws">
       ${onCode ? "" : `<div class="ws-bar" data-wstoggle="1" role="button" tabindex="0">
         <span class="lbl">${t("ws_files")}</span>
         <i class="ws-chev">${wsOpen ? "\u25b4" : "\u25be"}</i>

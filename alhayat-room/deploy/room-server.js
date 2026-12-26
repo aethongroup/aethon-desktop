@@ -2,7 +2,8 @@
    GET  /events?name=&device=  → server-sent events: presence + chat + history
    POST /send  {name, text, group?} → a message from one client: to the whole room, or to one group's members
    GET  /groups?token=        → the groups this account is in, with their last message
-   POST /group/create {token,title}        → a group owned by this account
+   POST /group/create {token,title,link}   → a group owned by this account, carrying its WhatsApp/Telegram link
+   POST /group/linked {token,id,members}   → the bridge reports the linked group's members; owner only
    POST /group/join   {token,id}           → this account joins a group
    POST /group/add    {token,id,name}      → a member puts another account in the group
    POST /group/leave  {token,id}           → this account leaves
@@ -22,6 +23,24 @@ const history = [];                 // last messages, replayed to anyone who joi
 const groups = new Map();           // id -> {id, title, owner, members:[name], at}
 const gmsgs = new Map();            // id -> that group's last messages, members only
 const MAX_GMSGS = 200;
+/* the same exemption the deployed room carries: the newest ten messages that hold a file are kept beside the
+   window instead of inside it, so a shared recording does not vanish when the conversation moves on */
+const MAX_ATT_KEEP = 10;
+
+function trimBox(box, limit) {
+  if (!Array.isArray(box) || box.length <= limit) return box;
+  const exempt = new Set();
+  for (let i = box.length - 1; i >= 0 && exempt.size < MAX_ATT_KEEP; i--) {
+    if (box[i] && box[i].att) exempt.add(i);
+  }
+  const keep = new Set();
+  let plain = 0;
+  for (let i = box.length - 1; i >= 0; i--) {
+    if (exempt.has(i)) { keep.add(i); continue; }
+    if (plain < limit) { keep.add(i); plain++; }
+  }
+  return box.filter((m, i) => keep.has(i));
+}
 let gidN = 1;
 const names = new Map();            // device -> the name that student chose on first open
 const accounts = new Map();
@@ -106,14 +125,18 @@ function broadcastPresence() { broadcast("presence", { people: presence(), count
    account is a member of it, and its history is kept per group - filtering on the client would hand every
    student every other group's messages and call it privacy. Membership is the account name, never the
    device: a student who opens the app on a second phone is in the same groups. */
-function groupView(g) {
+function groupView(g, viewer) {
   const ms = gmsgs.get(g.id) || [];
-  return { id: g.id, title: g.title, owner: g.owner, members: g.members.slice(),
-           count: ms.length, last: ms.length ? ms[ms.length - 1] : null };
+  /* the link is an invite, so only the owner is given it back; everyone else sees the state */
+  const out = { id: g.id, title: g.title, owner: g.owner, members: g.members.slice(),
+                count: ms.length, last: ms.length ? ms[ms.length - 1] : null,
+                state: g.state || "app" };
+  if (viewer && viewer === g.owner) out.link = g.link || null;
+  return out;
 }
 function groupsFor(name) {
   const out = [];
-  for (const g of groups.values()) if (g.members.indexOf(name) >= 0) out.push(groupView(g));
+  for (const g of groups.values()) if (g.members.indexOf(name) >= 0) out.push(groupView(g, name));
   out.sort(function (a, b) { return String((b.last && b.last.at) || "").localeCompare(String((a.last && a.last.at) || "")); });
   return out;
 }
@@ -254,14 +277,13 @@ const server = http.createServer((req, res) => {
       if (g) {
         const box = gmsgs.get(g.id) || [];
         box.push(entry);
-        while (box.length > MAX_GMSGS) box.shift();
-        gmsgs.set(g.id, box);
+        gmsgs.set(g.id, trimBox(box, MAX_GMSGS));
         for (const c of clients.values()) {
           if (c.acc && g.members.indexOf(c.acc) >= 0) { send(c.res, "message", entry); delivered++; }
         }
       } else {
         history.push(entry);
-        if (history.length > MAX_HISTORY) history.shift();
+        { const kept = trimBox(history, MAX_HISTORY); history.length = 0; history.push(...kept); }
         broadcast("message", entry);
         delivered = clients.size;
       }
@@ -396,11 +418,39 @@ const server = http.createServer((req, res) => {
       if (url.pathname === "/group/create") {
         const title = String(m.title || "").trim().slice(0, 60);
         if (title.length < 2) return reply({ ok: false, error: "bad_title" }, 400);
-        const g = { id: "g" + (gidN++), title: title, owner: me, members: [me], at: new Date().toISOString() };
+        /* THE LINK IS THE GROUP'S IDENTITY, NOT A DECORATION. He said it on 26 December: a group is made by naming it
+           and supplying that group's link from WhatsApp or Telegram, and everyone in the linked group is in it. So the
+           link is validated here (a WhatsApp invite or a t.me group) and stored on the group. A group whose link the
+           bridge cannot read yet is still created, and it carries state "waiting" until the bridge reports the
+           members through /group/linked - the alternative, a group that silently becomes a list only inside this app,
+           would break the one promise the action makes. */
+        const link = String(m.link || "").trim().slice(0, 300);
+        const okLink = (() => {
+          if (!/^https?:\/\//i.test(link)) return false;
+          let u; try { u = new URL(link); } catch (e) { return false; }
+          const host = u.hostname.toLowerCase().replace(/^www\./, "");
+          if (host === "chat.whatsapp.com") return u.pathname.replace(/\//g, "").length >= 8;
+          if (host === "t.me" || host === "telegram.me") return u.pathname.replace(/\//g, "").length >= 3;
+          return false;
+        })();
+        if (!okLink) return reply({ ok: false, error: "bad_link" }, 400);
+        const g = { id: "g" + (gidN++), title: title, owner: me, members: [me], link: link, state: "waiting", at: new Date().toISOString() };
         groups.set(g.id, g);
         gmsgs.set(g.id, []);
         broadcastGroups();
         return reply({ ok: true, group: groupView(g) });
+      }
+      if (url.pathname === "/group/linked") {
+        const g0 = groups.get(String(m.id || ""));
+        if (!g0) return reply({ ok: false, error: "no_group" }, 404);
+        if (g0.owner !== me) return reply({ ok: false, error: "not_owner" }, 403);
+        if (!g0.link) return reply({ ok: false, error: "no_link" }, 400);
+        const names = Array.isArray(m.members) ? m.members.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 500) : [];
+        names.forEach((n) => { if (g0.members.indexOf(n) < 0) g0.members.push(n); });
+        g0.state = "linked";
+        g0.linkedAt = new Date().toISOString();
+        broadcastGroups();
+        return reply({ ok: true, group: groupView(g0, me) });
       }
       const g = groups.get(String(m.id || ""));
       if (!g) return reply({ ok: false, error: "no_group" }, 404);
@@ -625,14 +675,18 @@ const server = http.createServer((req, res) => {
      own Durable Object storage. Same limits, same membership test. */
   if (url.pathname === "/upload" && req.method === "POST") {
     let body = "";
-    req.on("data", (d) => { body += d; if (body.length > 4 * 1024 * 1024) req.destroy(); });
+    req.on("data", (d) => { body += d; if (body.length > 40 * 1024 * 1024) req.destroy(); });
     req.on("end", () => {
       let m = {}; try { m = JSON.parse(body || "{}"); } catch {}
       const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
       const accName = tokens.get(String(m.token || ""));
       if (!accName) return reply({ ok: false, error: "no_account" }, 401);
-      const MAX = 2 * 1024 * 1024;
+      /* 25 MiB and video, the same number the page and the deployed room carry: a screen recording from a
+         computer is what this route now has to take. The body guard above is 40 MiB because base64 is a third
+         larger than the bytes it carries. */
+      const MAX = 25 * 1024 * 1024;
       const TYPES = ["image/jpeg", "image/png", "image/webp", "audio/webm", "audio/mp4", "audio/mpeg", "audio/ogg",
+                     "video/mp4", "video/webm",
                      "application/pdf", "text/plain"];
       const type = String(m.type || "").toLowerCase();
       if (TYPES.indexOf(type) < 0) return reply({ ok: false, error: "bad_type", allowed: TYPES, max: MAX }, 415);

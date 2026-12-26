@@ -1167,6 +1167,13 @@ html[dir="rtl"] .ws-acts .run svg{transform:none}
 .ws .ws-bar .run.busy{opacity:.6;pointer-events:none}
 .ws .ws-body{display:flex;flex:1;min-height:0;direction:ltr}
 .ws .ws-tree{width:120px;flex:0 0 120px;border-right:1px solid var(--line-2);padding:6px 4px;display:flex;flex-direction:column;min-height:0;direction:rtl}
+/* THE CODE SCREEN DRAWS THE CODE AND THE RESULT, AND NOTHING ELSE BESIDE THEM. The files column is where
+   rename, delete, new file, new folder, the template picker and the tabs all live, so hiding the column and
+   the tab strip takes the whole file manager off this screen in two rules, and leaves the editor and the
+   output pane the two things on it - which is the layout he asked for back. Nothing is deleted from the
+   workspace: the files are still there, still saved, and still open on every other screen that draws this card. */
+.ws.code-only .ws-tree{display:none}
+.ws.code-only .ws-tabs{display:none}
 .ws .ws-col-h{display:flex;align-items:center;gap:4px;padding:2px 4px 6px;font-size:10px;color:var(--txt-55)}
 .ws .ws-col-h .lbl{font-weight:600;color:var(--txt-80);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ws .ws-col-h .ws-chev{cursor:pointer;padding:0 3px;color:var(--txt-55)}
