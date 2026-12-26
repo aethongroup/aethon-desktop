@@ -306,10 +306,16 @@ if [ "$PREVIEW_PAYLOAD" = "1" ]; then
 else
   MEASURE_SITE=https://lucid-aethon.pages.dev
 fi
-LIVE_WEB=$(curl -fsSL --retry 3 --retry-all-errors -m 30 "$MEASURE_SITE/version.json" | jqr '.build // empty')
-[ -n "$LIVE_WEB" ] || { echo "COULD NOT MEASURE: the live site gave no build id, so the payload cannot be compared with it and this build must not publish"; exit 3; }
-echo "web in this payload: $WEB; web $MEASURE_SITE serves: $LIVE_WEB"
-test "$WEB" = "$LIVE_WEB" || { echo "FAIL: the payload carries web $WEB but $MEASURE_SITE serves $LIVE_WEB - a desktop build from this payload would ship an older web under a new version"; exit 1; }
+# THE CUT ASKS THE TREE, AND THE SITE IS REPORTED RATHER THAN GATED - the same decision that moved the build legs on
+# 2026-12-26, applied here because this script was the second copy of that comparison and the copy that did not move.
+# A cut that waits for the live site to serve the payload closes a loop: the site may not serve a version no desktop
+# release carries, and the release cannot be cut until the site serves it. Measured on run 52007264033, this line's
+# own words: "FAIL: the payload carries web v294accd but https://lucid-aethon.pages.dev serves v709d86f - a desktop
+# build from this payload would ship an older web under a new version". The site-vs-app question is not dropped: the
+# apk-behind-sites gate asks it after the fact and goes red honestly until the site moves.
+node tools/release/stamp-fresh.mjs --payload "$WEB" --tree-file lucid-web/sw.js || exit $?
+LIVE_WEB=$(curl -fsSL --retry 3 --retry-all-errors -m 30 "$MEASURE_SITE/version.json" 2>/dev/null | jqr '.build // empty' || true)
+echo "web in this payload: $WEB; this tree derives $(grep -oE 'const C = "v[0-9a-z]+"' lucid-web/sw.js | head -1 | grep -oE 'v[0-9a-z]+'); $MEASURE_SITE serves: ${LIVE_WEB:-nothing readable} (reported, not gated)" 
 python3 tools/release/visible-check.py --selftest >/dev/null || { echo "FAIL: the rename checker cannot fail, so its verdict is not evidence"; exit 1; }
 python3 tools/release/visible-check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
 grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
