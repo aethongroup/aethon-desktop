@@ -3,9 +3,9 @@
   "webVersion": "1.5.248",
   "date": "2026-12-26",
   "notes": {
-    "ar": "زرار جروب جديد بقى زي باقي الأزرار: نفس اللمعة والحبر، في نفس مكان كارت الجروب.",
-    "en": "The new-group tile is the same Lift as the rest: same fill and ink, in the place a group tile sits.",
-    "fr": "La tuile « nouveau groupe » prend le même Lift que le reste : même remplissage, même encre, à la place d’une tuile de groupe."
+    "ar": "شاشة الكود بقت زي الأول: الكود والنتيجة على الشاشة من غير عمود الملفات، والزرارين اللي فوق بقوا أضيق.",
+    "en": "The code screen is the first one again: the code and the result with no file column, and the two controls in its top row are narrower.",
+    "fr": "L'écran du code redevient le premier : le code et le résultat sans la colonne des fichiers, et les deux commandes de sa ligne du haut sont plus étroites."
   },
   "id_def": 4
 }
