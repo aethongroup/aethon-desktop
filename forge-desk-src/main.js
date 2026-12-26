@@ -115,14 +115,14 @@ const BAR_HTML = '<!doctype html><meta charset="utf-8"><style>' +
   // One fixed trio in every program - violet, blue, cyan from the inline start - so the three window
   // buttons are not an imitation of any other system's. It replaced the per-product accent derivation
   // on 2026-12-25 at his word; the values do not move with the product or the theme.
-  '#wc #x{background:#6c5bff}#wc #mn{background:#5b8cff}#wc #mx{background:#5bceff}' +
+  '#wc #x{background:#ff5f57}#wc #mn{background:#febc2e}#wc #mx{background:#28c840}' +
   '#wc button:hover{filter:brightness(1.16);box-shadow:0 0 0 2px rgba(255,255,255,.16)}' +
   '#wc button:active{filter:brightness(.82);box-shadow:0 0 0 2px rgba(0,0,0,.24)}' +
   '#wc button:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.26)}' +
   /* HIS FINAL READING (2026-12-25): the order reads minimise, maximise, close on Windows and Linux, and the
      two end dots exchange colours - close takes the minimise dot's colour, minimise takes the close dot's,
      the middle dot keeps its own. macOS keeps its own order and its own colours. */
-  'html:not([data-os="darwin"]) #wc #mn{order:1;background:#6c5bff}html:not([data-os="darwin"]) #wc #mx{order:2;background:#5b8cff}html:not([data-os="darwin"]) #wc #x{order:3;background:#5bceff}' +
+  'html:not([data-os="darwin"]) #wc #mn{order:1}html:not([data-os="darwin"]) #wc #mx{order:2}html:not([data-os="darwin"]) #wc #x{order:3}' +
   '</style><div id="appbar"><div id="wc"><button id="x" aria-label="Close"></button><button id="mn" aria-label="Minimize"></button><button id="mx" aria-label="Maximize"></button></div><div id="t"><img id="ic" src="' + ICON + '" alt=""><b>FORGE</b><span>by DATUM</span><i></i></div></div>' +
   '<script>const b=window.forgeBar;document.documentElement.dataset.os=(function(){var m=(location.hash||"").match(/os=(\\w+)/);if(m)return m[1];var p=navigator.platform||"";return /mac/i.test(p)?"darwin":/win/i.test(p)?"win32":"linux"})();document.getElementById("mn").onclick=()=>b("min");document.getElementById("mx").onclick=()=>b("max");document.getElementById("x").onclick=()=>b("close");document.getElementById("appbar").ondblclick=(e)=>{if(!e.target.closest("#wc"))b("max")};</script>';
 function layout() {

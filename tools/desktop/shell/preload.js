@@ -114,11 +114,15 @@ window.addEventListener('DOMContentLoaded', () => {
    this rule reversed: the accent's hue with a 24-degree step either side, read from the inline start as
    hue+24, accent, hue-24. A product that declares no accent keeps the fallback below and the log says so -
    a guessed colour would look like a decision nobody made. */
-/* ONE FIXED TRIO, IN EVERY PROGRAM: violet, blue, cyan from the inline start - minimise #6c5bff, maximise
-   #5b8cff, close #5bceff - the same three values in every product and every theme. */
-#datum-winbar .datum-dot-close{background:#5bceff}
-#datum-winbar .datum-dot-min{background:#6c5bff}
-#datum-winbar .datum-dot-max{background:#5b8cff}
+/* THE APP BARS ARE TRAFFIC LIGHTS, AND THE INSTALLER'S VIOLET TRIO STAYS IN THE INSTALLER.
+   His decision of 3 December, restated 2026-12-26 after 41417e3cb painted the installer's palette onto every
+   program's window controls: the app window dots are red, yellow and green, close red, minimise yellow, maximise
+   green, and the violet #6c5bff / blue #5b8cff / cyan #5bceff trio is what he specified on 25 December for the
+   setup wizard's own frame, where it belongs and only there. The ORDER from that commit stays - minimise,
+   maximise, close on Windows and Linux - because the order was his rule and the colour was not. */
+#datum-winbar .datum-dot-close{background:#ff5f57}
+#datum-winbar .datum-dot-min{background:#febc2e}
+#datum-winbar .datum-dot-max{background:#28c840}
 #datum-winbar .datum-dot:hover{filter:brightness(1.15)}
 #datum-winbar .datum-dot:focus-visible{outline:2px solid #5fe3f7;outline-offset:2px}
 /* THE PAGE'S OWN TOP-LEFT CORNER IS NOT OURS, SO WE MAKE ROOM RATHER THAN COVER IT. A shell that drew its controls over

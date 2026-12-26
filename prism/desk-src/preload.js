@@ -26,14 +26,14 @@ function buildTitleBar() {
     `#pTb .pbd:hover{transform:scale(1.14)}`,
     /* One fixed trio in every program - violet, blue, cyan from the inline start - so the three buttons are
        not an imitation of any other system's. Fixed values: they do not move with the product or the theme. */
-    `#pTb .pbc{background:#6c5bff!important}`,`#pTb .pbm{background:#5b8cff!important}`,`#pTb .pbx{background:#5bceff!important}`,`#pTb .pbd:hover{filter:brightness(1.18)}`,
+    `#pTb .pbc{background:#ff5f57!important}`,`#pTb .pbm{background:#febc2e!important}`,`#pTb .pbx{background:#28c840!important}`,`#pTb .pbd:hover{filter:brightness(1.18)}`,
     
     
     `#pTb .pbd:focus-visible{outline:1px solid #ff2d95;outline-offset:2px}`,
     /* HIS FINAL READING (2026-12-25): the order reads minimise, maximise, close on Windows and Linux, and the
        two end dots exchange colours - close takes the minimise dot's colour, minimise takes the close dot's,
        the middle dot keeps its own. macOS keeps its own order and its own colours. */
-    `html:not([data-os="darwin"]) #pTb .pbm{order:1;background:#6c5bff!important}`,`html:not([data-os="darwin"]) #pTb .pbx{order:2;background:#5b8cff!important}`,`html:not([data-os="darwin"]) #pTb .pbc{order:3;background:#5bceff!important}`
+    `html:not([data-os="darwin"]) #pTb .pbm{order:1}`,`html:not([data-os="darwin"]) #pTb .pbx{order:2}`,`html:not([data-os="darwin"]) #pTb .pbc{order:3}`
   ].join('');
   document.head.appendChild(style);
   const bar = document.createElement('div');
