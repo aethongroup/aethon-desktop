@@ -28,6 +28,10 @@ const opt = (name, dflt) => {
 };
 
 const DIR = opt('dir', '');
+/* Which keys a caller can vouch for. The tree reads all three. A lane packaging a payload can only vouch for
+   extraResources and extraFiles: the payload carries the files its own manifest lists, and a `files` entry the
+   payload does not carry is a different question, answered by the payload guards beside this call. */
+const KEYS = opt('keys', 'extraResources,extraFiles,files').split(',').map((k) => k.trim()).filter(Boolean);
 const TREE = opt('tree', '');
 const PRODUCERS = opt('producers', '');
 
@@ -56,7 +60,7 @@ function namedPaths(pkgFile) {
   const b = d.build;
   if (!b || typeof b !== 'object') return null;
   const out = [];
-  for (const key of ['extraResources', 'extraFiles', 'files']) {
+  for (const key of KEYS) {
     for (const entry of (b[key] || [])) {
       const src = typeof entry === 'string' ? entry : entry && entry.from;
       if (src) out.push({ key, src });

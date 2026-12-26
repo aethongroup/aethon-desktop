@@ -110,6 +110,16 @@ fi
 cp -r lucid-desk-agent-src work/agent || { echo "FAIL: the desk agent tree is not here, so the shell would ship without the part that operates the machine"; exit 1; }
 rm -rf work/agent/test work/agent/.github
 test -f work/agent/src/index.js || { echo "FAIL: work/agent/src/index.js is missing after the copy"; exit 1; }
+# THE DIRECTORY ABOUT TO BE PACKAGED IS WHERE A NAMED PATH THAT IS ABSENT IS A DEFECT AND NOTHING EXCUSES IT.
+# electron-builder warns and packages without it, so the build stays green and the product ships without the thing.
+# The tree half of this gate allows a path a build copies; here the copy has already happened, so the answer is read
+# where it counts. Only extraResources and extraFiles: the payload carries the files its own manifest lists, and the
+# payload guards beside this call answer for those.
+if [ ! -f tools/ci/electron-resources-exist.mjs ]; then
+  git fetch --depth=1 origin main >/dev/null 2>&1 || { echo "FAIL: could not fetch main to take the packaged-path gate from it"; exit 1; }
+  git checkout origin/main -- tools/ci/electron-resources-exist.mjs || { echo "FAIL: main has no packaged-path gate to take"; exit 1; }
+fi
+node tools/ci/electron-resources-exist.mjs --dir work --keys extraResources,extraFiles || { echo "FAIL: the package about to be built names a resource that is not in work/, so electron-builder would warn and ship without it"; exit 1; }
 # Take the verified v73 payload from its own release and prove the bytes before packaging.
 MANIFEST="$PAYLOAD_TAG"
 if [ "$PREVIEW_PAYLOAD" = "1" ]; then

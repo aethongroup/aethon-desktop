@@ -266,6 +266,11 @@ jobs:
           cp -r lucid-desk-agent-src work/agent || { echo "FAIL: the desk agent tree is not here"; exit 1; }
           rm -rf work/agent/test work/agent/.github
           test -f work/agent/src/index.js || { echo "FAIL: work/agent/src/index.js is missing after the copy"; exit 1; }
+          # THE DIRECTORY ABOUT TO BE PACKAGED IS WHERE A NAMED PATH THAT IS ABSENT IS A DEFECT AND NOTHING EXCUSES
+          # IT. electron-builder warns and packages without it, so the build stays green and the dmg ships without
+          # the thing. The tree half of this gate allows a path a build copies; here the copy has already happened.
+          # Only extraResources and extraFiles: the payload's own guards answer for the files list.
+          node tools/ci/electron-resources-exist.mjs --dir work --keys extraResources,extraFiles || { echo "FAIL: the package about to be built names a resource that is not in work/, so electron-builder would warn and ship without it"; exit 1; }
           echo "agent source before packaging: $(cd work/agent && pwd -P)/src/index.js ($(wc -c < work/agent/src/index.js) bytes); work/ holds: $(ls work | tr '\n' ' ')"
           # The icon this package names has to exist. electron-builder does not fail on a missing one -
           # it packages Electron's default - so on 11 December every LUCID desktop build carried the
