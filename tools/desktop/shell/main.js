@@ -151,6 +151,43 @@ ipcMain.on('win:cmd', (ev, c) => {
   else if (c === 'max') win.setFullScreen(!win.isFullScreen());
   else if (c === 'close') win.close();
 });
+/* BRINGING A FILE OR A FOLDER IN FROM THE DEVICE. His words, 26 December 11:32: the file and folder controls in the code
+   screen should also open what is already on the device and put it inside the program, a folder with its contents. The
+   page cannot read a path in a packaged app, so the shell reads the bytes and hands over the name and the text - never a
+   path the page would then fail to open. One dialog offers files and folders together, and several may be chosen.
+
+   WHAT IT REFUSES, AND WHY. A workspace lives in localStorage, so a file is capped (WS_IMPORT_MAX) and anything that is
+   not text is skipped rather than turned into mojibake: a 40 MB video in a 5 MB store would silently break the workspace
+   for everything else. Skipped files are named in the answer so the page can say what did not come in. */
+const WS_IMPORT_MAX = 512 * 1024;
+ipcMain.handle('ws:pick', async () => {
+  if (!win) return { items: [], skipped: [] };
+  let r;
+  try {
+    r = await dialog.showOpenDialog(win, {
+      title: 'Open a file or a folder',
+      properties: ['openFile', 'openDirectory', 'multiSelections']
+    });
+  } catch (e) { return { items: [], skipped: [], error: String(e && e.message ? e.message : e) }; }
+  if (!r || r.canceled || !r.filePaths || !r.filePaths.length) return { items: [], skipped: [] };
+  const fs = require('fs'), path = require('path');
+  const items = [], skipped = [];
+  const walk = (abs, rel) => {
+    let st; try { st = fs.statSync(abs); } catch (e) { skipped.push(rel); return; }
+    if (st.isDirectory()) {
+      items.push({ path: rel.replace(/\/*$/, '') + '/', dir: true });
+      let names = []; try { names = fs.readdirSync(abs).sort(); } catch (e) { return; }
+      names.forEach((n) => { if (n === '.git' || n === 'node_modules') return; walk(path.join(abs, n), rel.replace(/\/*$/, '') + '/' + n); });
+      return;
+    }
+    if (st.size > WS_IMPORT_MAX) { skipped.push(rel + ' (' + Math.round(st.size / 1024) + ' KB)'); return; }
+    let buf; try { buf = fs.readFileSync(abs); } catch (e) { skipped.push(rel); return; }
+    if (buf.includes(0)) { skipped.push(rel + ' (not text)'); return; }
+    items.push({ path: rel, text: buf.toString('utf8') });
+  };
+  r.filePaths.forEach((abs) => walk(abs, path.basename(abs)));
+  return { items, skipped };
+});
 ipcMain.handle('app:info', () => ({
   product: PRODUCT,
   version: app.getVersion(),

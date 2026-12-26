@@ -111,6 +111,79 @@ let confirming = null;
   /* A TEMPLATE ADDS ITS FILES; IT DOES NOT REPLACE ONE. A student who already wrote main.js and then opens the
      إكسل template keeps main.js and gets the sheet beside it, open. Re-opening the same template rewrites its own
      file only, which is what a template is for - a known-good starting point, not a lock. */
+  /* BRING A FILE OR A FOLDER IN FROM THE DEVICE. His words, 26 December 11:32: «الملفات والمجلدات جمب اني بعمل منهم
+     جديد افتح الملفات او المجلدات نفسها اللي في الجهاز واحطها في البرنامج» - beside making a new file or folder, open
+     the ones already on the device and put them in the program. A folder comes in with its contents, not just its name,
+     and once inside it is an ordinary workspace file: editable and runnable like the rest.
+
+     WHERE THE BYTES COME FROM DEPENDS ON WHERE THIS PAGE IS RUNNING. In the desktop package the shell opens the system
+     dialog (a file or a folder, both in one dialog) and reads the bytes before handing them over, so a packaged page
+     never sees a path it cannot read. In a browser the same button opens the file input, which hands back the bytes
+     itself. Neither path invents a path: what arrives is the file's own name and its own text. */
+  function ensureDir(s, path) {
+    if (!path) return;
+    const parts = path.split("/").filter(Boolean);
+    let at = "";
+    parts.forEach((seg) => { at += seg + "/"; if (!s.nodes.some((n) => n.p === at)) s.nodes.push({ p: at, d: 1, t: "" }); });
+  }
+  function addImported(items) {
+    const s = state();
+    let first = null;
+    items.forEach((it) => {
+      const raw = String(it.path || it.name || "").replace(/^\/+/, "");
+      if (!raw) return;
+      const isDir = /\/$/.test(raw) || it.dir === true;
+      const path = isDir ? raw.replace(/\/*$/, "") + "/" : raw;
+      const cut = path.replace(/\/$/, "").lastIndexOf("/");
+      if (cut > 0) ensureDir(s, path.slice(0, cut));
+      const have = s.nodes.find((n) => n.p === path);
+      if (have) { if (!isDir) have.t = String(it.text == null ? "" : it.text); }
+      else s.nodes.push(isDir ? { p: path, d: 1, t: "" } : { p: path, t: String(it.text == null ? "" : it.text) });
+      if (!isDir && !first) first = path;
+    });
+    if (first) open(first);
+    save();
+    render();
+  }
+  async function pickViaInput() {
+    return await new Promise((resolve) => {
+      const inp = document.createElement("input");
+      inp.type = "file";
+      inp.multiple = true;
+      inp.style.position = "fixed"; inp.style.left = "-1000px"; inp.style.top = "0";
+      inp.addEventListener("change", async () => {
+        const out = [];
+        for (const f of [...(inp.files || [])]) {
+          let text = "";
+          try { text = await f.text(); } catch (e) { text = ""; }
+          const rel = (f.webkitRelativePath && f.webkitRelativePath.length) ? f.webkitRelativePath : f.name;
+          out.push({ path: rel, text });
+        }
+        inp.remove();
+        resolve(out);
+      });
+      document.body.appendChild(inp);
+      inp.click();
+    });
+  }
+  async function importFromDevice() {
+    const api = window.aethonDesktop;
+    let items = null;
+    try {
+      if (api && typeof api.pickFiles === "function") {
+        const res = await api.pickFiles();
+        items = Array.isArray(res) ? res : (res && Array.isArray(res.items) ? res.items : null);
+        /* WHAT DID NOT COME IN IS SAID, NOT SWALLOWED: a file over the cap or one that is not text is named rather than
+           silently missing, because a student who picked five files and got three has to know which two. */
+        if (res && !Array.isArray(res) && res.skipped && res.skipped.length) {
+          try { console.warn("import skipped: " + res.skipped.join(", ")); } catch (e) {}
+        }
+      } else items = await pickViaInput();
+    } catch (e) { items = null; }
+    if (!items || !items.length) return;
+    addImported(items);
+  }
+
   function loadTemplate(id) {
     const tpl = ((window.CODE && CODE.templates) || []).find((x) => x.id === id);
     if (!tpl || !tpl.files || !tpl.files.length) return;
@@ -401,6 +474,7 @@ let confirming = null;
           <div class="ws-acts">
             <button class="btn-sm" data-wsnew="file">${t("ws_new_file")}</button>
             <button class="btn-sm ghost" data-wsnew="dir">${t("ws_new_folder")}</button>
+            <button class="btn-sm ghost" data-wsimport="1" title="${esc(t("ws_import_hint"))}">${t("ws_import")}</button>
             <!-- نَسّق: the old build's format button, which re-indented the whole file on demand. The editor already
                  re-indents what is pasted; this is the same re-indent asked for on the file that is already there. -->
             <button class="btn-sm ghost" data-wsformat="1" title="${esc(t("format_code"))}" aria-label="${esc(t("format_code"))}">${esc(t("format_code"))}</button>
@@ -924,6 +998,7 @@ let confirming = null;
       if (tab && !q("[data-wsclosetab]")) { open(tab.dataset.wstab); render(); return; }
       const ct = q("[data-wsclosetab]");
       if (ct) { ev.stopPropagation(); closeTab(ct.dataset.wsclosetab); render(); return; }
+      if (q("[data-wsimport]")) { ev.stopPropagation(); importFromDevice(); return; }
       const nf = q("[data-wsnew]");
       if (nf) {
         naming = nf.dataset.wsnew === "dir" ? "dir" : "file";

@@ -22,7 +22,9 @@ try {
 
 window.aethonDesktop = {
   info: () => ipcRenderer.invoke('app:info'),
-  openExternal: (u) => ipcRenderer.invoke('app:open', u)
+  openExternal: (u) => ipcRenderer.invoke('app:open', u),
+  /* the file and folder import: the shell opens the dialog and reads the bytes, the page gets names and text */
+  pickFiles: () => ipcRenderer.invoke('ws:pick')
 };
 
 /* THE UPDATE BRIDGE.
