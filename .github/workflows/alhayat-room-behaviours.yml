@@ -77,9 +77,11 @@ jobs:
           gate-timeout-minutes: 75
           script: |
             # The drive lives in tools/android/alhayat-room-behaviours-drive.sh, not here: GitHub caps one
-            # expression value at 21,000 characters and a `with:` value containing ${{ }} counts as one. At
-            # 27,769 characters in this file the workflow did not parse and every dispatch was refused with
-            # "Exceeded max expression length 21000" while nothing said why. The cap is 21,000.
+            # expression value at 21,000 characters, and a with: value that carries an expression is one
+            # expression. At 27,769 characters in this file the workflow did not parse and every dispatch was
+            # refused with "Exceeded max expression length 21000" while nothing said why. The cap is 21,000.
+            # No bare expression braces appear in this comment, on purpose: they would be read as an empty
+            # expression and the file would fail to parse for the other reason.
             export BH_ACCOUNT_NAME='${{ inputs.account_name }}'
             export BH_ACCOUNT_PIN='${{ inputs.account_pin }}'
             export BH_SELF_CHECK='${{ inputs.self_check }}'
