@@ -77,7 +77,13 @@ if ($SelfTest) {
   $windowed2 = @{ zoomed = $false; iconic = $false; rect = '1201x801' }
   $other = @{ zoomed = $false; iconic = $false; rect = '1000x700' }
   $cases += New-Case 'the middle dot toggles out and back' 0 $zoomed $windowed $zoomed
-  $cases += New-Case 'a one-pixel drift on the way back is still the same window' 0 $zoomed $windowed $windowed2
+  # A DRIFT CASE IS A WINDOW THAT CAME BACK, ONE PIXEL OFF - not a window that never came back. The first version
+  # of this case put windowed2 (not zoomed) in the third slot, so it described the second press failing and expected
+  # a pass; the probe's own self-test caught it on the room's desktop cut, run 52024614782, in its own words:
+  # "wanted 0, got 1 ... became zoomed=False iconic=False rect=1200x800, and stayed zoomed=False iconic=False
+  # rect=1201x801". The instrument was right and its author was wrong.
+  $backDrift = @{ zoomed = $true; iconic = $false; rect = '1601x901' }
+  $cases += New-Case 'a one-pixel drift on the way back is still the same window' 0 $zoomed $windowed $backDrift
   $cases += New-Case 'the first press did nothing' 1 $zoomed $zoomed $zoomed
   $cases += New-Case 'the press moved it and it never came back' 1 $zoomed $windowed $windowed
   $cases += New-Case 'it came back a different size' 1 $zoomed $windowed $other
