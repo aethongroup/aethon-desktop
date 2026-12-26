@@ -1,1 +1,1610 @@
-{"id":19,"title":"فلاتر⁦:⁩ واجهات بتشتغل على كل شاشة","en":"Flutter: One Codebase, Every Screen","level":"مبتدئ إلى متوسط","minutes":240,"intro":"فلاتر بتخليك تكتب التطبيق مرة واحدة وتشغّله على أندرويد و⁦iOS⁩ والويب⁦.⁩ الكتاب ده بيمشي من أول شاشة لحد تطبيق مهام كامل، وكل ويدجت وكل قرار تصميم مشروح بسببه⁦.⁩","material":6,"chapters":[{"n":1,"title":"فلاتر⁦:⁩ فكرة واحدة لكل الشاشات","minutes":22,"minWords":700,"codeLang":"dart","goal":"بعد الفصل ده تعرف فلاتر بتعمل إيه، وتفهم شجرة الواجهات، وتقرا أول تطبيق كامل من غير ما تتوه⁦.⁩","sections":[{"h":"فلاتر بتحل مشكلة إيه","blocks":[{"t":"p","x":"لو بنيت تطبيق أندرويد بلغة أندرويد، وتطبيق ⁦iOS⁩ بلغة ⁦iOS⁩، بتبقى عندك نسختين من نفس المنطق، وكل تعديل بيتعمل مرتين⁦.⁩ فلاتر بتخليك تكتب الواجهة والمنطق مرة واحدة، والناتج بيشتغل على النظامين⁦.⁩"},{"t":"p","x":"الطريقة إن فلاتر بترسم الواجهة بنفسها بدل ما تستخدم عناصر النظام⁦.⁩ الشاشة كلها بتتبني من قطع صغيرة اسمها ⁦widgets⁩، وكل قطعة بتوصف شكلها، وفلاتر بتحوّل الوصف ده لرسم على الشاشة⁦.⁩"},{"t":"p","x":"والفايدة الكبيرة إن الشكل واحد على كل الأجهزة، وده بيوفر وقت تصميم واختبار⁦.⁩ والعيب إن التطبيق مش بياخد شكل النظام بالظبط، فبعض المستخدمين بيحسوا بفرق بسيط في التفاصيل⁦.⁩"},{"t":"p","x":"واللغة اللي بتتكتب بيها فلاتر هي دارت، واللي اتعلمتها في الكتاب اللي قبله⁦.⁩ الأساسيات زي الكلاسات والدوال والـ ⁦Future⁩ هي نفسها، والجديد هنا هو طريقة بناء الواجهة⁦.⁩"},{"t":"p","x":"وفلاتر مش مناسبة لكل حاجة⁦.⁩ الألعاب الثقيلة والتطبيقات اللي بتحتاج رسم معقد غالبًا بتستخدم أدوات تانية، لكن لتطبيقات المحتوى والنماذج والقوايم، فلاتر اختيار عملي⁦.⁩"},{"t":"note","x":"مخرجات الكود في الكتاب ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"}]},{"h":"شجرة الواجهات","blocks":[{"t":"p","x":"الواجهة في فلاتر شجرة⁦:⁩ ⁦widget⁩ فوق بيلف ⁦widgets⁩ تحته، وكل واحد بيقول لللي جواه يعرض نفسه إزاي⁦.⁩ الشكل ده بيخلي التركيب واضح، وبيخلي إعادة الاستخدام سهلة⁦.⁩"},{"t":"p","x":"وفيه ⁦widgets⁩ بتاخد شكل ⁦(⁩زي ⁦Container⁩ و ⁦Text)⁩ و ⁦widgets⁩ بترتب ⁦(⁩زي ⁦Row⁩ و ⁦Column)⁩ و ⁦widgets⁩ بتتحكم ⁦(⁩زي ⁦Padding⁩ و ⁦Center)⁩. الفهم ده بيخليك تدوّر على الويدجت الصح بدل ما تخمّن⁦.⁩"},{"t":"code","lang":"dart","x":"// أول تطبيق فلاتر\nimport 'package:flutter/material.dart';\n\nvoid main() => runApp(const MyApp());\n\nclass MyApp extends StatelessWidget {\n  const MyApp({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return const MaterialApp(\n      home: Scaffold(\n        body: Center(\n          child: Text('أهلاً بيك في فلاتر'),\n        ),\n      ),\n    );\n  }\n}"},{"t":"p","x":"الدالة ⁦main⁩ بتبدأ التطبيق بـ ⁦runApp⁩، واللي بياخد ويدجت جذر⁦.⁩ ⁦MaterialApp⁩ بتحضّر التصميم العام والتنقل، و ⁦Scaffold⁩ بتعرض الهيكل الأساسي زي الشريط والخلفية⁦.⁩"},{"t":"p","x":"و ⁦Center⁩ بتوسّط اللي جواها، و ⁦Text⁩ بتعرض نص⁦.⁩ الشجرة دي قصيرة، لكن أي تطبيق كبير هو نفس الفكرة بأجزاء أكتر، وكل جزء بيتكتب في كلاس أو دالة⁦.⁩"},{"t":"p","x":"ولاحظ ⁦const⁩ قبل ⁦MaterialApp⁩. الكلمة دي بتخلي فلاتر تعرف إن الويدجت مش هيتغير، فمبتعيدش بناءه⁦.⁩ استخدامها مش إلزامي، لكنه بيقلل الشغل وبيوضح النية⁦.⁩"}]},{"h":"الويدجت مش كائن بيتغير","blocks":[{"t":"p","x":"فيه فرق مهم لازم تفهمه من أول يوم⁦:⁩ الويدجت وصف ثابت للشكل، مش الكائن اللي بيحمل الحالة⁦.⁩ لما الحالة بتتغير، فلاتر بتبني ويدجت جديد بالوصف الجديد، ومش بتعدّل القديم⁦.⁩"},{"t":"p","x":"الفرق ده بيفسر ليه ⁦build⁩ بتتنفّذ أكتر من مرة⁦.⁩ لو حطيت فيها عمليات غالية زي طلب شبكة، التطبيق هيبطأ، لأن فلاتر بتنادي ⁦build⁩ كل ما الحالة تتغير⁦.⁩"},{"t":"p","x":"والقاعدة العملية⁦:⁩ ⁦build⁩ بتوصف الشكل بس⁦.⁩ أي حساب أو تحميل بيانات بيحصل برة، والنتيجة بتتخزن في حالة، والوصف بيقرا الحالة ويعرضها⁦.⁩"},{"t":"p","x":"والـ ⁦context⁩ اللي بتاخده ⁦build⁩ هو مكان الويدجت في الشجرة⁦.⁩ منه بتوصل للثيم، والأبعاد، والتنقل، والبيانات المشتركة⁦.⁩ الفهم ده بيمنع أخطاء كتير بتظهر لما الويدجت بيتنقل في الشجرة⁦.⁩"},{"t":"code","lang":"dart","x":"// build بتوصف الشكل بس\nimport 'package:flutter/material.dart';\n\nclass PriceTag extends StatelessWidget {\n  final int price;\n  const PriceTag(this.price, {super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final withTax = price + (price * 14 ~/ 100);\n    return Text('السعر بعد الضريبة: $withTax');\n  }\n}"},{"t":"p","x":"الحساب هنا بسيط فمفيش مشكلة، لكن نفس المكان لو فيه قراءة ملف أو طلب شبكة كان بقى خطأ⁦.⁩ القاعدة إن ⁦build⁩ تفضل خفيفة، والعمليات الغالية ليها مكان تاني⁦.⁩"}]},{"h":"إيه اللي بيتكسر⁦:⁩ نسيان ⁦MaterialApp⁩","blocks":[{"t":"p","x":"لو رجّعت ويدجت زي ⁦Text⁩ من ⁦main⁩ مباشرة، التطبيق بيفشل، لأن النص محتاج بيئة تصميم فيها اتجاه ولون وخط⁦.⁩ الرسالة بتقول إن مفيش ⁦MediaQuery⁩ أو ⁦Directionality⁩ فوق الويدجت⁦.⁩"},{"t":"code","lang":"dart","x":"// غلط: ويدجت من غير MaterialApp\nimport 'package:flutter/material.dart';\n\nvoid main() => runApp(const Text('أهلاً'));"},{"t":"p","x":"الحل إنك تحط الويدجت جوه ⁦MaterialApp⁩ أو ⁦WidgetsApp⁩. الاتنين بيوفروا البيئة اللي النص محتاجها، و ⁦MaterialApp⁩ هي الاختيار المعتاد لتطبيقات المواد⁦.⁩"},{"t":"p","x":"ونفس الفكرة في أخطاء التخطيط⁦:⁩ ويدجت زي ⁦Expanded⁩ لازم تكون جوه ⁦Row⁩ أو ⁦Column⁩، ولو حطيتها في مكان تاني الرسالة بتقول إن الأب مش من النوع المتوقع⁦.⁩ قراءة الأب في الشجرة بتحل أغلب الرسائل دي⁦.⁩"},{"t":"steps","items":["لو الرسالة عن ⁦MediaQuery⁩ أو ⁦Directionality⁩، دوّر على ⁦MaterialApp⁩ ناقصة⁦.⁩","لو الرسالة عن ⁦Expanded⁩ أو ⁦Flexible⁩، شوف الأب في الشجرة⁦.⁩","لو الرسالة عن ⁦overflow⁩، الأغلب إن المحتوى أطول من المساحة المتاحة⁦.⁩","اقرا آخر سطرين في الرسالة الأول، فيهم اسم الويدجت المسؤولة⁦.⁩"]}]},{"h":"خطة الكتاب","blocks":[{"t":"p","x":"الفصل الجاي بيتكلم عن الويدجت الأساسية والتخطيط، وبعده القوايم والنماذج، وبعدها التنقل بين الشاشات، وبعدها الحالة وإدارة البيانات، وبعدها الطلبات غير المتزامنة، وفي الآخر مشروع كامل⁦.⁩"},{"t":"p","x":"والترتيب مقصود⁦:⁩ كل فصل بيستخدم اللي قبله، ومفيش فصل بيفترض إنك عارف حاجة لسه ما اتشرحتش⁦.⁩ لو حسّيت إن فصل صعب، ارجع للفصل اللي قبله وشوف المثال تاني⁦.⁩"},{"t":"p","x":"والكود في الكتاب مكتوب بشكل كامل قدر الإمكان، عشان تقدر تنقله لمشروعك من غير تخمين⁦.⁩ الأجزاء اللي بتتكرر في كل تطبيق زي ⁦import⁩ و ⁦main⁩ مكتوبة في الفصل الأول، وبعدها بنكتب الجزء الجديد بس⁦.⁩"},{"t":"p","x":"وقبل ما تبدأ، ثبّت فلاتر واتأكد إن ⁦flutter⁩ ⁦doctor⁩ مش بيشتكي من حاجة أساسية⁦.⁩ لو الأداة قالت إن فيه مشكلة في المحاكي أو في ⁦SDK⁩، حلها الأول، لأن أخطاء الإعداد بتضيع وقت أكتر من أخطاء الكود⁦.⁩"},{"t":"p","x":"وأخيرًا⁦:⁩ فلاتر بيتعلم بالممارسة⁦.⁩ اقرا الفصل، وبعدين غيّر في المثال وغير الألوان والمسافات وشوف الفرق⁦.⁩ التغيير الصغير ده هو اللي بيثبّت الفهم، ومش مجرد قراءة⁦.⁩"}]}],"exercises":[{"prompt":"اكتب تطبيق فلاتر بيعرض اسمك في النص، وجملة تحتيه بتقول إنك بتتعلم فلاتر⁦.⁩","hint":"استخدم ⁦Column⁩ جوه ⁦Center⁩، و ⁦Text⁩ مرتين⁦.⁩","answer":"الحل بيحط ⁦Column⁩ جوه ⁦Center⁩، والاتنين جوه ⁦Scaffold⁩.","code":"// اسم وجملة\nimport 'package:flutter/material.dart';\n\nvoid main() => runApp(const MyApp());\n\nclass MyApp extends StatelessWidget {\n  const MyApp({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return const MaterialApp(\n      home: Scaffold(\n        body: Center(\n          child: Column(\n            mainAxisSize: MainAxisSize.min,\n            children: [\n              Text('أحمد'),\n              SizedBox(height: 8),\n              Text('بتعلم فلاتر'),\n            ],\n          ),\n        ),\n      ),\n    );\n  }\n}"},{"prompt":"اعمل ويدجت بيعرض سعر مع الضريبة، وياخد السعر كمعامل⁦.⁩","hint":"⁦StatelessWidget⁩ بحقل ⁦final⁩، والحساب في ⁦build⁩.","answer":"الويدجت بتستقبل السعر في المُنشئ، و ⁦build⁩ بتحسب وتعرض⁦.⁩","code":"// سعر مع ضريبة\nimport 'package:flutter/material.dart';\n\nclass PriceTag extends StatelessWidget {\n  final int price;\n  const PriceTag(this.price, {super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final withTax = price + (price * 14 ~/ 100);\n    return Text('الإجمالي: $withTax');\n  }\n}"}],"summary":["فلاتر بتكتب الواجهة مرة واحدة وتشتغل على أندرويد و⁦iOS⁩ والويب⁦.⁩","الواجهة شجرة ⁦widgets⁩، وكل ويدجت بتوصف الشكل مش بتحمل الحالة⁦.⁩","⁦build⁩ بتتنفّذ كل ما الحالة تتغير، فلازم تفضل خفيفة⁦.⁩","⁦MaterialApp⁩ بتوفر البيئة اللي النص والتخطيط محتاجينها⁦.⁩","الكود في الكتاب مشغّلش هنا، فمفيش مخرجات معروضة⁦.⁩"]},{"n":2,"title":"الويدجت والتخطيط","minutes":28,"minWords":700,"codeLang":"dart","goal":"بعد الفصل ده ترتب العناصر بـ ⁦Row⁩ و ⁦Column⁩، وتتحكم في المسافات والأحجام، وتفهم ليه الواجهة بتطلع مشوهة⁦.⁩","sections":[{"h":"⁦Column⁩ و ⁦Row⁩","blocks":[{"t":"p","x":"⁦Column⁩ بترتب العناصر رأسيًا، و ⁦Row⁩ أفقيًا⁦.⁩ الاتنين بياخدوا قايمة ⁦children⁩، والترتيب في القايمة هو ترتيب العرض⁦.⁩ الفهم ده بسيط، لكن أغلب مشاكل التخطيط بتبدأ من هنا⁦.⁩"},{"t":"p","x":"و ⁦mainAxis⁩ هو اتجاه الترتيب نفسه، و ⁦crossAxis⁩ العمودي عليه⁦.⁩ في ⁦Column⁩، ⁦mainAxis⁩ رأسي، وفي ⁦Row⁩ أفقي⁦.⁩ الخلط بينهم هو سبب أغلب الأخطاء في المسافات والمحاذاة⁦.⁩"},{"t":"code","lang":"dart","x":"// ترتيب رأسي وأفقي\nimport 'package:flutter/material.dart';\n\nclass LayoutDemo extends StatelessWidget {\n  const LayoutDemo({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return const Scaffold(\n      body: Column(\n        mainAxisAlignment: MainAxisAlignment.center,\n        children: [\n          Text('فوق'),\n          SizedBox(height: 12),\n          Row(\n            mainAxisAlignment: MainAxisAlignment.spaceEvenly,\n            children: [Text('يمين'), Text('شمال')],\n          ),\n        ],\n      ),\n    );\n  }\n}"},{"t":"p","x":"و ⁦SizedBox⁩ مسافة ثابتة، و ⁦Padding⁩ مسافة حوالين المحتوى⁦.⁩ الاتنين بيعملوا فرق في الشكل، والاختيار بينهم بيعتمد على إذا كنت عايز مسافة بين عنصرين ولا حوالين عنصر⁦.⁩"},{"t":"p","x":"و ⁦MainAxisAlignment.center⁩ بتحط العناصر في النص، و ⁦spaceEvenly⁩ بتوزع المسافات بينهم⁦.⁩ القيم دي بتغيّر الشكل من غير أي حساب يدوي، وده اللي بيخلي التخطيط في فلاتر سريع⁦.⁩"},{"t":"p","x":"ولو عايز عنصر ياخد المساحة الفاضية، استخدم ⁦Expanded⁩. الويدجت دي بتقول إن العنصر ياخد نصيبه من المساحة المتاحة، واللي جنبه ياخد الباقي، والقسمة بتحصل تلقائيًا⁦.⁩"},{"t":"p","x":"والتخطيط في فلاتر مش بالبكسل المطلق، هو قواعد بتمدد وتنكمش⁦.⁩ لو بدأت بالمسافات الثابتة، التصميم بيبان كويس على جهازك وبيتكسر على جهاز تاني، والتصحيح بعدين بيبقى شغل كبير⁦.⁩"},{"t":"p","x":"وخلّي ترتيب الشجرة من الخارج للداخل⁦:⁩ الحاوية الأول، وبعدها الترتيب، وبعدها العناصر⁦.⁩ الترتيب ده بيخليك تعرف مين بيدي المساحة قبل ما تكتب سطر، وبيوفر محاولات كتير⁦.⁩"},{"t":"p","x":"ولو العنصر محتاج محاذاة خاصة، فيه ⁦Align⁩ و ⁦Center⁩ و ⁦Padding⁩. استخدامهم أوضح من مجموعة خصائص متفرقة، والكود بيبقى مقروء بعد شهور⁦.⁩"},{"t":"p","x":"والأيقونات في فلاتر بتيجي من ⁦Icons⁩، ومقاسها بيتظبط بـ ⁦size⁩ واللون بـ ⁦color⁩. مش محتاج ملفات صور للأيقونات الشائعة، والتوفير ده بيقلل حجم التطبيق⁦.⁩"},{"t":"p","x":"واختبر التخطيط بالكتابة الطويلة⁦.⁩ النص العربي أطول من الإنجليزي في الغالب، والتصميم اللي بيشتغل مع كلمة قصيرة ممكن يفيض مع جملة كاملة⁦.⁩"}]},{"h":"المساحات والأحجام","blocks":[{"t":"p","x":"فلاتر بتفكر بالأب والابن⁦:⁩ الأب بيدي مساحة، والابن بيطلب حجم⁦.⁩ لو الابن طلب أكبر من المساحة، بيحصل ⁦overflow⁩، والشريط الأصفر والأسود بيظهر في الشاشة⁦.⁩"},{"t":"p","x":"والحل مش إنك تصغّر الخط دايمًا، الحل إنك تفهم مين بيدي المساحة⁦.⁩ لو النص جوه ⁦Row⁩، محتاج ⁦Flexible⁩ أو ⁦Expanded⁩ عشان يسمح له ياخد مساحة ويتقص بدل ما يفيض⁦.⁩"},{"t":"code","lang":"dart","x":"// نص طويل جوه صف\nimport 'package:flutter/material.dart';\n\nclass LongText extends StatelessWidget {\n  const LongText({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Row(\n        children: const [\n          Icon(Icons.info),\n          SizedBox(width: 8),\n          Expanded(\n            child: Text(\n              'الجملة دي طويلة جدًا وبتاخد مساحة كبيرة على الشاشة',\n              overflow: TextOverflow.ellipsis,\n            ),\n          ),\n        ],\n      ),\n    );\n  }\n}"},{"t":"p","x":"و ⁦overflow⁩: ⁦TextOverflow.ellipsis⁩ بيحط نقط بدل النص الزيادة، وده أفضل من الفيض⁦.⁩ وفيه قيم تانية زي ⁦clip⁩ اللي بتقطع، و ⁦fade⁩ اللي بتخفي بالتدريج، والاختيار بيعتمد على التصميم⁦.⁩"},{"t":"p","x":"و ⁦Container⁩ بيجمع خلفية وحدود ومساحة داخلية في ويدجت واحدة⁦.⁩ استخدامه مفيد لما تحتاج الشكل ده، لكن تكراره حوالين كل عنصر بيعمل تداخل صعب التعديل، والأفضل تفصل الليله⁦.⁩"},{"t":"p","x":"و ⁦MediaQuery⁩ بيديك أبعاد الشاشة، وتقدر تبني عليها أحجام متغيرة⁦.⁩ لكن الحل الأفضل في أغلب الحالات هو تخطيط نسبي بـ ⁦Expanded⁩ و ⁦Flexible⁩، لأن الأبعاد الثابتة بتتكسر على الشاشات الصغيرة⁦.⁩"}]},{"h":"الشاشات المختلفة","blocks":[{"t":"p","x":"التطبيق بيتشغل على تليفون صغير وتابل وجهاز كبير، والتصميم لازم يبقى مقبول في كل الحالات⁦.⁩ الحل مش نسخة لكل مقاس، الحل تخطيط بيتمدد وينكمش بشكل طبيعي⁦.⁩"},{"t":"p","x":"و ⁦LayoutBuilder⁩ بيسمحلك تقرا المساحة المتاحة وتبني عليها⁦.⁩ لما تكون المساحة واسعة، بتعرض صفين، ولما تكون ضيقة، بتعرض عمود⁦.⁩ الشكل ده بيستخدم في الشاشات اللي بتتغير كتير⁦.⁩"},{"t":"code","lang":"dart","x":"// تخطيط حسب العرض\nimport 'package:flutter/material.dart';\n\nclass Responsive extends StatelessWidget {\n  const Responsive({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: LayoutBuilder(\n        builder: (context, box) {\n          final wide = box.maxWidth > 600;\n          final items = [const Text('أ'), const Text('ب'), const Text('ج')];\n          return wide\n              ? Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: items)\n              : Column(mainAxisAlignment: MainAxisAlignment.center, children: items);\n        },\n      ),\n    );\n  }\n}"},{"t":"p","x":"الشرط على العرض بسيط، لكن الفكرة قوية⁦:⁩ نفس البيانات بتتعرض بشكلين حسب المساحة⁦.⁩ والقرار بيتاخد في مكان واحد، ومش متوزع على كل ويدجت في الشجرة⁦.⁩"},{"t":"p","x":"ولو التصميم فيه أكتر من شكلين، استخدم قيم حدود واضحة زي ⁦600⁩ و ⁦900⁩، وخلّي القيم في مكان واحد عشان تعدّلها بسهولة⁦.⁩ التشتيت في الأرقام بيعمل تصميم مش متسق⁦.⁩"},{"t":"p","x":"واختبر على أصغر شاشة عندك وعلى أكبر واحدة⁦.⁩ الشاشة الصغيرة بتكشف الفيض، والكبيرة بتكشف المسافات الزيادة، والاتنين مش بيبانوا على المقاس المتوسط⁦.⁩"}]},{"h":"إيه اللي بيتكسر⁦:⁩ الفيض","blocks":[{"t":"p","x":"الفيض بيحصل لما المحتوى يحتاج مساحة أكتر من المتاح⁦.⁩ في التطوير بيظهر شريط أصفر وأسود، وفي الإصدار بيتحول لخطأ أحمر، والرسالة بتقول عدد البكسلات الزيادة⁦.⁩"},{"t":"code","lang":"dart","x":"// فيض مقصود: نص كبير في مساحة صغيرة\nimport 'package:flutter/material.dart';\n\nclass OverflowDemo extends StatelessWidget {\n  const OverflowDemo({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return const Scaffold(\n      body: SizedBox(\n        width: 100,\n        child: Row(\n          children: [\n            Text('نص طويل جدًا بلا نهاية'),\n            Text('ونص تاني'),\n          ],\n        ),\n      ),\n    );\n  }\n}"},{"t":"p","x":"المثال ده مقصود إنه يفيض، عشان تشوف الشكل وتعرف تصلحه⁦.⁩ الحل إنك تحط ⁦Expanded⁩ حوالين النص الأول، أو تستخدم ⁦SingleChildScrollView⁩ لو المحتوى لازم يتسكرول⁦.⁩"},{"t":"p","x":"والفيض مش دايمًا أفقي⁦:⁩ ⁦Column⁩ جوه مساحة قصيرة بيفيض رأسيًا، والحل يكون في ⁦Scroll⁩ أو في تقليل المحتوى أو في ⁦Expanded⁩ مع ⁦ListView⁩. نفس المبدأ، اتجاه مختلف⁦.⁩"},{"t":"steps","items":["لو الفيض أفقي، شوف ⁦Row⁩ وحط ⁦Expanded⁩ على العنصر اللي بياخد مساحة⁦.⁩","لو الفيض رأسي، استخدم ⁦SingleChildScrollView⁩ أو ⁦ListView⁩.","لو النص طويل، فعّل ⁦ellipsis⁩ بدل ما تسيبه يفيض⁦.⁩","اختبر على أصغر عرض ممكن، لأن الفيض بيظهر هناك الأول⁦.⁩"]}]},{"h":"ترتيب عملي للشجرة","blocks":[{"t":"p","x":"خلّي الشجرة قصيرة قدر الإمكان⁦.⁩ كل مستوى زيادة بيعني ويدجت أكتر، وبناء أكتر، وصعوبة أكبر في التتبع⁦.⁩ لو لقيت خمس ويدجت بيلفوا نفس العنصر، فيه تبسيط ممكن⁦.⁩"},{"t":"p","x":"وافصل الأجزاء المتكررة في ويدجت خاصة⁦.⁩ لما يكون عندك كارت مستخدم متكرر في الشاشة، اعمل كلاس ليه، والتعديل بعدين بيحصل في مكان واحد بدل عشر أماكن⁦.⁩"},{"t":"p","x":"وسمّي الويدجت باسم بيوصف دورها، مش شكلها⁦.⁩ ⁦UserCard⁩ أو ⁦PriceTag⁩ أو ⁦EmptyState⁩ أسماء مفيدة، لكن ⁦BlueBox⁩ أو ⁦Widget2⁩ مش بيقولوا حاجة بعد أسبوع⁦.⁩"},{"t":"p","x":"وخلّي المسافات في ثوابت⁦.⁩ الأرقام المتكررة زي ⁦8⁩ و ⁦16⁩ لو اتكتبت في كل مكان، التصميم بيبقى مش متسق، وتعديل المقاس بيبقى شغل كبير⁦.⁩"},{"t":"p","x":"والقاعدة الأخيرة⁦:⁩ جرب الشكل قبل ما تكمل⁦.⁩ الواجهة اللي بتتبني على تخمين بتتراكم عليها أخطاء، والتصحيح بيبقى أصعب بعد عشر شاشات⁦.⁩"},{"t":"note","x":"مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"}]}],"exercises":[{"prompt":"اعمل شاشة فيها أيقونة ونص جنبها، والنص ياخد المساحة الباقية⁦.⁩","hint":"⁦Row⁩ فيه ⁦Icon⁩ و ⁦Expanded⁩ حوالين ⁦Text⁩.","answer":"⁦Expanded⁩ بيدي النص المساحة الفاضية ويمنع الفيض⁦.⁩","code":"// أيقونة ونص\nimport 'package:flutter/material.dart';\n\nclass LineItem extends StatelessWidget {\n  const LineItem({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return const Scaffold(\n      body: Row(\n        children: [\n          Icon(Icons.star),\n          SizedBox(width: 8),\n          Expanded(child: Text('عنصر بياخد المساحة الباقية')),\n        ],\n      ),\n    );\n  }\n}"},{"prompt":"اعمل شاشة بتعرض تلات عناصر في عمود على الشاشة الضيقة وصف على الواسعة⁦.⁩","hint":"استخدم ⁦LayoutBuilder⁩ وقارن ⁦maxWidth⁩.","answer":"نفس العناصر بتتعرض بشكلين حسب العرض المتاح⁦.⁩","code":"// تخطيط متجاوب\nimport 'package:flutter/material.dart';\n\nclass Trio extends StatelessWidget {\n  const Trio({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: LayoutBuilder(\n        builder: (context, box) {\n          final kids = [const Text('١'), const Text('٢'), const Text('٣')];\n          return box.maxWidth > 600\n              ? Row(children: kids)\n              : Column(children: kids);\n        },\n      ),\n    );\n  }\n}"}],"summary":["⁦Column⁩ رأسي و ⁦Row⁩ أفقي، و ⁦mainAxis⁩ اتجاه الترتيب و ⁦crossAxis⁩ العمودي عليه⁦.⁩","⁦Expanded⁩ بيدي العنصر مساحة نسبية ويمنع الفيض⁦.⁩","الفيض معناه إن المحتوى أكبر من المتاح، والحل تخطيط نسبي أو ⁦Scroll⁩.","⁦LayoutBuilder⁩ بيقرا المساحة المتاحة ويبني عليها⁦.⁩","الشجرة القصيرة والأسماء الواضحة بتخلي التعديل أسهل⁦.⁩"]},{"n":3,"title":"القوايم والتفاعل","minutes":28,"minWords":700,"codeLang":"dart","goal":"بعد الفصل ده تعرض قوايم بيانات بـ ⁦ListView⁩، وتتعامل مع الضغط والاختيار، وتبني واجهة بتتغير لما المستخدم يتفاعل⁦.⁩","sections":[{"h":"ListView","blocks":[{"t":"p","x":"⁦ListView⁩ بتعرض قايمة قابلة للتمرير⁦.⁩ الشكل البسيط بياخد ⁦children⁩، وده مناسب لقايمة قصيرة معروفة⁦.⁩ لو القايمة طويلة أو بتتغير، استخدم ⁦ListView.builder⁩."},{"t":"p","x":"الفرق مهم⁦:⁩ ⁦children⁩ بتبني كل العناصر مرة واحدة، و ⁦builder⁩ بتبني العنصر لما يظهر على الشاشة⁦.⁩ القايمة الطويلة بـ ⁦children⁩ بتاكل ذاكرة، والفرق بيبان من أول مية عنصر⁦.⁩"},{"t":"code","lang":"dart","x":"// قايمة أسماء\nimport 'package:flutter/material.dart';\n\nclass NamesList extends StatelessWidget {\n  const NamesList({super.key});\n  final names = const ['سارة', 'عمر', 'هدى', 'خالد'];\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: ListView.builder(\n        itemCount: names.length,\n        itemBuilder: (context, i) => ListTile(\n          leading: const Icon(Icons.person),\n          title: Text(names[i]),\n        ),\n      ),\n    );\n  }\n}"},{"t":"p","x":"⁦itemCount⁩ بيحدد عدد العناصر، و ⁦itemBuilder⁩ بيرجع ويدجت للفهرس⁦.⁩ الشكل ده بيخلي فلاتر تبني اللي ظاهر بس، والتمرير بيبقى سلس حتى مع آلاف العناصر⁦.⁩"},{"t":"p","x":"و ⁦ListTile⁩ عنصر جاهز فيه أيقونة ونص وسطر تاني⁦.⁩ استخدامه بيسرّع التطوير، لكن لو التصميم مخصص جدًا هتحتاج تبني العنصر بنفسك بـ ⁦Row⁩ و ⁦Padding⁩."},{"t":"p","x":"و ⁦ListView.separated⁩ بيضيف فاصل بين العناصر، وده أوضح من إضافة فاصل في كل عنصر⁦.⁩ الفاصل هنا مسؤولية القايمة، والكود بيبقى أنضف⁦.⁩"},{"t":"p","x":"والتفاعل مش بس ضغط⁦:⁩ فيه سحب وتمرير وضغط طويل⁦.⁩ ⁦GestureDetector⁩ بيديك الإشارات دي، لكنه مش بيوفر شكل، فاستخدمه لما تكون عايز تتحكم في الشكل بنفسك⁦.⁩"},{"t":"p","x":"و ⁦InkWell⁩ بيدي تأثير بصري على الضغط، وده مهم للمستخدم عشان يحس إن الضغط اتسجل⁦.⁩ الويدجت اللي مالهاش أي رد فعل بصري بتخلي المستخدم يدوس مرات⁦.⁩"},{"t":"p","x":"ولو الحالة بتتغير من أكتر من مكان، الحالة المحلية بتصعب المتابعة⁦.⁩ الشكل ده أول علامة إن المكان محتاج حالة أعلى أو كائن مسؤول، ومش علامة إنك تكتب كود أكتر⁦.⁩"},{"t":"p","x":"وخلّي عناصر القايمة خفيفة⁦:⁩ نص وأيقونة وحالة، مش حسابات معقدة⁦.⁩ العنصر التقيل بيعمل تهنيج وقت التمرير، والمشكلة بتبان على الأجهزة الضعيفة الأول⁦.⁩"},{"t":"p","x":"والتحقق البصري مهم⁦:⁩ شغّل التطبيق ومرر بسرعة وشوف فيه تقطيع⁦.⁩ التمرير السلس جزء من الإحساس بالجودة، ومش رفاهية في تطبيق بيتستخدم كل يوم⁦.⁩"}]},{"h":"الضغط والتفاعل","blocks":[{"t":"p","x":"التفاعل في فلاتر بيبدأ من ويدجت بتستقبل إشارة، زي ⁦ElevatedButton⁩ أو ⁦InkWell⁩ أو ⁦GestureDetector⁩. كل واحدة ليها شكل وسلوك مختلف، والاختيار حسب الحاجة⁦.⁩"},{"t":"p","x":"و ⁦onPressed⁩ دالة بتتنفّذ عند الضغط⁦.⁩ لو خليتها ⁦null⁩، الزرار بيبقى معطّل وشكله باهت، والخاصية دي بتستخدم كحالة تحميل أو تعطيل بدل ما تخفي الزرار⁦.⁩"},{"t":"code","lang":"dart","x":"// زرار بيعد\nimport 'package:flutter/material.dart';\n\nclass Counter extends StatefulWidget {\n  const Counter({super.key});\n\n  @override\n  State<Counter> createState() => _CounterState();\n}\n\nclass _CounterState extends State<Counter> {\n  int count = 0;\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Center(\n        child: Column(\n          mainAxisSize: MainAxisSize.min,\n          children: [\n            Text('العدد: $count'),\n            ElevatedButton(\n              onPressed: () => setState(() => count++),\n              child: const Text('زود'),\n            ),\n          ],\n        ),\n      ),\n    );\n  }\n}"},{"t":"p","x":"⁦setState⁩ هي اللي بتقول لفلاتر إن الحالة اتغيرت، فتعيد بناء الويدجت⁦.⁩ من غير ⁦setState⁩، المتغير بيتغير لكن الشاشة مش بتتحدث، وده أشهر سبب لشاشة ساكنة⁦.⁩"},{"t":"p","x":"والحالة هنا في كلاس ⁦State⁩، والويدجت نفسها ثابتة⁦.⁩ الفصل ده مقصود⁦:⁩ الويدجت وصف، والحالة كائن بيعيش أطول، والربط بينهم بيحصل بآلية فلاتر⁦.⁩"},{"t":"p","x":"ولو الحالة بتتشارك بين شاشات، مكانها أعلى في الشجرة أو في كائن بتمرره⁦.⁩ الحالة المحلية في ⁦State⁩ مناسبة للعناصر الصغيرة زي زرار أو نموذج، مش للتطبيق كله⁦.⁩"}]},{"h":"الاختيار من قايمة","blocks":[{"t":"p","x":"اختيار عنصر من قايمة بيظهر في نماذج كتير⁦:⁩ مدينة، فئة، طريقة دفع⁦.⁩ الشكل البسيط إنك تخزن العنصر المختار في الحالة، وتعرض علامة على المختار⁦.⁩"},{"t":"code","lang":"dart","x":"// اختيار مدينة\nimport 'package:flutter/material.dart';\n\nclass CityPicker extends StatefulWidget {\n  const CityPicker({super.key});\n\n  @override\n  State<CityPicker> createState() => _CityPickerState();\n}\n\nclass _CityPickerState extends State<CityPicker> {\n  String? chosen;\n  final cities = const ['القاهرة', 'أسوان', 'الإسكندرية'];\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: ListView(\n        children: [\n          for (final c in cities)\n            ListTile(\n              title: Text(c),\n              trailing: chosen == c ? const Icon(Icons.check) : null,\n              onTap: () => setState(() => chosen = c),\n            ),\n        ],\n      ),\n    );\n  }\n}"},{"t":"p","x":"لاحظ إن ⁦chosen⁩ نوعه ⁦String⁩? لأن مفيش اختيار في البداية⁦.⁩ النوع ده بيوصف الواقع بدقة، وبيجبرك تتعامل مع الحالة اللي المستخدم لسه مختارش⁦.⁩"},{"t":"p","x":"والـ ⁦for⁩ جوه قايمة ⁦children⁩ شكل مختصر لبناء عناصر من قايمة⁦.⁩ الشكل ده بيستخدم كتير في فلاتر، وهو أسهل من ⁦map⁩ مع ⁦spread⁩ في الحالات البسيطة⁦.⁩"},{"t":"p","x":"ولو الاختيار بيأثر على شاشة تانية، لازم ترفع الحالة لفوق أو تستخدم إدارة حالة⁦.⁩ الحالة المحلية مش هتوصّل المعلومة لشاشة تانية، وده حد طبيعي لتصميم بسيط⁦.⁩"}]},{"h":"إيه اللي بيتكسر⁦:⁩ نسيان ⁦setState⁩","blocks":[{"t":"p","x":"لو غيّرت المتغير من غير ⁦setState⁩، القيمة الجديدة موجودة في الذاكرة، لكن الشاشة لسه بتعرض القديمة⁦.⁩ الغلطة دي مش بتطلع رسالة، وهي أصعب من الأخطاء اللي ليها رسالة⁦.⁩"},{"t":"code","lang":"dart","x":"// غلط: تغيير من غير setState\nimport 'package:flutter/material.dart';\n\nclass WrongCounter extends StatefulWidget {\n  const WrongCounter({super.key});\n\n  @override\n  State<WrongCounter> createState() => _WrongCounterState();\n}\n\nclass _WrongCounterState extends State<WrongCounter> {\n  int count = 0;\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Column(\n        children: [\n          Text('العدد: $count'),\n          ElevatedButton(\n            onPressed: () => count++,\n            child: const Text('زود'),\n          ),\n        ],\n      ),\n    );\n  }\n}"},{"t":"p","x":"المثال ده شغال من غير أخطاء، لكن الرقم مش بيتغير على الشاشة⁦.⁩ أول علامة على المشكلة إن الحالة بتتغير والواجهة ساكنة، والحل إنك تحط التغيير جوه ⁦setState⁩."},{"t":"p","x":"وغلطة تانية قريبة⁦:⁩ استدعاء ⁦setState⁩ بعد ما الشاشة تتقفل⁦.⁩ الرسالة بتبقى ⁦setState⁩ ⁦called⁩ ⁦after⁩ ⁦dispose⁩، والحل إنك تتحقق من ⁦mounted⁩ قبل التحديث في العمليات غير المتزامنة⁦.⁩"},{"t":"steps","items":["أي تغيير في الحالة لازم يكون جوه ⁦setState⁩ أو في إدارة حالة⁦.⁩","في العمليات غير المتزامنة، افحص ⁦mounted⁩ قبل ⁦setState⁩.","لو الشاشة مش بتتحدث، اتأكد إن التغيير مش بيحصل على نسخة تانية من الحالة⁦.⁩","لو التطبيق بيهنج، شوف فيه عمليات غالية جوه ⁦build⁩."]}]},{"h":"أداء القوايم","blocks":[{"t":"p","x":"القايمة الطويلة محتاجة ⁦builder⁩، وده مش تفضيل⁦.⁩ كل عنصر بيتبني وقت ظهوره، واللي بيخرج من الشاشة بيتشال، والذاكرة بتفضل معقولة⁦.⁩"},{"t":"p","x":"ولو العناصر ليها أحجام مختلفة، فلاتر محتاجة تعرف الحجم عشان تحسب التمرير⁦.⁩ في الحالة دي استخدم ⁦itemExtent⁩ أو ⁦prototypeItem⁩، والحساب بيبقى أدق وأسرع⁦.⁩"},{"t":"p","x":"وخلّي ⁦itemBuilder⁩ خفيفة⁦.⁩ الحسابات الغالية جواها بتتنفّذ مع كل تمرير، والتطبيق بيتهنج على الأجهزة الضعيفة، والمشكلة مش بتظهر على جهازك القوي⁦.⁩"},{"t":"p","x":"ولو القايمة فيها صور من الشبكة، استخدم ⁦Image.network⁩ مع ⁦loadingBuilder⁩ و ⁦errorBuilder⁩. الصور أكبر سبب لتهنيج القوايم، والمعالجة دي بتخلي التجربة مقبولة على شبكة بطيئة⁦.⁩"},{"t":"p","x":"وأخيرًا⁦:⁩ القوايم المترابطة محتاجة مفاتيح⁦.⁩ لو العناصر بتتحرك أو بتتشال، استخدم ⁦Key⁩ لكل عنصر، وإلا فلاتر ممكن تعيد استخدام حالة العنصر الغلط⁦.⁩"},{"t":"note","x":"مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"}]}],"exercises":[{"prompt":"اعمل شاشة فيها قايمة مهام، وكل مهمة ليها زرار بيعلّمها خلصت⁦.⁩","hint":"خزّن قايمة ⁦bool⁩ في الحالة، وبدّل القيمة جوه ⁦setState⁩.","answer":"الحالة قايمة حالات، والتبديل بيحصل بالفهرس جوه ⁦setState⁩.","code":"// مهام بعلامة إنجاز\nimport 'package:flutter/material.dart';\n\nclass Tasks extends StatefulWidget {\n  const Tasks({super.key});\n\n  @override\n  State<Tasks> createState() => _TasksState();\n}\n\nclass _TasksState extends State<Tasks> {\n  final titles = ['مراجعة', 'تمرين', 'قراءة'];\n  final done = [false, false, false];\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: ListView.builder(\n        itemCount: titles.length,\n        itemBuilder: (context, i) => CheckboxListTile(\n          title: Text(titles[i]),\n          value: done[i],\n          onChanged: (v) => setState(() => done[i] = v ?? false),\n        ),\n      ),\n    );\n  }\n}"},{"prompt":"اعمل عداد بيزيد وينقص، ومش بيقل عن صفر⁦.⁩","hint":"زرارين وشرط في ⁦setState⁩.","answer":"الحالة بتتغير جوه ⁦setState⁩، والشرط بيمنع القيمة السالبة⁦.⁩","code":"// عداد مش سالب\nimport 'package:flutter/material.dart';\n\nclass Counter2 extends StatefulWidget {\n  const Counter2({super.key});\n\n  @override\n  State<Counter2> createState() => _Counter2State();\n}\n\nclass _Counter2State extends State<Counter2> {\n  int n = 0;\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Row(\n        mainAxisAlignment: MainAxisAlignment.center,\n        children: [\n          IconButton(onPressed: () => setState(() => n = n > 0 ? n - 1 : 0), icon: const Icon(Icons.remove)),\n          Text('$n'),\n          IconButton(onPressed: () => setState(() => n++), icon: const Icon(Icons.add)),\n        ],\n      ),\n    );\n  }\n}"}],"summary":["⁦ListView.builder⁩ بتبني العناصر الظاهرة بس، وهي الاختيار للقوايم الطويلة⁦.⁩","⁦setState⁩ هي اللي بتخلي فلاتر تعيد بناء الواجهة بعد تغيير الحالة⁦.⁩","الويدجت ثابتة والحالة في كلاس ⁦State⁩ بيعيش أطول⁦.⁩","الحالة المحلية مناسبة للعناصر الصغيرة، والمشتركة محتاجة مكان أعلى⁦.⁩","الأخطاء الصامتة زي نسيان ⁦setState⁩ أصعب من الأخطاء اللي ليها رسالة⁦.⁩"]},{"n":4,"title":"التنقل بين الشاشات","minutes":26,"minWords":700,"codeLang":"dart","goal":"بعد الفصل ده تنقل بين شاشات، وتمرر بيانات بينها، وترجع نتيجة من شاشة لشاشة، وتفهم مسار التنقل⁦.⁩","sections":[{"h":"المسار والدفع","blocks":[{"t":"p","x":"فلاتر بتدير الشاشات في مسار، زي كومة فوق بعض⁦.⁩ الشاشة الحالية فوق، ولما تفتح شاشة جديدة بتتحط فوقها، ولما ترجع بتتشال، واللي تحتها بترجع تظهر⁦.⁩"},{"t":"p","x":"و ⁦Navigator.push⁩ بتضيف شاشة، و ⁦pop⁩ بتشيلها⁦.⁩ الشكل ده بيخلي الرجوع طبيعي، ومش محتاج تدير الشاشات بنفسك في الحالات البسيطة⁦.⁩"},{"t":"code","lang":"dart","x":"// شاشتين\nimport 'package:flutter/material.dart';\n\nvoid main() => runApp(const App());\n\nclass App extends StatelessWidget {\n  const App({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return MaterialApp(\n      home: Builder(\n        builder: (context) => Scaffold(\n          body: Center(\n            child: ElevatedButton(\n              onPressed: () => Navigator.push(\n                context,\n                MaterialPageRoute(builder: (_) => const Details()),\n              ),\n              child: const Text('افتح التفاصيل'),\n            ),\n          ),\n        ),\n      ),\n    );\n  }\n}\n\nclass Details extends StatelessWidget {\n  const Details({super.key});\n\n  @override\n  Widget build(BuildContext context) => const Scaffold(body: Center(child: Text('التفاصيل')));\n}"},{"t":"p","x":"⁦MaterialPageRoute⁩ بتبني الشاشة وقت الفتح، وده اللي بيخلي التنقل سلس⁦.⁩ ولاحظ إن ⁦context⁩ اللي بنمرره لازم يكون تحت ⁦MaterialApp⁩، ولو استخدمته قبلها الرسالة بتقول مفيش ⁦Navigator⁩."},{"t":"p","x":"والـ ⁦Builder⁩ هنا مش تفصيلة شكلية، هو اللي بيوفر ⁦context⁩ تحت ⁦MaterialApp⁩. الغلطة دي شائعة جدًا في أول تطبيق، والرسالة مش واضحة دايمًا⁦.⁩"},{"t":"p","x":"و ⁦pop⁩ بترجع شاشة لفوق، والزرار اللي في شريط النظام بيعمل نفس الحاجة⁦.⁩ لو محتاج تمنع الرجوع، استخدم ⁦PopScope⁩، لكن المنع بيعمل تجربة سيئة لو مالوش سبب واضح⁦.⁩"},{"t":"p","x":"والتنقل في التطبيقات العربية بيحتاج انتباه للاتجاه⁦:⁩ الشاشة كلها من اليمين للشمال، وأيقونة الرجوع لازم تكون في المكان المتوقع⁦.⁩ فلاتر بتتعامل مع الاتجاه تلقائيًا لو استخدمت ⁦MaterialApp⁩، لكن الأيقونات المخصصة محتاجة مراجعة⁦.⁩"},{"t":"p","x":"ولو الشاشة فيها بيانات كتير، مرّر المعرّف بس واقرا البيانات من المصدر في الشاشة التانية⁦.⁩ تمرير الكائن كامل بيخلي نسختين من نفس البيانات، والتحديث بيبقى مش متسق⁦.⁩"},{"t":"p","x":"والتنقل بيأثر على تجربة المستخدم أكتر من الشكل⁦.⁩ المستخدم لازم يعرف هو فين، وإزاي يرجع، وإيه اللي هيحصل لو رجع⁦.⁩ الأسئلة دي بتتقرر في التصميم مش في الكود⁦.⁩"},{"t":"p","x":"وخلّي عدد مستويات التنقل صغير⁦.⁩ ثلاث شاشات متتالية للوصول لحاجة بسيطة بتتعب، والحل غالبًا دمج شاشتين أو نقل جزء لشاشة أعلى⁦.⁩"},{"t":"p","x":"ولو الشاشة بتحتاج بيانات مش موجودة، متفتحهاش أصلًا⁦.⁩ الفتح ثم عرض رسالة خطأ تجربة سيئة، والفحص قبل الفتح بيوفر خطوة على المستخدم⁦.⁩"},{"t":"p","x":"واختبر زرار الرجوع في كل شاشة⁦.⁩ الرجوع لحالة قديمة أو لشاشة مكررة مشكلة شائعة، وسببها غالبًا مسار مش منظم، ومش خطأ في فلاتر⁦.⁩"},{"t":"p","x":"وأخيرًا⁦:⁩ التنقل جزء من الحالة⁦.⁩ لو المستخدم رجع لنفس الشاشة ولقى البيانات ضاعت، فالمشكلة في مكان الحالة، ومش في التنقل نفسه⁦.⁩"}]},{"h":"تمرير البيانات","blocks":[{"t":"p","x":"تمرير البيانات بيحصل عن طريق معاملات الشاشة الجديدة⁦.⁩ الشاشة بتستقبل القيم في المُنشئ، والحقول بتكون ⁦final⁩، والوصف بيستخدمها في ⁦build⁩."},{"t":"code","lang":"dart","x":"// تمرير بيانات\nimport 'package:flutter/material.dart';\n\nclass UserPage extends StatelessWidget {\n  final String name;\n  final int age;\n  const UserPage({super.key, required this.name, required this.age});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      appBar: AppBar(title: Text(name)),\n      body: Center(child: Text('العمر: $age')),\n    );\n  }\n}"},{"t":"p","x":"استخدام ⁦required⁩ بيجبر اللي بيفتح الشاشة يمرر القيمة، والمترجم بيمسك النقص قبل التشغيل⁦.⁩ الشكل ده أفضل من قيمة افتراضية، لأن القيمة الناقصة غالبًا خطأ مش حالة مقبولة⁦.⁩"},{"t":"p","x":"ولو البيانات كتير، مرّر كائن واحد بدل عشر معاملات⁦.⁩ الكائن بيمثل الحالة كوحدة، والتعديل بعدين بيبقى أسهل، والاستدعاء بيبقى أوضح⁦.⁩"},{"t":"p","x":"والشاشة اللي بتستقبل بيانات لازم تتعامل مع الحالة اللي البيانات فيها ناقصة أو غير صالحة⁦.⁩ الفحص في أول الشاشة أفضل من إنك تسيب خطأ يظهر في مكان بعيد⁦.⁩"}]},{"h":"الرجوع بنتيجة","blocks":[{"t":"p","x":"أحيانًا الشاشة التانية بترجع نتيجة⁦:⁩ اختيار، أو تأكيد، أو قيمة عدّلها المستخدم⁦.⁩ ⁦push⁩ بترجع ⁦Future⁩، والنتيجة بتيجي من ⁦pop⁩، واللي فتح الشاشة بيستقبلها بـ ⁦await⁩."},{"t":"code","lang":"dart","x":"// رجوع بنتيجة\nimport 'package:flutter/material.dart';\n\nFuture<String?> pickColor(BuildContext context) {\n  return Navigator.push<String>(\n    context,\n    MaterialPageRoute(\n      builder: (_) => Scaffold(\n        body: Center(\n          child: ElevatedButton(\n            onPressed: () => Navigator.pop(context, 'أحمر'),\n            child: const Text('اختار أحمر'),\n          ),\n        ),\n      ),\n    ),\n  );\n}"},{"t":"p","x":"النوع الراجع ⁦String⁩? لأن المستخدم ممكن يرجع بـ زرار النظام من غير اختيار⁦.⁩ النوع ده بيوصف الواقع، واللي بيستقبل لازم يتعامل مع ⁦null⁩."},{"t":"p","x":"و ⁦Result⁩ ⁦null⁩ مش خطأ، هو حالة طبيعية⁦.⁩ الفرق بين الإلغاء والخطأ مهم في التصميم⁦:⁩ الإلغاء بيسيب الحالة زي ما هي، والخطأ بيحتاج رسالة⁦.⁩"},{"t":"p","x":"ولو النتيجة بتأثر على شاشة تانية، خزّنها في الحالة اللي فوق، ومرّرها كمعامل⁦.⁩ الشكل ده بيبقي أوضح من مشاركة الحالة بين شاشات متباعدة⁦.⁩"}]},{"h":"إيه اللي بيتكسر⁦:⁩ ⁦Navigator⁩ مش موجود","blocks":[{"t":"p","x":"لو استخدمت ⁦Navigator⁩ مع ⁦context⁩ فوق ⁦MaterialApp⁩، الرسالة بتقول إن مفيش ⁦Navigator⁩ في الشجرة⁦.⁩ السبب إن ⁦Navigator⁩ بيتعمل جوه ⁦MaterialApp⁩، والـ ⁦context⁩ اللي فوقها مش شايفه⁦.⁩"},{"t":"code","lang":"dart","x":"// غلط: context فوق MaterialApp\nimport 'package:flutter/material.dart';\n\nvoid main() => runApp(const App());\n\nclass App extends StatelessWidget {\n  const App({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return MaterialApp(\n      home: Scaffold(\n        body: Center(\n          child: ElevatedButton(\n            onPressed: () => Navigator.pop(context),\n            child: const Text('رجوع'),\n          ),\n        ),\n      ),\n    );\n  }\n}"},{"t":"p","x":"المثال ده بيحاول يقفل الشاشة الأولى، ومفيش شاشة تحتها، فالسلوك غلط حتى لو الرسالة مش ظاهرة⁦.⁩ الحل إنك تفكر في المسار⁦:⁩ إيه اللي فوق إيه، ومين المسؤول عن الفتح⁦.⁩"},{"t":"p","x":"وفي التطبيقات اللي فيها شريط سفلي، كل قسم بيمسك مسار خاص بيه⁦.⁩ الشكل ده بيتعمل بـ ⁦Navigator⁩ مخصص جوه كل قسم، وده اللي بيخلي الرجوع يحصل داخل القسم مش للتطبيق كله⁦.⁩"},{"t":"steps","items":["لو الرسالة عن ⁦Navigator⁩، اتأكد إن ⁦context⁩ تحت ⁦MaterialApp⁩.","لو محتاج ترجع بقيمة، استخدم ⁦Navigator.pop⁩ مع النتيجة⁦.⁩","لو النتيجة ممكن تكون مش موجودة، النوع يكون قابل لـ ⁦null⁩.","لو الشاشة ليها مسار مستقل، استخدم ⁦Navigator⁩ مخصص للقسم⁦.⁩"]}]},{"h":"أسماء المسارات","blocks":[{"t":"p","x":"بدل ما تبني الشاشة في كل مكان، تقدر تعرّف مسارات بأسماء في ⁦MaterialApp⁩، وتنادي عليها بالاسم⁦.⁩ الشكل ده بيقلل التكرار، وبيخلي التنقل من أي مكان بسيط⁦.⁩"},{"t":"p","x":"والعيب إن الأسماء نصوص، والمترجم مش بيمسك الاسم الغلط⁦.⁩ لو استخدمت أسماء، خلّيها في ثوابت، والغلط يبقى مستحيل تقريبًا⁦.⁩"},{"t":"p","x":"ولو المسار محتاج معاملات، ⁦onGenerateRoute⁩ بتبني الشاشة حسب المعامل⁦.⁩ الشكل ده أقوى، لكنه بيحتاج تنظيم، وبيستخدم في التطبيقات اللي فيها تنقل معقد⁦.⁩"},{"t":"p","x":"وفي التطبيقات الحديثة، الراوتر بيغطي الحالات دي وأكتر، وبيتعامل مع الروابط⁦.⁩ اتعلم الأساس الأول، لأن الراوتر مبني على نفس فكرة المسار⁦.⁩"},{"t":"p","x":"وأخيرًا⁦:⁩ خلّي التنقل قرار واجهة مش قرار كود⁦.⁩ عدد الشاشات وقرار الرجوع بيأثروا على تجربة المستخدم أكتر من طريقة التنفيذ، والتفكير فيهم بدري بيوفر إعادة كتابة⁦.⁩"},{"t":"note","x":"مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"}]}],"exercises":[{"prompt":"اعمل شاشتين، الأولى فيها زرار بيفتح التانية، والتانية فيها زرار رجوع⁦.⁩","hint":"استخدم ⁦Navigator.push⁩ و ⁦Navigator.pop⁩.","answer":"الشاشة التانية بتترجع بـ ⁦pop⁩، والمسار بيتولى الباقي⁦.⁩","code":"// شاشتين\nimport 'package:flutter/material.dart';\n\nclass Home extends StatelessWidget {\n  const Home({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Center(\n        child: ElevatedButton(\n          onPressed: () => Navigator.push(\n            context,\n            MaterialPageRoute(builder: (_) => const Second()),\n          ),\n          child: const Text('التالي'),\n        ),\n      ),\n    );\n  }\n}\n\nclass Second extends StatelessWidget {\n  const Second({super.key});\n\n  @override\n  Widget build(BuildContext context) => Scaffold(\n        body: Center(\n          child: ElevatedButton(\n            onPressed: () => Navigator.pop(context),\n            child: const Text('رجوع'),\n          ),\n        ),\n      );\n}"},{"prompt":"اعمل شاشة بترجع نص مختار من تلات اختيارات، والشاشة الأولى تطبع الاختيار⁦.⁩","hint":"⁦push<String>⁩ و ⁦pop⁩ مع النص⁦.⁩","answer":"الشاشة التانية بترجع النص، والأولى بتستقبله بـ ⁦await⁩.","code":"// اختيار ورجوع\nimport 'package:flutter/material.dart';\n\nclass Picker extends StatelessWidget {\n  const Picker({super.key});\n\n  Future<void> open(BuildContext context) async {\n    final result = await Navigator.push<String>(\n      context,\n      MaterialPageRoute(\n        builder: (_) => Scaffold(\n          body: Center(\n            child: ElevatedButton(\n              onPressed: () => Navigator.pop(context, 'قهوة'),\n              child: const Text('اختار قهوة'),\n            ),\n          ),\n        ),\n      ),\n    );\n    debugPrint('الاختيار: $result');\n  }\n\n  @override\n  Widget build(BuildContext context) => Scaffold(\n        body: Center(\n          child: ElevatedButton(\n            onPressed: () => open(context),\n            child: const Text('افتح'),\n          ),\n        ),\n      );\n}"}],"summary":["المسار كومة شاشات، ⁦push⁩ بتضيف و ⁦pop⁩ بتشيل⁦.⁩","البيانات بتتمرر كمعاملات في مُنشئ الشاشة، و ⁦required⁩ بتمنع النقص⁦.⁩","⁦push⁩ بترجع ⁦Future⁩، والنتيجة بتيجي من ⁦pop⁩.","النتيجة القابلة لـ ⁦null⁩ حالة طبيعية مش خطأ⁦.⁩","كل قسم في التطبيق يقدر يمسك مسار خاص بيه⁦.⁩"]},{"n":5,"title":"النماذج والتحقق","minutes":28,"minWords":700,"codeLang":"dart","goal":"بعد الفصل ده تبني نموذج إدخال، وتتحقق من البيانات، وتعرض رسالة خطأ واضحة، وتحمي زر الإرسال⁦.⁩","sections":[{"h":"حقول الإدخال","blocks":[{"t":"p","x":"أي تطبيق تقريبًا بياخد بيانات من المستخدم⁦:⁩ اسم، بريد، كلمة سر، مبلغ⁦.⁩ و ⁦TextField⁩ هو الويدجت الأساسية للإدخال، وبيتحكم فيه ⁦TextEditingController⁩."},{"t":"p","x":"الـ ⁦controller⁩ بيحمل النص الحالي، وبيسمحلك تقرا القيمة أو تغيّرها⁦.⁩ ولازم يتعمله ⁦dispose⁩ بعد ما الشاشة تتقفل، وإلا بيحصل تسريب في الذاكرة⁦.⁩"},{"t":"code","lang":"dart","x":"// حقل إدخال\nimport 'package:flutter/material.dart';\n\nclass NameField extends StatefulWidget {\n  const NameField({super.key});\n\n  @override\n  State<NameField> createState() => _NameFieldState();\n}\n\nclass _NameFieldState extends State<NameField> {\n  final controller = TextEditingController();\n\n  @override\n  void dispose() {\n    controller.dispose();\n    super.dispose();\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Padding(\n        padding: const EdgeInsets.all(16),\n        child: TextField(\n          controller: controller,\n          decoration: const InputDecoration(labelText: 'الاسم'),\n        ),\n      ),\n    );\n  }\n}"},{"t":"p","x":"الـ ⁦InputDecoration⁩ بتحمل النص التوضيحي والحدود والأيقونات⁦.⁩ الشكل ده هو اللي بيخلي الحقل مفهوم، ومش مجرد مستطيل بلا سياق⁦.⁩"},{"t":"p","x":"ولو الحقل بيعرض قيمة بتبدأ من بره، زي نموذج تعديل، ابدأ الـ ⁦controller⁩ بالنص الحالي⁦.⁩ النص الافتراضي في ⁦decoration⁩ مش بديل، لأنه بيختفي أول ما المستخدم يكتب⁦.⁩"},{"t":"p","x":"و ⁦keyboardType⁩ بتحسن تجربة الإدخال⁦:⁩ أرقام للهاتف، بريد للبريد، أرقام عشرية للمبلغ⁦.⁩ التحسين صغير، لكنه بيفرق في الاستخدام اليومي⁦.⁩"},{"t":"p","x":"والوصولية جزء من النموذج⁦:⁩ كل حقل محتاج نص واضح، وكل زرار محتاج وصف، والرسائل محتاجة تظهر لقارئ الشاشة⁦.⁩ الإضافة دي بسيطة، وبتوسّع استخدام التطبيق لناس كتير⁦.⁩"},{"t":"p","x":"ولو الحقل بياخد أرقام، حدد نوع لوحة المفاتيح وتنسيق الإدخال⁦.⁩ المستخدم مش لازم يحوّل بين لوحات المفاتيح عشان يكتب رقم هاتف أو مبلغ⁦.⁩"},{"t":"p","x":"والنماذج أكتر مكان بيحصل فيه إحباط للمستخدم⁦.⁩ حقل بيطلب معلومة مش واضحة، أو رسالة خطأ عامة، أو زرار بيختفي بعد الضغط، كلها تفاصيل صغيرة بتتراكم⁦.⁩"},{"t":"p","x":"وخلّي التحقق بيشتغل مع الكتابة لما يكون مناسب⁦.⁩ بعض الحقول بتحتاج تحقق فوري، وبعضها بعد الخروج من الحقل، والفرق بيعتمد على نوع البيانات⁦.⁩"},{"t":"p","x":"ولو النموذج طويل، اقسمه لخطوات⁦.⁩ الخطوات بتقلل الحمل على المستخدم، وبتخلي الأخطاء تظهر في سياقها، والتجربة بتبقى أوضح⁦.⁩"},{"t":"p","x":"ووفّر حفظ مؤقت للنماذج الطويلة⁦.⁩ فقدان بيانات بعد عشر دقايق كتابة بيخلي المستخدم يسيب التطبيق، والحفظ المؤقت بيمنع ده⁦.⁩"},{"t":"p","x":"واختبر بلوحة مفاتيح عربية وبإدخال أرقام⁦.⁩ الحروف والاتجاهات بتغيّر شكل النص، والتصميم اللي بيشتغل مع الإنجليزية بس مش كفاية لتطبيق عربي⁦.⁩"}]},{"h":"التحقق","blocks":[{"t":"p","x":"التحقق بيحصل على مرحلتين⁦:⁩ تحقق في الواجهة عشان المستخدم يعرف بسرعة، وتحقق عند الإرسال أو في الخادم عشان البيانات تكون صالحة فعلًا⁦.⁩ الاتنين مطلوبين⁦.⁩"},{"t":"p","x":"في فلاتر، ⁦validator⁩ دالة بترجع نص خطأ أو ⁦null⁩. ⁦Form⁩ و ⁦GlobalKey<FormState>⁩ بيجمعوا الحقول، و ⁦validate⁩ بيمشي عليهم كلهم ويرجع ⁦true⁩ لو الكل سليم⁦.⁩"},{"t":"code","lang":"dart","x":"// نموذج مع تحقق\nimport 'package:flutter/material.dart';\n\nclass EmailForm extends StatefulWidget {\n  const EmailForm({super.key});\n\n  @override\n  State<EmailForm> createState() => _EmailFormState();\n}\n\nclass _EmailFormState extends State<EmailForm> {\n  final key = GlobalKey<FormState>();\n  final controller = TextEditingController();\n\n  @override\n  void dispose() {\n    controller.dispose();\n    super.dispose();\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Form(\n        key: key,\n        child: Padding(\n          padding: const EdgeInsets.all(16),\n          child: Column(\n            children: [\n              TextFormField(\n                controller: controller,\n                decoration: const InputDecoration(labelText: 'البريد'),\n                validator: (v) {\n                  final text = v?.trim() ?? '';\n                  if (text.isEmpty) return 'البريد مطلوب';\n                  if (!text.contains('@')) return 'البريد مش صحيح';\n                  return null;\n                },\n              ),\n              ElevatedButton(\n                onPressed: () {\n                  if (key.currentState?.validate() ?? false) {\n                    debugPrint('تم الإرسال');\n                  }\n                },\n                child: const Text('إرسال'),\n              ),\n            ],\n          ),\n        ),\n      ),\n    );\n  }\n}"},{"t":"p","x":"لاحظ إن الدالة بترجع ⁦null⁩ لما تكون القيمة سليمة، وده عكس ما يتوقع البعض⁦.⁩ النص الراجع هو رسالة الخطأ اللي بتظهر تحت الحقل، وده اللي بيخلي العرض مرتبط بالسبب⁦.⁩"},{"t":"p","x":"والفحص بـ ⁦contains⁩ مجرد مثال بسيط، ومش تحقق بريد كامل⁦.⁩ التحقق الحقيقي بيستخدم تعبير نمطي أو دالة، والأهم إن الفحص يبقى في مكان واحد ومفهوم⁦.⁩"},{"t":"p","x":"والرسالة نفسها جزء من التصميم⁦.⁩ ⁦\"⁩البريد مطلوب⁦\"⁩ أوضح من ⁦\"⁩خطأ في الإدخال⁦\"⁩، والمستخدم بيعرف يعمل إيه من غير تخمين⁦.⁩"}]},{"h":"حالة الإرسال","blocks":[{"t":"p","x":"لما الإرسال بياخد وقت، الزرار لازم يتعطّل ويتحول لمؤشر انتظار⁦.⁩ من غير كده، المستخدم بيدوس مرات ويبعت نفس البيانات كذا مرة، والنتيجة تكرار في الخادم⁦.⁩"},{"t":"code","lang":"dart","x":"// حالة إرسال\nimport 'package:flutter/material.dart';\n\nclass SubmitButton extends StatefulWidget {\n  const SubmitButton({super.key});\n\n  @override\n  State<SubmitButton> createState() => _SubmitButtonState();\n}\n\nclass _SubmitButtonState extends State<SubmitButton> {\n  bool sending = false;\n\n  Future<void> send() async {\n    setState(() => sending = true);\n    await Future.delayed(const Duration(seconds: 1));\n    if (!mounted) return;\n    setState(() => sending = false);\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    return ElevatedButton(\n      onPressed: sending ? null : send,\n      child: sending\n          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))\n          : const Text('إرسال'),\n    );\n  }\n}"},{"t":"p","x":"⁦onPressed⁩: ⁦null⁩ بتعطّل الزرار، والفحص بـ ⁦mounted⁩ بيمنع ⁦setState⁩ بعد ما الشاشة تتقفل⁦.⁩ الاتنين تفاصيل صغيرة، لكن من غيرهم التطبيق بيبعت مرات أو بيرمي خطأ⁦.⁩"},{"t":"p","x":"والرسائل بعد الإرسال ليها مكان أفضل من الشاشة نفسها⁦:⁩ ⁦SnackBar⁩ في الأسفل⁦.⁩ الرسالة القصيرة اللي بتختفي بتبقى واضحة من غير ما تقطع تدفق المستخدم⁦.⁩"},{"t":"p","x":"ولو الإرسال فشل، الحقل لازم يفضل زي ما هو عشان المستخدم يحاول تاني من غير إعادة كتابة⁦.⁩ فقدان البيانات عند الخطأ من أسوأ التجارب، وإصلاحه بسيط⁦:⁩ متفضيش الحقول إلا بعد نجاح⁦.⁩"}]},{"h":"إيه اللي بيتكسر⁦:⁩ تحقق من غير مفتاح","blocks":[{"t":"p","x":"لو استدعيت ⁦validate⁩ من غير ⁦GlobalKey⁩، مش هتوصل لحالة النموذج، والمكالمة مش هتشتغل⁦.⁩ الرسالة في الحالة دي ⁦null⁩ أو خطأ في الاستدعاء، والتحقق مش بيحصل⁦.⁩"},{"t":"code","lang":"dart","x":"// غلط: validate من غير مفتاح\nimport 'package:flutter/material.dart';\n\nclass NoKey extends StatelessWidget {\n  const NoKey({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Column(\n        children: [\n          const TextFormField(),\n          ElevatedButton(\n            onPressed: () => Form.of(context).validate(),\n            child: const Text('إرسال'),\n          ),\n        ],\n      ),\n    );\n  }\n}"},{"t":"p","x":"المثال ده بيحاول يوصل للنموذج من الـ ⁦context⁩، وهو مش جوه ⁦Form⁩، فالاستدعاء بيفشل⁦.⁩ الشكل الصح إن الحقول تكون جوه ⁦Form⁩، والمفتاح يكون معرّف في الحالة⁦.⁩"},{"t":"p","x":"وغلطة قريبة⁦:⁩ تحط المفتاح جوه ⁦build⁩. كل إعادة بناء بتعمل مفتاح جديد، والنموذج بيفقد حالته⁦.⁩ المفتاح بيتعرّف مرة في الحالة، مش في الوصف⁦.⁩"},{"t":"steps","items":["عرّف ⁦GlobalKey⁩ في كلاس الحالة، مش في ⁦build⁩.","حط الحقول جوه ⁦Form⁩، والمفتاح على ⁦Form⁩.","افحص نتيجة ⁦validate⁩ قبل الإرسال⁦.⁩","عطّل الزرار وقت الإرسال، وافحص ⁦mounted⁩ قبل ⁦setState⁩."]}]},{"h":"تجربة إدخال محترمة","blocks":[{"t":"p","x":"التحقق مش عقاب⁦.⁩ المستخدم لازم يعرف المطلوب قبل ما يكتب، مش بعد ما يغلط⁦.⁩ النص التوضيحي والمثال بيمنعوا أخطاء أكتر من رسائل الخطأ⁦.⁩"},{"t":"p","x":"وخلّي ترتيب الحقول منطقي، والمجموعات المتقاربة في نفس القسم⁦.⁩ النموذج الطويل من غير تقسيم بيتعب، والقسمة البصرية بتقلل الأخطاء⁦.⁩"},{"t":"p","x":"وفيه حقول ليها متطلبات خاصة⁦:⁩ كلمة السر بطول أدنى، والهاتف بصيغة معينة⁦.⁩ اكتب المتطلب جانب الحقل، مش في رسالة بعد الإرسال، لأن المستخدم بيقرا المتطلب وقت الكتابة⁦.⁩"},{"t":"p","x":"واختبر النموذج بحالات حقيقية⁦:⁩ فراغ، مسافات، نص طويل، رمز غير متوقع⁦.⁩ الحالات دي هي اللي بتكشف ثغرات التحقق، ومش الاختبار بالحالة السليمة⁦.⁩"},{"t":"p","x":"وأخيرًا⁦:⁩ التحقق في الواجهة مش أمان⁦.⁩ أي بيانات بتيجي من المستخدم لازم تتحقق تاني في الخادم، لأن الواجهة ممكن تتخطى⁦.⁩ القاعدة دي بتوفر مشاكل كبيرة بعدين⁦.⁩"},{"t":"note","x":"مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"}]}],"exercises":[{"prompt":"اعمل نموذج فيه حقل اسم وحقل عمر، والعمر لازم يكون رقم أكبر من صفر⁦.⁩","hint":"استخدم ⁦validator⁩ مع ⁦int.tryParse⁩.","answer":"التحقق بيرجع رسالة لو القيمة مش رقم أو أقل من واحد⁦.⁩","code":"// اسم وعمر\nimport 'package:flutter/material.dart';\n\nclass PersonForm extends StatelessWidget {\n  const PersonForm({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Form(\n        child: Column(\n          children: [\n            TextFormField(\n              decoration: const InputDecoration(labelText: 'الاسم'),\n              validator: (v) => (v?.trim().isEmpty ?? true) ? 'الاسم مطلوب' : null,\n            ),\n            TextFormField(\n              decoration: const InputDecoration(labelText: 'العمر'),\n              validator: (v) {\n                final n = int.tryParse(v?.trim() ?? '');\n                if (n == null || n <= 0) return 'عمر غير صحيح';\n                return null;\n              },\n            ),\n          ],\n        ),\n      ),\n    );\n  }\n}"},{"prompt":"اعمل زرار بيبعت بيانات وبيتعطل ثانية واحدة، وبعدها يرجع شغال⁦.⁩","hint":"⁦bool⁩ في الحالة و ⁦Future.delayed⁩ و ⁦mounted⁩.","answer":"الحالة بتتحكم في ⁦onPressed⁩، والفحص بـ ⁦mounted⁩ قبل الرجوع⁦.⁩","code":"// زرار بيتعطل\nimport 'package:flutter/material.dart';\n\nclass SlowButton extends StatefulWidget {\n  const SlowButton({super.key});\n\n  @override\n  State<SlowButton> createState() => _SlowButtonState();\n}\n\nclass _SlowButtonState extends State<SlowButton> {\n  bool busy = false;\n\n  Future<void> run() async {\n    setState(() => busy = true);\n    await Future.delayed(const Duration(seconds: 1));\n    if (!mounted) return;\n    setState(() => busy = false);\n  }\n\n  @override\n  Widget build(BuildContext context) => ElevatedButton(\n        onPressed: busy ? null : run,\n        child: Text(busy ? 'جارٍ' : 'ابدأ'),\n      );\n}"}],"summary":["⁦TextField⁩ بيتحكم فيه ⁦TextEditingController⁩، ولازم ⁦dispose⁩.","⁦Form⁩ و ⁦GlobalKey⁩ بيمشوا على كل الحقول ويجمعوا التحقق⁦.⁩","⁦validator⁩ بترجع نص الخطأ أو ⁦null⁩، ورسالة الخطأ جزء من التصميم⁦.⁩","تعطيل الزرار وقت الإرسال بيمنع التكرار⁦.⁩","التحقق في الواجهة مش بديل عن التحقق في الخادم⁦.⁩"]},{"n":6,"title":"الحالة وإدارة البيانات","minutes":28,"minWords":700,"codeLang":"dart","goal":"بعد الفصل ده ترفع الحالة لمكانها الصح، وتمررها لأسفل، وتفهم إمتى تحتاج إدارة حالة أكبر⁦.⁩","sections":[{"h":"فين تحط الحالة","blocks":[{"t":"p","x":"القاعدة الأولى⁦:⁩ الحالة تتحط في أقرب أب مشترك لكل الويدجت اللي بتحتاجها⁦.⁩ لو ويدجتين جنب بعض بيستخدموا نفس القيمة، الحالة في الأب، والقيمة بتتمرر للاتنين⁦.⁩"},{"t":"p","x":"ولو الحالة محتاجة في مكان بعيد في الشجرة، التمرير بيبقى متعب، وهنا بييجي دور إدارة الحالة⁦.⁩ الفرق إن التمرير بسيط ومباشر، وإدارة الحالة بتقلل التمرير بس بتضيف طبقة⁦.⁩"},{"t":"p","x":"والقاعدة التانية⁦:⁩ الحالة المحلية تفضل محلية⁦.⁩ نص الحقل وفتح القايمة وحالة الزرار دي مش محتاجة تطلع برة الويدجت، وطلوعها بيزود التعقيد من غير فايدة⁦.⁩"},{"t":"code","lang":"dart","x":"// حالة في الأب\nimport 'package:flutter/material.dart';\n\nclass Parent extends StatefulWidget {\n  const Parent({super.key});\n\n  @override\n  State<Parent> createState() => _ParentState();\n}\n\nclass _ParentState extends State<Parent> {\n  int total = 0;\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Column(\n        children: [\n          Text('الإجمالي: $total'),\n          ChildButton(onAdd: () => setState(() => total++)),\n        ],\n      ),\n    );\n  }\n}\n\nclass ChildButton extends StatelessWidget {\n  final VoidCallback onAdd;\n  const ChildButton({super.key, required this.onAdd});\n\n  @override\n  Widget build(BuildContext context) =>\n      ElevatedButton(onPressed: onAdd, child: const Text('زود'));\n}"},{"t":"p","x":"الابن بياخد دالة، والأب هو اللي بيغيّر الحالة⁦.⁩ الشكل ده اسمه رفع الحالة، وهو أبسط حل لما تكون الشجرة صغيرة، ومش محتاج أي مكتبة⁦.⁩"},{"t":"p","x":"والفايدة إن مصدر الحقيقة واحد⁦.⁩ لو كل ويدجت خزّنت نسختها، النسخ بتختلف، والواجهة بتعرض قيم متضاربة، والتصحيح بيبقى صعب⁦.⁩"},{"t":"p","x":"والحالة اللي بتتغير كتير محتاجة تقسيم⁦:⁩ الواجهات اللي بتقرا جزء صغير تفضل ويدجت منفصلة⁦.⁩ التقسيم ده بيقلل إعادة البناء، والفرق بيبان على الشاشات اللي فيها قوايم طويلة⁦.⁩"},{"t":"p","x":"ولو فريقك أكبر من واحد، اكتب قواعد الحالة في مكان واحد⁦.⁩ القواعد المكتوبة بتقلل الاجتهاد الشخصي، والكود بيبقى متسق حتى لو أكتر من واحد بيكتب⁦.⁩"},{"t":"p","x":"وإدارة الحالة قرار تصميم مش قرار مكتبة⁦.⁩ لو الحالة بسيطة، ⁦setState⁩ كفاية، ولو معقدة، الأداة بتنظم القواعد لكنها مش بتفكر بدالك⁦.⁩"},{"t":"p","x":"وخلّي الحالة قابلة للتفسير⁦:⁩ مين غيّرها، وإمتى، وليه⁦.⁩ التتبع ده بيوفر وقت كبير في تصحيح الأخطاء اللي بتحصل بعد أسابيع من الكتابة⁦.⁩"},{"t":"p","x":"ولو الحالة بتحتاج حفظ، افصل شكل التخزين عن الكلاس المسؤول⁦.⁩ الشكل ده بيسمحلك تغيّر طريقة الحفظ من غير ما تلمس الواجهة⁦.⁩"},{"t":"p","x":"واختبر الكلاس المسؤول عن الحالة لوحده⁦.⁩ الاختبار ده أسرع من تشغيل التطبيق، وبيغطي حالات صعبة زي القوايم الفاضية والقيم المكررة⁦.⁩"},{"t":"p","x":"وأخيرًا⁦:⁩ قلّل عدد مصادر الحقيقة⁦.⁩ كل مصدر زيادة هو مكان محتمل للتناقض، والتطبيق البسيط بيبقى أوثق من التطبيق الذكي⁦.⁩"}]},{"h":"⁦InheritedWidget⁩ والفكرة تحته","blocks":[{"t":"p","x":"لما الحالة تحتاج توصل لأحفاد بعيدين، تمريرها مع كل مستوى بيبقى ضجيج⁦.⁩ ⁦InheritedWidget⁩ بيخلي الويدجت تحت تقرا القيمة من فوق من غير تمرير، وفلاتر بيستخدم الفكرة دي في الثيم واللغة⁦.⁩"},{"t":"code","lang":"dart","x":"// قراءة الثيم من الشجرة\nimport 'package:flutter/material.dart';\n\nclass ThemeReader extends StatelessWidget {\n  const ThemeReader({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final scheme = Theme.of(context).colorScheme;\n    return Container(\n      color: scheme.primaryContainer,\n      padding: const EdgeInsets.all(16),\n      child: Text(\n        'لون من الثيم',\n        style: TextStyle(color: scheme.onPrimaryContainer),\n      ),\n    );\n  }\n}"},{"t":"p","x":"المثال ده بيقرا الثيم من الـ ⁦context⁩، ومش محتاج أي تمرير⁦.⁩ الفكرة نفسها هي اللي بتخلي إدارة الحالة ممكنة، ومكتبات إدارة الحالة بتوسّعها مش بتخترعها⁦.⁩"},{"t":"p","x":"والفرق بين الحالة والثيم مهم⁦:⁩ الثيم ثابت نسبيًا وبيتغير نادرًا، والحالة بتتغير كتير⁦.⁩ التعامل مع الاتنين بنفس الأسلوب بيخلي التطبيق يعيد بناء أكتر من اللازم⁦.⁩"},{"t":"p","x":"ولو القيمة بتتغير كتير، الويدجت اللي بتقراها بيعيد بناء نفسه⁦.⁩ الحل إنك تفصل الواجهات اللي بتقرا في ويدجت صغيرة، عشان إعادة البناء تبقى محدودة مش للشاشة كلها⁦.⁩"}]},{"h":"إدارة حالة أكبر","blocks":[{"t":"p","x":"لما التطبيق يكبر، الحالة بتتوزع على شاشات وبتتحتاج قواعد⁦:⁩ تحميل، خطأ، تحديث، وحفظ⁦.⁩ هنا إدارة الحالة بتفيد، لأنها بتخلي القواعد في مكان واحد بدل ما تتكرر في كل شاشة⁦.⁩"},{"t":"p","x":"وفيه اختيارات كتير، والاختيار مش هو المهم⁦.⁩ المهم إنك تعرف تشرح لمين الحالة، وإمتى بتتغير، ومين بيقراها⁦.⁩ لو قدرت تجاوب على التلاتة، أي أداة هتشتغل معاك⁦.⁩"},{"t":"code","lang":"dart","x":"// نموذج حالة بسيط\nimport 'package:flutter/foundation.dart';\n\nclass CounterModel extends ChangeNotifier {\n  int _value = 0;\n  int get value => _value;\n\n  void increment() {\n    _value++;\n    notifyListeners();\n  }\n}"},{"t":"p","x":"⁦ChangeNotifier⁩ كلاس من فلاتر، بيحمل الحالة وبيبلّغ المستمعين بالتغيير⁦.⁩ الشكل ده أساس كتير من حلول إدارة الحالة، وفهمه بيفك الغموض عن المكتبات⁦.⁩"},{"t":"p","x":"والاختيار العملي⁦:⁩ ابدأ بـ ⁦setState⁩، ولما تلاقي نفسك بتمرر نفس القيمة في خمس مستويات، انقل لإدارة حالة⁦.⁩ القرار ده بيمنع تعقيد بدري، وبيخلي التطبيق يكبر بشكل طبيعي⁦.⁩"},{"t":"p","x":"وخلّي الحالة في الكلاس مستقل عن الواجهة⁦.⁩ لو الكلاس بيستورد ⁦material⁩، فغالبًا فيه منطق عرض اتسرّب، والاختبار بيبقى أصعب، وإعادة الاستخدام بتقل⁦.⁩"}]},{"h":"إيه اللي بيتكسر⁦:⁩ نسختين من نفس الحالة","blocks":[{"t":"p","x":"لو ويدجتين خزّنوا نفس القيمة، التغيير في واحدة مش بيوصل للتانية⁦.⁩ الشاشة بتعرض رقمين مختلفين لنفس الحاجة، والمستخدم بيفتكر إن التطبيق بيهنج⁦.⁩"},{"t":"code","lang":"dart","x":"// غلط: نسختين من نفس القيمة\nimport 'package:flutter/material.dart';\n\nclass Twice extends StatefulWidget {\n  const Twice({super.key});\n\n  @override\n  State<Twice> createState() => _TwiceState();\n}\n\nclass _TwiceState extends State<Twice> {\n  @override\n  Widget build(BuildContext context) {\n    return const Column(children: [Counter1(), Counter2()]);\n  }\n}\n\nclass Counter1 extends StatefulWidget {\n  const Counter1({super.key});\n  @override\n  State<Counter1> createState() => _Counter1State();\n}\n\nclass _Counter1State extends State<Counter1> {\n  int n = 0;\n  @override\n  Widget build(BuildContext context) =>\n      TextButton(onPressed: () => setState(() => n++), child: Text('$n'));\n}\n\nclass Counter2 extends StatefulWidget {\n  const Counter2({super.key});\n  @override\n  State<Counter2> createState() => _Counter2State();\n}\n\nclass _Counter2State extends State<Counter2> {\n  int n = 0;\n  @override\n  Widget build(BuildContext context) =>\n      TextButton(onPressed: () => setState(() => n++), child: Text('$n'));\n}"},{"t":"p","x":"المثال ده بيبني الحالتين منفصلين، فكل زرار بيغيّر رقمه بس⁦.⁩ الشكل ده مقبول لو الأرقام مستقلة فعلًا، ومشكلة لو المقصود رقم واحد مشترك⁦.⁩"},{"t":"p","x":"والحل إنك ترفع الحالة للأب وتمررها للاتنين، أو تستخدم كائن حالة مشترك⁦.⁩ القرار بيعتمد على السؤال⁦:⁩ هل ده رقم واحد ولا رقمين؟ الإجابة على السؤال دي هي التصميم⁦.⁩"},{"t":"steps","items":["اسأل⁦:⁩ هل القيمة دي واحدة ولا نسخ مستقلة؟","لو واحدة، ارفعها لأقرب أب مشترك⁦.⁩","لو الشجرة عميقة، استخدم ⁦InheritedWidget⁩ أو إدارة حالة⁦.⁩","خلّي الكلاس المسؤول عن الحالة مستقل عن الواجهة⁦.⁩"]}]},{"h":"الاختبار والصيانة","blocks":[{"t":"p","x":"الحالة المنفصلة عن الواجهة بتسهل الاختبار⁦.⁩ لو المنطق في كلاس عادي، تقدر تختبره من غير تشغيل التطبيق، والاختبار بيبقى أسرع وأوضح⁦.⁩"},{"t":"p","x":"والاختبار بيحمي القواعد اللي كتبتها من التغيير العابر⁦.⁩ لما حد يعدّل حساب الإجمالي بعد شهر، الاختبار بيقول إن النتيجة اتغيرت، وده أوفر من إن المستخدم يكتشفها⁦.⁩"},{"t":"p","x":"وخلّي أسماء الحالات واضحة⁦:⁩ ⁦loading⁩ و ⁦error⁩ و ⁦empty⁩ و ⁦data⁩. الأسماء دي بتخلي الشاشة تعرض الحالة الصح، وتمنع الخلط بين ⁦\"⁩مفيش بيانات⁦\"⁩ و⁦\"⁩حصل خطأ⁦\"⁩."},{"t":"p","x":"وما تحفظش في الحالة قيم تقدر تحسبها⁦.⁩ لو عندك قايمة وعندك عددها، احسب العدد من القايمة، وإلا الرقم هيبقى غلط أول ما القايمة تتغير من مكان تاني⁦.⁩"},{"t":"p","x":"والقاعدة الأخيرة⁦:⁩ أقل حالة ممكنة⁦.⁩ كل قيمة مخزنة زيادة هي مصدر محتمل لعدم الاتساق، والتطبيق البسيط بيبقى أسهل في الصيانة من التطبيق الذكي⁦.⁩"},{"t":"note","x":"مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"}]}],"exercises":[{"prompt":"اعمل ويدجتين، زرار وعداد، والعداد في الأب والزرار بيزوّد⁦.⁩","hint":"مرّر ⁦VoidCallback⁩ للابن⁦.⁩","answer":"الحالة في الأب والدالة بتتمرر للابن⁦.⁩","code":"// عداد مشترك\nimport 'package:flutter/material.dart';\n\nclass Parent2 extends StatefulWidget {\n  const Parent2({super.key});\n\n  @override\n  State<Parent2> createState() => _Parent2State();\n}\n\nclass _Parent2State extends State<Parent2> {\n  int n = 0;\n\n  @override\n  Widget build(BuildContext context) => Column(\n        children: [\n          Text('$n'),\n          AddButton(onAdd: () => setState(() => n++)),\n        ],\n      );\n}\n\nclass AddButton extends StatelessWidget {\n  final VoidCallback onAdd;\n  const AddButton({super.key, required this.onAdd});\n\n  @override\n  Widget build(BuildContext context) =>\n      ElevatedButton(onPressed: onAdd, child: const Text('زود'));\n}"},{"prompt":"اعمل كلاس ⁦ChangeNotifier⁩ بيمسك قايمة عناصر ودالة إضافة، وبيبلّغ المستمعين⁦.⁩","hint":"استخدم ⁦notifyListeners⁩ بعد التعديل⁦.⁩","answer":"الكلاس بيحمل القايمة وبيبلّغ بعد كل إضافة⁦.⁩","code":"// نموذج قايمة\nimport 'package:flutter/foundation.dart';\n\nclass Items extends ChangeNotifier {\n  final List<String> _items = [];\n  List<String> get all => List.unmodifiable(_items);\n\n  void add(String value) {\n    if (value.trim().isEmpty) return;\n    _items.add(value.trim());\n    notifyListeners();\n  }\n}"}],"summary":["الحالة تتحط في أقرب أب مشترك للويدجت اللي بتحتاجها⁦.⁩","رفع الحالة بيمنع النسخ المتضاربة ويخلي مصدر الحقيقة واحد⁦.⁩","⁦InheritedWidget⁩ بيوصل القيمة لأحفاد بعيدين من غير تمرير⁦.⁩","⁦ChangeNotifier⁩ أساس كثير من حلول إدارة الحالة⁦.⁩","أقل حالة ممكنة، والقيم المحسوبة تتجاب من مصدرها⁦.⁩"]},{"n":7,"title":"البيانات من الشبكة","minutes":30,"minWords":700,"codeLang":"dart","goal":"بعد الفصل ده تجيب بيانات غير متزامنة وتعرضها، وتتعامل مع التحميل والخطأ، وتفهم إمتى تعيد المحاولة⁦.⁩","sections":[{"h":"طلب غير متزامن","blocks":[{"t":"p","x":"الشبكة بطيئة ومش مضمونة، والبيانات بتيجي بعد وقت⁦.⁩ الشاشة لازم تتحمل الحالات التلاتة⁦:⁩ لسه بتحمّل، وصلت، فشلت⁦.⁩ الواجهة اللي بتفترض النجاح بس بتقع أول ما الشبكة تتعب⁦.⁩"},{"t":"p","x":"في فلاتر، الطلب بيرجع ⁦Future⁩، والنتيجة بتتخزن في الحالة⁦.⁩ التخزين ده ضروري، لأن ⁦build⁩ بتتنفّذ أكتر من مرة، ولو الطلب جواها بيتكرر مع كل بناء⁦.⁩"},{"t":"code","lang":"dart","x":"// جلب بيانات وتخزينها\nimport 'package:flutter/material.dart';\n\nclass Loader extends StatefulWidget {\n  const Loader({super.key});\n\n  @override\n  State<Loader> createState() => _LoaderState();\n}\n\nclass _LoaderState extends State<Loader> {\n  bool loading = true;\n  String? error;\n  List<String> items = const [];\n\n  @override\n  void initState() {\n    super.initState();\n    load();\n  }\n\n  Future<void> load() async {\n    setState(() {\n      loading = true;\n      error = null;\n    });\n    try {\n      final data = await Future.delayed(\n        const Duration(milliseconds: 500),\n        () => ['أ', 'ب', 'ج'],\n      );\n      if (!mounted) return;\n      setState(() {\n        items = data;\n        loading = false;\n      });\n    } catch (e) {\n      if (!mounted) return;\n      setState(() {\n        error = 'تعذر تحميل البيانات';\n        loading = false;\n      });\n    }\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    if (loading) return const Center(child: CircularProgressIndicator());\n    if (error != null) {\n      return Center(\n        child: Column(\n          mainAxisSize: MainAxisSize.min,\n          children: [\n            Text(error!),\n            ElevatedButton(onPressed: load, child: const Text('حاول تاني')),\n          ],\n        ),\n      );\n    }\n    return ListView(children: [for (final i in items) ListTile(title: Text(i))]);\n  }\n}"},{"t":"p","x":"الطلب بيتنادى في ⁦initState⁩، والنتيجة بتتخزن في الحالة، والوصف بيقرا الحالة⁦.⁩ الشكل ده هو النمط الأساسي، ومكتبات إدارة الحالة بتنظّمه لكنها مش بتغيّره⁦.⁩"},{"t":"p","x":"والفحص بـ ⁦mounted⁩ قبل ⁦setState⁩ بيمنع التحديث بعد إغلاق الشاشة⁦.⁩ الغلطة دي بتحصل لما المستخدم يرجع بسرعة والشاشة اتقفلت والطلب لسه شغال⁦.⁩"},{"t":"p","x":"ولو الشاشة بتحتاج تحديث تلقائي، استخدم ⁦RefreshIndicator⁩ على القايمة⁦.⁩ الشكل ده مألوف للمستخدم، ومش محتاج زرار إضافي يشرح نفسه⁦.⁩"},{"t":"p","x":"والطلبات المتوازية بتحسّن الإحساس بالسرعة، لكنها محتاجة ترتيب⁦:⁩ اعرض الأساسي الأول، والباقي بعد كده⁦.⁩ الترتيب ده بيخلي الشاشة مفيدة بسرعة بدل ما تستنى كل حاجة⁦.⁩"},{"t":"p","x":"ولو البيانات كبيرة، افصل التحميل عن العرض بجزء ظاهر⁦.⁩ عرض أول عشرة عناصر أسرع بكتير من انتظار الكل، والمستخدم بيكمل قراءة وهو بيستنى الباقي⁦.⁩"},{"t":"p","x":"والشبكة مش دايمًا بتفشل بخطأ واضح⁦.⁩ أحيانًا بترجع بيانات ناقصة أو شكل مختلف، والتطبيق لازم يتعامل مع ده من غير ما يقع في إيد المستخدم⁦.⁩"},{"t":"p","x":"وخلّي طبقة البيانات منفصلة عن الواجهة⁦.⁩ دالة واحدة مسؤولة عن الجلب والتحويل، والواجهة بتستقبل كائنات جاهزة، والتعديل بعدين بيبقى في مكان واحد⁦.⁩"},{"t":"p","x":"ولو البيانات بتتكرر في أكتر من شاشة، خزّنها في مكان مشترك بدل ما تطلبها كل مرة⁦.⁩ الطلبات المكررة بتاكل بطارية وبيانات، والمستخدم بيحس بالفرق⁦.⁩"},{"t":"p","x":"واختبر بحالة عدم اتصال⁦.⁩ الطيران أو الشبكة الضعيفة بيكشفوا أخطاء مش بتبان في التطوير، والاختبار ده بيوفر مفاجآت بعد النشر⁦.⁩"},{"t":"p","x":"وأخيرًا⁦:⁩ أي بيانات من الشبكة غير موثوقة⁦.⁩ التحقق على الأنواع والحدود بيحمي التطبيق من الانهيار، ومش تقليل ثقة في الخادم⁦.⁩"}]},{"h":"FutureBuilder","blocks":[{"t":"p","x":"⁦FutureBuilder⁩ بياخد ⁦Future⁩ وبيبني الواجهة حسب حالته⁦.⁩ الفايدة إنه بيقلل الكود المتكرر، والعيب إنه بيحتاج إن الـ ⁦Future⁩ يتخزن، وإلا بيتعمل جديد مع كل بناء⁦.⁩"},{"t":"code","lang":"dart","x":"// FutureBuilder\nimport 'package:flutter/material.dart';\n\nclass WeatherView extends StatefulWidget {\n  const WeatherView({super.key});\n\n  @override\n  State<WeatherView> createState() => _WeatherViewState();\n}\n\nclass _WeatherViewState extends State<WeatherView> {\n  late final Future<int> temp = fetchTemp();\n\n  Future<int> fetchTemp() async {\n    await Future.delayed(const Duration(milliseconds: 400));\n    return 31;\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: FutureBuilder<int>(\n        future: temp,\n        builder: (context, snap) {\n          if (snap.connectionState == ConnectionState.waiting) {\n            return const Center(child: CircularProgressIndicator());\n          }\n          if (snap.hasError) return const Center(child: Text('حصل خطأ'));\n          return Center(child: Text('الحرارة: ${snap.data}'));\n        },\n      ),\n    );\n  }\n}"},{"t":"p","x":"لاحظ ⁦late⁩ ⁦final⁩ قبل الـ ⁦Future⁩. الشكل ده بيضمن إن الطلب بيتعمل مرة واحدة، وإن إعادة البناء مش بتعمل طلب جديد⁦.⁩ الغلطة دي من أشهر أسباب الطلبات المتكررة⁦.⁩"},{"t":"p","x":"و ⁦snapshot⁩ فيه الحالة والبيانات والخطأ⁦.⁩ الفحص على ⁦connectionState⁩ الأول بيمنع قراءة بيانات لسه مجتش، والترتيب ده بيقلل الأخطاء⁦.⁩"},{"t":"p","x":"و ⁦FutureBuilder⁩ مناسب للعرض البسيط، لكن لو الحالة بتتشارك أو بتتحدث، الكلاس المسؤول أنسب⁦.⁩ الأدوات مش بدائل، كل واحدة ليها نطاق⁦.⁩"}]},{"h":"التحويل والخطأ","blocks":[{"t":"p","x":"البيانات بتيجي من الشبكة كنص، ومحتاجة تتحول لكائنات⁦.⁩ التحويل ممكن يفشل لو الشكل مختلف، والفشل ده لازم يتمسك، لأنه مش خطأ في الشبكة لكنه في البيانات⁦.⁩"},{"t":"code","lang":"dart","x":"// تحويل آمن\nclass Item {\n  final String name;\n  final int price;\n  const Item(this.name, this.price);\n\n  static Item? fromMap(Object? raw) {\n    if (raw is! Map) return null;\n    final name = raw['name'];\n    final price = raw['price'];\n    if (name is! String || price is! int) return null;\n    return Item(name, price);\n  }\n}"},{"t":"p","x":"الدالة بترجع ⁦Item⁩? لأن التحويل ممكن يفشل، والفحص على الأنواع بيمنع انهيار في مكان بعيد⁦.⁩ الشكل ده أفضل من التحويل الأعمى مع تعجب، لأن الفشل بيبقى متوقع ومُعالَج⁦.⁩"},{"t":"p","x":"وخلّي رسالة الخطأ للمستخدم عامة، والتفاصيل في السجل⁦.⁩ المستخدم مش محتاج يعرف اسم الاستثناء، لكنه محتاج يعرف إن فيه مشكلة وإنه يقدر يحاول تاني⁦.⁩"},{"t":"p","x":"ولو الطلب بيرجع قايمة كبيرة، اعرض جزء وكمّل عند التمرير⁦.⁩ الشكل ده بيقلل وقت الانتظار الأول، والتجربة بتبقى أسرع على الشبكات البطيئة⁦.⁩"}]},{"h":"إيه اللي بيتكسر⁦:⁩ طلب جوه ⁦build⁩","blocks":[{"t":"p","x":"لو ناديت دالة بترجع ⁦Future⁩ جوه ⁦build⁩، الطلب بيتعمل مع كل إعادة بناء⁦.⁩ الشاشة بتفضل في حالة تحميل، والشبكة بتتزاحم بطلبات مكررة، والسبب سطر واحد في المكان الغلط⁦.⁩"},{"t":"code","lang":"dart","x":"// غلط: طلب جوه build\nimport 'package:flutter/material.dart';\n\nFuture<int> fetch() async => 5;\n\nclass BadLoad extends StatelessWidget {\n  const BadLoad({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return FutureBuilder<int>(\n      future: fetch(),\n      builder: (context, snap) => Text('${snap.data}'),\n    );\n  }\n}"},{"t":"p","x":"في المثال ده ⁦fetch⁩ بتتنادى مع كل بناء، وكل بناء بيعمل ⁦Future⁩ جديد⁦.⁩ الشكل ده بيسبب طلبات لا نهائية تقريبًا، والتطبيق بيبقى تقيل من غير سبب واضح⁦.⁩"},{"t":"p","x":"والحل إن الـ ⁦Future⁩ يتخزن في الحالة أو في ⁦late⁩ ⁦final⁩، أو إن التحميل يحصل في ⁦initState⁩. القاعدة⁦:⁩ أي عملية ليها تكلفة، مكانها مش ⁦build⁩."},{"t":"steps","items":["شغّل الطلب في ⁦initState⁩ أو في حدث، مش في ⁦build⁩.","خزّن الـ ⁦Future⁩ أو النتيجة في الحالة⁦.⁩","افحص ⁦mounted⁩ قبل ⁦setState⁩ بعد ⁦await⁩.","اعرض حالة الخطأ مع زرار محاولة تانية⁦.⁩","اتأكد إن التحويل بيتعامل مع شكل بيانات غير متوقع⁦.⁩"]}]},{"h":"الانقطاع والبطء","blocks":[{"t":"p","x":"المستخدم ممكن يفتح التطبيق وهو مش متصل⁦.⁩ الشاشة لازم تقول ده بوضوح، وتوضح إن البيانات هتظهر لما الاتصال يرجع، مش تعرض شاشة فاضية⁦.⁩"},{"t":"p","x":"والتخزين المؤقت بيحسّن التجربة⁦:⁩ اعرض آخر بيانات معروفة، وحدّثها لما الشبكة ترجع⁦.⁩ الشكل ده بيخلي التطبيق مفيد حتى في حالة ضعف الاتصال⁦.⁩"},{"t":"p","x":"وخلّي فيه مهلة للطلب⁦.⁩ الطلب اللي مفيش له مهلة ممكن يفضل معلق، والمستخدم بيشوف تحميل بلا نهاية، والتجربة بتبقى أسوأ من رسالة خطأ واضحة⁦.⁩"},{"t":"p","x":"ولو الطلب بيتكرر كتير، فكّر في التخزين المؤقت⁦.⁩ البيانات اللي مش بتتغير كتير مش محتاجة طلب كل مرة، والتوفير بيبان في الاستخدام اليومي⁦.⁩"},{"t":"p","x":"وأخيرًا⁦:⁩ اختبر ببطء مقصود⁦.⁩ فيه أدوات بتخلي الشبكة بطيئة في التطوير، والتجربة دي بتكشف مشاكل التحميل اللي مش بتبان على شبكة سريعة⁦.⁩"},{"t":"note","x":"مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"}]}],"exercises":[{"prompt":"اعمل شاشة بتحمّل قايمة أسماء من دالة غير متزامنة، وبتعرض مؤشر تحميل لحد ما توصل⁦.⁩","hint":"خزّن ⁦loading⁩ و ⁦items⁩ في الحالة، والطلب في ⁦initState⁩.","answer":"الحالة بتتحكم في العرض، والطلب بيتنادى مرة واحدة⁦.⁩","code":"// تحميل أسماء\nimport 'package:flutter/material.dart';\n\nclass NamesScreen extends StatefulWidget {\n  const NamesScreen({super.key});\n\n  @override\n  State<NamesScreen> createState() => _NamesScreenState();\n}\n\nclass _NamesScreenState extends State<NamesScreen> {\n  bool loading = true;\n  List<String> names = const [];\n\n  @override\n  void initState() {\n    super.initState();\n    load();\n  }\n\n  Future<void> load() async {\n    final data = await Future.delayed(const Duration(milliseconds: 400), () => ['سارة', 'عمر']);\n    if (!mounted) return;\n    setState(() {\n      names = data;\n      loading = false;\n    });\n  }\n\n  @override\n  Widget build(BuildContext context) => loading\n      ? const Center(child: CircularProgressIndicator())\n      : ListView(children: [for (final n in names) ListTile(title: Text(n))]);\n}"},{"prompt":"اكتب دالة بتحوّل خريطة لعنصر، وبترجع ⁦null⁩ لو البيانات ناقصة⁦.⁩","hint":"افحص ⁦is⁩! ⁦Map⁩ وبعدين أنواع الحقول⁦.⁩","answer":"الفحص على الأنواع بيرجع ⁦null⁩ بدل ما يرمي استثناء⁦.⁩","code":"// تحويل آمن\nclass Item {\n  final String name;\n  final int price;\n  const Item(this.name, this.price);\n\n  static Item? fromMap(Object? raw) {\n    if (raw is! Map) return null;\n    final name = raw['name'];\n    final price = raw['price'];\n    if (name is! String || price is! int) return null;\n    return Item(name, price);\n  }\n}"}],"summary":["الطلب غير المتزامن بيتنادى في ⁦initState⁩ أو حدث، مش في ⁦build⁩.","الحالة لازم تمثل التحميل والنجاح والخطأ⁦.⁩","⁦FutureBuilder⁩ بيتطلب إن الـ ⁦Future⁩ يتخزن مرة واحدة⁦.⁩","التحويل الآمن بيفحص الأنواع وبيرجع ⁦null⁩ بدل الانهيار⁦.⁩","المهلة والتخزين المؤقت بيحسّنوا التجربة على الشبكة الضعيفة⁦.⁩"]},{"n":8,"title":"مشروع كامل⁦:⁩ قايمة مهام بفلاتر","minutes":34,"minWords":700,"codeLang":"dart","goal":"بعد الفصل ده تجمع الويدجت والتخطيط والحالة والتنقل في تطبيق واحد كامل، وتفهم قرارات التصميم فيه⁦.⁩","sections":[{"h":"شكل التطبيق","blocks":[{"t":"p","x":"المشروع تطبيق مهام⁦:⁩ شاشة رئيسية فيها قايمة، وزرار بيضيف مهمة، وشاشة تفاصيل بتعرض المهمة وتسمح بتعديلها⁦.⁩ التطبيق صغير، لكنه بيغطي كل اللي اتعلمته في الكتاب⁦.⁩"},{"t":"p","x":"القرار الأول هو مكان الحالة⁦:⁩ قايمة المهام في الشاشة الرئيسية، والتفاصيل بتاخد المهمة كمعامل وبترجع النتيجة⁦.⁩ الشكل ده بيبقي بسيط، ومش محتاج إدارة حالة خارجية⁦.⁩"},{"t":"p","x":"والقرار التاني هو النموذج⁦:⁩ كلاس ⁦Task⁩ فيه عنوان وحالة، ودوال التحويل لخريطة لو احتجت حفظ⁦.⁩ الفصل بين النموذج والواجهة بيخلي التعديل أسهل⁦.⁩"},{"t":"code","lang":"dart","x":"// نموذج المهمة\nclass Task {\n  final String id;\n  String title;\n  bool done;\n\n  Task({required this.id, required this.title, this.done = false});\n\n  Map<String, Object?> toMap() => {'id': id, 'title': title, 'done': done};\n\n  static Task? fromMap(Object? raw) {\n    if (raw is! Map) return null;\n    final id = raw['id'];\n    final title = raw['title'];\n    final done = raw['done'];\n    if (id is! String || title is! String || done is! bool) return null;\n    return Task(id: id, title: title, done: done);\n  }\n}"},{"t":"p","x":"التحويل لخريطة والعكس مفيد للحفظ والاختبار⁦.⁩ والفحص على الأنواع في ⁦fromMap⁩ بيمنع بيانات غلط من الدخول للتطبيق، وهو نفس نمط الفصل اللي فات⁦.⁩"},{"t":"p","x":"و ⁦id⁩ مش مجرد رقم متزايد، لأن الأرقام بتتكرر بعد الحذف⁦.⁩ المعرّف الفريد بيمنع الخلط بين مهمة محذوفة ومهمة جديدة، وده بيفرق في القوايم اللي بتتغير⁦.⁩"},{"t":"p","x":"واختبر التطبيق بعد إغلاقه وفتحه⁦.⁩ الحالة اللي بتضيع بعد إعادة التشغيل مشكلة بتحصل كتير، وحلها التخزين المحلي أو الحفظ التلقائي في مكان واحد⁦.⁩"},{"t":"p","x":"وخلّي نص الواجهة في مكان واحد لو التطبيق ممكن يتترجم بعدين⁦.⁩ حتى لو مش هتترجم دلوقتي، التجميع ده بيوفر إعادة كتابة، وبيقلل الأخطاء في النصوص المتكررة⁦.⁩"},{"t":"p","x":"وخلّي التطبيق يشتغل من غير شبكة في النسخة الأولى⁦.⁩ الشكل ده بيقلل التعقيد، وبيخليك تتأكد من المنطق قبل ما تدخل في مشاكل التزامن والتخزين⁦.⁩"},{"t":"p","x":"ولو حبيت توسّع المشروع، أضف تصفية وبحث وترتيب⁦.⁩ كل واحدة فيهم بتدريبك على الحالة والقوايم من غير ما تغيّر هيكل التطبيق⁦.⁩"},{"t":"p","x":"والمشروع الكامل بيعلّمك إن القرارات الصغيرة بتبني بعضها⁦.⁩ مكان الحالة، وشكل النموذج، وطريقة الرجوع، كلها قرارات بتظهر نتايجها بعد أسابيع مش في نفس اليوم⁦.⁩"},{"t":"p","x":"وخلّي نسخة أولى بسيطة تشتغل بالكامل قبل ما تضيف مميزات⁦.⁩ النسخة الكاملة البسيطة بتكشف المشاكل الحقيقية أسرع من الأجزاء المتقدمة⁦.⁩"},{"t":"p","x":"وسجّل القرارات في ملف صغير جانب المشروع⁦:⁩ ليه الحالة هنا، وليه التنقل بالشكل ده⁦.⁩ الملف ده بيساعدك بعد شهر، وبيساعد أي حد بيشتغل معاك⁦.⁩"},{"t":"p","x":"ولو حسّيت إن الكود بيكبر بسرعة، ارجع للأساسيات⁦:⁩ شجرة أقصر، وحالة أقل، وأسماء أوضح⁦.⁩ التحسين الحقيقي غالبًا تبسيط، مش إضافة⁦.⁩"},{"t":"p","x":"وأخيرًا⁦:⁩ انشر التطبيق ولو صغير⁦.⁩ النشر بيكشف مشاكل مش بتظهر في التطوير، وأول تجربة حقيقية بتعلّمك أكتر من أي إضافة مميزات⁦.⁩"}]},{"h":"الشاشة الرئيسية","blocks":[{"t":"p","x":"الشاشة الرئيسية فيها ⁦Scaffold⁩، وفيها ⁦AppBar⁩، وفيها قايمة، وفيها زرار عائم للإضافة⁦.⁩ الشكل ده مألوف للمستخدم، ومش محتاج شرح⁦.⁩"},{"t":"code","lang":"dart","x":"// الشاشة الرئيسية\nimport 'package:flutter/material.dart';\n\nclass HomePage extends StatefulWidget {\n  const HomePage({super.key});\n\n  @override\n  State<HomePage> createState() => _HomePageState();\n}\n\nclass _HomePageState extends State<HomePage> {\n  final List<Task> tasks = [\n    Task(id: '1', title: 'مراجعة الفصل'),\n    Task(id: '2', title: 'كتابة تمرين', done: true),\n  ];\n\n  void toggle(Task t) => setState(() => t.done = !t.done);\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      appBar: AppBar(title: const Text('المهام')),\n      body: tasks.isEmpty\n          ? const Center(child: Text('مفيش مهام بعد'))\n          : ListView.builder(\n              itemCount: tasks.length,\n              itemBuilder: (context, i) => CheckboxListTile(\n                value: tasks[i].done,\n                title: Text(tasks[i].title),\n                onChanged: (_) => toggle(tasks[i]),\n              ),\n            ),\n      floatingActionButton: FloatingActionButton(\n        onPressed: () => setState(() {\n          tasks.add(Task(id: '${tasks.length + 1}', title: 'مهمة جديدة'));\n        }),\n        child: const Icon(Icons.add),\n      ),\n    );\n  }\n}"},{"t":"p","x":"لاحظ الحالة الفاضية⁦:⁩ لو مفيش مهام، الشاشة بتقول كده بدل ما تعرض مساحة بيضا⁦.⁩ الحالة دي بتنسى كتير، والمستخدم بيفتكر إن التطبيق لسه بتحمّل⁦.⁩"},{"t":"p","x":"و ⁦toggle⁩ بتغيّر حالة المهمة جوه ⁦setState⁩، والقايمة بتعيد بناء نفسها⁦.⁩ الشكل ده كافٍ هنا، لأن الحالة محلية ومش بتتشارك مع شاشات تانية⁦.⁩"},{"t":"p","x":"ولو المهام بتيجي من الشبكة، الشاشة بتحتاج حالات تحميل وخطأ، وده اللي اتعلمته في الفصل اللي فات⁦.⁩ المشروع هنا محلي، لكن نفس الترتيب بيتوسّع⁦.⁩"}]},{"h":"شاشة التفاصيل","blocks":[{"t":"p","x":"شاشة التفاصيل بتستقبل المهمة كمعامل، وبترجع نتيجة لما تتقفل⁦.⁩ الشكل ده بيخلي الشاشة الرئيسية هي المسؤولة عن الحالة، والتفاصيل بتعرض وتعدّل بس⁦.⁩"},{"t":"code","lang":"dart","x":"// شاشة التفاصيل\nimport 'package:flutter/material.dart';\n\nclass DetailPage extends StatefulWidget {\n  final Task task;\n  const DetailPage({super.key, required this.task});\n\n  @override\n  State<DetailPage> createState() => _DetailPageState();\n}\n\nclass _DetailPageState extends State<DetailPage> {\n  late final controller = TextEditingController(text: widget.task.title);\n\n  @override\n  void dispose() {\n    controller.dispose();\n    super.dispose();\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      appBar: AppBar(title: const Text('تفاصيل المهمة')),\n      body: Padding(\n        padding: const EdgeInsets.all(16),\n        child: Column(\n          children: [\n            TextField(\n              controller: controller,\n              decoration: const InputDecoration(labelText: 'العنوان'),\n            ),\n            const SizedBox(height: 16),\n            ElevatedButton(\n              onPressed: () => Navigator.pop(context, controller.text.trim()),\n              child: const Text('حفظ'),\n            ),\n          ],\n        ),\n      ),\n    );\n  }\n}"},{"t":"p","x":"الـ ⁦controller⁩ بيبدأ بنص المهمة الحالية، وده اللي بيخلي التعديل يبدأ من الوضع الحالي مش من فراغ⁦.⁩ ولازم ⁦dispose⁩، وإلا الذاكرة بتتسرب مع كل فتح للشاشة⁦.⁩"},{"t":"p","x":"والرجوع بيرجع النص الجديد، والشاشة الرئيسية بتستقبله بـ ⁦await⁩ وتحدّث الحالة⁦.⁩ الشكل ده بيخلي مصدر الحقيقة واحد، ومفيش نسختين من العنوان⁦.⁩"},{"t":"p","x":"ولو الحفظ فشل، الشاشة ما تقفلش⁦.⁩ القاعدة دي بسيطة، لكن تطبيقها بيوفر فقدان بيانات، وهو من أسوأ التجارب للمستخدم⁦.⁩"}]},{"h":"إيه اللي بيتكسر⁦:⁩ مفتاح مكرر","blocks":[{"t":"p","x":"لما تبني عناصر قايمة بمفاتيح، التكرار بيرمي خطأ وقت التشغيل⁦.⁩ الرسالة بتقول إن فيه مفتاحين متساويين، والتطبيق بيفشل في بناء الشاشة⁦.⁩"},{"t":"code","lang":"dart","x":"// مفاتيح مكررة\nimport 'package:flutter/material.dart';\n\nclass Dup extends StatelessWidget {\n  const Dup({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Column(\n      children: const [\n        Text('أ', key: ValueKey('same')),\n        Text('ب', key: ValueKey('same')),\n      ],\n    );\n  }\n}"},{"t":"p","x":"المفاتيح لازم تكون فريدة داخل نفس الأب⁦.⁩ الحل إنك تستخدم معرّف العنصر نفسه، مش رقم الفهرس، لأن الفهرس بيتغير مع الحذف والترتيب⁦.⁩"},{"t":"p","x":"والفرق بين ⁦ValueKey⁩ و ⁦ObjectKey⁩ مهم⁦:⁩ الأول بيقارن القيمة، والتاني بيقارن الكائن⁦.⁩ في القوايم اللي فيها كائنات، ⁦ObjectKey⁩ بيمنع إعادة استخدام حالة عنصر لعنصر تاني⁦.⁩"},{"t":"steps","items":["استخدم معرّف فريد لكل عنصر في القايمة⁦.⁩","لو المفاتيح مطلوبة، متستخدمش الفهرس⁦.⁩","افحص الحالة الفاضية في الشاشة⁦.⁩","اختبر التطبيق بعد الحذف والإضافة والترتيب⁦.⁩"]}]},{"h":"التحسين والاختبار","blocks":[{"t":"p","x":"بعد ما التطبيق يشتغل، حسّن التجربة⁦:⁩ مسافات متسقة، ألوان من الثيم، وأحجام خط مقروءة⁦.⁩ الشكل الجيد مش رفاهية، هو اللي بيخلي التطبيق يبان محترم⁦.⁩"},{"t":"p","x":"واختبر الحالات الصعبة⁦:⁩ قايمة فاضية، مهمة طويلة، إضافة سريعة متكررة، وتعديل عنوان لمسافة فاضية⁦.⁩ الحالات دي بتكشف نقاط ضعف التصميم⁦.⁩"},{"t":"p","x":"وخلّي الحفظ تلقائي لو البيانات مهمة⁦.⁩ المستخدم بينسى، والتطبيق اللي بيحفظ لوحده بيبقى أوثق من اللي بيسأل كل مرة⁦.⁩"},{"t":"p","x":"واقرا الكود بعد أسبوع كأنك مش كاتبه⁦.⁩ لو مفهمتش جزء، الاسم أو التقسيم محتاج تحسين⁦.⁩ القراءة دي أرخص طريقة لتحسين الجودة⁦.⁩"},{"t":"p","x":"وأخيرًا⁦:⁩ التطبيق الكامل مش اللي فيه مميزات كتير، هو اللي كل جزء فيه شغال ومفهوم⁦.⁩ الانتهاء من نسخة صغيرة سليمة أفضل من البدء في نسخة كبيرة ناقصة⁦.⁩"},{"t":"note","x":"مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"}]}],"exercises":[{"prompt":"ضيف للمشروع زر حذف للمهمة، وتأكد إن القايمة بتتحدث⁦.⁩","hint":"استخدم ⁦removeWhere⁩ جوه ⁦setState⁩.","answer":"الحذف بيغيّر القايمة جوه ⁦setState⁩، والواجهة بتعيد البناء⁦.⁩","code":"// حذف مهمة\nimport 'package:flutter/material.dart';\n\nclass DeleteDemo extends StatefulWidget {\n  const DeleteDemo({super.key});\n\n  @override\n  State<DeleteDemo> createState() => _DeleteDemoState();\n}\n\nclass _DeleteDemoState extends State<DeleteDemo> {\n  final List<String> items = ['أ', 'ب'];\n\n  @override\n  Widget build(BuildContext context) => Column(\n        children: [\n          for (final i in items)\n            ListTile(\n              title: Text(i),\n              trailing: IconButton(\n                icon: const Icon(Icons.delete),\n                onPressed: () => setState(() => items.remove(i)),\n              ),\n            ),\n        ],\n      );\n}"},{"prompt":"اعمل شاشة تفاصيل بترجع عنوان جديد، والأولى تحدّث العنوان بعد الرجوع⁦.⁩","hint":"⁦push<String>⁩ و ⁦await⁩، وبعدها ⁦setState⁩.","answer":"النتيجة بترجع من ⁦pop⁩، والأولى بتستقبلها وتحدّث الحالة⁦.⁩","code":"// تعديل عنوان\nimport 'package:flutter/material.dart';\n\nFuture<String?> edit(BuildContext context, String current) {\n  return Navigator.push<String>(\n    context,\n    MaterialPageRoute(builder: (_) => EditPage(initial: current)),\n  );\n}\n\nclass EditPage extends StatefulWidget {\n  final String initial;\n  const EditPage({super.key, required this.initial});\n\n  @override\n  State<EditPage> createState() => _EditPageState();\n}\n\nclass _EditPageState extends State<EditPage> {\n  late final c = TextEditingController(text: widget.initial);\n\n  @override\n  void dispose() {\n    c.dispose();\n    super.dispose();\n  }\n\n  @override\n  Widget build(BuildContext context) => Scaffold(\n        body: Column(\n          children: [\n            TextField(controller: c),\n            ElevatedButton(\n              onPressed: () => Navigator.pop(context, c.text.trim()),\n              child: const Text('حفظ'),\n            ),\n          ],\n        ),\n      );\n}"}],"summary":["المشروع بيفصل النموذج عن الشاشة عن التنقل، وكل جزء ليه مسؤولية⁦.⁩","الحالة في الشاشة الرئيسية، والتفاصيل بتستقبل معامل وبترجع نتيجة⁦.⁩","الحالة الفاضية بتتعرض بنص واضح، مش مساحة بيضا⁦.⁩","المفاتيح في القوايم لازم تكون فريدة، والأفضل معرّف العنصر⁦.⁩","التحسين والاختبار جزء من الشغل، مش إضافة بعد التسليم⁦.⁩"]}]}
+{
+  "id": 19,
+  "material": 6,
+  "title": "فلاتر⁦:⁩ واجهات بتشتغل على كل شاشة",
+  "en": "Flutter: One Codebase, Every Screen",
+  "author": "مكتب البرمجة",
+  "category": "apps",
+  "level": "مبتدئ إلى متوسط",
+  "minutes": 240,
+  "complete": true,
+  "intro": "فلاتر بتخليك تكتب التطبيق مرة واحدة وتشغّله على أندرويد و⁦iOS⁩ والويب⁦.⁩ الكتاب ده بيمشي من أول شاشة لحد تطبيق مهام كامل، وكل ويدجت وكل قرار تصميم مشروح بسببه⁦.⁩",
+  "chapters": [
+    {
+      "n": 1,
+      "title": "فلاتر⁦:⁩ فكرة واحدة لكل الشاشات",
+      "minutes": 22,
+      "minWords": 700,
+      "codeLang": "dart",
+      "goal": "بعد الفصل ده تعرف فلاتر بتعمل إيه، وتفهم شجرة الواجهات، وتقرا أول تطبيق كامل من غير ما تتوه⁦.⁩",
+      "sections": [
+        {
+          "h": "فلاتر بتحل مشكلة إيه",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "لو بنيت تطبيق أندرويد بلغة أندرويد، وتطبيق ⁦iOS⁩ بلغة ⁦iOS⁩، بتبقى عندك نسختين من نفس المنطق، وكل تعديل بيتعمل مرتين⁦.⁩ فلاتر بتخليك تكتب الواجهة والمنطق مرة واحدة، والناتج بيشتغل على النظامين⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "الطريقة إن فلاتر بترسم الواجهة بنفسها بدل ما تستخدم عناصر النظام⁦.⁩ الشاشة كلها بتتبني من قطع صغيرة اسمها ⁦widgets⁩، وكل قطعة بتوصف شكلها، وفلاتر بتحوّل الوصف ده لرسم على الشاشة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والفايدة الكبيرة إن الشكل واحد على كل الأجهزة، وده بيوفر وقت تصميم واختبار⁦.⁩ والعيب إن التطبيق مش بياخد شكل النظام بالظبط، فبعض المستخدمين بيحسوا بفرق بسيط في التفاصيل⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "واللغة اللي بتتكتب بيها فلاتر هي دارت، واللي اتعلمتها في الكتاب اللي قبله⁦.⁩ الأساسيات زي الكلاسات والدوال والـ ⁦Future⁩ هي نفسها، والجديد هنا هو طريقة بناء الواجهة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وفلاتر مش مناسبة لكل حاجة⁦.⁩ الألعاب الثقيلة والتطبيقات اللي بتحتاج رسم معقد غالبًا بتستخدم أدوات تانية، لكن لتطبيقات المحتوى والنماذج والقوايم، فلاتر اختيار عملي⁦.⁩"
+            },
+            {
+              "t": "note",
+              "x": "مخرجات الكود في الكتاب ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "شجرة الواجهات",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "الواجهة في فلاتر شجرة⁦:⁩ ⁦widget⁩ فوق بيلف ⁦widgets⁩ تحته، وكل واحد بيقول لللي جواه يعرض نفسه إزاي⁦.⁩ الشكل ده بيخلي التركيب واضح، وبيخلي إعادة الاستخدام سهلة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وفيه ⁦widgets⁩ بتاخد شكل ⁦(⁩زي ⁦Container⁩ و ⁦Text)⁩ و ⁦widgets⁩ بترتب ⁦(⁩زي ⁦Row⁩ و ⁦Column)⁩ و ⁦widgets⁩ بتتحكم ⁦(⁩زي ⁦Padding⁩ و ⁦Center)⁩. الفهم ده بيخليك تدوّر على الويدجت الصح بدل ما تخمّن⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// أول تطبيق فلاتر\nimport 'package:flutter/material.dart';\n\nvoid main() => runApp(const MyApp());\n\nclass MyApp extends StatelessWidget {\n  const MyApp({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return const MaterialApp(\n      home: Scaffold(\n        body: Center(\n          child: Text('أهلاً بيك في فلاتر'),\n        ),\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "الدالة ⁦main⁩ بتبدأ التطبيق بـ ⁦runApp⁩، واللي بياخد ويدجت جذر⁦.⁩ ⁦MaterialApp⁩ بتحضّر التصميم العام والتنقل، و ⁦Scaffold⁩ بتعرض الهيكل الأساسي زي الشريط والخلفية⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦Center⁩ بتوسّط اللي جواها، و ⁦Text⁩ بتعرض نص⁦.⁩ الشجرة دي قصيرة، لكن أي تطبيق كبير هو نفس الفكرة بأجزاء أكتر، وكل جزء بيتكتب في كلاس أو دالة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولاحظ ⁦const⁩ قبل ⁦MaterialApp⁩. الكلمة دي بتخلي فلاتر تعرف إن الويدجت مش هيتغير، فمبتعيدش بناءه⁦.⁩ استخدامها مش إلزامي، لكنه بيقلل الشغل وبيوضح النية⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "الويدجت مش كائن بيتغير",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "فيه فرق مهم لازم تفهمه من أول يوم⁦:⁩ الويدجت وصف ثابت للشكل، مش الكائن اللي بيحمل الحالة⁦.⁩ لما الحالة بتتغير، فلاتر بتبني ويدجت جديد بالوصف الجديد، ومش بتعدّل القديم⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "الفرق ده بيفسر ليه ⁦build⁩ بتتنفّذ أكتر من مرة⁦.⁩ لو حطيت فيها عمليات غالية زي طلب شبكة، التطبيق هيبطأ، لأن فلاتر بتنادي ⁦build⁩ كل ما الحالة تتغير⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والقاعدة العملية⁦:⁩ ⁦build⁩ بتوصف الشكل بس⁦.⁩ أي حساب أو تحميل بيانات بيحصل برة، والنتيجة بتتخزن في حالة، والوصف بيقرا الحالة ويعرضها⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والـ ⁦context⁩ اللي بتاخده ⁦build⁩ هو مكان الويدجت في الشجرة⁦.⁩ منه بتوصل للثيم، والأبعاد، والتنقل، والبيانات المشتركة⁦.⁩ الفهم ده بيمنع أخطاء كتير بتظهر لما الويدجت بيتنقل في الشجرة⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// build بتوصف الشكل بس\nimport 'package:flutter/material.dart';\n\nclass PriceTag extends StatelessWidget {\n  final int price;\n  const PriceTag(this.price, {super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final withTax = price + (price * 14 ~/ 100);\n    return Text('السعر بعد الضريبة: $withTax');\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "الحساب هنا بسيط فمفيش مشكلة، لكن نفس المكان لو فيه قراءة ملف أو طلب شبكة كان بقى خطأ⁦.⁩ القاعدة إن ⁦build⁩ تفضل خفيفة، والعمليات الغالية ليها مكان تاني⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "إيه اللي بيتكسر⁦:⁩ نسيان ⁦MaterialApp⁩",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "لو رجّعت ويدجت زي ⁦Text⁩ من ⁦main⁩ مباشرة، التطبيق بيفشل، لأن النص محتاج بيئة تصميم فيها اتجاه ولون وخط⁦.⁩ الرسالة بتقول إن مفيش ⁦MediaQuery⁩ أو ⁦Directionality⁩ فوق الويدجت⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// غلط: ويدجت من غير MaterialApp\nimport 'package:flutter/material.dart';\n\nvoid main() => runApp(const Text('أهلاً'));"
+            },
+            {
+              "t": "p",
+              "x": "الحل إنك تحط الويدجت جوه ⁦MaterialApp⁩ أو ⁦WidgetsApp⁩. الاتنين بيوفروا البيئة اللي النص محتاجها، و ⁦MaterialApp⁩ هي الاختيار المعتاد لتطبيقات المواد⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ونفس الفكرة في أخطاء التخطيط⁦:⁩ ويدجت زي ⁦Expanded⁩ لازم تكون جوه ⁦Row⁩ أو ⁦Column⁩، ولو حطيتها في مكان تاني الرسالة بتقول إن الأب مش من النوع المتوقع⁦.⁩ قراءة الأب في الشجرة بتحل أغلب الرسائل دي⁦.⁩"
+            },
+            {
+              "t": "steps",
+              "items": [
+                "لو الرسالة عن ⁦MediaQuery⁩ أو ⁦Directionality⁩، دوّر على ⁦MaterialApp⁩ ناقصة⁦.⁩",
+                "لو الرسالة عن ⁦Expanded⁩ أو ⁦Flexible⁩، شوف الأب في الشجرة⁦.⁩",
+                "لو الرسالة عن ⁦overflow⁩، الأغلب إن المحتوى أطول من المساحة المتاحة⁦.⁩",
+                "اقرا آخر سطرين في الرسالة الأول، فيهم اسم الويدجت المسؤولة⁦.⁩"
+              ]
+            }
+          ]
+        },
+        {
+          "h": "خطة الكتاب",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "الفصل الجاي بيتكلم عن الويدجت الأساسية والتخطيط، وبعده القوايم والنماذج، وبعدها التنقل بين الشاشات، وبعدها الحالة وإدارة البيانات، وبعدها الطلبات غير المتزامنة، وفي الآخر مشروع كامل⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والترتيب مقصود⁦:⁩ كل فصل بيستخدم اللي قبله، ومفيش فصل بيفترض إنك عارف حاجة لسه ما اتشرحتش⁦.⁩ لو حسّيت إن فصل صعب، ارجع للفصل اللي قبله وشوف المثال تاني⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والكود في الكتاب مكتوب بشكل كامل قدر الإمكان، عشان تقدر تنقله لمشروعك من غير تخمين⁦.⁩ الأجزاء اللي بتتكرر في كل تطبيق زي ⁦import⁩ و ⁦main⁩ مكتوبة في الفصل الأول، وبعدها بنكتب الجزء الجديد بس⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وقبل ما تبدأ، ثبّت فلاتر واتأكد إن ⁦flutter⁩ ⁦doctor⁩ مش بيشتكي من حاجة أساسية⁦.⁩ لو الأداة قالت إن فيه مشكلة في المحاكي أو في ⁦SDK⁩، حلها الأول، لأن أخطاء الإعداد بتضيع وقت أكتر من أخطاء الكود⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وأخيرًا⁦:⁩ فلاتر بيتعلم بالممارسة⁦.⁩ اقرا الفصل، وبعدين غيّر في المثال وغير الألوان والمسافات وشوف الفرق⁦.⁩ التغيير الصغير ده هو اللي بيثبّت الفهم، ومش مجرد قراءة⁦.⁩"
+            }
+          ]
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "اكتب تطبيق فلاتر بيعرض اسمك في النص، وجملة تحتيه بتقول إنك بتتعلم فلاتر⁦.⁩",
+          "hint": "استخدم ⁦Column⁩ جوه ⁦Center⁩، و ⁦Text⁩ مرتين⁦.⁩",
+          "answer": "الحل بيحط ⁦Column⁩ جوه ⁦Center⁩، والاتنين جوه ⁦Scaffold⁩.",
+          "code": "// اسم وجملة\nimport 'package:flutter/material.dart';\n\nvoid main() => runApp(const MyApp());\n\nclass MyApp extends StatelessWidget {\n  const MyApp({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return const MaterialApp(\n      home: Scaffold(\n        body: Center(\n          child: Column(\n            mainAxisSize: MainAxisSize.min,\n            children: [\n              Text('أحمد'),\n              SizedBox(height: 8),\n              Text('بتعلم فلاتر'),\n            ],\n          ),\n        ),\n      ),\n    );\n  }\n}"
+        },
+        {
+          "prompt": "اعمل ويدجت بيعرض سعر مع الضريبة، وياخد السعر كمعامل⁦.⁩",
+          "hint": "⁦StatelessWidget⁩ بحقل ⁦final⁩، والحساب في ⁦build⁩.",
+          "answer": "الويدجت بتستقبل السعر في المُنشئ، و ⁦build⁩ بتحسب وتعرض⁦.⁩",
+          "code": "// سعر مع ضريبة\nimport 'package:flutter/material.dart';\n\nclass PriceTag extends StatelessWidget {\n  final int price;\n  const PriceTag(this.price, {super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final withTax = price + (price * 14 ~/ 100);\n    return Text('الإجمالي: $withTax');\n  }\n}"
+        }
+      ],
+      "summary": [
+        "فلاتر بتكتب الواجهة مرة واحدة وتشتغل على أندرويد و⁦iOS⁩ والويب⁦.⁩",
+        "الواجهة شجرة ⁦widgets⁩، وكل ويدجت بتوصف الشكل مش بتحمل الحالة⁦.⁩",
+        "⁦build⁩ بتتنفّذ كل ما الحالة تتغير، فلازم تفضل خفيفة⁦.⁩",
+        "⁦MaterialApp⁩ بتوفر البيئة اللي النص والتخطيط محتاجينها⁦.⁩",
+        "الكود في الكتاب مشغّلش هنا، فمفيش مخرجات معروضة⁦.⁩"
+      ]
+    },
+    {
+      "n": 2,
+      "title": "الويدجت والتخطيط",
+      "minutes": 28,
+      "minWords": 700,
+      "codeLang": "dart",
+      "goal": "بعد الفصل ده ترتب العناصر بـ ⁦Row⁩ و ⁦Column⁩، وتتحكم في المسافات والأحجام، وتفهم ليه الواجهة بتطلع مشوهة⁦.⁩",
+      "sections": [
+        {
+          "h": "⁦Column⁩ و ⁦Row⁩",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "⁦Column⁩ بترتب العناصر رأسيًا، و ⁦Row⁩ أفقيًا⁦.⁩ الاتنين بياخدوا قايمة ⁦children⁩، والترتيب في القايمة هو ترتيب العرض⁦.⁩ الفهم ده بسيط، لكن أغلب مشاكل التخطيط بتبدأ من هنا⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦mainAxis⁩ هو اتجاه الترتيب نفسه، و ⁦crossAxis⁩ العمودي عليه⁦.⁩ في ⁦Column⁩، ⁦mainAxis⁩ رأسي، وفي ⁦Row⁩ أفقي⁦.⁩ الخلط بينهم هو سبب أغلب الأخطاء في المسافات والمحاذاة⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// ترتيب رأسي وأفقي\nimport 'package:flutter/material.dart';\n\nclass LayoutDemo extends StatelessWidget {\n  const LayoutDemo({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return const Scaffold(\n      body: Column(\n        mainAxisAlignment: MainAxisAlignment.center,\n        children: [\n          Text('فوق'),\n          SizedBox(height: 12),\n          Row(\n            mainAxisAlignment: MainAxisAlignment.spaceEvenly,\n            children: [Text('يمين'), Text('شمال')],\n          ),\n        ],\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦SizedBox⁩ مسافة ثابتة، و ⁦Padding⁩ مسافة حوالين المحتوى⁦.⁩ الاتنين بيعملوا فرق في الشكل، والاختيار بينهم بيعتمد على إذا كنت عايز مسافة بين عنصرين ولا حوالين عنصر⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦MainAxisAlignment.center⁩ بتحط العناصر في النص، و ⁦spaceEvenly⁩ بتوزع المسافات بينهم⁦.⁩ القيم دي بتغيّر الشكل من غير أي حساب يدوي، وده اللي بيخلي التخطيط في فلاتر سريع⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو عايز عنصر ياخد المساحة الفاضية، استخدم ⁦Expanded⁩. الويدجت دي بتقول إن العنصر ياخد نصيبه من المساحة المتاحة، واللي جنبه ياخد الباقي، والقسمة بتحصل تلقائيًا⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والتخطيط في فلاتر مش بالبكسل المطلق، هو قواعد بتمدد وتنكمش⁦.⁩ لو بدأت بالمسافات الثابتة، التصميم بيبان كويس على جهازك وبيتكسر على جهاز تاني، والتصحيح بعدين بيبقى شغل كبير⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي ترتيب الشجرة من الخارج للداخل⁦:⁩ الحاوية الأول، وبعدها الترتيب، وبعدها العناصر⁦.⁩ الترتيب ده بيخليك تعرف مين بيدي المساحة قبل ما تكتب سطر، وبيوفر محاولات كتير⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو العنصر محتاج محاذاة خاصة، فيه ⁦Align⁩ و ⁦Center⁩ و ⁦Padding⁩. استخدامهم أوضح من مجموعة خصائص متفرقة، والكود بيبقى مقروء بعد شهور⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والأيقونات في فلاتر بتيجي من ⁦Icons⁩، ومقاسها بيتظبط بـ ⁦size⁩ واللون بـ ⁦color⁩. مش محتاج ملفات صور للأيقونات الشائعة، والتوفير ده بيقلل حجم التطبيق⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "واختبر التخطيط بالكتابة الطويلة⁦.⁩ النص العربي أطول من الإنجليزي في الغالب، والتصميم اللي بيشتغل مع كلمة قصيرة ممكن يفيض مع جملة كاملة⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "المساحات والأحجام",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "فلاتر بتفكر بالأب والابن⁦:⁩ الأب بيدي مساحة، والابن بيطلب حجم⁦.⁩ لو الابن طلب أكبر من المساحة، بيحصل ⁦overflow⁩، والشريط الأصفر والأسود بيظهر في الشاشة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والحل مش إنك تصغّر الخط دايمًا، الحل إنك تفهم مين بيدي المساحة⁦.⁩ لو النص جوه ⁦Row⁩، محتاج ⁦Flexible⁩ أو ⁦Expanded⁩ عشان يسمح له ياخد مساحة ويتقص بدل ما يفيض⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// نص طويل جوه صف\nimport 'package:flutter/material.dart';\n\nclass LongText extends StatelessWidget {\n  const LongText({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Row(\n        children: const [\n          Icon(Icons.info),\n          SizedBox(width: 8),\n          Expanded(\n            child: Text(\n              'الجملة دي طويلة جدًا وبتاخد مساحة كبيرة على الشاشة',\n              overflow: TextOverflow.ellipsis,\n            ),\n          ),\n        ],\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦overflow⁩: ⁦TextOverflow.ellipsis⁩ بيحط نقط بدل النص الزيادة، وده أفضل من الفيض⁦.⁩ وفيه قيم تانية زي ⁦clip⁩ اللي بتقطع، و ⁦fade⁩ اللي بتخفي بالتدريج، والاختيار بيعتمد على التصميم⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦Container⁩ بيجمع خلفية وحدود ومساحة داخلية في ويدجت واحدة⁦.⁩ استخدامه مفيد لما تحتاج الشكل ده، لكن تكراره حوالين كل عنصر بيعمل تداخل صعب التعديل، والأفضل تفصل الليله⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦MediaQuery⁩ بيديك أبعاد الشاشة، وتقدر تبني عليها أحجام متغيرة⁦.⁩ لكن الحل الأفضل في أغلب الحالات هو تخطيط نسبي بـ ⁦Expanded⁩ و ⁦Flexible⁩، لأن الأبعاد الثابتة بتتكسر على الشاشات الصغيرة⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "الشاشات المختلفة",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "التطبيق بيتشغل على تليفون صغير وتابل وجهاز كبير، والتصميم لازم يبقى مقبول في كل الحالات⁦.⁩ الحل مش نسخة لكل مقاس، الحل تخطيط بيتمدد وينكمش بشكل طبيعي⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦LayoutBuilder⁩ بيسمحلك تقرا المساحة المتاحة وتبني عليها⁦.⁩ لما تكون المساحة واسعة، بتعرض صفين، ولما تكون ضيقة، بتعرض عمود⁦.⁩ الشكل ده بيستخدم في الشاشات اللي بتتغير كتير⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// تخطيط حسب العرض\nimport 'package:flutter/material.dart';\n\nclass Responsive extends StatelessWidget {\n  const Responsive({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: LayoutBuilder(\n        builder: (context, box) {\n          final wide = box.maxWidth > 600;\n          final items = [const Text('أ'), const Text('ب'), const Text('ج')];\n          return wide\n              ? Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: items)\n              : Column(mainAxisAlignment: MainAxisAlignment.center, children: items);\n        },\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "الشرط على العرض بسيط، لكن الفكرة قوية⁦:⁩ نفس البيانات بتتعرض بشكلين حسب المساحة⁦.⁩ والقرار بيتاخد في مكان واحد، ومش متوزع على كل ويدجت في الشجرة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو التصميم فيه أكتر من شكلين، استخدم قيم حدود واضحة زي ⁦600⁩ و ⁦900⁩، وخلّي القيم في مكان واحد عشان تعدّلها بسهولة⁦.⁩ التشتيت في الأرقام بيعمل تصميم مش متسق⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "واختبر على أصغر شاشة عندك وعلى أكبر واحدة⁦.⁩ الشاشة الصغيرة بتكشف الفيض، والكبيرة بتكشف المسافات الزيادة، والاتنين مش بيبانوا على المقاس المتوسط⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "إيه اللي بيتكسر⁦:⁩ الفيض",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "الفيض بيحصل لما المحتوى يحتاج مساحة أكتر من المتاح⁦.⁩ في التطوير بيظهر شريط أصفر وأسود، وفي الإصدار بيتحول لخطأ أحمر، والرسالة بتقول عدد البكسلات الزيادة⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// فيض مقصود: نص كبير في مساحة صغيرة\nimport 'package:flutter/material.dart';\n\nclass OverflowDemo extends StatelessWidget {\n  const OverflowDemo({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return const Scaffold(\n      body: SizedBox(\n        width: 100,\n        child: Row(\n          children: [\n            Text('نص طويل جدًا بلا نهاية'),\n            Text('ونص تاني'),\n          ],\n        ),\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "المثال ده مقصود إنه يفيض، عشان تشوف الشكل وتعرف تصلحه⁦.⁩ الحل إنك تحط ⁦Expanded⁩ حوالين النص الأول، أو تستخدم ⁦SingleChildScrollView⁩ لو المحتوى لازم يتسكرول⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والفيض مش دايمًا أفقي⁦:⁩ ⁦Column⁩ جوه مساحة قصيرة بيفيض رأسيًا، والحل يكون في ⁦Scroll⁩ أو في تقليل المحتوى أو في ⁦Expanded⁩ مع ⁦ListView⁩. نفس المبدأ، اتجاه مختلف⁦.⁩"
+            },
+            {
+              "t": "steps",
+              "items": [
+                "لو الفيض أفقي، شوف ⁦Row⁩ وحط ⁦Expanded⁩ على العنصر اللي بياخد مساحة⁦.⁩",
+                "لو الفيض رأسي، استخدم ⁦SingleChildScrollView⁩ أو ⁦ListView⁩.",
+                "لو النص طويل، فعّل ⁦ellipsis⁩ بدل ما تسيبه يفيض⁦.⁩",
+                "اختبر على أصغر عرض ممكن، لأن الفيض بيظهر هناك الأول⁦.⁩"
+              ]
+            }
+          ]
+        },
+        {
+          "h": "ترتيب عملي للشجرة",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "خلّي الشجرة قصيرة قدر الإمكان⁦.⁩ كل مستوى زيادة بيعني ويدجت أكتر، وبناء أكتر، وصعوبة أكبر في التتبع⁦.⁩ لو لقيت خمس ويدجت بيلفوا نفس العنصر، فيه تبسيط ممكن⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وافصل الأجزاء المتكررة في ويدجت خاصة⁦.⁩ لما يكون عندك كارت مستخدم متكرر في الشاشة، اعمل كلاس ليه، والتعديل بعدين بيحصل في مكان واحد بدل عشر أماكن⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وسمّي الويدجت باسم بيوصف دورها، مش شكلها⁦.⁩ ⁦UserCard⁩ أو ⁦PriceTag⁩ أو ⁦EmptyState⁩ أسماء مفيدة، لكن ⁦BlueBox⁩ أو ⁦Widget2⁩ مش بيقولوا حاجة بعد أسبوع⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي المسافات في ثوابت⁦.⁩ الأرقام المتكررة زي ⁦8⁩ و ⁦16⁩ لو اتكتبت في كل مكان، التصميم بيبقى مش متسق، وتعديل المقاس بيبقى شغل كبير⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والقاعدة الأخيرة⁦:⁩ جرب الشكل قبل ما تكمل⁦.⁩ الواجهة اللي بتتبني على تخمين بتتراكم عليها أخطاء، والتصحيح بيبقى أصعب بعد عشر شاشات⁦.⁩"
+            },
+            {
+              "t": "note",
+              "x": "مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"
+            }
+          ]
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "اعمل شاشة فيها أيقونة ونص جنبها، والنص ياخد المساحة الباقية⁦.⁩",
+          "hint": "⁦Row⁩ فيه ⁦Icon⁩ و ⁦Expanded⁩ حوالين ⁦Text⁩.",
+          "answer": "⁦Expanded⁩ بيدي النص المساحة الفاضية ويمنع الفيض⁦.⁩",
+          "code": "// أيقونة ونص\nimport 'package:flutter/material.dart';\n\nclass LineItem extends StatelessWidget {\n  const LineItem({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return const Scaffold(\n      body: Row(\n        children: [\n          Icon(Icons.star),\n          SizedBox(width: 8),\n          Expanded(child: Text('عنصر بياخد المساحة الباقية')),\n        ],\n      ),\n    );\n  }\n}"
+        },
+        {
+          "prompt": "اعمل شاشة بتعرض تلات عناصر في عمود على الشاشة الضيقة وصف على الواسعة⁦.⁩",
+          "hint": "استخدم ⁦LayoutBuilder⁩ وقارن ⁦maxWidth⁩.",
+          "answer": "نفس العناصر بتتعرض بشكلين حسب العرض المتاح⁦.⁩",
+          "code": "// تخطيط متجاوب\nimport 'package:flutter/material.dart';\n\nclass Trio extends StatelessWidget {\n  const Trio({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: LayoutBuilder(\n        builder: (context, box) {\n          final kids = [const Text('١'), const Text('٢'), const Text('٣')];\n          return box.maxWidth > 600\n              ? Row(children: kids)\n              : Column(children: kids);\n        },\n      ),\n    );\n  }\n}"
+        }
+      ],
+      "summary": [
+        "⁦Column⁩ رأسي و ⁦Row⁩ أفقي، و ⁦mainAxis⁩ اتجاه الترتيب و ⁦crossAxis⁩ العمودي عليه⁦.⁩",
+        "⁦Expanded⁩ بيدي العنصر مساحة نسبية ويمنع الفيض⁦.⁩",
+        "الفيض معناه إن المحتوى أكبر من المتاح، والحل تخطيط نسبي أو ⁦Scroll⁩.",
+        "⁦LayoutBuilder⁩ بيقرا المساحة المتاحة ويبني عليها⁦.⁩",
+        "الشجرة القصيرة والأسماء الواضحة بتخلي التعديل أسهل⁦.⁩"
+      ]
+    },
+    {
+      "n": 3,
+      "title": "القوايم والتفاعل",
+      "minutes": 28,
+      "minWords": 700,
+      "codeLang": "dart",
+      "goal": "بعد الفصل ده تعرض قوايم بيانات بـ ⁦ListView⁩، وتتعامل مع الضغط والاختيار، وتبني واجهة بتتغير لما المستخدم يتفاعل⁦.⁩",
+      "sections": [
+        {
+          "h": "ListView",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "⁦ListView⁩ بتعرض قايمة قابلة للتمرير⁦.⁩ الشكل البسيط بياخد ⁦children⁩، وده مناسب لقايمة قصيرة معروفة⁦.⁩ لو القايمة طويلة أو بتتغير، استخدم ⁦ListView.builder⁩."
+            },
+            {
+              "t": "p",
+              "x": "الفرق مهم⁦:⁩ ⁦children⁩ بتبني كل العناصر مرة واحدة، و ⁦builder⁩ بتبني العنصر لما يظهر على الشاشة⁦.⁩ القايمة الطويلة بـ ⁦children⁩ بتاكل ذاكرة، والفرق بيبان من أول مية عنصر⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// قايمة أسماء\nimport 'package:flutter/material.dart';\n\nclass NamesList extends StatelessWidget {\n  const NamesList({super.key});\n  final names = const ['سارة', 'عمر', 'هدى', 'خالد'];\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: ListView.builder(\n        itemCount: names.length,\n        itemBuilder: (context, i) => ListTile(\n          leading: const Icon(Icons.person),\n          title: Text(names[i]),\n        ),\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "⁦itemCount⁩ بيحدد عدد العناصر، و ⁦itemBuilder⁩ بيرجع ويدجت للفهرس⁦.⁩ الشكل ده بيخلي فلاتر تبني اللي ظاهر بس، والتمرير بيبقى سلس حتى مع آلاف العناصر⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦ListTile⁩ عنصر جاهز فيه أيقونة ونص وسطر تاني⁦.⁩ استخدامه بيسرّع التطوير، لكن لو التصميم مخصص جدًا هتحتاج تبني العنصر بنفسك بـ ⁦Row⁩ و ⁦Padding⁩."
+            },
+            {
+              "t": "p",
+              "x": "و ⁦ListView.separated⁩ بيضيف فاصل بين العناصر، وده أوضح من إضافة فاصل في كل عنصر⁦.⁩ الفاصل هنا مسؤولية القايمة، والكود بيبقى أنضف⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والتفاعل مش بس ضغط⁦:⁩ فيه سحب وتمرير وضغط طويل⁦.⁩ ⁦GestureDetector⁩ بيديك الإشارات دي، لكنه مش بيوفر شكل، فاستخدمه لما تكون عايز تتحكم في الشكل بنفسك⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦InkWell⁩ بيدي تأثير بصري على الضغط، وده مهم للمستخدم عشان يحس إن الضغط اتسجل⁦.⁩ الويدجت اللي مالهاش أي رد فعل بصري بتخلي المستخدم يدوس مرات⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الحالة بتتغير من أكتر من مكان، الحالة المحلية بتصعب المتابعة⁦.⁩ الشكل ده أول علامة إن المكان محتاج حالة أعلى أو كائن مسؤول، ومش علامة إنك تكتب كود أكتر⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي عناصر القايمة خفيفة⁦:⁩ نص وأيقونة وحالة، مش حسابات معقدة⁦.⁩ العنصر التقيل بيعمل تهنيج وقت التمرير، والمشكلة بتبان على الأجهزة الضعيفة الأول⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والتحقق البصري مهم⁦:⁩ شغّل التطبيق ومرر بسرعة وشوف فيه تقطيع⁦.⁩ التمرير السلس جزء من الإحساس بالجودة، ومش رفاهية في تطبيق بيتستخدم كل يوم⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "الضغط والتفاعل",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "التفاعل في فلاتر بيبدأ من ويدجت بتستقبل إشارة، زي ⁦ElevatedButton⁩ أو ⁦InkWell⁩ أو ⁦GestureDetector⁩. كل واحدة ليها شكل وسلوك مختلف، والاختيار حسب الحاجة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦onPressed⁩ دالة بتتنفّذ عند الضغط⁦.⁩ لو خليتها ⁦null⁩، الزرار بيبقى معطّل وشكله باهت، والخاصية دي بتستخدم كحالة تحميل أو تعطيل بدل ما تخفي الزرار⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// زرار بيعد\nimport 'package:flutter/material.dart';\n\nclass Counter extends StatefulWidget {\n  const Counter({super.key});\n\n  @override\n  State<Counter> createState() => _CounterState();\n}\n\nclass _CounterState extends State<Counter> {\n  int count = 0;\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Center(\n        child: Column(\n          mainAxisSize: MainAxisSize.min,\n          children: [\n            Text('العدد: $count'),\n            ElevatedButton(\n              onPressed: () => setState(() => count++),\n              child: const Text('زود'),\n            ),\n          ],\n        ),\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "⁦setState⁩ هي اللي بتقول لفلاتر إن الحالة اتغيرت، فتعيد بناء الويدجت⁦.⁩ من غير ⁦setState⁩، المتغير بيتغير لكن الشاشة مش بتتحدث، وده أشهر سبب لشاشة ساكنة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والحالة هنا في كلاس ⁦State⁩، والويدجت نفسها ثابتة⁦.⁩ الفصل ده مقصود⁦:⁩ الويدجت وصف، والحالة كائن بيعيش أطول، والربط بينهم بيحصل بآلية فلاتر⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الحالة بتتشارك بين شاشات، مكانها أعلى في الشجرة أو في كائن بتمرره⁦.⁩ الحالة المحلية في ⁦State⁩ مناسبة للعناصر الصغيرة زي زرار أو نموذج، مش للتطبيق كله⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "الاختيار من قايمة",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "اختيار عنصر من قايمة بيظهر في نماذج كتير⁦:⁩ مدينة، فئة، طريقة دفع⁦.⁩ الشكل البسيط إنك تخزن العنصر المختار في الحالة، وتعرض علامة على المختار⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// اختيار مدينة\nimport 'package:flutter/material.dart';\n\nclass CityPicker extends StatefulWidget {\n  const CityPicker({super.key});\n\n  @override\n  State<CityPicker> createState() => _CityPickerState();\n}\n\nclass _CityPickerState extends State<CityPicker> {\n  String? chosen;\n  final cities = const ['القاهرة', 'أسوان', 'الإسكندرية'];\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: ListView(\n        children: [\n          for (final c in cities)\n            ListTile(\n              title: Text(c),\n              trailing: chosen == c ? const Icon(Icons.check) : null,\n              onTap: () => setState(() => chosen = c),\n            ),\n        ],\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "لاحظ إن ⁦chosen⁩ نوعه ⁦String⁩? لأن مفيش اختيار في البداية⁦.⁩ النوع ده بيوصف الواقع بدقة، وبيجبرك تتعامل مع الحالة اللي المستخدم لسه مختارش⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والـ ⁦for⁩ جوه قايمة ⁦children⁩ شكل مختصر لبناء عناصر من قايمة⁦.⁩ الشكل ده بيستخدم كتير في فلاتر، وهو أسهل من ⁦map⁩ مع ⁦spread⁩ في الحالات البسيطة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الاختيار بيأثر على شاشة تانية، لازم ترفع الحالة لفوق أو تستخدم إدارة حالة⁦.⁩ الحالة المحلية مش هتوصّل المعلومة لشاشة تانية، وده حد طبيعي لتصميم بسيط⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "إيه اللي بيتكسر⁦:⁩ نسيان ⁦setState⁩",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "لو غيّرت المتغير من غير ⁦setState⁩، القيمة الجديدة موجودة في الذاكرة، لكن الشاشة لسه بتعرض القديمة⁦.⁩ الغلطة دي مش بتطلع رسالة، وهي أصعب من الأخطاء اللي ليها رسالة⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// غلط: تغيير من غير setState\nimport 'package:flutter/material.dart';\n\nclass WrongCounter extends StatefulWidget {\n  const WrongCounter({super.key});\n\n  @override\n  State<WrongCounter> createState() => _WrongCounterState();\n}\n\nclass _WrongCounterState extends State<WrongCounter> {\n  int count = 0;\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Column(\n        children: [\n          Text('العدد: $count'),\n          ElevatedButton(\n            onPressed: () => count++,\n            child: const Text('زود'),\n          ),\n        ],\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "المثال ده شغال من غير أخطاء، لكن الرقم مش بيتغير على الشاشة⁦.⁩ أول علامة على المشكلة إن الحالة بتتغير والواجهة ساكنة، والحل إنك تحط التغيير جوه ⁦setState⁩."
+            },
+            {
+              "t": "p",
+              "x": "وغلطة تانية قريبة⁦:⁩ استدعاء ⁦setState⁩ بعد ما الشاشة تتقفل⁦.⁩ الرسالة بتبقى ⁦setState⁩ ⁦called⁩ ⁦after⁩ ⁦dispose⁩، والحل إنك تتحقق من ⁦mounted⁩ قبل التحديث في العمليات غير المتزامنة⁦.⁩"
+            },
+            {
+              "t": "steps",
+              "items": [
+                "أي تغيير في الحالة لازم يكون جوه ⁦setState⁩ أو في إدارة حالة⁦.⁩",
+                "في العمليات غير المتزامنة، افحص ⁦mounted⁩ قبل ⁦setState⁩.",
+                "لو الشاشة مش بتتحدث، اتأكد إن التغيير مش بيحصل على نسخة تانية من الحالة⁦.⁩",
+                "لو التطبيق بيهنج، شوف فيه عمليات غالية جوه ⁦build⁩."
+              ]
+            }
+          ]
+        },
+        {
+          "h": "أداء القوايم",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "القايمة الطويلة محتاجة ⁦builder⁩، وده مش تفضيل⁦.⁩ كل عنصر بيتبني وقت ظهوره، واللي بيخرج من الشاشة بيتشال، والذاكرة بتفضل معقولة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو العناصر ليها أحجام مختلفة، فلاتر محتاجة تعرف الحجم عشان تحسب التمرير⁦.⁩ في الحالة دي استخدم ⁦itemExtent⁩ أو ⁦prototypeItem⁩، والحساب بيبقى أدق وأسرع⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي ⁦itemBuilder⁩ خفيفة⁦.⁩ الحسابات الغالية جواها بتتنفّذ مع كل تمرير، والتطبيق بيتهنج على الأجهزة الضعيفة، والمشكلة مش بتظهر على جهازك القوي⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو القايمة فيها صور من الشبكة، استخدم ⁦Image.network⁩ مع ⁦loadingBuilder⁩ و ⁦errorBuilder⁩. الصور أكبر سبب لتهنيج القوايم، والمعالجة دي بتخلي التجربة مقبولة على شبكة بطيئة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وأخيرًا⁦:⁩ القوايم المترابطة محتاجة مفاتيح⁦.⁩ لو العناصر بتتحرك أو بتتشال، استخدم ⁦Key⁩ لكل عنصر، وإلا فلاتر ممكن تعيد استخدام حالة العنصر الغلط⁦.⁩"
+            },
+            {
+              "t": "note",
+              "x": "مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"
+            }
+          ]
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "اعمل شاشة فيها قايمة مهام، وكل مهمة ليها زرار بيعلّمها خلصت⁦.⁩",
+          "hint": "خزّن قايمة ⁦bool⁩ في الحالة، وبدّل القيمة جوه ⁦setState⁩.",
+          "answer": "الحالة قايمة حالات، والتبديل بيحصل بالفهرس جوه ⁦setState⁩.",
+          "code": "// مهام بعلامة إنجاز\nimport 'package:flutter/material.dart';\n\nclass Tasks extends StatefulWidget {\n  const Tasks({super.key});\n\n  @override\n  State<Tasks> createState() => _TasksState();\n}\n\nclass _TasksState extends State<Tasks> {\n  final titles = ['مراجعة', 'تمرين', 'قراءة'];\n  final done = [false, false, false];\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: ListView.builder(\n        itemCount: titles.length,\n        itemBuilder: (context, i) => CheckboxListTile(\n          title: Text(titles[i]),\n          value: done[i],\n          onChanged: (v) => setState(() => done[i] = v ?? false),\n        ),\n      ),\n    );\n  }\n}"
+        },
+        {
+          "prompt": "اعمل عداد بيزيد وينقص، ومش بيقل عن صفر⁦.⁩",
+          "hint": "زرارين وشرط في ⁦setState⁩.",
+          "answer": "الحالة بتتغير جوه ⁦setState⁩، والشرط بيمنع القيمة السالبة⁦.⁩",
+          "code": "// عداد مش سالب\nimport 'package:flutter/material.dart';\n\nclass Counter2 extends StatefulWidget {\n  const Counter2({super.key});\n\n  @override\n  State<Counter2> createState() => _Counter2State();\n}\n\nclass _Counter2State extends State<Counter2> {\n  int n = 0;\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Row(\n        mainAxisAlignment: MainAxisAlignment.center,\n        children: [\n          IconButton(onPressed: () => setState(() => n = n > 0 ? n - 1 : 0), icon: const Icon(Icons.remove)),\n          Text('$n'),\n          IconButton(onPressed: () => setState(() => n++), icon: const Icon(Icons.add)),\n        ],\n      ),\n    );\n  }\n}"
+        }
+      ],
+      "summary": [
+        "⁦ListView.builder⁩ بتبني العناصر الظاهرة بس، وهي الاختيار للقوايم الطويلة⁦.⁩",
+        "⁦setState⁩ هي اللي بتخلي فلاتر تعيد بناء الواجهة بعد تغيير الحالة⁦.⁩",
+        "الويدجت ثابتة والحالة في كلاس ⁦State⁩ بيعيش أطول⁦.⁩",
+        "الحالة المحلية مناسبة للعناصر الصغيرة، والمشتركة محتاجة مكان أعلى⁦.⁩",
+        "الأخطاء الصامتة زي نسيان ⁦setState⁩ أصعب من الأخطاء اللي ليها رسالة⁦.⁩"
+      ]
+    },
+    {
+      "n": 4,
+      "title": "التنقل بين الشاشات",
+      "minutes": 26,
+      "minWords": 700,
+      "codeLang": "dart",
+      "goal": "بعد الفصل ده تنقل بين شاشات، وتمرر بيانات بينها، وترجع نتيجة من شاشة لشاشة، وتفهم مسار التنقل⁦.⁩",
+      "sections": [
+        {
+          "h": "المسار والدفع",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "فلاتر بتدير الشاشات في مسار، زي كومة فوق بعض⁦.⁩ الشاشة الحالية فوق، ولما تفتح شاشة جديدة بتتحط فوقها، ولما ترجع بتتشال، واللي تحتها بترجع تظهر⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦Navigator.push⁩ بتضيف شاشة، و ⁦pop⁩ بتشيلها⁦.⁩ الشكل ده بيخلي الرجوع طبيعي، ومش محتاج تدير الشاشات بنفسك في الحالات البسيطة⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// شاشتين\nimport 'package:flutter/material.dart';\n\nvoid main() => runApp(const App());\n\nclass App extends StatelessWidget {\n  const App({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return MaterialApp(\n      home: Builder(\n        builder: (context) => Scaffold(\n          body: Center(\n            child: ElevatedButton(\n              onPressed: () => Navigator.push(\n                context,\n                MaterialPageRoute(builder: (_) => const Details()),\n              ),\n              child: const Text('افتح التفاصيل'),\n            ),\n          ),\n        ),\n      ),\n    );\n  }\n}\n\nclass Details extends StatelessWidget {\n  const Details({super.key});\n\n  @override\n  Widget build(BuildContext context) => const Scaffold(body: Center(child: Text('التفاصيل')));\n}"
+            },
+            {
+              "t": "p",
+              "x": "⁦MaterialPageRoute⁩ بتبني الشاشة وقت الفتح، وده اللي بيخلي التنقل سلس⁦.⁩ ولاحظ إن ⁦context⁩ اللي بنمرره لازم يكون تحت ⁦MaterialApp⁩، ولو استخدمته قبلها الرسالة بتقول مفيش ⁦Navigator⁩."
+            },
+            {
+              "t": "p",
+              "x": "والـ ⁦Builder⁩ هنا مش تفصيلة شكلية، هو اللي بيوفر ⁦context⁩ تحت ⁦MaterialApp⁩. الغلطة دي شائعة جدًا في أول تطبيق، والرسالة مش واضحة دايمًا⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦pop⁩ بترجع شاشة لفوق، والزرار اللي في شريط النظام بيعمل نفس الحاجة⁦.⁩ لو محتاج تمنع الرجوع، استخدم ⁦PopScope⁩، لكن المنع بيعمل تجربة سيئة لو مالوش سبب واضح⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والتنقل في التطبيقات العربية بيحتاج انتباه للاتجاه⁦:⁩ الشاشة كلها من اليمين للشمال، وأيقونة الرجوع لازم تكون في المكان المتوقع⁦.⁩ فلاتر بتتعامل مع الاتجاه تلقائيًا لو استخدمت ⁦MaterialApp⁩، لكن الأيقونات المخصصة محتاجة مراجعة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الشاشة فيها بيانات كتير، مرّر المعرّف بس واقرا البيانات من المصدر في الشاشة التانية⁦.⁩ تمرير الكائن كامل بيخلي نسختين من نفس البيانات، والتحديث بيبقى مش متسق⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والتنقل بيأثر على تجربة المستخدم أكتر من الشكل⁦.⁩ المستخدم لازم يعرف هو فين، وإزاي يرجع، وإيه اللي هيحصل لو رجع⁦.⁩ الأسئلة دي بتتقرر في التصميم مش في الكود⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي عدد مستويات التنقل صغير⁦.⁩ ثلاث شاشات متتالية للوصول لحاجة بسيطة بتتعب، والحل غالبًا دمج شاشتين أو نقل جزء لشاشة أعلى⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الشاشة بتحتاج بيانات مش موجودة، متفتحهاش أصلًا⁦.⁩ الفتح ثم عرض رسالة خطأ تجربة سيئة، والفحص قبل الفتح بيوفر خطوة على المستخدم⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "واختبر زرار الرجوع في كل شاشة⁦.⁩ الرجوع لحالة قديمة أو لشاشة مكررة مشكلة شائعة، وسببها غالبًا مسار مش منظم، ومش خطأ في فلاتر⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وأخيرًا⁦:⁩ التنقل جزء من الحالة⁦.⁩ لو المستخدم رجع لنفس الشاشة ولقى البيانات ضاعت، فالمشكلة في مكان الحالة، ومش في التنقل نفسه⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "تمرير البيانات",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "تمرير البيانات بيحصل عن طريق معاملات الشاشة الجديدة⁦.⁩ الشاشة بتستقبل القيم في المُنشئ، والحقول بتكون ⁦final⁩، والوصف بيستخدمها في ⁦build⁩."
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// تمرير بيانات\nimport 'package:flutter/material.dart';\n\nclass UserPage extends StatelessWidget {\n  final String name;\n  final int age;\n  const UserPage({super.key, required this.name, required this.age});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      appBar: AppBar(title: Text(name)),\n      body: Center(child: Text('العمر: $age')),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "استخدام ⁦required⁩ بيجبر اللي بيفتح الشاشة يمرر القيمة، والمترجم بيمسك النقص قبل التشغيل⁦.⁩ الشكل ده أفضل من قيمة افتراضية، لأن القيمة الناقصة غالبًا خطأ مش حالة مقبولة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو البيانات كتير، مرّر كائن واحد بدل عشر معاملات⁦.⁩ الكائن بيمثل الحالة كوحدة، والتعديل بعدين بيبقى أسهل، والاستدعاء بيبقى أوضح⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والشاشة اللي بتستقبل بيانات لازم تتعامل مع الحالة اللي البيانات فيها ناقصة أو غير صالحة⁦.⁩ الفحص في أول الشاشة أفضل من إنك تسيب خطأ يظهر في مكان بعيد⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "الرجوع بنتيجة",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "أحيانًا الشاشة التانية بترجع نتيجة⁦:⁩ اختيار، أو تأكيد، أو قيمة عدّلها المستخدم⁦.⁩ ⁦push⁩ بترجع ⁦Future⁩، والنتيجة بتيجي من ⁦pop⁩، واللي فتح الشاشة بيستقبلها بـ ⁦await⁩."
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// رجوع بنتيجة\nimport 'package:flutter/material.dart';\n\nFuture<String?> pickColor(BuildContext context) {\n  return Navigator.push<String>(\n    context,\n    MaterialPageRoute(\n      builder: (_) => Scaffold(\n        body: Center(\n          child: ElevatedButton(\n            onPressed: () => Navigator.pop(context, 'أحمر'),\n            child: const Text('اختار أحمر'),\n          ),\n        ),\n      ),\n    ),\n  );\n}"
+            },
+            {
+              "t": "p",
+              "x": "النوع الراجع ⁦String⁩? لأن المستخدم ممكن يرجع بـ زرار النظام من غير اختيار⁦.⁩ النوع ده بيوصف الواقع، واللي بيستقبل لازم يتعامل مع ⁦null⁩."
+            },
+            {
+              "t": "p",
+              "x": "و ⁦Result⁩ ⁦null⁩ مش خطأ، هو حالة طبيعية⁦.⁩ الفرق بين الإلغاء والخطأ مهم في التصميم⁦:⁩ الإلغاء بيسيب الحالة زي ما هي، والخطأ بيحتاج رسالة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو النتيجة بتأثر على شاشة تانية، خزّنها في الحالة اللي فوق، ومرّرها كمعامل⁦.⁩ الشكل ده بيبقي أوضح من مشاركة الحالة بين شاشات متباعدة⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "إيه اللي بيتكسر⁦:⁩ ⁦Navigator⁩ مش موجود",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "لو استخدمت ⁦Navigator⁩ مع ⁦context⁩ فوق ⁦MaterialApp⁩، الرسالة بتقول إن مفيش ⁦Navigator⁩ في الشجرة⁦.⁩ السبب إن ⁦Navigator⁩ بيتعمل جوه ⁦MaterialApp⁩، والـ ⁦context⁩ اللي فوقها مش شايفه⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// غلط: context فوق MaterialApp\nimport 'package:flutter/material.dart';\n\nvoid main() => runApp(const App());\n\nclass App extends StatelessWidget {\n  const App({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return MaterialApp(\n      home: Scaffold(\n        body: Center(\n          child: ElevatedButton(\n            onPressed: () => Navigator.pop(context),\n            child: const Text('رجوع'),\n          ),\n        ),\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "المثال ده بيحاول يقفل الشاشة الأولى، ومفيش شاشة تحتها، فالسلوك غلط حتى لو الرسالة مش ظاهرة⁦.⁩ الحل إنك تفكر في المسار⁦:⁩ إيه اللي فوق إيه، ومين المسؤول عن الفتح⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وفي التطبيقات اللي فيها شريط سفلي، كل قسم بيمسك مسار خاص بيه⁦.⁩ الشكل ده بيتعمل بـ ⁦Navigator⁩ مخصص جوه كل قسم، وده اللي بيخلي الرجوع يحصل داخل القسم مش للتطبيق كله⁦.⁩"
+            },
+            {
+              "t": "steps",
+              "items": [
+                "لو الرسالة عن ⁦Navigator⁩، اتأكد إن ⁦context⁩ تحت ⁦MaterialApp⁩.",
+                "لو محتاج ترجع بقيمة، استخدم ⁦Navigator.pop⁩ مع النتيجة⁦.⁩",
+                "لو النتيجة ممكن تكون مش موجودة، النوع يكون قابل لـ ⁦null⁩.",
+                "لو الشاشة ليها مسار مستقل، استخدم ⁦Navigator⁩ مخصص للقسم⁦.⁩"
+              ]
+            }
+          ]
+        },
+        {
+          "h": "أسماء المسارات",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "بدل ما تبني الشاشة في كل مكان، تقدر تعرّف مسارات بأسماء في ⁦MaterialApp⁩، وتنادي عليها بالاسم⁦.⁩ الشكل ده بيقلل التكرار، وبيخلي التنقل من أي مكان بسيط⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والعيب إن الأسماء نصوص، والمترجم مش بيمسك الاسم الغلط⁦.⁩ لو استخدمت أسماء، خلّيها في ثوابت، والغلط يبقى مستحيل تقريبًا⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو المسار محتاج معاملات، ⁦onGenerateRoute⁩ بتبني الشاشة حسب المعامل⁦.⁩ الشكل ده أقوى، لكنه بيحتاج تنظيم، وبيستخدم في التطبيقات اللي فيها تنقل معقد⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وفي التطبيقات الحديثة، الراوتر بيغطي الحالات دي وأكتر، وبيتعامل مع الروابط⁦.⁩ اتعلم الأساس الأول، لأن الراوتر مبني على نفس فكرة المسار⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وأخيرًا⁦:⁩ خلّي التنقل قرار واجهة مش قرار كود⁦.⁩ عدد الشاشات وقرار الرجوع بيأثروا على تجربة المستخدم أكتر من طريقة التنفيذ، والتفكير فيهم بدري بيوفر إعادة كتابة⁦.⁩"
+            },
+            {
+              "t": "note",
+              "x": "مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"
+            }
+          ]
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "اعمل شاشتين، الأولى فيها زرار بيفتح التانية، والتانية فيها زرار رجوع⁦.⁩",
+          "hint": "استخدم ⁦Navigator.push⁩ و ⁦Navigator.pop⁩.",
+          "answer": "الشاشة التانية بتترجع بـ ⁦pop⁩، والمسار بيتولى الباقي⁦.⁩",
+          "code": "// شاشتين\nimport 'package:flutter/material.dart';\n\nclass Home extends StatelessWidget {\n  const Home({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Center(\n        child: ElevatedButton(\n          onPressed: () => Navigator.push(\n            context,\n            MaterialPageRoute(builder: (_) => const Second()),\n          ),\n          child: const Text('التالي'),\n        ),\n      ),\n    );\n  }\n}\n\nclass Second extends StatelessWidget {\n  const Second({super.key});\n\n  @override\n  Widget build(BuildContext context) => Scaffold(\n        body: Center(\n          child: ElevatedButton(\n            onPressed: () => Navigator.pop(context),\n            child: const Text('رجوع'),\n          ),\n        ),\n      );\n}"
+        },
+        {
+          "prompt": "اعمل شاشة بترجع نص مختار من تلات اختيارات، والشاشة الأولى تطبع الاختيار⁦.⁩",
+          "hint": "⁦push<String>⁩ و ⁦pop⁩ مع النص⁦.⁩",
+          "answer": "الشاشة التانية بترجع النص، والأولى بتستقبله بـ ⁦await⁩.",
+          "code": "// اختيار ورجوع\nimport 'package:flutter/material.dart';\n\nclass Picker extends StatelessWidget {\n  const Picker({super.key});\n\n  Future<void> open(BuildContext context) async {\n    final result = await Navigator.push<String>(\n      context,\n      MaterialPageRoute(\n        builder: (_) => Scaffold(\n          body: Center(\n            child: ElevatedButton(\n              onPressed: () => Navigator.pop(context, 'قهوة'),\n              child: const Text('اختار قهوة'),\n            ),\n          ),\n        ),\n      ),\n    );\n    debugPrint('الاختيار: $result');\n  }\n\n  @override\n  Widget build(BuildContext context) => Scaffold(\n        body: Center(\n          child: ElevatedButton(\n            onPressed: () => open(context),\n            child: const Text('افتح'),\n          ),\n        ),\n      );\n}"
+        }
+      ],
+      "summary": [
+        "المسار كومة شاشات، ⁦push⁩ بتضيف و ⁦pop⁩ بتشيل⁦.⁩",
+        "البيانات بتتمرر كمعاملات في مُنشئ الشاشة، و ⁦required⁩ بتمنع النقص⁦.⁩",
+        "⁦push⁩ بترجع ⁦Future⁩، والنتيجة بتيجي من ⁦pop⁩.",
+        "النتيجة القابلة لـ ⁦null⁩ حالة طبيعية مش خطأ⁦.⁩",
+        "كل قسم في التطبيق يقدر يمسك مسار خاص بيه⁦.⁩"
+      ]
+    },
+    {
+      "n": 5,
+      "title": "النماذج والتحقق",
+      "minutes": 28,
+      "minWords": 700,
+      "codeLang": "dart",
+      "goal": "بعد الفصل ده تبني نموذج إدخال، وتتحقق من البيانات، وتعرض رسالة خطأ واضحة، وتحمي زر الإرسال⁦.⁩",
+      "sections": [
+        {
+          "h": "حقول الإدخال",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "أي تطبيق تقريبًا بياخد بيانات من المستخدم⁦:⁩ اسم، بريد، كلمة سر، مبلغ⁦.⁩ و ⁦TextField⁩ هو الويدجت الأساسية للإدخال، وبيتحكم فيه ⁦TextEditingController⁩."
+            },
+            {
+              "t": "p",
+              "x": "الـ ⁦controller⁩ بيحمل النص الحالي، وبيسمحلك تقرا القيمة أو تغيّرها⁦.⁩ ولازم يتعمله ⁦dispose⁩ بعد ما الشاشة تتقفل، وإلا بيحصل تسريب في الذاكرة⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// حقل إدخال\nimport 'package:flutter/material.dart';\n\nclass NameField extends StatefulWidget {\n  const NameField({super.key});\n\n  @override\n  State<NameField> createState() => _NameFieldState();\n}\n\nclass _NameFieldState extends State<NameField> {\n  final controller = TextEditingController();\n\n  @override\n  void dispose() {\n    controller.dispose();\n    super.dispose();\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Padding(\n        padding: const EdgeInsets.all(16),\n        child: TextField(\n          controller: controller,\n          decoration: const InputDecoration(labelText: 'الاسم'),\n        ),\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "الـ ⁦InputDecoration⁩ بتحمل النص التوضيحي والحدود والأيقونات⁦.⁩ الشكل ده هو اللي بيخلي الحقل مفهوم، ومش مجرد مستطيل بلا سياق⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الحقل بيعرض قيمة بتبدأ من بره، زي نموذج تعديل، ابدأ الـ ⁦controller⁩ بالنص الحالي⁦.⁩ النص الافتراضي في ⁦decoration⁩ مش بديل، لأنه بيختفي أول ما المستخدم يكتب⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦keyboardType⁩ بتحسن تجربة الإدخال⁦:⁩ أرقام للهاتف، بريد للبريد، أرقام عشرية للمبلغ⁦.⁩ التحسين صغير، لكنه بيفرق في الاستخدام اليومي⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والوصولية جزء من النموذج⁦:⁩ كل حقل محتاج نص واضح، وكل زرار محتاج وصف، والرسائل محتاجة تظهر لقارئ الشاشة⁦.⁩ الإضافة دي بسيطة، وبتوسّع استخدام التطبيق لناس كتير⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الحقل بياخد أرقام، حدد نوع لوحة المفاتيح وتنسيق الإدخال⁦.⁩ المستخدم مش لازم يحوّل بين لوحات المفاتيح عشان يكتب رقم هاتف أو مبلغ⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والنماذج أكتر مكان بيحصل فيه إحباط للمستخدم⁦.⁩ حقل بيطلب معلومة مش واضحة، أو رسالة خطأ عامة، أو زرار بيختفي بعد الضغط، كلها تفاصيل صغيرة بتتراكم⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي التحقق بيشتغل مع الكتابة لما يكون مناسب⁦.⁩ بعض الحقول بتحتاج تحقق فوري، وبعضها بعد الخروج من الحقل، والفرق بيعتمد على نوع البيانات⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو النموذج طويل، اقسمه لخطوات⁦.⁩ الخطوات بتقلل الحمل على المستخدم، وبتخلي الأخطاء تظهر في سياقها، والتجربة بتبقى أوضح⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ووفّر حفظ مؤقت للنماذج الطويلة⁦.⁩ فقدان بيانات بعد عشر دقايق كتابة بيخلي المستخدم يسيب التطبيق، والحفظ المؤقت بيمنع ده⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "واختبر بلوحة مفاتيح عربية وبإدخال أرقام⁦.⁩ الحروف والاتجاهات بتغيّر شكل النص، والتصميم اللي بيشتغل مع الإنجليزية بس مش كفاية لتطبيق عربي⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "التحقق",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "التحقق بيحصل على مرحلتين⁦:⁩ تحقق في الواجهة عشان المستخدم يعرف بسرعة، وتحقق عند الإرسال أو في الخادم عشان البيانات تكون صالحة فعلًا⁦.⁩ الاتنين مطلوبين⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "في فلاتر، ⁦validator⁩ دالة بترجع نص خطأ أو ⁦null⁩. ⁦Form⁩ و ⁦GlobalKey<FormState>⁩ بيجمعوا الحقول، و ⁦validate⁩ بيمشي عليهم كلهم ويرجع ⁦true⁩ لو الكل سليم⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// نموذج مع تحقق\nimport 'package:flutter/material.dart';\n\nclass EmailForm extends StatefulWidget {\n  const EmailForm({super.key});\n\n  @override\n  State<EmailForm> createState() => _EmailFormState();\n}\n\nclass _EmailFormState extends State<EmailForm> {\n  final key = GlobalKey<FormState>();\n  final controller = TextEditingController();\n\n  @override\n  void dispose() {\n    controller.dispose();\n    super.dispose();\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Form(\n        key: key,\n        child: Padding(\n          padding: const EdgeInsets.all(16),\n          child: Column(\n            children: [\n              TextFormField(\n                controller: controller,\n                decoration: const InputDecoration(labelText: 'البريد'),\n                validator: (v) {\n                  final text = v?.trim() ?? '';\n                  if (text.isEmpty) return 'البريد مطلوب';\n                  if (!text.contains('@')) return 'البريد مش صحيح';\n                  return null;\n                },\n              ),\n              ElevatedButton(\n                onPressed: () {\n                  if (key.currentState?.validate() ?? false) {\n                    debugPrint('تم الإرسال');\n                  }\n                },\n                child: const Text('إرسال'),\n              ),\n            ],\n          ),\n        ),\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "لاحظ إن الدالة بترجع ⁦null⁩ لما تكون القيمة سليمة، وده عكس ما يتوقع البعض⁦.⁩ النص الراجع هو رسالة الخطأ اللي بتظهر تحت الحقل، وده اللي بيخلي العرض مرتبط بالسبب⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والفحص بـ ⁦contains⁩ مجرد مثال بسيط، ومش تحقق بريد كامل⁦.⁩ التحقق الحقيقي بيستخدم تعبير نمطي أو دالة، والأهم إن الفحص يبقى في مكان واحد ومفهوم⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والرسالة نفسها جزء من التصميم⁦.⁩ ⁦\"⁩البريد مطلوب⁦\"⁩ أوضح من ⁦\"⁩خطأ في الإدخال⁦\"⁩، والمستخدم بيعرف يعمل إيه من غير تخمين⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "حالة الإرسال",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "لما الإرسال بياخد وقت، الزرار لازم يتعطّل ويتحول لمؤشر انتظار⁦.⁩ من غير كده، المستخدم بيدوس مرات ويبعت نفس البيانات كذا مرة، والنتيجة تكرار في الخادم⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// حالة إرسال\nimport 'package:flutter/material.dart';\n\nclass SubmitButton extends StatefulWidget {\n  const SubmitButton({super.key});\n\n  @override\n  State<SubmitButton> createState() => _SubmitButtonState();\n}\n\nclass _SubmitButtonState extends State<SubmitButton> {\n  bool sending = false;\n\n  Future<void> send() async {\n    setState(() => sending = true);\n    await Future.delayed(const Duration(seconds: 1));\n    if (!mounted) return;\n    setState(() => sending = false);\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    return ElevatedButton(\n      onPressed: sending ? null : send,\n      child: sending\n          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))\n          : const Text('إرسال'),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "⁦onPressed⁩: ⁦null⁩ بتعطّل الزرار، والفحص بـ ⁦mounted⁩ بيمنع ⁦setState⁩ بعد ما الشاشة تتقفل⁦.⁩ الاتنين تفاصيل صغيرة، لكن من غيرهم التطبيق بيبعت مرات أو بيرمي خطأ⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والرسائل بعد الإرسال ليها مكان أفضل من الشاشة نفسها⁦:⁩ ⁦SnackBar⁩ في الأسفل⁦.⁩ الرسالة القصيرة اللي بتختفي بتبقى واضحة من غير ما تقطع تدفق المستخدم⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الإرسال فشل، الحقل لازم يفضل زي ما هو عشان المستخدم يحاول تاني من غير إعادة كتابة⁦.⁩ فقدان البيانات عند الخطأ من أسوأ التجارب، وإصلاحه بسيط⁦:⁩ متفضيش الحقول إلا بعد نجاح⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "إيه اللي بيتكسر⁦:⁩ تحقق من غير مفتاح",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "لو استدعيت ⁦validate⁩ من غير ⁦GlobalKey⁩، مش هتوصل لحالة النموذج، والمكالمة مش هتشتغل⁦.⁩ الرسالة في الحالة دي ⁦null⁩ أو خطأ في الاستدعاء، والتحقق مش بيحصل⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// غلط: validate من غير مفتاح\nimport 'package:flutter/material.dart';\n\nclass NoKey extends StatelessWidget {\n  const NoKey({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Column(\n        children: [\n          const TextFormField(),\n          ElevatedButton(\n            onPressed: () => Form.of(context).validate(),\n            child: const Text('إرسال'),\n          ),\n        ],\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "المثال ده بيحاول يوصل للنموذج من الـ ⁦context⁩، وهو مش جوه ⁦Form⁩، فالاستدعاء بيفشل⁦.⁩ الشكل الصح إن الحقول تكون جوه ⁦Form⁩، والمفتاح يكون معرّف في الحالة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وغلطة قريبة⁦:⁩ تحط المفتاح جوه ⁦build⁩. كل إعادة بناء بتعمل مفتاح جديد، والنموذج بيفقد حالته⁦.⁩ المفتاح بيتعرّف مرة في الحالة، مش في الوصف⁦.⁩"
+            },
+            {
+              "t": "steps",
+              "items": [
+                "عرّف ⁦GlobalKey⁩ في كلاس الحالة، مش في ⁦build⁩.",
+                "حط الحقول جوه ⁦Form⁩، والمفتاح على ⁦Form⁩.",
+                "افحص نتيجة ⁦validate⁩ قبل الإرسال⁦.⁩",
+                "عطّل الزرار وقت الإرسال، وافحص ⁦mounted⁩ قبل ⁦setState⁩."
+              ]
+            }
+          ]
+        },
+        {
+          "h": "تجربة إدخال محترمة",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "التحقق مش عقاب⁦.⁩ المستخدم لازم يعرف المطلوب قبل ما يكتب، مش بعد ما يغلط⁦.⁩ النص التوضيحي والمثال بيمنعوا أخطاء أكتر من رسائل الخطأ⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي ترتيب الحقول منطقي، والمجموعات المتقاربة في نفس القسم⁦.⁩ النموذج الطويل من غير تقسيم بيتعب، والقسمة البصرية بتقلل الأخطاء⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وفيه حقول ليها متطلبات خاصة⁦:⁩ كلمة السر بطول أدنى، والهاتف بصيغة معينة⁦.⁩ اكتب المتطلب جانب الحقل، مش في رسالة بعد الإرسال، لأن المستخدم بيقرا المتطلب وقت الكتابة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "واختبر النموذج بحالات حقيقية⁦:⁩ فراغ، مسافات، نص طويل، رمز غير متوقع⁦.⁩ الحالات دي هي اللي بتكشف ثغرات التحقق، ومش الاختبار بالحالة السليمة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وأخيرًا⁦:⁩ التحقق في الواجهة مش أمان⁦.⁩ أي بيانات بتيجي من المستخدم لازم تتحقق تاني في الخادم، لأن الواجهة ممكن تتخطى⁦.⁩ القاعدة دي بتوفر مشاكل كبيرة بعدين⁦.⁩"
+            },
+            {
+              "t": "note",
+              "x": "مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"
+            }
+          ]
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "اعمل نموذج فيه حقل اسم وحقل عمر، والعمر لازم يكون رقم أكبر من صفر⁦.⁩",
+          "hint": "استخدم ⁦validator⁩ مع ⁦int.tryParse⁩.",
+          "answer": "التحقق بيرجع رسالة لو القيمة مش رقم أو أقل من واحد⁦.⁩",
+          "code": "// اسم وعمر\nimport 'package:flutter/material.dart';\n\nclass PersonForm extends StatelessWidget {\n  const PersonForm({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Form(\n        child: Column(\n          children: [\n            TextFormField(\n              decoration: const InputDecoration(labelText: 'الاسم'),\n              validator: (v) => (v?.trim().isEmpty ?? true) ? 'الاسم مطلوب' : null,\n            ),\n            TextFormField(\n              decoration: const InputDecoration(labelText: 'العمر'),\n              validator: (v) {\n                final n = int.tryParse(v?.trim() ?? '');\n                if (n == null || n <= 0) return 'عمر غير صحيح';\n                return null;\n              },\n            ),\n          ],\n        ),\n      ),\n    );\n  }\n}"
+        },
+        {
+          "prompt": "اعمل زرار بيبعت بيانات وبيتعطل ثانية واحدة، وبعدها يرجع شغال⁦.⁩",
+          "hint": "⁦bool⁩ في الحالة و ⁦Future.delayed⁩ و ⁦mounted⁩.",
+          "answer": "الحالة بتتحكم في ⁦onPressed⁩، والفحص بـ ⁦mounted⁩ قبل الرجوع⁦.⁩",
+          "code": "// زرار بيتعطل\nimport 'package:flutter/material.dart';\n\nclass SlowButton extends StatefulWidget {\n  const SlowButton({super.key});\n\n  @override\n  State<SlowButton> createState() => _SlowButtonState();\n}\n\nclass _SlowButtonState extends State<SlowButton> {\n  bool busy = false;\n\n  Future<void> run() async {\n    setState(() => busy = true);\n    await Future.delayed(const Duration(seconds: 1));\n    if (!mounted) return;\n    setState(() => busy = false);\n  }\n\n  @override\n  Widget build(BuildContext context) => ElevatedButton(\n        onPressed: busy ? null : run,\n        child: Text(busy ? 'جارٍ' : 'ابدأ'),\n      );\n}"
+        }
+      ],
+      "summary": [
+        "⁦TextField⁩ بيتحكم فيه ⁦TextEditingController⁩، ولازم ⁦dispose⁩.",
+        "⁦Form⁩ و ⁦GlobalKey⁩ بيمشوا على كل الحقول ويجمعوا التحقق⁦.⁩",
+        "⁦validator⁩ بترجع نص الخطأ أو ⁦null⁩، ورسالة الخطأ جزء من التصميم⁦.⁩",
+        "تعطيل الزرار وقت الإرسال بيمنع التكرار⁦.⁩",
+        "التحقق في الواجهة مش بديل عن التحقق في الخادم⁦.⁩"
+      ]
+    },
+    {
+      "n": 6,
+      "title": "الحالة وإدارة البيانات",
+      "minutes": 28,
+      "minWords": 700,
+      "codeLang": "dart",
+      "goal": "بعد الفصل ده ترفع الحالة لمكانها الصح، وتمررها لأسفل، وتفهم إمتى تحتاج إدارة حالة أكبر⁦.⁩",
+      "sections": [
+        {
+          "h": "فين تحط الحالة",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "القاعدة الأولى⁦:⁩ الحالة تتحط في أقرب أب مشترك لكل الويدجت اللي بتحتاجها⁦.⁩ لو ويدجتين جنب بعض بيستخدموا نفس القيمة، الحالة في الأب، والقيمة بتتمرر للاتنين⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الحالة محتاجة في مكان بعيد في الشجرة، التمرير بيبقى متعب، وهنا بييجي دور إدارة الحالة⁦.⁩ الفرق إن التمرير بسيط ومباشر، وإدارة الحالة بتقلل التمرير بس بتضيف طبقة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والقاعدة التانية⁦:⁩ الحالة المحلية تفضل محلية⁦.⁩ نص الحقل وفتح القايمة وحالة الزرار دي مش محتاجة تطلع برة الويدجت، وطلوعها بيزود التعقيد من غير فايدة⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// حالة في الأب\nimport 'package:flutter/material.dart';\n\nclass Parent extends StatefulWidget {\n  const Parent({super.key});\n\n  @override\n  State<Parent> createState() => _ParentState();\n}\n\nclass _ParentState extends State<Parent> {\n  int total = 0;\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: Column(\n        children: [\n          Text('الإجمالي: $total'),\n          ChildButton(onAdd: () => setState(() => total++)),\n        ],\n      ),\n    );\n  }\n}\n\nclass ChildButton extends StatelessWidget {\n  final VoidCallback onAdd;\n  const ChildButton({super.key, required this.onAdd});\n\n  @override\n  Widget build(BuildContext context) =>\n      ElevatedButton(onPressed: onAdd, child: const Text('زود'));\n}"
+            },
+            {
+              "t": "p",
+              "x": "الابن بياخد دالة، والأب هو اللي بيغيّر الحالة⁦.⁩ الشكل ده اسمه رفع الحالة، وهو أبسط حل لما تكون الشجرة صغيرة، ومش محتاج أي مكتبة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والفايدة إن مصدر الحقيقة واحد⁦.⁩ لو كل ويدجت خزّنت نسختها، النسخ بتختلف، والواجهة بتعرض قيم متضاربة، والتصحيح بيبقى صعب⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والحالة اللي بتتغير كتير محتاجة تقسيم⁦:⁩ الواجهات اللي بتقرا جزء صغير تفضل ويدجت منفصلة⁦.⁩ التقسيم ده بيقلل إعادة البناء، والفرق بيبان على الشاشات اللي فيها قوايم طويلة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو فريقك أكبر من واحد، اكتب قواعد الحالة في مكان واحد⁦.⁩ القواعد المكتوبة بتقلل الاجتهاد الشخصي، والكود بيبقى متسق حتى لو أكتر من واحد بيكتب⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وإدارة الحالة قرار تصميم مش قرار مكتبة⁦.⁩ لو الحالة بسيطة، ⁦setState⁩ كفاية، ولو معقدة، الأداة بتنظم القواعد لكنها مش بتفكر بدالك⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي الحالة قابلة للتفسير⁦:⁩ مين غيّرها، وإمتى، وليه⁦.⁩ التتبع ده بيوفر وقت كبير في تصحيح الأخطاء اللي بتحصل بعد أسابيع من الكتابة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الحالة بتحتاج حفظ، افصل شكل التخزين عن الكلاس المسؤول⁦.⁩ الشكل ده بيسمحلك تغيّر طريقة الحفظ من غير ما تلمس الواجهة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "واختبر الكلاس المسؤول عن الحالة لوحده⁦.⁩ الاختبار ده أسرع من تشغيل التطبيق، وبيغطي حالات صعبة زي القوايم الفاضية والقيم المكررة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وأخيرًا⁦:⁩ قلّل عدد مصادر الحقيقة⁦.⁩ كل مصدر زيادة هو مكان محتمل للتناقض، والتطبيق البسيط بيبقى أوثق من التطبيق الذكي⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "⁦InheritedWidget⁩ والفكرة تحته",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "لما الحالة تحتاج توصل لأحفاد بعيدين، تمريرها مع كل مستوى بيبقى ضجيج⁦.⁩ ⁦InheritedWidget⁩ بيخلي الويدجت تحت تقرا القيمة من فوق من غير تمرير، وفلاتر بيستخدم الفكرة دي في الثيم واللغة⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// قراءة الثيم من الشجرة\nimport 'package:flutter/material.dart';\n\nclass ThemeReader extends StatelessWidget {\n  const ThemeReader({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final scheme = Theme.of(context).colorScheme;\n    return Container(\n      color: scheme.primaryContainer,\n      padding: const EdgeInsets.all(16),\n      child: Text(\n        'لون من الثيم',\n        style: TextStyle(color: scheme.onPrimaryContainer),\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "المثال ده بيقرا الثيم من الـ ⁦context⁩، ومش محتاج أي تمرير⁦.⁩ الفكرة نفسها هي اللي بتخلي إدارة الحالة ممكنة، ومكتبات إدارة الحالة بتوسّعها مش بتخترعها⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والفرق بين الحالة والثيم مهم⁦:⁩ الثيم ثابت نسبيًا وبيتغير نادرًا، والحالة بتتغير كتير⁦.⁩ التعامل مع الاتنين بنفس الأسلوب بيخلي التطبيق يعيد بناء أكتر من اللازم⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو القيمة بتتغير كتير، الويدجت اللي بتقراها بيعيد بناء نفسه⁦.⁩ الحل إنك تفصل الواجهات اللي بتقرا في ويدجت صغيرة، عشان إعادة البناء تبقى محدودة مش للشاشة كلها⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "إدارة حالة أكبر",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "لما التطبيق يكبر، الحالة بتتوزع على شاشات وبتتحتاج قواعد⁦:⁩ تحميل، خطأ، تحديث، وحفظ⁦.⁩ هنا إدارة الحالة بتفيد، لأنها بتخلي القواعد في مكان واحد بدل ما تتكرر في كل شاشة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وفيه اختيارات كتير، والاختيار مش هو المهم⁦.⁩ المهم إنك تعرف تشرح لمين الحالة، وإمتى بتتغير، ومين بيقراها⁦.⁩ لو قدرت تجاوب على التلاتة، أي أداة هتشتغل معاك⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// نموذج حالة بسيط\nimport 'package:flutter/foundation.dart';\n\nclass CounterModel extends ChangeNotifier {\n  int _value = 0;\n  int get value => _value;\n\n  void increment() {\n    _value++;\n    notifyListeners();\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "⁦ChangeNotifier⁩ كلاس من فلاتر، بيحمل الحالة وبيبلّغ المستمعين بالتغيير⁦.⁩ الشكل ده أساس كتير من حلول إدارة الحالة، وفهمه بيفك الغموض عن المكتبات⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والاختيار العملي⁦:⁩ ابدأ بـ ⁦setState⁩، ولما تلاقي نفسك بتمرر نفس القيمة في خمس مستويات، انقل لإدارة حالة⁦.⁩ القرار ده بيمنع تعقيد بدري، وبيخلي التطبيق يكبر بشكل طبيعي⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي الحالة في الكلاس مستقل عن الواجهة⁦.⁩ لو الكلاس بيستورد ⁦material⁩، فغالبًا فيه منطق عرض اتسرّب، والاختبار بيبقى أصعب، وإعادة الاستخدام بتقل⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "إيه اللي بيتكسر⁦:⁩ نسختين من نفس الحالة",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "لو ويدجتين خزّنوا نفس القيمة، التغيير في واحدة مش بيوصل للتانية⁦.⁩ الشاشة بتعرض رقمين مختلفين لنفس الحاجة، والمستخدم بيفتكر إن التطبيق بيهنج⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// غلط: نسختين من نفس القيمة\nimport 'package:flutter/material.dart';\n\nclass Twice extends StatefulWidget {\n  const Twice({super.key});\n\n  @override\n  State<Twice> createState() => _TwiceState();\n}\n\nclass _TwiceState extends State<Twice> {\n  @override\n  Widget build(BuildContext context) {\n    return const Column(children: [Counter1(), Counter2()]);\n  }\n}\n\nclass Counter1 extends StatefulWidget {\n  const Counter1({super.key});\n  @override\n  State<Counter1> createState() => _Counter1State();\n}\n\nclass _Counter1State extends State<Counter1> {\n  int n = 0;\n  @override\n  Widget build(BuildContext context) =>\n      TextButton(onPressed: () => setState(() => n++), child: Text('$n'));\n}\n\nclass Counter2 extends StatefulWidget {\n  const Counter2({super.key});\n  @override\n  State<Counter2> createState() => _Counter2State();\n}\n\nclass _Counter2State extends State<Counter2> {\n  int n = 0;\n  @override\n  Widget build(BuildContext context) =>\n      TextButton(onPressed: () => setState(() => n++), child: Text('$n'));\n}"
+            },
+            {
+              "t": "p",
+              "x": "المثال ده بيبني الحالتين منفصلين، فكل زرار بيغيّر رقمه بس⁦.⁩ الشكل ده مقبول لو الأرقام مستقلة فعلًا، ومشكلة لو المقصود رقم واحد مشترك⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والحل إنك ترفع الحالة للأب وتمررها للاتنين، أو تستخدم كائن حالة مشترك⁦.⁩ القرار بيعتمد على السؤال⁦:⁩ هل ده رقم واحد ولا رقمين؟ الإجابة على السؤال دي هي التصميم⁦.⁩"
+            },
+            {
+              "t": "steps",
+              "items": [
+                "اسأل⁦:⁩ هل القيمة دي واحدة ولا نسخ مستقلة؟",
+                "لو واحدة، ارفعها لأقرب أب مشترك⁦.⁩",
+                "لو الشجرة عميقة، استخدم ⁦InheritedWidget⁩ أو إدارة حالة⁦.⁩",
+                "خلّي الكلاس المسؤول عن الحالة مستقل عن الواجهة⁦.⁩"
+              ]
+            }
+          ]
+        },
+        {
+          "h": "الاختبار والصيانة",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "الحالة المنفصلة عن الواجهة بتسهل الاختبار⁦.⁩ لو المنطق في كلاس عادي، تقدر تختبره من غير تشغيل التطبيق، والاختبار بيبقى أسرع وأوضح⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والاختبار بيحمي القواعد اللي كتبتها من التغيير العابر⁦.⁩ لما حد يعدّل حساب الإجمالي بعد شهر، الاختبار بيقول إن النتيجة اتغيرت، وده أوفر من إن المستخدم يكتشفها⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي أسماء الحالات واضحة⁦:⁩ ⁦loading⁩ و ⁦error⁩ و ⁦empty⁩ و ⁦data⁩. الأسماء دي بتخلي الشاشة تعرض الحالة الصح، وتمنع الخلط بين ⁦\"⁩مفيش بيانات⁦\"⁩ و⁦\"⁩حصل خطأ⁦\"⁩."
+            },
+            {
+              "t": "p",
+              "x": "وما تحفظش في الحالة قيم تقدر تحسبها⁦.⁩ لو عندك قايمة وعندك عددها، احسب العدد من القايمة، وإلا الرقم هيبقى غلط أول ما القايمة تتغير من مكان تاني⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والقاعدة الأخيرة⁦:⁩ أقل حالة ممكنة⁦.⁩ كل قيمة مخزنة زيادة هي مصدر محتمل لعدم الاتساق، والتطبيق البسيط بيبقى أسهل في الصيانة من التطبيق الذكي⁦.⁩"
+            },
+            {
+              "t": "note",
+              "x": "مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"
+            }
+          ]
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "اعمل ويدجتين، زرار وعداد، والعداد في الأب والزرار بيزوّد⁦.⁩",
+          "hint": "مرّر ⁦VoidCallback⁩ للابن⁦.⁩",
+          "answer": "الحالة في الأب والدالة بتتمرر للابن⁦.⁩",
+          "code": "// عداد مشترك\nimport 'package:flutter/material.dart';\n\nclass Parent2 extends StatefulWidget {\n  const Parent2({super.key});\n\n  @override\n  State<Parent2> createState() => _Parent2State();\n}\n\nclass _Parent2State extends State<Parent2> {\n  int n = 0;\n\n  @override\n  Widget build(BuildContext context) => Column(\n        children: [\n          Text('$n'),\n          AddButton(onAdd: () => setState(() => n++)),\n        ],\n      );\n}\n\nclass AddButton extends StatelessWidget {\n  final VoidCallback onAdd;\n  const AddButton({super.key, required this.onAdd});\n\n  @override\n  Widget build(BuildContext context) =>\n      ElevatedButton(onPressed: onAdd, child: const Text('زود'));\n}"
+        },
+        {
+          "prompt": "اعمل كلاس ⁦ChangeNotifier⁩ بيمسك قايمة عناصر ودالة إضافة، وبيبلّغ المستمعين⁦.⁩",
+          "hint": "استخدم ⁦notifyListeners⁩ بعد التعديل⁦.⁩",
+          "answer": "الكلاس بيحمل القايمة وبيبلّغ بعد كل إضافة⁦.⁩",
+          "code": "// نموذج قايمة\nimport 'package:flutter/foundation.dart';\n\nclass Items extends ChangeNotifier {\n  final List<String> _items = [];\n  List<String> get all => List.unmodifiable(_items);\n\n  void add(String value) {\n    if (value.trim().isEmpty) return;\n    _items.add(value.trim());\n    notifyListeners();\n  }\n}"
+        }
+      ],
+      "summary": [
+        "الحالة تتحط في أقرب أب مشترك للويدجت اللي بتحتاجها⁦.⁩",
+        "رفع الحالة بيمنع النسخ المتضاربة ويخلي مصدر الحقيقة واحد⁦.⁩",
+        "⁦InheritedWidget⁩ بيوصل القيمة لأحفاد بعيدين من غير تمرير⁦.⁩",
+        "⁦ChangeNotifier⁩ أساس كثير من حلول إدارة الحالة⁦.⁩",
+        "أقل حالة ممكنة، والقيم المحسوبة تتجاب من مصدرها⁦.⁩"
+      ]
+    },
+    {
+      "n": 7,
+      "title": "البيانات من الشبكة",
+      "minutes": 30,
+      "minWords": 700,
+      "codeLang": "dart",
+      "goal": "بعد الفصل ده تجيب بيانات غير متزامنة وتعرضها، وتتعامل مع التحميل والخطأ، وتفهم إمتى تعيد المحاولة⁦.⁩",
+      "sections": [
+        {
+          "h": "طلب غير متزامن",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "الشبكة بطيئة ومش مضمونة، والبيانات بتيجي بعد وقت⁦.⁩ الشاشة لازم تتحمل الحالات التلاتة⁦:⁩ لسه بتحمّل، وصلت، فشلت⁦.⁩ الواجهة اللي بتفترض النجاح بس بتقع أول ما الشبكة تتعب⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "في فلاتر، الطلب بيرجع ⁦Future⁩، والنتيجة بتتخزن في الحالة⁦.⁩ التخزين ده ضروري، لأن ⁦build⁩ بتتنفّذ أكتر من مرة، ولو الطلب جواها بيتكرر مع كل بناء⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// جلب بيانات وتخزينها\nimport 'package:flutter/material.dart';\n\nclass Loader extends StatefulWidget {\n  const Loader({super.key});\n\n  @override\n  State<Loader> createState() => _LoaderState();\n}\n\nclass _LoaderState extends State<Loader> {\n  bool loading = true;\n  String? error;\n  List<String> items = const [];\n\n  @override\n  void initState() {\n    super.initState();\n    load();\n  }\n\n  Future<void> load() async {\n    setState(() {\n      loading = true;\n      error = null;\n    });\n    try {\n      final data = await Future.delayed(\n        const Duration(milliseconds: 500),\n        () => ['أ', 'ب', 'ج'],\n      );\n      if (!mounted) return;\n      setState(() {\n        items = data;\n        loading = false;\n      });\n    } catch (e) {\n      if (!mounted) return;\n      setState(() {\n        error = 'تعذر تحميل البيانات';\n        loading = false;\n      });\n    }\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    if (loading) return const Center(child: CircularProgressIndicator());\n    if (error != null) {\n      return Center(\n        child: Column(\n          mainAxisSize: MainAxisSize.min,\n          children: [\n            Text(error!),\n            ElevatedButton(onPressed: load, child: const Text('حاول تاني')),\n          ],\n        ),\n      );\n    }\n    return ListView(children: [for (final i in items) ListTile(title: Text(i))]);\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "الطلب بيتنادى في ⁦initState⁩، والنتيجة بتتخزن في الحالة، والوصف بيقرا الحالة⁦.⁩ الشكل ده هو النمط الأساسي، ومكتبات إدارة الحالة بتنظّمه لكنها مش بتغيّره⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والفحص بـ ⁦mounted⁩ قبل ⁦setState⁩ بيمنع التحديث بعد إغلاق الشاشة⁦.⁩ الغلطة دي بتحصل لما المستخدم يرجع بسرعة والشاشة اتقفلت والطلب لسه شغال⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الشاشة بتحتاج تحديث تلقائي، استخدم ⁦RefreshIndicator⁩ على القايمة⁦.⁩ الشكل ده مألوف للمستخدم، ومش محتاج زرار إضافي يشرح نفسه⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والطلبات المتوازية بتحسّن الإحساس بالسرعة، لكنها محتاجة ترتيب⁦:⁩ اعرض الأساسي الأول، والباقي بعد كده⁦.⁩ الترتيب ده بيخلي الشاشة مفيدة بسرعة بدل ما تستنى كل حاجة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو البيانات كبيرة، افصل التحميل عن العرض بجزء ظاهر⁦.⁩ عرض أول عشرة عناصر أسرع بكتير من انتظار الكل، والمستخدم بيكمل قراءة وهو بيستنى الباقي⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والشبكة مش دايمًا بتفشل بخطأ واضح⁦.⁩ أحيانًا بترجع بيانات ناقصة أو شكل مختلف، والتطبيق لازم يتعامل مع ده من غير ما يقع في إيد المستخدم⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي طبقة البيانات منفصلة عن الواجهة⁦.⁩ دالة واحدة مسؤولة عن الجلب والتحويل، والواجهة بتستقبل كائنات جاهزة، والتعديل بعدين بيبقى في مكان واحد⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو البيانات بتتكرر في أكتر من شاشة، خزّنها في مكان مشترك بدل ما تطلبها كل مرة⁦.⁩ الطلبات المكررة بتاكل بطارية وبيانات، والمستخدم بيحس بالفرق⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "واختبر بحالة عدم اتصال⁦.⁩ الطيران أو الشبكة الضعيفة بيكشفوا أخطاء مش بتبان في التطوير، والاختبار ده بيوفر مفاجآت بعد النشر⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وأخيرًا⁦:⁩ أي بيانات من الشبكة غير موثوقة⁦.⁩ التحقق على الأنواع والحدود بيحمي التطبيق من الانهيار، ومش تقليل ثقة في الخادم⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "FutureBuilder",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "⁦FutureBuilder⁩ بياخد ⁦Future⁩ وبيبني الواجهة حسب حالته⁦.⁩ الفايدة إنه بيقلل الكود المتكرر، والعيب إنه بيحتاج إن الـ ⁦Future⁩ يتخزن، وإلا بيتعمل جديد مع كل بناء⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// FutureBuilder\nimport 'package:flutter/material.dart';\n\nclass WeatherView extends StatefulWidget {\n  const WeatherView({super.key});\n\n  @override\n  State<WeatherView> createState() => _WeatherViewState();\n}\n\nclass _WeatherViewState extends State<WeatherView> {\n  late final Future<int> temp = fetchTemp();\n\n  Future<int> fetchTemp() async {\n    await Future.delayed(const Duration(milliseconds: 400));\n    return 31;\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      body: FutureBuilder<int>(\n        future: temp,\n        builder: (context, snap) {\n          if (snap.connectionState == ConnectionState.waiting) {\n            return const Center(child: CircularProgressIndicator());\n          }\n          if (snap.hasError) return const Center(child: Text('حصل خطأ'));\n          return Center(child: Text('الحرارة: ${snap.data}'));\n        },\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "لاحظ ⁦late⁩ ⁦final⁩ قبل الـ ⁦Future⁩. الشكل ده بيضمن إن الطلب بيتعمل مرة واحدة، وإن إعادة البناء مش بتعمل طلب جديد⁦.⁩ الغلطة دي من أشهر أسباب الطلبات المتكررة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦snapshot⁩ فيه الحالة والبيانات والخطأ⁦.⁩ الفحص على ⁦connectionState⁩ الأول بيمنع قراءة بيانات لسه مجتش، والترتيب ده بيقلل الأخطاء⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦FutureBuilder⁩ مناسب للعرض البسيط، لكن لو الحالة بتتشارك أو بتتحدث، الكلاس المسؤول أنسب⁦.⁩ الأدوات مش بدائل، كل واحدة ليها نطاق⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "التحويل والخطأ",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "البيانات بتيجي من الشبكة كنص، ومحتاجة تتحول لكائنات⁦.⁩ التحويل ممكن يفشل لو الشكل مختلف، والفشل ده لازم يتمسك، لأنه مش خطأ في الشبكة لكنه في البيانات⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// تحويل آمن\nclass Item {\n  final String name;\n  final int price;\n  const Item(this.name, this.price);\n\n  static Item? fromMap(Object? raw) {\n    if (raw is! Map) return null;\n    final name = raw['name'];\n    final price = raw['price'];\n    if (name is! String || price is! int) return null;\n    return Item(name, price);\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "الدالة بترجع ⁦Item⁩? لأن التحويل ممكن يفشل، والفحص على الأنواع بيمنع انهيار في مكان بعيد⁦.⁩ الشكل ده أفضل من التحويل الأعمى مع تعجب، لأن الفشل بيبقى متوقع ومُعالَج⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي رسالة الخطأ للمستخدم عامة، والتفاصيل في السجل⁦.⁩ المستخدم مش محتاج يعرف اسم الاستثناء، لكنه محتاج يعرف إن فيه مشكلة وإنه يقدر يحاول تاني⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الطلب بيرجع قايمة كبيرة، اعرض جزء وكمّل عند التمرير⁦.⁩ الشكل ده بيقلل وقت الانتظار الأول، والتجربة بتبقى أسرع على الشبكات البطيئة⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "إيه اللي بيتكسر⁦:⁩ طلب جوه ⁦build⁩",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "لو ناديت دالة بترجع ⁦Future⁩ جوه ⁦build⁩، الطلب بيتعمل مع كل إعادة بناء⁦.⁩ الشاشة بتفضل في حالة تحميل، والشبكة بتتزاحم بطلبات مكررة، والسبب سطر واحد في المكان الغلط⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// غلط: طلب جوه build\nimport 'package:flutter/material.dart';\n\nFuture<int> fetch() async => 5;\n\nclass BadLoad extends StatelessWidget {\n  const BadLoad({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return FutureBuilder<int>(\n      future: fetch(),\n      builder: (context, snap) => Text('${snap.data}'),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "في المثال ده ⁦fetch⁩ بتتنادى مع كل بناء، وكل بناء بيعمل ⁦Future⁩ جديد⁦.⁩ الشكل ده بيسبب طلبات لا نهائية تقريبًا، والتطبيق بيبقى تقيل من غير سبب واضح⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والحل إن الـ ⁦Future⁩ يتخزن في الحالة أو في ⁦late⁩ ⁦final⁩، أو إن التحميل يحصل في ⁦initState⁩. القاعدة⁦:⁩ أي عملية ليها تكلفة، مكانها مش ⁦build⁩."
+            },
+            {
+              "t": "steps",
+              "items": [
+                "شغّل الطلب في ⁦initState⁩ أو في حدث، مش في ⁦build⁩.",
+                "خزّن الـ ⁦Future⁩ أو النتيجة في الحالة⁦.⁩",
+                "افحص ⁦mounted⁩ قبل ⁦setState⁩ بعد ⁦await⁩.",
+                "اعرض حالة الخطأ مع زرار محاولة تانية⁦.⁩",
+                "اتأكد إن التحويل بيتعامل مع شكل بيانات غير متوقع⁦.⁩"
+              ]
+            }
+          ]
+        },
+        {
+          "h": "الانقطاع والبطء",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "المستخدم ممكن يفتح التطبيق وهو مش متصل⁦.⁩ الشاشة لازم تقول ده بوضوح، وتوضح إن البيانات هتظهر لما الاتصال يرجع، مش تعرض شاشة فاضية⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والتخزين المؤقت بيحسّن التجربة⁦:⁩ اعرض آخر بيانات معروفة، وحدّثها لما الشبكة ترجع⁦.⁩ الشكل ده بيخلي التطبيق مفيد حتى في حالة ضعف الاتصال⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي فيه مهلة للطلب⁦.⁩ الطلب اللي مفيش له مهلة ممكن يفضل معلق، والمستخدم بيشوف تحميل بلا نهاية، والتجربة بتبقى أسوأ من رسالة خطأ واضحة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الطلب بيتكرر كتير، فكّر في التخزين المؤقت⁦.⁩ البيانات اللي مش بتتغير كتير مش محتاجة طلب كل مرة، والتوفير بيبان في الاستخدام اليومي⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وأخيرًا⁦:⁩ اختبر ببطء مقصود⁦.⁩ فيه أدوات بتخلي الشبكة بطيئة في التطوير، والتجربة دي بتكشف مشاكل التحميل اللي مش بتبان على شبكة سريعة⁦.⁩"
+            },
+            {
+              "t": "note",
+              "x": "مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"
+            }
+          ]
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "اعمل شاشة بتحمّل قايمة أسماء من دالة غير متزامنة، وبتعرض مؤشر تحميل لحد ما توصل⁦.⁩",
+          "hint": "خزّن ⁦loading⁩ و ⁦items⁩ في الحالة، والطلب في ⁦initState⁩.",
+          "answer": "الحالة بتتحكم في العرض، والطلب بيتنادى مرة واحدة⁦.⁩",
+          "code": "// تحميل أسماء\nimport 'package:flutter/material.dart';\n\nclass NamesScreen extends StatefulWidget {\n  const NamesScreen({super.key});\n\n  @override\n  State<NamesScreen> createState() => _NamesScreenState();\n}\n\nclass _NamesScreenState extends State<NamesScreen> {\n  bool loading = true;\n  List<String> names = const [];\n\n  @override\n  void initState() {\n    super.initState();\n    load();\n  }\n\n  Future<void> load() async {\n    final data = await Future.delayed(const Duration(milliseconds: 400), () => ['سارة', 'عمر']);\n    if (!mounted) return;\n    setState(() {\n      names = data;\n      loading = false;\n    });\n  }\n\n  @override\n  Widget build(BuildContext context) => loading\n      ? const Center(child: CircularProgressIndicator())\n      : ListView(children: [for (final n in names) ListTile(title: Text(n))]);\n}"
+        },
+        {
+          "prompt": "اكتب دالة بتحوّل خريطة لعنصر، وبترجع ⁦null⁩ لو البيانات ناقصة⁦.⁩",
+          "hint": "افحص ⁦is⁩! ⁦Map⁩ وبعدين أنواع الحقول⁦.⁩",
+          "answer": "الفحص على الأنواع بيرجع ⁦null⁩ بدل ما يرمي استثناء⁦.⁩",
+          "code": "// تحويل آمن\nclass Item {\n  final String name;\n  final int price;\n  const Item(this.name, this.price);\n\n  static Item? fromMap(Object? raw) {\n    if (raw is! Map) return null;\n    final name = raw['name'];\n    final price = raw['price'];\n    if (name is! String || price is! int) return null;\n    return Item(name, price);\n  }\n}"
+        }
+      ],
+      "summary": [
+        "الطلب غير المتزامن بيتنادى في ⁦initState⁩ أو حدث، مش في ⁦build⁩.",
+        "الحالة لازم تمثل التحميل والنجاح والخطأ⁦.⁩",
+        "⁦FutureBuilder⁩ بيتطلب إن الـ ⁦Future⁩ يتخزن مرة واحدة⁦.⁩",
+        "التحويل الآمن بيفحص الأنواع وبيرجع ⁦null⁩ بدل الانهيار⁦.⁩",
+        "المهلة والتخزين المؤقت بيحسّنوا التجربة على الشبكة الضعيفة⁦.⁩"
+      ]
+    },
+    {
+      "n": 8,
+      "title": "مشروع كامل⁦:⁩ قايمة مهام بفلاتر",
+      "minutes": 34,
+      "minWords": 700,
+      "codeLang": "dart",
+      "goal": "بعد الفصل ده تجمع الويدجت والتخطيط والحالة والتنقل في تطبيق واحد كامل، وتفهم قرارات التصميم فيه⁦.⁩",
+      "sections": [
+        {
+          "h": "شكل التطبيق",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "المشروع تطبيق مهام⁦:⁩ شاشة رئيسية فيها قايمة، وزرار بيضيف مهمة، وشاشة تفاصيل بتعرض المهمة وتسمح بتعديلها⁦.⁩ التطبيق صغير، لكنه بيغطي كل اللي اتعلمته في الكتاب⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "القرار الأول هو مكان الحالة⁦:⁩ قايمة المهام في الشاشة الرئيسية، والتفاصيل بتاخد المهمة كمعامل وبترجع النتيجة⁦.⁩ الشكل ده بيبقي بسيط، ومش محتاج إدارة حالة خارجية⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والقرار التاني هو النموذج⁦:⁩ كلاس ⁦Task⁩ فيه عنوان وحالة، ودوال التحويل لخريطة لو احتجت حفظ⁦.⁩ الفصل بين النموذج والواجهة بيخلي التعديل أسهل⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// نموذج المهمة\nclass Task {\n  final String id;\n  String title;\n  bool done;\n\n  Task({required this.id, required this.title, this.done = false});\n\n  Map<String, Object?> toMap() => {'id': id, 'title': title, 'done': done};\n\n  static Task? fromMap(Object? raw) {\n    if (raw is! Map) return null;\n    final id = raw['id'];\n    final title = raw['title'];\n    final done = raw['done'];\n    if (id is! String || title is! String || done is! bool) return null;\n    return Task(id: id, title: title, done: done);\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "التحويل لخريطة والعكس مفيد للحفظ والاختبار⁦.⁩ والفحص على الأنواع في ⁦fromMap⁩ بيمنع بيانات غلط من الدخول للتطبيق، وهو نفس نمط الفصل اللي فات⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦id⁩ مش مجرد رقم متزايد، لأن الأرقام بتتكرر بعد الحذف⁦.⁩ المعرّف الفريد بيمنع الخلط بين مهمة محذوفة ومهمة جديدة، وده بيفرق في القوايم اللي بتتغير⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "واختبر التطبيق بعد إغلاقه وفتحه⁦.⁩ الحالة اللي بتضيع بعد إعادة التشغيل مشكلة بتحصل كتير، وحلها التخزين المحلي أو الحفظ التلقائي في مكان واحد⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي نص الواجهة في مكان واحد لو التطبيق ممكن يتترجم بعدين⁦.⁩ حتى لو مش هتترجم دلوقتي، التجميع ده بيوفر إعادة كتابة، وبيقلل الأخطاء في النصوص المتكررة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي التطبيق يشتغل من غير شبكة في النسخة الأولى⁦.⁩ الشكل ده بيقلل التعقيد، وبيخليك تتأكد من المنطق قبل ما تدخل في مشاكل التزامن والتخزين⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو حبيت توسّع المشروع، أضف تصفية وبحث وترتيب⁦.⁩ كل واحدة فيهم بتدريبك على الحالة والقوايم من غير ما تغيّر هيكل التطبيق⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والمشروع الكامل بيعلّمك إن القرارات الصغيرة بتبني بعضها⁦.⁩ مكان الحالة، وشكل النموذج، وطريقة الرجوع، كلها قرارات بتظهر نتايجها بعد أسابيع مش في نفس اليوم⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي نسخة أولى بسيطة تشتغل بالكامل قبل ما تضيف مميزات⁦.⁩ النسخة الكاملة البسيطة بتكشف المشاكل الحقيقية أسرع من الأجزاء المتقدمة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وسجّل القرارات في ملف صغير جانب المشروع⁦:⁩ ليه الحالة هنا، وليه التنقل بالشكل ده⁦.⁩ الملف ده بيساعدك بعد شهر، وبيساعد أي حد بيشتغل معاك⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو حسّيت إن الكود بيكبر بسرعة، ارجع للأساسيات⁦:⁩ شجرة أقصر، وحالة أقل، وأسماء أوضح⁦.⁩ التحسين الحقيقي غالبًا تبسيط، مش إضافة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وأخيرًا⁦:⁩ انشر التطبيق ولو صغير⁦.⁩ النشر بيكشف مشاكل مش بتظهر في التطوير، وأول تجربة حقيقية بتعلّمك أكتر من أي إضافة مميزات⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "الشاشة الرئيسية",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "الشاشة الرئيسية فيها ⁦Scaffold⁩، وفيها ⁦AppBar⁩، وفيها قايمة، وفيها زرار عائم للإضافة⁦.⁩ الشكل ده مألوف للمستخدم، ومش محتاج شرح⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// الشاشة الرئيسية\nimport 'package:flutter/material.dart';\n\nclass HomePage extends StatefulWidget {\n  const HomePage({super.key});\n\n  @override\n  State<HomePage> createState() => _HomePageState();\n}\n\nclass _HomePageState extends State<HomePage> {\n  final List<Task> tasks = [\n    Task(id: '1', title: 'مراجعة الفصل'),\n    Task(id: '2', title: 'كتابة تمرين', done: true),\n  ];\n\n  void toggle(Task t) => setState(() => t.done = !t.done);\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      appBar: AppBar(title: const Text('المهام')),\n      body: tasks.isEmpty\n          ? const Center(child: Text('مفيش مهام بعد'))\n          : ListView.builder(\n              itemCount: tasks.length,\n              itemBuilder: (context, i) => CheckboxListTile(\n                value: tasks[i].done,\n                title: Text(tasks[i].title),\n                onChanged: (_) => toggle(tasks[i]),\n              ),\n            ),\n      floatingActionButton: FloatingActionButton(\n        onPressed: () => setState(() {\n          tasks.add(Task(id: '${tasks.length + 1}', title: 'مهمة جديدة'));\n        }),\n        child: const Icon(Icons.add),\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "لاحظ الحالة الفاضية⁦:⁩ لو مفيش مهام، الشاشة بتقول كده بدل ما تعرض مساحة بيضا⁦.⁩ الحالة دي بتنسى كتير، والمستخدم بيفتكر إن التطبيق لسه بتحمّل⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "و ⁦toggle⁩ بتغيّر حالة المهمة جوه ⁦setState⁩، والقايمة بتعيد بناء نفسها⁦.⁩ الشكل ده كافٍ هنا، لأن الحالة محلية ومش بتتشارك مع شاشات تانية⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو المهام بتيجي من الشبكة، الشاشة بتحتاج حالات تحميل وخطأ، وده اللي اتعلمته في الفصل اللي فات⁦.⁩ المشروع هنا محلي، لكن نفس الترتيب بيتوسّع⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "شاشة التفاصيل",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "شاشة التفاصيل بتستقبل المهمة كمعامل، وبترجع نتيجة لما تتقفل⁦.⁩ الشكل ده بيخلي الشاشة الرئيسية هي المسؤولة عن الحالة، والتفاصيل بتعرض وتعدّل بس⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// شاشة التفاصيل\nimport 'package:flutter/material.dart';\n\nclass DetailPage extends StatefulWidget {\n  final Task task;\n  const DetailPage({super.key, required this.task});\n\n  @override\n  State<DetailPage> createState() => _DetailPageState();\n}\n\nclass _DetailPageState extends State<DetailPage> {\n  late final controller = TextEditingController(text: widget.task.title);\n\n  @override\n  void dispose() {\n    controller.dispose();\n    super.dispose();\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n      appBar: AppBar(title: const Text('تفاصيل المهمة')),\n      body: Padding(\n        padding: const EdgeInsets.all(16),\n        child: Column(\n          children: [\n            TextField(\n              controller: controller,\n              decoration: const InputDecoration(labelText: 'العنوان'),\n            ),\n            const SizedBox(height: 16),\n            ElevatedButton(\n              onPressed: () => Navigator.pop(context, controller.text.trim()),\n              child: const Text('حفظ'),\n            ),\n          ],\n        ),\n      ),\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "الـ ⁦controller⁩ بيبدأ بنص المهمة الحالية، وده اللي بيخلي التعديل يبدأ من الوضع الحالي مش من فراغ⁦.⁩ ولازم ⁦dispose⁩، وإلا الذاكرة بتتسرب مع كل فتح للشاشة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والرجوع بيرجع النص الجديد، والشاشة الرئيسية بتستقبله بـ ⁦await⁩ وتحدّث الحالة⁦.⁩ الشكل ده بيخلي مصدر الحقيقة واحد، ومفيش نسختين من العنوان⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "ولو الحفظ فشل، الشاشة ما تقفلش⁦.⁩ القاعدة دي بسيطة، لكن تطبيقها بيوفر فقدان بيانات، وهو من أسوأ التجارب للمستخدم⁦.⁩"
+            }
+          ]
+        },
+        {
+          "h": "إيه اللي بيتكسر⁦:⁩ مفتاح مكرر",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "لما تبني عناصر قايمة بمفاتيح، التكرار بيرمي خطأ وقت التشغيل⁦.⁩ الرسالة بتقول إن فيه مفتاحين متساويين، والتطبيق بيفشل في بناء الشاشة⁦.⁩"
+            },
+            {
+              "t": "code",
+              "lang": "dart",
+              "x": "// مفاتيح مكررة\nimport 'package:flutter/material.dart';\n\nclass Dup extends StatelessWidget {\n  const Dup({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Column(\n      children: const [\n        Text('أ', key: ValueKey('same')),\n        Text('ب', key: ValueKey('same')),\n      ],\n    );\n  }\n}"
+            },
+            {
+              "t": "p",
+              "x": "المفاتيح لازم تكون فريدة داخل نفس الأب⁦.⁩ الحل إنك تستخدم معرّف العنصر نفسه، مش رقم الفهرس، لأن الفهرس بيتغير مع الحذف والترتيب⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "والفرق بين ⁦ValueKey⁩ و ⁦ObjectKey⁩ مهم⁦:⁩ الأول بيقارن القيمة، والتاني بيقارن الكائن⁦.⁩ في القوايم اللي فيها كائنات، ⁦ObjectKey⁩ بيمنع إعادة استخدام حالة عنصر لعنصر تاني⁦.⁩"
+            },
+            {
+              "t": "steps",
+              "items": [
+                "استخدم معرّف فريد لكل عنصر في القايمة⁦.⁩",
+                "لو المفاتيح مطلوبة، متستخدمش الفهرس⁦.⁩",
+                "افحص الحالة الفاضية في الشاشة⁦.⁩",
+                "اختبر التطبيق بعد الحذف والإضافة والترتيب⁦.⁩"
+              ]
+            }
+          ]
+        },
+        {
+          "h": "التحسين والاختبار",
+          "blocks": [
+            {
+              "t": "p",
+              "x": "بعد ما التطبيق يشتغل، حسّن التجربة⁦:⁩ مسافات متسقة، ألوان من الثيم، وأحجام خط مقروءة⁦.⁩ الشكل الجيد مش رفاهية، هو اللي بيخلي التطبيق يبان محترم⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "واختبر الحالات الصعبة⁦:⁩ قايمة فاضية، مهمة طويلة، إضافة سريعة متكررة، وتعديل عنوان لمسافة فاضية⁦.⁩ الحالات دي بتكشف نقاط ضعف التصميم⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وخلّي الحفظ تلقائي لو البيانات مهمة⁦.⁩ المستخدم بينسى، والتطبيق اللي بيحفظ لوحده بيبقى أوثق من اللي بيسأل كل مرة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "واقرا الكود بعد أسبوع كأنك مش كاتبه⁦.⁩ لو مفهمتش جزء، الاسم أو التقسيم محتاج تحسين⁦.⁩ القراءة دي أرخص طريقة لتحسين الجودة⁦.⁩"
+            },
+            {
+              "t": "p",
+              "x": "وأخيرًا⁦:⁩ التطبيق الكامل مش اللي فيه مميزات كتير، هو اللي كل جزء فيه شغال ومفهوم⁦.⁩ الانتهاء من نسخة صغيرة سليمة أفضل من البدء في نسخة كبيرة ناقصة⁦.⁩"
+            },
+            {
+              "t": "note",
+              "x": "مخرجات الكود في الفصل ده مش معروضة، لأن فلاتر محتاجة جهاز أو محاكي عشان تشتغل، والكود هنا اتكتب واتراجع بس مش اشتغل⁦.⁩"
+            }
+          ]
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "ضيف للمشروع زر حذف للمهمة، وتأكد إن القايمة بتتحدث⁦.⁩",
+          "hint": "استخدم ⁦removeWhere⁩ جوه ⁦setState⁩.",
+          "answer": "الحذف بيغيّر القايمة جوه ⁦setState⁩، والواجهة بتعيد البناء⁦.⁩",
+          "code": "// حذف مهمة\nimport 'package:flutter/material.dart';\n\nclass DeleteDemo extends StatefulWidget {\n  const DeleteDemo({super.key});\n\n  @override\n  State<DeleteDemo> createState() => _DeleteDemoState();\n}\n\nclass _DeleteDemoState extends State<DeleteDemo> {\n  final List<String> items = ['أ', 'ب'];\n\n  @override\n  Widget build(BuildContext context) => Column(\n        children: [\n          for (final i in items)\n            ListTile(\n              title: Text(i),\n              trailing: IconButton(\n                icon: const Icon(Icons.delete),\n                onPressed: () => setState(() => items.remove(i)),\n              ),\n            ),\n        ],\n      );\n}"
+        },
+        {
+          "prompt": "اعمل شاشة تفاصيل بترجع عنوان جديد، والأولى تحدّث العنوان بعد الرجوع⁦.⁩",
+          "hint": "⁦push<String>⁩ و ⁦await⁩، وبعدها ⁦setState⁩.",
+          "answer": "النتيجة بترجع من ⁦pop⁩، والأولى بتستقبلها وتحدّث الحالة⁦.⁩",
+          "code": "// تعديل عنوان\nimport 'package:flutter/material.dart';\n\nFuture<String?> edit(BuildContext context, String current) {\n  return Navigator.push<String>(\n    context,\n    MaterialPageRoute(builder: (_) => EditPage(initial: current)),\n  );\n}\n\nclass EditPage extends StatefulWidget {\n  final String initial;\n  const EditPage({super.key, required this.initial});\n\n  @override\n  State<EditPage> createState() => _EditPageState();\n}\n\nclass _EditPageState extends State<EditPage> {\n  late final c = TextEditingController(text: widget.initial);\n\n  @override\n  void dispose() {\n    c.dispose();\n    super.dispose();\n  }\n\n  @override\n  Widget build(BuildContext context) => Scaffold(\n        body: Column(\n          children: [\n            TextField(controller: c),\n            ElevatedButton(\n              onPressed: () => Navigator.pop(context, c.text.trim()),\n              child: const Text('حفظ'),\n            ),\n          ],\n        ),\n      );\n}"
+        }
+      ],
+      "summary": [
+        "المشروع بيفصل النموذج عن الشاشة عن التنقل، وكل جزء ليه مسؤولية⁦.⁩",
+        "الحالة في الشاشة الرئيسية، والتفاصيل بتستقبل معامل وبترجع نتيجة⁦.⁩",
+        "الحالة الفاضية بتتعرض بنص واضح، مش مساحة بيضا⁦.⁩",
+        "المفاتيح في القوايم لازم تكون فريدة، والأفضل معرّف العنصر⁦.⁩",
+        "التحسين والاختبار جزء من الشغل، مش إضافة بعد التسليم⁦.⁩"
+      ]
+    }
+  ]
+}
