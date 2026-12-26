@@ -1859,7 +1859,8 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
    recording control uses. A thumb that presses the accented button out of habit must land on the one that keeps the
    file. (This comment lives here and not in workspace.js: a comment inside the template that builds this card is
    text on his screen. Measured 2026-12-26 on the installed 1.5.258 - the words of the first draft of this note were
-   rendered inside the files panel, /* and */ included.) */
+   rendered inside the files panel, comment markers and all. No marker is written in this comment, because a
+   close marker inside one ends it early and the rules after it are read as part of a selector.) */
 .ws-del{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px;padding:6px 8px;border-radius:10px;
   border:1px solid var(--accent-line);background:var(--accent-soft)}
 .ws-del-q{flex:1 1 100%;font-size:11px;line-height:1.5;color:var(--text);overflow-wrap:anywhere}
