@@ -3077,6 +3077,13 @@ jobs:
 
       - name: Ask the download feed to rebuild
         if: inputs.publish == 'true'
+        # THE STEP DECLARES ITS OWN CEILING. Without one it held the job for as long as the wait and the
+        # re-asks allowed and then failed with nothing to say about the time it spent: measured 2026-12-26,
+        # Al-Hayat Room's finalize sat from 08:11:04Z to 08:26:10Z and then failed over a release that was
+        # public and complete. 25 minutes is the 900s wait plus the four re-asks at 300s with room to read
+        # the feed between them; a poke that needs longer than that is a fact about the queue, and the
+        # message now says so instead of the job silently holding its concurrency group.
+        timeout-minutes: 25
         env:
           GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the feed rebuild and writes no release; the release itself was made public by the step above with RELEASE_TOKEN
           # What this step waits for is the feed carrying this release, not the run it dispatched: a run

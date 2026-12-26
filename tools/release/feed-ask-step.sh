@@ -126,6 +126,21 @@ conclusion=$(conclusion_for "$rc")
 # from the number. One line here makes the next occurrence answer itself.
 echo "feed-ask-step: ask-feed-rebuild exited $rc -> $conclusion"
 
+# A QUEUED REBUILD IS A FACT ABOUT THE QUEUE, AND IT IS WORTH ONE RE-ASK. Measured 2026-12-26: three
+# publishes in one morning - ORION, Al-Hayat Room and LUCID - each sat out the whole window with the rebuild
+# still queued, and each went red over a release that was public and complete. One bounded re-ask gives the
+# queue a second chance without turning the step into a wait; after that the red stands and says which fact
+# it is. FEED_REASK_ON_QUEUED=0 turns it off for a caller that would rather fail fast.
+if [ "$conclusion" = "queued" ] && [ "${FEED_REASK_ON_QUEUED:-1}" = "1" ]; then
+  echo "feed-ask-step: the rebuild never got a runner in the first window; asking once more before this becomes a red"
+  log2=$(mktemp)
+  bash tools/release/ask-feed-rebuild.sh "$@" 2>&1 | tee "$log2"
+  rc2=${PIPESTATUS[0]}
+  conclusion2=$(conclusion_for "$rc2")
+  echo "feed-ask-step: second ask exited $rc2 -> $conclusion2"
+  log="$log2"; rc="$rc2"; conclusion="$conclusion2"
+fi
+
 
 case "$conclusion" in
   pass)
