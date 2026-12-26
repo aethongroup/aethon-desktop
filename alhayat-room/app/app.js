@@ -779,6 +779,9 @@ async function openCamera() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 720 } }, audio: false });
     state.cam = stream; state.camBusy = false; render();
+    /* THE CAMERA OPENED, SAID WHERE A GATE CAN READ IT. A preview is a look; this line is the fact that a stream came
+       back from the device, which is what the tap was for. */
+    try { console.log("AlHayatCam: preview open tracks=" + stream.getVideoTracks().length); } catch (e) {}
   } catch (e) {
     state.cam = null; state.camBusy = false;
     const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
@@ -2734,6 +2737,7 @@ window.__screenRecord = (st, where, bytes) => {
 async function toggleMic() {
   if (state.room.micOn) {
     state.room.micOn = false;
+    try { console.log("AlHayatMic: off"); } catch (e) {}
     for (const pc of peers.values()) for (const t of pc.getSenders()) if (t.track && t.track.kind === "audio") { try { pc.removeTrack(t); } catch {} }
     if (state.room.micStream) { state.room.micStream.getTracks().forEach((t) => t.stop()); state.room.micStream = null; }
     if (state.route === "room") render();
@@ -2744,6 +2748,9 @@ async function toggleMic() {
     state.room.micStream = mic;
     state.room.micOn = true;
     state.room.note = null;
+    /* THE MIC IS LIVE, AND THE LINE SAYS SO. A microphone that opens and a microphone that is refused look the same in
+       a frame; they do not look the same in the log. */
+    try { console.log("AlHayatMic: on tracks=" + mic.getAudioTracks().length); } catch (e) {}
     for (const p of otherDevices()) {
       const pc = newPeer(p.id);
       mic.getTracks().forEach((t) => pc.addTrack(t, mic));

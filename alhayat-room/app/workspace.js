@@ -774,7 +774,14 @@ let confirming = null;
     naming = null;
     renaming = null;
     if (kind === "rename" && from) renamePath(from, name);
-    else if (name) { kind === "dir" ? addDir(name) : addFile(name); }
+    else if (name) {
+      kind === "dir" ? addDir(name) : addFile(name);
+      /* WHAT WAS MADE, IN THE LOG, SO A GATE CAN ASSERT IT. The workspace is this page's localStorage, so there is no
+         file on disk for a harness to stat and a green frame is all a picture can prove. The shell forwards console
+         lines to logcat, so one line here is a fact a script can read: the file exists in the workspace and the app
+         says which one. */
+      try { console.log("AlHayatWs: " + (kind === "dir" ? "folder" : "file") + " created " + name); } catch (e) {}
+    }
     render();
     const again = document.getElementById("wsNewName");
     if (again) { again.focus(); try { again.select(); } catch (e) {} }

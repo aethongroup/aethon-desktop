@@ -165,9 +165,18 @@ jobs:
             # the path. Four runs failed here for one reason - text was typed into a field that had no focus,
             # because nothing has focus until the field itself is tapped - so the fields are tapped by their measured
             # boxes and the tree is not consulted at all. Device pixels, 360x800, dpr 2.
-            NAME_BOX="360,582"
-            PIN_BOX="360,706"
-            ENTER_BOX="360,824"
+            # NO TAP COORDINATES HERE ANY MORE. The boxes this block used were right when they were written and
+            # went stale when a notice card appeared above the field: on run 52016302130 the tap for the name field
+            # landed 258 px above it, inside the card, the text went nowhere, and every behaviour after it was
+            # photographed on the entry screen - which the run called green. So the harness asks the page where the
+            # field is. A WebView's inputs arrive in the accessibility tree as EditText nodes in page order, carrying
+            # their value, so field 0 is the name and field 1 is the PIN, wherever the layout has moved them.
+            field_tap() {
+              python3 tools/android/tap-text.py --edit "$1" --tap
+            }
+            field_value() {
+              python3 tools/android/tap-text.py --edit "$1" --value
+            }
             ime_dialog() {
               for label in "DON'T ALLOW" "ALLOW" "Allow" "OK" "السماح" "WHILE USING THE APP"; do
                 if python3 tools/android/tap-text.py "$label" --timeout 3 >/dev/null 2>&1; then
@@ -176,26 +185,53 @@ jobs:
               done
               return 0
             }
-            tap "$NAME_BOX" 2
-            adb shell input text "${{ inputs.account_name }}"
+            NAME="${{ inputs.account_name }}"
+            PIN="${{ inputs.account_pin }}"
+            field_tap 0 || { echo "COULD-NOT-RUN: the name field could not be found in the accessibility tree, so nothing was typed and nothing below this line is a verdict about the app"; exit 3; }
+            sleep 2
+            adb shell input text "$NAME"
             sleep 2
             ime_dialog
-            tap "$PIN_BOX" 2
-            adb shell input text "${{ inputs.account_pin }}"
+            GOT_NAME="$(field_value 0)" || { echo "COULD-NOT-RUN: the name field could not be read back after typing, so whether the sign-in happened is unknown"; exit 3; }
+            if [ "$GOT_NAME" != "$NAME" ]; then
+              echo "COULD-NOT-RUN: the name field holds '$GOT_NAME' after typing '$NAME' - the tap did not land in the field, so nothing below this line is a verdict about the app"
+              exit 3
+            fi
+            echo "the name field holds the name it typed"
+            field_tap 1 || { echo "COULD-NOT-RUN: the PIN field could not be found in the accessibility tree"; exit 3; }
+            sleep 2
+            adb shell input text "$PIN"
             sleep 2
             ime_dialog
-            tap "$ENTER_BOX" 3
+            GOT_PIN="$(field_value 1)" || { echo "COULD-NOT-RUN: the PIN field could not be read back after typing"; exit 3; }
+            if [ "$GOT_PIN" != "$PIN" ]; then
+              echo "COULD-NOT-RUN: the PIN field holds '$GOT_PIN' after typing it - the tap did not land in the field"
+              exit 3
+            fi
+            echo "the PIN field holds the PIN it typed"
+            # THE KEYBOARD COVERS THE DOOR. On this panel the keyboard's top edge is above the button's, so the
+            # button is pressed by its own word after the keyboard is put away - ESCAPE closes the IME without
+            # leaving the WebView, which BACK does.
+            adb shell input keyevent 111
+            sleep 2
+            shot 1a-entry-filled
+            python3 tools/android/tap-text.py "ادخل" || python3 tools/android/tap-text.py "Enter" || { echo "COULD-NOT-RUN: the door's own label is not on the entry screen, so the sign-in could not be pressed"; exit 3; }
             sleep 8
             ensure_app
             ime_dialog
             shot 1a-after-enter
-            shot 1b-entry-filled
             # THE FIELDS ARE READ BACK BEFORE ANYTHING IS PRESSED: a sign-in typed into one field is a frame of the
             # entry screen pretending to be a room, and every behaviour after it would be photographed on the wrong
             # screen.
-            { echo "--- what the entry screen holds ---"
-              python3 tools/android/tap-text.py "field:name" --dump 2>&1 | tail -5 || true
+            # THE DOOR HAS TO HAVE SHUT. A frame of the entry screen is not a room, and the six behaviours below
+            # would be photographed on it. If an edit field is still on screen, the sign-in did not happen.
+            { echo "--- what the entry screen holds after pressing the door ---"
+              python3 tools/android/tap-text.py --edit 0 --value 2>&1 | sed 's/^/field 0 now: /'
             } | tee out/1c-entry-fields.txt
+            if python3 tools/android/tap-text.py --edit 0 --value >/dev/null 2>&1; then
+              echo "COULD-NOT-RUN: the entry screen is still up after pressing the door - its name field is still on screen - so the room was never entered and nothing below this line is a verdict about the app"
+              exit 3
+            fi
             python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || echo "note: no enter-the-room control"
             sleep 8
             ensure_app
@@ -204,6 +240,13 @@ jobs:
             ensure_app
             ime_dialog
             shot 2-room
+
+            # WHAT THE PHONE HELD BEFORE ANY BEHAVIOUR. A behaviour is proved by a file that was not here before, so
+            # the list is taken once, here, and compared at the end: a name in the after list and not in this one is a
+            # file the tap wrote. Nothing below presses BACK - BACK leaves a WebView and the gate then measures the
+            # launcher - so a keyboard or a system dialog is dismissed by its own word.
+            FILES_BEFORE="$(adb shell 'ls /sdcard/Movies/Al-Hayat /sdcard/DCIM/Camera 2>/dev/null' | tr -d '\r')"
+            echo "$FILES_BEFORE" | tee out/0-files-before.txt
 
             # ---------------------------------------------------------------- behaviour 1 and 2: a file, a folder
             # The code screen is a nav control, and its box is in the table: الكود at 472,1506.
@@ -276,12 +319,82 @@ jobs:
             shot 14-mic-stopped
             left_after audio
 
-            # THE BYTE COUNTS THE APP ITSELF REPORTS, from its own log lines, and never inferred from a green screen.
+            # ---------------------------------------------------------------- SIX ASSERTIONS, NOT SIX PICTURES
+            # A green run has to mean something without a person reading it. Each behaviour is one fact about what the
+            # phone holds after its tap: a line the app wrote to logcat, or a file that was not in the before list.
+            # FAIL exits the step non-zero. COULD-NOT-RUN does not fail the run, because a fact that could not be read
+            # is not a failure - it is a measurement that did not happen, and the line says which one and why.
             timeout 60 adb logcat -d > out/logcat.txt || true
             { echo "--- the app's own lines about what it wrote ---"
-              grep -E "AlHayatShare|record|Record|audio|Audio|camera|Camera" out/logcat.txt | tail -40 || echo "none"
+              grep -E "AlHayatWs|AlHayatCam|AlHayatMic|AlHayatShare|AlHayatRecord" out/logcat.txt | tail -60 || echo "none"
             } | tee out/15-app-lines.txt
+            FILES_AFTER="$(adb shell 'ls /sdcard/Movies/Al-Hayat /sdcard/DCIM/Camera 2>/dev/null' | tr -d '\r')"
+            echo "$FILES_AFTER" | tee out/16-files-after.txt
+            NEW_FILES="$(comm -13 <(echo "$FILES_BEFORE" | sort) <(echo "$FILES_AFTER" | sort) | sed '/^$/d')"
+            FAILED=0
+            : > out/17-verdicts.txt
+            verdict() {  # verdict <behaviour> <works|fails|could-not-run> <detail>
+              echo "VERDICT $1: $2 - $3" | tee -a out/17-verdicts.txt
+              if [ "$2" = "fails" ]; then FAILED=$((FAILED + 1)); fi
+              return 0
+            }
+            if ! grep -q "AlHayat" out/logcat.txt; then
+              for b in file folder camera photo recording microphone; do
+                verdict "$b" "could-not-run" "the page's own lines did not reach logcat on this build, so nothing could be asserted"
+              done
+            else
+              if grep -q "AlHayatWs: file created share-notes.txt" out/logcat.txt; then
+                verdict file "works" "AlHayatWs: file created share-notes.txt"
+              else
+                verdict file "fails" "no AlHayatWs line for share-notes.txt: the create never reached the workspace"
+              fi
+              if grep -q "AlHayatWs: folder created notes" out/logcat.txt; then
+                verdict folder "works" "AlHayatWs: folder created notes"
+              else
+                verdict folder "fails" "no AlHayatWs line for the folder: the create never reached the workspace"
+              fi
+              if grep -q "AlHayatCam: preview open tracks=1" out/logcat.txt; then
+                verdict camera "works" "AlHayatCam: preview open tracks=1"
+              else
+                verdict camera "fails" "the camera never reported an open preview"
+              fi
+              PHOTO="$(echo "$NEW_FILES" | grep -i '\.jpg$' | head -1)"
+              if [ -z "$PHOTO" ]; then
+                verdict photo "fails" "no new .jpg in /sdcard/DCIM/Camera after the shot"
+              else
+                SZ="$(adb shell "stat -c %s '$PHOTO' 2>/dev/null || echo 0" | tr -d '\r')"
+                MAGIC="$(adb shell "od -An -tx1 -N3 '$PHOTO' 2>/dev/null" | tr -d ' \r\n')"
+                if [ "${SZ:-0}" -gt 5000 ] && [ "$MAGIC" = "ffd8ff" ]; then
+                  verdict photo "works" "$PHOTO, $SZ bytes, header $MAGIC"
+                else
+                  verdict photo "fails" "$PHOTO is ${SZ:-0} bytes with header '$MAGIC', not a JPEG over 5000 bytes"
+                fi
+              fi
+              REC="$(echo "$NEW_FILES" | grep -i '\.mp4$' | head -1)"
+              if [ -z "$REC" ]; then
+                verdict recording "fails" "no new .mp4 in /sdcard/Movies/Al-Hayat after the stop"
+              else
+                SZ="$(adb shell "stat -c %s '$REC' 2>/dev/null || echo 0" | tr -d '\r')"
+                HEAD="$(adb shell "od -An -tx1 -N16 '$REC' 2>/dev/null" | tr -d ' \r\n')"
+                case "$HEAD" in
+                  *66747970*) OK=1 ;;
+                  *) OK=0 ;;
+                esac
+                if [ "${SZ:-0}" -gt 10000 ] && [ "$OK" = "1" ]; then
+                  verdict recording "works" "$REC, $SZ bytes, ftyp present"
+                else
+                  verdict recording "fails" "$REC is ${SZ:-0} bytes, header $HEAD"
+                fi
+              fi
+              if grep -q "AlHayatMic: on" out/logcat.txt && grep -q "AlHayatMic: off" out/logcat.txt; then
+                verdict microphone "works" "AlHayatMic: on, then off"
+              else
+                verdict microphone "fails" "the mic never reported on and off"
+              fi
+            fi
+            echo "VERDICTS: $((6 - FAILED)) of 6 without a failure" | tee -a out/17-verdicts.txt
             ls -l out
+            [ "$FAILED" -eq 0 ] || { echo "FAIL: $FAILED of the six behaviours did not leave the fact they were supposed to leave"; exit 1; }
 
           logcat-declared: none
 

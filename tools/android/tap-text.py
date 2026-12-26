@@ -49,6 +49,75 @@ def scan(root, needle, exact):
             return ((x1 + x2) // 2, (y1 + y2) // 2, text or desc)
     return None
 
+
+# ---- ASK THE PAGE WHERE THE FIELD IS -------------------------------------------------------------------
+# A tap coordinate is a measurement with an expiry date. The entry boxes in the six-behaviour harness were
+# right when they were written and went stale when a notice card appeared above the field, so every behaviour
+# after the sign-in was photographed on the entry screen - run 52016302130, whose "file created" frame is the
+# entry screen with an empty name field seven minutes after the sign-in was supposed to have happened.
+#
+# A WebView's text inputs arrive in the accessibility tree as EditText nodes, in page order, carrying their
+# current value. So the harness asks for the nth edit field, taps its own centre, and then reads the value
+# back out of the same node. Nothing here knows a y coordinate, so a card above the field cannot move it.
+def edit_fields(xml):
+    try:
+        root = ET.fromstring(xml)
+    except Exception:
+        return None
+    out = []
+    for node in root.iter("node"):
+        cls = node.get("class", "") or ""
+        if "EditText" in cls:
+            m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", "") or "")
+            if not m:
+                continue
+            x1, y1, x2, y2 = (int(v) for v in m.groups())
+            out.append({"cx": (x1 + x2) // 2, "cy": (y1 + y2) // 2,
+                        "x1": x1, "y1": y1, "x2": x2, "y2": y2,
+                        "value": node.get("text", "") or ""})
+    return out
+
+
+def edit_main(argv):
+    want_tap = "--tap" in argv
+    want_value = "--value" in argv
+    idx = 0
+    for i, a in enumerate(argv):
+        if a == "--edit":
+            idx = int(argv[i + 1])
+    timeout = 20
+    if "--timeout" in argv:
+        timeout = int(argv[argv.index("--timeout") + 1])
+    deadline = time.time() + timeout
+    fields = None
+    while time.time() < deadline:
+        fields = edit_fields(dump())
+        if fields is not None and len(fields) > idx:
+            break
+        time.sleep(1)
+    if fields is None:
+        print("COULD-NOT-RUN: the accessibility tree would not parse, so no field could be located")
+        return 3
+    if len(fields) <= idx:
+        print("COULD-NOT-RUN: the screen exposes %d edit field(s) and field %d was asked for, so nothing was tapped"
+              % (len(fields), idx))
+        return 3
+    f = fields[idx]
+    if want_value:
+        print(f["value"])
+        return 0
+    print("box %d,%d (bounds [%d,%d][%d,%d])" % (f["cx"], f["cy"], f["x1"], f["y1"], f["x2"], f["y2"]))
+    if want_tap:
+        subprocess.run(["adb", "shell", "input", "tap", str(f["cx"]), str(f["cy"])], check=False)
+    return 0
+
+
+def main_entry():
+    argv = sys.argv[1:]
+    if "--edit" in argv:
+        return edit_main(argv)
+    return None
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if not args:
@@ -102,4 +171,5 @@ def main():
     return 3
 
 if __name__ == "__main__":
-    sys.exit(main())
+    _e = main_entry()
+    sys.exit(main() if _e is None else _e)
