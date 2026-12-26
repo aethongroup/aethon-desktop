@@ -724,6 +724,12 @@ jobs:
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
         with:
+          # THE GATE GETS ITS OWN CEILING, BELOW THIS STEP'S. Without it the check that every declared input is
+          # passed or declined reds: this job's timeout is 60 minutes and the check accepts a job ceiling only up
+          # to 45, so the emulator gate had no bound it could be held to. The step's own ceiling kills the job with
+          # no verdict; the gate's exits 3 with the rows it printed, which is the difference between a red that
+          # says nothing and one that says what it could not see. 25 leaves the gate five minutes to write them.
+          gate-timeout-minutes: 25
           # No Google Play Services on the machine at all. EON needs none, and Play Services dying
           # took the WebView's font provider with it in three runs in a row (48201285507,
           # 48202258387, 48202967396): an app that needs no Google service cannot be killed by one.
