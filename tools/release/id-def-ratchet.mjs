@@ -69,9 +69,20 @@ function judge(current, baseline, requireShrink) {
     if (p.startsWith('_')) continue;
     if (!(p in current)) problems.push(`${p} is in the baseline and no longer in products.json - remove it from the baseline deliberately, not by drift`);
   }
-  const shrank = still2.length < Object.keys(baseline).filter((p) => !p.startsWith('_') && baseline[p] < 3).length;
-  if (requireShrink && !shrank) problems.push(`nothing shrank: ${still2.length} store(s) are still below id_def 3 (${still2.join(', ') || 'none'}), so this cut did not move the migration`);
-  return { problems, still2, shrank };
+  const wasBelow = Object.keys(baseline).filter((p) => !p.startsWith('_') && baseline[p] < 3).length;
+  const shrank = still2.length < wasBelow;
+  /* AN EMPTY LIST IS THE FINISHED STATE, NOT A FAILURE TO SHRINK. On 26 December 2026 the baseline recorded
+     cortex and forge at 4, which emptied the below-3 list - the migration finished. The shrink test was
+     `still2.length < wasBelow`, so with 0 and 0 a feature cut could never satisfy it again: "nothing shrank:
+     0 store(s) are still below id_def 3 (none)" on every future minor or major cut, for a migration that had
+     already completed. A requirement nobody can ever satisfy again is a red people learn to ignore, and it is
+     the same shape as the gates removed the same day. So: a cut must have shrunk the list OR the list must be
+     empty. A list that is not empty and did not move still refuses. */
+  const finished = still2.length === 0 && wasBelow === 0;
+  if (requireShrink && !shrank && !finished) {
+    problems.push(`nothing shrank: ${still2.length} store(s) are still below id_def 3 (${still2.join(', ') || 'none'}), so this cut did not move the migration`);
+  }
+  return { problems, still2, shrank, finished };
 }
 
 function selfTest() {
@@ -104,7 +115,15 @@ function selfTest() {
   check('a cut that moved nothing fails when shrink is required', { lucid: 3, prism: 2, cortex: 2 }, base, true, 1);
   check('a cut that moved one store passes when shrink is required', { lucid: 3, prism: 3, cortex: 2 }, base, true, 0);
   check('a note in the baseline is not a missing product', { lucid: 3, prism: 2, cortex: 2 }, Object.assign({ _note: 'x' }, base), false, 0);
-  console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: holding passes, shrinking passes, a regression, a new store, a removed product and a cut that moved nothing all refuse');
+  /* THE FINISHED STATE, AND THE CASE THAT MUST STILL REFUSE BESIDE IT. An empty below-3 list is what the
+     migration was for; a list that is not empty and did not move is still a cut that owes one. */
+  const doneBase = { lucid: 3, prism: 4, cortex: 4 };
+  check('a cut on an empty list passes when shrink is required, because the migration is finished',
+    { lucid: 3, prism: 4, cortex: 4 }, doneBase, true, 0);
+  check('a cut that shrinks nothing and is not empty still fails when shrink is required',
+    { lucid: 3, prism: 4, cortex: 2 }, { lucid: 3, prism: 4, cortex: 2 }, true, 1);
+  check('a cut that empties a one-store list passes', { lucid: 3, prism: 4, cortex: 4 }, { lucid: 3, prism: 4, cortex: 2 }, true, 0);
+  console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: 13 cases - holding passes, shrinking passes, a regression, a new store, a removed product and a cut that moved nothing all refuse, and a cut on an empty list passes because the migration is finished');
   process.exit(failed ? 1 : 0);
 }
 
