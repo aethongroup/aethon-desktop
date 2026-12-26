@@ -52,6 +52,10 @@ jobs:
         with:
           target: default
           panel: 720x1600@320
+          # This job reads no /tmp/gate-logcat.txt: it reads the app's own lines out of out/logcat.txt, which it
+          # captures itself and never clears after launch. Saying so at the call site is the rule - a silent
+          # opt-out is what that declaration exists to remove.
+          logcat-declared: none
           script: |
             set -e
             mkdir -p out
