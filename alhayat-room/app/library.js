@@ -3,6 +3,10 @@
  * draws, and a search index of every chapter. The reader draws them in the room's own markup so a book opened here
  * looks like the app it is inside, and works with no network once the service worker has the files.
  *
+ * WHERE THE MATERIAL LIVES. On the reading surface only. The shelf is one plain surface for every book - no material,
+ * no chip - and the material a book carries is applied when it is opened (viewBook, viewChapter). The five choices in
+ * settings are unchanged, including "room", which still means the book looks like the rest of Al-Hayat.
+ *
  * THE FOUR LOOKS. materials.json assigns a material to each book (6 زجاج, 7 مجلة, 8 مصباح) and names the override
  * values: "auto", 6, 7, 8 and "room". "room" is not a fourth palette - it is the ABSENCE of a material, and the reader
  * styles from the room's own tokens. A hardcoded copy of the room's colours would drift the first time the room changed.
@@ -77,9 +81,11 @@ window.LIB = (function () {
   function inverts(m) {
     return INVERTS[m] === true && document.documentElement.getAttribute("data-theme") === "light";
   }
+  /* THE READING SURFACE IS WHERE A MATERIAL IS APPLIED NOW. With no material on the shelf rows, this wrapper is the
+     only element that names one, so it also has to carry the inversion: `night` follows the material's own rule
+     (INVERTS) instead of being added to every wrapper in the light room, which is what put a lit lamp on a white page. */
   function shell(m, inner) {
-    const light = document.documentElement.getAttribute("data-theme") === "light";
-    return '<div class="lib' + (light ? " night" : "") + '" data-mat="' + esc(m) + '">' + inner + "</div>";
+    return '<div class="lib' + (inverts(m) ? " night" : "") + '" data-mat="' + esc(m) + '">' + inner + "</div>";
   }
 
   async function viewShelf() {
@@ -91,11 +97,13 @@ window.LIB = (function () {
       /* `night` ON THE ROW ITSELF, not only on the wrapper. Their rule is [data-mat="7"].night - one element carrying both -
          so a class on an ancestor .lib never reaches a row that names its own material. Measured: in the light room the
          magazine rows stayed black slabs until this class sat on the row. */
-      return '<button class="row' + (inverts(m) ? " night" : "") +
-        '" data-mat="' + esc(m) + '" data-lib="book" data-book="' + esc(b.id) + '">' +
+      /* ONE SURFACE ON THE SHELF, THE MATERIAL INSIDE THE BOOK. He asked for the shelf to stop drawing a material on
+         every row: the row carries no data-mat, no night class and no material chip, so all thirty-four rows are the
+         room's own card, identical. The material is still the book's - it is applied by the reading surface below
+         (viewBook and viewChapter), which is where he wants it. The five choices in settings are untouched. */
+      return '<button class="row" data-lib="book" data-book="' + esc(b.id) + '">' +
         '<span class="n">' + esc(b.id) + "</span>" +
         '<span class="m"><b>' + esc(b.title) + "</b><span>" + (b.chapters ? b.chapters.length : 0) + " فصل · " + (b.minutes || 0) + " دقيقة</span></span>" +
-        '<span class="mt">' + esc(materialName(m)) + "</span>" +
         '<span class="c">‹</span></button>';
     }).join("");
     /* THE COUNT IS NOT A LABEL ON ITS OWN. It read "34" beside المكتبة and nothing said what 34 counted, so it read as
@@ -108,7 +116,7 @@ window.LIB = (function () {
   async function viewBook(id) {
     await load();
     const b = await book(id), m = materialFor(b);
-    const chs = (b.chapters || []).map((c) => '<button class="row" data-mat="' + esc(m) + '" data-lib="ch" data-book="' + esc(b.id) + '" data-ch="' + esc(c.n) + '">' +
+    const chs = (b.chapters || []).map((c) => '<button class="row" data-lib="ch" data-book="' + esc(b.id) + '" data-ch="' + esc(c.n) + '">' +
       '<span class="n">' + esc(c.n) + '</span><span class="m"><b>' + esc(c.title) + '</b><span>' + (c.minutes || 0) + ' دقيقة</span></span><span class="c">‹</span></button>').join("");
     return shell(m, '<button class="back" data-lib="shelf">→ المكتبة</button>' +
       '<div class="lib-hd"><h2>' + esc(b.title) + "</h2>" + (b.intro ? '<p class="lb-p">' + b.intro + "</p>" : "") +

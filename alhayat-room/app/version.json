@@ -1,11 +1,11 @@
 {
-  "version": "1.5.254",
-  "webVersion": "1.5.254",
+  "version": "1.5.255",
+  "webVersion": "1.5.255",
   "date": "2026-12-26",
   "notes": {
-    "ar": "مكتبة الغرفة بقت جوه البرنامج: الرف بيعرض الـ34 كتاب بدل ما يقول المكتبة مش محمّلة، والنسخة المثبتة بتتكلم مع نفس الغرفة المستضافة اللي الصفحة بتستخدمها. والعدادات بقت بتقول بتعد إيه (34 كتاب، وN تمرين)، والشريط اللي تحت بقى على شريط بلون البرنامج فالصفوف مبقتش تبان مقطوعة تحته. أول تشغيل بعد التحديث هيطلب الاسم والرقم السري مرة كمان.",
-    "en": "The room's library is inside the program now: the shelf draws all 34 books instead of saying the library is not downloaded, and the installed window talks to the same hosted room the web page uses. Counts say what they count (34 كتاب, N تمرين), and the bottom bar sits on its own band, so rows no longer read through it. The first launch after this update asks for the name and PIN once more.",
-    "fr": "La bibliothèque de la salle est maintenant dans le programme : l'étagère affiche les 34 livres au lieu d'annoncer que la bibliothèque n'est pas téléchargée, et la fenêtre installée parle à la même salle hébergée que la page web. Les compteurs disent ce qu'ils comptent (34 كتاب, N تمرين), et la barre du bas repose sur sa propre bande, donc les lignes ne se lisent plus au travers. Au premier lancement après cette mise à jour, le nom et le code sont redemandés une fois."
+    "ar": "تسجيل الدخول اشتغل تاني: الغرفة بتحفظ حسابك على الجهاز بدل ما تضيّعه بعد ما السيرفر يوافق. ورجعت ألوان الواجهة كلها ستاشر، وأزرار عمود الملفات بقت مقاس واحد. ولما تبعت رسالة مش هترجع لأول الغرفة.",
+    "en": "Signing in works again: the room keeps your account on the device instead of losing it after the server says yes. The colour picker is back with all sixteen, and the three controls in the files column are one size. Sending a message no longer throws you back to the top of the room.",
+    "fr": "La connexion refonctionne : la salle garde votre compte sur l'appareil au lieu de le perdre après la réponse du serveur. Le choix des couleurs est de retour avec les seize, et les trois commandes de la colonne des fichiers ont la même taille. Envoyer un message ne vous renvoie plus en haut de la salle."
   },
   "id_def": 4
 }

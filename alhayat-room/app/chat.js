@@ -72,7 +72,18 @@
   };
   const t = (k) => (T[langOf()] || T.en)[k] || T.en[k] || k;
 
-  function paint() { try { if (typeof window.render === "function") window.render(); } catch (e) {} }
+  /* A PAINT IS NOT A JUMP TO THE TOP. render() puts #view back to its saved position, and a chat that paints after
+     every message was throwing the reader to the top of the room on every send - the section is far down the room, so
+     that read as the screen restarting. The position is kept across the paint and put back after it. */
+  function paint() {
+    try {
+      const v = document.getElementById("view");
+      const keep = v ? v.scrollTop : 0;
+      if (typeof window.render === "function") window.render();
+      const v2 = document.getElementById("view");
+      if (v2) v2.scrollTop = keep;
+    } catch (e) {}
+  }
 
   async function api(path, body) {
     try {

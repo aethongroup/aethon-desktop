@@ -235,26 +235,38 @@ const tt = (o) => bidi((o && (o[state.lang] || o.ar || o.en)) || "");
 /* The rotation walks this order, one curated hue after the next, and turns back
    at each end. Only hue and the lightness needed to hold its brightness move;
    saturation is fixed, so the accent keeps the same contrast at every point. */
-const PALETTE = [
-  /* DISTINCT COLOURS, NOT A DRIFT. His words on 2026-12-23: «كل لون في قرب من التاني يكونو بعد بعد بالتدرج» - the
-     colours that sit close to each other have to be spaced apart. The old list had neighbours four degrees apart
-     (teal 190 / aqua 186, sky 214 / steel 210) and two entries at the same hue (purple 285 / violet 285), so the
-     cycle read as one shade sliding rather than as colours changing. His ten sets are all still here; the ones that
-     were a duplicate of another are not, and the rest are ordered around the wheel so every step is at least 57
-     degrees - a colour you can name before the next one arrives.
-     NO PINK, NO PURPLE. He removed both on 2026-12-15 at 13:30 and the cycle kept landing on magenta (neon, h 330) and
-     violet (h 285) because the removal never reached this list. They are gone: every entry below is a colour he has
-     not asked to lose, and the wheel still steps at least 57 degrees. */
-  /* THE FLEET'S THREE, AND NOTHING ELSE. Main, 2026-12-25, from the code screen's own picture: ملف, مجلد and قالب جاهز
-     were ORANGE and that screen's ground was a brown-orange wash while the home screen was navy. The cause was this list:
-     it walked ten hues, and three of them - brick 12, gold 42, coral 18 - are warm, so at three steps of ten every accent
-     in the program, including the wash behind a whole screen, was a colour this program does not own. The trio is fixed:
-     violet #6c5bff, blue #5b8cff, cyan #5bceff, which in HSL here are 246/64/100, 222/64/100 and 198/64/100. The cycle
-     still steps, the picker still picks; it steps through three. */
-  { id: "violet", h: 246, s: 64, l: 62.0, ar: "بنفسجي", en: "Violet" },
-  { id: "blue",   h: 222, s: 64, l: 67.5, ar: "أزرق",   en: "Blue" },
-  { id: "cyan",   h: 198, s: 64, l: 67.5, ar: "سماوي",  en: "Cyan" },
+/* SIXTEEN IN THE PICKER, TWELVE IN THE ROTATION.
+   His approval on 2026-12-22 was sixteen colour sets, all of them in the live cycle and every one selectable in the
+   picker, none locked. On 2026-12-23 the rotation was set to twelve distinct colours at 4.5 seconds each, because he
+   said they did not change fast enough and that similar colours should follow one another gradually.
+   On 2026-12-25 this array was cut to three (violet, blue, cyan) for the fleet's accent, and on 2026-12-26 he asked
+   for them back: «ورجع كل الالوان وكل الحاجات اللي حذفتها من البرنامج». So the picker draws COLOURS - the sixteen of
+   1.5.147 (commit 965b8486) - and the rotation walks CYCLE, the twelve of 1.5.150 (commit 4599277d), in that order.
+   Nothing was deleted from the source: the cut replaced the array, and both lists are recovered from those commits
+   rather than re-invented. PALETTE keeps its old meaning - the rotation's own list - so at(), LAB, tick(), the dwell
+   and the easing are untouched. */
+const COLOURS = [
+  { id: "mint",   h: 165, s: 65, l: 70.0, ar: "نعناع",  en: "Mint" },
+  { id: "green",  h: 142, s: 58, l: 68.0, ar: "أخضر",   en: "Green" },
+  { id: "teal",   h: 190, s: 65, l: 70.0, ar: "تركواز", en: "Teal" },
+  { id: "sky",    h: 214, s: 65, l: 76.5, ar: "سماوي",  en: "Sky" },
+  { id: "steel",  h: 210, s: 9,  l: 74.0, ar: "رصاصي",  en: "Gunmetal" },
+  { id: "purple", h: 285, s: 58, l: 78.0, ar: "موف",    en: "Purple" },
+  { id: "olive",  h: 78,  s: 45, l: 62.0, ar: "زيتوني", en: "Olive" },
+  { id: "indigo", h: 244, s: 55, l: 70.0, ar: "نيلي",   en: "Indigo" },
+  { id: "aqua",   h: 186, s: 62, l: 66.0, ar: "فيروزي", en: "Aqua" },
+  { id: "violet", h: 285, s: 52, l: 74.0, ar: "بنفسجي", en: "Violet" },
+  { id: "brick",  h: 12,  s: 58, l: 60.0, ar: "طوبي",   en: "Brick" },
+  { id: "forest", h: 118, s: 52, l: 64.0, ar: "غابة",   en: "Forest" },
+  { id: "neon",   h: 330, s: 78, l: 66.0, ar: "نيون",   en: "Neon" },
+  { id: "coral",  h: 18,  s: 72, l: 64.0, ar: "مرجاني", en: "Coral" },
+  { id: "gold",   h: 42,  s: 70, l: 60.0, ar: "ذهبي",   en: "Gold" },
+  { id: "navy",   h: 222, s: 62, l: 62.0, ar: "أزرق",   en: "Navy" },
 ];
+/* the rotation's order, the one he approved on 2026-12-23: every step at least 57 degrees, so a colour can be named
+   before the next one arrives */
+const CYCLE = ["mint", "navy", "brick", "forest", "sky", "gold", "indigo", "coral", "olive", "neon", "teal", "violet"];
+const PALETTE = CYCLE.map((id) => COLOURS.find((c) => c.id === id));
 const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 const shortDelta = (from, to) => ((to - from) % 360 + 540) % 360 - 180;
 
@@ -335,7 +347,7 @@ const hexOf = (c) => hsl2hex(c.h, c.s, c.l);
 const posOfHex = (hex) => {
   const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
   let best = 0, bd = Infinity;
-  PALETTE.forEach((p, i) => {
+  COLOURS.forEach((p, i) => {
     const c = hsl2hex(p.h, p.s, p.l);
     const d = Math.abs(parseInt(c.slice(1, 3), 16) - r) + Math.abs(parseInt(c.slice(3, 5), 16) - g) + Math.abs(parseInt(c.slice(5, 7), 16) - b);
     if (d < bd) { bd = d; best = i; }
@@ -429,7 +441,7 @@ requestAnimationFrame(tick);
    now marks the entry the rotation is nearest, so it moves with the app and always has one lit. */
 function curIdx() {
   let best = 0, bd = Infinity;
-  PALETTE.forEach((p, i) => {
+  COLOURS.forEach((p, i) => {
     const d = Math.abs(shortDelta(p.h, cur.h));
     if (d < bd) { bd = d; best = i; }
   });
@@ -437,9 +449,9 @@ function curIdx() {
 }
 
 function setColour(id) {
-  const idx = PALETTE.findIndex((x) => x.id === id);
+  const idx = COLOURS.findIndex((x) => x.id === id);
   if (idx < 0) return;
-  const target = PALETTE[idx];
+  const target = COLOURS[idx];
   anim = { fromH: cur.h, toH: target.h, fromS: cur.s, toS: target.s, fromL: cur.l, toL: target.l, start: performance.now(), dur: 700, pos: idx };
   state.colour.pick = id;
   /* PICKING IS A CHOICE AND THE ROTATION IS THE APP MOVING BY ITSELF - so a pick stops the rotation, the switch
@@ -447,8 +459,10 @@ function setColour(id) {
      the colour and the rotation carried on from there, so his choice was overridden in seconds and nothing on
      the screen had said it would be. */
   state.colour.mode = "fixed";
-  state.colour.pos = idx;
-  dir = idx >= PALETTE.length - 1 ? -1 : 1;
+  /* a colour outside the twelve still has to leave the rotation somewhere sensible when it is switched back on */
+  const cyc = PALETTE.findIndex((x) => x.id === id);
+  state.colour.pos = cyc >= 0 ? cyc : pos;
+  dir = cyc >= PALETTE.length - 1 ? -1 : 1;
   state.colour.dir = dir;
   LS.set("ah.colour", state.colour);
   if (state.route === "settings") render();
@@ -1682,7 +1696,7 @@ function viewSettings() {
     <div class="row" style="border-bottom:0;display:block">
       <b style="font-size:13px;color:var(--ink-text)">${t("pick_colour")}</b>
       <small style="display:block;font-size:11px;color:var(--txt-55);margin-top:2px">${t("pick_colour_hint")}</small>
-      <div class="swatches">${PALETTE.map((p, i) => `<button class="sw2 ${(c.mode === "cycle" ? i === curIdx() : c.pick === p.id) ? "on" : ""}" data-colour="${p.id}">
+      <div class="swatches">${COLOURS.map((p, i) => `<button class="sw2 ${(c.mode === "cycle" ? i === curIdx() : c.pick === p.id) ? "on" : ""}" data-colour="${p.id}">
         <span class="dot" style="background:hsl(${p.h} ${p.s}% ${p.l}%);color:hsl(${p.h} ${p.s}% ${p.l}%)"></span><span>${state.lang === "ar" ? p.ar : p.en}</span></button>`).join("")}</div>
     </div>
   </section>
@@ -1788,10 +1802,15 @@ async function syncAccount() {
       body: JSON.stringify({ name: pend.name, pin: pend.pin, mode: mode }) }).then((r) => r.json());
     let d = await post("login");
     if (!d.ok && d.error === "no_account") d = await post("create");
+    /* THE MODE THAT WON IS THE ONE THAT IS ASKED ABOUT. This read a bare `mode`, which is defined nowhere in this
+       function, so the first line of the success branch threw a ReferenceError and the catch below swallowed it:
+       the account was created on the server and the device never stored its token. Measured on the served page
+       1.5.254 - every sign-in answered ok, ah.token stayed null, and الشات told a signed-in student to sign in. */
+    const created = d && d.created === true;
     if (d.ok) {
       /* a brand-new account is asked for its picture here, where it registered - not in a settings screen it has to
          find. The account that already exists is not asked again: this is the create path only. */
-      if (mode === "create" && !LS.get("ah.pic", null) && !LS.get("ah.picAsked", false)) state.picAsk = true;
+      if (created && !LS.get("ah.pic", null) && !LS.get("ah.picAsked", false)) state.picAsk = true;
       LS.set("ah.token", d.token);
       LS.set("ah.pending", null);
       LS.set("ah.name", d.name);

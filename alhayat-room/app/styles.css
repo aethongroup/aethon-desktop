@@ -2916,3 +2916,23 @@ html[data-theme] [class][class].ghost:active:not(:disabled),html[data-theme] [cl
 /* THE LIST CLEARS THE FLOATING DOCK. On a computer the dock floats over the page and the last subject rows sat under it -
    measured in the 1.5.240 desktop frame, where أكسس and أوتلاب were cut. The content column now keeps room for it. */
 @media (min-width:760px){ .second{padding-bottom:96px} }
+
+/* THE THREE CONTROLS IN THE FILES COLUMN ARE ONE SIZE, AND NARROWER THAN THE COLUMN.
+   His words on 2026-12-26: at 10:24-10:34 the buttons a little bigger so they are clear, their width in the code
+   screen shorter, and all three the same size; at 11:16 «رجع ازرار 47» but not wide. Measured on 1.5.254 at 1280:
+   +ملف 183x19, +مجلد 183x21, قالب جاهز 183x32 - not equal, and the two buttons thinner than the text they carry,
+   because .ws-acts is a flex column and its children were grown and shrunk by the flex rules instead of given a
+   height. So all three take one height and one width, and the width is shorter than the column (150 of 196) so they
+   read as controls rather than as bars across the screen. Nothing is removed and the column keeps its width. */
+.ws .ws-acts > .btn-sm,
+.ws .ws-acts > .ws-tpl{flex:0 0 auto;width:150px;max-width:100%;height:34px;min-height:34px;margin:0 auto;padding:0 8px;font-size:11px;box-sizing:border-box}
+.ws .ws-acts > .btn-sm{display:flex;align-items:center;justify-content:center}
+.ws .ws-acts > .ws-tpl{line-height:32px}
+
+/* ON A PHONE THE OPEN FILES PANEL SHOWS ITS FILES. It was a 108px window - the width rule's flex-basis also sized it -
+   with the header and the three controls filling it, so the list began below the visible edge (measured on 1.5.254 at
+   390x844: .ws-tree 108x108, content 305). The panel now sizes to its content up to 42vh and scrolls after that, which
+   is the height the phone rule already asked for. The column keeps its 108px width; only its height changes. */
+@media (max-width:900px){
+  .ws.files-open .ws-tree{flex:0 0 auto;height:auto;min-height:0;max-height:42vh}
+}
