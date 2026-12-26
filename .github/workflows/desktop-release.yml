@@ -2201,22 +2201,45 @@ jobs:
           [ -f rb/renderer/index.html ] || { echo "::error::the package carries no renderer/index.html"; ls -la rb; exit 1; }
           echo "packaged page: $(wc -c < rb/renderer/index.html) bytes"
 
+          # THE CHECK'S OWN EXIT GOES THROUGH THE SHARED READER. Until 2026-12-26 this step mapped the
+          # check's exit by hand and its *) arm called every unexpected exit "could not be read" with a
+          # FAIL, so a refusal whose own sentence named the cause reached the run page as an unreadable
+          # package. The reader decides from the log and the exit together: a line that says FAIL is FAILED,
+          # something unreadable is COULD-NOT-RUN, exit 0 with neither is a pass. Its exit code is the
+          # verdict, so it is passed on rather than re-derived, and the check's own sentence is what the
+          # annotation carries.
+          #
+          # --kind IS THE PRODUCT'S, and it is the other half of the same failure: a content-addressed page
+          # names a 12-hex id, not a version, so comparing it as a version called a correct package "a page
+          # from a different tree" (ORION 0.6.50, run 51945952042). shell_kind is the input that already
+          # says which identity a product records - page-vs-site.py reads the same one - so it is passed
+          # here rather than guessed from the strings.
           rc=0
-          python3 "$GITHUB_WORKSPACE/tools/release/check-package-matches-deployment.py" --asar-dir rb --self-consistent || rc=$?
-          case "$rc" in
+          python3 "$GITHUB_WORKSPACE/tools/release/check-package-matches-deployment.py" --asar-dir rb --self-consistent --kind "${SHELL_KIND:-}" > "$RUNNER_TEMP/pkg-itself.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/pkg-itself.log"
+          vrc=0
+          node "$GITHUB_WORKSPACE/tools/ci/log-verdict.mjs" --log "$RUNNER_TEMP/pkg-itself.log" --exit "$rc" --oneline > "$RUNNER_TEMP/pkg-itself.verdict" || vrc=$?
+          cat "$RUNNER_TEMP/pkg-itself.verdict"
+          case "$vrc" in
             0) ;;
-            1) echo "::error::the package carries a page from a different tree than the version it publishes under - rebuild it from the deployment that serves that version"; exit 1 ;;
-            *) echo "::error::the package could not be read against itself, so nothing in this run says the page inside it is the page it claims"; exit 1 ;;
+            1) echo "::error::$(cat "$RUNNER_TEMP/pkg-itself.verdict")"; exit 1 ;;
+            3) echo "::error::$(cat "$RUNNER_TEMP/pkg-itself.verdict")"; exit 3 ;;
+            *) echo "::error::COULD-NOT-RUN: the log reader exited $vrc on the package's own output, so nothing in this run says the page inside it is the page it claims"; exit 3 ;;
           esac
 
           site=$(node -p "require('./rb/renderer/version.json').site")
           echo "the package says it wraps: $site"
           rc=0
-          python3 "$GITHUB_WORKSPACE/tools/release/check-package-matches-deployment.py" --asar-dir rb --site "$site" || rc=$?
-          case "$rc" in
+          python3 "$GITHUB_WORKSPACE/tools/release/check-package-matches-deployment.py" --asar-dir rb --site "$site" > "$RUNNER_TEMP/pkg-vs-site.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/pkg-vs-site.log"
+          vrc=0
+          node "$GITHUB_WORKSPACE/tools/ci/log-verdict.mjs" --log "$RUNNER_TEMP/pkg-vs-site.log" --exit "$rc" --oneline > "$RUNNER_TEMP/pkg-vs-site.verdict" || vrc=$?
+          cat "$RUNNER_TEMP/pkg-vs-site.verdict"
+          case "$vrc" in
             0) ;;
-            1) echo "::error::the package does not match the deployment it wraps (see the two build stamps above): if the site has moved, re-cut this release from the current deployment"; exit 1 ;;
-            *) echo "::error::the comparison could not be made, so nothing in this run says the package matches the deployment"; exit 1 ;;
+            1) echo "::error::$(cat "$RUNNER_TEMP/pkg-vs-site.verdict")"; exit 1 ;;
+            3) echo "::error::$(cat "$RUNNER_TEMP/pkg-vs-site.verdict")"; exit 3 ;;
+            *) echo "::error::COULD-NOT-RUN: the log reader exited $vrc on the comparison's own output, so nothing in this run says the package matches the deployment"; exit 3 ;;
           esac
       - name: The release token, read through the guard before the release is written with it
         # THE GUARD SITS IN THE JOB THAT USES THE TOKEN, and that is the whole point of it. The marker

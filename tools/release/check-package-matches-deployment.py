@@ -18,6 +18,12 @@ page inside the package carries must name the version the package says it carrie
 cannot be fooled by a deployment moving while the check looks, and it is the half that catches a package
 built from the wrong tree - a page from an older fetch inside a package published under a newer number.
 
+Which identity is compared is the product's, not this file's: a display-stamp product's page names a
+version, a content-addressed one names a 12-hex build id that version.json carries under build. --kind
+content-id selects the second, the same rule page-vs-site.py follows, and either way the run prints which
+comparison it made. Until 2026-12-26 --self-consistent knew only the first, so it failed ORION 0.6.50's
+correct package as "a page from a different tree" (run 51945952042).
+
 Three answers, kept apart:
   0  every file compared matches
   1  a file the deployment serves differs from the copy in the package
@@ -222,18 +228,27 @@ def compare(asar_dir, site, as_json=False):
     return verdict
 
 
-def self_consistent(asar_dir, as_json=False):
-    """The package against itself: does the page it carries name the version it publishes under?
+def self_consistent(asar_dir, as_json=False, kind=""):
+    """The package against itself: does the page it carries name the identity it publishes under?
 
     No network, so a deployment moving while this runs cannot change the answer. The two facts come from
-    the package: renderer/version.json is written by the assembler and carries the version the release
+    the package: renderer/version.json is written by the assembler and carries the identity the release
     publishes under, and renderer/index.html carries the shell's own <meta name="build">. A package built
     from the wrong tree - an older fetch inside a newer release - has these two disagree, and nothing else
     in this file would notice, because the deployment it is compared against may well be the newer one.
 
-      0  the page names the version the package carries
-      1  it names a different version
-      3  the package does not say enough to tell (no version.json, or a page with no build stamp)
+    WHICH IDENTITY IS COMPARED IS THE PRODUCT'S, NOT THIS FILE'S. A display-stamp product's page names a
+    version and version.json carries that version. A content-addressed product's page names the 12-hex
+    build id and version.json carries it under build/buildDigest - the same rule page-vs-site.py follows
+    with --kind content-id. Judging the second as if it were the first is what failed ORION 0.6.50 on run
+    51945952042: the page carried 872a4d816a27, version.json said 0.6.50, and this check called a correct
+    package "a page from a different tree". --kind content-id compares like with like and prints which
+    comparison it made; anything else keeps the display-stamp rule this file has always had.
+
+      0  the page names the identity the package carries
+      1  it names a different one
+      3  the package does not say enough to tell (no version.json, no build stamp, or no identity of the
+         kind the caller asked for)
     """
     vj = os.path.join(asar_dir.rstrip("/"), "renderer", "version.json")
     page = os.path.join(asar_dir.rstrip("/"), "renderer", "index.html")
@@ -241,7 +256,7 @@ def self_consistent(asar_dir, as_json=False):
         with open(vj, "r", encoding="utf-8") as f:
             record = json.load(f)
     except (OSError, ValueError):
-        print("COULD-NOT-RUN: the package carries no readable renderer/version.json, so it does not say which version it publishes under")
+        print("COULD-NOT-RUN: the package carries no readable renderer/version.json, so it does not say which identity it publishes under")
         return 3
     try:
         with open(page, "rb") as f:
@@ -249,24 +264,46 @@ def self_consistent(asar_dir, as_json=False):
     except OSError:
         print("COULD-NOT-RUN: the package carries no renderer/index.html, so there is no page to read")
         return 3
-    want = str(record.get("version") or "").strip()
     stamp = build_stamp(html)
-    got = version_of_stamp(stamp)
-    if not want:
-        print("COULD-NOT-RUN: renderer/version.json names no version, so nothing says which version this package publishes under")
-        return 3
     if not stamp:
-        print("COULD-NOT-RUN: the packaged page carries no <meta name=\"build\">, so it makes no claim to compare with %s" % want)
+        print("COULD-NOT-RUN: the packaged page carries no <meta name=\"build\">, so it makes no claim to compare")
         return 3
+
+    kind = (kind or "").strip()
+    if kind == "content-id":
+        named = str(record.get("build") or record.get("buildDigest") or "").strip()
+        if not named:
+            print("COULD-NOT-RUN: this product's shell identity is a content id and the package's "
+                  "renderer/version.json names no build and no buildDigest, so the page it carries cannot be "
+                  "compared with it")
+            return 3
+        got = stamp
+        same = got == named or got == str(record.get("buildDigest") or "").strip()
+        label = "content id"
+        print("compared as content id: the page's <meta name=\"build\"> %s against version.json's build %s" % (got, named))
+    else:
+        named = str(record.get("version") or "").strip()
+        if not named:
+            print("COULD-NOT-RUN: renderer/version.json names no version, so nothing says which version this package publishes under")
+            return 3
+        got = version_of_stamp(stamp)
+        if not got:
+            print("COULD-NOT-RUN: the packaged page's build stamp %s carries no version, so it cannot be compared "
+                  "with %s as a version - a product whose page names a content id passes --kind content-id" % (stamp, named))
+            return 3
+        label = "version"
+        same = got == named
+        print("compared as a version: the page's build stamp %s (version %s) against version.json's version %s" % (stamp, got, named))
+
     if as_json:
-        print(json.dumps({"version": want, "page_build": stamp, "page_version": got,
-                          "verdict": 0 if got == want else 1}, ensure_ascii=False))
-    if got == want:
-        print("PASS: the packaged page is %s, which is the version this package carries (%s)" % (stamp, want))
+        print(json.dumps({"kind": kind or "version", "named": named, "page_build": stamp, "page_identity": got,
+                          "verdict": 0 if same else 1}, ensure_ascii=False))
+    if same:
+        print("PASS: the packaged page is %s, which is the %s this package carries (%s)" % (stamp, label, named))
         return 0
     print("FAIL: the package carries %s but publishes under %s - the page inside it came from a different "
           "tree than the package it was put in: rebuild the package from the deployment that serves %s"
-          % (stamp, want, want))
+          % (stamp, named, named))
     return 1
 
 
@@ -406,6 +443,40 @@ def selftest():
             print("FAIL self-test a page with no build stamp is not a pass: verdict %d" % v)
             print(buf.getvalue())
 
+        # WHICH IDENTITY IS COMPARED. These four are the ORION 0.6.50 shape (run 51945952042): a page that
+        # names a content id, a version.json that carries the same id under build, and a check that read the
+        # page as if it were a display stamp and failed a correct package.
+        def one(name, want_verdict, want_text, record, page_html, kind=""):
+            nonlocal cases, failures
+            cases += 1
+            write(os.path.join(pkg, "renderer", "version.json"), json.dumps(record))
+            write(os.path.join(pkg, "renderer", "index.html"), page_html)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                v = self_consistent(pkg, False, kind)
+            if v == want_verdict and want_text in buf.getvalue():
+                print("PASS self-test %s" % name)
+            else:
+                failures += 1
+                print("FAIL self-test %s: verdict %d (wanted %d), and %r is not in the output"
+                      % (name, v, want_verdict, want_text))
+                print(buf.getvalue())
+
+        orbit_record = {"product": "ORBIT", "version": "0.6.50", "build": "872a4d816a27", "buildDigest": "872a4d816a27"}
+        orbit_page = '<!doctype html><meta name="build" content="872a4d816a27">'
+        one("a content-id page that names the id its package carries", 0,
+            "which is the content id this package carries (872a4d816a27)",
+            orbit_record, orbit_page, "content-id")
+        one("a content-id page from a different tree is a failure", 1,
+            "came from a different tree",
+            orbit_record, '<!doctype html><meta name="build" content="335bcd014cc1">', "content-id")
+        one("a content-id product whose package names no id is not a pass", 3,
+            "names no build and no buildDigest",
+            {"product": "ORBIT", "version": "0.6.50"}, orbit_page, "content-id")
+        one("a content-id page read as a version is not a failure and not a pass", 3,
+            "passes --kind content-id",
+            orbit_record, orbit_page, "")
+
     print("self-test: %d case(s), %d failure(s)" % (cases, failures))
     return 0 if failures == 0 else 1
 
@@ -416,7 +487,11 @@ def main(argv):
     ap.add_argument("--site", help="the address the package says it wraps")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--self-consistent", action="store_true",
-                    help="read the package against itself, with no network: the page's build stamp against the version it carries")
+                    help="read the package against itself, with no network: the page's build stamp against the identity it carries")
+    ap.add_argument("--kind", default="",
+                    help="which identity --self-consistent compares: empty keeps the display-stamp rule (a version read "
+                         "out of the page's build stamp); content-id compares the page's <meta name=\"build\"> with "
+                         "version.json's build or buildDigest, the rule page-vs-site.py follows")
     ap.add_argument("--selftest", action="store_true",
                     help="run the cases in this file against a local deployment and exit")
     a = ap.parse_args(argv)
@@ -425,7 +500,7 @@ def main(argv):
     if a.self_consistent:
         if not a.asar_dir:
             ap.error("--self-consistent needs --asar-dir")
-        return self_consistent(a.asar_dir, a.json)
+        return self_consistent(a.asar_dir, a.json, a.kind)
     if not a.asar_dir or not a.site:
         ap.error("--asar-dir and --site are both required unless --selftest is given")
     return compare(a.asar_dir, a.site, a.json)
