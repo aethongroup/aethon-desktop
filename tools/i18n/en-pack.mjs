@@ -23,6 +23,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 
 const argv = process.argv.slice(2);
 const arg = (n, d = null) => { const i = argv.indexOf('--' + n); return i > -1 ? argv[i + 1] : d; };
@@ -42,14 +43,33 @@ for (const dir of dirs) {
   /* A locale file is named like a language: af, de, zh-CN, haw-US. A directory can also hold data files that
      are not packs at all (nur's census.json and chrome-keys.json sit beside its 93), and reading those would
      put their keys into the English reference as strings the product never renders. */
-  const LOCALE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?\.json$/;
+  const LOCALE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?\.(json|js)$/;
   let names = [];
   try { names = fs.readdirSync(dir).filter((f) => LOCALE.test(f) && !SKIP.has(f)); } catch (e) { names = []; }
   for (const f of names) {
-    try { read.push({ file: path.join(dir, f), data: JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) }); } catch (e) { /* counted below */ }
+    try { const one = readPack(path.join(dir, f)); read.push({ file: path.join(dir, f), data: one.table, global: one.global }); } catch (e) { /* counted below */ }
   }
 }
-const LOCALE_ALL = /^[a-z]{2,3}(-[A-Za-z]{2,4})?\.json$/;
+const LOCALE_ALL = /^[a-z]{2,3}(-[A-Za-z]{2,4})?\.(json|js)$/;
+
+/* A PACK IS NOT ALWAYS JSON. EON's packs are scripts that assign a table to a window global -
+   window.EONTR["de"] = {"Language": "Sprache", ...} - and this tool read only *.json, so it reported "read 0 of
+   0 pack(s)" for a directory holding 97 of them, which is how EON came to have no English pack and therefore no
+   denominator for any count. The script is run against a window stub, the way the product runs it, rather than
+   parsed with a regular expression that would have to guess where a string ends. */
+function readPack(file) {
+  const text = fs.readFileSync(file, 'utf8');
+  if (file.endsWith('.json')) return { table: JSON.parse(text), global: null };
+  const ctx = { window: {} };
+  vm.createContext(ctx);
+  vm.runInContext(text, ctx, { filename: file });
+  for (const [name, v] of Object.entries(ctx.window || {})) {
+    if (!v || typeof v !== 'object') continue;
+    const inner = Object.values(v).find((x) => x && typeof x === 'object' && !Array.isArray(x));
+    if (inner) return { table: inner, global: name };
+  }
+  throw new Error(`${file} assigns no translation table to a window global`);
+}
 const found = dirs.reduce((n, d) => { try { return n + fs.readdirSync(d).filter((f) => LOCALE_ALL.test(f) && !SKIP.has(f)).length; } catch { return n; } }, 0);
 if (!read.length) {
   console.error(`en-pack: read 0 of ${found} pack(s) under ${packs} - a run that read nothing has not answered`);
@@ -70,6 +90,11 @@ for (const p of read) for (const k of Object.keys(p.data)) if (typeof k === 'str
    is printed and read, not just counted. */
 const looksLikeSentence = (k) => {
   if (!/[A-Za-z]/.test(k)) return false;
+  /* A PHRASE IS ENGLISH WHATEVER IT EMBEDS. EON carries "Only Ed25519 identities are supported for cross-server
+     signing. Remote nodes must be allowlisted and their signed event must include a valid HTTPS node_origin."
+     as a key - a sentence, with an identifier inside it - and the underscore rule held it as an identifier.
+     Spaces are the test that survives an embedded name. */
+  if (/\s/.test(k)) return true;
   const core = k.replace(/\([^)]*\)/g, ' ');
   return !core.includes('_') && !/^[a-z]+[A-Z]/.test(core);
 };
@@ -127,8 +152,14 @@ for (const k of [...keys].sort()) {
   held.push(k);
 }
 
-const outPath = path.join(packs, 'en.json');
-if (write && Object.keys(en).length) fs.writeFileSync(outPath, JSON.stringify(en, null, 1) + '\n');
+/* THE ENGLISH PACK HAS THE SHAPE OF ITS NEIGHBOURS. A .js directory gets en.js, written the same way the
+   product's own packs are, because a JSON file in that directory would be a pack nothing loads. */
+const jsGlobal = (read.find((p) => p.global) || {}).global;
+const outPath = path.join(packs, jsGlobal ? 'en.js' : 'en.json');
+if (write && Object.keys(en).length) {
+  if (jsGlobal) fs.writeFileSync(outPath, 'window.' + jsGlobal + '=window.' + jsGlobal + '||{};window.' + jsGlobal + '["en"]=' + JSON.stringify(en) + ';\n');
+  else fs.writeFileSync(outPath, JSON.stringify(en, null, 1) + '\n');
+}
 
 if (has('json')) console.log(JSON.stringify({ packs_read: read.length, packs_found: found, keys: keys.size, from_key: fromKey, from_page: resolvedFromPage,
   from_reference: fromReference,
