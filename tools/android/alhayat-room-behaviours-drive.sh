@@ -9,7 +9,12 @@ set -e
 mkdir -p ev
 say() { echo "$*" | tee -a ev/REPORT.txt; }
 shot() { adb exec-out screencap -p > "ev/$1.png"; say "picture: ev/$1.png"; }
-ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml > "ev/$1.xml" 2>/dev/null || true; }
+# HOW LONG A DUMP TOOK, PRINTED ON THE SAME LINE AS THE SAMPLE. On 2026-12-26 run 51975398978 took 66
+# seconds per sample and nobody could say whether the page's animated accent was the reason or the
+# permission dialog sitting over it. A number on the line answers it: about eleven seconds means the
+# animation is the cost, about one means it is innocent and the bound is doing the rounds.
+UI_MS=0
+ui() { local t0 t1; t0=$(date +%s%3N); adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml > "ev/$1.xml" 2>/dev/null || true; t1=$(date +%s%3N); UI_MS=$((t1 - t0)); }
 # WHICH WINDOW A DUMP IS OF. A dump of a permission dialog is not a dump of the app, and on run 51973788627
 # that is exactly what the entry screen was measured from: 4 strings, 0 editable boxes, package
 # com.android.permissioncontroller. "The page publishes nothing" and "the dump is another app's window" are
@@ -49,19 +54,43 @@ ensure_app() {
 # the package the app runs as. Fixed here as well as read from the component below, because the dialogs are
 # handled before that component is resolved and a dump compared against an empty package would match nothing.
 PKG=com.alhayat.room
+# A DIALOG IS A SET OF NODES, NOT A SENTENCE. Until 2026-12-26 this pressed "while using the app" in English
+# and Arabic and called the press an answer. Run 51975398978 pressed it seven times in ninety seconds and every
+# dump after each press was still com.android.permissioncontroller: the loop could not tell a press that landed
+# from a dialog that was still up, because it never read what it was looking at. The app asks for the microphone
+# and then the camera in one forEach behind an ah.permsAsked guard (app.js:629-637), so a cleared device queues
+# exactly two dialogs, in that order - and a third, or the same title a third time, is a finding.
 handle_perm() {
-  n=0
-  while [ "$n" -lt 4 ]; do
-    n=$((n + 1))
-    if tap "WHILE USING THE APP"; then say "PERM: allowed (while using the app)"
-    elif tap "أثناء استخدام التطبيق"; then say "PERM: allowed (أثناء استخدام التطبيق)"
-    elif tap "ONLY THIS TIME"; then say "PERM: allowed (only this time)"
-    elif tap "السماح"; then say "PERM: allowed (السماح)"
-    elif tap "Allow"; then say "PERM: allowed (Allow)"
-    else say "PERM: no permission dialog on screen (pass $n)"; break
+  local i=0 answered=0 title id gone t0 t1 P
+  while [ "$i" -lt 4 ]; do
+    i=$((i + 1))
+    ui "perm-$i"
+    if ! P=$(python3 tools/android/perm-dialog.py --dump "ev/perm-$i.xml"); then
+      say "PERM: no permission dialog in dump $i, and the dump is of $(dump_pkg "ev/perm-$i.xml")"
+      break
     fi
-    sleep 2
+    title=${P#title=}; title=${title% pkg=*}
+    id=permission_allow_foreground_only_button
+    if ! python3 tools/android/perm-dialog.py --dump "ev/perm-$i.xml" --tap "$id" >/dev/null; then
+      say "PERM: dialog $i '$title' could not be answered with $id; it carries: $(python3 tools/android/perm-dialog.py --dump "ev/perm-$i.xml" --ids | tr '\n' ' ')"
+      break
+    fi
+    answered=$((answered + 1))
+    t0=$(date +%s%3N); gone=""
+    # GONE IS THE TITLE DISAPPEARING, NOT THE TAP RETURNING. Polled for up to three seconds of wall clock,
+    # not ten rounds of a loop that would itself take ten minutes if a dump costs a minute.
+    while [ $(( $(date +%s%3N) - t0 )) -lt 3000 ]; do
+      sleep 0.3
+      ui "perm-$i-poll"
+      if ! python3 tools/android/perm-dialog.py --dump "ev/perm-$i-poll.xml" >/dev/null; then t1=$(date +%s%3N); gone=$((t1 - t0)); break; fi
+    done
+    if [ -n "$gone" ]; then
+      say "PERM: dialog $i '$title' answered with $id, and its title was gone after ${gone}ms"
+    else
+      say "PERM: dialog $i '$title' answered with $id, and its title is STILL THERE after 3000ms - that is a finding about the app, not a retry"
+    fi
   done
+  say "PERM: answered $answered dialog(s) in this pass; the dump's package is now $(dump_pkg "ev/perm-$i.xml")"
 }
 # BACK ONLY CLOSES SOMETHING THAT IS OPEN. With the app in front and no dialog, back exits the app.
 dismiss() {
@@ -272,7 +301,7 @@ wait_page() { # $1 = a name for the dumps and the lines, $2 = bound in seconds
     rb=$(grep -o 'class="android.widget.EditText"' "ev/wait-$1.xml" 2>/dev/null | wc -l)
     rp=$(dump_pkg "ev/wait-$1.xml")
     n=$((n + 1))
-    say "PAGE: $1 t=${t}s text=$rt boxes=$rb dump=$rp in front $(focus)"
+    say "PAGE: $1 t=${t}s text=$rt boxes=$rb dump=$rp ui=${UI_MS}ms in front $(focus)"
     # A DUMP OF SOMETHING ELSE IS NOT A PAGE THAT HAS NOT ARRIVED. The permission dialog the app raises at first
     # open sits over the entry screen and is what the dump carries; it has strings, so the old test called the page
     # up and went on to type at a dialog. Anything that is not the app's own package is dismissed and the wait goes on.
