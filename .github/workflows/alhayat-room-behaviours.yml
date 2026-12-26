@@ -17,6 +17,10 @@ on:
         description: 'the throwaway PIN'
         required: true
         default: '730918'
+      self_check:
+        description: 'prove the instrument before it judges: point the drive at a screen it cannot reach and require the log to say so. Ends the run after the checks.'
+        type: boolean
+        default: false
 permissions:
   contents: read
 
@@ -101,19 +105,6 @@ jobs:
                 sleep 2
               done
             }
-            # A FIELD IS TAPPED BY ITS NAME WHEN THE PAGE CAN BE READ, AND BY ITS PLACE WHEN IT CANNOT.
-            # $1 is the needle, or "-" to go straight to the coordinate; $2 $3 the point; $4 the text.
-            field() {
-              if [ "$1" = "-" ]; then say "ENTRY: tapping ($2,$3) directly"
-              elif tap "$1"; then say "ENTRY: $1 found by name"
-              else say "ENTRY: $1 is not readable, tapping ($2,$3)"; adb shell input tap "$2" "$3"
-              fi
-              sleep 1
-              adb shell input text "$4"
-              sleep 1
-              adb shell input keyevent 4      # the keyboard, not a dialog
-              sleep 1
-            }
             # BACK ONLY CLOSES SOMETHING THAT IS OPEN. With the app in front and no dialog, back exits the app.
             dismiss() {
               case "$(focus)" in
@@ -121,6 +112,29 @@ jobs:
                 "") say "DISMISS: no window to close" ;;
                 *) say "DISMISS: closing $(focus)"; adb shell input keyevent 4; sleep 2 ;;
               esac
+            }
+            # WHAT IS ACTUALLY ON THE SCREEN. Every "no control" line below goes through this, because a step
+            # that reports "no mic control on the room screen" while the room is not on screen has made a claim
+            # about a screen it never saw. Run 51929977085 printed five of those while the launcher was in front
+            # and the entry screen's own words were in its dump.
+            LABELS=""
+            screen() {
+              ui screen
+              LABELS=$(grep -o 'text="[^"]\+"' ev/screen.xml 2>/dev/null | sed 's/text="//; s/"$//' | head -14 | tr '\n' '|')
+              say "SCREEN: in front $(focus); packages in the dump: $(grep -o 'package="[^"]*"' ev/screen.xml 2>/dev/null | sed 's/package="//; s/"//' | sort -u | tr '\n' ' ')"
+              say "SCREEN: it carries: ${LABELS:-nothing readable}"
+            }
+            # The entry screen's own words. If they are on the screen, the room was never reached, and a
+            # behaviour measured here is a behaviour measured on the wrong screen.
+            on_entry() { case "$LABELS" in *"نسيت الـ PIN"*|*"ادخل بسمك"*) return 0 ;; esac; return 1; }
+            # A CONTROL THAT IS NOT THERE IS COULD-NOT-RUN, AND IT NAMES THE SCREEN IT LOOKED AT.
+            no_control() { # $1 = the step, $2 = the label it wanted
+              screen
+              if on_entry; then
+                say "$1: COULD-NOT-RUN - '$2' is not on this screen, and this screen is the ENTRY screen (it carries the entry screen's own words), so the room was never reached and nothing about $1 was measured"
+              else
+                say "$1: COULD-NOT-RUN - '$2' is not on the screen in front, so nothing about $1 was measured"
+              fi
             }
 
             adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
@@ -135,30 +149,116 @@ jobs:
             sleep 2
             shot 0-entry
             ui 0-entry
-            say "PROBE: text nodes uiautomator reads on the entry screen: $(grep -o 'text="[^"]*"' ev/0-entry.xml 2>/dev/null | wc -l)"
-            say "PROBE: content-desc nodes: $(grep -o 'content-desc="[^"]*"' ev/0-entry.xml 2>/dev/null | wc -l)"
+            # COUNTED AS NODES THAT CARRY SOMETHING, NOT AS ATTRIBUTES THAT EXIST. The v5 line counted every
+            # text="..." including text="", so "5 text nodes" could be five empty ones - and on run 51929977085
+            # it was a dump taken before the page had painted. The package line is the other half: a dump of the
+            # launcher is not a dump of the app, and only saying which package it came from can tell them apart.
+            say "PROBE: nodes carrying text on the entry screen: $(grep -o 'text="[^"]\+"' ev/0-entry.xml 2>/dev/null | wc -l)"
+            say "PROBE: nodes carrying a content-desc: $(grep -o 'content-desc="[^"]\+"' ev/0-entry.xml 2>/dev/null | wc -l)"
+            say "PROBE: packages in that dump: $(grep -o 'package="[^"]*"' ev/0-entry.xml 2>/dev/null | sed 's/package="//; s/"//' | sort -u | tr '\n' ' ')"
             adb shell dumpsys webviewupdate 2>/dev/null | head -6 | tee -a ev/REPORT.txt || say "PROBE: no webviewupdate service to ask"
-            # THE ENTRY, IN THIS APP'S OWN WORDS. The 1.5.248 drive looked for "field:name", "field:pin" and
-            # "ادخل الغرفة" - labels this page has never carried (zero occurrences of each in its own bytes) - so
-            # its first tap failed, the text went wherever the focus already was, and every step after it was
-            # aimed at an entry screen nobody had entered. These are the page's own words: اكتب اسمك on the name
-            # box, ادخل on the button; the PIN box is tapped by its place, because the word PIN also appears in
-            # the "forgot the PIN" line at the bottom of that screen and a text search would find that first.
-            field "اكتب اسمك" 360 737 "${{ inputs.account_name }}"
-            field "-" 360 851 "${{ inputs.account_pin }}"
-            if tap "ادخل"; then :; else say "ENTRY: ادخل is not readable, tapping (360,951)"; adb shell input tap 360 951; fi
+            # ---- THE INSTRUMENT PROVES ITSELF BEFORE IT JUDGES THE APP --------------------------------
+            # A harness that reports a state it did not measure is the defect this whole run is about, so the
+            # drive is pointed at a screen it cannot reach and has to say so, in the same words it uses on a
+            # bad day. Four checks, each one a thing this file now depends on. Run with self_check=true, the
+            # run ends here: nothing below is judged, and the job's exit code is the answer.
+            if [ "${{ inputs.self_check }}" = "true" ]; then
+              SC_FAILS=0
+              check() { # $1 = the text the log must carry, $2 = what it read, $3 = the name of the check
+                case "$2" in
+                  *"$1"*) say "SELFTEST: $3 - PASS" ;;
+                  *) say "SELFTEST: $3 - FAIL, the log did not say '$1'"; SC_FAILS=$((SC_FAILS + 1)) ;;
+                esac
+              }
+              # 1. A CONTROL THAT IS NOT ON THIS SCREEN IS COULD-NOT-RUN, AND IT NAMES THE SCREEN.
+              SC_OUT=$(no_control "MIC" "شغّل المايك")
+              check "COULD-NOT-RUN" "$SC_OUT" "a missing control is not a failure of the app"
+              check "this screen is the ENTRY screen" "$SC_OUT" "a missing control names the screen it was on"
+              # 2. A LABEL THAT IS NOT ON SCREEN IS NOT PRESSED BY GUESSWORK.
+              if tap "هذا-النص-ليس-على-الشاشة"; then SC_TAP=TAPPED; else SC_TAP=NOTFOUND; fi
+              check "NOTFOUND" "$SC_TAP" "an unknown label is refused, not tapped at a coordinate"
+              # 3. THE ENTRY MECHANISM CAN FIND ITS TARGET ON THIS SCREEN.
+              ui selfcheck
+              SC_XY=$(python3 tools/android/edit-field.py ev/selfcheck.xml 1 2>>ev/REPORT.txt || echo NONE)
+              if [ "$SC_XY" != "NONE" ]; then
+                say "SELFTEST: an editable box is found by its class, not by a label - PASS (box 1 at $SC_XY)"
+              else
+                say "SELFTEST: an editable box is found by its class, not by a label - FAIL, no editable box was found on the entry screen"
+                SC_FAILS=$((SC_FAILS + 1))
+              fi
+              # 4. THE DRIVE POINTED AT A SCREEN IT CANNOT REACH. Home takes the app away, and the harness has
+              #    to name the launcher rather than call the app empty. This is the check the rest depend on.
+              adb shell input keyevent KEYCODE_HOME
+              sleep 3
+              SC_HOME=$(no_control "MIC" "شغّل المايك")
+              check "not on the screen in front" "$SC_HOME" "a control missing from another app's screen is not blamed on this app"
+              case "$SC_HOME" in
+                *launcher*|*Launcher*) say "SELFTEST: the screen it was pointed at was named - PASS" ;;
+                *) say "SELFTEST: the screen it was pointed at was NOT named - FAIL"; SC_FAILS=$((SC_FAILS + 1)) ;;
+              esac
+              ensure_app
+              if [ "$SC_FAILS" -eq 0 ]; then
+                say "SELFTEST: PASS - the drive reports a miss as a miss, names the screen it was on, and does not press what it cannot find. Nothing below was judged."
+                exit 0
+              fi
+              say "SELFTEST: FAIL - $SC_FAILS check(s) did not hold; the six verdicts this file would produce are not trustworthy until they do."
+              exit 1
+            fi
+            # THE ENTRY. The 1.5.248 drive looked for "field:name", "field:pin" and "ادخل الغرفة" - labels
+            # this page has never carried - so its first tap failed, the text went wherever the focus already
+            # was, and every step after it was aimed at an entry screen nobody had entered. Then the 1.5.251
+            # drive looked for "اكتب اسمك", which that page had stopped saying.
+            # THE BOXES ARE FOUND BY WHAT THEY ARE, NOT BY WHAT THEY SAY. 1.5.251's entry screen names its PIN
+            # box only by a placeholder ("ادخل بسمك والـ PIN") and its name box by nothing at all, so a text
+            # search finds the sentence and a coordinate survives only until the layout moves. uiautomator
+            # exposes the page's inputs as EditText nodes, so they are taken in order: box 1 the name, box 2
+            # the PIN.
+            enter_field() { # $1 = the 1-based editable box on screen, $2 = the text to type
+              ui entry
+              xy=$(python3 tools/android/edit-field.py ev/entry.xml "$1" 2>>ev/REPORT.txt) || {
+                say "ENTRY: no editable box $1 on the entry screen; it carries: $(grep -o 'text="[^"]\+"' ev/entry.xml 2>/dev/null | sed 's/text="//; s/"$//' | head -8 | tr '\n' '|')"
+                return 0
+              }
+              say "ENTRY: box $1 at $xy"
+              adb shell input tap ${xy% *} ${xy#* }
+              sleep 1
+              adb shell input text "$2"
+              sleep 1
+              adb shell input keyevent 111
+              sleep 1
+            }
+            enter_field 1 "${{ inputs.account_name }}"
+            enter_field 2 "${{ inputs.account_pin }}"
+            # The button says "ادخل" and the hint above it says "ادخل بسمك والـ PIN"; tap-text tries an exact
+            # label first, so this presses the button and not the sentence.
+            if tap "ادخل"; then say "ENTRY: pressed ادخل"
+            else
+              screen
+              say "ENTRY: ادخل is not on this screen; it carries: ${LABELS:-nothing readable}"
+            fi
             sleep 12
             handle_perm
             shot 1-room
             ui 1-room
-            say "PROBE: text nodes after entry: $(grep -o 'text="[^"]*"' ev/1-room.xml 2>/dev/null | wc -l)"
+            say "PROBE: nodes carrying text after entry: $(grep -o 'text="[^"]\+"' ev/1-room.xml 2>/dev/null | wc -l)"
+            say "PROBE: packages in that dump: $(grep -o 'package="[^"]*"' ev/1-room.xml 2>/dev/null | sed 's/package="//; s/"//' | sort -u | tr '\n' ' ')"
             say "PROBE: what is in front after entry: $(focus)"
             ensure_app
+            # DID THE ENTRY LAND? Read from the screen, not from the tap having returned 0.
+            ui after-entry
+            LABELS=$(grep -o 'text="[^"]\+"' ev/after-entry.xml 2>/dev/null | sed 's/text="//; s/"$//' | head -14 | tr '\n' '|')
+            if on_entry; then
+              ENTERED=0
+              say "ENTRY: still on the entry screen after pressing ادخل - the room was NOT reached. Every behaviour below is measured on this screen unless a step says otherwise, and each step that cannot find its control answers COULD-NOT-RUN with the screen it was actually on."
+            else
+              ENTERED=1
+              say "ENTRY: the entry screen's own words are gone, so the room is what is in front"
+            fi
             # THE MIC. Four questions: does the prompt appear, does it record, does the other side hear it, does it
             # survive leaving and rejoining. The first is asked here; "does the other side hear it" needs a second
             # client and this lane has one device, so that line is reported NOT MEASURED, never as working.
             timeout 30 adb logcat -c || true
-            tap "شغّل المايك" || tap "Turn on the mic" || say "MIC: no mic control on the room screen"
+            tap "شغّل المايك" || tap "Turn on the mic" || no_control "MIC" "شغّل المايك"
             sleep 4
             shot 2-mic-after-tap
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|GrantPermissions" | tee -a ev/REPORT.txt
@@ -173,12 +273,12 @@ jobs:
             # question. The verdict is a playable MP4 of non-zero length in Movies/Al-Hayat, read from the
             # device - not from the app's word for it.
             timeout 30 adb logcat -c || true
-            tap "سجّل الشاشة" || tap "Record the screen" || tap "شارك شاشتك" || tap "Share your screen" || say "RECORD: no record control on the room screen"
+            tap "سجّل الشاشة" || tap "Record the screen" || tap "شارك شاشتك" || tap "Share your screen" || no_control "RECORD" "سجّل الشاشة"
             sleep 3
             shot 4-record-consent
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|MediaProjection|GrantPermissions" | tee -a ev/REPORT.txt
             # Android's own consent sheet. Its button says "Start now" on the AOSP image this lane boots.
-            tap "Start now" || tap "ابدأ الآن" || tap "Start recording" || tap "بدء التسجيل" || say "RECORD: no consent button appeared"
+            tap "Start now" || tap "ابدأ الآن" || tap "Start recording" || tap "بدء التسجيل" || no_control "RECORD consent" "Start now"
             sleep 2
             # the notification Android requires, and the permission for it on 13 and newer
             tap "Allow" || tap "السماح" || say "RECORD: no notification permission dialog (already granted, or not asked)"
@@ -187,7 +287,7 @@ jobs:
             adb shell dumpsys notification --noredact 2>/dev/null | grep -iE "capture|الحياة|alhayat" | head -6 | tee -a ev/REPORT.txt || true
             timeout 20 adb logcat -d > ev/record-logcat.txt || true
             grep -iE "MediaProjection|ScreenRecord|MediaRecorder|VirtualDisplay|record" ev/record-logcat.txt | tail -20 | tee -a ev/REPORT.txt || true
-            tap "وقّف التسجيل" || tap "Stop recording" || say "RECORD: no stop control"
+            tap "وقّف التسجيل" || tap "Stop recording" || no_control "RECORD stop" "وقّف التسجيل"
             sleep 8
             shot 6-record-stopped
             # WHERE IT WENT. A recording he cannot find is the same as no recording.
@@ -199,38 +299,38 @@ jobs:
             grep -iE "ScreenRecord|saved|failed|denied" ev/record-stop-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
             ensure_app
             # THE CODE SECTION: files and folders.
-            tap "الكود" || tap "Code" || say "CODE: no code control"
+            tap "الكود" || tap "Code" || no_control "CODE" "الكود"
             sleep 12
             shot 5-code
             ui 5-code
             say "FILES: the list before anything is created:"
             grep -o 'text="[^"]*"' ev/5-code.xml | sort -u | head -30 | tee -a ev/REPORT.txt || true
-            tap "+ ملف" || tap "+ File" || say "FILES: no create-file control"
+            tap "+ ملف" || tap "+ File" || no_control "FILES create-file" "+ ملف"
             sleep 2
             adb shell input text "testfile"
             sleep 1
             shot 6-file-named
-            tap "إنشاء" || tap "Create" || say "FILES: no create confirm"
+            tap "إنشاء" || tap "Create" || no_control "FILES create confirm" "إنشاء"
             sleep 3
             shot 7-file-created
             ui 7-file-created
             grep -o 'text="testfile[^"]*"' ev/7-file-created.xml | head -5 | tee -a ev/REPORT.txt || say "FILES: testfile is not in the list after creating it"
-            tap "+ مجلد" || tap "+ Folder" || say "FILES: no create-folder control"
+            tap "+ مجلد" || tap "+ Folder" || no_control "FILES create-folder" "+ مجلد"
             sleep 2
             adb shell input text "testfolder"
             sleep 1
-            tap "إنشاء" || tap "Create" || say "FILES: no create confirm for the folder"
+            tap "إنشاء" || tap "Create" || no_control "FILES create confirm for the folder" "إنشاء"
             sleep 3
             shot 8-folder-created
             ui 8-folder-created
             grep -o 'text="testfolder[^"]*"' ev/8-folder-created.xml | head -5 | tee -a ev/REPORT.txt || say "FILES: testfolder is not in the list after creating it"
-            tap "testfile" || say "FILES: the new file could not be tapped in the list"
+            tap "testfile" || no_control "FILES open the new file" "testfile"
             sleep 3
             shot 9-file-opened
             # RENAME: workspace.js has create, open and delete and nothing that renames, so this line is the
             # measurement, not a failure of the drive.
             say "RENAME: no rename control exists in the code section - nothing to press"
-            tap "×" || say "FILES: no delete control on the row"
+            tap "×" || no_control "FILES delete" "×"
             sleep 3
             shot 10-after-delete
             ui 10-after-delete
@@ -242,12 +342,12 @@ jobs:
             # nothing at all happened. So the verdict here is "did Android's own picker, or the camera, come to
             # the front", read from mCurrentFocus - not "did a photograph arrive in a message", because this
             # emulator holds no photographs and a lane that asks for one measures its own image, not the app.
-            tap "الشات" || say "CHAT: no chat control"
+            tap "الشات" || no_control "CHAT" "الشات"
             sleep 6
             shot 7-chat
             ui 7-chat
             timeout 20 adb logcat -c || true
-            tap "صورة" || say "PHOTO: no photo control in the composer"
+            tap "صورة" || no_control "PHOTO" "صورة"
             sleep 4
             shot 8-photo-after-tap
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
@@ -255,7 +355,7 @@ jobs:
             grep -iE "onShowFileChooser|ACTION_OPEN_DOCUMENT|DocumentsUI|FileChooser|START u0" ev/photo-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
             dismiss
             timeout 20 adb logcat -c || true
-            tap "كاميرا" || say "CAMERA: no camera control in the composer"
+            tap "كاميرا" || no_control "CAMERA" "كاميرا"
             sleep 4
             shot 9-camera-after-tap
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|GrantPermissions" | tee -a ev/REPORT.txt
@@ -267,7 +367,7 @@ jobs:
             grep -iE "ACTION_IMAGE_CAPTURE|MediaStore|Permission|camera" ev/camera-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
             dismiss
             timeout 20 adb logcat -c || true
-            tap "ملف" || say "FILE: no file control in the composer"
+            tap "ملف" || no_control "FILE" "ملف"
             sleep 4
             shot 11-file-after-tap
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
@@ -278,7 +378,7 @@ jobs:
             sleep 2
             adb shell am start -n "$ACT"
             sleep 10
-            tap "الكود" || tap "Code" || say "CODE: no code control after the restart"
+            tap "الكود" || tap "Code" || no_control "CODE after the restart" "الكود"
             sleep 10
             shot 11-after-restart
             ui 11-after-restart
@@ -293,12 +393,12 @@ jobs:
             sleep 2
             adb shell am start -n "$ACT"
             sleep 12
-            tap "صورتك" || say "PICTURE: no picture control on the home screen"
+            tap "صورتك" || no_control "PICTURE" "صورتك"
             sleep 4
             shot 12-picture-card
             ui 12-picture-card
             timeout 20 adb logcat -c || true
-            tap "من صوري" || say "PICTURE: no from-my-photos control"
+            tap "من صوري" || no_control "PICTURE from-my-photos" "من صوري"
             sleep 4
             shot 13-picture-photos-after-tap
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tee -a ev/REPORT.txt
@@ -306,7 +406,7 @@ jobs:
             grep -iE "onShowFileChooser|ACTION_OPEN_DOCUMENT|DocumentsUI|FileChooser|START u0" ev/picture-photos-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
             dismiss
             timeout 20 adb logcat -c || true
-            tap "الكاميرا" || say "PICTURE: no camera control on the picture card"
+            tap "الكاميرا" || no_control "PICTURE camera" "الكاميرا"
             sleep 4
             shot 14-picture-camera-after-tap
             adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|GrantPermissions" | tee -a ev/REPORT.txt
@@ -318,6 +418,11 @@ jobs:
             grep -iE "getUserMedia|Camera|Permission|MediaStream" ev/picture-camera-logcat.txt | tail -10 | tee -a ev/REPORT.txt || true
             dismiss
             timeout 60 adb logcat -d > ev/logcat.txt || true
+            # THE SIX, ON ONE LINE EACH, AT THE END. A log whose verdicts are scattered through it is a log the
+            # reader has to assemble. ENTERED decides whether any of them is about the room at all, so it comes
+            # first; each behaviour's own line above names the screen it was measured on.
+            say "VERDICTS: entered the room: $ENTERED (1 = the entry screen's own words were gone after pressing ادخل)"
+            say "VERDICTS: files, folders, photos, camera, microphone and screen recording are each answered on the lines above; where a behaviour has no measured line, it is COULD-NOT-RUN with the screen it was on"
             ls -l ev
           logcat-declared: none
       - name: Keep what happened
