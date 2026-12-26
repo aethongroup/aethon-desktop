@@ -31,7 +31,7 @@
 //
 // Usage: node tools/ci/lint-workflow-parse.mjs [--self-test]
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
@@ -85,6 +85,36 @@ function runActionlint(bin, targets, cwd) {
   catch { return { findings: null, stderr: r.stderr || out, status: r.status }; }
 }
 
+/* THE EXPRESSION LENGTH, WHICH NO OTHER CHECK HERE CAN SEE.
+   GitHub refuses a workflow_dispatch whose expressions exceed 21,000 characters: "failed to parse workflow:
+   Exceeded max expression length 21000". The file loads, actionlint passes, and the refusal only appears when
+   somebody tries to start it - so from outside it reads as infrastructure rather than a workflow nobody can
+   dispatch. LUCID's mac workflow crossed that line once and could not be dispatched at all.
+
+   What is counted here is the characters inside every ${{ ... }} in the file, which is the closest thing this
+   tree can measure without GitHub's own counter. It is a proxy and it is labelled one: a file within a few
+   hundred characters of the limit is at the limit for practical purposes, and the fix is to move a long inline
+   script out of the workflow rather than to shave an expression. */
+const EXPRESSION_LIMIT = 21000;
+
+function expressionReport(root) {
+  const dir = join(root, '.github', 'workflows');
+  if (!existsSync(dir)) return { files: [], error: 'there is no .github/workflows directory, so nothing was read' };
+  const files = [];
+  for (const name of readdirSync(dir)) {
+    if (!/\.ya?ml$/.test(name)) continue;
+    const text = readFileSync(join(dir, name), 'utf8');
+    let total = 0, largest = 0, count = 0;
+    for (const m of text.matchAll(/\$\{\{([\s\S]*?)\}\}/g)) {
+      const n = m[1].length;
+      total += n; count++; if (n > largest) largest = n;
+    }
+    files.push({ file: `.github/workflows/${name}`, total, largest, count });
+  }
+  files.sort((a, b) => b.total - a.total);
+  return { files };
+}
+
 function selfTest(bin) {
   const dir = mkdtempSync(join(tmpdir(), 'al-selftest-'));
   try {
@@ -127,7 +157,49 @@ function selfTest(bin) {
       console.log('FAIL: a workflow that does parse was reported as gating - a check that refuses everything tells you nothing');
       process.exit(1);
     }
-    console.log(`self-test: the runner-context case is caught ("${gating[0].message.slice(0, 60)}...") and a valid workflow is not`);
+    /* The expression rule's two directions, in a fixture directory of its own so the real tree is not read.
+       A self-test that asserts only the caught direction cannot tell a rule from a rule that fires on
+       everything. */
+    const cases = [
+      { name: 'the runner context in a job-level env is caught', ok: gating.length > 0 },
+      { name: 'a valid workflow is not gating', ok: Boolean(ok.findings) && ok.findings.filter((f) => GATING.has(f.kind)).length === 0 },
+    ];
+    const expDir = mkdtempSync(join(tmpdir(), 'al-expr-'));
+    try {
+      mkdirSync(join(expDir, '.github', 'workflows'), { recursive: true });
+      const big = '${{ ' + 'x'.repeat(EXPRESSION_LIMIT + 1) + ' }}';
+      writeFileSync(join(expDir, '.github', 'workflows', 'big.yml'), [
+        'name: an expression past the dispatch limit',
+        'on:',
+        '  workflow_dispatch:',
+        'jobs:',
+        '  a:',
+        '    runs-on: ubuntu-latest',
+        '    steps:',
+        `      - run: echo ${big}`,
+        '',
+      ].join('\n'));
+      writeFileSync(join(expDir, '.github', 'workflows', 'small.yml'), [
+        'name: an expression inside the limit',
+        'on:',
+        '  workflow_dispatch:',
+        'jobs:',
+        '  a:',
+        '    runs-on: ubuntu-latest',
+        '    steps:',
+        '      - run: echo ${{ github.sha }}',
+        '',
+      ].join('\n'));
+      const rep = expressionReport(expDir);
+      const over = rep.files.filter((f) => f.total > EXPRESSION_LIMIT).map((f) => f.file);
+      cases.push({ name: 'an expression past 21,000 characters is caught', ok: over.length === 1 && over[0].endsWith('big.yml') });
+      cases.push({ name: 'a normal expression is not flagged', ok: !rep.files.some((f) => f.file.endsWith('small.yml') && f.total > EXPRESSION_LIMIT) });
+    } finally { rmSync(expDir, { recursive: true, force: true }); }
+    const expected = 4;
+    const wrong = cases.filter((c) => !c.ok).map((c) => c.name);
+    if (cases.length !== expected) wrong.push(`${cases.length} cases ran and ${expected} are named`);
+    if (wrong.length) { console.log('FAIL: ' + wrong.join('; ')); return 1; }
+    console.log(`self-test: all ${expected} cases called correctly (the runner-context case is caught: "${gating[0].message.slice(0, 60)}...")`);
     return 0;
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
@@ -168,4 +240,21 @@ if (advisory.length || other.length) {
 }
 if (fresh.length) { console.log(`FAIL: ${fresh.length} workflow finding(s) of a gating kind, so a file GitHub will not load can land. Fix the file or add a line to ${BASELINE} with the reason.`); process.exit(1); }
 if (stale.length) { console.log(`FAIL: ${stale.length} baseline line(s) can be deleted. The list may only shrink.`); process.exit(1); }
+/* The expression length is measured on every run, printed whether or not it is over, so a file drifting
+   towards the limit is visible before GitHub refuses it. It is not excusable by the baseline: a workflow that
+   cannot be dispatched is not debt, it is a button that does not work. */
+const expr = expressionReport(root);
+if (expr.error) {
+  console.log(`COULD-NOT-RUN: the expression length could not be measured - ${expr.error}. This is not a pass.`);
+  process.exit(3);
+}
+const over = expr.files.filter((f) => f.total > EXPRESSION_LIMIT);
+for (const f of over) {
+  console.log(`FAIL: ${f.file} [expression-length] its expressions total ${f.total} characters across ${f.count} expression(s), and GitHub refuses a workflow_dispatch past ${EXPRESSION_LIMIT} ("failed to parse workflow: Exceeded max expression length ${EXPRESSION_LIMIT}"). The file loads and actionlint passes; the refusal only appears when somebody tries to start it. Move the long inline script out of the workflow.`);
+}
+const near = expr.files.filter((f) => f.total > EXPRESSION_LIMIT * 0.9 && f.total <= EXPRESSION_LIMIT);
+for (const f of near) console.log(`note: ${f.file} is at ${f.total} of ${EXPRESSION_LIMIT} expression characters, so it is within a tenth of the dispatch limit`);
+const widest = expr.files[0];
+console.log(`expression length: ${expr.files.length} workflow file(s) measured, widest is ${widest ? `${widest.file} at ${widest.total} of ${EXPRESSION_LIMIT}` : 'none'}, ${over.length} over the limit`);
+if (over.length) { console.log(`FAIL: ${over.length} workflow file(s) cannot be dispatched. This is not the baseline's business: a workflow nobody can start is a button that does not work.`); process.exit(1); }
 console.log(`workflow parse: ${findings.length} finding(s), none of a gating kind that is not in the baseline (${gating.length} carried, ${base.entries ? base.entries.length : 0} baseline line(s))`);

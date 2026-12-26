@@ -2258,3 +2258,31 @@ a run only when a successful one exists on that commit.
 Next step, for whoever picks this up: read the Pages deployment 3854655f's own trigger and creation time in the
 account (958e5017e0e74e6858938ea978382ae9, project orion), and say which of the two deployers made it. The fix
 belongs on whichever path can put bytes live after the workflow that owns them refused.
+
+## A concurrency group shared across purposes cancels work with no error (sweep owed)
+
+GitHub keeps one running plus one pending run per concurrency group, so a third dispatch cancels the pending one
+and the loser gets a cancelled run and no error at all. Measured 2026-12-14: four lanes dispatched within ten
+minutes, three cancelled before doing any work. The group key has to name the purpose - the workflow plus whatever
+input distinguishes the run - so an ordinary deploy and a full-release-list read never cancel each other. An idle
+check before dispatching is a workaround, not the fix.
+
+This is a sweep across every dispatchable workflow rather than one edit, so it is recorded here as a line to work
+through rather than fixed in one commit. It is NOT in tools/ci/hygiene-full-known-reds.json on purpose: that file
+is a measurement of one run's reds, and a line added there without a run behind it would make the record claim a
+measurement nobody took.
+
+## A record, a tag or an announcement sitting behind a correctness check is deleted by a red (sweep owed)
+
+The shape: a step that records, tags or announces runs after a step that checks whether the thing was right, and
+GitHub's default is to skip it when the check fails. A deployment that happened is then left out of the record
+precisely because somebody doubted it - the most interesting row in the file, omitted.
+
+Measured 2026-12-26 on ORBIT's deploy, run 51924221519: the ship went out and the site moved to 0.6.50 at
+872a4d816a27, the page check then failed, and "Record it, so provenance can trace this surface to this run" and
+"Tell the image repository the shell moved" were both skipped. Fixed there by running the record under
+`always()` (with the page check's verdict written into the row) and the announcement whenever the ship succeeded.
+
+The sweep: every workflow where a record, a tag, an upload of evidence or an announcement follows a check. The
+rule is that the evidence runs whatever the check said, and the check's verdict travels inside the evidence rather
+than deciding whether it exists.
