@@ -105,7 +105,10 @@ handle_perm() {
         say "PERM: strategy $strat had nothing to press on dialog $i: $(tr '\n' ' ' < "ev/perm-$i-$strat.txt")"
         continue
       fi
-      res=$(perm_wait_gone 2500)
+      # `|| true` IS LOAD-BEARING: this file runs under `set -e`, and an assignment from a function that
+      # returns 1 ends the script. The "still there" answer is a RESULT here, not an error - without this
+      # the first press that did not dismiss the dialog would kill the run instead of being reported.
+      res=$(perm_wait_gone 2500) || true
       say "PERM: strategy $strat $(tr '\n' ' ' < "ev/perm-$i-$strat.txt") -> $res (polled every 150ms, bound 2500ms)"
       case "$res" in
         gone=*) dismissed="$strat"; break ;;
