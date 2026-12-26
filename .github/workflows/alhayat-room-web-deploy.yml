@@ -376,8 +376,11 @@ jobs:
           rc=$?
           set -e
           if [ "$rc" -eq 3 ]; then
-            echo "::warning::the live vars were not read, so this deploy cannot say they match the file"
-            exit 0
+            # 3 IS NOT A WARNING THAT PASSES. This branch turned "the live vars could not be read" into a green,
+            # so a deploy that never compared the worker with its config reported success - the three-to-zero
+            # the bypass lint exists for. It says COULD-NOT-RUN, names what it could not read, and exits 3.
+            echo "COULD-NOT-RUN: the live vars of alhayat-room could not be read (live-vars-check.sh exit 3), so whether the worker matches alhayat-room/deploy/wrangler.jsonc was not measured. This deploy is not wrong; it is unproven on the one thing this step exists to compare."
+            exit 3
           fi
           exit "$rc"
 
@@ -620,7 +623,7 @@ jobs:
           echo "$out"
           case "$rc" in
             0) exit 0 ;;
-            3) echo "::warning::$out"; exit 0 ;;
+            3) echo "::error::COULD-NOT-RUN: $out -- the pointer check could not read the page, so whether the page points at the APK this release cut was not measured. Nothing here says the pointer is wrong, and nothing here says it is right."; exit 3 ;;
             *) echo "::error::$out"; exit "$rc" ;;
           esac
 
