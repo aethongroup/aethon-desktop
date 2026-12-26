@@ -61,7 +61,7 @@ PKG=com.alhayat.room
 # and then the camera in one forEach behind an ah.permsAsked guard (app.js:629-637), so a cleared device queues
 # exactly two dialogs, in that order - and a third, or the same title a third time, is a finding.
 handle_perm() {
-  local i=0 answered=0 title id gone t0 t1 P
+  local i=0 answered=0 title id gone t0 t1 polls elapsed P
   while [ "$i" -lt 4 ]; do
     i=$((i + 1))
     ui "perm-$i"
@@ -76,18 +76,24 @@ handle_perm() {
       break
     fi
     answered=$((answered + 1))
-    t0=$(date +%s%3N); gone=""
+    t0=$(date +%s%3N); gone=""; polls=0
     # GONE IS THE TITLE DISAPPEARING, NOT THE TAP RETURNING. Polled for up to three seconds of wall clock,
     # not ten rounds of a loop that would itself take ten minutes if a dump costs a minute.
     while [ $(( $(date +%s%3N) - t0 )) -lt 3000 ]; do
       sleep 0.3
+      polls=$((polls + 1))
       ui "perm-$i-poll"
       if ! python3 tools/android/perm-dialog.py --dump "ev/perm-$i-poll.xml" >/dev/null; then t1=$(date +%s%3N); gone=$((t1 - t0)); break; fi
     done
+    # THE NUMBER ON THIS LINE IS THE TIME THAT PASSED, NOT THE WINDOW THAT WAS SET. The window is tested before
+    # the dump, so one round can outlast it by a minute when a dump is slow; printing "after 3000ms" beside a
+    # check that finished 66 seconds later is a right conclusion carrying a false number, on a line written to
+    # be trusted. So elapsed is measured after the loop and the last dump's own cost is printed beside it.
+    t1=$(date +%s%3N); elapsed=$((t1 - t0))
     if [ -n "$gone" ]; then
-      say "PERM: dialog $i '$title' answered with $id, and its title was gone after ${gone}ms"
+      say "PERM: dialog $i '$title' answered with $id, and its title was gone after ${gone}ms (${polls} poll(s), last dump ${UI_MS}ms)"
     else
-      say "PERM: dialog $i '$title' answered with $id, and its title is STILL THERE after 3000ms - that is a finding about the app, not a retry"
+      say "PERM: dialog $i '$title' answered with $id, and its title was STILL THERE when the check ended ${elapsed}ms later (${polls} poll(s), last dump ${UI_MS}ms) - the window is 3000ms and a dump can outlast it, so the elapsed number is the measurement; that is a finding about the app, not a retry"
     fi
   done
   say "PERM: answered $answered dialog(s) in this pass; the dump's package is now $(dump_pkg "ev/perm-$i.xml")"
