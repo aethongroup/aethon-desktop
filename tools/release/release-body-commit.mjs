@@ -299,6 +299,24 @@ else {
   for (const o of other) console.log(`NAMED_OTHER: ${o.tag}: body says ${o.named.slice(0, 12)}, tag is ${String(o.tag_commit).slice(0, 12)} - legitimate only if it is the build commit`);
   console.log(`SUMMARY: ${releases.length} releases read, ${count('PASS')} pass, ${count('FAIL')} fail, ${count('NAMED_OTHER')} named another commit, ${count('UNRESOLVED')} unresolved, ${count('DRAFT')} draft (not judged), ${count('LEGACY')} legacy (published before their own family\'s cut-off)`);
   console.log(`historical bodies naming no commit: ${debt.count} of ${debt.recorded} recorded (${debt.seen} more recorded with a commit)`);
+  /* THE COUNT BESIDE THE LAST COUNT, so a stale baseline is visible in the output rather than in somebody's memory.
+     Measured 2026-12-26: a baseline of 555 was being cited after the number had become 557, and the only way to
+     notice was for a reader to re-derive it - which is exactly what a recorded series is for. Nothing here fails
+     on the delta: growth is already a FAIL through the rows themselves, and a rule that also failed on its own
+     record would go red every time the record was one run behind. */
+  {
+    const series = readFailCounts(readFileSync(historyPath, 'utf8'));
+    const last = series.length ? series[series.length - 1] : null;
+    const now = count('FAIL');
+    if (!last) {
+      console.log(`count now: ${now} fail; no reading was ever recorded, so whether it grew cannot be said - write this one into ${historyPath} as "failcount <iso> ${now} of ${releases.length}"`);
+    } else {
+      const d = now - last.count;
+      const word = d === 0 ? 'unchanged' : d > 0 ? `GREW by ${d}` : `fell by ${-d}`;
+      console.log(`count now: ${now} fail; last recorded ${last.count} at ${last.at} (${word})${last.of ? `; that reading covered ${last.of} releases` : ''}`);
+      if (d !== 0) console.log(`       a series is only useful if it is kept current: append "failcount <iso> ${now} of ${releases.length}" to ${historyPath} when this reading is the one to keep`);
+    }
+  }
   /* A PRE-RULE TAG THE RECORDED SET HAS NEVER SEEN IS A RECORDING GAP, NOT A BODY DEFECT. Measured 2026-12-25:
      the set was seeded from reads that stopped before the end of the history, so a complete read finds tags it
      has never heard of - and failing on each of them turned a stale recording into a red that named no body
