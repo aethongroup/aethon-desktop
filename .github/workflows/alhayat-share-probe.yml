@@ -1,0 +1,217 @@
+name: Al-Hayat Room Android - a file shared to an app that records what it got
+
+# THE RECEIVER'S RECORD, NOT THE SENDER'S LOG. The app's own Log.i("AlHayatShare", ...) says what it meant to send,
+# and a share that hands over a zero-byte file logs the same line as one that works. So this lane installs a probe
+# app (tools/android/share-probe) that declares ACTION_SEND, reads the stream it is actually handed, and writes the
+# name, the byte count, the type it was told and whether the stream could be opened - four separate facts, because
+# "the stream would not open" and "zero bytes" are different failures.
+#
+# THE RUN FAILS WHEN THE RECORD IS MISSING. A share test that passes because nothing was written is the same defect
+# as a gate that reads green on a could-not-run, so a missing record file is a failure with its own sentence.
+#
+# THE PAGE IS REBUILT BEFORE THE APK. assets/app.html is a snapshot of the page, so an APK built from a tree whose
+# page changed and whose snapshot did not ships the OLD page and passes every check. bundle-page.py runs here, and
+# the packaged page is then read back out of the APK and held to the strings this test needs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch_note:
+        description: 'why this run exists, printed in the log'
+        required: false
+        default: ''
+      account_name:
+        description: 'the throwaway account name (ASCII, because the harness types with adb)'
+        required: true
+        default: 'ikhtibar2631'
+      account_pin:
+        description: 'the throwaway PIN for that account'
+        required: true
+        default: '730918'
+
+permissions:
+  contents: read
+
+jobs:
+  share:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build the page, then the APK, then read the packaged page back
+        run: |
+          set -euo pipefail
+          cd alhayat-room-android-src
+          python3 bundle-page.py --src ../alhayat-room/app --out app/src/main/assets/app.html \
+            --room-base https://alhayat-room.aethongroup.workers.dev/room/hayat --version 1.5.263
+          ./gradlew --no-daemon -PahVersionName=1.5.263 -PahVersionCode=105263 :app:assembleDebug
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          echo "APK=$PWD/$APK" >> "$GITHUB_ENV"
+          ls -l "$APK"
+          # THE PACKAGED PAGE IS THE PATCHED ONE, READ OUT OF THE APK ITSELF. A build that shipped the committed
+          # snapshot would carry no share arrow at all and every later step would still pass.
+          python3 - "$APK" <<'PY'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          html = z.read('assets/app.html').decode('utf-8', 'replace')
+          need = ['data-wsshare', 'shareText']
+          missing = [n for n in need if n not in html]
+          print('packaged page: %d bytes, %s' % (len(html), 'carries ' + ', '.join(need) if not missing else 'MISSING ' + ', '.join(missing)))
+          if missing:
+              raise SystemExit('FAIL: the APK does not carry the patched page (%s), so it is the old page in a new package' % ', '.join(missing))
+          PY
+
+      - name: Build the probe that records what it receives
+        run: |
+          set -euo pipefail
+          bash tools/android/share-probe/build.sh "$RUNNER_TEMP/probe"
+          echo "PROBE=$RUNNER_TEMP/probe/share-probe.apk" >> "$GITHUB_ENV"
+          ls -l "$RUNNER_TEMP/probe/share-probe.apk"
+
+      - name: Share one file to the probe and read its record
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          panel: 720x1280@320
+          script: |
+            set -e
+            mkdir -p out
+            REC="Android/data/com.datum.shareprobe/files/share-probe.txt"
+            adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
+            adb shell pm disable-user --user 0 com.google.android.apps.photos >/dev/null 2>&1 || true
+            adb shell "su 0 setprop persist.sys.timezone Africa/Cairo" >/dev/null 2>&1 \
+              || adb shell setprop persist.sys.timezone Africa/Cairo >/dev/null 2>&1 || true
+            for i in 1 2 3; do
+              python3 tools/android/tap-text.py "NEXT" --timeout 6 >/dev/null 2>&1 || true
+              sleep 1
+            done
+            adb install -r "$PROBE"
+            adb install -r "$APK"
+            adb shell pm grant com.alhayat.room android.permission.RECORD_AUDIO || true
+            adb shell pm grant com.alhayat.room android.permission.INTERNET || true
+            # a record from an earlier attempt must never be read as this attempt's answer
+            adb shell rm -f "/sdcard/$REC" >/dev/null 2>&1 || true
+            echo "probe installed: $(adb shell pm list packages | grep -c com.datum.shareprobe) package(s) named com.datum.shareprobe"
+            ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
+            [ -n "$ACT" ] || { echo "COULD-NOT-RUN: no launchable activity for com.alhayat.room"; exit 3; }
+            adb shell am start -n "$ACT"
+            sleep 8
+            ensure_app() {
+              F=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1)
+              case "$F" in
+                *com.alhayat.room*) echo "in front: the app" ;;
+                *com.datum.shareprobe*) echo "in front: the probe (it finishes at once; that is expected)" ;;
+                *) echo "NOT IN FRONT: ${F:-nothing} - relaunching"; adb shell am start -n "$ACT" >/dev/null 2>&1; sleep 3 ;;
+              esac
+            }
+            dismiss_dialog() {
+              for label in "WHILE USING THE APP" "Allow" "OK" "السماح"; do
+                if python3 tools/android/tap-text.py "$label" --timeout 3 >/dev/null 2>&1; then
+                  echo "dismissed a system dialog by pressing \"$label\""; sleep 1; return 0
+                fi
+              done
+              return 0
+            }
+            ensure_app
+            dismiss_dialog
+            python3 tools/android/tap-text.py "field:name" || echo "note: no field:name on this screen"
+            adb shell input text "${{ inputs.account_name }}"
+            adb shell input keyevent 4
+            sleep 1
+            python3 tools/android/tap-text.py "field:pin" || echo "note: no field:pin on this screen"
+            adb shell input text "${{ inputs.account_pin }}"
+            adb shell input keyevent 4
+            sleep 1
+            python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || echo "note: no enter-the-room control"
+            sleep 8
+            ensure_app
+            python3 tools/android/tap-text.py "افتح الغرفة" || python3 tools/android/tap-text.py "Open the room" || echo "note: no open-the-room control"
+            sleep 6
+            ensure_app
+            python3 tools/android/tap-text.py "الكود" || python3 tools/android/tap-text.py "Code" || echo "note: no code control"
+            sleep 10
+            ensure_app
+            dismiss_dialog
+            # THE COLUMN IS OPENED IF IT IS NOT ALREADY: the code screen opens with its files in front of it, and a
+            # blind tap on the toggle would close them.
+            if ! (adb shell uiautomator dump /sdcard/ws.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ws.xml 2>/dev/null | grep -qF '+ ملف'); then
+              python3 tools/android/tap-text.py "الملفات" || python3 tools/android/tap-text.py "Files" || echo "note: no files toggle"
+              sleep 3
+              ensure_app
+            fi
+            adb exec-out screencap -p > out/1-files-column.png
+            # A FILE TO SHARE. The workspace may start empty; the card's own "+ ملف" then "إنشاء" makes one.
+            if ! (adb shell uiautomator dump /sdcard/ws2.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ws2.xml 2>/dev/null | grep -qF 'شارك الملف'); then
+              python3 tools/android/tap-text.py "+ ملف" || echo "note: no + ملف"
+              sleep 2
+              adb shell input text "share.txt"
+              sleep 1
+              python3 tools/android/tap-text.py "إنشاء" || python3 tools/android/tap-text.py "Create" || echo "note: no create control"
+              sleep 3
+              ensure_app
+            fi
+            adb exec-out screencap -p > out/2-before-share.png
+            python3 tools/android/tap-text.py "شارك الملف" || python3 tools/android/tap-text.py "Share the file" || { echo "FAIL: no share control on any file row, so nothing was shared"; adb exec-out screencap -p > out/3-no-share-control.png; exit 1; }
+            sleep 4
+            adb exec-out screencap -p > out/3-chooser.png
+            python3 tools/android/tap-text.py "ShareProbe" || { echo "FAIL: the chooser did not offer the probe, so nothing was received"; exit 1; }
+            sleep 5
+            adb exec-out screencap -p > out/4-after-share.png
+            # THE RECORD, OR A FAILURE THAT SAYS SO.
+            if adb exec-out cat "/sdcard/$REC" > out/share-probe.txt 2>/dev/null && [ -s out/share-probe.txt ]; then
+              echo "=== the receiver's own record ==="
+              cat out/share-probe.txt
+              python3 - out/share-probe.txt <<'PY'
+            import json, sys
+            lines = [l for l in open(sys.argv[1]).read().splitlines() if l.strip()]
+            r = json.loads(lines[-1])
+            print('filename: %s' % (r.get('display_name') or r.get('title') or '<none>'))
+            print('bytes: %s' % r.get('bytes'))
+            print('type told to the receiver: %s' % r.get('intent_type'))
+            print('type resolved for the URI: %s' % r.get('resolved_type'))
+            print('stream opened: %s%s' % (r.get('opened'), '' if r.get('opened') else ' - ' + str(r.get('open_error'))))
+            bad = []
+            if not r.get('opened'):
+                bad.append('the receiver could not open the stream (%s)' % r.get('open_error'))
+            if r.get('bytes') in (None, -1):
+                bad.append('the byte count was never measured')
+            elif r.get('bytes') == 0:
+                bad.append('the receiver was handed zero bytes')
+            if not (r.get('display_name') or r.get('title')):
+                bad.append('the receiver was told no filename')
+            if bad:
+                print('FAIL: ' + '; '.join(bad))
+                raise SystemExit(1)
+            print('PASS: the receiver opened the stream and recorded %s bytes of %s' % (r.get('bytes'), r.get('display_name') or r.get('title')))
+            PY
+            else
+              echo "FAIL: the probe wrote no record at /sdcard/$REC, so nothing can be said about what was received - and a share nobody recorded is not a share that worked"
+              adb shell ls -l "/sdcard/Android/data/com.datum.shareprobe/files/" 2>&1 || true
+              exit 1
+            fi
+            timeout 60 adb logcat -d > out/logcat.txt || true
+            ls -l out
+
+          logcat-declared: none
+
+      - name: Keep the frames and the record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-share-probe
+          path: out/
+          if-no-files-found: warn
+          retention-days: 14
