@@ -427,10 +427,14 @@ let confirming = null;
             <button class="btn-sm" data-wsnewok="1">${esc(t("ws_new_ok"))}</button>
             <button class="btn-sm ghost" data-wsnewcancel="1">${esc(t("ws_new_cancel"))}</button>
           </div>` : ""}
+          /* THE SAFE ANSWER IS THE ONE THE EYE IS DRAWN TO. Every other surface in this program accents the button it
+             wants pressed, so the accent on a delete question goes to إلغاء and the destructive answer takes the same
+             .stop red the recording control uses. A thumb that presses the accented button out of habit must land on
+             the one that keeps the file. */
           ${confirming ? `<div class="ws-del" role="alertdialog" aria-label="${esc(t("ws_del_ask").replace("{name}", confirming.split("/").pop()))}">
             <span class="ws-del-q">${esc(t("ws_del_ask").replace("{name}", confirming.split("/").pop()))}</span>
-            <button class="btn-sm" data-wsdelok="1">${esc(t("ws_del_yes"))}</button>
-            <button class="btn-sm ghost" data-wsdelcancel="1">${esc(t("ws_del_no"))}</button>
+            <button class="btn-sm stop" data-wsdelok="1">${esc(t("ws_del_yes"))}</button>
+            <button class="btn-sm" data-wsdelcancel="1">${esc(t("ws_del_no"))}</button>
           </div>` : ""}
           <div class="ws-list">${treeHTML(buildTree(), 0)}</div>
           ${(() => {
