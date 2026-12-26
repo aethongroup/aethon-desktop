@@ -1,0 +1,79 @@
+name: Pinned looks
+
+# A look he chose is evidence only while something holds the shipped build to it. That evidence lived in two
+# messages and a scratch file, and a workspace reset takes both; tools/release/look-pins.json is where it lives
+# now and this is the gate that reads it.
+#
+# The gate fails when a shipped build is older than the pin it claims to satisfy, and when a pinned declaration
+# has moved. It prints COULD-NOT-CHECK - never a pass - when the pins file is missing, a product has no pin, a
+# row has no hash yet, or the served document or bytes cannot be read. Exit 3 arrives at the runner through
+# tools/release/gate-exit.sh, which makes it red: "we did not look" is not "it is fine".
+#
+# It never edits a look. A deliberate change passes only as a superseded row carrying the message id where he
+# approved it, and the gate says so by name when that id is missing.
+
+on:
+  schedule:
+    # Hourly, on an offset that collides with no other sweep. Two HTTP reads and one file read: the cost of a
+    # quiet run is a couple of seconds, and a shipped build can fall behind a pin at any hour.
+    - cron: '41 * * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/release/look-pins.json'
+      - 'tools/ci/look-pins.mjs'
+      - '.github/workflows/look-pins.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: look-pins-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pins:
+    name: Every pinned look is carried by a shipped build, or says what could not be checked
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The gate's own verdicts are proved before it judges a pin
+        run: |
+          rc=0
+          node tools/ci/look-pins.mjs --self-test > /tmp/look-pins-selftest.txt 2>&1 || rc=$?
+          cat /tmp/look-pins-selftest.txt
+          bash tools/release/gate-exit.sh "the gate's own planted cases" "$rc" /tmp/look-pins-selftest.txt
+
+      - name: Read every pin
+        id: check
+        # No continue-on-error and no pipe: a step output written by a step that later fails is not a status,
+        # and `node ... | tee` returns tee's code. Redirect, then print, then translate the code once.
+        run: |
+          rc=0
+          node tools/ci/look-pins.mjs > /tmp/look-pins.txt 2>&1 || rc=$?
+          cat /tmp/look-pins.txt
+          echo "$rc" > /tmp/look-pins.rc
+          bash tools/release/gate-exit.sh "every pinned look" "$rc" /tmp/look-pins.txt
+
+      - name: Say what it found, where a person reads it
+        if: always()
+        run: |
+          { echo '### Pinned looks'; echo ''; echo '```'; cat /tmp/look-pins.txt 2>/dev/null || echo 'the gate produced no output'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          case "$(cat /tmp/look-pins.rc 2>/dev/null || echo 0)" in
+            0) echo 'every pinned look is carried by a shipped build and a tree that still declares it' ;;
+            3) echo '::warning::at least one pin could not be checked - unmeasured, not held; each is named above' ;;
+            *) echo 'FAIL: at least one pinned look is not carried by what is shipped - the lines above name the file, the block and the property' ;;
+          esac
+
+      # The belt beside the braces, for the same reason family-completeness carries one: a green that prints a
+      # FAIL teaches people to trust green.
+      - name: A FAIL or COULD-NOT-CHECK line in the output stops the run
+        if: always()
+        run: |
+          if grep -Eq '^(FAIL|COULD-NOT-CHECK):' /tmp/look-pins.txt 2>/dev/null; then
+            echo "FAIL: the gate printed a line that stops a green: $(grep -E '^(FAIL|COULD-NOT-CHECK):' /tmp/look-pins.txt | head -1)"
+            exit 1
+          fi
+          echo "no FAIL and no COULD-NOT-CHECK line in the output"

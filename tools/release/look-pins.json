@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "what": "The looks he chose, pinned to the build that carries them, so the evidence survives a workspace reset, a compaction and a lane going quiet. Read by tools/ci/look-pins.mjs, never edited by it except to write a hash back.",
+  "rules_for_a_reader": [
+    "A pin names a product, the look, the build that carries it, and the message ids or commit that prove it.",
+    "rows[0] is the current claim. Every later row is a deliberate change and must carry superseded_by, the message id where he approved it. A superseded row with no id is a finding, not a change.",
+    "claim_form is first_carried_at when the commit that first carried the look is known, and first_pinned_at when only the earliest build we can date is known. The weaker form is written down rather than guessed at.",
+    "sha256 fields are written by the gate from the bytes it read: served_sha256 from the bytes the server sends, never from a normalised copy. A null hash is COULD-NOT-CHECK until the gate writes it."
+  ],
+  "pins": [
+    {
+      "product": "alhayat-room",
+      "look": "lift",
+      "claim_form": "first_carried_at",
+      "claim_note": "The stronger form, because the commit that carried the restore is known: 9cbd14339 is the commit whose styles.css holds the mint-to-turquoise gradient, the inset highlight, the 3px press and the swatches taken out of the Lift list. The build that serves it is 1.5.243, build v093daa4, versionCode 10743. The build before it that we can date is 1.5.237 at 23:20, which still carried LUCID's lift rather than the one he chose.",
+      "rows": [
+        {
+          "state": "current",
+          "build": "1.5.243",
+          "version_code": 10743,
+          "page_build_id": "v093daa4",
+          "commit": "9cbd143392eb98512b35ca28c6a1fec37be238e0",
+          "date": "2026-12-26",
+          "superseded_by": null
+        }
+      ],
+      "proved_by": {
+        "approval_refs": [
+          {
+            "id": "ingressevent-01MAPR347RJ18RC06CQ2FEC8E2",
+            "at": "2026-12-25T16:01:19",
+            "said": "يبني دا مش شكل ابرنامج اللي انا عايزو منك"
+          },
+          {
+            "id": "ingressevent-01MAPR398MFA06H6M9T91CK4AZ",
+            "at": "2026-12-25T16:01:24",
+            "said": "الشكل اللي قبليه"
+          },
+          {
+            "id": "ingressevent-01MAPR4XABBXN2VJM7VEMF8A6W",
+            "at": "2026-12-25T16:02:17",
+            "said": "اللي هو لما اعتدمت الشكل وقولتلك هعتمد دا والازرار كمان"
+          }
+        ],
+        "round_ref": {
+          "id": "chatevent-01MAPRDDYP0000000000000000",
+          "at": "2026-12-25T16:06:58",
+          "said": "the three-picture comparison that named the 22 Dec look"
+        },
+        "proof": [
+          {
+            "id": "chatevent-01MAQVF4SW0000000000000000",
+            "at": "2026-12-26T02:19:34",
+            "said": "the restored look in pictures"
+          },
+          {
+            "id": "chatevent-01MAQVF5G80000000000000000",
+            "at": "2026-12-26T02:19:34",
+            "said": "the line naming the turquoise mint Lift with the 3px press"
+          }
+        ]
+      },
+      "served": {
+        "version_url": "https://alhayat-room.aethongroup.workers.dev/version.json",
+        "bytes_url": "https://alhayat-room.aethongroup.workers.dev/",
+        "sha256": "61e2975354574a3f8b9a486d4169b119b83fbb478f605e8500b3444e7e183c77"
+      },
+      "rules": [
+        {
+          "kind": "declaration",
+          "file": "alhayat-room/app/styles.css",
+          "block": ".btn,.btn-sm,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.expbtn",
+          "property": "background",
+          "value": "linear-gradient(180deg,#8FE9CE,#2FBFA6) !important;",
+          "sha256": "b9c6d7c1b45d861fb5aa3c838488e74b3a9dbdfc46db39544a345f849e8d427a"
+        },
+        {
+          "kind": "declaration",
+          "file": "alhayat-room/app/styles.css",
+          "block": ".btn,.btn-sm,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.expbtn",
+          "property": "box-shadow",
+          "value": "inset 0 1px 0 rgba(255,255,255,.38), 0 10px 22px rgba(0,0,0,.42), 0 3px 6px rgba(0,0,0,.28) !important;",
+          "sha256": "f95fd8f6af44ba598455e491ea91750efaae396513a5d0084a9e787c50889c9f"
+        },
+        {
+          "kind": "declaration",
+          "file": "alhayat-room/app/styles.css",
+          "block": ".btn:active:not(:disabled)",
+          "property": "transform",
+          "value": "translateY(3px) !important;",
+          "sha256": "090349597f457ee7c1dd9d00462b30f7fe1c9b9f0ff95bcc6b3812b28a13e359"
+        },
+        {
+          "kind": "declaration",
+          "file": "alhayat-room/app/styles.css",
+          "block": ".btn:active:not(:disabled)",
+          "property": "box-shadow",
+          "value": "var(--lift-press) !important;",
+          "sha256": "bc4416db6be117971d9e173ea932b7cd66245e9cb41a921eb49c4fb36cb4f66c"
+        },
+        {
+          "kind": "not_in_block",
+          "file": "alhayat-room/app/styles.css",
+          "block": ".btn,.btn-sm,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.expbtn",
+          "must_not_contain": [
+            ".sw2",
+            ".opt"
+          ],
+          "why": "the colour swatches are the one control whose job is to show a colour, and the Lift painted all three mint"
+        }
+      ]
+    }
+  ]
+}
