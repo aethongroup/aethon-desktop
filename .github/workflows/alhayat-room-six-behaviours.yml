@@ -101,6 +101,26 @@ jobs:
             CANCEL_SHOT="212,1130"
             tap() { adb shell input tap ${1%,*} ${1#*,}; sleep "${2:-2}"; }
             shot() { adb exec-out screencap -p > "out/$1.png"; echo "frame: out/$1.png"; }
+            # WHAT A BEHAVIOUR LEFT ON DISK, READ WHERE IT LIVES. A screen recording goes to Movies/Al-Hayat/*.mp4,
+            # which is external and adb can stat it; a camera photo lands in a real directory too. Only the code
+            # section's workspace is private, and that is localStorage, so there is nothing there to read.
+            DIRS="/sdcard/Movies/Al-Hayat /sdcard/Movies /sdcard/DCIM/Camera /sdcard/DCIM /sdcard/Pictures /sdcard/Android/data/com.alhayat.room/files"
+            left_after() {
+              {
+                echo "--- what is on disk after: $1 ---"
+                for d in $DIRS; do
+                  adb shell "ls -l $d 2>/dev/null" | sed "s|^|$d: |" || true
+                done
+                NEWEST=$(adb shell "ls -t /sdcard/Movies/Al-Hayat/*.mp4 /sdcard/DCIM/Camera/*.jpg 2>/dev/null | head -1" | tr -d '\r')
+                if [ -n "$NEWEST" ]; then
+                  echo "newest recording or photo: $NEWEST"
+                  echo "size: $(adb shell "stat -c %s '$NEWEST' 2>/dev/null || wc -c < '$NEWEST'" | tr -d '\r')"
+                  echo "first 32 bytes: $(adb shell "od -An -tx1 -N32 '$NEWEST' 2>/dev/null" | tr -d '\n')"
+                else
+                  echo "no recording or photo on disk in the directories above"
+                fi
+              } | tee "out/$1-left.txt"
+            }
 
             { echo "wm size: $(adb shell wm size | tr -d '\r')"
               echo "wm density: $(adb shell wm density | tr -d '\r')"
@@ -173,12 +193,15 @@ jobs:
             sleep 3
             ensure_app
             shot 5-folder-created
-            # WHAT IT LEFT BEHIND: the page keeps the workspace in localStorage, and the app's own log says what it
-            # wrote. A release build is not debuggable, so run-as is expected to refuse - that refusal is printed as
-            # COULD-NOT-RUN rather than passed over.
-            if adb shell run-as com.alhayat.room ls -l /data/data/com.alhayat.room/ 2>&1 | tee out/6-app-files.txt | grep -q "Permission denied\|not debuggable"; then
-              echo "COULD-NOT-RUN: the app's private storage cannot be listed on a release build, so the file's bytes on disk were not measured; the picture and the page's own workspace list are the evidence here"
-            fi
+            # WHAT IT LEFT BEHIND, AND WHERE IT IS. The code section's workspace is the page's own localStorage, so
+            # there is no file on disk to stat and this says exactly that rather than implying a look it could not
+            # take. A release build is not debuggable either, so /data/data is not readable at all - which is not the
+            # same finding and is not reported as one.
+            { echo "the code section's workspace is the page's localStorage: there is no file on disk for a created"
+              echo "file or folder to be measured against. The evidence for these two is the frame and the workspace"
+              echo "list the page itself draws, not a byte count."
+            } | tee out/6-where-the-workspace-lives.txt
+            left_after code-section
 
             # ---------------------------------------------------------------- behaviours 3 and 4: camera preview, a photo
             tap "648,1506" 4
@@ -191,6 +214,7 @@ jobs:
             tap "$TAKE_SHOT" 6
             ensure_app
             shot 9-photo-taken
+            left_after photo
             tap "$CANCEL_SHOT" 3
             ensure_app
             shot 10-after-photo
@@ -203,6 +227,7 @@ jobs:
             tap "$STOP" 8
             ensure_app
             shot 12-recording-stopped
+            left_after recording
 
             # ---------------------------------------------------------------- behaviour 6: audio with a byte count
             tap "$MIC" 6
@@ -212,6 +237,7 @@ jobs:
             tap "$MIC" 8
             ensure_app
             shot 14-mic-stopped
+            left_after audio
 
             # THE BYTE COUNTS THE APP ITSELF REPORTS, from its own log lines, and never inferred from a green screen.
             timeout 60 adb logcat -d > out/logcat.txt || true
