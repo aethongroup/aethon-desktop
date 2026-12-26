@@ -35,6 +35,13 @@ const HERE = path.dirname(new URL(import.meta.url).pathname);
 const TABLE = path.resolve(opt('table', path.join(HERE, 'private-repo-runner-watch.tsv')));
 const CUTOFF_H = Number(opt('cutoff-hours', '36'));
 const JSON_OUT = has('json');
+/* A FAILURE WHOSE FINDING LIVES ONLY IN THE STEP LOG IS A FAILURE NOBODY READS. Measured 2026-12-26: this
+ * tool named three dark repositories in its own output while the run page said only "Process completed with
+ * exit code 1", so the one sentence a person sees carried no finding. An annotation puts the finding where
+ * the run page shows it. On inside Actions, and forced with --annotate so the selftest can prove the text
+ * without pretending to be CI. */
+const ANNOTATE = has('annotate') || process.env.GITHUB_ACTIONS === 'true';
+const esc = (t) => String(t).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 const ORG = opt('org', 'aethongroup');
 
 /* THE DATA SOURCE IS INJECTABLE SO THE INSTRUMENT CAN BE PROVED. A watchdog that has only ever been run against
@@ -80,7 +87,10 @@ if (has('selftest')) {
   fsx.writeFileSync(path.join(tmp, 'dark.22.jobs.json'), JSON.stringify({ jobs: [{ name: 'checks', runner_name: '', steps: [] }] }));
   const table = path.join(tmp, 'table.tsv');
   fsx.writeFileSync(table, 'repo\texpect\tnote\ngreen\tchecks\tnothing\ndark\tchecks\tnothing\noffrepo\toff\tno workflows at all\n');
-  const run = spawnSync(process.execPath, [new URL(import.meta.url).pathname, '--table', table, '--fixture-dir', tmp], { encoding: 'utf8' });
+  // --annotate so the run-page text is proved here rather than only inside Actions: a failure whose finding
+  // lives in the step log is what shipped on 26 Dec, and an annotation nobody asserts is the same defect with
+  // a different name on it.
+  const run = spawnSync(process.execPath, [new URL(import.meta.url).pathname, '--table', table, '--fixture-dir', tmp, '--annotate'], { encoding: 'utf8' });
   const out = (run.stdout || '') + (run.stderr || '');
   let badc = 0;
   const want = (cond, name) => { if (!cond) { console.log('FAIL ' + name); badc++; } else console.log('ok   ' + name); };
@@ -89,6 +99,8 @@ if (has('selftest')) {
   want(/DARK\s+dark:/.test(out), 'a repository whose runs never had a runner is named DARK');
   want(/OFF\s+offrepo:/.test(out), 'a repository declared off is printed as its own line, not as darkness');
   want(/last run with a runner 21/.test(out) === false, 'the no-runner run is never printed as the last run with a runner');
+  want(/::error title=dark has run no check in 36h::dark: /.test(out), 'a dark repository carries an annotation naming it, not just a line in the log');
+  want(/::error title=[^:]*::green/.test(out) === false, 'a repository that is running checks gets no annotation');
   fsx.rmSync(tmp, { recursive: true, force: true });
   process.exit(badc ? 1 : 0);
 }
@@ -177,6 +189,20 @@ else {
     else if (o.state === 'off') console.log('OFF   ' + o.repo + ': ' + o.note);
     else if (o.state === 'unmeasured') console.log('COULD-NOT-RUN ' + o.repo + ': ' + o.note);
     else console.log('UNROWED ' + o.repo + ': ' + o.note);
+  }
+  if (ANNOTATE) {
+    for (const o of out) {
+      // One annotation per repository that is dark, unreadable or unrowed, each naming itself and what was
+      // measured. A watch that cannot see a repository must fail naming it, not exit 1 with no words.
+      if (o.state === 'dark') {
+        const line = o.last_runner
+          ? 'last run with a runner ' + o.last_runner.run + ' (' + o.last_runner.workflow + ') at ' + o.last_runner.created + ' - ' + o.age_hours + 'h ago, cutoff ' + CUTOFF_H + 'h; ' + o.runs_without_runner_since + ' run(s) since had no runner'
+          : o.note;
+        console.log('::error title=' + esc(o.repo + ' has run no check in ' + CUTOFF_H + 'h') + '::' + esc(o.repo + ': ' + line));
+      } else if (o.state === 'unmeasured' || o.state === 'unrowed') {
+        console.log('::error title=' + esc(o.repo + ' could not be watched') + '::' + esc(o.repo + ': ' + o.note));
+      }
+    }
   }
 }
 if (bad) { console.log('FAIL: ' + bad + ' watched private repository(ies) have not run a check inside ' + CUTOFF_H + 'h'); process.exit(1); }
