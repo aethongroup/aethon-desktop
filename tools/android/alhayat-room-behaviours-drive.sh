@@ -199,11 +199,43 @@ fi
 # search finds the sentence and a coordinate survives only until the layout moves. uiautomator
 # exposes the page's inputs as EditText nodes, so they are taken in order: box 1 the name, box 2
 # the PIN.
+# THE PAGE HAS TO BE UP BEFORE ANYTHING IS TYPED INTO IT, AND THAT WAS ONLY TRUE INSIDE THE SELF-CHECK.
+# Run 51948104955 on 1.5.254 dumped the entry screen on arrival, got zero nodes, typed into nothing, pressed
+# nothing, and then - because the entry screen's words were absent from an empty dump - announced "the entry
+# screen's own words are gone, so the room is what is in front" and measured all six against that emptiness.
+# Absence of evidence was read as evidence of absence, which is the whole defect this lane exists to remove.
+# So the wait comes here, bounded, and its samples go into the log whether or not the page arrives.
+wait_page() { # $1 = a name for the dumps and the lines, $2 = bound in seconds
+  local t=0 n=0 bound="${2:-90}" rt rb
+  while [ "$t" -lt "$bound" ]; do
+    ui "wait-$1"
+    rt=$(grep -o 'text="[^"]\+"' "ev/wait-$1.xml" 2>/dev/null | wc -l)
+    rb=$(grep -o 'class="android.widget.EditText"' "ev/wait-$1.xml" 2>/dev/null | wc -l)
+    n=$((n + 1))
+    say "PAGE: $1 t=${t}s text=$rt boxes=$rb in front $(focus)"
+    if [ "$rt" -gt 0 ]; then
+      PAGE_LAST="ev/wait-$1.xml"
+      PAGE_TEXT=$rt
+      PAGE_BOXES=$rb
+      return 0
+    fi
+    sleep 2
+    t=$((t + 2))
+  done
+  PAGE_LAST="ev/wait-$1.xml"
+  PAGE_TEXT=0
+  PAGE_BOXES=0
+  return 1
+}
+
 enter_field() { # $1 = the 1-based editable box on screen, $2 = the text to type
   ui entry
   xy=$(python3 tools/android/edit-field.py ev/entry.xml "$1" 2>>ev/REPORT.txt) || {
+    # NOTHING IS TYPED WHEN THERE IS NO BOX. `input text` goes to whatever holds focus, and on 1.5.254 that
+    # put the file name and the folder name into the account name field, where they sat for the rest of the
+    # run: "estfiletestfolder". A tap that found nothing must not be followed by typing.
     say "ENTRY: no editable box $1 on the entry screen; it carries: $(grep -o 'text="[^"]\+"' ev/entry.xml 2>/dev/null | sed 's/text="//; s/"$//' | head -8 | tr '\n' '|')"
-    return 0
+    return 1
   }
   say "ENTRY: box $1 at $xy"
   adb shell input tap ${xy% *} ${xy#* }
@@ -213,14 +245,25 @@ enter_field() { # $1 = the 1-based editable box on screen, $2 = the text to type
   adb shell input keyevent 111
   sleep 1
 }
-enter_field 1 "${BH_ACCOUNT_NAME}"
-enter_field 2 "${BH_ACCOUNT_PIN}"
+if ! wait_page entry 90; then
+  ENTERED=0
+  say "ENTRY: COULD-NOT-RUN - the entry page never became readable in 90s, so nothing was typed into it and the room was not reached. The PAGE: lines above are the samples it took."
+fi
+TYPED=0
+if [ "${ENTERED:-x}" != "0" ]; then
+  if enter_field 1 "${BH_ACCOUNT_NAME}"; then TYPED=1; fi
+  if [ "$TYPED" = "1" ] && enter_field 2 "${BH_ACCOUNT_PIN}"; then TYPED=2; fi
+fi
 # The button says "ادخل" and the hint above it says "ادخل بسمك والـ PIN"; tap-text tries an exact
-# label first, so this presses the button and not the sentence.
-if tap "ادخل"; then say "ENTRY: pressed ادخل"
+# label first, so this presses the button and not the sentence. It is only pressed when the form was
+# actually filled: a submit on an empty form measures the app's error handling, not its entry.
+if [ "${ENTERED:-x}" = "0" ]; then
+  say "ENTRY: the submit was not pressed, because the form was never filled"
+elif [ "$TYPED" = "2" ] && tap "ادخل"; then
+  say "ENTRY: pressed ادخل with both fields filled"
 else
   screen
-  say "ENTRY: ادخل is not on this screen; it carries: ${LABELS:-nothing readable}"
+  say "ENTRY: the form was not filled or the submit was not on the screen; it carries: ${LABELS:-nothing readable}"
 fi
 sleep 12
 handle_perm
@@ -230,15 +273,24 @@ say "PROBE: nodes carrying text after entry: $(grep -o 'text="[^"]\+"' ev/1-room
 say "PROBE: packages in that dump: $(grep -o 'package="[^"]*"' ev/1-room.xml 2>/dev/null | sed 's/package="//; s/"//' | sort -u | tr '\n' ' ')"
 say "PROBE: what is in front after entry: $(focus)"
 ensure_app
-# DID THE ENTRY LAND? Read from the screen, not from the tap having returned 0.
-ui after-entry
-LABELS=$(grep -o 'text="[^"]\+"' ev/after-entry.xml 2>/dev/null | sed 's/text="//; s/"$//' | head -14 | tr '\n' '|')
-if on_entry; then
-  ENTERED=0
-  say "ENTRY: still on the entry screen after pressing ادخل - the room was NOT reached. Every behaviour below is measured on this screen unless a step says otherwise, and each step that cannot find its control answers COULD-NOT-RUN with the screen it was actually on."
-else
-  ENTERED=1
-  say "ENTRY: the entry screen's own words are gone, so the room is what is in front"
+# DID THE ENTRY LAND? ONLY A SCREEN WITH WORDS ON IT CAN ANSWER THAT. An empty dump says nothing about which
+# screen is in front, so it is neither "entered" nor "still on the entry": it is could-not-run, and the six
+# below are then measured on nothing. Run 51948104955 read the empty dump as "the entry screen's words are
+# gone" and reported the room reached; it had never left the form.
+if [ "${ENTERED:-x}" != "0" ]; then
+  if wait_page after-entry 60; then
+    LABELS=$(grep -o 'text="[^"]\+"' ev/wait-after-entry.xml 2>/dev/null | sed 's/text="//; s/"$//' | head -14 | tr '\n' '|')
+    if on_entry; then
+      ENTERED=0
+      say "ENTRY: still on the entry screen after pressing ادخل - the room was NOT reached. It carries: ${LABELS:-nothing readable}"
+    else
+      ENTERED=1
+      say "ENTRY: the entry screen's own words are gone from a screen that carries ${PAGE_TEXT} readable string(s), so the room is what is in front"
+    fi
+  else
+    ENTERED=0
+    say "ENTRY: COULD-NOT-RUN - after pressing ادخل the screen never carried a readable string in 60s, so whether the room was reached was not measured. The PAGE: lines above are the samples it took."
+  fi
 fi
 # ---- THE SIX, EACH ONE RECORDED WHERE IT IS DECIDED ------------------------------------------------
 # He asked about six things, so the log answers six things, one line each, and every line names the screen
@@ -478,8 +530,18 @@ grep -iE "getUserMedia|Camera|Permission|MediaStream" ev/picture-camera-logcat.t
 dismiss
 timeout 60 adb logcat -d > ev/logcat.txt || true
 # THE SIX, IN HIS WORDS, ON SIX LINES. ENTERED comes first because it decides whether any of them is about
-# the room: with ENTERED=0 every line below says could-not-run and names the entry screen it was stuck on.
-say "VERDICTS: entered the room: ${ENTERED:-0} (1 = the entry screen's own words were gone after the submit)"
+# the room. When it is 0 the six are overwritten with the reason, so a reader cannot mistake "not measured"
+# for "not there" - which is the difference between his report being confirmed and the drive having failed.
+say "VERDICTS: entered the room: ${ENTERED:-0} (1 = a screen carrying readable strings no longer had the entry screen's words)"
+if [ "${ENTERED:-0}" != "1" ]; then
+  NOT_ENTERED="the room was not reached on this run, so the screen he is asking about was never measured - this is not a finding about the app"
+  vnote FILES could-not-run "$NOT_ENTERED"
+  vnote FOLDERS could-not-run "$NOT_ENTERED"
+  vnote PHOTOS could-not-run "$NOT_ENTERED"
+  vnote CAMERA could-not-run "$NOT_ENTERED"
+  vnote MIC could-not-run "$NOT_ENTERED"
+  vnote RECORDING could-not-run "$NOT_ENTERED"
+fi
 vline FILES "files"
 vline FOLDERS "folders"
 vline PHOTOS "photos"
@@ -489,6 +551,6 @@ vline RECORDING "screen recording"
 # THE SIX, ON ONE LINE EACH, AT THE END. A log whose verdicts are scattered through it is a log the
 # reader has to assemble. ENTERED decides whether any of them is about the room at all, so it comes
 # first; each behaviour's own line above names the screen it was measured on.
-say "VERDICTS: entered the room: $ENTERED (1 = the entry screen's own words were gone after pressing ادخل)"
-say "VERDICTS: files, folders, photos, camera, microphone and screen recording are each answered on the lines above; where a behaviour has no measured line, it is COULD-NOT-RUN with the screen it was on"
+say "VERDICTS: the six lines above are the answer; where one says could-not-run it names the reason and the screen it was on, and nothing else in this log is a verdict about the app"
 ls -l ev
+
