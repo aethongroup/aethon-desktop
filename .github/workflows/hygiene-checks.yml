@@ -323,6 +323,19 @@ jobs:
         # not move the page's id, and with no pointer declared the id is what the walk derived before - plus
         # the two controls that make those mean something.
         run: python3 tools/release/build-id-pointer-fixture.py
+      - name: Every pack README's table is what the packs say, counted again on every push
+        if: ${{ !cancelled() }}
+        # THE GATE NOBODY RAN. tools/release/i18n-readme-counts.mjs existed and no workflow called it, so
+        # LUCID's README kept a table measured against 335 English keys while the source had 336, and eight
+        # rows were wrong by the time anybody looked (2026-12-26). A check that is never run is a check that
+        # is red on main without saying so. The writer re-derives the table; this step refuses when the
+        # committed table is not what the packs say, so the derivation has to have been run.
+        run: node tools/release/i18n-readme-counts.mjs
+      - name: The English-carry check's own cases, on every push that touches tools
+        if: ${{ !cancelled() }}
+        # It reads its invariant-token list or stops naming it, and that stop had never been seen to fire -
+        # it was proven by hand once, by moving the file away. This runs the planted tree instead.
+        run: node tools/release/i18n-english-carry.mjs --self-test
       - name: The i18n sense check's own cases, on every push that touches tools
         if: ${{ !cancelled() }}
         # Its ten planted cases, in CI rather than in the lane's shell: a pin with no provenance is

@@ -90,6 +90,12 @@ jobs:
           cat /tmp/surface-decl.txt
           bash tools/release/gate-exit.sh "every surface entry declares how it is read and recorded" "$rc" /tmp/surface-decl.txt
 
+      - name: The served-vs-committed check's own cases, before its verdict is believed
+        # Its registry read is what makes a row mean anything: with the registry absent every host is
+        # unmatched and the check reports a fleet of gaps it invented. The stop is planted here rather than
+        # trusted, because a config read behind an existence check is exactly the shape that goes quiet.
+        run: node tools/release/served-vs-committed.mjs --self-test
+
       - name: The site serves the tree this repository commits
         # Priority 2 from the 2026-12-21 audit, and this is the clock it belongs on: three separate cases that day
         # served bytes no committed tree contained (CORTEX, Al-Mahdy), and each one was found by hand. The check

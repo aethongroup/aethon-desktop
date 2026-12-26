@@ -77,6 +77,24 @@ export function checkTree(ctx) {
   if (!packs.length) {
     return { ok: false, code: 'read-nothing', line: `${ctx.dir} holds ${all.length} file(s) and none of them is a pack this fill can read (kind ${ctx.kind}), so there is nothing to fill` };
   }
+  /* A LOCALE CLAIMED BY TWO PACK FILES IS A FILL THAT CANNOT SAY WHICH ONE IT WROTE. LUCID holds ar.js and
+     ar.json for the same language: the service worker loads the .js, nothing references the .json, the fill
+     would count the locale twice, and the second file silently overwrites the first one's provenance record -
+     so the ledger describes bytes that are not the bytes on screen. Refused before anything is spent, with
+     both files named, because the repair is a person deleting one of them and not a fill choosing. */
+  const claim = new Map();
+  for (const f of all) {
+    if (!/\.(json|js)$/.test(f)) continue;
+    const code = f.replace(/\.(json|js)$/, '');
+    if (!CODE.test(code)) continue;
+    if (!claim.has(code)) claim.set(code, []);
+    claim.get(code).push(f);
+  }
+  const twice = [...claim].filter(([, files]) => files.length > 1);
+  if (twice.length) {
+    return { ok: false, code: 'duplicate-pack',
+      line: `${ctx.dir} has two pack files for ${twice.length} locale(s) - ${twice.slice(0, 5).map(([c, files]) => c + ': ' + files.join(' + ')).join('; ')}${twice.length > 5 ? ` (+${twice.length - 5} more)` : ''} - so a fill would write one of them and count both` };
+  }
   return { ok: true, code: 'tree', line: `${packs.length} pack file(s) read of ${all.length} in ${ctx.dir}` };
 }
 
@@ -463,6 +481,14 @@ function selfTest() {
   const r3 = checkTree({ dir: path.join(tmp, 'packs'), kind: 'json' });
   t('packs are counted, other files are counted but not read as packs', r3.ok === true && r3.line.includes('2 pack file(s) read of 3'), r3.line);
 
+  /* 3b. a locale claimed by two pack files is refused, and both files are named: a fill that wrote one of
+     them would count the locale twice and overwrite the other's provenance record */
+  mk('dup/ar.js', 'window.TR["ar"]={"a":"A"};'); mk('dup/ar.json', '{"a":"A"}'); mk('dup/de.json', '{"a":"A"}');
+  const r3b = checkTree({ dir: path.join(tmp, 'dup'), kind: 'js' });
+  t('a locale claimed by two pack files is refused with both named',
+    r3b.ok === false && r3b.code === 'duplicate-pack' && r3b.line.includes('ar.js + ar.json') && !r3b.line.includes('de:'),
+    JSON.stringify(r3b));
+
   /* 4. the route: m2m100 cannot do the eighteen, and auto splits them */
   /* THE VOCABULARY COMES FROM BESIDE THIS FILE, never from a path that happens to exist on the machine that
      wrote the test. '/tmp/all' made this case pass only at home: the check then measures a directory instead of
@@ -582,7 +608,7 @@ function selfTest() {
   t('the queue counts cells across locales and skips metadata', q.cells === 3 && q.locales === 2, JSON.stringify(q));
 
   if (bad) { console.log(`SELF-TEST FAIL: ${bad} case(s) did not hold`); return 1; }
-  console.log(`self-test passed: ${ran} cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a cap from today refused and one from another day not, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, the queue count, and a scheduled run refusing a narrowed scope while a dispatch may name one`);
+  console.log(`self-test passed: ${ran} cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a cap from today refused and one from another day not, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, the queue count, a locale claimed by two pack files refused with both named, and a scheduled run refusing a narrowed scope while a dispatch may name one`);
   return 0;
 }
 

@@ -412,6 +412,16 @@ jobs:
             echo "nothing changed in this repository: the fill wrote no pack, so there is nothing to commit"
             exit 0
           fi
+          # THE FILES THAT DESCRIBE THE PACKS ARE DERIVED HERE, IN THE SAME COMMIT AS THE PACKS. Twice on
+          # 2026-12-25/26 a fill wrote packs and left the files derived from them behind: 31 provenance records
+          # described bytes their pack no longer had, and LUCID's README table was eight rows behind the
+          # packs. Neither is a language defect and both made a gate red for a reason nobody had caused on
+          # purpose. A derivation that fails is reported and the commit still happens: the packs are what the
+          # run paid for, and the gates that read these files judge them.
+          python3 tools/i18n/pack-provenance.py --root . --packs "$FILL_DIR" --write \
+            || echo "WARNING: pack-provenance --write failed, so the records for $FILL_DIR are stale and its provenance gate will say so"
+          node tools/release/i18n-readme-counts.mjs --write \
+            || echo "WARNING: readme-counts --write failed, so a pack README is stale and the readme gate will say so"
           N=$(git status --porcelain | wc -l)
           echo "$N path(s) changed by the fill:"
           git status --porcelain | head -40 || true
