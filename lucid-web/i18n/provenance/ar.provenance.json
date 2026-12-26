@@ -1,12 +1,15 @@
 {
  "locale": "ar",
- "pack": "ar.json",
+ "pack": "ar.js",
  "reviewed": false,
- "keys": 333,
- "translated": 331,
+ "keys": 342,
+ "translated": 340,
  "echoed": 2,
  "origin": {},
  "reviewed_keys": [],
- "pack_sha256": "096902092243922ac57dc339e31491174a1e2f0d418cb1b9dc13100dd42368b6",
- "pack_bytes": 22600
+ "pack_sha256": "e48ac6fba645934f31d4f1eaa0f29e502dd1566001c3877ea606eaa90a556a31",
+ "pack_bytes": 23787,
+ "source": "authored-by-hand",
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored"
 }
