@@ -1,11 +1,11 @@
 {
-  "version": "1.5.243",
-  "webVersion": "1.5.243",
+  "version": "1.5.245",
+  "webVersion": "1.5.245",
   "date": "2026-12-26",
   "notes": {
-    "ar": "مربعات الألوان في اختيار الشكل رجعت تعرض ألوانها: سماوي وأزرق وبنفسجي، بعد ما كان زرار الـLift بيغطّي عليها ويخليهم كلهم أخضر.",
-    "en": "The colour swatches in the picker show their own colours again - sky, blue and violet - instead of three mints, after the Lift rule painted over the one control whose job is to show a colour.",
-    "fr": "Les pastilles de couleur du sélecteur montrent de nouveau leurs propres couleurs - ciel, bleu et violet - au lieu de trois verts, la règle Lift ayant recouvert le seul contrôle dont le rôle est de montrer une couleur."
+    "ar": "الأزرار الفارغة بقت زي ما اتعرّفت يوم 15 ديسمبر: لمعة بيضاء خفيفة بدل الحد الأخضر الفاضي.",
+    "en": "The empty buttons are what they were defined as on 15 December: a light white sheen instead of a bare green outline.",
+    "fr": "Les boutons vides sont ce qu’ils étaient le 15 décembre : un léger voile blanc au lieu d’un contour vert nu."
   },
   "id_def": 4
 }

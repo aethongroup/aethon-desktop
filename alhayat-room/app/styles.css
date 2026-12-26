@@ -2172,9 +2172,6 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
 .ah-att-err{flex:1 0 100%;font-size:11px;color:#e5484d;padding:2px 4px 0}
 .ah-att-media img{max-width:100%;border-radius:10px;display:block;margin-top:6px}
 .ah-att-audio{width:100%;margin-top:6px}
-/* A VIDEO IN THE THREAD IS AS WIDE AS THE BUBBLE, NOT AS WIDE AS IT WAS RECORDED. Without this a 720p capture
-   pushes the whole column sideways, which on a phone is the difference between a message and a broken screen. */
-.ah-att-video{width:100%;max-width:100%;border-radius:10px;display:block;margin-top:6px;background:#000}
 .ah-att-file{display:inline-block;margin-top:6px;font-size:12px;color:var(--accent);text-decoration:underline}
 .ah-comp .ah-btn{background:linear-gradient(180deg, var(--accent) 0%, var(--accent) 55%, var(--accent-strong) 100%);
   color:#06140E;border:1px solid var(--accent-line);
@@ -2388,23 +2385,11 @@ html[data-theme="light"] .ic.pcode,html[data-theme="light"] .subj .ic.pcode{colo
    button's label moves with the colour cycle instead of sitting grey.
    The classroom follows the same line: a tab only changes what you are looking at, so it stays plain; a tool button does
    something, so it is Lift. */
-html[data-theme] .btn-sm.ghost,
-html[data-theme] .second .share-row .btn-sm.ghost,
-html[data-theme] .second .ah-comp .btn-sm.ghost,
-html[data-theme] .ws .ws-acts .btn-sm.ghost,
-html[data-theme] .btn-sm.ghost:hover:not(:disabled),
-html[data-theme] .btn-sm.ghost:active:not(:disabled){
-  background:transparent !important;background-image:none !important;border:0 !important;
-  border-radius:12px !important;padding:9px 10px !important;font-weight:800 !important;
-  color:var(--accent) !important;box-shadow:none !important;transform:none !important;
-}
-html[data-theme] .ah-btn.ghost,
-html[data-theme] .ah-btn.ghost:hover:not(:disabled),
-html[data-theme] .ah-btn.ghost:active:not(:disabled){
-  background:rgba(255,255,255,.06) !important;background-image:none !important;
-  border:1px solid rgba(255,255,255,.14) !important;border-radius:12px !important;
-  font-weight:700 !important;color:var(--accent) !important;box-shadow:none !important;transform:none !important;
-}
+/* THE TWO EMPTY-BUTTON RULES THAT USED TO SIT HERE ARE GONE, ON PURPOSE. They declared .btn-sm.ghost transparent with
+   no background image and .ah-btn.ghost as a flat rgba(255,255,255,.06) fill - the "plain" reading of his 25 December
+   line. He has since said the empty buttons are the thing still to change, and the definition he picked on 15 December
+   was the white sheen, so the sheen block near the end of this sheet owns both classes now. Left in place, these rules
+   won on source order and kept every empty button flat - which is exactly what the pictures showed. */
 /* the classroom's tabs: a view change, not an action */
 html[data-theme] .simtabs button,
 html[data-theme] .sim .simtabs button,
@@ -2518,54 +2503,78 @@ html[data-theme="light"] .lib .row[data-mat="6"] .c{color:#16202C !important}
 html[data-theme="light"] .lib .row[data-mat="6"] .m span{color:rgba(22,32,44,.68) !important}
 html[data-theme="light"] .lib .row[data-mat="6"] .mt{background:rgba(90,140,220,.16) !important;color:#1B3A63 !important;border-color:rgba(90,140,220,.34) !important}
 
-/* THE LIFT BUTTONS HE PICKED, PORTED FROM THE ONE IMPLEMENTATION THAT SHIPPED.
-   Shapes and states come from LUCID's redesign.css .lift family (shipped in 2.2.70): a vertical gradient, an ink colour
-   chosen for it, a real drop shadow, brightness on hover, and a 3px press that swaps the shadow for a smaller one. The
-   colour is the room's own cycle (--accent-hi to --accent) rather than LUCID's violet, because the branding rule is that
-   the buttons wear the running cycle. The run button is NOT in this list: the rule makes it glass, and it keeps its own
-   rule. The empty buttons are the same shape with no fill - a hairline of the accent, the accent as ink, the same press -
-   and they were taken from the pre-round control block at dcfcaf2d4, the last commit before today's button round. */
-.btn,.btn-sm,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.expbtn{
-  /* HIS OWN LIFT, from 15 December: "تدرّج من النعناعي للتركواز، ولما تدوس الزرار ينزل ٣ بكسل ويشيل ظله" - mint to
-     turquoise, a 3px drop on press, and the shadow gone while pressed. Fixed colours, not the cycle: he named the two. */
-  background:linear-gradient(180deg,#8FE9CE,#2FBFA6) !important;
-  color:#10251F !important;
+/* HIS LIFT, AS IT WAS DEFINED ON 15 DECEMBER (commit bdaf67d77, the [data-btns="5"] block), not as any later design
+   remembered it, and not as the first port of it wrote it either.
+
+   Filled: a 135-degree diagonal gradient from hsl(var(--h) 70% 62%) to hsl(calc(var(--h) + 24) 66% 44%) - the second stop
+   is the same hue rotated 24 degrees, which is what makes it read as a lit surface rather than a tint - ink #06140E, no
+   border, 16px radius, weight 800, and a coloured shadow 0 8px 20px hsl(var(--h) 65% 38% / .45). Pressed it drops 3px,
+   the shadow tightens and the gradient itself darkens.
+
+   Empty: not transparent and not a bare outline. A translucent white sheen, linear-gradient(180deg,
+   rgba(255,255,255,.16), rgba(255,255,255,.06)), ink var(--txt-80), a 1px rgba(255,255,255,.22) border, weight 700, and
+   a dimmer sheen while pressed.
+
+   THREE THINGS THIS REWRITE FIXES, all found by measuring the built page rather than by reading this file:
+   1. .ah-btn.ghost sat in the filled list, so the chat and library empty buttons resolved as filled.
+   2. A block further down set the empty buttons to background:transparent !important. It came after the sheen and won, so
+      every empty button in the build was a bare outline with mint ink - the look this patch exists to replace.
+   3. The rules were (0,1,0) and (0,2,0) with !important, so the flattening rules written for .second rows
+      (.second .btn-sm.ghost sets background-image:none !important) still painted the room's own call controls flat.
+   The filled list excludes .ghost outright with :not(.ghost), so the two sets cannot collide whatever the order. Every
+   selector carries [class][class] so its specificity lands at (0,4,1) or (0,5,1), above every flattening rule in this sheet. .runbtn (the
+   code screen's run control) and .send (the chat send circle) are in the filled list because the 15 December definition
+   had them in the filled set. */
+html[data-theme] [class][class].btn:not(.ghost),html[data-theme] [class][class].btn-sm:not(.ghost),html[data-theme] [class][class].go:not(.ghost),
+html[data-theme] [class][class].runbtn:not(.ghost),html[data-theme] [class][class].send:not(.ghost),html[data-theme] [class][class].ah-btn:not(.ghost),
+html[data-theme] [class][class].hero-btn:not(.ghost),html[data-theme] [class][class].hd-act:not(.ghost),html[data-theme] [class][class].expbtn:not(.ghost){
+  background:linear-gradient(135deg,hsl(var(--h) 70% 62%),hsl(calc(var(--h) + 24) 66% 44%)) !important;
+  color:#06140E !important;
   border:0 !important;
+  border-radius:16px;
   font-weight:800;
-  /* THE APP ALREADY HAD A LIFT SHADOW AND I THREW IT AWAY. --btn-lift carries an INSET top highlight plus two drop
-     shadows; a gradient with only an outer shadow reads flat on a phone, which is what the frame showed. The raised
-     look is the highlight, so it is back, and the drop is deeper than the family rule's. */
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.38), 0 10px 22px rgba(0,0,0,.42), 0 3px 6px rgba(0,0,0,.28) !important;
-  transition:transform 90ms ease, box-shadow 90ms ease, filter 90ms ease;
+  box-shadow:0 8px 20px hsl(var(--h) 65% 38% / .45) !important;
+  transition:transform .09s ease,box-shadow .09s ease,background .09s ease;
 }
-.btn:hover:not(:disabled),.btn-sm:hover:not(:disabled),.go:hover:not(:disabled),.hd-act:hover:not(:disabled),
-.hero-btn:hover:not(:disabled),.ah-btn:hover:not(:disabled),.expbtn:hover:not(:disabled),.opt:hover:not(:disabled){
-  filter:brightness(1.04);
+html[data-theme] [class][class].send:not(.ghost){border-radius:50%}
+html[data-theme] [class][class].go:not(.ghost){border-radius:12px}
+html[data-theme] [class][class].btn:not(.ghost):hover:not(:disabled),html[data-theme] [class][class].btn-sm:not(.ghost):hover:not(:disabled),
+html[data-theme] [class][class].go:not(.ghost):hover:not(:disabled),html[data-theme] [class][class].runbtn:not(.ghost):hover:not(:disabled),
+html[data-theme] [class][class].ah-btn:not(.ghost):hover:not(:disabled),html[data-theme] [class][class].hero-btn:not(.ghost):hover:not(:disabled),
+html[data-theme] [class][class].hd-act:not(.ghost):hover:not(:disabled),html[data-theme] [class][class].expbtn:not(.ghost):hover:not(:disabled){
+  filter:none; transform:none;
 }
-.btn:active:not(:disabled),.btn-sm:active:not(:disabled),.go:active:not(:disabled),.hd-act:active:not(:disabled),
-.hero-btn:active:not(:disabled),.ah-btn:active:not(:disabled),.expbtn:active:not(:disabled),.opt:active:not(:disabled){
+html[data-theme] [class][class].btn:not(.ghost):active:not(:disabled),html[data-theme] [class][class].btn-sm:not(.ghost):active:not(:disabled),
+html[data-theme] [class][class].go:not(.ghost):active:not(:disabled),html[data-theme] [class][class].runbtn:not(.ghost):active:not(:disabled),
+html[data-theme] [class][class].send:not(.ghost):active:not(:disabled),html[data-theme] [class][class].ah-btn:not(.ghost):active:not(:disabled),
+html[data-theme] [class][class].hero-btn:not(.ghost):active:not(:disabled),html[data-theme] [class][class].hd-act:not(.ghost):active:not(:disabled),
+html[data-theme] [class][class].expbtn:not(.ghost):active:not(:disabled){
   transform:translateY(3px);
-  box-shadow:none !important;
+  box-shadow:0 2px 6px hsl(var(--h) 65% 38% / .38) !important;
+  background:linear-gradient(135deg,hsl(var(--h) 68% 54%),hsl(calc(var(--h) + 24) 64% 38%)) !important;
 }
-.btn:disabled,.btn-sm:disabled,.go:disabled,.hd-act:disabled,.hero-btn:disabled,.expbtn:disabled,.opt:disabled{
+html[data-theme] [class][class].btn:not(.ghost):disabled,html[data-theme] [class][class].btn-sm:not(.ghost):disabled,
+html[data-theme] [class][class].go:not(.ghost):disabled,html[data-theme] [class][class].runbtn:not(.ghost):disabled,
+html[data-theme] [class][class].hero-btn:not(.ghost):disabled,html[data-theme] [class][class].expbtn:not(.ghost):disabled{
   background:var(--panel) !important; color:var(--txt-55) !important; box-shadow:none !important; transform:none;
 }
-/* THE SWATCHES ARE NOT IN THIS LIST, AND THAT IS THE FIX. .opt and .sw2 are the colour swatches - controls whose job is
-   to show a colour. Lift painted them mint, so the one control that exists to show him three colours showed one colour
-   three times. A button that displays a colour is not a button that performs an action. */
-/* THE EMPTY BUTTONS: the same shape with nothing in it. */
-.btn.ghost,.btn-sm.ghost,.go.ghost,.banner .go.ghost,.banner .quiet,.hd-act.quiet,.hero-btn.ghost{
-  background:transparent !important;
-  color:#8FE9CE !important;
-  border:1px solid rgba(143,233,206,.65) !important;
+/* THE EMPTY BUTTONS. One list, every class the app puts a ghost on: .btn.ghost, .btn-sm.ghost (picture sheet, mic,
+   record share, workspace folder), .ah-btn.ghost (chat sheet tabs, library arrows), .go.ghost, .hero-btn.ghost,
+   .hd-act.quiet, .banner .quiet. */
+html[data-theme] [class][class].ghost,html[data-theme] [class][class].quiet{
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06)) !important;
+  color:var(--txt-80) !important;
+  border:1px solid rgba(255,255,255,.22) !important;
   box-shadow:none !important;
   font-weight:700;
 }
-.btn.ghost:active:not(:disabled),.btn-sm.ghost:active:not(:disabled),.go.ghost:active:not(:disabled),
-.hd-act.quiet:active:not(:disabled),.hero-btn.ghost:active:not(:disabled){
-  transform:translateY(1px);
-  background:color-mix(in srgb, var(--accent) 14%, transparent) !important;
+html[data-theme] [class][class].ghost:active:not(:disabled),html[data-theme] [class][class].quiet:active:not(:disabled){
+  transform:translateY(3px);
+  background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.04)) !important;
 }
+/* THE SWATCHES ARE NOT IN EITHER LIST, AND THAT IS THE FIX. .opt and .sw2 are the colour swatches - controls whose job is
+   to show a colour. Lift painted them, so the one control that exists to show him three colours showed one colour three
+   times. A button that displays a colour is not a button that performs an action. */
 
 
 /* THE MATERIAL STYLESHEETS TRAVEL INSIDE THE PAGE. The packer refuses a page that fetches sibling files, so an APK
