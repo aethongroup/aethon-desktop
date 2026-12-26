@@ -38,6 +38,13 @@ done the work has wasted the work.
   `redline-downloads`, `eon`, `datum-legal`, `datum-hub`, `majlis-desktop` and `.github` are public, so
   git clones and fetches them with no credential at all. A lane that says "git works, so the token is
   fine" is describing anonymous access. The API call is the one that uses the token.
+- **A dead token in a clone's remote URL makes a writable machine look read-only.** Measured 2026-12-26:
+  a lane ran `git push`, read "Invalid username or token. Password authentication is not supported for Git
+  operations", concluded it had no write credential and told main it could not publish - while the item in
+  the table above had Contents write the whole time. The URL carried the retired token, and the reads that
+  worked were anonymous, because the repository is public. The refusal names the URL's token and says
+  nothing about the lane's grant: run `credential-preflight.sh --probe-write` with the table's item before
+  reporting that a machine cannot push.
 - **A path from `write-file` is a claim, not a fact.** The vault materialises into the shell box, not
   the box the tools CLI runs in. `vault-file-check.sh` turns the path into a fact before anything
   depends on it.
