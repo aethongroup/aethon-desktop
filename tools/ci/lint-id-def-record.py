@@ -43,13 +43,15 @@ BASELINE = 'tools/release/id-def-baseline.json'
 # A gap someone is deliberately holding, named here so it is visible rather than silent. Each entry says why
 # it is held and what closes it. An entry that no longer differs is itself a finding: an allowance nobody
 # needs is a lie about the state of the tree, and it hides the next real gap behind a stale excuse.
-ALLOWED = {
-    'cortex': ('products.json says id_def 3 and the baseline still records 2, which is deliberate. That stale '
-               'entry is what currently supplies the "the list shrank" credit the ratchet needs for '
-               '--require-shrink: recording cortex at 3 would make the next cut refuse for moving nothing, so '
-               'the record moves with a real shrink beside it. Closes when cortex is recorded at 3 in a cut '
-               'that also shrinks the below-3 list.'),
-}
+ALLOWED = {}
+# EMPTY ON 26 DECEMBER 2026, and cortex is why. The entry here said products.json had moved cortex to 3
+# while the baseline still recorded 2, and that the gap was held on purpose because the stale 2 supplied
+# the "the list shrank" credit the ratchet needs for --require-shrink. By the time anyone read it, both
+# numbers had moved again: products.json said 4 for cortex and 4 for forge, the baseline said 2 for both,
+# and the allowance's own sentence described a 3 that no longer existed. Recording both at 4 IS the
+# shrink - the below-3 list goes from cortex and forge to empty - so the allowance is spent, and the
+# record now says what the tree says. Nothing is below the floor, so --require-shrink has nothing left to
+# move; that refusal belongs to the ratchet's rule, not to a stale record kept alive to feed it.
 
 
 def _stores(doc):
