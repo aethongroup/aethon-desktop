@@ -54,6 +54,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: The check's own verdicts are proved before it is trusted to judge a surface
+        id: provenance-self-test
         run: |
           rc=0
           node tools/ci/provenance-check.mjs --self-test > /tmp/provenance-selftest.txt 2>&1 || rc=$?
@@ -65,6 +66,7 @@ jobs:
       # writes - a committed one cannot name the commit it will be published in - and carries the surfaces that
       # cannot answer in tools/ci/served-doc-commit-debt.txt, a list that only shrinks.
       - name: Every surface's own document names the commit it was built from
+        id: surface-document
         run: |
           rc=0
           bash tools/ci/served-doc-commit.sh --self-test > /tmp/served-doc-selftest.txt 2>&1 || rc=$?
@@ -76,6 +78,7 @@ jobs:
           bash tools/release/gate-exit.sh "every surface's document names the commit it was built from" "$rc" /tmp/served-doc.txt
 
       - name: Every surface entry says how its build is read and where its record is written
+        id: surface-declarations
         # The declaration fails here, by name, rather than at the audit as "could not read the host" - a missing
         # declaration is not Cloudflare having a bad day, and reporting it as one sends the reader to the wrong
         # place. Measured 2026-12-18: majlis sat in every table that way while its own entry already said why it
@@ -91,12 +94,14 @@ jobs:
           bash tools/release/gate-exit.sh "every surface entry declares how it is read and recorded" "$rc" /tmp/surface-decl.txt
 
       - name: The served-vs-committed check's own cases, before its verdict is believed
+        id: svc-self-test
         # Its registry read is what makes a row mean anything: with the registry absent every host is
         # unmatched and the check reports a fleet of gaps it invented. The stop is planted here rather than
         # trusted, because a config read behind an existence check is exactly the shape that goes quiet.
         run: node tools/release/served-vs-committed.mjs --self-test
 
       - name: The site serves the tree this repository commits
+        id: served-vs-committed
         # Priority 2 from the 2026-12-21 audit, and this is the clock it belongs on: three separate cases that day
         # served bytes no committed tree contained (CORTEX, Al-Mahdy), and each one was found by hand. The check
         # existed - tools/release/served-vs-committed.mjs - and nothing called it. It ends 0 every measured surface
@@ -216,8 +221,27 @@ jobs:
             # a blank where a result belongs and read as a product finding. A killed process reports a signal,
             # not a code, so the absence of a code is named as exactly that, and the run carries a warning -
             # nothing was measured, and nothing failed either.
+            # THE CAUSE IS NAMED, NOT DESCRIBED AS "EARLIER". Measured 2026-12-26 19:46Z, run 51999198468:
+            # the served-vs-committed gate failed on a real finding, the check was skipped, and this warning
+            # read "the check never ran - an earlier step in this job failed". A reader takes that for a crash
+            # inside the check and goes looking for a process that died, when the run had a measured verdict
+            # three lines above. So the steps that can precede the check are listed in the order they run, and
+            # the first one that did not end "success" is named with its outcome. If none of them did, the
+            # warning says that too, rather than blaming a step that passed.
             '') if [ "$outcome" = "skipped" ]; then
-                 echo "::warning title=NOT RUN::the check never ran - an earlier step in this job failed, so this step has no verdict and measured nothing. Read the failing step above; there is no crash to look for."
+                 {
+                   echo "the check's own verdicts are proved|${{ steps.provenance-self-test.outcome }}"
+                   echo "the surface document check|${{ steps.surface-document.outcome }}"
+                   echo "the surface declaration check|${{ steps.surface-declarations.outcome }}"
+                   echo "the served-vs-committed self-test|${{ steps.svc-self-test.outcome }}"
+                   echo "the served-vs-committed gate|${{ steps.served-vs-committed.outcome }}"
+                 } > "$RUNNER_TEMP/prior-steps.txt"
+                 cause=$(awk -F'|' '$2 != "success" { print $1 " ended " $2; exit }' "$RUNNER_TEMP/prior-steps.txt")
+                 if [ -n "$cause" ]; then
+                   echo "::warning title=NOT RUN::the check never ran - the step before it, $cause, so this step was skipped and measured nothing. That step is the cause; there is no crash inside the check to look for."
+                 else
+                   echo "::warning title=NOT RUN::the check never ran - every step before it ended success, so the skip was not caused by a failure above it; read the run's own step list. Nothing inside the check was measured."
+                 fi
                  exit 0
                fi
                echo "::warning title=COULD-NOT-RUN::the checker started and left no exit code, which is a killed or crashed process rather than a verdict, so no surface was measured"; exit 0 ;;
