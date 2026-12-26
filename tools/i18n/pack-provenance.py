@@ -111,11 +111,44 @@ def pack_pairs(path):
         return pairs, {'_header': txt[:1200]}
     pairs = []
     for m in re.finditer(r'"((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"', txt):
-        pairs.append((m.group(1), m.group(2)))
+        pairs.append((js_unescape(m.group(1)), js_unescape(m.group(2))))
     for m in re.finditer(r"'((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)'", txt):
-        pairs.append((m.group(1), m.group(2)))
+        pairs.append((js_unescape(m.group(1)), js_unescape(m.group(2))))
     head = txt[:1200]
     return pairs, {'_header': head}
+
+JS_ESCAPES = {'n': '\n', 't': '\t', 'r': '\r', 'b': '\b', 'f': '\f', 'v': '\v', '0': '\0',
+              '"': '"', "'": "'", '\\': '\\', '/': '/'}
+
+def js_unescape(s):
+    """The string a JavaScript literal means, not the bytes it is written with.
+
+    Measured 2026-12-26: PRISM's ar.json and ar.js hold the same 640 keys and differ on 3 values, and all
+    three differences are escaping - the json carries a quote as " and the js carries it as \\", because one
+    is a JSON document and the other is a JS string literal. A table is its strings, not its syntax, so the
+    two readers hand back the same table; without this the writer saw two packs that disagree, which is what
+    it is meant to say only when they really do.
+    """
+    if '\\' not in s:
+        return s
+    out, i = [], 0
+    while i < len(s):
+        c = s[i]
+        if c == '\\' and i + 1 < len(s):
+            nxt = s[i + 1]
+            if nxt == 'u' and i + 5 < len(s):
+                try:
+                    out.append(chr(int(s[i + 2:i + 6], 16)))
+                    i += 6
+                    continue
+                except ValueError:
+                    pass
+            out.append(JS_ESCAPES.get(nxt, nxt))
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return ''.join(out)
 
 def evidence(meta, path):
     if isinstance(meta, dict) and meta.get('source'):
@@ -167,8 +200,12 @@ def scan(root, packs_rel, en_name=None):
             pack_bytes = os.path.getsize(p)
         except OSError:
             pack_sha, pack_bytes = None, None
+        # THE TABLE, NOT THE FILE. Two shapes of one pack are two files holding the same table, and the only
+        # way to tell that from two files that disagree - which is a real defect - is to compare what they
+        # hold. The digest of the sorted key/value pairs does that without keeping 98 tables in memory.
+        table_sha = hashlib.sha256('\n'.join(k + '\x00' + v for k, v in sorted(pairs)).encode('utf-8')).hexdigest()
         rows.append({'locale': locale, 'pack': os.path.basename(p), 'origin_default': default,
-                     'pack_sha256': pack_sha, 'pack_bytes': pack_bytes,
+                     'pack_sha256': pack_sha, 'pack_bytes': pack_bytes, 'table_sha256': table_sha,
                      'keys': len(pairs),
                      'translated': translated, 'echoed': len(pairs) - translated,
                      'source': source, 'engine': engine, 'reviewed': bool(reviewed), 'evidence': why,
@@ -208,6 +245,10 @@ def write_records(rows):
         if r.get('pack_sha256'):
             rec['pack_sha256'] = r['pack_sha256']
             rec['pack_bytes'] = r['pack_bytes']
+        # WHICH FILES THIS RECORD COVERS. A locale that ships one table in two shapes gets one record, and a
+        # reader holding the other file needs to know the record speaks for it too.
+        if r.get('shapes'):
+            rec['shapes'] = r['shapes']
         # A WRITER MAY ADD AND REFRESH; IT MAY NOT DELETE WHAT IT CANNOT PRODUCE. Measured 2026-12-25 on the
         # language lane's own tree: de-DE carried source "machine", evidence "the pack's own header comment",
         # origin_default "machine" and a set of counts, and a --write pass left reviewed/keys/translated/echoed
@@ -299,7 +340,71 @@ def fixtures():
     empty = tempfile.mkdtemp()
     check('empty dir reads nothing', scan(empty, '.') , [])
     shutil.rmtree(empty)
+    # ONE TABLE IN TWO SHAPES IS ONE PACK, AND TWO TABLES IN TWO SHAPES ARE NOT. Measured 2026-12-26: PRISM's
+    # built page loads i18n/<code>.json by fetch and i18n/<code>.js by script tag, because a file:// page
+    # cannot fetch its own files. Both files hold one table, so one record covers both; if they ever stop
+    # holding the same table, that is the old defect and the writer still refuses it.
+    d5 = tempfile.mkdtemp()
+    open(os.path.join(d5, 'en.json'), 'w').write(json.dumps({'a': 'a', 'b': 'b'}))
+    open(os.path.join(d5, 'ar.json'), 'w').write(json.dumps({'a': 'أ', 'b': 'b'}))
+    open(os.path.join(d5, 'ar.js'), 'w').write("window.__I18NPACK={'a':'أ','b':'b'};")
+    rows5 = scan(d5, '.', 'en.json')
+    check('two shapes of one table are two rows before resolving', len(rows5), 2)
+    one5, shapes5, bad5 = one_pack_per_locale(rows5)
+    check('and one pack after resolving', [r['locale'] for r in one5], ['ar'])
+    check('the record names the shape a reader looks for first', shapes5, {'ar': ['ar.json', 'ar.js']})
+    check('nothing disagrees', bad5, {})
+    write_records(one5)
+    check('the record says which files it covers',
+          read_json(os.path.join(d5, 'provenance', 'ar.provenance.json')).get('shapes'), ['ar.json', 'ar.js'])
+    open(os.path.join(d5, 'ar.js'), 'w').write("window.__I18NPACK={'a':'X','b':'b'};")
+    rows6 = scan(d5, '.', 'en.json')
+    one6, shapes6, bad6 = one_pack_per_locale(rows6)
+    check('two shapes that disagree are still refused', sorted(bad6), ['ar'])
+    shutil.rmtree(d5)
     return 0 if ok else 1
+
+SHAPE_ORDER = {'json': 0, 'properties': 1, 'js': 2}
+
+def one_pack_per_locale(rows):
+    """One row per locale, or the locales whose files are not one pack.
+
+    Measured 2026-12-26: PRISM ships every one of its 98 packs twice - i18n/<code>.json, which its page
+    fetches, and i18n/<code>.js, which the same page injects as a script tag because a file:// page cannot
+    fetch its own files. Both are loaded; neither is dead. The writer refused the built directory 98 times
+    for a shape the product needs, which made the rule untested exactly where the built output would trip it.
+
+    A record describes a table, so files holding the same table are one pack: the record names the file a
+    reader would look for first and lists the shapes it covers. Files holding different tables are still a
+    defect and still refused, because then the record would describe whichever sorted last and the other
+    table would go uncounted - which is the fault this refusal was written for.
+
+    Returns (rows with one row per locale, {locale: [files]}, {locale: [files]} that disagree).
+    """
+    seen = {}
+    for r in rows:
+        seen.setdefault(r['locale'], []).append(r)
+    shapes, disagreeing, keep = {}, {}, set()
+    for loc, rs in sorted(seen.items()):
+        if len(rs) < 2:
+            continue
+        exts = [r['pack'].rsplit('.', 1)[-1] for r in rs]
+        if len(set(r['table_sha256'] for r in rs)) == 1 and len(set(exts)) == len(exts):
+            rs = sorted(rs, key=lambda r: SHAPE_ORDER.get(r['pack'].rsplit('.', 1)[-1], 9))
+            shapes[loc] = [r['pack'] for r in rs]
+            keep.add(id(rs[0]))
+        else:
+            disagreeing[loc] = [r['pack'] for r in rs]
+    if disagreeing:
+        return rows, shapes, disagreeing
+    out = []
+    for r in rows:
+        if r['locale'] in shapes and id(r) not in keep:
+            continue
+        if r['locale'] in shapes:
+            r['shapes'] = shapes[r['locale']]
+        out.append(r)
+    return out, shapes, disagreeing
 
 def main():
     a = sys.argv[1:]
@@ -353,17 +458,19 @@ def main():
     # warning and then writing anyway is the fault this file keeps meeting: honest in the output, silent in the
     # action. A record that describes a table nobody loads is worse than no record, because it looks like
     # evidence, so the pass stops here and names both files.
-    seen = {}
-    for r in rows:
-        seen.setdefault(r['locale'], []).append(r['pack'])
-    dups = {k: v for k, v in seen.items() if len(v) > 1}
-    if dups:
-        for loc, packs in sorted(dups.items()):
-            print(f'REFUSED: two packs claim locale {loc}: {", ".join(sorted(packs))}. A record is named by '
-                  f'locale, so it cannot describe both, and the one it would describe is whichever sorted last.')
-        print(f'REFUSED: {len(dups)} duplicated locale(s). Nothing was written. Drop the pack that is not '
-              f'served, then run --write again.')
+    rows, shapes, disagreeing = one_pack_per_locale(rows)
+    if disagreeing:
+        for loc, packs in sorted(disagreeing.items()):
+            print(f'REFUSED: two packs claim locale {loc}: {", ".join(sorted(packs))}, and they do not hold '
+                  f'the same table. A record is named by locale, so it cannot describe both, and the one it '
+                  f'would describe is whichever sorted last.')
+        print(f'REFUSED: {len(disagreeing)} locale(s) claimed by packs that disagree. Nothing was written. '
+              f'Make them one table, or drop the pack that is not served, then run --write again.')
         return 1
+    if shapes:
+        print(f'{len(shapes)} locale(s) are one table in more than one shape, so one record covers them: '
+              + ', '.join(f"{loc} ({', '.join(fs)})" for loc, fs in sorted(shapes.items())[:4])
+              + (' ...' if len(shapes) > 4 else ''))
     if '--write' in a:
         write_records(rows)
     missing = [r['locale'] for r in rows if not os.path.exists(r['record'])]
