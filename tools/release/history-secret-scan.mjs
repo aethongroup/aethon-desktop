@@ -138,10 +138,25 @@ export function scan({ dir, maxReport = 40, binarySkip = true }) {
           // either end.
           if (/^[-_]|[-_]$/.test(raw) || (raw.match(/[-_]/g) || []).length > 1) continue;
         }
+        /* FOUR FIELDS, BECAUSE "POSSIBLE TOKEN" IS NOT A FINDING. A reader has to be able to judge a match
+         * without opening the file: where it is, which line, what the identifier around it is, and whether it
+         * is an environment read, a literal value, or inside a test. The line itself is never printed - that
+         * is how a scanner for secrets publishes them. */
+        const lineNo = text.slice(0, hit.index).split('\n').length;
+        const lineStart = text.lastIndexOf('\n', hit.index) + 1;
+        const lineEnd = text.indexOf('\n', hit.index);
+        const line = text.slice(lineStart, lineEnd === -1 ? undefined : lineEnd);
+        const ident = (/([A-Za-z_][A-Za-z0-9_.-]{1,60})\s*[:=]/.exec(line) || [])[1] || '';
+        const kind = /getenv|process\.env|secrets\.|System\.getenv|environment\./i.test(line) ? 'env-read'
+          : /(^|\/)(tests?|spec|mocks?|fixtures?)(\/|$)|(^|[./-])tests?[-.]|selftest|\.test\.|\.spec\./i.test(b.path || '') ? 'test'
+          : 'literal';
         found.push({
           pattern: p.name,
           why: p.why,
           path: b.path || '(no path)',
+          line: lineNo,
+          identifier: ident,
+          kind,
           blob: b.sha,
           match: mask(raw),
           commit: found.length < maxReport ? commitFor(dir, b.sha) : '',
@@ -216,7 +231,7 @@ const out = scan({ dir, maxReport: Number(opt('max-report', '40')) });
 if (!out.ok) { console.error(`COULD-NOT-RUN: ${out.why}`); process.exit(3); }
 if (has('json')) console.log(JSON.stringify(out, null, 1));
 else {
-  for (const f of out.found) console.log(`FINDING ${f.pattern} in ${f.path} (blob ${f.blob.slice(0, 10)}${f.commit ? ', first reached by ' + f.commit : ''}): ${f.why} - ${f.match}`);
+  for (const f of out.found) console.log(`FINDING ${f.pattern} ${f.path}:${f.line} [${f.kind}] identifier=${f.identifier || '(none)'} (blob ${f.blob.slice(0, 10)}${f.commit ? ', first reached by ' + f.commit : ''}): ${f.why} - ${f.match}`);
   console.log(`scanned ${out.read} object(s), ${out.skippedBinary} binary skipped, ${out.found.length} finding(s)${out.truncated ? ' (report capped)' : ''}`);
 }
 process.exit(out.found.length ? 1 : 0);
