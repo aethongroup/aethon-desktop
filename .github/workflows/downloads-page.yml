@@ -3109,6 +3109,33 @@ jobs:
           echo "the site's rules answer: /versions/ 200, /dl/ferry/windows ${dl:-could-not-ask}, /gh/... ${gh}"
 
       - name: Read the live page and feeds back
+        # WHICH DOCUMENTS MAY BE CACHED, FOR HOW LONG, AND WHY ONE OF THEM IS NOT. Measured at the host
+        # on 2026-12-26 19:54 EET, because two readers disagreed about the same deployment and neither was
+        # wrong: one lane read build.json (fresh) and another read the page (ten minutes old), and both
+        # reported honestly.
+        #   / (index.html)            public, max-age=300, stale-while-revalidate=300
+        #                             up to five minutes stale, plus five more served stale while the edge
+        #                             revalidates: TEN MINUTES in which a correct deployment reads as the
+        #                             previous one. Never evidence without a cache-buster.
+        #   /build.json               public, max-age=0, must-revalidate
+        #                             never served from cache, so the one document a read-back may trust
+        #                             plain. It names the commit, which is why the wait below reads it.
+        #   /versions.json            public, max-age=60
+        #                             one minute, so a buster or a retry loop is still required.
+        #   /version/<product>/<os>   no-store (the Worker answers it)
+        #                             never cached; a stale read there is a fault, not an edge copy.
+        # The asymmetry is the trap: the freshest document on the host is the one nobody clicks, and the
+        # page a person opens is the slowest to move. A read-back that compares the page without a buster
+        # measures the edge's mood, not the deployment - so the page read below carries one and says so.
+        # WHICH READS IN THIS STEP MAY STILL GO OUT PLAIN, and why - the list is short on purpose:
+        #   /build.json                 max-age=0, must-revalidate: the origin is asked on every request, so
+        #                               a plain read is a fresh read. It is the commit wait, and it is the
+        #                               only cacheable document here that may be judged without a buster.
+        #   /sha256/<p>/<os>/<digest>   content-addressed: the address IS the digest, so a cached copy is
+        #                               the same bytes or the address is wrong. Judged by its body.
+        # Everything else that carries a verdict - the page, /versions.json and its alias, /versions.json
+        # read through the mirror, the version documents - carries a cache-buster, because each of them can
+        # be answered from an edge copy older than this deployment.
         # AN ADDRESS THAT CAN BE ANSWERED FROM AN EDGE CACHE IS NEVER EVIDENCE ABOUT A DEPLOYMENT. Not
         # "sometimes stale" - never, because the response does not say whether the origin was asked, so a
         # green and a red can both be about a deployment that is gone. Measured twice on 2026-12-24: this
@@ -3201,33 +3228,46 @@ jobs:
           # The hop is checked by name first: a redirect anywhere else would be answering some other document.
           for alias in versions build; do
             if [ "$alias" = "versions" ]; then twin="versions.json"; else twin="build.json"; fi
-            loc=$(curl -A "$UA" -sSI --max-time 20 "$SITE/$alias" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2; exit}')
+            # BOTH SIDES OF THIS COMPARISON ARE CACHEABLE, so both carry a buster. /versions.json answers
+            # public, max-age=60 (measured at the host 2026-12-26 19:54), and two minute-old copies agree -
+            # which is a comparison passing for the wrong reason rather than a document being right. The
+            # same buster is used for the alias read and the twin read in one attempt, so they are answers
+            # about the same moment.
+            # THE HOP CARRIES THE QUERY THROUGH, measured at the host 2026-12-26 19:56: /versions?alias-test
+            # answered 302 with "location: /versions.json?alias-test", so the followed request is a fresh
+            # read of the twin rather than an edge copy of it. That is also why the shape test below is made
+            # on the path alone: the Location now ends with the buster, and a comparison against the bare
+            # document name would refuse a redirect that is exactly right.
+            ALIAS_CB="alias-${GITHUB_RUN_ID}-$(date +%s)"
+            loc=$(curl -A "$UA" -sSI --max-time 20 "$SITE/$alias?$ALIAS_CB" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2; exit}')
+            loc_path="${loc%%\?*}"
             # The shape test, and a second, separate one: where the Location points. A body that differs
             # and a redirect that leaves the host are different failures, and the guard names each as
             # itself rather than reporting one in the other's words. curl -L would follow either, so the
             # host is checked before it is handed the URL.
-            case "$loc" in
+            case "$loc_path" in
               ""|*"/$twin") ;;
               *) echo "FAIL: /$alias redirects to $loc, not /$twin, so it answers some other document"; exit 1 ;;
             esac
-            case "$loc" in
+            case "$loc_path" in
               "") ;;
               http://*|https://*)
-                case "$loc" in
+                case "$loc_path" in
                   "$SITE"/*) ;;
                   *) echo "FAIL: /$alias redirects to $loc, which leaves $SITE; a client must not be sent off this host to read its own update document"; exit 1 ;;
                 esac ;;
               /*) ;;
               *) echo "FAIL: /$alias redirects to '$loc', which is neither a path on this host nor an absolute URL"; exit 1 ;;
             esac
-            code=$(curl -A "$UA" -sS -o "/tmp/alias-$alias.json" -L --max-redirs 5 -w '%{http_code}' --max-time 20 "$SITE/$alias")
+            code=$(curl -A "$UA" -sS -o "/tmp/alias-$alias.json" -L --max-redirs 5 -w '%{http_code}' --max-time 20 "$SITE/$alias?$ALIAS_CB")
             test "$code" = "200" || { echo "FAIL: /$alias answered $code after following its redirect, not a 200 carrying the document"; exit 1; }
             ok=""
             for i in $(seq 1 12); do
-              curl -A "$UA" -sS --max-time 20 "$SITE/$twin" -o "/tmp/twin-$alias.json" || true
-              if python3 -c "import json,sys; a=json.load(open('/tmp/alias-$alias.json')); b=json.load(open('/tmp/twin-$alias.json')); sys.exit(0 if a==b else 1)" 2>/dev/null; then ok=yes; break; fi
-              echo "/$alias is not yet the document /$twin serves ($i)"; sleep 8
-              code=$(curl -A "$UA" -sS -o "/tmp/alias-$alias.json" -L --max-redirs 5 -w '%{http_code}' --max-time 20 "$SITE/$alias")
+              ALIAS_CB="alias-${GITHUB_RUN_ID}-${i}-$(date +%s)"
+              curl -A "$UA" -sS --max-time 20 "$SITE/$twin?$ALIAS_CB" -o "/tmp/twin-$alias.json" || true
+              if python3 -c "import json,sys; a=json.load(open('/tmp/alias-$alias.json')); b=json.load(open('/tmp/twin-$alias.json')); sys.exit(0 if a==b else 1)" 2>/dev/null; then ok=yes; echo "/$alias and /$twin agree, both read with cache-buster ?$ALIAS_CB"; break; fi
+              echo "/$alias is not yet the document /$twin serves ($i), both read with cache-buster ?$ALIAS_CB"; sleep 8
+              code=$(curl -A "$UA" -sS -o "/tmp/alias-$alias.json" -L --max-redirs 5 -w '%{http_code}' --max-time 20 "$SITE/$alias?$ALIAS_CB")
               test "$code" = "200" || { echo "FAIL: /$alias answered $code after following its redirect, not a 200 carrying the document"; exit 1; }
             done
             test -n "$ok" || { echo "FAIL: /$alias does not answer the same document as /$twin, so the alias is a second copy that can drift"; head -c 200 "/tmp/alias-$alias.json"; exit 1; }
@@ -3237,7 +3277,13 @@ jobs:
           STAMP=$(grep -m1 -o 'generated ([^)]*)' downloads/index.html | sed 's/generated (//;s/)//')
           echo "generated stamp: $STAMP"
           for i in $(seq 1 20); do
-            BODY=$(curl -A "$UA" -sS --max-time 20 "$SITE/" || true)
+            # A BUSTER ON THE PAGE READ, because index.html is the one document here that can answer from
+            # the edge for ten minutes (max-age=300 + stale-while-revalidate=300). Without it this loop is a
+            # lottery over the edge's revalidation and the FAIL below can fire on a deployment that worked.
+            # The value is printed so a reader can tell a fresh read from a lucky one.
+            PAGE_CB="rb-${GITHUB_RUN_ID}-${i}-$(date +%s)"
+            BODY=$(curl -A "$UA" -sS --max-time 20 "$SITE/?$PAGE_CB" || true)
+            echo "live page read with cache-buster ?$PAGE_CB ($i)"
             # A herestring, not a pipe: `printf ... | grep -q` under `set -o pipefail` fails the pipeline
             # when grep exits on the first match and printf takes SIGPIPE - measured 2026-12-12 on run
             # 48887392892, which printed "live page carries the stamp" and then failed the same assertion
@@ -3245,7 +3291,7 @@ jobs:
             if grep -q "generated ($STAMP)" <<< "$BODY"; then echo "live page carries the stamp"; break; fi
             echo "waiting for the live page to carry the stamp ($i)"; sleep 6
           done
-          grep -q "generated ($STAMP)" <<< "$BODY" || { echo "FAIL: the live page does not carry the stamp just deployed"; exit 1; }
+          grep -q "generated ($STAMP)" <<< "$BODY" || { echo "FAIL: the live page does not carry the stamp just deployed, read with a cache-buster so this is the origin's answer and not an edge copy"; exit 1; }
 
           # The feed has to come back as JSON, not as the page with a 200. Since 2026-12-12 the mirror
           # answers these paths itself: it fetches the Worker's response and returns its body with a 200,
