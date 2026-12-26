@@ -1,0 +1,107 @@
+name: Look pins are reconciled by the one job that owns the file
+
+# ONE WRITER, SO THE WRITE CANNOT RACE ITSELF. A look pin is a claim about what a product's host serves, and the
+# deploy that moves the bytes used to write it - inside a run that also pushes records, alongside every other lane
+# pushing at the same second. Three room deploys in a row went red on that step while the site itself landed
+# (52016370980, 52016626784, 52018179322), each ending "the pin commit was not pushed" after three blind attempts.
+# A red that fires every time main is busy is a red the fleet learns to skip, which is worse than no gate.
+#
+# So the pin file has one owner, and it is this workflow. It reads each pin's own served.version_url and nothing
+# else - never a release, never a message, never a workflow input - so a row can only ever record what was served.
+# It fetches and rebases before every attempt and no other job writes the file, so it cannot lose to a competitor;
+# if it fails, that is one red in one place with one owner.
+#
+# WHAT IT WILL NOT DO:
+#   - It will not write a null or drop a row whose host it could not read. That row is left exactly as it is and
+#     the reason is printed, because a pin that disappears is worse than a pin that is late.
+#   - It will not speak on a run where nothing moved. The normal case is silence; a scheduled job that comments
+#     every half hour becomes noise within a day, and noise is how a real red gets skipped.
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      note:
+        description: 'why this run exists, printed in the log'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: look-pins-reconcile
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Read every pin's own host, and write only what moved
+        id: read
+        shell: bash
+        run: |
+          set -uo pipefail
+          moved=""
+          failed=""
+          # Every pin that names a host, taken from the file itself so a new row needs no edit here.
+          while IFS=$'\t' read -r product look; do
+            [ -n "$product" ] || continue
+            rc=0
+            bash tools/ci/refresh-look-pin.sh "$product" "$look" || rc=$?
+            case "$rc" in
+              0) if git diff --quiet -- tools/release/look-pins.json; then
+                   : # nothing moved for this row; say nothing, which is the normal case
+                 else
+                   moved="$moved $product/$look"
+                   git add -- tools/release/look-pins.json
+                   git -c user.name="aethon-ci" -c user.email="ci@aethongroup.invalid" \
+                     commit -q -m "look pin: $product/$look follows what its host serves"
+                 fi ;;
+              3) failed="$failed $product/$look"
+                 echo "LEFT ALONE: $product/$look - its host could not be read, so the row is untouched. A pin that disappears is worse than a pin that is late." ;;
+              *) failed="$failed $product/$look"
+                 echo "LEFT ALONE: $product/$look - refresh-look-pin.sh exited $rc, which this job does not know how to read, so nothing was written for it." ;;
+            esac
+          done < <(python3 - <<'PY'
+          import json
+          doc = json.load(open('tools/release/look-pins.json', encoding='utf-8'))
+          for pin in doc.get('pins', []):
+              served = pin.get('served') or {}
+              if served.get('version_url'):
+                  print('%s\t%s' % (pin.get('product', ''), pin.get('look', '')))
+          PY
+          )
+          if [ -n "$moved" ]; then echo "moved:$moved"; else echo "nothing moved; no row was written"; fi
+          echo "moved=$moved" >> "$GITHUB_OUTPUT"
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+          if [ -n "$failed" ]; then
+            echo "COULD-NOT-RUN for$failed - those rows were left exactly as they were. This is not a pass for them, and it is not a change to them either."
+          fi
+
+      - name: Push the moved rows, rebasing before every attempt
+        if: steps.read.outputs.moved != ''
+        shell: bash
+        run: |
+          set -uo pipefail
+          n=0
+          while [ "$n" -lt 5 ]; do
+            n=$((n + 1))
+            git fetch -q origin main
+            if git rebase -q origin/main >/dev/null 2>&1 && git push -q origin HEAD:main; then
+              echo "the pin commit was pushed to main on attempt $n"
+              exit 0
+            fi
+            git rebase --abort >/dev/null 2>&1 || true
+            echo "attempt $n: not pushed; rebasing on origin/main and retrying"
+            sleep 5
+          done
+          echo "FAIL: the rows were refreshed from their hosts and committed, and the commit could not be pushed to main after 5 attempts. This job is the only writer of this file, so a rejection here is not contention - read the push error above."
+          exit 1

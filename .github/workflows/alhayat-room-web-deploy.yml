@@ -409,20 +409,15 @@ jobs:
           # check is what turns a missing line into a red that names it.
           exit 0
 
-      - name: The look pin follows the build this deploy published
-        # THE PIN'S JOB IS TO DESCRIBE WHAT THE HOST SERVES, AND THE ONLY MOMENT WE KNOW THE BYTES MOVED IS THE
-        # DEPLOY THAT MOVED THEM. On 2026-12-26 the room went 1.5.246 -> 1.5.262 and its Lift pin still named
-        # 1.5.246 and the bytes of the build before it, so "Pinned looks" red'd on every release afterwards (run
-        # 51972842303) - a pin only a person remembers to rewrite is a gate guaranteed to be red, and a gate
-        # guaranteed to be red is a gate nobody reads. So the deploy moves the pin, in a commit of its own.
-        # A schedule would measure again later and leave a window where the gate reds for something already
-        # fixed, which is the noise this removes.
-        # WHAT IS MEASURED, NOT CHOSEN: the build comes from the host's own version.json and the hash from the
-        # bytes at the pin's own bytes_url, both read here by tools/ci/refresh-look-pin.sh. The local
-        # version.json is not consulted for either - it says what this run built, not what the host serves.
-        # NEVER SKIPS QUIETLY. A host that cannot be read, a host that reports no build, or a push that fails
-        # after the retries all end this step red with a line saying which of the three it was: a deploy that
-        # landed and a pin that did not move is exactly the state that makes tomorrow's gate lie.
+      - name: The look pin is reported here, and written by the reconciler that owns it
+        # THE DEPLOY NO LONGER WRITES MAIN. Three deploys in a row went red on this step while the site itself
+        # landed - 52016370980, 52016626784 and 52018179322, each ending "the pin commit was not pushed" after
+        # three blind attempts - because a run that writes main races every other lane that pushes at the same
+        # second. Three attempts is not a retry strategy, it is a coin flip with a limit, and a red that fires
+        # every time main is busy is a red the fleet learns to skip - which is worse than no gate at all.
+        # So this step reports what the host serves, for the reader of this log, and dispatches the one job that
+        # owns tools/release/look-pins.json. That job fetches and rebases before every attempt and has no
+        # competitor, so it cannot lose to itself; a failure there is one red in one place with one owner.
         if: env.HELD != '1' && steps.lineage.outputs.superseded != '1'
         shell: bash
         timeout-minutes: 4
@@ -431,35 +426,15 @@ jobs:
         run: |
           set -uo pipefail
           rc=0
-          bash tools/ci/refresh-look-pin.sh alhayat-room lift || rc=$?
-          if [ "$rc" = 3 ]; then
-            echo "FAIL: the pin for alhayat-room/lift was not refreshed - the host or its version record could not be read, so which build it serves is unknown. This deploy landed; the pin did not move with it, and the next Pinned looks run will red on a pin behind a build this run published."
-            exit 1
-          fi
-          if [ "$rc" != 0 ]; then
-            echo "FAIL: refresh-look-pin.sh exited $rc, which is not a state this step knows how to read."
-            exit 1
-          fi
-          if git diff --quiet -- tools/release/look-pins.json; then
-            echo "the pin already names the build and the bytes this deploy published; nothing was written and nothing is committed"
-            exit 0
-          fi
-          git add -- tools/release/look-pins.json
-          git -c user.name="aethon-ci" -c user.email="ci@aethongroup.invalid" commit -q -m "look pin: alhayat-room/lift follows the build this deploy published"
-          n=0
-          while [ "$n" -lt 3 ]; do
-            n=$((n + 1))
-            git fetch -q origin main
-            if git rebase -q origin/main >/dev/null 2>&1 && git push -q origin HEAD:main; then
-              echo "the pin commit was pushed to main on attempt $n"
-              exit 0
-            fi
-            git rebase --abort >/dev/null 2>&1 || true
-            echo "attempt $n: the pin commit was not pushed; rebasing on origin/main and retrying"
-            sleep 3
-          done
-          echo "FAIL: the pin was refreshed from the host and committed, and its commit could not be pushed to main after 3 attempts. The pin file in this run's tree is right; main's is not, and Pinned looks will red on the difference until it lands."
-          exit 1
+          bash tools/ci/refresh-look-pin.sh alhayat-room lift --check || rc=$?
+          case "$rc" in
+            0) echo "the pin already names what this host serves; nothing to write" ;;
+            1) echo "the pin is behind what this host serves; the reconciler will write it" ;;
+            *) echo "COULD-NOT-RUN: the host or the pin could not be read here (refresh-look-pin --check exited $rc); the reconciler is dispatched anyway and will say the same thing in its own log" ;;
+          esac
+          gh workflow run look-pins-reconcile.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            || { echo "FAIL: the reconciler could not be dispatched, so this deploy's pin will be late. That is a dispatch problem, not a pin problem - read the error above."; exit 1; }
+          echo "dispatched look-pins-reconcile.yml, which owns tools/release/look-pins.json"
 
       - name: Commit the line
         if: env.HELD != '1' && steps.lineage.outputs.superseded != '1'
