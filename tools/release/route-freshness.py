@@ -657,11 +657,47 @@ def generator_runs():
         if c is None:
             continue
         runs.append({"id": r.get("id"), "event": r.get("event") or "?", "created": c,
-                     "conclusion": r.get("conclusion"), "status": r.get("status")})
+                     "conclusion": r.get("conclusion"), "status": r.get("status"),
+                     "finished": _stamp(str(r.get("updated_at") or "")) or c})
     if not runs:
         return {"error": "the run list answered with no run whose start time could be read"}
     runs.sort(key=lambda x: x["created"], reverse=True)
-    return {"runs": runs, "newest": runs[0]}
+    # THE LAST RUN THAT ACTUALLY GENERATED. The newest run answers "is the clock firing"; a run that is
+    # queued, cancelled or red wrote no document, so the age of the newest SUCCESS is the other question -
+    # is the generator producing - and the two are not the same number.
+    success = [r for r in runs if r.get("conclusion") == "success"]
+    return {"runs": runs, "newest": runs[0], "last_success": success[0] if success else None}
+
+
+GENERATOR_STALE_MINUTES = 360
+
+
+def generator_age_fault(gen, now=None, limit_minutes=GENERATOR_STALE_MINUTES):
+    """(fault, why) for the second age: when did the generator last SUCCEED.
+
+    Two ages are not one. A document's own generated stamp cannot tell a stopped generator from a quiet
+    night - on 2026-12-25/26 the feed sat 95 and 94 minutes between generations while every route agreed
+    with every row, and the only thing that separated "nobody pushed" from "the generator is dead" was the
+    age of the last successful run. Both are asserted and both red at six hours, so a dead generator is
+    caught inside one shift and a quiet night inside a six-hour window is not a red at all.
+    """
+    now = now or datetime.now(timezone.utc)
+    if not gen or gen.get("error"):
+        return None, "the generator's own clock could not be read this run, so its age was not measured"
+    last = gen.get("last_success")
+    if not last:
+        return None, ("no successful generation run appears in the run list, so the age of the last one "
+                      "was not measured - which is not the same as a fresh one")
+    stamp = last.get("finished") or last.get("created")
+    age = (now - stamp).total_seconds() / 60.0
+    if age > limit_minutes:
+        return True, (f"the last successful generation run {last['id']} finished "
+                      f"{stamp.strftime('%Y-%m-%dT%H:%M:%SZ')}, {age:.0f} min ago, past the "
+                      f"{limit_minutes} min limit - the generator has stopped producing, which the "
+                      f"document's own age cannot tell apart from a quiet night")
+    return False, (f"the last successful generation run {last['id']} finished "
+                   f"{stamp.strftime('%Y-%m-%dT%H:%M:%SZ')}, {age:.0f} min ago, inside the "
+                   f"{limit_minutes} min limit")
 
 
 def print_generator_row(gen, now=None):
@@ -898,6 +934,10 @@ def source_stamp_guard(dupfeed):
     print(f"SOURCE: duplicate-names.json generated {gen} ({age:.0f} min old)")
     gen_runs = generator_runs()
     print_generator_row(gen_runs)
+    # THE SECOND AGE. A document's own stamp cannot tell a stopped generator from a quiet night, so the age
+    # of the last SUCCESSFUL generation is printed beside it and both decide the exit at six hours.
+    generator_stale, generator_age_line = generator_age_fault(gen_runs)
+    print(f"GENERATOR AGE: {generator_age_line}")
     crons_state = workflow_crons()
     print_cron_row(crons_state)
     try:
@@ -1602,10 +1642,11 @@ def main():
         i = self_test_feed_lag()
         j = self_test_noop_greens()
         k = self_test_growth_rule()
+        m = self_test_generator_age()
         if c:
             return c
         return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0 and h == 0 and i == 0
-                      and j == 0 and k == 0) else 2
+                      and j == 0 and k == 0 and m == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
@@ -2323,8 +2364,11 @@ def main():
     # red nobody's caller recognises is a red that gets ignored.
     if retired_moved:
         return 1
+    if generator_stale:
+        print("GENERATOR STALE: the generator has not produced a document inside its own limit - this is a "
+              "stopped generator, not a quiet night, and it is a fault of the clock rather than of any route")
     code = freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline,
-                          feed_stale=feed_stale)
+                          feed_stale=feed_stale, generator_stale=bool(generator_stale))
     # A could-not-measure never turns a red green; it only keeps a run from claiming a green it did not earn.
     if code == 0 and sidecar_all_unreadable:
         return 3
@@ -2359,6 +2403,45 @@ def self_test_growth_rule():
         ok = got == want
         bad += 0 if ok else 1
         print("SELF-TEST growth rule: %-50s -> exit %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
+    return 2 if bad else 0
+
+
+def self_test_generator_age():
+    """The second age: a document's stamp cannot tell a stopped generator from a quiet night.
+
+    Measured 2026-12-25/26: two quiet windows, 95 and 94 minutes between generations, every route agreeing
+    with every row. With only the document's own age asserted, a dead generator and a night with no pushes
+    read the same. Each case below is that distinction, and the last two hold the exit code itself.
+    """
+    now = datetime(2026, 12, 26, 3, 30, tzinfo=timezone.utc)
+
+    def gen(finished_min_ago, conclusion="success"):
+        stamp = now - timedelta(minutes=finished_min_ago)
+        row = {"id": 1, "conclusion": conclusion, "created": stamp, "finished": stamp}
+        return {"runs": [row], "newest": row,
+                "last_success": row if conclusion == "success" else None}
+
+    cases = [
+        ("a success 30 minutes ago", gen(30), False),
+        ("a success 359 minutes ago", gen(359), False),
+        ("a success 400 minutes ago", gen(400), True),
+        ("a newest run that failed and no success in the list", gen(30, "failure"), None),
+        ("the run list could not be read", {"error": "403"}, None),
+    ]
+    bad = 0
+    for label, g, want in cases:
+        got, why = generator_age_fault(g, now)
+        ok = got == want
+        bad += 0 if ok else 1
+        print("SELF-TEST generator age: %-52s -> %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
+    base = dict(behind=[], missing_rows=[], payload_grew=False, other_grew=False, id_fail=[], strict=False,
+                agree=True, no_baseline=False)
+    for label, over, want in (("a stopped generator, nothing else wrong", dict(generator_stale=True), 1),
+                              ("a fresh generator, nothing else wrong", dict(generator_stale=False), 0)):
+        got = freshness_exit(**dict(base, **over))
+        ok = got == want
+        bad += 0 if ok else 1
+        print("SELF-TEST generator age: %-52s -> exit %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
     return 2 if bad else 0
 
 
@@ -2724,7 +2807,7 @@ def growth_kind(count_moved, entered):
 
 
 def freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline,
-                   feed_stale=False):
+                   feed_stale=False, generator_stale=False):
     """The exit code, in one place so a fixture can hold it.
 
     1 a fault, 3 a run that measured but could not answer the growth question, 0 only when both happened.
@@ -2732,7 +2815,7 @@ def freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, stri
     document every route answer is read out of, and a stale one makes every row below it unmeasurable
     rather than wrong.
     """
-    if (behind or missing_rows or payload_grew or other_grew or id_fail or feed_stale
+    if (behind or missing_rows or payload_grew or other_grew or id_fail or feed_stale or generator_stale
             or (strict and agree is False)):
         return 1
     if no_baseline:

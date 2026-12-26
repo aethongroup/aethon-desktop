@@ -3428,7 +3428,19 @@ function esc(s) {
 // rebuilds daily whatever happens; three missed sweeps is the point at which "nothing changed" stops
 // being a plausible reason for the same answers. The page reads this and says so when the moment passes,
 // because a stale feed does not fail: every link on it still resolves, to an older build.
-const STALE_AFTER_MINUTES = 90;
+/* SIX HOURS, from 2026-12-26, and the reason is a cadence the old number never had. The triggers for a
+   generation are a published release, a manual dispatch, a push touching one of the release tooling files
+   named in downloads-page.yml, and one daily cron - and on a quiet night none of them fires. Measured twice
+   on 2026-12-25/26: the feed sat at 23:50:23.799Z until a dispatch rescued it at 01:25:25.957Z (95 minutes),
+   then at 01:56:28.131Z until its own 90-minute staleAfter expired at 03:26:28.131Z with nothing in flight
+   (94 minutes, four minutes past at 03:30Z). Both times every route still agreed with every row: the
+   document was old, nothing was broken. A deadline the cadence cannot meet is a nightly false red, and a
+   check that cries every quiet night is one people stop reading.
+   With a cron every four hours (downloads-page.yml, 37 * /4 * * *) a quiet night regenerates six times, and
+   six hours still catches a genuinely stopped generator inside one shift. The old 90 was measured against
+   deployment gaps during a working stretch; this is measured against the trigger cadence over a whole day,
+   which is the clock that actually governs it. */
+const STALE_AFTER_MINUTES = 360;
 /* staleAfter is a BACKSTOP, not a freshness claim. Read the freshness block written beside it: a document is
    behind when the release list holds a release published after the newest one it names, and only a reader with
    the release list can know that. This number can say "may be behind" and can never say "current".
