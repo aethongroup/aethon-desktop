@@ -12,7 +12,7 @@ node check/two-writers.mjs
 node check/chat-section.mjs
 # NOTES TO YOURSELF ARE PRIVATE OR THEY ARE NOTHING. The section's own promise is that no other student can read or
 # delete a note, so the check is written as the attack - a second real account asking, deleting and listing - and it
-carries the planted case that proves the isolation line can fail.
+# carries the planted case that proves the isolation line can fail.
 node check/self-notes.mjs || exit 1
 # THE LANGUAGE PACKS AND THE PICKER ARE THE SAME PROMISE. i18n-LANGUAGES.md has said since 2026-12-23 that the
 # picker shows a language only when its key set is complete, and named a build check as the promise; there was

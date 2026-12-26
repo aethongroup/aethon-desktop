@@ -22,6 +22,7 @@ const ALIVE_MS = 120000;   // keeps the local mirror equal to deploy/src/room.js
 const history = [];                 // last messages, replayed to anyone who joins
 const groups = new Map();           // id -> {id, title, owner, members:[name], at}
 const gmsgs = new Map();            // id -> that group's last messages, members only
+const selfNotes = new Map();        // lower-cased account name -> that account's own notes, and nobody else's
 const MAX_GMSGS = 200;
 /* the same two windows the Worker carries: hidden at once, purged after thirty days, and the sender line of a
    deleted account's messages becomes this instead of the name */
@@ -58,6 +59,7 @@ function trimBox(box, limit) {
   return box.filter((m, i) => keep.has(i));
 }
 let gidN = 1;
+let selfSeq = 0;
 const names = new Map();            // device -> the name that student chose on first open
 const accounts = new Map();
 
@@ -408,6 +410,54 @@ const server = http.createServer((req, res) => {
         if (hit) { hit.state = String(m.state || "open") === "done" ? "done" : "open"; return reply({ ok: true, message: hit }); }
       }
       return reply({ ok: false, error: "no_message" }, 404);
+    });
+    return;
+  }
+
+  /* NOTES TO YOURSELF, mirrored for the build check and for local work: the same three routes the Worker carries,
+     and the same rule - the account in the token is the whole audience, so no request can name another account's
+     notes. Kept at the top of the file's routes rather than with the groups, because it is not a group. */
+  if (url.pathname === "/self" && req.method !== "POST") {
+    const acc = accounts.get(tokens.get(String(url.searchParams.get("token") || "")) || "");
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ ok: !!acc, notes: acc ? (selfNotes.get(acc.name.toLowerCase()) || []) : [] }));
+  }
+
+  if (url.pathname === "/self/send" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 200000) req.destroy(); });
+    req.on("end", () => {
+      let m = {}; try { m = JSON.parse(body || "{}"); } catch { m = {}; }
+      const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+      const acc = accounts.get(tokens.get(String(m.token || "")) || "");
+      if (!acc) return reply({ ok: false, error: "no_account" }, 401);
+      const text = String(m.text || "").trim().slice(0, 4000);
+      if (!text) return reply({ ok: false, error: "empty" }, 400);
+      const key = acc.name.toLowerCase();
+      const notes = selfNotes.get(key) || [];
+      const note = { id: "s" + (++selfSeq), text, at: new Date().toISOString() };
+      notes.push(note);
+      selfNotes.set(key, notes.slice(-500));
+      for (const c of clients.values()) if (c.name === acc.name) send(c.res, "self", { note });
+      return reply({ ok: true, note });
+    });
+    return;
+  }
+
+  if (url.pathname === "/self/delete" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 4000) req.destroy(); });
+    req.on("end", () => {
+      let m = {}; try { m = JSON.parse(body || "{}"); } catch { m = {}; }
+      const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+      const acc = accounts.get(tokens.get(String(m.token || "")) || "");
+      if (!acc) return reply({ ok: false, error: "no_account" }, 401);
+      const key = acc.name.toLowerCase();
+      const notes = selfNotes.get(key) || [];
+      const left = notes.filter((n) => n && n.id !== String(m.id || ""));
+      if (left.length !== notes.length) selfNotes.set(key, left);
+      for (const c of clients.values()) if (c.name === acc.name) send(c.res, "self-gone", { id: String(m.id || "") });
+      return reply({ ok: true, removed: notes.length - left.length });
     });
     return;
   }
