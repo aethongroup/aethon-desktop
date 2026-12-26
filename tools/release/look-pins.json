@@ -67,7 +67,7 @@
       "served": {
         "version_url": "https://alhayat-room.aethongroup.workers.dev/version.json",
         "bytes_url": "https://alhayat-room.aethongroup.workers.dev/",
-        "sha256": "61e2975354574a3f8b9a486d4169b119b83fbb478f605e8500b3444e7e183c77"
+        "sha256": "5e2e03625c479281ac607ae09804e1369bde038219750ee7063c484f96ffa3b0"
       },
       "rules": [
         {
