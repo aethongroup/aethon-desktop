@@ -347,7 +347,7 @@ let confirming = null;
       const bar = document.querySelector(".ws-findbar, #wsFindBar");
       if (bar) bar.hidden = false;
       const f = document.getElementById("wsFind");
-      if (f) f.focus();
+      if (f) { f.focus(); try { f.select(); } catch (e) {} }
     }
   }
 
@@ -469,6 +469,23 @@ let confirming = null;
           <div class="ws-keylist" id="wsKeys" hidden>${keyRows()}</div>
 
 
+          <!-- THE FIND BAR IS DRAWN, WHICH IT WAS NOT. Ctrl+H and the shortcut list's own «بحث» row both reached
+               #wsFindBar, #wsFind and #wsRep, and none of the three existed in the markup - so the command the app
+               advertised did nothing at all, and Ctrl+F threw on a null element. The bar sits above the code, where
+               a search belongs, and closes back to the editor. -->
+          <div class="ws-findbar" id="wsFindBar" hidden>
+            <div class="fb-row">
+              <input id="wsFind" class="ws-find-in" placeholder="${esc(t("ws_find_ph"))}" autocomplete="off" spellcheck="false" aria-label="${esc(t("ws_find"))}">
+              <span class="ws-hits" id="wsCount" aria-live="polite"></span>
+              <button type="button" class="btn-sm ghost" data-find="close" aria-label="${esc(t("pic_cancel"))}">&#10005;</button>
+            </div>
+            <div class="fb-row">
+              <input id="wsRep" class="ws-find-in" placeholder="${esc(t("ws_rep_ph"))}" autocomplete="off" spellcheck="false" aria-label="${esc(t("ws_replace"))}">
+              <button type="button" class="btn-sm ghost" data-find="next" aria-label="${esc(t("ws_next"))}" title="${esc(t("ws_next"))}">&#8595;</button>
+              <button type="button" class="btn-sm ghost" data-find="rep" aria-label="${esc(t("ws_replace"))}" title="${esc(t("ws_replace"))}">&#8644;</button>
+              <button type="button" class="btn-sm ghost" data-find="all">${esc(t("ws_replace_all"))}</button>
+            </div>
+          </div>
           <div class="ws-code" id="wsCode">
             <div class="ws-gutter" id="wsGutter"></div>
             <div class="ws-layer">
@@ -633,6 +650,19 @@ let confirming = null;
     const from = el.ta.selectionEnd;
     const at = ms.find((i) => i >= from);
     const pick = at == null ? ms[0] : at;
+    el.ta.focus();
+    el.ta.setSelectionRange(pick, pick + el.find.value.length);
+    const line = el.ta.value.slice(0, pick).split("\n").length;
+    el.ta.scrollTop = Math.max(0, (line - 3) * (parseFloat(getComputedStyle(el.ta).lineHeight) || 18));
+    paint();
+    count();
+  }
+  function findPrev() {
+    const ms = matches();
+    if (!ms.length) { count(); return; }
+    const from = el.ta.selectionStart;
+    const before = ms.filter((i) => i < from);
+    const pick = before.length ? before[before.length - 1] : ms[ms.length - 1];
     el.ta.focus();
     el.ta.setSelectionRange(pick, pick + el.find.value.length);
     const line = el.ta.value.slice(0, pick).split("\n").length;
@@ -900,7 +930,7 @@ let confirming = null;
         if (ev.key === "ArrowDown" && !el.sug.hidden) { ev.preventDefault(); sugIdx = (sugIdx + 1) % sugWords.length; [...el.sug.children].forEach((c, i) => c.classList.toggle("on", i === sugIdx)); return; }
         if (ev.key === "ArrowUp" && !el.sug.hidden) { ev.preventDefault(); sugIdx = (sugIdx - 1 + sugWords.length) % sugWords.length; [...el.sug.children].forEach((c, i) => c.classList.toggle("on", i === sugIdx)); return; }
         if (ev.key === "Escape") { el.sug.hidden = true; return; }
-        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "f") { ev.preventDefault(); el.bar.hidden = false; el.find.focus(); return; }
+        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "f") { ev.preventDefault(); if (!el.bar) return; el.bar.hidden = false; el.find.focus(); return; }
         /* THE SHORTCUTS ARE BEHAVIOUR, NOT A LESSON. «ودي كمان بتطبق في شاشة الكود في البرنامج» - his words on
            2026-12-25 - so the editor does what the lesson will teach, and the lesson documents what the editor really
            does. Where a shortcut cannot exist on a touchscreen the lesson says so; nothing here pretends to a key that
@@ -985,6 +1015,7 @@ let confirming = null;
         /* Ctrl/Cmd + H : replace, in the bar that already has the field. */
         if (mod && ev.key.toLowerCase() === "h") {
           ev.preventDefault();
+          if (!el.bar) return;
           el.bar.hidden = false;
           (el.rep || el.find).focus();
           return;
@@ -1068,6 +1099,26 @@ let confirming = null;
     const tsel = root.querySelector("#wsTpl");
     if (tsel) tsel.onchange = () => { const v = tsel.value; tsel.value = ""; if (v) loadTemplate(v); };
     if (el.find) el.find.addEventListener("input", count);
+    if (el.rep) el.rep.addEventListener("input", count);
+    /* THE BAR'S OWN CONTROLS. One handler for the four of them, because they are four verbs on one bar. */
+    root.querySelectorAll("[data-find]").forEach((b) => {
+      b.onclick = () => {
+        const what = b.dataset.find;
+        if (what === "next") return findNext();
+        if (what === "prev") return findPrev();
+        if (what === "rep") return replaceOne();
+        if (what === "all") return replaceAll();
+        if (what === "close") { el.bar.hidden = true; if (el.ta) el.ta.focus(); return; }
+      };
+    });
+    if (el.find) el.find.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); ev.shiftKey ? findPrev() : findNext(); }
+      if (ev.key === "Escape") { ev.preventDefault(); el.bar.hidden = true; if (el.ta) el.ta.focus(); }
+    });
+    if (el.rep) el.rep.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); replaceOne(); }
+      if (ev.key === "Escape") { ev.preventDefault(); el.bar.hidden = true; if (el.ta) el.ta.focus(); }
+    });
       /* the textarea is the editor; the highlighted layer is behind it, so a scroll or a resize has to be
          carried across rather than assumed */
       requestAnimationFrame(paint);

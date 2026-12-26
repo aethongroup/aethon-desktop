@@ -174,6 +174,7 @@ const state = {
      just entered, and the question is one row with the same three routes the settings card offers: from his photos,
      the camera, or an avatar. Once answered or skipped it is never asked again; the card in the settings stays. */
   picAsk: false,
+  explainOpen: false, explainMode: "whole", explainErr: "",
   profile: false,          // the profile sheet, opened from the avatar in the header
   signOutAsk: false,       // the sign-out's second tap: the first one asks, the second one ends the session
   officeMsgs: null,          // the student's own thread with the centre, null until it has been read
@@ -993,13 +994,6 @@ function wireProfile() {
 /* THE SLOT ITSELF IS THE AVATAR. Not a word beside an avatar, not a menu item: his picture when he has one and his
    initials in his name's colour when he has not, in the header of every screen, opening the one sheet. */
 function mountProfile(root) {
-  const slot = document.getElementById("sheetSlot");
-  if (slot) {
-    slot.innerHTML = state.profile
-      ? profileSheet() + (state.avatars ? avatarSheet() : "") + (state.cam ? camSheet() : "")
-      : "";
-    if (state.profile) wireProfile();
-  }
   if (state.route === "welcome" || !root) return;
   const hd = root.querySelector(".hd");
   if (!hd || hd.querySelector("#profBtn")) return;
@@ -1013,6 +1007,19 @@ function mountProfile(root) {
   hd.classList.add("has-prof");
   hd.appendChild(btn);
 }
+/* THE SHEETS ARE FILLED AFTER THE SCREEN IS WIRED, not before it. The explainer reads the editor's own text, and the
+   editor is drawn by the workspace during wire() - filled earlier, the sheet asked a textarea that did not exist yet
+   and answered «اكتب أول سطر» about a file full of code. */
+function mountSheets() {
+  const slot = document.getElementById("sheetSlot");
+  if (!slot) return;
+  slot.innerHTML = (state.profile
+    ? profileSheet() + (state.avatars ? avatarSheet() : "") + (state.cam ? camSheet() : "")
+    : "") + (state.explainOpen ? explainSheet() : "");
+  if (state.profile) { wireProfile(); wirePic(); }
+  if (state.explainOpen) wireExplain();
+}
+
 /* END THE SESSION, NOT JUST THE SCREEN. The token is the session: /progress and the room's socket answer to it, and
    in this build it lives only in the page's own storage, so clearing it here is the whole sign-out. Everything the
    account owns on this device goes with it - the name, the room, the picture, the progress, the place in each
@@ -1035,6 +1042,101 @@ function signOut() {
   state.route = "welcome";
   try { if (location.hash !== "#/welcome") location.hash = "#/welcome"; } catch (e) {}
   render();
+}
+
+/* ---------- اشرح: the explainer that was shipped and never called ----------
+   explain.js is in the build, loaded by index.html, and carries the classroom app's own words - a plain sentence per
+   line, what each block is for, the variables, what a runtime error means, and the hints a mentor reads. Nothing in the
+   page called it. These four functions are the whole of the restore: the live panel under the editor, and the sheet
+   behind the header's «اشرح» with the three modes the old build had (the selection, the whole file, a pasted error). */
+const EXPLAIN_LANGS = ["python", "javascript", "typescript", "html", "css", "sql", "c", "cpp", "java", "csharp", "kotlin"];
+function explainLang() { try { return (window.WS && window.WS.currentLang && window.WS.currentLang()) || "javascript"; } catch (e) { return "javascript"; } }
+function explainUI() { return state.lang === "ar" ? "ar" : "en"; }
+function explainKnown(lang) { return EXPLAIN_LANGS.indexOf(String(lang || "")) >= 0; }
+function explainRun(code, lang) {
+  if (!window.EXPLAIN) return null;
+  try { return window.EXPLAIN.explain(String(code || ""), lang, explainUI()); } catch (e) { return null; }
+}
+function editorText() { const ta = document.getElementById("wsTa"); return ta ? ta.value : ""; }
+let liveTimer = null, liveAll = false;
+function scheduleLive() {
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(paintLive, 420);
+}
+/* ONE PANEL, PAINTED FROM THE EDITOR'S OWN TEXT. It reads the textarea rather than a remembered copy, so what is
+   explained is what is on screen - the two cannot drift. */
+function paintLive() {
+  const sum = document.getElementById("liveSum");
+  const body = document.getElementById("liveBody");
+  const vars = document.getElementById("liveVars");
+  const more = document.getElementById("liveMore");
+  if (!sum || !body) return;
+  const lang = explainLang();
+  const code = editorText();
+  sum.textContent = ""; body.innerHTML = ""; if (vars) vars.innerHTML = "";
+  if (!explainKnown(lang)) { sum.textContent = t("explain_unsupported"); if (more) more.hidden = true; return; }
+  if (!code.trim()) { sum.textContent = t("live_empty"); if (more) more.hidden = true; return; }
+  const r = explainRun(code, lang);
+  if (!r) { sum.textContent = t("live_empty"); if (more) more.hidden = true; return; }
+  sum.textContent = r.summary || "";
+  if (vars) vars.innerHTML = (r.vars || []).slice(0, 6).map((v) => `<span class="lv"><b>${escH(v.name)}</b> ${escH(v.role)}</span>`).join("");
+  const lines = (r.lines || []).filter((l) => l.say && String(l.src || "").trim());
+  const shown = liveAll ? lines : lines.slice(0, 5);
+  body.innerHTML = shown.map((l) => `<div class="ll"><span class="n">${l.n}</span><div><code dir="ltr">${escH(String(l.src || "").trim())}</code><p>${escH(l.say)}</p></div></div>`).join("");
+  if (more) { more.hidden = lines.length <= 5; more.textContent = t(liveAll ? "live_less" : "live_more"); }
+}
+function explainSheet() {
+  const lang = explainLang();
+  const mode = state.explainMode || "whole";
+  const sel = (() => { const ta = document.getElementById("wsTa"); if (!ta) return ""; return ta.value.slice(ta.selectionStart, ta.selectionEnd); })();
+  const code = mode === "sel" ? sel : editorText();
+  const seg = `<div class="seg" id="exSeg">
+      <button data-exmode="sel" class="${mode === "sel" ? "on" : ""}">${t("explain_sel")}</button>
+      <button data-exmode="whole" class="${mode === "whole" ? "on" : ""}">${t("explain_all")}</button>
+      <button data-exmode="error" class="${mode === "error" ? "on" : ""}">${t("explain_err")}</button>
+    </div>`;
+  let inner = "";
+  if (mode === "error") {
+    inner = `<textarea id="exErr" class="ws-find-in" rows="3" placeholder="${escA(t("explain_err_ph"))}">${escH(state.explainErr || "")}</textarea>
+      <div class="modal-row"><button class="btn-sm" id="exErrGo">${t("explain")}</button></div><div id="exOut"></div>`;
+  } else if (!explainKnown(lang)) {
+    inner = `<div class="why">${escH(t("explain_unsupported"))}</div>`;
+  } else if (!String(code || "").trim()) {
+    inner = `<div class="why">${escH(t("live_empty"))}</div>`;
+  } else {
+    const r = explainRun(code, lang);
+    const lines = r ? (r.lines || []).filter((l) => l.say && String(l.src || "").trim()) : [];
+    inner = `<div class="ex-sum"><b>${escH(t("explain_what"))}</b><p>${escH(r ? r.summary : "")}</p></div>
+      <div class="ex-lines">${lines.map((l) => `<div class="ll"><span class="n">${l.n}</span><div><code dir="ltr">${escH(String(l.src || "").trim())}</code><p>${escH(l.say)}</p></div></div>`).join("")}</div>
+      ${(r && r.vars && r.vars.length) ? `<div class="ex-vars"><b>${escH(t("explain_vars"))}</b>${r.vars.map((v) => `<span class="lv"><b>${escH(v.name)}</b> ${escH(v.role)}</span>`).join("")}</div>` : ""}
+      ${(state.role === "admin" || state.role === "teacher") && window.EXPLAIN.hints ? `<div class="ex-hints"><b>${escH(t("explain_hints"))}</b><ul>${window.EXPLAIN.hints(code, lang, explainUI()).map((h) => `<li>${escH(h)}</li>`).join("")}</ul></div>` : ""}`;
+  }
+  return `<div class="modal" id="exSheet"><div class="modal-in ex-in">
+    <div class="prof-h"><b class="ex-t">${escH(t("explain"))}</b><button class="prof-x" id="exClose" aria-label="${escA(t("pic_cancel"))}">&#10005;</button></div>
+    ${seg}${inner}
+  </div></div>`;
+}
+function wireExplain() {
+  const b = document.getElementById("explainBtn");
+  if (b) b.onclick = () => { state.explainOpen = true; state.explainMode = "whole"; render(); };
+  const m = document.getElementById("liveMore");
+  if (m) m.onclick = () => { liveAll = !liveAll; paintLive(); };
+  const ta = document.getElementById("wsTa");
+  if (ta && !ta.dataset.liveBound) { ta.dataset.liveBound = "1"; ta.addEventListener("input", scheduleLive); }
+  const c = document.getElementById("exClose");
+  if (c) c.onclick = () => { state.explainOpen = false; render(); };
+  document.querySelectorAll("[data-exmode]").forEach((x) => x.onclick = () => { state.explainMode = x.dataset.exmode; render(); });
+  const g = document.getElementById("exErrGo");
+  if (g) g.onclick = () => {
+    const src = (document.getElementById("exErr") || {}).value || "";
+    state.explainErr = src;
+    const out = document.getElementById("exOut");
+    if (!out) return;
+    try {
+      const r = window.EXPLAIN.explainError(src, explainUI());
+      out.innerHTML = `<h3>${escH(r.title)}</h3><p>${escH(r.meaning)}</p>${r.why ? `<p class="why">${escH(r.why)}</p>` : ""}${r.line ? `<p class="where">${escH(String(r.line))}</p>` : ""}<ul>${(r.fix || []).map((f) => `<li>${escH(f)}</li>`).join("")}</ul>`;
+    } catch (e) { out.innerHTML = `<div class="why">${escH(String(e && e.message || e))}</div>`; }
+  };
 }
 
 /* ---------- views ---------- */
@@ -2001,9 +2103,22 @@ function viewCode() {
      right - his words: the run button belongs beside the language picker but on its right, language first then run. */
   return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1></div>
     <div class="code-tools">
+      <button class="btn-sm ghost" id="explainBtn" aria-label="${escA(t("explain"))}" title="${escA(t("explain"))}">${t("explain")}</button>
       ${runBtn}
       ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}</div></div>
-  <div id="wsHost"></div></div>`;
+  <div id="wsHost"></div>
+  <!-- THE EXPLANATION UNDER THE EDITOR, WHICH IS THE POINT OF THE PROGRAM. It was in the classroom app, explain.js is
+       still shipped and loaded with the same words, and nothing called it: this is the panel that reads the code the
+       way a teacher would, one plain sentence per line, as the student types. -->
+  <section class="card live" id="liveCard">
+    <div class="live-h">
+      <b>${escH(t("live_t"))}</b><span class="live-hint">${escH(t("live_hint"))}</span>
+      <button class="btn-sm ghost" id="liveMore">${escH(t("live_more"))}</button>
+    </div>
+    <p class="live-sum" id="liveSum"></p>
+    <div class="live-vars" id="liveVars"></div>
+    <div class="live-body" id="liveBody"></div>
+  </section></div>`;
 }
 
 /* THE CLASSROOM, ON A COMPUTER. On the phone this is a native screen (ClassroomScreen.java) that serves the
@@ -2216,6 +2331,8 @@ function render() {
   if (window.AH_TOOLS && (route === "tools" || route === "tool")) { try { window.AH_TOOLS.wire(view); } catch (e) { try { console.error("tools wire", e); } catch (_) {} } }
   wirePic();
   wirePicAsk();
+  mountSheets();
+  if (route === "code") { wireExplain(); paintLive(); }
   wireDoorRetry();
   if (!state.viewScrollBound) {
     state.viewScrollBound = true;

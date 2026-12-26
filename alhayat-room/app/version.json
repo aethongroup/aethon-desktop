@@ -1,11 +1,11 @@
 {
-  "version": "1.5.264",
-  "webVersion": "1.5.264",
+  "version": "1.5.265",
+  "webVersion": "1.5.265",
   "date": "2026-12-27",
   "notes": {
-    "ar": "الصورة الشخصية رجعت: دايرة فيها أول حرفين من الاسم بلون منه، أو صورتك في نفس الدايرة، وبتظهر في هيدر كل الشاشات من مكان واحد. وفيها شيت واحد فيه طرق الصورة وتسجيل الخروج، والخروج بيفضي الجلسة ويرجعك للباب بالخانتين فاضيين.",
-    "en": "The avatar is back: a circle with the first two letters of the name in a colour taken from it, or your picture in the same circle, drawn on every header from one place. One sheet holds the picture routes and sign-out, and sign-out clears the session, closes the socket and lands on the door with both fields empty.",
-    "fr": "L'avatar est de retour : un cercle avec les deux premieres lettres du nom dans une couleur tiree du nom, ou votre photo dans le meme cercle, sur chaque en-tete depuis un seul endroit. Une feuille regroupe les choix de photo et la deconnexion, qui vide la session, ferme le socket et ramene a la porte, les deux champs vides."
+    "ar": "شريط البحث اتّرسم في الكارت فوق الكود، والأوامر اللي كانت بتقول بحث وبس بقت بتنفّذ: بحث واختيار، وتالي، وسابق، واستبدال واحد أو الكل، والإغلاق بيرجّعك للمحرر. و«اشرح» بقى شغّال: لوحة تحت المحرر بتشرح السطور وانت بتكتب، وشيت من الهيدر فيه الشرح للمحدد أو الملف كله أو رسالة خطأ.",
+    "en": "The find bar is drawn in the card above the code, and the commands that only claimed to find now do: search and select, next, previous, replace one or all, and close back to the editor. «Explain» works too: a live panel under the editor explains the lines as you type, and a sheet from the header explains the selection, the whole file, or a pasted error.",
+    "fr": "La barre de recherche est dessinee dans la carte au-dessus du code, et les commandes qui ne faisaient que promettre de chercher fonctionnent : chercher et selectionner, suivant, precedent, remplacer un ou tout, et fermer pour revenir a l'editeur. « Expliquer » fonctionne aussi : un panneau sous l'editeur explique les lignes pendant la frappe, et une feuille depuis l'en-tete explique la selection, tout le fichier ou une erreur collee."
   },
   "id_def": 4
 }
