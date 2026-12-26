@@ -9,18 +9,18 @@ them, and two machine passes disagreed with each other there more than anywhere 
 sampled cells).
 
 That is a gap in the sources, not a decision about the languages. Measured on this tree on
-2026-12-24 against the 335 English keys in `i18n-src.json`:
+2026-12-26 against the 336 English keys in `i18n-src.json`:
 
 | pack | keys it carries | translated | byte-identical to English | English key it does not carry |
 | --- | --- | --- | --- | --- |
-| ku-TR | 331 | 325 (97.0%) | 6 | 4 |
-| la | 328 | 321 (95.8%) | 7 | 7 |
-| mg-MG | 330 | 325 (97.0%) | 5 | 5 |
-| eo | 331 | 328 (97.9%) | 3 | 4 |
-| ceb-PH | 331 | 305 (91.0%) | 26 | 4 |
-| sn-ZW | 251 | 22 (6.6%) | 229 | 84 |
-| haw-US | 253 | 23 (6.9%) | 230 | 82 |
-| mi | no pack | - | - | 335 |
+| ku-TR | 331 | 325 (96.7%) | 6 | 5 |
+| la | 328 | 321 (95.5%) | 7 | 8 |
+| mg-MG | 331 | 326 (97.0%) | 5 | 5 |
+| eo | 332 | 329 (97.9%) | 3 | 4 |
+| ceb-PH | 331 | 305 (90.8%) | 26 | 5 |
+| sn-ZW | 251 | 22 (6.5%) | 229 | 85 |
+| haw-US | 253 | 23 (6.8%) | 230 | 83 |
+| mi | no pack | - | - | 336 |
 
 Two of the eight are declared English fallbacks, and that is the decision, with its reason: the
 translation provider has no m2m100 code for Shona or Hawaiian, and the name-based route returns
