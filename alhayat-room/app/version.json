@@ -1,11 +1,11 @@
 {
-  "version": "1.5.255",
-  "webVersion": "1.5.255",
+  "version": "1.5.256",
+  "webVersion": "1.5.256",
   "date": "2026-12-26",
   "notes": {
-    "ar": "تسجيل الدخول اشتغل تاني: الغرفة بتحفظ حسابك على الجهاز بدل ما تضيّعه بعد ما السيرفر يوافق. ورجعت ألوان الواجهة كلها ستاشر، وأزرار عمود الملفات بقت مقاس واحد. ولما تبعت رسالة مش هترجع لأول الغرفة.",
-    "en": "Signing in works again: the room keeps your account on the device instead of losing it after the server says yes. The colour picker is back with all sixteen, and the three controls in the files column are one size. Sending a message no longer throws you back to the top of the room.",
-    "fr": "La connexion refonctionne : la salle garde votre compte sur l'appareil au lieu de le perdre après la réponse du serveur. Le choix des couleurs est de retour avec les seize, et les trois commandes de la colonne des fichiers ont la même taille. Envoyer un message ne vous renvoie plus en haut de la salle."
+    "ar": "أزرار عمود الملفات في شاشة الكود بقت مقاس واحد على الموبايل، قصيرة ومصفوفة في العمود.",
+    "en": "The files column's controls on the code screen are one size on a phone now: short, and lined up in the column.",
+    "fr": "Les commandes de la colonne des fichiers, sur l'écran de code, ont maintenant la même taille sur téléphone : courtes et alignées dans la colonne."
   },
   "id_def": 4
 }

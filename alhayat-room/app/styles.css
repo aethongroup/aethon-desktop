@@ -1276,6 +1276,21 @@ html[data-theme="light"] .ws .ws-guides i{border-inline-start-color:hsl(var(--h)
    line; below that it stays narrow and the field takes its own row, which is what a phone should do rather than
    squeeze three controls into 108px. Measured on the built page at 1440, 1024 and 390. */
 @media (max-width:420px){.ws .ws-tree{width:108px;flex-basis:108px}.ws .ws-list .ws-file,.ws .ws-list .ws-dir{font-size:10px;padding:4px 4px}}
+/* THE COLUMN'S CONTROLS ARE ONE SIZE ON A PHONE. He asked for this at 15:00 and it did not land: the three
+   controls in the files column are one size at desktop width (.ws-acts holds three 150x34 controls) but the
+   narrow layout draws a different set - the two icon buttons .ws-files and .ws-keys, which measure 0x0 at
+   desktop because they only exist below this breakpoint - and those kept their own sizes while the template
+   select kept its own width again. One size, short, aligned in the column: 96x40, which is the 108px column
+   less its 4px padding and 1px borders on each side, and 40 rather than the desktop set's 34 because he asked
+   for short and equal rather than exactly the desktop number. Scoped to this breakpoint, so the desktop set
+   is untouched by construction and was re-measured at 1440 after the change. */
+@media (max-width:420px){
+  .ws .ws-files,.ws .ws-keys,.ws .ws-acts .btn-sm,.ws .ws-acts .ws-tpl{
+    width:96px;min-width:96px;max-width:96px;height:40px;min-height:40px;max-height:40px;
+    box-sizing:border-box;padding:0 4px;display:flex;align-items:center;justify-content:center;
+    align-self:center;flex:0 0 auto;text-align:center;overflow:hidden;white-space:nowrap}
+  .ws .ws-acts{align-items:center}
+}
 /* the editor's colours in the light theme, taken from the code block's own light rules so a file reads the
    same as the sample it replaced - white on white is the failure this prevents */
 html[data-theme="light"] .ws .ws-code{background:#F7FAFE}
