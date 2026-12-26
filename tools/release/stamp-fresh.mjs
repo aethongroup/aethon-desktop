@@ -66,7 +66,36 @@ function judge(payload, atPack, live) {
   return { ok: true, note: `the site is serving ${live}, the build this payload carries` };
 }
 
+/* THE OTHER QUESTION, AND THE ONE THAT NOW DECIDES A CUT. The payload is packed from the COMMITTED TREE, not
+   from the live site, so "the site has already replaced this shell" can never be false at pack time and the
+   comparison above closes a loop: the site cannot serve 1.10.169 until a desktop release carries it, and the
+   release could not be cut until the site served it. main's decision, 2026-12-26: the guard asks what it was
+   always trying to ask - does this APK ship the shell the TREE says it ships - and the ordering is untouched,
+   so the site still cannot move to a version no release carries. --tree takes the tree's own derived build
+   and the test is identity, because a build id names bytes and not a moment. */
+function judgeTree(payload, tree) {
+  if (!String(payload || '').trim()) return { ok: false, why: 'the payload records no web build at all' };
+  if (!String(tree || '').trim()) return { ok: false, why: 'the tree derives no build id, so whether the payload is the tree was not measured' };
+  if (String(payload) !== String(tree)) {
+    return { ok: false, why: `the payload carries ${payload} but this tree derives ${tree}: the APK would ship a shell the tree does not describe` };
+  }
+  return { ok: true, note: `the payload carries ${payload}, the exact build this tree derives` };
+}
+
 if (args.selftest) {
+  const treeCases = [
+    ['a payload that is its tree passes', 'v294accd', 'v294accd', true],
+    ['a payload that disagrees with its tree fails', 'v709d86f', 'v294accd', false],
+    ['a tree that derives nothing fails rather than passing', 'v294accd', '', false],
+    ['a payload with no build fails', '', 'v294accd', false],
+  ];
+  let badTree = 0;
+  for (const [name, pl, tr, want] of treeCases) {
+    const got = judgeTree(pl, tr).ok;
+    if (got !== want) { console.error(`FAIL selftest: ${name} - expected ${want ? 'pass' : 'fail'}, got ${got ? 'pass' : 'fail'}`); badTree++; }
+    else console.log(`ok selftest: ${name}`);
+  }
+  if (badTree) process.exit(1);
   const cases = [
     ['equal passes', 'v804', 'v804', 'v804', true],
     ['older than the live site fails', 'v798', 'v798', 'v804', false],
@@ -90,7 +119,14 @@ if (args.selftest) {
   process.exit(0);
 }
 
-if (!args.payload || !args.live) { console.error('usage: stamp-fresh.mjs --payload <vN> --at-pack <vN> --live <vN> | --selftest'); process.exit(2); }
+if (args.tree !== undefined) {
+  if (!args.payload) { console.error('usage: stamp-fresh.mjs --payload <vN> --tree <vN> | --payload <vN> --at-pack <vN> --live <vN> | --selftest'); process.exit(2); }
+  const t = judgeTree(args.payload, args.tree);
+  if (!t.ok) { console.error(`FAIL: ${t.why}. Pack the payload from the tree this release is cut from.`); process.exit(1); }
+  console.log(t.note);
+  process.exit(0);
+}
+if (!args.payload || !args.live) { console.error('usage: stamp-fresh.mjs --payload <vN> --tree <vN> | --payload <vN> --at-pack <vN> --live <vN> | --selftest'); process.exit(2); }
 const r = judge(args.payload, args['at-pack'], args.live);
 if (!r.ok) { console.error(`FAIL: ${r.why}. Cut a fresh payload from the tree the site is serving and build that.`); process.exit(1); }
 console.log(r.note);

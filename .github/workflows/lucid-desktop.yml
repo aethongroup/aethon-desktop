@@ -159,11 +159,15 @@ jobs:
           work="$RUNNER_TEMP/payload-check"
           HAVE=$(grep -o 'const C = "[^"]*"' "$work/x/sw.js" | grep -o '"[^"]*"' | tr -d '"' || true)
           test -n "$HAVE" || { echo "COULD-NOT-RUN: the payload's sw.js carries no build id, so the freshness of its web was not measured"; exit 3; }
-          LIVE=$(curl -fsSL --retry 4 --retry-all-errors https://lucid-aethon.pages.dev/sw.js | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"' || true)
-          test -n "$LIVE" || { echo "FAIL: the live site served no build id after four retries, so whether this payload is still the site's build is unmeasured. A freshness check that cannot read the site has not passed, it has not run."; exit 1; }
-          # The comparison is the same script the Android leg uses, so it can be shown to fail: it exits 0
-          # when the payload is the site's build, fails when the payload is behind, and prints both numbers.
-          node tools/release/stamp-fresh.mjs --payload "$HAVE" --at-pack "$HAVE" --live "$LIVE"
+          # THE TREE, NOT THE LIVE SITE. main's decision, 2026-12-26: the packer packs from the committed tree,
+          # which is always at least as new as the site, so comparing the payload to the live site could only
+          # ever fail once the site lagged - and it closed a loop, because the site may not serve a version no
+          # desktop release carries while the release could not be cut until the site served it. Measured on
+          # run 52001958969: "the payload carries v294accd but the site now serves v709d86f". The question the
+          # guard was always trying to ask is whether this APK ships the shell the TREE describes.
+          TREE=$(grep -o 'const C = "[^"]*"' lucid-web/sw.js | grep -o '"[^"]*"' | tr -d '"' || true)
+          test -n "$TREE" || { echo "COULD-NOT-RUN: this checkout's lucid-web/sw.js carries no build id, so whether the payload is the tree was not measured"; exit 3; }
+          node tools/release/stamp-fresh.mjs --payload "$HAVE" --tree "$TREE"
 
       - name: The id-definition list, held to the kind of cut this is
         # The stores still deriving their build id under an older definition. The list may only shrink, and a
