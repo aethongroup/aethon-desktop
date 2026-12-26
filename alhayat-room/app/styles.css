@@ -1854,6 +1854,12 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
 /* THE DELETE QUESTION IS DRAWN WHERE THE ROW IT IS ABOUT SITS, in the same place and shape as the name field, so the
    ask and the answer are in one spot. It carries the file's own name in its text, which is the whole point: a question
    that does not say which file it is about is no safer than the tap that asked it. */
+/* THE SAFE ANSWER IS THE ONE THE EYE IS DRAWN TO. Every other surface in this program accents the button it wants
+   pressed, so the accent on a delete question goes to إلغاء and the destructive answer takes the same .stop red the
+   recording control uses. A thumb that presses the accented button out of habit must land on the one that keeps the
+   file. (This comment lives here and not in workspace.js: a comment inside the template that builds this card is
+   text on his screen. Measured 2026-12-26 on the installed 1.5.258 - the words of the first draft of this note were
+   rendered inside the files panel, /* and */ included.) */
 .ws-del{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px;padding:6px 8px;border-radius:10px;
   border:1px solid var(--accent-line);background:var(--accent-soft)}
 .ws-del-q{flex:1 1 100%;font-size:11px;line-height:1.5;color:var(--text);overflow-wrap:anywhere}
