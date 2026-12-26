@@ -40,7 +40,7 @@ const ENDPOINT = opt('endpoint', 'https://api.cloudflare.com/client/v4/graphql')
    actually gets - not a function called directly.
    CASES_DECLARED is what this file claims to prove; the run prints what it ran, and the two are compared here
    as well as by the tree's own lint, so a case that stops running cannot quietly leave the count behind. */
-const CASES_DECLARED = 4;
+const CASES_DECLARED = 5;
 
 if (argv.includes('--self-test')) {
   const { spawn } = await import('node:child_process');
@@ -85,6 +85,17 @@ if (argv.includes('--self-test')) {
   const port = stub.address().port;
   await check('a token without analytics read is COULD-NOT-RUN, not a zero', ['--token-file', tok, '--endpoint', `http://127.0.0.1:${port}/graphql`], 3, 'COULD-NOT-RUN');
   await new Promise((ok) => stub.close(ok));
+  /* THE ONE THAT MATTERS MOST: a read that comes back with nothing in it. On 2026-12-26 this file wrote zero at
+     05:48 on a day the account had already spent 1,819 neurons on the 70B model alone - the read had failed and
+     the row said "nothing happened". A stub that answers 200 with an empty group list is exactly that shape. */
+  const emptyStub = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ data: { viewer: { accounts: [{ aiInferenceAdaptiveGroups: [] }] } } }));
+  });
+  await new Promise((ok) => emptyStub.listen(0, '127.0.0.1', ok));
+  const emptyPort = emptyStub.address().port;
+  await check('a 200 with no groups is COULD-NOT-RUN, not a zero', ['--token-file', tok, '--endpoint', `http://127.0.0.1:${emptyPort}/graphql`], 3, 'no traffic');
+  await new Promise((ok) => emptyStub.close(ok));
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(`CASES RUN: ${cases} of ${CASES_DECLARED}`);
   process.exit(cases === CASES_DECLARED ? 0 : 1);
@@ -143,6 +154,19 @@ const models = rows.map((x) => ({ model: (x.dimensions && x.dimensions.modelId) 
   .sort((a, b) => b.neurons - a.neurons);
 const total = Math.round(models.reduce((s, m) => s + m.neurons, 0) * 100) / 100;
 const calls = models.reduce((s, m) => s + m.calls, 0);
+/* A READ THAT COMES BACK EMPTY IS NOT A DAY THAT SPENT NOTHING. Measured 2026-12-26: this file wrote a zero at
+   05:48 on a day the account had already spent 1,819 neurons on the 70B model alone, and the row read afterwards
+   like a spend spike from nowhere. Nothing in the response distinguishes "the account had no traffic" from "the
+   read did not see the traffic", so this refuses and prints what it got instead of choosing the flattering one.
+   A day with calls and zero neurons is NOT this case: the README records that shape as a real early read of a
+   running day, and it stays a row. */
+if (rows.length === 0 || (calls === 0 && total === 0)) {
+  console.error(`COULD-NOT-RUN: the account's AI spend for ${DAY} read as no traffic at all (${rows.length} group(s) in the response), and a zero here cannot be told apart from a read that failed. Nothing was written. The response was: ${JSON.stringify(body).slice(0, 400)}`);
+  process.exit(3);
+}
+if (calls > 0 && total === 0) {
+  console.error(`note: ${calls} call(s) and zero neurons for ${DAY} - the shape the README records as an early read of a running day, so this is a row and not a refusal`);
+}
 const line = { day: DAY, totalNeurons: total, calls, models, account: ACCOUNT, at: new Date().toISOString() };
 
 if (argv.includes('--json')) console.log(JSON.stringify(line, null, 1));

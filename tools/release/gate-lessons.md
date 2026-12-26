@@ -6379,3 +6379,32 @@ show a reader that it ran what it claims to run, and the one that failed today w
 Where this belongs next: the hygiene check, not a grep over prose. A test-named file must end with a line naming
 the number of cases it ran, and the check requires that line; a file that has no case list says so in that line
 ("one path, no case list") rather than being exempt by silence.
+
+## An instrument that reports absence as a value is not measuring (2026-12-26)
+
+Three instruments in one day, all the same defect in different clothes.
+
+The frame sidecars: 71 pictures with no tree, no layout width, no build id - a picture that cannot say what it
+is a picture of, reported as a frame.
+
+The signer record: a workflow wrote its comparison as `if [ -n "$REC" ] && ...`, so a missing record read as
+agreement, and two published Al-Hayat builds went out under different keys thirty-six minutes apart.
+
+The AI spend reader: at 05:48 on 2026-12-26 it wrote `totalNeurons: 0` for a day the account had already spent
+1,819 neurons on the 70B model alone. The read had failed; the row said nothing happened, and the next reader
+sees a spend spike from nowhere.
+
+The rule: an instrument that cannot see must say so, and a zero, an empty list, a missing file and a blank
+field are all "cannot see" until something proves otherwise. The refusal is the measurement - a tool that
+returns a value when its read failed has replaced a fact with a number, and numbers get quoted.
+
+Two shapes to look for, because both look green:
+
+- **A default standing in for a reading.** `|| 0`, `|| ''`, a `?? 'unknown'`, an empty array as the fallback.
+  The fallback is the bug, not the guard around it.
+- **A condition that passes when its input is missing.** `if [ -n "$X" ] && check` passes when X is empty. The
+  missing case has to be its own branch with its own sentence, or absence becomes consent.
+
+The fixes that held, for the next one: ai-day-total.mjs now refuses a response with no groups and prints the
+response it got, with a self-test that plants a 200 carrying an empty list; the signer record makes "not
+recorded" a refusal rather than a could-not-check; and every frame carries a sidecar or it is not a frame.
