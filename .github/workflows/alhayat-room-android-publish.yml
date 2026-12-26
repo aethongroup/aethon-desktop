@@ -46,6 +46,8 @@ on:
 
 permissions:
   contents: write
+  # the feed dispatch below is `gh workflow run`, and a dispatch needs write on actions
+  actions: write
 
 concurrency:
   # ONE VERSION, ONE CUT. This said `group: ${{ github.workflow }}-${{ github.run_id }}`, which reads like
@@ -569,6 +571,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # A RELEASE MUST LEAVE THE FEED CURRENT ON ITS OWN. The feed's deploy is gated on refs/heads/main for a
+      # measured reason - a release run on a product branch once deployed a tree main had moved past - but the
+      # consequence was never noticed: the release event fires the generation on the TAG ref, the generation
+      # computes, and the deploy is skipped. Nothing fails, nothing is red, and the feed stays on the previous
+      # version until some unrelated push to main happens to carry it. Measured 2026-12-26: 1.5.259 published
+      # at 15:32:41Z and datum-dl still advertised 1.5.258 at 15:38, because the only main push was a patch
+      # push six minutes later.
+      #
+      # So the release asks for a generation ON MAIN, which reads main's tree and cannot produce a feed naming a
+      # commit main does not have. That is why this route and not "let the tag's deploy through": a tag whose
+      # commit is an ancestor of main would still publish the tag's tree, which is the 2026-12-22 defect again.
+      - name: The feed carries what this run published
+        if: ${{ inputs.feed_only != true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # the release is published by now; the generation reads main, so a feed that names this version needs
+          # this version's release to exist, which it does.
+          if ! gh workflow run downloads-page.yml --ref main; then
+            echo "::error::the release is published and the feed was not asked to regenerate, so the feed will keep advertising the previous version until some unrelated push to main. That is how a person installs an old APK and reports a bug that is already fixed."
+            exit 1
+          fi
+          echo "asked downloads-page.yml for a generation on main; it reads main's tree and will name this release"
       - name: Ask the room's site to carry what this cut just published
         if: ${{ inputs.build_only != true }}
         env:
