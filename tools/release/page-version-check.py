@@ -16,6 +16,7 @@ Exit 3 when the source itself cannot be read, so a broken run is never a green.
 """
 import json
 import contextlib, io, os, re, sys, time, urllib.error, urllib.request
+from datetime import datetime
 from pathlib import Path
 
 # The host is a variable so a fixture can point this at a stub that answers a quota page. Measured
@@ -53,6 +54,38 @@ def save_seen(doc):
         os.replace(tmp, SEEN)
     except Exception as e:
         print(f"INFO could not record what this run walked ({e}); the next run walks every row again")
+
+
+def stamp_dt(value):
+    """A generation or publication stamp as an aware datetime, or None when it cannot be read."""
+    if not value:
+        return None
+    text = str(value).strip().replace("Z", "+0000")
+    for fmt in ("%Y-%m-%dT%H:%M:%S.%f%z", "%Y-%m-%dT%H:%M:%S%z"):
+        try:
+            return datetime.strptime(text, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def feed_lag_between(published, generated):
+    """(True, minutes) when a release published AFTER the feed this check read was generated.
+
+    That is the feed's lag, not the route's fault: the router serves the newest published release and the
+    feed has simply not been regenerated since. Measured 2026-12-26 17:16: alhayat-room-android-v1.5.257
+    published 14:41:39Z against a feed generated 14:29:09.040Z, twelve minutes apart, which this check
+    called a version fault - a red no action can clear, which is how readers learn to walk past reds.
+
+    A feed that ALREADY carries the newer version was necessarily generated after that release, so this
+    returns False for it and the mismatch stays a FAIL. The split only excuses what the timestamps prove.
+    """
+    pub, gen = stamp_dt(published), stamp_dt(generated)
+    if not pub or not gen:
+        return False, None
+    if pub <= gen:
+        return False, None
+    return True, int((pub - gen).total_seconds() // 60)
 
 
 def row_sig(row):
@@ -172,7 +205,7 @@ def fetch_retry(url, timeout=25, tries=2):
 
 def main():
     cb = int(time.time())
-    fails, could_not_run = [], []
+    fails, could_not_run, feed_lag = [], [], []
 
     try:
         _, html = fetch(f"{BASE}/?cb={cb}")
@@ -374,8 +407,17 @@ def main():
             served = doc.get("version") or doc.get("tag") or ""
             stated = row.get("version") or row.get("tag") or ""
             if served and stated and str(served) != str(stated):
-                fails.append(f"FAIL version {label}/{plat}: the updater is told {served} while the feed "
-                             f"carries {stated}")
+                lagged, minutes = feed_lag_between(doc.get("published"), feed.get("generated"))
+                if lagged:
+                    feed_lag.append(f"FEED LAG {label}/{plat}: the route serves {served}, published "
+                                    f"{doc.get('published')}, and the feed this check read was generated "
+                                    f"{feed.get('generated')} - {minutes} minute(s) apart, so the route "
+                                    f"serves the newest published release and the feed has not caught up. "
+                                    f"Not a version fault, and not green either: this row is unmeasured "
+                                    f"against this feed.")
+                else:
+                    fails.append(f"FAIL version {label}/{plat}: the updater is told {served} while the feed "
+                                 f"carries {stated}")
             else:
                 # Only a row that answered 200 and did not disagree is remembered as walked clean.
                 seen[key] = row_sig(row)
@@ -428,6 +470,8 @@ def main():
             print(f"INFO whole-product /version/{slug} answers {code} ({doc.get('error') or 'unknown'}); "
                   f"no per-platform answer contradicts it")
 
+    for line in feed_lag:
+        print(line)
     for line in could_not_run:
         print(line)
     if fails:
@@ -695,11 +739,100 @@ def _selftest():
         print(runs[1][2][-1200:])
         return 1
 
+    # THE SPLIT, PROVED BOTH WAYS. A route that is behind a feed which already carries the newer version
+    # must still FAIL; a route serving a release published AFTER the feed was generated must print FEED LAG
+    # with both stamps and exit 0. The second half is what stops this check reddening for the ten or twenty
+    # minutes between every cut and the next generation; the first half is what stops the split turning the
+    # check into one that can no longer fail.
+    def run_split_case(served_version, served_published, feed_version, feed_generated):
+        global BASE, WORKER, SEEN
+        feed = {"generated": feed_generated, "products": {"eon": {"platforms": {
+            "android": {"state": "build", "version": feed_version, "tag": f"eon-android-v{feed_version}"}}}}}
+
+        class S(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                path = self.path.split("?")[0]
+                if path == "/versions.json":
+                    body = json.dumps(feed).encode()
+                    ctype, code = "application/json", 200
+                elif path == "/build.json":
+                    body = json.dumps({"commit": "da8034c5e" * 4, "generated": feed_generated,
+                                       "generator": "derive-downloads"}).encode()
+                    ctype, code = "application/json", 200
+                elif path in ("", "/"):
+                    body = b"<html><body><h2>EON</h2></body></html>"
+                    ctype, code = "text/html; charset=utf-8", 200
+                elif path == "/version/eon/android":
+                    body = json.dumps({"version": served_version, "published": served_published,
+                                       "tag": f"eon-android-v{served_version}"}).encode()
+                    ctype, code = "application/json", 200
+                elif path == "/version/eon":
+                    body = json.dumps({"platforms": {}}).encode()
+                    ctype, code = "application/json", 200
+                else:
+                    body, ctype, code = b"{}", "application/json", 404
+                self.send_response(code)
+                self.send_header("content-type", ctype)
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                try:
+                    self.wfile.write(body)
+                except BrokenPipeError:
+                    pass
+
+            def log_message(self, *a):
+                pass
+
+        srv2 = socketserver.TCPServer(("127.0.0.1", 0), S)
+        threading.Thread(target=srv2.serve_forever, daemon=True).start()
+        stub2 = f"http://127.0.0.1:{srv2.server_address[1]}"
+        saved2 = (BASE, WORKER, SEEN)
+        BASE = WORKER = stub2
+        SEEN = os.path.join("/tmp", f"page-version-seen-selftest-split-{os.getpid()}.json")
+        try:
+            os.unlink(SEEN)
+        except OSError:
+            pass
+        out3 = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out3):
+                code3 = main()
+        finally:
+            BASE, WORKER, SEEN = saved2
+            srv2.shutdown()
+            try:
+                os.unlink(SEEN)
+            except OSError:
+                pass
+        return code3, out3.getvalue()
+
+    code4, text4 = run_split_case("1.12.34", "2026-12-26T14:20:00Z", "1.12.35", "2026-12-26T14:29:09.040Z")
+    if code4 != 1 or "FAIL version" not in text4 or "FEED LAG" in text4:
+        print(f"FAIL selftest: a route behind a feed that already carries the newer version exited {code4} "
+              f"and did not FAIL (FEED LAG must not excuse it)")
+        print(text4[-1200:])
+        return 1
+    code5, text5 = run_split_case("1.12.36", "2026-12-26T14:41:39Z", "1.12.35", "2026-12-26T14:29:09.040Z")
+    if code5 != 0:
+        print(f"FAIL selftest: a release newer than the feed exited {code5}, not 0")
+        print(text5[-1200:])
+        return 1
+    if "FEED LAG" not in text5 or "2026-12-26T14:41:39Z" not in text5 or "2026-12-26T14:29:09.040Z" not in text5:
+        print("FAIL selftest: the FEED LAG line did not carry both stamps")
+        print(text5[-1200:])
+        return 1
+    if "FAIL" in text5:
+        print("FAIL selftest: a feed-lag row was also reported as a version fault")
+        print(text5[-1200:])
+        return 1
+
     print("SELFTEST OK: one attempt on a slow endpoint is a named timeout, two attempts reach the answer, "
           "the retry names how many attempts it took, a quota answer on every /version route is "
           "COULD-NOT-MEASURE (exit 3) with the rows named, never a FAIL and never a green, and a walk that "
-          "meets a quota answer stops at three requests instead of one per row, and a second run over "
-          "unchanged rows asks the worker nothing")
+          "meets a quota answer stops at three requests instead of one per row, a second run over "
+          "unchanged rows asks the worker nothing, a route behind a feed that already carries the newer "
+          "version still FAILs, and a release newer than the feed prints FEED LAG with both stamps and "
+          "exits 0")
     return 0
 
 
