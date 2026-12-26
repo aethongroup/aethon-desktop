@@ -1,11 +1,11 @@
 {
-  "version": "1.5.246",
-  "webVersion": "1.5.246",
+  "version": "1.5.247",
+  "webVersion": "1.5.247",
   "date": "2026-12-26",
   "notes": {
-    "ar": "الشات: مفيش أزرار تيليجرام وواتساب. جروب جديد باسمه ولينكه، والأعضاء بييجوا من الجروب نفسه.",
-    "en": "Chat: no Telegram or WhatsApp buttons. A new group is its name and its link, and the members come from that group itself.",
-    "fr": "Discussion : plus de boutons Telegram ni WhatsApp. Un nouveau groupe, c’est son nom et son lien, et les membres viennent de ce groupe."
+    "ar": "زرار جروب جديد بقى زي باقي الأزرار: نفس اللمعة والحبر، في نفس مكان كارت الجروب.",
+    "en": "The new-group tile is the same Lift as the rest: same fill and ink, in the place a group tile sits.",
+    "fr": "La tuile « nouveau groupe » prend le même Lift que le reste : même remplissage, même encre, à la place d’une tuile de groupe."
   },
   "id_def": 4
 }
