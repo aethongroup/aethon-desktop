@@ -795,6 +795,10 @@ jobs:
         timeout-minutes: 45
         uses: ./.github/actions/android-emu
         with:
+          # CEILING 20 min: 2x this lane's last green run (run 47961616712, 7 min), rounded up, and a 20-minute
+          # floor because an emulator boot is minutes on its own. A gate that trips this wrongly prints
+          # COULD-NOT-RUN rather than a red, which is honest but costs somebody an hour to read.
+          gate-timeout-minutes: 20
           # The composite action launches with -noaudio by default, so the emulator has no audio
           # device, and something in the app asks for one when the shell boots: the request fails
           # as NotReadableError ("Could not start audio source") and takes the gate with it, with

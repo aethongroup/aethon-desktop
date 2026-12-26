@@ -696,6 +696,10 @@ jobs:
           # whatever else is in the checkout and report a verdict about that file instead of this build.
           APK: ${{ env.APK }}
         with:
+          # CEILING 20 min: 2x this lane's last green run (run 51820883118, 5 min), rounded up, and a 20-minute
+          # floor because an emulator boot is minutes on its own. A gate that trips this wrongly prints
+          # COULD-NOT-RUN rather than a red, which is honest but costs somebody an hour to read.
+          gate-timeout-minutes: 20
           script: bash tools/release/cortex-open-proof.sh
           target: default
           memory: '4096'

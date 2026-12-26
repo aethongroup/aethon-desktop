@@ -85,6 +85,10 @@ jobs:
           PAYLOAD: ${{ inputs.payload }}
           OUT: ${{ github.workspace }}/qa-evidence
         with:
+          # CEILING 20 min: 2x this lane's last green run (run 47990411405, 5 min), rounded up, and a 20-minute
+          # floor because an emulator boot is minutes on its own. A gate that trips this wrongly prints
+          # COULD-NOT-RUN rather than a red, which is honest but costs somebody an hour to read.
+          gate-timeout-minutes: 20
           # The composite action launches with -noaudio, so the guest has no audio device and a voice
           # preview cannot play on it: the request fails as NotReadableError "Could not start audio source"
           # and the step takes the gate with it before the assertion is reached. This gate exists to prove

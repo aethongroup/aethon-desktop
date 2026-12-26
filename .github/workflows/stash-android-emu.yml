@@ -331,6 +331,10 @@ jobs:
       - name: Install, launch, download and photograph on an emulator
         uses: ./.github/actions/android-emu
         with:
+          # CEILING 20 min: 2x this lane's last green run (no green run of its own; borrowed from the fastest comparable lane (prism-android-1060-gate, 3 min) and held at the 20-minute floor), rounded up, and a 20-minute
+          # floor because an emulator boot is minutes on its own. A gate that trips this wrongly prints
+          # COULD-NOT-RUN rather than a red, which is honest but costs somebody an hour to read.
+          gate-timeout-minutes: 20
           # One line on purpose: the emulator runner runs each line of a script as its own shell, so a
           # variable set on the line above is empty on the line below. The style shots run after the gate
           # whether or not the gate passed - the frames are evidence either way - and the gate's own exit

@@ -250,6 +250,10 @@ jobs:
           GATE_INJECT_LAUNCH_FAULT: ${{ inputs.inject_launch_fault && '1' || '' }}
           GATE_INJECT_FOREGROUND_FAULT: ${{ inputs.inject_foreground_fault && '1' || '' }}
         with:
+          # CEILING 20 min: 2x this lane's last green run (run 51770334446, 6 min), rounded up, and a 20-minute
+          # floor because an emulator boot is minutes on its own. A gate that trips this wrongly prints
+          # COULD-NOT-RUN rather than a red, which is honest but costs somebody an hour to read.
+          gate-timeout-minutes: 20
           # One line, deliberately: the emulator action runs this through /usr/bin/sh, and a multi-line
           # if/exit block did not take - run 47991194240 passed every check, the gate exited 3 to say the
           # emulator had interfered, and the step inherited that 3 and went red. A red X on a valid pass is

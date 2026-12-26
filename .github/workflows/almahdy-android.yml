@@ -865,6 +865,10 @@ jobs:
           FIX_NAME: ${{ secrets.ALMAHDY_FIXTURE_NAME }}
           FIX_PIN: ${{ secrets.ALMAHDY_FIXTURE_PIN }}
         with:
+          # CEILING 25 min: 2x this lane's last green run (run 48068128847, 11 min), rounded up, and a 20-minute
+          # floor because an emulator boot is minutes on its own. A gate that trips this wrongly prints
+          # COULD-NOT-RUN rather than a red, which is honest but costs somebody an hour to read.
+          gate-timeout-minutes: 25
           # Software rasterization is the whole cost on these runners: lavapipe, llvmpipe and SwiftShader
           # draw every frame on the CPU because there is no GPU device, and that cost scales with pixels.
           # So the strip is captured at 720x1480 at 320 dpi instead of the session's 1080x2220 at 480:

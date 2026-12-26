@@ -108,6 +108,10 @@ jobs:
         timeout-minutes: 25
         uses: ./.github/actions/android-emu
         with:
+          # CEILING 20 min: 2x this lane's last green run (run 47610494930, 3 min), rounded up, and a 20-minute
+          # floor because an emulator boot is minutes on its own. A gate that trips this wrongly prints
+          # COULD-NOT-RUN rather than a red, which is honest but costs somebody an hour to read.
+          gate-timeout-minutes: 20
           # The body is a script so errexit is real: this runner gives every line of a
           # script: block its own sh -c, which made the set -e that used to open this block
           # inert. See tools/release/gate/README.md section 3.

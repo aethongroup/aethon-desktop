@@ -147,6 +147,10 @@ jobs:
           # writing a name nobody chose into an account nobody asked for.
           SCREENS_NAME: Screens Review
         with:
+          # CEILING 20 min: 2x this lane's last green run (no green run of its own; borrowed from the fastest comparable lane (prism-android-1060-gate, 3 min) and held at the 20-minute floor), rounded up, and a 20-minute
+          # floor because an emulator boot is minutes on its own. A gate that trips this wrongly prints
+          # COULD-NOT-RUN rather than a red, which is honest but costs somebody an hour to read.
+          gate-timeout-minutes: 20
           script: bash nur-android-gate/shoot-all.sh
           api-level: '33'
           target: 'google_apis'

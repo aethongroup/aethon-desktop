@@ -174,6 +174,10 @@ jobs:
       - name: The gate, on the emulator
         uses: ./.github/actions/android-emu
         with:
+          # CEILING 20 min: 2x this lane's last green run (no green run of its own; borrowed from the fastest comparable lane (prism-android-1060-gate, 3 min) and held at the 20-minute floor), rounded up, and a 20-minute
+          # floor because an emulator boot is minutes on its own. A gate that trips this wrongly prints
+          # COULD-NOT-RUN rather than a red, which is honest but costs somebody an hour to read.
+          gate-timeout-minutes: 20
           gpu: ${{ inputs.gpu }}
           # One line, on purpose: the emulator runner gives each line of this input to /usr/bin/sh -c
           # separately, so a block with if/fi in it fails before the gate starts. The driver is a file.

@@ -217,6 +217,10 @@ jobs:
           BUILD_APK: ${{ github.workspace }}/release.apk
           OUT: ${{ github.workspace }}/control-evidence
         with:
+          # CEILING 25 min: 2x this lane's last green run (run 51348440872, 12 min), rounded up, and a 20-minute
+          # floor because an emulator boot is minutes on its own. A gate that trips this wrongly prints
+          # COULD-NOT-RUN rather than a red, which is honest but costs somebody an hour to read.
+          gate-timeout-minutes: 25
           api-level: ${{ inputs.api_level }}
           target: ${{ inputs.target }}
           # The pair script owns the whole decision, including the three states: 0 PASS, 1 FAIL, 3

@@ -1,0 +1,46 @@
+name: Android gate - every declared input is passed or declined
+
+# THE SIXTEENTH CALL SITE FAILS THE DAY IT LANDS, not in a quarterly sweep. gate-timeout-minutes existed in
+# .github/actions/android-emu, did exactly what was needed to stop a gate that had run 2h06m, and was simply not
+# passed at any call site: a documented input nobody passes is a gate nobody runs, one layer down. So this runs on
+# every push that touches the action or any workflow (a call site can be added to any of them), and on demand.
+on:
+  push:
+    paths:
+      - '.github/actions/android-emu/**'
+      - '.github/workflows/**.yml'
+      - 'tools/ci/action-inputs-check.py'
+  pull_request:
+    paths:
+      - '.github/actions/android-emu/**'
+      - '.github/workflows/**.yml'
+      - 'tools/ci/action-inputs-check.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: The check can tell a pass from a miss
+        # The instrument first: five cases, among them a bound input that is neither passed nor declined, which is
+        # the shape this file exists for. A check that cannot fail proves nothing about the fleet.
+        run: |
+          pip install --quiet pyyaml
+          python3 tools/ci/action-inputs-check.py --self-test
+      - name: Every input the action declares is passed or declined at every call site
+        run: |
+          rc=0
+          python3 tools/ci/action-inputs-check.py || rc=$?
+          if [ "$rc" = "3" ]; then
+            echo "COULD-NOT-RUN: the check could not read the action or its call sites, so nothing was checked. That is not a clean fleet."
+            exit 3
+          fi
+          exit "$rc"
