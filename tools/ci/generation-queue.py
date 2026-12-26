@@ -27,7 +27,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-IN_FLIGHT = {"in_progress", "queued", "pending", "waiting", "requested"}
+# A RUN THAT HAS NOT STARTED IS NOT A GENERATION. This set used to hold every state of not-yet-running as
+# well, and that is the whole defect this file's own docstring recorded as fixed: a queued run has no runner
+# and no jobs, so it cannot be writing a page, and counting it as "in flight" makes two arrivals wait on each
+# other. Measured 2026-12-26: dispatch 51935931479 waited at the gate for 9.5 minutes on release run
+# 51935845978, which was itself queued behind the concurrency slot that dispatch was holding. The earlier fix
+# made the DECISION smarter and left this set alone, so the symptom went away for pushes and stayed for a
+# dispatch landing beside a release - the pairing that happens after every publish.
+IN_FLIGHT = {"in_progress"}
 
 
 def decide(self_id, event, runs, branch="main"):
@@ -158,6 +165,22 @@ def self_test():
         cases.append(msg)
         if not cond:
             problems.append(msg)
+
+    # A RUN THAT IS QUEUED HAS NOT STARTED, SO IT IS NOT A GENERATION. This is the 2026-12-26 case: a
+    # dispatch arrived beside a release event, the release was queued behind the dispatch's own concurrency
+    # slot, and the two waited on each other until the deadline. With queued counted as in flight the
+    # dispatch waits; with only in_progress counted, it goes. The failure direction is the same fixture run
+    # against the old set, and it must come out "wait".
+    rows_queued_release = [{"id": 51935845978, "event": "release", "status": "queued"}]
+    ok(decide(51935931479, "workflow_dispatch", rows_queued_release)[0] == "go",
+       "a release run that is QUEUED has not started, so a dispatch does not wait for it")
+    saved = globals()["IN_FLIGHT"]
+    globals()["IN_FLIGHT"] = {"in_progress", "queued", "pending", "waiting", "requested"}
+    ok(decide(51935931479, "workflow_dispatch", rows_queued_release)[0] == "wait",
+       "with the old set the same arrival waits - which is the defect, reproduced on purpose")
+    globals()["IN_FLIGHT"] = saved
+    ok(decide(51935931479, "workflow_dispatch", [{"id": 51932718605, "event": "release", "status": "in_progress"}])[0] == "wait",
+       "a release that IS generating is still waited for - the rule that must not change")
 
     # THE PILE-UP MEASURED ON 2026-12-20 19:00Z, planted as it was.
     pile = [(50663934473, "push"), (50664634074, "push"), (50665883791, "push"),

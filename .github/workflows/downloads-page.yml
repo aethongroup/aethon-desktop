@@ -478,8 +478,12 @@ jobs:
               *) break ;;
             esac
             if [ "$(date +%s)" -ge "$deadline" ]; then
-              echo "another generation was still running after $(( QUEUE_WAIT_SECONDS / 60 )) minutes: going ahead, because a run that never decides is worse than two that do"
-              break
+              # NOT "GOING AHEAD". Two generations writing one page is worse than a page a release behind:
+              # the stale page is at least a coherent document, and a second writer is not. So the arrival
+              # that has waited out its bound refuses, names what it was waiting on and for how long, and
+              # publishes nothing. Exit 3 is COULD-NOT-RUN, so this can never read as a green generation.
+              echo "COULD-NOT-RUN: another generation was still in flight after $(( QUEUE_WAIT_SECONDS / 60 )) minutes (waiting on ${verdict#wait}), so this arrival did not decide and generated nothing. The page it would have written is not written, which is the honest outcome: two writers on one document is worse than a document a release behind." >&2
+              exit 3
             fi
             waited=$((waited+15))
             sleep 15
