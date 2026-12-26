@@ -1,0 +1,64 @@
+[
+ {
+  "n": 1,
+  "name": "الباب الواحد",
+  "html": "<section class=\"sect mk1\">\n    <div class=\"card\">\n      <div class=\"mark\">✉</div>\n      <h2>كلّم المركز</h2>\n      <p>سؤالك بيوصل للمدرّب على طول، والرد بيرجعك هنا.</p>\n      <button class=\"ah-btn\">اكتب رسالتك</button>\n      <div class=\"foot\">مركز الحياة · من 9ص لـ 5م · الرد عادة في نفس اليوم</div>\n    </div>\n  </section>"
+ },
+ {
+  "n": 2,
+  "name": "صف في القائمة",
+  "html": "<section class=\"sect mk2\">\n    <div class=\"sect-h\"><h2>الأقسام</h2><span>المكتب</span></div>\n    <div class=\"list\">\n      <button class=\"row\"><span class=\"dot\"></span><span class=\"m\"><b>المكتب</b><span>رد جديد من المدرّب · أمس</span></span><span class=\"c\">‹</span></button>\n      <button class=\"row\"><span class=\"m\"><b>المواد</b><span>4 مواد · 3 ملفات</span></span><span class=\"c\">‹</span></button>\n      <button class=\"row\"><span class=\"m\"><b>المكتبة</b><span>34 كتاب</span></span><span class=\"c\">‹</span></button>\n    </div>\n    <div class=\"hint\">الصف بيفتح على محادثة واحدة بس - مفيش قايمة رسايل للطالب.</div>\n  </section>"
+ },
+ {
+  "n": 3,
+  "name": "المحادثة",
+  "html": "<section class=\"sect mk3\">\n    <div class=\"who\"><div class=\"av\">✉</div><div><b>مركز الحياة</b><span>متاح · بيرد خلال ساعة</span></div></div>\n    <div class=\"thread\">\n      <div class=\"b in\">مساء الخير، عندي سؤال في درس Excel - الدالة VLOOKUP مش بتشتغل معايا.</div>\n      <div class=\"b out\">أهلاً! ابعتلي صورة الشيت وأنا أظبطهالك.</div>\n      <div class=\"b in\">تم، شكراً جزيلاً 🙏</div>\n    </div>\n    <div class=\"composer\"><input placeholder=\"اكتب رسالة للمركز\"><button class=\"send\">↑</button></div>\n  </section>"
+ },
+ {
+  "n": 4,
+  "name": "التذكرة",
+  "html": "<section class=\"sect mk4\">\n    <div class=\"card\">\n      <div class=\"top\"><span class=\"num\">تذكرة #24</span><span class=\"state\">قيد الرد</span></div>\n      <h3 class=\"subj\">سؤال في درس Excel</h3>\n      <p class=\"body\">الدالة VLOOKUP مش بتشتغل معايا في الشيت اللي عملناه في الدرس.</p>\n      <div class=\"steps\">\n        <div class=\"st done\"><i></i><div><b>تم الإرسال</b><span>اليوم 11:20</span></div></div>\n        <div class=\"st done\"><i></i><div><b>وصلت للمدرّب</b><span>اليوم 11:21</span></div></div>\n        <div class=\"st\"><i></i><div><b>الرد</b><span>متوقع خلال ساعة</span></div></div>\n      </div>\n      <button class=\"ah-btn ghost new\">تذكرة جديدة</button>\n    </div>\n  </section>"
+ },
+ {
+  "n": 5,
+  "name": "وشّين لحاجة واحدة",
+  "html": "<section class=\"sect mk5\">\n    <p class=\"lead\">على الموبايل: سطر واحد. على مكتب المركز: صندوق كامل - نفس المكوّن.</p>\n    <div class=\"card\">\n      <div class=\"r\"><div><b>رد جديد من المركز</b><span>«ابعتلي صورة الشيت» · أمس 4:12</span></div><span class=\"badge\">1</span></div>\n    </div>\n    <button class=\"ah-btn door\">كلّم المركز</button>\n    <div class=\"desk\">\n      <h4>اللي بيشوفه المركز على الشاشة الكبيرة</h4>\n      <div class=\"mini\"><div>صندوق الوارد · 12</div><div>قيد الرد · 5</div><div>الطلاب · 84</div><div>تم اليوم · 9</div></div>\n    </div>\n  </section>"
+ },
+ {
+  "n": 6,
+  "name": "الكارت",
+  "html": "<section class=\"sect mk6\">\n    <div class=\"card\">\n      <div class=\"head\"><div class=\"av\">✉</div><div><b>مركز الحياة للتدريب</b><span>بيرد: أ. محمود · من 9ص لـ 5م</span></div></div>\n      <div class=\"rows\">\n        <div class=\"rr\"><span>أيام العمل</span><span>السبت - الخميس</span></div>\n        <div class=\"rr\"><span>متوسط الرد</span><span>45 دقيقة</span></div>\n        <div class=\"rr\"><span>آخر رد ليك</span><span>أمس 4:12</span></div>\n      </div>\n      <div class=\"act\"><button class=\"ah-btn\">كلّم المركز</button></div>\n      <div class=\"last\">مفيش صندوق للطالب - الكارت ده هو الباب.</div>\n    </div>\n  </section>"
+ },
+ {
+  "n": 7,
+  "name": "الطيّة",
+  "html": "<section class=\"sect mk7\">\n    <div class=\"fold\">\n      <div class=\"fh\"><div><b>المكتب</b><span>رد جديد · أمس</span></div><i>⌄</i></div>\n      <div class=\"in\">\n        <div class=\"b in\">ابعتلي صورة الشيت وأنا أظبطهالك.</div>\n        <div class=\"b out\">تم، شكراً 🙏</div>\n      </div>\n      <button class=\"ah-btn go\">كلّم المركز</button>\n      <div class=\"note\">الطيّة بتفتح في الصفحة نفسها؛ المركز بيشوفها صندوق كامل على شاشة لوحده.</div>\n    </div>\n  </section>"
+ },
+ {
+  "n": 8,
+  "name": "الشرايط",
+  "html": "<section class=\"sect mk8\">\n    <div class=\"chips\">\n      <button class=\"chip\"><span>سؤال في درس<span>بيروح للمدرّب · قسم المواد</span></span><b>›</b></button>\n      <button class=\"chip\"><span>مشكلة في حسابي<span>بيروح للدعم · أولوية أعلى</span></span><b>›</b></button>\n      <button class=\"chip\"><span>حاجة تانية<span>بيروح للمركز العام</span></span><b>›</b></button>\n    </div>\n    <div class=\"free\">\n      <textarea placeholder=\"أو اكتب اللي انت عايزه هنا…\"></textarea>\n      <div class=\"row\"><small>الرسالة بتوصل للمركز مصنّفة</small><button class=\"ah-btn\">إرسال</button></div>\n    </div>\n  </section>"
+ },
+ {
+  "n": 9,
+  "name": "الحضور",
+  "html": "<section class=\"sect mk9\">\n    <div class=\"pres\"><span class=\"pulse\"></span><div><b>المدرّب متاح الآن</b><span>آخر رد كان قبل 12 دقيقة</span></div></div>\n    <div class=\"hours\">\n      <div class=\"h on\">سبت</div><div class=\"h on\">حد</div><div class=\"h on\">اتنين</div><div class=\"h on\">تلات</div><div class=\"h\">أربع</div>\n    </div>\n    <button class=\"ah-btn\">كلّم المركز</button>\n    <div class=\"closed\">بره المواعيد: الرسالة بتتسجل والرد بيبدأ الصبح.</div>\n  </section>"
+ },
+ {
+  "n": 10,
+  "name": "الخطاب",
+  "html": "<section class=\"sect mk10\">\n    <div class=\"form\">\n      <div><label>الموضوع</label><div class=\"f\"><input value=\"سؤال في درس Excel\"></div></div>\n      <div><label>الرسالة</label><div class=\"f\"><textarea>الدالة VLOOKUP مش بتشتغل معايا في الشيت اللي عملناه في الدرس. ممكن تبعتلي مثال؟</textarea></div></div>\n    </div>\n    <div class=\"sent\">✓ تم الإرسال · رقم 24 · الرد بيوصلك هنا</div>\n    <div class=\"foot\"><small>المركز بيقراها في لوحة قراءة، مش في شات.</small><button class=\"ah-btn\">إرسال</button></div>\n  </section>"
+ },
+ {
+  "n": "1v",
+  "name": "الباب الواحد + سطر",
+  "expect": "red",
+  "html": "<section class=\"sect mk1\">\n    <div class=\"card\">\n      <div class=\"mark\">✉</div>\n      <h2>كلّم المركز</h2>\n      <p>سؤالك بيوصل للمدرّب على طول، والرد بيرجعك هنا.</p>\n      <button class=\"ah-btn\">اكتب رسالتك</button>\n      <p>سطر إضافي</p><div class=\"foot\">مركز الحياة · من 9ص لـ 5م · الرد عادة في نفس اليوم</div>\n    </div>\n  </section>"
+ },
+ {
+  "n": "2v",
+  "name": "صف في القائمة + صف",
+  "expect": "red",
+  "html": "<section class=\"sect mk2\">\n    <div class=\"sect-h\"><h2>الأقسام</h2><span>المكتب</span></div>\n    <div class=\"list\">\n      <button class=\"row\"><span class=\"dot\"></span><span class=\"m\"><b>المكتب</b><span>رد جديد من المدرّب · أمس</span></span><span class=\"c\">‹</span></button>\n      <button class=\"row\"><span class=\"m\"><b>المواد</b><span>4 مواد · 3 ملفات</span></span><span class=\"c\">‹</span></button>\n      <button class=\"row\"><span class=\"m\"><b>المكتبة</b><span>34 كتاب</span></span><span class=\"c\">‹</span></button><button class=\"row\"><span class=\"m\"><b>التدريب</b><span>3 جلسات</span></span><span class=\"c\">‹</span></button>\n    </div>\n    <div class=\"hint\">الصف بيفتح على محادثة واحدة بس - مفيش قايمة رسايل للطالب.</div>\n  </section>"
+ }
+]
