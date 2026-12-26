@@ -1,0 +1,49 @@
+name: A look round is green before any picture of it is taken
+# Dispatch only, on purpose. A look round happens when somebody is building one, not on every push, and a
+# red X here would mean "a look is wrong" to every reader of a commit that never touched a look.
+#
+# Why this exists as a step rather than a habit: three units were written today and all three were run by
+# hand. label-fit found two clipped app names the moment it ran; look-applies found 36 look declarations that
+# never applied because a shell rule outranked them; the signature unit named 1 and 10 as one skeleton after
+# ten looks had been built, measured and reviewed by eye. A check that runs while somebody remembers is a
+# check that stops running. This is the thing that runs it.
+#
+# THE BUDGET IS SIX MINUTES AND THAT IS THE POINT. Each unit boots the page once per look per state, because
+# a look set by hand after boot is a look the page may already have refused - that is the defect this whole
+# round was held up by. Twenty boots cost about 5.5 seconds a state on the machine this was written on, so
+# one unit is 110-120 seconds and the three in order are about five and a half minutes. A shorter budget is
+# not a faster gate, it is a gate that fails for being slow.
+on:
+  workflow_dispatch:
+    inputs:
+      shell_dir:
+        description: "Directory holding the shell's index.html (default: the repository root)"
+        required: false
+        default: "."
+permissions:
+  contents: read
+jobs:
+  look-round:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Chrome for the units to measure with
+        run: |
+          if ! command -v google-chrome >/dev/null && ! command -v chromium >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq chromium-browser || sudo apt-get install -y -qq chromium
+          fi
+          command -v google-chrome || command -v chromium-browser || command -v chromium
+      - name: The gate, with its six-minute budget
+        timeout-minutes: 6
+        run: node tools/look-round.mjs "${{ inputs.shell_dir }}"
+      - name: Keep the run's log and its id
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: look-round-log
+          path: .look-round-*.log
+          if-no-files-found: warn
