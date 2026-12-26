@@ -210,9 +210,9 @@ jobs:
             tap "648,1506" 4
             ensure_app
             # ON A FIRST RUN THE ROOM DRAWS THE PICTURE CARD and pushes the capture card down, so the card is put away
-            # before any room control is tapped: «بعدين» at 112,768. Without this the mic and the share box are not
+            # before any room control is tapped: «بعدين» at 112,614, which is the 360x800 table's own number (the 112,768 it was first written with came from the 640 frame). Without this the mic and the share box are not
             # where the table says, and a tap at their numbers lands on the lesson list.
-            tap "112,768" 3
+            tap "112,614" 3
             ensure_app
             tap "$MIC" 3
             shot 7-room-before-camera
