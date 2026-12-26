@@ -1,11 +1,11 @@
 {
-  "version": "1.5.256",
-  "webVersion": "1.5.256",
+  "version": "1.5.257",
+  "webVersion": "1.5.257",
   "date": "2026-12-26",
   "notes": {
-    "ar": "أزرار عمود الملفات في شاشة الكود بقت مقاس واحد على الموبايل، قصيرة ومصفوفة في العمود.",
-    "en": "The files column's controls on the code screen are one size on a phone now: short, and lined up in the column.",
-    "fr": "Les commandes de la colonne des fichiers, sur l'écran de code, ont maintenant la même taille sur téléphone : courtes et alignées dans la colonne."
+    "ar": "شاشة الدخول بقت تكتب في اللوج اللي شايفه قارئ الشاشة بالظبط، عشان نفرّق بين شجرة فاضية وشجرة محدش سألها.",
+    "en": "The entry screen now logs what the accessibility tree actually holds, so an empty tree can be told apart from a tree nothing ever asked for.",
+    "fr": "L'ecran d'entree journalise desormais ce que contient reellement l'arbre d'accessibilite, pour distinguer un arbre vide d'un arbre que personne n'a interroge."
   },
   "id_def": 4
 }
