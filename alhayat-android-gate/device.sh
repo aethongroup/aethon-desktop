@@ -169,6 +169,42 @@ field_count() { # dump -> number of editable fields it exposes, or COULD-NOT-RUN
   python3 "$(dirname "$0")/ui-node.py" "$1" --count 2>/dev/null
 }
 
+# THE KEYBOARD GOES AWAY WITHOUT LEAVING THE APP. Back closes an IME, and with no IME open it closes the
+# app: in a WebView with nothing open it goes straight to the launcher. Measured on the room's behaviours run
+# 51929977085 (2026-12-26), where two back presses after typing put com.android.launcher3 in front and every
+# step after them reported "no control" about a screen it was not on. So: ESC first, back only while an IME is
+# actually up, and the window in front is read afterwards and said out loud either way.
+focus_now() { adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | sed 's/.*u0 //; s/}.*//'; }
+ime_shown() { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
+close_keyboard() { # $1 = where this was called from, for the log
+  local where="${1:-}" fg
+  if [ "${AH_KB_LEAVES_APP:-0}" = "1" ]; then
+    # The old behaviour, on purpose: ESC skipped, so back is pressed with no IME up. A run carrying this line
+    # proves the guard below refuses; it is not evidence about the build.
+    note "INJECTED FAULT (AH_KB_LEAVES_APP=1): ESC is skipped so back is pressed with the keyboard down, which is the pre-fix behaviour"
+  else
+    adb shell input keyevent 111 >/dev/null 2>&1 || true
+    sleep 1
+  fi
+  if [ "${AH_KB_LEAVES_APP:-0}" = "1" ] || ime_shown; then
+    note "the keyboard is still up $where, so back is pressed while an IME is open"
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 2
+  fi
+  fg=$(focus_now)
+  case "$fg" in
+    *"${PKG:-com.alhayat.room}"*) note "the keyboard is away and the app is still in front $where ($fg)"; return 0 ;;
+  esac
+  unmeasured "the back key left the app $where: the window in front is ${fg:-nothing readable}, not ${PKG:-the app}. Nothing is typed and nothing is tapped on another app's screen, and the entry flow stops here"
+  adb shell am start -n "${PKG:-com.alhayat.room}/.MainActivity" >/dev/null 2>&1 || true
+  sleep 3
+  fg=$(focus_now)
+  case "$fg" in
+    *"${PKG:-com.alhayat.room}"*) note "the app is back in front ($fg), but the row above stands: what was about to be read was about to be read on another screen" ;;
+    *) note "the app did not come back after the back key; the flow below cannot run" ;;
+  esac
+  return 1
+}
 type_field() { # n text what
   local n="$1" text="$2" what="$3" dump xy try=1
   while : ; do
@@ -357,33 +393,41 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
   type_field 1 "AethonPass" "the name field" || note "the name field was not found by its label"
   # The keyboard covers the lower half of the form, so it is put away before anything is read: a tap
   # taken from a dump with the keyboard up lands where the control was, not where it is.
-  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  KB_LEFT_APP=0
+  close_keyboard "after the name field" || KB_LEFT_APP=1
   sleep 2
   shot 03b-named
   ocr 03b-named
   ENTRY_STOPPED=0
-  ENTRY_DUMP=$(ui_dump final-entry 2>/dev/null || true)
-  if [ -z "$ENTRY_DUMP" ]; then
-    unmeasured "the entry screen's dump could not be read, so the form's fields are not established"
+  if [ "${KB_LEFT_APP:-0}" = "1" ]; then
+    # The guard above already reported that the back key left the app. Nothing is typed and nothing is tapped
+    # from here: the dump below would be a dump of another app's screen, and an improvised flow on it is how a
+    # pass measures the wrong screen. The row that says why is already in the log.
     ENTRY_STOPPED=1
   else
-    REC=$(python3 "$(dirname "$0")/ui-node.py" "$ENTRY_DUMP" --reconcile "ev/03b-named.txt" 2>&1); REC_RC=$?
-    note "the dump and the frame, reconciled: $REC"
-    if [ "$REC_RC" = "3" ]; then
-      unmeasured "the dump and the frame could not be reconciled ($REC), so the form is not established"
-      ENTRY_STOPPED=1
-    elif [ "$REC_RC" = "1" ]; then
-      # The frame says there is a field; the dump does not expose it. Nothing is typed into a field the
-      # gate cannot see, and no control is tapped on the strength of a dump that disagrees with the
-      # screen: the dump is incomplete, and an improvised flow is how a pass measures the wrong thing.
-      unmeasured "the frame shows a field the dump does not expose: $REC. The dump is incomplete, not the form, so nothing was typed into that field and nothing was tapped from this dump (kept at $ENTRY_DUMP)"
+    ENTRY_DUMP=$(ui_dump final-entry 2>/dev/null || true)
+    if [ -z "$ENTRY_DUMP" ]; then
+      unmeasured "the entry screen's dump could not be read, so the form's fields are not established"
       ENTRY_STOPPED=1
     else
-      PIN_TYPED=0
-      if type_field 2 "4816" "the PIN field"; then PIN_TYPED=1; else note "the dump and the frame agree there is no second field to type into"; fi
-      adb shell input keyevent 4 >/dev/null 2>&1 || true
-      sleep 2
-      shot 03b-named
+      REC=$(python3 "$(dirname "$0")/ui-node.py" "$ENTRY_DUMP" --reconcile "ev/03b-named.txt" 2>&1); REC_RC=$?
+      note "the dump and the frame, reconciled: $REC"
+      if [ "$REC_RC" = "3" ]; then
+        unmeasured "the dump and the frame could not be reconciled ($REC), so the form is not established"
+        ENTRY_STOPPED=1
+      elif [ "$REC_RC" = "1" ]; then
+        # The frame says there is a field; the dump does not expose it. Nothing is typed into a field the
+        # gate cannot see, and no control is tapped on the strength of a dump that disagrees with the
+        # screen: the dump is incomplete, and an improvised flow is how a pass measures the wrong thing.
+        unmeasured "the frame shows a field the dump does not expose: $REC. The dump is incomplete, not the form, so nothing was typed into that field and nothing was tapped from this dump (kept at $ENTRY_DUMP)"
+        ENTRY_STOPPED=1
+      else
+        PIN_TYPED=0
+        if type_field 2 "4816" "the PIN field"; then PIN_TYPED=1; else note "the dump and the frame agree there is no second field to type into"; fi
+        close_keyboard "after the PIN field" || { KB_LEFT_APP=1; ENTRY_STOPPED=1; }
+        sleep 2
+        shot 03b-named
+      fi
     fi
   fi
   ocr 03b-named
