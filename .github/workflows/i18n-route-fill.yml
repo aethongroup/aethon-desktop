@@ -613,7 +613,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: i18n-fill-$PRODUCT-$ROUTE-${{ github.run_id }}
+          # THE NAME IS AN EXPRESSION, NOT A SHELL VARIABLE. This read i18n-fill-$PRODUCT-$ROUTE-<run>, and the
+          # shell does not expand into an expression: the artifact arrived named with the literal words, so a
+          # reader could not tell which product or route a run was from its own artifact. Measured 2026-12-26 on
+          # run 51938079610, whose artifact was called "i18n-fill-$PRODUCT-$ROUTE-51938079610".
+          name: i18n-fill-${{ env.PRODUCT }}-${{ env.ROUTE }}-${{ github.run_id }}
           path: |
             ai-spend.jsonl
             /tmp/spend.txt
@@ -623,6 +627,13 @@ jobs:
             /tmp/preflight.log
             /tmp/fill.log
             /tmp/i18n-fill-state.json
+            # THE SCOPE REFUSAL PROMISES A NARROWED LIST, SO THE LIST HAS TO TRAVEL. When the preflight refuses a
+            # scope it writes missing-slots.scoped.json and prints its path, and that path is in the runner's temp
+            # directory: measured 2026-12-26 on run 51938079610, the sentence offered
+            # /home/runner/work/_temp/missing-slots.scoped.json and the upload took neither it nor its parent, so
+            # the file died with the runner and the next run had to regenerate the queue and refuse again. An
+            # artifact is reachable by any lane without knowing where to look; a file inside the record is not.
+            ${{ runner.temp }}/missing-slots*.json
           if-no-files-found: warn
           retention-days: 30
 
