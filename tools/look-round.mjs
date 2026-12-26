@@ -36,6 +36,7 @@ const resumeId = process.env.LOOK_ROUND_RESUME || "";
 const runId = resumeId || `lookround-${new Date().toISOString().replace(/[:.]/g, "-")}`;
 const log = join(here, "..", `.look-round-${runId}.log`);
 if (!resumeId) writeFileSync(log, `run ${runId} started ${new Date().toISOString()}\n`);
+/* the log keeps its dot name: the workflow now passes include-hidden-files, so the upload finds it */
 
 const done = new Map();          /* unit -> code, from an earlier window */
 if (resumeId && existsSync(log)) {
@@ -75,7 +76,7 @@ const complete = results.length === UNITS.length;
 console.log("\n===== round gate =====");
 if (!complete) { console.log(`run ${runId}: incomplete - rerun with LOOK_ROUND_RESUME=${runId}`); process.exit(2); }
 console.log(`run ${runId}: ${results.map(r => `${r.name}=${r.code === 0 ? "pass" : r.code === 3 ? "could-not-measure" : "fail"}`).join(" ")}`);
-if (refused.length) { console.log(`COULD NOT MEASURE: ${refused.join(", ")}. This is not a pass.`); process.exit(3); }
+if (refused.length) { console.log(`COULD NOT MEASURE: ${refused.join(", ")} measured nothing - 0 states, 0 declarations or 0 skeletons. This is not a pass.`); process.exit(3); }
 if (failed.length) { console.log(`FAILED: ${failed.join(", ")}. No pictures are taken from this round.`); process.exit(1); }
 appendFileSync(log, `\nGREEN ${runId} at ${new Date().toISOString()}\n`);
 console.log(`GREEN: all three units passed for run ${runId}. The round may be photographed.`);

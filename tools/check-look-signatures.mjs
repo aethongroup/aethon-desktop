@@ -143,6 +143,11 @@ for (const look of LOOKS) {
   console.log(`look ${res.look}: ${res.sig}`);
   (bySig[res.sig] = bySig[res.sig] || []).push(res.look);
 }
+/* a skeleton read from zero looks is not a set of distinct skeletons */
+if (Object.keys(bySig).length === 0) {
+  console.log("COULD-NOT-RUN: 0 skeletons were read. Every look was refused, so this is not a pass.");
+  process.exit(3);
+}
 const collisions = Object.keys(bySig).filter(k => bySig[k].length > 1);
 console.log(`signatures: ${Object.keys(bySig).length} distinct over ${LOOKS.length} looks`);
 if (collisions.length) {

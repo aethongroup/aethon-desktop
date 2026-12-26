@@ -188,6 +188,12 @@ for (const k of Object.keys(checkedByLook)) {
   const c = checkedByLook[k], v = skippedByLook[k] || 0;
   console.log(`   look ${k}: checked ${c}, skipped ${v} (${Math.round(1000 * v / (c + v)) / 10}% unread)`);
 }
+/* zero checked is not a pass: a look that never booted contributes nothing, and a green over nothing has
+   already fooled one reader of this file */
+if (checked === 0) {
+  console.log("COULD-NOT-RUN: 0 look declarations were read. Every look was refused, so this is not a pass.");
+  process.exit(3);
+}
 console.log(total === 0
   ? "PASS: every value a look sets is the value that wins on the real page."
   : "FAIL: " + total + " look declaration(s) never applied because another rule outranked them.");

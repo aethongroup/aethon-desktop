@@ -72,6 +72,13 @@ for(const look of LOOKS) for(const theme of ["dark","light"]){
   if(s.bad.length||s.n!==9){bad++; console.log('LOOK',s.look,theme,'tiles',s.n,s.bad.join(' ; '));}
 }
 console.log('checked',checked,'states; states with a clipped or missing label:',bad);
+/* ZERO CHECKED IS NOT A PASS. A unit that refused every state it was given has measured nothing, and a green
+   over nothing is the worst line this file could print - it was printed once, on a CI run where every look
+   booted as the wrong one. The count is already here; the verdict reads it now. */
+if (checked === 0) {
+  console.log('COULD-NOT-RUN: 0 states were measured. Every look was refused or had no launcher grid, so this is not a pass.');
+  process.exit(3);
+}
 console.log(bad===0?'PASS: every launcher label sits whole inside its tile, nine tiles per look, in both states.'
   :'FAIL: '+bad+' of '+checked+' states have a clipped label or a missing tile.');
 process.exit(bad===0?0:1);
