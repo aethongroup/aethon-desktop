@@ -577,6 +577,7 @@ window.APPICON = appIcon;
 
 /* ---------- icons ---------- */
 const I = {
+  tools: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 21l-3 .5-9.6-9.6a4 4 0 0 1-5-5L6 4l3.5 3.5 2-2L8 2l3.7-1.2a4 4 0 0 1 3 5.5z"/></svg>',
   room: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 20V9.5L12 4l9 5.5V20"/><path d="M9 20v-6h6v6"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7h7M8 11h7"/></svg>',
   /* and the progress icon was an axis with three bars hanging off it, which at 19px read as the letters لا; it is
@@ -717,6 +718,7 @@ function nav() {
     ["room", I.room, "nav_room"],
     ["subjects", I.book, "nav_subjects"],
     ["code", I.code, "nav_code"],
+    ["tools", I.tools, "nav_tools"],
     ["books", I.book, "nav_books"],
     ["progress", I.chart, "nav_progress"],
     ["settings", I.gear, "nav_settings"]
@@ -2025,6 +2027,9 @@ function render() {
     else if (route === "progress") html = viewProgress();
     else if (route === "settings") html = viewSettings();
     else if (route === "code") html = viewCode();
+    /* THE TOOLS LIBRARY: our own utilities, drawn by tools-ui.js. Nothing leaves the device. */
+    else if (route === "tools") html = window.AH_TOOLS ? window.AH_TOOLS.viewList() : "";
+    else if (route === "tool") html = window.AH_TOOLS ? window.AH_TOOLS.viewTool(arg) : "";
     else if (route === "classroom") html = viewClassroom();
     else if (route === "office") html = viewOffice();
     else if (route === "welcome") html = viewWelcome();
@@ -2070,6 +2075,7 @@ function render() {
   document.documentElement.lang = state.lang;
   nav();
   wire();
+  if (window.AH_TOOLS && (route === "tools" || route === "tool")) { try { window.AH_TOOLS.wire(view); } catch (e) { try { console.error("tools wire", e); } catch (_) {} } }
   wirePic();
   wirePicAsk();
   wireDoorRetry();

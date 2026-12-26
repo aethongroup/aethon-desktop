@@ -1,0 +1,218 @@
+/* THE TOOLS SCREENS: one list, one screen per tool, drawn in the app's own classes.
+ * Every tool is a spec: a name in three languages, a hint, an input, optional options, and a run that
+ * returns { out, err }. Nothing here talks to the network.
+ */
+(function () {
+  "use strict";
+  var T = (window.AH && window.AH.T) || {};
+  var esc = function (s) {
+    return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  };
+  var L = function (o) { return o[(document.documentElement.lang) || "ar"] || o.ar; };
+
+  /* ---------- the tools ---------- */
+  var TOOLS = [
+    { id: "json-format", g: "json", name: { ar: "تنسيق JSON", en: "JSON Formatter", fr: "Formateur JSON" },
+      hint: { ar: "الصق JSON واخرج شكل مرتب.", en: "Paste JSON, get it neat.", fr: "Collez du JSON, obtenez-le net." },
+      run: function (s, o) {
+        var e = T.json.error(s); if (e) return { err: e.message + " (سطر " + e.line + ", عمود " + e.column + ")" };
+        return { out: T.json.stringify(T.json.parse(s), o.indent === "tab" ? "\t" : Number(o.indent || 2)) };
+      } },
+    { id: "json-validate", g: "json", name: { ar: "التحقق من JSON", en: "JSON Validator", fr: "Validateur JSON" },
+      hint: { ar: "هل النص JSON صحيح؟ ولو لأ، الخطأ فين.", en: "Is it valid, and if not, where.", fr: "Valide ou non, et où." },
+      run: function (s) {
+        var e = T.json.error(s);
+        if (e) return { out: "خطأ: " + e.message + "\nالسطر " + e.line + "، العمود " + e.column + (e.position >= 0 ? "\nالموضع " + e.position : "") };
+        return { out: "صحيح. " + Object.keys(JSON.parse(s) || {}).length + " مفتاح في الجذر." };
+      } },
+    { id: "json-minify", g: "json", name: { ar: "تصغير JSON", en: "JSON Minifier", fr: "Minificateur JSON" },
+      hint: { ar: "نفس البيانات بأقل حجم.", en: "Same data, least bytes.", fr: "Mêmes données, moins d'octets." },
+      run: function (s) { var e = T.json.error(s); if (e) return { err: e.message }; return { out: JSON.stringify(JSON.parse(s)) }; } },
+    { id: "json-sort", g: "json", name: { ar: "ترتيب مفاتيح JSON", en: "JSON Sorter", fr: "Trieur JSON" },
+      hint: { ar: "يرتب المفاتيح أبجديًا في كل المستويات.", en: "Sorts keys alphabetically at every level.", fr: "Trie les clés à chaque niveau." },
+      run: function (s, o) { return { out: T.json.stringify(T.json.sort(JSON.parse(s)), Number(o.indent || 2)) }; } },
+    { id: "json-compare", g: "json", name: { ar: "مقارنة JSON", en: "JSON Compare", fr: "Comparer JSON" },
+      hint: { ar: "نصين JSON، والفرق بينهم بالمسار.", en: "Two documents, the difference by path.", fr: "Deux documents, la différence par chemin." },
+      two: true, run: function (a, b) {
+        var d = T.json.diff(JSON.parse(a), JSON.parse(b));
+        if (!d.length) return { out: "مفيش فرق." };
+        return { out: d.map(function (x) {
+          if (x.kind === "changed") return x.path + ": " + JSON.stringify(x.a) + " ← " + JSON.stringify(x.b);
+          if (x.kind === "added") return "+ " + x.path + ": " + JSON.stringify(x.b);
+          if (x.kind === "removed") return "- " + x.path + ": " + JSON.stringify(x.a);
+          return x.path + ": نوع مختلف (" + x.a + " / " + x.b + ")";
+        }).join("\n") };
+      } },
+    { id: "json-repair", g: "json", name: { ar: "إصلاح JSON", en: "JSON Repair", fr: "Réparer JSON" },
+      hint: { ar: "فواصل زيادة، تعليقات، علامات فردية، مفاتيح بلا علامات.", en: "Trailing commas, comments, single quotes, bare keys.", fr: "Virgules, commentaires, guillemets, clés nues." },
+      run: function (s, o) { return { out: T.json.stringify(JSON.parse(T.json.repair(s)), Number(o.indent || 2)) }; } },
+    { id: "json-flatten", g: "json", name: { ar: "تسطيح وفرد JSON", en: "JSON Flatten and Unflatten", fr: "Aplatir JSON" },
+      hint: { ar: "a.b.c في سطر واحد، والعكس.", en: "a.b.c on one line, and back.", fr: "a.b.c sur une ligne, et retour." },
+      opts: [{ k: "dir", v: ["flatten", "unflatten"], labels: { ar: ["تسطيح", "فرد"] } }],
+      run: function (s, o) {
+        var v = JSON.parse(s);
+        return { out: T.json.stringify(o.dir === "unflatten" ? T.json.unflatten(v) : T.json.flatten(v), 2) };
+      } },
+    { id: "json-path", g: "json", name: { ar: "اختبار JSONPath", en: "JSONPath Tester", fr: "Testeur JSONPath" },
+      hint: { ar: "$.a.b أو $..name أو $[0] أو $[*].id", en: "$.a.b, $..name, $[0], $[*].id", fr: "$.a.b, $..name, $[0], $[*].id" },
+      opts: [{ k: "path", text: "$.a" }],
+      run: function (s, o) { return { out: T.json.stringify(T.json.path(JSON.parse(s), o.path || "$"), 2) }; } },
+    { id: "json-schema-gen", g: "json", name: { ar: "توليد JSON Schema", en: "JSON Schema Generator", fr: "Générateur de schéma" },
+      hint: { ar: "مخطط من نموذج: الأنواع والحقول المطلوبة.", en: "A schema from a sample.", fr: "Un schéma à partir d'un exemple." },
+      run: function (s) { return { out: T.json.stringify(T.json.schema(JSON.parse(s), "Root"), 2) }; } },
+    { id: "json-schema-val", g: "json", name: { ar: "التحقق من JSON Schema", en: "JSON Schema Validator", fr: "Validateur de schéma" },
+      hint: { ar: "الشيء الأول هو المستند، والتاني هو المخطط.", en: "First box: the document. Second: the schema.", fr: "Premier champ : le document. Second : le schéma." },
+      two: true, run: function (doc, sch) {
+        var errs = T.json.validate(JSON.parse(doc), JSON.parse(sch));
+        return { out: errs.length ? errs.join("\n") : "مطابق للمخطط." };
+      } },
+    { id: "json-csv", g: "json", name: { ar: "JSON إلى CSV", en: "JSON to CSV", fr: "JSON vers CSV" },
+      hint: { ar: "مصفوفة كائنات إلى جدول.", en: "An array of objects to a table.", fr: "Un tableau d'objets vers un tableau." },
+      run: function (s) { return { out: T.convert.jsonToCsv(JSON.parse(s)) }; } },
+    { id: "csv-json", g: "json", name: { ar: "CSV إلى JSON", en: "CSV to JSON", fr: "CSV vers JSON" },
+      hint: { ar: "أول سطر عناوين، والباقي بيانات.", en: "First row is the header.", fr: "La première ligne est l'en-tête." },
+      run: function (s, o) { return { out: T.json.stringify(T.convert.csvToJson(s, o.delim || ","), 2) }; },
+      opts: [{ k: "delim", v: [",", ";", "\t"], labels: { ar: ["فاصلة", "فاصلة منقوطة", "تاب"] } }] },
+    { id: "json-yaml", g: "json", name: { ar: "JSON إلى YAML", en: "JSON to YAML", fr: "JSON vers YAML" },
+      hint: { ar: "", en: "", fr: "" }, run: function (s) { return { out: T.convert.valueToYaml(JSON.parse(s)) }; } },
+    { id: "yaml-json", g: "json", name: { ar: "YAML إلى JSON", en: "YAML to JSON", fr: "YAML vers JSON" },
+      hint: { ar: "", en: "", fr: "" }, run: function (s) { return { out: T.json.stringify(T.convert.yamlToValue(s), 2) }; } },
+    { id: "json-xml", g: "json", name: { ar: "JSON إلى XML", en: "JSON to XML", fr: "JSON vers XML" },
+      hint: { ar: "", en: "", fr: "" }, run: function (s) { return { out: T.convert.valueToXml(JSON.parse(s), "root", 2, 0) }; } },
+    { id: "json-java", g: "json", name: { ar: "JSON إلى Java", en: "JSON to Java", fr: "JSON vers Java" },
+      hint: { ar: "كلاسات من نموذج.", en: "Classes from a sample.", fr: "Des classes depuis un exemple." },
+      opts: [{ k: "cls", text: "Root" }], run: function (s, o) { return { out: T.convert.java(JSON.parse(s), o.cls || "Root") }; } },
+    { id: "json-ts", g: "json", name: { ar: "JSON إلى TypeScript", en: "JSON to TypeScript", fr: "JSON vers TypeScript" },
+      hint: { ar: "واجهات من نموذج.", en: "Interfaces from a sample.", fr: "Des interfaces depuis un exemple." },
+      opts: [{ k: "cls", text: "Root" }], run: function (s, o) { return { out: T.convert.ts(JSON.parse(s), o.cls || "Root") }; } },
+    { id: "json-python", g: "json", name: { ar: "JSON إلى Python", en: "JSON to Python", fr: "JSON vers Python" },
+      hint: { ar: "TypedDict من نموذج.", en: "TypedDict from a sample.", fr: "TypedDict depuis un exemple." },
+      opts: [{ k: "cls", text: "Root" }], run: function (s, o) { return { out: T.convert.python(JSON.parse(s), o.cls || "Root") }; } },
+    { id: "json-go", g: "json", name: { ar: "JSON إلى Go", en: "JSON to Go", fr: "JSON vers Go" },
+      hint: { ar: "struct من نموذج.", en: "A struct from a sample.", fr: "Une struct depuis un exemple." },
+      opts: [{ k: "cls", text: "Root" }], run: function (s, o) { return { out: T.convert.go(JSON.parse(s), o.cls || "Root") }; } },
+    { id: "json-csharp", g: "json", name: { ar: "JSON إلى C#", en: "JSON to C#", fr: "JSON vers C#" },
+      hint: { ar: "كلاس من نموذج.", en: "A class from a sample.", fr: "Une classe depuis un exemple." },
+      opts: [{ k: "cls", text: "Root" }], run: function (s, o) { return { out: T.convert.csharp(JSON.parse(s), o.cls || "Root") }; } },
+    { id: "json-stringify", g: "json", name: { ar: "JSON Stringify", en: "JSON Stringify", fr: "JSON Stringify" },
+      hint: { ar: "نص فيه JSON كسلسلة، زي ما بيتكتب في كود.", en: "A JSON string, as you would write it in code.", fr: "Une chaîne JSON, comme dans le code." },
+      run: function (s) { return { out: JSON.stringify(JSON.parse(s) ? s : s) }; } },
+    { id: "string-json", g: "json", name: { ar: "نص إلى JSON", en: "String to JSON", fr: "Chaîne vers JSON" },
+      hint: { ar: "سلسلة مهربة، واخرج الكائن.", en: "An escaped string, get the object.", fr: "Une chaîne échappée, obtenez l'objet." },
+      run: function (s) {
+        var t = s.trim();
+        if (t.charAt(0) === '"') { try { t = JSON.parse(t); } catch (e) {} }
+        return { out: T.json.stringify(JSON.parse(t), 2) };
+      } },
+    { id: "tsv-json", g: "json", name: { ar: "TSV إلى JSON", en: "TSV to JSON", fr: "TSV vers JSON" },
+      hint: { ar: "ملف بتاب بدل الفاصلة.", en: "Tabs instead of commas.", fr: "Des tabulations." },
+      run: function (s) { return { out: T.json.stringify(T.convert.csvToJson(s, "\t"), 2) }; } },
+    { id: "jsonl-json", g: "json", name: { ar: "JSON Lines إلى JSON", en: "JSON Lines to JSON", fr: "JSON Lines vers JSON" },
+      hint: { ar: "كائن في كل سطر، واخرج مصفوفة.", en: "One object per line, out comes an array.", fr: "Un objet par ligne, sort un tableau." },
+      run: function (s) {
+        var rows = s.split(/\r?\n/).filter(function (l) { return l.trim(); }).map(function (l, i) {
+          try { return JSON.parse(l); } catch (e) { throw new Error("سطر " + (i + 1) + ": " + e.message); }
+        });
+        return { out: T.json.stringify(rows, 2) };
+      } },
+    { id: "xml-json", g: "json", name: { ar: "XML إلى JSON", en: "XML to JSON", fr: "XML vers JSON" },
+      hint: { ar: "نفس الشكل اللي بيطلعه الموقع: الجذر مفتاح، والأبناء كائنات.", en: "The root becomes a key, children become objects.", fr: "La racine devient une clé." },
+      run: function (s) { return { out: T.json.stringify(T.convert.xmlToValue(s), 2) }; } },
+    { id: "json-viewer", g: "json", name: { ar: "عارض JSON", en: "JSON Viewer", fr: "Visionneuse JSON" },
+      hint: { ar: "شجرة قابلة للفتح والقفل مع المسار.", en: "A tree you can open, with the path.", fr: "Un arbre ouvrable, avec le chemin." },
+      tree: true, run: function (s) { return { out: T.json.stringify(JSON.parse(s), 2) }; } }
+  ];
+  window.AH_TOOLS = { list: TOOLS, L: L, esc: esc };
+})();
+
+/* ---------- the screens ---------- */
+(function () {
+  "use strict";
+  var A = window.AH_TOOLS, T = (window.AH && window.AH.T) || {};
+  var esc = A.esc, L = A.L;
+  var GROUPS = {
+    json: { ar: "JSON", en: "JSON", fr: "JSON" },
+    xml: { ar: "XML", en: "XML", fr: "XML" },
+    html: { ar: "HTML", en: "HTML", fr: "HTML" },
+    code: { ar: "CSS وJavaScript وPHP", en: "CSS, JS and PHP", fr: "CSS, JS et PHP" },
+    yaml: { ar: "YAML", en: "YAML", fr: "YAML" },
+    csv: { ar: "CSV وExcel", en: "CSV and Excel", fr: "CSV et Excel" },
+    sql: { ar: "SQL", en: "SQL", fr: "SQL" },
+    escape: { ar: "الهروب من الرموز", en: "Escape", fr: "Échappement" },
+    encode: { ar: "الترميز وفك الترميز", en: "Encode and Decode", fr: "Encodage" },
+    hash: { ar: "التجزئة", en: "Hash", fr: "Hachage" },
+    regex: { ar: "التعابير النمطية", en: "Regex", fr: "Regex" },
+    cron: { ar: "Cron", en: "Cron", fr: "Cron" },
+    qr: { ar: "QR", en: "QR", fr: "QR" }
+  };
+  A.groups = GROUPS;
+
+  A.viewList = function () {
+    var byGroup = {};
+    A.list.forEach(function (t) { (byGroup[t.g] = byGroup[t.g] || []).push(t); });
+    var body = Object.keys(GROUPS).filter(function (g) { return byGroup[g]; }).map(function (g) {
+      return '<section class="card"><div class="hd" style="padding:0 0 8px"><div><h1 style="font-size:16px">' + esc(L(GROUPS[g])) +
+        '</h1><span class="lic">' + byGroup[g].length + '</span></div></div>' +
+        byGroup[g].map(function (t) {
+          return '<div class="row" data-tool="' + esc(t.id) + '"><div class="tx"><b>' + esc(L(t.name)) + '</b>' +
+            (L(t.hint) ? '<small>' + esc(L(t.hint)) + '</small>' : "") + '</div><span class="chip">' + esc(t.id.split("-")[0]) + '</span></div>';
+        }).join("") + "</section>";
+    }).join("");
+    return '<div class="hd"><div><h1>' + esc(L({ ar: "الأدوات", en: "Tools", fr: "Outils" })) +
+      '</h1><span class="lic">' + A.list.length + "</span></div></div>" + body;
+  };
+
+  A.viewTool = function (id) {
+    var t = A.list.filter(function (x) { return x.id === id; })[0];
+    if (!t) return A.viewList();
+    var opts = (t.opts || []).map(function (o) {
+      if (o.v) {
+        return '<label class="row" style="border-bottom:0"><div class="tx"><b>' + esc(o.k) + '</b></div><select class="lang-pick" data-opt="' + esc(o.k) + '">' +
+          o.v.map(function (v, i) { return '<option value="' + esc(v) + '">' + esc((o.labels && o.labels[document.documentElement.lang || "ar"] || o.v)[i] || v) + "</option>"; }).join("") +
+          "</select></label>";
+      }
+      return '<label class="row" style="border-bottom:0"><div class="tx"><b>' + esc(o.k) + '</b></div><input class="lang-pick" data-opt="' + esc(o.k) + '" value="' + esc(o.text || "") + '"></label>';
+    }).join("");
+    return '<div class="hd"><div><h1>' + esc(L(t.name)) + '</h1><span class="lic">' + esc(L(t.hint)) + "</span></div>" +
+      '<button class="btn btn-sm" id="toolBack">' + esc(L({ ar: "رجوع", en: "Back", fr: "Retour" })) + "</button></div>" +
+      '<section class="card"><textarea id="toolIn" class="lang-pick" spellcheck="false" style="width:100%;min-height:140px;font-family:var(--mono,monospace);direction:ltr;text-align:left" placeholder="' + esc(L({ ar: "الصق هنا", en: "Paste here", fr: "Collez ici" })) + '"></textarea>' +
+      (t.two ? '<textarea id="toolIn2" class="lang-pick" spellcheck="false" style="width:100%;min-height:120px;margin-top:8px;font-family:var(--mono,monospace);direction:ltr;text-align:left" placeholder="' + esc(L({ ar: "المستند التاني أو المخطط", en: "Second document or schema", fr: "Second document" })) + '"></textarea>' : "") +
+      opts + '<div class="row" style="border-bottom:0"><button class="btn" id="toolRun">' + esc(L({ ar: "نفّذ", en: "Run", fr: "Exécuter" })) + "</button>" +
+      '<button class="btn btn-sm" id="toolClear">' + esc(L({ ar: "مسح", en: "Clear", fr: "Effacer" })) + "</button></div></section>" +
+      '<section class="card"><div class="row" style="border-bottom:0"><div class="tx" style="width:100%"><b>' + esc(L({ ar: "النتيجة", en: "Result", fr: "Résultat" })) + '</b>' +
+      '<pre id="toolOut" style="white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left;margin:8px 0 0;font-family:var(--mono,monospace);font-size:13px"></pre></div></div></section>';
+  };
+
+  A.wire = function (root) {
+    var q = function (s) { return root.querySelector(s); };
+    var back = q("#toolBack");
+    if (back) back.onclick = function () { location.hash = "#/tools"; };
+    root.querySelectorAll("[data-tool]").forEach(function (el) {
+      el.onclick = function () { location.hash = "#/tool/" + el.getAttribute("data-tool"); };
+    });
+    var run = q("#toolRun");
+    if (!run) return;
+    run.onclick = function () {
+      var t = A.list.filter(function (x) { return x.id === (location.hash.split("/")[2] || ""); })[0];
+      if (!t) return;
+      var o = {};
+      root.querySelectorAll("[data-opt]").forEach(function (el) { o[el.getAttribute("data-opt")] = el.value; });
+      var out = q("#toolOut");
+      var a = (q("#toolIn") || {}).value || "", b = (q("#toolIn2") || {}).value || "";
+      try {
+        var r = t.two ? t.run(a, b, o) : t.run(a, o);
+        out.textContent = r.err ? "✗ " + r.err : r.out;
+        out.style.color = r.err ? "var(--danger)" : "";
+      } catch (e) {
+        out.textContent = "✗ " + (e && e.message ? e.message : String(e));
+        out.style.color = "var(--danger)";
+      }
+    };
+    var clr = q("#toolClear");
+    if (clr) clr.onclick = function () {
+      ["#toolIn", "#toolIn2", "#toolOut"].forEach(function (s) { var el = q(s); if (el) el.textContent = el.value = ""; });
+    };
+  };
+})();
