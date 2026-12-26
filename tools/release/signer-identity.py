@@ -132,6 +132,32 @@ def recorded(path, product):
     return None, "no line for %s in %s" % (product, path)
 
 
+DEFAULT_RELEASE_REPO = "aethongroup/aethon-desktop"
+
+
+def release_repo(path, product):
+    """Which repository this product publishes its releases in, from the record's optional fourth column.
+
+    A product whose releases live outside this repository is invisible to a read scoped to it: REDLINE
+    publishes in aethongroup/redline-downloads, so on 2026-12-26 the gate could name every other product's
+    certificate and could not reach REDLINE's APK at all - a blind spot that reads like a pass. The column
+    is optional so every existing line keeps meaning what it meant; a line without one publishes here.
+    """
+    if not os.path.exists(path):
+        return DEFAULT_RELEASE_REPO
+    want = product.strip().upper()
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            if line.lstrip().startswith("#") or not line.strip():
+                continue
+            parts = line.split()
+            if len(parts) >= 2 and parts[0].upper() == want:
+                if len(parts) >= 4 and "/" in parts[3]:
+                    return parts[3]
+                return DEFAULT_RELEASE_REPO
+    return DEFAULT_RELEASE_REPO
+
+
 ROTATION_RE = re.compile(
     r"^\s*Signer-Rotation:\s*(?P<product>[A-Za-z0-9_.-]+)\s+(?P<old>[0-9a-fA-F]{64})\s*->\s*"
     r"(?P<new>[0-9a-fA-F]{64})\s*:?\s*(?P<reason>.+)$", re.M)
@@ -299,11 +325,27 @@ def self_test():
     if bad:
         print("self-test: FAILED on %d case(s)" % bad)
         return 1
+    # Which repository a product publishes in: a line that names one is read, a line that does not is the
+    # default. Both directions, because a column that silently defaulted on every line would look correct and
+    # change nothing - which is exactly the blind spot REDLINE sat in.
+    with tempfile.TemporaryDirectory() as d2:
+        f = os.path.join(d2, "rec.txt")
+        with open(f, "w", encoding="utf-8") as fh:
+            fh.write("HEREKEY %s tag-a\n" % ("a" * 64))
+            fh.write("THEREKEY %s tag-b aethongroup/redline-downloads\n" % ("b" * 64))
+        ok = release_repo(f, "THEREKEY") == "aethongroup/redline-downloads"
+        print(("PASS" if ok else "FAIL") + " self-test: a line that names a release repository is read from it")
+        bad += 0 if ok else 1
+        ran += 1
+        ok = release_repo(f, "HEREKEY") == DEFAULT_RELEASE_REPO
+        print(("PASS" if ok else "FAIL") + " self-test: a line that names none publishes in this repository")
+        bad += 0 if ok else 1
+        ran += 1
     # THE COUNT IS NAMED. A suite that reports only "all cases behaved" cannot tell a case that passed from a
     # case that was deleted, and one of these is conditional on SIGNER_SELFTEST_APK, so the expected number
     # depends on the environment rather than being a constant. Written on 2026-12-26, the day a suite that ran
     # zero cases printed success.
-    expected = 10 if os.environ.get("SIGNER_SELFTEST_APK") else 9
+    expected = 12 if os.environ.get("SIGNER_SELFTEST_APK") else 11
     if ran != expected:
         print("self-test: FAILED - %d case(s) ran and %d are expected%s"
               % (ran, expected, "" if os.environ.get("SIGNER_SELFTEST_APK") else " (SIGNER_SELFTEST_APK was not set, which is one fewer)"))
@@ -323,10 +365,15 @@ def main(argv=None):
                     help="the commit this build came from, where a declared rotation is looked for")
     ap.add_argument("--repo", default=ROOT,
                     help="the repository whose history carries the build, where a declared rotation is read")
+    ap.add_argument("--print-release-repo", metavar="PRODUCT",
+                    help="print the repository this product publishes in, from the record, and exit")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
     if args.self_test:
         return self_test()
+    if args.print_release_repo:
+        print(release_repo(args.record, args.print_release_repo))
+        return 0
     if not args.apk or not args.product:
         print("usage: signer-identity.py --apk FILE --product NAME [--record FILE] [--expect DIGEST] "
               "[--commit SHA]")
