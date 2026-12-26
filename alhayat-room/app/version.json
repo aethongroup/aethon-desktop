@@ -1,11 +1,11 @@
 {
-  "version": "1.5.248",
-  "webVersion": "1.5.248",
+  "version": "1.5.249",
+  "webVersion": "1.5.249",
   "date": "2026-12-26",
   "notes": {
-    "ar": "شاشة الكود بقت زي الأول: الكود والنتيجة على الشاشة من غير عمود الملفات، والزرارين اللي فوق بقوا أضيق.",
-    "en": "The code screen is the first one again: the code and the result with no file column, and the two controls in its top row are narrower.",
-    "fr": "L'écran du code redevient le premier : le code et le résultat sans la colonne des fichiers, et les deux commandes de sa ligne du haut sont plus étroites."
+    "ar": "الخط اللي تحت البلوك بقى منقّط زي ما اخترته، وسطر «بيعد الاتصال» بيتقال مرة واحدة بدل مرتين.",
+    "en": "The line under the block is dashed, the way you picked it, and the connecting line is said once instead of twice.",
+    "fr": "La ligne sous le bloc est en pointillés, comme vous l’avez choisi, et la ligne de connexion n’est dite qu’une fois."
   },
   "id_def": 4
 }
