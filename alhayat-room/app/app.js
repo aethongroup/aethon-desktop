@@ -910,7 +910,17 @@ function wirePic() {
 
 /* ---------- views ---------- */
 /* The room is a real room: presence and chat come from the room server. */
-const ROOM = (NATIVE && NATIVE.room) || LS.get("ah.room", location.protocol === "https:" ? location.origin + "/room/hayat" : "http://127.0.0.1:8100");
+/* THE ROOM IS A SERVER, AND A PACKAGED PAGE HAS NO LOCAL ONE. This read http://127.0.0.1:8100 whenever the
+   page's protocol was not https - which is every packaged build, since a desktop package loads its page from
+   file:// and, once it is given a real origin, from app://. Neither is https, so the computer build asked its own
+   machine for a room server that nothing starts, and chat, presence and the classroom iframe have never had a
+   server there. The address it should talk to is the hosted one the web page itself uses; the local port stays
+   reachable by hand through ah.room or NATIVE.room, which is what the two branches above are for. */
+const HOSTED_ROOM = "https://alhayat-room.aethongroup.workers.dev";
+const ROOM = (NATIVE && NATIVE.room) || LS.get("ah.room",
+  location.protocol === "https:" ? location.origin + "/room/hayat"
+    : location.protocol === "http:" ? "http://127.0.0.1:8100"
+      : HOSTED_ROOM + "/room/hayat");
 const DEVICE = (() => { let d = LS.get("ah.device", null); if (!d) { d = Math.random().toString(36).slice(2, 8); LS.set("ah.device", d); } return d; })();
 const MY_NAME = () => LS.get("ah.name", null) || ("طالب " + DEVICE.slice(0, 2));
 let es = null;

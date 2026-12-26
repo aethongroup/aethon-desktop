@@ -19,7 +19,14 @@
       try { return JSON.parse(v); } catch (e) { return v; }
     } catch (e) { return d; }
   };
-  const ROOM = LSGET("ah.room", null) || (location.protocol === "https:" ? location.origin + "/room/hayat" : "http://127.0.0.1:8100");
+  /* THE SAME ADDRESS app.js USES, for the same reason: a packaged page is not https, and a packaged page's
+     localhost has no room server on it. Kept in step with app.js:919 - two copies of this rule is how a chat
+     panel ends up talking to a server the room screen is not on. */
+  const HOSTED_ROOM = "https://alhayat-room.aethongroup.workers.dev";
+  const ROOM = LSGET("ah.room", null) ||
+    (location.protocol === "https:" ? location.origin + "/room/hayat"
+      : location.protocol === "http:" ? "http://127.0.0.1:8100"
+        : HOSTED_ROOM + "/room/hayat");
   const token = () => LSGET("ah.token", null);
   const myName = () => LSGET("ah.name", null) || "";
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
