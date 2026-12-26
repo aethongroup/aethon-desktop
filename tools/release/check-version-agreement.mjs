@@ -118,6 +118,13 @@ const platformList = (feed) => {
 };
 
 const BUILD_FIELDS = ['version', 'tag', 'file', 'url', 'size', 'sha256', 'published'];
+/* THE ROW THIS CHECK HAD NO COMPARISON FOR. Until 2026-12-26 a retired route fell through verdictOf's last
+   branch and was reported as a state it had no comparison for - so two hosts carried different shapes of
+   the same retired row for four days and nothing redded: the checker had nothing to compare, and the pair
+   was printed as unjudged. main's decision, 2026-12-26 21:20: one schema for a retired row, and the check
+   stays strict - the identity, the state in one spelling, the successor as an object and the sentence must
+   match on both hosts. */
+const RETIRED_FIELDS = ['version', 'tag', 'published', 'state', 'retired', 'available', 'retired_of', 'successor', 'retired_message'];
 const show = (v) => (v === undefined ? 'absent' : JSON.stringify(v));
 
 /* How long a route that disagrees is given to converge, and how often. Three more reads fifteen seconds
@@ -160,7 +167,17 @@ function verdictOf(path, doc, answer) {
     }
     return { kind: 'withheld', fail: null, refusalNote: wantCode && answer.body.error !== wantCode ? `${path}: both refuse, in different words - document ${show(wantCode)}, worker ${show(answer.body.error)}` : null };
   }
-  return { kind: 'other', fail: `${path}: the document carries state ${show(state)}, which this check has no comparison for - it is neither a build nor a withheld route` };
+  if (state === 'retired') {
+    if (answer.status !== 200) {
+      return { kind: 'retired', fail: `${path}: the document names a retired row (${show(doc.body.version)}) and the worker answered HTTP ${answer.status} ${show(answer.body.error || answer.body.message)}` };
+    }
+    const differ = RETIRED_FIELDS.filter((f) => show(doc.body[f]) !== show(answer.body[f]));
+    if (differ.length) {
+      return { kind: 'retired', fail: `${path}: ${differ.map((f) => `${f} document=${show(doc.body[f])} worker=${show(answer.body[f])}`).join('; ')}` };
+    }
+    return { kind: 'retired', fail: null };
+  }
+  return { kind: 'other', fail: `${path}: the document carries state ${show(state)}, which this check has no comparison for - it is neither a build, a withheld route nor a retired row` };
 }
 
 /* THE FEED'S ROW AS THE OTHER SIDE. This check used to ask the worker on every run, because the worker is
@@ -223,7 +240,7 @@ async function compare({ pages, worker, only, settle = true }) {
 
   const out = {
     feedUrl: feed.url, feedGenerated, products, platforms, selected,
-    compared: 0, builds: 0, withheld: 0, requests: 0,
+    compared: 0, builds: 0, withheld: 0, retired: 0, requests: 0,
     disagreements: [], unread: [], stampNotes: [], refusalNotes: [], inFlightNotes: [],
     withheldRoute: null,
   };
@@ -278,6 +295,7 @@ async function compare({ pages, worker, only, settle = true }) {
         : verdictOf(path, doc, answer);
       say(`progress: route ${path} ${v.kind}${v.fail ? ' (DISAGREES)' : ''} in ${Date.now() - routeStarted}ms`);
       if (v.kind === 'build') out.builds += 1;
+      if (v.kind === 'retired') out.retired = (out.retired || 0) + 1;
       if (v.kind === 'withheld') {
         out.withheld += 1;
         if (!out.withheldRoute) out.withheldRoute = product;
@@ -315,7 +333,7 @@ const report = (r) => {
   for (const note of r.inFlightNotes) console.log(`NOTE: ${note}`);
   for (const line of r.unread) console.log(`COULD-NOT-RUN: ${line}`);
   for (const line of r.disagreements) console.log(`FAIL: ${line}`);
-  console.log(`compared ${r.compared} route(s) over ${r.selected.length} product(s) x ${r.platforms.length} platform(s): ${r.builds} build(s), ${r.withheld} withheld, ${r.disagreements.length} disagreement(s), ${r.unread.length} unread, ${r.refusalNotes.length} route(s) refused in different words, ${r.stampNotes.length} route(s) on a different generation than the feed, ${r.inFlightNotes.length} route(s) that disagreed and agreed on a re-read. ${r.requests} request(s) made.`);
+  console.log(`compared ${r.compared} route(s) over ${r.selected.length} product(s) x ${r.platforms.length} platform(s): ${r.builds} build(s), ${r.withheld} withheld, ${r.retired} retired, ${r.disagreements.length} disagreement(s), ${r.unread.length} unread, ${r.refusalNotes.length} route(s) refused in different words, ${r.stampNotes.length} route(s) on a different generation than the feed, ${r.inFlightNotes.length} route(s) that disagreed and agreed on a re-read. ${r.requests} request(s) made.`);
 };
 
 async function real() {
@@ -471,6 +489,29 @@ async function controlStatic() {
   const withheld = verdictOfFeed('/version/x/android', { body: { state: 'withheld', unavailable: { route_error: 'no_build' } } }, doc.body);
   if (withheld.fail) console.log(`ok    a document that withholds what the feed offers fails: ${withheld.fail}`);
   else { console.log('FAIL  a document that withholds what the feed offers was accepted'); bad++; }
+
+  /* THE RETIRED ROW, WHICH THIS CHECK HAD NO CASE FOR AT ALL. The two shapes that shipped side by side for
+     four days are planted here, and each must fail: the path successor the pages host wrote, and the
+     hand-written sentence the worker added. A guard whose failing side has never been seen to fail has
+     proved nothing, and this one had never been seen to run on a retired row. */
+  const union = {
+    state: 'retired', retired: true, available: false, retired_of: 'y', version: '2.6.25', tag: 'y-v2.6.25',
+    published: 'p', retired_message: 'This product is retired and offers no download; y is the app that replaced it.',
+    successor: { product: 'y', download: 'https://h/dl/y/linux-deb', version: 'https://h/version/y/linux-deb' },
+  };
+  const retiredDoc = { body: union };
+  const retiredOk = verdictOf('/version/x/linux-deb', retiredDoc, { status: 200, body: { ...union } });
+  if (!retiredOk.fail && retiredOk.kind === 'retired') console.log('ok    a retired row that matches on both hosts is judged, and not failed');
+  else { console.log(`FAIL  a matching retired row was not judged as one: ${retiredOk.fail || retiredOk.kind}`); bad++; }
+  const pathSuccessor = verdictOf('/version/x/linux-deb', retiredDoc, { status: 200, body: { ...union, successor: '/dl/y/linux-deb' } });
+  if (pathSuccessor.fail) console.log(`ok    the successor-as-a-path shape that shipped fails: ${pathSuccessor.fail}`);
+  else { console.log('FAIL  a retired row whose successor is a path string was accepted as agreement'); bad++; }
+  const ownSentence = verdictOf('/version/x/linux-deb', retiredDoc, { status: 200, body: { ...union, retired_message: 'Al-Hayat (the classroom app) is retired.' } });
+  if (ownSentence.fail) console.log(`ok    a second sentence for the same row fails: ${ownSentence.fail}`);
+  else { console.log('FAIL  a retired row with two different sentences was accepted as agreement'); bad++; }
+  const noState = verdictOf('/version/x/linux-deb', { body: { ...union, state: undefined } }, { status: 200, body: { ...union } });
+  if (noState.fail) console.log(`ok    a retired document with no state is still a comparison this check refuses to skip: ${noState.fail}`);
+  else { console.log('FAIL  a document with no state fell through as agreement'); bad++; }
   console.log(bad ? `SELFTEST FAIL: ${bad}` : 'SELFTEST PASS');
   return bad ? 1 : 0;
 }

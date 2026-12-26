@@ -698,19 +698,26 @@ function rowFromDocument(doc, key, os, repo) {
        version and tag; the file and its digest are carried only when the row still has them, which is the
        same rule the feed gate now uses. */
     if (row.state === "retired" && row.tag) {
-      var retiredUrl = row.version_file ? githubAssetUrl(repo, row.tag, row.version_file) : null;
+      /* ONE SCHEMA, BUILT BY ONE RULE. main's decision, 2026-12-26 21:20: this branch answered
+         retired/retired_of/a successor OBJECT while the pages host answered state/available/a successor
+         PATH, so one route carried two shapes and no reader could hold both. The generator now writes this
+         same union into the document (tools/release/route-answer.mjs); when the document carries it, this
+         returns the document's own values, and when the document predates it, the rebuild is the identical
+         shape. What this route adds is only what a request knows and a file cannot: source.
+         AND NO FILE, NO URL, NO DIGEST: main's decision, 2026-12-23 15:30 - the row keeps version_file for
+         the door's 302, but the answer about a retired product names only itself. */
       return {
         product: key,
         os: os,
+        state: "retired",
+        retired: true,
+        available: false,
+        retired_of: row.retired_of,
+        successor: (row.successor && typeof row.successor === "object") ? row.successor : successorObject(row.retired_of, os),
+        retired_message: row.retired_message || retiredMessage(row.retired_of),
         version: row.version,
         tag: row.tag,
-        /* NO FILE, NO URL, NO DIGEST ON A RETIRED ROW. main's decision, 2026-12-23 15:30: the answer was
-           handing out the retired row's own last file and digest while /sha256 answers nothing for it. The
-           row keeps version_file for the door's 302; the answer about a retired product names only itself. */
         published: row.published,
-        retired: true,
-        retired_of: row.retired_of,
-        successor: row.door,
         source: "document"
       };
     }
@@ -1258,6 +1265,21 @@ function boundAsset(repo, tag, asset) {
   if (/^[.]+$/.test(String(tag)) || String(tag).indexOf("/") > -1) return null;
   if (/^[.]+$/.test(String(asset)) || String(asset).indexOf("/") > -1) return null;
   return { repo: String(repo), tag: String(tag), asset: String(asset) };
+}
+
+/* A retired row's successor is an object on BOTH hosts, with absolute urls, so the two answers are the
+   same fact addressed the same way. The generator (tools/release/route-answer.mjs) writes the same object
+   and the same sentence; route-answer-equal.test.mjs asserts the two are identical. */
+var PUBLIC_BASE = "https://aethon-dl.aethongroup.workers.dev";
+function successorObject(retiredOf, os) {
+  return {
+    product: retiredOf,
+    download: PUBLIC_BASE + "/dl/" + retiredOf + "/" + os,
+    version: PUBLIC_BASE + "/version/" + retiredOf + "/" + os
+  };
+}
+function retiredMessage(retiredOf) {
+  return "This product is retired and offers no download; " + (retiredOf || "its successor") + " is the app that replaced it.";
 }
 
 function githubAssetUrl(repo, tag, asset) {
@@ -3128,12 +3150,23 @@ async function handle(request, env, sentrixCompat) {
       /* The retired product answers as itself, and says so beside the fields its installed copies read. */
       var rr = retiredRedirect(product);
       if (rr && one.ok && oneJson) {
+        /* ONE SCHEMA FOR A RETIRED ROW, AND THIS IS THE THIRD PLACE IT WAS SPELLED. main's decision,
+           2026-12-26 21:20: the pages host answered state/available/a successor PATH, rowFromDocument
+           answered retired/retired_of/a successor OBJECT, and this branch decorated the pages answer with
+           its own hand-written sentence and a successor built from the request origin - three shapes for one
+           row. The document now carries the union (tools/release/route-answer.mjs) and this branch adds only
+           what an installed client reads, taking the sentence and the successor from the document whenever
+           it has them, so the two hosts answer the same object. The constants are the document's own, not
+           the request's origin, for the same reason. */
+        oneJson.state = oneJson.state || "retired";
         oneJson.retired = true;
-        oneJson.retired_message = rr.message;
-        oneJson.successor = {
+        oneJson.available = false;
+        oneJson.retired_of = oneJson.retired_of || rr.to;
+        oneJson.retired_message = oneJson.retired_message || rr.message;
+        oneJson.successor = (oneJson.successor && typeof oneJson.successor === "object") ? oneJson.successor : {
           product: rr.to,
-          download: origin + "/dl/" + rr.to + (os ? "/" + os : ""),
-          version: origin + "/version/" + rr.to + (os ? "/" + os : "")
+          download: PUBLIC_BASE + "/dl/" + rr.to + (os ? "/" + os : ""),
+          version: PUBLIC_BASE + "/version/" + rr.to + (os ? "/" + os : "")
         };
         return jsonOut(oneJson, 200);
       }

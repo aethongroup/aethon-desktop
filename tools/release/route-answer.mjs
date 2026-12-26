@@ -23,6 +23,16 @@
  * hour later is a false statement, and the null the worker uses for "unknown" reads as falsy to the consumer
  * that matters. A deadline is a fact that does not age; a verdict is not. The reader compares.
  */
+/* The host that answers /dl and /version for a route the pages host does not serve. A retired row's
+   successor is an object with absolute urls, identical on both hosts, so a reader never has to know which
+   one answered. */
+const PUBLIC_BASE = 'https://aethon-dl.aethongroup.workers.dev';
+/* The sentence both hosts put on a retired row. Duplicated in worker.js because the worker cannot import
+   from tools/; route-answer-equal.test.mjs asserts the two are the same string, which is the check that
+   catches the drift. */
+export function retiredMessage(retiredOf) {
+  return 'This product is retired and offers no download; ' + (retiredOf || 'its successor') + ' is the app that replaced it.';
+}
 export function routeAnswer(product, os, asset, reason, body, generated, generator = 'unknown', freshness = null) {
   const deadline = freshness && freshness.staleAfter ? { staleAfter: freshness.staleAfter } : {};
   /* A RETIRED PRODUCT'S THREE DOCUMENTS MUST BE UNABLE TO DISAGREE. main's decision, 2026-12-23 04:28:
@@ -33,7 +43,6 @@ export function routeAnswer(product, os, asset, reason, body, generated, generat
      1.5.141 file and digest while the sidecar still answered the old 2.7.14 digest: three documents that
      could only be read by an exception. The asset is still on the row for the door; it stops here. */
   if (body && body.retired_of) {
-    const successor = `/dl/${body.retired_of}/${os}`;
     /* AND IT STILL ANSWERS ITS OWN LAST BUILD. main's decision, 2026-12-23 07:30, amends the 04:28 sentence
        above: /dl hands out the successor's file and /sha256 answers nothing, because a retired product owns
        no download - but /version answers an INSTALLED CLIENT about itself, and the shipped 2.7.14 parses
@@ -42,9 +51,22 @@ export function routeAnswer(product, os, asset, reason, body, generated, generat
        Measured 2026-12-23: without this the pages host answered state retired with no version while the
        worker host answered 2.6.25 for the same route, and route-watch redded the pair for 56 minutes. */
     const row = asset || {};
+    /* ONE SCHEMA FOR A RETIRED ROW, SERVED BY BOTH HOSTS. main's decision, 2026-12-26 21:20: the worker
+       answered this row with retired/retired_of/a successor OBJECT/source/stale/cross_check and the pages
+       host answered it with state/available/a successor PATH STRING, so the same route had two shapes and
+       no reader could hold both. The union below is the contract; the worker serves this same object and
+       adds only what a request knows and a file cannot (source, stale, cross_check). The successor is an
+       object on both sides, expanded here into absolute urls on the host that answers /dl and /version, so
+       the two are the same fact addressed the same way. */
+    const successor = {
+      product: body.retired_of,
+      download: `${PUBLIC_BASE}/dl/${body.retired_of}/${os}`,
+      version: `${PUBLIC_BASE}/version/${body.retired_of}/${os}`,
+    };
     return {
-      product, os, state: 'retired', available: false,
+      product, os, state: 'retired', retired: true, available: false,
       retired_of: body.retired_of, successor,
+      retired_message: retiredMessage(body.retired_of),
       ...(row.version ? { version: row.version } : {}),
       ...(row.tag ? { tag: row.tag } : {}),
       /* AND NO FILE AND NO DIGEST, EVEN WHEN THE ROW STILL CARRIES THEM. main's decision, 2026-12-23 15:30:

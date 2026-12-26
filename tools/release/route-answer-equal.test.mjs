@@ -46,10 +46,17 @@ const workerBody = async (p) => (await worker.fetch(new Request(`https://aethon-
 const staticBody = (product, os, freshness = { staleAfter: feed.staleAfter }) =>
   routeAnswer(product, os, feed.products[product].platforms[os], null, feed.products[product], 'gen', 'test', freshness);
 
-/* The fields a client reads to decide what it has and what it may fetch. The successor is compared for
-   presence only: the static document carries the path (/dl/<successor>/<os>) and the worker expands it into
-   an object with absolute urls, which is a difference in how the same fact is addressed, not in the fact. */
+/* The fields a client reads to decide what it has and what it may fetch. This list WAS narrower than the
+   contract - it carried five facts and compared the successor for presence only - and that is why the two
+   hosts could answer a retired route with different shapes for four days without this test noticing: the
+   document said state/available and a successor PATH, the worker said retired/successor OBJECT and a
+   sentence. main's decision, 2026-12-26 21:20: one schema for a retired row, the union of what either host
+   carried, so the comparison is now field for field, successor and sentence included. */
 const FACTS = ['version', 'tag', 'file', 'sha256', 'published'];
+/* THE RETIRED UNION, COMPARED FIELD FOR FIELD AND ONLY ON A RETIRED ROW. A build row keeps its own fields
+   and its own shape on both hosts; what had two shapes was the retired row, and these are the fields it
+   carries on either side: the identity, the state in one spelling, and the successor as an object. */
+const RETIRED_UNION = ['state', 'retired', 'available', 'retired_of', 'retired_message'];
 
 async function agree(product, os, what) {
   const s = staticBody(product, os);
@@ -57,7 +64,14 @@ async function agree(product, os, what) {
   const diffs = FACTS.filter((f) => (s[f] ?? null) !== (w[f] ?? null));
   ok(diffs.length === 0, `${what}: the static body and the worker body agree on ${FACTS.join(', ')}` +
     (diffs.length ? ` - they differ on ${diffs.map((f) => `${f} (static ${JSON.stringify(s[f] ?? null)}, worker ${JSON.stringify(w[f] ?? null)})`).join(', ')}` : ''));
-  ok(Boolean(s.successor) === Boolean(w.successor), `${what}: both name a successor`);
+  if (s.state === 'retired') {
+    const ru = RETIRED_UNION.filter((f) => JSON.stringify(s[f] ?? null) !== JSON.stringify(w[f] ?? null));
+    ok(ru.length === 0, `${what}: the retired union agrees field for field on ${RETIRED_UNION.join(', ')}` +
+      (ru.length ? ` - they differ on ${ru.map((f) => `${f} (static ${JSON.stringify(s[f] ?? null)}, worker ${JSON.stringify(w[f] ?? null)})`).join(', ')}` : ''));
+  }
+  const sSucc = JSON.stringify(s.successor ?? null);
+  const wSucc = JSON.stringify(w.successor ?? null);
+  ok(sSucc === wSucc, `${what}: both name the same successor` + (sSucc === wSucc ? '' : ` - static ${sSucc}, worker ${wSucc}`));
   return { s, w };
 }
 
@@ -97,6 +111,16 @@ ok(retiredStatic.staleAfter === feed.staleAfter, 'and so does a retired row, bec
 ok(buildStatic.stale === undefined && retiredStatic.stale === undefined, 'and neither carries a verdict: stale is a comparison against the reader\'s clock, and a file written once would freeze it');
 const wBuild = await workerBody('ident/linux');
 ok(wBuild.staleAfter === feed.staleAfter, 'the worker answers the same staleAfter for the same document', wBuild.staleAfter);
+
+/* PLANTED: the two shapes that shipped for four days, each of which the widened comparison must call a
+   failure. A guard whose failing side has never been seen to fail is not a guard. */
+const plantedStringSuccessor = { ...retiredStatic, successor: `/dl/alhayat-room/linux-deb` };
+const plantedNoState = { ...retiredStatic };
+delete plantedNoState.state;
+ok(JSON.stringify(plantedStringSuccessor.successor) !== JSON.stringify(retiredStatic.successor),
+  'the successor-as-a-path shape that shipped is a different value from the object, so the comparison fails on it');
+ok(FACTS.some((f) => (plantedNoState[f] ?? null) === null && (retiredStatic[f] ?? null) !== null),
+  'and a row with no state is caught by the field list rather than falling through');
 
 /* PLANTED: the same route answered without the deadline is exactly the shape that shipped, and it must be
    caught rather than read as fresh. */
