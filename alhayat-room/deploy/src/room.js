@@ -45,6 +45,11 @@ const MAX_GMSGS = 60;
    newest of them per group. The eleventh oldest is treated like any other message again, which is what stops the
    exemption from being an unbounded room: ten files stay reachable, and no more than ten. */
 const MAX_ATT_KEEP = 10;
+/* NOTES TO YOURSELF ARE KEPT WHOLE ENOUGH TO BE USEFUL AND BOUNDED ENOUGH TO BE FREE. A prompt copied out of a
+   project is long, so one note takes four thousand characters; five hundred of them is more than a student writes
+   in a year, and the oldest fall off the front rather than the store growing for ever. */
+const MAX_SELF = 500;
+const MAX_SELF_TEXT = 4000;
 /* THE LIVENESS WINDOW IS THE PAGE'S BEAT, NOT A NUMBER OF ITS OWN. It was 40s beside a 15s beat; the page
    now beats at 60s with 0-20% jitter (app/app.js), so the window is 120s - above the 72s a fully jittered
    beat can reach, with room for a slow request. The cost of a wider window is the other side of the same
@@ -1256,6 +1261,58 @@ export class Room {
     await this.groupPut(g); await this.gboxPut(g.id, []);
     await this.broadcastGroups();
     return new Response(JSON.stringify({ ok: true, group: await this.groupView(g) }), { headers: this.cors(json) });
+  }
+
+  /* NOTES TO YOURSELF: one private log per account, and the account is the whole audience.
+     He asked for it on 2026-12-26: a student carrying a prompt out of a project does it today by sending it to
+     himself on WhatsApp, and he wants the program itself to keep it - a message, a link, a prompt, kept and come
+     back to. So this is not a group with one member and it is not a DM to yourself: no id in any of these requests
+     could name somebody else's notes, the store is keyed by the token's own account, and it is there the first time
+     it is opened - no setup step and nothing to invite anyone into.
+     The three routes are /self (read), /self/send and /self/delete, and each answers only to a token. */
+  async selfList(request, url) {
+    const json = { "content-type": "application/json" };
+    const name = await this.accNameOf(url.searchParams.get("token"));
+    if (!name) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
+      { status: 401, headers: this.cors(json) });
+    const notes = (await this.ctx.storage.get("self:" + name.toLowerCase())) || [];
+    return new Response(JSON.stringify({ ok: true, notes }), { headers: this.cors(json) });
+  }
+
+  async selfSend(request) {
+    const json = { "content-type": "application/json" };
+    let body = {}; try { body = await request.json(); } catch {}
+    const name = await this.accNameOf(body.token);
+    if (!name) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
+      { status: 401, headers: this.cors(json) });
+    const text = String(body.text || "").trim().slice(0, MAX_SELF_TEXT);
+    if (!text) return new Response(JSON.stringify({ ok: false, error: "empty" }),
+      { status: 400, headers: this.cors(json) });
+    const key = "self:" + name.toLowerCase();
+    const notes = (await this.ctx.storage.get(key)) || [];
+    const note = { id: "s" + (await this.mid()), text, at: new Date().toISOString() };
+    notes.push(note);
+    await this.ctx.storage.put(key, notes.slice(-MAX_SELF));
+    /* THE OTHER DEVICES OF THE SAME ACCOUNT SEE IT AS IT LANDS, and no other connection is written to at all: the
+       audience here is the account, which is the one thing a group message and this do not share. */
+    for (const c of this.clients.values()) if (c.acc === name) this.send(c, "self", { note });
+    return new Response(JSON.stringify({ ok: true, note }), { headers: this.cors(json) });
+  }
+
+  async selfDelete(request) {
+    const json = { "content-type": "application/json" };
+    let body = {}; try { body = await request.json(); } catch {}
+    const name = await this.accNameOf(body.token);
+    if (!name) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
+      { status: 401, headers: this.cors(json) });
+    const id = String(body.id || "");
+    const key = "self:" + name.toLowerCase();
+    const notes = (await this.ctx.storage.get(key)) || [];
+    const left = notes.filter((n) => n && n.id !== id);
+    /* a note that is not there is not an error - it is already gone, which is what the caller wanted */
+    if (left.length !== notes.length) await this.ctx.storage.put(key, left);
+    for (const c of this.clients.values()) if (c.acc === name) this.send(c, "self-gone", { id });
+    return new Response(JSON.stringify({ ok: true, removed: notes.length - left.length }), { headers: this.cors(json) });
   }
 
   async msgState(request, url) {

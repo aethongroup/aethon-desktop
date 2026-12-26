@@ -5,8 +5,9 @@
    named sub-path (/group/create), because the groups API its lane is building against
    has both and the page calls them all under the same /room/<room> prefix. */
 export const ROOM_ROUTES = ["events", "send", "name", "run", "ping", "state", "signal", "account", "progress", "pic",
-                            "groups", "dm", "stats", "whoami", "office", "upload", "attach"];
-export const ROOM_SUBROUTES = ["group/create", "group/join", "group/add", "group/leave", "group/msgs", "msg/state", "msg/delete", "group/delete", "link/code", "link/redeem", "account/delete"];
+                            "groups", "dm", "stats", "whoami", "office", "upload", "attach", "self"];
+export const ROOM_SUBROUTES = ["group/create", "group/join", "group/add", "group/leave", "group/msgs", "msg/state", "msg/delete", "group/delete", "link/code", "link/redeem", "account/delete",
+                                "self/send", "self/delete"];
 export const ROOM_ALL = ROOM_ROUTES.concat(ROOM_SUBROUTES);
 
 export const ROOM_HANDLERS = {
@@ -14,6 +15,7 @@ export const ROOM_HANDLERS = {
   signal: "signal", account: "account", progress: "progress", pic: "pic",
   groups: "groups", dm: "dm", stats: "stats", whoami: "whoami", office: "office",
   upload: "upload", attach: "attach",
+  self: "selfList", "self/send": "selfSend", "self/delete": "selfDelete",
   "group/create": "groupCreate", "group/join": "groupJoin", "group/add": "groupAdd",
   "group/leave": "groupLeave", "group/msgs": "groupMsgs", "msg/state": "msgState",
   "msg/delete": "msgDelete", "group/delete": "groupDelete",

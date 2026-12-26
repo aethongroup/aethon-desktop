@@ -38,7 +38,8 @@
   const langOf = () => (document.documentElement.getAttribute("lang") || "ar");
   const isAr = () => langOf() === "ar";
 
-  const S = { groups: [], open: null, msgs: [], sheet: false, creating: false, adding: false, stats: null, kind: "msg", busy: false, err: "", tg: null };
+  const S = { groups: [], open: null, msgs: [], sheet: false, creating: false, adding: false, stats: null, kind: "msg", busy: false, err: "", tg: null,
+              self: [], selfOpen: false, selfErr: "", selfBusy: false, selfCopied: "", selfLoaded: false };
   const T = {
     ar: { unnamed: "جروب بلا اسم", chat: "الشات", groups: "جروبات", members: "أعضاء", messages: "رسايل", newg: "جروب جديد", all: "كل الجروبات",
           nums: "الأرقام", back: "رجوع", add: "إضافة", send: "إرسال", empty: "مفيش جروبات لسه. اعمل جروب وابدأ.",
@@ -53,7 +54,11 @@
           tg_fail: "مش قادر أعمل كود دلوقتي، جرب تاني",
           link_ph: "لينك الجروب من واتساب أو تيليجرام", link_hint: "الصق لينك الجروب. الأعضاء بييجوا من الجروب نفسه، مش من قايمة هنا.",
           bad_title: "اسم الجروب لازم حرفين على الأقل", bad_link: "ده مش لينك جروب من واتساب أو تيليجرام",
-          create_fail: "مش قادر أعمل الجروب دلوقتي، جرب تاني", waiting: "مستني الربط" },
+          create_fail: "مش قادر أعمل الجروب دلوقتي، جرب تاني", waiting: "مستني الربط",
+          self: "مع نفسك", self_sub: "خاص بيك · محدش بيشوفه غيرك", self_ph: "اكتب لنفسك… لينك أو برومبت أو فكرة",
+          self_save: "احفظ", self_empty: "لسه مفيش حاجة. أي حاجة تكتبها هنا تفضل محفوظة وترجع تلاقيها.",
+          self_copy: "نسخ", self_copied: "تم النسخ", self_del: "مسح", self_fail: "مش قادر أحفظ دلوقتي، جرب تاني",
+          self_copy_fail: "مش قادر أنسخ، اختار الكلام وانسخه بنفسك", self_count: "محفوظ" },
     en: { unnamed: "Unnamed group", chat: "Chat", groups: "groups", members: "members", messages: "messages", newg: "New group", all: "All groups",
           nums: "Numbers", back: "Back", add: "Add", send: "Send", empty: "No groups yet. Make one and start.",
           att_file: "File", att_image: "Photo", att_cam: "Camera", att_voice: "Voice note",
@@ -67,8 +72,16 @@
           tg_fail: "Could not make a code, try again",
           link_ph: "The group link from WhatsApp or Telegram", link_hint: "Paste the group's link. The members come from that group, not from a list here.",
           bad_title: "A group name needs at least two letters", bad_link: "That is not a WhatsApp or Telegram group link",
-          create_fail: "Could not create the group right now, try again", waiting: "waiting for the link" },
-    fr: { unnamed: "Groupe sans nom", chat: "Discussion", groups: "groupes", members: "membres", messages: "messages", newg: "Nouveau groupe", all: "Tous les groupes", nums: "Chiffres", back: "Retour", add: "Ajouter", send: "Envoyer", empty: "Aucun groupe pour l’instant. Créez-en un et commencez.", att_file: "Fichier", att_image: "Photo", att_cam: "Appareil photo", att_voice: "Note vocale", att_big: "La limite est de 25 Mo. Ce fichier est plus gros.", att_bad: "Ce type n’est pas autorisé. Images, sons, vidéos, PDF et texte simple uniquement.", name_ph: "Nom du groupe", create: "Créer", msg_ph: "Écrivez un message", no_msgs: "Aucun message dans ce groupe", nobody: "Personne dans la salle en ce moment, écrivez le nom ci-dessus", who_ph: "Nom du compte", request: "demande", ask: "question", task: "devoir", issue: "problème", done: "fait", open: "ouvert", dm: "Message privé", signin: "Connectez-vous d’abord pour les groupes", you: "vous", replies: "messages", first: "première réponse", resolved: "résolus", requests: "demandes", aishare: "réponses auto", last7: "7 derniers jours", load: "par personne", kind: "type", no_num: "pas encore de chiffres", tg: "Telegram", tg_hint: "Envoyez ce code au bot sur Telegram et il se lie à votre compte. Le code dure 10 minutes.", tg_fail: "Impossible de créer un code pour l’instant, réessayez", link_ph: "Le lien du groupe WhatsApp ou Telegram", link_hint: "Collez le lien du groupe. Les membres viennent de ce groupe, pas d’une liste ici.", bad_title: "Un nom de groupe demande au moins deux lettres", bad_link: "Ce n’est pas un lien de groupe WhatsApp ou Telegram", create_fail: "Impossible de créer le groupe pour l’instant, réessayez", waiting: "en attente du lien" }
+          create_fail: "Could not create the group right now, try again", waiting: "waiting for the link",
+          self: "Notes to self", self_sub: "private · only you can see it", self_ph: "Write to yourself… a link, a prompt, an idea",
+          self_save: "Save", self_empty: "Nothing here yet. Anything you write stays, and is here when you come back.",
+          self_copy: "Copy", self_copied: "Copied", self_del: "Delete", self_fail: "Could not save right now, try again",
+          self_copy_fail: "Could not copy, select the text and copy it yourself", self_count: "saved" },
+    fr: { unnamed: "Groupe sans nom", chat: "Discussion", groups: "groupes", members: "membres", messages: "messages", newg: "Nouveau groupe", all: "Tous les groupes", nums: "Chiffres", back: "Retour", add: "Ajouter", send: "Envoyer", empty: "Aucun groupe pour l’instant. Créez-en un et commencez.", att_file: "Fichier", att_image: "Photo", att_cam: "Appareil photo", att_voice: "Note vocale", att_big: "La limite est de 25 Mo. Ce fichier est plus gros.", att_bad: "Ce type n’est pas autorisé. Images, sons, vidéos, PDF et texte simple uniquement.", name_ph: "Nom du groupe", create: "Créer", msg_ph: "Écrivez un message", no_msgs: "Aucun message dans ce groupe", nobody: "Personne dans la salle en ce moment, écrivez le nom ci-dessus", who_ph: "Nom du compte", request: "demande", ask: "question", task: "devoir", issue: "problème", done: "fait", open: "ouvert", dm: "Message privé", signin: "Connectez-vous d’abord pour les groupes", you: "vous", replies: "messages", first: "première réponse", resolved: "résolus", requests: "demandes", aishare: "réponses auto", last7: "7 derniers jours", load: "par personne", kind: "type", no_num: "pas encore de chiffres", tg: "Telegram", tg_hint: "Envoyez ce code au bot sur Telegram et il se lie à votre compte. Le code dure 10 minutes.", tg_fail: "Impossible de créer un code pour l’instant, réessayez", link_ph: "Le lien du groupe WhatsApp ou Telegram", link_hint: "Collez le lien du groupe. Les membres viennent de ce groupe, pas d’une liste ici.", bad_title: "Un nom de groupe demande au moins deux lettres", bad_link: "Ce n’est pas un lien de groupe WhatsApp ou Telegram", create_fail: "Impossible de créer le groupe pour l’instant, réessayez", waiting: "en attente du lien",
+          self: "Notes personnelles", self_sub: "privé · vous seul le voyez", self_ph: "Écrivez-vous… un lien, un prompt, une idée",
+          self_save: "Enregistrer", self_empty: "Rien encore. Tout ce que vous écrivez ici reste, et vous le retrouverez.",
+          self_copy: "Copier", self_copied: "Copié", self_del: "Supprimer", self_fail: "Impossible d’enregistrer pour l’instant, réessayez",
+          self_copy_fail: "Impossible de copier, sélectionnez le texte et copiez-le", self_count: "enregistré" }
   };
   const t = (k) => (T[langOf()] || T.en)[k] || T.en[k] || k;
 
@@ -129,6 +142,14 @@
       else { const g = S.groups.find((x) => x.id === m.group); if (g) { g.count = (g.count || 0) + 1; g.last = m; paint(); } }
     });
     target.addEventListener("hello", (e) => { try { const d = JSON.parse(e.data); if (d.groups) { S.groups = d.groups; paint(); } } catch (err) {} });
+    /* A NOTE WRITTEN ON ANOTHER DEVICE LANDS HERE WITHOUT A RELOAD, and the stream carries it only to this
+       account's own connections - the server never writes a note to anyone else's. */
+    target.addEventListener("self", (e) => {
+      try { const d = JSON.parse(e.data); if (d && d.note && !S.self.some((x) => x.id === d.note.id)) { S.self = S.self.concat([d.note]); cacheSelf(); paint(); selfBottom(); } } catch (err) {}
+    });
+    target.addEventListener("self-gone", (e) => {
+      try { const d = JSON.parse(e.data); S.self = S.self.filter((x) => x.id !== d.id); cacheSelf(); paint(); } catch (err) {}
+    });
   }
   function appStream() { try { return (typeof es !== "undefined" && es) ? es : null; } catch (e) { return null; } }
   function connect() {
@@ -168,6 +189,7 @@
     return `<section class="sect chatsec">
       <div class="sect-h"><h2>${t("chat")}</h2><span>${gs.length} ${t("groups")}</span></div>
       ${!token() ? `<div class="card"><div class="pn">${t("signin")}</div></div>` : `
+      ${selfEntry()}
       <div class="ah-grid" style="--cols:${Math.min(4, Math.max(2, gs.length + 1))}">
         <button class="ah-tile new" data-chat="new"><span class="ah-plus">+</span><b>${t("newg")}</b><i>&nbsp;</i></button>
         ${tiles}
@@ -318,6 +340,131 @@
     }
   });
 
+  /* ---------- NOTES TO YOURSELF ----------
+     He asked for it on 2026-12-26: a student carrying a prompt out of a project sends it to himself on WhatsApp
+     today, and he wants that inside the program - a chat with yourself where a message, a link or a prompt stays
+     and is there when you come back. One conversation per account, always there (there is nothing to create), and
+     nobody else can see it: the server keys the store on the account, so this page cannot ask for another
+     student's notes even by mistake, and it is the same store on the phone, the window and the web. */
+  const SELF_CACHE = "ah.self";
+  function cachedSelf() {
+    try { const v = JSON.parse(localStorage.getItem(SELF_CACHE) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function cacheSelf() { try { localStorage.setItem(SELF_CACHE, JSON.stringify(S.self.slice(-500))); } catch (e) {} }
+  async function loadSelf() {
+    if (!token()) { S.self = []; S.selfLoaded = true; paint(); return; }
+    /* THE DEVICE'S COPY PAINTS FIRST. On a weak connection a student sees the notes he wrote yesterday while the
+       server is still answering, instead of an empty screen that reads like the notes were lost. The server's
+       answer replaces it the moment it arrives. */
+    if (!S.selfLoaded) { S.self = cachedSelf(); S.selfLoaded = true; paint(); }
+    const d = await api("/self?token=" + encodeURIComponent(token()));
+    if (d && d.ok && Array.isArray(d.notes)) { S.self = d.notes; cacheSelf(); paint(); }
+  }
+  function openSelf() {
+    S.selfOpen = true; S.selfErr = ""; S.stats = null; paint();
+    const sec = document.querySelector(".ah-selfthread");
+    if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: "start" });
+    selfBottom(); loadSelf().then(selfBottom);
+  }
+  function selfBottom() {
+    const box = document.querySelector(".ah-selfthread .ah-msgs");
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+  /* A LINK IN A NOTE IS A LINK AND EVERYTHING ELSE IS TEXT. Split first, escape each part, so a note can carry a
+     URL that opens and can never inject markup into the page. */
+  function rich(s) {
+    return String(s == null ? "" : s).split(/(https?:\/\/[^\s]+)/g).map((p) =>
+      /^https?:\/\//.test(p) ? `<a class="ah-link" href="${esc(p)}" target="_blank" rel="noopener">${esc(p)}</a>` : esc(p)).join("");
+  }
+  async function selfSend() {
+    const inp = document.getElementById("ahSelfMsg");
+    if (!inp || !inp.value.trim() || S.selfBusy) return;
+    const text = inp.value.trim();
+    S.selfBusy = true;
+    const d = await api("/self/send", { token: token(), text: text });
+    S.selfBusy = false;
+    if (d && d.ok && d.note) {
+      if (!S.self.some((n) => n.id === d.note.id)) S.self = S.self.concat([d.note]);
+      cacheSelf(); S.selfErr = ""; inp.value = "";
+    } else {
+      /* THE WORDS STAY IN THE BOX WHEN THE SAVE FAILS. A note that vanishes because the connection dropped is
+         exactly the thing this feature exists to prevent. */
+      S.selfErr = t("self_fail");
+    }
+    paint(); selfBottom();
+  }
+  async function selfDel(id) {
+    const d = await api("/self/delete", { token: token(), id: id });
+    if (d && d.ok) { S.self = S.self.filter((n) => n.id !== id); cacheSelf(); paint(); }
+  }
+  async function copyNote(id) {
+    const n = S.self.find((x) => x.id === id);
+    if (!n) return;
+    let done = false;
+    try { await navigator.clipboard.writeText(n.text); done = true; } catch (e) { done = false; }
+    if (!done) {
+      /* THE OLD ROUTE, BECAUSE THE APP IS ALSO A WEBVIEW. A packaged page can refuse the clipboard API, and a copy
+         button that does nothing is worse than none - so fall back to the selection route before giving up. */
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = n.text; ta.setAttribute("readonly", "");
+        ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        done = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch (e) { done = false; }
+    }
+    S.selfCopied = done ? id : "";
+    if (!done) S.selfErr = t("self_copy_fail");
+    paint();
+    if (done) setTimeout(() => { if (S.selfCopied === id) { S.selfCopied = ""; paint(); } }, 1600);
+  }
+
+  /* THE ENTRY IS A BAR, NOT A TILE. The tiles are groups - things that have members and a link - and this has
+     neither: it is one conversation that is always there. Above the grid it reads as the place notes go, and its
+     own preview is the last thing saved rather than a member count.
+     THE ENTRY IS PROVISIONAL, AND THIS FUNCTION IS THE WHOLE OF IT. Three shapes were built and shown to him on
+     2026-12-26 - this bar, a tile inside the grid, and a segmented switch over it - and he has not answered yet. The
+     thread, the routes, the privacy check and the stored notes are identical in all three, so a later choice is a
+     change to this function and its CSS and to nothing else. Nobody decided this look by default; it shipped so the
+     feature could, and the number he gives replaces it. */
+  function selfEntry() {
+    const n = S.self.length;
+    const last = n ? S.self[n - 1] : null;
+    return `<button class="ah-self" data-chat="self">
+      <span class="ah-self-ic" aria-hidden="true">✎</span>
+      <span class="ah-self-main"><b>${t("self")}</b><i>${last ? esc(String(last.text).replace(/\s+/g, " ")).slice(0, 64) : t("self_sub")}</i></span>
+      ${n ? `<span class="ah-self-n">${n} ${t("self_count")}</span>` : `<span class="ah-self-lock" aria-hidden="true">🔒</span>`}
+    </button>`;
+  }
+
+  function selfThread() {
+    const notes = S.self.map((n) => `<div class="ah-m mine ah-note">
+        <div class="ah-mtop"><b>${t("you")}</b><i>${when(n.at)}</i>
+          <span class="ah-note-btns">
+            <button class="ah-note-b" data-chat="selfcopy" data-id="${esc(n.id)}">${S.selfCopied === n.id ? t("self_copied") : t("self_copy")}</button>
+            <button class="ah-note-b del" data-chat="selfdel" data-id="${esc(n.id)}" aria-label="${t("self_del")}">✕</button>
+          </span>
+        </div>
+        <p dir="auto">${rich(n.text)}</p>
+      </div>`).join("");
+    return `<section class="sect chatsec">
+      <div class="ah-thread ah-selfthread">
+        <div class="ah-thead">
+          <button class="ah-x" data-chat="selfback">‹</button>
+          <span class="ah-av sm self">✎</span>
+          <div class="ah-who"><b>${t("self")}</b><small>${t("self_sub")}</small></div>
+        </div>
+        <div class="ah-msgs">${notes || `<div class="pn">${t("self_empty")}</div>`}</div>
+        <div class="ah-comp">
+          <input id="ahSelfMsg" placeholder="${t("self_ph")}" maxlength="4000">
+          <button class="ah-btn" data-chat="selfsend">${t("self_save")}</button>
+        </div>
+        ${S.selfErr ? `<div class="ah-att-err">${esc(S.selfErr)}</div>` : ""}
+      </div>
+    </section>`;
+  }
+
   function thread() {
     const g = S.groups.find((x) => x.id === S.open) || { title: "", members: [] };
     const roomState = (typeof state !== "undefined" && state) ? state : (window.state || {});
@@ -396,6 +543,7 @@
 
   function section() {
     if (!token()) return home();
+    if (S.selfOpen) return selfThread();
     if (S.stats) return stats();
     if (S.open) return thread();
     return home();
@@ -462,6 +610,11 @@
     else if (act === "stats") { loadStats(); }
     else if (act === "tg") { linkCode(); }
     else if (act === "tgclose") { S.tg = null; paint(); }
+    else if (act === "self") { ev.preventDefault(); openSelf(); }
+    else if (act === "selfback") { S.selfOpen = false; S.selfErr = ""; paint(); }
+    else if (act === "selfsend") { ev.preventDefault(); selfSend(); }
+    else if (act === "selfdel") { ev.preventDefault(); selfDel(el.getAttribute("data-id")); }
+    else if (act === "selfcopy") { ev.preventDefault(); copyNote(el.getAttribute("data-id")); }
     else if (act === "send") { ev.preventDefault(); send(); }
     else if (act === "kind") { S.kind = el.getAttribute("data-kind"); paint(); }
     else if (act === "done") { ev.preventDefault(); markDone(el.getAttribute("data-id")); }
@@ -473,6 +626,7 @@
   document.addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter") return;
     if (ev.target && ev.target.id === "ahMsg") { ev.preventDefault(); send(); }
+    if (ev.target && ev.target.id === "ahSelfMsg") { ev.preventDefault(); selfSend(); }
     if (ev.target && ev.target.id === "ahNewName") { ev.preventDefault(); create(); }
     if (ev.target && ev.target.id === "ahAddName") { ev.preventDefault(); var nm = ev.target.value.trim(); if (nm) addWho(nm); }
   });
@@ -481,9 +635,9 @@
   let lastTok = token();
   setInterval(() => {
     const now = token();
-    if (now !== lastTok) { lastTok = now; if (now) { loadGroups(); connect(); } else { S.groups = []; S.open = null; paint(); } }
+    if (now !== lastTok) { lastTok = now; if (now) { S.selfLoaded = false; loadGroups(); connect(); loadSelf(); } else { S.groups = []; S.open = null; S.self = []; S.selfOpen = false; paint(); } }
   }, 2500);
 
   window.CHAT = { section: section, reload: loadGroups, state: S };
-  if (token()) { loadGroups(); connect(); }
+  if (token()) { loadGroups(); connect(); loadSelf(); }
 })();

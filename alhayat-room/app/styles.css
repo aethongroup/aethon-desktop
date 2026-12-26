@@ -1373,6 +1373,37 @@ html[data-theme] [class].ah-tile.new:active:not(:disabled){
   background-image:linear-gradient(135deg,hsl(var(--h) 68% 54%),hsl(calc(var(--h) + 24) 64% 38%)) !important;
 }
 .ah-grid-none{margin-top:8px}
+/* NOTES TO YOURSELF. The one conversation in الشات that is not a group: no members, no link, nothing to create, so it
+   is a bar above the grid instead of a tile in it - it is always there, and the tiles keep meaning "groups". It draws
+   in the room's own variables like everything else here, so it follows the colour and the light/dark the student has. */
+.ah-self{display:flex;align-items:center;gap:11px;width:100%;margin:2px 0 12px;padding:10px 13px;border-radius:14px;
+  border:1px solid var(--line);background:var(--glass);color:inherit;font:inherit;text-align:start;cursor:pointer;
+  box-shadow:0 8px 22px rgba(0,0,0,.18);transition:transform .12s ease,border-color .12s ease}
+.ah-self:active{transform:scale(.99)}
+.ah-self-ic{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:11px;font-size:17px;
+  background:linear-gradient(160deg,hsl(var(--h) 70% 62%),hsl(calc(var(--h) + 24) 66% 44%));color:#06140E}
+.ah-self-main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.ah-self-main b{font-size:13px;font-weight:700;color:var(--txt)}
+.ah-self-main i{font-style:normal;font-size:11px;color:var(--txt-55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ah-self-n{font-size:10px;color:var(--txt-55);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ah-self-lock{font-size:12px;opacity:.65}
+/* a saved note carries its own two actions, and they stay small: the note is the content, the buttons are a tool */
+.ah-note-btns{display:inline-flex;gap:4px;margin-inline-start:auto}
+.ah-note-b{border:1px solid var(--line);background:transparent;color:var(--txt-55);font:inherit;font-size:10px;
+  line-height:1;padding:4px 8px;border-radius:8px;cursor:pointer}
+.ah-note-b:hover{color:var(--txt)}
+.ah-link{color:var(--accent);word-break:break-all;text-decoration:underline;text-underline-offset:2px}
+/* THE THREAD IS ONE PANEL, AND A NOTE IS NOT A CHAT BUBBLE. The group thread floats its composer over the messages
+   because a class conversation is long and the composer must stay reachable; a notebook is short, so the panel holds
+   the whole thing - header, notes, composer - and nothing overlaps anything. A note takes a soft corner rather than
+   the capsule, because a saved prompt is a paragraph, not a line said to someone. */
+.ah-selfthread{margin-top:2px;border:1px solid var(--line);border-radius:16px;background:var(--glass);padding:8px 12px 12px}
+.ah-selfthread .ah-msgs{max-height:none;min-height:96px;padding:10px 0;gap:9px}
+.ah-selfthread .ah-msgs > .pn{display:flex;align-items:center;justify-content:center;min-height:96px;text-align:center;margin:0}
+.ah-selfthread .ah-comp{position:static;margin-top:6px}
+.ah-selfthread .ah-m{max-width:94%;border-radius:16px;padding:9px 13px}
+.ah-selfthread .ah-note p{white-space:pre-wrap;margin-top:2px}
+.ah-selfthread .ah-note-btns{opacity:.75}
 .ah-orb{position:relative}
 .ah-stage{position:relative;height:clamp(236px,42vh,300px);margin:2px 0 0;overflow-x:clip}
 .ah-ring{position:absolute;left:50%;top:50%;width:176px;height:176px;transform:translate(-50%,-50%);border-radius:50%;border:1px dashed var(--hair)}
