@@ -55,7 +55,7 @@ window.LIB = (function () {
   function chapterHtml(c) {
     const secs = (c.sections || []).map((s) => (s.h ? '<h3 class="lb-h">' + s.h + "</h3>" : "") + (s.blocks || []).map(block).join("")).join("");
     const ex = (c.exercises || []).length
-      ? '<section class="lb-ex"><div class="sect-h"><h2>تمارين</h2><span>' + c.exercises.length + "</span></div>" +
+      ? '<section class="lb-ex"><div class="sect-h"><h2>تمارين</h2><span>' + c.exercises.length + " تمرين</span></div>" +
         c.exercises.map((e, i) => '<div class="lb-exq"><div class="qn">' + String(i + 1).padStart(2, "0") + "</div><div>" +
           (e.q || e.x || "") + (e.a ? '<div class="lb-a">' + e.a + "</div>" : "") + "</div></div>").join("") + "</section>" : "";
     const sum = (c.summary || []).length
@@ -98,7 +98,10 @@ window.LIB = (function () {
         '<span class="mt">' + esc(materialName(m)) + "</span>" +
         '<span class="c">‹</span></button>';
     }).join("");
-    return shell("room", '<div class="sect-h"><h2>المكتبة</h2><span>' + cat.books.length + "</span></div>" +
+    /* THE COUNT IS NOT A LABEL ON ITS OWN. It read "34" beside المكتبة and nothing said what 34 counted, so it read as
+       a stray number - his word on the 11:48 frame. The number stays in the app's own Latin digits, the way every other
+       count on this screen is written (20 فصل, 6 دقيقة), and the word beside it says what it counts. */
+    return shell("room", '<div class="sect-h"><h2>المكتبة</h2><span>' + cat.books.length + " كتاب</span></div>" +
       '<div class="lib-search"><input id="libQ" placeholder="ابحث في المكتبة" aria-label="ابحث في المكتبة"><div id="libQr" class="lib-qr"></div></div>' +
       '<div class="lib-shelf">' + books + "</div>");
   }
