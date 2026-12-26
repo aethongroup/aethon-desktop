@@ -92,7 +92,17 @@ compare_trees() { # <a> <b> <what> [artifact]...
     # as an argument rather than as a list entry on purpose - a second field has to make its own case here,
     # in these words, with what reads it and why the repository cannot hold it. A list that grows quietly is
     # how a check stops checking.
-    case "$rel" in public/version.json|*/public/version.json) version_json=yes;; *) version_json=no;; esac
+    # EVERY version.json, NOT ONLY THE ONE UNDER public/. The exemption was written for a site tree's
+    # public/version.json and stopped there, so on 2026-12-26 CORTEX's desk carrier -
+    # cortex/desk-src/app/version.json, written by desk-copy.mjs and committed - was reported as a second
+    # tree for the same field, at the same byte length, that the site copy was exempted for:
+    #   SECOND TREE: cortex/desk-src/app/version.json has different bytes between the committed tree and the
+    #   build (222 vs 222)
+    # The impossibility the exemption names is about the field, not about the directory: a build cannot write
+    # the sha of the commit it is running at into a file committed at that commit, wherever the file lives.
+    # The narrowness is unchanged - every other field of the file is still compared - and the two self-test
+    # cases below now run on a desk-shaped path as well as a public one.
+    case "$rel" in version.json|*/version.json) version_json=yes;; *) version_json=no;; esac
     if [ "$version_json" = yes ] && command -v jq >/dev/null 2>&1; then
       ja=$(jq -S 'del(.source_commit)' "$a/$rel" 2>/dev/null) || ja=""
       jb=$(jq -S 'del(.source_commit)' "$b/$rel" 2>/dev/null) || jb=""
@@ -244,6 +254,31 @@ BS
   if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'version.json'; then
     say "self-test ok: the exemption is the field, not the file - a build that moves .build in the same file is refused"
   else bad=$((bad+1)); say "self-test FAIL: the exemption covered the whole file (exit $rc): $out"; fi
+
+  # 3b-bis. THE SAME EXEMPTION ON A CARRIER THAT IS NOT UNDER public/. A desk tree's app/version.json is
+  # committed and written by its own copy tool, and it hits the same impossibility; before this case the
+  # exemption was a path shape, so this file was a second tree for a field the site's copy was forgiven.
+  mkdir -p "$d/exempt3/desk-src/app"
+  printf '%s\n' '{"product":"x","build":"vAAAAAAA","version":"1.0.0","source_commit":"old","id_def":3}' >"$d/exempt3/desk-src/app/version.json"
+  cat >"$d/exempt3/build.sh" <<'BS'
+#!/bin/sh
+printf '%s\n' '{"product":"x","build":"vAAAAAAA","version":"1.0.0","source_commit":"new","id_def":3}' > desk-src/app/version.json
+BS
+  rc=0; out=$(run_case "$d/exempt3" "$d/exempt3" 'sh build.sh' 2>&1) || rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'FIELD EXEMPTION'; then
+    say "self-test ok: a carrier outside public/ gets the same field exemption, and names the field it exempted"
+  else bad=$((bad+1)); say "self-test FAIL: the exemption is still a path shape, not the field (exit $rc): $out"; fi
+
+  mkdir -p "$d/exempt4/desk-src/app"
+  printf '%s\n' '{"product":"x","build":"vAAAAAAA","version":"1.0.0","source_commit":"old","id_def":3}' >"$d/exempt4/desk-src/app/version.json"
+  cat >"$d/exempt4/build.sh" <<'BS'
+#!/bin/sh
+printf '%s\n' '{"product":"x","build":"vAAAAAAA","version":"1.0.0","source_commit":"new","id_def":4}' > desk-src/app/version.json
+BS
+  rc=0; out=$(run_case "$d/exempt4" "$d/exempt4" 'sh build.sh' 2>&1) || rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'version.json'; then
+    say "self-test ok: outside public/ the exemption is still only the field - a build that moves id_def there is refused"
+  else bad=$((bad+1)); say "self-test FAIL: widening the path widened the exemption to other fields (exit $rc): $out"; fi
 
   # 3c. a derivation is not an allow-list. The build writes pack/<c>.js from pack/<c>.json and the derivation
   # makes the same file: accepted. The build writes a .js that is NOT what the derivation makes: refused,
