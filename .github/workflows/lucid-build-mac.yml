@@ -440,9 +440,15 @@ jobs:
           # verdict as 1: it says the host answered /api/* with an HTML page, which is what a
           # deployment with no Functions bundle does, so the app was never measured. gate-exit.sh
           # translates the three into three different annotations, and keeps 3 red.
-          rc=0; node tools/release/health-gate.mjs --url https://lucid-aethon.pages.dev --expect "$WEBV" --require-ok --wait 60 > /tmp/health-gate.txt 2>&1 || rc=$?
-          cat /tmp/health-gate.txt
-          bash tools/release/gate-exit.sh "the live site reports the build this cut ships" "$rc" /tmp/health-gate.txt || exit $?
+          # THE CUT ASKS THE TREE, AND THE SITE IS REPORTED RATHER THAN GATED. main's decision, 2026-12-26: the
+          # payload is packed from the committed tree, so a cut that waits for the live site to serve it closes a
+          # loop - the site may not serve a version no desktop release carries, and the release cannot be cut
+          # until the site serves it. Measured on run 52005562607: "FAIL https://lucid-aethon.pages.dev/api/health:
+          # reports build v709d86f, expected v294accd" - the site, again. The site-vs-app question is not dropped:
+          # the apk-behind-sites gate asks it after the fact and goes red honestly until the site moves.
+          node tools/release/stamp-fresh.mjs --payload "$WEBV" --tree-file lucid-web/sw.js || exit $?
+          SITE=$(curl -fsSL --max-time 20 https://lucid-aethon.pages.dev/api/health 2>/dev/null | sed -n 's/.*"build"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+          echo "the live site reports ${SITE:-nothing readable}; this tree derives $(grep -oE 'const C = "[^"]+"' lucid-web/sw.js | cut -d'"' -f2) and the payload carries $WEBV"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
