@@ -69,6 +69,15 @@ const TIMEOUT_MS = 20000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* A LINE THAT IS WRITTEN NOW, NOT WHEN THE PROCESS ENDS. Six scheduled runs on 2026-12-26 reached this
+   step and then printed nothing at all until the job's twenty-minute ceiling killed them: the tool
+   gathered every route and spoke once, at the end, so a hang and a slow run were the same twenty minutes
+   of silence. console.log is not enough here - through a pipe it is buffered and the buffer dies with the
+   process - so progress goes to fd 1 with writeSync, which returns only once the bytes are out. */
+const say = (line) => {
+  try { fs.writeSync(1, line + '\n'); } catch { /* a closed pipe is not a reason to stop comparing */ }
+};
+
 async function get(url, { want404 = false } = {}) {
   const started = Date.now();
   let last = '';
@@ -228,9 +237,28 @@ async function compare({ pages, worker, only, settle = true }) {
      Measured 2026-12-20: /version/alhayat-room/android was document 1.5.50, router 1.5.49. */
   const skipWorker = WORKER_MODE !== 'always' && out.feedGenerated && RECORD && readGeneration(RECORD) === out.feedGenerated;
   out.workerRead = !skipWorker;
+  /* A BUDGET THE TOOL KEEPS ITSELF, so a host that never answers is a fact in the report rather than the
+     job's ceiling arriving with no words. The deadline is checked between routes and never inside a
+     request: a request has its own four attempts and its own timeout, and cutting one in half would
+     measure a shorter request rather than a slower host. Whatever is left when the budget runs out is
+     named as unread, and the run reports what it did measure. */
+  const budgetSeconds = Number(arg('budget-seconds', '900'));
+  const deadline = Date.now() + budgetSeconds * 1000;
+  let stopped = '';
+  say(`progress: ${selected.length} product(s) x ${platforms.length} platform(s), worker read ${skipWorker ? 'skipped (same generation)' : 'on'}, budget ${budgetSeconds}s`);
   for (const product of selected) {
+    if (stopped) break;
+    say(`progress: product ${product}`);
     for (const os of platforms) {
+      if (Date.now() > deadline) {
+        stopped = `the ${budgetSeconds}s budget ran out after ${out.compared} route(s), so the routes after this one were not measured in this run`;
+        out.unread.push(stopped);
+        say(`progress: STOPPED - ${stopped}`);
+        break;
+      }
       const path = `/version/${product}/${os}`;
+      const routeStarted = Date.now();
+      say(`progress: route ${path} reading${skipWorker ? ' the document' : ' both sides'}`);
       out.requests += skipWorker ? 1 : 2;
       const doc = await get(`${pages}${path}`);
       /* The worker's own refusal for a withheld route is a 404, so 404 is asked for as an answer here
@@ -248,6 +276,7 @@ async function compare({ pages, worker, only, settle = true }) {
       const v = skipWorker
         ? verdictOfFeed(path, doc, ((feed.body.products[product] || {}).platforms || {})[os])
         : verdictOf(path, doc, answer);
+      say(`progress: route ${path} ${v.kind}${v.fail ? ' (DISAGREES)' : ''} in ${Date.now() - routeStarted}ms`);
       if (v.kind === 'build') out.builds += 1;
       if (v.kind === 'withheld') {
         out.withheld += 1;
