@@ -26,7 +26,7 @@
           "build": "1.5.263",
           "commit": "e09c7fd375b6cde7f20d1ea858ea27d0c4f73929",
           "date": "2026-12-26",
-          "why": "re-pinned by the deploy that moved the bytes, from the host itself: https://alhayat-room.aethongroup.workers.dev/version.json reports version 1.5.263, build 1.5.263, commit e09c7fd375b6cde7f20d1ea858ea27d0c4f73929, and the page at https://alhayat-room.aethongroup.workers.dev/ hashes to d6f76c54013ff29bc525ce65ea22d92a19b135de1c3d261cfe8840ee77f4a69c. Read here, not chosen here."
+          "why": "re-pinned by the deploy that moved the bytes, from the host itself: https://alhayat-room.aethongroup.workers.dev/version.json reports version 1.5.263, build v3ee49f5, commit e09c7fd375b6cde7f20d1ea858ea27d0c4f73929, and the page at https://alhayat-room.aethongroup.workers.dev/ hashes to d6f76c54013ff29bc525ce65ea22d92a19b135de1c3d261cfe8840ee77f4a69c. Read here, not chosen here."
         }
       ],
       "proved_by": {

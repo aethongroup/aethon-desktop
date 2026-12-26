@@ -48,22 +48,31 @@ try:
 except Exception as e:
     print('COULD-NOT-RUN: %s could not be read (%s), so the served bytes were not hashed' % (burl, e))
     sys.exit(3)
-build = str(version.get('webVersion') or version.get('version') or '')
-if not build:
-    print('COULD-NOT-RUN: %s carries no version or webVersion, so the pin cannot name a build' % vurl)
+# THE LABEL AND THE BUILD ID ARE TWO THINGS, AND THIS FILE CALLED BOTH "build". The pin's build field is the
+# version label - the number a person reads and the door page carries - while the id that identifies the bytes
+# is the document's own "build" (v3ee49f5), and the commit beside it names the tree. Calling the label "build"
+# and then printing it twice produced "reports version 1.5.263, build 1.5.263", a sentence that reads like it
+# names two things when it names one, and a line that repeats itself is how a reader stops reading the line.
+# Measured 2026-12-26 on the alhayat-room/lift pin. The field name stays "build" because every reader of this
+# file already means the label by it; only the sentence and the variable names say which is which.
+label = str(version.get('webVersion') or version.get('version') or '')
+if not label:
+    print('COULD-NOT-RUN: %s carries no version or webVersion, so the pin cannot name a version' % vurl)
     sys.exit(3)
+build_id = str(version.get('build') or '')
 sha = hashlib.sha256(body).hexdigest()
 row = (pin.get('rows') or [{}])[0]
 changes = []
-if row.get('build') != build: changes.append('build %s -> %s' % (row.get('build'), build))
+if row.get('build') != label: changes.append('version %s -> %s' % (row.get('build'), label))
 if served.get('sha256') != sha: changes.append('served sha256 %s -> %s' % (str(served.get('sha256'))[:12], sha[:12]))
 if not changes:
-    print('ok %s/%s: already pinned to build %s and the bytes %s the host serves' % (product, look, build, sha[:12]))
+    print('ok %s/%s: already pinned to version %s (build %s) and the bytes %s the host serves'
+          % (product, look, label, build_id or 'unnamed', sha[:12]))
     sys.exit(0)
 print('refresh %s/%s: %s' % (product, look, '; '.join(changes)))
 if check:
     sys.exit(1)
-row['build'] = build
+row['build'] = label
 # THE COMMIT IS THE HOST'S COMMIT, AND A BUILD ID IS NOT ONE. This wrote
 # `version.get('build') or version.get('id')` into a field named commit, so the pin for
 # alhayat-room/lift read "commit vfddee1a" while the host's own /version/web.json said
@@ -85,9 +94,11 @@ if not commit:
     sys.exit(3)
 row['commit'] = commit
 row['date'] = datetime.date.today().isoformat()
+# ONE NUMBER AND ONE IDENTITY PER CLAUSE: the version a person reads, the build id the document names, the
+# commit the tree was, and the hash of the page. Nothing appears twice.
 row['why'] = ('re-pinned by the deploy that moved the bytes, from the host itself: %s reports version %s, '
               'build %s, commit %s, and the page at %s hashes to %s. Read here, not chosen here.'
-              % (vurl, build, build, commit, burl, sha))
+              % (vurl, label, build_id or 'unnamed in that document', commit, burl, sha))
 served['sha256'] = sha
 open(pins_path, 'w', encoding='utf-8').write(json.dumps(doc, indent=2, ensure_ascii=False) + '\n')
 print('wrote %s' % pins_path)
