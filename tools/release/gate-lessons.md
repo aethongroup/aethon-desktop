@@ -6306,3 +6306,24 @@ not a queue.
   guard cannot: what does a correct run have to do to pass, and is there a state a correct run can be stuck in
   where nothing it can do will clear the way. A guard that can be satisfied by editing its input is measuring its
   input, not the product - and one that needs a human to unblock a machine is a red waiting to be ignored.
+
+## The gate asks whether anything was published; the routers ask whether the document has aged out (2026-12-26)
+
+`feed-freshness.yml` runs every half hour to keep the update feeds alive, and its gate asks one question: has
+anything downloadable been published since the live document's `generated` stamp? If not, it sets `skip=true`
+and dispatches nothing. That was read as "the feed is fresh", and the routers disagree: they refuse a document
+past its own `staleAfter` whatever the releases say. On the night of 2026-12-25 the document was generated
+`23:50:23.799Z` with `staleAfter` `01:20:23.799Z`; the 00:36Z run was still inside the window and skipped, the
+document crossed 01:20Z with nothing to trigger a regeneration, and from then every aggregate route answered
+`503 document_stale` - `/version/forge` and `/version/redline` included - so no installed app could ask for an
+update until a generation landed at 01:25Z. The fleet could not update itself precisely when nothing was
+happening, which is the one time a quiet gate has to work.
+
+The document's own lifetime was raised to six hours the same morning (`STALE_AFTER_MINUTES`, with the two
+measurements at the constant), which makes the window rarer and does not remove it: a six-hour quiet stretch still
+ends with a document the routers refuse, and this gate still skipped every half hour on the way there.
+
+  a document has two clocks, and a guard that reads only one of them is measuring something else: "nothing was
+  published" and "the document is still inside its own lifetime" are different facts, and only the second one
+  is what the routers judge by. Where a gate decides whether to act on a document, it has to read the document's
+  own expiry as well as its content, or it will keep skipping exactly while the thing it guards goes stale.

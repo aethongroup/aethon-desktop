@@ -147,6 +147,15 @@ jobs:
       # feed with no readable generated moment, or a release list that cannot be read, falls through to
       # the full path exactly as before - the cheap answer is only allowed to be a skip when it is a
       # measurement, never when it is a guess.
+      #
+      # AND THE QUESTION THE ROUTERS ASK. "Nothing published since the stamp" was read as "the feed is
+      # fresh", and those are different questions: the routers refuse a document past its own staleAfter
+      # whatever the releases say. On the night of 2026-12-25 the document was generated 23:50:23.799Z
+      # with staleAfter 01:20:23.799Z, nothing was published, every half-hour run skipped - and from
+      # 01:20Z every aggregate route answered 503 document_stale, so no installed app could ask for an
+      # update until a generation landed at 01:25Z. A quiet night is exactly when this gate has to keep
+      # the document alive, so it now reads the document's own expiry as well: within 30 minutes of it,
+      # this run takes the full path even though nothing was published.
       # What this job spends of the hourly window, before it spends it. gh-budget.sh exists because the 403 at
       # 01:11Z on 2026-12-22 could not be attributed to any lane: a static count of `gh api` sites came to a fifth
       # of the 5,000 and the rest was loops, pagination and matrix legs. Inside a workflow the token is minted for
@@ -185,7 +194,23 @@ jobs:
             const v = newerThanFeed(releases, live.generated || "");
             if (!v.measurable) { console.log("no readable generated stamp in the live feed (" + v.why + "), so this run takes the full path"); process.exit(0); }
             console.log("live feed generated " + live.generated + "; releases published since: " + v.newer.length + (v.newer.length ? " (" + v.newer.map(r => r.tag).join(", ") + ")" : ""));
-            if (v.newer.length === 0) { appendFileSync(process.env.GITHUB_OUTPUT, "skip=true\n"); console.log("nothing downloadable was published after the live feed was generated - no generation, no comparison, no dispatch"); }
+            if (v.newer.length === 0) {
+              // AND THE DOCUMENT'S OWN AGE. The question above is "is the feed behind the releases"; the routers
+              // refuse on a different one - whether the document is past its own staleAfter. On a quiet night the
+              // two answers diverge: nothing is published, so this gate skipped, and the document aged out under
+              // it. Measured 2026-12-26: generated 23:50:23.799Z with staleAfter 01:20:23.799Z, the 00:36Z run
+              // skipped, and /version/<product> answered 503 document_stale for every product until a generation
+              // landed at 01:25Z. So the age is read here too, and a document close to its own expiry regenerates
+              // whether or not anything was published.
+              const staleAt = live.staleAfter ? Date.parse(live.staleAfter) : NaN;
+              const left = Number.isNaN(staleAt) ? null : staleAt - Date.now();
+              if (left !== null && left <= 30 * 60 * 1000) {
+                console.log("live feed generated " + live.generated + " ages out at " + live.staleAfter + " (" + Math.max(0, Math.round(left / 60000)) + " minute(s) left), so this run takes the full path: a document that has aged out is refused by the routers whatever the releases say");
+              } else {
+                appendFileSync(process.env.GITHUB_OUTPUT, "skip=true\n");
+                console.log("nothing downloadable was published after the live feed was generated - no generation, no comparison, no dispatch" + (left === null ? "; the document declares no readable staleAfter, so it cannot age out" : " (" + Math.round(left / 60000) + " minute(s) before the document ages out)"));
+              }
+            }
           '
 
       - name: What the gate step spends (end)
