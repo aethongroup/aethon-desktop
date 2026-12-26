@@ -1,0 +1,16 @@
+{
+ "produced": [
+  {
+   "package": "a/package.json",
+   "key": "extraResources",
+   "from": "missing-dir",
+   "producers": [
+    {
+     "file": "test/fixtures/packaged-paths/builder.sh",
+     "copy": "cp -r src-dir out/somewhere-else",
+     "assert": "test -d out/missing-dir"
+    }
+   ]
+  }
+ ]
+}

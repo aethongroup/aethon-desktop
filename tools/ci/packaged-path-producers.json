@@ -1,0 +1,29 @@
+{
+  "why": "A path a package names that is not in the checkout is only legitimate when a build creates it. Each record below is re-verified on every run: the file must still carry the copy and the assertion that the copy landed. Drop either and the gate goes red, because then the entry really has gone stale.",
+  "produced": [
+    {
+      "package": "lucid-desk-src/package.json",
+      "key": "extraResources",
+      "from": "agent",
+      "source": "lucid-desk-agent-src",
+      "why": "The shell spawns the agent from resources/agent/src/index.js (agent-client.js agentEntry). The entry is correct and load-bearing: the checkout carries the app source and not the agent, so every lane takes lucid-desk-agent-src from main and copies it to work/agent before electron-builder runs. Committing a copy into the tree would duplicate a live tree; deleting the entry would ship a shell with nothing to spawn, which is what run 48662044820 did.",
+      "producers": [
+        {
+          "file": "tools/release/build-lucid-desktop-win.sh",
+          "copy": "cp -r lucid-desk-agent-src work/agent",
+          "assert": "test -f work/agent/src/index.js"
+        },
+        {
+          "file": "tools/release/build-lucid-desktop-linux.sh",
+          "copy": "cp -r lucid-desk-agent-src work/agent",
+          "assert": "test -f work/agent/src/index.js"
+        },
+        {
+          "file": ".github/workflows/lucid-build-mac.yml",
+          "copy": "cp -r lucid-desk-agent-src work/agent",
+          "assert": "test -f work/agent/src/index.js"
+        }
+      ]
+    }
+  ]
+}
