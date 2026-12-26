@@ -265,19 +265,26 @@ enter_field() { # $1 = the 1-based editable box on screen, $2 = the text to type
   adb shell input keyevent 111
   sleep 1
 }
+# ENTERED IS A MEASUREMENT, NEVER A DEFAULT. It has three states and none of them is a value typed into the
+# script: unmeasured (nobody has judged the entry screen yet), 0 (the room was not reached) and 1 (it was).
+# A test that substitutes a default for ENTERED answers the accessibility question with a letter, and that is
+# the absence-read-as-a-value defect this drive has already paid for: unset compared against a default is how
+# "not measured" and "not reached" came to print the same line. Every test below names the unmeasured state
+# explicitly, and the six verdicts refuse to print at all while it is still unmeasured.
+ENTERED=unmeasured
 if ! wait_page entry 90; then
   ENTERED=0
   say "ENTRY: COULD-NOT-RUN - the entry page never became readable in 90s, so nothing was typed into it and the room was not reached. The PAGE: lines above are the samples it took."
 fi
 TYPED=0
-if [ "${ENTERED:-x}" != "0" ]; then
+if [ "$ENTERED" != "0" ]; then
   if enter_field 1 "${BH_ACCOUNT_NAME}"; then TYPED=1; fi
   if [ "$TYPED" = "1" ] && enter_field 2 "${BH_ACCOUNT_PIN}"; then TYPED=2; fi
 fi
 # The button says "ادخل" and the hint above it says "ادخل بسمك والـ PIN"; tap-text tries an exact
 # label first, so this presses the button and not the sentence. It is only pressed when the form was
 # actually filled: a submit on an empty form measures the app's error handling, not its entry.
-if [ "${ENTERED:-x}" = "0" ]; then
+if [ "$ENTERED" = "0" ]; then
   say "ENTRY: the submit was not pressed, because the form was never filled"
 elif [ "$TYPED" = "2" ] && tap "ادخل"; then
   say "ENTRY: pressed ادخل with both fields filled"
@@ -297,7 +304,7 @@ ensure_app
 # screen is in front, so it is neither "entered" nor "still on the entry": it is could-not-run, and the six
 # below are then measured on nothing. Run 51948104955 read the empty dump as "the entry screen's words are
 # gone" and reported the room reached; it had never left the form.
-if [ "${ENTERED:-x}" != "0" ]; then
+if [ "$ENTERED" != "0" ]; then
   if wait_page after-entry 60; then
     LABELS=$(grep -o 'text="[^"]\+"' ev/wait-after-entry.xml 2>/dev/null | sed 's/text="//; s/"$//' | head -14 | tr '\n' '|')
     if on_entry; then
@@ -552,8 +559,16 @@ timeout 60 adb logcat -d > ev/logcat.txt || true
 # THE SIX, IN HIS WORDS, ON SIX LINES. ENTERED comes first because it decides whether any of them is about
 # the room. When it is 0 the six are overwritten with the reason, so a reader cannot mistake "not measured"
 # for "not there" - which is the difference between his report being confirmed and the drive having failed.
-say "VERDICTS: entered the room: ${ENTERED:-0} (1 = a screen carrying readable strings no longer had the entry screen's words)"
-if [ "${ENTERED:-0}" != "1" ]; then
+# ENTERED MUST BE A MEASUREMENT BY THE TIME THE SIX ARE PRINTED. Unmeasured is not "not reached": if the
+# drive ever arrives here without a verdict on the entry screen, the six below are not findings about the app,
+# and this run is COULD-NOT-RUN. It says so and exits 3 rather than printing a 0 nobody measured.
+case "$ENTERED" in
+  0|1) ;;
+  *) say "VERDICTS: COULD-NOT-RUN - ENTERED is '${ENTERED}', so whether the room was reached was never measured and none of the six below is a finding about the app"
+     exit 3 ;;
+esac
+say "VERDICTS: entered the room: $ENTERED (1 = a screen carrying readable strings no longer had the entry screen's words)"
+if [ "$ENTERED" != "1" ]; then
   NOT_ENTERED="the room was not reached on this run, so the screen he is asking about was never measured - this is not a finding about the app"
   vnote FILES could-not-run "$NOT_ENTERED"
   vnote FOLDERS could-not-run "$NOT_ENTERED"
