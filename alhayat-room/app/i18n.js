@@ -2,7 +2,7 @@
 window.I18N = {
   ar: {
     dir: 'rtl',
-    nav_room: 'الغرفة', nav_subjects: 'المواد', nav_code: 'الكود', nav_progress: 'تقدمي', nav_books: 'المكتبة', nav_settings: 'الإعدادات',
+    nav_room: 'الغرفة', nav_subjects: 'المواد', nav_code: 'الكود', nav_tools: 'الأدوات', nav_progress: 'تقدمي', nav_books: 'المكتبة', nav_settings: 'الإعدادات',
     office: 'المكتب', office_hint: 'رسايل الطلاب من واتساب وفيسبوك وانستجرام',
     copy: 'اتنسخ', copied: 'اتنسخ ✓', copy_failed: 'مقدرتش أنسخ',
     code_hint: 'اختار لغة، اكتب، وشوف النتيجة',
@@ -137,7 +137,7 @@ window.I18N = {
   },
   en: {
     dir: 'ltr',
-    nav_room: 'Room', nav_subjects: 'Subjects', nav_code: 'Code', nav_progress: 'Progress', nav_books: 'Library', nav_settings: 'Settings',
+    nav_room: 'Room', nav_subjects: 'Subjects', nav_code: 'Code', nav_tools: 'Tools', nav_progress: 'Progress', nav_books: 'Library', nav_settings: 'Settings',
     office: 'Office', office_hint: 'Student enquiries from WhatsApp, Messenger and Instagram',
     copy: 'Copy', copied: 'Copied', copy_failed: 'Copy failed',
     code_hint: 'Pick a language, write, see the output',
@@ -270,7 +270,7 @@ window.I18N = {
     dir: 'ltr',
     nav_room: 'Salle',
     nav_subjects: 'Matières',
-    nav_code: 'Code',
+    nav_code: 'Code', nav_tools: 'Outils',
     nav_progress: 'Progression',
     nav_books: 'Bibliothèque',
     nav_settings: 'Réglages',

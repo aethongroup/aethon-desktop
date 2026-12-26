@@ -157,32 +157,40 @@
         '</h1><span class="lic">' + byGroup[g].length + '</span></div></div>' +
         byGroup[g].map(function (t) {
           return '<div class="row" data-tool="' + esc(t.id) + '"><div class="tx"><b>' + esc(L(t.name)) + '</b>' +
-            (L(t.hint) ? '<small>' + esc(L(t.hint)) + '</small>' : "") + '</div><span class="chip">' + esc(t.id.split("-")[0]) + '</span></div>';
+            (L(t.hint) ? '<small>' + esc(L(t.hint)) + '</small>' : "") + '</div></div>';
         }).join("") + "</section>";
     }).join("");
     return '<div class="hd"><div><h1>' + esc(L({ ar: "الأدوات", en: "Tools", fr: "Outils" })) +
       '</h1><span class="lic">' + A.list.length + "</span></div></div>" + body;
   };
 
+  var TA = 'display:block;width:100%;box-sizing:border-box;background:var(--s2);color:var(--txt);border:1px solid var(--hair);border-radius:12px;padding:10px;min-height:140px;font-family:var(--mono,monospace);font-size:13px;direction:ltr;text-align:left;resize:vertical';
+  var SEL = 'background:var(--s2);color:var(--txt);border:1px solid var(--hair);border-radius:10px;padding:8px 10px;font:inherit';
+  var BTNS = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px';
   A.viewTool = function (id) {
     var t = A.list.filter(function (x) { return x.id === id; })[0];
     if (!t) return A.viewList();
     var opts = (t.opts || []).map(function (o) {
-      if (o.v) {
-        return '<label class="row" style="border-bottom:0"><div class="tx"><b>' + esc(o.k) + '</b></div><select class="lang-pick" data-opt="' + esc(o.k) + '">' +
-          o.v.map(function (v, i) { return '<option value="' + esc(v) + '">' + esc((o.labels && o.labels[document.documentElement.lang || "ar"] || o.v)[i] || v) + "</option>"; }).join("") +
-          "</select></label>";
-      }
-      return '<label class="row" style="border-bottom:0"><div class="tx"><b>' + esc(o.k) + '</b></div><input class="lang-pick" data-opt="' + esc(o.k) + '" value="' + esc(o.text || "") + '"></label>';
+      var ctrl = o.v
+        ? '<select style="' + SEL + '" data-opt="' + esc(o.k) + '">' + o.v.map(function (v, i) {
+            var lab = (o.labels && (o.labels[document.documentElement.lang || "ar"] || o.labels.ar) || o.v);
+            return '<option value="' + esc(v) + '">' + esc(lab[i] || v) + "</option>";
+          }).join("") + "</select>"
+        : '<input style="' + SEL + ';min-width:120px" data-opt="' + esc(o.k) + '" value="' + esc(o.text || "") + '">';
+      return '<label style="display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:10px">' +
+        '<b style="font-size:13px">' + esc(o.k) + "</b>" + ctrl + "</label>";
     }).join("");
-    return '<div class="hd"><div><h1>' + esc(L(t.name)) + '</h1><span class="lic">' + esc(L(t.hint)) + "</span></div>" +
-      '<button class="btn btn-sm" id="toolBack">' + esc(L({ ar: "رجوع", en: "Back", fr: "Retour" })) + "</button></div>" +
-      '<section class="card"><textarea id="toolIn" class="lang-pick" spellcheck="false" style="width:100%;min-height:140px;font-family:var(--mono,monospace);direction:ltr;text-align:left" placeholder="' + esc(L({ ar: "الصق هنا", en: "Paste here", fr: "Collez ici" })) + '"></textarea>' +
-      (t.two ? '<textarea id="toolIn2" class="lang-pick" spellcheck="false" style="width:100%;min-height:120px;margin-top:8px;font-family:var(--mono,monospace);direction:ltr;text-align:left" placeholder="' + esc(L({ ar: "المستند التاني أو المخطط", en: "Second document or schema", fr: "Second document" })) + '"></textarea>' : "") +
-      opts + '<div class="row" style="border-bottom:0"><button class="btn" id="toolRun">' + esc(L({ ar: "نفّذ", en: "Run", fr: "Exécuter" })) + "</button>" +
-      '<button class="btn btn-sm" id="toolClear">' + esc(L({ ar: "مسح", en: "Clear", fr: "Effacer" })) + "</button></div></section>" +
-      '<section class="card"><div class="row" style="border-bottom:0"><div class="tx" style="width:100%"><b>' + esc(L({ ar: "النتيجة", en: "Result", fr: "Résultat" })) + '</b>' +
-      '<pre id="toolOut" style="white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left;margin:8px 0 0;font-family:var(--mono,monospace);font-size:13px"></pre></div></div></section>';
+    return '<div data-toolid="' + esc(t.id) + '"><div class="hd"><div><h1>' + esc(L(t.name)) + '</h1><span class="lic">' + esc(L(t.hint)) + "</span></div></div>" +
+      '<section class="card" style="padding:14px">' +
+        '<textarea id="toolIn" spellcheck="false" style="' + TA + '" placeholder="' + esc(L({ ar: "الصق هنا", en: "Paste here", fr: "Collez ici" })) + '"></textarea>' +
+        (t.two ? '<textarea id="toolIn2" spellcheck="false" style="' + TA + ';margin-top:8px" placeholder="' + esc(L({ ar: "المستند التاني أو المخطط", en: "Second document or schema", fr: "Second document" })) + '"></textarea>' : "") +
+        opts +
+        '<div style="' + BTNS + '"><button class="btn" id="toolRun" style="flex:1 1 120px">' + esc(L({ ar: "نفّذ", en: "Run", fr: "Exécuter" })) + "</button>" +
+        '<button class="btn btn-sm" id="toolClear" style="flex:0 0 auto;width:auto;padding:8px 20px">' + esc(L({ ar: "مسح", en: "Clear", fr: "Effacer" })) + "</button></div>" +
+      "</section>" +
+      '<section class="card" style="padding:14px"><b style="font-size:13px">' + esc(L({ ar: "النتيجة", en: "Result", fr: "Résultat" })) + "</b>" +
+      '<pre id="toolOut" style="white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left;margin:8px 0 0;min-height:64px;font-family:var(--mono,monospace);font-size:13px;color:var(--txt-55)">' + esc(L({ ar: "النتيجة هتظهر هنا", en: "The result appears here", fr: "Le résultat apparaît ici" })) + '</pre></section>' +
+      '<div style="' + BTNS + ';padding:0 2px 8px"><button class="btn btn-sm" id="toolBack" style="flex:0 0 auto;width:auto;padding:8px 20px">' + esc(L({ ar: "رجوع للأدوات", en: "All tools", fr: "Tous les outils" })) + "</button></div></div>";
   };
 
   A.wire = function (root) {
@@ -195,7 +203,9 @@
     var run = q("#toolRun");
     if (!run) return;
     run.onclick = function () {
-      var t = A.list.filter(function (x) { return x.id === (location.hash.split("/")[2] || ""); })[0];
+      var holder = root.querySelector("[data-toolid]");
+      var tid = holder ? holder.getAttribute("data-toolid") : "";
+      var t = A.list.filter(function (x) { return x.id === tid; })[0];
       if (!t) return;
       var o = {};
       root.querySelectorAll("[data-opt]").forEach(function (el) { o[el.getAttribute("data-opt")] = el.value; });
@@ -204,7 +214,7 @@
       try {
         var r = t.two ? t.run(a, b, o) : t.run(a, o);
         out.textContent = r.err ? "✗ " + r.err : r.out;
-        out.style.color = r.err ? "var(--danger)" : "";
+        out.style.color = r.err ? "var(--danger)" : "var(--txt)";
       } catch (e) {
         out.textContent = "✗ " + (e && e.message ? e.message : String(e));
         out.style.color = "var(--danger)";
@@ -212,7 +222,8 @@
     };
     var clr = q("#toolClear");
     if (clr) clr.onclick = function () {
-      ["#toolIn", "#toolIn2", "#toolOut"].forEach(function (s) { var el = q(s); if (el) el.textContent = el.value = ""; });
+      ["#toolIn", "#toolIn2"].forEach(function (s) { var el = q(s); if (el) el.value = ""; });
+      var o2 = q("#toolOut"); if (o2) { o2.textContent = A.L({ ar: "النتيجة هتظهر هنا", en: "The result appears here", fr: "Le résultat apparaît ici" }); o2.style.color = "var(--txt-55)"; }
     };
   };
 })();
