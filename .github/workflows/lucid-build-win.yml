@@ -367,6 +367,11 @@ jobs:
             exit 1
           fi
           grep -q 'sha256 ' "$OUT" || { echo "FAIL: the probe log does not name the installer's sha256, so the evidence does not say which bytes were installed"; exit 1; }
+          # The open-app row is the one that answers "can a person make LUCID do something on this machine", and
+          # the pipe-based drain row was green through the defect it was meant to catch. So the release cannot
+          # carry the install evidence without it: the probe's instrument line and its verdict must both be here.
+          grep -q 'instrument: lucid-open-app-probe.ps1 sha256 ' "$OUT" || { echo "FAIL: the log carries no open-app probe evidence (no 'instrument: lucid-open-app-probe.ps1' line), so this release cannot say whether a sentence typed into the window opened anything. Not publishing."; exit 1; }
+          grep -qE '^(PASS: every approve run|FAIL: [0-9]+ run|COULD-NOT-RUN:)' "$OUT" || { echo "FAIL: the open-app probe's instrument line is in the log but its verdict is not, so the row did not finish. Not publishing."; exit 1; }
           echo "probe evidence for $NAME, $(wc -l < "$OUT") line(s):"
           tail -6 "$OUT"
           gh release upload "$TAG" "$OUT" --repo "$REPO" --clobber

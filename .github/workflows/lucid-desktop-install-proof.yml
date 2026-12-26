@@ -30,7 +30,9 @@ jobs:
     permissions:
       contents: read   # this job only reads; the workflow-level write does not reach it
     runs-on: windows-2022
-    timeout-minutes: 30
+    # Four runs of the open-app probe, each launching the app and waiting on a real window (three approve runs
+    # and one deny control), on top of the install, launch and screenshot above.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Fetch the published installer
@@ -104,6 +106,33 @@ jobs:
           $mean = if ($n) { $sum / ($n * 3) } else { 0 }
           Write-Output ("mean pixel value: {0:N1} over {1} samples" -f $mean, $n)
           if ($mean -lt 8) { Write-Error "the screenshot is black (mean $mean) - the app did not draw anything, so this proves nothing"; exit 1 }
+      - name: A sentence typed into the real window, and whether it opens anything
+        # Installing and launching is not acting. This drives the installed app's own window over CDP: it types
+        # into #input, presses #sendBtn, reads the plan out of the app's own trace and clicks the card's own
+        # button, then requires the OS to show a new Chrome process with a window - and, with Chrome closed and
+        # proved gone, a denied card that opens nothing. Nothing here calls window.LucidDesk: the pipe worked
+        # through the 24 December defect, which is why a pipe-based row stayed green while the page forwarded
+        # nothing.
+        #
+        # The probe installs the same installer this job already installed, so the app under test is the one the
+        # published bytes produce. Its four readings, its three exit codes and its deny control are its own.
+        shell: pwsh
+        env:
+          # INSTALLER is deliberately NOT declared here: the first step wrote it to GITHUB_ENV, which reaches
+          # this step's environment but not the env expression context - declaring it would override a real path
+          # with an empty string and the probe would refuse for the wrong reason.
+          PROOF_VERSION: ${{ inputs.tag }}
+        run: |
+          $probe = 'tools/release/lucid-open-app-probe.ps1'
+          if (-not (Test-Path $probe)) { Write-Error "COULD-NOT-RUN: $probe is not in this tree, so the open-app action was not measured. This is not a pass."; exit 3 }
+          # The tag names the version; the probe reads what was actually installed and refuses a build older than
+          # the one this action exists in, rather than reporting an older app's silence as a failure.
+          $ver = ($env:PROOF_VERSION -replace '^lucid-desktop-v', '')
+          & pwsh -NoProfile -ExecutionPolicy Bypass -File $probe -Installer $env:INSTALLER -ExpectVersion $ver -OutDir 'C:\proof\open-app'
+          $rc = $LASTEXITCODE
+          Write-Output "open-app probe exit: $rc"
+          if ($rc -eq 3) { Write-Error "COULD NOT MEASURE: the open-app action could not be exercised (see the probe's own COULD-NOT-RUN line). This is not a pass."; exit 3 }
+          if ($rc -ne 0) { Write-Error "FAIL: a sentence typed into LUCID's own window did not open Chrome, named per run above."; exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

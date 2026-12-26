@@ -1,0 +1,264 @@
+#!/usr/bin/env node
+// lucid-open-app-cdp.mjs - drive LUCID's real window over CDP and watch what the app does with a sentence.
+//
+// Why this exists and why it drives the window instead of the pipe: on 24 December the page refused to forward
+// a sentence to the agent at all - it sent {text:...} where the agent reads msg.instruction - and every row
+// that asked the agent directly stayed green through it, because the pipe worked and the page never called it.
+// So nothing here touches window.LucidDesk. It types into #input the way a person does, presses #sendBtn, and
+// clicks the card's own button. If the page does not forward, this row says so; the pipe cannot hide it.
+//
+// What it asserts, in order, and each one is its own verdict:
+//   1. the textarea holds the sentence before send is clicked (a silent no-type must not become "no card");
+//   2. a card appears, and before its button is clicked the trace's plan must contain a step whose kind is
+//      open_app - a card with a different plan fails here, even if Chrome opens later for another reason;
+//   3. the button is clicked, the approve/deny answer is in the trace, and a step event for open_app reaches
+//      status done (approve) or the plan is denied (deny) with no error after it.
+//
+// Exit codes, the same three the PowerShell probe uses: 0 the app typed, planned open_app and answered;
+// 1 measured and it did not act (named, with what the trace held); 3 could not measure - no debugging port, no
+// composer in the page, a websocket that would not answer. A could-not-measure is never a pass.
+//
+// Usage:
+//   node tools/release/lucid-open-app-cdp.mjs --sentence "افتح كروم" --decision approve --shot ev/open-app.png
+//   --port 9222   the debugging port the app was launched with
+//   --wait-ms     how long to wait for the card (default 45000) and then for the step to finish (60000)
+//
+// It prints its own lines and one final `RESULT {json}` line, which is what the PowerShell probe parses. No
+// dependencies: Node 22 on the runner has fetch and WebSocket.
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+const argv = process.argv.slice(2);
+const opt = (name, dflt) => {
+  const i = argv.indexOf('--' + name);
+  if (i < 0) return dflt;
+  const v = argv[i + 1];
+  return v === undefined || v.startsWith('--') ? dflt : v;
+};
+const PORT = Number(opt('port', '9222'));
+const SENTENCE = opt('sentence', '');
+const DECISION = opt('decision', 'approve');
+const WAIT_CARD_MS = Number(opt('wait-ms', '45000'));
+const WAIT_STEP_MS = Number(opt('step-wait-ms', '60000'));
+const SHOT = opt('shot', '');
+const APP_MATCH = opt('app-match', 'lucid');
+
+const RESULT = {
+  typed: false, sentence: SENTENCE, decision: DECISION, card: false, planKinds: [],
+  plannedOpenApp: false, clickedAt: 0, approveSent: false, stepDone: false, stepStatus: '',
+  claim: null, errorAfter: null, events: 0, shot: '', verdict: 'could-not-measure', why: ''
+};
+
+function say(s) { console.log(s); }
+function finish(code, verdict, why) {
+  RESULT.verdict = verdict;
+  RESULT.why = why;
+  console.log('RESULT ' + JSON.stringify(RESULT));
+  process.exit(code);
+}
+
+if (!SENTENCE) finish(3, 'could-not-measure', 'no sentence was given, so nothing could be typed');
+if (DECISION !== 'approve' && DECISION !== 'deny') finish(3, 'could-not-measure', 'decision must be approve or deny, not "' + DECISION + '"');
+
+// ---------------------------------------------------------------------------------------------------------
+// A CDP connection small enough to read: one websocket, one id counter, one pending map.
+// ---------------------------------------------------------------------------------------------------------
+class CDP {
+  constructor(ws) {
+    this.ws = ws; this.id = 0; this.pending = new Map();
+    ws.addEventListener('message', (m) => {
+      let msg; try { msg = JSON.parse(m.data); } catch { return; }
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject, method } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(method + ': ' + (msg.error.message || JSON.stringify(msg.error))));
+        else resolve(msg.result);
+      }
+    });
+  }
+  send(method, params) {
+    const id = ++this.id;
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => { this.pending.delete(id); reject(new Error(method + ': no answer in 30s')); }, 30000);
+      this.pending.set(id, { resolve: (r) => { clearTimeout(t); resolve(r); }, reject: (e) => { clearTimeout(t); reject(e); }, method });
+      try { this.ws.send(JSON.stringify({ id, method, params: params || {} })); }
+      catch (e) { clearTimeout(t); this.pending.delete(id); reject(e); }
+    });
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function connect() {
+  let list;
+  try {
+    const res = await fetch('http://127.0.0.1:' + PORT + '/json/list');
+    list = await res.json();
+  } catch (e) {
+    finish(3, 'could-not-measure', 'nothing answered on 127.0.0.1:' + PORT + ' (' + e.message + '), so the app was not launched with a debugging port and no window could be driven');
+  }
+  const pages = (list || []).filter((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+  if (!pages.length) finish(3, 'could-not-measure', 'the debugging port answered but lists no page target, so there is no window to drive');
+  // The app's own window, not a devtools or extension page. Its url is the packaged index.html.
+  const page = pages.find((t) => String(t.url || '').toLowerCase().includes(APP_MATCH))
+    || pages.find((t) => /index\.html|app:\/\/|file:\/\//i.test(String(t.url || '')))
+    || pages[0];
+  say('target: ' + page.url + ' (' + (page.title || '') + ')');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('the websocket did not open in 20s')), 20000);
+    ws.addEventListener('open', () => { clearTimeout(t); resolve(); });
+    ws.addEventListener('error', () => { clearTimeout(t); reject(new Error('the websocket reported an error before it opened')); });
+  }).catch((e) => finish(3, 'could-not-measure', e.message));
+  return new CDP(ws);
+}
+
+async function ev(cdp, expression) {
+  const r = await cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) {
+    const d = r.exceptionDetails;
+    throw new Error('the page threw on: ' + expression.slice(0, 80) + ' -> ' + (d.exception && (d.exception.description || d.exception.value) || d.text));
+  }
+  return r.result ? r.result.value : undefined;
+}
+
+// A real press and release at the element's own centre. Not element.click(): a click that no mouse event
+// produced cannot fail the way a person's click fails (covered, disabled, behind an overlay).
+async function clickSelector(cdp, selectorExpr) {
+  const box = await ev(cdp, `(function(){var e=${selectorExpr};if(!e)return null;var r=e.getBoundingClientRect();if(!r.width||!r.height)return {zero:true};e.scrollIntoView({block:'center'});var r2=e.getBoundingClientRect();return {x:r2.left+r2.width/2,y:r2.top+r2.height/2,w:r2.width,h:r2.height,disabled:!!e.disabled}})()`);
+  if (!box) throw new Error('the element was not in the page: ' + selectorExpr);
+  if (box.zero) throw new Error('the element has no size, so a click at it would land nowhere: ' + selectorExpr);
+  if (box.disabled) throw new Error('the element is disabled: ' + selectorExpr);
+  const base = { x: Math.round(box.x), y: Math.round(box.y), button: 'left', clickCount: 1 };
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: base.x, y: base.y, button: 'none' });
+  await cdp.send('Input.dispatchMouseEvent', Object.assign({ type: 'mousePressed' }, base));
+  await cdp.send('Input.dispatchMouseEvent', Object.assign({ type: 'mouseReleased' }, base));
+  return base;
+}
+
+const CARD_PRIMARY = `(function(){var c=document.querySelector('.desk-plan');if(!c)return null;var bs=c.querySelectorAll('button');for(var i=0;i<bs.length;i++){var t=(bs[i].textContent||'').trim();if(bs[i].classList.contains('primary')||/موافق|Approve/i.test(t))return bs[i];}return null;})()`;
+const CARD_DENY = `(function(){var c=document.querySelector('.desk-plan');if(!c)return null;var bs=c.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(!bs[i].classList.contains('primary'))return bs[i];}return null;})()`;
+const INPUT = `document.querySelector('#input')`;
+
+const cdp = await connect();
+await cdp.send('Runtime.enable');
+await cdp.send('Page.enable').catch(() => {});
+await cdp.send('Input.enable').catch(() => {});
+
+// The composer has to exist before anything can be typed. Its absence is not a product verdict here - it is
+// this instrument being unable to measure, and it says which page it was looking at.
+const hasInput = await ev(cdp, `!!${INPUT}`);
+if (!hasInput) {
+  const url = await ev(cdp, 'location.href').catch(() => '');
+  finish(3, 'could-not-measure', 'the page at ' + url + ' has no #input composer, so nothing can be typed into this app from here');
+}
+
+// 1. Type, then prove the box holds it. insertText goes through the browser's own input path, so the page's
+// input events fire exactly as they do for a person.
+await ev(cdp, `(function(){var e=${INPUT};e.focus();e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
+await cdp.send('Input.insertText', { text: SENTENCE });
+const typed = await ev(cdp, `(function(){var e=${INPUT};return e?e.value:null})()`);
+say('typed into #input: ' + JSON.stringify(typed));
+if (typed !== SENTENCE) {
+  RESULT.typed = false;
+  finish(1, 'measured-but-did-not-act', 'the textarea holds ' + JSON.stringify(typed) + ' after typing ' + JSON.stringify(SENTENCE) + ', so nothing was sent and no card could appear');
+}
+RESULT.typed = true;
+
+// 2. Send, then wait for the card.
+await clickSelector(cdp, `document.querySelector('#sendBtn')`);
+say('clicked #sendBtn');
+
+const deadline = Date.now() + WAIT_CARD_MS;
+let card = false;
+while (Date.now() < deadline) {
+  card = await ev(cdp, `!!document.querySelector('.desk-plan')`);
+  if (card) break;
+  // A gated step asks before it acts; the ask is a card too, and answering it is the person's part. It is not
+  // the plan card, so it is named rather than waited through silently.
+  const perm = await ev(cdp, `!!document.querySelector('.desk-permission')`);
+  if (perm) say('a permission ask appeared before the plan card');
+  await sleep(250);
+}
+RESULT.card = !!card;
+if (!card) {
+  const last = await ev(cdp, `(function(){var m=document.querySelectorAll('#messages .md');var n=m[m.length-1];return n?n.textContent.slice(0,400):''})()`).catch(() => '');
+  finish(1, 'measured-but-did-not-act', 'no plan card appeared within ' + WAIT_CARD_MS + 'ms of clicking send; the last thing the app said was ' + JSON.stringify(String(last || '').replace(/\s+/g, ' ').slice(0, 300)));
+}
+say('plan card appeared');
+
+// 3. The plan must be the plan this probe is about, read from the app's own trace before its button is pressed.
+const trace = await ev(cdp, `(function(){var t=window.__lucidDeskTrace;if(!t)return null;return {kinds:(t.plan&&t.plan.steps||[]).map(function(s){return (s&&s.kind)||String(s)}),approveSent:!!t.approveSent,events:(t.events||[]).length}})()`);
+if (!trace) {
+  finish(3, 'could-not-measure', 'the card is in the page but window.__lucidDeskTrace is not, so the plan behind the card cannot be read and a click here would be a guess');
+}
+RESULT.planKinds = trace.kinds || [];
+say('plan steps: ' + JSON.stringify(RESULT.planKinds));
+if (DECISION === 'approve') {
+  if (!RESULT.planKinds.includes('open_app')) {
+    finish(1, 'measured-but-did-not-act', 'the card\'s plan is ' + JSON.stringify(RESULT.planKinds) + ', which contains no open_app step - approving it would open nothing, and a Chrome that appeared later would have appeared for another reason');
+  }
+  RESULT.plannedOpenApp = true;
+}
+
+// 4. Press the card's own button.
+const sel = DECISION === 'approve' ? CARD_PRIMARY : CARD_DENY;
+await clickSelector(cdp, sel);
+RESULT.clickedAt = Date.now();
+say('clicked the card\'s ' + DECISION + ' button at ' + new Date(RESULT.clickedAt).toISOString());
+
+// 5. What the app says it did, from its own trace: the approve answer, the step's own event and its claim.
+const stepDeadline = Date.now() + WAIT_STEP_MS;
+let lastSeen = { approveSent: false, events: 0, stepStatus: '', claim: null, errorAfter: null };
+while (Date.now() < stepDeadline) {
+  lastSeen = await ev(cdp, `(function(){
+    var t=window.__lucidDeskTrace||{}; var evs=t.events||[]; var out={approveSent:!!t.approveSent,events:evs.length,stepStatus:'',claim:null,errorAfter:null,last:''};
+    for (var i=0;i<evs.length;i++){
+      var b=null; try{ b=JSON.parse(evs[i].body||''); }catch(e){ b=null; }
+      if(!b) continue;
+      if(b.kind==='open_app'){ out.stepStatus=b.status||''; if(b.pid||b.title){ out.claim={pid:b.pid,title:b.title}; } }
+      if(b.event==='error'){ out.errorAfter=b.message_ar||b.message||'error'; }
+      out.last=(b.summary_ar||b.label_ar||out.last||'');
+    }
+    return out;
+  })()`);
+  if (DECISION === 'approve') {
+    if (lastSeen.stepStatus === 'done' || lastSeen.stepStatus === 'failed' || lastSeen.errorAfter) break;
+  } else {
+    if (lastSeen.stepStatus === 'denied' || lastSeen.stepStatus === 'cancelled' || lastSeen.approveSent) break;
+  }
+  await sleep(500);
+}
+RESULT.approveSent = !!lastSeen.approveSent;
+RESULT.events = lastSeen.events || 0;
+RESULT.stepStatus = lastSeen.stepStatus || '';
+RESULT.claim = lastSeen.claim || null;
+RESULT.errorAfter = lastSeen.errorAfter || null;
+say('trace: approveSent=' + RESULT.approveSent + ' events=' + RESULT.events + ' step=' + (RESULT.stepStatus || 'none') + ' claim=' + JSON.stringify(RESULT.claim));
+
+if (SHOT) {
+  try {
+    const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+    fs.mkdirSync(path.dirname(SHOT), { recursive: true });
+    fs.writeFileSync(SHOT, Buffer.from(shot.data, 'base64'));
+    RESULT.shot = SHOT;
+    say('screenshot: ' + SHOT + ' (' + fs.statSync(SHOT).size + ' bytes)');
+  } catch (e) { say('screenshot skipped: ' + e.message); }
+}
+
+if (DECISION === 'deny') {
+  if (lastSeen.errorAfter) finish(1, 'measured-but-did-not-act', 'the deny answer produced an error in the trace: ' + lastSeen.errorAfter);
+  if (!RESULT.approveSent) finish(1, 'measured-but-did-not-act', 'the deny button was pressed but no answer reached the trace, so the card may not have been answered at all');
+  finish(0, 'denied', 'the card was denied and the app recorded the answer; whether Chrome stayed shut is the OS reading, which this script cannot take');
+}
+
+if (lastSeen.errorAfter) finish(1, 'measured-but-did-not-act', 'the open_app step reported an error: ' + lastSeen.errorAfter);
+if (!RESULT.approveSent) finish(1, 'measured-but-did-not-act', 'the approve button was pressed but no approve reached the trace');
+if (RESULT.stepStatus !== 'done') {
+  finish(1, 'measured-but-did-not-act', 'the open_app step ended "' + (RESULT.stepStatus || 'never reported') + '" rather than done after ' + WAIT_STEP_MS + 'ms; the trace held ' + RESULT.events + ' event(s)');
+}
+if (!RESULT.claim || !RESULT.claim.pid) {
+  finish(1, 'measured-but-did-not-act', 'the open_app step reported done but the app made no claim about what it opened (no pid in the trace), so nothing here can be checked against the OS');
+}
+finish(0, 'acted', 'the sentence was typed, the plan named open_app, the card was approved and the step reported done with pid ' + RESULT.claim.pid);

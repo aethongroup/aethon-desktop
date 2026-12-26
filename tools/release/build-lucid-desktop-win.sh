@@ -613,6 +613,17 @@ if [ $_fi_rc -ne 0 ]; then
   if [ $_fi_rc -eq 3 ]; then echo "COULD NOT MEASURE: an attempt never finished, so this build's first-install behaviour is unmeasured and it must not be published"; exit 3; fi
   echo "FAIL: this build's setup did not survive twenty first installs; nothing is published from this build"; exit 1
 fi
+# Installing is not acting. The first-install probe above proves the setup installs and the app launches; it
+# cannot say whether a person typing "افتح كروم" into the window makes anything happen. That question was
+# answered wrongly once already: the drain row asked the agent over its pipe and stayed green while the page
+# refused to forward a sentence (24 December, {text:...} vs msg.instruction). This probe drives the real window
+# over CDP and requires the OS to show a new Chrome process with a window, plus a denied card that opens nothing.
+_oa_rc=0
+pwsh -NoProfile -ExecutionPolicy Bypass -File tools/release/lucid-open-app-probe.ps1 -Installer "$INSTALLER" -ExpectVersion "$VERSION" || _oa_rc=$?
+if [ $_oa_rc -ne 0 ]; then
+  if [ $_oa_rc -eq 3 ]; then echo "COULD NOT MEASURE: the open-app action could not be exercised on this build (see the probe's own COULD-NOT-RUN line), so nothing is published from it"; exit 3; fi
+  echo "FAIL: a sentence typed into LUCID's own window did not open Chrome on this build; nothing is published from it"; exit 1
+fi
 TAG="$TAG"
 if [ "$DIAG_ONECLICK" = "1" ]; then
   echo "DIAG BUILD COMPLETE: oneClick=true. Nothing is tagged, nothing is created, nothing is uploaded."
