@@ -538,7 +538,14 @@ jobs:
           test -s /tmp/apk-version.json || { echo "FAIL: the APK carries no version.json, so the packs inside it cannot be checked"; exit 1; }
           APKPACKS=$(python3 -c "import json;print(json.load(open('/tmp/apk-version.json')).get('packs',''))")
           test -n "$APKPACKS" || { echo "FAIL: the packaged version.json names no pack hash, so the packs it carries cannot be checked"; exit 1; }
-          TREEPACKS=$(node tools/pack-hash.mjs eon-android-src/www)
+          # THE FINGERPRINT IS THE SOURCE TREE'S, NOT THE COPY'S. This read eon-android-src/www, a directory
+          # that is deleted and recreated from the tree at build time and that nothing in this repository
+          # tracks - so git ls-files under it returns no files, and the tool refuses. That is how run
+          # 51981214817 died at step 23: "pack-hash: git tracks no files under eon-android-src/www/i18n, so
+          # there is nothing to hash". The number should describe the source the payload came from, not a
+          # copy the build made of it: whether the copy matches is sync-builds --check's question, and the
+          # packaged payload is still held to this number in the two comparisons below.
+          TREEPACKS=$(node tools/pack-hash.mjs eon-tree/web/public)
           test -n "$TREEPACKS" || { echo "FAIL: the tree's pack hash could not be computed, so nothing was compared"; exit 1; }
           rm -rf /tmp/apk-payload && mkdir -p /tmp/apk-payload
           unzip -o -q "$APK" 'assets/public/*' -d /tmp/apk-payload
