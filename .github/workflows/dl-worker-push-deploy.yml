@@ -218,6 +218,11 @@ jobs:
           node-version: '22'
       - name: Build leases clear on finish, expire on dead runs and preserve the release document
         run: node --test tools/release/datum-dl-worker/build-status.test.mjs
+      # The hooks live in seventeen jobs across sixteen workflows, and the first landing of them was
+      # checked by reading a truncated file list - which is how a claim about twenty-odd files gets made
+      # without a check. This asks each hook the four questions a reader cannot ask by eye.
+      - name: Every build-status hook keeps its job's permissions, its input type and its finish
+        run: node tools/release/check-build-status-hooks.mjs
       - name: The resolver does not confuse ORION with the Simulator
         if: ${{ !cancelled() }}
         run: node tests/dl-route-families.mjs
