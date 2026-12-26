@@ -2612,9 +2612,9 @@ html[data-theme] .simtools button:active:not(:disabled){transform:translateY(3px
   display:grid;place-items:center;flex:0 0 auto;background:var(--s4)}
 .matpick .mp .sw-auto{background:#eef1f8;display:flex;align-items:flex-end;justify-content:center;gap:3px;padding-bottom:5px}
 .matpick .mp .sw-auto i{width:5px;border-radius:2px}
-.matpick .mp .sw-auto i:nth-child(1){height:10px;background:#2f6fed}
-.matpick .mp .sw-auto i:nth-child(2){height:14px;background:#e8402c}
-.matpick .mp .sw-auto i:nth-child(3){height:12px;background:#b8722a}
+.matpick .mp .sw-auto i.b1{height:10px;background:#2f6fed}
+.matpick .mp .sw-auto i.b2{height:14px;background:#e8402c}
+.matpick .mp .sw-auto i.b3{height:12px;background:#b8722a}
 .matpick .mp .sw-6{background:#eaf1ff;border:1px solid #cfe0ff}
 .matpick .mp .sw-6 i{width:18px;height:9px;border-radius:5px;background:#2f6fed;opacity:.9}
 .matpick .mp .sw-7{background:#101012}
@@ -2629,9 +2629,9 @@ html[data-theme] .simtools button:active:not(:disabled){transform:translateY(3px
   .matpick .mp .sw{width:22px;height:20px;border-radius:6px}
   .matpick .mp .sw-auto{padding-bottom:4px;gap:2px}
   .matpick .mp .sw-auto i{width:4px}
-  .matpick .mp .sw-auto i:nth-child(1){height:7px}
-  .matpick .mp .sw-auto i:nth-child(2){height:10px}
-  .matpick .mp .sw-auto i:nth-child(3){height:8px}
+  .matpick .mp .sw-auto i.b1{height:7px}
+  .matpick .mp .sw-auto i.b2{height:10px}
+  .matpick .mp .sw-auto i.b3{height:8px}
   .matpick .mp .sw-6 i{width:13px;height:7px}
   .matpick .mp .sw-7 i{width:3px}
   .matpick .mp .sw-8 i{width:13px;box-shadow:0 4px 0 #dfd0b4}

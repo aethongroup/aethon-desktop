@@ -127,7 +127,7 @@ window.LIB = (function () {
     return '<div class="matpick" data-for="' + esc(id) + '" role="radiogroup" aria-label="مظهر الكتاب">' +
       '<div class="mp-lab">مظهر الكتاب</div>' +
       '<div class="mp-row">' +
-      opt("", "زي المكتبة", '<span class="sw sw-auto"><i></i><i></i><i></i></span>') +
+      opt("", "زي المكتبة", '<span class="sw sw-auto"><i class="b1"></i><i class="b2"></i><i class="b3"></i></span>') +
       opt("6", PICK_NAME["6"], '<span class="sw sw-6"><i></i></span>') +
       opt("7", PICK_NAME["7"], '<span class="sw sw-7"><i></i></span>') +
       opt("8", PICK_NAME["8"], '<span class="sw sw-8"><i></i></span>') +
