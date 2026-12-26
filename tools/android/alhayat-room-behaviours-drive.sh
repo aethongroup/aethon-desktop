@@ -264,6 +264,37 @@ enter_field() { # $1 = the 1-based editable box on screen, $2 = the text to type
   sleep 1
   adb shell input keyevent 111
   sleep 1
+  # PROOF IT LANDED IN THE BOX THAT WAS ASKED FOR. A tap that misses leaves the focus where it was, and
+  # `input text` then types into whatever was focused. On 2026-12-26 the PIN went into the box above the one
+  # the drive aimed at, the run went on as if the form was filled, and the entry that followed could not
+  # have succeeded - so every step after it was measured on a screen nobody had entered. The box is read
+  # back now: the text has to be in the box that was asked for, and in no other box.
+  ui "entry-after-$1"
+  LANDED=$(python3 tools/android/edit-field.py --read "ev/entry-after-$1.xml" 2>/dev/null | \
+    python3 -c 'import json,sys
+want=int(sys.argv[1]); typed=sys.argv[2]
+try: rows=json.load(sys.stdin)
+except Exception: print("unreadable"); raise SystemExit
+mine=[r for r in rows if r["i"]==want]
+if not mine: print("missing"); raise SystemExit
+t=(mine[0].get("t") or "").strip()
+wrong=[str(r["i"]) for r in rows if r["i"]!=want and typed and typed in (r.get("t") or "")]
+if wrong: print("wrong-box:" + ",".join(wrong)); raise SystemExit
+if not t: print("empty"); raise SystemExit
+if typed and typed in t: print("ok-verbatim"); raise SystemExit
+# a masked field is the one case where the box cannot be read back: everything in it is a mask character.
+# Anything else in the box that is not what was typed is a different value, not a masked one.
+if all(ch in "\u2022*\u25cf\u00b7. " for ch in t): print("ok-masked"); raise SystemExit
+print("mismatch:" + t[:24])' "$1" "$2")
+  case "$LANDED" in
+    ok-verbatim) say "ENTRY: box $1 now carries the text that was typed into it, verbatim" ;;
+    ok-masked)   say "ENTRY: box $1 is filled; its text is not readable (a masked field), and no other box received what was typed" ;;
+    wrong-box:*) say "ENTRY: box $1 was asked for and the text went into box ${LANDED#wrong-box:} instead - the form is not filled the way this run believes"; return 1 ;;
+    empty)       say "ENTRY: box $1 was tapped and typed into and is still empty, so the keystrokes did not land"; return 1 ;;
+    mismatch:*)  say "ENTRY: box $1 holds '${LANDED#mismatch:}' after being typed into, which is not what was typed - the field took something else"; return 1 ;;
+    *)           say "ENTRY: box $1 could not be read back after typing, so whether the text landed was not measured"; return 1 ;;
+  esac
+  return 0
 }
 # ENTERED IS A MEASUREMENT, NEVER A DEFAULT. It has three states and none of them is a value typed into the
 # script: unmeasured (nobody has judged the entry screen yet), 0 (the room was not reached) and 1 (it was).
@@ -271,12 +302,26 @@ enter_field() { # $1 = the 1-based editable box on screen, $2 = the text to type
 # the absence-read-as-a-value defect this drive has already paid for: unset compared against a default is how
 # "not measured" and "not reached" came to print the same line. Every test below names the unmeasured state
 # explicitly, and the six verdicts refuse to print at all while it is still unmeasured.
+# A SCREEN IS THE ROOM ONLY IF IT CARRIES WORDS ONLY THE ROOM HAS. The old rule was the entry screen's own
+# words being ABSENT, and on a page that publishes four strings the entry words are absent from every screen,
+# including the entry screen. So absence is not the test any more: two of the room's own words have to be
+# there, read from a dump that published them.
+room_in_front() { # $1 = the dump to read; 0 when it carries the room's own words
+  local n
+  n=$(grep -o 'text="[^"]\+"' "${1:-ev/wait-after-entry.xml}" 2>/dev/null | sed 's/text="//; s/"$//' \
+      | grep -cE 'المكتبة|الفهرس|الإعدادات|الغرفة|الفصول|الدرس|بحث' || true)
+  [ "${n:-0}" -ge 2 ]
+}
 ENTERED=unmeasured
 if ! wait_page entry 90; then
   ENTERED=0
   say "ENTRY: COULD-NOT-RUN - the entry page never became readable in 90s, so nothing was typed into it and the room was not reached. The PAGE: lines above are the samples it took."
 fi
 TYPED=0
+if [ "$ENTERED" != "0" ] && [ "${PAGE_BOXES:-0}" -lt 2 ]; then
+  ENTERED=0
+  say "ENTRY: COULD-NOT-RUN - the entry page is up but published ${PAGE_BOXES:-0} editable box(es) and this form has two, so nothing was typed into it. Typing at a page that exposes no field is how text lands in whatever holds focus."
+fi
 if [ "$ENTERED" != "0" ]; then
   if enter_field 1 "${BH_ACCOUNT_NAME}"; then TYPED=1; fi
   if [ "$TYPED" = "1" ] && enter_field 2 "${BH_ACCOUNT_PIN}"; then TYPED=2; fi
@@ -310,9 +355,12 @@ if [ "$ENTERED" != "0" ]; then
     if on_entry; then
       ENTERED=0
       say "ENTRY: still on the entry screen after pressing ادخل - the room was NOT reached. It carries: ${LABELS:-nothing readable}"
-    else
+    elif room_in_front ev/wait-after-entry.xml; then
       ENTERED=1
-      say "ENTRY: the entry screen's own words are gone from a screen that carries ${PAGE_TEXT} readable string(s), so the room is what is in front"
+      say "ENTRY: the room is in front - the screen carries $(grep -o 'text="[^"]\+"' ev/wait-after-entry.xml 2>/dev/null | sed 's/text="//; s/"$//' | grep -cE 'المكتبة|الفهرس|الإعدادات|الغرفة|الفصول|الدرس|بحث') of the room's own words"
+    else
+      ENTERED=0
+      say "ENTRY: COULD-NOT-RUN - the screen carries ${PAGE_TEXT} readable string(s) and not one of the room's own words, so which screen is in front was not measured. Absence of the entry screen's words is not evidence that the room was reached: a page that publishes four strings has no entry words on ANY screen."
     fi
   else
     ENTERED=0
