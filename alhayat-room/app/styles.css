@@ -1529,7 +1529,10 @@ html[data-theme] [class].ah-tile.new:active:not(:disabled){
 /* THE LABEL SITS UNDER ITS RULE. It used to sit ON the line with `background:var(--bg)` to punch a hole in it - and
    --bg is a radial gradient, so the hole was a 120x15 patch of gradient that read as an empty chip floating beside the
    words. A caption under the line needs no patch and cannot look like a control. */
-.fold{border-top:1px solid var(--line);margin:10px 0 14px;padding-top:6px}
+/* THE FOLD IS DASHED, BECAUSE THAT IS THE SHAPE HE PICKED. Measured on the live page at 1.5.248: the line under
+   the hero computed to border-top-style solid - a plain hairline, one word off the adopted shape. The label, the
+   spacing and the colour do not move; only the stroke does, so this is finishing a pick rather than a new look. */
+.fold{border-top:1px dashed var(--line);margin:10px 0 14px;padding-top:6px}
 .fold span{display:block;font-size:10px;letter-spacing:.18em;color:var(--muted)}
 .second .sect-h h2{font-size:15px}
 /* the section's count sits beside its title, not at the far end of the row: a bare «0» alone at the left edge of a

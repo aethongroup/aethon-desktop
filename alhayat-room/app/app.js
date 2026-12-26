@@ -1169,12 +1169,17 @@ function viewRoom() {
   ${state.picAsk ? picAskCard() : ""}
   ${heroHTML()}
   <div class="second">
+  <!-- THE SAME SENTENCE TWICE IS A BUG, NOT A STATUS. With nobody in the room this strip printed the connection
+       state («بيعد الاتصال…»), and the chat prints its own line with the same words a few pixels below it - measured
+       on the phone at 1.5.248, one under the fold and one directly above الشات. The hero chip above already names
+       the room's state, and the chat's line is the one nearer the thing it describes, so the strip draws nothing
+       when there is nobody to draw and says nothing about a connection that is not its own. -->
   <div class="ppl">${state.room.people.length
     ? state.room.people.map((p) => {
         const pp = (p.id === state.room.me ? state.pic : p.pic) || null;
         return `<div class="pi"><span class="av ${p.id === state.room.me ? "w" : ""} ${pp ? "has" : ""}">${pp ? `<img src="${pp}" alt="">` : initialOf(p.name)}${p.id === state.room.me ? '<i class="adot"></i>' : ""}</span><span class="pn" dir="auto">${p.name}</span></div>`;
       }).join("")
-    : `<span class="pn">${t(state.room.conn === "connecting" ? "connecting" : state.room.conn === "reconnecting" ? "reconnecting" : state.room.connected ? "room_empty" : "room_offline")}</span>`}</div>
+    : ""}</div>
 ${window.CHAT ? window.CHAT.section() : ""}
   <section class="sect">
     <div class="sect-h"><h2>${t("subjects")}</h2><span>${t("subjects_hint")}</span></div>
