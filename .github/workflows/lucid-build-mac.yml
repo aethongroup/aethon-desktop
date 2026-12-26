@@ -426,7 +426,7 @@ jobs:
           bash -n /tmp/guard/publish-release-asset.sh || { echo "FAIL: the publisher guard does not parse (above), so nothing is published from it"; exit 1; }
           bash /tmp/guard/publish-release-asset.sh "$TAG" *.dmg *.dmg.sha256
           bash tools/release/provenance-step.sh $TAG
-      - name: The live site must report the build this app carries
+      - name: This app carries the build its own tree derives, and the live site is reported beside it
         shell: bash
         run: |
           # The id comes from the sw.js the site is actually serving, so it cannot drift from the

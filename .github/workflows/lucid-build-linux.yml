@@ -290,7 +290,7 @@ jobs:
           fi
           trap - EXIT
           bash tools/release/gate-exit.sh "the published bytes against the payload that was just packaged" "$rc" /tmp/verify-published.txt || exit $?
-      - name: The live site must report the build this app carries
+      - name: This app carries the build its own tree derives, and the live site is reported beside it
         shell: bash
         run: |
           # The id comes from the sw.js the site is actually serving, so it cannot drift from the
