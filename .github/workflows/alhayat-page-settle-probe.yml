@@ -75,8 +75,18 @@ jobs:
             # text and desc are counted only when they carry something - an empty text="" is an attribute, not
             # a node a screen reader can read, and counting it was the mistake in the v5 probe line.
             sample() { # $1 = label, $2 = seconds since launch
-              adb shell uiautomator dump /sdcard/s.xml >/dev/null 2>&1 || true
-              adb shell cat /sdcard/s.xml > "ev/s-$1.xml" 2>/dev/null || true
+              # AN EMPTY DUMP IS NOT AN UNREADABLE PAGE, and this probe reported the second when it had the
+              # first. Measured 2026-12-26 on run 51940109533: all 90 dumps were 0 bytes, and the verdict
+              # said "not one readable string on the app's own screen" - a claim about the app made from
+              # evidence that never left adb. The dump's own words are now kept, the file is read with
+              # exec-out so a CRLF-mangling cat cannot empty it, and a 0-byte dump is its own line.
+              DUMP_OUT=$(adb shell uiautomator dump /sdcard/s.xml 2>&1 || true)
+              adb exec-out cat /sdcard/s.xml > "ev/s-$1.xml" 2>/dev/null || true
+              local BYTES; BYTES=$(wc -c < "ev/s-$1.xml" 2>/dev/null || echo 0)
+              if [ "${BYTES:-0}" = "0" ]; then
+                say "SAMPLE $1 t=${2}s DUMP-EMPTY bytes=0 dump-said=$(printf '%s' "$DUMP_OUT" | tr '\n' ' ' | cut -c1-140)"
+                return
+              fi
               local T D B P F
               T=$(grep -o 'text="[^"]\+"' "ev/s-$1.xml" 2>/dev/null | wc -l)
               D=$(grep -o 'content-desc="[^"]\+"' "ev/s-$1.xml" 2>/dev/null | wc -l)
@@ -111,14 +121,20 @@ jobs:
               sleep 2
             done
             # WHAT THE SERIES SAYS, IN ONE LINE. No verdict: a number, and the sample it came from.
-            W=$(grep '^SAMPLE ' ev/REPORT.txt 2>/dev/null | grep -vc ' text=0 ' || true)
+            # A DUMP-EMPTY LINE IS NOT A SAMPLE THAT CARRIED TEXT. The first version of this counted every
+            # SAMPLE line that did not contain " text=0 ", which included the empty-dump lines - so a run of
+            # ninety 0-byte dumps would have printed "samples carrying text: 30 of 30". Both counts now read
+            # only the lines that actually parsed a dump, and the empty ones are counted separately and named.
+            EMPTY_N=$(grep -c 'DUMP-EMPTY' ev/REPORT.txt 2>/dev/null || true)
+            W=$(grep '^SAMPLE ' ev/REPORT.txt 2>/dev/null | grep -v 'DUMP-EMPTY' | grep -vc ' text=0 ' || true)
+            say "PROBE: dumps that came back empty: ${EMPTY_N:-0} of $i"
             say "PROBE: samples carrying text: ${W:-0} of $i"
-            F1=$(grep '^SAMPLE ' ev/REPORT.txt 2>/dev/null | grep -v ' text=0 ' | head -1 || true)
+            F1=$(grep '^SAMPLE ' ev/REPORT.txt 2>/dev/null | grep -v 'DUMP-EMPTY' | grep -v ' text=0 ' | head -1 || true)
             if [ -n "${F1:-}" ]; then say "PROBE: the first sample that carried text: $F1"
-            else say "PROBE: no sample in sixty seconds carried text, with the app's activity in front"; fi
-            B1=$(grep '^SAMPLE ' ev/REPORT.txt 2>/dev/null | grep -v ' boxes=0 ' | head -1 || true)
+            else say "PROBE: no parsed sample in sixty seconds carried text, with the app's activity in front"; fi
+            B1=$(grep '^SAMPLE ' ev/REPORT.txt 2>/dev/null | grep -v 'DUMP-EMPTY' | grep -v ' boxes=0 ' | head -1 || true)
             if [ -n "${B1:-}" ]; then say "PROBE: the first sample that carried an editable box: $B1"
-            else say "PROBE: no sample in sixty seconds carried an editable box"; fi
+            else say "PROBE: no parsed sample in sixty seconds carried an editable box"; fi
             # AND THEN THE WAIT A DRIVE WOULD ACTUALLY NEED, BOUNDED. If the page arrives at all, this says how
             # long it took; if it does not arrive in two minutes, that is the answer and it says so with the
             # number of looks it took rather than waiting forever.
@@ -129,8 +145,11 @@ jobs:
               w=0; GOT=""
               while [ "$w" -lt 60 ]; do
                 w=$((w + 1)); sleep 2
-                adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1 || true
-                adb shell cat /sdcard/w.xml > ev/w.xml 2>/dev/null || true
+                WDUMP_OUT=$(adb shell uiautomator dump /sdcard/w.xml 2>&1 || true)
+                adb exec-out cat /sdcard/w.xml > ev/w.xml 2>/dev/null || true
+                if [ "$(wc -c < ev/w.xml 2>/dev/null || echo 0)" = "0" ]; then
+                  say "PROBE: look $w came back with a 0-byte dump, dump-said=$(printf '%s' "$WDUMP_OUT" | tr '\n' ' ' | cut -c1-140)"
+                fi
                 WT=$(grep -o 'text="[^"]\+"' ev/w.xml 2>/dev/null | wc -l)
                 if [ "$WT" -gt 0 ]; then
                   GOT=$((w * 2))
@@ -140,7 +159,20 @@ jobs:
                 if [ $((w % 10)) -eq 0 ]; then say "PROBE: still nothing after $((w * 2))s of waiting, look $w"; fi
               done
               if [ -z "${GOT:-}" ]; then
-                say "PROBE: COULD-NOT-RUN - $((w * 2))s of looking, $w dumps, and not one readable string on the app's own screen. The series and the wait agree."
+                # WHICH OF THE TWO ANSWERS THIS IS, DECIDED FROM THE DUMPS THEMSELVES. A 0-byte dump means the
+                # instrument never read the screen (COULD-NOT-RUN). A parsed dump with nodes and no text means
+                # the page exposed nothing (FAILED). The old line said the second while the evidence was the
+                # first, and it exited 0 either way.
+                EMPTY=$(grep -c 'DUMP-EMPTY' ev/REPORT.txt 2>/dev/null || true)
+                TOTAL=$(grep -c '^SAMPLE ' ev/REPORT.txt 2>/dev/null || true)
+                if [ "${EMPTY:-0}" -ge "${TOTAL:-0}" ] && [ "${TOTAL:-0}" -gt 0 ]; then
+                  say "PROBE: COULD-NOT-RUN - every one of the $TOTAL series dumps was 0 bytes and the $w waits were 0 bytes too, so no screen was ever read: the dump command produced no file, and nothing here is a statement about the app. The dump's own words are on each DUMP-EMPTY line."
+                  shot 99-last; ls -l ev | tail -5
+                  exit 3
+                fi
+                say "PROBE: FAILED - $((w * 2))s of looking, $w dumps, every one of them a real dump with no readable string in it: the page exposed nothing to a screen reader. $((TOTAL - EMPTY)) of $TOTAL series dumps carried bytes."
+                shot 99-last; ls -l ev | tail -5
+                exit 1
               fi
             fi
             shot 99-last
