@@ -25,7 +25,8 @@
  * exit 3: the feed or a page could not be read, so nothing was measured.
  */
 import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 const args = process.argv.slice(2);
@@ -84,19 +85,37 @@ function buildsOf(feed) {
    retirement to a product that has no build yet. So the reason is printed beside the name, and a family
    that is absent, has a build, and has no recorded reason is the failure - that is the only absence
    nobody chose. */
-function unlistedFrom(url) {
+function unlistedFrom(file) {
   try {
-    const doc = JSON.parse(readFileSync(url, 'utf8'));
-    return new Map((doc.products || []).map((e) => [String(e.product), e]));
-  } catch {
-    return null;
+    const doc = JSON.parse(readFileSync(file, 'utf8'));
+    return { map: new Map((doc.products || []).map((e) => [String(e.product), e])), error: '' };
+  } catch (e) {
+    return { map: null, error: e.code === 'ENOENT' ? 'the file is not there' : e.message };
   }
 }
-const UNLISTED = unlistedFrom(new URL('./unlisted-products.json', import.meta.url));
+
+/* WHERE THE LIST LIVES, AND WHY THAT IS NOT A DETAIL.
+ *
+ * This was `new URL('./unlisted-products.json', import.meta.url)` - beside the script - and a missing file
+ * threw, was caught, and became an empty map. An empty map says "no product is absent on purpose", so every
+ * family the page does not offer was reported as a product nobody had explained. Run from a directory where
+ * that file was absent, the same tree produced three findings against a page that was correct; run with it,
+ * the same tree passed. Measured on 2026-12-26: an ORBIT alarm raised from /tmp and retracted five minutes
+ * later from a directory holding the file.
+ *
+ * So: the path is resolved from the repository root, not from the script and not from the working directory,
+ * and a list that could not be read is COULD-NOT-RUN naming the path rather than an empty list. An unreadable
+ * list and an empty list must never produce the same word.
+ */
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const UNLISTED_PATH = join(ROOT, 'tools/release/unlisted-products.json');
+const UNLISTED_READ = unlistedFrom(UNLISTED_PATH);
+const UNLISTED = UNLISTED_READ.map;
 
 let notOfferedNote = '';
 
 export function judge({ feed, page, finalUrl, canonical, unlisted = UNLISTED }) {
+  if (!unlisted) throw new Error('the unlisted-products list was not read, so a product the page does not offer cannot be called absent on purpose or absent by accident');
   const bad = [];
   notOfferedNote = '';
   const feedStamp = String(feed.generated || '');
@@ -149,23 +168,24 @@ if (args.includes('--self-test') && IS_PROGRAM) {
     + `<section><h2>Al-Hayat Room</h2>${alhayat.map((v) => `<span class="ver">${v}</span>`).join('')}</section>`
     + `<section><h2>ORBIT</h2>${orbit.map((v) => `<span class="ver">${v}</span>`).join('')}</section>`;
   const canon = 'https://datum-dl.pages.dev/';
+  const NO_UNLISTED = new Map();   // the self-test must not depend on a file on disk: it runs anywhere
 
   const good = page(feed.generated, ['1.5.183', '1.5.201'], ['0.6.32']);
-  ok(judge({ feed, page: good, finalUrl: canon, canonical: canon }).length === 0, 'a page of the feed\'s own generation, printing every build version, passes');
+  ok(judge({ feed, page: good, finalUrl: canon, canonical: canon, unlisted: NO_UNLISTED }).length === 0, 'a page of the feed\'s own generation, printing every build version, passes');
 
-  const stale = judge({ feed, page: page('2026-12-25T00:37:00Z', ['1.5.183', '1.5.201'], ['0.6.32']), finalUrl: canon, canonical: canon });
+  const stale = judge({ feed, page: page('2026-12-25T00:37:00Z', ['1.5.183', '1.5.201'], ['0.6.32']), finalUrl: canon, canonical: canon, unlisted: NO_UNLISTED });
   ok(stale.length === 1 && /different generation/.test(stale[0]), 'a page one generation behind is refused, and says both instants');
 
-  const old = judge({ feed, page: page(feed.generated, ['1.5.180', '1.5.177'], ['0.6.32']), finalUrl: canon, canonical: canon });
+  const old = judge({ feed, page: page(feed.generated, ['1.5.180', '1.5.177'], ['0.6.32']), finalUrl: canon, canonical: canon, unlisted: NO_UNLISTED });
   ok(old.length === 2 && old.every((m) => /the feed calls/.test(m)), 'a page printing an older number for a build is refused once per number');
 
-  const withheld = judge({ feed, page: page(feed.generated, ['1.5.183', '1.5.201'], ['0.6.32', '0.6.99']), finalUrl: canon, canonical: canon });
+  const withheld = judge({ feed, page: page(feed.generated, ['1.5.183', '1.5.201'], ['0.6.32', '0.6.99']), finalUrl: canon, canonical: canon, unlisted: NO_UNLISTED });
   ok(withheld.length === 0, 'a withheld row printed on the page is not a disagreement: the feed does not call it a build');
 
-  const copy = judge({ feed, page: good, finalUrl: 'https://aethon-dl.aethongroup.workers.dev/', canonical: canon });
+  const copy = judge({ feed, page: good, finalUrl: 'https://aethon-dl.aethongroup.workers.dev/', canonical: canon, unlisted: NO_UNLISTED });
   ok(copy.length === 1 && /served its own copy/.test(copy[0]), 'a host serving its own copy instead of redirecting is refused');
 
-  const silent = judge({ feed, page: '<section><h2>Al-Hayat Room</h2><span class="ver">1.5.183</span></section>', finalUrl: canon, canonical: canon });
+  const silent = judge({ feed, page: '<section><h2>Al-Hayat Room</h2><span class="ver">1.5.183</span></section>', finalUrl: canon, canonical: canon, unlisted: NO_UNLISTED });
   ok(silent.some((m) => /states no generation/.test(m)), 'a page that states no generation is refused, not assumed fresh');
 
   /* ABSENT ON PURPOSE IS NAMED WITH ITS REASON; ABSENT BY ACCIDENT IS THE FAILURE. The same page is judged
@@ -179,11 +199,24 @@ if (args.includes('--self-test') && IS_PROGRAM) {
   const nobuild = judge({ feed: { generated: feed.generated, products: { 'orion-sim': { label: 'ORION Simulator', platforms: { windows: { state: 'reason', reason: 'prerelease only' } } } } }, page: `<meta name="generated" content="${feed.generated}">`, finalUrl: canon, canonical: canon, unlisted: new Map() });
   ok(nobuild.length === 0 && /orion-sim \(no build to offer\)/.test(notOfferedNote), 'a product with nothing to download is named as having no build, and is not a failure');
 
-  console.log(n ? `FAIL: ${n} self-test case(s)` : 'PASS: the page-is-the-feed check refuses a stale page, an old number, a copy and a silent page, passes an agreeing one, names an absent product with its recorded reason and date, refuses an absent product nobody explained, and does not call a product with no build a failure');
+  /* AN UNREADABLE LIST IS NOT AN EMPTY ONE. judge() is handed null, which is what an unreadable list now
+     becomes, and it must refuse rather than call every product the page does not offer unexplained. */
+  let refused = '';
+  try { judge({ feed, page: good, finalUrl: canon, canonical: canon, unlisted: null }); }
+  catch (e) { refused = e.message; }
+  ok(/was not read/.test(refused), 'an unreadable unlisted list is refused, not read as an empty one');
+
+  console.log(n ? `FAIL: ${n} self-test case(s)` : 'PASS: the page-is-the-feed check refuses a stale page, an old number, a copy and a silent page, passes an agreeing one, names an absent product with its recorded reason and date, refuses an absent product nobody explained, refuses an unreadable list rather than reading it as an empty one, and does not call a product with no build a failure');
   process.exit(n ? 1 : 0);
 }
 
 if (!IS_PROGRAM) throw new Error('page-is-the-feed is a program, not a module');
+
+// An unreadable list is not an empty one. Refuse before measuring anything, and name the path it looked for.
+if (!UNLISTED) {
+  console.error(`COULD-NOT-RUN: the unlisted-products list at ${UNLISTED_PATH} could not be read (${UNLISTED_READ.error}), so whether a product the page does not offer is absent on purpose was not measured`);
+  process.exit(3);
+}
 
 const feedFile = opt('feed-file'), pageFile = opt('page-file');
 let feed, pages = [];
