@@ -25,17 +25,23 @@
 #
 # usage: apk-behind-fleet.sh [--only FAMILY] [--force-fail] [--repo OWNER/REPO] [--dir WORKDIR]
 #                             [--sites FILE] [--apk-dir DIR] [--self-test]
+#                             [--releases FILE] [--tags FILE]
+#   --releases    the releases API's JSON array, already fetched: the tag-to-asset map is read from the file
+#                 instead of from gh. With --tags this makes the whole check runnable from public data, by any
+#                 lane, in a sandbox with no token - a check that only runs in one place stops running the day
+#                 that place changes. Same two inputs release-body-commit.mjs takes.
+#   --tags        `git ls-remote --tags` output, or a plain list of tag names, one per line.
 #   --force-fail  compare the first measurable product against a fixture site whose build differs, so a
 #                 run can prove this check still goes red. A check nobody has seen fail is a receipt too.
 set -uo pipefail
 # A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
 # reads a count or a verdict out of gh without checking the tool exists, so on a machine without it
-# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
-# and its absence is could-not-run.
-command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, so nothing was proved here"; exit 3; }
+# the script would report a fact about the machine as a verdict about the work. Asserted once, AFTER the
+# arguments are read: with --releases and --tags the tool is not needed at all, and a guard that fired
+# first made the offline mode impossible to reach - which is the shape this file was named for.
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=${REPO:-aethongroup/aethon-desktop}
-ONLY=""; FORCE_FAIL=0; DIR=${RUNNER_TEMP:-/tmp}/apk-behind; SITES_OVERRIDE=""; APK_DIR=""; SELFTEST=0
+ONLY=""; FORCE_FAIL=0; DIR=${RUNNER_TEMP:-/tmp}/apk-behind; SITES_OVERRIDE=""; APK_DIR=""; SELFTEST=0; RELEASES_FILE=""; TAGS_FILE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --only) ONLY=${2:-}; shift 2 ;;
@@ -44,10 +50,18 @@ while [ $# -gt 0 ]; do
     --dir) DIR=${2:-}; shift 2 ;;
     --sites) SITES_OVERRIDE=${2:-}; shift 2 ;;
     --apk-dir) APK_DIR=${2:-}; shift 2 ;;
+    --releases) RELEASES_FILE=${2:-}; shift 2 ;;
+    --tags) TAGS_FILE=${2:-}; shift 2 ;;
     --self-test) SELFTEST=1; shift ;;
     *) echo "usage: apk-behind-fleet.sh [--only FAMILY] [--force-fail] [--repo OWNER/REPO] [--dir WORKDIR]" >&2; exit 2 ;;
   esac
 done
+if [ "$SELFTEST" = 0 ] && { [ -z "$RELEASES_FILE" ] || [ -z "$TAGS_FILE" ]; }; then
+  command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine and no --releases/--tags given, so nothing was proved here. Pass both to run this from public data: --releases <releases api json> --tags <git ls-remote --tags output>"; exit 3; }
+fi
+[ -z "$RELEASES_FILE" ] || [ -f "$RELEASES_FILE" ] || { echo "COULD-NOT-RUN: --releases $RELEASES_FILE is not a file, so no published APK could be found"; exit 3; }
+[ -z "$TAGS_FILE" ] || [ -f "$TAGS_FILE" ] || { echo "COULD-NOT-RUN: --tags $TAGS_FILE is not a file, so no published APK could be found"; exit 3; }
+[ -z "$RELEASES_FILE" ] || command -v node >/dev/null 2>&1 || { echo "COULD-NOT-RUN: --releases needs node to read the releases file and there is no node on this machine, so no published APK could be found"; exit 3; }
 mkdir -p "$DIR"
 SITES=${SITES_OVERRIDE:-$HERE/apk-behind-sites.tsv}
 # How many families this file names. A run that compared one of them is not a statement about the fleet, and
@@ -160,6 +174,28 @@ if [ "$SELFTEST" = 1 ]; then
   # the key named, not a pass over nothing.
   case_run "a --only key that matches no family is COULD-NOT-RUN, not a pass" 3 "matched no family" "$ST/s1.tsv" --only no-such-family
 
+  # THE OFFLINE PATH, PROVEN WITH gh OUT OF REACH. --releases/--tags exist so this check runs where there is
+  # no token; a fixture that let gh answer would prove nothing about that. So these two cases put a `gh` on
+  # PATH that exits 127 and says so, plant a release whose asset URL is a local file, and require the same
+  # IN STEP verdict - then require a draft (an asset id and no URL) to be NOT MEASURED rather than a pass.
+  mkdir -p "$ST/ghbin"
+  printf '#!/bin/sh\necho "GH-CALLED" >&2\nexit 127\n' > "$ST/ghbin/gh"; chmod +x "$ST/ghbin/gh"
+  printf 'fam-instep-v1.0.0\n' > "$ST/tags.txt"
+  printf '[{"tag_name":"fam-instep-v1.0.0","draft":false,"assets":[{"name":"fam-instep.apk","id":11,"browser_download_url":"file://%s/apks/fam-instep.apk"}]}]' "$ST" > "$ST/rel.json"
+  out=$(PATH="$ST/ghbin:$PATH" bash "$0" --sites "$ST/s1.tsv" --dir "$ST/run-off" --releases "$ST/rel.json" --tags "$ST/tags.txt" 2>&1); rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "IN STEP" && ! printf '%s' "$out" | grep -q "GH-CALLED"; then
+    PASSED=$((PASSED+1)); echo "selftest ok: --releases/--tags reach the verdict with no gh on the path, and gh is never called"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: the offline inputs did not reach IN STEP without gh (exit $rc)"; printf '%s\n' "$out" | tail -5 | sed 's/^/    /'
+  fi
+  printf '[{"tag_name":"fam-instep-v1.0.0","draft":true,"assets":[{"name":"fam-instep.apk","id":11,"browser_download_url":""}]}]' > "$ST/rel-draft.json"
+  out=$(PATH="$ST/ghbin:$PATH" bash "$0" --sites "$ST/s1.tsv" --dir "$ST/run-off2" --releases "$ST/rel-draft.json" --tags "$ST/tags.txt" 2>&1); rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q "which is a draft" && printf '%s' "$out" | grep -q "NOT MEASURED"; then
+    PASSED=$((PASSED+1)); echo "selftest ok: an asset id with no browser URL is NOT MEASURED as a draft, not a pass and not a broken asset"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: a draft asset was not reported as NOT MEASURED (exit $rc)"; printf '%s\n' "$out" | tail -5 | sed 's/^/    /'
+  fi
+
   # The suite proves itself: with the BEHIND refusal taken out, the behind case must go red.
   # The copy sits beside this file, not in the fixture directory: the script finds its reader with
   # dirname "$0", so a copy elsewhere would look for apk-vs-site.py where there is none and every case
@@ -194,8 +230,14 @@ fi
 
 BEHIND=0; BEHIND_NAMES=""; HELD=0; HELD_NAMES=""; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; FORCED=0; MATCHED=0
 TOKEN=${GH_TOKEN:-${GITHUB_TOKEN:-}}
-TAGS=$(git ls-remote --tags "https://x-access-token:${TOKEN}@github.com/${REPO}.git" 2>/dev/null | sed 's#.*refs/tags/##' | grep -v '\^{}$' || true)
-[ -n "$TAGS" ] || TAGS=$(gh api --paginate "repos/$REPO/tags?per_page=100" --jq '.[].name' 2>/dev/null || true)
+if [ -n "$TAGS_FILE" ]; then
+  # The same shape release-body-commit.mjs reads: `git ls-remote --tags` output, where an annotated tag's
+  # peeled line ends in ^{} and is dropped. A plain list of names passes through unchanged.
+  TAGS=$(sed 's#.*refs/tags/##' "$TAGS_FILE" | grep -v '\^{}$' | awk '{print $1}' || true)
+else
+  TAGS=$(git ls-remote --tags "https://x-access-token:${TOKEN}@github.com/${REPO}.git" 2>/dev/null | sed 's#.*refs/tags/##' | grep -v '\^{}$' || true)
+  [ -n "$TAGS" ] || TAGS=$(gh api --paginate "repos/$REPO/tags?per_page=100" --jq '.[].name' 2>/dev/null || true)
+fi
 [ -n "$TAGS" ] || { echo "COULD-NOT-RUN: no tags could be read from $REPO, so no published APK could be found"; exit 3; }
 
 while IFS=$'\t' read -r family site label owner reason; do
@@ -273,17 +315,33 @@ while IFS=$'\t' read -r family site label owner reason; do
     # 494530226): the browser URL 404'd with a token, the asset id downloaded 7,860,473 bytes.
     read_apk_url() { gh api "$1" --jq '[.assets[] | select(.name|test("\\.apk$"))][0].browser_download_url' 2>/dev/null | grep -E '^https?://' || true; }
     read_apk_asset() { gh api "$1" --jq '[.assets[] | select(.name|test("\\.apk$"))][0].id' 2>/dev/null | grep -E '^[0-9]+$' || true; }
-    apk_url=$(read_apk_url "repos/$REPO/releases/tags/$tag")
-    apk_asset=""
-    if [ -z "$apk_url" ]; then
-      rel_id=$(gh api --paginate "repos/$REPO/releases?per_page=100" --jq ".[]|select(.tag_name==\"$tag\")|.id" 2>/dev/null | head -1 || true)
-      if [ -n "$rel_id" ]; then
-        apk_asset=$(read_apk_asset "repos/$REPO/releases/$rel_id")
-        [ -n "$apk_asset" ] && echo "   (reading $tag as a draft release, id $rel_id, asset id $apk_asset)"
+    if [ -n "$RELEASES_FILE" ]; then
+      # THE SAME TWO ANSWERS, READ OUT OF THE FILE. A draft has an asset id and no browser URL; a release with
+      # no .apk has neither. Both are answers about the file, and the caller decides what they mean.
+      line=$(node "$HERE/release-asset.mjs" --releases "$RELEASES_FILE" --tag "$tag") || {
+        echo "COULD-NOT-RUN: --releases $RELEASES_FILE could not answer for $tag, so no APK was looked up"; exit 3; }
+      apk_url=$(printf '%s' "$line" | cut -f1)
+      apk_asset=$(printf '%s' "$line" | cut -f2)
+      [ -n "$apk_url" ] && echo "   (from --releases: $tag carries $apk_url)"
+    else
+      apk_url=$(read_apk_url "repos/$REPO/releases/tags/$tag")
+      apk_asset=""
+      if [ -z "$apk_url" ]; then
+        rel_id=$(gh api --paginate "repos/$REPO/releases?per_page=100" --jq ".[]|select(.tag_name==\"$tag\")|.id" 2>/dev/null | head -1 || true)
+        if [ -n "$rel_id" ]; then
+          apk_asset=$(read_apk_asset "repos/$REPO/releases/$rel_id")
+          [ -n "$apk_asset" ] && echo "   (reading $tag as a draft release, id $rel_id, asset id $apk_asset)"
+        fi
       fi
     fi
     if [ -z "$apk_url" ] && [ -z "$apk_asset" ]; then
-      echo "NOT MEASURED  $label ($tag): no release with that tag is visible to this token, or its release carries no .apk asset - a DRAFT release needs a token that can see drafts (RELEASE_TOKEN, set in apk-behind-site.yml) [owner: $owner]"
+      if [ -n "$RELEASES_FILE" ]; then
+        # THE OFFLINE SENTENCE IS A DIFFERENT SENTENCE. "Visible to this token" is false when no token was used:
+        # the answer came from a file, and the file holds what the caller fetched.
+        echo "NOT MEASURED  $label ($tag): --releases $RELEASES_FILE carries no release with that tag, or the release it carries has no .apk asset - a file holds one page unless the caller fetched more, and a DRAFT is not in a public page at all [owner: $owner]"
+      else
+        echo "NOT MEASURED  $label ($tag): no release with that tag is visible to this token, or its release carries no .apk asset - a DRAFT release needs a token that can see drafts (RELEASE_TOKEN, set in apk-behind-site.yml) [owner: $owner]"
+      fi
       NOTMEASURED=$((NOTMEASURED+1)); continue
     fi
     if [ -n "$apk_url" ]; then
@@ -291,6 +349,9 @@ while IFS=$'\t' read -r family site label owner reason; do
         echo "NOT MEASURED  $label ($tag): the asset could not be downloaded from $apk_url"
         NOTMEASURED=$((NOTMEASURED+1)); rm -f "$apk"; continue
       fi
+    elif [ -n "$RELEASES_FILE" ]; then
+      echo "NOT MEASURED  $label ($tag): --releases names asset id $apk_asset and no browser URL, which is a draft - a draft's bytes are readable only through the API, so the offline inputs cannot fetch them [owner: $owner]"
+      NOTMEASURED=$((NOTMEASURED+1)); rm -f "$apk"; continue
     elif ! gh api "repos/$REPO/releases/assets/$apk_asset" -H "Accept: application/octet-stream" > "$apk" 2>/dev/null || [ ! -s "$apk" ]; then
       echo "NOT MEASURED  $label ($tag): the draft's asset (id $apk_asset) could not be downloaded through the API"
       NOTMEASURED=$((NOTMEASURED+1)); rm -f "$apk"; continue

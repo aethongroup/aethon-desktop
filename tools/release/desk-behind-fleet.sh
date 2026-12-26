@@ -21,26 +21,44 @@
 #                looking.
 #   NOT APPLICABLE the row records why there is nothing to compare
 #
-# usage: desk-behind-fleet.sh [--only FAMILY] [--sites FILE] [--asset-dir DIR] [--dir WORKDIR] [--self-test]
+# usage: desk-behind-fleet.sh [--only FAMILY] [--sites FILE] [--asset-dir DIR] [--dir WORKDIR]
+#                              [--releases FILE] [--tags FILE] [--self-test]
+#
+# --releases / --tags make the check runnable from public data, with no token and no gh:
+#   --releases  the api's /releases JSON (a JSON array), read for asset names and browser URLs
+#   --tags      one tag per line, read instead of `gh release list`
+# The same two inputs release-body-commit.mjs already takes. Given both, the check answers the same
+# questions it answers with a token, and says NOT MEASURED where a draft's bytes are unreachable.
 set -uo pipefail
 # A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
 # reads a count or a verdict out of gh without checking the tool exists, so on a machine without it
-# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
-# and its absence is could-not-run.
-command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, so nothing was proved here"; exit 3; }
+# the script would report a fact about the machine as a verdict about the work. Asserted below, once
+# --releases and --tags have been read: with both of those, gh is not on this path at all.
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=${REPO:-aethongroup/aethon-desktop}
 ONLY=""; SITES_OVERRIDE=""; ASSET_DIR=""; DIR=${RUNNER_TEMP:-/tmp}/desk-behind; SELFTEST=0
+RELEASES_FILE=""; TAGS_FILE="";
 while [ $# -gt 0 ]; do
   case "$1" in
     --only) ONLY=${2:-}; shift 2 ;;
     --sites) SITES_OVERRIDE=${2:-}; shift 2 ;;
     --asset-dir) ASSET_DIR=${2:-}; shift 2 ;;
     --dir) DIR=${2:-}; shift 2 ;;
+    --releases) RELEASES_FILE=${2:-}; shift 2 ;;
+    --tags) TAGS_FILE=${2:-}; shift 2 ;;
     --self-test) SELFTEST=1; shift ;;
-    *) echo "usage: desk-behind-fleet.sh [--only FAMILY] [--sites FILE] [--asset-dir DIR] [--dir WORKDIR] [--self-test]" >&2; exit 2 ;;
+    *) echo "usage: desk-behind-fleet.sh [--only FAMILY] [--sites FILE] [--asset-dir DIR] [--dir WORKDIR] [--releases FILE] [--tags FILE] [--self-test]" >&2; exit 2 ;;
   esac
 done
+for f in "$RELEASES_FILE" "$TAGS_FILE"; do
+  [ -z "$f" ] || [ -f "$f" ] || { echo "COULD-NOT-RUN: $f was given as an offline input and does not exist, so nothing was measured"; exit 3; }
+done
+[ -z "$RELEASES_FILE" ] || command -v node >/dev/null 2>&1 || { echo "COULD-NOT-RUN: --releases needs node to read the releases file and there is no node on this machine, so nothing was measured"; exit 3; }
+if [ -z "$RELEASES_FILE" ] || [ -z "$TAGS_FILE" ]; then
+  # HALF THE INPUTS IS NOT THE OFFLINE PATH. With one file and no gh the run would answer some tags from the
+  # file and the rest from a tool that is not there, so it refuses rather than mixing the two.
+  command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine and not both --releases and --tags were given (releases='${RELEASES_FILE}', tags='${TAGS_FILE}'), so nothing was proved here"; exit 3; }
+fi
 mkdir -p "$DIR"
 SITES=${SITES_OVERRIDE:-$HERE/desk-behind-sites.tsv}
 [ -f "$SITES" ] || { echo "COULD-NOT-RUN: $SITES is missing, so no product's desktop site is known"; exit 3; }
@@ -71,6 +89,27 @@ if [ "$SELFTEST" = 1 ]; then
 
   printf 'fam-behind\t%s\tBEHIND\n' "$ST/site-behind.json" > "$ST/s2.tsv"
   case_run "a container behind is a failure" 1 "BEHIND" "$ST/s2.tsv"
+
+  # THE OFFLINE PATH, PROVEN WITH gh OUT OF REACH (same reasoning as apk-behind-fleet.sh's two cases): a
+  # `gh` on PATH that exits 127, a release whose identity document is a local file:// URL, and the same
+  # IN STEP verdict - then a document listed with no URL (a draft) must be NOT MEASURED.
+  mkdir -p "$ST/ghbin"
+  printf '#!/bin/sh\necho "GH-CALLED" >&2\nexit 127\n' > "$ST/ghbin/gh"; chmod +x "$ST/ghbin/gh"
+  printf 'fam-instep-v1.0.0\n' > "$ST/tags.txt"
+  printf '[{"tag_name":"fam-instep-v1.0.0","draft":false,"assets":[{"name":"build-identity-mac.json","id":21,"browser_download_url":"file://%s/assets/fam-instep.build-identity-mac.json"}]}]' "$ST" > "$ST/rel.json"
+  out=$(PATH="$ST/ghbin:$PATH" bash "$0" --sites "$ST/s1.tsv" --dir "$ST/run-off" --releases "$ST/rel.json" --tags "$ST/tags.txt" 2>&1); rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "IN STEP" && ! printf '%s' "$out" | grep -q "GH-CALLED"; then
+    PASSED=$((PASSED+1)); echo "selftest ok: --releases/--tags reach the verdict with no gh on the path, and gh is never called"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: the offline inputs did not reach IN STEP without gh (exit $rc)"; printf '%s\n' "$out" | tail -5 | sed 's/^/    /'
+  fi
+  printf '[{"tag_name":"fam-instep-v1.0.0","draft":true,"assets":[{"name":"build-identity-mac.json","id":21,"browser_download_url":""}]}]' > "$ST/rel-draft.json"
+  out=$(PATH="$ST/ghbin:$PATH" bash "$0" --sites "$ST/s1.tsv" --dir "$ST/run-off2" --releases "$ST/rel-draft.json" --tags "$ST/tags.txt" 2>&1); rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q "which is a draft"; then
+    PASSED=$((PASSED+1)); echo "selftest ok: a document listed with no browser URL is NOT MEASURED as a draft, not a pass"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: a draft document was not reported as NOT MEASURED (exit $rc)"; printf '%s\n' "$out" | tail -5 | sed 's/^/    /'
+  fi
 
   # The suite proves itself: with the BEHIND refusal taken out, the behind case must go red.
   NEUTERED="$HERE/.neutered-desk-$$.sh"
@@ -116,11 +155,22 @@ if [ -z "$ASSET_DIR" ]; then
   # same night: eon-mac-v1.11.8 is published (2026-12-06) and the gate called the family's releases absent.
   # The list is read whole now, and a list that fills its own limit says so rather than answering from it.
   REL_LIMIT=5000
+  if [ -n "$TAGS_FILE" ]; then
+    # ONE TAG PER LINE, IN FILE ORDER. The caller's file is the whole list; it is not a page of one, so the
+    # limit warning below belongs to the gh read and not to this branch.
+    # A TAGS FILE MAY BE EITHER SHAPE: `git ls-remote --tags` lines (refs/tags/x, plus the x^{} deref line)
+    # or plain tag names. Normalised here so the caller does not have to know which the script wants.
+    # `git ls-remote --tags` lines are "<sha>\trefs/tags/x" (and a second "<sha>\trefs/tags/x^{}" line for an
+    # annotated tag), so the tag is the LAST field, not the first.
+    RELEASES=$(grep -v '^[[:space:]]*$' "$TAGS_FILE" | awk '{print $NF}' | sed -e 's#^refs/tags/##' -e 's#\^{}$##' | awk 'NF && !seen[$1]++ {print "- " $1}')
+    [ -n "$RELEASES" ] || { echo "COULD-NOT-RUN: --tags $TAGS_FILE holds no tag, so no desktop release could be found"; exit 3; }
+  else
   RELEASES=$(gh release list --repo "$REPO" --limit $REL_LIMIT --json tagName,isDraft,publishedAt --jq '.[] | select(.isDraft==false) | "\(.publishedAt) \(.tagName)"' 2>/dev/null || true)
   [ -n "$RELEASES" ] || { echo "COULD-NOT-RUN: no published releases could be read from $REPO, so no desktop release could be found"; exit 3; }
   REL_READ=$(printf '%s\n' "$RELEASES" | grep -c . || true)
   if [ "$REL_READ" -ge "$REL_LIMIT" ]; then
     echo "COULD-NOT-RUN: the release list filled its own limit ($REL_LIMIT, $REL_READ read), so a family this run does not find may be below that line rather than unpublished - nothing below is evidence that such a family has no release"
+  fi
   fi
 fi
 
@@ -152,9 +202,23 @@ while IFS=$'\t' read -r family site label owner reason; do
       echo "NOT MEASURED  $label ($family): no published ${family}-v* release exists, so there is no release to read [owner: $owner]"
       NOTMEASURED=$((NOTMEASURED+1)); continue
     fi
-    names=$(gh release view "$tag" --repo "$REPO" --json assets --jq '.assets[].name' 2>/dev/null || true)
+    if [ -n "$RELEASES_FILE" ]; then
+      # NAME AND URL TOGETHER, so the download below needs no second lookup and no token.
+      # A READ THAT FAILED IS NOT A FILE THAT IS EMPTY. `|| true` here would turn a reader that could not run
+      # into "this release publishes no asset", which is a verdict about the product drawn from a broken tool.
+      if ! names=$(node "$HERE/release-asset.mjs" --releases "$RELEASES_FILE" --tag "$tag" --assets); then
+        echo "COULD-NOT-RUN  $label ($tag): --releases $RELEASES_FILE could not be read for that tag, so nothing about its documents is known [owner: $owner]"
+        NOTMEASURED=$((NOTMEASURED+1)); continue
+      fi
+      if [ -z "$names" ]; then
+        echo "NOT MEASURED  $label ($tag): --releases $RELEASES_FILE carries no release with that tag, or the release it carries publishes no asset - a file holds one page unless the caller fetched more, and a DRAFT is not in a public page at all [owner: $owner]"
+        NOTMEASURED=$((NOTMEASURED+1)); continue
+      fi
+    else
+      names=$(gh release view "$tag" --repo "$REPO" --json assets --jq '.assets[].name' 2>/dev/null || true)
+    fi
     docs=""
-    for n in $names; do
+    for n in $(printf '%s\n' "$names" | cut -f1); do
       case "$n" in build-identity*.json) docs="$docs $n" ;; esac
     done
     docs=$(printf '%s' "$docs" | sed 's/^ *//')
@@ -171,7 +235,18 @@ while IFS=$'\t' read -r family site label owner reason; do
       f="$doc"; name=$(basename "$doc")
     else
       name="$doc"; f="$DIR/$family-$doc"
-      gh release download "$tag" --repo "$REPO" --pattern "$doc" --dir "$DIR" --clobber >/dev/null 2>&1 || { echo "NOT MEASURED  $label ($tag): $doc could not be downloaded [owner: $owner]"; NOTMEASURED=$((NOTMEASURED+1)); FAM_VERDICT=skip; break; }
+      if [ -n "$RELEASES_FILE" ]; then
+        url=$(printf '%s\n' "$names" | awk -F'\t' -v n="$doc" '$1==n{print $2}' | head -1)
+        if [ -z "$url" ]; then
+          echo "NOT MEASURED  $label ($tag): $doc is listed with no browser URL, which is a draft - a draft's bytes are readable only through the API, so the offline inputs cannot fetch them [owner: $owner]"
+          NOTMEASURED=$((NOTMEASURED+1)); FAM_VERDICT=skip; break
+        fi
+        # THE DOCUMENT LANDS WHERE THE GH BRANCH PUTS IT ($DIR/<doc>): the read below opens $DIR/$doc, and a
+        # download written to a different name is a file the check then cannot find.
+        curl -fsSL -m 120 "$url" -o "$DIR/$doc" >/dev/null 2>&1 && [ -s "$DIR/$doc" ] || { echo "NOT MEASURED  $label ($tag): $doc could not be downloaded from $url [owner: $owner]"; NOTMEASURED=$((NOTMEASURED+1)); FAM_VERDICT=skip; break; }
+      else
+        gh release download "$tag" --repo "$REPO" --pattern "$doc" --dir "$DIR" --clobber >/dev/null 2>&1 || { echo "NOT MEASURED  $label ($tag): $doc could not be downloaded [owner: $owner]"; NOTMEASURED=$((NOTMEASURED+1)); FAM_VERDICT=skip; break; }
+      fi
       f="$DIR/$doc"
     fi
     echo "== $label ($tag, $name)"
