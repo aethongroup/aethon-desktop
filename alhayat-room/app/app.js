@@ -2022,7 +2022,8 @@ function viewWelcome() {
   return `<div class="wel">
     <div class="wel-h"><img class="cmark" src="brand/alhayat-mark-148.png" alt=""><h1>الحياة</h1></div>
     ${state.contentState === 'slow' ? `<section class="coursestate" id="doorSlow">
-      <b>${t("door_slow_t")}</b><span>${t("door_slow_m")}</span></section>` : ""}
+      <b>${t("door_slow_t")}</b><span>${t("door_slow_m")}</span>
+      <button class="btn-sm" id="doorRetry">${t("door_retry")}</button></section>` : ""}
     ${state.contentState === 'failed' ? `<section class="coursestate" id="doorOffline">
       <b>${t("door_offline_t")}</b>
       <span>${t("door_offline_m")}</span>
@@ -3271,7 +3272,12 @@ clock(); setInterval(clock, 20000);
        behind it, so nothing needs saying. A slow one sits on a door that says nothing about the subjects being
        on their way - so if they have not arrived after a second, the door says so, and it is taken away again
        the moment they do. */
-    setTimeout(() => { if (!window.CONTENT && state.contentState !== 'failed') { state.contentState = 'slow'; try { console.log('AlHayatContent: state=slow'); } catch (e) {} render(); } }, 1000);
+    /* TWO AND A HALF SECONDS, NOT ONE. One second is a fast connection's second: on a shared phone connection a
+       working app showed "المواد لسه بتوصل" nearly every time it opened, so the card told the truth and read as a
+       fault. 2.5 s is still immediate to a person and no longer the common case. The sentence stays, and the card
+       now carries the retry in this state as well as in the failed one - a screen that says the materials have not
+       arrived and offers nothing tells a student they are stuck and leaves them there. */
+    setTimeout(() => { if (!window.CONTENT && state.contentState !== 'failed') { state.contentState = 'slow'; try { console.log('AlHayatContent: state=slow'); } catch (e) {} render(); } }, 2500);
     ensureContent().then(() => {
       try { console.log("content-ok " + (window.CONTENT ? "content" : "none")); } catch (_) {}
       if (settled) { if (LS.get("ah.name", null)) firstScreen(); return; }
@@ -3284,7 +3290,7 @@ clock(); setInterval(clock, 20000);
        first written as a block inside the room - measured 2026-12-23: unreachable, because a cold landing on a
        course route is taken over by the door at 700 ms, so the block could never render and was removed rather
        than shipped unproved. The sentence a student actually reads is this one. */
-    setTimeout(() => { if (!window.CONTENT && !needsContent(state.route)) { state.contentState = 'slow'; try { console.log('AlHayatContent: state=slow'); } catch (e) {} render(); } }, 1000);
+    setTimeout(() => { if (!window.CONTENT && !needsContent(state.route)) { state.contentState = 'slow'; try { console.log('AlHayatContent: state=slow'); } catch (e) {} render(); } }, 2500);
     /* The course is walked once here, behind the door, so that the tap on ادخل does not pay for the first
        walk of it. Measured: the room's first render went from 114 ms to 193 ms when the course stopped
        loading with the document, because that walk moved from the boot to the tap. */
