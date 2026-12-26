@@ -68,13 +68,22 @@ STUB
   rc=$?
 }
 
-# 3 - could not read the live side. This is the branch that was dead: the step has to survive the
-# command's exit, print the warning, and end green, because nothing was measured either way.
+# 3 - could not read the live side. THE CONTRACT CHANGED ON 2026-12-26 AND THIS FIXTURE LOCKED IN THE OLD ONE.
+# It used to assert that a 3 ended the step green with a warning, which is the three-to-zero the bypass lint
+# exists for: a deploy that never compared the worker with its config reported success. The step now routes the
+# gate's code through tools/release/gate-exit.sh, so 3 fails the step and the number is in the annotation. This
+# case asserts the new contract in both directions - the code and the words - because a fixture that proves only
+# the words would not tell a step that reds from one that says "could not run" and passes.
 run_step 3
-if [ "$rc" = "0" ]; then ok "an unreadable live side is a warning, not a red (exit 0)"
-else bad "an unreadable live side came back as a failure (exit $rc): $out"; fi
-case "$out" in *"$WARNING"*) ok "the warning names what was not established";; *) bad "the step never printed its warning sentence: $out";; esac
-case "$out" in *"::warning::"*) ok "it is a warning annotation";; *) bad "it carried no warning annotation: $out";; esac
+if [ "$rc" = "3" ]; then ok "an unreadable live side is a red carrying 3 (exit 3)"
+else bad "an unreadable live side ended $rc; the contract says a 3 is a measurement that did not happen and must fail the step: $out"; fi
+case "$out" in *"COULD-NOT-RUN"*) ok "the sentence says the settings could not be read";; *) bad "the step never printed its COULD-NOT-RUN sentence: $out";; esac
+# The annotation itself is the adapter's business and it is written for the runner; what this fixture can
+# prove about the step is that the gate's own sentence travelled with the code, which is what a reader at 2am
+# sees first. Asserting ::error:: here would test gate-exit.sh, not this step, and would fail wherever the
+# adapter is run outside Actions.
+case "$out" in *"what this is not"*) ok "the gate's own sentence travelled with the code";; *) bad "the gate's sentence is missing from the step's output: $out";; esac
+case "$out" in *"::warning::"*) bad "a could-not-read is still being reported as a warning: $out";; *) ok "no warning annotation for a could-not-read";; esac
 
 # 1 - the drift script says the vars disagree. That is a real red and must stay one.
 run_step 1
