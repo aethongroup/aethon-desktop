@@ -336,6 +336,167 @@ vline() { # $1 = item key, $2 = the name he used
   say "VERDICT ${2}: ${st:-could-not-run} - ${nt:-this item was not reached, so nothing about it was measured}; screen: ${sc:-unknown}"
 }
 
+# ---- THE ROWS, WHEN THIS RUN IS ABOUT THE ROWS -------------------------------------------------------
+# He reported on 2026-12-26: a tap on a file or on a folder brought up a chooser or a new-file field, and the same
+# for folders. The page was measured and fixed (the row opens, the two actions sit together at the far end, and the
+# delete asks first and names the file). This block proves the part a device can prove without reading the page's
+# nodes, and the page publishes none.
+#
+# WHAT IT PROVES AND WHAT IT DOES NOT. From the device it proves: that a tap on a row or on an action brought up no
+# chooser and left the app in front, and that nothing crashed. It cannot prove that the file opened, that the
+# folder's children appeared, or that the question named the file - those are read from the frames it captures.
+# Every verdict below says which of the two it is, and the count line says how many of each. A frame that is
+# missing or empty turns its verdict into COULD-NOT-RUN: a pass for a step that produced no picture is the exact
+# defect this lane exists to remove.
+#
+# THE BOXES COME IN AS DEVICE PIXELS, MEASURED FROM THE FRAME THIS DRIVE PRINTS WHEN THEY ARE ABSENT. The row
+# cannot be found by name (no nodes) and a hardcoded coordinate survives only until the header or the insets move,
+# so the first dispatch of a build yields the frame and a COULD-NOT-RUN that says which two numbers it needs.
+if [ "${BH_ROWS}" = "true" ]; then
+  ROWS_TAPS=0; ROWS_PROVEN=0; ROWS_FRAMES=0; ROWS_CNR=0; ROWS_BROKEN=0
+  tapxy() { adb shell input tap "$1" "$2"; ROWS_TAPS=$((ROWS_TAPS + 1)); say "ROWS: tapped $1,$2"; }
+  # a documents UI in front or anywhere in the stack: either one is the chooser he described
+  chooser() { adb shell dumpsys activity activities 2>/dev/null | grep -oE 'com\.(google\.)?android\.documentsui[^ /}]*' | head -1; }
+  parse_box() { # $1 = x1,y1,x2,y2 ; sets BX1 BY1 BX2 BY2
+    BX1=$(printf '%s' "$1" | cut -d, -f1); BY1=$(printf '%s' "$1" | cut -d, -f2)
+    BX2=$(printf '%s' "$1" | cut -d, -f3); BY2=$(printf '%s' "$1" | cut -d, -f4)
+    case "$BX1$BY1$BX2$BY2" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$BX2" -gt "$BX1" ] && [ "$BY2" -gt "$BY1" ]
+  }
+  # THE SCALE IS READ OFF THE ROW, NOT ASSUMED. The row is 32 CSS px tall in the stylesheet, so device px per CSS px
+  # is the measured row height over 32. The question's buttons are at 29 and 77 CSS px from the panel's left edge and
+  # 22 px from the top of a box that sits directly above the row, which is where the list moves to when it opens.
+  rows_scale() { echo $(( (BY2 - BY1) / 32 )); }
+  rows_assert_no_chooser() { # $1 = the verdict key, $2 = what was tapped, $3 = the frame that proves the rest
+    local ch
+    ch=$(chooser)
+    if [ -n "$ch" ]; then
+      vnote "$1" broken "the tap on $2 brought up $ch, which is the chooser he reported"
+      ROWS_BROKEN=$((ROWS_BROKEN + 1))
+    else
+      case "$(focus)" in
+        com.alhayat.room/*)
+          vnote "$1" works "the tap on $2 left the app in front and no documents UI is anywhere in the stack; whether it did the right thing is read from ev/$3.png, which this line does not claim"
+          ROWS_PROVEN=$((ROWS_PROVEN + 1)) ;;
+        *)
+          vnote "$1" could-not-run "the tap on $2 left the app ($(focus)), so what it did was not measured" ;;
+      esac
+    fi
+  }
+
+  # THE ROOM HAS TO BE IN FRONT BEFORE A ROW IS TAPPED. ENTERED is the drive's own measurement of that, and it is
+  # never a default: unmeasured, 0 (not reached) or 1 (reached). A rows run on the entry screen would tap a file's
+  # coordinates on a form and then report on the form, which is the defect this file has already paid for once.
+  if [ "${ENTERED}" != "1" ]; then
+    shot rows-0-not-entered
+    say "ROWS: COULD-NOT-RUN - the room was not reached (ENTERED=${ENTERED:-unmeasured}), so no row was tapped. ev/rows-0-not-entered.png is the screen this run was on, and the ENTRY lines above say why."
+    vnote FILE_OPEN could-not-run "the room was not reached (ENTERED=${ENTERED:-unmeasured}), so nothing about the file row was measured"
+    vnote FOLDER_OPEN could-not-run "the room was not reached (ENTERED=${ENTERED:-unmeasured}), so nothing about the folder row was measured"
+    vnote ROW_ACTIONS could-not-run "the room was not reached, so neither action was reached"
+    vnote DELETE_ASKS could-not-run "the room was not reached, so the delete was never asked"
+    vline FILE_OPEN "the file row opens the file"
+    vline FOLDER_OPEN "the folder row opens the folder"
+    vline ROW_ACTIONS "both row actions are reachable, and neither is hit by a tap meant for the row"
+    vline DELETE_ASKS "the delete asks before it deletes, and names the file it is about"
+    say "ROWS: 0 tap(s) executed, 0 assertion(s) proven by this drive from the device, 0 frame(s) to read, 4 could-not-run"
+    exit 3
+  fi
+  if ! parse_box "${BH_FILE_BOX:-}"; then
+    shot rows-0-panel
+    say "ROWS: COULD-NOT-RUN - BH_FILE_BOX is not x1,y1,x2,y2 in device pixels, so where the file row is on this screen was not measured. The page publishes no nodes, so it cannot be found by name either. ev/rows-0-panel.png is the frame those numbers are read from."
+    ROWS_CNR=$((ROWS_CNR + 4))
+    vnote FILE_OPEN could-not-run "the file row's box was not supplied, so nothing about it was measured"
+    vnote FOLDER_OPEN could-not-run "the folder row's box was not supplied, so nothing about it was measured"
+    vnote ROW_ACTIONS could-not-run "no row was located, so neither action was reached"
+    vnote DELETE_ASKS could-not-run "no row was located, so the delete was never asked"
+    vline FILE_OPEN "the file row opens the file"
+    vline FOLDER_OPEN "the folder row opens the folder"
+    vline ROW_ACTIONS "both row actions are reachable, and neither is hit by a tap meant for the row"
+    vline DELETE_ASKS "the delete asks before it deletes, and names the file it is about"
+    say "ROWS: ${ROWS_TAPS} tap(s) executed, ${ROWS_PROVEN} assertion(s) proven by this drive from the device, 0 frame(s) to read, ${ROWS_CNR} could-not-run"
+    exit 3
+  fi
+
+  S=$(rows_scale)
+  [ "$S" -ge 1 ] || S=1
+  say "ROWS: the file row is ${BX1},${BY1}-${BX2},${BY2} in device px, so one CSS px is ${S} device px"
+
+  # 1. A TAP MEANT FOR THE ROW. A quarter across, not the middle: a stray 8px must not land on the pencil.
+  tapxy $(( BX1 + (BX2 - BX1) / 4 )) $(( BY1 + (BY2 - BY1) / 2 )); sleep 2
+  shot rows-1-open
+  rows_assert_no_chooser FILE_OPEN "the file row" rows-1-open
+  ROWS_FRAMES=$((ROWS_FRAMES + 1))
+  ensure_app
+
+  # 2. A TAP MEANT FOR THE FOLDER.
+  if parse_box "${BH_DIR_BOX:-}"; then
+    tapxy $(( BX1 + (BX2 - BX1) / 4 )) $(( BY1 + (BY2 - BY1) / 2 )); sleep 2
+    shot rows-2-folder
+    rows_assert_no_chooser FOLDER_OPEN "the folder row" rows-2-folder
+    ROWS_FRAMES=$((ROWS_FRAMES + 1))
+    ensure_app
+    parse_box "${BH_FILE_BOX}"
+  else
+    shot rows-2-folder
+    vnote FOLDER_OPEN could-not-run "BH_DIR_BOX is not x1,y1,x2,y2, so the folder row was not located; ev/rows-2-folder.png is the frame it is measured from"
+    ROWS_CNR=$((ROWS_CNR + 1))
+  fi
+
+  # 3. THE ACTIONS. The x sits at row.right-16 and is 24 CSS px square; the pencil at row.right-45. Tapping the x is
+  #    also how the reachability of an action is proved: if it were not there, the tap would land on the row and the
+  #    frame would show a file opened instead of a question.
+  tapxy $(( BX2 - 16 * S )) $(( BY1 + 16 * S )); sleep 2
+  shot rows-3-ask
+  rows_assert_no_chooser ROW_ACTIONS "the x" rows-3-ask
+  ROWS_FRAMES=$((ROWS_FRAMES + 1))
+
+  # 4. THE DELETE ASKS. Cancel first, so the file survives a run that only ever meant to look. The question box sits
+  #    directly above the row and is 44 CSS px tall, so its two buttons are at row.top-28 CSS px: the box's own top
+  #    is 50 above the row and its buttons are 22 into it.
+  QY=$(( BY1 - 28 * S ))
+  tapxy $(( BX1 + 29 * S )) "$QY"; sleep 2
+  shot rows-4-cancel
+  ensure_app
+  # ask again, then answer it: this is the only tap in the block that can destroy anything, and it is the second
+  # deliberate one - the x asked, this answers.
+  tapxy $(( BX2 - 16 * S )) $(( BY1 + 16 * S )); sleep 2
+  shot rows-4b-ask-again
+  tapxy $(( BX1 + 77 * S )) "$QY"; sleep 3
+  shot rows-5-delete
+  rows_assert_no_chooser DELETE_ASKS "the delete question's own button" rows-5-delete
+  ROWS_FRAMES=$((ROWS_FRAMES + 1))
+
+  # A VERDICT WHOSE PICTURE IS MISSING IS COULD-NOT-RUN. Checked here rather than trusted, because `shot` can fail
+  # quietly when the emulator stops answering and an empty file still has a name.
+  for pair in FILE_OPEN:rows-1-open FOLDER_OPEN:rows-2-folder ROW_ACTIONS:rows-3-ask DELETE_ASKS:rows-5-delete; do
+    k=${pair%%:*}; f=${pair##*:}
+    if [ ! -s "ev/$f.png" ]; then
+      vnote "$k" could-not-run "ev/$f.png is missing or empty, so this step produced no picture and nothing about it was measured"
+      ROWS_CNR=$((ROWS_CNR + 1))
+    fi
+  done
+
+  # THE COUNTS ARE READ BACK FROM THE VERDICTS, NOT ACCUMULATED AS THE BLOCK RUNS. A tally kept on the way through
+  # said "4 proven" on a run where every frame came back empty and every verdict was downgraded, which is the same
+  # defect one layer up: a number that reports what was attempted rather than what is true.
+  ROWS_PROVEN=0; ROWS_CNR=0
+  for k in FILE_OPEN FOLDER_OPEN ROW_ACTIONS DELETE_ASKS; do
+    eval "st=\${V_${k}_STATE:-}"
+    case "$st" in
+      works) ROWS_PROVEN=$((ROWS_PROVEN + 1)) ;;
+      could-not-run|"") ROWS_CNR=$((ROWS_CNR + 1)) ;;
+    esac
+  done
+  vline FILE_OPEN "the file row opens the file"
+  vline FOLDER_OPEN "the folder row opens the folder"
+  vline ROW_ACTIONS "both row actions are reachable, and neither is hit by a tap meant for the row"
+  vline DELETE_ASKS "the delete asks before it deletes, and names the file it is about"
+  say "ROWS: ${ROWS_TAPS} tap(s) executed, ${ROWS_PROVEN} assertion(s) proven by this drive from the device, ${ROWS_FRAMES} frame(s) captured that must be read before any verdict above is a pass, ${ROWS_CNR} could-not-run"
+  say "ROWS: a verdict whose frame is missing is COULD-NOT-RUN, never a pass; the four verdicts above name the frame each one is read from"
+  [ "$ROWS_BROKEN" -gt 0 ] && exit 1
+  exit 0
+fi
+
 # THE MIC. Four questions: does the prompt appear, does it record, does the other side hear it, does it
 # survive leaving and rejoining. The first is asked here; "does the other side hear it" needs a second
 # client and this lane has one device, so that line is reported NOT MEASURED, never as working.

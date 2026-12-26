@@ -21,6 +21,22 @@ on:
         description: 'prove the instrument before it judges: point the drive at a screen it cannot reach and require the log to say so. Ends the run after the checks.'
         type: boolean
         default: false
+      rows:
+        description: 'measure the files rows instead of the six behaviours: a tap on a file row, a tap on a folder row, the two row actions, and the delete asking first. Ends the run after the four verdicts.'
+        type: boolean
+        default: false
+      file_box:
+        description: 'the file row as x1,y1,x2,y2 in DEVICE pixels, measured from the frame a run without it prints (ev/rows-0-panel.png). Empty means the drive prints that frame and reports COULD-NOT-RUN.'
+        type: string
+        default: ''
+      dir_box:
+        description: 'the folder row as x1,y1,x2,y2 in DEVICE pixels, same frame. Empty means the folder assertion is COULD-NOT-RUN.'
+        type: string
+        default: ''
+      apk_sha256:
+        description: 'the sha256 the downloaded APK must have. Empty measures whatever the tag serves and says so; set it to pin the artifact the run is about.'
+        type: string
+        default: ''
 permissions:
   contents: read
 
@@ -64,6 +80,18 @@ jobs:
           gh release download "alhayat-room-android-v${{ inputs.version }}" \
             --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir /tmp/apk
           sha256sum /tmp/apk/*.apk
+          # A RUN THAT MEASURES THE WRONG BUILD PRODUCES FRAMES THAT LOOK EXACTLY LIKE A PASS. When a pin is given the
+          # run refuses a file that is not it, before the emulator is even booted.
+          WANT='${{ inputs.apk_sha256 }}'
+          if [ -n "$WANT" ]; then
+            GOT=$(sha256sum /tmp/apk/*.apk | awk '{print $1}' | head -1)
+            if [ "$GOT" != "$WANT" ]; then
+              echo "FAIL: the APK this run would install is $GOT, not the pinned $WANT"; exit 1
+            fi
+            echo "APK: pinned sha256 matches ($GOT)"
+          else
+            echo "APK: no sha256 pinned, so this run measures whatever the tag serves: $(sha256sum /tmp/apk/*.apk | awk '{print $1}' | head -1)"
+          fi
       - name: The Android SDK this lane needs
         run: |
           set -euo pipefail
@@ -92,6 +120,9 @@ jobs:
             export BH_ACCOUNT_NAME='${{ inputs.account_name }}'
             export BH_ACCOUNT_PIN='${{ inputs.account_pin }}'
             export BH_SELF_CHECK='${{ inputs.self_check }}'
+            export BH_ROWS='${{ inputs.rows }}'
+            export BH_FILE_BOX='${{ inputs.file_box }}'
+            export BH_DIR_BOX='${{ inputs.dir_box }}'
             bash "$GITHUB_WORKSPACE/tools/android/alhayat-room-behaviours-drive.sh"
           logcat-declared: none
       - name: Keep what happened
