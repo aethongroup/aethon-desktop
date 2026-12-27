@@ -12,6 +12,10 @@
       "why": "push-to-talk in the classroom: the student's voice is recorded only while they hold the button, and the microphone is asked for at that moment"
     },
     {
+      "permission": "android.permission.MODIFY_AUDIO_SETTINGS",
+      "why": "lets the classroom's microphone work at all: the WebView captures the student's voice through the app's own audio, and Android's WebView refuses that capture without this beside RECORD_AUDIO - it logs 'Requires MODIFY_AUDIO_SETTINGS and RECORD_AUDIO. No audio device will be available for recording' and the microphone then does nothing, with no dialog and no error the page can see. Nothing else in the app changes an audio setting"
+    },
+    {
       "permission": "android.permission.CAMERA",
       "why": "the camera in the classroom: the page asks for video for the avatar, and a photo taken from the composer is captured through it. The manifest carried this line by hand before the spec did, which is the gap that let it be declared with nothing saying what it was for"
     },

@@ -2774,6 +2774,11 @@ async function toggleMic() {
     }
   } catch (err) {
     state.room.micOn = false;
+    /* THE REFUSAL IS A LINE, NOT A SILENCE. A microphone that is refused and a microphone that was never asked for look
+       identical in a frame and identical in the log, which is how a run reported "the mic never reported on and off" for
+       a refusal it could have named. The name is the browser's own (NotAllowedError, NotFoundError, NotReadableError), so
+       the line says which of the three happened. */
+    try { console.log("AlHayatMic: fail " + ((err && err.name) || "unknown") + " " + ((err && err.message) || "")); } catch (e) {}
     state.room.note = (err && err.name === "NotAllowedError")
       ? "المايك مرفوض. الغرفة شغالة عادي، بس الصوت مش هيتنقل لحد ما تسمح بالمايك من إعدادات المتصفح."
       : "المايك مش متاح على الجهاز ده.";

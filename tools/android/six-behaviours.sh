@@ -1241,8 +1241,12 @@ PY
   if unmeasured microphone "the mic control was never on the screen, so nothing was asked of the microphone and nothing about it was measured"; then :
   elif grep -q "AlHayatMic: on" out/logcat.txt && grep -q "AlHayatMic: off" out/logcat.txt; then
     verdict microphone "works" "AlHayatMic: on, then off"
+  elif grep -q "AlHayatMic: fail" out/logcat.txt; then
+    # THE APP'S OWN WORDS FOR THE REFUSAL, QUOTED. A refusal and a control that was never reached look the same in a
+    # frame; they do not look the same in a line, and the line is the app's, not the gate's reading of it.
+    verdict microphone "fails" "the app refused the microphone: $(grep -m1 -o 'AlHayatMic: fail[^\"]*' out/logcat.txt | head -c 200)"
   else
-    verdict microphone "fails" "the mic never reported on and off"
+    verdict microphone "fails" "the mic never reported on and off, and the app wrote no refusal either"
   fi
 fi
 # THE COUNTS IN WORDS, AND FIRST IN THE STEP SUMMARY. A job that exits 3 because two behaviours were unmeasured looks in

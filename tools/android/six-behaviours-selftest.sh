@@ -825,6 +825,19 @@ grep -q 'mCurrentFocus' "$SCRIPT" && grep -q '\*alhayat\*)' "$SCRIPT" \
   && pass "every tap checks that the app is the window with focus before it taps" \
   || fail "a tap does not check which window has focus, so a native dialog can eat it while the page says the control is there"
 
+# A MICROPHONE THAT IS REFUSED IS NOT A MICROPHONE THAT WAS NEVER ASKED. Run 52085173380 reported "the mic never
+# reported on and off" for a refusal the app had already decided: the WebView logged "Requires MODIFY_AUDIO_SETTINGS
+# and RECORD_AUDIO. No audio device will be available for recording", because the manifest declared RECORD_AUDIO and not
+# MODIFY_AUDIO_SETTINGS. The manifest is generated from permissions.json, so the permission is asserted there, and the
+# verdict must quote the app's own refusal when the app writes one.
+if grep -q 'MODIFY_AUDIO_SETTINGS' "$HERE/../../alhayat-room-android-src/permissions.json" 2>/dev/null; then
+  pass "the product declares MODIFY_AUDIO_SETTINGS, without which the WebView refuses the microphone and says nothing the page can see"
+else
+  fail "the product declares no MODIFY_AUDIO_SETTINGS, so the WebView refuses the microphone with 'No audio device will be available for recording'"
+fi
+grep -q 'AlHayatMic: fail' "$SCRIPT" && pass "a refused microphone is quoted from the app's own line, not read as a control that was never reached" \
+  || fail "the microphone verdict does not read the app's own refusal line, so a refusal and a missed tap read the same"
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 [ "${CR:-0}" -eq 0 ] || { echo "the self-test measured everything except the packed page, so this is a could-not-run rather than a pass"; exit 3; }
