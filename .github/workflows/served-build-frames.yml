@@ -176,9 +176,15 @@ jobs:
           fi
           echo "the recorder wrote $(wc -l < frames-manifest.jsonl) line(s):"
           cat frames-manifest.jsonl
+          # THE CHECKOUT IS SPARSE, AND THIS FILE IS OUTSIDE IT. Measured 2026-12-27, run 52113829224: the recorder
+          # wrote its two lines, then `git add frames-manifest.jsonl` refused - "paths that exist outside of your
+          # sparse-checkout definition ... will not be updated in the index" - and under `bash -e` that ended the
+          # step with exit 1, so the capture that had photographed the right build was reported as a red run. Two
+          # fixes: add with --sparse, and never let this step's exit code decide the capture's.
+          set +e
           git config user.name "instinct-frames"
           git config user.email "frames@instinct.invalid"
-          git add frames-manifest.jsonl
+          git add --sparse frames-manifest.jsonl
           if git diff --cached --quiet; then
             echo "RECORD UNCHANGED: the line this run wrote was already committed, so main already carries it."
             echo "record: already on main" >> "$GITHUB_STEP_SUMMARY"
@@ -193,6 +199,7 @@ jobs:
             echo "RECORD NOT COMMITTED: the push did not land - another run committed first, or the token cannot push."
             echo "record: NOT committed (push failed)" >> "$GITHUB_STEP_SUMMARY"
           fi
+          exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
