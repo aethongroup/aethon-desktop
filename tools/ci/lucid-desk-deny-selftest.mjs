@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+/* The card's "no" has to reach the agent.
+
+   lucid-desk-agent.js used to answer denyPlan() with a sentence and send nothing, so the agent's plan waiter ran its
+   full 300 seconds and then emitted 'approval_timeout' - the app told a person who had said no that the plan timed out.
+   Run 52037179187 measured it: "the deny button was pressed but neither the page's answer flag nor the app's own
+   cancelled result reached the trace", with the trace carrying zero events.
+
+   This drives the real module with a bridge that records what it is asked to send, and fails if a deny sends nothing.
+
+   Usage: node tools/ci/lucid-desk-deny-selftest.mjs [path to lucid-desk-agent.js]
+   exit 0 all cases pass, 1 a case failed. */
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const target = path.resolve(process.argv[2] || 'lucid-web/lucid-desk-agent.js');
+const calls = [];
+
+globalThis.window = {
+  aethonDesktop: {
+    agent: {
+      request: (type, payload) => { calls.push([type, payload]); return Promise.resolve({ ok: true }); },
+      state: () => Promise.resolve({ running: true }),
+      start: () => Promise.resolve({ ok: true }),
+      onEvent: () => () => {}
+    }
+  }
+};
+globalThis.document = { documentElement: { lang: 'ar' } };
+
+const require = createRequire(import.meta.url);
+let desk;
+try {
+  desk = require(target);
+} catch (e) {
+  console.log('FAIL: the module could not be loaded from ' + target + ' (' + e.message + ')');
+  process.exit(1);
+}
+
+const cases = [];
+const check = (name, got, want) => cases.push([name, got, want]);
+
+const task = desk.run('افتح كروم');
+check('the sentence becomes a plan', !!(task && task.kind === 'task'), true);
+if (!task || task.kind !== 'task') {
+  console.log('FAIL: "افتح كروم" did not become a plan, so the deny path could not be driven');
+  process.exit(1);
+}
+
+await task.denyPlan('pl-deny-1');
+const deny = calls.find((c) => c[0] === 'deny');
+check('the deny is sent to the agent', !!deny, true);
+check('the deny carries the plan id', JSON.stringify(deny ? deny[1] : null), JSON.stringify({ planId: 'pl-deny-1' }));
+
+calls.length = 0;
+await task.approvePlan('pl-approve-1');
+const approve = calls.find((c) => c[0] === 'approve');
+check('the approve still carries the plan id', JSON.stringify(approve ? approve[1] : null), JSON.stringify({ planId: 'pl-approve-1' }));
+
+calls.length = 0;
+const r = await task.denyPlan('pl-deny-2');
+check('a deny still answers with the denied sentence', typeof (r && r.text) === 'string' && r.text.length > 0, true);
+
+let bad = 0;
+for (const [name, got, want] of cases) {
+  if (JSON.stringify(got) !== JSON.stringify(want)) {
+    bad++;
+    console.log('FAIL selftest: ' + name + ' -> wanted ' + JSON.stringify(want) + ', got ' + JSON.stringify(got));
+  } else {
+    console.log('ok   selftest: ' + name);
+  }
+}
+console.log('CASES RUN: ' + cases.length);
+if (bad) {
+  console.log('FAIL: lucid-desk deny self-test: ' + bad + ' of ' + cases.length + ' cases did not behave');
+  process.exit(1);
+}
+console.log('PASS: lucid-desk deny self-test');

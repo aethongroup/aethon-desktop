@@ -1796,7 +1796,16 @@ async function sendMessage(text, attachments) {
          Arabic label comes first. */
       const stepName = (st) => (st && (st.label_ar || st.title_ar || st.label || st.title || st.summary_ar || st.kind)) || String(st);
       steps.textContent = (plan.steps || []).map(stepName).join(' · ');
-      no.onclick = () => { dm.content = d.denyPlan().text; dm.desk = 'denied'; saveNow(); renderAll(); scrollBottom(true); };
+      /* THE CARD'S "NO" GOES TO THE AGENT NOW. It used to print the sentence and send nothing, so the agent waited
+         out its 300 seconds and then told the person the plan had timed out - a sentence about them that was not
+         true. The plan id travels with it, and the trace keeps the fact so a probe can read it. */
+      no.onclick = () => {
+        const denied = d.denyPlan(plan.planId);
+        if (window.__lucidDeskTrace) window.__lucidDeskTrace.denySent = { op: 'deny', planId: plan.planId };
+        dm.content = (denied && denied.text) || window.LucidDesk.strings('denied'); dm.desk = 'denied';
+        saveNow(); renderAll(); scrollBottom(true);
+        if (denied && denied.catch) denied.catch(() => {});
+      };
       /* A GATED STEP IS A QUESTION THE PERSON ANSWERS, IN HIS OWN LANGUAGE, WITH THE ANSWER RECORDED.
          The agent stops and asks before it does anything that needs permission, and it waits. A page with
          no card for that ask does not lose a sentence - it turns "the agent asked first" into "the agent

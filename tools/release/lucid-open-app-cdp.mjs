@@ -158,11 +158,20 @@ if (!hasInput) {
 // input events fire exactly as they do for a person.
 await ev(cdp, `(function(){var e=${INPUT};e.focus();e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
 await cdp.send('Input.insertText', { text: SENTENCE });
-const typed = await ev(cdp, `(function(){var e=${INPUT};return e?e.value:null})()`);
+/* ONE READ IS NOT A MEASUREMENT. Run 52037179187 read the box once, immediately, and called the result "nothing was
+   sent" - while the same Arabic sentence typed into the same build worked in the run beside it. insertText is
+   asynchronous in the page, so the read waits for the value to arrive, and only a box that is still empty after three
+   seconds is a failure. The last value read is what the sentence names. */
+let typed = await ev(cdp, `(function(){var e=${INPUT};return e?e.value:null})()`);
+const typedDeadline = Date.now() + 3000;
+while (typed !== SENTENCE && Date.now() < typedDeadline) {
+  await sleep(200);
+  typed = await ev(cdp, `(function(){var e=${INPUT};return e?e.value:null})()`);
+}
 say('typed into #input: ' + JSON.stringify(typed));
 if (typed !== SENTENCE) {
   RESULT.typed = false;
-  finish(1, 'measured-but-did-not-act', 'the textarea holds ' + JSON.stringify(typed) + ' after typing ' + JSON.stringify(SENTENCE) + ', so nothing was sent and no card could appear');
+  finish(1, 'measured-but-did-not-act', 'the textarea holds ' + JSON.stringify(typed) + ' 3s after typing ' + JSON.stringify(SENTENCE) + ', so nothing was sent and no card could appear');
 }
 RESULT.typed = true;
 

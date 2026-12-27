@@ -136,6 +136,15 @@ jobs:
           git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
           test -d tools/release/ || { echo "FAIL: tools/release/ did not arrive from $GITHUB_SHA, so every gate below would run whatever the build tree happens to carry"; exit 1; }
           echo "tooling from $GITHUB_SHA; the tree being built stays as checked out"
+      # THE CARD'S "NO" HAS TO REACH THE AGENT. The page's denyPlan used to send nothing, so the agent waited out its
+      # 300 seconds and told a person who had said no that the plan had timed out. The self-test drives the page's own
+      # module with a bridge that records what it is asked to send and fails if a deny sends nothing - run it here,
+      # before the build, so a leg cannot package a page whose "no" tells nobody.
+      - name: The card's no reaches the agent
+        shell: bash
+        run: |
+          set -e
+          node tools/ci/lucid-desk-deny-selftest.mjs lucid-web/lucid-desk-agent.js
       - name: The tree is the sha this run names, and that sha is on the app branch
         shell: bash
         run: |

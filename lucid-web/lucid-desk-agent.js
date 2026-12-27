@@ -286,7 +286,16 @@
           .then(function (r) { return { ok: !!(r && r.ok === true), raw: r }; })
           .catch(function (e) { return { ok: false, error: String(e && e.message || e) }; });
       },
-      denyPlan: function () { return { ok: true, text: s('denied') }; },
+      /* A DENY THAT TELLS NOBODY IS A DENY THE AGENT NEVER HEARS. This used to return the sentence and send
+         nothing, and the plan waiter behind it ran its full 300 seconds before emitting 'approval_timeout' - so a
+         person who pressed "no" was told, five minutes later, that the plan had timed out. The agent already accepts
+         a deny (agent.js: case 'deny' -> onPlanDecision(msg, false)); the page simply never sent one. It mirrors
+         approvePlan, and tools/ci/lucid-desk-deny-selftest.mjs fails if it ever goes back to sending nothing. */
+      denyPlan: function (planId) {
+        return Promise.resolve(b.request('deny', { planId: planId }, 20000))
+          .then(function (r) { return { ok: !!(r && r.ok === true), text: s('denied'), raw: r }; })
+          .catch(function (e) { return { ok: false, text: s('denied'), error: String(e && e.message || e) }; });
+      },
       onEvent: function (cb) {
         try { return b.onEvent ? b.onEvent(cb) : function () {}; } catch (e) { return function () {}; }
       },
