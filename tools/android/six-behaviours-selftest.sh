@@ -118,14 +118,44 @@ else
   rm -rf "$TMPD"
 fi
 
-# 5. THE SCRIPT REFUSES AN EMPTY ACCOUNT. It used to read ${{ inputs.account_name }} straight out of the workflow,
-# which is a bad substitution in a file - run 52033085876 died on it. The account comes from the environment now, and
-# an empty one has to be a refusal rather than a run that signs in as nobody.
-OUT=$(ACCOUNT_NAME="" ACCOUNT_PIN="" bash "$SCRIPT" 2>&1 | tail -1)
-case "$OUT" in
-  COULD-NOT-RUN:*) pass "an empty account is refused, not run" ;;
-  *) fail "the script ran with no account: its last line was $OUT" ;;
-esac
+# 5. THE ACCOUNT COMES FROM THE ENVIRONMENT, AND AN EMPTY ONE IS A REFUSAL. The script used to read
+# ${{ inputs.account_name }} straight out of the workflow, which is a bad substitution in a file: run 52033085876
+# died on it at line 168, after the door had already been proved ready. Three things have to hold, and each is
+# checked separately because each fails on its own.
+
+# 5a. NO WORKFLOW EXPRESSION MAY SURVIVE IN A SHELL FILE. GitHub expands ${{ }} in the workflow file and nowhere
+# else, so one in a script is a bad substitution the moment that line runs. This grep is what would have caught run
+# 52033085876 before an emulator was ever booted.
+EXPR=$(grep -n '\${{' "$SCRIPT" | grep -v '^[0-9]*:[[:space:]]*#' || true)
+if [ -n "$EXPR" ]; then
+  echo "$EXPR"
+  fail "a workflow expression is left in the script: every line above is a bad substitution the moment it runs"
+else
+  pass "no workflow expression is left in the script"
+fi
+
+# 5b. THE WORKFLOW HANDS THE ACCOUNT OVER AS ENVIRONMENT. A script that reads the environment and a workflow that
+# never sets it are two halves of the same run as nobody.
+if grep -q 'ACCOUNT_NAME: ${{ inputs.account_name }}' "$WORKFLOW" && grep -q 'ACCOUNT_PIN: ${{ inputs.account_pin }}' "$WORKFLOW"; then
+  pass "the workflow passes ACCOUNT_NAME and ACCOUNT_PIN as environment"
+else
+  fail "the workflow does not pass ACCOUNT_NAME and ACCOUNT_PIN as environment, so the guard would refuse every run"
+fi
+
+# 5c. THE GUARD ITSELF, CUT OUT AND RUN ON ITS OWN. The earlier version of this check ran the whole script with an
+# empty account and read its last line, and any earlier refusal satisfies that - on a machine with no adb the last
+# line is the adb refusal, so the check passed without ever reaching the guard. Here the guard is the only code in
+# the shell, so COULD-NOT-RUN can come from nowhere else.
+GUARD=$(sed -n '/^NAME="${ACCOUNT_NAME:-}"$/,/^fi$/p' "$SCRIPT")
+if [ -z "${GUARD:-}" ]; then
+  fail 'the account guard is not in the script: the line NAME="${ACCOUNT_NAME:-}" and its refusal are gone'
+else
+  OUT=$(ACCOUNT_NAME="" ACCOUNT_PIN="" bash -c 'FAILED=0; COULD_NOT_RUN=0; '"$GUARD"'; echo reached-the-end' 2>&1 | tail -1)
+  case "$OUT" in
+    COULD-NOT-RUN:*) pass "an empty account is refused by the guard itself, not by a step before it" ;;
+    *) fail "the guard let an empty account through: its last line was $OUT" ;;
+  esac
+fi
 
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
