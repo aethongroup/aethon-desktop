@@ -209,6 +209,20 @@ case "$INK" in
   *) fail "ink.py's cases did not pass: $INK" ;;
 esac
 
+# 8. THE DESTINATION BAR IS SETTLED BEFORE ANY BEHAVIOUR. Both frames of the room showed its band flat dark, and the
+# six verdicts below depend on reaching الكود - so the gate asks whether anything is drawn there and whether a tap at
+# its centre changes the route, and refuses before it measures anything it cannot reach.
+NAV=""
+grep -q 'ink.py band --box' "$SCRIPT" || NAV="$NAV the-drawn-read"
+grep -q 'NAV_TAP="360,1400"' "$SCRIPT" || NAV="$NAV the-bands-centre-number"
+grep -q 'tap "\$NAV_TAP" 4' "$SCRIPT" || NAV="$NAV the-tap-that-uses-it"
+grep -q 'the destination bar did not answer a tap at its own centre' "$SCRIPT" || NAV="$NAV the-refusal"
+if [ -z "$NAV" ]; then
+  pass "the destination bar is settled by a pixel read and a route change before any behaviour runs"
+else
+  fail "the destination-bar probe is incomplete:$NAV"
+fi
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 exit 0
