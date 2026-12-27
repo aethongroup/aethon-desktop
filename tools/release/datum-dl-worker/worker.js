@@ -93,6 +93,12 @@ export async function verifyBuildWriter(request, now = Date.now()) {
 
 export const BUILD_PLATFORMS = ['android','windows','linux','linux-deb','mac','mac-intel','web'];
 export const LEASE_MS = 125_000;
+/* How old the document's own registry snapshot may be and still answer a page view. The document is
+   regenerated on a thirty-minute schedule, so this is deliberately looser than that - what it must not
+   do is serve a snapshot from before the last generation as if it were now. Beyond it the object is
+   asked instead, which is the old behaviour and the honest fallback when the generation could not read
+   the registry at all. */
+const BUILD_SNAPSHOT_MAX_AGE_MS = 45 * 60_000;
 const MAX_CUT_MS = 3 * 60 * 60_000;
 const SESSION = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const VERSION = /^[0-9][a-zA-Z0-9.+-]{0,47}$/;
@@ -273,7 +279,12 @@ export const BUILD_STATUS_CLIENT_JS = String.raw`(function mountDatumBuildStatus
       .catch(()=>{ snapshot = null; })
       .finally(()=>{
         currentRead = null;
-        if (paint() && visible()) poll = setTimeout(refresh,35_000);
+        /* POLLED AT THE LEASE'S OWN RESOLUTION. This was 35 seconds, four reads for every one that could
+       differ: a lease cannot change state faster than LEASE_MS (125s), so a faster poll only spends the
+       account's Durable Objects allowance on an answer that cannot have moved. With the registry served
+       from the document a poll no longer reaches the object at all, and this keeps even that cheap read
+       honest. */
+    if (paint() && visible()) poll = setTimeout(refresh,125_000);
       });
   }
   let sawSlots = Boolean(document.querySelector(selector));
@@ -3081,11 +3092,29 @@ async function handle(request, env, sentrixCompat) {
     const expandedBuildState = /^\/(?:document\/)?versions\.json$/.test(path) && url.searchParams.get('include') === 'build-status';
     if (compactBuildState || expandedBuildState) {
       if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null,{status:405,headers:{allow:'GET, HEAD'}});
-      const [releaseDoc,leases] = await Promise.all([documentRows(env,refresh), readBuildLeases(env)]);
+      const releaseDoc = await documentRows(env,refresh);
       if (!releaseDoc.ok) return jsonOut({error:'document_unreadable'},503,'no-store');
-      const status = buildStates(releaseDoc.doc,leases);
-      if (compactBuildState) return jsonOut(status,leases.verified ? 200 : 503,'no-store');
-      return jsonOut({...releaseDoc.doc, buildStatus:status},200,'no-store');
+      /* THE DOCUMENT FIRST, THE OBJECT ONLY WHEN THE DOCUMENT CANNOT ANSWER.
+         Measured 2026-12-27: the account's Durable Objects daily free limit was reached at 16:36Z and every
+         DO-backed read answered 503 - while the download page's client polls this route every 35 seconds per
+         visible tab, so the allowance was spent by attention rather than by builds. The generation now reads
+         the registry once and writes it into versions.json (derive-downloads.mjs); this route serves that
+         snapshot while it is fresh, and falls back to the object when the document carries none, or one older
+         than the lease bound can explain. A page view then costs no Durable Object read at all, and the
+         answer says which side it came from in x-build-status-source so the difference is measurable rather
+         than argued. */
+      const snap = releaseDoc.doc && releaseDoc.doc.build_status;
+      const snapAge = snap && snap.verified === true && snap.observedAt ? Date.now() - Date.parse(snap.observedAt) : Infinity;
+      const fromDocument = Number.isFinite(snapAge) && snapAge <= BUILD_SNAPSHOT_MAX_AGE_MS;
+      const status = fromDocument
+        ? { schema: 1, verified: true, observedAt: snap.observedAt, products: snap.products || {} }
+        : buildStates(releaseDoc.doc, await readBuildLeases(env));
+      const source = fromDocument ? 'document' : 'object';
+      if (expandedBuildState) return jsonOut({...releaseDoc.doc, buildStatus:status},200,'no-store');
+      const out = jsonOut(status, status.verified ? 200 : 503, 'no-store');
+      const h = new Headers(out.headers);
+      h.set('x-build-status-source', source);
+      return new Response(out.body, {status: out.status, statusText: out.statusText, headers: h});
     }
 
     /* Build artifacts, published once by a run and read by whoever needs them. Before the router,

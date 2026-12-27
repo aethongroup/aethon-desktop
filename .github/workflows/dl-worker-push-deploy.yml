@@ -236,6 +236,12 @@ jobs:
       - name: The document is retired on the Worker host, and the successor urls name a host that resolves
         if: ${{ !cancelled() }}
         run: node tools/release/datum-dl-worker/retired-on-worker-host.test.mjs
+      # The registry is served from the document rather than the Durable Object, and the page polls at the
+      # lease's own 125-second resolution. Both exist because the account's DO allowance ran out at 16:36Z on
+      # 2026-12-27 while every visible tab polled a route that could only repeat itself.
+      - name: The build-state registry comes from the document, and the page polls at the lease bound
+        if: ${{ !cancelled() }}
+        run: node tools/release/datum-dl-worker/build-status-from-document.test.mjs
       # The hooks live in seventeen jobs across sixteen workflows, and the first landing of them was
       # checked by reading a truncated file list - which is how a claim about twenty-odd files gets made
       # without a check. This asks each hook the four questions a reader cannot ask by eye.

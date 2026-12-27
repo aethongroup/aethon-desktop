@@ -6080,11 +6080,41 @@ for (const p of Object.keys(all)) {
   all[p].shown_platforms = PAGE_PLATFORMS.filter((os) => Boolean(resolved[p] && resolved[p][os] && resolved[p][os].ok) || everShipped(p, os));
 }
 
+/* THE BUILD-STATE REGISTRY IS READ ONCE HERE, NOT ONCE PER PAGE VIEW.
+   Measured 2026-12-27: the account's Durable Objects daily free limit was reached at 16:36Z and every
+   DO-backed read answered 503 - and the download page's own client polls /build-status.json every 35
+   seconds for as long as a tab is visible, so the allowance was being spent by attention rather than by
+   builds. A lease cannot change state faster than its own 125-second bound, so those reads could only
+   repeat. This generation reads the registry once and writes the answer into the document every consumer
+   already fetches; the Worker serves that field to the page and only falls back to the object when the
+   document carries no usable snapshot. A generation that cannot read the registry says so in the field
+   ("unread") instead of writing a false "nothing is building". */
+const BUILD_STATUS_UNREAD_MS = 2500;
+async function readBuildStatusOnce() {
+  const url = `${PUBLIC_BASE}/build-status.json`;
+  try {
+    const r = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(BUILD_STATUS_UNREAD_MS) });
+    if (!r.ok) return { verified: false, unread: `HTTP ${r.status} from ${url}`, readAt: new Date().toISOString() };
+    const d = await r.json();
+    if (!d || d.schema !== 1 || d.verified !== true || typeof d.products !== 'object') {
+      return { verified: false, unread: `the registry answered but did not verify (schema ${d && d.schema}, verified ${d && d.verified})`, readAt: new Date().toISOString() };
+    }
+    return { verified: true, observedAt: d.observedAt || null, products: d.products, readAt: new Date().toISOString() };
+  } catch (e) {
+    return { verified: false, unread: `the registry could not be read (${String((e && e.message) || e)})`, readAt: new Date().toISOString() };
+  }
+}
+const buildStatusSnapshot = await readBuildStatusOnce();
+console.log(buildStatusSnapshot.verified
+  ? 'build status: read once for this generation (' + Object.keys(buildStatusSnapshot.products || {}).length + ' product(s)), served to the page from this document'
+  : 'build status: UNREAD for this generation - ' + buildStatusSnapshot.unread);
+
 const versionsPayload = () => ({
   generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS,
   release_list: releaseListCompleteness(FULL_RELEASE_LIST),
   freshness, generator: GENERATOR, version_parity: parity, products: all, parts,
   buildStatusUrl: `${PUBLIC_BASE}/build-status.json`,
+  build_status: buildStatusSnapshot,
 });
 const versionsBody = JSON.stringify(versionsPayload(), null, 2) + '\n';
 // A windowed generation cannot write the served report, but the tree it deploys must still carry one:

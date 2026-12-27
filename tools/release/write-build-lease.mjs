@@ -64,7 +64,12 @@ async function main() {
   } else if (mode === 'heartbeat') {
     const start = Date.now();
     while (Date.now() - start < 3*60*60_000) {
-      await delay(40_000);
+      /* HALF THE LEASE, NOT A THIRD OF IT. The lease is 125 seconds (LEASE_MS in worker.js) and this
+         heartbeat was every 40 seconds, so one lease cost three Durable Object writes for every window
+         that can only expire once - and on 2026-12-27 the account's DO allowance ran out at 16:36Z. Twice
+         per window still leaves a full 65 seconds of margin for a slow run, and a lease that misses its
+         heartbeat expires on its own rather than showing a dead cut as building. */
+      await delay(60_000);
       const record = await readRecord();
       if (!record || record.finished) return;
       try { await update('heartbeat',record); } catch { /* expires on its own */ }
