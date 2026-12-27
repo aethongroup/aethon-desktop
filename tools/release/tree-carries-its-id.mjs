@@ -23,6 +23,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
+/* THE DECLARED ID WIDTH, READ ONCE, FROM THE ONE FILE THAT DECLARES IT (tools/release/content-id.json).
+   A declaration that cannot be read is a failure rather than a guess: this script exists to say whether a
+   tree carries its own id, and a shape typed into it would answer a different question. */
+const DECLARED_HEX = (() => {
+  try {
+    return Number(JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'content-id.json'), 'utf8')).hex);
+  } catch {
+    return 0;
+  }
+})();
+if (!Number.isInteger(DECLARED_HEX) || DECLARED_HEX < 7) {
+  console.error('FAIL [tree-carries-its-id]: tools/release/content-id.json gave no usable width, so an id cannot be checked for its shape');
+  process.exit(1);
+}
+
 const here = path.dirname(new URL(import.meta.url).pathname);
 const products = JSON.parse(fs.readFileSync(path.join(here, 'products.json'), 'utf8'));
 
@@ -149,8 +164,15 @@ for (const [name, spec] of Object.entries(products)) {
     failed++;
     continue;
   }
-  /* The shape is the product's own declaration, defaulting to the fleet's 7 hex. eon publishes 8. */
-  const idPattern = new RegExp((build && ((build.fingerprint && build.fingerprint.id_pattern) || build.id_pattern)) || '^v[0-9a-f]{7}$');
+  /* The shape is the product's own declaration, defaulting to the width tools/release/content-id.json declares.
+     This line used to fall back to '^v[0-9a-f]{7}$' and its comment said "the fleet's 7 hex. eon publishes 8",
+     which was false twice over: the fleet's width is twelve since 2026-12-27, and eon's ids carry no leading
+     "v" at all (its prefix is empty), so eon passed this check only because its own products.json block
+     declares a pattern. Measured at 58f446a with the step's own command: lucid vd9caa2172d5d, cortex
+     v40a63627b78f, ident v4eeabd5e8d5f and datum-tv v29fc16a3ff4f were all refused as "not a content id"
+     while tests/build-id-fleet.mjs passed at the same commit - the ids were right and only this reader was
+     wrong. A product that declares id_pattern still wins; everything else reads the one declaration. */
+  const idPattern = new RegExp((build && ((build.fingerprint && build.fingerprint.id_pattern) || build.id_pattern)) || `^v[0-9a-f]{${DECLARED_HEX}}$`);
   if (!idPattern.test(derived)) {
     console.log(`${name}: FAIL - the derivation gave ${JSON.stringify(derived)}, which is not a content id (expected ${idPattern})`);
     failed++;

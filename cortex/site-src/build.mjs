@@ -159,8 +159,24 @@ if (!/^[0-9a-f]{40}$/.test(sourceCommit)) {
 }
 const bid = (flag) => execFileSync('python3', [new URL('../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', flag, 'public'], { encoding: 'utf8' }).trim();
 const serverId = bid('--server-of');
-if (!/^(v[0-9a-f]{7}|none)$/.test(serverId)) {
-  console.error('build: FAIL - the server id ' + JSON.stringify(serverId) + ' is neither a content id nor "none"');
+/* THE WIDTH IS THE DECLARATION, NOT SEVEN TYPED HERE. This pattern refused a correct twelve-hex server id, so
+   the whole CORTEX build stopped: "build: FAIL - the server id \"v9d748baaf728\" is neither a content id nor
+   \"none\"" - which is what build-id-variant's second-tree step reported as COULD-NOT-RUN at 58f446a, with
+   the build's own first lines saying nothing about the width. The number lives in tools/release/content-id.json
+   and nowhere else; a declaration that cannot be read stops the build rather than guessing. */
+const declaredHex = (() => {
+  try {
+    return Number(JSON.parse(readFileSync(new URL('../../tools/release/content-id.json', import.meta.url), 'utf8')).hex);
+  } catch {
+    return 0;
+  }
+})();
+if (!Number.isInteger(declaredHex) || declaredHex < 7) {
+  console.error('build: FAIL - tools/release/content-id.json gave no usable width, so the server id cannot be checked for its shape');
+  process.exit(1);
+}
+if (!new RegExp(`^(v[0-9a-f]{${declaredHex}}|none)$`).test(serverId)) {
+  console.error('build: FAIL - the server id ' + JSON.stringify(serverId) + ' is neither a content id (' + declaredHex + ' hex, the declared width) nor "none"');
   process.exit(1);
 }
 /* --resolved-def, NOT --current-def: --current-def answers "the newest definition this tool knows", and
