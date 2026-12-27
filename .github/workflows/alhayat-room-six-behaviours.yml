@@ -163,6 +163,24 @@ jobs:
           # Leaving the input empty is the declaration that this gate does read it: an empty capture is then
           # COULD-NOT-RUN (exit 3) rather than a green that measured nothing.
 
+      - name: The package this run measured, kept with the run
+        if: always()
+        # A RUN THAT BUILDS A PACKAGE AND KEEPS ONLY THE SCREENSHOTS CANNOT PROVE ANYTHING ABOUT THE PACKAGE.
+        # Measured 2026-12-27 on run 52091101428: the microphone verdict came from a harness APK of 7,182,418 bytes,
+        # sha256 eab59e51e9f337b4ad1b7205ff6fce6785fc59990870f0f4a466ccddf13c15af, and the artifact held out/ only.
+        # The packaged AndroidManifest.xml is the only place a permission question is answered - the tree file and
+        # the self-test are both claims about what should be in the package - so the package is kept beside them.
+        run: |
+          set -uo pipefail
+          mkdir -p out
+          if [ -f /tmp/apk/alhayat-room-harness.apk ]; then
+            cp /tmp/apk/alhayat-room-harness.apk out/0-alhayat-room-harness.apk
+            sha256sum out/0-alhayat-room-harness.apk | tee out/0-alhayat-room-harness.apk.sha256
+            echo "kept with this run: out/0-alhayat-room-harness.apk"
+          else
+            echo "COULD-NOT-RUN: this run built no harness APK, so the packaged manifest cannot be read from this artifact"
+          fi
+
       - name: Keep the frames and the app's own lines
         if: always()
         uses: actions/upload-artifact@v4
