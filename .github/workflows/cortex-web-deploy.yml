@@ -161,12 +161,16 @@ jobs:
               sys.exit(0)
           old = json.loads(have.stdout)
           a, b = dict(old), dict(now)
+          # TWO FIELDS A SECOND BUILD CANNOT REPRODUCE: the commit (a commit cannot name itself) and the build
+          # time (a clock cannot be replayed). Everything else is compared, so a stale version.json is still
+          # caught here by the field that matters - the version and the build id it names.
           a.pop('source_commit', None); b.pop('source_commit', None)
+          a.pop('builtAt', None); b.pop('builtAt', None)
           if a != b:
               moved = {k: (a.get(k), b.get(k)) for k in set(a) | set(b) if a.get(k) != b.get(k)}
-              print('FAIL: version.json differs from the committed one in fields other than source_commit: ' + str(moved))
+              print('FAIL: version.json differs from the committed one in fields other than source_commit and builtAt: ' + str(moved))
               sys.exit(1)
-          print('PASS: the tree is the build of its own source, and version.json differs only in source_commit')
+          print('PASS: the tree is the build of its own source, and version.json differs only in source_commit and builtAt')
           PY
 
       - name: The site's locale packs say what the app's say

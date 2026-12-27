@@ -19,12 +19,13 @@ Usage:
 
 Exit: 0 written, 1 refused (and the tree is left untouched), 3 the arguments do not describe a document.
 """
+import datetime
 import json
 import os
 import sys
 import tempfile
 
-WRITTEN = ("build", "version", "source_commit", "source_repo")
+WRITTEN = ("build", "version", "source_commit", "source_repo", "builtAt")
 
 
 def refuse(why):
@@ -66,14 +67,22 @@ def write_document(tree, product, build_id, version, commit, owner=None):
     # a repository any more than it may invent a commit.
     if owner:
         doc["source_repo"] = owner
+    # WHEN THIS DOCUMENT WAS WRITTEN. Measured 2026-12-27: six products deploy a web front end without cutting a
+    # release tag, so the release list has no date for them and this document was the only thing that moved -
+    # silently. The feed could compare a row with the version here and could not say how old the claim was,
+    # which is the difference between "the page is ahead of the package" and "it was ahead on Tuesday".
+    # DATUM-TV already carries builtAt and ALHAYAT ROOM carries date; this is the same field, ISO UTC, written
+    # by the step that names the bytes rather than typed into the tree, so it cannot describe an older build
+    # than the one being published.
+    doc["builtAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2)
         fh.write("\n")
     os.replace(tmp, path)
-    print("version.json: build %s -> %s, version %s -> %s, source_commit -> %s%s"
+    print("version.json: build %s -> %s, version %s -> %s, source_commit -> %s%s, builtAt %s"
           % (before.get("build"), build_id, before.get("version"), version, commit,
-             (" in " + owner) if owner else " (no owner named)"))
+             (" in " + owner) if owner else " (no owner named)", doc["builtAt"]))
     print("   kept as the tree had them: " + ", ".join(
         "%s=%s" % (k, doc[k]) for k in sorted(doc) if k not in WRITTEN))
     return 0
@@ -148,6 +157,25 @@ def self_test():
     else:
         print("  FAIL a refused document was modified")
         fails += 1
+
+    # The build time is written, is a real instant, and describes THIS run rather than the tree it replaced.
+    dated = tree_with(json.dumps({"product": "forge", "build": "vOLD", "version": "1.0.43",
+                                  "source_commit": "4c96fa19", "builtAt": "2020-01-01T00:00:00.000Z"}))
+    write_document(dated, "forge", "vc331498", "1.0.44", "4c96fa19")
+    got = json.load(open(os.path.join(dated, "version.json"), encoding="utf-8")).get("builtAt")
+    try:
+        when = datetime.datetime.strptime(got, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=datetime.timezone.utc)
+        age = (datetime.datetime.now(datetime.timezone.utc) - when).total_seconds()
+    except Exception:
+        age = None
+    if age is None:
+        print("  FAIL builtAt is not an ISO UTC instant: %r" % (got,))
+        fails += 1
+    elif not -5 <= age <= 300:
+        print("  FAIL builtAt is not this build's time: %r (%.0fs from now)" % (got, age))
+        fails += 1
+    else:
+        print("  ok   builtAt names this build, replacing the older one the tree carried")
 
     if fails:
         print("self-test: %d case(s) wrong" % fails)

@@ -170,7 +170,24 @@ if (!/^(v[0-9a-f]{7}|none)$/.test(serverId)) {
    the served document while the committed carrier named 4, and the second-tree check caught the pair. */
 const idDef = execFileSync('python3', [new URL('../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', '--resolved-def'], { encoding: 'utf8' }).trim();
 if (!/^\d+$/.test(idDef)) { console.error('build: FAIL - build-id.py reported the id definition as ' + JSON.stringify(idDef)); process.exit(1); }
-writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: PLACEHOLDER, version: pkgVersion, source_commit: sourceCommit, server: serverId, id_def: Number(idDef) }, null, 2) + '\n');
+/* WHEN THIS DOCUMENT WAS WRITTEN, BECAUSE THE FEED CANNOT DATE IT OTHERWISE.
+ *
+ * Measured 2026-12-27: six products deploy a web front end without cutting a release tag, so the release list
+ * has no date for them and their version.json was the only thing that moved - and it moved silently. The feed
+ * could compare a row with the site's version and could not say how old that claim was, which is the
+ * difference between "the page is ahead of the package" and "the page was ahead of the package on Tuesday".
+ * DATUM-TV already carries builtAt and ALHAYAT ROOM carries date; this is the same field, ISO UTC.
+ *
+ * It is safe to add here because version.json is blanked WHOLE in the id derivation (build-id.py, the
+ * version.json branch), so a build time cannot move the id: the id is derived from the tree with this file
+ * replaced by a marker. Nothing about the stamp depends on it.
+ *
+ * It is NOT in the deploy's clean-tree comparison's allowed-to-differ list yet - that list held source_commit
+ * alone - so this patch adds it there in the same commit. A second build cannot reproduce a clock, and a
+ * comparison that expects one to is a check that fails on every honest deploy.
+ */
+const builtAt = new Date().toISOString();
+writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: PLACEHOLDER, version: pkgVersion, source_commit: sourceCommit, server: serverId, id_def: Number(idDef), builtAt }, null, 2) + '\n');
 
 // Pre-paint theme script: inlined at the top of <body>, hash added to the CSP (no unsafe-inline).
 {
