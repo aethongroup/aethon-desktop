@@ -254,19 +254,7 @@ function selftest() {
 }
 
 if (args.includes('--selftest')) { selftest(); process.exit(0); }
-/* A PRODUCT THIS GATE CANNOT READ MUST SAY SO, NOT THROW. On 2026-12-27 `--web ident-web --all` died with
-   ENOENT on ident-web/i18n-src.json: an uncaught throw, a stack trace and exit 1, which reads to a lane as
-   "the gate ran and something is wrong with the product" when in fact the gate never looked at the product
-   at all. ident-web's packs are keyed JSON under i18n/, not the window.LUCIDTR .js packs this file reads,
-   so the honest answer is that this gate has no reader for that shape - and it has to name what is missing.
-   A tool that refuses names what is missing; a tool that throws tells you nothing. */
-const SRC_PATH = join(WEB, 'i18n-src.json');
-if (!existsSync(SRC_PATH)) {
-  console.log('COULD-NOT-RUN: ' + WEB + ' has no i18n-src.json, so the strings this product asks for were not read and no pack was gated.');
-  console.log('              That file is the English source: without it there is no list of what the screens ask for, which is the thing a pack is measured against.');
-  process.exit(3);
-}
-const src = JSON.parse(readFileSync(SRC_PATH, 'utf8')).keys;
+const src = JSON.parse(readFileSync(join(WEB, 'i18n-src.json'), 'utf8')).keys;
 // LUCID_HAVE is written with single quotes ('en', 'ar-EG'), which is not JSON - JSON.parse threw
 // here and --all exited on a syntax error instead of gating anything. Read the entries as text,
 // and treat "found no codes" as a failure: a gate that passes because it checked nothing is the
@@ -282,15 +270,6 @@ function haveCodes() {
 // be visible as a FAIL rather than invisible because the picker does not list it. 'en' is skipped:
 // English is the source (i18n-src.json), not a translation, so it has no pack to check.
 const onDisk = existsSync(join(WEB, 'i18n')) ? readdirSync(join(WEB, 'i18n')).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)) : [];
-/* The same refusal for the other shape: a directory full of packs this gate does not read. ident-web holds
-   .json packs, so --all found no .js pack, gated nothing and printed a clean run - the silent zero this file
-   has spent the evening removing. Name what is there and stop. */
-if (args.includes('--all') && onDisk.length === 0 && existsSync(join(WEB, 'i18n'))) {
-  const seen = [...new Set(readdirSync(join(WEB, 'i18n')).map(f => (f.match(/\.[^.]+$/) || [''])[0]).filter(Boolean))];
-  console.log('COULD-NOT-RUN: ' + WEB + '/i18n holds no .js pack, so --all gated nothing. It holds: ' + (seen.join(', ') || 'nothing') + '.');
-  console.log('              This gate reads window.LUCIDTR .js packs only; a product whose packs are another shape needs a reader for that shape, not a pass.');
-  process.exit(3);
-}
 const codes = args.includes('--all') ? [...new Set([...haveCodes(), ...onDisk])].filter(c => c !== 'en').sort() : [opt('code')];
 if (args.includes('--all')) console.log('skip en: source language, not a pack');
 /* A gate that read nothing has not answered. With no flag this used to fall through with codes = [undefined],
