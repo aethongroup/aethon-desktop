@@ -915,6 +915,11 @@ else
   # name made every run red with two unmeasured behaviours; the list is the app's own model and it carries the paths.
   ws_verdict() {  # ws_verdict <behaviour> <name that was typed>
     _wb="$1"; _wn="$2"
+    # A BEHAVIOUR THAT WAS NEVER TAPPED CANNOT HAVE FAILED. Run 52071737083: the files toggle was refused by the new
+    # elementFromPoint check (the point its own rect names carries an svg that is not inside it), so nothing was tapped and
+    # nothing was typed - and this function still read the unchanged list and said "file: fails", which is the exact
+    # conflation the whole gate exists to refuse. The unreached list is consulted first, and its reason wins.
+    if unmeasured "$_wb" "the control this behaviour needs was never on the screen, so nothing was tapped and nothing about it was measured"; then return 0; fi
     case "${WS_AFTER:-REASON no read}" in
       REASON*) verdict "$_wb" "could-not-run" "the workspace list could not be read from the page after the create (${WS_AFTER#REASON }), so whether $_wn exists was not measured"; return 0 ;;
     esac

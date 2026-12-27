@@ -289,6 +289,10 @@ fi
 NM=""
 for b in file folder; do
   grep -q "ws_verdict $b " "$SCRIPT" || NM="$NM $b-is-not-judged-on-the-workspace-list"
+# AND A BEHAVIOUR THAT WAS NEVER TAPPED CANNOT HAVE FAILED. Run 52071737083 read an unchanged workspace list and said
+# "file: fails" for a behaviour whose controls the elementFromPoint check had just refused to tap. The list verdict consults
+# the unreached list first, and that is asserted here because it is the difference between a product failure and a could-not-run.
+grep -q 'if unmeasured "\$_wb"' "$SCRIPT" || NM="$NM a-list-verdict-ignores-whether-it-was-tapped"
 done
 grep -q 'data-wsopen' "$SCRIPT" || NM="$NM no-workspace-read"
 grep -q 'REASON\*)' "$SCRIPT" || NM="$NM a-failed-read-is-not-separated-from-an-empty-list"
