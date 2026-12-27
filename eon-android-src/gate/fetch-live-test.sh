@@ -57,10 +57,12 @@ check('a wrong build id names both and does not blame the fingerprint',
       and 'fingerprint' not in msg,
       repr(msg))
 
-# 3. Eight hex digits that are not the live fingerprint: the shape is called out.
-msg = mod.stamp_mismatch('deadbeef', LIVE_ID, LIVE_FP)
+# 3. A content-id-shaped stamp that is not the live fingerprint: the shape is called out. The width comes
+#    from tools/release/content-id.json rather than from this file, so the fixture asks the module for it -
+#    a fixture that types 8 would keep passing after the declaration moved, which is how this file went red.
+msg = mod.stamp_mismatch('deadbeefcafe'[:mod.CONTENT_ID_HEX], LIVE_ID, LIVE_FP)
 check('a fingerprint-shaped stamp is called out as the wrong shape',
-      msg is not None and 'eight hex digits' in msg and LIVE_FP in msg,
+      msg is not None and ('%d hex digits' % mod.CONTENT_ID_HEX) in msg and LIVE_FP in msg,
       repr(msg))
 
 # 4. Agreement is silent. This is the control in the other direction: if this fails, every good

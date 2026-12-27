@@ -49,7 +49,21 @@ DEST = sys.argv[2]
 PIN = {n: os.environ.get('EON_PIN_' + n.upper().replace('.', '_'))
        for n in ('index.html', 'eon.js', 'eon.css')}
 PIN = {k: v for k, v in PIN.items() if v}
-FP_RE = re.compile(r'^[0-9a-f]{8}$')
+# THE WIDTH COMES FROM THE ONE DECLARATION, NOT FROM THIS FILE. It was typed as 8 here and as 12 in
+# gate-common/release-notes.sh, so a product could not satisfy both: EON 1.12.37 built both legs green and
+# finalize refused its 8-hex id, and when the product was moved to 12 hex this line refused the same id as
+# "not eight hex digits" and killed both legs of 1.12.38. tools/release/content-id.json holds the number and
+# the reason; this reads it, and a refusal names the number it got, the number it wanted, and that file.
+def _content_id_hex():
+    import os
+    here = os.path.dirname(os.path.abspath(__file__))
+    path = os.path.join(here, '..', '..', 'tools', 'release', 'content-id.json')
+    with open(path, encoding='utf-8') as fh:
+        return json.load(fh)['hex'], path
+
+
+CONTENT_ID_HEX, CONTENT_ID_FILE = _content_id_hex()
+FP_RE = re.compile(r'^[0-9a-f]{%d}$' % CONTENT_ID_HEX)
 
 # The two files that exist only in the Android copy: the page loads
 # native-shim.js, and splash.css is the launch surface. Neither is on the site.
@@ -124,8 +138,8 @@ def stamp_mismatch(expect, build_id, fingerprint):
         msg += ('; the live content fingerprint is %r, which looks like the fingerprint was passed '
                 'instead of the build id' % fingerprint)
     elif FP_RE.match(expect):
-        msg += ('; expect_stamp is eight hex digits, the shape of a content fingerprint and not of a '
-                'build id like %r; the live content fingerprint is %r' % (build_id, fingerprint))
+        msg += ('; expect_stamp is %d hex digits, the shape of a content fingerprint and not of a '
+                'build id like %r; the live content fingerprint is %r' % (CONTENT_ID_HEX, build_id, fingerprint))
     return msg + '; nothing was written'
 
 
@@ -159,8 +173,9 @@ def main():
     if not build_id:
         raise SystemExit('FAIL: the live page carries an empty build id')
     if not FP_RE.match(fingerprint):
-        raise SystemExit('FAIL: the live page carries content fingerprint %r, which is not eight hex '
-                         'digits' % fingerprint)
+        raise SystemExit('FAIL: the live page carries content fingerprint %r, which is %d hex '
+                         'character(s) and the content-id width declared in %s is %d'
+                         % (fingerprint, len(fingerprint), CONTENT_ID_FILE, CONTENT_ID_HEX))
     try:
         version_bytes = fetch('version.json')
         live_version = json.loads(version_bytes.decode('utf-8', 'replace'))

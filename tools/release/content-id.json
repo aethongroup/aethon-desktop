@@ -1,0 +1,5 @@
+{
+  "hex": 12,
+  "why": "12 hex is 48 bits and 8 is 32. The id's whole job is to say a package is the page it was built from; with thousands of builds a 32-bit id can collide, and a collision here is a package that matches a page it was never built from. A shorter id is a weaker identity, not a different one.",
+  "measured": "2026-12-27: EON's page published the 8-hex a76bb431. Its 1.12.37 cut built both legs green and finalize refused it as 'not a 12-hex content id'; when the product was moved to 12 hex, its own fetcher refused the same id as 'not eight hex digits' and both legs died. Two guards, one identity, two numbers - which is why the number lives here now."
+}

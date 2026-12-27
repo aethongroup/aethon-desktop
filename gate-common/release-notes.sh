@@ -260,12 +260,18 @@ site_shell() {
     page=$(curl -fsSL -m 30 "$site/" 2>/dev/null) || page=""
     [ -n "$page" ] || { echo "FAIL: $site did not answer, so the content id it serves was not measured" >&2; return 1; }
     sb=$(printf '%s' "$page" | sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' | head -1)
-    if ! printf '%s' "$sb" | grep -qE '^[0-9a-f]{12}$'; then
+    # THE WIDTH IS DECLARED ONCE, in tools/release/content-id.json, and read here rather than typed. This file
+    # said 12 while EON's own fetcher said 8, so EON could not satisfy both: its 1.12.37 cut built both legs
+    # green and died here, and its 1.12.38 cut died in the legs against the same id once this rule moved.
+    if [ -z "${CONTENT_ID_HEX:-}" ]; then
+      . "$(git rev-parse --show-toplevel 2>/dev/null || pwd)/tools/release/content-id.sh"
+    fi
+    if ! printf '%s' "$sb" | grep -qE "^[0-9a-f]{${CONTENT_ID_HEX}}$"; then
       # THE SENTENCE NAMES THE NUMBER IT GOT, because "not a 12-hex content id" is a riddle and the reader is
       # usually someone deciding whether the page or the rule is wrong. Measured 2026-12-27: EON's page
       # published the 8-hex 'a76bb431', its 1.12.37 desktop cut built both legs green, and finalize refused
       # here with a sentence that did not say what it had read.
-      echo "FAIL: $site's page publishes '${sb:-no build id}', which is ${#sb} hex character(s) and this rule compares 12 - a content id is what says a package is the page it was built from, and 12 hex is 48 bits while 8 is 32, so an 8-hex id is a weaker identity rather than a shorter one" >&2
+      echo "FAIL: $site's page publishes '${sb:-no build id}', which is ${#sb} hex character(s) and the width declared in ${CONTENT_ID_FILE:-tools/release/content-id.json} is ${CONTENT_ID_HEX} - a content id is what says a package is the page it was built from, and a narrower one is a weaker identity rather than a shorter one" >&2
       return 1
     fi
     vj=$(curl -fsSL -m 30 "$site/version.json" 2>/dev/null) || vj=""
@@ -788,8 +794,8 @@ if [ "${1:-}" = "--self-test" ]; then
   sk_run site-shell-content-id-returns-a-wrong-id-as-wrong 0.5.7 "$H/orion-badpage" content-id 0 'ffffffffffff' ''
   # EON'S REAL FAILURE, not a description of it: its page published the 8-hex a76bb431 and its 1.12.37
   # desktop cut built both legs green before finalize refused here on 2026-12-27.
-  sk_run site-shell-content-id-refuses-an-8-hex-id 1.12.16 "$H/site-eon-eight" content-id 1 '' 'is 8 hex character(s) and this rule compares 12'
-  sk_run site-shell-content-id-needs-a-hex-id 1.12.16 "$H/site" content-id 1 '' 'hex character(s) and this rule compares 12'
+  sk_run site-shell-content-id-refuses-an-8-hex-id 1.12.16 "$H/site-eon-eight" content-id 1 '' 'is 8 hex character(s) and the width declared in'
+  sk_run site-shell-content-id-needs-a-hex-id 1.12.16 "$H/site" content-id 1 '' 'hex character(s) and the width declared in'
   sk_run site-shell-unknown-kind-is-refused 0.5.7 "$H/orion-both" digest 2 '' 'does not know'
   sk_run site-shell-nur-stamp-unchanged 0.1.6 "$H/site-digest" "" 0 'nur-web-v232' ''
   # The feed has no default. A caller that does not name the feed it means fails instead of measuring

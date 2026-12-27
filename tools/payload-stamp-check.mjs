@@ -27,6 +27,13 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+/* THE ONE DECLARATION OF THE CONTENT ID'S WIDTH (tools/release/content-id.json). Declared at the top of the
+   module rather than beside the CLI, because the self-test runs before the CLI block and a const in its
+   temporal dead zone is a ReferenceError that reads like a bug in the check. */
+const CONTENT_ID_FILE = fileURLToPath(new URL('./release/content-id.json', import.meta.url));
+const CONTENT_ID_HEX = JSON.parse(fs.readFileSync(CONTENT_ID_FILE, 'utf8')).hex;
+
+
 const CACHE_RE = /var CACHE = '([^']*)'/;
 
 /* The ceiling, written down so it cannot be raised by accident.
@@ -72,7 +79,7 @@ export function unstamp(rel, buf) {
   if (rel === 'index.html') {
     s = s.replace(/<meta name="fingerprint" content="[^"]*">/, '<meta name="fingerprint" content="*">');
     // The page states which build it is. sync-builds writes the release's own stamp here (run
-    // 48321447281: tree "0.85", package "1.12.12+64e3f187"), so it is a stamp, not content.
+    // 48321447281: tree "0.85", package "1.12.12+64e3f187a1b2"), so it is a stamp, not content.
     s = s.replace(/<meta name="build" content="[^"]*">/, '<meta name="build" content="*">');
   }
   if (rel === 'index.html') {
@@ -210,11 +217,13 @@ export function stampPresent(tree, pkg, version) {
     if (tc && pc !== tc) problems.push(`the packaged CACHE '${pc}' is not the payload's own '${tc}'`);
   }
   // The page's identity is the app's, so it does carry this release.
-  const wantMeta = new RegExp('^<meta name="build" content="' + version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\+[0-9a-f]{8}">$');
+  // THE WIDTH COMES FROM THE ONE DECLARATION (tools/release/content-id.json). It was typed as 8 here while
+  // gate-common/release-notes.sh wanted 12, so a product could not satisfy both - the reason that file exists.
+  const wantMeta = new RegExp('^<meta name="build" content="' + version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\+[0-9a-f]{' + CONTENT_ID_HEX + '}">$');
   try {
     const page = fs.readFileSync(path.join(pkg, 'index.html'), 'utf8');
     const meta = (page.match(/<meta name="build"[^>]*>/) || [''])[0];
-    if (!wantMeta.test(meta)) problems.push(`the packaged page's build meta is ${meta || '(missing)'}, not ${version}+<8 hex>`);
+    if (!wantMeta.test(meta)) problems.push(`the packaged page's build meta is ${meta || '(missing)'}, not ${version}+<${CONTENT_ID_HEX} hex> (width declared in ${CONTENT_ID_FILE})`);
   } catch {
     problems.push('the package has no index.html, so its build identity cannot be read');
   }
@@ -262,7 +271,7 @@ if (process.argv.includes('--self-test')) {
   };
   // The package carries the payload's own worker and version.json; only the page is stamped.
   const stamped = {
-    'index.html': '<meta name="build" content="1.12.12+64e3f187">\n<meta name="fingerprint" content="64e3f187">\n<script src="eon.js?v=230d8358"></script>\n',
+    'index.html': '<meta name="build" content="1.12.12+64e3f187a1b2">\n<meta name="fingerprint" content="64e3f187a1b2">\n<script src="eon.js?v=230d8358"></script>\n',
     'sw.js': tree['sw.js'],
     'version.json': tree['version.json'],
     'eon.js': 'body',
@@ -288,9 +297,9 @@ if (process.argv.includes('--self-test')) {
   check('a stamped package passes', stamped, false);
   // The defect that shipped on 1.12.15: a worker named for the app version around a payload that
   // names itself. This must be red, and it was green until 2026-12-10.
-  check('a worker named for the app version, not the payload, fails', { ...stamped, 'sw.js': "var CACHE = 'eon-1.12.12-64e3f187';\nPromise.all(['./', 'eon.css?v=36e64f19', 'eon.js?v=230d8358'].map(function (u) { return u; }));\n" }, true);
+  check('a worker named for the app version, not the payload, fails', { ...stamped, 'sw.js': "var CACHE = 'eon-1.12.12-64e3f187a1b2';\nPromise.all(['./', 'eon.css?v=36e64f19', 'eon.js?v=230d8358'].map(function (u) { return u; }));\n" }, true);
   check('a packaged version.json that disagrees with its worker fails', { ...stamped, 'version.json': '{"cache":"eon-0.85-00000000"}' }, true);
-  check('a page whose build meta lost the release stamp fails', { ...stamped, 'index.html': stamped['index.html'].replace('1.12.12+64e3f187', '0.85') }, true);
+  check('a page whose build meta lost the release stamp fails', { ...stamped, 'index.html': stamped['index.html'].replace('1.12.12+64e3f187a1b2', '0.85') }, true);
   check('a stamp under the wrong version fails', stamped, true, '1.12.11');
   check('a ?v= that is not eight hex fails', { ...stamped, 'index.html': stamped['index.html'].replace('v=230d8358', 'v=9') }, true);
   check('a byte changed outside the stamp fails', { ...stamped, 'eon.js': 'body2' }, true);
@@ -313,7 +322,7 @@ if (process.argv.includes('--self-test')) {
     { ...stamped, 'index.html': stamped['index.html'] + cdn }, false, V,
     { ...tree, 'index.html': tree['index.html'] + cdn });
   check('a package whose labels match its own files passes', { ...stamped, 'index.html': stamped['index.html'] }, false);
-  check('a build meta is still required to be a build meta', { ...stamped, 'index.html': stamped['index.html'].replace('<meta name="build" content="1.12.12+64e3f187">', '') }, true);
+  check('a build meta is still required to be a build meta', { ...stamped, 'index.html': stamped['index.html'].replace('<meta name="build" content="1.12.12+64e3f187a1b2">', '') }, true);
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(failures === 0 ? `self-test: ${cases} cases, 0 failed` : `self-test: ${failures} of ${cases} case(s) FAILED`);
   process.exit(failures === 0 ? 0 : 1);

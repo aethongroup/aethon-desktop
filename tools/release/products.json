@@ -1130,8 +1130,8 @@
      "_note_blank_release": "RELEASE joined VER on 2026-12-19. eon's tools/derive-build.mjs now derives the release number as well as the build id - a patch step when the served bytes move and the label has not - so the number is an OUTPUT of that derivation, and a hash that included it would move whenever the tool wrote it. eon's own rule blanks it (tools/sync-builds.mjs ID_LITERALS); this block mirrors that rule and was behind it: the deploy of eon 1.12.31 cut a release named eon-web-v0f52b926-s2acb5bf whose own version.json said 7e256f30, the same class as the id_def-2 pin of 14 December - one fact recorded twice, with nothing forcing the two to agree. Measured on that tree: without this entry this tool gives 0f52b926 and eon's own rule gives 7e256f30; with it both give 7e256f30.",
      "prefix": "",
      "hex": 8,
-     "id_pattern": "^[0-9a-f]{8}$",
-     "_note_id_pattern": "The shape a reader of this id may assume, declared here rather than written into each reader. Four checks had ^v[0-9a-f]{7}$ typed into them, which was true of every product until eon - whose published ids are 8 hex - and would have refused a correct id as 'not a content id'. A reader that does not find this field uses the fleet default of 7, so nothing else moves.",
+     "id_pattern": "^[0-9a-f]{12}$",
+     "_note_id_pattern": "The shape a reader of this id may assume, declared here rather than written into each reader. Four checks had ^v[0-9a-f]{7}$ typed into them, which was true of every product until eon - whose published ids were 8 hex - and would have refused a correct id as 'not a content id'. EON's ids are 12 hex since 2026-12-27, when the width became one declaration (tools/release/content-id.json: 12 hex is 48 bits, 8 is 32, and a content id exists to say a package is the page it was built from). This field must agree with that file; a reader that does not find this field uses the fleet default of 7, so nothing else moves.",
      "mirrors": "aethongroup/eon tools/sync-builds.mjs contentFingerprint"
     },
     "excluded": [
