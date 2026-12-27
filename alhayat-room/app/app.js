@@ -1166,6 +1166,59 @@ const ROOM = (NATIVE && NATIVE.room) || LS.get("ah.room", location.protocol === 
 const DEVICE = (() => { let d = LS.get("ah.device", null); if (!d) { d = Math.random().toString(36).slice(2, 8); LS.set("ah.device", d); } return d; })();
 const MY_NAME = () => LS.get("ah.name", null) || ("طالب " + DEVICE.slice(0, 2));
 let es = null;
+
+/* ---------- ONE STREAM, TWO TRANSPORTS, AND THE SOCKET IS THE ONE THAT COSTS NOTHING WHEN IT IS IDLE ----------
+   Measured 2026-12-27: the room's SSE stream holds the Durable Object open for as long as a student is connected, and
+   a classroom connected all day exhausts the free tier's daily duration - which took the room, the bridge and the
+   router down with it. The Worker answers a websocket on /ws through the Hibernation API, so an idle socket costs
+   nothing and the object is woken by the next message instead of being held open.
+   THE OLD ROAD STAYS. If the socket does not open, or closes before the room says hello, this falls back to the SSE
+   stream the page has always used - a failed upgrade must never leave a student looking at a room that says offline.
+   Both transports carry the same event names, so everything downstream is unchanged; the adapter is the new thing. */
+function openStream(sseUrl, wsUrl) {
+  const handlers = {};
+  const backlog = [];
+  let sock = null, src = null, closed = false, hello = false, fellBack = false;
+  const fire = (name, data) => {
+    if (!handlers[name] || !handlers[name].length) { backlog.push([name, data]); if (backlog.length > 200) backlog.shift(); return; }
+    for (const fn of handlers[name]) { try { fn({ data: JSON.stringify(data) }); } catch (e) {} }
+  };
+  const api = {
+    addEventListener(name, fn) {
+      (handlers[name] = handlers[name] || []).push(fn);
+      for (let i = backlog.length - 1; i >= 0; i--) {
+        if (backlog[i][0] === name) { const d = backlog[i][1]; backlog.splice(i, 1); try { fn({ data: JSON.stringify(d) }); } catch (e) {} }
+      }
+    },
+    close() { closed = true; try { if (sock) sock.close(); } catch (e) {} try { if (src) src.close(); } catch (e) {} }
+  };
+  const fallback = (why) => {
+    if (closed || fellBack) return;
+    fellBack = true;
+    try { if (sock) sock.close(); } catch (e) {}
+    try { console.log("AlHayatStream: the socket did not open (" + (why || "?") + "), using the stream"); } catch (e) {}
+    try {
+      src = new EventSource(sseUrl);
+      src.addEventListener("hello", () => { hello = true; });
+      for (const k of ["hello", "presence", "chat", "msg", "relay", "signal", "groups", "self", "state", "pong"]) {
+        src.addEventListener(k, (ev) => { let d = {}; try { d = JSON.parse(ev.data); } catch (e) { d = {}; } fire(k, d); });
+      }
+    } catch (e) {}
+  };
+  try {
+    sock = new WebSocket(wsUrl);
+    sock.onmessage = (ev) => {
+      let m = null; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (!m || !m.e) return;
+      if (m.e === "hello") hello = true;
+      fire(m.e, m.d);
+    };
+    sock.onerror = () => { if (!hello) fallback("error"); };
+    sock.onclose = () => { if (!hello) fallback("closed"); };
+    setTimeout(() => { if (!hello && !fellBack && !closed) fallback("timeout"); }, 2500);
+  } catch (e) { fallback("throw"); }
+  return api;
+}
 function connect() {
   if (es) { try { es.close(); } catch {} }
   try { syncAccount(); } catch (e) {}
@@ -1173,8 +1226,8 @@ function connect() {
   /* THE LABEL FOLLOWS THE STREAM, NOT A GUESS. It read "not connected" whenever the stream had never been
      opened, which is what a student saw on the room while the chat beside it was live. */
   state.room.conn = "connecting";
-  es = new EventSource(ROOM + "/events?name=" + encodeURIComponent(MY_NAME()) + "&device=" + DEVICE +
-    (tok ? "&token=" + encodeURIComponent(tok) : ""));
+  const q = "?name=" + encodeURIComponent(MY_NAME()) + "&device=" + DEVICE + (tok ? "&token=" + encodeURIComponent(tok) : "");
+  es = openStream(ROOM + "/events" + q, ROOM.replace(/^http/, "ws") + "/ws" + q);
   /* ONE STREAM PER DEVICE, AND THE CHAT RIDES IT. The chat module opened a second /events for the same device, and
      the room keeps one row per device - so the two streams cancelled each other in a loop and whichever was not
      current lost its events. Presence is how a raised hand reaches everyone, so the second stream was not a detail:
