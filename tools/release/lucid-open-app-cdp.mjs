@@ -39,13 +39,28 @@ const opt = (name, dflt) => {
 const PORT = Number(opt('port', '9222'));
 const SENTENCE = opt('sentence', '');
 const DECISION = opt('decision', 'approve');
-/* THE FOUR CASES, PLANTED. Main's instruction, 27 Dec 07:36: a planted case where denySent is true and denyAnswer is absent
-   must produce the "SENT but never answered" sentence and not the "threw" one. */
+/* THE PAGE ASKS THE AGENT WITH A 20s TIMEOUT (lucid-web/lucid-desk-agent.js denyPlan). A deny is only measured when
+   that promise has settled either way, so the watch loop has to outlast it by a margin - otherwise the probe reads the
+   trace while the answer is still in flight and calls the silence a finding. 22s, and it is not a tuning knob. */
+const DENY_WAIT_MS = 22000;
+
+/* THE CASES, PLANTED, AND ONE OF THEM IS THE REASON THIS FILE CHANGED. Main's instruction, 27 Dec 07:36: a planted case
+   where denySent is true and denyAnswer is absent must produce the "SENT but never answered" sentence and not the "threw"
+   one. 27 Dec 08:09: that case was unreachable in a real run, because the watch loop broke on denySent - the event that
+   asks the question - so no run could ever see an answer. The loop exits on the answer now, so the case is reachable, and
+   the two states on the other side of it are planted too: an answer that came back ok, and an answer that came back
+   not-ok with the shell's own reason. */
 if (process.argv.includes('--self-test')) {
   const cases = [
     ['sent and never answered',
      { denyClicked: true, denySent: true, denyAnswer: null, denyConsole: ['LUCID-DENY marker pl1', 'LUCID-DENY sent pl1'] },
-     'SENT the deny', 'threw'],
+     'no answer arrived within the 22s', 'threw'],
+    ['sent and answered ok',
+     { denyClicked: true, denySent: true, denyAnswer: true, denyConsole: ['LUCID-DENY sent pl1'] },
+     'ANSWERED it', 'no answer arrived'],
+    ['sent and answered not-ok with the shell\'s own reason',
+     { denyClicked: true, denySent: true, denyAnswer: false, denyAnswerReason: 'timeout', denyAnswerEvents: ['plan', 'state', 'result'] },
+     'the shell said "timeout"', 'no answer arrived'],
     ['clicked and threw before sending',
      { denyClicked: true, denySent: false, denyError: 'denyPlan is not a function' },
      'threw before sending: denyPlan is not a function', 'SENT the deny'],
@@ -63,7 +78,18 @@ if (process.argv.includes('--self-test')) {
     console.log((ok ? 'PASS: ' : 'FAIL: ') + name + ' -> ' + got);
     if (!ok) bad++;
   }
-  console.log('deny verdict self-test: ' + (cases.length - bad) + ' of ' + cases.length + ' cases behaved');
+  /* AND NO WATCH LOOP MAY EXIT ON THE EVENT THAT ASKS THE QUESTION. This is the general form of the deny defect, so it is
+     asserted against this file's own source rather than left to the next reader: a break condition that names denySent or
+     approveSent stops the loop at "the question was asked" and can never read the answer. Proven by hand - putting
+     `|| lastSeen.denySent` back in the deny branch turns this case red. */
+  const src = fs.readFileSync(new URL(import.meta.url), 'utf8');
+  const breaks = src.split('\n').filter((l) => /\bbreak;/.test(l) && /if \(/.test(l));
+  const blind = breaks.filter((l) => /lastSeen\.(denySent|approveSent)\b/.test(l));
+  const okLoop = blind.length === 0;
+  console.log((okLoop ? 'PASS: ' : 'FAIL: ') + 'no watch loop exits on the ask (' + breaks.length + ' break condition(s) read)'
+    + (okLoop ? '' : ' - these stop at the question: ' + blind.map((l) => l.trim()).join(' | ')));
+  if (!okLoop) bad++;
+  console.log('deny verdict self-test: ' + (cases.length + 1 - bad) + ' of ' + (cases.length + 1) + ' cases behaved');
   process.exit(bad ? 1 : 0);
 }
 
@@ -89,9 +115,17 @@ function denyWhy(r) {
   if (!r.denyClicked) {
     return 'the click never reached the deny handler (no denyClicked in the trace), so the selector or an overlay is the suspect' + said;
   }
+  if (r.denyAnswer === true) {
+    return 'the deny handler ran, SENT the deny and the agent ANSWERED it' + ((r.denyConsole || []).length ? ' (' + r.denyConsole.join(' / ') + ')' : '');
+  }
+  if (r.denyAnswer === false) {
+    return 'the deny handler ran and SENT the deny, and the answer came back not-ok'
+      + (r.denyAnswerReason ? ': the shell said "' + r.denyAnswerReason + '"' : ' (the page kept no reason)')
+      + ((r.denyAnswerEvents && r.denyAnswerEvents.length) ? ', with the agent having emitted ' + JSON.stringify(r.denyAnswerEvents) : '');
+  }
   if (r.denySent) {
     return 'the deny handler ran and SENT the deny (' + ((r.denyConsole || []).join(' / ') || 'the trace says denySent')
-      + '), and the agent never answered it: the page recorded no denyAnswer, so nothing came back';
+      + '), and no answer arrived within the ' + Math.round(DENY_WAIT_MS / 1000) + 's the page itself waits: the page recorded no denyAnswer, so nothing came back';
   }
   if (r.denyError) return 'the deny handler ran and threw before sending: ' + r.denyError;
   return 'the deny handler RAN (denyClicked is in the trace) and wrote neither denySent nor denyAnswer and no error line, so where it stopped is not recorded' + said;
@@ -312,11 +346,11 @@ RESULT.clickedAt = Date.now();
 say('clicked the card\'s ' + DECISION + ' button at ' + new Date(RESULT.clickedAt).toISOString());
 
 // 5. What the app says it did, from its own trace: the approve answer, the step's own event and its claim.
-const stepDeadline = Date.now() + WAIT_STEP_MS;
+const stepDeadline = Date.now() + (DECISION === 'deny' ? Math.min(WAIT_STEP_MS, DENY_WAIT_MS) : WAIT_STEP_MS);
 let lastSeen = { approveSent: false, events: 0, stepStatus: '', claim: null, errorAfter: null };
 while (Date.now() < stepDeadline) {
   lastSeen = await ev(cdp, `(function(){
-    var t=window.__lucidDeskTrace||{}; var evs=t.events||[]; var out={approveSent:!!t.approveSent,events:evs.length,stepStatus:'',claim:null,errorAfter:null,last:'',denied:false,denySent:false,denyAnswer:null,denyClicked:!!t.denyClicked,denyError:t.denyError||null};
+    var t=window.__lucidDeskTrace||{}; var evs=t.events||[]; var out={approveSent:!!t.approveSent,events:evs.length,stepStatus:'',claim:null,errorAfter:null,last:'',denied:false,denySent:false,denyAnswer:null,denyAnswerReason:null,denyAnswerEvents:null,denyClicked:!!t.denyClicked,denyError:t.denyError||null};
     for (var i=0;i<evs.length;i++){
       var b=null; try{ b=JSON.parse(evs[i].body||''); }catch(e){ b=null; }
       if(!b) continue;
@@ -334,7 +368,12 @@ while (Date.now() < stepDeadline) {
          "the card may not have been answered at all". The page now keeps denySent (it sent one) and denyAnswer (the
          agent's own reply); both are read here, and a deny is not measured until one of them says it happened. */
       if(t.denySent){ out.denySent=true; }
-      if(t.denyAnswer){ out.denyAnswer=!!t.denyAnswer.ok; }
+      if(t.denyAnswer){ out.denyAnswer=!!t.denyAnswer.ok;
+        /* THE REASON THE SHELL GAVE, which the page already keeps in denyAnswer.raw (lucid-web/app.js:1841) and which
+           nothing read: "answered, not ok" is a different fact from "never answered", and a refusal is a different fact
+           from the shell's own 20s timeout. Reading it costs no page change. */
+        out.denyAnswerReason=(t.denyAnswer.raw&&(t.denyAnswer.raw.reason||t.denyAnswer.raw.error))||t.denyAnswer.error||null;
+        out.denyAnswerEvents=(t.denyAnswer.raw&&t.denyAnswer.raw.events_seen)||null; }
       if(b.status==='denied'){ out.denied=true; }
       if(b.event==='stopped'){ out.denied=true; }
       out.last=(b.summary_ar||b.label_ar||out.last||'');
@@ -344,7 +383,13 @@ while (Date.now() < stepDeadline) {
   if (DECISION === 'approve') {
     if (lastSeen.stepStatus === 'done' || lastSeen.stepStatus === 'failed' || lastSeen.errorAfter) break;
   } else {
-    if (lastSeen.stepStatus === 'denied' || lastSeen.stepStatus === 'cancelled' || lastSeen.approveSent || lastSeen.denied || lastSeen.denySent) break;
+    /* A WATCH LOOP WHOSE EXIT INCLUDES THE EVENT THAT MAKES THE QUESTION ANSWERABLE CANNOT MEASURE THE ANSWER. This
+       branch used to break on denySent, which the page writes the instant it CALLS request('deny') - so the probe stopped
+       watching at "the question was asked", read the trace before any reply could arrive, and reported "the agent never
+       answered it". denyAnswer was absent by construction. Run 52060034125 carried that sentence as a product red for
+       four numbers. The exit is the ANSWER now: the page's own reply, or the app's own denied/cancelled/stopped result.
+       approveSent stays out of it for the same reason - it is the ask, not the answer. */
+    if (lastSeen.denyAnswer !== null || lastSeen.stepStatus === 'denied' || lastSeen.stepStatus === 'cancelled' || lastSeen.denied) break;
   }
   await sleep(500);
 }
