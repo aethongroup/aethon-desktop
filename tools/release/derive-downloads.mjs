@@ -341,14 +341,13 @@ const EMIT_PER_PRODUCT_LATEST = false;
  * with room to spare, and the assertion after the table is assembled refuses a generation that would cross it
  * rather than writing one and hoping.
  *
- * The order is a judgement and it is written as one: these are the products whose download links are handed to
- * people. There is no traffic table in this repository to rank them by, and inventing one would be worse than
- * saying so. A pair that misses the cap is not broken - it falls to the catch-all and costs one Worker
- * invocation, which is what every pair cost before this change.
+ * The order is derived from the feed, never written down here: the products with the most served rows first, then
+ * by name. There is no traffic table in this repository to rank them by, and a hand-kept list of product names is
+ * exactly what tools/ci/lint-product-lists.py exists to stop - it drifts from the fleet and nothing says so. A
+ * pair that misses the cap is not broken - it falls to the catch-all and costs one Worker invocation, which is
+ * what every pair cost before this change.
  */
 const PAIR_RULE_CAP = 60;
-const PAIR_RULE_FIRST = ['eon', 'lucid', 'alhayat-room', 'ident', 'forge', 'prism', 'nur', 'almahdy', 'alhayat',
-  'hub', 'datum-tv', 'cortex', 'redline', 'ferry', 'majlis'];
 const EMIT_PAIR_RULES = true;
 /* The whole table, not just the pairs: the other routes (versions, aliases, the held paths, the ISO parts and
    the catch-all) are about twenty-five lines, and the boundary was measured at a hundred applied entries. */
@@ -7378,7 +7377,9 @@ if (EMIT_PAIR_RULES) {
     const m = /^\/dl\/([^/*]+)\/([^/*]+)\s/.exec(l);
     if (m) haveRule.add(`${m[1]}/${m[2]}`);
   }
-  const ordered = [...PAIR_RULE_FIRST.filter((p) => all[p]), ...Object.keys(all).filter((p) => !PAIR_RULE_FIRST.includes(p))];
+  const servedRows = (p) => Object.values((all[p] && all[p].platforms) || {})
+    .filter((row) => row && typeof row === 'object' && row.tag && row.url).length;
+  const ordered = Object.keys(all).sort((a, b) => servedRows(b) - servedRows(a) || a.localeCompare(b));
   let pairRules = 0;
   for (const product of ordered) {
     const platforms = (all[product] && all[product].platforms) || {};
