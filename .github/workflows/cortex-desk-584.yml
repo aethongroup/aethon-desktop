@@ -188,6 +188,20 @@ jobs:
             if [ "$H" != "$EXPECT" ]; then echo "packaged web $H does not match the declared $EXPECT"; exit 1; fi
             echo "packaged web matches the declared hash"
           fi
+      - name: The package records which web build it carries, before anything is packaged
+        # THE STAMP IS THE REASON A RELEASE CAN SAY WHAT IT PACKAGED. It was written by tools/release/desk-copy.mjs,
+        # which this workflow never calls - it mirrors with tools/release/mirror-live.mjs instead - so on 2026-12-27
+        # run 52098174220 the publish job found no cortex/desk-src/app/PAYLOAD-STAMP.json and exited 3: "which site
+        # build this package carries was not read and no identity was written". The package shipped unlabelled.
+        # Written here from the tree that was mirrored, and checked against the build id this step already compared
+        # with the live site, so the stamp cannot name a build the package does not carry.
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/release/payload-stamp.mjs --site-tree cortex-site-tree --app cortex/desk-src/app \
+            --expect-site-build "$(node -p "require('./cortex-site-tree/version.json').build")"
+          cat cortex/desk-src/app/PAYLOAD-STAMP.json
+
       - name: Build the real installer (payload)
         id: payload
         shell: bash
@@ -262,6 +276,20 @@ jobs:
           node tools/release/check-packaged-requires.selftest.mjs
           node tools/release/check-packaged-requires.mjs "$PKGDIR"
           cat unpacked.size
+      - name: The stamp names the packaged payload, and travels inside it
+        # THE DIGEST IS OF THE PACKAGED PAYLOAD, not of the site tree: the question a person asks of a download is
+        # "which web build is in these bytes", and the only bytes that answer it are the ones electron-builder made.
+        # The stamp is rewritten with that digest and copied into the package, so the installed app can answer the
+        # same question without the release page.
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASAR=work/dist/win-unpacked/resources/app.asar
+          test -f "$ASAR" || { echo "COULD-NOT-RUN: no packaged payload at $ASAR, so the digest of the package is not in the stamp"; exit 3; }
+          node tools/release/payload-stamp.mjs --site-tree cortex-site-tree --app cortex/desk-src/app --payload "$ASAR"
+          cp cortex/desk-src/app/PAYLOAD-STAMP.json work/dist/win-unpacked/resources/PAYLOAD-STAMP.json
+          node -p "JSON.stringify(require('./cortex/desk-src/app/PAYLOAD-STAMP.json'), null, 2)"
+
       - name: Build the styled setup host
         shell: bash
         run: |
@@ -818,7 +846,7 @@ jobs:
           gh release edit "$TAG" --repo ${{ github.repository }} --notes-file body2.md
           echo "release body records: $ASSET packages live build $STAMP - $STATE"
           bash tools/release/provenance-step.sh $TAG
-      - name: The release says which web build it packaged
+      - name: The package says which web build it carries, and the document is written and read back
         # WHY THIS EXISTS. A gate that reads build-identity-<container>.json off every desktop release found
         # cortex-desktop-v5.162.21 carrying none. The LUCID and PRISM desktop releases carry one and CORTEX's
         # did not, so a CORTEX download could not say which web build it packaged without being opened.
@@ -841,7 +869,10 @@ jobs:
         run: |
           set -euo pipefail
           STAMPFILE=cortex/desk-src/app/PAYLOAD-STAMP.json
-          test -f "$STAMPFILE" || { echo "COULD-NOT-RUN: no $STAMPFILE, so which site build this package carries was not read and no identity was written"; exit 3; }
+          # A MISSING STAMP IS NOW A DEFECT, NOT A MEASUREMENT THIS RUN COULD NOT TAKE. The build writes it before
+          # packaging and rewrites it with the payload digest, so absence here means the build skipped its own
+          # record - and a release cut from such a package would be unlabelled. FAIL, not COULD-NOT-RUN.
+          test -f "$STAMPFILE" || { echo "FAIL: no $STAMPFILE, so this package cannot say which web build it carries and no release may be cut from it"; exit 1; }
           BUILD=$(node -p "require('./'+process.argv[1]).site_build||''" "$STAMPFILE")
           SRC=$(node -p "require('./'+process.argv[1]).source_commit||''" "$STAMPFILE")
           test -n "$BUILD" || { echo "COULD-NOT-RUN: $STAMPFILE names no site_build, so there is no build id to record"; exit 3; }
@@ -854,6 +885,16 @@ jobs:
             --note 'the site build this package was synced from, recorded by tools/release/desk-copy.mjs in cortex/desk-src/app/PAYLOAD-STAMP.json and checked against the live site before packaging' \
              --out build-identity-win.json
           cat build-identity-win.json
+          # THE DOCUMENT IS READ BACK BEFORE IT IS UPLOADED, so a run that is not publishing can still prove it was
+          # written. The upload and its read-back are the publish path's, and they run only when this run publishes:
+          # before 2026-12-27 both lived in one step with no condition, so a publish=false run tried to upload to a
+          # tag that does not exist and could not prove the half that matters - that the document says what the
+          # package carries.
+          node -p "const d=require('./build-identity-win.json'); d.site_build ? 'read back: site_build ' + d.site_build + ', version ' + d.version : (()=>{process.exit(1)})()"
+          if [ "${{ inputs.publish }}" != "true" ]; then
+            echo "not publishing: build-identity-win.json was written and read back here; the upload to $TAG belongs to a publish run"
+            exit 0
+          fi
           gh release upload "$TAG" build-identity-win.json --repo "$GITHUB_REPOSITORY" --clobber
           # Read it back, because an upload that exits 0 is the client's word. Three answers, three sentences:
           # present is a pass, absent after 60s is a FAIL, and a release this step cannot read is COULD-NOT-RUN -
