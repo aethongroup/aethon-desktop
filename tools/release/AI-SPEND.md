@@ -211,3 +211,34 @@ Either way: stop probing between refusals. A rate-limited endpoint that keeps be
 being renewed. One probe after the day boundary, and if it is still 429 the next is an hour later, never sooner. The
 180-minute probe schedule was deleted for that reason on 23 Dec; the one-shot probe at 00:10Z on 24 Dec is the only
 one left.
+
+## 2026-12-27 - the refusal and the counter have never agreed, three times
+
+The 4006 answer says the account has used its daily free allocation of 10,000 neurons. Our own count has
+contradicted that every time it has been read at a refusal:
+
+| date | the refusal | what the counter said |
+| --- | --- | --- |
+| 2026-12-21 | 4006 account_quota through the door | 5,691 neurons for the day |
+| 2026-12-23 | 429 at the edge, 34,022.027 served | 34,022.027, 77 minutes apart, unchanged |
+| 2026-12-27 | 4006 live since at least 10:10:33Z | 3,395.13 neurons, 917 calls, at 11:45:07Z (tools/ci/ai-day-total.jsonl) |
+
+Three refusals, and the number has been wrong in the same direction every time - low when Cloudflare says the
+allowance is spent, high on the day the door's own counter read 34,022 against a 10,000 allowance. Two
+explanations fit, and they are not the same defect:
+
+1. The analytics read lags the refusal by hours. Then the counter is honest and late, and a reading taken at a
+   refusal describes a state that has already moved.
+2. The analytics read counts a subset of what Cloudflare charges - per-model, excluding queued or cached
+   calls, or only the models this account calls directly. Then the counter is not a measurement of the
+   allowance at all, and no reading of it can settle a quota question.
+
+WHAT WOULD TELL THEM APART, without spending neurons on guesses: read what the analytics endpoint actually
+returns - which fields, whether it is per-model or per-account, and whether its own documentation says the
+number is a subset. A field that is per-model cannot answer an account-level question, and that is a fact
+about the field, not about the day.
+
+WHAT NOT TO DO, because it was tried today and it cannot work: calling one model and then another a few
+seconds later through the door. The door's breaker arms on a Cloudflare refusal for fifteen minutes and
+answers locally while it is armed, so the second call reports the door's state and says nothing about the
+second model. Three calls seven seconds apart are one measurement and two echoes.
