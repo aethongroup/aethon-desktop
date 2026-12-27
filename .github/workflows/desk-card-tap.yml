@@ -1,0 +1,55 @@
+name: Desk card tap (the in-page card, clicked, in the shell)
+
+# The desktop shell is a wrapper around the same page the phone carries, and it does not wire the native
+# dialog hooks either. The payload makes no native dialog call - 0 alert, 0 confirm, 0 prompt in
+# ident-2.2.97's assets/app.js - and the three that used to be there are an in-page ask() card now. What
+# has never been proved is the click inside the shell: that the card appears where a person can see it.
+#
+# Not in ico-crash-test.yml, which was the first suggestion: that workflow is a Windows installer crash
+# test. It builds an NSIS payload and runs the installer three times to read the crash module out of the
+# event log; it never opens a window, so there is nothing in it to click. This runs the app.
+on:
+  workflow_dispatch:
+    inputs:
+      why:
+        description: 'what this run is for, recorded in the log'
+        required: false
+        default: 'the in-page card, clicked, in the desktop shell'
+permissions:
+  contents: read
+concurrency:
+  group: desk-card-tap-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  tap:
+    name: Launch the shell, click the control, read the card back
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: A display, so the shell has somewhere to open
+        run: |
+          set -e
+          command -v xvfb-run >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq xvfb; }
+          xvfb-run --help >/dev/null && echo "xvfb-run is present"
+      - name: The shell's own dependencies
+        run: |
+          set -e
+          test -f sentrix-desk-src/package.json || { echo "FAIL: sentrix-desk-src/package.json is not in this tree"; exit 1; }
+          cd sentrix-desk-src && (npm ci --no-audit --no-fund 2>/dev/null || npm install --no-audit --no-fund) 2>&1 | tail -3
+      - name: Click the control and read the card back
+        # One click, one screenshot, one sentence. The script builds the state the control needs (an audit
+        # entry, through the app's own Templates view) and says CANNOT MEASURE rather than passing or failing
+        # when a control it needs is not on screen - a gate that cannot pass is worse than no gate.
+        run: bash tools/release/desk-tap-card.sh sentrix-desk-src 9222
+      - name: Keep the picture, whatever the verdict
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desk-card-tap-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/desk-card*.png
+            /tmp/desk-tap.log
+          if-no-files-found: warn
