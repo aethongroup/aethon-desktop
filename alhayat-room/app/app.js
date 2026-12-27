@@ -613,41 +613,13 @@ function clock() {
 }
 /* The battery, from the device through the shell. If the shell cannot answer, nothing is drawn: an
    icon that is always 76% full is not a reading, it is a decoration that looks like one. */
-/* PERMISSIONS ARE ASKED BY THE APP, AT FIRST OPEN, THROUGH THE OS PROMPT - his rule, stated more than once.
-   The microphone is a runtime permission, so it is asked once here; the camera is asked by the system when the
-   camera is first used, which is the same prompt by the same route. Nothing in the app tells him to go and find
-   a setting unless the phone has already refused twice. */
-function askPermissionsAtFirstOpen() {
-  /* THE APP ASKS FOR ITS OWN PERMISSIONS, AT FIRST OPEN, THROUGH THE REAL PROMPT. His standing rule, repeated on
-     2026-12-23: «وانت بردو لسة محلصتش مشكلة الأذونات» - no explanation screen, no sending him to settings, and a
-     real OS prompt rather than a drawing of one. Until now this asked for the microphone only, and only inside the
-     Android wrapper, so the camera was never asked anywhere and the browser and the desktop asked for nothing at
-     first open at all.
-     - Android: the bridge's requestPermission raises the system dialog; files and screen recording are not runtime
-       permissions there - the system picker and the capture consent are the permission, and Android asks each time
-       it is used, which is why they are not in this list.
-     - Browser and desktop: getUserMedia is the real prompt. It is called once, the tracks are stopped immediately,
-       and nothing is recorded - the ask is the point, not a stream.
-     A device that refuses leaves the app working: every capture path asks again when he actually taps it. */
-  try {
-    if (LS.get("ah.permsAsked", false)) return;
-    LS.set("ah.permsAsked", true);
-    const nat = nativeUpd();
-    if (nat && nat.requestPermission) {
-      ["mic", "camera"].forEach((kind) => {
-        try { if (!nat.permissionState || nat.permissionState(kind) === "unknown") nat.requestPermission(kind); } catch (e) {}
-      });
-      return;
-    }
-    const md = navigator.mediaDevices;
-    if (!md || !md.getUserMedia) return;
-    const ask = (constraints) => md.getUserMedia(constraints).then((st) => { st.getTracks().forEach((t) => t.stop()); })
-      .catch(() => {});   /* a refusal is an answer, not an error to show */
-    ask({ audio: true });
-    ask({ video: true });
-  } catch (e) {}
-}
-
+/* PERMISSIONS ARE ASKED WHEN A FEATURE NEEDS ONE, AND NEVER BEFORE THERE IS SOMETHING TO PRESS. His rule, and he
+   said it twice: nothing is requested at first open. Until 1.5.289 this function asked for the microphone and the
+   camera the moment the app started, through the OS prompt on Android and getUserMedia in the browser, gated only by
+   a flag in storage - a dialog with nothing behind it, on a screen where the person had not asked for anything. The
+   per-action asks already existed and are the whole of it now: CallScreen asks for the microphone when a call starts,
+   the WebView answers a capture request when the page actually wants one, and the system picker is the permission for
+   files and screen recording. The manifest still declares what the app may use; declaring is not asking. */
 function battery() {
   const el = document.getElementById("bat");
   const fill = document.getElementById("batFill");
@@ -3231,7 +3203,6 @@ if (AUTO_MEDIA) setTimeout(function () { const b = document.getElementById(AUTO_
 
 clock(); setInterval(clock, 20000);
   battery(); setInterval(battery, 60000);
-  askPermissionsAtFirstOpen();
   probeClassroom();
   /* A cold start with no name has nothing to show but the door, and the door needs none of the course. The
      default route is the room, and the room is made of the course, so without this the first paint waited

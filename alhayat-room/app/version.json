@@ -1,10 +1,10 @@
 {
-  "version": "1.5.289",
-  "webVersion": "1.5.289",
+  "version": "1.5.290",
+  "webVersion": "1.5.290",
   "date": "2026-12-27",
   "notes": {
-    "ar": "١٠٥ أداة في شاشة الأدوات: ٦٢ أداة جديدة تكمّل مجموعة freeformatter — CSV وExcel، SQL، YAML، CSS/JS/PHP، مُختبِرات regex، HTML، cron، توليد QR، وbcrypt. Parquet مش موجود لأننا مش بنقرا ملف حقيقي.",
-    "en": "105 tools on the tools screen: 62 new ones completing freeformatter's set - CSV/Excel, SQL, YAML, CSS/JS/PHP, regex testers, HTML, cron, QR generation and bcrypt. Parquet is absent because we cannot read a real file."
+    "ar": "الأذونات بقت بتتطلب وقت الحاجة بس: مفيش أي طلب للميكروفون أو الكاميرا أول ما تفتح البرنامج، والطلب بييجي لما تضغط على حاجة محتاجاها. وشيلنا سطور الخصوصية والشروط من جوه البرامج، والصفحات فضلت على النت.",
+    "en": "Permissions are asked only when a feature needs one: nothing asks for the microphone or the camera when the program opens, and the ask comes when you press something that needs it. The privacy and terms rows are out of the programs; the pages stay online."
   },
   "id_def": 4
 }
