@@ -77,6 +77,44 @@ def diff(argv):
     return 0 if changed >= mn else 1
 
 
+def band(argv):
+    """How much ink is drawn inside a box, against the box's own most common colour.
+
+    The question it answers is "is anything there at all": the destination bar is 64 CSS px pinned to the bottom of
+    this app, and in two frames of the room that band is flat dark. A count of pixels that differ from the band's own
+    modal colour says whether a bar is drawn in it, without needing a person to look.
+    """
+    x1, y1, x2, y2 = box(argv)
+    mn = int(argv[argv.index("--min") + 1]) if "--min" in argv else 200
+    paths = [a for a in argv if a.endswith(".raw")]
+    if len(paths) != 1:
+        print("usage: ink.py band --box x1,y1,x2,y2 [--min N] frame.raw", file=sys.stderr)
+        return 2
+    try:
+        w, h, f, hd, b = load(paths[0])
+    except Exception as e:
+        print("COULD-NOT-RUN: a frame could not be read (%s), so whether anything is drawn in the band was not measured" % (e,))
+        return 3
+    x2 = min(x2, w - 1)
+    y2 = min(y2, h - 1)
+    counts = {}
+    for y in range(max(0, y1), y2 + 1):
+        for x in range(max(0, x1), x2 + 1):
+            c = pixel(b, hd, w, x, y)
+            counts[c] = counts.get(c, 0) + 1
+    if not counts:
+        print("COULD-NOT-RUN: the box %d,%d,%d,%d is outside the frame" % (x1, y1, x2, y2))
+        return 3
+    modal = max(counts, key=counts.get)
+    ink = 0
+    for c, n in counts.items():
+        if abs(c[0] - modal[0]) + abs(c[1] - modal[1]) + abs(c[2] - modal[2]) > 24:
+            ink += n
+    print("band: %d pixel(s) inside %d,%d,%d,%d differ from the band's own colour %s, out of %d (the bar is %d)"
+          % (ink, x1, y1, x2, y2, modal, (x2 - x1 + 1) * (y2 - y1 + 1), mn))
+    return 0 if ink >= mn else 1
+
+
 def selftest():
     """The planted cases: a box that changed, a box that did not, and a file that is not a frame at all. Runs with
     no device - it writes its own raw frames - so the instrument that replaces the tree can be proved where the tree
@@ -110,6 +148,8 @@ def selftest():
         ("a box that did not change is not", diff(["diff", "--box", "0,100,199,140", "--min", "100", a, c]), 1),
         ("a file that is not a frame is COULD-NOT-RUN", diff(["diff", "--box", "0,0,10,10", d + "/short.raw", a]), 3),
         ("frames of different sizes are COULD-NOT-RUN", diff(["diff", "--box", "0,0,10,10", a, short_frame(d, w, h)]), 3),
+        ("a band with something drawn in it has ink", band(["band", "--box", "10,20,190,60", "--min", "200", b]), 0),
+        ("a flat band has none", band(["band", "--box", "10,100,190,140", "--min", "200", a]), 1),
     ]
     bad = 0
     for name, got, want in cases:
@@ -143,6 +183,8 @@ def main():
         return 2
     if argv[0] == "diff":
         return diff(argv)
+    if argv[0] == "band":
+        return band(argv)
     print("usage: ink.py diff --box x1,y1,x2,y2 [--min N] before.raw after.raw", file=sys.stderr)
     return 2
 
