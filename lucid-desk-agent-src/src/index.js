@@ -190,6 +190,11 @@ function startServer(config) {
       // tell a refusal from a command that ran.
       Promise.resolve(agent.handle(msg)).then(
         (result) => {
+          // THE REPLY IS WRITTEN, OR IT IS NOT - AND THE SHELL CAN SEE WHICH. The agent's stderr reaches the shell's own
+          // state (agent-client.js note()), so this line lands in agentState.lastError even when nothing else does.
+          if (msg && msg.op === 'deny') {
+            try { process.stderr.write('LUCID-AGENT deny reply id=' + String(id) + '\n'); } catch (e) {}
+          }
           if (id === undefined || id === null) return;
           const body = result === undefined ? {} : result;
           const refused = Boolean(body && (body.accepted === false || body.ok === false));

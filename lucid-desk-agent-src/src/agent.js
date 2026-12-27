@@ -76,6 +76,14 @@ class Agent {
   }
 
   async handle(msg) {
+    /* THE DENY IS THE ONE COMMAND THAT GETS NO REPLY, AND NOTHING BETWEEN THE PAGE AND THIS LINE IS LIT. Measured
+       2026-12-27, run 52067501445: the page wrote LUCID-DENY sent, the pipe was connected with two round trips, the
+       approve run acted (pid 380) - and the deny's promise never settled at all, not even as the page's own 20s timeout.
+       So the next run has to say whether the command reaches this handler. These two events carry the id the shell sent,
+       because the id is the whole question: a reply with the id settles the page, a reply without it does not. */
+    if (msg && msg.op === 'deny') {
+      this.emit({ event: 'deny_seen', id: msg.id === undefined ? null : msg.id, planId: msg.planId || null });
+    }
     switch (msg.op) {
       case 'task': return this.onTask(msg);
       case 'approve': return this.onPlanDecision(msg, true);
@@ -197,6 +205,8 @@ class Agent {
   }
 
   onPlanDecision(msg, approve) {
+    this.emit({ event: 'deny_decided', id: msg && msg.id !== undefined ? msg.id : null, approve: !!approve,
+                pending: !!this.planWaiter, planId: (msg && msg.planId) || null });
     if (!this.planWaiter) return;
     if (msg.planId && msg.planId !== this.planWaiter.planId) return;
     this.planWaiter.resolve(approve ? 'approve' : 'deny');
