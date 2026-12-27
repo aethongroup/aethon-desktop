@@ -520,6 +520,8 @@ export async function run(o) {
     }
     };
   const conc = Math.max(1, Math.min(16, Number(o.concurrency) || 1));
+  const timings = [];
+  const startedAt = Date.now();
   {
     let next = 0;
     const workers = Array.from({ length: Math.min(conc, kept.length) }, async () => {
@@ -527,10 +529,22 @@ export async function run(o) {
         const idx = next;
         next += 1;
         if (idx >= kept.length) return;
-        await compareOne(kept[idx]);
+        /* HOW LONG EACH ONE TOOK, because "the wall was hit" is not a measurement of anything. A file that
+           takes forty seconds and a file that is simply not served are different findings, and the only way to
+           tell them apart afterwards is the number beside the name. */
+        const t0 = Date.now();
+        try { await compareOne(kept[idx]); } finally { timings.push({ path: kept[idx].path, ms: Date.now() - t0 }); }
       }
     });
     await Promise.all(workers);
+  }
+  /* The walk's own account of itself: how many it read, how long the whole thing took, and the five slowest by
+     name. Printed whether or not anything failed, so a run that finishes in time still says what it cost. */
+  if (timings.length) {
+    const totalMs = Date.now() - startedAt;
+    const slowest = [...timings].sort((a, b) => b.ms - a.ms).slice(0, 5)
+      .map((t) => `${t.path} ${t.ms}ms`).join(', ');
+    say(`read ${timings.length} file(s) in ${totalMs}ms at concurrency ${conc}; slowest: ${slowest}`);
   }
 
   for (const r of rows) {

@@ -317,8 +317,13 @@ jobs:
           set -uo pipefail
           node tools/release/served-files.mjs --self-test
           set +e
+          # SIX AT A TIME, because one at a time is what hit the wall: 85 sequential fetches at the runner's
+          # ~1.4s each is two minutes of nothing but waiting, and on 2026-12-27 the walk stopped at 66 of 85 and
+          # could not say whether the other 19 were slow or simply not served. The pool changes how many requests
+          # are in flight, not what is compared - the tool's own self-test pins the same verdict at concurrency 4 -
+          # and every file it does not reach is still named with its status.
           node tools/release/served-files.mjs --base "$BASE" --root /tmp/dist --all \
-            --exclude version.json 2>&1 | tee /tmp/almahdy-served.log
+            --exclude version.json --concurrency 6 2>&1 | tee /tmp/almahdy-served.log
           RC=${PIPESTATUS[0]}
           set -e
           bash tools/release/gate-exit.sh "the files this Al-Mahdy deploy published" "$RC" /tmp/almahdy-served.log
