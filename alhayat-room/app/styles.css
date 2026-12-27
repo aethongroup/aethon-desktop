@@ -3212,3 +3212,39 @@ html[data-theme] [class][class].ghost:active:not(:disabled),html[data-theme] [cl
 @media (max-width:900px){
   .ws.files-open .ws-tree{flex:0 0 auto;height:auto;min-height:0;max-height:42vh}
 }
+
+/* ---------- TWO COLUMNS ON THE SETTINGS SCREEN: MEASURED, BUILT, DROPPED (2026-12-27) ----------
+   The screen is one column 980 wide inside a 1180 view inside a 1440 window, so a wide margin stands on each side
+   and the proposal was to use it. It was built three ways and measured at 1440 each time: as flowed columns of
+   whole sections (worked, but the version line and its two buttons ended up in a narrow column reading as clutter
+   and the colour grid was squeezed into three tight columns); as a grid, twice, which overlapped sections on top of
+   each other because every section is built as a full-width row and was never asked to be a column; and as a
+   balance pass with the colour section and the version block full width under both, which would have left the
+   second column carrying two rows against six. The single column allowed a wider measure was built too: the measure
+   went from 980 to 1112, the page got taller (2037px of content to 2168), and the emptiness moved from the sides of
+   the page into the middle of every row, where a label and its control sat 800px apart.
+   Result: the single column reads better than every variant of two. The emptiness does not disappear when the
+   layout changes, it only moves. Nothing of the two-column work is left in this stylesheet; it is written down here
+   so it is not built again. The one thing the frames did find is the switch below, which was invisible in three of
+   its four states, and that fix stays. */
+
+/* ---------- A SWITCH YOU CAN SEE WHEN IT IS OFF ----------
+   Measured on the settings screen in the day theme, on the card the switch sits on: `.sw` was
+   `background:var(--s4)` and `--s4` is #F1F5FB in light, so the track was the card's own colour and the white knob
+   sat on nothing - a bare white circle with no track, no border and no edge, which reads as a stray element rather
+   than a control. The dark theme was fine only because --s4 there is white at 12%. The track now carries a hairline
+   in both themes and a tone that is not the card's own: the off state is visible before it is pressed, which is the
+   whole point of an off state. The on state drops the hairline so it does not read as a third colour. */
+html[data-theme="light"] .sw{background:#C9D2DE;border-color:#B4C0CF}
+html[data-theme="light"] .sw i{background:#FFFFFF}
+/* THE SAME DEFECT, ON THE OTHER STATE, FOUND BY THE SWEEP AND NOT BY THE FRAME. `.sw.on` fills with --sel-line,
+   which is white at 55%, so in the day theme the on state was a near-white pill on a near-white card with the
+   white knob this block paints on it - invisible for the same reason the off state was. The on state now carries
+   the theme's accent instead of a white wash, and the knob stays white on it: measured in the day theme, off is
+   #C9D2DE with a #B4C0CF hairline and on is the accent, so the two states differ in tone and not only in position. */
+html[data-theme="light"] .sw.on{background:var(--accent-strong);border-color:transparent}
+html[data-theme="dark"] .sw{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.28)}
+/* AND THE DARK THEME HAD THE MIRROR PROBLEM, ALSO ONLY VISIBLE WHEN MEASURED: the rule above is more specific than
+   `.sw.on`, so it painted the on state with the off state's 16% wash and the two states differed only by the knob.
+   The on state keeps the fill the stylesheet intends for it - white at 55% - and its dark knob. */
+html[data-theme="dark"] .sw.on{background:rgba(255,255,255,.55);border-color:transparent}
