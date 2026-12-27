@@ -112,6 +112,19 @@ def band(argv):
             ink += n
     print("band: %d pixel(s) inside %d,%d,%d,%d differ from the band's own colour %s, out of %d (the bar is %d)"
           % (ink, x1, y1, x2, y2, modal, (x2 - x1 + 1) * (y2 - y1 + 1), mn))
+    # A TOTAL IS NOT A LOCATION. Run 15's band read said "something is drawn" about 3346 pixels that were all in the
+    # top forty rows - the shadow of the card above the band - and below them the band was one flat colour. A count
+    # that cannot say where the ink is will call a shadow a bar again, so the same pass prints the count per slice.
+    for y0 in range(max(0, y1), y2 + 1, 40):
+        y1s = y0
+        y2s = min(y0 + 39, y2)
+        c = 0
+        for yy in range(y1s, y2s + 1):
+            for xx in range(max(0, x1), x2 + 1):
+                px = pixel(b, hd, w, xx, yy)
+                if abs(px[0] - modal[0]) + abs(px[1] - modal[1]) + abs(px[2] - modal[2]) > 24:
+                    c += 1
+        print("  rows %d..%d: %d" % (y1s, y2s, c))
     return 0 if ink >= mn else 1
 
 
