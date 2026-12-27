@@ -116,6 +116,12 @@ if (IS_PROGRAM && process.argv.includes('--self-test')) {
   const keptAfter = JSON.parse(fs.readFileSync(path.join(withIdDef, 'alhayat-room', 'app', 'version.json'), 'utf8'));
   check('a field the cut does not own survives it (id_def)', keptAfter.id_def, 4);
   check('and so does another one it does not own (build)', keptAfter.build, 'vabc1234');
+  /* A FIELD NOBODY HAS THOUGHT OF YET IS THE FIELD THIS BUG EATS NEXT. The base is the file, so a key the tool has
+     never seen has to come out the other side untouched. */
+  const withUnknown = make({ version: '1.5.200', webVersion: '1.5.200', id_def: 4, something_new: { a: 1 } }, oldPtr);
+  cut({ dir: withUnknown, version: '1.5.201', notesEn: 'x', notesAr: 'y' });
+  const unknownAfter = JSON.parse(fs.readFileSync(path.join(withUnknown, 'alhayat-room', 'app', 'version.json'), 'utf8'));
+  check('a key the tool has never seen survives a cut', JSON.stringify(unknownAfter.something_new), JSON.stringify({ a: 1 }));
   const withPtrField = make({ version: '1.5.200', webVersion: '1.5.200', id_def: 4, sha256: 'deadbeef' }, oldPtr);
   cut({ dir: withPtrField, version: '1.5.201', notesEn: 'x', notesAr: 'y' });
   const after2 = JSON.parse(fs.readFileSync(path.join(withPtrField, 'alhayat-room', 'app', 'version.json'), 'utf8'));
