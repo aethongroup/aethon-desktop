@@ -44,6 +44,15 @@ jobs:
       # after its cut was pushed and died at checkout with "fatal: remote error: upload-pack: not our ref 222c56ff8...":
       # nothing was spent, nothing was published, and the cost was a whole run. The wait asks the same server the same
       # question a runner asks, so it cannot be right about a ref and wrong about the object.
+      # THE WAIT NEEDS THE SCRIPT, SO THE SCRIPT COMES FIRST. Run 52081418047 ran this step before any checkout and died on
+      # "bash: tools/release/wait-for-commit.sh: No such file or directory" - a check that could not run, one line above
+      # the checkout it was meant to protect. So tools/ is taken from main into a sparse checkout, the wait runs against
+      # that, and the product checkout below replaces the working tree.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          sparse-checkout: tools/release
       - name: The commit this run names can be cloned
         env:
           GH_TOKEN: ${{ github.token }}
