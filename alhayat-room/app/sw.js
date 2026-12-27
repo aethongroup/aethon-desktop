@@ -89,17 +89,39 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("message", (e) => {
   if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting();
 });
+/* WHAT THE CACHE MAY ANSWER, IN ONE LINE: a same-origin GET whose query carries nothing but a version stamp, and
+   nothing else, ever.
+   THE RULE IS STRUCTURAL ON PURPOSE. This worker used to keep every same-origin GET and serve it with ignoreSearch,
+   which threw the query away: /room/hayat/self?token=<mine> was answered from whatever body that path had first
+   produced, so notes written after that body never came back on a reload, and a second account on the same browser
+   was shown the first account's notes. Measured on the live room at 1.5.286, 390x844. The answer to a request that
+   carries a credential depends on who is asking, so it is never stored and never served from the store; and a request
+   with a query is answered from the cache only when every parameter in it is a stamp this app itself adds
+   (?v=<build>), matched on the key with the stamp removed instead of by ignoring the query. Default deny, so the next
+   endpoint that puts a token, a code, a key or a signature in its query is safe without anyone remembering this file. */
+const STAMP_PARAMS = ["v"];
+function cacheableUrl(url) {
+  for (const k of url.searchParams.keys()) if (STAMP_PARAMS.indexOf(k) < 0) return false;
+  return true;
+}
+function cacheKeyUrl(url) {
+  const u = new URL(url.toString());
+  for (const k of STAMP_PARAMS) u.searchParams.delete(k);
+  return u.toString();
+}
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   if (url.pathname.endsWith("version.json")) return;            // always ask the server
   if (url.pathname.indexOf("/.well-known/") === 0) return;      // and the app-links file: a stale copy of a fingerprint is worse than none
+  if (!cacheableUrl(url)) return;                                // anything carrying a credential is the network's answer
+  const key = cacheKeyUrl(url);
   e.respondWith((async () => {
-    const hit = await caches.match(e.request, { ignoreSearch: true });
+    const hit = await caches.match(key);
     if (hit) return hit;
     try {
       const res = await fetch(e.request);
-      if (res && res.ok) { const c = await caches.open(CACHE); c.put(e.request, res.clone()); }
+      if (res && res.ok) { const c = await caches.open(CACHE); c.put(key, res.clone()); }
       return res;
     } catch { return hit || Response.error(); }
   })());

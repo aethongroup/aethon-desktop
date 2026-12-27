@@ -759,6 +759,43 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  /* THE ACCOUNT'S OWN DOOR OUT, mirrored for the build check and for local work: the target comes from the token,
+     never from the body, so this route can only ever delete the caller, and the confirmation is the caller's own name
+     typed back. The notes go with the account for the same reason they do in the Worker. */
+  if (url.pathname === "/account/self-delete" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 4000) req.destroy(); });
+    req.on("end", () => {
+      let m = {}; try { m = JSON.parse(body || "{}"); } catch { m = {}; }
+      const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+      const me = tokens.get(String(m.token || ""));
+      if (!me) return reply({ ok: false, error: "no_account" }, 401);
+      const confirm = String(m.confirm || "").trim();
+      if (confirm.toLowerCase() !== String(me).trim().toLowerCase()) return reply({ ok: false, error: "confirm_mismatch" }, 400);
+      const acc = accounts.get(me);
+      if (!acc || acc.deletedAt) return reply({ ok: true, already: true });
+      const at = Date.now();
+      acc.deletedAt = at; acc.deletedBy = me; acc.dormant = true; acc.dormantAt = acc.dormantAt || at;
+      tokens.delete(acc.token);
+      for (const [tk, who] of tokens) if (who === acc.name) tokens.delete(tk);
+      linkBy.delete(acc.name);
+      for (const m2 of history) if (m2 && m2.from === acc.name) { m2.from = TOMBSTONE_NAME; m2.tomb = 1; }
+      for (const [gid, box] of gmsgs) {
+        let changed = false;
+        for (const m2 of box) if (m2 && m2.from === acc.name) { m2.from = TOMBSTONE_NAME; m2.tomb = 1; changed = true; }
+        if (changed) gmsgs.set(gid, box);
+      }
+      for (const g of groups.values()) if ((g.members || []).indexOf(acc.name) >= 0) g.members = g.members.filter((x) => x !== acc.name);
+      officeThreads.delete(String(acc.name).toLowerCase());
+      selfNotes.delete(String(acc.name).toLowerCase());
+      for (const [id, c] of clients) if (c.name === acc.name) { try { c.res.end(); } catch {} clients.delete(id); }
+      auditAcct.push({ at: new Date(at).toISOString(), who: me, name: acc.name, action: "self-delete" });
+      while (auditAcct.length > 500) auditAcct.shift();
+      return reply({ ok: true, deleted: true, at });
+    });
+    return;
+  }
+
   if (url.pathname === "/account" && req.method === "POST") {
     let body = "";
     req.on("data", (d) => { body += d; if (body.length > 100000) req.destroy(); });

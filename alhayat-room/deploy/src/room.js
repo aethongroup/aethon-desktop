@@ -987,6 +987,37 @@ export class Room {
     if (!target || confirm.toLowerCase() !== target.toLowerCase())
       return new Response(JSON.stringify({ ok: false, error: "confirm_mismatch" }),
         { status: 400, headers: this.cors(json) });
+    return this.purgeAccount(target, me);
+  }
+
+  /* AN ACCOUNT CAN DELETE ITSELF, AND THAT IS THE DOOR A STUDENT ACTUALLY USES. Until now the only way out was the
+     staff's, so a person who wanted to leave had to ask a teacher, and a test account made by a check could not be
+     removed by the lane that made it. This route takes the account's own token and nothing else: the target is read
+     from the token rather than from the body, so it can only ever delete the caller. The confirmation is the
+     account's own name typed back, so a stray or replayed POST cannot take an account with it.
+       POST /room/<room>/account/self-delete   {token, confirm}
+         -> 401 {error:"no_account"}        the token is not ours
+         -> 400 {error:"confirm_mismatch"}  confirm does not repeat the caller's own name
+         -> 200 {ok:true, deleted:true, at} the account, its notes, its tokens and its messages' authorship are gone
+         -> 200 {ok:true, already:true}     it was already deleted, which is what the caller wanted */
+  async accountSelfDelete(request) {
+    const json = { "content-type": "application/json" };
+    let body = {};
+    try { body = await request.json(); } catch {}
+    const me = await this.accNameOf(body.token);
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
+      { status: 401, headers: this.cors(json) });
+    const confirm = String(body.confirm || "").trim();
+    if (confirm.toLowerCase() !== String(me).trim().toLowerCase())
+      return new Response(JSON.stringify({ ok: false, error: "confirm_mismatch" }),
+        { status: 400, headers: this.cors(json) });
+    return this.purgeAccount(me, me);
+  }
+
+  /* the steps both doors share: the record, its tokens, its link codes, its messages' authorship, its notes and its
+     office thread. Staff-delete and self-delete differ in who may call and nothing else. */
+  async purgeAccount(target, me) {
+    const json = { "content-type": "application/json" };
     const key = "acc:" + target.toLowerCase();
     const acc = await this.ctx.storage.get(key);
     if (!acc || acc.deletedAt) return new Response(JSON.stringify({ ok: true, already: true }),
@@ -1021,6 +1052,9 @@ export class Room {
     }
     /* the office thread is the deleted person's, so it goes with them */
     await this.ctx.storage.delete("ofc:" + String(acc.name || target).toLowerCase());
+    /* HIS NOTES TO HIMSELF GO WITH HIM. The private log is keyed by the account name, so an account that left its
+       notes behind would leave a store nobody can open and nobody can remove. */
+    await this.ctx.storage.delete("self:" + String(acc.name || target).toLowerCase());
     /* out of the room's presence, now rather than at the next beat */
     for (const [id, c] of this.clients) if (c.acc === acc.name) this.clients.delete(id);
     this.broadcastPresence();

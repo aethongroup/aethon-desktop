@@ -106,7 +106,9 @@
 
   async function api(path, body) {
     try {
-      const r = await fetch(ROOM + path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : undefined);
+      /* no-store on every answer from the room: the same reason the service worker skips /room/ - an answer that
+         depends on the token is not a document, and a cached one is a wrong one */
+      const r = await fetch(ROOM + path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" } : { cache: "no-store" });
       return await r.json();
     } catch (e) { return { ok: false, error: "offline" }; }
   }
@@ -357,11 +359,32 @@
      nobody else can see it: the server keys the store on the account, so this page cannot ask for another
      student's notes even by mistake, and it is the same store on the phone, the window and the web. */
   const SELF_CACHE = "ah.self";
-  function cachedSelf() {
-    try { const v = JSON.parse(localStorage.getItem(SELF_CACHE) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  const SELF_OWNER = "ah.self.owner";
+  /* THE DEVICE KEEPS ONE ACCOUNT'S NOTES AT A TIME, AND NOT EVEN THAT ACROSS A HAND-OVER. A classroom machine is the
+     normal case, not the edge. The copy was one key for the whole origin, so the next student to sign in painted the
+     last one's notes before the server answered. It is keyed by account now, and it is deleted the moment the account
+     in the app is not the account it belongs to, so nothing is left in storage under any key for whoever takes the
+     phone next. */
+  function selfCacheKey() {
+    const n = String(myName() || "").trim().toLowerCase();
+    return n ? SELF_CACHE + "." + n : SELF_CACHE;
   }
-  function cacheSelf() { try { localStorage.setItem(SELF_CACHE, JSON.stringify(S.self.slice(-500))); } catch (e) {} }
+  function selfCacheOwner() { try { return localStorage.getItem(SELF_OWNER) || ""; } catch (e) { return ""; } }
+  function clearSelfCache() {
+    try { for (const k of Object.keys(localStorage)) if (k.indexOf(SELF_CACHE) === 0) localStorage.removeItem(k); } catch (e) {}
+  }
+  function selfCacheFor(name) {
+    const n = String(name || "").trim().toLowerCase();
+    if (!n) { if (selfCacheOwner()) clearSelfCache(); return; }
+    if (selfCacheOwner() !== n) { clearSelfCache(); try { localStorage.setItem(SELF_OWNER, n); } catch (e) {} }
+  }
+  function cachedSelf() {
+    selfCacheFor(myName());
+    try { const v = JSON.parse(localStorage.getItem(selfCacheKey()) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function cacheSelf() { selfCacheFor(myName()); try { localStorage.setItem(selfCacheKey(), JSON.stringify(S.self.slice(-500))); } catch (e) {} }
   async function loadSelf() {
+    selfCacheFor(token() ? myName() : "");
     if (!token()) { S.self = []; S.selfLoaded = true; paint(); return; }
     /* THE DEVICE'S COPY PAINTS FIRST. On a weak connection a student sees the notes he wrote yesterday while the
        server is still answering, instead of an empty screen that reads like the notes were lost. The server's
