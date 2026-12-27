@@ -55,9 +55,21 @@ const arg = (name, fallback) => {
 const PAGES = arg('pages', 'https://datum-dl.pages.dev').replace(/\/+$/, '');
 const WORKER = arg('worker', 'https://aethon-dl.aethongroup.workers.dev').replace(/\/+$/, '');
 const ONLY = arg('only', null);
+/* AN ADDRESS THAT IS NOT AN ADDRESS IS COULD-NOT-RUN, SAID BEFORE THE FIRST REQUEST. The old shape spent
+   fourteen seconds per route discovering this, which is how a broken flag looked like a slow host. */
+if (!/^https?:\/\//.test(WORKER)) {
+  console.log(`COULD-NOT-RUN: --worker '${WORKER}' is not an address, so the router was never read and no route was compared. The mode belongs in --worker-mode (always|generation); --worker takes the URL.`);
+  process.exit(3);
+}
 /* the worker is read on every run, or only when the feed's generation moved (the default: one run per
    generation covers a divergence, one generation later at worst) */
-const WORKER_MODE = arg('worker', 'generation');
+/* THE MODE HAS ITS OWN FLAG, AND IT IS NOT THE URL. Measured 2026-12-27, run 52162806128: this file read
+   arg('worker') twice - once as the router's address, once as the mode - and the workflow passed the mode
+   through the URL flag. WORKER became the string "always", every read became "Failed to parse URL from
+   always/version/<product>/<os>" after 14s, 65 routes went unread, 0 routes were compared and the hourly
+   cron exited 3. The cron had never once compared the router against the document, and 15m31s of noise
+   read as a check that was merely slow. One flag, one meaning, and the address is validated below. */
+const WORKER_MODE = arg('worker-mode', 'generation');
 const RECORD = arg('record', null);
 const CONTROL = process.argv.includes('--control');
 
@@ -261,12 +273,32 @@ async function compare({ pages, worker, only, settle = true }) {
      named as unread, and the run reports what it did measure. */
   const budgetSeconds = Number(arg('budget-seconds', '900'));
   const deadline = Date.now() + budgetSeconds * 1000;
+  /* SIX SHARDS, EACH DECLARING ITS SHARE. A single job asked to read 147 routes on both sides at about 12
+     seconds a route needs roughly half an hour, so a fifteen-minute budget guaranteed a red that looked
+     like an unmeasured host. Each shard takes every Mth route, says how many it holds, and names the ones
+     it did not reach - so a shard either compares its share or says which routes it never got to. */
+  const shardRaw = arg('shard', '');
+  let shardIndex = 1, shardTotal = 1;
+  if (shardRaw) {
+    const m = /^(\d+)\/(\d+)$/.exec(shardRaw);
+    if (!m || Number(m[1]) < 1 || Number(m[2]) < 1 || Number(m[1]) > Number(m[2])) {
+      console.log(`COULD-NOT-RUN: --shard '${shardRaw}' is not N/M with 1 <= N <= M, so no route was chosen and nothing was compared.`);
+      return { unreadFeed: `--shard '${shardRaw}' is not N/M` };
+    }
+    shardIndex = Number(m[1]); shardTotal = Number(m[2]);
+  }
+  const allRoutes = selected.length * platforms.length;
+  if (shardTotal > 1) say(`shard ${shardIndex}/${shardTotal}: this shard holds about ${Math.ceil(allRoutes / shardTotal)} of ${allRoutes} route(s), budget ${budgetSeconds}s`);
+  let routeIndex = 0;
   let stopped = '';
   say(`progress: ${selected.length} product(s) x ${platforms.length} platform(s), worker read ${skipWorker ? 'skipped (same generation)' : 'on'}, budget ${budgetSeconds}s`);
   for (const product of selected) {
     if (stopped) break;
     say(`progress: product ${product}`);
     for (const os of platforms) {
+      const mine = shardTotal === 1 || (routeIndex % shardTotal) === (shardIndex - 1);
+      routeIndex += 1;
+      if (!mine) continue;
       if (Date.now() > deadline) {
         stopped = `the ${budgetSeconds}s budget ran out after ${out.compared} route(s), so the routes after this one were not measured in this run`;
         out.unread.push(stopped);
