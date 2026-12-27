@@ -1,10 +1,10 @@
 {
-  "version": "1.5.294",
-  "webVersion": "1.5.294",
+  "version": "1.5.295",
+  "webVersion": "1.5.295",
   "date": "2026-12-27",
   "notes": {
-    "ar": "السطر اللي تحت المايك كان بيقول «مباشر» وانت فعلاً ماشي عن طريق الغرفة. بقى يقول الحقيقة.",
-    "en": "The line under the mic said \"direct\" while the call was actually going through the room. It now says what is true."
+    "ar": "عدد اللي في الغرفة بقى بيمشي مع اللي موجود فعلاً، والرقم بقى مكتوب مرة واحدة بدل مرتين، والشاشة الفاضية تحت الميك اتشالت.",
+    "en": "The number in the room now follows who is actually there, it is written once instead of twice, and the empty box under the mic is gone."
   },
   "id_def": 4
 }

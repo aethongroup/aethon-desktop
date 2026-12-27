@@ -286,8 +286,34 @@ export class Room {
     return out;
   }
 
+  /* A WRITE THAT THROWS IS A PERSON WHO LEFT, AND THE ROW GOES WITH THEM. Measured 2026-12-27: a browser was
+     closed and its row was still counted, so a relay frame answered "sent: 2" with one receiver and the room's
+     "في الغرفة" counted a tab that no longer existed. A closed tab cannot be deleted by a message it will never
+     receive, so the write itself is the test: a controller that has been cancelled throws on the next enqueue,
+     and that throw is the only reliable word that the row is gone. */
   send(c, event, data) {
-    try { c.write("event: " + event + "\ndata: " + JSON.stringify(data) + "\n\n"); } catch {}
+    try { c.write("event: " + event + "\ndata: " + JSON.stringify(data) + "\n\n"); c.seen = Date.now(); }
+    catch (e) { this.clients.delete(c.id); }
+  }
+
+  /* THE ROOM KEEPS A BEAT, so a quiet room still learns who left. Without it a row lived until ALIVE_MS after the
+     last thing that person happened to do, which is why a closed tab could sit in the count for two minutes and a
+     frame could be "sent" to it. Every 20 seconds each open stream is written a comment line - invisible to the
+     page, which ignores lines that do not start with "event:" - and a stream that refuses it is dropped here and
+     the count is broadcast again. */
+  startBeat() {
+    if (this.beat) return;
+    const self = this;
+    this.beat = setInterval(() => {
+      const now = Date.now();
+      let gone = false;
+      for (const [id, c] of self.clients) {
+        try { c.write(": beat " + now + "\n\n"); c.seen = now; }
+        catch (e) { self.clients.delete(id); gone = true; }
+      }
+      if (gone) self.broadcastPresence();
+      if (!self.clients.size) { clearInterval(self.beat); self.beat = null; }
+    }, 20000);
   }
 
   broadcast(event, data) {
@@ -349,6 +375,7 @@ export class Room {
            14:05Z. Twenty seconds is a reconnect, not a poll; the page decides for itself whether to come back
            at all, and a 429 is never retried (see es.onerror in app.js). */
         client.write("retry: 20000\n\n");
+        self.startBeat();
         self.send(client, "hello", { you: device || id, people: self.presence(), history: self.history, groups: myGroups });
         self.broadcastPresence();
       },

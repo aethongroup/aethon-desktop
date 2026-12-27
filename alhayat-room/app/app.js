@@ -1404,8 +1404,12 @@ function subjectsHero() {
 
 function heroHTML() {
   const n = nextAction();
+  /* THE COUNT IS SAID ONCE. The header above already carries "N في الغرفة" beside الحياة, and this chip printed
+     the same number a second time in a green pill a few centimetres below it - the same sentence twice, which is a
+     bug and not a status. The chip keeps its real job: it is the only place the room says it is connecting,
+     reconnecting, refused or offline. When the room is connected it says nothing, because the header already did. */
   const badge = state.room.conn === "refused" ? `<span class="hero-chip bad">${t("refused")}</span>`
-    : state.room.connected ? `<span class="hero-chip ok">${Math.max((state.room.people || []).length, 1)} ${t("live")}</span>`
+    : state.room.connected ? ""
     : `<span class="hero-chip">${t(state.room.conn === "connecting" ? "connecting" : state.room.conn === "reconnecting" ? "reconnecting" : "room_offline")}</span>`;
   return `<section class="hero">
     <div class="hero-k">${escH(n.k)} ${badge}</div>
@@ -1443,7 +1447,8 @@ function viewRoom() {
     </div>
     ${state.room.path ? `<div class="why" id="relayPath" style="color:var(--txt-70)">${t(state.room.path === "relayed" ? "relay_on" : "relay_direct")}${state.room.path === "relayed" ? " · " + t("relay_hint") : ""}</div>` : ""}
     ${nativeRecord() ? "" : `<div class="why" style="color:var(--txt-70)">${t("rec_unavailable")}</div>`}
-    ${state.room.remote || state.room.sharing ? `<div class="stage"><video id="remoteVid" autoplay playsinline muted></video>${state.room.degraded ? `<div class="stage-note">${t("degraded")}</div>` : ""}</div>` : `<div class="stage-empty">${state.room.sharer ? t("waiting_stream") : t("nobody_sharing")}</div>`}
+    ${state.room.remote || state.room.sharing ? `<div class="stage"><video id="remoteVid" autoplay playsinline muted></video>${state.room.degraded ? `<div class="stage-note">${t("degraded")}</div>` : ""}</div>` : ""}
+    ${!state.room.remote && !state.room.sharing && state.room.sharer ? `<div class="why" style="color:var(--txt-70)">${t("waiting_stream")}</div>` : ""}
     ${state.room.saved ? `<div class="why" style="color:var(--txt-70)">${state.room.saved}</div>
       <button class="btn-sm ghost" id="recShare" style="margin-top:9px">${t("rec_share")}</button>` : ""}
     ${state.room.note ? `<div class="why" style="color:var(--danger)">${state.room.note}</div>` : ""}
