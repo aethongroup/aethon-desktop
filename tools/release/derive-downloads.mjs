@@ -431,6 +431,37 @@ function compareVersions(a, b) {
  * There is still no product-level version anywhere in this file, on purpose: the desktop, Android and web
  * lines move independently, and a bare number answered whichever line published last.
  */
+/* WHEN THE SITE SAID IT, NOT JUST WHAT IT SAID.
+ *
+ * Measured 2026-12-27: the feed can compare a row with the version its product's site states, but nothing
+ * records how old that claim is - so "the page is ahead of the package" cannot be dated from the feed, and six
+ * products deploy a front end without cutting a release tag, which leaves their deploy date nowhere at all.
+ * Two documents already say it: datum-tv carries builtAt (ISO) and alhayat-room carries date (a day). This
+ * reads whichever one a document offers and nothing when it offers none. A day-only value is kept as the day
+ * it is rather than turned into midnight, because a timestamp invented from a date is a claim about a time
+ * nobody made.
+ */
+const DEPLOY_STAMP_FIELDS = ['builtAt', 'deployedAt', 'generated', 'date'];
+function siteDeployedAt(j) {
+  if (!j || typeof j !== 'object') return null;
+  for (const f of DEPLOY_STAMP_FIELDS) {
+    const v = j[f];
+    if (typeof v !== 'string' || !v.trim()) continue;
+    const text = v.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+    const t = Date.parse(text);
+    if (!Number.isNaN(t)) return new Date(t).toISOString();
+  }
+  return null;
+}
+
+/* Whether the comparison could be made at all. Three states, named, because "no behind block" was two
+   different facts wearing one shape: compared and agreed, and never compared. */
+function siteCompareState(siteLine) {
+  if (!siteLine) return 'not-in-map';
+  return siteLine.ok && siteLine.declared ? 'annotated' : 'read-failed';
+}
+
 function annotateAgainstSite(platforms, site, measuredAt = null) {
   if (!site || !site.declared) return;
   const readFrom = site.versionSource || site.app || 'the product site';
@@ -441,11 +472,12 @@ function annotateAgainstSite(platforms, site, measuredAt = null) {
     if (cmp === 'unparsed') {
       row.notComparable = { row: row.version, site: site.declared, readFrom,
         why: 'the two numbers are not both x.y.z, so they were not compared',
+        ...(site.deployedAt ? { deployedAt: site.deployedAt } : {}),
         ...(measuredAt ? { measuredAt } : {}) };
       continue;
     }
-    if (cmp < 0) row.behind = { row: row.version, site: site.declared, readFrom, ...(measuredAt ? { measuredAt } : {}) };
-    else if (cmp > 0) row.aheadOfSite = { row: row.version, site: site.declared, readFrom, ...(measuredAt ? { measuredAt } : {}) };
+    if (cmp < 0) row.behind = { row: row.version, site: site.declared, readFrom, ...(site.deployedAt ? { deployedAt: site.deployedAt } : {}), ...(measuredAt ? { measuredAt } : {}) };
+    else if (cmp > 0) row.aheadOfSite = { row: row.version, site: site.declared, readFrom, ...(site.deployedAt ? { deployedAt: site.deployedAt } : {}), ...(measuredAt ? { measuredAt } : {}) };
   }
 }
 
@@ -780,6 +812,29 @@ if (process.argv.includes('--self-test')) {
     }
     if (rows.web.behind || rows.web.aheadOfSite) failures.push('a row level with the site carried a comparison it does not need: ' + JSON.stringify(rows.web));
     if (rows.windows.state !== 'build') failures.push('the comparison changed the row state; it is a field, not a state');
+    /* The site's own deploy date, when the document states one. DATUM-TV does (builtAt), ALHAYAT ROOM does
+       (date), and the other four say nothing - so the field has to appear when it is there and stay out of
+       the way when it is not, without ever inventing a time from a bare date. */
+    const dated = { android: { state: 'build', version: '1.0.6' } };
+    annotateAgainstSite(dated, { declared: '1.0.7', versionSource: 'https://tv.test/version.json',
+      deployedAt: '2026-12-20T13:09:36.074Z' });
+    if (!dated.android.behind || dated.android.behind.deployedAt !== '2026-12-20T13:09:36.074Z') {
+      failures.push('a row compared against a dated site did not carry the date it was compared with: ' + JSON.stringify(dated.android));
+    }
+    if (siteDeployedAt({ builtAt: '2026-12-20T13:09:36.074Z' }) !== '2026-12-20T13:09:36.074Z') failures.push('builtAt was not read');
+    if (siteDeployedAt({ date: '2026-12-27' }) !== '2026-12-27') failures.push('a day-only date was not kept as a day');
+    if (siteDeployedAt({ date: '2026-12-27' }) === '2026-12-27T00:00:00.000Z') failures.push('a day-only date was turned into a midnight nobody claimed');
+    if (siteDeployedAt({ version: '1.0.7' }) !== null) failures.push('a document with no date produced one');
+    if (siteDeployedAt({ builtAt: 'not a date' }) !== null) failures.push('an unparseable date was accepted');
+    const undated = { windows: { state: 'build', version: '1.0.6' } };
+    annotateAgainstSite(undated, { declared: '1.0.7', versionSource: 'https://x.test/version.json' });
+    if ('deployedAt' in (undated.windows.behind || {})) failures.push('a site with no date put one on the row');
+    /* THE THREE STATES, DRIVEN. "No behind block" used to mean either "compared and agreed" or "never
+       compared", and the second one read as clean. */
+    if (siteCompareState({ ok: true, declared: '1.0.7' }) !== 'annotated') failures.push('a document that answered with a version was not annotated');
+    if (siteCompareState({ ok: false, declared: null }) !== 'read-failed') failures.push('a document that did not answer was not named as a failed read');
+    if (siteCompareState({ ok: true, declared: null }) !== 'read-failed') failures.push('a document that answered without a version was not named as a failed read');
+    if (siteCompareState(undefined) !== 'not-in-map') failures.push('a product outside the map was not named as outside it');
     const inv = { android: { state: 'build', version: '1.0.7' } };
     annotateAgainstSite(inv, { declared: '1.0.6', versionSource: 'https://tv.test/version.json' });
     if (!inv.android.aheadOfSite || inv.android.aheadOfSite.site !== '1.0.6') {
@@ -3307,6 +3362,7 @@ for (const product of Object.keys(SITE_ONLY)) {
   const got = await webAppVersion(app);
   const declared = got.ok && typeof got.json.version === 'string' && got.json.version.trim() ? got.json.version.trim() : null;
   webLines[product] = { app, declared, build: got.ok && got.json.build ? String(got.json.build) : null,
+    deployedAt: got.ok ? siteDeployedAt(got.json) : null,
     ok: got.ok, why: got.ok ? null : got.why, versionSource: app + (got.path || 'version.json'), siteOnly: true };
 }
 
@@ -3316,7 +3372,8 @@ for (const product of Object.keys(WEB_APPS)) {
   const got = await webAppVersion(app);
   const declared = got.ok && typeof got.json.version === 'string' && got.json.version.trim() ? got.json.version.trim() : null;
   const build = got.ok && got.json.build ? String(got.json.build) : null;
-  webLines[product] = { app, declared, build, ok: got.ok, why: got.ok ? null : got.why, versionSource: app + (got.path || 'version.json') };
+  webLines[product] = { app, declared, build, deployedAt: got.ok ? siteDeployedAt(got.json) : null,
+    ok: got.ok, why: got.ok ? null : got.why, versionSource: app + (got.path || 'version.json') };
   const w = resolved[product].web;
   if (w && w.ok) {
     // There is a published web build: keep its tag (that is the immutable thing), and take the version
@@ -4719,6 +4776,21 @@ for (const product of Object.keys(PRODUCTS)) {
   // platform a bare version belongs to, and nothing here will tell it wrongly.
   /* The row beside the site's own number, where the two can be compared. A field, not a state. */
   annotateAgainstSite(platforms, webLines[product], generated);
+  /* WHETHER THE COMPARISON WAS MADE, WHICH IS NOT THE SAME AS WHETHER IT FOUND ANYTHING.
+   *
+   * Measured 2026-12-27: a product in the site map whose document did not answer got a webLines entry with
+   * ok:false and no declared number, annotateAgainstSite returned immediately, and its rows were published
+   * with no comparison and nothing saying why. A reader sees a row with no `behind` and cannot tell it from a
+   * row that was compared and agreed - and the cell in fleet-sweep read the second as measured and clean.
+   * That is a record that reads as clean because nothing wrote to it, which is the shape this whole day was
+   * about. So every row states which of three things happened: it was compared, the read failed, or the
+   * product is not in the map at all. Named states, and the cell treats the middle one as a finding.
+   */
+  const siteLine = webLines[product];
+  const siteCompare = siteCompareState(siteLine);
+  for (const os of Object.keys(platforms)) {
+    if (platforms[os] && typeof platforms[os] === 'object') platforms[os].siteCompare = siteCompare;
+  }
 
   /* Exactly one answer per supported platform: here is the build, or here is why there is not. A cell
      with both is a row that says "not published" while pointing at a build, which is the same lie as
