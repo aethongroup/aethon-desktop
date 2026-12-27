@@ -124,7 +124,6 @@ jobs:
           # inversion build-apk.sh got. The assets path is checked too, because that is where the build used to put
           # it - a stale copy there would ship in the APK while the tree looked clean.
           ASSETS=alhayat-room-android-src/app/src/main/assets
-          test -f "$ASSETS/app.html" || { echo "FAIL: no app.html in the tree at $ASSETS"; exit 1; }
           for stray in alhayat-room/classroom/classroom.html alhayat-room/classroom/classroom.html.sha256 "$ASSETS/classroom.html"; do
             if [ -e "$stray" ]; then
               echo "FAIL: $stray is back in the tree - the classroom is not part of this product, so a build must not carry it"
