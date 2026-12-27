@@ -3833,6 +3833,14 @@ jobs:
     # expires here with a sentence and never trips that watchdog. Change one and change the other.
     timeout-minutes: 55
     steps:
+      # THE RECEIPT NEEDS THE TOOLS THAT DECIDE WHICH WITNESS APPLIES, so they come from main before anything asks a
+      # question. Without this the first line of the step below would be "bash: tools/release/receipt-kind.sh: No such
+      # file or directory" - a check that could not run, which is the shape that has cost this fleet the most today.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          sparse-checkout: tools/release
       - name: The page names this release, or this says which of the two ways it did not
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
@@ -3841,6 +3849,19 @@ jobs:
           SITE: https://datum-dl.pages.dev
         run: |
           set -uo pipefail
+          # WHICH DOCUMENT IS THIS RELEASE'S RECEIPT? Run 52072425188 waited forty-five minutes for the page to name
+          # lucid-payload-v1.10.177-v0d42f76 and then said "the page still does not name ... so this release reached
+          # nobody". The page never carries payload tags - it carries product release tags - so that question could not be
+          # answered by waiting, and the sentence was accurate about the document and wrong about the world.
+          # A payload's consumer is the desktop release that names it, so its receipt is its own assets reading back.
+          # Nothing waits on the page for a payload, and the page check stays exactly as it was for every tag the page
+          # does carry.
+          KIND=$(bash tools/release/receipt-kind.sh "$TAG") || { echo "::error::${KIND}"; exit 3; }
+          if [ "$KIND" = "payload" ]; then
+            echo "the page does not carry payload tags: $TAG is consumed by the desktop release that names it, so its receipt is its own assets reading back rather than a row in the page - no wait on the page applies to this release"
+            node tools/release/assert-published.mjs --tag "$TAG" --repo "$GITHUB_REPOSITORY"
+            exit $?
+          fi
           test -n "${GH_TOKEN:-}" || { echo "::error::REFUSING: secrets.RELEASE_TOKEN is empty, so the run this release deferred to cannot be read and the deferral is unproven"; exit 1; }
           # THE WAIT IS ON THE PAGE, NOT ON THE RUN. Measured 2026-12-25 on release lucid-web-v1.10.165-d777216-sc3ab5c2
           # (run 51821576494): the page named the tag at 18:11:02Z, eighteen minutes into the wait, and the version
