@@ -582,7 +582,7 @@ html :is(#gen,#chatsend,#cxbar #cxsend):is(:disabled,[aria-disabled="true"]){
   }).catch(function(){say('The download list could not be read just now. The route itself is datum-dl.pages.dev.','مش قادرين نقرا قائمة التحميل دلوقتي. المسار نفسه على datum-dl.pages.dev.');});
 })();
 </script>
-<footer><img class='dmk dmk-m' src='datum-mark-mono-light.svg' alt=''><img class='dmk dmk-l' src='datum-mark-mono-dark.svg' alt=''>© DATUM Technology Group · <a href="https://datumhq.pages.dev" data-i="home">Back to DATUM</a> · <a href="https://datum-legal.pages.dev/forge/privacy" rel="noopener"><span class="lonly-ar">الخصوصية</span><span class="lonly-en">Privacy</span></a> · <a href="https://datum-legal.pages.dev/forge/terms" rel="noopener"><span class="lonly-ar">الشروط</span><span class="lonly-en">Terms</span></a> · <span id="ftver" translate="no"></span></footer>
+<footer><img class='dmk dmk-m' src='datum-mark-mono-light.svg' alt=''><img class='dmk dmk-l' src='datum-mark-mono-dark.svg' alt=''>© DATUM Technology Group · <a href="https://datumhq.pages.dev" data-i="home">Back to DATUM</a> · <span id="ftver" translate="no"></span></footer>
 <script id="firstpaint">/* The Arabic the first frame shows, and the direction that belongs to it, written in one step as the
    last thing parsed before the app's own scripts. Without this the first frame was English text in an rtl
    document. Every value here is checked against i18n/ar.json by tests/check-first-paint-ar.js (NFC-normalised),
@@ -2548,21 +2548,7 @@ function install(){
  /* The app's own footer is hidden everywhere by the studio layout rule, so the legal link lives
     in Settings where a phone user actually reaches it. The footer copy stays for any surface that
     does show a footer. */
- var ob3=document.querySelector("#ovst .ob");
- if(ob3&&!document.getElementById("fglegal")){var la=document.createElement("a");la.id="fglegal";
-  la.href="https://datum-legal.pages.dev/forge/privacy";la.rel="noopener";la.dir="ltr";
-  /* LTR base so the label reads "الخصوصية · Privacy" as written, with the Arabic word isolated so
-     it cannot flip the line; dir=auto reversed the whole label because Arabic is the first strong run. */
-  la.innerHTML="<span dir=\"rtl\">\u0627\u0644\u062e\u0635\u0648\u0635\u064a\u0629</span> \u00b7 Privacy";
-  la.style.cssText="display:block;text-align:center;padding:12px 8px;min-height:44px;box-sizing:border-box;color:var(--mut);font:inherit;text-decoration:underline";
-  ob3.appendChild(la);
-  /* Terms sits beside privacy: every product surface links both. Same LTR base and isolated Arabic word
-     as the privacy label, so the two read alike in both languages. */
-  if(!document.getElementById("fgterms")){var ta=document.createElement("a");ta.id="fgterms";
-   ta.href="https://datum-legal.pages.dev/forge/terms";ta.rel="noopener";ta.dir="ltr";
-   ta.innerHTML="<span dir=\"rtl\">\u0627\u0644\u0634\u0631\u0648\u0637</span> \u00b7 Terms";
-   ta.style.cssText=la.style.cssText;ob3.appendChild(ta)}}
- labelAll()}
+  labelAll()}
 install();
 var _lbp=labels;labels=function(){var r=_lbp.apply(this,arguments);try{install()}catch(e){}return r};
 function wantsPublish(v){return /^\s*(?:publish(?:\s+(?:it|this|the\s+(?:site|website|app)))?|انشر(?:ه|ها)?|انشر\s+(?:الموقع|التطبيق)|نزل(?:ه|ها)?\s+اونلاين|نزّل(?:ه|ها)?\s+أونلاين)\s*[.!؟?]*\s*$/i.test(v)}
