@@ -995,8 +995,17 @@ function wireProfile() {
    initials in his name's colour when he has not, in the header of every screen, opening the one sheet. */
 function mountProfile(root) {
   if (state.route === "welcome" || !root) return;
-  const hd = root.querySelector(".hd");
-  if (!hd || hd.querySelector("#profBtn")) return;
+  /* THE SLOT IS AT THE TOP OF EVERY SCREEN, INCLUDING THE ONES THAT HAVE NO HEADER. His rule for the account is that
+     everything about it lives in the profile slot at the top (2026-12-18); the lesson screen has no .hd of its own -
+     it opens on a back arrow - so the slot simply was not there, and neither was the way out of the account. A screen
+     without a header gets a slim one for the slot alone rather than the slot moving somewhere else on some screens. */
+  let hd = root.querySelector(".hd");
+  if (!hd) {
+    hd = document.createElement("div");
+    hd.className = "hd hd-slim";
+    root.insertBefore(hd, root.firstChild);
+  }
+  if (hd.querySelector("#profBtn")) return;
   const nm = (LS.get("ah.name", "") || "").trim() || t("guest");
   const btn = document.createElement("button");
   btn.type = "button"; btn.className = "prof"; btn.id = "profBtn";
@@ -2302,8 +2311,26 @@ function avatarHTML(name, pic, cls) {
 }
 
 /* ---------- render ---------- */
+/* IS THERE A SESSION AT ALL? The name is what the door writes and what the offline registration keeps; the token is
+   what the server answers to. Either one means a person is signed in on this device. Neither means nobody is. */
+function signedIn() {
+  return !!((window.NATIVE && window.NATIVE.name) || LS.get("ah.name", null) || LS.get("ah.token", null));
+}
+
 function render() {
   const [route, arg] = state.route.split("/");
+  /* A SIGNED-OUT APP DOES NOT WALK BACK INTO ITS OWN SCREENS.
+     Measured on the served 1.5.293, 2026-12-27: pressing تسجيل الخروج cleared the token and the name and landed on the
+     door - and then the back button, a reload of the address the phone had been on, or any #/room link put the room
+     straight back up, signed out, with the previous student's lesson on it and «1 في الغرفة» in the header. The door
+     was only ever drawn at boot, so the session ended on one screen and the app went on answering on every other. A
+     sign-out that a history entry can undo is not a sign-out. The gate is here, in the one function every route goes
+     through - boot, the hash listener, every go() - so there is no path around it. */
+  if (route !== "welcome" && !signedIn()) {
+    state.route = "welcome";
+    try { if (location.hash !== "#/welcome") location.hash = "#/welcome"; } catch (e) {}
+    return render();
+  }
   document.documentElement.setAttribute("data-simstyle", LS.get("ah.simstyle", "t1"));
   document.documentElement.setAttribute("data-btns", LS.get("ah.btns", "5"));
   const view = document.getElementById("view");

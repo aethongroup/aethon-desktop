@@ -1,10 +1,10 @@
 {
-  "version": "1.5.295",
-  "webVersion": "1.5.295",
+  "version": "1.5.296",
+  "webVersion": "1.5.296",
   "date": "2026-12-27",
   "notes": {
-    "ar": "عدد اللي في الغرفة بقى بيمشي مع اللي موجود فعلاً، والرقم بقى مكتوب مرة واحدة بدل مرتين، والشاشة الفاضية تحت الميك اتشالت.",
-    "en": "The number in the room now follows who is actually there, it is written once instead of twice, and the empty box under the mic is gone."
+    "ar": "عدد اللي في الغرفة بيمشي مع اللي موجود فعلاً، والأزرار الفاضية بقى ليها وش في النهاري، والاسم رجع يبان في الملف الشخصي، والخروج بيسجّل خروج فعلاً من أي شاشة.",
+    "en": "The room's count follows who is actually there; empty buttons have a surface in the day theme, the name is back in the profile sheet, and signing out really ends the session on every screen."
   },
   "id_def": 4
 }

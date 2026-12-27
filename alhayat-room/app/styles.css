@@ -213,7 +213,7 @@ body.gated::after{display:none}
 .prof-in{max-width:340px}
 .prof-h{display:flex;align-items:center;gap:12px}
 .prof-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.prof-id b{font-family:'Cairo';font-size:16px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prof-id b{font-family:'Cairo';font-size:16px;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prof-id small{font-size:10.5px;color:var(--txt-55)}
 .prof-x{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--s3);
   color:var(--txt-80);font-size:13px;line-height:1;cursor:pointer}
@@ -2286,6 +2286,13 @@ html[data-theme="light"] .sw2,html[data-theme="light"] .opt{
    one 48. Anything taller than that is not a button and is named as what it is (a tile, a sheet, a field). */
 .btn,.go,.banner .go,.hd-act,.runbtn,.expbtn,.acchip,.opt{height:var(--btn-h)}
 .btn-sm,.ws-tpl{height:var(--btn-h-sm)}
+/* THE LABEL WAS TALLER THAN THE BUTTON. .btn-sm is 32px with 1px borders and, on a phone, 11px of vertical padding:
+   that leaves 8px for a 12px label, and the line box is about 15 - so every small button on the phone clipped its own
+   text, top and bottom. Measured on the served 1.5.293 at 390x844: شغّل المايك, ارفع إيدك, اشرح and انسخ الأرقام all
+   reported scrollHeight 34 against clientHeight 30. The height stays 32 (the size is a size); the label is centred in
+   it instead of being pushed past it, and the vertical padding goes to zero because the height already sets the box. */
+.btn-sm{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding-block:0;line-height:1.25;text-align:center}
+.btn-sm>*{min-width:0}
 .hero-btn{height:48px}
 /* PILLS AND ICON-ONLY CONTROLS ARE DIFFERENT KINDS OF CONTROL, AND SAY SO */
 .chip,.hero-chip,.ah-chip,.lchip{border-radius:var(--r-pill) !important}
@@ -3286,3 +3293,31 @@ html[data-theme="light"] .ws .ws-sel .ws-mark.on{background:rgba(47,158,143,.3)}
 }
 /* Ctrl+B puts the files column away and brings it back, the one piece of VS Code's window furniture this screen has */
 .ws.hide-files .ws-tree,.ws.hide-files.files-open .ws-tree{display:none}
+
+/* ---------- THE EMPTY BUTTON IS A BUTTON WITH NO SURFACE UNDER ITS LIGHT ----------
+   His report, 2026-12-26 23:57: «فيه ازرار فاضية ومش الازرار اللي انا اخترتها» - empty buttons, and not the buttons he
+   chose. The Lift sheen above is a translucent overlay: it lightens whatever is under it. On the dark ground that reads
+   as a raised control, which is why it passed there. In the day theme there was nothing under it - the ghost rules had
+   been changed to `background:` with an image only, and a background shorthand that names only an image leaves the
+   colour transparent - so the overlay was white light on a white sheet and the control had no edge at all.
+   Measured on the served 1.5.293 at 390x844 in the light theme: من صوري / الكاميرا / أفاتار in the profile sheet read
+   as three bare words, and شغّل المايك and ارفع إيدك read as two blank pills beside the filled شارك شاشتك.
+   The fix is a real fill under the same sheen, per theme, so the light at the top edge has something to sit on. */
+html[data-theme="light"] .btn-sm.ghost,
+html[data-theme="light"] .btn.ghost,
+html[data-theme="light"] .ah-btn.ghost{
+  background-color:hsl(var(--h) var(--s) var(--l) / .18) !important;
+  border-color:hsl(var(--h) var(--s) var(--l) / .55) !important;
+  color:var(--accent-strong) !important;
+}
+html[data-theme="dark"] .btn-sm.ghost,
+html[data-theme="dark"] .btn.ghost,
+html[data-theme="dark"] .ah-btn.ghost{
+  background-color:rgba(255,255,255,.10) !important;
+  border-color:rgba(255,255,255,.22) !important;
+}
+/* the call bar's two controls sit beside a filled Lift control; with a fill under them the row is three controls
+   again instead of one control and two gaps */
+.share-row .btn-sm.ghost{font-weight:700}
+/* a screen with no header of its own carries the profile slot on a slim row: no title, no hairline, no fill */
+.hd.hd-slim{padding:0 0 2px;border-bottom:0;min-height:36px;justify-content:flex-end}
