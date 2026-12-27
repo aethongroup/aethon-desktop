@@ -309,7 +309,7 @@ jobs:
       - name: The reader still finds a pressed state that its hover outranks
         run: node tools/release/press-outranked.mjs --self-test
       - name: No pressed state in the tree is outranked by its own hover
-        run: node tools/release/press-outranked.mjs
+        run: python3 tools/ci/gate-vs-base.py pressed-state-outranked/press-outranked.mjs node tools/release/press-outranked.mjs
 
   publisher-call-sites:
     # 10 Dec 2026: e211847c5 routed the three desktop-release publish steps through the shared publisher by
@@ -443,7 +443,7 @@ jobs:
         if: always()
         run: node tools/ci/lint-step-phases.mjs --self-test
       - name: No step does more than one phase
-        run: node tools/ci/lint-step-phases.mjs
+        run: python3 tools/ci/gate-vs-base.py step-phases/lint-step-phases.mjs node tools/ci/lint-step-phases.mjs
 
   gate-exit-adapter:
     # A step that re-exits a gate's code without tools/release/gate-exit.sh loses the sentence that says WHY: a 3
@@ -599,7 +599,7 @@ jobs:
         if: always()
         run: python3 tools/ci/lint-shell-declarations.py --self-test
       - name: Every bash body on a Windows-capable job declares its shell
-        run: python3 tools/ci/lint-shell-declarations.py
+        run: python3 tools/ci/gate-vs-base.py shell-declarations/lint-shell-declarations.py python3 tools/ci/lint-shell-declarations.py
       # A # inside a line-continued command is not a comment on the next line: bash removes the
       # backslash-newline first, so the # comments out the rest of the command. That killed the publish
       # step of three products on 2026-12-11 with no output at all. The lint has to be able to fail, so
@@ -663,7 +663,7 @@ jobs:
       - name: The check still catches the planted cases
         run: python3 tools/ci/apk-install-evidence.py --self-test
       - name: No new publisher ships an APK with no install evidence and no statement
-        run: python3 tools/ci/lint-apk-install-evidence.py
+        run: python3 tools/ci/gate-vs-base.py apk-install-evidence/lint-apk-install-evidence.py python3 tools/ci/lint-apk-install-evidence.py
 
   pagination:
     # The fifth costume of one defect, so it stops being written: a bounded listing reported as a
@@ -1081,7 +1081,7 @@ jobs:
       - name: The rule still catches a lost status, and still passes the three shapes that are correct
         run: python3 tools/ci/lint-pipe-status.py --self-test
       - name: The tree-wide count, with the lanes it belongs to
-        run: python3 tools/ci/lint-pipe-status.py
+        run: python3 tools/ci/gate-vs-base.py pipe-status/lint-pipe-status.py python3 tools/ci/lint-pipe-status.py
 
   committed-evidence:
     # 2026-12-14: the ORION layout proof went red for a cause the build step had already reported, because
@@ -1276,7 +1276,7 @@ jobs:
         if: always()
         run: python3 tools/ci/lint-baseline-keys.py --self-test
       - name: Every baseline in tools/ci is classified, and every key names a thing
-        run: python3 tools/ci/lint-baseline-keys.py
+        run: python3 tools/ci/gate-vs-base.py baseline-keys/lint-baseline-keys.py python3 tools/ci/lint-baseline-keys.py
       - name: The local-action rule catches a planted undeclared key
         # Both directions, on a tree it builds: a declared key passes, an undeclared one is refused by
         # name, a remote action is not checked, and an action with no action.yml is COULD-NOT-RUN.
@@ -2082,7 +2082,7 @@ jobs:
         with:
           fetch-depth: 1
       - name: No literal Worker host, every shim reader uses the variable, every user of it guards it
-        run: node .github/scripts/no-literal-worker-host.mjs .
+        run: python3 tools/ci/gate-vs-base.py worker-host/no-literal-worker-host.mjs . node .github/scripts/no-literal-worker-host.mjs .
 
   job-permissions:
     name: A job that only looks cannot change things
@@ -2121,7 +2121,7 @@ jobs:
         if: always()
         run: python3 tools/ci/lint-job-permissions.py --self-test
       - name: No job that only looks holds a write, and no write hides under a neutral name
-        run: python3 tools/ci/lint-job-permissions.py
+        run: python3 tools/ci/gate-vs-base.py job-permissions/lint-job-permissions.py python3 tools/ci/lint-job-permissions.py
       - name: The stdout rule still flags a non-ASCII print with no guard, and a Windows job with no PYTHONUTF8
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
@@ -2167,7 +2167,7 @@ jobs:
         if: always()
         run: python3 tools/ci/lint-build-checkout-pin.py --self-test
       - name: Every workflow that builds or ships pins the tree it builds, or says why not
-        run: python3 tools/ci/lint-build-checkout-pin.py
+        run: python3 tools/ci/gate-vs-base.py build-checkout-pin/lint-build-checkout-pin.py python3 tools/ci/lint-build-checkout-pin.py
 
   release-guard:
     name: A release guard can tell absent from unreadable
@@ -2389,7 +2389,7 @@ jobs:
         if: always()
         run: python3 tools/ci/generated-files.py --self-test
       - name: Every declared generated file matches its sources
-        run: python3 tools/ci/generated-files.py
+        run: python3 tools/ci/gate-vs-base.py generated-files/generated-files.py python3 tools/ci/generated-files.py
 
   workflow-readers:
     name: A workflow that exists is one every reader has heard of
@@ -2412,7 +2412,7 @@ jobs:
         if: always()
         run: python3 tools/ci/lint-workflow-readers.py --self-test
       - name: Every reader names a workflow that exists, and names its family or has a recorded reason not to
-        run: python3 tools/ci/lint-workflow-readers.py
+        run: python3 tools/ci/gate-vs-base.py workflow-readers/lint-workflow-readers.py python3 tools/ci/lint-workflow-readers.py
 
   scheduled-freshness:
     name: Every scheduled alarm nobody reads has run lately, and passed
@@ -2444,7 +2444,7 @@ jobs:
         # A run list this job cannot read is exit 3, never a pass: the tool says COULD-NOT-RUN and names it.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/ci/check-scheduled-freshness.py
+        run: python3 tools/ci/gate-vs-base.py scheduled-freshness/check-scheduled-freshness.py python3 tools/ci/check-scheduled-freshness.py
 
   readback-waits:
     name: A step that reads the host after an upload waits for it
@@ -2461,7 +2461,7 @@ jobs:
       - name: The rule still behaves on all six planted shapes
         run: python3 tools/ci/lint-readback-waits.py --self-test
       - name: Every read after an upload waits, or is named with a reason
-        run: python3 tools/ci/lint-readback-waits.py
+        run: python3 tools/ci/gate-vs-base.py readback-waits/lint-readback-waits.py python3 tools/ci/lint-readback-waits.py
 
   dispatch-through-guard:
     name: Every dispatch asks whether a run is already waiting
@@ -2480,7 +2480,7 @@ jobs:
       - name: The rule still behaves on all four planted shapes
         run: python3 tools/ci/lint-dispatch-through-guard.py --self-test
       - name: Every dispatch in this tree goes through the wrapper, or is named with a reason
-        run: python3 tools/ci/lint-dispatch-through-guard.py
+        run: python3 tools/ci/gate-vs-base.py dispatch-through-guard/lint-dispatch-through-guard.py python3 tools/ci/lint-dispatch-through-guard.py
 
   zero-job-runs:
     name: No run was created and given no jobs
@@ -2621,7 +2621,7 @@ jobs:
         if: always()
         run: python3 tools/ci/lint-flattened-exit.py --self-test
       - name: No workflow flattens a gate script's exit 3 into a failure
-        run: python3 tools/ci/lint-flattened-exit.py
+        run: python3 tools/ci/gate-vs-base.py flattened-exit/lint-flattened-exit.py python3 tools/ci/lint-flattened-exit.py
 
   needs-and-deploy-order:
     name: No job needs a job that does not exist, and the web deploy asks in the right order
@@ -2645,7 +2645,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: No job names a dependency the file does not define
-        run: python3 tools/ci/lint-workflow-needs.py
+        run: python3 tools/ci/gate-vs-base.py needs-and-deploy-order/lint-workflow-needs.py python3 tools/ci/lint-workflow-needs.py
       - name: The web deploy asks the router first, waits, then asks the feed
         run: bash tools/ci/web-deploy-order-test.sh
 
@@ -2674,7 +2674,7 @@ jobs:
       - name: The rule still flags the crashing label, including through a matrix
         run: python3 tools/ci/lint-windows-image.py --selftest
       - name: No Windows job runs on the label the installer crashes on
-        run: python3 tools/ci/lint-windows-image.py
+        run: python3 tools/ci/gate-vs-base.py windows-image/lint-windows-image.py python3 tools/ci/lint-windows-image.py
 
   # The record of what covered a cancelled run used to be the last job here, and it was the wrong
   # place for it: a record written by the run it is recording is destroyed by the same cancellation

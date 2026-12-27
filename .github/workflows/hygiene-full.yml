@@ -129,7 +129,7 @@ jobs:
       - name: The runner's own four controls, before it is trusted to judge 178 scripts
         run: python3 tools/ci/selftest-suites.py --self-test
       - name: Every self-test the tree exposes, in numbers
-        run: python3 tools/ci/selftest-suites.py
+        run: python3 tools/ci/gate-vs-base.py selftest-suites/selftest-suites.py python3 tools/ci/selftest-suites.py
 
   record:
     name: The commit this measured says what it measured

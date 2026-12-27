@@ -264,7 +264,7 @@ jobs:
         run: python3 tools/ci/lint-push-gates.py --self-test
       - name: Every push workflow reads the files the push changed, or is declared in the debt file
         if: ${{ !cancelled() }}
-        run: python3 tools/ci/lint-push-gates.py
+        run: python3 tools/ci/gate-vs-base.py gate-rules/lint-push-gates.py python3 tools/ci/lint-push-gates.py
       # A gate wired to its instrument instead of its subject. Three found on 2026-12-22: the room's build-id check
       # (paths listed six trees and not the room's), prism-layout-widths (triggered by the script that measures, not
       # by the page measured), ident-console-deploy (compared ident-web without being triggered by it). The
