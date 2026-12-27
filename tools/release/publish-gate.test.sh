@@ -124,4 +124,26 @@ case16() { mkcancel /tmp/publish-gate-f16 900001 cancelled 900002 success
   FIX=/tmp/publish-gate-f16 PATH="$BIN:$PATH" ./promote-release.sh lucid-desktop-v1.10.73 --allow-missing mac; echo "   exit=$?"
   echo "   draft flag now: $(cat /tmp/publish-gate-f16/draft)"; }
 
+# ---- the feed: the branch that decides whether a publish waits for a regeneration. Two cases, asserted.
+feedcase() {  # $1 = dir, $2 = the runs the API already has, $3 = "dispatched" or "already-in-flight"
+  mkfix "$1"
+  printf '%s' "$2" > "$1/feed-runs.json"
+  OUT=$(FIX="$1" PATH="$BIN:$PATH" ./publish-gate.sh --tag lucid-desktop-v1.10.73 --version 1.10.73 \
+          --expect "$FIXTURE/expect.json" --apply 2>&1); rc=$?
+  printf '%s\n' "$OUT" | grep -E 'feed state|regeneration|dispatched' | sed 's/^/   /'
+  if printf '%s' "$OUT" | grep -q "feed state: $3"; then echo "   ASSERT feed state $3: PASS"; else echo "   ASSERT feed state $3: FAIL"; fi
+  if [ "$3" = dispatched ]; then
+    if printf '%s' "$OUT" | grep -q "dispatched the feed regeneration for lucid-desktop-v1.10.73"; then echo "   ASSERT it names the run it dispatched: PASS"; else echo "   ASSERT it names the run it dispatched: FAIL"; fi
+  else
+    if printf '%s' "$OUT" | grep -q "was not dispatched again"; then echo "   ASSERT it says why it did not dispatch: PASS"; else echo "   ASSERT it says why it did not dispatch: FAIL"; fi
+  fi
+  echo "   exit=$rc"
+  echo "   draft flag now: $(cat "$1/draft")"
+}
+# NOTHING RUNNING: the publish dispatches the regeneration and names the run it created.
+case17() { feedcase /tmp/publish-gate-f17 '[]' dispatched; }
+# ALREADY RUNNING: the publish does not stack a second run behind a lane that takes about twenty-five minutes,
+# and says so rather than going quiet. The run below is in progress and was created before this release existed.
+case18() { feedcase /tmp/publish-gate-f18 '[{"databaseId":910001,"createdAt":"2026-12-27T08:00:00Z","status":"in_progress","conclusion":null,"event":"workflow_dispatch","url":"https://github.com/aethongroup/aethon-desktop/actions/runs/910001"}]' already-in-flight; }
+
 for n in "$@"; do echo "=== CASE $n"; "case$n"; echo; done
