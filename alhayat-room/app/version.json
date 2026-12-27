@@ -1,10 +1,10 @@
 {
-  "version": "1.5.287",
-  "webVersion": "1.5.287",
+  "version": "1.5.288",
+  "webVersion": "1.5.288",
   "date": "2026-12-27",
   "notes": {
-    "ar": "مع نفسك بقت بتفضل: الرسالة واللينك والبرومبت اللي بتكتبهم لنفسك بيفضلوا بعد ما تقفل وتفتح، ومحدش تاني بيشوفهم على نفس الجهاز. وكمان بقى في طريقة الحساب يمسح نفسه.",
-    "en": "Notes to yourself now stay: a message, a link or a prompt you write to yourself is still there after a close and reopen, and nobody else on the same device sees them. An account can also delete itself now."
+    "ar": "شاشة الأدوات بقت بترسم من غير الكورس، والاسم الواحد للشكل الواحد خلّى XML to Java مبقاش يطلع كلاسين اسمهم Root.",
+    "en": "The tools screen draws without the course, and one name per shape stopped XML to Java emitting two classes called Root."
   },
   "id_def": 4
 }

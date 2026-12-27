@@ -2014,6 +2014,21 @@ function viewRouteFailed(route, why) {
     + `</div>`;
 }
 
+/* THE SCREENS THAT DRAW WITHOUT THE COURSE. Everything else waits for it when it is not here yet: the default is
+   wait, not throw, so a screen added later that reads the course is covered without anyone remembering to add it
+   to a list. Each name here was read: none of these builders touches window.CONTENT. */
+const NO_COURSE_ROUTES = { welcome: 1, tools: 1, tool: 1, settings: 1, code: 1, books: 1 };
+
+function viewWaiting() {
+  /* NOT AN ERROR, AND NOT THE DOOR. The course is a file this page fetches; until it is here a screen made of it
+     has nothing to draw. The two things this app used to do instead were both untrue: a crash screen naming a route
+     as broken, and the door, which reads as «you are signed out». This says the one thing that is actually true. */
+  return `<div class="pn" style="padding:28px 18px;text-align:center;line-height:1.9" dir="auto">`
+    + `<div style="font-size:16px;font-weight:700;margin-bottom:6px">${escH(t("ws_loading_course"))}</div>`
+    + `<div style="opacity:.7;font-size:12.5px">${escH(t("door_slow_t"))}</div>`
+    + `</div>`;
+}
+
 function viewWelcome() {
   /* ONE DOOR. This offered three at once - sign in, new account, and enter the room - over two fields, and
      he looked at it and said people will not know how to get in. His instruction was that a student enters
@@ -2330,6 +2345,11 @@ function render() {
      with the nav still there, which reads as broken even when it recovers a moment later. So an empty
      result or a throw falls back to the last screen that did render, and the reason is kept for the log
      rather than shown as an invented placeholder. */
+  /* A SCREEN BUILT FROM THE COURSE CANNOT BE DRAWN BEFORE THE COURSE IS HERE. Measured 2026-12-27: a cold load of
+     a section link with a session in the store painted «الشاشة «room» مش راضية تترسم» and stayed there, because a
+     render ran while window.CONTENT was still undefined - the boot waits for the course before its own first paint,
+     but a render also comes from a timer, a hash change and a presence beat, and every one of those lands here. A
+     screen that is not ready yet says so; it never reports a failure it did not have. */
   try {
     if (route === "room") html = viewRoom();
     else if (route === "subjects") html = viewSubjects();
@@ -2345,11 +2365,21 @@ function render() {
     else if (route === "classroom") html = viewClassroom();
     else if (route === "office") html = viewOffice();
     else if (route === "welcome") html = viewWelcome();
+    /* ANYTHING ELSE THAT IS NOT A SCREEN KNOWN TO DRAW WITHOUT THE COURSE WAITS FOR IT. The default is wait, not
+       throw: a screen added later that reads the course is covered the day it is written, without anyone having to
+       remember this list. The list names only what is known not to read it, so a wrong entry here shows a spinner
+       on a screen that would have drawn, while a missing entry used to show a crash screen on a screen that only
+       needed a moment. */
+    else if (!NO_COURSE_ROUTES[route] && !window.CONTENT) html = viewWaiting();
   } catch (e) {
     state.renderError = { route: state.route, message: String(e && e.message || e) };
     try { console.log("render threw route=" + state.route + " " + String(e && e.message || e)); } catch (_) {}
     try { console.error("render failed for " + state.route, e); } catch {}
-    html = "";
+    /* A SCREEN THAT THREW WHILE THE COURSE IS NOT HERE HAS NOT FAILED - IT IS EARLY. Measured 2026-12-27: the room
+       threw "Cannot read properties of undefined (reading 'subjects')" and the app painted a crash screen naming the
+       route, when the only thing missing was a file that was still being fetched. With the course here, a throw is a
+       real failure and still says so. */
+    html = window.CONTENT ? "" : viewWaiting();
   }
   if (!html) {
     /* A ROUTE THAT FAILED SAYS SO, AND NEVER BORROWS ANOTHER SCREEN'S PIXELS. It used to fall back to the last
@@ -2361,6 +2391,10 @@ function render() {
     html = viewRouteFailed(state.route, state.renderError.message);
   } else {
     state.lastHtml = html;
+    /* A SCREEN THAT DREW CLEARS THE LAST FAILURE. Measured 2026-12-27: after the crash screen was replaced by the
+       real screen, state.renderError still held the old route and message, so anything that reads it later reports
+       a failure that is not happening. */
+    state.renderError = null;
   }
   /* WHAT WAS ACTUALLY PAINTED, AND FOR WHICH ROUTE. Measured 2026-12-25: the console said the code route neither
      threw nor drew empty, and the frame showed the door - two things that cannot both be true. This line settles

@@ -409,104 +409,140 @@
     if (Array.isArray(v)) return { val: v.length ? v[0] : {}, name: (name || "Root") + "Item", isList: true };
     return { val: v, name: name || "Root", isList: false };
   }
+  /* ONE NAME PER SHAPE, AND NEVER TWO CLASSES WITH THE SAME NAME. Measured 2026-12-27: XML to Java on
+     <root><a>1</a></root> emitted two classes both called Root - the element's own name collides with the class
+     name the root was given - and the output cannot compile. A nested shape whose name is already taken by a
+     different shape gets a number, every field that points at it points at the numbered name, and a shape seen
+     twice keeps one class instead of being emitted twice. */
+  function typeNames() {
+    var used = {};
+    return function (base, shape) {
+      var key;
+      try { key = JSON.stringify(shape); } catch (e) { key = "?" + base; }
+      var nm = base, i = 2;
+      while (used[nm] !== undefined && used[nm] !== key) { nm = base + i; i++; }
+      used[nm] = key;
+      return nm;
+    };
+  }
   function jsonToJava(v, name) {
-    var r = rootShape(v, name), cls = r.name, out = [];
+    var r = rootShape(v, name), out = [], nameOf = typeNames(), emitted = {};
     function t(n, val) {
       if (val === null) return "Object";
       if (Array.isArray(val)) return "List<" + (val.length ? t(n + "Item", val[0]) : "Object") + ">";
-      if (typeof val === "object") { gen(n, val); return toJavaIdent(n); }
+      if (typeof val === "object") return gen(n, val);
       if (typeof val === "number") return Number.isInteger(val) ? "long" : "double";
       if (typeof val === "boolean") return "boolean";
       return "String";
     }
     function gen(n, obj) {
+      var nm = nameOf(toJavaIdent(n), obj);
+      if (emitted[nm]) return nm;
+      emitted[nm] = 1;
       var body = Object.keys(obj).map(function (k) {
         return "    private " + t(k, obj[k]) + " " + toJavaIdent(k) + ";";
       }).join("\n");
-      out.push("class " + toJavaIdent(n) + " {\n" + body + "\n}");
+      out.push("class " + nm + " {\n" + body + "\n}");
+      return nm;
     }
-    gen(cls, r.val);
-    return "import java.util.List;\n\n" + out.join("\n\n") + (r.isList ? "\n\n// the root is a list: List<" + toJavaIdent(cls) + ">" : "");
+    var cls = gen(r.name, r.val);
+    return "import java.util.List;\n\n" + out.join("\n\n") + (r.isList ? "\n\n// the root is a list: List<" + cls + ">" : "");
   }
   function jsonToTs(v, name) {
-    var r = rootShape(v, name), out = [];
+    var r = rootShape(v, name), out = [], nameOf = typeNames(), emitted = {};
     function t(n, val, ind) {
       if (val === null) return "null";
       if (Array.isArray(val)) return (val.length ? t(n + "Item", val[0], ind) : "unknown") + "[]";
-      if (typeof val === "object") { gen(n, val, ind); return toIdent(n); }
+      if (typeof val === "object") return gen(n, val, ind);
       if (typeof val === "number") return "number";
       if (typeof val === "boolean") return "boolean";
       return "string";
     }
     function gen(n, obj, ind) {
+      var nm = nameOf(toIdent(n), obj);
+      if (emitted[nm]) return nm;
+      emitted[nm] = 1;
       var pad = new Array((ind || 0) + 1).join("  ");
       var body = Object.keys(obj).map(function (k) {
         var key = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(k) ? k : JSON.stringify(k);
         return pad + "  " + key + ": " + t(k, obj[k], (ind || 0) + 1) + ";";
       }).join("\n");
-      out.push(pad + "export interface " + toIdent(n) + " {\n" + body + "\n" + pad + "}");
+      out.push(pad + "export interface " + nm + " {\n" + body + "\n" + pad + "}");
+      return nm;
     }
-    gen(r.name, r.val, 0);
-    return out.join("\n\n") + (r.isList ? "\n\nexport type " + toIdent(name || "Root") + " = " + toIdent(r.name) + "[];" : "");
+    var cls = gen(r.name, r.val, 0);
+    return out.join("\n\n") + (r.isList ? "\n\nexport type " + toIdent(name || "Root") + " = " + cls + "[];" : "");
   }
   function jsonToPython(v, name) {
-    var r = rootShape(v, name), out = [];
+    var r = rootShape(v, name), out = [], nameOf = typeNames(), emitted = {};
     function t(n, val) {
       if (val === null) return "Optional[Any]";
       if (Array.isArray(val)) return "List[" + (val.length ? t(n + "Item", val[0]) : "Any") + "]";
-      if (typeof val === "object") { gen(n, val); return toIdent(n); }
+      if (typeof val === "object") return gen(n, val);
       if (typeof val === "number") return Number.isInteger(val) ? "int" : "float";
       if (typeof val === "boolean") return "bool";
       return "str";
     }
     function gen(n, obj) {
+      var nm = nameOf(toIdent(n), obj);
+      if (emitted[nm]) return nm;
+      emitted[nm] = 1;
       var body = Object.keys(obj).map(function (k) {
         var field = /^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? k : k.replace(/[^A-Za-z0-9_]/g, "_");
         return "    " + field + ": " + t(k, obj[k]);
       }).join("\n");
-      out.push("class " + toIdent(n) + "(TypedDict):\n" + body);
+      out.push("class " + nm + "(TypedDict):\n" + body);
+      return nm;
     }
-    gen(r.name, r.val);
-    return "from typing import Any, List, Optional, TypedDict\n\n\n" + out.join("\n\n\n") + (r.isList ? "\n\n\n" + toIdent(name || "Root") + " = List[" + toIdent(r.name) + "]" : "");
+    var cls = gen(r.name, r.val);
+    return "from typing import Any, List, Optional, TypedDict\n\n\n" + out.join("\n\n\n") + (r.isList ? "\n\n\n" + toIdent(name || "Root") + " = List[" + cls + "]" : "");
   }
   function jsonToGo(v, name) {
-    var r = rootShape(v, name), out = [];
+    var r = rootShape(v, name), out = [], nameOf = typeNames(), emitted = {};
     function t(n, val) {
       if (val === null) return "interface{}";
       if (Array.isArray(val)) return "[]" + (val.length ? t(n + "Item", val[0]) : "interface{}");
-      if (typeof val === "object") { gen(n, val); return toIdent(n); }
+      if (typeof val === "object") return gen(n, val);
       if (typeof val === "number") return Number.isInteger(val) ? "int64" : "float64";
       if (typeof val === "boolean") return "bool";
       return "string";
     }
     function gen(n, obj) {
+      var nm = nameOf(toIdent(n), obj);
+      if (emitted[nm]) return nm;
+      emitted[nm] = 1;
       var body = Object.keys(obj).map(function (k) {
         return "\t" + toIdent(k) + " " + t(k, obj[k]) + " `json:\"" + k + "\"`";
       }).join("\n");
-      out.push("type " + toIdent(n) + " struct {\n" + body + "\n}");
+      out.push("type " + nm + " struct {\n" + body + "\n}");
+      return nm;
     }
-    gen(r.name, r.val);
-    return "package main\n\n" + out.join("\n\n") + (r.isList ? "\n\n// the root is a list: []" + toIdent(r.name) : "");
+    var cls = gen(r.name, r.val);
+    return "package main\n\n" + out.join("\n\n") + (r.isList ? "\n\n// the root is a list: []" + cls : "");
   }
   function jsonToCsharp(v, name) {
-    var r = rootShape(v, name), out = [];
+    var r = rootShape(v, name), out = [], nameOf = typeNames(), emitted = {};
     function t(n, val) {
       if (val === null) return "object";
       if (Array.isArray(val)) return "List<" + (val.length ? t(n + "Item", val[0]) : "object") + ">";
-      if (typeof val === "object") { gen(n, val); return toJavaIdent(n); }
+      if (typeof val === "object") return gen(n, val);
       if (typeof val === "number") return Number.isInteger(val) ? "long" : "double";
       if (typeof val === "boolean") return "bool";
       return "string";
     }
     function gen(n, obj) {
+      var nm = nameOf(toJavaIdent(n), obj);
+      if (emitted[nm]) return nm;
+      emitted[nm] = 1;
       var body = Object.keys(obj).map(function (k) {
         var prop = toIdent(k);
         return "    [JsonPropertyName(\"" + k + "\")]\n    public " + t(k, obj[k]) + " " + prop + " { get; set; }";
       }).join("\n");
-      out.push("public class " + toIdent(n) + "\n{\n" + body + "\n}");
+      out.push("public class " + nm + "\n{\n" + body + "\n}");
+      return nm;
     }
-    gen(r.name, r.val);
-    return "using System.Collections.Generic;\nusing System.Text.Json.Serialization;\n\n" + out.join("\n\n") + (r.isList ? "\n\n// the root is a list: List<" + toIdent(r.name) + ">" : "");
+    var cls = gen(r.name, r.val);
+    return "using System.Collections.Generic;\nusing System.Text.Json.Serialization;\n\n" + out.join("\n\n") + (r.isList ? "\n\n// the root is a list: List<" + cls + ">" : "");
   }
   T.convert = {
     xmlToValue: xmlToValue, valueToXml: valueToXml, yamlToValue: yamlToValue, valueToYaml: valueToYaml,
@@ -796,23 +832,71 @@
     var A = xmlToValue(a), B = xmlToValue(b);
     return jdiff(A, B);
   }
+  /* ONE ROW PER RECORD, NOT ONE ROW PER LEVEL OF THE TREE. Measured 2026-12-27: <root><row><a>1</a><b>2</b></row></root>
+     came out as two rows - a path row carrying row.a and row.b, and a child row carrying a and b - with every cell of
+     one row blank. That is not a table of the document, it is a dump of its tree, and a reader who sorts or filters it
+     gets nothing. The record element is the repeating element closest to the root; each of its instances is one row,
+     its children are the columns, an attribute is a column named @name, and a child that repeats inside one record
+     joins its values in one cell. A document with no repeating element is one row of its leaves. */
   function xmlToCsvText(src, delim) {
-    var v = xmlToValue(src);
-    var rootName = Object.keys(v)[0];
+    var doc = xmlDoc(src);
+    var all = Array.prototype.slice.call(doc.getElementsByTagName("*"));
+    if (!all.length) return "";
+    var count = {}, depth = {};
+    all.forEach(function (e) {
+      count[e.nodeName] = (count[e.nodeName] || 0) + 1;
+      var d = 0, p = e.parentNode;
+      while (p && p.nodeType === 1) { d++; p = p.parentNode; }
+      if (depth[e.nodeName] === undefined) depth[e.nodeName] = d;
+    });
+    var recName = "", best = null;
+    Object.keys(count).forEach(function (nm) {
+      if (count[nm] < 2) return;
+      /* the shallowest repeater is the record; among equals, the one that repeats most */
+      if (best === null || depth[nm] < best.d || (depth[nm] === best.d && count[nm] > best.c)) best = { n: nm, d: depth[nm], c: count[nm] };
+    });
+    if (best) recName = best.n;
+    function kidsOf(e) {
+      return Array.prototype.filter.call(e.childNodes, function (n) { return n.nodeType === 1; });
+    }
+    function textOf(e) {
+      return Array.prototype.filter.call(e.childNodes, function (n) { return n.nodeType === 3 || n.nodeType === 4; })
+        .map(function (n) { return n.nodeValue; }).join("").trim();
+    }
+    function collect(e, prefix, into) {
+      var kids = kidsOf(e), attrs = e.attributes || [];
+      for (var i = 0; i < attrs.length; i++) into[prefix ? prefix + "@" + attrs[i].name : "@" + attrs[i].name] = attrs[i].value;
+      if (!kids.length) { into[prefix || "value"] = textOf(e); return; }
+      var groups = {};
+      kids.forEach(function (k) { (groups[k.nodeName] = groups[k.nodeName] || []).push(k); });
+      Object.keys(groups).forEach(function (nm) {
+        var g = groups[nm], key = prefix ? prefix + "." + nm : nm;
+        if (g.length === 1) { collect(g[0], key, into); return; }
+        into[key] = g.map(function (k) {
+          var o = {}; collect(k, "", o);
+          var ks = Object.keys(o);
+          return ks.length === 1 ? o[ks[0]] : JSON.stringify(o);
+        }).join(" | ");
+      });
+    }
     var rows = [];
-    (function walk(x, path) {
-      if (x && typeof x === "object" && !Array.isArray(x)) {
-        var flat = flatten(x);
-        var rec = { path: path };
-        Object.keys(flat).forEach(function (k) {
-          var v = flat[k];
-          rec[k] = Array.isArray(v) ? v.map(function (i) { return i && typeof i === "object" ? JSON.stringify(i) : i; }).join(" | ") : v;
-        });
-        rows.push(rec);
-        Object.keys(x).forEach(function (k) { if (x[k] && typeof x[k] === "object") walk(x[k], path + "/" + k); });
-      }
-    })(v[rootName], "/" + rootName);
-    return toCsv(objectsToRows(rows), delim);
+    if (recName) {
+      all.filter(function (e) { return e.nodeName === recName; }).forEach(function (e) {
+        var rec = {}; collect(e, "", rec); rows.push(rec);
+      });
+    } else {
+      var one = {}; collect(all[0], "", one); rows.push(one);
+    }
+    var cols = [];
+    rows.forEach(function (r) { Object.keys(r).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); }); });
+    function cell(v) {
+      var t = v === undefined ? "" : String(v);
+      if (delim === "\t") return t.replace(/[\t\n\r]/g, " ");
+      return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+    }
+    var lines = [cols.map(cell).join(delim)];
+    rows.forEach(function (r) { lines.push(cols.map(function (c) { return cell(r[c]); }).join(delim)); });
+    return lines.join("\n");
   }
   T.xml = {
     doc: xmlDoc, format: xmlFormat, minify: xmlMinify, wellFormed: xmlWellFormed, xpath: xmlXpath,
