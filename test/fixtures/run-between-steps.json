@@ -1,0 +1,23 @@
+{
+ "_why": "A run that has just finished a step and not yet opened the next has said nothing for a moment, not for fifteen minutes. Its updated_at is old because GitHub does not move it during a run; the step clock is what keeps this green.",
+ "now": "2026-12-27T19:40:00Z",
+ "run": {
+  "id": 52170000001,
+  "name": "a run between two steps",
+  "status": "in_progress",
+  "updated_at": "2026-12-27T19:10:00Z",
+  "path": ".github/workflows/probe-between.yml",
+  "head_sha": "0000000000000000000000000000000000000000"
+ },
+ "workflow": "name: probe\non:\n  workflow_dispatch:\njobs:\n  build:\n    name: build\n    timeout-minutes: 60\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo one\n",
+ "jobs": [
+  {
+   "id": 161280000002,
+   "name": "build",
+   "steps": [
+    {"number": 1, "name": "first", "started_at": "2026-12-27T19:09:00Z", "completed_at": "2026-12-27T19:39:40Z"},
+    {"number": 2, "name": "second", "started_at": null, "completed_at": null}
+   ]
+  }
+ ]
+}

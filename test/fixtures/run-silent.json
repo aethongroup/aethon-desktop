@@ -1,10 +1,12 @@
 {
- "now": "2026-12-26T09:09:21Z",
+ "now": "2026-12-26T09:40:00Z",
  "run": {
   "id": 51913154277,
   "name": "orion-os iso",
   "status": "in_progress",
-  "updated_at": "2026-12-26T08:54:21Z"
+  "updated_at": "2026-12-26T08:54:21Z",
+  "path": ".github/workflows/orion-iso.yml",
+  "head_sha": "4444444444444444444444444444444444444444"
  },
  "jobs": [
   {
@@ -22,7 +24,13 @@
      "started_at": "2026-12-26T08:54:21Z",
      "completed_at": null
     }
-   ]
+   ],
+   "id": 161280000006
   }
- ]
+ ],
+ "_why": "The ORION case this watchdog was written for, read the way the rule reads it now. The step opened at 08:54:21Z and never printed again; the workflow declares 40 minutes for that job, so at 09:09 the run is still inside its own ceiling and the cheap clock is not allowed to call it silent. This fixture is the same run at 09:40, past the ceiling, with the log's last line still 08:54:30Z - which is when the answer becomes red.",
+ "workflow": "name: orion-os iso\non:\n  workflow_dispatch:\njobs:\n  iso:\n    name: iso\n    timeout-minutes: 40\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo iso\n",
+ "log": {
+  "last_at": "2026-12-26T08:54:30Z"
+ }
 }

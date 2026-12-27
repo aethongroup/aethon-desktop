@@ -1,0 +1,23 @@
+{
+ "_why": "Run 52159083745, the LUCID Windows build that reddened the hygiene watchdog on 2026-12-27. Its updated_at stopped at 19:22:31Z while its step 12 ran, so the old clock called it silent at 15 minutes. The step opened at 19:37:10Z and this workflow declares 30 minutes for that job, so at 19:56 the run is 19 minutes quiet on the cheap clock and inside its own declared ceiling: it must be green, and the log must not be read.",
+ "now": "2026-12-27T19:56:00Z",
+ "run": {
+  "id": 52159083745,
+  "name": "LUCID desktop build and publish - windows",
+  "status": "in_progress",
+  "updated_at": "2026-12-27T19:22:31Z",
+  "path": ".github/workflows/lucid-desktop-windows.yml",
+  "head_sha": "1b606bb3ad166d763890c8dc844935f777604a50"
+ },
+ "workflow": "name: LUCID desktop build and publish - windows\non:\n  workflow_dispatch:\njobs:\n  win:\n    name: win\n    timeout-minutes: 30\n    runs-on: windows-latest\n    steps:\n      - name: Build the Windows installer, read the real UI and publish\n        timeout-minutes: 25\n        run: echo building\n  win-feed:\n    name: win-feed\n    timeout-minutes: 5\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo feed\n",
+ "jobs": [
+  {
+   "id": 161280000001,
+   "name": "win",
+   "steps": [
+    {"number": 11, "name": "Pack the app", "started_at": "2026-12-27T19:20:00Z", "completed_at": "2026-12-27T19:37:10Z"},
+    {"number": 12, "name": "Build the Windows installer, read the real UI and publish", "started_at": "2026-12-27T19:37:10Z", "completed_at": null}
+   ]
+  }
+ ]
+}

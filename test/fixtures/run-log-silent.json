@@ -1,0 +1,36 @@
+{
+ "_why": "The case this watchdog exists for, after the ceiling: a step that is open past the ceiling its workflow declares AND whose log has stopped printing. The cheap clock cannot see this - only the log's last line can - so the log is read and the run is named silent.",
+ "now": "2026-12-26T10:00:00Z",
+ "run": {
+  "id": 51913154277,
+  "name": "orion-os iso",
+  "status": "in_progress",
+  "updated_at": "2026-12-26T08:54:21Z",
+  "path": ".github/workflows/orion-iso.yml",
+  "head_sha": "1111111111111111111111111111111111111111"
+ },
+ "workflow": "name: orion-os iso\non:\n  workflow_dispatch:\njobs:\n  iso:\n    name: iso\n    timeout-minutes: 40\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo iso\n",
+ "jobs": [
+  {
+   "id": 161280000003,
+   "name": "iso",
+   "steps": [
+    {
+     "number": 70,
+     "name": "Build the ISO",
+     "started_at": "2026-12-26T08:31:00Z",
+     "completed_at": "2026-12-26T08:54:21Z"
+    },
+    {
+     "number": 71,
+     "name": "Install to a disk, boot the installed system, prove the kernel rules",
+     "started_at": "2026-12-26T08:54:21Z",
+     "completed_at": null
+    }
+   ]
+  }
+ ],
+ "log": {
+  "last_at": "2026-12-26T08:54:30Z"
+ }
+}

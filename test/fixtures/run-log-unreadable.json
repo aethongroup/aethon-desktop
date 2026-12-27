@@ -1,0 +1,23 @@
+{
+ "_why": "Past the ceiling and the log cannot be read. That is not a pass and it is not a silence: it is COULD-NOT-RUN, and the watchdog must say so rather than staying green.",
+ "now": "2026-12-27T20:10:00Z",
+ "run": {
+  "id": 52170000003,
+  "name": "a run whose log cannot be read",
+  "status": "in_progress",
+  "updated_at": "2026-12-27T19:20:00Z",
+  "path": ".github/workflows/probe-long.yml",
+  "head_sha": "3333333333333333333333333333333333333333"
+ },
+ "workflow": "name: probe\non:\n  workflow_dispatch:\njobs:\n  build:\n    name: build\n    timeout-minutes: 20\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo one\n",
+ "jobs": [
+  {
+   "id": 161280000005,
+   "name": "build",
+   "steps": [
+    {"number": 3, "name": "a long build", "started_at": "2026-12-27T19:20:00Z", "completed_at": null}
+   ]
+  }
+ ],
+ "log": {"error": "the job log for 161280000005 answered 404"}
+}

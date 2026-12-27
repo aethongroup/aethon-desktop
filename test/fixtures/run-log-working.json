@@ -1,0 +1,23 @@
+{
+ "_why": "The other half of the same case: past the declared ceiling, and the log is still printing. A long step is not a stuck step, and this is the fixture that says so.",
+ "now": "2026-12-27T20:10:00Z",
+ "run": {
+  "id": 52170000002,
+  "name": "a long step that is talking",
+  "status": "in_progress",
+  "updated_at": "2026-12-27T19:20:00Z",
+  "path": ".github/workflows/probe-long.yml",
+  "head_sha": "2222222222222222222222222222222222222222"
+ },
+ "workflow": "name: probe\non:\n  workflow_dispatch:\njobs:\n  build:\n    name: build\n    timeout-minutes: 20\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo one\n",
+ "jobs": [
+  {
+   "id": 161280000004,
+   "name": "build",
+   "steps": [
+    {"number": 3, "name": "a long build that prints", "started_at": "2026-12-27T19:20:00Z", "completed_at": null}
+   ]
+  }
+ ],
+ "log": {"last_at": "2026-12-27T20:09:00Z"}
+}

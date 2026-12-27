@@ -1151,21 +1151,30 @@ jobs:
         run: node tools/ci/silent-run-watchdog.mjs --silence-minutes 15
       - name: The silence rule fires on a run that stopped talking, and not on one that has not
         shell: bash
+        # EVERY FIXTURE NAMES ITS EXPECTED EXIT CODE, because the three answers are different things and this step
+        # exists to prove it can tell them apart: 1 is a run that stopped talking, 0 is a run that is talking, and 3
+        # is a watchdog that could not see. A step that only asked "non-zero" would pass on the third and call a
+        # blind watchdog a catch - measured 2026-12-27, when the rule reddened a LUCID build that was working and
+        # nobody could tell which of the three it had said without reading the line.
         run: |
-          # Same shape as the packaged-path harness, and it survives only because a second command follows it:
-          # if that line ever moves to the end, the step turns red for doing its job. Stated as an expectation
-          # so it cannot depend on what comes after it.
-          if node tools/ci/silent-run-watchdog.mjs --fixture test/fixtures/run-silent.json --silence-minutes 15; then
-            echo "FAIL: the silence rule stayed green on a run that stopped talking, so it cannot fire"
-            exit 1
-          fi
-          echo "ok: the silence rule fires on the silent run"
-          if ! node tools/ci/silent-run-watchdog.mjs --fixture test/fixtures/run-working.json --silence-minutes 15; then
-            echo "FAIL: the silence rule fired on a run that is still talking"
-            exit 1
-          fi
-          echo "ok: the silence rule stays green on the run that is talking"
-          echo "PASS: the silence rule fires on a silent run and not on a talking one"
+          probe() { node tools/ci/silent-run-watchdog.mjs --fixture "$1" --silence-minutes 15 > /tmp/srw.out 2>&1; echo $?; }
+          expect() {
+            code=$(probe "$1")
+            if [ "$code" != "$2" ]; then
+              echo "FAIL: $1 exited $code and this fixture expects $2 - $3"
+              sed -n '1,6p' /tmp/srw.out
+              exit 1
+            fi
+            echo "ok: $1 exits $2 - $3"
+          }
+          expect test/fixtures/run-working.json 0 "a step inside the silence threshold is talking"
+          expect test/fixtures/run-between-steps.json 0 "a run between two steps has just spoken, whatever its updated_at says"
+          expect test/fixtures/run-lucid-long-step.json 0 "a long step inside the ceiling its own workflow declares is green, and the log is not read"
+          expect test/fixtures/run-log-working.json 0 "a step past its ceiling whose log is still printing is talking"
+          expect test/fixtures/run-silent.json 1 "a step past its ceiling whose log stopped printing is silent"
+          expect test/fixtures/run-log-silent.json 1 "the same, on the fixture that carries the log line itself"
+          expect test/fixtures/run-log-unreadable.json 3 "a log that cannot be read is COULD-NOT-RUN, which is neither a pass nor a catch"
+          echo "PASS: the rule fires on a silent run, stays green on a talking one, and says COULD-NOT-RUN when it cannot see"
 
   fast-lints:
     # A WORKFLOW THAT CANNOT LOAD IS A FLEET OUTAGE FOR THAT FILE, and the run page says only "no jobs were

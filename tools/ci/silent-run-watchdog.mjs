@@ -6,15 +6,35 @@
  * watchdog that existed measured elapsed time against the largest timeout-minutes in the workflow file - a ceiling
  * that belongs to some other job - so it would have stayed quiet until that ceiling and then named the wrong job.
  *
- * This measures silence: the run's own last activity, and the step that has been open since before it. The
- * threshold belongs to the caller (--silence-minutes), not to a workflow file. A declared ceiling is never the
- * trigger.
+ * THE FIRST VERSION OF THIS FILE WAS THE SAME DEFECT WITH A SMALLER NUMBER. It read run.updated_at as "the run's
+ * own last activity", and that clock stops at the start line: GitHub does not move a run's updated_at while its
+ * steps run. Measured 2026-12-27 on run 52159083745 - created 19:22:26Z, run_started_at 19:22:26Z, updated_at
+ * 19:22:31Z - while that job completed eleven steps and opened its twelfth at 19:37:10Z. So the watchdog reddened
+ * every run that lasted more than fifteen minutes, which is every LUCID Windows build, and it reddened the hygiene
+ * workflow for a lane that was working the whole time. A ceiling that fires on slow and stays quiet on stuck is
+ * backwards; a fifteen-minute number dressed as a silence is the same backwards.
+ *
+ * WHAT IT MEASURES NOW, in two steps so the expensive one is only paid when it can change the answer:
+ *
+ *   1. A cheap clock: the later of the open step's started_at and the run's updated_at. A run between steps is
+ *      never silent, and a run that has only just opened a step is not silent either.
+ *   2. When that clock passes the ceiling THIS WORKFLOW DECLARES for the job that owns the open step, then - and
+ *      only then - read that job's log and use its last timestamped line. That is the only signal that can tell
+ *      "printing heartbeats" from "hung" inside one long step, and a step that legitimately runs twenty-five
+ *      minutes is exactly the case the cheap clock cannot answer.
+ *
+ * A workflow that declares no ceiling for the job is not judged against a number nobody declared: it falls through
+ * to the log read, which is the only honest answer available. A log that cannot be read is COULD-NOT-RUN with its
+ * own sentence, never green: a watchdog that cannot see must say so, or it becomes the ceiling it replaced.
  *
  *   node tools/ci/silent-run-watchdog.mjs --silence-minutes 15
  *   node tools/ci/silent-run-watchdog.mjs --run 51913154277 --silence-minutes 15
  *   node tools/ci/silent-run-watchdog.mjs --fixture test/fixtures/run-silent.json --silence-minutes 15
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const args = process.argv.slice(2);
 const opt = (name, dflt) => {
@@ -28,6 +48,7 @@ const SILENCE = Number(opt('silence-minutes', '15'));
 const TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
 const FIXTURE = opt('fixture', '');
 const ONE_RUN = opt('run', '');
+const VERBOSE = flag('verbose');
 
 if (!Number.isFinite(SILENCE) || SILENCE <= 0) {
   console.error('FAIL: --silence-minutes must be a positive number of minutes');
@@ -47,46 +68,200 @@ async function api(path) {
 
 const minutes = (ms) => Math.round(ms / 60000);
 
-/* The step that is open, and how long the run has been quiet. The API gives no per-step log timestamp, so the
-   run's updated_at is the silence clock and the open step's started_at is what names it. */
+/* The step that is open, and the run's own quiet clock.
+ *
+ * run.updated_at alone is not activity: it stops at the start line and moves again at completion, so a run that is
+ * working reads as silent from minute one. The open step's started_at is the later of the two while a step is
+ * running, which is what makes a run between steps - and a run that has just opened a step - read as working. */
 function assess(run, jobs, now) {
-  const quietMin = minutes(now - new Date(run.updated_at).getTime());
   const open = [];
+  let lastDone = 0;
   for (const job of jobs) {
+    if (job.started_at) lastDone = Math.max(lastDone, new Date(job.started_at).getTime());
     for (const step of job.steps || []) {
+      if (step.completed_at) lastDone = Math.max(lastDone, new Date(step.completed_at).getTime());
       if (step.started_at && !step.completed_at) {
-        open.push({ job: job.name, number: step.number, name: step.name, since: step.started_at });
+        open.push({ job: job.name, jobId: job.id, number: step.number, name: step.name, since: step.started_at });
       }
     }
   }
-  const worst = open.sort((a, b) => new Date(a.since) - new Date(b.since))[0] || null;
-  const stepMin = worst ? minutes(now - new Date(worst.since).getTime()) : 0;
-  return { quietMin, stepMin, worst, open };
+  /* Between two steps a job has nothing open, and that is not silence either: the last step it finished is the last
+     thing it said. So the subject of the measurement is the open step, or - when none is open - the job that is
+     still running, and the clock is the newest of the run's own updated_at, the open step's start, and every step
+     boundary already crossed. */
+  let worst = open.sort((a, b) => new Date(a.since) - new Date(b.since))[0] || null;
+  if (!worst) {
+    const running = jobs.find((j) => j.started_at && !j.completed_at);
+    if (running) worst = { job: running.name, jobId: running.id, number: null, name: `${running.name} (between steps)`, since: running.started_at };
+  }
+  const runAt = new Date(run.updated_at).getTime();
+  const stepAt = worst ? new Date(worst.since).getTime() : 0;
+  const quietMin = minutes(now - Math.max(runAt, stepAt, lastDone));
+  return { quietMin, worst, open };
+}
+
+/* The ceiling a workflow declares for the job that owns the open step, read from the file itself.
+ *
+ * A small reader rather than a YAML dependency: the shape it needs is fixed - `jobs:` at column 0, a job id at two
+ * spaces, and that job's own keys at four - and everything deeper (a step's timeout-minutes) is a different
+ * number that belongs to a different thing. When the job cannot be found the answer is null and the caller says
+ * so rather than inventing a number. */
+export function declaredCeiling(yaml, jobName) {
+  const jobs = new Map();
+  let inJobs = false;
+  let current = null;
+  for (const raw of String(yaml || '').split('\n')) {
+    const line = raw.replace(/\s+$/, '');
+    if (/^jobs:\s*$/.test(line)) { inJobs = true; continue; }
+    if (!inJobs) continue;
+    if (/^\S/.test(line)) { inJobs = false; continue; }
+    const id = /^ {2}([A-Za-z0-9_.-]+):\s*$/.exec(line);
+    if (id) {
+      current = { id: id[1], name: id[1], timeout: null };
+      jobs.set(id[1], current);
+      continue;
+    }
+    if (!current) continue;
+    const name = /^ {4}name:\s*(.+?)\s*$/.exec(line);
+    if (name) { current.name = name[1].replace(/^['"]|['"]$/g, ''); continue; }
+    const timeout = /^ {4}timeout-minutes:\s*(\d+)\s*$/.exec(line);
+    if (timeout) { current.timeout = Number(timeout[1]); continue; }
+  }
+  for (const job of jobs.values()) {
+    if (job.name === jobName || job.id === jobName) {
+      return job.timeout === null
+        ? { minutes: null, job: job.name, why: `job "${job.name}" declares no timeout-minutes` }
+        : { minutes: job.timeout, job: job.name, why: `job "${job.name}" declares timeout-minutes: ${job.timeout}` };
+    }
+  }
+  return { minutes: null, job: null, why: `no job named "${jobName}" was found in the workflow file` };
+}
+
+const workflowCache = new Map();
+
+async function ceilingFor(run, worst) {
+  const jobName = worst ? worst.job : null;
+  if (!jobName) return { minutes: null, job: null, why: 'no step is open, so there is no job to judge' };
+  const path = run.path;
+  const sha = run.head_sha;
+  if (!path || !sha) return { minutes: null, job: jobName, why: 'the run record names no workflow file and commit' };
+  const key = `${sha}:${path}`;
+  if (!workflowCache.has(key)) {
+    try {
+      const res = await fetch(`https://raw.githubusercontent.com/${REPO}/${sha}/${path}`);
+      workflowCache.set(key, res.ok ? await res.text() : { error: `${path} at ${sha.slice(0, 7)} answered ${res.status}` });
+    } catch (e) {
+      workflowCache.set(key, { error: `${path} at ${sha.slice(0, 7)} could not be fetched (${e.message})` });
+    }
+  }
+  const got = workflowCache.get(key);
+  if (typeof got !== 'string') return { minutes: null, job: jobName, why: got.error };
+  return declaredCeiling(got, jobName);
+}
+
+/* The last thing the job said.
+ *
+ * The API gives no per-step log timestamp, and a step's started_at cannot tell a step that is printing from one
+ * that stopped: that is the whole reason this reads the log. The log arrives as a zip of one file per step, so the
+ * open step's own entry is preferred and the whole log is the fallback. Every line GitHub writes is prefixed with
+ * its own ISO timestamp; the newest of the tail is the answer. */
+const STAMP = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)/;
+
+function newestStamp(text) {
+  let best = null;
+  for (const line of String(text).split('\n').slice(-400)) {
+    const m = STAMP.exec(line.trim());
+    if (!m) continue;
+    const t = new Date(m[1]).getTime();
+    if (Number.isFinite(t) && (best === null || t > best)) best = t;
+  }
+  return best;
+}
+
+function tailOfZip(buf, stepNumber) {
+  const dir = mkdtempSync(join(tmpdir(), 'silent-run-'));
+  const zip = join(dir, 'job-log.zip');
+  writeFileSync(zip, buf);
+  const read = (entry) => execFileSync('unzip', entry ? ['-p', zip, entry] : ['-p', zip], {
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (stepNumber !== undefined && stepNumber !== null) {
+    const listing = execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+    const entry = listing.split('\n').map((s) => s.trim()).filter(Boolean)
+      .find((n) => n.startsWith(String(stepNumber) + '_'));
+    if (entry) return read(entry);
+  }
+  return read(null);
+}
+
+async function lastLogActivity(run, worst) {
+  if (!TOKEN) throw new Error('no GH_TOKEN, so the job log could not be read');
+  const jobId = worst.jobId;
+  if (!jobId) throw new Error(`the open step "${worst.name}" carries no job id, so its log cannot be named`);
+  const res = await fetch(`https://api.github.com/repos/${REPO}/actions/jobs/${jobId}/logs`, {
+    headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + TOKEN },
+    redirect: 'follow',
+  });
+  if (!res.ok) throw new Error(`the job log for ${jobId} answered ${res.status}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  let text;
+  try {
+    text = tailOfZip(buf, worst.number);
+  } catch (e) {
+    throw new Error(`the job log for ${jobId} could not be unpacked (${e.message})`);
+  }
+  const at = newestStamp(text);
+  if (at === null) throw new Error(`the job log for ${jobId} carried no timestamped line`);
+  return at;
 }
 
 const line = (run, verdict, detail) => `${run.id} ${run.name || ''} [${run.status}] ${verdict}: ${detail}`;
 
-function detail(a) {
-  return a.worst
-    ? `step ${a.worst.number} "${a.worst.name}" has said nothing for ${a.stepMin} minutes ` +
-      `(open since ${a.worst.since}); the run's last activity was ${a.quietMin} minutes ago`
-    : `the run's last activity was ${a.quietMin} minutes ago and no step is open`;
-}
+let findings = 0;
+let unmeasured = 0;
+let checked = 0;
 
 const now = Date.now();
-let findings = 0;
-let checked = 0;
 
 if (FIXTURE) {
   const data = JSON.parse(readFileSync(FIXTURE, 'utf8'));
   const nowF = data.now ? new Date(data.now).getTime() : now;
   const a = assess(data.run, data.jobs || [], nowF);
   checked = 1;
-  if (a.quietMin >= SILENCE) {
-    findings += 1;
-    console.log(line(data.run, 'SILENT', detail(a)));
+  if (a.quietMin < SILENCE) {
+    console.log(line(data.run, 'working', `quiet ${a.quietMin} minutes, threshold ${SILENCE}${a.worst ? `; step ${a.worst.number} "${a.worst.name}" open since ${a.worst.since}` : ''}`));
   } else {
-    console.log(line(data.run, 'working', `quiet ${a.quietMin} minutes, threshold ${SILENCE}`));
+    const ceiling = data.workflow
+      ? declaredCeiling(data.workflow, a.worst ? a.worst.job : null)
+      : { minutes: null, why: 'the fixture declares no workflow file' };
+    if (ceiling.minutes !== null && a.quietMin < ceiling.minutes) {
+      console.log(line(data.run, 'working', `quiet ${a.quietMin} minutes, inside the ${ceiling.minutes}-minute ceiling this workflow declares (${ceiling.why}); the log was not read`));
+    } else {
+      const log = data.log || {};
+      if (log.error) {
+        unmeasured += 1;
+        console.error(line(data.run, 'COULD-NOT-RUN', `quiet ${a.quietMin} minutes and past the ceiling (${ceiling.why}), and ${log.error}. Silence was not measured`));
+      } else {
+        const at = log.last_at ? new Date(log.last_at).getTime()
+          : log.lines ? newestStamp(log.lines.join('\n')) : null;
+        if (at === null) {
+          unmeasured += 1;
+          console.error(line(data.run, 'COULD-NOT-RUN', `quiet ${a.quietMin} minutes and past the ceiling (${ceiling.why}), and the fixture carries no log line to read. Silence was not measured`));
+        } else {
+          const silentMin = minutes(nowF - at);
+          if (silentMin >= SILENCE) {
+            findings += 1;
+            console.log(line(data.run, 'SILENT', a.worst
+              ? `step ${a.worst.number} "${a.worst.name}" has said nothing for ${silentMin} minutes (its last log line is ${new Date(at).toISOString()}, open since ${a.worst.since}); the run's own updated_at was ${a.quietMin} minutes ago`
+              : `the log has said nothing for ${silentMin} minutes`));
+          } else {
+            console.log(line(data.run, 'working', `the log printed ${silentMin} minutes ago, so the step is talking even though its updated_at is ${a.quietMin} minutes old`));
+          }
+        }
+      }
+    }
   }
 } else {
   if (!TOKEN) {
@@ -100,11 +275,29 @@ if (FIXTURE) {
     const jobs = (await api(`/repos/${REPO}/actions/runs/${run.id}/jobs?per_page=100`)).jobs || [];
     const a = assess(run, jobs, now);
     checked += 1;
-    if (a.quietMin >= SILENCE) {
-      findings += 1;
-      console.log(line(run, 'SILENT', detail(a)));
-    } else if (flag('verbose')) {
-      console.log(line(run, 'working', `quiet ${a.quietMin} minutes, threshold ${SILENCE}`));
+    if (a.quietMin < SILENCE) {
+      if (VERBOSE) console.log(line(run, 'working', `quiet ${a.quietMin} minutes, threshold ${SILENCE}`));
+      continue;
+    }
+    const ceiling = await ceilingFor(run, a.worst);
+    if (ceiling.minutes !== null && a.quietMin < ceiling.minutes) {
+      if (VERBOSE) console.log(line(run, 'working', `quiet ${a.quietMin} minutes, inside the ${ceiling.minutes}-minute ceiling this workflow declares (${ceiling.why}); the log was not read`));
+      continue;
+    }
+    try {
+      const at = await lastLogActivity(run, a.worst);
+      const silentMin = minutes(now - at);
+      if (silentMin >= SILENCE) {
+        findings += 1;
+        console.log(line(run, 'SILENT', a.worst
+          ? `step ${a.worst.number} "${a.worst.name}" has said nothing for ${silentMin} minutes (its last log line is ${new Date(at).toISOString()}, open since ${a.worst.since}); past the ceiling (${ceiling.why})`
+          : `the log has said nothing for ${silentMin} minutes`));
+      } else if (VERBOSE) {
+        console.log(line(run, 'working', `the log printed ${silentMin} minutes ago, so the step is talking even though the run has been quiet ${a.quietMin} minutes`));
+      }
+    } catch (e) {
+      unmeasured += 1;
+      console.error(line(run, 'COULD-NOT-RUN', `quiet ${a.quietMin} minutes and past the ceiling (${ceiling.why}), and ${e.message}. Silence was not measured`));
     }
   }
 }
@@ -116,5 +309,9 @@ if (!checked) {
 if (findings) {
   console.error(`FAIL: ${findings} run(s) have said nothing for ${SILENCE} minutes or more`);
   process.exit(1);
+}
+if (unmeasured) {
+  console.error(`COULD-NOT-RUN: ${unmeasured} run(s) could not be read for silence, so this is not a pass`);
+  process.exit(3);
 }
 console.log(`silent-run-watchdog: ${checked} run(s) read, none silent for ${SILENCE} minutes`);
