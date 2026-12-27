@@ -23,10 +23,20 @@ command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this 
 TAG_PREFIX=almahdy-android-v
 
 guard() {  # $1 version file, $2 repo
-  local vf=$1 repo=$2 v
+  local vf=$1 repo=$2 v st reason
   [ -f "$vf" ] || { echo "COULD-NOT-RUN: $vf does not exist, so which version this deploy would advertise was not measured"; return 3; }
   v=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("version") or "")' "$vf" 2>/dev/null)
-  [ -n "$v" ] || { echo "COULD-NOT-RUN: $vf names no version, so whether a release exists for it was not measured"; return 3; }
+  # THE THIRD STATE. A product whose Android build is not ready yet has nothing to advertise, and that is not the
+  # same thing as a version file we failed to read. The rule this file enforces is "production may not advertise a
+  # version with no installable build"; a page that advertises no version cannot break it - but only when the file
+  # says so on purpose, in a field, so an unreadable or version-less file still cannot pass by accident.
+  st=$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));a=d.get("android") or {};print(a.get("state") or "")' "$vf" 2>/dev/null)
+  if [ -z "$v" ] && [ "$st" = "not-ready" ]; then
+    reason=$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(((d.get("android") or {}).get("reason") or "").strip())' "$vf" 2>/dev/null)
+    echo "PASS: this deploy advertises no Android version - ${vf} declares android.state not-ready${reason:+ ($reason)}, so production offers nothing to install and the page says so. Nothing to check a release against."
+    return 0
+  fi
+  [ -n "$v" ] || { echo "COULD-NOT-RUN: $vf names no version and does not declare android.state not-ready, so whether a release exists for it was not measured"; return 3; }
   echo "this deploy would make production advertise $v; checking that a release exists for it first"
   local err
   if err=$(gh release view "${TAG_PREFIX}${v}" --repo "$repo" 2>&1 >/dev/null); then
@@ -49,6 +59,7 @@ if [ "${1:-}" = "--self-test" ]; then
   trap 'rm -rf "$T"' EXIT
   mkdir -p "$T/bin"
   printf '{"version":"1.0.48"}\n' > "$T/version.json"
+  printf '{"version":"1.0.48","android":{"state":"not-ready"}}\n' > "$T/both.json"
   printf '{}\n' > "$T/noversion.json"
   n=0; fail=0
   case_run() {  # name expected_rc expected_text stub_body version_file
@@ -67,7 +78,11 @@ if [ "${1:-}" = "--self-test" ]; then
     'echo "HTTP 401: Bad credentials" >&2; exit 1' "$T/version.json"
   case_run 'a timeout is could-not-run too' 3 'COULD-NOT-RUN' \
     'echo "error: Post https://api.github.com: dial tcp: i/o timeout" >&2; exit 1' "$T/version.json"
-  case_run 'a version file naming no version is could-not-run' 3 'names no version' 'exit 0' "$T/noversion.json"
+  case_run 'a version file naming no version is could-not-run' 3 'names no version and does not declare' 'exit 0' "$T/noversion.json"
+  printf '{"product":"almahdy","android":{"state":"not-ready","reason":"no installable build yet"}}\n' > "$T/notready.json"
+  case_run 'a declared not-ready file passes and says what it advertises' 0 'advertises no Android version' 'exit 0' "$T/notready.json"
+  case_run 'not-ready does not excuse a version with no release' 1 'does not exist' \
+    'echo "release not found" >&2; exit 1' "$T/both.json"
   case_run 'a missing version file is could-not-run' 3 'does not exist' 'exit 0' "$T/none.json"
   if [ "$fail" = 0 ]; then echo "release guard self-test: $n passed"; exit 0; fi
   echo "release guard self-test: FAILED ($fail of $n)"; exit 1
