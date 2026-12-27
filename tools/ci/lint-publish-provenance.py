@@ -88,7 +88,11 @@ def self_test():
     def check(cond, what):
         nonlocal ok
         if not cond:
-            print('FAIL: ' + what)
+            # PATH:LINE FIRST. `what` begins with the workflow path, so the finding reads
+            # ".github/workflows/x.yml:0  ..." - the position is the file as a whole (a missing call in it), so 0 is the
+            # honest line token. Printed as "FAIL: " + what, nothing could attribute it.
+            wf, _, rest = what.partition(' ')
+            print('%s:0  %s' % (wf, rest) if '/' in wf else what)
             sys.exit(1)
         print('  ok ' + what)
         ok += 1
@@ -128,7 +132,9 @@ def main():
         print('every workflow that can publish a release calls tools/release/provenance-step.sh')
         return 0
     for path, n, line in findings:
-        print('  FAIL %s:%d: %s' % (path, n, line[:140]))
+        # PATH:LINE FIRST AND NOTHING IN FRONT. It printed "  FAIL <path>:<line>: <text>" - a word, two spaces of
+        # indent and a colon after the number, none of which the shape gate-vs-base reads can parse.
+        print('%s:%d  %s' % (path, n, line[:140]))
     print('FAIL: a workflow that can publish a release must call tools/release/provenance-step.sh, so the')
     print('      release says which commit built its bytes - including when the publish job fails earlier.')
     return 1

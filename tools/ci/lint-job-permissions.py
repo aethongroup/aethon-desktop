@@ -227,6 +227,19 @@ def st_case_no_yaml():
     return ok
 
 
+def _shape(v):
+    """A violation as the finding shape gate-vs-base reads: "path:line  objection".
+
+    The violation is "<workflow>:<job> <objection>" and carries no line, because the defect is a job's permission block
+    rather than a line inside it - so the path is the workflow, the line is 0 (the honest token for "this is about the
+    job, not a line"), and the job moves into the objection. Printed as "FAIL: " + v it began with a word, and nothing
+    could attribute it.
+    """
+    key, _, rest = v.partition(" ")
+    wf, _, job = key.partition(":")
+    return "%s:0  job %s %s" % (wf, job, rest)
+
+
 def main():
     if "--self-test" in sys.argv:
         return self_test()
@@ -258,7 +271,7 @@ def main():
     known = [v for v in violations if v.split(" ")[0] in baseline]
     stale = sorted(baseline - keys)
     for v in new:
-        print("FAIL: " + v)
+        print(_shape(v))
     for k in known:
         print("known: " + k)
     for s in stale:
@@ -272,7 +285,7 @@ def main():
     wknown = [v for v in unnamed_all if v.split(" ")[0] in writers]
     wstale = sorted(writers - wkeys)
     for v in wnew:
-        print("FAIL: " + v)
+        print(_shape(v))
     for v in wknown:
         print("known writer: " + v)
     for s in wstale:

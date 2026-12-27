@@ -169,7 +169,9 @@ def main():
         print("every bash body on a Windows-capable job declares its shell")
         return 0
     for path, job_name, step_name in findings:
-        print(f"FAIL: {os.path.relpath(path)} job '{job_name}' step '{step_name}' has a bash body and no shell, so a Windows runner runs it under PowerShell")
+        # PATH:LINE FIRST. The position this gate knows is the step, not a line, so 0 is the honest token and the job and
+        # step move into the objection - printed as "FAIL: " + path nothing could attribute the finding.
+        print(f"{os.path.relpath(path)}:0  job '{job_name}' step '{step_name}' has a bash body and no shell, so a Windows runner runs it under PowerShell")
     print(f"FAIL: {len(findings)} step(s) would not run as written on Windows")
     return 1
 

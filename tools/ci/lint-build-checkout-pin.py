@@ -120,7 +120,10 @@ def scan(root):
         except OSError:
             continue
         for line, ref in verdict(text):
-            out.append({'file': os.path.basename(path), 'line': line, 'ref': ref})
+            # THE REPOSITORY PATH, NOT THE BASENAME: gate-vs-base compares findings by path relative to the root, and a
+            # bare filename is not an identity - two trees can carry the same name, and the parser reads a path.
+            out.append({'file': os.path.relpath(path, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
+                        'line': line, 'ref': ref})
     return out
 
 
@@ -180,6 +183,15 @@ def self_test():
         shutil.rmtree(root, ignore_errors=True)
 
 
+def _rel(path):
+    """The repository path gate-vs-base compares on: the findings used to carry a bare filename, which two trees and two
+    workflows can share, and the parser reads a path relative to the root."""
+    try:
+        return os.path.relpath(os.path.abspath(path), ROOT)
+    except Exception:
+        return path
+
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
@@ -204,8 +216,11 @@ def main(argv):
           '%d checkout(s) with no ref, %d with a ref that moves'
           % (len(files), judged, len(files) - judged, len(no_ref), len(moving)))
     for f in no_ref:
-        print('FAIL: %s:%d takes a same-repo checkout with no ref, in a workflow that builds or ships'
-              % (f['file'], f['line']))
+        # PATH:LINE FIRST, NO "FAIL: " IN FRONT. gate-vs-base reads findings through tools/ci/findings.py, whose shape
+        # starts with the path; a finding that began with "FAIL: " could not be attributed, so none of these rows could
+        # ever be recorded as pre-existing.
+        print('%s:%d  takes a same-repo checkout with no ref, in a workflow that builds or ships'
+              % (_rel(f['file']), f['line']))
     if no_ref:
         print('FAIL: pin it with ref: ${{ github.sha }}, or say `# builds-main: <reason>` on the checkout if '
               'building the newest tree is the point. A build that takes whatever main is cannot be evidence '
@@ -225,8 +240,8 @@ def main(argv):
         return 3
     if len(moving) > baseline:
         for f in moving[:20]:
-            print('FAIL: %s:%d pins ref %s, which moves - the build takes whatever is there when the job '
-                  'starts' % (f['file'], f['line'], f['ref']))
+            print('%s:%d  pins ref %s, which moves - the build takes whatever is there when the job '
+                  'starts' % (_rel(f['file']), f['line'], f['ref']))
         print('FAIL: %d build checkout(s) take a moving ref, %d more than the %d recorded. Pin the run\'s sha, '
               'or record why in the commit that adds it.' % (len(moving), len(moving) - baseline, baseline))
         return 1
