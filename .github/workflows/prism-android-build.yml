@@ -477,6 +477,11 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          # THE GATE'S OUTCOME, NOT THE JOB'S: the opens gate has three endings and only one of them is a
+          # verdict on the app. "This step only runs if the gate step did not fail" cannot tell "the app drew
+          # a frame" from "the machine could not draw", and on 2026-12-27 this build reached the publish with
+          # an evidence dir that held no verdict at all. The gate now writes one on every exit path.
+          bash tools/ci/assert-opens-passed.sh "$GITHUB_WORKSPACE/opens-ev"
           if [ "${{ steps.build.outputs.signed }}" != "release" ]; then
             echo "FAIL: refusing to publish a debug-signed APK"; exit 1
           fi

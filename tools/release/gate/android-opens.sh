@@ -196,6 +196,25 @@ FIXTURE
   exit "$rc"
 fi
 
+# THE OUTCOME, WRITTEN WHERE A PUBLISH STEP CAN READ IT. This gate has three endings and only one of them is
+# a verdict on the product; a publish step that only knows the job "did not fail" cannot tell "the app drew"
+# from "the machine could not draw". Measured 2026-12-27: the PRISM android build ran this gate, the gate
+# exited 3 on a runner whose emulator never drew, and the publish step's own comment said a broken build
+# "fails the run instead of shipping" - which is true of exit 1 and not of exit 3. So the outcome is recorded
+# next to the evidence, on every exit path, and the publish step asserts it by name.
+_opens_write_verdict() {
+  local rc=$?
+  local v reason
+  case "$rc" in
+    0) v=PASS; reason="the app opened and drew a first frame" ;;
+    1) v=FAIL; reason="the app did not draw a frame; the logcat excerpt above names why" ;;
+    3) v=COULD-NOT-RUN; reason="the app was not measured on this machine, so nothing about the APK was decided" ;;
+    *) v=COULD-NOT-RUN; reason="the gate ended with exit $rc, which is not one of its documented endings" ;;
+  esac
+  printf '%s\t%s\n' "$v" "$reason" > "$OUT/verdict.txt" 2>/dev/null || true
+}
+trap _opens_write_verdict EXIT
+
 if [ -n "$APK" ]; then
   [ -f "$APK" ] || die_with_log "the APK to install is not at $APK"
   adb_t install -r -g "$APK" > "$OUT/install.txt" 2>&1
