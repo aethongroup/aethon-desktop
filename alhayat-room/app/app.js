@@ -1354,7 +1354,10 @@ function nextAction() {
   }
   if (live) {
     return { k: "فيه حلقة شغالة دلوقتي", t: "ادخل الحلقة",
-             m: people + " في الغرفة · " + (state.room.sharer ? "فيه شاشة بتتشارك" : "مستنيينك"),
+             /* THE ROOM'S HEADCOUNT IS SAID ONCE, IN THE HEADER. This line repeated it under the lesson card, so the
+                same "1 في الغرفة" pill stood twice on one screen - measured on the live room at 390x844. The header
+                chip is the presence indicator; here the card only says what the room is doing. */
+             m: state.room.sharer ? "فيه شاشة بتتشارك" : "مستنيينك",
              a: "ادخل الحلقة", go: "room" };
   }
   if (target) {
