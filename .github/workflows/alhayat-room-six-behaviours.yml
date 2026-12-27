@@ -26,10 +26,14 @@ name: Al-Hayat Room Android - six behaviours, tapped by measured coordinates
 on:
   workflow_dispatch:
     inputs:
+      # THE VERSION IS RECORDED, NOT DOWNLOADED. This job used to fetch the published APK for it and install that; it
+      # now builds the harness type from the tree it checks out, because page-eval's socket exists only there. The
+      # input stays so a run still says which number it was dispatched for, and it is not required, because a run
+      # that did not need a download must not be blocked by a field nothing reads.
       version:
-        description: 'the published version to drive (tag alhayat-room-android-v<version>)'
-        required: true
-        default: '1.5.263'
+        description: 'the version this run was dispatched for (recorded in the run summary; the artifact is built here, not downloaded)'
+        required: false
+        default: ''
       account_name:
         description: 'the throwaway account name (ASCII, because the harness types with adb)'
         required: true
