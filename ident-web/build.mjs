@@ -297,7 +297,18 @@ try {
      tool knows, which is 6 today, and this product's id was derived under 4 - so the stamp labelled an id
      with a rule that did not produce it, and the deploy rewrote the served record back to 4. */
   const definition = derive('--resolved-def');
-  if (!/^v[0-9a-f]{7}$/.test(build) || !/^v[0-9a-f]{7}$/.test(server) || !/^\d+$/.test(definition)) {
+  /* THE WIDTH IS THE DECLARATION, NOT A SEVEN TYPED HERE. Two of these patterns were literals, so when the
+     fleet moved to twelve hex (tools/release/content-id.json, 2026-12-27) this generator refused the id its
+     own derivation produced: "build-id.py returned an invalid identity". fast-lints read that refusal as a
+     tree it could not rebuild - generated-copies-refuses.test.sh, "the rule refuses a clean tree, so it
+     cannot be the thing that catches a stale one" - and the committed tree could no longer be regenerated
+     at all. Read the number from the one file that declares it. */
+  const declaredHex = Number(JSON.parse(readFileSync(join(here, '..', 'tools', 'release', 'content-id.json'), 'utf8')).hex);
+  if (!Number.isInteger(declaredHex) || declaredHex < 7) {
+    throw new Error('tools/release/content-id.json gave no usable width, so an id cannot be checked for its shape');
+  }
+  const idShape = new RegExp(`^v[0-9a-f]{${declaredHex}}$`);
+  if (!idShape.test(build) || !idShape.test(server) || !/^\d+$/.test(definition)) {
     throw new Error(`build-id.py returned an invalid identity: build ${build}, server ${server}, definition ${definition}`);
   }
   files.set('index.html', Buffer.from(html.replace(metaRe, `<meta name="build" content="${build}">`), 'utf8'));
