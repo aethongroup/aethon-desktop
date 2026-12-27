@@ -263,6 +263,25 @@ for b in camera photo recording microphone; do
 done
 if [ -z "$WIRE" ]; then pass "the four behaviours that measure a control ask whether it was ever on the screen"
 else fail "a behaviour does not consult the unreached list:$WIRE"; fi
+# 11. THE SENTENCE NAMES THE CONTROL THAT ACTUALLY FAILED, NOT THE ONE THAT WORKED. Run 52064026295 found #camShot at
+# 510,1130 and tapped it, then found #camCancel absent and marked photo unreached - and the verdict said "the shutter was
+# never on the screen", which that run's own out/3-controls.txt contradicts. The planted case is exactly that pair: the
+# shutter reached, the cancel the reason. The sentence must name #camCancel and must not say the shutter was missing.
+# Breaking it is easy to check by hand: drop the recorded control from unmeasured and this goes red while every other
+# case stays green, because none of them carries a control that differs from the behaviour it marks.
+if [ -z "$VFN" ] || [ -z "$UFN" ]; then
+  fail "the verdict chain or the unmeasured function could not be extracted, so whether the sentence names the right control is unknown"
+else
+  OUT=$(bash -c 'FAILED=0; COULD_NOT_RUN=0; UNREACHED=" photo "; UNREACHED_WHY="photo|#camCancel;"; '"$VFN"'; '"$UFN"'; unmeasured photo "the shutter was never on the screen, so no photo was asked for" 2>&1' 2>&1)
+  case "$OUT" in
+    *"#camCancel was not on the screen"*)
+      case "$OUT" in
+        *"the shutter was never on the screen"*) fail "the photo sentence still blames the shutter when the cancel is what was missing: $OUT" ;;
+        *) pass "a behaviour whose second control was missing names that control as the reason, not the one that worked" ;;
+      esac ;;
+    *) fail "the photo sentence does not name the control that actually failed: $OUT" ;;
+  esac
+fi
 # AND THE TWO THAT HAVE NO MARKER ARE REFUSED BY NAME, not judged from a marker nothing writes.
 NM=""
 for b in file folder; do

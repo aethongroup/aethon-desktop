@@ -35,7 +35,16 @@ shot() { adb exec-out screencap -p > "out/$1.png"; echo "frame: out/$1.png"; }
 # down as six defects in the app. A miss is recorded against the behaviour that needed it and its verdict says "not
 # measured", so a reader can tell "this does not work" from "we never got there".
 UNREACHED=""
-unreached() { UNREACHED="$UNREACHED $1"; echo "note: $1 was never attempted - the control it needs was not on the screen"; }
+unreached() {  # unreached <behaviour> [<control that was not there>]
+  # THE CONTROL IS RECORDED, NOT JUST THE BEHAVIOUR. Run 52064026295 measured #camShot at 510,1130 and tapped it, then
+  # found #camCancel absent and marked photo unreached - and the verdict still said "the shutter was never on the screen",
+  # which its own out/3-controls.txt contradicts one line above. A sentence that names the wrong control as the reason is
+  # the same defect as a wrapper that reports a success it never checked: it is a claim about something it did not read.
+  # So whichever control actually failed is carried here and printed as the reason.
+  UNREACHED="$UNREACHED $1"
+  if [ -n "${2:-}" ]; then UNREACHED_WHY="${UNREACHED_WHY:-}$1|$2;"; fi
+  echo "note: $1 was never attempted - ${2:-the control it needs} was not on the screen"
+}
 tap_word() {  # tap_word <what> <arabic> [<english>]
   _what="$1"; _ar="$2"; _en="${3:-}"
   if python3 tools/android/tap-text.py "$_ar"; then return 0; fi
@@ -593,7 +602,7 @@ if isinstance(v, dict) and v.get("w", 0) > 0 and v.get("h", 0) > 0:
 PY
 )
   if [ -z "$_txy" ]; then
-    unreached "$_tbeh"
+    unreached "$_tbeh" "$_tid"
     echo "COULD-NOT-RUN: $_tid is not on the screen, so $_tbeh was not attempted. The page answered: $(tr '\n' ' ' < "out/ctrl-$_tslug.raw" | head -c 200)" | tee -a out/3-controls.txt
     return 1
   fi
@@ -817,7 +826,17 @@ if ! grep -qE "$MARKER_RE" out/logcat.txt; then
 else
   unmeasured() {  # unmeasured <behaviour> <detail>; true when its control was never on the screen
     case " $UNREACHED " in
-      *" $1 "*) verdict "$1" "could-not-run" "$2"; return 0 ;;
+      *" $1 "*)
+        _uwhy=""
+        case "${UNREACHED_WHY:-}" in
+          *"$1|"*) _uwhy=$(printf '%s' "${UNREACHED_WHY:-}" | tr ';' '\n' | grep -m1 "^$1|" | cut -d'|' -f2-) ;;
+        esac
+        if [ -n "$_uwhy" ]; then
+          verdict "$1" "could-not-run" "$_uwhy was not on the screen, so $1 was not attempted and nothing about it was measured"
+        else
+          verdict "$1" "could-not-run" "$2"
+        fi
+        return 0 ;;
     esac
     return 1
   }
