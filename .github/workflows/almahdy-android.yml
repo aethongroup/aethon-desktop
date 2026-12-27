@@ -301,6 +301,11 @@ jobs:
           bash almahdy-android-src/gate/tests/coldstart-verdict-test.sh
           bash almahdy-android-src/gate/tests/strip-env-test.sh
           bash almahdy-android-src/gate/tests/verdict-exit3-test.sh
+          # The two tests this lane wrote tonight for the verdict rule it changed, run here so they are
+          # load-bearing rather than files: verdict-arms proves each arm of the ladder, rows-count proves the
+          # sentence beside the verdict is derived from the rows. A test nobody runs is a claim nobody checks.
+          bash almahdy-android-src/gate/tests/verdict-arms-test.sh
+          bash almahdy-android-src/gate/tests/rows-count-test.sh
 
       - uses: actions/setup-java@v4
         with:
@@ -1675,6 +1680,12 @@ jobs:
               echo "Measured in two places, on purpose. The store this build points at carries no test account, so the rows that need a signed-in page - the back button, the nav button, the control tap, the camera and his own mode - were judged on the gate store in run ${{ inputs.gate_store_run }}, and this publish refused unless that run's verdict was a pass for this same version, version code, gate store and app source. If the gate's own leg on this publishing run shows red, that is the rows this store cannot answer, not a failed release."
               echo ""
               echo "What the gate measured on this build:"
+              # THE COUNT THAT SAYS WHAT THE GREEN IS OUT OF. "rows passed: 25" reads as a verdict on everything;
+              # "33 rows: 25 judged, 8 this device cannot judge" cannot be read that way. The sentence is derived
+              # by almahdy-android-src/gate/rows-count.sh from the rows in this same file - one implementation,
+              # carried here rather than recomputed, so the note and the gate cannot say different numbers.
+              ROWS_SENTENCE=$(bash almahdy-android-src/gate/rows-count.sh verdict/verdict.txt 2>/dev/null) || ROWS_SENTENCE="COULD-NOT-RUN: the rows count could not be derived from the verdict file, so this note cannot say what the counts below are out of"
+              echo "  $ROWS_SENTENCE"
               sed -n 's/^passed=/  rows passed: /p;s/^failed=/  rows failed: /p;s/^not_applicable=/  rows not applicable to this device: /p' verdict/verdict.txt
               if grep -q '^declared_row=' verdict/verdict.txt; then
                 echo ""

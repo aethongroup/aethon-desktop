@@ -573,6 +573,14 @@ verdict() {  # verdict [state] [exit code]
     echo "not_applicable=$na"
     echo "declared=$donly"
     echo "quarantined=$qrow"
+    # THE COUNT BESIDE THE VERDICT, DERIVED HERE SO THE NOTE CANNOT INVENT IT. Main, 2026-12-27: a reader of
+    # "25 green" cannot see that eight rows were never in play. judged is what this device judged, unjudgeable
+    # is what it cannot judge at all (not applicable, declared), and total is every row on the register, so the
+    # three cannot disagree with the counts above them. rows-count.sh prints the sentence; these three keys are
+    # the same arithmetic in a shape a machine reads.
+    echo "rows_judged=$((pass + red))"
+    echo "rows_unjudgeable=$((na + donly))"
+    echo "rows_total=$((pass + red + na + donly + cnr + cnm))"
     echo "strip_rate=${STRIP_RATE:-unread}"
     # What this run can say about the app's responsiveness, in one token: none (the session's event
     # buffer was read and carried no ANR for this package), quarantined-2-clean-reruns (an ANR outside
@@ -588,6 +596,12 @@ verdict() {  # verdict [state] [exit code]
     awk -F'|' '$1=="COULD-NOT-RUN"||$1=="COULD-NOT-MEASURE"{printf "unmeasured_row=%s %s\n", $1, $2}' "$ROWS" 2>/dev/null || true
     awk -F'|' '$1=="QUARANTINED"{printf "quarantined_row=%s\n", $2}' "$ROWS" 2>/dev/null || true
   } > ev/verdict.txt
+  # The same sentence the release body carries, printed where the run's own log can be read against it: one
+  # implementation (rows-count.sh) over the file this function just wrote, so the two cannot drift.
+  ROWS_COUNT_SH="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/rows-count.sh"
+  if [ -f "$ROWS_COUNT_SH" ]; then
+    echo "--- $(bash "$ROWS_COUNT_SH" ev/verdict.txt 2>/dev/null || echo 'COULD-NOT-RUN: the rows count could not be derived from ev/verdict.txt')"
+  fi
   echo "--- the verdict, as the publish job will read it: ev/verdict.txt"
   sed 's/^/  /' ev/verdict.txt 2>/dev/null || true
   echo "--- every row this run judged ($pass passed, $red failed, $cnr could not run, $cnm could not be measured, $na not applicable, $donly declared, $qrow quarantined)"
@@ -739,7 +753,12 @@ else
   echo "upgrade path: installed after the upgrade, versionCode=$AFTER"
   [ "$AFTER" = "${VCODE:?this gate needs VCODE - the versionCode this APK must carry}" ] || fatal "after the upgrade the device reports versionCode=$AFTER, not $VCODE"
   [ "$AFTER" -gt "$BEFORE" ] || fatal "this build ($AFTER) is not higher than the previous one ($BEFORE), so a phone would refuse it"
-  row PASS "$(inp "versionCode before:read", "versionCode after:read")" "the upgrade path installs over $PREV_VER and the device reports versionCode=$AFTER"
+  # A RECORD, NOT EVIDENCE, AND ITS OWN LINE SO NOBODY READS IT AS A PASS. Main, 2026-12-27: this row can only
+  # run after a successful install and it cannot fail - every install above stops the run on failure, and the
+  # two comparisons between them are fatal too. A row that cannot fail counted as a pass inflates the count a
+  # reader takes as the gate's coverage, which is the same fault as a green that came from a row nobody could
+  # measure. Declared, it is printed with what it is: the versionCode the device reported before and after.
+  row DECLARED "$(inp "versionCode before:read", "versionCode after:read")" "a record of what was installed, not evidence: the device reported versionCode=$BEFORE before the upgrade and versionCode=$AFTER after it, and this row cannot fail - the installs above stop the run when they fail and the comparison between them is fatal, so nothing here is judged"
 fi
 
 # A first-launch proof needs a package with nothing left over from the install steps above, so the
