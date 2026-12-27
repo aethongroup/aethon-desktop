@@ -132,7 +132,15 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           VCODE: ${{ inputs.version_code }}
-        run: python3 tools/release/version-agrees.py --tree eon-android-src/android/app/build.gradle --version "$VERSION" --version-code "$VCODE"
+        run: |
+          set -e
+          # THE FLOOR GOES IN, because the remedy this prints has to rise above it. Measured 2026-12-27: the
+          # tree carried 1.12.36 / 11236, a deploy dispatched 1.12.37 / 11236, and the printed next command
+          # asked for --version-code 11236 - the code the shipped APK already carries - so it was followed
+          # exactly and died at the guard that refuses a code which does not rise.
+          PUB=$(awk '$1=="com.aethon.eon"{print $2; exit}' tools/published-versioncode.txt 2>/dev/null || true)
+          python3 tools/release/version-agrees.py --tree eon-android-src/android/app/build.gradle \
+            --version "$VERSION" --version-code "$VCODE" --published-code "${PUB:-}"
       - name: Stamp the version the APK must carry
         shell: bash
         run: |

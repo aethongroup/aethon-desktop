@@ -80,7 +80,7 @@ def read_tree(path, fmt="gradle", name_key="ahVersionName", code_key="ahVersionC
     return m.group(1), (c.group(1) if c is not None else ""), None
 
 
-def compare(tree, version, code, fmt="gradle", name_key="ahVersionName", code_key="ahVersionCode"):
+def compare(tree, version, code, fmt="gradle", name_key="ahVersionName", code_key="ahVersionCode", published_code=""):
     name, tcode, err = read_tree(tree, fmt, name_key, code_key)
     if err:
         print("COULD-NOT-RUN: %s" % err)
@@ -91,13 +91,34 @@ def compare(tree, version, code, fmt="gradle", name_key="ahVersionName", code_ke
     if tcode != "" and tcode != str(code):
         bad.append("versionCode: the dispatch asks for %s and the tree says %s" % (code, tcode))
     if bad:
+        # A VERSION CODE PRINTED AS THE FIX MUST RISE ABOVE THE ONE THE ARTIFACT CARRIES.
+        # Measured 2026-12-27: EON's cut refused a dispatch of 1.12.37 / 11236 and then printed the remedy
+        # "cut-release.sh --version 1.12.37 --version-code 11236" - 11236 being the code the 1.12.36 APK
+        # already carries. The command was followed exactly and died at the guard that refuses a code which
+        # does not rise. The derivation was wrong, not the operator: it echoed the dispatched code back, and
+        # the dispatched code was the stale one this step exists to catch. So the suggestion is derived from
+        # the numbers themselves - the highest of the tree's, this dispatch's and the published floor, plus
+        # one - and it says which base it used, because a suggested number with no arithmetic beside it is
+        # another number nobody can check.
+        base, base_why = 0, "nothing recorded"
+        for label, val in (("the tree's", tcode), ("this dispatch's", code), ("the published", published_code)):
+            try:
+                n = int(str(val).strip())
+            except (TypeError, ValueError):
+                continue
+            if n > base:
+                base, base_why = n, label
+        suggested = str(base + 1) if base else str(code)
         print("FAIL: %s and the dispatch disagree." % tree)
         for b in bad:
             print("      %s" % b)
         print("      A release ships what the tree carries, so a dispatch that disagrees with it is a build")
         print("      that is not this product's next version. THE NEXT COMMAND, in one commit:")
         print("")
-        print("        tools/release/cut-release.sh --tree %s --version %s --version-code %s --push" % (tree, version, code))
+        print("        tools/release/cut-release.sh --tree %s --version %s --version-code %s --push" % (tree, version, suggested))
+        print("")
+        print("      the code above is %s %s plus one, so it rises above every number this gate can see;"
+              % (base_why, base))
         print("")
         print("      then re-dispatch the same version. Do not edit the file by hand: the hand edit is how the")
         print("      literal went stale in the first place, and a tree moved by hand is a number nobody derived.")
@@ -179,6 +200,24 @@ def self_test():
     nameless.write_text('android {\n    defaultConfig {\n        versionCode 7\n    }\n}\n')
 
     case("the tree and the dispatch agree", 0, lambda: compare(str(good), "1.0.14", "10014"))
+    # THE SHAPE THAT PRODUCED 11236. On 2026-12-27 EON's tree carried 1.12.36 / 11236, the deploy dispatched
+    # 1.12.37 / 11236, and the remedy this file printed asked for --version-code 11236 - the code the shipped
+    # APK already carries - so the command died at the guard that refuses a code which does not rise. The
+    # numbers here are that pair: the name rises by one and the code does not move at all.
+    eon_lag = d / "eon-lag.gradle"
+    eon_lag.write_text('android {\n    defaultConfig {\n        versionCode 11236\n        versionName "1.12.36"\n    }\n}\n')
+    import io, contextlib
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = compare(str(eon_lag), "1.12.37", "11236", published_code="11236")
+    printed = buf.getvalue()
+    case("a name that rises over a code that does not is refused", 1, lambda: rc)
+    case("and the fix it prints asks for a code that rises", True,
+         lambda: "--version-code 11237" in printed)
+    case("and it does not print the code the artifact already carries", True,
+         lambda: "--version-code 11236" not in printed)
+    case("and it says what the number was derived from", True,
+         lambda: "plus one" in printed and "11236" in printed)
     case("a name one patch ahead is refused", 1, lambda: compare(str(other), "0.5.5", "504"))
     case("a code one ahead is refused", 1, lambda: compare(str(other), "0.5.4", "505"))
     # The planted red that matters: a guard that compares only the name would pass this one, and the
@@ -234,6 +273,8 @@ def main():
     ap.add_argument("--code-key", default="ahVersionCode", help="the properties key that carries the code")
     ap.add_argument("--allow-backward", action="store_true",
                     help="permit a --set that lowers the tree's versionCode (a withdrawn cut, and say why)")
+    ap.add_argument("--published-code", default="",
+                    help="the versionCode the live artifact carries (tools/published-versioncode.txt), so a printed fix rises above it")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
@@ -243,7 +284,7 @@ def main():
         return 3
     if a.set:
         return set_tree(a.tree, a.version, a.version_code, a.format, a.name_key, a.code_key, a.allow_backward)
-    return compare(a.tree, a.version, a.version_code, a.format, a.name_key, a.code_key)
+    return compare(a.tree, a.version, a.version_code, a.format, a.name_key, a.code_key, a.published_code)
 
 
 if __name__ == "__main__":
