@@ -40,6 +40,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # WAIT UNTIL A RUNNER COULD ACTUALLY CLONE THIS COMMIT, BEFORE THE JOB TRIES. Run 52080804329 dispatched ten seconds
+      # after its cut was pushed and died at checkout with "fatal: remote error: upload-pack: not our ref 222c56ff8...":
+      # nothing was spent, nothing was published, and the cost was a whole run. The wait asks the same server the same
+      # question a runner asks, so it cannot be right about a ref and wrong about the object.
+      - name: The commit this run names can be cloned
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash tools/release/wait-for-commit.sh "${{ github.repository }}" "${{ inputs.commit }}" 20 3
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.commit }}
