@@ -275,7 +275,12 @@ say('plan card appeared');
 // got [] on two of four runs - and the same Arabic sentence produced ["open_app"] on another run of the same build,
 // so the empty plan was the probe reading early, not the product refusing Arabic. It now reads, waits up to 5s for
 // the steps to arrive, and reads again; both reads are printed, so "empty" and "read too early" are different lines.
-const readTrace = async () => ev(cdp, `(function(){var t=window.__lucidDeskTrace;if(!t)return null;return {kinds:(t.plan&&t.plan.steps||[]).map(function(s){return (s&&s.kind)||String(s)}),approveSent:!!t.approveSent,events:(t.events||[]).length}})()`);
+/* THE AGENT SIDE OF THE WIRE, READ AT THE SAME MOMENT AS THE TRACE. A deny that is sent and never answered is a question
+   about the agent, not about the page: lucid-desk-src/agent-client.js resolves request('deny') on the first of
+   ['stopped','error'] or on a 20s timeout, and returns {ok:false, reason:'timeout', events_seen:[...]} when neither comes.
+   Reading the client's own state here - pipeConnected, commands sent, events seen - is what says whether the agent ever
+   received the deny, received it and dropped it, or was never connected at all. */
+const readTrace = async () => ev(cdp, `(function(){var t=window.__lucidDeskTrace;if(!t)return null;var a=null;try{var L=window.lucidDesk||window.LucidDeskBridge||null;if(L&&typeof L.state==='function'){var st=L.state();a={pipeConnected:!!(st&&st.pipeConnected),connected:!!(st&&st.connected),commands:st&&st.commands,events:st&&st.events,lastError:st&&st.lastError};}}catch(e){a={error:String(e&&e.message||e)};}return {kinds:(t.plan&&t.plan.steps||[]).map(function(s){return (s&&s.kind)||String(s)}),approveSent:!!t.approveSent,events:(t.events||[]).length,agent:a}})()`);
 let trace = await readTrace();
 if (!trace) {
   finish(3, 'could-not-measure', 'the card is in the page but window.__lucidDeskTrace is not, so the plan behind the card cannot be read and a click here would be a guess');
@@ -354,6 +359,7 @@ if (DECISION === 'deny' && (lastSeen.denySent || lastSeen.denyAnswer !== null)) 
 }
 RESULT.denied = !!lastSeen.denied || (DECISION === 'deny' && !!lastSeen.denySent);
 RESULT.denyClicked = !!lastSeen.denyClicked;
+if (lastSeen.agent) { RESULT.agentState = lastSeen.agent; say('the agent side of the wire at the last read: ' + JSON.stringify(lastSeen.agent)); }
 /* THE CONSOLE LINES ARE THE SECOND WITNESS, and they outrank the trace object: if the page printed "LUCID-DENY error ..."
    then it threw and here is the message, whatever the shared object ended up holding. */
 const denyConsole = (cdp.events || []).filter((e) => e.method === 'console').map((e) => e.text);
