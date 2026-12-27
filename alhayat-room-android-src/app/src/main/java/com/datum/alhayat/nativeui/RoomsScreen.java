@@ -174,9 +174,16 @@ final class RoomsScreen implements NativeRoot.Screen {
         col.addView(dest(r, root.t("دروس الغرفة","Room lessons"), "room-lessons", new View.OnClickListener() {
             @Override public void onClick(View v) { r.go(new SubjectsScreen(r)); }
         }));
-        col.addView(dest(r, root.t("الفصول","Classroom"), "classroom", new View.OnClickListener() {
-            @Override public void onClick(View v) { r.go(new ClassroomScreen(r)); }
-        }));
+        /* THE ENTRY FOLLOWS THE FILE. The classroom page is no longer part of this app - build-apk.sh refuses an
+           APK that carries it - so this row is drawn only when the packaged page is really there. A row that opens
+           on "this isn't in this build" is a dead end, and the absence of the file is the product's own decision,
+           not a failure to explain on the glass. Asked of the package and not of a constant: the day a build
+           carries the page again, the row comes back with it and nothing here has to be edited. */
+        if (classroomPresent(r)) {
+            col.addView(dest(r, root.t("الفصول","Classroom"), "classroom", new View.OnClickListener() {
+                @Override public void onClick(View v) { r.go(new ClassroomScreen(r)); }
+            }));
+        }
 
         /* THE ONE CARD, AND IT HOLDS CONTENT THAT FILLS IT: the lessons to pick up, four of them. It hugs its
            own height instead of being stretched to the bottom of the screen. */
@@ -206,6 +213,16 @@ final class RoomsScreen implements NativeRoot.Screen {
     }
 
     /* a section label: small, dim, no box - the opposite of a card */
+    /* ONE BIT, ASKED OF THE PACKAGE ITSELF: is the classroom page inside this APK? A missing asset throws
+       FileNotFoundException, which is the same "no" a 404 is on the page. Nothing is cached: this runs once per
+       rooms screen build, and a stale answer here would be a row that outlives its file. */
+    private static boolean classroomPresent(NativeRoot r) {
+        java.io.InputStream in = null;
+        try { in = r.act.getAssets().open("classroom.html"); return true; }
+        catch (java.io.IOException e) { return false; }
+        finally { if (in != null) { try { in.close(); } catch (java.io.IOException ignored) { } } }
+    }
+
     private TextView label(NativeRoot r, String text) {
         TextView t = new TextView(r.act);
         t.setText(text);
