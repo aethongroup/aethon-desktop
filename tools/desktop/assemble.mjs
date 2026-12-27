@@ -912,8 +912,12 @@ writeFileSync(join(out, 'renderer', 'version.json'), JSON.stringify({
      not what a cut ships. */
   build: (meta && meta[1] && meta[1] !== 'unstamped') ? meta[1]
     : 'unreadable: the packaged page carries no build id - it is empty or the placeholder "unstamped" - so this package cannot say which shell it wraps',
-  source_commit: BUILT_COMMIT,
-  commit: BUILT_COMMIT,
+  /* THE SAME RULE AS build, FOR THE SAME REASON: an empty commit in a document that exists to name
+     provenance reads as "this build has no commit" rather than "nothing recorded one". A leg always exports
+     BUILT_SHA - desktop-release.yml refuses to write its build record without it - so this sentence is what
+     a hand-assembled directory shows, not what a cut ships. */
+  source_commit: BUILT_COMMIT || 'unreadable: no commit was recorded for this build, so this document cannot say which tree it came from',
+  commit: BUILT_COMMIT || 'unreadable: no commit was recorded for this build, so this document cannot say which tree it came from',
   builtAt: new Date().toISOString()
 }, null, 1));
 console.log(`assembled ${product} ${version} from ${site}`);
