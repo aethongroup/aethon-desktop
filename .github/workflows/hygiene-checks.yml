@@ -1176,6 +1176,24 @@ jobs:
           echo "ok: the silence rule stays green on the run that is talking"
           echo "PASS: the silence rule fires on a silent run and not on a talking one"
 
+  workflows-load:
+    # A WORKFLOW THAT CANNOT LOAD IS A FLEET OUTAGE FOR THAT FILE, and the run page says only "no jobs were
+    # run". Measured 2026-12-27: a step inserted into an existing `with:` map left two `retention-days` keys,
+    # PyYAML's default loader accepted the file (last one wins), and the push started a run that failed at
+    # startup with "'retention-days' is already defined". The lint that refuses this uses a strict loader that
+    # sees the duplicate and reports its line, because after safe_load the evidence is gone.
+    #
+    # It runs here, on any change under .github/**, rather than only in the nightly sweep: the difference
+    # between catching this in two minutes and catching it in the next sweep is the difference between a
+    # mistake and an incident. Two steps, self-test first, so the check is seen refusing before it is trusted.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The duplicate-key lint still refuses a duplicate, before it judges the tree
+        run: python3 tools/ci/lint-workflow-duplicate-keys.py --self-test
+      - name: No workflow file carries the same key twice
+        run: python3 tools/ci/lint-workflow-duplicate-keys.py .
   report-red:
     name: Publish a red receipt (files an issue)
     # The receipt for this run, filed by this run.
@@ -1191,7 +1209,7 @@ jobs:
     # hash-guarded-binary, dialog-gate and desk-copy - so a red in any of them was reported to nobody; the run
     # on 2026-12-26 23:24Z failed in expression-cap and this job never ran. tools/ci/check-reporter-needs.mjs
     # now runs in the touched job above, so the next job added without being listed here is a red in this file.
-    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules, touched, desk-copy, publish-coverage-record, stuck-runs]
+    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules, touched, desk-copy, publish-coverage-record, stuck-runs, workflows-load]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
@@ -1210,7 +1228,7 @@ jobs:
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
     # says the run measured nothing instead of listing failures it did not have.
     if: cancelled()
-    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules, touched, desk-copy, publish-coverage-record, stuck-runs]
+    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules, touched, desk-copy, publish-coverage-record, stuck-runs, workflows-load]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}

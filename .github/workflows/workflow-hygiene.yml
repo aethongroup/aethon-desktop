@@ -12,11 +12,14 @@ name: Workflow hygiene
 # The push trigger is gone from this file on 2026-12-11, and it was not weakened: it moved.
 # Workflow hygiene used to run all 37 of its jobs on every push. Measured 2026-12-11: 58 runs queued at
 # once, most of them hygiene runs, and the release legs waited behind them - a backlog that keeps a
-# release waiting is its own finding. A push now goes to workflow-hygiene-push.yml, which runs the two
-# lints that answer "did this push break something it touched", scoped to the files the push changed, in
-# seconds. Every check below still runs on the schedule and on demand, and the count of jobs here is the
-# count that used to run on push: nothing was dropped, because a check that no longer runs anywhere is a
-# mistake rather than a saving.
+# release waiting is its own finding. A push now goes to hygiene-checks.yml, which runs the checks that
+# answer "did this push break something it touched", scoped to the files the push changed, in seconds.
+# (This paragraph used to name workflow-hygiene-push.yml. That file does not exist - checked 2026-12-27 -
+# so a reader sent there found nothing and could not tell whether the push half had been deleted or
+# renamed. hygiene-checks.yml is the file that carries it.)
+# Every check below still runs on the schedule and on demand, and the count of jobs here is the count that
+# used to run on push: nothing was dropped, because a check that no longer runs anywhere is a mistake
+# rather than a saving.
 concurrency:
   # Added 2026-12-15: this file carried no group, so every caller and every scheduled run could stack
   # behind the one before it. It is a check, so a new run supersedes its own predecessor.
@@ -73,7 +76,7 @@ on:
 # event means the nightly pass enters the same queue as the pushes and a push can kill it, which turns
 # the guarantee into a plan. Each event now has its own group, and only a push cancels: a push
 # supersedes a push, a sweep waits its turn and always finishes, and a manual dispatch is a sweep.
-# A push no longer reaches this workflow (it goes to workflow-hygiene-push.yml), so the condition that used
+# A push no longer reaches this workflow (it goes to hygiene-checks.yml), so the condition that used
 # to cancel a superseded push run would now be permanently false. A condition that reads as if it does
 # something is worse than no condition: removed on 2026-12-11, and the sweep is not cancellable, which is
 # what the note above asks for anyway.

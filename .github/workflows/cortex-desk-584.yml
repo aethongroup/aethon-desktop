@@ -574,10 +574,13 @@ jobs:
       # Measured 2026-12-27, run 52096166263: the window-chrome gate wrote evidence\chrome/native-chrome.png
       # and failed, the artifact above excludes every .png by rule, and the evidence branch carries text, log
       # and verdict but not screens - so the only photograph of the failing chrome died with the runner and
-      # nobody could look at it twice. On failure the screens are kept, separately and named for the gate that
-      # took them, so the installer artifact keeps its shape and the picture exists exactly when it is needed.
+      # nobody could look at it twice. The screens are kept separately, named for the gate that took them, so
+      # the installer artifact keeps its shape.
+      # ALWAYS, NOT ONLY ON FAILURE: a green chrome check proves we drew no dots and left the corner clear, and
+      # says nothing about whether the OS actually painted its buttons there. The picture is the second half of
+      # that proof, and it is worth most on the run that passes.
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
           name: chrome-evidence-CORTEX
           path: |

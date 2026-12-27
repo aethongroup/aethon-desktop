@@ -108,7 +108,11 @@ jobs:
             # Same gate, same issue: a red on the push path and a red in the sweep are the same defect reaching the
             # same person. The streak is counted over the workflow the subject run came from, so a push-path red
             # does not break a sweep's streak by arithmetic.
-            "Workflow hygiene - the push path") TAG=hygiene; WF_FILE=workflow-hygiene-push.yml ;;
+            # THE FILE THIS NAMED DOES NOT EXIST. workflow-hygiene-push.yml was checked on 2026-12-27 and is not in
+            # the tree; the push half of the hygiene gate is hygiene-checks.yml, which has its own line below. So
+            # this branch points at the file that carries the push path, and a report that still arrives under this
+            # name lands on the same issue as the other two instead of naming a workflow nobody can open.
+            "Workflow hygiene - the push path") TAG=hygiene; WF_FILE=hygiene-checks.yml ;;
             "Gate rules")       TAG=gate-rules; WF_FILE=gate-rules.yml ;;
             # The three checks merged into one workflow on 12 December kept their own job-level groups and
             # their own names, but the run that carries them is called Hygiene checks - and this reporter,
