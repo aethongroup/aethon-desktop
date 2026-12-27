@@ -2682,7 +2682,11 @@ const DIAG=false;
   Promise.all(J).then(go,go);
  }).catch(function(){});
 }catch(e){}})();
-async function chkVer(){try{if(!navigator.onLine||DEMO)return;const r=await fetch('/version.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!j.b)return;
+async function chkVer(){try{if(!navigator.onLine||DEMO)return;/* ONE VERSION PATH. This used to fetch /version.json itself with a cache-buster, on a five-minute interval
+   and again on every visibilitychange, outside the throttle the shared reader carries - a request every five
+   minutes from every open client, on a free-tier account that spent a day's quota. The reader's own throttle
+   is the cadence now; a 304 or a throttled read simply means the page is already current. */
+const got=await AethonVersionCheck.fetchDoc('version.json');if(got.kind!=='ok'||!got.doc)return;const j=got.doc;if(!j.b)return;
  if(j.b!==BUILD){if(sessionStorage.getItem('mh_rl')==j.b)return;if(document.querySelector('.modal')||(typeof cart!=='undefined'&&cart.length)||(typeof sending!=='undefined'&&sending)||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;sessionStorage.setItem('mh_rl',j.b);try{const rg=await navigator.serviceWorker.getRegistration();if(rg)await rg.update()}catch(e){}location.reload();return}
  if(window.AndroidShell&&localStorage.getItem('mh_shell')!=BUILD){const t=await (await fetch('/?s='+Date.now(),{cache:'no-store'})).text();if(t.length>5000&&t.includes("BUILD='"+BUILD+"'")){AndroidShell.saveShell(t);localStorage.setItem('mh_shell',BUILD)}}}catch(e){}}
 /* nothing touches the network before the app is on screen: the update check waits for the first
@@ -2690,7 +2694,7 @@ async function chkVer(){try{if(!navigator.onLine||DEMO)return;const r=await fetc
 /* a page that never reaches its first render must still be able to pull a new one: the gate opens on
    its own after 6 s, the same ceiling as the opening mark's failsafe */
 function afterFirstScreen(fn,d){(function wait(){if(splDone||performance.now()>6000){setTimeout(fn,d||400);return}setTimeout(wait,60)})()}
-afterFirstScreen(chkVer,400);setInterval(chkVer,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)afterFirstScreen(chkVer,0)});window.addEventListener('online',()=>setTimeout(function(){afterFirstScreen(chkVer,0)},1000));
+afterFirstScreen(chkVer,400);document.addEventListener('visibilitychange',()=>{if(!document.hidden)afterFirstScreen(chkVer,0)});window.addEventListener('online',()=>setTimeout(function(){afterFirstScreen(chkVer,0)},1000));
 if('serviceWorker' in navigator&&!DEMO)afterFirstScreen(function(){navigator.serviceWorker.register('/sw.js')},700);
 if(QS.get('tab'))tab=QS.get('tab');
 document.addEventListener('visibilitychange',function(){try{tr('vis '+document.visibilityState);if(!document.hidden&&PT0&&!HDONE&&(Date.now()-PT0)>68000)capFire()}catch(e){}});
