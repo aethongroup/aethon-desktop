@@ -576,6 +576,13 @@ jobs:
           if [ "$EVENT" = "workflow_dispatch" ] && [ "$WANT" = "1" ]; then
             echo "cut=1" >> "$GITHUB_OUTPUT"; echo "apk-cut: cutting - dispatched with cut=1, so the shell rule is overridden on purpose"; exit 0
           fi
+          # A MANUAL DEPLOY WITHOUT cut=1 ASKS FOR NO PACKAGE. This used to fall through to the diff, and a
+          # dispatch has no before-commit, so every manual deploy read as "the shell may have moved" and tried to
+          # cut - measured on run 52159861280, a dispatch with cut unset, which then refused at the tree check.
+          # The input is the whole answer for a dispatch: cut=1 above, and this below.
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "cut=0" >> "$GITHUB_OUTPUT"; echo "apk-cut: SKIPPED - a manual dispatch that did not ask for a cut (cut=1 asks), so no package was made and none was needed"; exit 0
+          fi
           if [ -z "${BEFORE:-}" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             echo "cut=1" >> "$GITHUB_OUTPUT"; echo "apk-cut: cutting - there is no previous commit to compare (first push or a new branch), so this assumes the shell may have moved rather than assuming it did not"; exit 0
           fi

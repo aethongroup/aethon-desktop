@@ -191,7 +191,7 @@
       "version_code_rule": "major*10000+minor*100+patch",
       "page_url": "https://alhayat-room.aethongroup.workers.dev/",
       "route_note": "A public release is half the condition. On 2026-12-20 1.5.42's release published and its feed push failed three times, so the route still served 1.5.41; this route is what tells the difference, and feed_only=true is the path that writes the missing row.",
-      "tree_file": "alhayat-room-android-src/app/build.gradle"
+      "tree_file_note": "NO tree_file, and it is not an omission. alhayat-room-android-src/app/build.gradle carries no versionName or versionCode of its own: it reads ahVersionName and ahVersionCode from the project properties the cut passes (lines 85-92), so the numbers live in the feed (version.json's versionName/versionCode) and in the dispatch, not in a file the check could read. Declaring the file anyway made every dispatch refuse - measured on run 52159861280: 'REFUSED: alhayat-room-android-src/app/build.gradle in aethongroup/aethon-desktop carries no versionName or no versionCode'. The tree's agreement with the numbers is checked where it can be: the publish workflow reads the packaged page's stamp and refuses a package whose page and version disagree."
     },
     "ident": {
       "repo": "aethongroup/aethon-desktop",
