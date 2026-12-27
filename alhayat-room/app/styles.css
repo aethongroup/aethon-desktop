@@ -608,7 +608,14 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 .namein::placeholder{color:var(--txt-55)}
 
 /* the name step is a gate: no navigation until he is in */
-body.gated .nav{display:none}
+/* AND THE GATE HAS TO WIN ON A COMPUTER. desktop.css turns the bar into the bottom pill at min-width 1080 with
+   `display:flex !important`, which beat this rule's plain `display:none` - so the door drew an empty 64px rounded
+   bar under the licence cards on every computer, with nothing in it because render() empties #nav on this route.
+   Measured 2026-12-27 at 1280x800 on the served build: #nav display=flex, rect 12..1268 x 724..788, kids=0.
+   Two rules, one fact: the door has no destinations, and a destination bar with no destinations is not drawn -
+   the second rule says that for any screen that ever empties it, not just this one. */
+body.gated .nav{display:none !important}
+#nav:empty{display:none !important}
 body.gated .view{padding-bottom:24px}
 
 /* the code section */

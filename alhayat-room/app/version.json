@@ -1,10 +1,10 @@
 {
-  "version": "1.5.315",
-  "webVersion": "1.5.315",
+  "version": "1.5.316",
+  "webVersion": "1.5.316",
   "date": "2026-12-27",
   "notes": {
-    "ar": "زرار الفصول مش هيظهر في التطبيق، لأن صفحة الفصول مبقتش جزء منه.",
-    "en": "The classroom row is gone from the app, because the classroom page is no longer part of it."
+    "ar": "فصل المكتبة بيفتح دلوقتي، والشريط الفاضي اللي كان تحت كروت الدخول على الكمبيوتر اتشال.",
+    "en": "A library chapter opens now, and the empty bar under the sign-in cards on a computer is gone."
   },
   "id_def": 4
 }

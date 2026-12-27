@@ -2385,7 +2385,14 @@ function signedIn() {
 }
 
 function render() {
-  const [route, arg] = state.route.split("/");
+  /* THE WHOLE TAIL IS THE LIBRARY'S ARGUMENT. `split("/")[1]` is a book id; a chapter is `books/23/1`, and reading
+     only the second segment handed mountBooks "23" on a chapter route - so the chapter was never asked for, its HTML
+     (LIB.viewChapter returns it) was never painted, and the book page stayed on the glass while the address said
+     books/23/1. Measured 2026-12-27 from the walkthrough recording. Every other route here takes one segment, so the
+     tail is only read by the one screen that has three. */
+  const routeParts = state.route.split("/");
+  const route = routeParts[0];
+  const arg = routeParts[1];
   /* A SIGNED-OUT APP DOES NOT WALK BACK INTO ITS OWN SCREENS.
      Measured on the served 1.5.293, 2026-12-27: pressing تسجيل الخروج cleared the token and the name and landed on the
      door - and then the back button, a reload of the address the phone had been on, or any #/room link put the room
@@ -2501,7 +2508,7 @@ function render() {
   /* THE LIBRARY DRAWS ITSELF AFTER THE PAINT. Its views are async (a book is a file), so the route paints a holder
      and the reader fills it. The holder is never the screen: a book that fails to load leaves the reason in the log
      and the shelf behind it. */
-  if (route === "books") mountBooks(arg);
+  if (route === "books") mountBooks(routeParts.slice(1).join("/"));
 
   measureNav();
   const target = pendingScroll !== null ? pendingScroll : 0;
