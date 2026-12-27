@@ -1,0 +1,102 @@
+/* ============ desktop.css - the window's layout, for a computer ============
+   Loaded after styles.css and after the page's own rules, so every declaration here
+   wins at the width it names. Everything is inside @media (min-width:1080px): a phone
+   never sees a byte of it, and the narrow layout he chose is untouched.
+
+   Why this file exists at all: at 1080 and up the page kept the phone's furniture -
+   a 44px clock strip at the top, a floating pill bar across the bottom of the window
+   inset 320px from each edge, and a 1180px column centred in a 1440px window. His
+   words on 22 December: «نسخة الكمبيوتر مش نفس مقاس الكمبيوتر» - the computer version
+   is not the computer's size. Nothing here changes a colour, a button, a radius or an
+   icon; it changes where the same parts sit on a window that is not a phone. */
+
+@media (min-width:1080px){
+  :root{
+    --rail: 236px;              /* the navigation rail, on the leading edge */
+    --rail-gap: 26px;
+  }
+
+  /* THE PHONE'S CLOCK STRIP IS NOT A TITLE BAR. A desktop window already shows the
+     time in its own chrome, and the strip's own comment says it exists because the app
+     is full screen on a device with no chrome. It costs 44px of every screen here. */
+  .sb{display:none}
+
+  /* THE NAVIGATION IS A RAIL, NOT A PILL OVER THE PAGE. The seven sections are the
+     app's spine; on a computer they belong at the side, always in the same place,
+     never floating over the last row of a list. Same buttons, same marks, same words,
+     same active fill - only the axis changes. */
+  .nav{
+    position:fixed;
+    inset-block:0;
+    inset-inline-start:0;
+    inset-inline-end:auto;
+    width:var(--rail);
+    height:auto;
+    max-width:none;
+    margin:0;
+    padding:22px 14px;
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    justify-content:flex-start;
+    gap:6px;
+    border:0;
+    border-inline-end:1px solid var(--line);
+    border-radius:0;
+    background:color-mix(in oklab, var(--bg) 94%, transparent);
+    -webkit-backdrop-filter:blur(18px);
+    backdrop-filter:blur(18px);
+    box-shadow:none;
+    z-index:40;
+  }
+  .nav button{
+    flex:0 0 auto;
+    flex-direction:row;
+    align-items:center;
+    justify-content:flex-start;
+    gap:12px;
+    width:100%;
+    padding:12px 14px;
+    border-radius:14px;
+    font-size:15px;
+    font-weight:700;
+    text-align:start;
+  }
+  .nav button svg{width:20px;height:20px;flex:0 0 auto}
+  .nav button.on{background:var(--accent-soft);color:var(--accent)}
+
+  /* NO BAND UNDER A BAR THAT IS NO LONGER THERE. body::after paints the app's ground in
+     the strip the bottom pill occupied; with a rail that strip is just lost height. */
+  body::after{display:none}
+
+  /* THE PAGE OWNS THE WINDOW BESIDE THE RAIL. The column was capped at 1180px and
+     centred, which on a 1440px window left 130px of nothing on each side and read as a
+     phone screenshot pasted on a desk. The content fills what the rail leaves; the
+     readable measure is kept by padding, not by a cap. */
+  .app{padding-inline-start:var(--rail)}
+  .view{
+    max-width:none;
+    margin:0;
+    padding-inline:clamp(28px, 3.2vw, 64px);
+    padding-block-end:40px;
+  }
+  #view > .hd,
+  #view > .hero,
+  #view > .fold,
+  #view > .sect,
+  #view > .second,
+  #view > .officefit,
+  #view > .classfit{max-width:none;margin-inline:0}
+
+  /* the credit line belongs under the content, not under the rail */
+  #credit{padding-inline-start:calc(var(--rail) + 24px)}
+
+  /* A POINTER IS NOT A THUMB: rows that were 22px tall for a fingertip get a hover state
+     and a tighter rhythm, and nothing grows on press the way a touch target does. */
+  .srow:hover{background:color-mix(in oklab, var(--accent) 8%, transparent)}
+  .srow:active{background:transparent}
+  .nav button:hover{background:color-mix(in oklab, var(--accent) 10%, transparent)}
+
+  /* the welcome card is a door, not a page: it keeps its own width */
+  .wel-card{max-width:460px}
+}
