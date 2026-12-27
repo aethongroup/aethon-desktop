@@ -104,10 +104,15 @@ if [ -z "$tree_version" ]; then
   exit 3
 fi
 tree_build=$(python3 tools/release/build-id.py "$product" --from-tree "$tree" 2>/dev/null)
-case "$tree_build" in
-  v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) : ;;
-  *) echo "COULD-NOT-RUN: the tree's own bytes did not derive an id (got ${tree_build:-nothing}), so what it would ship is unknown"; exit 3 ;;
+# THE WIDTH IS THE DECLARATION, NOT SEVEN GROUPS TYPED HERE. Seven groups refused a correct twelve-hex id, so
+# every ident-web deploy stopped with "COULD-NOT-RUN: the tree's own bytes did not derive an id (got
+# v4eeabd5e8d5f)" (run 52184585602) on a derivation that was right.
+CID_HEX=$(python3 -c 'import json;print(json.load(open("tools/release/content-id.json"))["hex"])' 2>/dev/null || true)
+case "$CID_HEX" in
+  ''|*[!0-9]*) echo "COULD-NOT-RUN: tools/release/content-id.json gave no usable width, so an id cannot be checked for its shape"; exit 3 ;;
 esac
+printf '%s' "$tree_build" | grep -Eq "^v[0-9a-f]{$CID_HEX}$" \
+  || { echo "COULD-NOT-RUN: the tree's own bytes did not derive an id (got ${tree_build:-nothing}), so what it would ship is unknown"; exit 3; }
 
 # --- what the host serves -----------------------------------------------------------------------------
 served_json=

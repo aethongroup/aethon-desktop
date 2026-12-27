@@ -830,16 +830,20 @@ if [ "$_liveb" = "$B" ]; then
     fi
   fi
 fi
-case "$_liveb" in
-  v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f])
+# The published side is a content id when it is the declared width (twelve hex today) or the seven it was
+# before 2026-12-27: the older shape is still what a site that has not been deployed since then serves, and it
+# carries a commit to compare like any other.
+if printf '%s' "$_liveb" | grep -Eq "^v[0-9a-f]{$CID_HEX}$|^v[0-9a-f]{7}$"; then
     # The published side is content addressed, so this deploy has to be too, and it has to be ahead of it.
     # A tree that still builds a counter id is a tree from before the change, so deploying it would put the
     # site back on older bytes; that is the same refusal as an older commit, for the same reason.
     _refuse=""
-    case "$B" in
-      v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
-      *) _refuse="this tree builds '$B', which is not a content id, so it predates the content-addressed deploy and would move the site backwards" ;;
-    esac
+    # THE WIDTH IS THE DECLARATION, NOT SEVEN GROUPS TYPED HERE. With the fleet at twelve hex this arm refused
+    # a correct id and nothing was uploaded: prism-web-deploy run 52184454501/52184699350 failed at the preview
+    # with "this tree builds 've7ca0f0e4238', which is not a content id". CID_HEX is read above, from
+    # tools/release/content-id.json.
+    printf '%s' "$B" | grep -Eq "^v[0-9a-f]{$CID_HEX}$" \
+      || _refuse="this tree builds '$B', which is not a content id, so it predates the content-addressed deploy and would move the site backwards"
     [ -n "$_livec" ] || { echo "FAIL: the published build $_liveb carries no commit in /version.json, so there is no way to tell whether $B moves the site forward (looked for source_commit and commit)"; exit 1; }
     _head="$(git rev-parse HEAD)"
     if [ -z "$_refuse" ]; then
@@ -896,10 +900,10 @@ case "$_liveb" in
         echo "FAIL: $_refuse. If that is the intent, say so: PRISM_ALLOW_OLDER=rollback"
         exit 1
       fi
-    fi ;;
-  *)
-    echo "   note: the published build '$_liveb' is not a content id (the counter shape), so it carries no commit to compare; this deploy is the first content-addressed one" ;;
-esac
+    fi
+else
+    echo "   note: the published build '$_liveb' is not a content id (the counter shape), so it carries no commit to compare; this deploy is the first content-addressed one"
+fi
 # The live bytes are read once into files and asserted non-empty before anything is compared. An empty
 # read hashes to the same value every time, so a comparison taken straight off a failed fetch can be
 # decided by nothing: two empty reads agree, and the exception below would then be granted on evidence
