@@ -6408,3 +6408,25 @@ Two shapes to look for, because both look green:
 The fixes that held, for the next one: ai-day-total.mjs now refuses a response with no groups and prints the
 response it got, with a self-test that plants a 200 carrying an empty list; the signer record makes "not
 recorded" a refusal rather than a could-not-check; and every frame carries a sidecar or it is not a frame.
+
+## A queued cut loses the race with a page that deploys several times an hour
+
+Measured twice on 2026-12-27, on Al-Hayat Room. The desktop package wraps the page that is live when the
+fetcher reads it, and the finalize job refuses a package whose page stamp and version disagree:
+
+  FAIL: the package carries alhayat-room-web-1.5.314 but publishes under 1.5.313 - the page inside it
+  came from a different tree than the package it was put in
+
+Run 52147744776 queued behind an earlier cut of the same version while the site deployed 1.5.314, and its
+package carried the newer page under the older version. The refusal was right: a package should publish as
+what it carries. But the red looked like a package defect, and the two things that actually failed - the
+package's contents and the page's identity - were both fine.
+
+The rule, in two halves:
+
+- **Read the live page's stamp immediately before dispatching, not when the cut was planned.** The version
+  the cut publishes under is the page's version at fetch time, so the dispatch names the page's current
+  stamp or it names a version the payload will contradict minutes later.
+- **A queued cut is a lost cut.** When a dispatch sits pending behind another run in the same concurrency
+  group, cancel it and re-dispatch against the current stamp. Waiting on it buys the same red: the payload
+  it will fetch has already moved.
