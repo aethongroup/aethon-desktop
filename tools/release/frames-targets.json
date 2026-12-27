@@ -13,10 +13,10 @@
    "label": "PRISM",
    "pointed": true,
    "url": "https://prism-axd.pages.dev",
-   "tag": "prism-web-vcfbb1ee",
-   "asset": "prism-vcfbb1ee-web.zip",
-   "sha256": "f9f38350a8f91b071bb20936f8b966992ce551d3208226f90dd3a44d4810a1f8",
-   "verified": "2026-12-22 15:07: the served version.json says build vcfbb1ee and the release tree's version.json says vcfbb1ee"
+   "tag": "prism-web-v98cb3ca",
+   "asset": "prism-v98cb3ca-web.zip",
+   "sha256": "cde11c2e301aec46318e5fae935e93c667624dddf38ad5f112f7758f21154b61",
+   "verified": "2026-12-27 15:12: prism-axd.pages.dev/version.json says build v98cb3ca, version 1.0.157, source_commit f0fb21f, and the release prism-web-v98cb3ca (published 2026-12-27T08:33:19Z) carries prism-v98cb3ca-web.zip at that sha256. The row before this named prism-web-vcfbb1ee, verified 2026-12-22, and run 52113324735 spent itself refusing it: the step's own sentence was that the deployment serves v98cb3ca and the release tree is vcfbb1ee."
   },
   {
    "label": "LUCID",

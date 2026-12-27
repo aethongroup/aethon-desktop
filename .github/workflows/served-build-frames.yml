@@ -47,7 +47,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write   # the recorder's line is committed to main; the capture itself needs no more
 
 jobs:
   frames:
@@ -155,6 +155,44 @@ jobs:
           echo "FAIL: the planted picture was not refused (exit $r), so this check cannot be trusted green"
           echo "FAIL: planted picture not refused" > ev/verdict.txt
           exit 1
+      - name: The line the recorder wrote is committed, or the run says why it is not
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          # THE RECORDER'S LINE WAS BEING THROWN AWAY. frames-manifest.mjs appends a row per capture to
+          # frames-manifest.jsonl in the runner's workspace; nothing committed it and the upload below lists only
+          # shots/** and ev/verdict.txt, so every row ever written died with its runner and the table has never
+          # existed on main. This step commits it.
+          #
+          # IT NEVER FAILS THE CAPTURE. A capture that photographed the right build is a fact whether or not the
+          # bookkeeping landed, so a failure here is reported in the run's own output beside the verdict - not as a
+          # red job and not as a log line nobody opens - and the capture's result stands.
+          if [ ! -s frames-manifest.jsonl ]; then
+            echo "RECORD NOT COMMITTED: the recorder wrote no line this run, so there is nothing to commit."
+            echo "record: no line written" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "the recorder wrote $(wc -l < frames-manifest.jsonl) line(s):"
+          cat frames-manifest.jsonl
+          git config user.name "instinct-frames"
+          git config user.email "frames@instinct.invalid"
+          git add frames-manifest.jsonl
+          if git diff --cached --quiet; then
+            echo "RECORD UNCHANGED: the line this run wrote was already committed, so main already carries it."
+            echo "record: already on main" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if git commit -q -m "frames: ${{ inputs.label }} at ${{ inputs.tag }} (${BUILD_ID:-unmeasured}, run ${{ github.run_id }})" \
+             && git pull --rebase --quiet origin main \
+             && git push --quiet origin "HEAD:main"; then
+            echo "RECORD COMMITTED: $(git rev-parse --short HEAD) carries this run's line."
+            echo "record: committed $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "RECORD NOT COMMITTED: the push did not land - another run committed first, or the token cannot push."
+            echo "record: NOT committed (push failed)" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -162,4 +200,5 @@ jobs:
           path: |
             shots/**
             ev/verdict.txt
+            frames-manifest.jsonl
           retention-days: 14

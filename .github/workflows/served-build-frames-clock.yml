@@ -51,6 +51,23 @@ jobs:
               echo "UNMEASURED $label: $(j .needs)"
               named=$((named+1)); continue
             fi
+            # A TARGET WHOSE TAG IS NOT WHAT THE DEPLOYMENT SERVES IS NOT DISPATCHED. Measured 2026-12-27, run
+            # 52113324735: this row named prism-web-vcfbb1ee, verified on 22 December, while prism-axd.pages.dev
+            # served v98cb3ca - so the capture dispatched, reached its second step, and refused there with "the
+            # deployment serves v98cb3ca and the release tree is vcfbb1ee". The refusal was right and the dispatch
+            # was pointless: a stale row in this file spends a run to learn what one request answers. The check is
+            # here, before the dispatch, and the row is named as unmeasured with both ids rather than silently
+            # skipped.
+            served="$(curl -fsS --max-time 20 "$(j .url)/version.json" 2>/dev/null | jq -r '.build // empty' 2>/dev/null || true)"
+            want="v$(j .tag | sed 's/.*-v//')"
+            if [ -n "$served" ] && [ "$served" != "$want" ]; then
+              echo "UNMEASURED $label: the deployment serves $served and this target names $want - the row is stale, so no capture was dispatched"
+              named=$((named+1)); continue
+            fi
+            if [ -z "$served" ]; then
+              echo "UNMEASURED $label: the deployment did not say which build it is, so no capture was dispatched"
+              named=$((named+1)); continue
+            fi
             gh workflow run served-build-frames.yml --repo "$GITHUB_REPOSITORY" \
               -f label="$label" -f url="$(j .url)" -f tag="$(j .tag)" \
               -f asset="$(j .asset)" -f sha256="$(j .sha256)" \
