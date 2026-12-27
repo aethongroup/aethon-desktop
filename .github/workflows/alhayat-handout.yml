@@ -42,8 +42,63 @@ jobs:
           test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "FAIL: no CF_API_TOKEN in this repository's secrets, so nothing can be uploaded"; exit 1; }
           echo "committed sha256: $(sha256sum alhayat-handout/index.html | cut -d' ' -f1)"
 
+      - name: The identity document this deploy publishes
+        # THE PROJECT MUST BE ABLE TO SAY WHAT IT WAS BUILT FROM, AS A FILE.
+        # Measured 2026-12-27: alroom.pages.dev answered 200 with 155,939 bytes of its own page for
+        # /version/web.json, because the Pages single-page-application fallback serves the shell for any path
+        # that has no file. A real file is served before the fallback can see the path, so writing this file
+        # is what makes the identity readable at all - and the readback below proves it is the file answering
+        # and not the shell.
+        run: |
+          set -euo pipefail
+          mkdir -p alhayat-handout/version
+          # The version this page hands out, read from the page itself rather than typed here: the page is the
+          # thing a person lands on, so the version it names is the one the document must name. More than one
+          # distinct version means this file would be guessing which row it describes, so that fails instead.
+          mapfile -t VERSIONS < <(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' alhayat-handout/index.html | sort -u)
+          if [ "${#VERSIONS[@]}" -ne 1 ]; then
+            echo "FAIL: alhayat-handout/index.html names ${#VERSIONS[@]} distinct versions (${VERSIONS[*]:-none}), so the identity document cannot say which version this page hands out"
+            exit 1
+          fi
+          VERSION="${VERSIONS[0]}"
+          SHA="$GITHUB_SHA"
+          PAGE_SHA=$(sha256sum alhayat-handout/index.html | cut -d' ' -f1)
+          printf '{\n  "product": "alroom",\n  "version": "%s",\n  "build": "%s",\n  "commit": "%s",\n  "page_sha256": "%s",\n  "generated": "%s"\n}\n' \
+            "$VERSION" "${SHA:0:12}" "$SHA" "$PAGE_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            > alhayat-handout/version/web.json
+          echo "identity: $(cat alhayat-handout/version/web.json)"
+
       - name: Deploy
         run: npx --yes wrangler@3 pages deploy alhayat-handout --project-name "$PROJECT" --branch main --commit-dirty=true
+
+      - name: The identity path answers the document, not the fallback
+        # A 200 on this path means nothing on its own - that is the whole reason this step exists. What counts
+        # is that the body parses as a document naming THIS commit and that its bytes are not the root's bytes.
+        run: |
+          set -uo pipefail
+          want="$GITHUB_SHA"
+          root=$(curl -sS --max-time 30 "$HOST/" | sha256sum | cut -d' ' -f1)
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -sS --max-time 30 -o /tmp/id.json -w '%{http_code}' "$HOST/version/web.json?cb=$(date +%s)" || echo ERR)
+            if [ "$code" = "200" ]; then
+              got=$(sha256sum /tmp/id.json | cut -d' ' -f1)
+              if [ "$got" = "$root" ]; then
+                echo "attempt $i: the identity path answered the root's own bytes, so the fallback swallowed it"
+              else
+                commit=$(jq -r '.commit // empty' /tmp/id.json 2>/dev/null || true)
+                if [ "$commit" = "$want" ]; then
+                  echo "PASS: $HOST/version/web.json is a real file naming $commit"
+                  exit 0
+                fi
+                echo "attempt $i: the path answered a document naming '${commit:-nothing}', not $want"
+              fi
+            else
+              echo "attempt $i: the identity path answered $code"
+            fi
+            sleep 8
+          done
+          echo "FAIL: $HOST/version/web.json is not a real identity document for this commit - it is either the fallback's page or a document naming another build"
+          exit 1
 
       - name: The host serves the committed bytes
         # A deploy that wrangler calls successful is not a deploy: what counts is the host handing back the same
