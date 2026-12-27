@@ -129,7 +129,7 @@ async function servedVersion(url) {
 
 /* ------------------------------------------------------------------------------------------------ the check */
 
-async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
+async function check(pinsPath, { offline, writeHashes, pinsOverride, buildRoot }) {
   const findings = [];
   const unknown = [];
   const lines = [];
@@ -246,7 +246,14 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
           else lines.push(`ok ${who}: shipped ${shippedBuild} is at or past the pin ${row.build}`);
         }
       }
-      if (served.bytes_url) {
+      if (served.stamp) {
+        /* A PAGE THAT CARRIES ITS OWN BUILD STAMP IS NOT HELD TO A HASH. Measured 2026-12-27: the room's page went 04549cbe
+         * at 1.5.300 to 99ce4665 at 1.5.305 in twenty minutes, because the stamp is in the page - so a pinned hash is a pin on a
+         * moving target that reds on every deploy and is stale by the time anyone reads the commit that re-pinned it. What such
+         * a row wants to know is whether the page people are served is the build the same host says it serves, and that is the
+         * page's own stamp against version.json. Equal is ok, unequal is a FAIL naming both, unreadable is could-not-measure. */
+        await checkServedStamp(who, served, pinsPath, { cannot, fail, lines });
+      } else if (served.bytes_url) {
         const h = await servedHash(served.bytes_url);
         if (!h.ok) cannot(`${pinsPath}: ${who} the served bytes could not be hashed from ${served.bytes_url} - ${h.why}`);
         else if (!served.sha256) cannot(`${pinsPath}: ${who} has no served sha256 yet; the bytes at ${served.bytes_url} hash to ${h.sha256} (${h.bytes} bytes) and the gate can write that back with --write-hashes`);
@@ -330,13 +337,16 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
   const defaults = Array.isArray(doc.defaults) ? doc.defaults : [];
   for (const row of defaults) await checkDefaultRow(row, pinsPath, { cannot, fail, lines });
 
+  const exists = Array.isArray(doc.exists) ? doc.exists : [];
+  for (const row of exists) await checkExistsRow(row, pinsPath, { cannot, fail, lines, buildRoot, offline });
+
   if (wrote) {
     writeFileSync(pinsPath, JSON.stringify(doc, null, 2) + '\n');
     lines.push(`wrote the hashes back into ${pinsPath}`);
   }
   const code = findings.length ? 1 : (unknown.length ? 3 : 0);
   if (absent.length) lines.push(`ABSENT: ${absent.length} row(s) where nobody chose a look - ${absent.join('; ')}. These are decisions waiting on him, not defects in a build, and they are counted apart from both the pins that agreed and the checks that could not look.`);
-  if (code === 0) lines.push(`PASS: ${pins.length} pin(s) read, every one holding a shipped build and a tree that still carry the look`);
+  if (code === 0) lines.push(`PASS: ${pins.length} pin(s) read, every one holding a shipped build and a tree that still carry the look${exists.length ? `, and ${exists.length} exists row(s) still in the build measured` : ''}`);
   if (code === 3) lines.push(`COULD-NOT-CHECK: ${unknown.length} thing(s) about the pins could not be measured, so this is not a pass${tags.length ? ' - ' + tags.join(', ') : ''}`);
   return { code, lines, findings, unknown, wrote };
 }
@@ -421,6 +431,132 @@ async function checkDefaultRow(row, pinsPath, { cannot, fail, lines }) {
     if (!text.includes(nd.text)) fail(`${pinsPath}: ${who} ${src.file} no longer carries ${JSON.stringify(nd.text)}, and that line is what makes ${nd.why}`);
     else lines.push(`note ${who}: ${nd.why}, and that is not drift`);
   }
+}
+
+/* ---------------------------------------------------------------------------------------------- exists rows */
+
+/**
+ * AN EXISTS ROW PINS THAT A THING WHICH EXISTED AT A NAMED BUILD STILL EXISTS. It is the only kind here that can notice
+ * something stopping being there: a look row measures how a thing appears and a defaults row measures what a thing falls
+ * back to, and both are silent when the thing is not drawn at all. His rule of 26 Dec 23:58 is restore everything that
+ * was in the program and got taken out, and a rule with no instrument is a rule nobody keeps.
+ *
+ * The row names a file, the served url of that file, and the marks that must all be present. Three outcomes:
+ *
+ *   every mark is there                        one ok line
+ *   a mark is missing                          FAIL, naming the row, the missing marks and the last build that carried it
+ *   a must_not mark is back                    FAIL, naming what went back to a form it was taken out of
+ *   the file cannot be read at all             COULD-NOT-MEASURE, never a pass
+ *
+ * WHICH BYTES. Online it reads the served url, because the question is about the build in people's hands, not the tree.
+ * --offline reads the tree, and --build-root reads that build instead of both - which is how a fixture proves the gate
+ * fails by taking one of these out of a copy of the program.
+ */
+async function checkExistsRow(row, pinsPath, { cannot, fail, lines, buildRoot, offline }) {
+  const who = `exists ${row.name || '(no name)'}`;
+  if (!row.name) { cannot(`${pinsPath}: an exists row names no name, so nothing here can be held to it`, 'an exists row names no name'); return; }
+  const ms = row.measure || {};
+  const marks = Array.isArray(ms.all_of) ? ms.all_of.filter((x) => typeof x === 'string' && x) : [];
+  if (!ms.file) { cannot(`${pinsPath}: ${who} names no file, so what it pins was not measured`, `${who}: no file`); return; }
+  if (marks.length === 0) { cannot(`${pinsPath}: ${who} names no mark, so there is nothing to look for and this is not a pass`, `${who}: no mark`); return; }
+
+  const good = row.last_known_good_build || {};
+  const when = good.build
+    ? `last known good ${good.build}${good.commit ? ` (${String(good.commit).slice(0, 9)})` : ''}`
+    : 'no last known good build is recorded, so when it last worked is not established';
+  const howItWent = row.disappeared && row.disappeared.measured && row.disappeared.measured !== 'none in this tree'
+    ? ` Its disappearance, measured: ${row.disappeared.measured}.` : '';
+
+  let text = null;
+  let where = ms.file;
+  if (buildRoot) {
+    where = join(buildRoot, ms.file);
+    if (!existsSync(where)) { cannot(`${pinsPath}: ${who} ${where} is not in the build being measured, so this row was not read`, `${who}: not in the build`); return; }
+    text = readFileSync(where, 'utf8');
+  } else if (ms.url && !offline) {
+    /* THE SERVED FILE, because the question is about the build people have. A url that answers nothing is a check that
+     * did not happen, so it is COULD-NOT-MEASURE with the reason rather than an ok. */
+    const ask = ms.url.includes('?') ? `${ms.url}&cb=${Date.now()}` : `${ms.url}?cb=${Date.now()}`;
+    try {
+      const res = await fetch(ask, { headers: { 'user-agent': 'aethon-look-pins/1' } });
+      if (!res.ok) { cannot(`${pinsPath}: ${who} ${ms.url} answered HTTP ${res.status}, so the build was not read`, `${who}: served file unreadable`); return; }
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length === 0) { cannot(`${pinsPath}: ${who} ${ms.url} answered with no bytes, so the build was not read`, `${who}: served file empty`); return; }
+      where = ms.url;
+      text = buf.toString('utf8');
+    } catch (e) {
+      cannot(`${pinsPath}: ${who} ${ms.url} could not be read (${e && e.message ? e.message : e}), so the build was not read`, `${who}: served file unreadable`);
+      return;
+    }
+  } else {
+    if (!existsSync(ms.file)) { cannot(`${pinsPath}: ${who} ${ms.file} is not in this tree and the row names no url, so the build was not read`, `${who}: file not in this tree`); return; }
+    text = readFileSync(ms.file, 'utf8');
+  }
+
+  const missing = marks.filter((mk) => !text.includes(mk));
+  if (missing.length) {
+    fail(`${pinsPath}: ${who} IS GONE from the build at ${where} - ${missing.length} of ${marks.length} mark(s) missing: ${missing.map((x) => JSON.stringify(x)).join(', ')}. ${when}.${howItWent}`);
+    return;
+  }
+  /* A FORM THE THING WAS TAKEN OUT OF MUST NOT COME BACK. The composer's icons were typed emoji entities until 1.5.267
+   * and two of the four drew a hollow box; pinning the drawn paths alone would let the entities return beside them. */
+  const back = Array.isArray(ms.must_not) ? ms.must_not.filter((x) => typeof x === 'string' && x && text.includes(x)) : [];
+  if (back.length) {
+    fail(`${pinsPath}: ${who} has gone back to a form it was taken out of - ${back.map((x) => JSON.stringify(x)).join(', ')} ${back.length === 1 ? 'is' : 'are'} in ${where} again. ${when}.${ms.must_not_why ? ` ${ms.must_not_why}` : ''}`);
+    return;
+  }
+  lines.push(`ok ${who}: the build at ${where} still carries all ${marks.length} mark(s)${good.build ? `, the same thing ${good.build} carried` : ''}`);
+}
+
+/* -------------------------------------------------------------------------------------------- served stamps */
+
+/**
+ * THE PAGE'S OWN BUILD STAMP, HELD TO THE VERSION THE SAME HOST SERVES.
+ *
+ * A hash is the right instrument for bytes that should not move (a stylesheet the look lives in). It is the wrong one for a
+ * page that carries its build stamp, because those bytes move on every deploy: re-pinning turns into a treadmill and the commit
+ * body that records the old and new hash is wrong by the time it is read. The question that row is actually asking is whether
+ * the page people are being served is the build the host says it serves, and that is answerable without a hash at all.
+ */
+async function checkServedStamp(who, served, pinsPath, { cannot, fail, lines }) {
+  const st = served.stamp || {};
+  const where = st.where || served.bytes_url;
+  if (!where) { cannot(`${pinsPath}: ${who} names no page to read a build stamp from`, `${who}: no stamp page`); return; }
+  if (!st.pattern) { cannot(`${pinsPath}: ${who} names no pattern for the page's build stamp, so the stamp was not read`, `${who}: no stamp pattern`); return; }
+  let re;
+  try { re = new RegExp(st.pattern); }
+  catch (e) { cannot(`${pinsPath}: ${who} the stamp pattern does not compile (${e.message}), so the page was not read`, `${who}: stamp pattern does not compile`); return; }
+  let body;
+  try {
+    const res = await fetch(`${where}${where.includes('?') ? '&' : '?'}cb=${Date.now()}`, { headers: { 'user-agent': 'aethon-look-pins/1' } });
+    if (!res.ok) { cannot(`${pinsPath}: ${who} the page at ${where} answered HTTP ${res.status}, so its build stamp was not read`, `${who}: stamp page unreadable`); return; }
+    body = await res.text();
+  } catch (e) {
+    cannot(`${pinsPath}: ${who} the page at ${where} could not be read (${e && e.message ? e.message : e}), so its build stamp was not read`, `${who}: stamp page unreadable`);
+    return;
+  }
+  const m = re.exec(body);
+  if (!m) {
+    cannot(`${pinsPath}: ${who} the page at ${where} carries no build stamp matching ${JSON.stringify(st.pattern)}, so which build it is was not established`, `${who}: no build stamp on the page`);
+    return;
+  }
+  const stamp = m[1];
+  const v = await servedVersion(served.version_url);
+  if (!v.ok) {
+    cannot(`${pinsPath}: ${who} the version document could not be read from ${served.version_url} - ${v.why}, so the stamp ${stamp} was not compared with it`, `${who}: version document unreadable`);
+    return;
+  }
+  const field = st.version_field || 'webVersion';
+  const want = v.doc[field] ?? v.doc.version ?? null;
+  if (want === null) {
+    cannot(`${pinsPath}: ${who} ${served.version_url} names no ${field} and no version, so the stamp ${stamp} was not compared with anything`, `${who}: version document names no version`);
+    return;
+  }
+  if (String(want) !== String(stamp)) {
+    fail(`${pinsPath}: ${who} the page at ${where} says it is build ${stamp} and ${served.version_url} says the host serves ${want} at ${field} - the page and the document it is served with disagree`);
+    return;
+  }
+  lines.push(`ok ${who}: the page's own build stamp ${stamp} is the build ${served.version_url} says it serves (${field})`);
 }
 
 /* ---------------------------------------------------------------------------------------------- self-test */
@@ -743,6 +879,87 @@ async function selfTest() {
   r = await run(absentFile);
   case_('a source file that is not in this tree is could-not-check, named', r.code === 3 && r.lines.some((l) => /not-here\.js is not in this tree/.test(l)));
 
+  /* EXISTS ROWS, PLANTED BOTH WAYS. The kind exists to notice a thing stopping being there, so the case that matters
+     is the one where it is taken out: a rule with no failing case has never been seen working. */
+  {
+    const existsFile = join(dir, 'app', 'exists.js');
+    writeFileSync(existsFile, 'function avatarHTML(n){return n;}\nvar x = 1;\n');
+    const existsDoc = (marks) => ({
+      schema: 1,
+      products: ['p'],
+      pins: base().pins,
+      exists: [{ kind: 'exists', name: 'avatar', product: 'p', measure: { file: existsFile, all_of: marks }, last_known_good_build: { build: '1.5.264', commit: 'ceea3654ae9378d98bc56d543ccbf5c930bf8296' } }]
+    });
+
+    r = await run(existsDoc(['avatarHTML(']));
+    case_('an exists row whose mark is in the build passes, and says what the build carries',
+      r.code === 0 && r.lines.some((l) => /^ok exists avatar: the build at .*still carries all 1 mark/.test(l)));
+
+    r = await run(existsDoc(['avatarHTML(', 'signOut(']));
+    case_('an exists row fails when one of its marks is gone, naming the row, the mark and the last build that carried it',
+      r.code === 1 && r.lines.some((l) => /FAIL: .*exists avatar IS GONE .*"signOut\(".*last known good 1\.5\.264/.test(l)));
+
+    const goneFile = existsDoc(['avatarHTML(']);
+    goneFile.exists[0].measure.file = join(dir, 'app', 'not-here.js');
+    r = await run(goneFile);
+    case_('an exists row whose file is not in the build is could-not-measure, never a pass',
+      r.code === 3 && r.lines.some((l) => /COULD-NOT-CHECK: .*exists avatar .*is not in this tree/.test(l)));
+
+    r = await run(existsDoc([]));
+    case_('an exists row with no mark is could-not-measure, never a pass',
+      r.code === 3 && r.lines.some((l) => /exists avatar names no mark/.test(l)));
+
+    const typedAgain = existsDoc(['avatarHTML(']);
+    typedAgain.exists[0].measure.must_not = ['var x = 1;'];
+    r = await run(typedAgain);
+    case_('an exists row fails when a form it was taken out of comes back',
+      r.code === 1 && r.lines.some((l) => /has gone back to a form it was taken out of .*"var x = 1;" is in/.test(l)));
+  }
+
+  /* THE SERVED STAMP, PLANTED THREE WAYS. A page that carries its own build stamp cannot be held to a hash - its bytes move on
+     every deploy - so the row holds the page's stamp to the version the same host serves. Equal passes, unequal fails naming both,
+     and a page with no stamp is could-not-measure. Over a real server on loopback, so the cases exercise the same fetch the live row
+     uses. */
+  {
+    const { createServer } = await import('node:http');
+    let page = '<html><head><meta name="build" content="app-web-1.5.305"></head></html>';
+    let vdoc = { version: '1.5.305', webVersion: '1.5.305' };
+    const server = createServer((req, res) => {
+      if (req.url.startsWith('/version.json')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(vdoc)); return; }
+      res.writeHead(200, { 'content-type': 'text/html' }); res.end(page);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const sbase = `http://127.0.0.1:${server.address().port}`;
+    const stampDoc = () => {
+      const d = base();
+      d.pins[0].rows[0].build = '1.5.305';
+      d.pins[0].served = {
+        version_url: `${sbase}/version.json`,
+        stamp: { where: `${sbase}/`, pattern: '<meta name="build" content="app-web-([0-9][0-9.]*)">', version_field: 'webVersion' }
+      };
+      return d;
+    };
+
+    writeCss(css);
+    r = await run(stampDoc(), { offline: false });
+    case_('a page whose own build stamp is the build the host serves passes, and says both',
+      r.code === 0 && r.lines.some((l) => /ok p\/lift: the page's own build stamp 1\.5\.305 is the build .*says it serves \(webVersion\)/.test(l)));
+
+    vdoc = { version: '1.5.306', webVersion: '1.5.306' };
+    r = await run(stampDoc(), { offline: false });
+    case_('a page that disagrees with the version document fails, naming both',
+      r.code === 1 && r.lines.some((l) => /says it is build 1\.5\.305 and .*says the host serves 1\.5\.306/.test(l)));
+    vdoc = { version: '1.5.305', webVersion: '1.5.305' };
+
+    page = '<html><head><title>no stamp here</title></head></html>';
+    r = await run(stampDoc(), { offline: false });
+    case_('a page that carries no build stamp is could-not-measure, never a pass',
+      r.code === 3 && r.lines.some((l) => /carries no build stamp matching/.test(l)));
+    page = '<html><head><meta name="build" content="app-web-1.5.305"></head></html>';
+
+    server.close();
+  }
+
   rmSync(dir, { recursive: true, force: true });
   if (bad === 0) { console.log(`selftest passed: ${pass} cases, none of them needing the network`); return 0; }
   console.log(`SELF-TEST FAIL: ${bad} case(s)`);
@@ -756,8 +973,10 @@ const offline = argv.includes('--offline');
 const writeHashes = argv.includes('--write-hashes');
 const pinsIdx = argv.indexOf('--pins');
 const pinsPath = pinsIdx >= 0 ? argv[pinsIdx + 1] : DEFAULT_PINS;
+const rootIdx = argv.indexOf('--build-root');
+const buildRoot = rootIdx >= 0 ? argv[rootIdx + 1] : null;
 
 if (argv.includes('--self-test')) process.exit(await selfTest());
-const result = await check(pinsPath, { offline, writeHashes });
+const result = await check(pinsPath, { offline, writeHashes, buildRoot });
 for (const l of result.lines) console.log(l);
 process.exit(result.code);

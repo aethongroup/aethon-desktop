@@ -1,13 +1,15 @@
 {
   "schema": 1,
   "what": "The looks he chose, pinned to the build that carries them, so the evidence survives a workspace reset, a compaction and a lane going quiet. Read by tools/ci/look-pins.mjs, never edited by it except to write a hash back.",
-  "kinds": "Two kinds of row live here. A look row pins how something appears. A defaults row pins what something falls back to. Both record his instructions, not our preferences - a row without the message id where he said it is not a row. A third kind, when it comes, belongs here too, with one line saying what it pins.",
+  "kinds": "Three kinds of row live here. A look row pins how something appears. A defaults row pins what something falls back to. An exists row pins that a thing which existed at a named build still exists - it is the only kind that can notice something stopping being there, because every other check measures what is present and never what went. An exists row carries a name, the last build measured to carry the thing with the commit that carried it, and what was measured about its disappearance, including the words that say history could not answer. A fourth kind, when it comes, belongs here too, with one line saying what it pins.",
   "rules_for_a_reader": [
     "A pin names a product, the look, the build that carries it, and the message ids or commit that prove it.",
     "rows[0] is the current claim. Every later row is a deliberate change and must carry superseded_by, the message id where he approved it. A superseded row with no id is a finding, not a change.",
     "claim_form is first_carried_at when the commit that first carried the look is known, and first_pinned_at when only the earliest build we can date is known. The weaker form is written down rather than guessed at.",
     "sha256 fields are written by the gate from the bytes it read: served_sha256 from the bytes the server sends, never from a normalised copy. A null hash is COULD-NOT-CHECK until the gate writes it.",
-    "products is the list of products whose look must be pinned. A declared product with no pin row is printed by name, because a file that declares only what is already pinned cannot tell 'not yet pinned' from 'nothing to check'."
+    "products is the list of products whose look must be pinned. A declared product with no pin row is printed by name, because a file that declares only what is already pinned cannot tell 'not yet pinned' from 'nothing to check'.",
+    "An exists row is answered by one line: does the shipped build still carry it. Its measure names the file, the served url and the marks that must all be present; a row the gate cannot read is COULD-NOT-MEASURE, never a pass, and a row whose evidence is our own measurement says so rather than reading like something he asked for.",
+    "A pin whose subject carries its own build stamp is held to that stamp against the version the same host serves, not to a hash of its bytes: a page that stamps itself moves on every deploy, so a hash there is a pin on a moving target. The row says which it is - served.stamp or served.sha256 - and a row that names neither is could-not-check."
   ],
   "products": [
     "alhayat-room",
@@ -67,8 +69,17 @@
       },
       "served": {
         "version_url": "https://alhayat-room.aethongroup.workers.dev/version.json",
-        "bytes_url": "https://alhayat-room.aethongroup.workers.dev/",
-        "sha256": "40438d1b05f6cbfb2700bcc5f51805e0444e6f5ebd48ed3f3b64f6dede507539"
+        "stamp": {
+          "where": "https://alhayat-room.aethongroup.workers.dev/",
+          "pattern": "<meta name=\"build\" content=\"alhayat-room-web-([0-9][0-9.]*)\">",
+          "version_field": "webVersion",
+          "why": "THE HASH CAME OUT AND THE PAGE'S OWN STAMP WENT IN, 2026-12-27, on Main's call. The hash pinned here was 40438d1b05f6cbfb2700bcc5f51805e0444e6f5ebd48ed3f3b64f6dede507539 for 1.5.291, and the page carries its own build stamp (<meta name=\"build\" content=\"alhayat-room-web-...\">), so its bytes change on every deploy: 04549cbe at 1.5.300 and 99ce4665 at 1.5.305, twenty minutes apart. A hash over that page reds on every deploy and the commit that re-pins it is stale by the time it is read, which is a treadmill rather than a check. What this row wanted to know was whether the page people are served is the build the same host says it serves, and that is the stamp against version.json: equal is ok, unequal is a finding naming both, a page with no stamp is could-not-check. The look itself is still pinned by the declarations in rules[], which is what a look is made of; the page hash was a per-build stamp, not a property of the look.",
+          "replaced": {
+            "sha256": "40438d1b05f6cbfb2700bcc5f51805e0444e6f5ebd48ed3f3b64f6dede507539",
+            "bytes_url": "https://alhayat-room.aethongroup.workers.dev/",
+            "note": "the hash this row carried until 2026-12-27, kept here as the record of what was dropped and why"
+          }
+        }
       },
       "rules": [
         {
@@ -389,6 +400,356 @@
         "why_they_cannot_disagree": "both are generator-written, both are required by the gate to equal the library, and both carry 6 on all 34, so a disagreement turns sync-books.py --check red"
       },
       "dead_value_note": "The shelf computes that material and does not use it: its rows carry no data-mat, because the shelf is one plain surface by his instruction. The value is dead on that surface today and only matters if the shelf starts drawing it again."
+    }
+  ],
+  "exists": [
+    {
+      "kind": "exists",
+      "name": "avatar",
+      "product": "alhayat-room",
+      "what": "the picture in the header: a circle carrying the name's initials in a colour taken from the name, or the person's own photo in the same circle, and the profile sheet it opens",
+      "evidence": {
+        "whose": "his",
+        "refs": [
+          {
+            "id": "ingressevent-01MAT5STXEEJAAG96V1B724XC0",
+            "at": "2026-12-26T23:58:38+02:00",
+            "said": "رجع كل حاجة كانت موجودة في البرنامج واتشالك يعني زي الأفاتار وغيرهم كتير"
+          }
+        ],
+        "note": "named under his restore rule of 26 Dec 23:58 - restore everything that was in the program and got taken out. The rule is his; which surface was missing on which build is our reading of the tree, and the measurement fields below say what was read and where. He named the avatar in that sentence by name (\"زي الأفاتار\")."
+      },
+      "last_known_good_build": {
+        "build": "1.5.264",
+        "commit": "ceea3654ae9378d98bc56d543ccbf5c930bf8296",
+        "date": "2026-12-27",
+        "measured": "present in alhayat-room/app/app.js at every build from 1.5.264 (ceea3654a, \"the avatar comes back\") to 1.5.299 (e9812c287), the newest build in this tree"
+      },
+      "disappeared": {
+        "measured": "not answerable from this tree",
+        "why": "the avatar is absent from alhayat-room/app/app.js at every build from 1.5.6 (1e08f42dd), the oldest build in this tree, to 1.5.263 (95a3d8d98). The build it worked in before the loss is therefore older than this tree or in another tree, and history here cannot name it. What history does answer is the build it came back in: 1.5.264."
+      },
+      "measure": {
+        "file": "alhayat-room/app/app.js",
+        "url": "https://alhayat-room.aethongroup.workers.dev/app.js",
+        "all_of": [
+          "avatarHTML("
+        ],
+        "why": "the function that draws the circle and the photo; it is called from the header, the profile sheet and the room list, so a header that stops mounting it fails here",
+        "url_note": "the file the app serves at that path, so the row answers about the build in people's hands; --offline reads the tree instead, and --build-root reads a fixture"
+      }
+    },
+    {
+      "kind": "exists",
+      "name": "logout that ends the session",
+      "product": "alhayat-room",
+      "what": "the sign-out in the profile sheet: the one that ends the session - clears the session keys, closes the socket, resets the room and lands on the door - rather than closing the sheet and leaving the person signed in",
+      "evidence": {
+        "whose": "his",
+        "refs": [
+          {
+            "id": "ingressevent-01MAT5RYCBSDFBGHW8KTRP7QC2",
+            "at": "2026-12-26T23:58:09+02:00",
+            "said": "اهم حاجة في البرنامج يكون فيه تسجيل الخروج"
+          },
+          {
+            "id": "chatevent-01MAT5S3WJ0000000000000000",
+            "at": "2026-12-26T23:58:15+02:00",
+            "said": "our answer to it: the way out goes in the profile slot and has to end the session, not just close the screen and return you to the door while you are still signed in"
+          }
+        ],
+        "note": "the demand for a sign-out is his, in those words. \"Ends the session\" is the requirement our answer attached to it, which he did not correct, and which the tree now holds: signOut() clears the session keys before it draws the door."
+      },
+      "last_known_good_build": {
+        "build": "1.5.296",
+        "commit": "57f1347ea26fe605bfdccc6bcfde51d40bdb68b1",
+        "date": "2026-12-27",
+        "measured": "present in app.js from 1.5.264 (ceea3654a) to 1.5.299 (e9812c287); made to end the session on every screen at 1.5.296 (57f1347ea)"
+      },
+      "disappeared": {
+        "measured": "not answerable from this tree",
+        "why": "no sign-out exists in alhayat-room/app/app.js at any build from 1.5.6 (1e08f42dd) to 1.5.263 (95a3d8d98), so the build before the loss is not in this tree. What history answers is the build it appeared in: 1.5.264."
+      },
+      "measure": {
+        "file": "alhayat-room/app/app.js",
+        "url": "https://alhayat-room.aethongroup.workers.dev/app.js",
+        "all_of": [
+          "function signOut",
+          "sign_out_ask"
+        ],
+        "why": "the function that ends the session and the second tap that asks first; a sheet that only closes fails on the first mark",
+        "url_note": "the file the app serves at that path, so the row answers about the build in people's hands; --offline reads the tree instead, and --build-root reads a fixture"
+      }
+    },
+    {
+      "kind": "exists",
+      "name": "library search bar",
+      "product": "alhayat-room",
+      "what": "the search bar at the top of the library shelf, which searches every chapter of every book",
+      "evidence": {
+        "whose": "his",
+        "refs": [
+          {
+            "id": "ingressevent-01MAT5STXEEJAAG96V1B724XC0",
+            "at": "2026-12-26T23:58:38+02:00",
+            "said": "رجع كل حاجة كانت موجودة في البرنامج واتشالك يعني زي الأفاتار وغيرهم كتير"
+          }
+        ],
+        "note": "named under his restore rule of 26 Dec 23:58 - restore everything that was in the program and got taken out. The rule is his; which surface was missing on which build is our reading of the tree, and the measurement fields below say what was read and where."
+      },
+      "last_known_good_build": {
+        "build": "1.5.299",
+        "commit": "e9812c2870a2f64de225c607b70f8b9587894cdd",
+        "date": "2026-12-27",
+        "measured": "present in alhayat-room/app/library.js at every commit that changed that file, from 1.5.230 (4738ebeb1) to 1.5.262 (295e8150f), and the file has not changed since, so 1.5.299 carries it"
+      },
+      "disappeared": {
+        "measured": "none in this tree",
+        "why": "library.js first appears at 1.5.230 with the bar already in it, and the bar is in every later version, so no build in this tree is a build where it was gone. That is a statement about what was measured, not a claim that it cannot go."
+      },
+      "measure": {
+        "file": "alhayat-room/app/library.js",
+        "url": "https://alhayat-room.aethongroup.workers.dev/library.js",
+        "all_of": [
+          "lib-search",
+          "id=\"libQ\""
+        ],
+        "why": "the bar and the field inside it; the field without the bar is a field with no surface",
+        "url_note": "the file the app serves at that path, so the row answers about the build in people's hands; --offline reads the tree instead, and --build-root reads a fixture"
+      }
+    },
+    {
+      "kind": "exists",
+      "name": "digits button",
+      "product": "alhayat-room",
+      "what": "the numbers door in the chat: the button that opens the chat's numbers view, beside the group count",
+      "evidence": {
+        "whose": "his",
+        "refs": [
+          {
+            "id": "ingressevent-01MAT5STXEEJAAG96V1B724XC0",
+            "at": "2026-12-26T23:58:38+02:00",
+            "said": "رجع كل حاجة كانت موجودة في البرنامج واتشالك يعني زي الأفاتار وغيرهم كتير"
+          }
+        ],
+        "note": "named under his restore rule of 26 Dec 23:58 - restore everything that was in the program and got taken out. The rule is his; which surface was missing on which build is our reading of the tree, and the measurement fields below say what was read and where."
+      },
+      "last_known_good_build": {
+        "build": "1.5.268",
+        "commit": "f72cfa901e2d77da3e02eae9f8820b4b2d266133",
+        "date": "2026-12-27",
+        "measured": "present in alhayat-room/app/chat.js from 1.5.268 (f72cfa901, \"the numbers view has its door back\") to 1.5.287 (8f2466446), the newest commit that changed that file"
+      },
+      "disappeared": {
+        "measured": "yes, in this tree",
+        "last_present_build": "1.5.237",
+        "last_present_commit": "03352d9573cf66fb8ca0566c578423df9dd6021d",
+        "first_absent_build": "1.5.246",
+        "first_absent_commit": "76a4d677ec377a1442a0f588e3d4c0ea14c78c28",
+        "why": "the door is in chat.js at 1.5.41 (80cbd30c0) and still at 1.5.237 (03352d957); the next commit that touched the file, 76a4d677e \"the three tabs go, and a new group is its name and its link\" at 1.5.246, is the first without it, and it stays gone until 1.5.268. This is the one row where both ends are answered by the tree."
+      },
+      "measure": {
+        "file": "alhayat-room/app/chat.js",
+        "url": "https://alhayat-room.aethongroup.workers.dev/chat.js",
+        "all_of": [
+          "data-chat=\"stats\""
+        ],
+        "why": "the button's own action attribute; the numbers view can exist with no door to it, which is the state this row was written about",
+        "url_note": "the file the app serves at that path, so the row answers about the build in people's hands; --offline reads the tree instead, and --build-root reads a fixture"
+      }
+    },
+    {
+      "kind": "exists",
+      "name": "file share arrow",
+      "product": "alhayat-room",
+      "what": "the share arrow on a file row in the code screen's files column, which hands the file to another app",
+      "evidence": {
+        "whose": "his",
+        "refs": [
+          {
+            "id": "ingressevent-01MAT5STXEEJAAG96V1B724XC0",
+            "at": "2026-12-26T23:58:38+02:00",
+            "said": "رجع كل حاجة كانت موجودة في البرنامج واتشالك يعني زي الأفاتار وغيرهم كتير"
+          }
+        ],
+        "note": "named under his restore rule of 26 Dec 23:58 - restore everything that was in the program and got taken out. The rule is his; which surface was missing on which build is our reading of the tree, and the measurement fields below say what was read and where."
+      },
+      "last_known_good_build": {
+        "build": "1.5.299",
+        "commit": "e9812c2870a2f64de225c607b70f8b9587894cdd",
+        "date": "2026-12-27",
+        "measured": "present in alhayat-room/app/workspace.js from 1.5.269 (8f51bc9f1, \"a file in the code section can be handed to another app\") to 1.5.291 (212250c04), the newest commit that changed that file"
+      },
+      "disappeared": {
+        "measured": "not answerable from this tree",
+        "why": "the arrow is absent from workspace.js at every build from 1.5.35 (c0e12913f), the oldest version of that file, to 1.5.266 (c6769db46), so a build where it worked before the loss is not in this tree. What history answers is the build it appeared in: 1.5.269."
+      },
+      "measure": {
+        "file": "alhayat-room/app/workspace.js",
+        "url": "https://alhayat-room.aethongroup.workers.dev/workspace.js",
+        "all_of": [
+          "data-wsshare"
+        ],
+        "why": "the arrow on the file row; shareFile() alone is the ability without the door to it",
+        "url_note": "the file the app serves at that path, so the row answers about the build in people's hands; --offline reads the tree instead, and --build-root reads a fixture"
+      }
+    },
+    {
+      "kind": "exists",
+      "name": "four composer icons",
+      "product": "alhayat-room",
+      "what": "the four attachment buttons in the chat composer - file, picture, camera, voice - drawn as the app's own outlines",
+      "evidence": {
+        "whose": "ours",
+        "refs": [
+          {
+            "id": "chatevent-01MAT7FGZG0000000000000000",
+            "at": "2026-12-27T00:27:58+02:00",
+            "said": "the empty buttons found by looking at the program: two icons in the composer alone drew a hollow box instead of a paperclip and a microphone"
+          }
+        ],
+        "note": "OUR MEASUREMENT, NOT SOMETHING HE ASKED FOR. He never named this one; it was found by looking at the program itself, so nothing in this row may read as a complaint of his."
+      },
+      "last_known_good_build": {
+        "build": "1.5.267",
+        "commit": "62fa3903511ab5f8036c942bccbf84b60d4bf43e",
+        "date": "2026-12-27",
+        "measured": "the four buttons are present in chat.js from 1.5.190 (1a99d02b8) to 1.5.287 (8f2466446); they were redrawn as the app's own outlines at 1.5.267 (62fa39035), which is the build this row holds to"
+      },
+      "disappeared": {
+        "measured": "none after the redraw",
+        "why": "before 1.5.190 the composer carried no attachment row at all (absent at every commit from 1.5.41 to 1.5.141), which is a birth, not a loss. No build in this tree carries the row and then loses it."
+      },
+      "measure": {
+        "file": "alhayat-room/app/chat.js",
+        "url": "https://alhayat-room.aethongroup.workers.dev/chat.js",
+        "all_of": [
+          "data-chat=\"att-file\"",
+          "data-chat=\"att-image\"",
+          "data-chat=\"att-cam\"",
+          "data-chat=\"att-voice\""
+        ],
+        "why": "all four, by name: the row is one set, and three of four is the half-finished row this row exists to catch",
+        "url_note": "the file the app serves at that path, so the row answers about the build in people's hands; --offline reads the tree instead, and --build-root reads a fixture"
+      }
+    },
+    {
+      "kind": "exists",
+      "name": "composer icons drawn, not typed",
+      "product": "alhayat-room",
+      "what": "the four composer icons are drawn as SVG paths in the app's own file rather than typed as emoji glyphs: a glyph the device's font does not have draws a hollow box, which is what two of the four did until 1.5.267",
+      "evidence": {
+        "whose": "ours",
+        "refs": [
+          {
+            "id": "chatevent-01MAT7FGZG0000000000000000",
+            "at": "2026-12-27T00:27:58+02:00",
+            "said": "the empty buttons found by looking at the program: two icons in the composer alone drew a hollow box instead of a paperclip and a microphone"
+          }
+        ],
+        "note": "OUR MEASUREMENT, NOT SOMETHING HE ASKED FOR. He never named this one; it was found by looking at the program itself, so nothing in this row may read as a complaint of his. What went here was a drawing, not a symbol: the button outline was there and the icon inside it was not, so the row pins the drawing itself."
+      },
+      "last_known_good_build": {
+        "build": "1.5.267",
+        "commit": "62fa3903511ab5f8036c942bccbf84b60d4bf43e",
+        "date": "2026-12-27",
+        "measured": "the four drawn paths are in alhayat-room/app/chat.js from 1.5.267 (62fa39035) to 1.5.287 (8f2466446), the newest commit that changed that file"
+      },
+      "disappeared": {
+        "measured": "yes, in this tree, as a form rather than as a button",
+        "last_present_build": "1.5.190",
+        "last_present_commit": "1a99d02b85fc335eb185149e1d39b91a60c2fcb2",
+        "first_absent_build": "1.5.267",
+        "first_absent_commit": "62fa3903511ab5f8036c942bccbf84b60d4bf43e",
+        "why": "the four buttons are in chat.js from 1.5.190 (1a99d02b8) onward, but until 1.5.267 they carried HTML numeric entities - &#128206; &#128444; &#128247; &#127908; at 1.5.266 (c6769db46) - and two of those drew a hollow box on the device. The drawn form is what 1.5.267 replaced them with, which is why this row is a second exists row beside the one that pins the four buttons: the buttons never went, the drawing did."
+      },
+      "measure": {
+        "file": "alhayat-room/app/chat.js",
+        "url": "https://alhayat-room.aethongroup.workers.dev/chat.js",
+        "all_of": [
+          "M20 11.5 12.3 19.2",
+          "M3.6 17.2l4.9-4.6",
+          "M8.4 6.6l1.5-2.2h4.2l1.5 2.2",
+          "M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"
+        ],
+        "must_not": [
+          "&#128206;",
+          "&#128444;",
+          "&#128247;",
+          "&#127908;"
+        ],
+        "must_not_why": "those four entities are the typed glyphs 1.5.267 took out, and they draw a hollow box on a device without the font, so their return is the regression even if the drawn paths are still beside them.",
+        "url_note": "the file the app serves at that path, so the row answers about the build in people's hands; --offline reads the tree instead, and --build-root reads a fixture",
+        "limit": "an exists row reads bytes in a file. Whether the stroke is painted at the right size and colour is a pixel question, measured by tools/android/ink.sh and ink.mjs, which shipped with 1.5.267. So this row catches a return to typed glyphs and the loss of the drawn paths; it does not see a surface that stops painting while the paths are still in the file."
+      }
+    },
+    {
+      "kind": "exists",
+      "name": "code screen files column",
+      "product": "alhayat-room",
+      "what": "the files column in the code screen: the student's files, with its door in the header",
+      "evidence": {
+        "whose": "his",
+        "refs": [
+          {
+            "id": "ingressevent-01MAT5STXEEJAAG96V1B724XC0",
+            "at": "2026-12-26T23:58:38+02:00",
+            "said": "رجع كل حاجة كانت موجودة في البرنامج واتشالك يعني زي الأفاتار وغيرهم كتير"
+          }
+        ],
+        "note": "named under his restore rule of 26 Dec 23:58 - restore everything that was in the program and got taken out. The rule is his; which surface was missing on which build is our reading of the tree, and the measurement fields below say what was read and where. The commit that took it out is ours (60ec09776), so the instruction to restore it is his and the removal is our own doing."
+      },
+      "last_known_good_build": {
+        "build": "1.5.299",
+        "commit": "e9812c2870a2f64de225c607b70f8b9587894cdd",
+        "date": "2026-12-27",
+        "measured": "present in alhayat-room/app/workspace.js from 1.5.188 (61c4950a9, \"on a phone the code screen is one thing at a time, not two columns\") to 1.5.291 (212250c04), the newest commit that changed that file"
+      },
+      "disappeared": {
+        "measured": "partly",
+        "commit_that_says_it_went": "60ec09776e97aed40ad0b0c939204973491ab1d4",
+        "why": "60ec09776, \"the code screen draws the code and the result, not the file manager\" (2026-12-26 10:31), is the commit whose own subject says the code screen stopped drawing the file manager. The column's marks in workspace.js are present at every commit from 1.5.188 to 1.5.291, so the build in which the code screen itself first lacked it was not established here, and this row does not name one."
+      },
+      "measure": {
+        "file": "alhayat-room/app/workspace.js",
+        "url": "https://alhayat-room.aethongroup.workers.dev/workspace.js",
+        "all_of": [
+          "data-wsfiles"
+        ],
+        "why": "the door in the header that opens the column; a column that exists with no door is the state this row is about",
+        "url_note": "the file the app serves at that path, so the row answers about the build in people's hands; --offline reads the tree instead, and --build-root reads a fixture"
+      }
+    },
+    {
+      "kind": "exists",
+      "name": "update bar",
+      "product": "alhayat-room",
+      "what": "the bar that says an update is ready, drawn from the banner slot, with the one action that installs it",
+      "evidence": {
+        "whose": "ours",
+        "refs": [],
+        "note": "OUR MEASUREMENT, NOT SOMETHING HE ASKED FOR. He never named this one; it was found by looking at the program itself, so nothing in this row may read as a complaint of his. It is the banner the app draws when a newer build answers the feed."
+      },
+      "last_known_good_build": {
+        "build": "1.5.299",
+        "commit": "e9812c2870a2f64de225c607b70f8b9587894cdd",
+        "date": "2026-12-27",
+        "measured": "present in alhayat-room/app/app.js at every commit that changed that file, from 1.5.6 (1e08f42dd) to 1.5.296 (57f1347ea)"
+      },
+      "disappeared": {
+        "measured": "none in this tree",
+        "why": "the banner slot and the function that draws it are in every version of app.js this tree carries, so no build here is a build where it was gone. Said as a limit of the measurement, not as a promise about the next build."
+      },
+      "measure": {
+        "file": "alhayat-room/app/app.js",
+        "url": "https://alhayat-room.aethongroup.workers.dev/app.js",
+        "all_of": [
+          "bannerSlot",
+          "drawBanner"
+        ],
+        "why": "the slot the bar is drawn into and the function that draws it",
+        "url_note": "the file the app serves at that path, so the row answers about the build in people's hands; --offline reads the tree instead, and --build-root reads a fixture"
+      }
     }
   ]
 }
