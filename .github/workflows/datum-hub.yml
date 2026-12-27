@@ -130,6 +130,21 @@ jobs:
             echo "FAIL: tools/release/datum-hub.pin is not a 40-character commit id ('$P')" >&2
             exit 1
           fi
+          # A PIN THE HUB CANNOT RESOLVE IS NOT A PIN. Measured 2026-12-27: the live hub's version.json and
+          # build.json both name source_commit d1b3ccf6, and aethongroup/datum-hub answers 422 for that commit
+          # while the same call answers 200 for a control - the branch the pin pointed into was force-pushed and
+          # the commit the build was made from became unreachable. A forty-character id is not the same fact as a
+          # commit that exists, and this step already checks out the pin a few steps later, so the answer is one
+          # call away. A 422 is a refusal; a read that fails for its own reason is COULD-NOT-RUN and stops the
+          # build rather than passing as "resolvable".
+          CODE=$(curl -s -o /tmp/pin-commit.json -w '%{http_code}' --max-time 20 \
+            -H "Authorization: Bearer ${GH_TOKEN}" -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/aethongroup/datum-hub/commits/${P}") || CODE=000
+          case "$CODE" in
+            200) echo "the pin resolves in aethongroup/datum-hub: $(python3 -c "import json;print(json.load(open('/tmp/pin-commit.json'))['sha'][:9])" 2>/dev/null || echo "$P")";;
+            404|422) echo "FAIL: tools/release/datum-hub.pin names $P and aethongroup/datum-hub cannot resolve it (HTTP $CODE) - the pin names a commit nobody can check out, so a package built from it could not be traced back to a tree"; exit 1;;
+            *) echo "COULD-NOT-RUN: the read of datum-hub commit $P answered HTTP $CODE, so whether the pin resolves was not measured and nothing was built"; exit 3;;
+          esac
           echo "datum_hub_sha=$P" >> "$GITHUB_OUTPUT"
           echo "the hub source for this build is aethongroup/datum-hub@$P"
           # THE PIN AND THE HUB MUST AGREE BEFORE ANYTHING IS BUILT. On 2026-12-17 the pin was moved
