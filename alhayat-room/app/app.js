@@ -2167,12 +2167,12 @@ function viewCode() {
      sit at its trailing edge, and the open files are tabs inside the code area again, where the workspace draws them.
      The run control is written BEFORE the picker so that, in the page's right-to-left row, it lands to the picker's
      right - his words: the run button belongs beside the language picker but on its right, language first then run. */
-  return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1></div>
+  return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div>
     <div class="code-tools">
-      <button class="btn-sm ghost" id="explainBtn" aria-label="${escA(t("explain"))}" title="${escA(t("explain"))}">${t("explain")}</button>
       ${runBtn}
       ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}</div></div>
   <div id="wsHost"></div>
+  <div class="code-acts"><button class="btn-sm ghost" id="explainBtn" aria-label="${escA(t("explain"))}" title="${escA(t("explain"))}">${t("explain")}</button></div>
   <!-- THE EXPLANATION UNDER THE EDITOR, WHICH IS THE POINT OF THE PROGRAM. It was in the classroom app, explain.js is
        still shipped and loaded with the same words, and nothing called it: this is the panel that reads the code the
        way a teacher would, one plain sentence per line, as the student types. -->

@@ -1,10 +1,10 @@
 {
-  "version": "1.5.309",
-  "webVersion": "1.5.309",
+  "version": "1.5.310",
+  "webVersion": "1.5.310",
   "date": "2026-12-27",
   "notes": {
-    "ar": "الغرفة بقت أخف على السيرفر: الاتصال بيفضل مفتوح من غير ما يستهلك طول اليوم.",
-    "en": "The room is lighter on the server: a connected session no longer spends the day’s allowance."
+    "ar": "شاشة الكود رجعت زي ما اخترتها: الشريط تحت، وزرارين في الهيدر، وسطر الشرح تحت العنوان.",
+    "en": "The code screen is back the way you chose it: the bar at the bottom, two controls in the header, and the hint line under the title."
   },
   "id_def": 4
 }

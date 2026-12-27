@@ -3394,3 +3394,7 @@ html[data-theme="dark"] [class][class].ah-btn.ghost{
 @media (min-width:1080px){
   html[data-theme] [class][class].wel-card{max-width:400px !important;box-sizing:border-box !important}
 }
+
+/* the explanation control's new home: under the code, its own row, not in the header */
+.code-acts{display:flex;justify-content:flex-start;gap:8px;margin:10px 0 4px}
+.code-acts .btn-sm{flex:0 0 auto;min-width:96px}

@@ -107,3 +107,25 @@
   /* the welcome card is a door, not a page: it keeps its own width */
   .wel-card{max-width:460px}
 }
+
+/* ============ MAIN'S RESTORE, 2026-12-27: THE NAVIGATION IS THE BOTTOM BAR ============
+   He asked on 24 December for the bar along the bottom as it was before, without the app icon. This puts the bar back
+   at every width and takes the rail's offsets off the content. */
+@media (min-width:1080px){
+  .app{padding-inline-start:0 !important}
+  #credit{padding-inline-start:calc(12px + var(--sa-l)) !important}
+  .nav{
+    position:absolute !important;
+    inset:auto calc(12px + var(--sa-l)) calc(12px + var(--sa-b)) calc(12px + var(--sa-r)) !important;
+    width:auto !important; height:64px !important; max-width:none !important; margin:0 !important;
+    padding:0 0 6px !important; display:flex !important; flex-direction:row !important;
+    align-items:center !important; justify-content:space-around !important; gap:0 !important;
+    border:1px solid var(--line) !important; border-radius:16px !important;
+    box-shadow:0 10px 30px rgba(0,0,0,.28) !important; z-index:3 !important;
+  }
+  .nav button{
+    flex:0 1 auto !important; flex-direction:column !important; align-items:center !important;
+    justify-content:center !important; gap:3px !important; width:auto !important;
+    padding:6px 12px !important; border-radius:14px !important; font-size:9.5px !important; font-weight:400 !important;
+  }
+}
