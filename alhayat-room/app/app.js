@@ -2395,12 +2395,7 @@ function render() {
       + " rect=" + (r ? Math.round(r.top) + ".." + Math.round(r.bottom) + " w=" + Math.round(r.width) : "none")
       + " kids=" + (n ? n.children.length : -1)
       + " modals=" + document.querySelectorAll(".modal").length);
-  } catch (e) {
-    /* AN EMPTY CATCH MAKES SILENCE AMBIGUOUS. A missing "nav state=" line could be a page that never reached the
-       console.log or a page whose read threw, and those are different facts. The throw now says so, with its own
-       words, so the absence of the line is never read as either. */
-    try { console.log("nav state=threw " + String(e && e.message || e)); } catch (_) {}
-  }
+  } catch (e) {}
   view.innerHTML = html;
   /* THE SCREEN SAYS WHICH SCREEN IT IS, SO THE STYLESHEET CAN SIZE IT. «كل شاشة تكون بحجم اكبر من كدا يغطي الشاشة» -
      every screen fills the screen. Each screen is drawn as a run of siblings directly under #view (a title row, a
