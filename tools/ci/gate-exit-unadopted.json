@@ -1,5 +1,5 @@
 {
- "_note": "Steps that capture a gate's exit code and re-exit it without going through tools/release/gate-exit.sh. A 3 arriving that way reaches the runner as a plain red whose annotation carries only the number, so a lane reads 'the thing is wrong' when the truth may be 'the gate could not look'. The list may only shrink: convert a step by routing its code through gate-exit.sh with the gate's own log, or by printing a COULD-NOT-RUN sentence before it exits 3. Named 2026-12-18 from the tree, after IDENT's run 50270386211 showed the symptom. RE-MEASURED 2026-12-27 BY STEP, NOT BY FILE: each workflow was loaded and the named step's own run block read for the capture-and-re-exit shape. The earlier reading counted gate-exit.sh occurrences per file and concluded six of the nine were adopted; at step level none of them were, and twenty-three bypassing steps were missing from the list entirely. Every bypassing step in the tree is named here as recorded debt; a step converts when its own workflow is next cut for something real, never in a sweep of its own. 2026-12-27: pages-sources.yml 'Read every project's source' is converted - it now prints a COULD-NOT-RUN sentence before it re-exits 3 - so its entry is removed and twenty-six remain.",
+ "_note": "Steps that capture a gate's exit code and re-exit it without going through tools/release/gate-exit.sh. A 3 arriving that way reaches the runner as a plain red whose annotation carries only the number, so a lane reads 'the thing is wrong' when the truth may be 'the gate could not look'. The list may only shrink: convert a step by routing its code through gate-exit.sh with the gate's own log, or by printing a COULD-NOT-RUN sentence before it exits 3. Named 2026-12-18 from the tree, after IDENT's run 50270386211 showed the symptom. RE-MEASURED 2026-12-27 BY STEP, NOT BY FILE: each workflow was loaded and the named step's own run block read for the capture-and-re-exit shape. The earlier reading counted gate-exit.sh occurrences per file and concluded six of the nine were adopted; at step level none of them were, and twenty-three bypassing steps were missing from the list entirely. Every bypassing step in the tree is named here as recorded debt; a step converts when its own workflow is next cut for something real, never in a sweep of its own. 2026-12-27, by step and by line: the re-exit test itself was wrong, so five entries came off as false positives - ident-desktop-release, lucid-served-i18n, prism-export-clean, prism-web-deploy and token-reach-probe each matched `exit $rc` inside a printed sentence, never a command. Three listed steps keep their entry on the same reading: alhayat-room-android-publish line 34, cortex-desk-583-linux line 2 and desktop-release line 11 re-exit rc for real, the last two inside a trap body. 2026-12-27: pages-sources.yml 'Read every project's source' is converted - it now prints a COULD-NOT-RUN sentence before it re-exits 3 - so its entry is removed and twenty-six remain.",
  "unadopted": {
   "alhayat-room-android-publish.yml": [
    "Publish the APK on its own tag"
@@ -28,9 +28,6 @@
   "i18n-route-fill.yml": [
    "Nothing that would refuse this run is checked after the money"
   ],
-  "ident-desktop-release.yml": [
-   "Build the real installer (payload)"
-  ],
   "lucid-build-linux.yml": [
    "The window dots carry no glyph in any state"
   ],
@@ -42,7 +39,6 @@
   ],
   "lucid-served-i18n.yml": [
    "Every pack keeps its names Latin and its placeholders intact",
-   "The same gate must go red where there is no LUCID pack",
    "The served packs carry every string the app asks for"
   ],
   "lucid-web-deploy.yml": [
@@ -56,12 +52,6 @@
   ],
   "prism-build-desktop.yml": [
    "Install the exact toolchain and pack"
-  ],
-  "prism-export-clean.yml": [
-   "Control - the same check on a file that does carry the mark must fail"
-  ],
-  "prism-web-deploy.yml": [
-   "Deploy a preview of this build"
   ],
   "proof-sweep.yml": [
    "Every recorded installer direction measures on the shipped kit"
@@ -77,9 +67,6 @@
   ],
   "surface-record.yml": [
    "Record it, from the host's own answer"
-  ],
-  "token-reach-probe.yml": [
-   "Read ${{ matrix.repo }} with ${{ matrix.secret }}"
   ],
   "workflow-hygiene.yml": [
    "No check can be skipped by an input that never arrived"

@@ -679,6 +679,9 @@ jobs:
             --run-id "$GITHUB_RUN_ID" --workflow forge-site-deploy.yml \
             --run-started "$RUN_STARTED" --run-finished "$RUN_FINISHED" || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -eq 3 ]; then
+            echo "COULD-NOT-RUN: the host did not answer a deployment record this run could read (exit 3), so whether this surface was recorded was not measured" >&2
+          fi
           exit "$rc"
 
       - name: Commit the line

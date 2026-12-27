@@ -306,6 +306,7 @@ jobs:
             3) # COULD-NOT-RUN is not a refusal. The Worker is published by this very job, and a record that
                # cannot be read yet is the state of a Worker whose deploys never carried a tag - the next one
                # does. Deploying is how that record starts existing.
+               echo "COULD-NOT-RUN: the published-tree record could not be read (exit 3), so whether this run's tree is already published was not measured; deploying, because a record that cannot be read yet is the state of a Worker whose deploys never carried a tag" >&2
                echo "superseded=0" >> "$GITHUB_OUTPUT" ;;
             *) echo "superseded=0" >> "$GITHUB_OUTPUT"; exit "$rc" ;;
           esac

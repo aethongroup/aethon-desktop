@@ -235,6 +235,7 @@ jobs:
             # Carried, not flattened: 3 is could-not-measure and must not arrive as 1.
             rc=0
             node "$GITHUB_WORKSPACE/tools/release/check-packaged-requires.mjs" "$d/Contents/Resources/app" || rc=$?
+            if [ "$rc" -eq 3 ]; then echo "COULD-NOT-RUN: the packaged requires check on $d could not look (exit 3), so whether the app loads everything it needs was not measured" >&2; fi
             [ "$rc" = 0 ] || { echo "FAIL: the packaged requires check on $d exited $rc (3 is could-not-measure)"; exit "$rc"; }
             n=$((n+1))
           done
