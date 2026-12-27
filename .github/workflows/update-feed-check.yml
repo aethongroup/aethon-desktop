@@ -1,3 +1,8 @@
+
+# release-trigger: any-product
+# A feed check reads one release and writes nothing, and it must answer for every product: a filter here would let a
+# product ship a latest.yml that names an asset its release does not carry. tools/ci/lint-release-triggers.py accepts
+# this file only because it says so.
 name: Update feed names a real asset
 
 # THE IN-APP UPDATER FETCHES EXACTLY THE NAME IN latest.yml. If that name is not an asset the release carries,

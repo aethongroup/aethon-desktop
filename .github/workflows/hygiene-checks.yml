@@ -313,6 +313,16 @@ jobs:
         # carry no version at all, a different defect, and can only shrink.
         run: python3 tools/ci/lint-artifact-names.py
 
+      # A RELEASE EVENT THAT FIRES ANOTHER PRODUCT'S WORKFLOW IS A PUBLISH WAITING TO HAPPEN. Measured 2026-12-27: the LUCID
+      # payload release created a run titled "PRISM desktop lucide-payload-v1.10.171-vff79cd8". It skipped, because
+      # prism-build-desktop.yml's first job gates on the tag and every later job needs it - but nothing said so, and the day
+      # someone adds a job without `needs:` a foreign tag publishes a product nobody asked for. The lint is planted-case
+      # first: an orphan job, an ungated workflow, and a declared any-product exception each have their own case.
+      - name: The release-trigger lint proves itself
+        run: python3 tools/ci/lint-release-triggers.py --self-test
+      - name: Every release trigger is gated to its own tags, or says it is any-product
+        run: python3 tools/ci/lint-release-triggers.py
+
       # LUCID's web tree exists twice and only one of them ships. The copy (aethongroup/lucid/lucid-web) is
       # private and nothing deploys from it, so reading it needs a token that can see it: RELEASE_TOKEN, the
       # same one the release lanes use. The check fails when the copy moves, and prints how far behind the

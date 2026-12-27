@@ -1,3 +1,9 @@
+
+# release-trigger: any-product
+# AND THAT IS DELIBERATE. This page lists every product's downloads, so a release of ANY product changes it and the
+# page has to be rebuilt - a tag filter here would leave the page serving a dead link for the product that just
+# shipped. Measured 2026-12-27: the PRISM payload release fired a run of another product's workflow, which skipped;
+# the rule for that case is tools/ci/lint-release-triggers.py, and this file is the declared exception to it.
 name: Download page and update feeds
 # Regenerates the download page and the update feeds from the release feed, then deploys them to
 # the datum-dl Pages project and reads them back.
