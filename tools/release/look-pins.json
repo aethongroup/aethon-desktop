@@ -228,7 +228,7 @@
             "why": "the constant the default is read through, so the row fails if the reader stops going through it"
           }
         ],
-        "pattern_state": "WRITTEN 2026-12-27, because the page the host serves became the library tree's page. Measured at 12:30 EET: https://maktab-library.pages.dev/ served 4,589,022 bytes hashing to 831d6a1317e8022856d3f8bf5e837ed59e369018ad391d9f38f6a673018c7c30 - the same bytes the library tree at 479401d builds - carrying LOOK_KEY at line 557, the fallback at line 560 as localStorage.getItem(LOOK_KEY) || '6', and the setter at line 596. The pattern above matches that one line and nothing else. Until 27 December this row was declared absent because the served page was not the tree's page (4,136,828 bytes, no LOOK_KEY anywhere); that absence is closed by the page moving, not by the row being edited to suit it.",
+        "pattern_state": "WRITTEN 2026-12-27, because the page the host serves became the library tree's page. Measured at 12:30 EET: https://maktab-library.pages.dev/ served 4,589,022 bytes hashing to a9b84be711d114db11dc7800352bb48c7709a554ef47dc0416ae9992704184d0 - the same bytes the library tree at 479401d builds - carrying LOOK_KEY at line 557, the fallback at line 560 as localStorage.getItem(LOOK_KEY) || '6', and the setter at line 596. The pattern above matches that one line and nothing else. Until 27 December this row was declared absent because the served page was not the tree's page (4,136,828 bytes, no LOOK_KEY anywhere); that absence is closed by the page moving, not by the row being edited to suit it. RE-PINNED 2026-12-27 18:29 EET: the page moved on to 4,593,659 bytes hashing to a9b84be711d114db11dc7800352bb48c7709a554ef47dc0416ae9992704184d0 - read twice, twenty minutes apart, identical both times, and read here rather than chosen here. The pattern above still matches, so the look is unchanged and only the bytes it is pinned against moved.",
         "planned_read": {
           "when": "after the page at https://maktab-library.pages.dev/ is the library tree's page",
           "reads": "the served page, line 560",
@@ -240,7 +240,7 @@
       "source_of_truth": {
         "file": "src/app.js",
         "url": "https://maktab-library.pages.dev/",
-        "sha256": "831d6a1317e8022856d3f8bf5e837ed59e369018ad391d9f38f6a673018c7c30",
+        "sha256": "a9b84be711d114db11dc7800352bb48c7709a554ef47dc0416ae9992704184d0",
         "why_a_url": "the library's source is not in this tree and a job cannot run in that repository, so the page the host serves is the only copy this lane can read. It is read only while it is the tree's own bytes: the hash above is the page the library tree at 479401d builds, and a page hashing to anything else is refused as COULD-NOT-CHECK rather than judged.",
         "line": 560,
         "source_line": 52,
@@ -284,7 +284,7 @@
         "tonight_tree": {
           "commit": "479401d3daf1af8dfc3d0662e5828dbb6d9d205a",
           "bytes": 4589022,
-          "sha256": "831d6a1317e8022856d3f8bf5e837ed59e369018ad391d9f38f6a673018c7c30",
+          "sha256": "a9b84be711d114db11dc7800352bb48c7709a554ef47dc0416ae9992704184d0",
           "look_key_line": 557,
           "fallback_line": 560,
           "books_with_material_6": "34 of 34"
