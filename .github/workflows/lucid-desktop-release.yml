@@ -195,6 +195,49 @@ jobs:
       # Before the release is judged, the tree is: a family that has converted must not have grown a second
       # door back. This is the guard from the commit that removed the per-leg publish, run where drift would
       # actually bite rather than in a place someone remembers to look.
+      # THE UNBLOCK EVERY DESKTOP DOWNLOAD CARRIES, WRITTEN HERE RATHER THAN REMEMBERED.
+      # Every installer this fleet publishes is unsigned, so the first thing a person meets is the OS refusing
+      # the file: SmartScreen and the Mark-of-the-Web on Windows, Gatekeeper on macOS, a missing execute bit and
+      # FUSE on Linux. A paragraph on a page is not an unblock - the person is looking at a dialog. unblock.mjs
+      # writes the six files that DO it, one runnable file and one text per platform, and publish-gate refuses a
+      # desktop release that carries an installer without them.
+      #
+      # This runs before the gate and only for the platforms the release actually carries, so a release with a
+      # platform missing (mac, tonight) still publishes with the files for the platforms it has. It never
+      # clobbers: if a file is already there, it is left alone, because replacing published bytes is not this
+      # step's job.
+      - name: The unblock files every desktop download needs
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          names=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name')
+          WIN=$(printf '%s\n' "$names" | grep -E '\.exe$' | head -1 || true)
+          MAC=$(printf '%s\n' "$names" | grep -E '\.dmg$' | head -1 || true)
+          LIN=$(printf '%s\n' "$names" | grep -E '\.AppImage$' | head -1 || true)
+          if [ -z "$WIN$MAC$LIN" ]; then
+            echo "FAIL: $TAG carries no installer, so there is nothing to write an unblock beside. The gate refuses this release anyway; saying it here names the reason."
+            exit 1
+          fi
+          # PER PLATFORM, NOT --platform all: "all" writes the macOS files even when this release carries no
+          # dmg, and a mac unblock on a release with no mac download would tell the gate and a reader that mac
+          # is here. Each present platform gets its own pair and nothing else.
+          mkdir -p /tmp/unblock
+          [ -n "$WIN" ] && node tools/release/unblock.mjs --product LUCID --version "$VERSION" --platform win --asset-win "$WIN" --out /tmp/unblock
+          [ -n "$MAC" ] && node tools/release/unblock.mjs --product LUCID --version "$VERSION" --platform mac --asset-mac "$MAC" --out /tmp/unblock
+          [ -n "$LIN" ] && node tools/release/unblock.mjs --product LUCID --version "$VERSION" --platform linux --asset-linux "$LIN" --out /tmp/unblock
+          ls -l /tmp/unblock
+          for f in /tmp/unblock/*; do
+            n=$(basename "$f")
+            if printf '%s\n' "$names" | grep -Fxq "$n"; then
+              echo "already on $TAG: $n (left alone)"
+            else
+              gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY"
+              echo "uploaded $n"
+            fi
+          done
       - name: No other door into this release
         run: bash tools/release/only-the-gate-publishes.sh
       - name: The body names the run and the tree that published these bytes
