@@ -165,8 +165,16 @@ if [ "$DOOR" != "ready" ]; then
   echo "COULD-NOT-RUN: the door was still '$DOOR' after ${DOOR_WAIT}s, so no behaviour could be reached. The lines above are what the page said about the course."
   exit 3
 fi
-NAME="${{ inputs.account_name }}"
-PIN="${{ inputs.account_pin }}"
+# THE ACCOUNT COMES FROM THE ENVIRONMENT, NOT FROM A WORKFLOW EXPRESSION. GitHub expands ${{ }} inside the workflow
+# file and nowhere else, so the line that used to read the inputs here was, in a shell script, a bad substitution -
+# run 52033085876 died on it at line 168 after the door had already been proved ready. The workflow passes both as env;
+# an empty one is a refusal, because a run that signs in as nobody measures nothing.
+NAME="${ACCOUNT_NAME:-}"
+PIN="${ACCOUNT_PIN:-}"
+if [ -z "$NAME" ] || [ -z "$PIN" ]; then
+  echo "COULD-NOT-RUN: ACCOUNT_NAME and ACCOUNT_PIN must be passed to this script (the workflow passes them as env); nothing was typed and nothing below is a verdict about the app"
+  exit 3
+fi
 field_tap "اكتب اسمك" || { echo "COULD-NOT-RUN: the name field's own placeholder is not on the entry screen, so nothing was tapped and nothing below this line is a verdict about the app"; exit 3; }
 sleep 2
 adb shell input text "$NAME"

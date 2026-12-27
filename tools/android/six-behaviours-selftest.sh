@@ -118,6 +118,15 @@ else
   rm -rf "$TMPD"
 fi
 
+# 5. THE SCRIPT REFUSES AN EMPTY ACCOUNT. It used to read ${{ inputs.account_name }} straight out of the workflow,
+# which is a bad substitution in a file - run 52033085876 died on it. The account comes from the environment now, and
+# an empty one has to be a refusal rather than a run that signs in as nobody.
+OUT=$(ACCOUNT_NAME="" ACCOUNT_PIN="" bash "$SCRIPT" 2>&1 | tail -1)
+case "$OUT" in
+  COULD-NOT-RUN:*) pass "an empty account is refused, not run" ;;
+  *) fail "the script ran with no account: its last line was $OUT" ;;
+esac
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 exit 0

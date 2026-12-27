@@ -98,6 +98,12 @@ jobs:
         run: python3 tools/android/tap-text.py --selftest
 
       - name: Six behaviours, each a tap at a measured coordinate and a picture of what it left
+        # THE ACCOUNT IS PASSED AS ENVIRONMENT, because GitHub expands ${{ }} in the workflow file and nowhere else:
+        # the script died on a bad substitution the first time it ran as a file (run 52033085876, line 168, after the
+        # door had already been proved ready). A composite action's steps inherit the caller step's env.
+        env:
+          ACCOUNT_NAME: ${{ inputs.account_name }}
+          ACCOUNT_PIN: ${{ inputs.account_pin }}
         uses: ./.github/actions/android-emu
         with:
           target: default
