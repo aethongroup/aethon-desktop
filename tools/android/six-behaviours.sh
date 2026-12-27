@@ -627,8 +627,58 @@ PY
   case "$_thave" in
     *"$_tneed"*) ;;
     *)
+      # A REFUSAL IS NOT THE END OF THE QUESTION, IT IS THE START OF IT. A person's thumb lands on that same point, so before
+      # this behaviour is marked unmeasured the page is asked what is actually there - the matched element, the hit element and
+      # the hit's ancestry - and then the point is tapped the way a person taps it, once, and the page is read again. That
+      # separates "an svg inside the button, and a human tap bubbles" from "something is lying over the button".
+      python3 tools/android/page-eval.py --json \
+        --expr "(function(){var e=$_tfind;if(!e)return null;var b=e.getBoundingClientRect();var cx=(b.left+b.right)/2,cy=(b.top+b.bottom)/2;var h=document.elementFromPoint(cx,cy);var chain=[];var n=h;for(var i=0;i<4&&n;i++){var t=(n.tagName||'').toLowerCase();if(n.id)t+='#'+n.id;var c=(n.getAttribute&&n.getAttribute('class'))||'';if(c)t+='.'+String(c).split(/\\s+/)[0];chain.push(t);n=n.parentElement;}var self=(e.tagName||'').toLowerCase();if(e.id)self+='#'+e.id;return {self:self,hit:chain[0]||null,chain:chain,contains:!!(h&&e.contains(h)),hitContainsSelf:!!(h&&h.contains(e))};})()" \
+        > "out/ctrl-$_tslug.overlap" 2>&1 || true
+      _tov=$(python3 - "$_tslug" <<'PY'
+import json, sys
+raw = open("out/ctrl-%s.overlap" % sys.argv[1], encoding="utf-8", errors="replace").read()
+o = None
+for line in reversed(raw.splitlines()):
+    line = line.strip()
+    if not line.startswith("{"):
+        continue
+    try:
+        o = json.loads(line); break
+    except Exception:
+        continue
+v = (o or {}).get("value") or {}
+print("%s | hit %s | chain %s | target-contains-hit=%s hit-contains-target=%s"
+      % (v.get("self") or "?", v.get("hit") or "?", " > ".join(v.get("chain") or []),
+         v.get("contains"), v.get("hitContainsSelf")))
+PY
+)
+      echo "overlap at $_tpt: $_tov" | tee -a out/3-controls.txt
+      # THE TAP A PERSON MAKES, ONCE, AT THE SAME POINT - and then the page is read again. Whatever this leaves is what a thumb
+      # would leave; the behaviour below is still unmeasured, but the product question is answered by this line.
+      tap "$_tpt" 3
+      python3 tools/android/page-eval.py --json \
+        --expr "(function(){var b=document.querySelector('[data-wsnew]');var e=$_tfind;var r=e?e.getBoundingClientRect():null;return {naming_row_present:!!b,naming_row: b? b.tagName.toLowerCase() : null,target_w: r?Math.round(r.width):null,target_h: r?Math.round(r.height):null};})()" \
+        > "out/ctrl-$_tslug.aftertap" 2>&1 || true
+      _tat=$(python3 - "$_tslug" <<'PY'
+import json, sys
+raw = open("out/ctrl-%s.aftertap" % sys.argv[1], encoding="utf-8", errors="replace").read()
+o = None
+for line in reversed(raw.splitlines()):
+    line = line.strip()
+    if not line.startswith("{"):
+        continue
+    try:
+        o = json.loads(line); break
+    except Exception:
+        continue
+v = (o or {}).get("value") or {}
+print("naming row present after a human tap: %s; target rect now %sx%s"
+      % ("yes" if v.get("naming_row_present") else "no", v.get("target_w"), v.get("target_h")))
+PY
+)
+      echo "after a raw tap at $_tpt: $_tat" | tee -a out/3-controls.txt
       unreached "$_tbeh" "$_tid"
-      echo "COULD-NOT-RUN: I asked for '$_tid', and the element at $_tpt (the point its own rect names) is '$_tfound', so $_tbeh was not tapped - a tap there would have hit something else" | tee -a out/3-controls.txt
+      echo "COULD-NOT-RUN: I asked for '$_tid', and the element at $_tpt (the point its own rect names) is '$_tfound', so $_tbeh was not tapped - a tap there would have hit something else. What is there and what a person's tap left is in the two lines above." | tee -a out/3-controls.txt
       return 1 ;;
   esac
   echo "$_tbeh: $_tid is at $_tpt by the page's own rect, and the page says '$_tfound' is at that point (out/ctrl-$_tslug.raw)" | tee -a out/3-controls.txt

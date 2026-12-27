@@ -1,0 +1,79 @@
+name: Payload release, written by the script that refuses a body without a commit
+# THE HAND PATH IS GONE FROM THIS LANE. Four payload releases went out on 2026-12-27 with a one-line body and no commit -
+# 1.10.174 through 1.10.177 - because they were created by a curl typed at 3am. The release-body check counted them, correctly,
+# and a check after the fact is the wrong place to catch it: the writer is where it stops.
+#
+# So a payload release is made here and only here: the workflow builds the payload from the tree, and tools/release/
+# payload-release.mjs creates the release. That script refuses a commit that is not 40 lowercase hex, a tag that already has a
+# release, and a directory with no manifest - and it writes the "Built from <sha>." line itself, so the body cannot go out
+# without one.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Payload tag, e.g. lucid-payload-v1.10.178-vabcd1234'
+        required: true
+      commit:
+        description: 'The 40-character commit the payload is built from'
+        required: true
+      product:
+        description: 'Product directory name under the repo root, e.g. lucid'
+        required: true
+      web:
+        description: 'The web tree to pack, e.g. lucid-web'
+        required: true
+      version:
+        description: 'The version the payload names, e.g. 1.10.178'
+        required: true
+      notes:
+        description: 'One line: what changed'
+        required: true
+permissions:
+  contents: write
+concurrency:
+  # One payload release at a time, keyed on the tag: two runs of one tag is exactly the shape the script refuses, and a queue
+  # is the right answer rather than a cancellation.
+  group: payload-release-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # THE SCRIPT'S OWN REFUSALS ARE THE FIRST THING THAT RUNS, so a bad commit or a taken tag costs one step and no build.
+      - name: Prove the writer refuses what it should
+        run: node tools/release/payload-release.mjs --self-test
+
+      - name: Build the payload from this tree
+        run: |
+          set -euo pipefail
+          node tools/release/make-payload.mjs \
+            --product "${{ inputs.product }}" \
+            --web "${{ inputs.web }}" \
+            --version "${{ inputs.version }}" \
+            --tag "${{ inputs.tag }}" \
+            --out /tmp/payload
+          test -f "/tmp/payload/${{ inputs.tag }}-desktop.tar.gz" || { echo "COULD-NOT-RUN: the payload build produced no desktop tar, so there is nothing to release"; exit 3; }
+
+      - name: Create the release through the writer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The writer's refusal is the job's failure sentence: "already has a release" has to read as itself, not as a curl
+          # error three layers down.
+          node tools/release/payload-release.mjs \
+            --tag "${{ inputs.tag }}" \
+            --commit "${{ inputs.commit }}" \
+            --title "${{ inputs.product }} payload ${{ inputs.version }}" \
+            --notes "${{ inputs.notes }}" \
+            --dir /tmp/payload \
+            --repo "${{ github.repository }}"
