@@ -53,6 +53,19 @@ bash "$HERE/first-install-twenty.sh"
 rc=$?
 set -e
 
+# THE TAP, and it runs after the install probe so the app is already the window on screen. The card is the
+# one thing this wrapper cannot show natively (no onJsConfirm, no onJsPrompt in the dex), and the state it
+# needs - one audit entry - is built through the app's own Templates view by the script itself. Its verdict
+# joins the probe's: a measured failure from either is a red run, and CANNOT MEASURE keeps its own exit.
+set +e
+bash "$HERE/android-tap-card.sh" "$DIR"
+tap_rc=$?
+set -e
+if [ "$tap_rc" != 0 ]; then
+  if [ "$rc" = 0 ]; then rc=$tap_rc; fi
+  echo "== the tap reported $tap_rc (0 pass, 1 measured failure, 3 insufficient evidence)"
+fi
+
 if [ "$rc" != 0 ]; then
   adb logcat -d -v threadtime > "$DIR/logcat.txt" 2>&1 || true
   adb shell dumpsys window > "$DIR/dumpsys-window.txt" 2>&1 || true
