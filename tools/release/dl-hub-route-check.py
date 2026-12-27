@@ -322,6 +322,19 @@ def probe(u):
 # read. So the body's line is not used as a sidecar. The file is downloaded, hashed here, and the body's
 # line is checked against those bytes: agreement proves the row, and a body line that disagrees with the
 # bytes it names is a red - never a fallback to the other claim.
+def unread_source_note(tag, entries, what="file"):
+    """The sentence for a source that could not be read, which is not the sentence for one that is empty.
+
+    Measured 2026-12-27: a NameError inside the body parser was caught by the same handler that answers
+    "this release publishes no digest", so a bug in the reader reached the report as a fact about the
+    release. An exception that lands in the branch meaning "found nothing" is how a checker goes green on
+    its own defect - or, here, red on one - so every read that fails now names itself.
+    """
+    names = ", ".join(str(n) for n, _e in entries[:3])
+    more = "" if len(entries) <= 3 else f" and {len(entries) - 3} more"
+    return ("%s%s on %s could not be read (%s), so whether %s names this %s was not measured"
+            % (names, more, tag, entries[0][1], "one of them" if len(entries) > 1 else "it", what))
+
 BODY_HEADING = "digests (sha256)"
 
 def parse_body_digests(text):
@@ -589,6 +602,8 @@ def main():
     # file proves nothing about this one.
     SIDECARS = {}   # (repo, tag) -> {file name: digest}, built once per release per run
     BODY_DIGESTS = {}   # (repo, tag) -> {file name: digest}, from the release's own body
+    BODY_ERROR = {}     # (repo, tag) -> why the body could not be read
+    SIDECAR_UNREAD = {}  # (repo, tag) -> [(source, why)] that were not read, never folded into "none"
     BODY_TEXT = {}
 
     def release_body_digests(repo, tag):
@@ -602,7 +617,8 @@ def main():
             text = _html.unescape(re.sub(r"<[^>]+>", "\n", page or ""))
             table = parse_body_digests(text)
             BODY_TEXT[(repo, tag)] = text
-        except Exception:
+        except Exception as e:
+            BODY_ERROR[(repo, tag)] = f"{type(e).__name__}: {e}"
             table = {}
         if TRACE:
             print(f"TRACE   release body {tag} states {len(table)} digest(s)", flush=True)
@@ -623,10 +639,10 @@ def main():
                         break
                     h.update(chunk)
                     if time.time() > deadline:
-                        return ""
-            return h.hexdigest()
-        except Exception:
-            return ""
+                        return "", "the download did not finish inside the budget"
+            return h.hexdigest(), ""
+        except Exception as e:
+            return "", f"the download failed ({type(e).__name__}: {e})"
 
 
     def release_sidecars(repo, tag):
@@ -635,7 +651,10 @@ def main():
         table = {}
         try:
             _, page = fetch_text(f"https://github.com/{repo}/releases/expanded_assets/{tag}", 25)
-        except Exception:
+        except Exception as e:
+            # A FAILED READ IS NOT "THIS RELEASE PUBLISHES NO SIDECAR". Both used to arrive here as an
+            # empty page, and the second is a fact about the release while the first is a fact about us.
+            SIDECAR_UNREAD.setdefault((repo, tag), []).append(("the release page", f"{type(e).__name__}: {e}"))
             page = ""
         # The checksum file is not always "<file>.sha256": prism-desktop-v1.0.131 and the web releases
         # publish one SHA256SUMS.txt for the whole release, which is why twelve rows read as "no sidecar"
@@ -649,7 +668,8 @@ def main():
         for name in names:
             try:
                 _, body = fetch_text(f"https://github.com/{repo}/releases/download/{tag}/{name}", 25)
-            except Exception:
+            except Exception as e:
+                SIDECAR_UNREAD.setdefault((repo, tag), []).append((name, f"{type(e).__name__}: {e}"))
                 continue
             for line in body.splitlines():
                 # A sha256sum line is "<digest>  <name>", and these sidecars name files with SPACES where
@@ -732,16 +752,21 @@ def main():
                 return hit, "platform sidecar"
             body_digest = release_body_digests(repo, tag).get(norm(fname))
             if body_digest and body_digest != "AMBIGUOUS":
-                got = downloaded_sha256(u)
+                got, why_not = downloaded_sha256(u)
                 if not got:
-                    return "", ("the release body on %s states a digest for %s, and the file was not downloaded "
-                                "inside this run's budget, so that line was not compared against bytes" % (tag, fname))
+                    return "", ("the release body on %s states a digest for %s and %s, so that line was not "
+                                "compared against bytes" % (tag, fname, why_not))
                 verdict = body_digest_verdict(body_digest, got)
                 if verdict == "disagrees":
                     return ("MISMATCH:" + body_digest,
                             "the release body on %s says %s for %s and the downloaded bytes hash to %s"
                             % (tag, body_digest, fname, got))
                 return got, "release body digest, compared against the downloaded bytes"
+            if BODY_ERROR.get((repo, tag)):
+                return "", ("the release body on %s could not be read (%s), so whether it states a digest for %s "
+                            "was not measured" % (tag, BODY_ERROR[(repo, tag)], fname))
+            if SIDECAR_UNREAD.get((repo, tag)):
+                return "", unread_source_note(tag, SIDECAR_UNREAD[(repo, tag)])
             return "", sidecar_gap_note(repo, tag, fname, SIDECAR_ASSETS.get((repo, tag)) or [])
         except Exception as e:
             # A read that failed is retried once before it is called unread: a transport hiccup that
@@ -1333,6 +1358,19 @@ Digests (sha256):
     if body_digest_verdict("", "b" * 64) is not None or body_digest_verdict("AMBIGUOUS", "b" * 64) is not None:
         bad.append("a row with no body line was judged instead of left unread")
 
+    # A READ THAT FAILED IS NOT A RELEASE THAT IS EMPTY. The sentence must name the source and say the
+    # question was not measured; the release-shape note must stay for a release that genuinely has none.
+    note = unread_source_note("v1.1.1", [("the release page", "NameError: html")])
+    if "could not be read" not in note or "not measured" not in note:
+        bad.append(f"an unread source must say it was not measured: {note}")
+    if "publishes no checksum" in note:
+        bad.append(f"an unread source must not be narrated as a release that publishes none: {note}")
+    if "the release page" not in note:
+        bad.append(f"an unread source must name what could not be read: {note}")
+    many = unread_source_note("v1", [(f"s{i}.sha256", "HTTP 500") for i in range(5)])
+    if "and 2 more" not in many:
+        bad.append(f"more than three unread sources must be counted, not silently dropped: {many}")
+
     for line in bad:
         print(f"SELFTEST FAIL: {line}")
     if bad:
@@ -1344,7 +1382,8 @@ Digests (sha256):
           "exit 3 and a dead route among unmeasured reads still exits 1, "
           "route floor positive, a cached row counts only while the feed still states its digest, "
           "and a digest a release publishes in its own body proves a row only against the bytes this run "
-          "downloaded, while a body line that disagrees with those bytes is a red")
+          "downloaded, while a body line that disagrees with those bytes is a red, and a source that could "
+          "not be read says so instead of reading as a release that publishes nothing")
     return 0
 
 
