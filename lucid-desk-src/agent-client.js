@@ -198,7 +198,12 @@ function createAgentClient(opts) {
   // One request, one answer. A command that cannot be written is reported, never swallowed.
   function request(op, payload, timeoutMs) {
     return new Promise((resolve) => {
-      if (!sock || !state.pipeConnected) return resolve({ ok: false, reason: 'agent_not_running', pipeConnected: state.pipeConnected, pipeExists: state.pipeExists });
+      if (!sock || !state.pipeConnected) {
+        // THE THIRD HOP, SAID WHEN IT DOES NOT HAPPEN TOO. A command that never reaches the socket and a command written to a
+        // socket nobody reads look identical from the page; this names which.
+        try { if (o.onEvent) o.onEvent({ event: 'deny_hop', hop: 'client-nowire', op: op, reason: 'agent_not_running' }); } catch (e) {}
+        return resolve({ ok: false, reason: 'agent_not_running', pipeConnected: state.pipeConnected, pipeExists: state.pipeExists });
+      }
       const id = 'c' + (nextId++);
       const timer = setTimeout(() => {
         waiting.delete(id);
@@ -212,6 +217,7 @@ function createAgentClient(opts) {
       state.commands++;
       try {
         sock.write(JSON.stringify(Object.assign({ v: V, id, op }, payload || {})) + '\n');
+        try { if (op === 'deny' && o.onEvent) o.onEvent({ event: 'deny_hop', hop: 'client-write', op: op, id: id }); } catch (e) {}
       } catch (e) {
         clearTimeout(timer);
         waiting.delete(id);

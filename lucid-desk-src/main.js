@@ -537,9 +537,20 @@ ipcMain.handle('lucid:agent:start', async () => {
 /* One command, one answer. The renderer asks for an op and gets whatever the agent replies, including
    a refusal - this handler does not invent a success and does not retry a dead pipe. */
 ipcMain.handle('lucid:agent:request', async (_e, { op, payload, timeoutMs } = {}) => {
-  if (!agentClient) return { ok: false, reason: 'agent_not_running' };
+  /* THE MIDDLE HOP, SAID OUT LOUD. The page can see it sent and the agent can see what arrives; nothing recorded the shell in
+     between, so a command that vanished had no witness. These two events go to the window, where the page keeps every agent
+     event in its trace, so the probe reads them in the same count it already prints. */
+  const hop = (what, extra) => {
+    try {
+      for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('lucid:agent:event', Object.assign({ event: 'deny_hop', hop: what, op: op, planId: (payload && payload.planId) || null }, extra || {}));
+    } catch (e) {}
+  };
+  if (op === 'deny') hop('main-in');
+  if (!agentClient) { if (op === 'deny') hop('main-out', { ok: false, reason: 'agent_not_running' }); return { ok: false, reason: 'agent_not_running' }; }
   if (typeof op !== 'string' || !op) return { ok: false, reason: 'no_op' };
-  return agentClient.request(op, payload, timeoutMs);
+  const answer = await agentClient.request(op, payload, timeoutMs);
+  if (op === 'deny') hop('main-out', { ok: !!(answer && answer.ok), reason: (answer && (answer.reason || answer.code)) || null });
+  return answer;
 });
 
 app.whenReady().then(() => {

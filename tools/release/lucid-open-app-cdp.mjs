@@ -350,7 +350,7 @@ const stepDeadline = Date.now() + (DECISION === 'deny' ? Math.min(WAIT_STEP_MS, 
 let lastSeen = { approveSent: false, events: 0, stepStatus: '', claim: null, errorAfter: null };
 while (Date.now() < stepDeadline) {
   lastSeen = await ev(cdp, `(function(){
-    var t=window.__lucidDeskTrace||{}; var evs=t.events||[]; var out={approveSent:!!t.approveSent,events:evs.length,stepStatus:'',claim:null,errorAfter:null,last:'',denied:false,denySent:false,denyAnswer:null,denyAnswerReason:null,denyAnswerEvents:null,denyClicked:!!t.denyClicked,denyError:t.denyError||null};
+    var t=window.__lucidDeskTrace||{}; var evs=t.events||[]; var out={approveSent:!!t.approveSent,events:evs.length,stepStatus:'',claim:null,errorAfter:null,last:'',denied:false,denySent:false,denyAnswer:null,denyAnswerReason:null,denyAnswerEvents:null,denyHops:null,denyClicked:!!t.denyClicked,denyError:t.denyError||null};
     for (var i=0;i<evs.length;i++){
       var b=null; try{ b=JSON.parse(evs[i].body||''); }catch(e){ b=null; }
       if(!b) continue;
@@ -368,6 +368,10 @@ while (Date.now() < stepDeadline) {
          "the card may not have been answered at all". The page now keeps denySent (it sent one) and denyAnswer (the
          agent's own reply); both are read here, and a deny is not measured until one of them says it happened. */
       if(t.denySent){ out.denySent=true; }
+      /* THE HOPS A DENY TAKES, IN ORDER. Each shell layer writes a deny_hop event carrying the op, the planId and, where it
+         exists, the id the client generated; the page records every agent event, so this is where a command that vanished
+         says where it vanished. */
+      if(b.event==='deny_hop'){ out.denyHops=out.denyHops||[]; out.denyHops.push(b.hop+(b.id?(' id='+b.id):'')+(b.reason?(' '+b.reason):'')); }
       if(t.denyAnswer){ out.denyAnswer=!!t.denyAnswer.ok;
         /* THE REASON THE SHELL GAVE, which the page already keeps in denyAnswer.raw (lucid-web/app.js:1841) and which
            nothing read: "answered, not ok" is a different fact from "never answered", and a refusal is a different fact
@@ -404,6 +408,15 @@ if (DECISION === 'deny' && (lastSeen.denySent || lastSeen.denyAnswer !== null)) 
 }
 RESULT.denied = !!lastSeen.denied || (DECISION === 'deny' && !!lastSeen.denySent);
 RESULT.denyClicked = !!lastSeen.denyClicked;
+if (lastSeen.denyHops) RESULT.denyHops = lastSeen.denyHops;
+if (DECISION === 'deny') {
+  /* THE AGENT'S OWN STATE AFTER THE DENY, NOT ONLY BEFORE IT. An instrument that reads its own state once, before the
+     question, cannot see what the question changed - the same shape as the watch loop that broke on denySent. */
+  try {
+    const after = await ev(cdp, `(function(){ try { return (window.aethonDesktop && window.aethonDesktop.agent && window.aethonDesktop.agent.state) ? 'asked' : 'no-bridge'; } catch (e) { return 'threw: ' + String(e && e.message || e); } })()`);
+    RESULT.denyAgentStateProbe = after && after.value ? after.value : null;
+  } catch (e) { RESULT.denyAgentStateProbe = 'could not ask: ' + String((e && e.message) || e); }
+}
 if (lastSeen.agent) { RESULT.agentState = lastSeen.agent; say('the agent side of the wire at the last read: ' + JSON.stringify(lastSeen.agent)); }
 /* THE CONSOLE LINES ARE THE SECOND WITNESS, and they outrank the trace object: if the page printed "LUCID-DENY error ..."
    then it threw and here is the message, whatever the shared object ended up holding. */

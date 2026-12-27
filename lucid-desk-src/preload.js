@@ -22,7 +22,14 @@ contextBridge.exposeInMainWorld('aethonDesktop', {
   agent: {
     state: () => ipcRenderer.invoke('lucid:agent:state'),
     start: () => ipcRenderer.invoke('lucid:agent:start'),
-    request: (op, payload, timeoutMs) => ipcRenderer.invoke('lucid:agent:request', { op, payload, timeoutMs }),
+    /* A DENY LEAVES THE RENDERER OR IT DOES NOT, AND NOTHING SAID WHICH. Measured 2026-12-27, run 52072447900: the page wrote
+       LUCID-DENY sent and the agent's event count stayed at zero, so the command never reached the agent - but "sent" is
+       written when the handler CALLS this, not when the invoke leaves. This line is written inside the bridge, so it appears
+       in the page console the probe already captures, and it carries the op and the planId the page sent. */
+    request: (op, payload, timeoutMs) => {
+      try { if (op === 'deny') console.log('LUCID-DENY preload ' + op + ' ' + ((payload && payload.planId) || '')); } catch (e) {}
+      return ipcRenderer.invoke('lucid:agent:request', { op, payload, timeoutMs });
+    },
     /* onEvent is the agent talking while it works: state, plan, step, progress, result. It returns a
        function that stops listening, because a window that reloads must not stack listeners. */
     onEvent: (cb) => {
