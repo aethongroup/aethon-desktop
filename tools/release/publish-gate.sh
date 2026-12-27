@@ -142,7 +142,12 @@ mac_never_acquired() {
   # number it could not explain. The proof is the annotation, and the conclusion is what separates a leg that
   # never ran from one that did.
   why=$(printf '%s' "$jobs" | jq -r '.jobs[] | select(.name|test("mac";"i")) | [.name, (.conclusion // .status)] | join("|")' 2>/dev/null) || return 3
-  [ -n "$why" ] || return 3
+  # THE RECORD WAS READ AND CARRIES NO MAC JOB AT ALL, WHICH IS A DIFFERENT FACT FROM AN UNREADABLE RECORD. A cut
+  # dispatched for windows and linux only has no mac leg to excuse, and answering 3 here made that a measurement
+  # failure ("the record could not be read") when it is a decision the caller made. 2 says so, and the caller
+  # refuses it in those words: a platform that was never built cannot be declared absent as though a runner had
+  # been refused. Dispatched-and-no-runner is a reason; never-dispatched is a hole.
+  [ -n "$why" ] || return 2
   # a mac job that FAILED is a defect in the build; one that was skipped is not evidence either way
   if printf '%s\n' "$why" | grep -q '|failure$'; then return 1; fi
   # and at least one mac job must carry the runner-acquisition annotation, which is the only thing that says why
@@ -207,6 +212,8 @@ while [ "$i" -lt "$N" ]; do
           0) echo "$C: NOT CARRIED - $TAG carries no $A, and run $MAC_RUN's own record says its mac leg was never given a runner (\"not acquired by Runner of type hosted\"). That is a hosted runner this run never got, not a defect in this build; the release publishes and its body says mac is not carried."
              MAC_MISSING="$MAC_MISSING $C"; continue ;;
           1) echo "$C: NO ARTIFACT - $TAG carries no asset named $A, and run $MAC_RUN's mac leg RAN and did not succeed. A leg that ran and failed is a defect in the build, and no runner limit excuses it."
+             BAD=$((BAD+1)); continue ;;
+          2) echo "$C: NO ARTIFACT - $TAG carries no asset named $A, and run $MAC_RUN's record carries no mac job at all: this cut was not dispatched for mac. A platform that was never built cannot be declared absent as if a runner had been refused, so the exception does not apply here. Dispatch mac, or publish a cut whose platform set never claimed it."
              BAD=$((BAD+1)); continue ;;
           *) echo "$C: NO ARTIFACT - $TAG carries no asset named $A, and run $MAC_RUN's record could not be read, so whether mac was ever given a runner is not measured."
              BAD=$((BAD+1)); continue ;;
@@ -312,7 +319,10 @@ if [ "$APPLY" -eq 1 ]; then
     gh release view "$TAG" --json body -q .body > "$WORK/body.txt" 2>/dev/null || : > "$WORK/body.txt"
     {
       echo ""
-      echo "**mac is not carried on this release.** Its leg was never given a hosted runner (run $MAC_RUN: \"The job was not acquired by Runner of type hosted even after multiple attempts\"), which is the hosted macOS runner not being acquired for this run rather than a defect in this build. Windows and Linux are on it; mac will follow when a runner can be acquired."
+      # ONE LINE A READER CAN GREP, AND IT NAMES BOTH FACTS: THE REASON AND THE RUN IT HAPPENED ON. "mac is not
+      # carried" alone is the sentence this project keeps paying for - true, and useless to whoever has to explain
+      # the release later. The reason is quoted from the run's own annotation rather than asserted here.
+      echo "**macOS: not built - no runner was available for this cut (run $MAC_RUN: \"The job was not acquired by Runner of type hosted even after multiple attempts\").** That is the hosted macOS runner not being acquired for this run, not a defect in this build. Windows and Linux are on this release; mac will follow when a runner can be acquired."
     } >> "$WORK/body.txt"
     gh release edit "$TAG" --notes-file "$WORK/body.txt" >/dev/null \
       || cant "$TAG's body could not be written with the mac note, so nothing was published"

@@ -61,8 +61,17 @@ attempts"). Anything else refuses:
 - a mac job that is merely `cancelled` with no such annotation could be a concurrency cancel, so it refuses;
 - a record that cannot be read is COULD-NOT-RUN, and nothing is published.
 
-**The release body says so.** On the exception path the gate appends the sentence a reader looks for - mac
-is not carried on this release, and why - and rewrites the body before the flip.
+**And a cut that never had a mac leg is not excused at all.** The record is read, it carries no mac job, and
+that is a hole in the dispatch rather than a runner the account refused: the gate refuses it in those words.
+Dispatched-and-no-runner is a reason; never-dispatched is a hole. Measured 2026-12-27, when the room's and
+LUCID's mac legs were both cancelled by the platform with no runner and the run id in the body was the only
+thing that let a later reader tell that apart from a cut that was never asked for mac.
+
+**The release body says so, in one line that names the reason and the run.** On the exception path the gate
+writes `macOS: not built - no runner was available for this cut (run RUN_ID: "The job was not acquired by
+Runner of type hosted even after multiple attempts")`, quoting the run's own annotation rather than asserting
+a cause, and rewrites the body before the flip. "mac is not carried" alone is true and useless to whoever has
+to explain the release a week later.
 
 Why it exists, in the words that belong in the rules rather than in a chat: hosted mac runners are blocked
 on this public repository - about one mac job in three, intermittent - and shipping Windows and Linux now is worth more than holding
