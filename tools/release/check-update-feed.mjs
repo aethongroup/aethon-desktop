@@ -124,6 +124,19 @@ async function selfTest() {
   ok(failRow.code === 1 && failRow.lines.some((l) => l.startsWith("FAIL:") && l.includes("ident/linux")), "a row that answers nothing is a FAIL that names the row");
   const unreachable = await checkRows({ product: "ident", rows, tag: "ident-v2.2.93", fetchDoc: answers({ windows: { version: "2.2.92" }, linux: "throw" }) });
   ok(unreachable.code === 3 && unreachable.lines.some((l) => l.startsWith("COULD-NOT-RUN:")), "a row that cannot be reached is COULD-NOT-RUN (3), not a pass and not a red");
+  /* THE ZERO-ASSET DECISION, IN ALL FOUR DIRECTIONS. It used to be three inline process.exit calls, so the NOT YET
+     JUDGEABLE side was written, reasoned about and never run - which is how a check that could not tell a filling
+     release from an empty one got shipped. Measured 2026-12-27: run 52086793471 read ci-build-52086523434 while its win
+     and linux legs were still building and called it "carries no assets at all". */
+  const notCi = zeroAssetVerdict("ident-v2.2.97", null);
+  ok(notCi.code === 1 && notCi.line.includes("carries no assets at all"), "a tag that is not a ci-build is still a plain FAIL when it carries nothing");
+  const noRun = zeroAssetVerdict("ci-build-1", null);
+  ok(noRun.code === 3 && noRun.line.startsWith("COULD-NOT-RUN"), "a ci-build whose run cannot be read is COULD-NOT-RUN, never a verdict about the release");
+  const filling = zeroAssetVerdict("ci-build-1", { status: "in_progress", conclusion: null });
+  ok(filling.code === 3 && filling.line.startsWith("NOT YET JUDGEABLE"), "a ci-build whose run is still going is NOT YET JUDGEABLE, not a failure");
+  const empty = zeroAssetVerdict("ci-build-1", { status: "completed", conclusion: "failure" });
+  ok(empty.code === 1 && empty.line.includes("completed (failure)"), "a ci-build whose run completed with no assets is the FAIL it always was, and says which run");
+
   console.log(`\nself-test: ${n - bad}/${n} passed`);
   process.exit(bad ? 1 : 0);
 }
@@ -257,32 +270,45 @@ if (!latest) {
     process.exit(0);
   }
 }
+/**
+ * zeroAssetVerdict: what a release with no assets means, given the run that owns its tag.
+ *
+ * Pure on purpose. The branch below used to be three inline process.exit calls, which meant the only way to exercise it was
+ * to make a live release and a live run - so the NOT YET JUDGEABLE side was written, reasoned about and never run. It is the
+ * distinction the whole check turns on: a release a run is still filling and a release that shipped nothing look identical
+ * from the assets alone, and only the run can tell them apart.
+ *
+ * run is {status, conclusion} or null when the run could not be read.
+ */
+export function zeroAssetVerdict(tag, run) {
+  const owner = /^ci-build-(\d+)$/.exec(String(tag || ''));
+  if (!owner) {
+    return { code: 1, line: `FAIL: ${tag} carries no assets at all, so there is nothing to install, nothing to serve and nothing to check` };
+  }
+  const runId = owner[1];
+  const state = run && run.status ? run.status : null;
+  if (!state) {
+    return { code: 3, line: `COULD-NOT-RUN: ${tag} carries no assets and the run that owns it (${runId}) could not be read, so whether it is still filling or shipped nothing was not measured.` };
+  }
+  if (state !== 'completed') {
+    return { code: 3, line: `NOT YET JUDGEABLE: ${tag} carries no assets and the run that owns it (${runId}) is ${state}, so this release is still being filled - the question this check asks cannot be answered until that run ends.` };
+  }
+  return { code: 1, line: `FAIL: ${tag} carries no assets at all and the run that owns it (${runId}) is completed (${run.conclusion}), so this release shipped nothing to install, serve or check` };
+}
+
 if (!latest && assets.size === 0) {
   /* A RELEASE A RUN IS STILL FILLING IS NOT A RELEASE THAT SHIPPED NOTHING. Measured 2026-12-27: run 52086793471's check
-     read ci-build-52086523434 at 09:16:38 and failed with "carries no assets at all", while that build-only run's win and
-     linux legs were still building; three minutes later the same release carried 3 assets. The check was right about the
-     instant it looked and wrong about the fact, which is the same defect as every other snapshot read as a population.
-     So a ci-build tag is resolved to the run that owns it: a run that has not completed is not a verdict, it is a
-     question that cannot be answered yet, and it says so with exit 3 rather than blaming the release. */
+     read ci-build-52086523434 at 09:16:38 and failed with "carries no assets at all" while that build-only run's win and
+     linux legs were still building; three minutes later the same release carried 3 assets. The decision lives in
+     zeroAssetVerdict so it can be exercised without a live release. */
   const owner = /^ci-build-(\d+)$/.exec(String(tag || ''));
+  let run = null;
   if (owner) {
-    const runId = owner[1];
-    let run = null;
-    try { run = JSON.parse(gh(["api", `repos/${repo}/actions/runs/${runId}`])); } catch (e) { run = null; }
-    const state = run && run.status ? run.status : null;
-    if (!state) {
-      console.error(`COULD-NOT-RUN: ${tag} carries no assets and the run that owns it (${runId}) could not be read, so whether it is still filling or shipped nothing was not measured.`);
-      process.exit(3);
-    }
-    if (state !== 'completed') {
-      console.error(`NOT YET JUDGEABLE: ${tag} carries no assets and the run that owns it (${runId}) is ${state}, so this release is still being filled - the question this check asks cannot be answered until that run ends.`);
-      process.exit(3);
-    }
-    console.error(`FAIL: ${tag} carries no assets at all and the run that owns it (${runId}) is completed (${run.conclusion}), so this release shipped nothing to install, serve or check`);
-    process.exit(1);
+    try { run = JSON.parse(gh(["api", `repos/${repo}/actions/runs/${owner[1]}`])); } catch (e) { run = null; }
   }
-  console.error(`FAIL: ${tag} carries no assets at all, so there is nothing to install, nothing to serve and nothing to check`);
-  process.exit(1);
+  const v = zeroAssetVerdict(tag, run);
+  console.error(v.line);
+  process.exit(v.code);
 }
 if (!latest) {
   /* the shared updater's document, addressed the way the app addresses it */
