@@ -23,7 +23,9 @@
 #       1 refused - the publish must not happen (no previous build while publishing, a versionCode that did not
 #         rise, a previous build under another key, a previous build that is not this package)
 #       3 could not measure - the feed could not be read, so nothing is assumed about it
-#       4 no previous published build exists and this run is not publishing: nothing to prove, nothing to stop
+#       4 no previous published build exists and this run is not publishing: nothing to prove, nothing to stop.
+#         Its line starts "NOT APPLICABLE:" because that is what it is, and tools/release/gate-exit.sh turns it
+#         into a green step carrying that sentence - not the could-not-measure family, which is exit 3 and red.
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 MANIFEST_TOOL=${MANIFEST_TOOL:-python3 $HERE/apk-manifest.py}
@@ -103,6 +105,7 @@ STUB
     local out rc
     out=$(PATH="$st/bin:$PATH" CTL="$st/ctl.json" SIG_OLD="${SIG_OLD:-aaaaaaaa}" SIG_NEW="${SIG_NEW:-aaaaaaaa}" MANIFEST_TOOL="$st/bin/manifest" \
           bash "$0" --family datum-tv-android-v --package com.datum.tv --dir "$dir" "$@" 2>&1) && rc=0 || rc=$?
+    LAST_OUT="$out"
     if [ "$rc" != "$want" ]; then
       bad=$((bad + 1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want"; printf '%s\n' "$out" | sed 's/^/    /'
     else
@@ -121,6 +124,14 @@ STUB
   run "a versionCode that did not rise is refused" 1 "$two" --new-version-code 10007
   run "no previous published build, and not publishing, measures nothing" 4 \
     '{"tags":[],"releases":{},"manifests":{}}' --new-version-code 10008 --publishing false
+  # THE rc-4 SENTENCE IS WHAT tools/release/gate-exit.sh TURNS INTO A GREEN STEP, and it carries the line this
+  # script writes. A wording change that dropped the prefix would leave that step green with "PREVIOUS_LABEL="
+  # as its reason, so the prefix is asserted here rather than left to whoever reads the log next.
+  n=$((n + 1))
+  case "$LAST_OUT" in
+    *"NOT APPLICABLE:"*) echo "PASS self-test: the not-applicable line says what it is -> gate-exit.sh carries it" ;;
+    *) bad=$((bad + 1)); echo "SELF-TEST FAIL: the not-applicable output carries no 'NOT APPLICABLE:' line, so gate-exit.sh would carry the wrong sentence"; printf '%s\n' "$LAST_OUT" | sed 's/^/    /' ;;
+  esac
   run "no previous published build while publishing is refused" 1 \
     '{"tags":[],"releases":{},"manifests":{}}' --new-version-code 10008 --publishing true
   run "a draft is not a published build" 4 '{"tags":["datum-tv-android-v1.0.8"],
@@ -186,7 +197,7 @@ none() {  # <why>
   if [ "$PUBLISHING" = "true" ]; then
     refuse "there is no published ${FAMILY}* release to install over ($1), so the update case cannot be proven and nothing publishes. The rule is that every APK is test-installed over the build a person already has."
   fi
-  say "COULD-NOT-RUN: there is no published ${FAMILY}* release to install over ($1), so the upgrade case is not measured in this run. Nothing publishes from it (publishing=$PUBLISHING)."
+  say "NOT APPLICABLE: there is no published ${FAMILY}* release to install over ($1), so there is nothing to install over in this run and nothing publishes from it (publishing=$PUBLISHING). This is not a could-not-measure: nothing was there to measure."
   emit "" ""
   exit 4
 }

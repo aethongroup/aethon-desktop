@@ -234,6 +234,7 @@ jobs:
           set -euo pipefail
           V=$(jq -r .version datum-tv/android/VERSION.json)
           C=$(jq -r .versionCode datum-tv/android/VERSION.json)
+          LOG="$RUNNER_TEMP/previous-published.log"
           rc=0
           bash "$GITHUB_WORKSPACE/tools/release/previous-published.sh" \
             --family datum-tv-android-v --package com.datum.tv \
@@ -241,11 +242,13 @@ jobs:
             --new-apk "$GITHUB_WORKSPACE/datum-tv-release.apk" \
             --publishing "${{ inputs.publish }}" \
             --dir "$RUNNER_TEMP/previous-published" \
-            --env-file "$GITHUB_ENV" || rc=$?
-          # 4 is the one answer that is not a failure: no previous published build, and this run is not
-          # publishing, so there is nothing to prove and nothing to stop. Everything else is that exit.
-          [ "$rc" = 4 ] && exit 0
-          exit "$rc"
+            --env-file "$GITHUB_ENV" 2>&1 | tee "$LOG" || rc=${PIPESTATUS[0]}
+          # THE CODE GOES THROUGH THE ADAPTER, NOT AROUND IT. tools/release/gate-exit.sh is the one place that
+          # turns 0/1/3/4 into a conclusion, and it carries the gate's own sentence into the annotation: 4 is a
+          # pass with the artifact's own declaration that there is nothing to install over (the run publishes
+          # nothing), 3 is a red that names what could not be read instead of only a number, and 1 and anything
+          # unplanned stay red. tools/ci/lint-gate-exit-adapter.mjs is the rule, and this step is not in its list.
+          bash "$GITHUB_WORKSPACE/tools/release/gate-exit.sh" "the previous published build" "$rc" "$LOG"
 
       - name: Install it clean, open it, and photograph what it drew
         uses: ./.github/actions/android-emu
