@@ -1950,28 +1950,22 @@ function viewSettings() {
       <h2 class="hero-t" dir="auto">${escH(nm || t("guest"))}</h2>
       <div class="hero-m">${escH(t("licence"))}</div>
     </div>
-    <aside class="hero-side">
-      <div class="hs"><b>${escH(APP_VERSION)}</b><small>${escH(t("version"))}</small></div>
-    </aside>
   </section>
-  <div class="fold"><span>${escH(t("under_rule_settings"))}</span></div>`;
+  `;
   /* the screen's one action is in the header, like المواد and تقدمي; it is the update when one is waiting, because
      that is the only thing here with a deadline, and the picture otherwise, because that is what people come for */
   return `<div class="hd"><div><h1>${t("settings")}</h1></div>
-    <button class="hd-act${upd ? " upd" : ""}" ${upd ? 'id="heroUpdate"' : 'data-scroll="#picCard"'}>${upd ? escH(t("update_now")) : escH(t("pic_title"))}</button></div>
+    ${upd ? `<button class="hd-act upd" id="heroUpdate">${escH(t("update_now"))}</button>` : ""}</div>
   ${hero}
   <div class="second one">
   ${picCard()}
   <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("theme")}</b><small>${t("theme_hint")}</small></div>
-      <div class="seg" style="width:186px"><button data-theme="system" class="${state.theme === "system" ? "on" : ""}">${t("theme_system")}</button><button data-theme="light" class="${state.theme === "light" ? "on" : ""}">${t("theme_light")}</button><button data-theme="dark" class="${state.theme === "dark" ? "on" : ""}">${t("theme_dark")}</button></div></div>
+      <div class="seg" style="width:222px"><button data-theme="system" class="${state.theme === "system" ? "on" : ""}">${t("theme_system")}</button><button data-theme="light" class="${state.theme === "light" ? "on" : ""}">${t("theme_light")}</button><button data-theme="dark" class="${state.theme === "dark" ? "on" : ""}">${t("theme_dark")}</button></div></div>
   </section>
   <section class="sect setlist">
-    <div class="row" style="border-bottom:0;display:block">
-      <b style="font-size:13px;color:var(--ink-text)">${t("booklook")}</b>
-      <small style="display:block;font-size:11px;color:var(--txt-55);margin-top:2px">${t("booklook_hint")}</small>
-      <div class="seg wrap" style="width:100%;margin-top:8px">${bookLookButtons()}</div>
-    </div>
+    <div class="row"><div class="tx"><b>${t("booklook")}</b><small>${t("booklook_hint")}</small></div>
+      <div class="seg wrap" style="width:auto">${bookLookButtons()}</div></div>
   </section>
   <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("lang")}</b><small>${t("lang_hint")}</small></div>
@@ -1990,7 +1984,7 @@ function viewSettings() {
   <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("version")}</b><small>${upTxt}</small></div><span class="v" id="verLabel">${APP_VERSION}</span></div>
     <div class="row" style="border-bottom:0"><div class="tx"><b>${t("check_updates")}</b><small>${t("update_available_hint")}</small></div>
-      <button class="go" id="checkBtn">${t("check_updates")}</button></div>
+      <button class="go" id="checkBtn">${t("check_now")}</button></div>
   </section>
   <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("about_name")}</b><small>${t("licence")}</small></div><img class="cmark sm" src="brand/alhayat-mark-148.png" alt=""></div>

@@ -1,10 +1,10 @@
 {
-  "version": "1.5.279",
-  "webVersion": "1.5.279",
+  "version": "1.5.280",
+  "webVersion": "1.5.280",
   "date": "2026-12-27",
   "notes": {
-    "ar": "الزر اللي جنب «الألوان تلف لوحدها» في الإعدادات بقى له مسار ظاهر في الوضع النهاري والليلي، فبقى يبان حاجة تتضغط. كان في النهاري دايرة بيضا على كارت أبيض: المسار كان لون الكارت نفسه، ومفيش حدود. اتظبط في الحالتين، ومعاه حالة التشغيل اللي كانت بتبان زي الإطفاء.",
-    "en": "The switch beside \"الألوان تلف لوحدها\" in settings now has a visible track in both the day and night themes, so it reads as something you can press. In the day theme it was a white knob on a white card - the track was the card's own colour and there was no edge. The off and on states now differ in tone in both themes."
+    "ar": "شاشة الإعدادات اتظبطت: رقم النسخة بقى في مكان واحد، والسطر اللي كان بيقول «تحت الخط ده · إعدادات البرنامج» اتشال، وزر «صورتك» اللي كان في الهيدر وملوش لازمة اتشال، وصفوف الشكل والكتب واللغة بقت على نظام واحد، وزر التحديث بقى «افحص الآن» عشان الصف ما يقولش اسمه مرتين، وكلمة «تلقائي» بقت «حسب الموبايل» في الشكل عشان ما تتلخبطش مع «تلقائي» بتاع الكتب.",
+    "en": "The settings screen: the version number now appears once, the \"under this line · the program's settings\" note is gone, the header \"your picture\" button that could not reach anything is gone, the appearance, shelf and language rows share one pattern, the update row's button reads \"check now\" so the row does not say its own name twice, and the appearance \"auto\" reads \"follow the phone\" so it is not confused with the shelf's \"auto\"."
   },
   "id_def": 4
 }
