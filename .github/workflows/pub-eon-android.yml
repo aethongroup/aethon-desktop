@@ -41,8 +41,26 @@ jobs:
           EON for Android 1.1.0. A real app with its interface bundled inside the APK, no website loaded. Entities, memory and settings are kept on your device and the app opens with no connection. Anything that needs the model, such as drafting or chat replies, needs internet.
           
           Tested on an Android 14 emulator in airplane mode: created an entity, saw it in the list, closed and reopened the app, and it was still there.
+          installed: not measured - this path publishes bytes that were built and tested elsewhere: it fetches the APK and checks its sha256, and no step in this run installs it on a device. Whether a phone installs these bytes is not stated by this release, and the checksum above is the identity of the bytes it does state.
           NOTES
-          gh release create "$TAG" EON-Android-1.1.0.apk EON-Android-1.1.0.apk.sha256 EON-offline-test.png --repo ${{ github.repository }} --title "EON Android 1.1.0" --notes-file notes.md
+          # A TAG THAT ALREADY EXISTS IS NOT A FAILURE HERE, AND IT IS NOT A REASON TO SKIP THE NOTE. Both of
+          # these paths published once, so `gh release create` now refuses on every dispatch and the note could
+          # never reach the release it is about. The notes are written either way; no asset is touched, because
+          # adding a file to a published tag is not this step's business.
+          if gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo ${{ github.repository }} --notes-file notes.md
+            echo "$TAG already existed: its notes were rewritten from this run's notes.md, and no asset was added or replaced"
+          else
+            gh release create "$TAG" EON-Android-1.1.0.apk EON-Android-1.1.0.apk.sha256 EON-offline-test.png --repo ${{ github.repository }} --title "EON Android 1.1.0" --notes-file notes.md
+          fi
+          # THE NOTE IS READ BACK FROM THE RELEASE, NOT FROM THE FILE THAT WAS SENT. A publish carries the
+          # install measurement or says it did not measure one; this path does not install anything, so the
+          # note says so and this asserts the sentence is on the release exactly once. Counting the file we
+          # just sent would prove the file, and the file is not what a reader sees.
+          BODY=$(gh release view "$TAG" --repo ${{ github.repository }} --json body --jq '.body')
+          INS=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
+          [ "${INS:-0}" = "1" ] || { echo "FAIL: the release body carries ${INS:-0} install line(s) after the write, so whether these bytes were installed is not stated exactly once"; exit 1; }
+          echo "body READ BACK from the API: ${INS:-0} install line(s) - $(printf '%s\n' "$BODY" | grep '^installed:' | cut -c1-90)"
           bash tools/release/provenance-step.sh $TAG
       - name: Verify asset URLs
         run: |
