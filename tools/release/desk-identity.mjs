@@ -24,6 +24,7 @@
  *                     --commit "$SOURCE_SHA" --harness-commit "$GITHUB_SHA" \
  *                     --payload lucide-payload-v909 --out build-identity-mac.json
  */
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 
 const args = process.argv.slice(2);
@@ -46,7 +47,14 @@ if (args.includes('--self-test')) {
     '--commit', '61e8942cd5c18583f272289b6966f60f1c47d2e4',
     '--harness-commit', '59a407d64c98f221f67c6e42c8a4ebe03917f3ab'];
   let bad = 0;
-  const run = (argv) => spawnSync(process.execPath, [new URL(import.meta.url).pathname, ...argv], { encoding: 'utf8' });
+  // THE CHILD IS RUN FROM A FILESYSTEM PATH, NOT FROM A URL'S pathname. On Windows `new URL(import.meta.url)
+  // .pathname` is "/D:/a/aethon-desktop/..." - a leading slash before the drive - and node.exe resolves that to
+  // D:\D:\a\..., so every case below died with "Cannot find module" and exit 1 instead of the refusal it was
+  // testing for. Measured on run 52102093978, the first Windows leg to run this self-test: three cases reported
+  // "exit 1 (wanted 3)" and the good case threw ENOENT because no child ever wrote its document. A self-test
+  // that only ever ran on Linux was a self-test that could not pass where it shipped.
+  const self = fileURLToPath(import.meta.url);
+  const run = (argv) => spawnSync(process.execPath, [self, ...argv], { encoding: 'utf8' });
   const case_ = (name, argv, wantCode, wantText, check) => {
     const out = run(argv);
     const text = (out.stdout || '') + (out.stderr || '');
