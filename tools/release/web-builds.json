@@ -55,8 +55,8 @@
       "host": "https://datum-hub-4o8.pages.dev",
       "document": "/build.json",
       "version_field": "offered.android",
-      "build_field": "hubCommit",
-      "build_field_note": "hubCommit is what this host's document carries today, and served-vs-committed.mjs reads whichever field this row names. The document gained a `build` field (same value, the hub tree's own commit) on 2026-12-25, but only in the tree: it is written at deploy time, so until datum-hub.yml next runs the host answers no build and naming it here would turn this row into a gap. Move this to `build` in the same change that reads the new document back.",
+      "build_field": "build",
+      "build_field_note": "`build` is what this host's document carries: build.json gained it on 2026-12-25 and the host has served it since the 2026-12-27 republish (read back at 23:46 EET: generated 2026-12-27T17:59:19Z, build 31ea1c1d964419d5e76716f12a17c4d66c70f896, equal to hubCommit). The row named hubCommit until this change because the field was only in the tree, not on the host, and naming it then would have turned this row into a gap. It is on the host now, so the row names the field the fleet's rule declares.",
       "commit_field": "commit",
       "tree": "ui",
       "deployed_by": ".github/workflows/datum-hub.yml"
