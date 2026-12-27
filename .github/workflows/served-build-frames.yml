@@ -130,10 +130,17 @@ jobs:
             # so "which tree were these frames shot from, at what width" could only be answered by opening run
             # artifacts one at a time. This is the record that survives. A field this run could not fill is
             # written as "unmeasured" rather than left out, and a failure to write never fails the capture.
+            # THE FRAME THE RECORD NAMES IS THE ONE THAT WAS ATTRIBUTED, WHICH IS NOT THE ONE THE CAPTURE WROTE.
+            # Measured 2026-12-27, run 52114320774: frame-provenance --write renames the picture to its attributed
+            # name, so shots/w$w/served-$w.png no longer exists by the time the recorder is called - the manifest
+            # said "the frame at shots/w1440/served-1440.png could not be read" and wrote frame_sha256 as
+            # unmeasured, on a run where the frame had just been attributed. The record takes the png that is
+            # actually in the directory.
+            FRAME="$(ls "shots/w$w"/*.png 2>/dev/null | head -1)"
             node tools/release/frames-manifest.mjs --manifest frames-manifest.jsonl \
               --product "${{ inputs.label }}" --tree "${{ github.sha }}" --tag "${{ inputs.tag }}" \
               --asset "${{ inputs.asset }}" --asset-sha256 "${{ inputs.sha256 }}" --build-id "${BUILD_ID:-}" \
-              --width "$w" --frame "shots/w$w/served-$w.png"
+              --width "$w" --frame "$FRAME"
           done
           find shots -type f | sort
       - name: A picture with no provenance must not leave this job
