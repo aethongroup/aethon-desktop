@@ -1498,3 +1498,4 @@
 {"surface":"datum-dl","deployment_id":"8e3c3471-1024-41c1-9d74-d4556d4ed2a9","commit":"c64d3fa5ab62583efbc1a4058587e00250d210a3","run_id":52100054590,"workflow":"downloads-page.yml","at":"2026-12-27T11:24:28.975Z"}
 {"surface":"cortex-datum","deployment_id":"1b59e3ac-d9ab-4a02-8cfa-56234d521210","commit":"30ced9e80ae7bfc4303306ac05f5fbacebef220e","run_id":52108778740,"workflow":"cortex-web-deploy.yml","at":"2026-12-27T12:34:29.122Z"}
 {"surface":"cortex-datum","deployment_id":"98017662-74d3-43e2-a132-f16742ebc921","commit":"30ced9e80ae7bfc4303306ac05f5fbacebef220e","run_id":52108775733,"workflow":"cortex-web-deploy.yml","at":"2026-12-27T12:35:35.693Z"}
+{"surface":"cortex-datum","deployment_id":"624aa18a-0007-4704-a1ba-cefde4d42ffa","commit":"b03c5b20cd344ccaccf39df2e7d8858367fb3f65","run_id":52110503965,"workflow":"cortex-web-deploy.yml","at":"2026-12-27T12:47:01.421Z"}
