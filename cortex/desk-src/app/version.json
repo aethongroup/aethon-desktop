@@ -1,11 +1,11 @@
 {
   "product": "cortex",
   "repository": "aethongroup/aethon-desktop",
-  "build": "v70ae8cd",
-  "cache": "cortex-v70ae8cd",
-  "version": "5.162.33",
+  "build": "v333acf7",
+  "cache": "cortex-v333acf7",
+  "version": "5.162.35",
   "source_commit": "f408a8ee94fc558219b571f2c55238d7954407c2",
   "server": "vf3d9d1c",
   "id_def": 4,
-  "builtAt": "2026-12-27T15:49:36.947Z"
+  "builtAt": "2026-12-27T15:46:42.000Z"
 }
