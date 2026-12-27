@@ -1,10 +1,10 @@
 {
-  "version": "1.5.297",
-  "webVersion": "1.5.297",
+  "version": "1.5.298",
+  "webVersion": "1.5.298",
   "date": "2026-12-27",
   "notes": {
-    "ar": "شريط التابات بقى له أرضية غامقة تحته، فالصفحة مبقتش تبان من خلاله.",
-    "en": "The tab bar has a dark base under its glass again, so the page no longer shows through it."
+    "ar": "اختيار شكل الكتب بقى بيلف بدل ما يطلع بره الشاشة، والأزرار الفاضية بقى ليها وش في النهاري.",
+    "en": "The book-look picker wraps instead of hanging off the screen, and the empty buttons have a surface in the day theme."
   },
   "id_def": 4
 }

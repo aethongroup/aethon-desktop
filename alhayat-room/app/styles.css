@@ -1225,6 +1225,13 @@ body:not(.gated) #credit{display:none}
 .row>.tx b,.row>.tx small{display:block}
 .row>.tx small{line-height:1.45}
 .row>.sw,.row>.seg,.row>button,.row>.chip{flex:0 0 auto}
+/* A CONTROL THAT DOES NOT FIT ITS ROW IS A CUT-OFF CONTROL. The book-look picker is five chips with a 72px floor, and
+   `.row>.seg` was `flex:0 0 auto`, so it sized to its content (382px) inside a 362px row and hung 18px past the edge
+   of the phone - the last chip, «مظهر الحياة», was off the screen and its edge was not tappable. Measured on the served
+   1.5.297 at 390x844: seg x=-22, width 382, row 16..378. It is allowed to shrink and wrap now, which is what .seg.wrap
+   already declares and what the comment above it always said it was for. */
+.row>.seg{flex:0 1 auto;min-width:0;max-width:100%}
+.seg.wrap{max-width:100%}
 
 /* ---------- an icon that points somewhere points with the reading order ----------
    The play triangle and the send plane are drawn for a left-to-right row. In the Arabic interface the row
