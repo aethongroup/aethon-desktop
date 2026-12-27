@@ -258,6 +258,29 @@ if (!latest) {
   }
 }
 if (!latest && assets.size === 0) {
+  /* A RELEASE A RUN IS STILL FILLING IS NOT A RELEASE THAT SHIPPED NOTHING. Measured 2026-12-27: run 52086793471's check
+     read ci-build-52086523434 at 09:16:38 and failed with "carries no assets at all", while that build-only run's win and
+     linux legs were still building; three minutes later the same release carried 3 assets. The check was right about the
+     instant it looked and wrong about the fact, which is the same defect as every other snapshot read as a population.
+     So a ci-build tag is resolved to the run that owns it: a run that has not completed is not a verdict, it is a
+     question that cannot be answered yet, and it says so with exit 3 rather than blaming the release. */
+  const owner = /^ci-build-(\d+)$/.exec(String(tag || ''));
+  if (owner) {
+    const runId = owner[1];
+    let run = null;
+    try { run = JSON.parse(gh(["api", `repos/${repo}/actions/runs/${runId}`])); } catch (e) { run = null; }
+    const state = run && run.status ? run.status : null;
+    if (!state) {
+      console.error(`COULD-NOT-RUN: ${tag} carries no assets and the run that owns it (${runId}) could not be read, so whether it is still filling or shipped nothing was not measured.`);
+      process.exit(3);
+    }
+    if (state !== 'completed') {
+      console.error(`NOT YET JUDGEABLE: ${tag} carries no assets and the run that owns it (${runId}) is ${state}, so this release is still being filled - the question this check asks cannot be answered until that run ends.`);
+      process.exit(3);
+    }
+    console.error(`FAIL: ${tag} carries no assets at all and the run that owns it (${runId}) is completed (${run.conclusion}), so this release shipped nothing to install, serve or check`);
+    process.exit(1);
+  }
   console.error(`FAIL: ${tag} carries no assets at all, so there is nothing to install, nothing to serve and nothing to check`);
   process.exit(1);
 }

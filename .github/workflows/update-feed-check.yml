@@ -46,4 +46,14 @@ jobs:
         run: |
           set -uo pipefail
           [ -n "${TAG:-}" ] || { echo "::error::no tag to check"; exit 2; }
-          node tools/release/check-update-feed.mjs --repo "${{ github.repository }}" --tag "$TAG"
+          # EXIT 3 IS A QUESTION THAT CANNOT BE ANSWERED YET, NOT A FAILED RELEASE. The script answers 3 when it can
+          # prove it could not measure - a release a run is still filling (NOT YET JUDGEABLE) or an unreachable
+          # endpoint (COULD-NOT-RUN). Folding 3 into the failure code is how a check reports a conclusion it did not
+          # reach; it becomes a warning that names itself, and every other non-zero still stops the step.
+          rc=0
+          node tools/release/check-update-feed.mjs --repo "${{ github.repository }}" --tag "$TAG" || rc=$?
+          case "$rc" in
+            0) ;;
+            3) echo "::warning::the updater question could not be answered for $TAG - see the NOT YET JUDGEABLE or COULD-NOT-RUN line above" ;;
+            *) exit "$rc" ;;
+          esac
