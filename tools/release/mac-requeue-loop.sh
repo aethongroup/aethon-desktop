@@ -16,17 +16,23 @@ ATTEMPTS=${ATTEMPTS:-3}
 GAP=${GAP:-120}
 WAIT=${WAIT:-1080}
 GH=${GH:-gh}
+# THE READ TOKEN IS NOT THE WRITE TOKEN. Measured 2026-12-27 on the room's 1.5.279 run: the old inline step read its own
+# run's jobs with GH_TOKEN=secrets.RELEASE_TOKEN, a fine-grained token, which answers 404 - not 403 - for anything outside
+# its scope. So the requeue died on "gh: Not Found (HTTP 404)" before it tried anything, and the record said an attempt was
+# made. github.token always has actions:read on its own run, so every read uses READ_TOKEN and only the rerun POST uses the
+# elevated one.
+READ_TOKEN=${READ_TOKEN:-${GH_TOKEN:-}}
 
 job_id() {
-  "$GH" api "$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
-    --jq '.jobs[] | select(.name | endswith("/ mac") or . == "mac") | .id' | head -1
+  GH_TOKEN="$READ_TOKEN" "$GH" api "$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+    --jq '.jobs[] | select(.name | endswith("/ mac") or . == "mac") | .id' 2>/dev/null | head -1
 }
 
 fingerprint() { # "<conclusion-or-status>|<runner>|<steps>"
-  "$GH" api "$REPO/actions/jobs/$1" --jq '[(.conclusion // .status), (.runner_name // ""), ((.steps // []) | length)] | join("|")'
+  GH_TOKEN="$READ_TOKEN" "$GH" api "$REPO/actions/jobs/$1" --jq '[(.conclusion // .status), (.runner_name // ""), ((.steps // []) | length)] | join("|")'
 }
 
-status_of() { "$GH" api "$REPO/actions/jobs/$1" --jq '.status'; }
+status_of() { GH_TOKEN="$READ_TOKEN" "$GH" api "$REPO/actions/jobs/$1" --jq '.status'; }
 
 wait_for_end() { # $1 = job id; 0 when it reached completed, 1 when it did not within WAIT
   local waited=0 st=""
@@ -46,9 +52,21 @@ run_loop() {
   local job f conc rest runner steps attempt
   job=$(job_id)
   if [ -z "${job:-}" ]; then
+    # A READ THAT FAILED AND A RUN WITH NO MAC JOB ARE DIFFERENT FACTS. The read's own sentence is the only thing that tells
+    # them apart, so it is quoted rather than swallowed: a 404 from a token without scope looked exactly like "no mac job"
+    # until this line existed.
+    err=$(GH_TOKEN="$READ_TOKEN" "$GH" api "$REPO/actions/runs/$RUN_ID/jobs?per_page=100" 2>&1 >/dev/null || true)
+    if [ -n "${err:-}" ]; then
+      echo "requeue refused: ${err##*gh: }"
+      echo "  the jobs list for run $RUN_ID could not be read, so whether a mac leg exists was not measured and nothing was re-queued"
+      return 0
+    fi
     echo "the mac leg was cancelled and this run has no mac job to re-queue - not retried"; return 0
   fi
   f=$(fingerprint "$job")
+  case "$f" in
+    *"|") echo "requeue refused: the job read answered '$f', which is not a conclusion, a runner and a step count"; return 0;;
+  esac
   echo "mac leg job $job came back as $f (conclusion|runner|steps)"
   attempt=1
   while [ "$attempt" -le "$ATTEMPTS" ]; do
@@ -87,7 +105,9 @@ self_test() {
 all="$*"
 case "$all" in
   *"/rerun"*) echo rerun >> "$FAKE_DIR/reruns"; exit "${FAKE_RERUN_CODE:-0}";;
-  *"jobs?per_page=100"*) echo "161000000001"; exit 0;;
+  *"jobs?per_page=100"*)
+    if [ -f "$FAKE_DIR/404" ]; then echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi
+    echo "161000000001"; exit 0;;
 esac
 case "$all" in
   *"join("*)  head -1 "$FAKE_DIR/seq"; tail -n +2 "$FAKE_DIR/seq" > "$FAKE_DIR/seq.next" && mv "$FAKE_DIR/seq.next" "$FAKE_DIR/seq"; exit 0;;
@@ -134,7 +154,17 @@ FAKEGH
   out=$(PATH="$tmp/bin:$PATH" FAKE_DIR="$d" FAKE_RERUN_CODE=1 REPO=r/r RUN_ID=1 ATTEMPTS=3 GAP=0 WAIT=1 GH=gh bash "$0" 2>&1)
   if printf '%s' "$out" | grep -qF "the re-queue was refused by the API"; then echo "  pass: a refused re-queue is reported, not counted as a retry"; else echo "  FAIL: a refused re-queue was not reported"; printf '%s\n' "$out" | sed 's/^/      /' | head -6; fails=$((fails+1)); fi
 
-  echo "mac-requeue-loop self-test: $((5 - fails)) of 5 cases behaved"
+  d=$(new_case read_404 'cancelled||0')
+  : > "$d/404"
+  out=$(PATH="$tmp/bin:$PATH" FAKE_DIR="$d" REPO=r/r RUN_ID=1 ATTEMPTS=3 GAP=0 WAIT=1 GH=gh bash "$0" 2>&1)
+  if printf '%s' "$out" | grep -qF "requeue refused: Not Found (HTTP 404)"; then
+    echo "  pass: a read that 404s says 'requeue refused: <reason>' instead of failing obscurely"
+  else
+    echo "  FAIL: a 404 read was not reported as a refusal"; printf '%s\n' "$out" | sed 's/^/      /' | head -6; fails=$((fails+1))
+  fi
+  if [ -s "$d/reruns" ]; then echo "  FAIL: it re-queued after a read it could not make"; fails=$((fails+1)); else echo "  pass: nothing was re-queued when the read failed"; fi
+
+  echo "mac-requeue-loop self-test: $((7 - fails)) of 7 cases behaved"
   rm -rf "$tmp"
   return "$fails"
 }

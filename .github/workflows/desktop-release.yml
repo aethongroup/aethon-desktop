@@ -2085,6 +2085,11 @@ jobs:
         # on a machine and was cancelled there is never re-queued; a leg never assigned a runner is asked three times
         # and then named; and a re-queue the API refuses is reported rather than counted as a retry.
         env:
+          # THE READ TOKEN IS NOT THE WRITE TOKEN. Measured 2026-12-27: the old inline step read its own run's jobs with
+          # RELEASE_TOKEN, a fine-grained token, which answers 404 - not 403 - outside its scope, so the requeue died on
+          # "gh: Not Found (HTTP 404)" before trying anything and the record said an attempt was made. github.token always
+          # has actions:read on its own run; RELEASE_TOKEN is only for the rerun POST, which needs actions:write.
+          READ_TOKEN: ${{ github.token }}
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
