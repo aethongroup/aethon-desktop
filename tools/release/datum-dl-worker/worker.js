@@ -2883,12 +2883,36 @@ async function productPage(request, env, product, refresh) {
     };
   }
 
+  /* A PLATFORM THE PRODUCT DOES NOT CLAIM IS NOT A ROW HERE EITHER.
+     The generated page and this one are the same product shown two ways, and they disagreed: the
+     generated page shows ALMAHDY as one row while this page printed seven, six of them "Not offered".
+     Neither number was wrong and the pair was, so both now use one rule - a platform is a row when it
+     resolves, or when the product claims it and the newest release does not carry it, which is a real
+     gap and says so. A product with nothing at all keeps every row, because its reason for having
+     nothing is the one thing that page has to say. */
   var rows = PAGE_PLATFORMS.map(function (pp) {
     var r = latestFromDocument(read, key, pp.os, repoFor(key));
     var gone = retiredRow(pp.os);
     if (gone) return { pp: pp, row: null, moved: gone, why: "" };
-    return { pp: pp, row: r.status === 200 ? r.row : null, why: r.status === 200 ? "" : whyNoBuild(read.doc, key, pp.os) };
-  });
+    var row = r.status === 200 ? r.row : null;
+    /* The list the generator publishes, when it published one: the same rows, in the same order, as
+       the page that product's own card shows. Falling back to this Worker's release table would be a
+       second opinion about which platforms a product claims, and a second opinion is how the two
+       pages came to disagree in the first place. */
+    var shown = read.doc.products && read.doc.products[key] && read.doc.products[key].shown_platforms;
+    var claimed = Array.isArray(shown) ? shown.indexOf(pp.os) !== -1
+                                       : (prefixesFor(PRODUCTS[key], pp.os) || []).length > 0;
+    if (!row && !claimed) return null;
+    return { pp: pp, row: row, why: row ? "" : whyNoBuild(read.doc, key, pp.os) };
+  }).filter(Boolean);
+  if (!rows.length) {
+    rows = PAGE_PLATFORMS.map(function (pp) {
+      var r = latestFromDocument(read, key, pp.os, repoFor(key));
+      var gone = retiredRow(pp.os);
+      if (gone) return { pp: pp, row: null, moved: gone, why: "" };
+      return { pp: pp, row: r.status === 200 ? r.row : null, why: r.status === 200 ? "" : whyNoBuild(read.doc, key, pp.os) };
+    });
+  }
 
   /* What the device reading this page is, in this worker's own words. iOS is named rather than sniffed
      away: no product here has an iOS build, and a page that shows an iPhone the Android button without

@@ -5918,6 +5918,18 @@ annotateRowsBehindProduct(all, parity, generated);
    A field this run computes cannot be a field this run dropped, so the payload is built in one place and both
    writes stringify it. A function, not a constant, because `all` is mutated in place by the edge read and the
    second write must carry that state. */
+/* THE ROWS THIS PAGE SHOWS, PUBLISHED SO THE DOOR SHOWS THE SAME ONES.
+   The generated page and the Worker's /dl/<product>/ page are one product shown two ways, and they
+   disagreed: ALMAHDY read one row here and seven there, six of them "Not offered". The rule is the
+   same on both now, and rather than let the Worker re-derive "which platforms does this product
+   claim" from its own release table - a second opinion that drifts - this writes the answer into the
+   document both of them already read. A Worker that cannot find the field keeps its old behaviour
+   instead of inventing a third rule. */
+for (const p of Object.keys(all)) {
+  if (!all[p] || typeof all[p] !== 'object') continue;
+  all[p].shown_platforms = PAGE_PLATFORMS.filter((os) => Boolean(resolved[p] && resolved[p][os] && resolved[p][os].ok) || everShipped(p, os));
+}
+
 const versionsPayload = () => ({
   generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS,
   release_list: releaseListCompleteness(FULL_RELEASE_LIST),
