@@ -268,7 +268,17 @@ devtools_forward() {
     echo "app pid: ${_pid:-<none>}"
     echo "adb forward --list: $(adb forward --list 2>/dev/null | tr '\n' ' ' | tr -s ' ')"
     echo "webview devtools sockets: $(adb shell 'cat /proc/net/unix' 2>/dev/null | grep -o 'webview_devtools_remote_[0-9]*' | sort -u | tr '\n' ' ')"
-  } | tee out/1e-devtools.txt
+  } | tee out/1e-devtools.txt >&2
+  # ^ TEE'S STDOUT GOES TO STDERR, because these three lines are notes. They used to go to stdout, which is the stream
+  # entry_geometry's caller captures, so GEO carried "app pid: 2943" ahead of the assignments and `eval "$GEO"` tried to
+  # run `app pid: 2943` as a command: exit 127 under set -e, and run 52055941917 died there in under two seconds with no
+  # verdict printed and no out/1e-entry-geometry.txt written at all. The geometry was right; the note broke the eval.
+}
+# THE GEOMETRY IS EVALLED THROUGH A FILTER, because the value captured from entry_geometry is a transcript of the run and
+# only the assignment lines are the answer. Whatever else ends up in it - a note, a warning, a line from another tool -
+# must not become a command. This is the shape that failed: `eval "$GEO"` on a value whose first line was "app pid: 2943".
+geo_eval() {  # geo_eval "<transcript>": sets DPR/NAME_X/NAME_Y/PIN_X/PIN_Y/DOOR_X/DOOR_Y from the assignment lines only
+  eval "$(printf '%s\n' "$1" | grep -E '^(DPR|NAME_[XY]|PIN_[XY]|DOOR_[XY])=' || true)"
 }
 entry_geometry() {  # prints eval-able NAME_X=.., PIN_X=.., DOOR_X=.., DPR=.. ; or nothing
   devtools_forward
@@ -372,7 +382,7 @@ entry_field() {
 # there is no honest way to aim at these fields: the numbers rot, and a miss reads as a product failure.
 GEO="$(entry_geometry)"
 case "$GEO" in
-  *NAME_X=*PIN_X=*DOOR_X=*) eval "$GEO"; echo "$GEO" | tr '\n' ' ' | tee out/1e-entry-geometry.txt; echo ;;
+  *NAME_X=*PIN_X=*DOOR_X=*) geo_eval "$GEO"; echo "$GEO" | tr '\n' ' ' | tee out/1e-entry-geometry.txt; echo ;;
   REASON*) echo "COULD-NOT-RUN: the page did not answer with the entry form's geometry. page-eval said: ${GEO#REASON }. Nothing below this line is a verdict about the app."
      exit 3 ;;
   *) echo "COULD-NOT-RUN: the geometry reader returned neither a geometry nor a reason (${GEO:-nothing}), which is a fault in this harness, not in the app."
@@ -405,7 +415,7 @@ GEO2="$(entry_geometry)"
   echo "after the keyboard was put away: ${GEO2:-<none>}" | tr '\n' ' '; echo
 } | tee out/1e-door-rect-twice.txt
 case "$GEO2" in
-  *DOOR_X=*) eval "$GEO2"; echo "the door is tapped at the position the page reports now: $DOOR_X,$DOOR_Y" ;;
+  *DOOR_X=*) geo_eval "$GEO2"; echo "the door is tapped at the position the page reports now: $DOOR_X,$DOOR_Y" ;;
   *) echo "COULD-NOT-RUN: the door's rect could not be re-read after the keyboard was put away (${GEO2:-nothing}), so where the button is now is unknown and a tap here would be a guess. Nothing below this line is a verdict about the app."
      exit 3 ;;
 esac

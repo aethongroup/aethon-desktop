@@ -375,6 +375,38 @@ grep -q 'if JSON_MODE:' "$PE" || CS="$CS the-refusal-has-no-json-object"
 if [ -z "$CS" ]; then pass "page-eval's ws-rewrite note is written with note() at its call site, and the refusal carries an object"
 else fail "page-eval's streams are right in the function and wrong where they are used:$CS"; fi
 
+# THE GEOMETRY EVAL, DRIVEN ON THE REAL FUNCTION, because run 52055941917 died here in under two seconds with no verdict:
+# entry_geometry's caller captures stdout, devtools_forward teed its three notes to stdout inside that capture, and
+# `eval "$GEO"` ran "app pid: 2943" as a command - exit 127 under set -e. The geometry was right and the note killed it.
+GEOSH="$HERE/.geo-fn.sh"
+sed -n '/^geo_eval()/,/^}/p' "$HERE/six-behaviours.sh" > "$GEOSH"
+GEOUT=$(bash -c '
+set -e
+. '"$GEOSH"'
+T="app pid: 2943
+adb forward --list: emulator-5554 tcp:9222 localabstract:webview_devtools_remote_2943
+webview devtools sockets: webview_devtools_remote_2943
+DPR=2
+NAME_X=360
+NAME_Y=534
+PIN_X=360
+PIN_Y=658
+DOOR_X=360
+DOOR_Y=777"
+geo_eval "$T"
+echo "$DPR $NAME_X $NAME_Y $PIN_X $PIN_Y $DOOR_X $DOOR_Y"
+' 2>&1)
+rm -f "$GEOSH"
+case "$GEOUT" in
+  "2 360 534 360 658 360 777") pass "geo_eval reads the assignments out of a transcript that has notes above them, and runs nothing else" ;;
+  *) fail "geo_eval does not survive a transcript with notes in it: [$GEOUT]" ;;
+esac
+GCS=""
+grep -qE '^[^#]*[^[:alnum:]_]eval "\$GEO' "$SCRIPT" && GCS="$GCS a-bare-eval-of-the-transcript-is-back"
+grep -q 'tee out/1e-devtools.txt$' "$SCRIPT" && GCS="$GCS the-devtools-notes-are-on-stdout-again"
+if [ -z "$GCS" ]; then pass "the geometry is only ever evalled through geo_eval, and the devtools notes go to stderr"
+else fail "the geometry transcript can become commands again:$GCS"; fi
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 exit 0
