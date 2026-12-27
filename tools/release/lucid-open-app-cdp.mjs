@@ -262,6 +262,14 @@ if (!hasInput) {
 
 // 1. Type, then prove the box holds it. insertText goes through the browser's own input path, so the page's
 // input events fire exactly as they do for a person.
+/* THE WINDOW COMES TO THE FRONT BEFORE ANYTHING IS TYPED. Measured 2026-12-27, run 52154269168: the composer
+   read "" three seconds after insertText, on a build where the same sentence works when a person types it. An
+   Electron window that is not foregrounded is the case this instrument never covered - nothing in this script
+   raised the page or the window, so the typing went to a window the OS had behind something else. bringToFront
+   is the page-level half; it costs one call and it is the difference between measuring the app and measuring the
+   runner's window stack. */
+await cdp.send('Page.bringToFront').catch(() => {});
+await ev(cdp, `(function(){window.focus();return document.hasFocus()})()`).catch(() => {});
 await ev(cdp, `(function(){var e=${INPUT};e.focus();e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
 await cdp.send('Input.insertText', { text: SENTENCE });
 /* ONE READ IS NOT A MEASUREMENT. Run 52037179187 read the box once, immediately, and called the result "nothing was
@@ -275,6 +283,23 @@ while (typed !== SENTENCE && Date.now() < typedDeadline) {
   typed = await ev(cdp, `(function(){var e=${INPUT};return e?e.value:null})()`);
 }
 say('typed into #input: ' + JSON.stringify(typed));
+/* THE INSERTION DID NOT STICK, SO THE COMPOSER IS ASKED IN ITS OWN TERMS. A textarea whose value is owned by the
+   page's own state (the composer re-renders and writes its state back over whatever the browser inserted) drops
+   an insertText that its input handler never saw. The native setter is the way through: assigning through
+   HTMLTextAreaElement.prototype's value setter, then firing input, is what a controlled component reads as a
+   keystroke. This is the fallback, not the first path - a real insertion is closer to a person - and the same
+   three-second read decides whether it worked, so the verdict still comes from the box and not from this comment. */
+if (typed !== SENTENCE) {
+  say('insertText left the box ' + JSON.stringify(typed) + '; setting the value through the native setter and firing input');
+  await ev(cdp, `(function(){var e=${INPUT};if(!e)return false;var d=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');if(!d||!d.set)return false;e.focus();d.set.call(e,${JSON.stringify(SENTENCE)});e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true})()`);
+  const fallbackDeadline = Date.now() + 3000;
+  typed = await ev(cdp, `(function(){var e=${INPUT};return e?e.value:null})()`);
+  while (typed !== SENTENCE && Date.now() < fallbackDeadline) {
+    await sleep(200);
+    typed = await ev(cdp, `(function(){var e=${INPUT};return e?e.value:null})()`);
+  }
+  say('after the native setter the box holds: ' + JSON.stringify(typed));
+}
 if (typed !== SENTENCE) {
   RESULT.typed = false;
   finish(1, 'measured-but-did-not-act', 'the textarea holds ' + JSON.stringify(typed) + ' 3s after typing ' + JSON.stringify(SENTENCE) + ', so nothing was sent and no card could appear');
