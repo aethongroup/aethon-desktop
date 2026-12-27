@@ -1,0 +1,4 @@
+# Bodies that will never name a commit, and why. One per line: <tag>  <reason>. The reason is required.
+# An entry whose body now names a commit, or whose release this run was not given, is named in the output:
+# an exception that no longer applies is a hole nobody can see.
+setup-kit-v15	hand-written body: no workflow in this repository creates the setup-kit tag, so there is no writer to change and inventing one for a single tag would be a mechanism for something that happens once.

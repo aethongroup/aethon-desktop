@@ -428,7 +428,17 @@ export function pairFromBody(body) {
   return { build: b ? b[1] : '', server: s ? s[1] : '', version: v ? v[1] : '' };
 }
 
-async function ensureRelease({ repo, tag, product, build, token, server, version, commit }) {
+/* THE COMMIT'S HOME BELONGS IN THE SENTENCE WHEN IT IS NOT THE RELEASE'S OWN. eon's web deploy runs in
+   aethongroup/eon and its release is created here in aethon-desktop, so a body naming the eon commit without
+   saying so sends a reader to this repository to look for a tree that is not in it - which is guessing, not
+   provenance. The repository is named whenever it differs from the one the release lives in, and the caller's
+   own repository is the default, because that is where a deploy's $GITHUB_SHA comes from. */
+export function provenanceSentence(commit, commitRepo, releaseRepo) {
+  const home = commit && commitRepo && commitRepo !== releaseRepo ? ` in ${commitRepo}` : '';
+  return `provenance: published from commit ${commit || 'unread'}${home}`;
+}
+
+async function ensureRelease({ repo, tag, product, build, token, server, version, commit, commitRepo }) {
   const existing = await gh(`/repos/${repo}/releases/tags/${tag}`, { token }).catch(() => null);
   if (existing) return { release: existing, created: false };
   /* THE COMMIT SENTENCE. This body named a web build id and a server id and no commit, and on 2026-12-26 it was
@@ -438,7 +448,7 @@ async function ensureRelease({ repo, tag, product, build, token, server, version
      body says "unread" rather than staying silent when it does not, because silence is what this line was. */
   const body = `${product} web build v${build}, server ${server || 'none'}${version ? `, version ${version}` : ''}. Published by the product's web deploy so the download ` +
     `router resolves /latest/${product}/web to a file instead of answering 404. ` +
-    `provenance: published from commit ${commit || 'unread'}.`;
+    provenanceSentence(commit, commitRepo, repo) + '.';
   const release = await gh(`/repos/${repo}/releases`, {
     token, method: 'POST', body: { tag_name: tag, name: `${product.toUpperCase()} web v${build}`, body, draft: false, prerelease: false },
   });
@@ -456,6 +466,9 @@ async function main() {
   /* The commit the release was built from: the caller passes it, or it is the runner's own. Empty is allowed and
      the body then says "unread" - which is a visible gap rather than the silence this line used to have. */
   const commit = String(arg('commit') || process.env.GITHUB_SHA || '');
+  /* Which repository that commit lives in. The deploy's own, unless the caller says otherwise: a deploy that
+     packages another tree names the tree's repository here, and the body then says where to look. */
+  const commitRepo = String(arg('commit-repo') || process.env.GITHUB_REPOSITORY || '');
   const zipPath = arg('zip');
   /* The other half of the build identity: build-id.py --server-of is the one place that hashes the host
      files, so this never computes it itself. Absent means the caller did not pass it, and then the pair is
@@ -534,7 +547,7 @@ async function main() {
     console.log(`[web-release] NOTE: ${carried.why}, so the tag's id is compared against nothing in the bytes it publishes`);
   }
 
-  const { release, created } = await ensureRelease({ repo, tag, product, build, token, server, version, commit });
+  const { release, created } = await ensureRelease({ repo, tag, product, build, token, server, version, commit, commitRepo });
   console.log(`[web-release] release ${created ? 'created' : 'reused'}: ${release.id}`);
   if (server) console.log(`[web-release] the pair this deploy publishes: build v${build} server ${server}`);
 
@@ -969,6 +982,16 @@ async function selftest() {
     const said = none.state !== 'found' && /no version.json|could not be read/.test(none.why);
     if (!said) failed++;
     console.log(`${said ? 'ok  ' : 'FAIL'}  bytes that are not a zip are named as uncheckable rather than silently passed (${none.why})`);
+  }
+  {
+    const SHA40 = 'a'.repeat(40);
+    const same = provenanceSentence(SHA40, 'aethongroup/aethon-desktop', 'aethongroup/aethon-desktop');
+    const other = provenanceSentence(SHA40, 'aethongroup/eon', 'aethongroup/aethon-desktop');
+    const unread = provenanceSentence('', 'aethongroup/eon', 'aethongroup/aethon-desktop');
+    if (same !== `provenance: published from commit ${SHA40}`) { console.error('selftest FAIL: a commit of the release\'s own repository carried a repository it did not need: ' + same); failed++; }
+    if (other !== `provenance: published from commit ${SHA40} in aethongroup/eon`) { console.error('selftest FAIL: a commit of another repository was not named with its repository: ' + other); failed++; }
+    if (unread !== 'provenance: published from commit unread') { console.error('selftest FAIL: an unread commit claimed a home: ' + unread); failed++; }
+    if (!failed) console.log('selftest ok: the commit sentence names the repository only when the commit lives elsewhere');
   }
   console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: every case was judged as it must be');
   process.exit(failed ? 1 : 0);

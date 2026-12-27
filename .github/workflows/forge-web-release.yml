@@ -331,11 +331,13 @@ jobs:
             --title "FORGE web $ID" \
             --notes "FORGE web, packed from aethongroup/forge at ${SRC_SHA:0:7}. The tarball and the zip both hold the contents of public/ at their root; the json names the build, version and source_commit the zip itself states, and the id the tag names in its own field (packed_tree_id); SHA256SUMS.txt lists every asset in this release except itself - written in the same step that uploaded them."
           # THE BODY NAMES THE COMMIT THESE BYTES WERE PACKED FROM, which is aethongroup/forge at $SRC_SHA - a
-          # full sha, unlike the seven characters the sentence above prints. It is not the commit the tag points
+          # full sha, unlike the seven characters the sentence above prints, and the line carries the repository
+          # because the commit is aethongroup/forge's and this tag lives here: a sha without its home is a name a
+          # reader has to guess. It is not the commit the tag points
           # at, and that is the truth rather than a defect: the tag can only point at a commit of THIS repository
           # ($CUT_SHA, which the reader reports as another commit, legitimately). Naming the packed tree first
           # is what lets a reader follow the body to the page that was actually packed.
-          bash tools/release/name-the-commit.sh "$TAG" --commit "$SRC_SHA" --repo "${{ github.repository }}"
+          bash tools/release/name-the-commit.sh "$TAG" --commit "$SRC_SHA" --commit-repo aethongroup/forge --repo "${{ github.repository }}"
           gh release upload "$TAG" /tmp/out/* --repo "${{ github.repository }}"
           GOT=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '[.assets[] | select(.size > 0)] | length')
           echo "assets written: $GOT of $UPLOAD_SET expected"

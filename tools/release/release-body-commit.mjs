@@ -113,7 +113,7 @@ export function judge(releases, tags, ruleFrom = RULE_FROM) {
     const tagCommit = tags.get(r.tag_name) || null;
     if (!after) { rows.push({ tag: r.tag_name, verdict: 'LEGACY', named, tag_commit: tagCommit }); continue; }
     if (!tagCommit) { rows.push({ tag: r.tag_name, verdict: 'UNRESOLVED', named, tag_commit: null, why: 'the tag is not in the tag list' }); continue; }
-    if (!named) { rows.push({ tag: r.tag_name, verdict: 'FAIL', named: null, tag_commit: tagCommit, why: 'the body names no commit' }); continue; }
+    if (!named) { rows.push({ tag: r.tag_name, verdict: 'FAIL', named: null, tag_commit: tagCommit, why: 'the body names no commit', published }); continue; }
     // A release commit and the commit a build was made at legitimately differ: the release commit is the one
     // that publishes the artefacts, the build commit is the tree they were built from. So a body naming a
     // commit other than the tag's is NAMED_OTHER, reported and not failed. What fails is a body that names no
@@ -185,6 +185,70 @@ export function judgeHistory(rows, history) {
     count: legacyNoCommit.length, recorded: history.debt.size, seen: history.seen.size,
     joined, regressed, amended, notRead, shrinkReportable: notRead.length === 0,
     grew: legacyNoCommit.length > history.debt.size
+  };
+}
+
+/* THE STANDING DEBT IS A RECORDED COUNT WITH A DATE, AND GROWTH IS THE RED.
+   Measured 2026-12-27: 559 bodies published after their family's cut-off named no commit. They cannot be amended -
+   a body that never named a commit has no commit to restore, and inventing one is worse than the gap - so the
+   number that was measured is recorded here, with the reading it came from, and the rule becomes: the archive may
+   not grow. A body published after the recording that names no commit is named and fails the run; the standing
+   debt is one line, because a red that means "the past is the past" is a red everybody learns to ignore, and a
+   red that means "one more appeared tonight" is one somebody acts on.
+   A baseline is a count, not a tag list: 559 lines of tags is a list nobody can maintain, and the count is the
+   question. A body that LOSES its commit still shows up, because losing one moves the count up. */
+export function readDebt(text) {
+  const d = JSON.parse(text);
+  for (const k of ['recorded_at', 'post_cut_off_bodies_naming_nothing', 'releases_read']) {
+    if (!(k in d)) throw new Error(`the baseline names no ${k}`);
+  }
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(String(d.recorded_at))) throw new Error('recorded_at is not a timestamp');
+  for (const k of ['post_cut_off_bodies_naming_nothing', 'releases_read']) {
+    if (!Number.isInteger(d[k]) || d[k] < 0) throw new Error(`${k} is not a count`);
+  }
+  return { recordedAt: d.recorded_at, count: d.post_cut_off_bodies_naming_nothing, releasesRead: d.releases_read, why: d.why || '' };
+}
+
+/* A RECORDED EXCEPTION IS A BODY NO WRITER WROTE. setup-kit-v15 was typed by a person; there is no lane to fix, and
+   inventing a writer for one tag would be a mechanism for something that happens once. Each line is a tag and a
+   reason, and the reason is required - an exception with no explanation is a hole nobody can judge. An entry whose
+   body now names a commit, or whose release this run was not given, is named: a stale exception is how a hole
+   becomes permanent. */
+export function readExceptions(text) {
+  const out = [];
+  for (const line of String(text).split('\n')) {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) continue;
+    const m = /^(\S+)[\t ]+(.+)$/.exec(t);
+    if (!m) { out.push({ tag: t, why: '' }); continue; }
+    out.push({ tag: m[1], why: m[2].trim() });
+  }
+  return out;
+}
+
+export function judgeDebt(rows, baseline, exceptions) {
+  const fails = rows.filter((r) => r.verdict === 'FAIL')
+    .map((r) => ({ tag: r.tag, why: r.why, published: r.published || '' }))
+    .sort((a, b) => (a.published < b.published ? -1 : 1));
+  const count = fails.length;
+  const read = rows.length;
+  const rowByTag = new Map(rows.map((r) => [r.tag, r]));
+  return {
+    fails, count, read,
+    baselineCount: baseline.count, baselineRead: baseline.releasesRead, recordedAt: baseline.recordedAt,
+    /* A SLICE CANNOT PROVE AN ARCHIVE DID NOT GROW. The same defect that once produced 1,433 AMENDED lines from a
+       thirty-release read lives here: fewer releases read than the baseline covered means the count is a floor. */
+    partial: read < baseline.releasesRead,
+    growth: Math.max(0, count - baseline.count),
+    newOnes: fails.filter((f) => f.published > baseline.recordedAt),
+    exceptions: (exceptions || []).map((e) => {
+      const row = rowByTag.get(e.tag);
+      const state = !row ? 'not read' : (row.verdict === 'FAIL' ? 'standing' : 'amended');
+      return { ...e, state };
+    }),
+    staleException: (exceptions || []).some((e) => { const r = rowByTag.get(e.tag); return r && r.verdict !== 'FAIL'; }),
+    unreadException: (exceptions || []).some((e) => !rowByTag.has(e.tag)),
+    exceptionNoReason: (exceptions || []).some((e) => !e.why),
   };
 }
 
@@ -263,6 +327,34 @@ function selftest() {
   const dr = judge([rel('v5', 'no commit named', now)][0] ? [{ tag_name: 'v5', body: 'no commit named', draft: true }] : [], tags);
   want(dr[0].verdict === 'DRAFT', 'a draft is not judged, whatever its body says');
 
+  /* The standing debt: a count with a date, and growth is the red. */
+  const BASE = { recordedAt: '2026-12-27T18:15:00Z', count: 3, releasesRead: 10, why: '' };
+  const F = (tag, when) => ({ tag, verdict: 'FAIL', named: null, why: 'the body names no commit', published: when });
+  const P = (tag, when) => ({ tag, verdict: 'PASS', named: 'abcdef1', published: when });
+  const pad = Array.from({ length: 7 }, (_, i) => P('p' + i, '2026-12-23T00:00:00Z'));
+  const three = [F('a', '2026-12-20T00:00:00Z'), F('b', '2026-12-21T00:00:00Z'), F('c', '2026-12-22T00:00:00Z')];
+  let dd = judgeDebt([...three, ...pad], BASE, []);
+  want(dd.count === 3 && !dd.growth && !dd.partial, 'the archive at its recorded count is not a failure');
+  dd = judgeDebt([...three, F('d', '2026-12-27T19:00:00Z'), ...pad], BASE, []);
+  want(dd.growth === 1 && dd.newOnes.length === 1 && dd.newOnes[0].tag === 'd', 'one more body naming no commit is growth, and the new one is named');
+  dd = judgeDebt([F('a', '2026-12-20T00:00:00Z'), F('b', '2026-12-21T00:00:00Z'), ...pad], BASE, []);
+  want(dd.count === 2 && !dd.growth, 'fewer than the baseline is not growth - the debt may shrink');
+  dd = judgeDebt([F('a', '2026-12-20T00:00:00Z')], BASE, []);
+  want(dd.partial && dd.read === 1 && dd.baselineRead === 10, 'a slice of the archive cannot be compared with the baseline');
+  dd = judgeDebt([...three, ...pad], BASE, [{ tag: 'a', why: 'hand-written body, no writer' }]);
+  want(dd.exceptions[0].state === 'standing' && !dd.staleException, 'a recorded exception that still names no commit is standing, not a failure');
+  dd = judgeDebt([F('a', '2026-12-20T00:00:00Z'), P('b', '2026-12-21T00:00:00Z'), F('c', '2026-12-22T00:00:00Z'), ...pad], BASE, [{ tag: 'b', why: 'x' }]);
+  want(dd.staleException, 'an exception whose body now names a commit is stale and must be removed');
+  dd = judgeDebt([...three, ...pad], BASE, [{ tag: 'zzz', why: 'x' }]);
+  want(dd.unreadException, 'an exception this run was not given a release for is named, not assumed');
+  dd = judgeDebt([...three, ...pad], BASE, [{ tag: 'a', why: '' }]);
+  want(dd.exceptionNoReason, 'an exception with no reason is a hole with no explanation');
+  want(readDebt('{"recorded_at":"2026-12-27T18:15:00Z","post_cut_off_bodies_naming_nothing":559,"releases_read":2000}').count === 559, 'the baseline reads its count');
+  let bad_base = 0; try { readDebt('{"recorded_at":"2026-12-27T18:15:00Z"}'); } catch { bad_base = 1; }
+  want(bad_base === 1, 'a baseline missing its count is refused rather than read as zero');
+  want(readExceptions('# c\nsetup-kit-v15\tno writer\n').length === 1, 'an exception line is a tag and a reason');
+  want(readExceptions('bare-tag\n')[0].why === '', 'an exception with no reason is read as having none, not silently dropped');
+
   if (fails.length) { console.log('SELF-TEST FAIL: ' + fails.length + ' case(s)'); return 1; }
   console.log(`selftest passed: ${n} cases, none of them needing the network`);
   return 0;
@@ -302,6 +394,18 @@ try { history = readHistory(readFileSync(historyPath, 'utf8')); } catch (e) {
   process.exit(3);
 }
 if (!history.debt.size) { console.log('COULD-NOT-RUN: the recorded historical set is empty (' + historyPath + '), so it cannot say what the debt is'); process.exit(3); }
+const baselinePath = arg('baseline') || new URL('./release-body-commit.debt.json', import.meta.url).pathname;
+let baseline;
+try { baseline = readDebt(readFileSync(baselinePath, 'utf8')); } catch (e) {
+  console.log('COULD-NOT-RUN: the recorded baseline could not be read (' + baselinePath + ': ' + e.message + '), so whether the debt grew cannot be said. A missing baseline is not a baseline of zero: zero would fail the run on the archive that is already there.');
+  process.exit(3);
+}
+const exceptionsPath = arg('exceptions') || new URL('./release-body-commit.exceptions.txt', import.meta.url).pathname;
+let exceptions;
+try { exceptions = readExceptions(readFileSync(exceptionsPath, 'utf8')); } catch (e) {
+  console.log('COULD-NOT-RUN: the recorded exceptions could not be read (' + exceptionsPath + ': ' + e.message + '), so a body with no writer cannot be told from a body nobody has written yet');
+  process.exit(3);
+}
 const rows = judge(releases, tags, ruleFrom);
 const debt = judgeHistory(rows, history);
 const count = (v) => rows.filter((x) => x.verdict === v).length;
@@ -310,7 +414,7 @@ const drafts = rows.filter((x) => x.verdict === 'DRAFT');
 const other = rows.filter((x) => x.verdict === 'NAMED_OTHER');
 if (argv.includes('--json')) console.log(JSON.stringify({ rows, counts: { pass: count('PASS'), fail: count('FAIL'), named_other: count('NAMED_OTHER'), unresolved: count('UNRESOLVED'), draft: count('DRAFT'), legacy: count('LEGACY') } }, null, 2));
 else {
-  for (const b of bad) console.log(`FAIL: ${b.tag}: ${b.why}` + (b.named ? ` (body says ${b.named.slice(0, 12)}, tag is ${String(b.tag_commit).slice(0, 12)})` : ''));
+  for (const b of rows.filter((x) => x.verdict === 'UNRESOLVED')) console.log(`FAIL: ${b.tag}: ${b.why}`);
   for (const o of other) console.log(`NAMED_OTHER: ${o.tag}: body says ${o.named.slice(0, 12)}, tag is ${String(o.tag_commit).slice(0, 12)} - legitimate only if it is the build commit`);
   console.log(`SUMMARY: ${releases.length} releases read, ${count('PASS')} pass, ${count('FAIL')} fail, ${count('NAMED_OTHER')} named another commit, ${count('UNRESOLVED')} unresolved, ${count('DRAFT')} draft (not judged), ${count('LEGACY')} legacy (published before their own family\'s cut-off)`);
   console.log(`historical bodies naming no commit: ${debt.count} of ${debt.recorded} recorded (${debt.seen} more recorded with a commit)`);
@@ -331,6 +435,27 @@ else {
       console.log(`count now: ${now} fail; last recorded ${last.count} at ${last.at} (${word})${last.of ? `; that reading covered ${last.of} releases` : ''}`);
       if (d !== 0) console.log(`       a series is only useful if it is kept current: append "failcount <iso> ${now} of ${releases.length}" to ${historyPath} when this reading is the one to keep`);
     }
+  }
+  /* THE STANDING DEBT IS ONE LINE, AND ANYTHING NEW IS NAMED. */
+  const dd = judgeDebt(rows, baseline, exceptions);
+  if (dd.partial) {
+    console.log(`standing debt NOT MEASURED: this run read ${dd.read} release(s) and the baseline was recorded from ${dd.baselineRead}, so whether the debt grew cannot be said - a slice cannot prove an archive did not grow`);
+  } else if (dd.growth) {
+    for (const t of dd.newOnes) console.log(`FAIL: ${t.tag}: ${t.why} - published after the baseline was recorded, so this is a new body that names no commit`);
+    const older = dd.fails.filter((f) => !dd.newOnes.includes(f));
+    if (older.length) {
+      console.log(`${older.length} failing body(ies) were published before the baseline and the count still grew, so a body that was counted as naming a commit has lost it. Every one of them follows, because a count cannot say which one moved.`);
+      for (const t of older) console.log(`FAIL: ${t.tag}: ${t.why}`);
+    }
+    console.log(`standing debt: ${dd.count} post-cut-off bodies name no commit, against a recorded baseline of ${dd.baselineCount} recorded ${dd.recordedAt} - GREW by ${dd.growth}`);
+  } else {
+    console.log(`standing debt: ${dd.count} post-cut-off bodies name no commit, against a recorded baseline of ${dd.baselineCount} recorded ${dd.recordedAt} (no growth${dd.baselineCount > dd.count ? `, ${dd.baselineCount - dd.count} fewer` : ''})`);
+  }
+  for (const e of dd.exceptions) {
+    if (!e.why) console.log(`FAIL: the exception for ${e.tag} carries no reason, so the hole it records has no explanation - a recorded exception is a tag and why it has no writer`);
+    else if (e.state === 'amended') console.log(`EXCEPTION AMENDED: ${e.tag} now names a commit, so remove its line from ${exceptionsPath.split('/').pop()} - an exception that no longer applies is a hole nobody can see`);
+    else if (e.state === 'not read') console.log(`EXCEPTION NOT READ: ${e.tag} is recorded as an exception and this run was not given its release, so whether it still applies is unknown`);
+    else console.log(`known exception: ${e.tag} - ${e.why}`);
   }
   /* A PRE-RULE TAG THE RECORDED SET HAS NEVER SEEN IS A RECORDING GAP, NOT A BODY DEFECT. Measured 2026-12-25:
      the set was seeded from reads that stopped before the end of the history, so a complete read finds tags it
@@ -359,4 +484,12 @@ if (measured === 0) {
   console.log(`PASS: ${count('LEGACY')} releases, every one published before ${ruleFrom}, so nothing has been judged yet`);
   process.exit(0);
 }
-process.exit(bad.length || debt.grew || debt.regressed.length ? 1 : 0);
+{
+  const dd = judgeDebt(rows, baseline, exceptions);
+  const unresolved = rows.filter((x) => x.verdict === 'UNRESOLVED').length;
+  if (dd.partial) {
+    console.log(`COULD-NOT-RUN: ${dd.read} release(s) read against a baseline recorded from ${dd.baselineRead}, so the standing debt was not measured and this run cannot say the archive did not grow`);
+    process.exit(3);
+  }
+  process.exit(unresolved || debt.grew || debt.regressed.length || dd.growth || dd.staleException || dd.exceptionNoReason ? 1 : 0);
+}

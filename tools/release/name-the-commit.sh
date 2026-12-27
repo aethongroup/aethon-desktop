@@ -18,6 +18,13 @@
 # other lane's sentences, and reads the WHOLE body back and refuses if the commit is not there exactly once. That
 # read-back is the gate: a body this script wrote but could not read back is a failure here, not a note.
 #
+# WHICH REPOSITORY THE COMMIT IS IN, when it is not the release's own. A sha on its own is a name a reader has to
+# guess the home of: eon-web's tag lives in aethon-desktop and names a commit of aethongroup/eon, so a reader who
+# takes the body literally looks in the wrong repository and finds nothing. So the sentence carries the repository
+# whenever it differs - and when the caller says nothing, this script looks the sha up in the release's own
+# repository and refuses a commit that is not there rather than writing a line that has to be guessed. A line that
+# has to be guessed is not provenance.
+#
 # WHERE THE COMMIT COMES FROM, and it must be the one the bytes were built from, not the one that happened to be
 # on the branch when the publish ran. Two sources, and a caller must choose one:
 #   --commit <40-hex>   the lane knows it: the checkout it built from, or the tree a payload was packed from.
@@ -27,8 +34,8 @@
 #                       different run from the build run and $GITHUB_SHA there names the dispatch, not the tree.
 #
 # usage:
-#   name-the-commit.sh <tag> --commit <40-hex> [--repo OWNER/REPO] [--soft-3]
-#   name-the-commit.sh <tag> --from-identity [--repo OWNER/REPO] [--soft-3]
+#   name-the-commit.sh <tag> --commit <40-hex> [--commit-repo OWNER/REPO] [--repo OWNER/REPO] [--soft-3]
+#   name-the-commit.sh <tag> --from-identity [--commit-repo OWNER/REPO] [--repo OWNER/REPO] [--soft-3]
 #   name-the-commit.sh --self-test
 #
 # --soft-3 is for a caller that runs under `always()`: there the release may never have been created because an
@@ -58,6 +65,12 @@ could_not_run() {
   exit 3
 }
 
+# THE SENTENCE, IN ONE PLACE, because two call sites writing two shapes is how the fleet got here.
+sentence() {
+  if [ -n "${2:-}" ]; then printf 'source_commit: %s - the commit these bytes were built from, in %s.' "$1" "$2"
+  else printf 'source_commit: %s - the commit these bytes were built from.' "$1"; fi
+}
+
 # THE SHA TEST IS THE SAME ONE release-body.mjs APPLIES, and it refuses for the same reason it refuses a short
 # sha: a short name is a name a checkout can move under, and a body that pins nothing is worse than a body that
 # admits it pins nothing. 40 hex, lower case, nothing else.
@@ -78,9 +91,13 @@ self_test() {
   local reader="$HERE/release-body-commit.mjs" sha=0123456789abcdef0123456789abcdef01234567 w out
   if command -v node >/dev/null 2>&1 && [ -f "$reader" ] && [ -f "$HERE/release-body-commit.history.txt" ]; then
     w=$(mktemp -d)
+    # A PROBE IS NOT THE ARCHIVE. The reader now refuses to compare a slice with the recorded baseline, so the probe
+    # carries its own: one release read, no standing debt. What is being proved here is the row judgment - does the
+    # reader read this exact line as a commit - not the debt rule, which has its own cases.
+    printf '{"recorded_at":"2026-12-01T00:00:00Z","post_cut_off_bodies_naming_nothing":0,"releases_read":1}\n' > "$w/debt.json"
     printf '[{"tag_name":"probe-web-v1","body":"probe web build vabc1234, server vnone. source_commit: %s - the commit these bytes were built from.","published_at":"2026-12-27T00:00:00Z"}]\n' "$sha" > "$w/rel.json"
     printf '%s\trefs/tags/probe-web-v1\n' "$sha" > "$w/tags.txt"
-    out=$(node "$reader" --releases "$w/rel.json" --tags "$w/tags.txt" 2>&1 || true)
+    out=$(node "$reader" --releases "$w/rel.json" --tags "$w/tags.txt" --baseline "$w/debt.json" 2>&1 || true)
     want 'the reader that judges release bodies passes a body carrying this exact line' \
       "$(printf '%s' "$out" | grep -c 'SUMMARY: 1 releases read, 1 pass')" '1'
     # And the same body without the line is the failure this script exists to end, proved on the same reader. The
@@ -89,24 +106,31 @@ self_test() {
     # The third one, published after it, is the case.
     printf '[{"tag_name":"probe-web-v1","body":"probe web build vabc1234, server vnone.","published_at":"2026-12-27T00:00:00Z"},{"tag_name":"probe-web-v2","body":"source_commit: %s - the commit these bytes were built from.","published_at":"2026-12-27T00:00:01Z"},{"tag_name":"probe-web-v3","body":"probe web build vabc1234, server vnone.","published_at":"2026-12-27T00:00:02Z"}]\n' "$sha" > "$w/rel.json"
     printf '%s\trefs/tags/probe-web-v1\n%s\trefs/tags/probe-web-v2\n%s\trefs/tags/probe-web-v3\n' "$sha" "$sha" "$sha" > "$w/tags.txt"
-    out=$(node "$reader" --releases "$w/rel.json" --tags "$w/tags.txt" 2>&1 || true)
+    out=$(node "$reader" --releases "$w/rel.json" --tags "$w/tags.txt" --baseline "$w/debt.json" 2>&1 || true)
     want 'the same reader fails a body that names only a build id' \
       "$(printf '%s' "$out" | grep -c 'FAIL: probe-web-v3: the body names no commit')" '1'
     rm -rf "$w"
   else
     echo 'SKIP self-test: node, the reader or its history file is not beside this script, so the shape was not put to the reader'
   fi
+  want 'the sentence names no repository when the commit is the release own' \
+    "$(sentence 0123456789abcdef0123456789abcdef01234567 '')" \
+    'source_commit: 0123456789abcdef0123456789abcdef01234567 - the commit these bytes were built from.'
+  want 'the sentence names the repository when the commit lives elsewhere' \
+    "$(sentence 0123456789abcdef0123456789abcdef01234567 aethongroup/eon)" \
+    'source_commit: 0123456789abcdef0123456789abcdef01234567 - the commit these bytes were built from, in aethongroup/eon.'
   if [ "$fails" -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
   echo "self-test passed: $n cases"
   return 0
 }
 
-TAG=""; COMMIT=""; REPO="${GITHUB_REPOSITORY:-}"; FROM_IDENTITY=0; SOFT3=0
+TAG=""; COMMIT=""; REPO="${GITHUB_REPOSITORY:-}"; COMMIT_REPO=""; FROM_IDENTITY=0; SOFT3=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --self-test) self_test; exit $? ;;
     --commit) COMMIT="${2:-}"; shift 2 ;;
     --repo) REPO="${2:-}"; shift 2 ;;
+    --commit-repo) COMMIT_REPO="${2:-}"; shift 2 ;;
     --from-identity) FROM_IDENTITY=1; shift ;;
     --soft-3) SOFT3=1; shift ;;
     -h|--help) sed -n '2,45p' "$0"; exit 0 ;;
@@ -158,7 +182,23 @@ if ! is_full_sha "$COMMIT"; then
   exit 1
 fi
 
-LINE="source_commit: $COMMIT - the commit these bytes were built from."
+# A COMMIT IN ANOTHER REPOSITORY IS NAMED WITH THAT REPOSITORY, AND A COMMIT THIS SCRIPT CANNOT PLACE IS REFUSED.
+# When the caller says nothing, the sha is looked up in the release's own repository: a 404 there means the body
+# would send a reader to a tree they cannot find, which is the guessing this rule exists to end. When the caller
+# names the repository and it is the release's own, the suffix is dropped - one sentence shape, not two that mean
+# the same thing.
+if [ -n "$COMMIT_REPO" ] && [ "$COMMIT_REPO" = "$REPO" ]; then COMMIT_REPO=""; fi
+if [ -z "$COMMIT_REPO" ]; then
+  work=${work:-$(mktemp -d)}
+  if ! gh api "repos/$REPO/commits/$COMMIT" --jq .sha >/dev/null 2>"$work/lookup.err"; then
+    if grep -qi 'not found\|404' "$work/lookup.err" 2>/dev/null; then
+      say "FAIL: the commit $COMMIT is not in $REPO, so a body naming it without saying where it lives would send a reader to a tree they cannot find. Name the repository it is in with --commit-repo OWNER/REPO and the sentence will carry it."
+      exit 1
+    fi
+    could_not_run "the commit $COMMIT could not be looked up in $REPO ($(head -1 "$work/lookup.err" 2>/dev/null)), so whether the body has to name another repository was not measured"
+  fi
+fi
+LINE="$(sentence "$COMMIT" "$COMMIT_REPO")"
 # rewrite-body.sh owns the write, the read-back and the "exactly once" rule. This script owns the sentence and
 # the refusal to write one that pins nothing.
 rc=0

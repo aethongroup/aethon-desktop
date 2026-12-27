@@ -38,6 +38,12 @@ jobs:
           sparse-checkout: |
             tools/release/release-body-commit.mjs
             tools/release/release-body-commit.history.txt
+            # THE BASELINE AND THE EXCEPTIONS ARE INPUTS, NOT DECORATION. The reader refuses to judge growth
+            # without them (a missing baseline is not a baseline of zero), so a checkout that left them out would
+            # turn every run into could-not-run - and this workflow treats could-not-run as a warning and a green
+            # step, which is the quiet version of a check that stopped checking.
+            tools/release/release-body-commit.debt.json
+            tools/release/release-body-commit.exceptions.txt
           sparse-checkout-cone-mode: false
       - name: The reader refuses the shapes it was written for, before it judges the releases
         run: node tools/release/release-body-commit.mjs --selftest

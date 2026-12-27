@@ -1,0 +1,6 @@
+{
+  "recorded_at": "2026-12-27T18:15:00Z",
+  "post_cut_off_bodies_naming_nothing": 559,
+  "releases_read": 2000,
+  "why": "559 bodies published after their family's cut-off named no commit when the writer change landed on 2026-12-27. They are not amendable: a body that never named a commit has no commit to restore, and inventing one is worse than the gap. The writers are fixed (tools/release/name-the-commit.sh, called by every publisher that still wrote nothing), so the rule from here is that the archive may not grow: a body published after recorded_at that names no commit is named and fails the run, and the standing debt is one line."
+}
