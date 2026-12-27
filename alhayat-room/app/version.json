@@ -5,5 +5,6 @@
   "notes": {
     "ar": "سطر التشخيص بيطبع حالة شريط التنقل نفسه: الكلاسات، ارتفاع الشاشة، الإنست، هل الشريط ظاهر، ومكانه، وعدد أزراره",
     "en": "the room's paint log now prints what its destination bar actually is: the body's classes, the viewport height, the safe-area inset, the bar's computed display, its rect and how many buttons it holds - one line, no product change"
-  }
+  },
+  "id_def": 4
 }

@@ -51,7 +51,18 @@ export function cut({ dir, version, notesEn, notesAr, date }) {
   if (prev !== null && code(version) <= prev)
     return { code: 2, why: `REFUSED: this cut would name ${version} and the tree already names ${web.webVersion || web.version}. A version may only move forward.` };
 
+  /* THE CUT IS A WRITER THAT DOES NOT OWN THE WHOLE FILE. It used to rebuild version.json from four fields and drop
+     everything else, and on 2026-12-27 that silently deleted id_def: 4 from the room's version.json - the field that
+     says which definition the id was derived under - and "Build id invariant" went red with "alhayat-room/app:
+     version.json names no id_def, so the definition its id came from cannot be answered". A field the cut does not
+     understand is still a field somebody else wrote, so the existing file is the base and the cut overwrites only the
+     four it owns. The pointer's five fields are stripped even if they are somehow present, because the pointer is
+     written from the release's own tag and never from here. */
+  let kept = {};
+  try { kept = JSON.parse(fs.readFileSync(vf, 'utf8')) || {}; } catch (e) { kept = {}; }
+  for (const k of POINTER_FIELDS) delete kept[k];
   const next = {
+    ...kept,
     version, webVersion: version,
     date: date || new Date().toISOString().slice(0, 10),
     notes: { ar: notesAr || '', en: notesEn || '' },
@@ -98,6 +109,17 @@ if (IS_PROGRAM && process.argv.includes('--self-test')) {
   dir = make({ version: '1.5.195', webVersion: '1.5.195' }, null);
   r = cut({ dir, version: '1.5.196' });
   check('a tree with no pointer is still cuttable, and says the pointer is untouched', r.code === 0 && r.pointerUntouched === null, r);
+  /* THE FIELDS THE CUT DOES NOT OWN HAVE TO SURVIVE IT. On 2026-12-27 the cut deleted id_def from the room's
+     version.json and "Build id invariant" went red naming it. */
+  const withIdDef = make({ version: '1.5.200', webVersion: '1.5.200', id_def: 4, build: 'vabc1234' }, oldPtr);
+  cut({ dir: withIdDef, version: '1.5.201', notesEn: 'x', notesAr: 'y' });
+  const keptAfter = JSON.parse(fs.readFileSync(path.join(withIdDef, 'alhayat-room', 'app', 'version.json'), 'utf8'));
+  check('a field the cut does not own survives it (id_def)', keptAfter.id_def, 4);
+  check('and so does another one it does not own (build)', keptAfter.build, 'vabc1234');
+  const withPtrField = make({ version: '1.5.200', webVersion: '1.5.200', id_def: 4, sha256: 'deadbeef' }, oldPtr);
+  cut({ dir: withPtrField, version: '1.5.201', notesEn: 'x', notesAr: 'y' });
+  const after2 = JSON.parse(fs.readFileSync(path.join(withPtrField, 'alhayat-room', 'app', 'version.json'), 'utf8'));
+  check('a pointer field found in version.json is not carried forward', after2.sha256, undefined);
 
   console.log(`CASES RUN: ${cases}`);
   process.exit(failed ? 1 : 0);

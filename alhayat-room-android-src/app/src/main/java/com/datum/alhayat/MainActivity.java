@@ -177,12 +177,23 @@ public class MainActivity extends Activity {
         }
         /* The device probe's gate. Everything worth asserting in this app is page content - does
            opening it put you in the shared document, is there a code field, does a second device
-           see the edit - and a release WebView with no devtools socket leaves a harness with one
-           blank node and nothing to attach to. `am start ... --ez webdebug true` opens the socket;
-           a launch from the icon never carries the extra, so a release build in a classroom is
-           closed exactly as it was. The same shape Nur and Sentrix proved: an intent extra, not a
-           build flag, because the artifact that needs proving is the release artifact. */
-        if (it != null && it.getBooleanExtra("webdebug", false)) {
+           see the edit - and a WebView with no devtools socket leaves a harness with one blank node
+           and nothing to attach to. `am start ... --ez webdebug true` opens the socket.
+
+           IT WAS AN INTENT EXTRA ALONE, AND THAT WAS A HOLE. This activity is exported, so any app
+           installed on the phone could start it with the extra and then attach to the socket the
+           WebView opened - and the page keeps the session token in localStorage, so that is not a
+           debug affordance, it is the student's session handed to whatever else is on the phone.
+           The icon, a link, a share and a notification cannot carry a boolean extra, which made the
+           surface small; it did not make it closed.
+
+           SO IT IS A COMPILED CONSTANT NOW. BuildConfig.HARNESS is false in every ordinary build,
+           including release, and true only in the `harness` build type CI assembles for this gate.
+           javac folds `if (false && ...)` and the branch, with its extra name, is not in the shipped
+           dex at all - tools/android/no-devtools-in-release.sh reads the dex and refuses a release
+           artifact that still carries it. A constant compiled into the artifact cannot be flipped by
+           an app on the phone, which is the property a runtime secret would not have had. */
+        if (it != null && BuildConfig.HARNESS && it.getBooleanExtra("webdebug", false)) {
             try {
                 WebView.setWebContentsDebuggingEnabled(true);
             } catch (Throwable t) {

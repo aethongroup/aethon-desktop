@@ -64,6 +64,20 @@ android {
             }
         }
         buildConfigField "boolean", "NATIVE_UI", (ahNativeUi ? 'true' : 'false')
+        // WHO MAY OPEN THE WEBVIEW DEVTOOLS SOCKET. false everywhere, including release, and true only in the
+        // harness build type below. It is a compiled constant rather than a property because the hole it closes
+        // is a runtime one: MainActivity is exported, so an installed app can send it any extra it likes, and a
+        // value the app compares against is a value anyone who unzips the APK can read. javac folds a false
+        // constant, so the branch and the extra's name are not in the shipped dex at all, and
+        // tools/android/no-devtools-in-release.sh reads the dex and says so.
+        // THE PROPERTY IS REFUSED, not ignored: this file used to teach that a test-only behaviour arrives as
+        // -P, so somebody will try -PahHarness=true, get a silently ordinary build, and believe it.
+        if (project.hasProperty('ahHarness')) {
+            throw new GradleException('refusing to build: the devtools socket is a build type, not a property. ' +
+                'Run ./gradlew assembleHarness for the artifact this gate measures; a release task must never be ' +
+                'able to open the socket, and a -P flag that quietly did nothing would be worse than one that stops.')
+        }
+        buildConfigField "boolean", "HARNESS", 'false'
         // Stamped by build-apk.sh from the page's own build stamp, passed in as -P properties.
         // There is no default on purpose: a gradle project that quietly falls back to a version is
         // how a 2.5 row outlived a 2.6.14 installer. A build that cannot say which version it is
@@ -105,6 +119,21 @@ android {
             // artifact cannot draw the native shell until someone decides it should, and it is here rather
             // than in a comment above the constant.
             buildConfigField "boolean", "NATIVE_UI", 'false'
+            // and no devtools socket, whatever any property says
+            buildConfigField "boolean", "HARNESS", 'false'
+        }
+        /* THE ARTIFACT THE GATE MEASURES. Same key, same assets, same page, same package id; the only
+           difference is that BuildConfig.HARNESS is true, so `--ez webdebug true` opens the socket and
+           page-eval can ask the page its own questions. It is NOT the shipped bytes, and every run that
+           installs it has to say so: a measurement of this artifact is a measurement of this app's page
+           on this shell, not a measurement of the release APK. That is the price of closing the hole and
+           it is cheaper than the hole. */
+        harness {
+            initWith release
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            buildConfigField "boolean", "NATIVE_UI", 'false'
+            buildConfigField "boolean", "HARNESS", 'true'
         }
     }
 
