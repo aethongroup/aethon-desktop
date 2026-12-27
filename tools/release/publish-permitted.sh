@@ -54,7 +54,13 @@ if [ "$anr" = "red" ]; then
 fi
 
 case "$verdict" in
-  PASS|COULD-NOT-RUN|COULD-NOT-MEASURE) ;;
+  # A COULD-NOT-RUN BLOCKS. Main's rule, 2026-12-27: a failed row blocks, a could-not-run blocks, and only a
+  # could-not-measure is carried by name instead of stopping the release. A could-not-run means the gate never
+  # got to look - the build was not installed, the app never came to the front, the box refused a start - so
+  # there is no verdict on those rows to ship over. COULD-NOT-MEASURE stays here because the rows it covers
+  # are named in the file and printed below, and every one of them says what this box could not see.
+  PASS|COULD-NOT-MEASURE) ;;
+  COULD-NOT-RUN) echo "REFUSED: the gate's verdict is COULD-NOT-RUN, so it never got to look. A run that could not look is not a run that found nothing wrong."; exit 1 ;;
   QUARANTINED)
     # A quarantined verdict may ship, but the ANR class carries a higher bar than a timing row. A
     # timing row is settled by one clean re-run on a comparable box - that is what a quarantine is for.

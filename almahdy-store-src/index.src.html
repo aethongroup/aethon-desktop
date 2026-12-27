@@ -610,10 +610,18 @@ function entryEnd(){
   try{d=document.createElement('div');d.id='efade';document.body.appendChild(d)}catch(_){d=null}
   try{pgrep('theme fade start at='+_ms()+' entry='+(getComputedStyle(document.body).backgroundColor))}catch(_){}
   applyTheme();
-  requestAnimationFrame(function(){requestAnimationFrame(function(){
-    try{if(d){d.style.transition='opacity 200ms linear';d.style.opacity='0'}}catch(_){}
-    setTimeout(function(){try{if(d)d.remove()}catch(_){}try{pgrep('theme fade end at='+_ms()+' app='+(getComputedStyle(document.body).backgroundColor))}catch(_){}},260)
-  })})
+  /* A FADE THAT STARTS AND NEVER ENDS IS A DEFECT, NOT A MODE. The gate logged exactly that on
+     phone-night=no / app-mode=lt: fade start at 1506, no end, so the entry was a cut and the #efade layer stayed
+     over the app at full opacity. The cause is that the whole fade-out hung on requestAnimationFrame: a WebView that
+     is not painting (backgrounded, hidden, or throttled) never runs the callback, so the layer was created and never
+     removed. The end no longer depends on a frame: whichever comes first, the frame or a 50 ms timer, starts the
+     same fade, and the timer guarantees the layer leaves. */
+  var _go=function(){if(_done)return;_done=1;
+   try{if(d){d.style.transition='opacity 200ms linear';d.style.opacity='0'}}catch(_){}
+   setTimeout(function(){try{if(d)d.remove()}catch(_){}try{pgrep('theme fade end at='+_ms()+' app='+(getComputedStyle(document.body).backgroundColor))}catch(_){}},260)};
+  var _done=0;
+  requestAnimationFrame(function(){requestAnimationFrame(_go)});
+  setTimeout(_go,50);
 }
 function _ms(){return Math.round(performance.now())}
 try{

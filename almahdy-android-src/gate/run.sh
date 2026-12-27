@@ -491,14 +491,24 @@ verdict() {  # verdict [state] [exit code]
   if [ "$state" = "auto" ]; then
     if [ "$rc" = "4" ]; then
       state=QUARANTINED
-    elif [ "$rc" = "3" ] && [ "$red" = "0" ]; then
-      # The row above already booked the exit as could-not-measure; without this arm the ladder would
-      # turn the same exit into FAILED and the verdict would contradict its own counts.
+    elif [ "$rc" = "3" ] && [ "$red" = "0" ] && [ "$cnr" -eq 0 ] && [ "$pass" -gt 0 ]; then
+      # A COULD-NOT-MEASURE DOES NOT BLOCK. Main's rule, 2026-12-27: a failed row blocks and a
+      # could-not-run blocks, but a row this box could not measure is a limit of the instrument, not a
+      # fault of the product - it is named in this file and carried into the release body one line each,
+      # so the reader knows exactly which measurements this build did not get and why. "Not a pass" stays
+      # true on that row; "therefore nothing ships" does not. This gate had been red for nineteen days
+      # over rows that all said, in their own words, that the box could not see.
+      state=PASS
+    elif [ "$rc" = "3" ] && [ "$red" = "0" ] && [ "$cnr" -eq 0 ]; then
+      # Nothing passed at all: there is no verdict here to publish, whatever the rows said.
       state=COULD-NOT-MEASURE
     elif [ "$rc" != "0" ] || [ "$red" -gt 0 ]; then
       state=FAILED
     elif [ "$cnr" -gt 0 ]; then
       state=COULD-NOT-RUN
+    elif [ "$cnm" -gt 0 ] && [ "$pass" -gt 0 ]; then
+      # Same rule from the counts rather than from the exit code: unmeasured rows are named, not blocking.
+      state=PASS
     elif [ "$cnm" -gt 0 ]; then
       state=COULD-NOT-MEASURE
     elif [ "$all_na" = "1" ]; then

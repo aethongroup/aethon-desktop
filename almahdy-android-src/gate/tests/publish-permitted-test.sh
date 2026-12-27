@@ -13,8 +13,10 @@ want() { # want <expected exit> <label>
   if [ "$1" = "$2" ]; then echo "PASS: $3"; else echo "FAIL: $3 (wanted exit $1, got $2)"; fails=$((fails+1)); fi
 }
 
-mk verdict=COULD-NOT-RUN passed=17 failed=0 could_not_run=3 could_not_measure=0 not_applicable=0 strip_rate=2317 \
-   'unmeasured_row=COULD-NOT-RUN [strip cadence: read] the opening'
+# Main's rule, 2026-12-27: unmeasured rows do not block, and the shape that carries them is a PASS with the
+# rows named. A COULD-NOT-RUN verdict now refuses, because that is the gate never having looked.
+mk verdict=PASS passed=17 failed=0 could_not_run=0 could_not_measure=3 not_applicable=0 strip_rate=2317 \
+   'unmeasured_row=COULD-NOT-MEASURE [strip cadence: read] the opening'
 want 0 "$(run)" "zero red rows with three unmeasured rows: a release is permitted, and the rows are named"
 
 mk verdict=PASS passed=20 failed=0 could_not_run=0 could_not_measure=0 not_applicable=0
@@ -51,7 +53,7 @@ want 1 "$(run)" "an ANR nobody settled refuses: it does not become a pass by exh
 mk verdict=PASS passed=21 failed=0 could_not_run=0 could_not_measure=0 not_applicable=0 anr=red
 want 1 "$(run)" "an ANR that came back on its own re-run refuses even with no red rows counted"
 
-mk verdict=COULD-NOT-RUN passed=17 failed=0 could_not_run=3 could_not_measure=0 not_applicable=0 anr=none
+mk verdict=PASS passed=17 failed=0 could_not_run=0 could_not_measure=0 not_applicable=0 anr=none
 want 0 "$(run)" "an old verdict file without an anr line still ships when it is not quarantined: the ANR bar is on the quarantined path"
 
 mk verdict= passed=0 failed=0
@@ -65,8 +67,8 @@ fi
 
 # The permitted case must actually name the unmeasured rows: a permission that hides them is the
 # fault this whole change exists to stop.
-mk verdict=COULD-NOT-RUN passed=17 failed=0 could_not_run=1 could_not_measure=0 not_applicable=0 \
-   'unmeasured_row=COULD-NOT-RUN [strip cadence: read] the opening'
+mk verdict=PASS passed=17 failed=0 could_not_run=0 could_not_measure=1 not_applicable=0 \
+   'unmeasured_row=COULD-NOT-MEASURE [strip cadence: read] the opening'
 if bash "$P" "$T/v.txt" 2>&1 | grep -q 'strip cadence: read'; then
   echo "PASS: the permission prints the rows the note must name"
 else
