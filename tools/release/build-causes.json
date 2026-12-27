@@ -1,0 +1,34 @@
+{
+  "_comment": [
+    "WHY A PLATFORM'S ROW IS BEHIND, WHEN THE ANSWER IS KNOWN AND IS NOT THE PRODUCT'S FAULT.",
+    "derive-downloads.mjs annotates a row that is below its product's newest build with behindProduct.why,",
+    "and that sentence used to be one fixed line for every platform: 'this platform was not built for the",
+    "newest published release of this product, so the row serves the newest build that platform has'. True,",
+    "and useless to a reader who wants to know whether to wait: it cannot tell a build that is running from",
+    "a platform nobody is building tonight.",
+    "A cause recorded here replaces that sentence for the named cell and only that cell. It is a claim about",
+    "tonight, so it carries the date it was measured and a review_by date; past review_by it stops being",
+    "used and the row falls back to the plain sentence. A stale cause is a lie with a date on it, which is",
+    "worse than no cause at all.",
+    "Measured 2026-12-27: PRISM's mac and mac-intel rows served 1.0.155 while the product was at 1.0.157,",
+    "because no hosted macOS runner was acquired for either cut. Nothing was wrong with the app, and the",
+    "feed said nothing about the reason."
+  ],
+  "measured": "2026-12-27",
+  "products": {
+    "prism": {
+      "mac": {
+        "code": "no_runner",
+        "measured": "2026-12-27",
+        "review_by": "2026-12-31",
+        "why": "this build was not made: no hosted macOS runner was available for the cut, so the row serves the newest build macOS has"
+      },
+      "mac-intel": {
+        "code": "no_runner",
+        "measured": "2026-12-27",
+        "review_by": "2026-12-31",
+        "why": "this build was not made: no hosted macOS runner was available for the cut, so the row serves the newest build macOS has"
+      }
+    }
+  }
+}

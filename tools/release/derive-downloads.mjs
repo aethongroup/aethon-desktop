@@ -1214,6 +1214,24 @@ if (process.argv.includes('--self-test')) {
     if (windowedRows.prism.platforms.windows.behindProduct) {
       failures.push('the row that carries the newest version was annotated as behind');
     }
+    /* A DECLARED CAUSE REPLACES THE PLAIN SENTENCE, AND ONLY WHILE IT IS CURRENT. Both halves are driven: a
+       cause that is used past its review_by, or one applied to a cell or a product that never declared it, is
+       a row explaining itself with something nobody said. */
+    {
+      const causes = { prism: { mac: { code: 'no_runner', measured: '2026-12-27', review_by: '2026-12-31', why: 'no hosted macOS runner was available for the cut' } } };
+      const live = buildCauseFor('prism', 'mac', causes, '2026-12-27');
+      if (!live || !String(live.why).includes('no hosted macOS runner')) failures.push('a current cause was not used: ' + JSON.stringify(live));
+      if (buildCauseFor('prism', 'mac', causes, '2027-01-01') !== null) failures.push('a cause past its review_by was still used');
+      if (buildCauseFor('prism', 'windows', causes, '2026-12-27') !== null) failures.push('a cause was applied to a cell that did not declare one');
+      if (buildCauseFor('forge', 'mac', causes, '2026-12-27') !== null) failures.push('a cause was applied to a product that did not declare one');
+      const caused = { prism: { platforms: { windows: { version: '1.2.0' }, mac: { version: '1.1.0' } } } };
+      annotateRowsBehindProduct(caused, { problems: [] }, '2026-12-24T15:00:00Z');
+      const m = caused.prism.platforms.mac.behindProduct;
+      if (!m || !String(m.why).includes('no hosted macOS runner') || !m.cause || m.cause.code !== 'no_runner') {
+        failures.push('a declared cause did not reach the row it names: ' + JSON.stringify(m));
+      }
+      if (caused.prism.platforms.windows.behindProduct) failures.push('the newest row was annotated as behind');
+    }
     const retiredRows = { alhayat: { platforms: { mac: { version: '1.0.0', state: 'retired' }, android: { version: '2.0.0' } } } };
     annotateRowsBehindProduct(retiredRows, { problems: [] }, null);
     if (retiredRows.alhayat.platforms.mac.behindProduct) {
@@ -2363,6 +2381,40 @@ const AVAILABILITY = (() => {
   for (const [product, v] of Object.entries(doc.products || {})) table[product] = v.unavailable || {};
   return table;
 })();
+
+/* WHY A ROW IS BEHIND, WHEN THAT IS KNOWN AND IS NOT THE PRODUCT'S FAULT. One fixed sentence answered this for
+   every platform - "this platform was not built for the newest published release of this product" - which cannot
+   tell a build that is running from a platform nobody is building tonight. Measured 2026-12-27: PRISM's mac and
+   mac-intel rows served 1.0.155 under a product at 1.0.157 because no hosted macOS runner was acquired, and the
+   feed said nothing about the reason.
+   A cause is a claim about tonight, so it carries the date it was measured and a review_by date. Past review_by it
+   is not used and the row falls back to the plain sentence: a stale cause is a lie with a date on it. */
+/* READ ON FIRST USE, NOT AT MODULE LOAD. The self-test runs before this file's later declarations are
+   initialized, and a const read from a function called that early is a ReferenceError, not a test failure. */
+/* `var`, deliberately: this file's self-test runs near the top, before a let or const declared down here is
+   initialized, and reading one there is a ReferenceError rather than a test result. var is hoisted with the value
+   undefined, which the guard below reads as "not loaded yet". */
+var BUILD_CAUSES_CACHE = null;
+function buildCauses() {
+  if (BUILD_CAUSES_CACHE) return BUILD_CAUSES_CACHE;
+  try {
+    const doc = JSON.parse(readFileSync(new URL('./build-causes.json', import.meta.url), 'utf8'));
+    const table = {};
+    for (const [product, v] of Object.entries(doc.products || {})) table[product] = v || {};
+    BUILD_CAUSES_CACHE = table;
+  } catch {
+    BUILD_CAUSES_CACHE = {};
+  }
+  return BUILD_CAUSES_CACHE;
+}
+
+export function buildCauseFor(product, os, causes = null, today = new Date().toISOString().slice(0, 10)) {
+  causes = causes || buildCauses();
+  const c = (causes[product] || {})[os];
+  if (!c || !c.why || !c.review_by) return null;
+  if (String(c.review_by) < today) return null;
+  return c;
+}
 
 
 
@@ -5701,11 +5753,13 @@ function annotateRowsBehindProduct(products, parity, measuredAt = null) {
       if (String(row.state || '') === 'retired') continue;
       const cmp = compareVersions(row.version, newest.version);
       if (cmp === 'unparsed' || cmp >= 0) continue;
+      const cause = buildCauseFor(product, os);
       row.behindProduct = {
         row: row.version,
         newest: newest.version,
         newestPlatform: newest.os,
-        why: 'this platform was not built for the newest published release of this product, so the row serves the newest build that platform has',
+        why: cause ? cause.why : 'this platform was not built for the newest published release of this product, so the row serves the newest build that platform has',
+        ...(cause ? { cause: { code: cause.code, measured: cause.measured, review_by: cause.review_by } } : {}),
         ...(measuredAt ? { measuredAt } : {}),
       };
     }
