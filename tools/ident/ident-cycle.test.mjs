@@ -109,21 +109,21 @@ test("walking the whole loop visits all six in order and returns to the first", 
 });
 
 // ---------- 4. his timing ----------
-test("42s hold + 18s transition per colour, and the loop is exactly six of those", () => {
+test("35s hold + 15s transition per colour, and the loop is exactly five minutes", () => {
   assert.equal(TIMING.holdMs, 35000);
   assert.equal(TIMING.transitionMs, 15000);
-  assert.equal(STEP_MS, 60000);
+  assert.equal(STEP_MS, 50000);
   assert.equal(LOOP_MS, 300000, "six colours, five minutes");
   const held = phaseAt(0);
   assert.equal(held.moving, false);
   assert.equal(held.t, 0);
-  assert.equal(phaseAt(41999).moving, false, "still holding at 41.999s");
-  const moving = phaseAt(42000);
-  assert.equal(moving.moving, true, "the transition starts at 42s");
+  assert.equal(phaseAt(34999).moving, false, "still holding at 34.999s");
+  const moving = phaseAt(35000);
+  assert.equal(moving.moving, true, "the transition starts at 35s");
   assert.equal(moving.from.key, "grey");
   assert.equal(moving.to.key, "green");
-  assert.ok(Math.abs(phaseAt(51000).t - 0.5) < 1e-9, "halfway through the transition at 51s");
-  assert.equal(phaseAt(60000).from.key, "green", "the next colour holds at 60s");
+  assert.ok(Math.abs(phaseAt(42500).t - 0.5) < 1e-9, "halfway through the transition at 42.5s");
+  assert.equal(phaseAt(50000).from.key, "green", "the next colour holds at 50s");
   console.log("timing:", JSON.stringify(timingForLoopSeconds(300)), "= a 5:00 loop if he wants the old length back");
 });
 
