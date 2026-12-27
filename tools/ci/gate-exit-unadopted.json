@@ -1,29 +1,88 @@
 {
- "_note": "Steps that capture a gate's exit code and re-exit it without going through tools/release/gate-exit.sh. A 3 arriving that way reaches the runner as a plain red whose annotation carries only the number, so a lane reads 'the thing is wrong' when the truth may be 'the gate could not look'. The list may only shrink: convert a step by routing its code through gate-exit.sh with the gate's own log, or by printing a COULD-NOT-RUN sentence before it exits 3. Named 2026-12-18 from the tree, after IDENT's run 50270386211 showed the symptom.",
+ "_note": "Steps that capture a gate's exit code and re-exit it without going through tools/release/gate-exit.sh. A 3 arriving that way reaches the runner as a plain red whose annotation carries only the number, so a lane reads 'the thing is wrong' when the truth may be 'the gate could not look'. The list may only shrink: convert a step by routing its code through gate-exit.sh with the gate's own log, or by printing a COULD-NOT-RUN sentence before it exits 3. Named 2026-12-18 from the tree, after IDENT's run 50270386211 showed the symptom. RE-MEASURED 2026-12-27 BY STEP, NOT BY FILE: each workflow was loaded and the named step's own run block read for the capture-and-re-exit shape. The earlier reading counted gate-exit.sh occurrences per file and concluded six of the nine were adopted; at step level none of them were, and twenty-three bypassing steps were missing from the list entirely. Every bypassing step in the tree is named here as recorded debt; a step converts when its own workflow is next cut for something real, never in a sweep of its own.",
  "unadopted": {
+  "alhayat-room-android-publish.yml": [
+   "Publish the APK on its own tag"
+  ],
   "almahdy-site-deploy.yml": [
    "Record it, so provenance can trace this surface to this run"
   ],
   "cortex-desk-583-linux.yml": [
-   "Everything the packaged app loads is in the package, and its update self-test runs"
+   "Everything the packaged app loads is in the package, and its update self-test runs",
+   "The published bytes are the bytes that were gated"
+  ],
+  "desktop-release.yml": [
+   "Create the release once, and attach every leg"
+  ],
+  "dl-worker-push-deploy.yml": [
+   "Deploy the rules the router corrected, and prove exactly those rows",
+   "Every /latest row in the feed hands back the build /version names",
+   "The served script answers its own document row, and says how old it is"
+  ],
+  "downloads-page.yml": [
+   "Deploy the site from the tree it holds, then read the alias back"
+  ],
+  "eon-checks.yml": [
+   "The app carries what the site carries"
+  ],
+  "i18n-route-fill.yml": [
+   "Nothing that would refuse this run is checked after the money"
+  ],
+  "ident-desktop-release.yml": [
+   "Build the real installer (payload)"
   ],
   "lucid-build-linux.yml": [
    "The window dots carry no glyph in any state"
   ],
+  "lucid-build-win.yml": [
+   "Verify the route this platform serves"
+  ],
   "lucid-control-gate.yml": [
    "What this run is evidence of"
+  ],
+  "lucid-served-i18n.yml": [
+   "Every pack keeps its names Latin and its placeholders intact",
+   "The same gate must go red where there is no LUCID pack",
+   "The served packs carry every string the app asks for"
   ],
   "lucid-web-deploy.yml": [
    "Refuse to publish a build older than the one the site serves"
   ],
+  "majlis-rooms-release.yml": [
+   "Publish the asset, never replacing one that is already there"
+  ],
+  "majlis-rooms-sign.yml": [
+   "Publish, when a tag was named"
+  ],
   "pages-sources.yml": [
    "Read every project's source"
+  ],
+  "prism-build-desktop.yml": [
+   "Install the exact toolchain and pack"
   ],
   "prism-export-clean.yml": [
    "Control - the same check on a file that does carry the mark must fail"
   ],
+  "prism-web-deploy.yml": [
+   "Deploy a preview of this build"
+  ],
+  "proof-sweep.yml": [
+   "Every recorded installer direction measures on the shipped kit"
+  ],
+  "redline-android-release.yml": [
+   "The same bytes reach the downloads repository"
+  ],
+  "redline-desktop-release.yml": [
+   "Publish to aethongroup/redline-downloads"
+  ],
+  "stash-release.yml": [
+   "Publish, then read the release back off its own URL"
+  ],
   "surface-record.yml": [
    "Record it, from the host's own answer"
+  ],
+  "token-reach-probe.yml": [
+   "Read ${{ matrix.repo }} with ${{ matrix.secret }}"
   ],
   "workflow-hygiene.yml": [
    "No check can be skipped by an input that never arrived"
