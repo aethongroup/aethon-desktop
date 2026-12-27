@@ -77,7 +77,12 @@ jobs:
       tag: maktab-library-desktop-v${{ inputs.version }}
       version: ${{ inputs.version }}
       icon: alhayat-room/maktab/assets/mark-1024.png
-      fetcher: alhayat-room-desktop/fetch-alhayat-room-web.py
+      # THE LIBRARY'S OWN FETCHER, NOT THE ROOM'S. The room's derives the page stamp it expects from
+      # alhayat-room/app/version.json, so pointed at this product's page it compares that page to the room's
+      # version and refuses: run 52118888008 stopped on both legs with "the served page says it is
+      # 'v2445d078', and this cut is 'alhayat-room-web-1.5.291'". This one pins the library's page in three
+      # numbers - bytes, sha256, and the page's own build id - and refuses a page that moved without the pin.
+      fetcher: maktab-library-desktop/fetch-maktab-library-web.py
       # THE PAGE FETCHES ITS OWN FILES, AND file:// FORBIDS IT. The same measurement that moved the room to
       # app://bundle applies here: a package loaded with loadFile ships every screen that reads a local file as a
       # broken one. The shell's handler serves only files inside the bundle and answers 404 for anything else.
