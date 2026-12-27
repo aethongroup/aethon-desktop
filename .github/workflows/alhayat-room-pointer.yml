@@ -97,3 +97,47 @@ jobs:
           gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-web-deploy.yml/dispatches" \
             -f ref=main -f "inputs[reason]=pointer: alhayat-room names $VERSION" >/dev/null
           echo "dispatched the room web deploy for the pointer naming $VERSION"
+
+      - name: The host serves the pointer this release wrote
+        # A RELEASE IS NOT DONE WHEN THE COMMIT LANDS. IT IS DONE WHEN THE DOCUMENT A PERSON DOWNLOADS NAMES IT.
+        # Measured 2026-12-27: the pointer commit ca67a8f38 named 1.5.284 / 10784 while
+        # https://alhayat-room.aethongroup.workers.dev/apk.json still served 1.5.283 / 10783 - because the deploy
+        # that had run (10:14:57Z) predated the pointer commit, and the deploy for it (10:21:56Z) was still in
+        # flight. Nothing was cached and nobody had failed to write the file: the served document was simply one
+        # release behind for the length of a deploy, and nothing in the release said so. So the release now waits
+        # for the readback and fails naming what the host actually says, field by field.
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -uo pipefail
+          HOST=https://alhayat-room.aethongroup.workers.dev
+          VERSION=${TAG#alhayat-room-android-v}
+          VC=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); if([a,b,c].some(n=>!Number.isFinite(n))) process.exit(1); process.stdout.write(String(a*10000+b*100+c));' "$VERSION")
+          echo "waiting for $HOST/apk.json to name $VERSION / $VC"
+          node -e '
+            const [host, want, vc] = process.argv.slice(1);
+            (async () => {
+              const deadline = Date.now() + 6 * 60 * 1000;
+              let last = "nothing was read";
+              while (Date.now() < deadline) {
+                try {
+                  const r = await fetch(host + "/apk.json?cb=" + Date.now(), { cache: "no-store" });
+                  if (r.ok) {
+                    const j = await r.json();
+                    last = `versionName ${j.versionName}, versionCode ${j.versionCode}, size ${j.size}, sha256 ${String(j.sha256).slice(0, 12)}`;
+                    if (j.versionName === want && String(j.versionCode) === vc) {
+                      console.log(`PASS: ${host}/apk.json names ${want} / ${vc}, the bytes this release published`);
+                      process.exit(0);
+                    }
+                  } else {
+                    last = `HTTP ${r.status}`;
+                  }
+                } catch (e) {
+                  last = e.message;
+                }
+                await new Promise((r) => setTimeout(r, 10000));
+              }
+              console.error(`FAIL: the host still names ${last}, not ${want} / ${vc}`);
+              process.exit(1);
+            })();
+          ' "$HOST" "$VERSION" "$VC"
