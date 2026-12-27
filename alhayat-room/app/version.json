@@ -1,10 +1,10 @@
 {
-  "version": "1.5.320",
-  "webVersion": "1.5.320",
-  "date": "2026-12-27",
+  "version": "1.5.321",
+  "webVersion": "1.5.321",
+  "date": "2026-12-28",
   "notes": {
-    "ar": "سهم اختيار اللغة رجع يبان في شاشة الكود، والاسم مش فوقه.",
-    "en": "The language picker's arrow is back in the code screen, and the label no longer sits on top of it."
+    "ar": "كل كلمة في أي زرار بقت في نصه بالظبط، والصفحة بقت تقول البيلد اللي هي منه.",
+    "en": "Every button's word sits properly inside it now, and the page names the build it is."
   },
   "id_def": 4
 }
