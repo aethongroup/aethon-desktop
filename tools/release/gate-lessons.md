@@ -6430,3 +6430,25 @@ The rule, in two halves:
 - **A queued cut is a lost cut.** When a dispatch sits pending behind another run in the same concurrency
   group, cancel it and re-dispatch against the current stamp. Waiting on it buys the same red: the payload
   it will fetch has already moved.
+
+## Adoption only helps inside a window, and the window is measured in minutes
+
+Measured 2026-12-27 on LUCID. A publisher refuses to re-run a version whose draft its own earlier attempt left
+behind; the third answer, adoptable, was written so a retry is not blocked by its own failure. It matches the
+draft's payload and source commit, then asks whether the harness diff between the two attempts could change a
+byte of the artifact.
+
+On three real LUCID drafts - 1.10.178, 1.10.176, 1.10.174 - the answer was BUILD-TIME every time. Repository-
+wide that was 283 paths for 1.10.178; scoped to the product it was 21, and those 21 included
+lucid-desk-src/package.json, lucid-web/app.js and desktop-release.yml. So the refusal was right, and adoption
+would not have saved a rebuild once.
+
+The finding is not that adoption is clever enough or not. It is that adoption can only ever help while the
+product's own tree and the shared shell are unchanged, and with several lanes pushing to one repository that
+window is minutes. A release cut that takes its identity from whatever main is when a leg starts will therefore
+almost always be un-adoptable an hour later.
+
+The rule that follows: a cut's identity should come from a commit that is already fixed when the cut is
+dispatched - the publisher pins source_sha for the app tree already, and the harness commit is the one that
+moves - so that "the same version, the same bytes" is a property of the dispatch rather than a hope about the
+clock.
