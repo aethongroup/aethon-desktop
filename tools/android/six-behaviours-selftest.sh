@@ -273,6 +273,18 @@ else fail "the route step is incomplete:$RT"; fi
 
 # 12. THE RUN SAYS WHICH BROWSER AND WHICH BYTES IT MEASURED. The emulator's WebView is Chromium 101, where dvh does not
 # exist, and that is the whole cause of the bar's night; the artifact line is what tells a harness build from a release.
+# 13. THE HARNESS GATE IS ADDRESSED BY A PATH THAT SURVIVES THE cd. Run 52049177093 red-ed this step with a product
+# sentence while the tool was simply not at the relative path it was called by, after the step cd'd into the android
+# tree: a check that never ran, wearing the words of a failure. The gate must be absolute, and a missing gate must be
+# COULD-NOT-RUN.
+WG=""
+grep -q 'GATE="$GITHUB_WORKSPACE/tools/android/devtools-gate.py"' "$WORKFLOW" || WG="$WG the-gate-is-addressed-relatively"
+grep -q 'COULD-NOT-RUN: \$GATE is not in this workspace' "$WORKFLOW" || WG="$WG a-missing-gate-is-not-refused"
+grep -q 'cd alhayat-room-android-src' "$WORKFLOW" || WG="$WG the-build-does-not-enter-the-android-tree"
+if grep -q 'python3 tools/android/devtools-gate.py --harness' "$WORKFLOW"; then WG="$WG the-relative-path-is-back"; fi
+if [ -z "$WG" ]; then pass "the harness devtools gate is addressed absolutely, and a missing gate says COULD-NOT-RUN"
+else fail "the harness gate step can mistake a missing tool for a product failure:$WG"; fi
+
 WV=""
 grep -q 'webview: ' "$SCRIPT" || WV="$WV no-webview-version"
 grep -q 'the artifact this run installs' "$SCRIPT" || WV="$WV no-artifact-line"

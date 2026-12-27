@@ -87,15 +87,23 @@ jobs:
           cd alhayat-room-android-src
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
           AH_BUILD_TYPE=harness ./build-apk.sh --stacktrace
-          cp app/build/outputs/apk/harness/app-harness.apk /tmp/apk/alhayat-room-harness.apk
+          cd "$GITHUB_WORKSPACE"
+          cp alhayat-room-android-src/app/build/outputs/apk/harness/app-harness.apk /tmp/apk/alhayat-room-harness.apk
           echo "--- the artifact this run installs ---"
           ls -l /tmp/apk
           sha256sum /tmp/apk/*.apk
           # THE HARNESS PACKAGE MUST NOT BE ABLE TO REACH A DOWNLOAD PAGE. The publish workflow's devtools gate reads
           # the release APK; this reads the package about to be installed, so a harness build that lost its socket is
           # a sentence here rather than a page-eval refusal twenty minutes later.
-          python3 tools/android/devtools-gate.py --harness /tmp/apk/alhayat-room-harness.apk \
-            || { echo "FAIL: the harness package does not carry the webdebug extra, so page-eval could not ask the page anything and the run would measure nothing"; exit 1; }
+          # THE GATE IS ADDRESSED BY AN ABSOLUTE PATH, AND A MISSING TOOL IS COULD-NOT-RUN. Run 52049177093 failed this
+          # step with "the harness package does not carry the webdebug extra" while the truth was
+          # "python3: can't open file '.../alhayat-room-android-src/tools/android/devtools-gate.py'" - the step had
+          # cd'd into the android tree and the relative path died there. The wrapper turned a check that never ran into
+          # a product-sounding FAIL, which is the one thing a verdict may not do. No wrapper now: the tool is found or
+          # the run says COULD-NOT-RUN, and when it runs its own line is the verdict.
+          GATE="$GITHUB_WORKSPACE/tools/android/devtools-gate.py"
+          [ -f "$GATE" ] || { echo "COULD-NOT-RUN: $GATE is not in this workspace, so whether the harness package can open the socket was never checked and nothing below measured anything"; exit 3; }
+          python3 "$GATE" --harness /tmp/apk/alhayat-room-harness.apk
 
       - name: The Android SDK this lane needs
         run: |
