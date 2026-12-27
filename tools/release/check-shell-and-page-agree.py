@@ -36,9 +36,55 @@ def find_app_dir(root):
     return None
 
 
+def self_test():
+    """The gate has to be seen refusing before it is trusted, and this is where that is written down.
+
+    Four packages, built here: one that agrees, one whose page is a build behind its shell (the defect this exists
+    for - run 62a8a81f4's own reason), one whose page is AHEAD of its shell, and one that does not say which page it
+    wraps. A gate whose failing side has never been run is not a gate, so the failing package is a case, not a hope.
+    """
+    import tempfile
+    import shutil
+
+    cases = []
+
+    def make(root, shell_v, page_v, page=True):
+        app = os.path.join(root, "resources", "app")
+        os.makedirs(os.path.join(app, "renderer"), exist_ok=True)
+        json.dump({"name": "p", "version": shell_v}, open(os.path.join(app, "package.json"), "w"))
+        if page:
+            json.dump({"product": "p", "version": page_v}, open(os.path.join(app, "renderer", "version.json"), "w"))
+        return root
+
+    td = tempfile.mkdtemp()
+    try:
+        cases.append(("shell and page agree", main(["x", make(os.path.join(td, "a"), "1.5.277", "1.5.277")]), 0))
+        cases.append(("page behind the shell", main(["x", make(os.path.join(td, "b"), "1.5.277", "1.5.263")]), 1))
+        cases.append(("page ahead of the shell", main(["x", make(os.path.join(td, "c"), "1.5.275", "1.5.277")]), 0))
+        cases.append(("no page stamp", main(["x", make(os.path.join(td, "d"), "1.5.277", "", page=False)]), 3))
+        cases.append(("not a package", main(["x", os.path.join(td, "e")]), 3))
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
+    bad = 0
+    for name, got, want in cases:
+        if got == want:
+            print("ok   %s -> exit %d" % (name, got))
+        else:
+            bad += 1
+            print("FAIL %s -> wanted exit %d, got %d" % (name, want, got))
+    print("CASES RUN: %d" % len(cases))
+    if bad:
+        print("FAIL: shell-and-page self-test: %d of %d cases did not behave" % (bad, len(cases)))
+        return 1
+    print("PASS: shell-and-page self-test")
+    return 0
+
+
 def main(argv):
+    if len(argv) == 2 and argv[1] == "--self-test":
+        return self_test()
     if len(argv) != 2:
-        print("usage: check-shell-and-page-agree.py <package-dir>")
+        print("usage: check-shell-and-page-agree.py <package-dir> | --self-test")
         return 3
     app = find_app_dir(argv[1])
     if not app:

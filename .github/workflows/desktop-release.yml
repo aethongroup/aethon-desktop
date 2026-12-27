@@ -2342,6 +2342,12 @@ jobs:
           # them compares it to the shell's own number, so a package carrying shell 1.5.275 with a page at 1.5.263
           # was green on all three and told the student he was up to date with a page twelve builds behind. Runs on
           # the same unpacked package, and its exit goes through the same reader.
+          # ITS OWN CASES RUN FIRST, ON THE RUNNER, BEFORE IT IS ASKED ABOUT A REAL PACKAGE. A gate whose failing side
+          # has never been run is not a gate: the self-test plants a package whose page is a build behind its shell and
+          # asserts the refusal, plus the agreeing, page-ahead, no-stamp and not-a-package cases, and prints how many
+          # it ran. The argument is `rb` because that is the directory the extraction above writes - the same one the
+          # three checks before this read - so there is no placeholder here to fill in later.
+          python3 "$GITHUB_WORKSPACE/tools/release/check-shell-and-page-agree.py" --self-test | tee "$RUNNER_TEMP/shell-vs-page-selftest.log"
           rc=0
           python3 "$GITHUB_WORKSPACE/tools/release/check-shell-and-page-agree.py" rb > "$RUNNER_TEMP/shell-vs-page.log" 2>&1 || rc=$?
           cat "$RUNNER_TEMP/shell-vs-page.log"
