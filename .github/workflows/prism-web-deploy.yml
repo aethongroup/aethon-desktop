@@ -139,10 +139,18 @@ jobs:
           # someone bumps one and not the other. An expectation may still be given, and if it disagrees
           # with the derivation this stops before anything is uploaded.
           B=$(python3 tools/release/build-id.py prism --from-tree prism/desk-src/app)
-          case "$B" in
-            v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
-            *) echo "FAIL: the derivation gave '$B', which is not a content id"; exit 1 ;;
+          # THE WIDTH IS THE DECLARATION, NOT SEVEN GROUPS TYPED INTO A WORKFLOW. This pattern had exactly
+          # seven [0-9a-f] groups, so when the fleet's width became twelve hex (tools/release/content-id.json,
+          # 2026-12-27) this step refused a correct id and nothing was uploaded: run 52184454501 failed here
+          # with "FAIL: the derivation gave 've7ca0f0e4238', which is not a content id", and the live site
+          # stayed on v98cb3ca while the tree derived a twelve-hex id. Read the number from the one file that
+          # declares it; a declaration that cannot be read stops the deploy instead of guessing a width.
+          CID_HEX=$(python3 -c 'import json;print(json.load(open("tools/release/content-id.json"))["hex"])' 2>/dev/null || true)
+          case "$CID_HEX" in
+            ''|*[!0-9]*) echo "FAIL: tools/release/content-id.json did not give a width, so the id's shape cannot be checked"; exit 1 ;;
           esac
+          printf '%s' "$B" | grep -Eq "^v[0-9a-f]{$CID_HEX}$" \
+            || { echo "FAIL: the derivation gave '$B', which is not a content id ($CID_HEX hex, the declared width)"; exit 1; }
           if [ -n "$EXPECT" ] && [ "$EXPECT" != "$B" ]; then
             echo "FAIL: this dispatch expects $EXPECT and the tree's own bytes are $B; a deploy cannot name a tree it does not have"
             exit 1
