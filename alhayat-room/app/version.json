@@ -1,10 +1,10 @@
 {
-  "version": "1.5.298",
-  "webVersion": "1.5.298",
+  "version": "1.5.299",
+  "webVersion": "1.5.299",
   "date": "2026-12-27",
   "notes": {
-    "ar": "اختيار شكل الكتب بقى بيلف بدل ما يطلع بره الشاشة، والأزرار الفاضية بقى ليها وش في النهاري.",
-    "en": "The book-look picker wraps instead of hanging off the screen, and the empty buttons have a surface in the day theme."
+    "ar": "العمود بقى بيقف نضيف فوق شريط التابات، مفيش كارت بيبان في الفراغ تحته.",
+    "en": "The column ends clean above the tab bar; no card shows in the strip under it."
   },
   "id_def": 4
 }

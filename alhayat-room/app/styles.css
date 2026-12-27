@@ -130,7 +130,11 @@ input{font-family:inherit}
 /* The band is on the body, not on the bar: on a wide window the bar is centred and 720px wide, so a band drawn from
    the bar covers only the middle and the row still shows at both edges - measured on the first attempt at this frame.
    Fixed to the viewport, full width, one step under the bar in the stack, and it takes no clicks. */
-body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(64px + var(--sa-b,0px) + 24px);background:var(--bg);z-index:1;pointer-events:none}
+/* AND THE BAND HAS TO BE ABOVE THE CARDS, NOT UNDER THEM. Measured 2026-12-27 on the served build at 390x844: the band
+   was there and painted, but at z-index 1 a card that carries its own stacking context still drew over it, so the top
+   of the next card showed in the strip under the bar - the sliver main saw in the frame. The band goes to 2 and the bar
+   to 3: the band now covers content, and the bar still sits on top of the band. */
+body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(64px + var(--sa-b,0px) + 24px);background:var(--bg);z-index:2;pointer-events:none}
 body.gated::after{display:none}
 .nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px;color:var(--txt-55);padding:6px 12px;border-radius:14px;transition:color .3s,background .3s}
 .nav button svg{width:19px;height:19px}
@@ -1081,7 +1085,7 @@ html[data-theme="light"] .av .adot{border-color:#E9EDF5}
    and there is nothing behind the bar to fade out. The fade had to go with it, because it was eating the bottom
    152px of every screen - the room's own "open the lesson" button sat inside it and came out half transparent, which
    reads as a broken button rather than as a fade. */
-.nav{z-index:2}
+.nav{z-index:3}
 
 /* ---------- direction 6: dark glass (2026-12-17) ----------
    He chose dark glass on 2026-12-15 and named the six colours it cycles through. Every surface here is glass over a
