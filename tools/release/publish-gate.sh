@@ -272,6 +272,26 @@ done
 
 echo "ALL $N CONTAINERS HOLD: $VERSION build $IDENT_BUILD from $IDENT_COMMIT"
 
+# 7. EVERY DESKTOP INSTALLER CARRIES THE UNBLOCK A PERSON RUNS. Every build here is unsigned, so on Windows,
+# macOS and Linux the first thing the person meets is the operating system refusing the file - and until
+# 2026-12-27 the only help was one sentence on the download page, for mac only, naming a shortcut Apple
+# removed in macOS 15. The files are generated from the release's own version and asset names by
+# tools/release/unblock.mjs and attached beside the installer; this refuses a release that does not carry
+# them, because an unblock in a build artifact is a file nobody downloads.
+if jq -r '.[].container' "$EXPECT" | grep -qE '^(win|mac|linux)'; then
+  [ -f "$(dirname "$0")/unblock-gate.sh" ] || cant "tools/release/unblock-gate.sh is missing, so whether this release carries its unblock files was not measured"
+  bash "$(dirname "$0")/unblock-gate.sh" --expect "$EXPECT" --assets "$WORK/assets.txt" \
+    --product "$(jq -r '[.[] | .product // empty] | map(select(. != "")) | first // ""' "$EXPECT" 2>/dev/null)"
+  _ub=$?
+  case "$_ub" in
+    0) : ;;
+    1) fail "this release does not carry the unblock a person runs for one of its desktop installers. Refused before the flip, so the installer does not go out without it" ;;
+    *) cant "whether this release carries its unblock files could not be measured (exit $_ub), so nothing is published" ;;
+  esac
+else
+  echo "no desktop container in this release, so there is no unblock to require"
+fi
+
 # THE PLATFORM SET IS DERIVED HERE, BY THE ONE PARTY THAT HAS SEEN EVERY LEG. It is written after the assertions
 # rather than before them, so it cannot describe a release that does not exist.
 if [ "$APPLY" -eq 1 ]; then

@@ -9,7 +9,17 @@
 #
 # usage: apk-install-proof.sh --apk FILE [--settle SECONDS]
 #        apk-install-proof.sh --apk FILE --over-existing OLDER-APK [--expect-visible "sentence"]
+#        apk-install-proof.sh --apk FILE --upgrade-from PREVIOUS-APK [--settle SECONDS]
 #        apk-install-proof.sh --self-test
+#
+# THREE CASES, AND THEY ARE THREE BECAUSE THEY FAIL DIFFERENTLY.
+#   (no flag)          a first install onto a device with nothing on it. Proves the package parses and opens.
+#   --over-existing    a build that MUST be refused over a copy signed with another key, and the refusal named.
+#   --upgrade-from     the case a person actually meets every time an update ships: the previous published build
+#                      is installed first, and the new one goes on top of it with nothing removed. This is the
+#                      case that produces "the app is not installed" (INSTALL_FAILED_UPDATE_INCOMPATIBLE) and the
+#                      case no other proof here could see, because every one of them clears the device first.
+#                      Its verdict names the device, the previous version and the outcome.
 # Exit 0 measured and consistent, 1 the APK did not install or did not come up, 3 could not measure.
 set -uo pipefail
 # Where the evidence goes. Set here rather than assumed by the caller: the failure screenshot below is
@@ -18,11 +28,12 @@ set -uo pipefail
 EVIDENCE_DIR="${EVIDENCE_DIR:-$PWD/apk-proof-evidence}"
 mkdir -p "$EVIDENCE_DIR" 2>/dev/null || true
 
-APK=""; SETTLE=5; OVER=""; EXPECT_VISIBLE=""
+APK=""; SETTLE=5; OVER=""; UPGRADE=""; EXPECT_VISIBLE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --apk) APK="$2"; shift 2 ;;
     --over-existing) OVER="$2"; shift 2 ;;
+    --upgrade-from) UPGRADE="$2"; shift 2 ;;
     --expect-visible) EXPECT_VISIBLE="$2"; shift 2 ;;
     --settle) SETTLE="$2"; shift 2 ;;
     --self-test) SELF_TEST=1; shift ;;
@@ -118,6 +129,18 @@ proof() {
   pre_path=$($ADB shell pm path "$pkg" 2>/dev/null | tr -d '\r')
   if [ -n "$pre_path" ]; then
     pre_ver=$($ADB shell dumpsys package "$pkg" 2>/dev/null | tr -d '\r' | awk -F= '/^[[:space:]]*versionCode=/{split($2,a," "); print a[1]; exit}')
+  fi
+  # THE UPGRADE CASE IS THE ONE THAT MUST NOT CLEAR THE DEVICE. Everything above removes whatever carries the
+  # name so a first install measures the artifact; the upgrade case exists precisely because that removal is
+  # what hides the failure a person meets, so it asks for the copy already on the device to STAY and says which
+  # build it must be before the new one is put on top of it.
+  if [ -n "${SKIP_UNINSTALL:-}" ]; then
+    [ -n "$pre_path" ] || fail "nothing carrying $pkg is installed, so there is no previous build for $apk to install over and this run would prove a first install instead"
+    echo "the device carries $pkg at versionCode ${pre_ver:-unknown} ($pre_path) - keeping it, because this is the install-over case"
+    if [ -n "${UPGRADE_EXPECT_VCODE:-}" ] && [ "$pre_ver" != "$UPGRADE_EXPECT_VCODE" ]; then
+      fail "the device carries versionCode ${pre_ver:-none} before the install and the previous build this run was asked to upgrade from is $UPGRADE_EXPECT_VCODE, so the thing $apk would install over is not the published previous build"
+    fi
+  elif [ -n "$pre_path" ]; then
     echo "the device already carries $pkg${pre_ver:+ at versionCode $pre_ver} ($pre_path) - removing it, so the build under test is the one that runs"
     $ADB uninstall "$pkg" 2>&1 | tail -1
     pre_path=$($ADB shell pm path "$pkg" 2>/dev/null | tr -d '\r')
@@ -138,6 +161,16 @@ proof() {
   case "$out" in
     *INSTALL_FAILED_VERSION_DOWNGRADE*)
       fail "adb refused $apk as a version downgrade: the device still carries a newer build of $pkg ($(echo "$out" | grep -o 'current [0-9]*' | head -1)). That is two builds of this lane disagreeing, not a device state to clear, and the artifact was not tested" ;;
+    *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
+      # THE PERSON'S FAILURE, NAMED. This is the "app is not installed" dialog with nothing written on it, and it
+      # arrives when the new build cannot replace the copy already on the phone. In the upgrade case the previous
+      # build was put there on purpose moments earlier, so the cause is in the package or its signature - a key
+      # that changed, a split v1/v2 signature the installed copy cannot take, an archive that does not parse - and
+      # not a device state somebody can clear.
+      if [ -n "${SKIP_UNINSTALL:-}" ]; then
+        fail "$apk was refused over the copy already on the device: INSTALL_FAILED_UPDATE_INCOMPATIBLE, which is the 'app is not installed' dialog a person sees with nothing on it. The previous build is ${UPGRADE_FROM_LABEL:-unknown}, the new one is $vname (versionCode $vcode), and the device is $(device_name). The copy already installed is still there and still works; this build cannot replace it."
+      fi
+      fail "adb refused $apk over an existing copy of $pkg: INSTALL_FAILED_UPDATE_INCOMPATIBLE. The installed copy's signing key and this build's do not match, so no update can ever install over it" ;;
     *Success*) : ;;
     *) fail "adb install did not report Success for $apk: $(echo "$out" | tail -1)" ;;
   esac
@@ -431,8 +464,89 @@ proof() {
   # install onto a clean device. It does not cover installing over an existing copy signed with a different
   # key, which is refused with INSTALL_FAILED_UPDATE_INCOMPATIBLE and is the shape a person meets when the
   # signing key changed under them - that failure never reaches a start, so no line here can stand for it.
-  echo "  covers: a clean-device first install. It does not cover install-over of an existing copy under a different signing key."
+  if [ -n "${SKIP_UNINSTALL:-}" ]; then
+    # THE ONE LINE A PUBLISH READS. It names the device, the build that was already there, the build that went
+    # on top of it and what happened - because "installs" with none of those is a sentence nobody can check.
+    echo "UPGRADE PROOF: device $(device_name) | previous $pkg ${UPGRADE_FROM_LABEL:-unknown} | new $vname (versionCode $vcode) | installed over the previous build with nothing removed, opened, and is the foreground window"
+    echo "  covers: the update a person actually receives. It does not cover a first install on a device with no copy, or a copy signed with another key (see --over-existing)."
+  else
+    echo "  covers: a clean-device first install. It does not cover install-over of an existing copy under a different signing key."
+  fi
   return 0
+}
+
+# WHO MEASURED IT. A verdict that says "installed" and cannot say where is a claim with no subject: the
+# question asked about a red run is always which device it was, and an emulator image and a physical phone
+# answer it differently. Read from the device, never from the workflow.
+device_name() {
+  local model sdk qemu
+  model=$($ADB shell getprop ro.product.model 2>/dev/null | tr -d '\r' | head -1)
+  sdk=$($ADB shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' | head -1)
+  qemu=$($ADB shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r' | head -1)
+  printf '%s api %s%s' "${model:-unknown-device}" "${sdk:-unknown}" "${qemu:+ (emulator=$qemu)}"
+}
+
+# THE UPGRADE CASE: the previous published build first, then this one over it, nothing removed in between.
+#
+# Why it is not the same proof as the others: proof() clears the device, and --over-existing asserts a REFUSAL
+# across two keys. Neither can see the case that actually breaks for a person - two builds of the same product,
+# same key, and the new one refused anyway (a truncated download, a v1+v2 signature the installed copy cannot
+# take, a versionCode that did not rise, a package that fails to parse). That refusal is the "app is not
+# installed" dialog with nothing on it, and until this case existed no lane measured it.
+#
+# The previous build is a file the caller names, not a version this script looks up: which build is on a
+# person's phone is the release feed's fact, and a proof that guessed it would be proving a pairing nobody is in.
+proof_upgrade() {
+  local apk="$1" older="$2"
+  [ -f "$apk" ] || cannot "the APK $apk does not exist, so nothing was installed"
+  [ -f "$older" ] || cannot "the previous APK $older does not exist, so there is no build to upgrade from"
+  command -v "${ADB%% *}" >/dev/null 2>&1 || cannot "no adb on this machine, so the APK was not installed anywhere"
+
+  local opkg ovname ovcode npkg nvname nvcode
+  local o_out n_out
+  o_out=$($MANIFEST "$older" 2>/dev/null)
+  opkg=$(echo "$o_out" | awk '$1=="package"{print $2}')
+  ovname=$(echo "$o_out" | awk '$1=="versionName"{print $2}')
+  ovcode=$(echo "$o_out" | awk '$1=="versionCode"{print $2}')
+  n_out=$($MANIFEST "$apk" 2>/dev/null)
+  npkg=$(echo "$n_out" | awk '$1=="package"{print $2}')
+  nvname=$(echo "$n_out" | awk '$1=="versionName"{print $2}')
+  nvcode=$(echo "$n_out" | awk '$1=="versionCode"{print $2}')
+  [ -n "$opkg" ] || fail "could not read a package name out of $older, so there is nothing to install first"
+  [ -n "$npkg" ] || fail "could not read a package name out of $apk, so there is nothing to install over it"
+  [ "$opkg" = "$npkg" ] || fail "the previous build is $opkg and this one is $npkg, so one can never install over the other and this case would prove nothing about an update"
+  [ -n "$ovcode" ] && [ -n "$nvcode" ] || fail "a versionCode could not be read from one of the two APKs (previous ${ovcode:-none}, new ${nvcode:-none}), so whether this is an upgrade cannot be stated"
+
+  echo "upgrade case for $opkg: $ovname ($ovcode) -> $nvname ($nvcode)"
+  echo "  previous build: $older"
+  echo "  new build:      $apk"
+  echo "  device:         $(device_name)"
+
+  # A CLEAN START, ONCE, BEFORE THE PREVIOUS BUILD IS PUT DOWN. The case is about the second install; a device
+  # that arrived carrying some third build would make the first install the interesting one.
+  local pre
+  pre=$($ADB shell pm path "$opkg" 2>/dev/null | tr -d '\r')
+  if [ -n "$pre" ]; then
+    $ADB uninstall "$opkg" >/dev/null 2>&1
+    pre=$($ADB shell pm path "$opkg" 2>/dev/null | tr -d '\r')
+    [ -z "$pre" ] || fail "a copy of $opkg could not be removed before the case started, so the build installed first would not be the only one"
+  fi
+
+  local out
+  out=$($ADB install -r "$older" 2>&1)
+  echo "$out" | tail -2 | sed 's/^/  previous: /'
+  case "$out" in
+    *Success*) : ;;
+    *) fail "the previous build $ovname ($ovcode) did not install, so there is nothing for the new build to install over: $(echo "$out" | tail -1)" ;;
+  esac
+  local landed
+  landed=$($ADB shell dumpsys package "$opkg" 2>/dev/null | tr -d '\r' | awk -F= '/^[[:space:]]*versionCode=/{split($2,a," "); print a[1]; exit}')
+  [ "$landed" = "$ovcode" ] || fail "the device reports versionCode ${landed:-none} after installing the previous build, whose manifest says $ovcode, so the state a person updates from was never reached"
+
+  # NOW THE NEW BUILD, WITH NOTHING REMOVED. From here proof() does the rest: it installs with -r, refuses a
+  # version it cannot read back, opens the app and proves it is the window on screen - with the one difference
+  # that it was told to leave the existing copy in place.
+  UPGRADE_FROM_LABEL="$ovname ($ovcode)" UPGRADE_EXPECT_VCODE="$ovcode" SKIP_UNINSTALL=1 proof "$apk"
 }
 
 # Installing over a copy that is already on the device is a different proof from a first install, and it is
@@ -550,11 +664,21 @@ proof_over_existing() {
 
 self_test() {
   local dir; dir=$(mktemp -d)
+  # TWO BUILDS, ONE FIXTURE. The upgrade case is the only one that needs a previous build to be a different
+  # version from the one under test, and it names that build older.apk; every other case passes app.apk and
+  # gets exactly what it got before.
   cat > "$dir/manifest" <<'EOF'
 #!/usr/bin/env bash
-echo "  package            app.sentrix"
-echo "  versionName        2.2.31"
-echo "  versionCode        20231"
+case "$1" in
+  *older*)
+    echo "  package            app.sentrix"
+    echo "  versionName        2.2.30"
+    echo "  versionCode        20230" ;;
+  *)
+    echo "  package            app.sentrix"
+    echo "  versionName        2.2.31"
+    echo "  versionCode        20231" ;;
+esac
 EOF
   chmod +x "$dir/manifest"
   local ok=0 total=0
@@ -1068,6 +1192,65 @@ case "$1" in
            dumpsys) case "$3" in package) device_version ;; *) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;; esac ;;
          esac ;;
 esac'
+  # THE UPGRADE CASES. Three outcomes, because the case is only worth having if it can come back wrong in the
+  # two ways a person actually meets: the new build refused over the old one, and the old one never landing so
+  # that "over" was never true.
+  run_up() { # name expect_exit fake_adb_body
+    local name="$1" want="$2" body="$3"
+    rm -f "$dir/init" "$dir/installed"
+    cat > "$dir/adb" <<EOF
+#!/usr/bin/env bash
+if [ "\$1" = "logcat" ]; then
+  case "\$*" in
+    *"ActivityManager:E"*) [ -n "\${ST_ANR:-}" ] && echo "E/ActivityManager: ANR in com.google.android.apps.nexuslauncher"; exit 0 ;;
+  esac
+fi
+if [ "\$1" = "shell" ] && [ "\$2" = "am" ]; then
+  case "\$*" in *" -n "*) : ;; *) echo "Status: ok"; exit 0 ;; esac
+fi
+$body
+EOF
+    chmod +x "$dir/adb"
+    touch "$dir/app.apk" "$dir/older.apk"
+    STATEDIR="$dir" ADB="$dir/adb" MANIFEST_TOOL="$dir/manifest" START_BOUND="${ST_BOUND:-20}" bash "${BASH_SOURCE[0]}" --apk "$dir/app.apk" --upgrade-from "$dir/older.apk" --settle 0 >"$dir/out" 2>&1
+    local got=$?
+    total=$((total+1))
+    if [ "$got" = "$want" ]; then ok=$((ok+1)); echo "PASS self-test: $name (exit $got)"
+    else echo "FAIL self-test: $name: exit $got, wanted $want"; sed -n '1,16p' "$dir/out"; fi
+  }
+  # The good case, and the line it has to leave behind: a verdict naming the device, the build that was already
+  # there and the build that replaced it.
+  run_up "the new build installs over the previous one and the app opens" 0 'state="$STATEDIR/installed"
+case "$1" in
+  install) case "$3" in
+             *older.apk) printf 20230 > "$state"; echo "Performing Streamed Install"; echo "Success" ;;
+             *) if [ "$(cat "$state" 2>/dev/null)" = 20230 ]; then printf 20231 > "$state"; echo "Performing Streamed Install"; echo "Success"; else echo "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]"; exit 1; fi ;;
+           esac ;;
+  shell) case "$2" in
+           pm) [ -s "$state" ] && echo "package:/data/app/~~x/app.sentrix-y/base.apk" ;;
+           getprop) case "$3" in ro.product.model) echo "Pixel 6" ;; ro.build.version.sdk) echo 34 ;; ro.kernel.qemu) echo 1 ;; esac ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok"; echo "Activity: app.sentrix/.MainActivity" ;;
+           dumpsys) case "$3" in package) [ -s "$state" ] && echo "    versionCode=$(cat "$state")" ;; *) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;; esac ;;
+         esac ;;
+esac'
+  run_up "the new build is refused over the previous one: the app-not-installed dialog, named" 1 'state="$STATEDIR/installed"
+case "$1" in
+  install) case "$3" in
+             *older.apk) printf 20230 > "$state"; echo "Success" ;;
+             *) echo "Performing Streamed Install"; echo "adb: failed to install app.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package app.sentrix signatures do not match previously installed version; ignoring!]"; exit 1 ;;
+           esac ;;
+  shell) case "$2" in
+           pm) [ -s "$state" ] && echo "package:/data/app/~~x/app.sentrix-y/base.apk" ;;
+           getprop) case "$3" in ro.product.model) echo "Pixel 6" ;; esac ;;
+           dumpsys) case "$3" in package) [ -s "$state" ] && echo "    versionCode=$(cat "$state")" ;; esac ;;
+         esac ;;
+esac'
+  run_up "the previous build never landed, so there was nothing to install over" 1 'state="$STATEDIR/installed"
+case "$1" in
+  install) echo "Failure [INSTALL_FAILED_INVALID_APK: Package could not be parsed]"; exit 1 ;;
+  shell) case "$2" in pm) : ;; getprop) : ;; dumpsys) : ;; esac ;;
+esac'
   echo "self-test: $ok/$total"
   [ "$ok" = "$total" ]
 }
@@ -1075,4 +1258,5 @@ esac'
 if [ -n "${SELF_TEST:-}" ]; then self_test; exit $?; fi
 [ -n "$APK" ] || cannot "no --apk given, so nothing was installed"
 if [ -n "$OVER" ]; then proof_over_existing "$APK" "$OVER"; exit $?; fi
+if [ -n "$UPGRADE" ]; then proof_upgrade "$APK" "$UPGRADE"; exit $?; fi
 proof "$APK"

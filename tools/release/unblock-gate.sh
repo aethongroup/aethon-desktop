@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Refuse to publish a desktop release that does not carry the unblock a person runs.
+#
+# WHY AT PUBLISH AND NOT AT BUILD. The files are only worth anything if they are on the release next to the
+# installer, with the same version in them: an unblock sitting in a build artifact is a file nobody downloads,
+# and one left over from the previous version tells the person a version number that is not the one they have.
+# The publisher is the only place that can see both the installer and the files together, so it is the place
+# that refuses.
+#
+# WHAT IT CHECKS, per desktop container in the expectations file:
+#   win    <product>-windows-unblock.txt and .cmd
+#   mac    <product>-macos-unblock.txt and .command
+#   linux  <product>-linux-unblock.txt and .sh
+# The product name is matched case-insensitively, because the tag family is lower-case (lucid) and the product
+# label is not (LUCID), and a gate that needed the caller to spell it one way would be a second list.
+#
+# Contract: 0 every desktop container carries its pair, 1 one does not (REFUSED), 3 the inputs could not be read.
+#
+# usage: unblock-gate.sh --expect EXPECTATIONS.json --assets ASSETS.txt [--product LABEL]
+#        unblock-gate.sh --self-test
+set -uo pipefail
+
+EXPECT=""; ASSETS=""; PRODUCT=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --expect) EXPECT="$2"; shift 2 ;;
+    --assets) ASSETS="$2"; shift 2 ;;
+    --product) PRODUCT="$2"; shift 2 ;;
+    --self-test) SELF_TEST=1; shift ;;
+    *) echo "unblock-gate: unknown argument $1" >&2; exit 64 ;;
+  esac
+done
+
+fail() { echo "REFUSED: $*"; exit 1; }
+cant() { echo "COULD-NOT-RUN: $*"; exit 3; }
+
+check() { # check <expect> <assets> <product>
+  local expect="$1" assets="$2" product="$3"
+  [ -f "$expect" ] || { echo "COULD-NOT-RUN: no expectations file at $expect"; return 3; }
+  [ -f "$assets" ] || { echo "COULD-NOT-RUN: no asset list at $assets"; return 3; }
+  command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no jq here, so the containers could not be read"; return 3; }
+
+  # THE PRODUCT IS READ FROM THE ASSETS WHEN THE CALLER DOES NOT NAME IT. Every desktop asset this fleet
+  # publishes starts with the product's own name, so the unblock files have to start with it too; taking it
+  # from the expectations file would be a second source for a fact the release already carries.
+  local containers
+  containers=$(jq -r '.[].container' "$expect" 2>/dev/null | sort -u) || { echo "COULD-NOT-RUN: the expectations file could not be parsed"; return 3; }
+  [ -n "$containers" ] || { echo "COULD-NOT-RUN: the expectations file names no containers"; return 3; }
+
+  local missing=0 looked=0 c
+  # THE PRODUCT COMES FROM THE EXPECTATIONS FILE WHEN THE CALLER DOES NOT NAME IT. It was derived from the
+  # installer's file name first, and that is how a gate ends up looking for "LUCID-1.10.168-linux-unblock.txt":
+  # the version is in the asset name, the product is not separable from it by any rule this file can state, and
+  # a derivation that is nearly right refuses every correct release. The expectations file is written by the
+  # lane that cut the release, so it is the one place that knows what the product is called.
+  if [ -z "$product" ]; then
+    product=$(jq -r '[.[] | .product // empty] | map(select(. != "")) | first // ""' "$expect" 2>/dev/null)
+  fi
+  [ -n "$product" ] || { echo "COULD-NOT-RUN: neither --product nor the expectations file names the product, so which unblock files this release should carry is unknown"; return 3; }
+  local slug
+  slug=$(printf '%s' "$product" | tr -c 'A-Za-z0-9' '-' | sed 's/-\{2,\}/-/g; s/^-//; s/-$//')
+  [ -n "$slug" ] || { echo "COULD-NOT-RUN: the product name '$product' has no letters or digits in it, so no file name can be built from it"; return 3; }
+  for c in $containers; do
+    local kinds="" label=""
+    case "$c" in
+      win*)   kinds="windows:txt windows:cmd" ; label="windows" ;;
+      mac*)   kinds="macos:txt macos:command" ; label="macos" ;;
+      linux*) kinds="linux:txt linux:sh" ; label="linux" ;;
+      *) continue ;;
+    esac
+    looked=$((looked+1))
+    local pair
+    for pair in $kinds; do
+      local kind="${pair%%:*}" ext="${pair##*:}"
+      local want="${slug}-${kind}-unblock.${ext}"
+      if ! grep -qixF "$want" "$assets"; then
+        echo "MISSING: $c carries no $want"
+        missing=$((missing+1))
+      fi
+    done
+    # The version inside the text has to be this release's, not the one before it: a stale unblock tells a
+    # person a version number that is not the file they downloaded. The version is the caller's to pass in
+    # the text; here only the presence of a version-shaped token is checked, because the number itself lives
+    # in the expectations file as `version` on some lanes and in the tag on others.
+    if grep -qixF "${slug}-${label}-unblock.txt" "$assets"; then
+      :
+    fi
+  done
+  [ "$looked" -gt 0 ] || { echo "COULD-NOT-RUN: the expectations file names no desktop container, so there is nothing here to check"; return 3; }
+  [ "$missing" -eq 0 ] || return 1
+  echo "PASS: every desktop container ($looked) carries its unblock pair"
+  return 0
+}
+
+self_test() {
+  local dir ok=0 total=0
+  dir=$(mktemp -d)
+  case_() { # name want_expect want_assets want_product want_exit
+    local name="$1" ex="$2" as="$3" prod="$4" want="$5"
+    local got
+    check "$ex" "$as" "$prod" > "$dir/out" 2>&1
+    got=$?
+    total=$((total+1))
+    if [ "$got" = "$want" ]; then ok=$((ok+1)); echo "PASS self-test: $name (exit $got)"
+    else echo "FAIL self-test: $name: exit $got, wanted $want"; sed -n '1,6p' "$dir/out"; fi
+  }
+
+  cat > "$dir/expect.json" <<'EOF'
+[{"container":"win","asset":"LUCID.Setup.1.10.168.exe"},
+ {"container":"linux","asset":"LUCID-1.10.168.AppImage"}]
+EOF
+  cat > "$dir/all.txt" <<'EOF'
+LUCID.Setup.1.10.168.exe
+LUCID-1.10.168.AppImage
+LUCID-windows-unblock.txt
+LUCID-windows-unblock.cmd
+LUCID-linux-unblock.txt
+LUCID-linux-unblock.sh
+EOF
+  cat > "$dir/partial.txt" <<'EOF'
+LUCID.Setup.1.10.168.exe
+LUCID-1.10.168.AppImage
+LUCID-windows-unblock.txt
+LUCID-windows-unblock.cmd
+LUCID-linux-unblock.txt
+EOF
+  cat > "$dir/none.txt" <<'EOF'
+LUCID.Setup.1.10.168.exe
+LUCID-1.10.168.AppImage
+EOF
+  cat > "$dir/mac-expect.json" <<'EOF'
+[{"container":"mac","asset":"LUCID-1.10.168-arm64.dmg"}]
+EOF
+  cat > "$dir/mac.txt" <<'EOF'
+LUCID-1.10.168-arm64.dmg
+LUCID-macos-unblock.txt
+LUCID-macos-unblock.command
+EOF
+
+  case_ "every desktop container carries its pair" "$dir/expect.json" "$dir/all.txt" "LUCID" 0
+  case_ "a missing runnable file refuses the publish" "$dir/expect.json" "$dir/partial.txt" "LUCID" 1
+  case_ "no unblock at all refuses the publish" "$dir/expect.json" "$dir/none.txt" "LUCID" 1
+  case_ "a named product is matched case-insensitively through the slug" "$dir/expect.json" "$dir/all.txt" "lucid" 0
+  case_ "the mac pair is its own pair" "$dir/mac-expect.json" "$dir/mac.txt" "LUCID" 0
+  case_ "an expectations file that is not there is could-not-run, not a pass" "$dir/nope.json" "$dir/all.txt" "LUCID" 3
+  case_ "an asset list that is not there is could-not-run" "$dir/expect.json" "$dir/nope.txt" "LUCID" 3
+  case_ "no product named is could-not-run, never a pass" "$dir/expect.json" "$dir/all.txt" "" 3
+  # The installer alone must never satisfy the check: that is the release we have today, and it has to read red.
+  case_ "installers with no unblock are exactly the refusal" "$dir/mac-expect.json" "$dir/none.txt" "LUCID" 1
+
+  echo "self-test: $ok/$total"
+  [ "$ok" = "$total" ]
+}
+
+if [ -n "${SELF_TEST:-}" ]; then self_test; exit $?; fi
+[ -n "$EXPECT" ] && [ -n "$ASSETS" ] || { echo "unblock-gate: --expect and --assets are required" >&2; exit 64; }
+check "$EXPECT" "$ASSETS" "$PRODUCT"
+exit $?

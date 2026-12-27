@@ -11,11 +11,21 @@ mkfix() {
   jq -n '{tagName:"lucid-desktop-v1.10.73",isDraft:true,assets:[
     {name:"LUCID.Setup.1.10.73.exe"},{name:"LUCID-1.10.73.AppImage"},{name:"LUCID_1.10.73_amd64.deb"},
     {name:"LUCID-1.10.73.dmg"},{name:"build-identity-win.json"},{name:"build-identity-linux.json"},
-    {name:"build-identity-linux-deb.json"},{name:"build-identity-mac.json"}]}' > "$1/release.json"
+    {name:"build-identity-linux-deb.json"},{name:"build-identity-mac.json"},
+    {name:"LUCID-windows-unblock.txt"},{name:"LUCID-windows-unblock.cmd"},
+    {name:"LUCID-macos-unblock.txt"},{name:"LUCID-macos-unblock.command"},
+    {name:"LUCID-linux-unblock.txt"},{name:"LUCID-linux-unblock.sh"}]}' > "$1/release.json"
   for c in win linux linux-deb mac; do
     printf '{"product":"LUCID","container":"%s","build":"v77aa11b","version":"1.10.73","source_commit":"77aa11b0c1"}' "$c" > "$1/assets/build-identity-$c.json"
   done
   for a in LUCID.Setup.1.10.73.exe LUCID-1.10.73.AppImage LUCID_1.10.73_amd64.deb LUCID-1.10.73.dmg; do : > "$1/assets/$a"; done
+  # THE UNBLOCK FILES ARE PART OF A RELEASE THAT MAY GO PUBLIC, so the passing fixtures carry them. Without
+  # this every pass case below would be refused by the unblock check added on 2026-12-27, and the fixture
+  # would be describing a release shape that can no longer ship.
+  for a in LUCID-windows-unblock.txt LUCID-windows-unblock.cmd LUCID-macos-unblock.txt \
+           LUCID-macos-unblock.command LUCID-linux-unblock.txt LUCID-linux-unblock.sh; do
+    echo "$a for LUCID 1.10.73" > "$1/assets/$a"
+  done
 }
 run() { FIX="$1" PATH="$BIN:$PATH" ./publish-gate.sh --tag lucid-desktop-v1.10.73 --version 1.10.73 --expect "$FIXTURE/expect.json" ${2:-}; echo "   exit=$?"; }
 case1() { mkfix /tmp/publish-gate-f1; run /tmp/publish-gate-f1; }
@@ -78,5 +88,15 @@ case13() { mkcancel /tmp/publish-gate-f13 900005 cancelled 900006 failure
   runcancel /tmp/publish-gate-f13 900005 900006 --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f13/draft)"; }
 case14() { mkcancel /tmp/publish-gate-f14 900007 cancelled ""
   runcancel /tmp/publish-gate-f14 900007 "" --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f14/draft)"; }
+
+case15() { mkfix /tmp/publish-gate-f15
+  # The release a person can download an installer from but cannot run: the files are there, the unblock is not.
+  for a in LUCID-windows-unblock.txt LUCID-windows-unblock.cmd LUCID-macos-unblock.txt \
+           LUCID-macos-unblock.command LUCID-linux-unblock.txt LUCID-linux-unblock.sh; do
+    rm -f "/tmp/publish-gate-f15/assets/$a"
+  done
+  jq '.assets |= map(select(.name | test("unblock") | not))' /tmp/publish-gate-f15/release.json > /tmp/x \
+    && mv /tmp/x /tmp/publish-gate-f15/release.json
+  run /tmp/publish-gate-f15 --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f15/draft)"; }
 
 for n in "$@"; do echo "=== CASE $n"; "case$n"; echo; done
