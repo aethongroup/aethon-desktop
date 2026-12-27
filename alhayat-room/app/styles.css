@@ -121,8 +121,8 @@ input{font-family:inherit}
    cards away from the person reading it. The mask lives on the scroll container, so it follows the fold at any height,
    and its clear zone matches the band under the bar (88px) so nothing fades that the bar is not already covering. */
 .view{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 18px calc(var(--navh,76px) + var(--gap-sect,20px) + 24px + var(--sa-b));scrollbar-width:none;scroll-padding-bottom:calc(var(--navh,76px) + 24px);
-  -webkit-mask-image:linear-gradient(to top,transparent calc(88px + var(--sa-b,0px)),#000 calc(116px + var(--sa-b,0px)));
-  mask-image:linear-gradient(to top,transparent calc(88px + var(--sa-b,0px)),#000 calc(116px + var(--sa-b,0px)))}
+  -webkit-mask-image:linear-gradient(to top,transparent calc(88px + var(--sa-b,0px)),#000 calc(164px + var(--sa-b,0px)));
+  mask-image:linear-gradient(to top,transparent calc(88px + var(--sa-b,0px)),#000 calc(164px + var(--sa-b,0px)))}
 .view::-webkit-scrollbar{display:none}
 /* bottom nav */
 .nav{position:absolute;left:calc(12px + var(--sa-l));right:calc(12px + var(--sa-r));bottom:calc(12px + var(--sa-b));height:64px;display:flex;align-items:center;justify-content:space-around;

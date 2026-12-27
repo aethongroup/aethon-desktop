@@ -1,10 +1,10 @@
 {
-  "version": "1.5.300",
-  "webVersion": "1.5.300",
+  "version": "1.5.301",
+  "webVersion": "1.5.301",
   "date": "2026-12-27",
   "notes": {
-    "ar": "آخر الكارت اللي تحت بيبان بيخف بدل ما يتقطع فجأة.",
-    "en": "The card at the fold fades out instead of being cut off."
+    "ar": "التلاشي بقى أطول، فالكارت اللي داخل من تحت بيخف قبل ما يوصل للشريط.",
+    "en": "The fade is longer, so a card entering at the fold dissolves before it reaches the bar."
   },
   "id_def": 4
 }
