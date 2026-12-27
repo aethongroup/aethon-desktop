@@ -7,6 +7,7 @@ name: An app updates itself (shared proof)
 #
 # The three outcomes, stated here rather than only in a comment, because a run list that shows two
 # states is how a gap reads as green:
+# the same rule, stated once in docs/RULE-a-blank-is-not-an-answer.md
 #   PASS           every check was attempted and held
 #   FAIL           a check was attempted and did not hold
 #   COULD-NOT-RUN  a check was never attempted - no emulator, no feed served, no installer dialog.

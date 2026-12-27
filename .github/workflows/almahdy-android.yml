@@ -1414,6 +1414,7 @@ jobs:
     # The destination is NOT compared here any more. On 2026-12-14 this line compared the dispatch's
     # site input to the literal, the dispatch passed the same URL with a trailing slash, and the job was
     # SKIPPED - which reads as a green tick in the run list over a version that was never published.
+    # the same rule, stated once in docs/RULE-a-blank-is-not-an-answer.md
     # The destination is now read from tools/android/publish-destinations.txt in the first step below and
     # a dispatch that disagrees with it is refused by name, there, where the reason is visible.
     # The android result is named here as well as opening-pre12's. Until 2026-12-14 it was not, and
@@ -1652,6 +1653,7 @@ jobs:
               # almahdy-android-v1.0.24 opened with "rows passed: 20, rows failed: 0" while the gate's own
               # verdict was COULD-NOT-MEASURE with nine rows it could not resolve: true numbers under a
               # heading that reads like a pass, which is worse than saying nothing.
+              # the same rule, stated once in docs/RULE-a-blank-is-not-an-answer.md
               if grep -q '^verdict=could-not-measure' verdict/verdict.txt; then
                 echo ""
                 echo "NOT A PASS: the gate could not measure this build on the machine it ran on. It did not fail - it refused to call itself a pass, and the rows it could not resolve are named further down in this note. The counts below are what it did measure, and they are not a verdict on the rest."

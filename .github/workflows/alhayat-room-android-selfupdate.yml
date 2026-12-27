@@ -14,6 +14,7 @@ name: Al-Hayat Room Android - the update, end to end, on a real guest
 #
 # Three outcomes, never two: PASS (the phone carries the offered build), FAIL (named step), COULD-NOT-RUN
 # (no guest, no offer, no installer screen - the instrument could not look, which is not a pass).
+# the same rule, stated once in docs/RULE-a-blank-is-not-an-answer.md
 on:
   workflow_dispatch:
     inputs:

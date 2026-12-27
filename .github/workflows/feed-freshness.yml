@@ -726,6 +726,7 @@ jobs:
         # already queued or running it prints "skip" and exits 0. That skip is right about content - the
         # queued run carries the newer releases - but it leaves a green that means "someone else is on
         # it", which reads exactly like "nothing to do". Measured 2026-12-12: the live feed was behind
+        # the same rule, stated once in docs/RULE-a-blank-is-not-an-answer.md
         # from 11:56Z and ticks in that window ended green for that reason.
         #
         # So the job ends by asking the question again, of the live feed, and this is the only step whose

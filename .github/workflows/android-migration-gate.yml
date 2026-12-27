@@ -9,6 +9,7 @@ name: Origin migration gate
 #
 # The gate writes known keys on the old origin, lets the migration run, and reads them back on the new one.
 # A migration that reports keys=0, or never reports at all, fails: a missing line is not a pass.
+# the same rule, stated once in docs/RULE-a-blank-is-not-an-answer.md
 on:
   workflow_dispatch:
     inputs:

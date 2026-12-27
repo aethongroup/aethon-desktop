@@ -313,6 +313,7 @@ jobs:
         shell: bash
         # This is where deploy.sh's last assertion actually lands on a gate store: it ran before the owner
         # existed and said 410, and 410 is not a pass. Now the store has an owner, so both endpoints must
+        # the same rule, stated once in docs/RULE-a-blank-is-not-an-answer.md
         # refuse with 401 - and the refusal has to be the session guard, not a store that answers nothing.
         run: |
           set -e

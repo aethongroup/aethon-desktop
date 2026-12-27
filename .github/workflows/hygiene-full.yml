@@ -24,6 +24,7 @@ name: Hygiene full run
 #      which run covered a commit reads as what it is.
 #   4. The head's state comes from the measured red set against tools/ci/hygiene-full-known-reds.json: a declared
 #      red that is still red is green WITH the count in the line, so green never reads as all clear; a red the
+# the same rule, stated once in docs/RULE-a-blank-is-not-an-answer.md
 #      record does not know is red naming itself; and a declared red that is gone is red too, because a fix has to
 #      move the number rather than be absorbed by it. Without this, main's head would have carried the same ten
 #      reds every hour until they were fixed, and an alarm that is always red is one nobody reads - which is the
