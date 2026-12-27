@@ -3308,18 +3308,23 @@ html[data-theme="light"] .ws .ws-sel .ws-mark.on{background:rgba(47,158,143,.3)}
    Measured on the served 1.5.293 at 390x844 in the light theme: من صوري / الكاميرا / أفاتار in the profile sheet read
    as three bare words, and شغّل المايك and ارفع إيدك read as two blank pills beside the filled شارك شاشتك.
    The fix is a real fill under the same sheen, per theme, so the light at the top edge has something to sit on. */
-html[data-theme="light"] .btn-sm.ghost,
-html[data-theme="light"] .btn.ghost,
-html[data-theme="light"] .ah-btn.ghost{
+/* [class][class] is not decoration: the ghost rule above this block is written html[data-theme] [class][class].ghost and
+   sets its fill with a background shorthand, which leaves the colour transparent and out-specifies a plain
+   html[data-theme="light"] .btn-sm.ghost. Measured on the deployed 1.5.296: the rule was present and the computed
+   background-color was still rgba(0,0,0,0), because the older rule won on specificity. This block carries the same
+   [class][class] and sits after it, so the fill it names is the one that renders. */
+html[data-theme="light"] [class][class].btn-sm.ghost,
+html[data-theme="light"] [class][class].btn.ghost,
+html[data-theme="light"] [class][class].ah-btn.ghost{
   background-color:hsl(var(--h) var(--s) var(--l) / .18) !important;
   border-color:hsl(var(--h) var(--s) var(--l) / .55) !important;
   color:var(--accent-strong) !important;
 }
-html[data-theme="dark"] .btn-sm.ghost,
-html[data-theme="dark"] .btn.ghost,
-html[data-theme="dark"] .ah-btn.ghost{
+html[data-theme="dark"] [class][class].btn-sm.ghost,
+html[data-theme="dark"] [class][class].btn.ghost,
+html[data-theme="dark"] [class][class].ah-btn.ghost{
   background-color:rgba(255,255,255,.10) !important;
-  border-color:rgba(255,255,255,.22) !important;
+  border-color:rgba(255,255,255,.24) !important;
 }
 /* the call bar's two controls sit beside a filled Lift control; with a fill under them the row is three controls
    again instead of one control and two gaps */
