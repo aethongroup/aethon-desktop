@@ -498,6 +498,18 @@ jobs:
             if [ "$code" = "503" ] || [ "$code" = "000" ]; then
               echo "::warning::COULD-NOT-RUN: $base/build-status.json answered HTTP $code, so the live build status document could not be read. Its verified flag reads false because the service behind it (the BUILD_STATUS Durable Object) is unavailable, not because the contract is broken. This is not a contract verdict, and nothing about the deploy is known from it. HTTP 000 means the request never reached the host."
               echo "COULD-NOT-RUN: build status unread at $base (HTTP $code) - the deploy already landed, and this comparison did not happen."
+              # THE CAVEAT LIVES WHERE A PERSON READS IT. A zero exit is a green in the run list, and a green is
+              # what this day has been spent removing, so the same sentence goes into the job summary with the
+              # dependency named. There is no gate summary in this workflow that counts steps by state; when
+              # there is one, this step is COULD-NOT-RUN in it and not passed.
+              {
+                echo "## COULD-NOT-RUN: the live build status was not measured"
+                echo
+                echo "- Host: \`$base\`"
+                echo "- Answer: HTTP $code from \`/build-status.json\`"
+                echo "- Dependency: the BUILD_STATUS Durable Object (unavailable), so \`verified\` reads false as a symptom, not as a contract verdict."
+                echo "- Not counted as a pass anywhere: this step did not measure the contract, and the deploy had already landed when it ran."
+              } >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             if [ "$code" != "200" ]; then
