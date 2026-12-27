@@ -383,11 +383,6 @@
     var pb = $('btnPerm');
     if (pb) { pb.setAttribute('aria-label', T('permEntry')); pb.setAttribute('title', T('permEntry')); }
     if (state.permOpen) renderPerm();
-    var p = document.querySelector('.foot a[href^="privacy"]');
-    var t = document.querySelector('.foot a[href^="terms"]');
-    var ar = state.lang.split('-')[0] === 'ar';
-    if (p) p.setAttribute('href', ar ? 'privacy.ar.html' : 'privacy.html');
-    if (t) t.setAttribute('href', ar ? 'terms.ar.html' : 'terms.html');
     applyMode(currentMode());
   }
 
@@ -1210,17 +1205,10 @@
 
   /* ------------------------------------------------------------------ info */
 
-  /* The page is the app on Android and the window on desktop, and a web page in a browser. Privacy
-   * and Terms are a web page's business: inside the app there is no address bar and no page to
-   * leave, so the two links are hidden there rather than shipped as dead ends. */
-  function hideChrome() {
-    try {
-      if (window.FerryNative) {
-        var links = document.querySelector('.foot-links');
-        if (links) links.hidden = true;
-      }
-    } catch (e) {}
-  }
+  /* The page is the app on Android and the window on desktop, and a web page in a browser. It used to
+   * hide the privacy and terms links when it ran inside the app; those links are gone from the page
+   * itself now (his 2026-12-12 rule), so there is nothing left to hide. */
+  function hideChrome() {}
 
   function renderInfo() {
     var info = state.info;
@@ -1232,8 +1220,6 @@
     // the version is not drawn on the screen any more: the build id belongs in the settings row,
     // where it already is, and nowhere on a screen a person looks at while moving files
     drawQR($('qrBox'), url || location.href, 108);
-    var p = document.querySelector('.foot a[href^="privacy"]');
-    if (p) p.setAttribute('title', T('privacy'));
   }
 
   function loadInfo(cb) {
