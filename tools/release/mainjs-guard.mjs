@@ -16,6 +16,7 @@
  * and it passes only if the packaged bytes match what the registry says they are. The gap stays
  * visible instead of becoming a silent opt-out.
  */
+import { fileURLToPath } from 'node:url';
 import { readFileSync, existsSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
@@ -136,7 +137,7 @@ if (has('plant')) {
 const PRODUCT = arg('product', '');
 const PAYLOAD = arg('payload-main', '');
 const REPO = arg('repo-main', '');
-const REG = arg('registry', join(dirname(new URL(import.meta.url).pathname), 'updaters.json'));
+const REG = arg('registry', join(dirname(fileURLToPath(import.meta.url)), 'updaters.json'));
 if (!PRODUCT || !PAYLOAD) { console.error('mainjs-guard: need --product and --payload-main'); process.exit(2); }
 
 const payload = read(PAYLOAD, 'packaged main.js');

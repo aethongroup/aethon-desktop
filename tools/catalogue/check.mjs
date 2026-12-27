@@ -10,6 +10,7 @@
 //        check.mjs --self-test
 // Exit 0 served carries at least the source, 1 it does not (and the missing entries are named), 3 the served
 // document could not be read - an absence is not a pass.
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -22,7 +23,7 @@ import { pathToFileURL } from 'node:url';
    found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i === -1 ? d : process.argv[i + 1]; };
 const SOURCE = arg('--source', path.join(here, 'source.json'));
 const SERVED = arg('--served', '');
@@ -84,7 +85,7 @@ function selfTest() {
   fs.writeFileSync(path.join(dir, 'source.json'), JSON.stringify(source));
   const served = (apps) => { const p = path.join(dir, `served-${Math.random().toString(36).slice(2)}.json`); fs.writeFileSync(p, JSON.stringify({ apps })); return p; };
   const run = (servedPath) => {
-    const r = spawnSync(process.execPath, [new URL(import.meta.url).pathname, '--source', path.join(dir, 'source.json'), '--served', servedPath], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--source', path.join(dir, 'source.json'), '--served', servedPath], { encoding: 'utf8' });
     return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
   };
   const cases = [

@@ -15,6 +15,7 @@
  *   node tools/release/i18n_product_gate.mjs
  */
 
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -301,7 +302,7 @@ for (let i = 0; i < offeredSets.length; i++) {
    because a fixture that has never been seen failing proves nothing. It is a row in this gate so a future
    stylesheet cannot reintroduce the defect quietly. */
 {
-  const r = spawnSync(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), 'i18n_arabic_tracking.mjs')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'i18n_arabic_tracking.mjs')], { encoding: 'utf8' });
   const tail = String(r.stdout || '').trim().split('\n').filter(Boolean).slice(-1)[0] || String(r.stderr || '').trim().slice(0, 200);
   if (r.status !== 0) { failed++; console.log(`  FAIL  arabic tracking guard: ${tail}`); }
   else console.log(`  ok    arabic tracking guard: ${tail}`);
@@ -312,7 +313,7 @@ for (let i = 0; i < offeredSets.length; i++) {
    monospace surface in a product has to be classified as text (must shape, must carry an Arabic override) or as
    machine data (monospace is correct), so a new surface cannot arrive unclassified. */
 {
-  const r = spawnSync(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), 'i18n_arabic_shaping.mjs')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'i18n_arabic_shaping.mjs')], { encoding: 'utf8' });
   const lines = String(r.stdout || '').trim().split('\n').filter(Boolean);
   const bad = lines.filter((l) => /FAIL|UNCLASSIFIED|UNMEASURED|not measured|TEXT SURFACE with no Arabic override/.test(l));
   if (r.status !== 0) { failed++; console.log('  FAIL  arabic shaping: ' + (bad[0] || 'the shaping check failed').trim()); for (const l of bad.slice(1, 6)) console.log('        ' + l.trim()); }
@@ -326,7 +327,7 @@ for (let i = 0; i < offeredSets.length; i++) {
    that waits for one teaches people to ignore the gate, which is the same failure as a red row nobody works on.
    A product with no measurable stack at all is a fail: nothing was proved, and that is the shape of a false green. */
 {
-  const r = spawnSync(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), 'i18n_arabic_faces.mjs'), '--json'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'i18n_arabic_faces.mjs'), '--json'], { encoding: 'utf8' });
   let rows = null;
   /* The instrument prints its rows as one JSON array and then a one-line summary; take the array, and if there
      is no array the row is a fail rather than an empty list that reads like a clean result. */

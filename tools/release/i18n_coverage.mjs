@@ -10,6 +10,7 @@
 // values between them, not 590, because the Android packs already carry them. The honest measure of
 // the gap is English-identical values per locale, which is a separate count; reading this column as
 // "590 strings missing" is a mistake this comment exists to prevent.
+import { fileURLToPath } from 'node:url';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
@@ -18,7 +19,7 @@ import { sourceCountDefects } from './i18n_plural_forms.mjs';
 /* The repository, not a scratch copy of it. This read '/tmp/m15' - somebody's working directory on the day it
    was written - so the gate either crashed or, on a machine that had that path, measured a tree nobody ships.
    A gate that reads a stale copy is worse than one that cannot run: it answers about bytes that are not here. */
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const ALIAS = { jw: 'jv', fil: 'tl', nb: 'no' };
 const base = (c) => { const b = String(c).split('-')[0]; return ALIAS[b] || b; };
