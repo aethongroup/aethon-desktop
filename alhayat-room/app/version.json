@@ -1,10 +1,10 @@
 {
-  "version": "1.5.308",
-  "webVersion": "1.5.308",
+  "version": "1.5.309",
+  "webVersion": "1.5.309",
   "date": "2026-12-27",
   "notes": {
-    "ar": "شاشة التسجيل بقت ٤٠٠ على الكمبيوتر.",
-    "en": "The registration card is 400 on a desktop."
+    "ar": "الغرفة بقت أخف على السيرفر: الاتصال بيفضل مفتوح من غير ما يستهلك طول اليوم.",
+    "en": "The room is lighter on the server: a connected session no longer spends the day’s allowance."
   },
   "id_def": 4
 }

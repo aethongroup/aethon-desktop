@@ -271,6 +271,16 @@ export class Room {
     const seenDev = new Set();
     const out = [];
     const now = Date.now();
+    /* the sockets the platform holds, first: a hibernated room has no entries in this.clients at all */
+    try {
+      for (const a of this.wsRows()) {
+        const key = a.device || a.name;
+        if (seenDev.has(key)) continue;
+        seenDev.add(key);
+        const hand = a.hand && (now - a.hand) <= Room.HAND_MS ? a.hand : null;
+        out.push({ id: a.device || a.name, name: a.name, pic: a.pic || null, hand });
+      }
+    } catch (e) {}
     for (const c of this.clients.values()) {
       const key = c.device || c.id;
       if (seenDev.has(key)) continue;
@@ -318,6 +328,7 @@ export class Room {
 
   broadcast(event, data) {
     for (const c of this.clients.values()) this.send(c, event, data);
+    try { for (const r of this.wsRows()) this.wsSend(r.socket, event, data); } catch (e) {}
   }
 
   broadcastPresence() {
@@ -342,6 +353,68 @@ export class Room {
     if (handler) return this[handler](request, url);
     return new Response("not found", { status: 404, headers: this.cors() });
   }
+
+  /* ---------- THE SAME STREAM, ON A SOCKET THAT COSTS NOTHING WHEN IT IS IDLE ----------
+     Measured 2026-12-27: the account hit its Durable Objects daily limit and every DO-backed path answered 1101 from
+     16:36Z. An SSE stream holds the object OPEN for as long as it is connected - a classroom of students connected all
+     day is exactly the load that burns a free day's duration. The Hibernation API is the answer Cloudflare provides:
+     the socket is accepted by the platform, the object may be evicted while nothing happens, and the next message wakes
+     it. CORTEX's realtime room already works this way.
+     WHAT THIS ROUTE IS: the same events the SSE route sends - hello, presence, chat, relay, signal - carried as JSON
+     {e, d} on a websocket. The SSE route stays exactly as it is until this one is proved on the served host; nothing
+     here changes the old path.
+     WHAT SURVIVES HIBERNATION: nothing in a variable. Each socket carries its own row (name, device, account, picture,
+     raised hand) as an attachment the platform stores, so presence is rebuilt by reading the sockets rather than by
+     trusting a Map that an eviction would empty. */
+  async wsEvents(request, url) {
+    if ((request.headers.get("Upgrade") || "").toLowerCase() !== "websocket")
+      return new Response(JSON.stringify({ ok: false, error: "websocket_required" }), { status: 426, headers: this.cors({ "content-type": "application/json" }) });
+    const device = (url.searchParams.get("device") || "").slice(0, 40);
+    const tok = String(url.searchParams.get("token") || "");
+    let accName = null;
+    if (tok) accName = (await this.ctx.storage.get("tok:" + tok)) || null;
+    if (!accName) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors({ "content-type": "application/json" }) });
+    const myGroups = await this.groupsFor(accName);
+    const acc0 = await this.ctx.storage.get("acc:" + String(accName).toLowerCase());
+    const myPic = acc0 && acc0.pic ? acc0.pic.data : null;
+    const pair = new WebSocketPair();
+    const client = pair[0], server = pair[1];
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ name: accName, device, acc: accName, pic: myPic, hand: null, seen: Date.now() });
+    this.wsSend(server, "hello", { you: device, people: this.presence(), history: this.history, groups: myGroups });
+    this.broadcastPresence();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /* one row per socket, read from the platform's own attachments */
+  wsRows() {
+    const out = [];
+    for (const s of this.ctx.getWebSockets()) {
+      let a = null; try { a = s.deserializeAttachment(); } catch (e) {}
+      if (a) out.push({ socket: s, ...a });
+    }
+    return out;
+  }
+
+  wsSend(socket, event, data) {
+    try { socket.send(JSON.stringify({ e: event, d: data })); return true; } catch (e) { return false; }
+  }
+
+  webSocketMessage(socket, message) {
+    /* the page says nothing the routes do not already say over HTTP; a ping is answered so a client can prove the
+       socket is alive, and everything else is ignored on purpose */
+    try {
+      const v = JSON.parse(String(message));
+      if (v && v.t === "ping") this.wsSend(socket, "pong", { at: Date.now() });
+      if (v && v.t === "hand" && (v.up === true || v.up === false)) {
+        let a = null; try { a = socket.deserializeAttachment(); } catch (e) {}
+        if (a) { a.hand = v.up ? Date.now() : null; try { socket.serializeAttachment(a); } catch (e) {} this.broadcastPresence(); }
+      }
+    } catch (e) {}
+  }
+
+  webSocketClose() { this.broadcastPresence(); }
+  webSocketError() { this.broadcastPresence(); }
 
   async events(request, url) {
     let name = (url.searchParams.get("name") || "طالب").slice(0, 40);
