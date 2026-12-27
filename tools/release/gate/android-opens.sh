@@ -60,6 +60,25 @@ die_with_log() {
     fi
     could_not_run "$1 - the app never wrote a line, so whether it opens was not measured"
   fi
+  # THE PLATFORM CAN KILL A HEALTHY APP, AND THAT IS NOT A VERDICT ON THE APP. Measured 2026-12-27 on
+  # PRISM 1.0.157: the activity displayed ("Displayed dev.aethongroup.prism/.MainActivity: +2s463ms"), and
+  # sixteen seconds later the system killed the process because a Google Play Services provider died
+  # underneath it:
+  #   ActivityManager: Killing 5547:dev.aethongroup.prism/u0a174 (adj 0): depends on provider
+  #   com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent
+  # The gate read that as "FAIL: no process 11 s after launch" - a machine death reported as a product
+  # defect, on an APK whose onCreate crash had just been fixed. When the kill reason is the system's, say
+  # so and measure nothing; FAIL stays for a process that died of its own accord.
+  SYSCALL=$(grep -a -m2 -E "Killing [0-9]+:${PKG}[^ ]*.*(depends on provider|in dying proc|low memory|empty for [0-9]+s|has died:.*(provider|lmk))" "$OUT/logcat-fail.txt" 2>/dev/null || true)
+  if [ -n "$SYSCALL" ]; then
+    echo "  the system killed ${PKG}, not its own code:"
+    printf '%s\n' "$SYSCALL" | sed 's/^/    /'
+    DISPLAYED=$(grep -a -m1 -E "Displayed ${PKG}/" "$OUT/logcat-fail.txt" 2>/dev/null || true)
+    if [ -n "$DISPLAYED" ]; then
+      echo "  and the app had already drawn its activity: $(printf '%s' "$DISPLAYED" | sed 's/.*Displayed/Displayed/')"
+    fi
+    could_not_run "$1 - the platform killed the app (logcat above), so whether it stays open was not measured; that is a fact about the emulator, not a finding about the APK"
+  fi
   echo "FAIL: $1"
   echo "  --- the app's own lines from logcat ($(wc -l < "$OUT/app-lines.txt")):"
   grep -a -A8 'FATAL EXCEPTION' "$OUT/app-lines.txt" | head -24 | sed 's/^/    /'
