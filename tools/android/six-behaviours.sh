@@ -590,6 +590,9 @@ tap_id() {  # tap_id <element-id|css-selector> <behaviour> [hold]
   esac
   # the selector cannot be a file name, so the log is keyed by a slug of it
   _tslug=$(printf '%s' "$_tid" | tr -c 'A-Za-z0-9' '_')
+  # WHAT A REFUSED TAP LEFT BEHIND. The probe is one selector and its own words are printed beside its answer, so
+  # the line reads as what was asked rather than as what the step was hoping for.
+  _tprobe='[data-wsnew]'
   python3 tools/android/page-eval.py --json \
     --expr "(function(){var e=$_tfind;if(!e)return null;var b=e.getBoundingClientRect();var d=window.devicePixelRatio||1;var cx=(b.left+b.right)/2,cy=(b.top+b.bottom)/2;var hit=document.elementFromPoint(cx,cy);var ok=!!(hit&&(hit===e||e.contains(hit)||hit.contains(e)));var nm=function(n){if(!n)return null;var t=(n.tagName||'').toLowerCase();if(n.id)t+='#'+n.id;if(n.dataset){if(n.dataset.wsnew)t+='[data-wsnew='+n.dataset.wsnew+']';if(n.dataset.wsnewok)t+='[data-wsnewok]';if(n.dataset.wsfiles)t+='[data-wsfiles]';}var c=(n.getAttribute&&n.getAttribute('class'))||'';if(c)t+='.'+String(c).split(/\\s+/)[0];return t;};return {x:Math.round(cx*d),y:Math.round(cy*d),w:Math.round((b.right-b.left)*d),h:Math.round((b.bottom-b.top)*d),v:(e.value===undefined?null:String(e.value)),hit:nm(hit),hitOk:ok};})()" \
     > "out/ctrl-$_tslug.raw" 2>&1 || true
@@ -669,9 +672,12 @@ PY
       tap "$_tpt" 3
       shot "ctrl-$_tslug.aftertap"
       python3 tools/android/page-eval.py --json \
-        --expr "(function(){var b=document.querySelector('[data-wsnew]');var e=$_tfind;var r=e?e.getBoundingClientRect():null;return {naming_row_present:!!b,naming_row: b? b.tagName.toLowerCase() : null,target_w: r?Math.round(r.width):null,target_h: r?Math.round(r.height):null};})()" \
+        # THREE CONTROLS THAT ALL ANSWERED null LEAVE THREE IDENTICAL FILES. Run 52074724905's micBtn, startShare and
+        # camCancel raws were byte-identical - same ws line, same {"value": null} - and that is the answer, not a
+        # collapsed transfer: the page was asked three different questions and gave the same "nothing here" to each.
+        --expr "(function(){var b=document.querySelector('$_tprobe');var e=$_tfind;var r=e?e.getBoundingClientRect():null;return {probe_present:!!b,probe_tag: b? b.tagName.toLowerCase() : null,target_w: r?Math.round(r.width):null,target_h: r?Math.round(r.height):null};})()" \
         > "out/ctrl-$_tslug.aftertap" 2>&1 || true
-      _tat=$(python3 - "$_tslug" <<'PY'
+      _tat=$(python3 - "$_tslug" "$_tprobe" <<'PY'
 import json, sys
 raw = open("out/ctrl-%s.aftertap" % sys.argv[1], encoding="utf-8", errors="replace").read()
 o = None
@@ -684,8 +690,12 @@ for line in reversed(raw.splitlines()):
     except Exception:
         continue
 v = (o or {}).get("value") or {}
-print("naming row present after a human tap: %s; target rect now %sx%s"
-      % ("yes" if v.get("naming_row_present") else "no", v.get("target_w"), v.get("target_h")))
+# THE LABEL IS THE SELECTOR. This line used to read "naming row present after a human tap: yes" while the probe
+# asked for [data-wsnew] - the new-file BUTTON - so "yes" meant "the files column opened", which is what a raw tap
+# on the files toggle does. That line was read as a product fact about the naming row. A name that describes what
+# the step hoped to prove drifts from what it measured; a name built from the selector cannot.
+print("'%s' present after the tap: %s; target rect now %sx%s"
+      % (sys.argv[2], "yes" if v.get("probe_present") else "no", v.get("target_w"), v.get("target_h")))
 PY
 )
       echo "after a raw tap at $_tpt: $_tat" | tee -a out/3-controls.txt

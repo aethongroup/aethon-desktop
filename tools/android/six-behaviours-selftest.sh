@@ -641,6 +641,23 @@ else
   fi
 fi
 
+# 22. A LABEL WRITTEN FROM THE INTENT DRIFTS FROM THE PROBE. The obstruction path printed "naming row present after a
+# human tap: yes" while its probe asked for [data-wsnew] - the new-file button - so "yes" meant the files column had
+# opened. That line was read as a product fact about the naming row in run 33's log. The label is now built from the
+# selector the probe actually used, so the two cannot disagree. This case turns red if the old wording comes back.
+# The case reads the print statement, not the prose: the file's own note quotes the old wording to explain why it went,
+# and a check that cannot tell a comment from a line of code would go red on its own explanation.
+if grep -qE 'print\("naming row present after a human tap' "$SCRIPT"; then
+  fail "the obstruction line is labelled from what the step hoped to prove again, not from the selector it asked for"
+else
+  pass "the obstruction line is labelled from the selector the probe asked for, not from the naming row it hoped to find"
+fi
+if grep -q "present after the tap" "$SCRIPT" && grep -q "_tprobe=" "$SCRIPT"; then
+  pass "the probe is one named selector and its own words are printed beside its answer"
+else
+  fail "the probe's label is not built from the selector it uses"
+fi
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 [ "${CR:-0}" -eq 0 ] || { echo "the self-test measured everything except the packed page, so this is a could-not-run rather than a pass"; exit 3; }
