@@ -323,7 +323,11 @@ if (lastSeen.denyError) { RESULT.denyError = String(lastSeen.denyError).slice(0,
 /* WHAT THE PAGE THREW, IF ANYTHING. Printed whether or not the trace moved: a handler that throws on its first line and a
    click that never reached the button produce the same empty trace, and only this list tells them apart. */
 if (cdp.events && cdp.events.length) {
-  RESULT.pageErrors = cdp.events.slice(0, 10).map((e) => e.method + ': ' + String(e.text).slice(0, 300));
+  // A CONSOLE LINE IS NOT A PAGE ERROR. The page's own LUCID-DENY lines arrive through Runtime.consoleAPICalled, and
+  // printing them as "page error: console: LUCID-DENY marker ..." made a working handler read as a throw (run
+  // 52060034125). They are carried in RESULT.denyConsole, where they belong.
+  RESULT.pageErrors = cdp.events.filter((e) => e.method !== 'console').slice(0, 10)
+    .map((e) => e.method + ': ' + String(e.text).slice(0, 300));
   for (const line of RESULT.pageErrors) say('page error: ' + line);
 }
 RESULT.events = lastSeen.events || 0;
@@ -346,9 +350,19 @@ if (DECISION === 'deny') {
   if (lastSeen.errorAfter) finish(1, 'measured-but-did-not-act', 'the deny answer produced an error in the trace: ' + lastSeen.errorAfter);
   if (!RESULT.approveSent && !RESULT.denied) {
     /* THE THREE CAUSES ARE NAMED, NOT AVERAGED. Without the marker all three read "the card may not have been answered". */
-    const why = RESULT.denyClicked
-      ? 'the deny handler RAN (denyClicked is in the trace) and wrote neither denySent nor denyAnswer, so it threw in between' + (RESULT.pageErrors && RESULT.pageErrors.length ? ' - the page said: ' + RESULT.pageErrors[0] : ' and the page threw nothing it reported')
-      : 'the click never reached the deny handler (no denyClicked in the trace), so the selector or an overlay is the suspect' + (RESULT.pageErrors && RESULT.pageErrors.length ? ' - the page said: ' + RESULT.pageErrors[0] : ' and the page threw nothing it reported');
+    /* THE SENTENCE HAS TO READ THE FIELDS IT IS DESCRIBING. It said "wrote neither denySent nor denyAnswer, so it threw in
+       between" while RESULT.denySent was TRUE - run 52060034125's own console lines were "LUCID-DENY marker pl108b7dd0"
+       and "LUCID-DENY sent pl108b7dd0", with no error line at all. The handler ran to the end and the deny was sent; what
+       did not happen is the agent answering it. A wrapper that paraphrases its callee's answer into a different verdict is
+       the defect. */
+    const said = (RESULT.pageErrors && RESULT.pageErrors.length) ? ' - the page said: ' + RESULT.pageErrors[0] : '';
+    const why = !RESULT.denyClicked
+      ? 'the click never reached the deny handler (no denyClicked in the trace), so the selector or an overlay is the suspect' + said
+      : (RESULT.denySent
+          ? 'the deny handler ran and SENT the deny (' + (RESULT.denyConsole || []).join(' / ') + '), and the agent never answered it: the page recorded no denyAnswer, so nothing came back'
+          : (RESULT.denyError
+              ? 'the deny handler ran and threw before sending: ' + RESULT.denyError
+              : 'the deny handler RAN (denyClicked is in the trace) and wrote neither denySent nor denyAnswer and no error line, so where it stopped is not recorded' + said));
     finish(1, 'measured-but-did-not-act', 'the deny button was pressed and nothing answered: ' + why);
   }
   finish(0, 'denied', 'the card was denied and the app recorded the answer; whether Chrome stayed shut is the OS reading, which this script cannot take');
