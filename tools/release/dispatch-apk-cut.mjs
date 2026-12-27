@@ -291,6 +291,80 @@ async function cutInFlight({ repo, workflow, token, dryRun }) {
 }
 
 // ---- the dispatch ----------------------------------------------------------------------------------------
+// ---- the tree the cut will build carries the version being cut ------------------------------------------
+// A DEPLOY THAT DISPATCHES A VERSION ITS OWN TREE DOES NOT CARRY is a dispatch the cut has to refuse, and on
+// 2026-12-27 it refused two of them: almahdy run 52095436640 (dispatch 1.0.50, tree 1.0.48) and EON's cut
+// 52131069025 (dispatch 1.12.37, tree 1.12.36 - "the dispatch asks for 1.12.37 and the tree says 1.12.36").
+// Two in one day is the shape of the deploy, not a slip: the payload moves and the app tree does not.
+// So the tree is bumped here, in this same act, before anything is dispatched. If it cannot be bumped, nothing
+// is dispatched and this names the tree it could not bump - a gate that refuses a dispatch the deploy itself
+// created is a gate that will keep doing this every time somebody ships a site change.
+function treeNumbers(text) {
+  const name = text.match(/versionName\s+["']([^"']+)["']/);
+  const code = text.match(/versionCode\s+(\d+)/);
+  return { name: name ? name[1] : '', code: code ? code[1] : '' };
+}
+
+function bumpTreeText(text, version, versionCode) {
+  return text
+    .replace(/(versionName\s+["'])[^"']+(["'])/, `$1${version}$2`)
+    .replace(/(versionCode\s+)\d+/, `$1${versionCode}`);
+}
+
+async function ensureTreeCarries({ entry, product, values, token, dryRun }) {
+  const tf = entry.tree_file;
+  if (!tf) {
+    say(`tree check: ${product} declares no tree_file in tools/release/apk-cuts.json, so whether the tree the cut builds carries ${values.version} was not checked`);
+    return { bumped: false };
+  }
+  const ref = values.tree || 'main';
+  const getUrl = `${API}/repos/${entry.repo}/contents/${tf}?ref=${encodeURIComponent(ref)}`;
+  const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'aethon-dispatch-apk-cut' };
+  if (dryRun) {
+    say(`DRY RUN: would read ${getUrl} and bump it to ${values.version} / ${values.versionCode} if it lags`);
+    return { bumped: false };
+  }
+  let res;
+  try { res = await fetch(getUrl, { headers }); }
+  catch (e) { couldNotRun(`COULD-NOT-RUN: ${tf} in ${entry.repo} could not be read (${e.message}), so whether the tree the cut builds carries ${values.version} is unknown. Nothing was dispatched.`); }
+  if (res.status !== 200) {
+    couldNotRun(`COULD-NOT-RUN: ${tf} in ${entry.repo} answered HTTP ${res.status} at ${ref}, so whether the tree the cut builds carries ${values.version} is unknown. Nothing was dispatched.`);
+  }
+  const doc = await res.json();
+  const text = Buffer.from(doc.content || '', 'base64').toString('utf8');
+  const have = treeNumbers(text);
+  if (have.name === String(values.version) && String(have.code) === String(values.versionCode)) {
+    say(`tree check: ${tf} carries ${have.name} / ${have.code}, which is what this cut asks for`);
+    return { bumped: false };
+  }
+  if (!have.name || !have.code) {
+    refuse(`REFUSED: ${tf} in ${entry.repo} carries no versionName or no versionCode this can read (found ${JSON.stringify(have)}), so it cannot be brought to ${values.version} / ${values.versionCode} and nothing was dispatched.`);
+  }
+  let put;
+  try {
+    put = await fetch(`${API}/repos/${entry.repo}/contents/${tf}`, {
+      method: 'PUT',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        message: `the app tree follows the payload: ${have.name} -> ${values.version} (${have.code} -> ${values.versionCode})`,
+        content: Buffer.from(bumpTreeText(text, values.version, values.versionCode), 'utf8').toString('base64'),
+        sha: doc.sha,
+        branch: 'main'
+      })
+    });
+  } catch (e) {
+    couldNotRun(`COULD-NOT-RUN: ${tf} in ${entry.repo} could not be bumped (${e.message}). Nothing was dispatched.`);
+  }
+  if (put.status !== 200 && put.status !== 201) {
+    const t = await put.text().catch(() => '');
+    refuse(`REFUSED: the tree the cut builds, ${tf} in ${entry.repo}, carries ${have.name} / ${have.code} and this dispatch asks for ${values.version} / ${values.versionCode}, and it could not be bumped (HTTP ${put.status}). Nothing was dispatched - a dispatch the tree does not carry is a cut the gate must refuse, and refusing it here is the same red one run earlier with the tree named. ${t.slice(0, 200)}`);
+  }
+  const out = await put.json().catch(() => ({}));
+  const commit = (out && out.commit && out.commit.sha) || '';
+  say(`tree bumped: ${tf} in ${entry.repo} ${have.name} / ${have.code} -> ${values.version} / ${values.versionCode} in commit ${commit || '(the answer named no commit)'}`);
+  return { bumped: true, commit };
+}
+
 async function dispatch({ repo, workflow, inputs, token, dryRun, derivedFrom }) {
   const url = `${API}/repos/${repo}/actions/workflows/${workflow}/dispatches`;
   /* A COMMIT SHA IS NOT A REF, and that is measured rather than assumed. The intent behind naming the tree - the
@@ -484,7 +558,33 @@ if (has('--self-test')) {
   let routeStatus = 200;
   let routeBody = JSON.stringify({ version: '1.12.31', tag: 'eon-android-v1.12.31' });
   let runsBody = JSON.stringify({ total_count: 0, workflow_runs: [] });
+  // The app tree the cut will build, and what a bump of it is answered with.
+  let treeText = 'android {\n  versionCode 11231\n  versionName "1.12.31"\n}\n';
+  const treePuts = [];
+  let treePutStatus = 200;
   const srv = http.createServer((req, res) => {
+    if (req.url.includes('/contents/')) {
+      if (req.method === 'PUT') {
+        let b = '';
+        req.on('data', (d) => { b += d; });
+        req.on('end', () => {
+          served.push(`PUT ${req.url} ${b}`);
+          if (treePutStatus !== 200) {
+            res.writeHead(treePutStatus, { 'content-type': 'application/json' });
+            res.end('{"message":"Resource not accessible by integration"}');
+            return;
+          }
+          treePuts.push(JSON.parse(b));
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ commit: { sha: 'bumped1234' } }));
+        });
+        return;
+      }
+      served.push(`GET ${req.url}`);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ content: Buffer.from(treeText, 'utf8').toString('base64'), sha: 'blobsha1' }));
+      return;
+    }
     if (req.url.includes('/runs')) {
       served.push(`RUNS ${req.url}`);
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -599,10 +699,56 @@ if (has('--self-test')) {
   }
   runsBody = JSON.stringify({ total_count: 0, workflow_runs: [] });
 
+  // THE TREE THE CUT BUILDS CARRIES THE VERSION BEING CUT. On 2026-12-27 two dispatches were refused for exactly
+  // this - almahdy run 52095436640 (dispatch 1.0.50, tree 1.0.48) and EON's cut 52131069025 (dispatch 1.12.37,
+  // tree 1.12.36) - and both refusals were the deploy's own shape. These three cases hold the new rule: bump in
+  // this act and dispatch the bumped commit; do not bump what already agrees; and dispatch NOTHING when the
+  // tree cannot be bumped, naming it.
+  treeText = 'android {\n  versionCode 11230\n  versionName "1.12.30"\n}\n';
+  treePuts.length = 0; treePutStatus = 200; served.length = 0;
+  releaseStatus = 404; releaseBody = '{"message":"Not Found"}'; routeStatus = 200;
+  runsBody = JSON.stringify({ total_count: 0, workflow_runs: [] });
+  c = await runAsync(['eon', '--version-file', good, '--tree', 'deadbeef']);
+  const bumpPut = treePuts[0];
+  const bumpedText = bumpPut ? Buffer.from(bumpPut.content, 'base64').toString('utf8') : '';
+  const bumpPosts = served.filter((l) => l.startsWith('POST'));
+  if (c.code !== 0 || !bumpPut || !/versionName "1\.12\.31"/.test(bumpedText) || !/versionCode 11231/.test(bumpedText)) {
+    failures.push(`a tree one version behind was not bumped to the cut's version: ${c.out} | put: ${JSON.stringify(bumpPut || null)}`);
+  }
+  if (bumpPosts.length !== 1 || !bumpPosts[0].includes('"eon_ref":"bumped1234"')) {
+    failures.push(`the dispatch did not carry the bumped commit as its tree: ${bumpPosts.join(' ; ') || 'no POST'}`);
+  }
+  if (!/tree bumped: eon-android-src\/android\/app\/build\.gradle/.test(c.out)) {
+    failures.push(`the bump did not name the tree file: ${c.out}`);
+  }
+
+  treeText = 'android {\n  versionCode 11231\n  versionName "1.12.31"\n}\n';
+  treePuts.length = 0; served.length = 0;
+  c = await runAsync(['eon', '--version-file', good, '--tree', 'deadbeef']);
+  if (c.code !== 0 || treePuts.length !== 0) {
+    failures.push(`a tree that already carries the cut's version was bumped anyway: ${c.out} | puts: ${treePuts.length}`);
+  }
+  const okPosts = served.filter((l) => l.startsWith('POST'));
+  if (okPosts.length !== 1 || !okPosts[0].includes('"eon_ref":"deadbeef"')) {
+    failures.push(`a tree that already agrees did not dispatch against the deployed commit: ${okPosts.join(' ; ') || 'no POST'}`);
+  }
+
+  treeText = 'android {\n  versionCode 11230\n  versionName "1.12.30"\n}\n';
+  treePuts.length = 0; treePutStatus = 403; served.length = 0;
+  c = await runAsync(['eon', '--version-file', good, '--tree', 'deadbeef']);
+  if (c.code !== 2 || served.some((l) => l.startsWith('POST'))) {
+    failures.push(`a tree that could not be bumped still dispatched something: ${c.out} | served: ${served.join(' ; ')}`);
+  }
+  if (!/could not be bumped \(HTTP 403\)/.test(c.out) || !/eon-android-src\/android\/app\/build\.gradle/.test(c.out)
+      || !/Nothing was dispatched/.test(c.out)) {
+    failures.push(`a refused bump did not name the tree and say nothing was dispatched: ${c.out}`);
+  }
+  treePutStatus = 200;
+
   srv.close();
 
   if (failures.length) { for (const f of failures) console.error('SELF-TEST FAIL ' + f); process.exit(1); }
-  say('SELF-TEST OK: against a stub API, a public release posts nothing and no release posts exactly one dispatch carrying the tree\'s own version, code and stamp; the release guard skips a public release, dispatches for a draft, for no release and for an unreadable body, and refuses a token GitHub refuses; a mapped product fills every input from its own version file, an unmapped product is refused by name, a product whose cut needs values the table does not hold is refused with that list, a version file without a versionCode is refused, a missing version file is refused, and a version_code that is not a number is refused; and for a product whose version file is a feed, the code is derived from the version it names and printed with its arithmetic, a feed that names 1.5.41 beside versionCode 10540 is refused as contradicting itself and posts nothing, and the derived pair is what reaches the wire; and a product that names the page its cut wraps has that page read too, so a page deriving a different pair than the feed is refused with both pairs named rather than dispatched. Nothing was dispatched by any of these.');
+  say('SELF-TEST OK: against a stub API, a public release posts nothing and no release posts exactly one dispatch carrying the tree\'s own version, code and stamp; the release guard skips a public release, dispatches for a draft, for no release and for an unreadable body, and refuses a token GitHub refuses; a mapped product fills every input from its own version file, an unmapped product is refused by name, a product whose cut needs values the table does not hold is refused with that list, a version file without a versionCode is refused, a missing version file is refused, and a version_code that is not a number is refused; and for a product whose version file is a feed, the code is derived from the version it names and printed with its arithmetic, a feed that names 1.5.41 beside versionCode 10540 is refused as contradicting itself and posts nothing, and the derived pair is what reaches the wire; and a product that names the page its cut wraps has that page read too, so a page deriving a different pair than the feed is refused with both pairs named rather than dispatched; and the tree the cut builds is held to the version being cut - one version behind, it is bumped in the same act and the dispatch carries the bumped commit, already level it is not touched and the dispatch carries the deployed commit, and a bump GitHub refuses dispatches nothing and names the tree. Nothing was dispatched by any of these.');
   process.exit(0);
 }
 
@@ -669,6 +815,8 @@ if (entry.release_tag && !has('--force')) {
             + `and this tree says ${values.version}. This product's cut has no feed-only path, so nothing was dispatched. `
             + `The route and the feed behind it belong to the product's own lane.`);
         }
+        const feedTree = await ensureTreeCarries({ entry, product, values, token, dryRun: has('--dry-run') });
+        if (feedTree.bumped && feedTree.commit) { values.tree = feedTree.commit; Object.assign(inputs, fill(entry.values, values, product, versionFile)); }
         const feedInputs = { ...inputs, feed_only: 'true' };
         say(`the release is public but the route serves ${route.version}, so the feed never landed; dispatching the feed only`);
         const c = await dispatch({ repo: entry.repo, workflow: entry.workflow, inputs: feedInputs, token, dryRun: has('--dry-run'), derivedFrom: values.derivedFrom });
@@ -695,6 +843,12 @@ if (!has('--force')) {
       + `the version it served (${values.version}) is cut by the next deploy after that one publishes`);
     process.exit(0);
   }
+}
+// THE TREE, BEFORE THE DISPATCH. Bumped in this act or not dispatched at all.
+const treeState = await ensureTreeCarries({ entry, product, values, token, dryRun: has('--dry-run') });
+if (treeState.bumped && treeState.commit) {
+  values.tree = treeState.commit;
+  Object.assign(inputs, fill(entry.values, values, product, versionFile));
 }
 const code = await dispatch({ repo: entry.repo, workflow: entry.workflow, inputs, token, dryRun: has('--dry-run'), derivedFrom: values.derivedFrom });
 process.exit(code);

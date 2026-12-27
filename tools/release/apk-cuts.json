@@ -21,9 +21,10 @@
         "sha": "4163bf8ca8ab588a16714906414fb626ecf45df4",
         "where": "aethongroup/eon, .github/workflows/site-deploy.yml, the actions/checkout ref for the pinned/ path that the step 'The Android app follows the payload this deploy just made live' runs this script from",
         "why_pinned": "The deploy runs this script out of a pinned checkout rather than out of this tree, so the pin decides which version of the dispatch logic eon gets. 4163bf8ca is the first pin that carries dispatch-apk-cut.mjs at all; before it the step had no script to run.",
-        "moves_when": "the script changes in something eon's step actually reads - its arguments, the shape of eon's VERSION.json, or how a version code is derived. It does not move for a fix that only touches a product whose version file declares version_code_rule, such as 156ba51f4 (the room's feed pair), because eon's file carries its own versionCode and declares no rule. Moving it edits eon's release workflow, so it needs the same evidence any pin move needs: a deploy that proves the pinned script still names the right numbers, or a failure that names the old pin."
+        "moves_when": "the script changes in something eon's step actually reads - its arguments, the shape of eon's VERSION.json, or how a version code is derived. It does not move for a fix that only touches a product whose version file declares version_code_rule, such as 156ba51f4 (the room's feed pair), because eon's file carries its own versionCode and declares no rule. Moving it edits eon's release workflow, so it needs the same evidence any pin move needs: a deploy that proves the pinned script still names the right numbers, or a failure that names the old pin. A script change that writes to the tree also moves this pin: the pinned copy cannot bump eon-android-src/android/app/build.gradle, so a deploy running it still dispatches a version its tree does not carry and the cut refuses it by name. Moving it edits eon's release workflow, which needs the same evidence as any pin move."
       },
-      "route_note": "A public release is half the condition: the guard reads this route too, so a release that exists while the route still serves an older build is not read as the app already following the payload."
+      "route_note": "A public release is half the condition: the guard reads this route too, so a release that exists while the route still serves an older build is not read as the app already following the payload.",
+      "tree_file": "eon-android-src/android/app/build.gradle"
     },
     "cortex": {
       "repo": "aethongroup/aethon-desktop",
@@ -38,7 +39,8 @@
       ],
       "note": "The cut takes site and edition, which describe which payload and which CORTEX edition the APK wraps. Its deploy knows both; this table does not, and guessing either would dispatch a build of the wrong edition.",
       "route": "https://datum-dl.pages.dev/version/cortex/android",
-      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name."
+      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name.",
+      "tree_file": "cortex-android-src/app/build.gradle"
     },
     "cortex-full": {
       "repo": "aethongroup/aethon-desktop",
@@ -53,7 +55,8 @@
       ],
       "note": "CORTEX Full is the parent's Android lane with the full edition, named here so the desktop leg is not the only record of it. It is refused by name like its parent: the cut takes site and edition, which this table does not know, and guessing either would dispatch a build of the wrong edition. Its desktop packages are a different matter - CORTEX cuts those with one bespoke workflow per release (cortex-desk-*.yml), not with a parameterised dispatch, so cortex-full needs its own workflow modelled on cortex-desk-linux.yml before there is anything to dispatch for Linux.",
       "route": "https://datum-dl.pages.dev/version/cortex-full/android",
-      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name."
+      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name.",
+      "tree_file": "cortex-android-src/app/build.gradle"
     },
     "lucid": {
       "repo": "aethongroup/aethon-desktop",
@@ -68,7 +71,8 @@
       ],
       "note": "The cut names the payload tag it must wrap and the release tag it will publish; both are the deploy's facts, not this table's.",
       "route": "https://datum-dl.pages.dev/version/lucid/android",
-      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name."
+      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name.",
+      "tree_file": "lucid-android-src/android/app/build.gradle"
     },
     "prism": {
       "repo": "aethongroup/aethon-desktop",
@@ -84,7 +88,8 @@
       ],
       "note": "Same shape as LUCID: the payload tag and release tag belong to the deploy, and repackage is a decision the cut's caller makes.",
       "route": "https://datum-dl.pages.dev/version/prism/android",
-      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name."
+      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name.",
+      "tree_file": "prism-android-src/app/build.gradle"
     },
     "orion": {
       "repo": "aethongroup/aethon-desktop",
@@ -96,7 +101,8 @@
       "needs": [
         "site"
       ],
-      "note": "The cut takes the site whose payload it must wrap. orion-web's rename has not settled, so its deploy is not wired either."
+      "note": "The cut takes the site whose payload it must wrap. orion-web's rename has not settled, so its deploy is not wired either.",
+      "tree_file": "orion-android-src/app/build.gradle"
     },
     "nur": {
       "repo": "aethongroup/aethon-desktop",
@@ -108,7 +114,8 @@
       "needs": [
         "site"
       ],
-      "note": "The cut takes the site whose payload it must wrap."
+      "note": "The cut takes the site whose payload it must wrap.",
+      "tree_file": "nur-android-src/app/build.gradle"
     },
     "almahdy": {
       "repo": "aethongroup/aethon-desktop",
@@ -120,7 +127,8 @@
       "needs": [
         "site"
       ],
-      "note": "The cut takes the site whose payload it must wrap, and its gate inputs (gate_run, gate_store_run) name earlier runs by id, which a deploy cannot invent."
+      "note": "The cut takes the site whose payload it must wrap, and its gate inputs (gate_run, gate_store_run) name earlier runs by id, which a deploy cannot invent.",
+      "tree_file": "almahdy-android-src/app/build.gradle"
     },
     "ferry": {
       "repo": "aethongroup/aethon-desktop",
@@ -180,7 +188,8 @@
       "version_from": "webVersion",
       "version_code_rule": "major*10000+minor*100+patch",
       "page": "alhayat-room/deploy/public/index.html",
-      "route_note": "A public release is half the condition. On 2026-12-20 1.5.42's release published and its feed push failed three times, so the route still served 1.5.41; this route is what tells the difference, and feed_only=true is the path that writes the missing row."
+      "route_note": "A public release is half the condition. On 2026-12-20 1.5.42's release published and its feed push failed three times, so the route still served 1.5.41; this route is what tells the difference, and feed_only=true is the path that writes the missing row.",
+      "tree_file": "alhayat-room-android-src/app/build.gradle"
     },
     "ident": {
       "repo": "aethongroup/aethon-desktop",
@@ -211,7 +220,8 @@
       "needs": [
         "a dispatchable version"
       ],
-      "note": "This cut takes no inputs at all, so it can only rebuild whatever its own tree says; it cannot be told which payload landed and therefore cannot follow a deploy."
+      "note": "This cut takes no inputs at all, so it can only rebuild whatever its own tree says; it cannot be told which payload landed and therefore cannot follow a deploy.",
+      "tree_file": "alhayat-android-src/app/build.gradle"
     },
     "datum-tv": {
       "repo": "aethongroup/aethon-desktop",
@@ -225,7 +235,8 @@
       ],
       "note": "Its cut takes only publish, and it cannot build until the four DATUMTV_* secrets exist. The dispatch would be honest and the build would stop at the key.",
       "route": "https://datum-dl.pages.dev/version/datum-tv/android",
-      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name."
+      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name.",
+      "tree_file": "datum-tv/android/app/build.gradle"
     }
   }
 }
