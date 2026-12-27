@@ -3441,7 +3441,13 @@ jobs:
           printf '%s\n' "$assets" | grep -qE '\.exe$' && export CARRY_WINDOWS=1 || true
           printf '%s\n' "$assets" | grep -qE '\.AppImage$|_amd64\.deb$' && export CARRY_LINUX=1 || true
           printf '%s\n' "$assets" | grep -qE '\.dmg$' && export CARRY_MAC=1 || true
-          bash tools/release/latest-pointer-assert.sh --slug "$SLUG" --tag "$TAG" --version "$VERSION" --wait 60
+          # THE CEILING IS THIS CALLER'S DECISION, AND IT IS LONGER THAN THE LAG IT WAITS OUT. Measured
+          # 2026-12-27: v1.5.318 published at 21:19 and /latest handed out 1.5.315 until about 21:32, so a
+          # sixty-second wait would have turned every release as slow as that one red for being exactly as
+          # slow as it was. 900s covers the measured lag with room, and the wait is bounded and named rather
+          # than a hope: inside it the release continues and the line says how long it waited, past it the
+          # assertion decides, and a pointer that never answers is COULD-NOT-RUN.
+          bash tools/release/latest-pointer-assert.sh --slug "$SLUG" --tag "$TAG" --version "$VERSION" --ceiling 900
 
       - name: Every secret this job needed was read through the guard
         if: always()
