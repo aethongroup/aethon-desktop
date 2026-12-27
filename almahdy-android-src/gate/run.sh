@@ -1572,12 +1572,25 @@ dist_cell() {  # the number a launch produced, or the word for one it did not
 }
 DIST_N=5
 DIST_I=0
+# NO DIALOG STANDS OVER A COLD LAUNCH. The grants were asserted with pm grant only in the
+# GATE_ONLY=content-ready mode, so in a full run the app could raise its own microphone dialog during a
+# distribution launch - measured 2026-12-27 (run 52168159885): the page had its data at 2353 ms, then
+# "page permission needs the Android dialog: [android.permission.RECORD_AUDIO]" at 20:53:39 and no resume
+# until 20:53:59, which the row then read as a 24185 ms reveal. A reading taken while the foreground belongs
+# to a system dialog is not a cold launch, so the two grants are asserted here, before the first launch, and
+# the dump is printed so a run that could not grant says so instead of measuring behind a dialog.
+adb shell pm grant "$PKG" android.permission.CAMERA >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
+echo "cap distribution: both grants asserted with pm grant before the first cold launch, so no dialog stands over the page:"
+adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -E 'android\.permission\.(CAMERA|RECORD_AUDIO): granted=' | sed 's/^/  /' || true
 DIST_PAINT=""
 DIST_READY=""
 DIST_REVEAL=""
 DIST_CAP=""
 DIST_GAP_MAX=""
 DIST_RD_MAX=""
+DIST_SPOILED=""
+DIST_JUDGED=0
 for DIST_K in 1 2 3 4 5; do DIST_P[$DIST_K]=""; DIST_R[$DIST_K]=""; DIST_D[$DIST_K]=""; DIST_V[$DIST_K]=""; done
 while [ "$DIST_I" -lt "$DIST_N" ]; do
   DIST_I=$((DIST_I + 1))
@@ -1613,7 +1626,21 @@ while [ "$DIST_I" -lt "$DIST_N" ]; do
   if [ -n "$D_R" ]; then DIST_READY="$DIST_READY $D_R"; fi
   if [ -n "$D_V" ]; then DIST_REVEAL="$DIST_REVEAL $D_V"; fi
   if [ -n "$D_C" ]; then DIST_CAP="$D_C"; fi
-  if [ -n "$D_P" ] && [ -n "$D_R" ]; then
+  # A LAUNCH THE GATE SPOILED IS NOT A COLD LAUNCH. Measured 2026-12-27 (run 52168159885): the page had its
+  # card written at 2030 ms and its data at 2353 ms, then this gate's own microphone probe raised a system
+  # dialog at 20:53:39 and the app was not resumed until 20:53:59 - so the reveal the row read as "24185 ms"
+  # was the dialog closing, not the app starting. The same run's cap-control launch is the other outlier by
+  # design: it exists to have its shell ignored, so its reveal IS the cap. Both are named here and neither is
+  # counted, because a worst-over-five figure that includes the instrument's own interventions can never be
+  # met and teaches everyone to ignore the row.
+  D_SPOIL=""
+  if grep -q 'page permission needs the Android dialog' "$DIST_LOG" 2>/dev/null; then D_SPOIL="a permission dialog this gate raised"; fi
+  if grep -q 'the page never spoke' "$DIST_LOG" 2>/dev/null; then D_SPOIL="${D_SPOIL:+$D_SPOIL and }the cap control, whose shell is ignored by design"; fi
+  if [ -n "$D_SPOIL" ]; then
+    DIST_SPOILED="$DIST_SPOILED ${DIST_I}:${D_SPOIL}"
+    echo "cap distribution $DIST_I/$DIST_N: not counted - $D_SPOIL"
+  fi
+  if [ -n "$D_P" ] && [ -n "$D_R" ] && [ -z "$D_SPOIL" ]; then
     D_GAP=$((D_R - D_P))
     if [ -z "$DIST_GAP_MAX" ] || [ "$D_GAP" -gt "$DIST_GAP_MAX" ]; then DIST_GAP_MAX="$D_GAP"; fi
   fi
@@ -1621,9 +1648,10 @@ while [ "$DIST_I" -lt "$DIST_N" ]; do
   # to be the whole state round-trip (2826 ms, run 48479753067) because the data marker caused the
   # reveal; with the cover lifting on the shell it should be close to nothing, and the price is a
   # longer cover, which the shell-paint column carries.
-  if [ -n "$D_D" ] && [ -n "$D_V" ]; then
+  if [ -n "$D_D" ] && [ -n "$D_V" ] && [ -z "$D_SPOIL" ]; then
     D_GAPRD=$((D_D - D_V))
     if [ -z "$DIST_RD_MAX" ] || [ "$D_GAPRD" -gt "$DIST_RD_MAX" ]; then DIST_RD_MAX="$D_GAPRD"; fi
+    DIST_JUDGED=$((DIST_JUDGED + 1))
   fi
 done
 echo "cap distribution, per cold launch (milliseconds from app start):"
@@ -1659,7 +1687,7 @@ if [ -n "$DIST_REVEAL" ]; then DIST_REVEAL_SHOW="$DIST_REVEAL"; else DIST_REVEAL
 if [ -n "$DIST_CAP" ]; then DIST_CAP_SHOW="$DIST_CAP ms"; else DIST_CAP_SHOW="not logged by this build"; fi
 if [ -n "$DIST_GAP_MAX" ]; then DIST_GAP_SHOW="${DIST_GAP_MAX} ms"; else DIST_GAP_SHOW="not measurable"; fi
 if [ -n "$DIST_RD_MAX" ]; then DIST_RD_SHOW="${DIST_RD_MAX} ms"; else DIST_RD_SHOW="not measurable"; fi
-echo "cover and state, ${DIST_N} cold launches: paint readings (${DIST_PAINT_N}):${DIST_PAINT_SHOW}; shell readings (${DIST_READY_N}):${DIST_READY_SHOW}; reveal readings (${DIST_REVEAL_N}):${DIST_REVEAL_SHOW}; the valve: ${DIST_CAP_SHOW}; the cover was held up to ${DIST_GAP_SHOW} between the page's first paint and its shell; the worst gap between the cover lifting and the state landing was ${DIST_RD_SHOW}"
+echo "cover and state, ${DIST_N} cold launches: paint readings (${DIST_PAINT_N}):${DIST_PAINT_SHOW}; shell readings (${DIST_READY_N}):${DIST_READY_SHOW}; reveal readings (${DIST_REVEAL_N}):${DIST_REVEAL_SHOW}; the valve: ${DIST_CAP_SHOW}; the cover was held up to ${DIST_GAP_SHOW} between the page's first paint and its shell; the worst gap between the cover lifting and the state landing was ${DIST_RD_SHOW} over ${DIST_JUDGED} launch(es) this gate did not spoil; not counted:${DIST_SPOILED:- nothing}"
 if [ "$DIST_READY_N" -lt "$DIST_N" ]; then
   if modern_api; then
     # The row's criterion is the app's own cover lifting off the page's shell. From Android 12 there is no
@@ -1671,7 +1699,7 @@ if [ "$DIST_READY_N" -lt "$DIST_N" ]; then
     row COULD-NOT-MEASURE "$(inp "cold launch readings:refused")" "the cover and the state: only ${DIST_READY_N} of ${DIST_N} cold launches produced a shell line, so the gap this change exists to close cannot be read from this set (paint readings:${DIST_PAINT_SHOW}, shell readings:${DIST_READY_SHOW}, reveal readings:${DIST_REVEAL_SHOW})"
   fi
 elif [ -z "$DIST_RD_MAX" ]; then
-  row COULD-NOT-MEASURE "$(inp "cold launch readings:read", "reveal or data line:refused")" "the cover and the state: no cold launch produced both a reveal line and a data line, so the gap between the cover lifting and the state landing was not measured (reveal readings:${DIST_REVEAL_SHOW}, shell readings:${DIST_READY_SHOW})"
+  row COULD-NOT-MEASURE "$(inp "cold launch readings:read", "reveal or data line:refused")" "the cover and the state: no cold launch produced both a reveal line and a data line that this gate did not spoil, so the gap between the cover lifting and the state landing was not measured (reveal readings:${DIST_REVEAL_SHOW}, shell readings:${DIST_READY_SHOW}; not counted:${DIST_SPOILED:- nothing named})"
 elif [ "$DIST_RD_MAX" -le 500 ]; then
   row PASS "$(inp "cold launch readings:read")" "the cover lifted on the page's shell and the state landed ${DIST_RD_SHOW} behind it at worst over ${DIST_N} cold launches (shell readings${DIST_READY_SHOW}, reveal readings${DIST_REVEAL_SHOW}), against the 2826 ms this gap was before the change; the price is a cover held up to ${DIST_GAP_SHOW} until the shell, which is the honest trade"
 else
