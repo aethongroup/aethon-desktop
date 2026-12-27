@@ -12,8 +12,8 @@ production moves, so the note describes whatever is here now, not only the first
      disagree. Everything outside these markers is written by a person and is never touched here. -->
 - File: `sentrix-engine/deployed/worker.mjs`
 - Size: 6495506 bytes
-- SHA-256: `17d11ac46a537b1a4b0df3276aed2fdd7a2f10efa2156b810377349c824aa41d`
-- Block written at: 2026-12-26T06:05:42Z
+- SHA-256: `26991cc1b3e60058df2f3c3296d5b3340559f162565ff0e16adc8b664be88f67`
+- Block written at: 2026-12-27T18:13:12Z
 <!-- measured:end -->
 
 - `worker.mjs` - the deployed script, byte for byte.
