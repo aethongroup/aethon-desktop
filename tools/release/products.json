@@ -218,6 +218,11 @@
    "linux",
    "mac"
   ],
+  "maktab-library-desktop": [
+   "windows",
+   "linux",
+   "mac"
+  ],
   "orion-desktop": [
    "windows",
    "linux",
