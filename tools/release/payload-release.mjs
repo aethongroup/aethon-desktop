@@ -58,13 +58,23 @@ async function api(url, token, init) {
 
 async function main(argv) {
   if (argv.includes('--self-test')) {
+    // THE FIXTURE IS BUILT HERE, NOT BORROWED FROM THE MACHINE. The first version used /tmp for "a payload directory", which
+    // passed on a laptop that happened to hold a manifest and failed on a runner that did not - a test of the machine.
+    const fsx = await import('node:fs');
+    const osx = await import('node:os');
+    const pathx = await import('node:path');
+    const good = fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'payload-ok-'));
+    fsx.writeFileSync(pathx.join(good, 'thing-manifest.json'), '{}');
+    const empty = fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'payload-empty-'));
+    fsx.writeFileSync(pathx.join(empty, 'loose.tar.gz'), 'x');
     const cases = [
-      ['a good commit and a payload directory', { tag: 't', commit: 'a'.repeat(40), dir: '/tmp' }, 'ok'],
-      ['a short sha', { tag: 't', commit: 'b484a8f6d', dir: '/tmp' }, 'refused'],
-      ['a sha with capitals', { tag: 't', commit: 'A'.repeat(40), dir: '/tmp' }, 'refused'],
-      ['no commit at all', { tag: 't', commit: '', dir: '/tmp' }, 'refused'],
-      ['no tag', { tag: '', commit: 'a'.repeat(40), dir: '/tmp' }, 'refused'],
+      ['a good commit and a payload directory', { tag: 't', commit: 'a'.repeat(40), dir: good }, 'ok'],
+      ['a short sha', { tag: 't', commit: 'b484a8f6d', dir: good }, 'refused'],
+      ['a sha with capitals', { tag: 't', commit: 'A'.repeat(40), dir: good }, 'refused'],
+      ['no commit at all', { tag: 't', commit: '', dir: good }, 'refused'],
+      ['no tag', { tag: '', commit: 'a'.repeat(40), dir: good }, 'refused'],
       ['a directory that does not exist', { tag: 't', commit: 'a'.repeat(40), dir: '/tmp/definitely-not-here-1234' }, 'refused'],
+      ['a directory with no manifest in it', { tag: 't', commit: 'a'.repeat(40), dir: empty }, 'refused'],
     ];
     let bad = 0;
     for (const [name, args, want] of cases) {
