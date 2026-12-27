@@ -150,9 +150,16 @@ def main():
     room_base_mod = _room_base()
     for ref in re.findall(r'<script[^>]+src="([^"]+)"[^>]*>\s*</script>', html):
         name = ref.split('?')[0]
-        if name.startswith('http') or '/' in name:
+        # A SCRIPT IN A SUBDIRECTORY IS STILL IN THE PACKAGE. This refused any reference containing a slash, which
+        # was the right test while every script sat flat beside index.html. The tools library added
+        # vendor/xlsx-0.20.3.mini.min.js at 1.5.286, and every Android cut from 1.5.286 to 1.5.290 stopped here and
+        # published nothing, so the phone stayed on 1.5.284 while the site moved four releases - a page the package
+        # cannot compose is a cut that does not happen, and nothing said so anywhere the phone could see it. The test
+        # is containment now: the path has to resolve inside the source tree, and the file has to be there.
+        full = os.path.normpath(os.path.join(S, name))
+        if name.startswith('http') or not full.startswith(os.path.normpath(S) + os.sep):
             sys.exit('refusing: the page loads a script from outside the package: %s' % ref)
-        if not os.path.exists(os.path.join(S, name)):
+        if not os.path.exists(full):
             sys.exit('refusing: the page loads %s and %s does not carry it, so the package would ask its own '
                      'server for a script it does not have' % (ref, S))
         src = read(name).decode('utf-8')
