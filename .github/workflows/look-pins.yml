@@ -19,6 +19,12 @@ on:
     - cron: '41 * * * *'
   workflow_dispatch:
   push:
+    # BRANCHES, NOT TAGS. A push trigger with paths and no branches fires on every tag whose commit touches one of
+    # those paths, and on 2026-12-27 a CI handoff tag (ci-build-99999999997, cf23d6e) ran this workflow on a commit
+    # that had nothing to do with a look - the same burst that made one handoff tag start twelve workflows. The
+    # paths below are still watched; only branch pushes watch them now.
+    branches:
+      - main
     paths:
       - 'tools/release/look-pins.json'
       - 'tools/ci/look-pins.mjs'

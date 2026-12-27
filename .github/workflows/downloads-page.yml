@@ -4752,7 +4752,10 @@ jobs:
           grep -E '^COMPARE:|^SIDECAR CONTENTS:|^SIDECAR BUDGET:|^CLASS AUDIT:|^DUPLICATE CLASSES:|^GROWTH' /tmp/cross-check.out >> "$GITHUB_STEP_SUMMARY" || true
           case "$rc" in
             0) echo "CROSS-CHECK: the duplicate report agrees with a live read of the release lists" ;;
-            1) echo "CROSS-CHECK RED: the duplicate report and the release lists disagree, a class count moved, or a sidecar states the wrong digest - see COMPARE and RED above"; exit 1 ;;
+            # FOUR CAUSES, NOT THREE. Measured 2026-12-27 on run 52093505269: the failure was a stale report - the
+            # generator had not published a full read for 27.6 hours - and this line sent the reader to diff release
+            # lists that were fine. The script's own FAIL line names which of the four fired; this says so too.
+            1) echo "CROSS-CHECK RED: one of four - the duplicate report and the release lists disagree, a class count moved, a sidecar states the wrong digest, or the duplicate report is stale (the script's own FAIL line above says which) - see COMPARE and RED above"; exit 1 ;;
             3) echo "CROSS-CHECK DID NOT RUN: could-not-measure - the lists or the sidecars could not be read, and nothing here is a green"; exit 3 ;;
             124) echo "CROSS-CHECK DID NOT RUN: the 200s wrapper stopped it before it finished, so nothing here is a green"; exit 3 ;;
             *) echo "CROSS-CHECK DID NOT RUN: route-freshness exited $rc, and nothing here is a green"; exit 3 ;;

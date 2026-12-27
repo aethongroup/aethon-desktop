@@ -816,7 +816,13 @@ def staleness_verdict(age, limit, gen, source_stamp, crons_state=None, now=None,
         return "UNMEASURED", [f"VERDICT: UNMEASURED - {why}, so whether this staleness is a scheduler gap "
                               f"or a generator defect was not measured. The source is stale either way."]
     now = now or datetime.now(timezone.utc)
-    runs = gen.get("runs") or []
+    # THE RUN THAT IS ASKING DOES NOT COUNT AS EVIDENCE ABOUT ITSELF. Measured 2026-12-27 on run 52093505269: the
+    # step failed because the duplicate report was stale, and the verdict then reported "18 run(s) started after the
+    # source was written concluded failure (newest 52093505269 ...)" - one of the eighteen being the run that was
+    # failing on the staleness it was reporting. An alarm is not a fire, and a count that includes the alarm inflates
+    # the very number it is explaining. The current run is excluded by its id, which Actions always provides.
+    own_run = (os.environ.get("GITHUB_RUN_ID") or "").strip()
+    runs = [r for r in (gen.get("runs") or []) if not own_run or str(r.get("id")) != own_run]
     since = [r for r in runs if source_stamp is not None and r["created"] > source_stamp]
     failed = [r for r in since if (r.get("conclusion") or "") in RF_FAILED_CONCLUSIONS]
     asked = [r for r in since if r.get("event") in RF_FULL_READ_EVENTS]
@@ -2681,6 +2687,9 @@ def self_test_staleness_verdict():
         ("a run after the source failed",
          {"runs": [run(3, "push", 3, "failure"), old], "newest": run(3, "push", 3, "failure")}, 1600,
          daily_only, "STALE SOURCE, NO VERDICT"),
+        ("the only failing run after the source is the run asking the question",
+         {"runs": [run(7, "push", 3, "failure"), old], "newest": run(7, "push", 3, "failure")}, 1600,
+         daily_only, "SCHEDULER GAP"),
         ("only a cancelled run after the source",
          {"runs": [run(4, "push", 3, "cancelled"), old], "newest": run(4, "push", 3, "cancelled")}, 1600,
          daily_only, "SCHEDULER GAP"),
@@ -2689,7 +2698,20 @@ def self_test_staleness_verdict():
     ]
     bad = 0
     for name, gen, age, crons, want in cases:
+        # The case that plants the current run sets GITHUB_RUN_ID to the run it puts in the list, so the exclusion
+        # is exercised rather than assumed; every other case runs with it unset, as a local run would.
+        planted = str(gen.get("newest", {}).get("id")) if "the run asking the question" in name else ""
+        saved = os.environ.get("GITHUB_RUN_ID")
+        if planted:
+            os.environ["GITHUB_RUN_ID"] = planted
+        elif saved is not None:
+            os.environ.pop("GITHUB_RUN_ID", None)
         got, lines = staleness_verdict(age, 1560, gen, stamp, crons, now=now)
+        if planted:
+            if saved is None:
+                os.environ.pop("GITHUB_RUN_ID", None)
+            else:
+                os.environ["GITHUB_RUN_ID"] = saved
         ok = got == want
         if not ok:
             bad += 1
