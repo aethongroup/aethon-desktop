@@ -1,10 +1,10 @@
 {
-  "version": "1.5.281",
-  "webVersion": "1.5.281",
+  "version": "1.5.282",
+  "webVersion": "1.5.282",
   "date": "2026-12-27",
   "notes": {
-    "ar": "شاشة الإعدادات كملت: «مرخص من وزارة العمل» بقت في مكان واحد، وصف «التحديثات» اللي كان فاضي اتشال، وسطر الأرقام بقى يقول البيلد الحقيقي وبيقول الحساب موجود ولا لأ بشكل صح.",
-    "en": "The settings screen finished: the licence line appears once, the empty \"updates\" row is gone, and the identity line reports the real build and whether an account is present."
+    "ar": "النسخة بقت بتقول البيلد بتاعها في /version.json، عشان أي أداة تقارن النسخة باللي على السيرفر تلاقي حاجة تقارنها بدل ما تفترض إن الفرق مقصود.",
+    "en": "The version document now names its own build, so a tool comparing the version against what the host serves has something to compare instead of treating the gap as deliberate."
   },
   "id_def": 4
 }
