@@ -259,18 +259,32 @@ fi
 # would test our own assignment, not the app's typing); and the proof that it landed is the field's .value read back
 # from the page. The pixel diff stays as an informational line, because it is evidence of a redraw and nothing more.
 devtools_forward() {
-  adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof -s com.alhayat.room | tr -d '\r') >/dev/null 2>&1 || true
+  _pid=$(adb shell pidof -s com.alhayat.room 2>/dev/null | tr -d '\r')
+  adb forward tcp:9222 localabstract:webview_devtools_remote_${_pid} >/dev/null 2>&1 || true
+  # THE FORWARD AND THE SOCKET, SAID OUT LOUD. If page-eval cannot reach the port, these two lines say whether the forward
+  # exists and whether the WebView published a socket at all - which is the difference between a harness fault and the app
+  # not having opened one.
+  {
+    echo "app pid: ${_pid:-<none>}"
+    echo "adb forward --list: $(adb forward --list 2>/dev/null | tr '\n' ' ' | tr -s ' ')"
+    echo "webview devtools sockets: $(adb shell 'cat /proc/net/unix' 2>/dev/null | grep -o 'webview_devtools_remote_[0-9]*' | sort -u | tr '\n' ' ')"
+  } | tee out/1e-devtools.txt
 }
 entry_geometry() {  # prints eval-able NAME_X=.., PIN_X=.., DOOR_X=.., DPR=.. ; or nothing
   devtools_forward
+  # PAGE-EVAL'S REFUSAL GOES TO STDOUT, NOT STDERR (its say() prints there), so the two streams are kept together and
+  # the reader below tries the JSON first and quotes the raw text when it is not JSON. Run 52051758010 printed an empty
+  # reason because the refusal was being written into the JSON file and the stderr file stayed empty.
   python3 tools/android/page-eval.py --json \
     --expr '(function(){var d=window.devicePixelRatio||1;function r(id){var e=document.getElementById(id);if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];}return {dpr:d,name:r("nameIn"),pin:r("pinIn"),door:r("nameBtn")};})()' \
-    > /tmp/entry-geometry.json 2> out/1e-entry-geometry.err || true
+    > out/1e-entry-geometry.raw 2>&1 || true
   python3 - <<'GEOM9'
 import json
+raw = open("out/1e-entry-geometry.raw", encoding="utf-8", errors="replace").read()
 try:
-    o = json.load(open("/tmp/entry-geometry.json"))
+    o = json.loads(raw)
 except Exception:
+    print("REASON " + (" ".join(raw.split())[:400] or "<page-eval printed nothing at all>"))
     raise SystemExit
 v = o.get("value") or {}
 if not isinstance(v, dict) or not v.get("name") or not v.get("pin") or not v.get("door"):
@@ -288,12 +302,14 @@ GEOM9
 entry_values() {  # prints "name=<value> pin=<value>" from the page, or nothing
   python3 tools/android/page-eval.py --json \
     --expr '(function(){var n=document.getElementById("nameIn"),p=document.getElementById("pinIn");return {name:(n?n.value:"<no name field>"),pin:(p?p.value:"<no pin field>")};})()' \
-    > /tmp/entry-values.json 2> out/1e-entry-values.err || true
+    > out/1e-entry-values.raw 2>&1 || true
   python3 - <<'VALS9'
 import json
+raw = open("out/1e-entry-values.raw", encoding="utf-8", errors="replace").read()
 try:
-    o = json.load(open("/tmp/entry-values.json"))
+    o = json.loads(raw)
 except Exception:
+    print("REASON " + (" ".join(raw.split())[:400] or "<page-eval printed nothing at all>"))
     raise SystemExit
 v = o.get("value") or {}
 if not isinstance(v, dict):
@@ -331,7 +347,9 @@ entry_field() {
 GEO="$(entry_geometry)"
 case "$GEO" in
   *NAME_X=*PIN_X=*DOOR_X=*) eval "$GEO"; echo "$GEO" | tr '\n' ' ' | tee out/1e-entry-geometry.txt; echo ;;
-  *) echo "COULD-NOT-RUN: the page did not answer with the entry form's geometry. page-eval said: $(tr '\n' ' ' < out/1e-entry-geometry.err 2>/dev/null | head -c 300). Nothing below this line is a verdict about the app."
+  REASON*) echo "COULD-NOT-RUN: the page did not answer with the entry form's geometry. page-eval said: ${GEO#REASON }. Nothing below this line is a verdict about the app."
+     exit 3 ;;
+  *) echo "COULD-NOT-RUN: the geometry reader returned neither a geometry nor a reason (${GEO:-nothing}), which is a fault in this harness, not in the app."
      exit 3 ;;
 esac
 NAME_BOX="20,$((NAME_Y-50)),700,$((NAME_Y+50))"; PIN_BOX="20,$((PIN_Y-50)),700,$((PIN_Y+50))"
