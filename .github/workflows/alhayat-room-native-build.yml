@@ -566,94 +566,30 @@ jobs:
             fail "FAIL: no room-lessons control answered on the rooms screen - the guest is showing: $(texts)"
           fi
 
-          say "3. the classroom"
-          # The classroom's own entry, by the label the app carries: الفصول / Classroom. It was الدروس /
-          # Lessons until the room's lessons got their own screen (دروس الغرفة / Room lessons) and the two
-          # stopped being the same word - measured on run 49821416507, whose rooms screen reads الحياة,
-          # مفيش حد في الغرفة, افتح الغرفة, دروس الغرفة, الفصول and nothing called الدروس. The matcher names
-          # this one control and no other: a pattern that accepted anything containing دروس would also match
-          # the lessons screen's own button, and the walk would then prove the wrong screen and pass.
-          # ONE EXPERIMENT, TWO TAPS, BOTH PRINTED. Two runs have now died here with الفصول visibly in the
-          # dump, and the bounds are not the explanation: [42,615][678,706], centre (360,660), well inside a
-          # 720x1280 root. So the question is whether the instrument's text-to-bounds step fails or whether
-          # the screen is refusing presses at that moment. When the text tap does not answer, the same
-          # control is tapped by the centre of its own bounds, read straight out of the live dump with no
-          # text matching involved, and both verdicts are printed side by side. tap-text.py is untouched:
-          # the exit code line it now prints is what makes the two distinguishable at all.
-          CLASS_TEXT=no
-          if say_tap "الفصول" "Classroom"; then CLASS_TEXT=yes; fi
-          CLASS_COORD=not-run
-          if [ "$CLASS_TEXT" = no ]; then
-            XY=$(adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep 'text="الفصول"' | sed -n '1p' | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | sed -n '1p' | sed -E 's/[^0-9]+/ /g' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
-            if [ -n "${XY:-}" ]; then
-              # The display, and whether that centre is inside it. A control below the fold still appears in
-              # the dump with bounds outside the screen, and `adb shell input tap` with an off-screen y exits
-              # 0 - so a walk can believe it pressed something nothing received. This line is what separates
-              # that from a press that lands and is swallowed by something above the control.
-              SIZE=$(adb shell wm size 2>/dev/null | sed -n 's/^Physical size: *//p' | tail -1)
-              CX=${XY% *}; CY=${XY#* }
-              if [ -n "${SIZE:-}" ]; then
-                W=${SIZE%x*}; H=${SIZE#*x}
-                INSIDE=no
-                if [ "${CX:-0}" -lt "${W:-0}" ] && [ "${CY:-0}" -lt "${H:-0}" ]; then INSIDE=yes; fi
-                say "  display $SIZE; tapped centre ($CX,$CY); inside the display: $INSIDE"
-              else
-                say "  display size could not be read from the guest, so whether ($CX,$CY) is inside it was not measured"
-              fi
-              say "  the same control by coordinate: الفصول centre $XY"
-              adb shell input tap $XY
-              sleep 8
-              TRC=0; T=$(texts) || TRC=$?
-              [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
-              if grep -qE "Lessons|الدروس|Back|رجوع" <<< "$T"; then CLASS_COORD=yes; else CLASS_COORD=no; fi
-              shot 3-classroom-by-coordinate
-            else
-              say "  the dump carried no الفصول bounds, so no coordinate tap was made"
-            fi
-          fi
-          say "  classroom: text tap $CLASS_TEXT | coordinate tap $CLASS_COORD"
-          if [ "$CLASS_TEXT" = yes ] || [ "$CLASS_COORD" = yes ]; then
-            sleep 9
-            shot 3-classroom
-            TRC=0; T=$(texts) || TRC=$?
-            [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
-            if ! grep -qE "Lessons|الدروس|Back|رجوع" <<< "$T"; then
-              BAD="$BAD classroom-screen"
-              fail "FAIL: the classroom screen never came up - the lessons control was pressed and the screen is not the classroom"
-            fi
-            # The WebView's contents are not in the accessibility tree, so its first paint is read off the
-            # picture: a blank classroom is one or two colours, a painted one is dozens.
-            PAINT=$(python3 "$GITHUB_WORKSPACE/paint.py" "$OUT/3-classroom.png" 2>/dev/null || echo 0)
-            echo "  the classroom's lower screen carries $PAINT distinct colours"
-            if [ "${PAINT:-0}" -lt 8 ]; then
-              BAD="$BAD classroom-paint"
-              fail "FAIL: the classroom's first paint is missing - $PAINT distinct colours in the picture, which is a blank WebView, not a classroom"
-            fi
-            # A blank classroom and a classroom whose asset is missing look identical on the screen and
-            # different here: the WebView's own load failures are in logcat.
-            adb logcat -d -v time > "$OUT/classroom-logcat.txt" 2>/dev/null || true
-            adb logcat -d 2>/dev/null | grep -iE "chromium|webview|ERR_|net::|console" | tail -60 > "$OUT/classroom-webview.txt" || true
-            GOT="$GOT classroom"
-            say "the classroom control answered"
+          say "3. the classroom row is not there, by the product's own decision"
+          # The classroom page left this product on 2026-12-27, so the rooms screen must not offer a row for it:
+          # a row that opens on "this isn't in this build" is a dead end, and the build refuses the file. This
+          # assertion used to be its opposite - the walk tapped الفصول and proved the classroom screen came up.
+          # It reads the same one bit the other way now, and it fails loudly if the row comes back without a page.
+          TRC=0; T=$(texts) || TRC=$?
+          [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether the classroom row is on the screen was not measured"
+          if grep -qE "الفصول|Classroom" <<< "$T"; then
+            BAD="$BAD classroom-row-back"
+            fail "FAIL: the rooms screen still offers a classroom row and this build carries no classroom page - the entry has to follow the file. The guest is showing: $T"
           else
-            BAD="$BAD classroom-control"
-            fail "FAIL: no الفصول/Classroom control answered on the screen the walk was standing on, so the classroom was never opened - the guest is showing: $(texts)"
+            GOT="$GOT no-classroom-row"; say "the rooms screen offers no classroom row, which is what this build is"
+          fi
+          APK_CLASS=$(unzip -l "$APK" 2>/dev/null | grep -c 'assets/classroom.html' || true)
+          if [ "${APK_CLASS:-0}" != "0" ]; then
+            BAD="$BAD classroom-asset"
+            fail "FAIL: the APK carries assets/classroom.html ($APK_CLASS row(s)) - the classroom is not part of this product"
+          else
+            say "the APK carries no assets/classroom.html"
           fi
 
-          # Step 3 left the app on the classroom, so the room is two presses away and the first of them is
-          # the one that was missing: run 49794212822 went straight from the classroom to "open the room",
-          # found nothing on screen, and failed the chat step for a reason that was the walk's, not the app's.
-          say "4. back out of the classroom, then the room, two people"
-          say_tap "back from the classroom" "رجوع" "Back" || true
-          sleep 3
-          TRC=0; T=$(texts) || TRC=$?
-          [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
-          if grep -qE "افتح الغرفة|الدروس|Open the room|Lessons" <<< "$T"; then
-            say "back on the rooms screen"
-          else
-            BAD="$BAD back-from-classroom"
-            echo "the classroom's back control did not return to the rooms screen"
-          fi
+          # There is no classroom screen to back out of any more: step 3 proved the row is gone, so the walk is
+          # already standing on the rooms screen and the room is one press away.
+          say "4. the room, two people"
           say_tap "open the room" "افتح الغرفة" "Open the room" || true
           sleep 5
           shot 4-room
