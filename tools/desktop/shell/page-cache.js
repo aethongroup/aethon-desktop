@@ -123,6 +123,29 @@ function verifyRoomBase(src, where) {
   return true;
 }
 
+/* THE PAGE SAYS WHICH BUILD IT IS, AND SO DOES EVERY FILE IT ASKS FOR. The served page already stamps
+   each of its scripts with ?v=alhayat-room-web-1.5.292, and the package's own bundled page carried
+   chat.js?v=2 and no stamp on anything else - so a cached directory could hold an old file under a name
+   the page still asks for, with nothing to tell the two apart. The stamp is the page's own identity,
+   the same <meta name="build"> the swap compares; when it is absent nothing is rewritten, because a
+   guessed stamp is worse than none. */
+function stampAssets(dir, stamp) {
+  const s = String(stamp || '').trim();
+  if (!s || !/^[A-Za-z0-9._-]+$/.test(s)) return { rewritten: 0, stamp: '' };
+  const index = path.join(dir, 'index.html');
+  if (!fs.existsSync(index)) return { rewritten: 0, stamp: s };
+  const html = fs.readFileSync(index, 'utf8');
+  let n = 0;
+  const out = html.replace(/(<(?:script|link)\b[^>]*?\b(?:src|href)=")([^"]+)(")/gi, (all, a, url, b) => {
+    if (!url || /^(data:|#|mailto:|javascript:|blob:|https?:\/\/)/i.test(url)) return all;
+    if (/[?&]v=/.test(url)) return all;
+    n += 1;
+    return a + url + (url.includes('?') ? '&' : '?') + 'v=' + s + b;
+  });
+  if (n) fs.writeFileSync(index, out);
+  return { rewritten: n, stamp: s };
+}
+
 /* Every top-level .js the package carries, then the page. Refuses rather than returning text it did not
    change: a cached page whose room line moved is a page that opens and never connects. */
 function applyRoomBase(dir, base) {
@@ -455,6 +478,8 @@ async function refresh(opts) {
   let roomApplied;
   try {
     roomApplied = applyRoomBase(d.staging, roomBase);
+    /* stamped after the room rewrite, so the file the rewrite just wrote is the one that gets the stamp */
+    const stamped = stampAssets(d.staging, stampOfHtml(fs.readFileSync(path.join(d.staging, 'index.html'), 'utf8')));
   } catch (e) {
     removeTree(d.staging);
     const why = 'the cached page could not be told where its room is (' + e.message + '), so the page in use stays ' + inUse;
@@ -565,6 +590,7 @@ module.exports = {
   rewriteRoomBase,
   verifyRoomBase,
   applyRoomBase,
+  stampAssets,
   chooseRenderer,
   refresh
 };
