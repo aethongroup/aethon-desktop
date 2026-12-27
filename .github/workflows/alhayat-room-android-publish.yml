@@ -429,6 +429,17 @@ jobs:
             bash tools/release/apk-install-proof.sh --apk "$APK"
 
           logcat-declared: none
+      # THE SHIPPED BYTES CARRY NO DEVTOOLS SOCKET. The harness build type exists so a gate can ask the page
+      # questions through `--ez webdebug true`; the release build must not be able to answer that intent at all, or
+      # every installed app on a student's phone has a remote-evaluation socket behind a flag. The check sits HERE,
+      # between the build and the release, because a gate that only lives on the runner protects the runner.
+      - name: The shipped bytes carry no devtools socket
+        if: ${{ inputs.feed_only != true }}
+        run: |
+          set -euo pipefail
+          python3 tools/android/devtools-gate.py --release alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
+          echo "devtools-gate --release passed: the webdebug extra and its strings are absent from the APK about to be published"
+
       - name: Publish the APK on its own tag
         if: ${{ inputs.feed_only != true && inputs.build_only != true }}
         env:

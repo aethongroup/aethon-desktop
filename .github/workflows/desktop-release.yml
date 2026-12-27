@@ -2337,6 +2337,23 @@ jobs:
             3) echo "::error::$(cat "$RUNNER_TEMP/pkg-vs-site.verdict")"; exit 3 ;;
             *) echo "::error::COULD-NOT-RUN: the log reader exited $vrc on the comparison's own output, so nothing in this run says the package matches the deployment"; exit 3 ;;
           esac
+          # THE PAGE AND THE SHELL MUST AGREE ABOUT WHICH BUILD THIS IS. The three checks above compare the page to
+          # its label in the source, to the assembler's recorded identity and to what the site serves - and none of
+          # them compares it to the shell's own number, so a package carrying shell 1.5.275 with a page at 1.5.263
+          # was green on all three and told the student he was up to date with a page twelve builds behind. Runs on
+          # the same unpacked package, and its exit goes through the same reader.
+          rc=0
+          python3 "$GITHUB_WORKSPACE/tools/release/check-shell-and-page-agree.py" rb > "$RUNNER_TEMP/shell-vs-page.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/shell-vs-page.log"
+          vrc=0
+          node "$GITHUB_WORKSPACE/tools/ci/log-verdict.mjs" --log "$RUNNER_TEMP/shell-vs-page.log" --exit "$rc" --oneline > "$RUNNER_TEMP/shell-vs-page.verdict" || vrc=$?
+          cat "$RUNNER_TEMP/shell-vs-page.verdict"
+          case "$vrc" in
+            0) ;;
+            1) echo "::error::$(cat "$RUNNER_TEMP/shell-vs-page.verdict")"; exit 1 ;;
+            3) echo "::error::$(cat "$RUNNER_TEMP/shell-vs-page.verdict")"; exit 3 ;;
+            *) echo "::error::COULD-NOT-RUN: the log reader exited $vrc on the comparison's own output, so nothing in this run says the page inside this package is the build the shell claims"; exit 3 ;;
+          esac
       - name: The release token, read through the guard before the release is written with it
         # THE GUARD SITS IN THE JOB THAT USES THE TOKEN, and that is the whole point of it. The marker
         # it leaves lives in $RUNNER_TEMP/secret-guard, which is one job's temp directory: a guard call
