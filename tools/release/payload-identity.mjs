@@ -25,7 +25,13 @@ const TAG = opt('tag', '');
 const VERSION = opt('version', '');
 const MANIFEST = opt('manifest', '');
 const PRODUCT = opt('product', 'prism');
-const TAG_SHAPE = new RegExp('^' + PRODUCT + '-payload-v[0-9]+(-[0-9a-f]{6,})?$');
+/* A COUNTED PAYLOAD TAG MAY CARRY ITS VERSION. Measured 2026-12-27: tools/release/tag-family.mjs refuses any tag
+ * cut after 25 December that does not name a dotted version, so PRISM's counter format became
+ * prism-payload-v{version}-v{next} - and this shape, which knew only the bare counter, refused the payload the
+ * chain had just published: "FAIL: 'prism-payload-v1.0.157-v2720' is not a prism payload tag", run 52116943429 at
+ * resolve. Both shapes are accepted: the bare counter that every payload before today carries, and the counted
+ * name that states its version. The optional hex suffix stays either way. */
+const TAG_SHAPE = new RegExp('^' + PRODUCT + '-payload-v([0-9]+\\.[0-9]+\\.[0-9]+-v[0-9]+|[0-9]+)(-[0-9a-f]{6,})?$');
 
 /* One judgement, used by the run and by the fixtures, so the self-test exercises the code that runs. */
 export function judge({ tag, version, manifest }) {
@@ -58,6 +64,12 @@ function selfTest() {
       { tag: 'prism-desktop-v1.0.62', version: '1.0.62', manifest: { product: 'prism', version: '1.0.62' } }, 1],
     ['a hash-suffixed payload tag passes',
       { tag: 'prism-payload-v95-abc123', version: '1.0.62', manifest: { product: 'prism', version: '1.0.62', payload_tag: 'prism-payload-v95-abc123' } }, 0],
+    ['a counted tag that states its version passes',
+      { tag: 'prism-payload-v1.0.157-v2720', version: '1.0.157', manifest: { product: 'prism', version: '1.0.157', payload_tag: 'prism-payload-v1.0.157-v2720' } }, 0],
+    ['the bare counter still passes',
+      { tag: 'prism-payload-v2719', version: '1.0.156', manifest: { product: 'prism', version: '1.0.156', payload_tag: 'prism-payload-v2719' } }, 0],
+    ['a version-shaped tag with no counter is not a payload tag',
+      { tag: 'prism-payload-v1.0.157', version: '1.0.157', manifest: { product: 'prism', version: '1.0.157' } }, 1],
     ['a manifest with no product field is judged on version and tag',
       { tag: 'prism-payload-v95', version: '1.0.62', manifest: { version: '1.0.62', payload_tag: 'prism-payload-v95' } }, 0],
   ];
