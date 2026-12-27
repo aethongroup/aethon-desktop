@@ -1,10 +1,10 @@
 {
-  "version": "1.5.288",
-  "webVersion": "1.5.288",
+  "version": "1.5.289",
+  "webVersion": "1.5.289",
   "date": "2026-12-27",
   "notes": {
-    "ar": "شاشة الأدوات بقت بترسم من غير الكورس، والاسم الواحد للشكل الواحد خلّى XML to Java مبقاش يطلع كلاسين اسمهم Root.",
-    "en": "The tools screen draws without the course, and one name per shape stopped XML to Java emitting two classes called Root."
+    "ar": "١٠٥ أداة في شاشة الأدوات: ٦٢ أداة جديدة تكمّل مجموعة freeformatter — CSV وExcel، SQL، YAML، CSS/JS/PHP، مُختبِرات regex، HTML، cron، توليد QR، وbcrypt. Parquet مش موجود لأننا مش بنقرا ملف حقيقي.",
+    "en": "105 tools on the tools screen: 62 new ones completing freeformatter's set - CSV/Excel, SQL, YAML, CSS/JS/PHP, regex testers, HTML, cron, QR generation and bcrypt. Parquet is absent because we cannot read a real file."
   },
   "id_def": 4
 }

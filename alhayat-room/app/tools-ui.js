@@ -311,7 +311,10 @@
     });
     var run = q("#toolRun");
     if (!run) return;
-    var lastFile = null;
+    /* THE FILE A TOOL RETURNS CARRIES ITS OWN NAME AND TYPE. This was hardcoded to data.xlsx with the Excel MIME
+       type, which was right for the two Excel tools and wrong for every file tool added after them: a decoded
+       image or a PDF came out of the save button named .xlsx. A tool that returns a blob says what it is. */
+    var lastFile = null, lastName = "data.xlsx", lastMime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     run.onclick = function () {
       var holder = root.querySelector("[data-toolid]");
       var tid = holder ? holder.getAttribute("data-toolid") : "";
@@ -325,6 +328,8 @@
         out.textContent = r.err ? "✗ " + r.err : r.out;
         out.style.color = r.err ? "var(--danger)" : "var(--txt)";
         lastFile = r.blob || null;
+        if (r.name) lastName = String(r.name);
+        if (r.mime) lastMime = String(r.mime);
         if (save) save.style.display = lastFile ? "" : "none";
       }
       try {
@@ -332,8 +337,13 @@
           var f = (q("#toolFile") || {}).files;
           if (!f || !f[0]) { show({ err: A.L({ ar: "اختار ملف الأول", en: "Pick a file first", fr: "Choisissez un fichier" }) }); return; }
           var rd = new FileReader();
+          /* A FILE TOOL GETS ITS OPTIONS TOO. This called run(bytes) with no second argument, so every option on a
+             file tool was silently ignored - the table name, the sheet name, the download name. Measured
+             2026-12-27: Excel to SQL with the table set to "xl" still wrote CREATE TABLE data. */
+          var fo = {};
+          root.querySelectorAll("[data-opt]").forEach(function (el) { fo[el.getAttribute("data-opt")] = el.value; });
           rd.onload = function () {
-            try { show(t.run(new Uint8Array(rd.result))); }
+            try { show(t.run(new Uint8Array(rd.result), fo)); }
             catch (e) { show({ err: e.message || String(e) }); }
           };
           rd.onerror = function () { show({ err: "مقدرتش أقرا الملف" }); };
@@ -350,9 +360,11 @@
       if (!lastFile) return;
       var tid2 = (root.querySelector("[data-toolid]") || {}).getAttribute ? root.querySelector("[data-toolid]").getAttribute("data-toolid") : "";
       var t2 = A.list.filter(function (x) { return x.id === tid2; })[0];
-      var nm = "data.xlsx";
-      if (t2) { try { var oo = {}; root.querySelectorAll("[data-opt]").forEach(function (el) { oo[el.getAttribute("data-opt")] = el.value; }); nm = (oo.file || "data") + ".xlsx"; } catch (e) {} }
-      var blob = new Blob([lastFile], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      var nm = lastName;
+      if (t2 && !/\.[a-z0-9]{2,5}$/i.test(nm)) {
+        try { var oo = {}; root.querySelectorAll("[data-opt]").forEach(function (el) { oo[el.getAttribute("data-opt")] = el.value; }); nm = (oo.file || "data") + ".xlsx"; } catch (e) {}
+      }
+      var blob = new Blob([lastFile], { type: lastMime });
       var url = URL.createObjectURL(blob);
       var a2 = document.createElement("a");
       a2.href = url; a2.download = nm; document.body.appendChild(a2); a2.click();
