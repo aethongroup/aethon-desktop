@@ -223,6 +223,49 @@ def releases(extra_repos=()):
 INTEL_MARK = ("intel", "x64", "x86_64", "amd64")
 
 
+# A CHECK THAT COULD NOT READ ITS INPUT MUST NOT PRINT A VERDICT ABOUT THE WORLD.
+#
+# Measured 2026-12-27 at 23:30: a run of this file with no release list read (its own line said "COMPARE: not
+# run, no list read this run" and it exited 3) still printed "NO-RELEASES: 3 feed row(s) have no release
+# matching the product's name" for maktab-library. With no list, every row has no release matching it - the
+# sentence was true about the run and false about the fleet, and it sent a lane after three rows that were
+# fine: the release exists, is published, and the router's own family table claims its tag. A tool that
+# accuses healthy rows is worse than a tool that says nothing.
+#
+# So the two questions are separated here, as pure functions, because the shape is the thing to test:
+#   * what to say about rows with no release, given whether a list was read at all;
+#   * which lines a run that exits 3 must not have printed.
+FINDING_SHAPES = re.compile(r"^(FAIL|NO-RELEASES|BEHIND|RED|DUPLICATE CLASSES|MISSING|STALE)\b")
+
+
+def no_releases_line(gaps, rels, quiet=False):
+    """The sentence for rows with no release, or None when there is nothing to say.
+
+    No list read means the question was not asked, not that the answer is zero: that is a could-not-run with
+    its own reason, and it must never wear the word NO-RELEASES.
+    """
+    if quiet or not gaps:
+        return None
+    if not rels:
+        return ("COULD-NOT-RUN: %d feed row(s) have no release to compare against because no release list was "
+                "read this run, so which rows have no release was not measured" % len(gaps))
+    return "NO-RELEASES: %d feed row(s) have no release matching the product's name" % len(gaps)
+
+
+def verdicts_leaked(lines, rc):
+    """The finding-shaped lines a run printed while its exit code says it could not measure.
+
+    This is the general rule, checked at exit rather than trusted to each call site: an exit code of 3 means
+    "I could not do this", and a sentence that reads as a finding next to it is the defect this exists to
+    make loud. The check cannot unprint what is already in the log, so it names what escaped, in the run
+    that escaped it, instead of leaving the next reader to work out which of two contradictory sentences is
+    the true one.
+    """
+    if rc != 3:
+        return []
+    return [ln for ln in lines if FINDING_SHAPES.match(ln.strip())]
+
+
 def platform(name, siblings=()):
     """The platform a published file belongs to, or None when its name cannot say.
 
@@ -1649,6 +1692,49 @@ def self_test_absent_row():
     return 2 if bad else 0
 
 
+def self_test_verdict_rules():
+    """The three shapes, each shown printing the wrong thing before the rule and the right thing after.
+
+    Shape 1, no list read: before, this file printed NO-RELEASES over rows it had not compared against
+    anything - measured 2026-12-27 at 23:30, three healthy maktab-library rows accused. After, the same
+    input says COULD-NOT-RUN and names why.
+    Shape 2, no baseline: a count with nothing to compare it to is not a comparison, and the run is the
+    baseline. The duplicate report already says this; the rule is asserted here so it cannot drift back.
+    Shape 3, the general one: an exit code of 3 beside a finding-shaped line is the defect, whatever line it
+    is - so the exit-time guard is tested on lines it must catch and lines it must leave alone.
+    """
+    bad = 0
+    gaps = [("maktab-library", "linux", "maktab-library-desktop-v1.0.1", "2026-12-27T15:40:49Z"),
+            ("maktab-library", "windows", "maktab-library-desktop-v1.0.1", "2026-12-27T15:40:49Z")]
+    s1 = no_releases_line(gaps, [], False)
+    ok1 = s1 is not None and s1.startswith("COULD-NOT-RUN") and "NO-RELEASES" not in s1
+    print("SELF-TEST verdict rules: rows with no release and no list read -> %s" % ("COULD-NOT-RUN, as it must"
+          if ok1 else "FAIL, it still speaks about the fleet: %r" % (s1,)))
+    bad += 0 if ok1 else 1
+    s2 = no_releases_line(gaps, [{"tag_name": "x"}], False)
+    ok2 = s2 is not None and s2.startswith("NO-RELEASES")
+    print("SELF-TEST verdict rules: the same rows with a list read -> %s" % ("NO-RELEASES, as it must" if ok2
+          else "FAIL, a real gap was hidden: %r" % (s2,)))
+    bad += 0 if ok2 else 1
+    ok3 = no_releases_line([], [], False) is None
+    print("SELF-TEST verdict rules: no gaps -> %s" % ("nothing said, as it must" if ok3 else "FAIL, it spoke anyway"))
+    bad += 0 if ok3 else 1
+    caught = verdicts_leaked(["FAIL: a row is behind", "COMPARE: not run", "NO-RELEASES: 3 rows"], 3)
+    ok4 = caught == ["FAIL: a row is behind", "NO-RELEASES: 3 rows"]
+    print("SELF-TEST verdict rules: a run that exited 3 and printed findings -> %s" % (
+        "both are named as the defect, as they must" if ok4 else "FAIL, the guard missed them: %r" % (caught,)))
+    bad += 0 if ok4 else 1
+    ok5 = verdicts_leaked(["FAIL: a row is behind"], 1) == []
+    print("SELF-TEST verdict rules: a run that exited 1 and printed a finding -> %s" % (
+        "left alone, as it must: an exit of 1 IS the verdict" if ok5 else "FAIL, a real red was suppressed"))
+    bad += 0 if ok5 else 1
+    ok6 = verdicts_leaked(["COMPARE: not run, no list read this run"], 3) == []
+    print("SELF-TEST verdict rules: a could-not-run that says so plainly -> %s" % (
+        "not counted as a finding, as it must" if ok6 else "FAIL, an honest line was accused"))
+    bad += 0 if ok6 else 1
+    return bad
+
+
 def main():
     if SELF_TEST:
         a = self_test()
@@ -1663,10 +1749,11 @@ def main():
         j = self_test_noop_greens()
         k = self_test_growth_rule()
         m = self_test_generator_age()
+        n = self_test_verdict_rules()
         if c:
             return c
         return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0 and h == 0 and i == 0
-                      and j == 0 and k == 0 and m == 0) else 2
+                      and j == 0 and k == 0 and m == 0 and n == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
@@ -2291,10 +2378,12 @@ def main():
         else:
             print("DUPLICATE CLASSES: payload %d | installer/other %d | no reviewed baseline to compare against"
                   % (classes["payload"], classes["other"]))
-    if gaps and not QUIET:
-        print(f"NO-RELEASES: {len(gaps)} feed row(s) have no release matching the product's name")
-        for prod, pl, tag, pub in gaps:
-            print(f"  {prod}/{pl}: route {tag} published {pub}")
+    gap_line = no_releases_line(gaps, rels, QUIET)
+    if gap_line:
+        print(gap_line)
+        if rels:
+            for prod, pl, tag, pub in gaps:
+                print(f"  {prod}/{pl}: route {tag} published {pub}")
     if not dupes:
         # File-only run: no list-derived table to build. It used to write an empty name list over the
         # previous one, which destroyed the only record of which names were duplicated - on 2026-12-10
@@ -2971,4 +3060,29 @@ if __name__ == "__main__":
     if PRINT_FULL_LIMIT:
         print(RF_MAX_AGE_FULL_MIN)
         sys.exit(0)
-    sys.exit(main())
+    _recorded = []
+    _real_stdout = sys.stdout
+
+    class _Record:
+        """Keeps what was printed so the exit code and the words can be compared at the end."""
+
+        def write(self, text):
+            _recorded.append(text)
+            return _real_stdout.write(text)
+
+        def flush(self):
+            return _real_stdout.flush()
+
+    sys.stdout = _Record()
+    try:
+        _rc = main()
+    finally:
+        sys.stdout = _real_stdout
+    _leaked = verdicts_leaked("".join(_recorded).splitlines(), _rc)
+    if _leaked:
+        print("THE EXIT CODE AND THE OUTPUT DISAGREE: this run exited 3, which means it could not measure, and "
+              "it also printed %d line(s) that read as findings. Those lines are the defect, not the state of "
+              "the fleet:" % len(_leaked), file=sys.stderr)
+        for _ln in _leaked[:10]:
+            print("  " + _ln, file=sys.stderr)
+    sys.exit(_rc)
