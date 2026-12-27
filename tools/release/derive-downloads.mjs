@@ -2148,7 +2148,12 @@ const DESCRIPTION = {
   orion: 'ORION is a desktop you install as an app on Windows, Linux, macOS or Android: the same taskbar, windows and built-in programs that the ORION system boots into.',
   ferry: 'FERRY serves a page from your phone over its own hotspot, so any other device can open the address it shows and send files and folders both ways in a browser - no internet, no account, no cable, and nothing to install on the other side.',
   alhayat: 'The classroom: lessons, a code editor and your progress.',
-  'alhayat-room': 'The room you join with a code: chat, screen share and voice.'
+  'alhayat-room': 'The room you join with a code: chat, screen share and voice.',
+  /* The words are the library's own page: its four tabs are المكتب (the shelf), الفهرس (the table of
+     contents), بحث (search) and الإعداد (settings), and its sections are خطة الأسبوع (the week's plan) and
+     بتعلم إيه (what you are learning). Nothing here names a device, because the same page is what the
+     desktop package serves. */
+  'maktab-library': "MAKTAB LIBRARY is a study library: a shelf of books with a table of contents and a search, the week's plan, and the lessons in it."
 };
 
 /* The products whose owner has not yet said, in one sentence, what the product is for - with the reason,
