@@ -3385,3 +3385,12 @@ html[data-theme="dark"] [class][class].ah-btn.ghost{
 .share-row .btn-sm.ghost{font-weight:700}
 /* a screen with no header of its own carries the profile slot on a slim row: no title, no hairline, no fill */
 .hd.hd-slim{padding:0 0 2px;border-bottom:0;min-height:36px;justify-content:flex-end}
+
+/* ---------- THE REGISTRATION CARD, LAST WORD ----------
+   Main's number: 400 on a desktop, the phone untouched. The first attempt put it in the media query beside the base
+   rule and the served page still computed max-width 460px at a 1280 window - something later in this file, in the
+   material stylesheets concatenated at the end, names .wel-card again and won on order. So the rule is here, after
+   everything, with the doubled specificity this file already uses for the cases that have to win. */
+@media (min-width:1080px){
+  html[data-theme] [class][class].wel-card{max-width:400px !important;box-sizing:border-box !important}
+}

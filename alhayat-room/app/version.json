@@ -1,10 +1,10 @@
 {
-  "version": "1.5.307",
-  "webVersion": "1.5.307",
+  "version": "1.5.308",
+  "webVersion": "1.5.308",
   "date": "2026-12-27",
   "notes": {
-    "ar": "الظل رجع على الأزرار الغامقة كمان.",
-    "en": "The lift reaches the ghost buttons too."
+    "ar": "شاشة التسجيل بقت ٤٠٠ على الكمبيوتر.",
+    "en": "The registration card is 400 on a desktop."
   },
   "id_def": 4
 }
