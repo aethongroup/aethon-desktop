@@ -37,10 +37,25 @@ def dump():
 APP_PACKAGE = os.environ.get("APP_PACKAGE", "com.alhayat.room")
 
 def dump_package(xml):
+    """The package of the window this dump came from.
+
+    uiautomator writes <hierarchy rotation="N"> with no package of its own, and the package lives on the nodes
+    inside it - so reading the root's attribute found nothing and every dump counted as the app's, which is how run
+    12 (52035743401) still listed the launcher's labels after the check was added. The first node that names a
+    package is the window's.
+    """
     try:
-        return ET.fromstring(xml).get("package") or ""
+        root = ET.fromstring(xml)
     except Exception:
         return ""
+    pkg = root.get("package")
+    if pkg:
+        return pkg
+    for node in root.iter("node"):
+        p = node.get("package")
+        if p:
+            return p
+    return ""
 
 def not_the_app(xml, app=None):
     """True when this dump belongs to some other window. A dump with no package at all is left to the other
@@ -193,12 +208,22 @@ TREE = ('<?xml version="1.0" encoding="UTF-8"?><hierarchy>'
 EMPTY_TREE = ('<?xml version="1.0" encoding="UTF-8"?><hierarchy>'
               '<node class="android.widget.TextView" text="Search" content-desc="" bounds="[0,0][100,50]"/>'
               '</hierarchy>')
-# The tree run 11 actually got back while the app was the focused, resumed activity: the launcher's home screen.
-LAUNCHER_TREE = ('<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0" package="com.android.launcher3">'
-                 '<node class="android.widget.FrameLayout" text="" content-desc="" bounds="[0,0][720,1600]"/>'
-                 '<node class="android.widget.TextView" text="Search" content-desc="" bounds="[0,1400][360,1440]"/>'
+# The tree run 11 actually got back while the app was the focused, resumed activity: the launcher's home screen,
+# in uiautomator's own shape - <hierarchy rotation="0"> carries no package and the first node inside it does. The
+# first version of this fixture put the package on <hierarchy>, which is not what uiautomator writes, and the case
+# passed while the check it was testing could not fire on a real dump (run 12, 52035743401).
+LAUNCHER_TREE = ('<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0">'
+                 '<node index="0" text="" resource-id="" class="android.widget.FrameLayout" '
+                 'package="com.android.launcher3" content-desc="" bounds="[0,0][720,1600]"/>'
+                 '<node index="1" text="Search" resource-id="" class="android.widget.TextView" '
+                 'package="com.android.launcher3" content-desc="" bounds="[0,1400][360,1440]"/>'
                  '</hierarchy>')
-APP_TREE = TREE.replace('<hierarchy>', '<hierarchy package="com.alhayat.room">')
+APP_TREE = ('<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0">'
+            '<node index="0" text="" resource-id="" class="android.widget.FrameLayout" '
+            'package="com.alhayat.room" content-desc="" bounds="[0,0][720,1600]"/>'
+            '<node index="1" text="اكتب اسمك" resource-id="" class="android.widget.TextView" '
+            'package="com.alhayat.room" content-desc="" bounds="[100,200][500,260]"/>'
+            '</hierarchy>')
 
 
 def selftest():
@@ -226,6 +251,9 @@ def selftest():
     case("the app's own tree is a read of the app", not_the_app(APP_TREE), False)
     case('a tree with no package at all is not called foreign', not_the_app(TREE), False)
     case('the launcher tree names the package it came from', dump_package(LAUNCHER_TREE), 'com.android.launcher3')
+    # the shape uiautomator writes: no package on <hierarchy>, the package on the first node inside it
+    case("a uiautomator-shaped launcher dump is still foreign", not_the_app(LAUNCHER_TREE), True)
+    case("a uiautomator-shaped app dump is the app's", not_the_app(APP_TREE), False)
 
     bad = 0
     for name, got, want in cases:
