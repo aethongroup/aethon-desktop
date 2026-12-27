@@ -94,9 +94,14 @@ jobs:
         # 27c16cce rewrote this region at 10:07Z - so what moved is stated instead of hidden: the deploy step
         # below it is unchanged in shape, and the clean-tree claim and the commit naming are added here.
         run: |
-          dirty=$(git status --porcelain)
+          # THE ONE UNTRACKED PATH IS THE IDENTITY FILE THIS WORKFLOW ITSELF WRITES, and it is named rather than
+          # filtered away silently. Run 52104394342 failed here on "?? alhayat-handout/version/" - the directory
+          # the step above creates - which is the check working and the sentence being wrong: what is uploaded is
+          # the commit's files plus that document, and the document describes the commit. Every other difference,
+          # tracked or not, still refuses.
+          dirty=$(git status --porcelain | grep -vE '^\?\? alhayat-handout/version/$' || true)
           [ -z "$dirty" ] || { echo "FAIL: the tree is not clean, so a commit cannot name what was uploaded:"; echo "$dirty"; exit 1; }
-          echo "the tree is clean; the deployment will name $GITHUB_SHA"
+          echo "the tree is clean apart from the identity file this run writes; the deployment will name $GITHUB_SHA"
 
       - name: Deploy, naming the commit it publishes
         # UNTIL 2026-12-26 THIS STEP WAS ANONYMOUS. It passed --commit-dirty=true and no commit at all, so the
