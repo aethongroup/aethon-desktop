@@ -3458,3 +3458,43 @@ html[data-theme="dark"] [class][class].ah-btn.ghost{
 .live-over{position:absolute;inset-inline:0;bottom:0;top:auto;margin:0;z-index:6;max-height:62%;overflow:auto;
   background:var(--s2,#141b24);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:12px;
   box-shadow:0 -12px 40px rgba(0,0,0,.45)}
+
+/* ---------- WHERE A WORD SITS INSIDE ITS BUTTON ----------
+   «في برنامج الحياة اظبط مكان كل كلمة في أي زر» (27 Dec). Measured on the built 1.5.320 - every screen, 390 and
+   1280, Arabic, English and French - 105 buttons whose word was not sitting in its own box. They are four shapes of
+   one fault: a block button leaves its text at the top of the content box, so .btn, .hero-btn and #nameBtn read 14px
+   above the word and 4px under it; a 9.5px nav label in a 44px button runs past the bottom of its content box because
+   line-height:normal is taller than the space left for it; a chip padded 4px 9px puts its word 2px from the edge; and
+   the two glyph buttons in the files row sit on their own border. Every one is a label whose line box was left to the
+   browser to place.
+   So placement is decided once, here, for every control that carries a word: the label is a centred flex item, an
+   icon beside a word is centred with it rather than added after a centred word, and the control never lets the label
+   spill past its own edge. The two controls that stack an icon over a word say so on the next line, and the nav's
+   label gets a line box that fits the 44px button it lives in.
+   The four properties that place a label are !important on purpose, for the same reason the family's radius and lift
+   already are: a screen that wants its own padding should keep it, but no screen gets to put the word somewhere else.
+   Paddings stay where each screen sets them - the floor they must clear is held by check/button-labels.mjs, because a
+   second padding written here would fight every one of them.
+   Not in this list, on purpose: .opt (a choice row whose text starts after its mark), .ws-files (a file row),
+   .lang-pick (a select, whose caret geometry is its own - see the code-screen block) and .sw2 (icon over word,
+   listed with the stacking pair below). */
+.btn,.btn.ghost,.btn-sm,.btn-sm.ghost,.btn-sm.quiet,.btn-sm.plain,.go,.banner .go,.banner .quiet,.hd-act,
+.hero-btn,.ah-btn,.runbtn,.expbtn,.acchip,.ah-nums,.seg button,.nav button,.ws-keys,.prof,.lchip,
+.wel-card .btn,.ws-explain,.srow-go{
+  display:inline-flex !important;align-items:center !important;justify-content:center !important;
+  text-align:center !important;min-width:0;box-sizing:border-box;gap:6px;overflow-wrap:anywhere}
+/* the two that stack: an icon over a word is one centred pair, not a word with a mark above it by accident */
+.nav button,.sw2{flex-direction:column;gap:3px}
+/* THE NAV'S WORD IS 9.5px IN A 44px BUTTON, BESIDE A 19px MARK: line-height:normal leaves it 2.4px past the box, and
+   the label is the one thing on that bar a person reads. Its own line box, so the pair fits with room on both sides. */
+.nav button{line-height:1.05}
+/* a chip's line box is its font size, so a 10px chip in a 20px button has room for its descenders */
+.ah-nums,.lchip{line-height:1}
+/* A SEGMENTED CONTROL'S SEGMENTS HAD NO SIDE PADDING AT ALL (6px 0), so «حسب الموبايل» sat 2.6px from its own edge.
+   The segments still share the width evenly; they now hold their word with room. */
+.seg button{padding-inline:8px}
+/* THE TWO GLYPHS IN THE FILES ROW ARE BUTTONS AND WERE SITTING ON THEIR BORDER. 11x15 and 14x18 boxes with no
+   padding: the word they stand for is a chevron and a share mark, and both were touching the edge they are drawn
+   against. Same rule as the words above - they get a box with room in it. */
+.ws .ws-col-h .ws-chev,.ws .ws-s{display:inline-flex;align-items:center;justify-content:center;
+  min-width:20px;min-height:18px;padding:0 3px;box-sizing:border-box;font-size:12px;line-height:1 !important}

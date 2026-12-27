@@ -28,6 +28,13 @@ node check/i18n-langs.mjs || exit 1
 # against stylesheets that must come back red.
 node check/phone-css.mjs --selftest || exit 1
 node check/phone-css.mjs || exit 1
+# AND WHERE A WORD SITS INSIDE ITS BUTTON. «في برنامج الحياة اظبط مكان كل كلمة في أي زر» (27 Dec): one block at the end
+# of the stylesheet places every label, and this holds the two halves a build can see - the block and its four
+# properties, every padded control accounted for by it, and no control padded under 4px beside its word. The browser
+# half is check/button-label-sweep.mjs, which measures the ink on the real page; it needs a browser, so it runs where
+# one exists rather than here, and its thresholds are the numbers this check's floor comes from.
+node check/button-labels.mjs --self-test >/dev/null || { node check/button-labels.mjs --self-test; exit 1; }
+node check/button-labels.mjs || exit 1
 # A shell swallows prompt/confirm/alert - the phone's WebView has no prompt, so a button wired to it does
 # nothing at all, which is what «+ مجلد» was. The gate has its own planted cases so the shape of a catch is
 # known, then it reads the page's own scripts.
