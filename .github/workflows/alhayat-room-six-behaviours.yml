@@ -109,7 +109,12 @@ jobs:
           target: default
           panel: 720x1600@320
           script: bash "$GITHUB_WORKSPACE/tools/android/six-behaviours.sh"
-          logcat-declared: none
+          # NO logcat-declared HERE. This job keeps the run's capture - the artifact step below uploads
+          # /tmp/gate-logcat.txt - so it reads it, and `none` would tell the gate that an empty capture is not a
+          # finding for this product. Measured 2026-12-27 on cba4525: tools/ci/lint-logcat-declarations.mjs
+          # refused this file by name, "declares logcat-declared: none, but ... names the capture itself".
+          # Leaving the input empty is the declaration that this gate does read it: an empty capture is then
+          # COULD-NOT-RUN (exit 3) rather than a green that measured nothing.
 
       - name: Keep the frames and the app's own lines
         if: always()
