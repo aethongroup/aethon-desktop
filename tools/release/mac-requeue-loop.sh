@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# mac-requeue-loop: re-queue a mac leg that was cancelled WHILE QUEUED, up to N times.
+#
+# A cancelled mac leg with zero steps and no runner name is a machine that was never assigned, not a build that
+# failed. Measured 2026-12-27 across the fleet: nur-desktop 51768719437, alhayat-room-desktop 52081171935 and
+# lucid-build-mac 52014956570 all showed the same fingerprint - steps=0, runner empty, ~15 minutes between start
+# and cancel. One re-queue answers a transient shortage; a shortage that lasts hours needs more than one ask.
+#
+# The loop stops for the reasons that are not this job's to retry: a leg that got a runner and failed there, a leg
+# that ended in a state this loop does not know, and a re-queue the API refused. Every stop says which it was.
+set -uo pipefail
+
+REPO=${REPO:-}
+RUN_ID=${RUN_ID:-}
+ATTEMPTS=${ATTEMPTS:-3}
+GAP=${GAP:-120}
+WAIT=${WAIT:-1080}
+GH=${GH:-gh}
+
+job_id() {
+  "$GH" api "$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+    --jq '.jobs[] | select(.name | endswith("/ mac") or . == "mac") | .id' | head -1
+}
+
+fingerprint() { # "<conclusion-or-status>|<runner>|<steps>"
+  "$GH" api "$REPO/actions/jobs/$1" --jq '[(.conclusion // .status), (.runner_name // ""), ((.steps // []) | length)] | join("|")'
+}
+
+status_of() { "$GH" api "$REPO/actions/jobs/$1" --jq '.status'; }
+
+wait_for_end() { # $1 = job id; 0 when it reached completed, 1 when it did not within WAIT
+  local waited=0 st=""
+  while [ "$waited" -lt "$WAIT" ]; do
+    st=$(status_of "$1")
+    case "$st" in
+      completed) return 0;;
+      queued|in_progress|waiting|pending) sleep 30; waited=$((waited + 30));;
+      *) echo "the job reported status '$st', which is not a state this loop knows - not retried further"; return 1;;
+    esac
+  done
+  echo "the leg was still '$st' after $((WAIT / 60)) minutes, so it was never cancelled and this job has nothing to retry"
+  return 1
+}
+
+run_loop() {
+  local job f conc rest runner steps attempt
+  job=$(job_id)
+  if [ -z "${job:-}" ]; then
+    echo "the mac leg was cancelled and this run has no mac job to re-queue - not retried"; return 0
+  fi
+  f=$(fingerprint "$job")
+  echo "mac leg job $job came back as $f (conclusion|runner|steps)"
+  attempt=1
+  while [ "$attempt" -le "$ATTEMPTS" ]; do
+    conc=${f%%|*}; rest=${f#*|}; runner=${rest%%|*}; steps=${rest#*|}
+    if [ "$conc" = "success" ]; then
+      echo "attempt $attempt: the mac leg completed on a runner and succeeded - nothing to re-queue"; return 0
+    fi
+    if [ -n "$runner" ]; then
+      echo "attempt $attempt: job $job ran on [$runner] and ended '$conc' there, not while queued - this is a build problem, not a runner one, and re-queueing would only hide it"
+      return 0
+    fi
+    case "$conc" in
+      cancelled|timed_out|abandoned) ;;
+      *) echo "attempt $attempt: job $job ended '$conc' with no runner assigned and $steps steps - not a queued cancel, so not re-queued"; return 0;;
+    esac
+    echo "attempt $attempt of $ATTEMPTS: job $job was cancelled while queued - no runner was ever assigned, $steps steps recorded, so nothing was built and nothing failed."
+    if ! "$GH" api -X POST "$REPO/actions/jobs/$job/rerun" >/dev/null 2>&1; then
+      echo "attempt $attempt: the re-queue was refused by the API - stopping here rather than reporting a retry that did not happen"; return 0
+    fi
+    echo "attempt $attempt: re-queued job $job. The release itself is not re-run."
+    wait_for_end "$job" || return 0
+    f=$(fingerprint "$job")
+    echo "attempt $attempt: job $job came back as $f"
+    attempt=$((attempt + 1))
+    if [ "$attempt" -le "$ATTEMPTS" ]; then sleep "$GAP"; fi
+  done
+  echo "gave up after $ATTEMPTS attempts: the mac leg was cancelled while queued every time, so no macos runner was assigned to this label in that window. The leg is not built and nothing here can publish it."
+}
+
+self_test() {
+  local tmp fails=0 case_dir out
+  tmp=$(mktemp -d)
+  mkdir -p "$tmp/bin"
+  cat > "$tmp/bin/gh" <<'FAKEGH'
+#!/usr/bin/env bash
+all="$*"
+case "$all" in
+  *"/rerun"*) echo rerun >> "$FAKE_DIR/reruns"; exit "${FAKE_RERUN_CODE:-0}";;
+  *"jobs?per_page=100"*) echo "161000000001"; exit 0;;
+esac
+case "$all" in
+  *"join("*)  head -1 "$FAKE_DIR/seq"; tail -n +2 "$FAKE_DIR/seq" > "$FAKE_DIR/seq.next" && mv "$FAKE_DIR/seq.next" "$FAKE_DIR/seq"; exit 0;;
+  *"--jq .status"*) echo "completed"; exit 0;;
+esac
+exit 0
+FAKEGH
+  chmod +x "$tmp/bin/gh"
+
+  new_case() { # $1 name, rest: sequence lines
+    case_dir="$tmp/$1"; mkdir -p "$case_dir"
+    local n=$1; shift
+    printf '%s\n' "$@" > "$case_dir/seq"
+    : > "$case_dir/reruns"
+    echo "$case_dir"
+  }
+
+  check() { # $1 dir, $2 wanted phrase, $3 name, $4 must-not-contain (optional)
+    local d=$1 want=$2 name=$3 forbid=${4:-}
+    out=$(PATH="$tmp/bin:$PATH" FAKE_DIR="$d" REPO=r/r RUN_ID=1 ATTEMPTS=3 GAP=0 WAIT=1 GH=gh bash "$0" 2>&1)
+    if ! printf '%s' "$out" | grep -qF "$want"; then
+      echo "  FAIL: $name (wanted: $want)"; printf '%s\n' "$out" | sed 's/^/      /' | head -8; fails=$((fails+1)); return
+    fi
+    if [ -n "$forbid" ] && printf '%s' "$out" | grep -qF "$forbid"; then
+      echo "  FAIL: $name (must not contain: $forbid)"; printf '%s\n' "$out" | sed 's/^/      /' | head -8; fails=$((fails+1)); return
+    fi
+    echo "  pass: $name"
+  }
+
+  echo "mac-requeue-loop self-test:"
+  d=$(new_case success_after_retry 'cancelled||0' 'success||4')
+  check "$d" "the mac leg completed on a runner and succeeded" "a leg that succeeds on the first re-queue stops the loop" "attempt 2 of 3"
+  if [ "$(wc -l < "$d/reruns")" = 1 ]; then echo "  pass: it re-queued exactly once"; else echo "  FAIL: it re-queued $(wc -l < "$d/reruns") times, wanted 1"; fails=$((fails+1)); fi
+
+  d=$(new_case ran_on_runner 'cancelled|GitHub Actions 1000201578|3')
+  check "$d" "ran on [GitHub Actions 1000201578] and ended 'cancelled' there, not while queued" "a leg that ran on a machine is not re-queued" "re-queued job"
+  if [ -s "$d/reruns" ]; then echo "  FAIL: it re-queued a leg that had a runner"; fails=$((fails+1)); else echo "  pass: no re-queue for a leg that had a runner"; fi
+
+  d=$(new_case never_assigned 'cancelled||0' 'cancelled||0' 'cancelled||0' 'cancelled||0')
+  check "$d" "gave up after 3 attempts" "a leg never assigned a runner is tried three times, then named"
+  if [ "$(wc -l < "$d/reruns")" = 3 ]; then echo "  pass: it re-queued three times"; else echo "  FAIL: it re-queued $(wc -l < "$d/reruns") times, wanted 3"; fails=$((fails+1)); fi
+
+  d=$(new_case api_refused 'cancelled||0')
+  out=$(PATH="$tmp/bin:$PATH" FAKE_DIR="$d" FAKE_RERUN_CODE=1 REPO=r/r RUN_ID=1 ATTEMPTS=3 GAP=0 WAIT=1 GH=gh bash "$0" 2>&1)
+  if printf '%s' "$out" | grep -qF "the re-queue was refused by the API"; then echo "  pass: a refused re-queue is reported, not counted as a retry"; else echo "  FAIL: a refused re-queue was not reported"; printf '%s\n' "$out" | sed 's/^/      /' | head -6; fails=$((fails+1)); fi
+
+  echo "mac-requeue-loop self-test: $((5 - fails)) of 5 cases behaved"
+  rm -rf "$tmp"
+  return "$fails"
+}
+
+if [ "${1:-}" = "--self-test" ]; then self_test; exit $?; fi
+run_loop

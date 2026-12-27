@@ -484,6 +484,13 @@ jobs:
       # three steps compared that with a release's digest and blamed the host for bytes it never received.
       - name: The fetched-digest helper gives a digest only for bytes it actually read
         run: bash tools/ci/fetched-digest.test.sh
+
+      - name: The mac re-queue loop stops for the right reasons, proved on all of them
+        # A cancelled mac leg with zero steps and no runner name is a machine never assigned, not a build that
+        # failed; this loop asks again. The five cases are the ones that decide whether it is safe: it must stop
+        # after one ask when the leg succeeds, must never re-queue a leg that had a runner, must ask three times
+        # and then say so when no runner ever comes, and must report a refused re-queue instead of counting it.
+        run: bash tools/release/mac-requeue-loop.sh --self-test
       # A DEPLOY MAY NOT INVENT A VERSION. PRISM's web deploy took its label from the desk package, which made
       # three gates refuse each other in a circle on 2026-12-23. This drives the real script both ways: a
       # readable feed pins its version and says so, an unreadable one stops with nothing uploaded.

@@ -2054,31 +2054,35 @@ jobs:
     # condition: the same three states the waiver already decides on.
     if: always() && contains(fromJSON('["cancelled","timed_out","abandoned"]'), needs.mac.result) && (inputs.platforms == 'all' || inputs.platforms == 'mac') && inputs.allow_missing != 'mac'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # A LOOP, BECAUSE ONE TRY IS NOT A MEASUREMENT. On 2026-12-27 every cancelled mac leg in the fleet had the
+    # same fingerprint - zero steps, no runner name, about fifteen minutes between start and cancel - which is a
+    # machine that was never assigned, not a build that failed. One re-queue answers a transient shortage; a
+    # shortage that lasts hours needs more than one ask, and a leg waived after a single try is a leg nobody
+    # tried twice against. Three attempts, a gap between them, and the same fingerprint test each time: a leg
+    # that comes back with a runner is not re-queued again, because that is a machine that ran and a different
+    # problem than this job exists for.
+    timeout-minutes: 70
     permissions:
       actions: write
     steps:
-      - name: Re-queue the mac leg once, and only it
+      - uses: actions/checkout@v4
+        with:
+          # the script is in this repo at this run's commit, so the run re-queues with the code it was dispatched with
+          ref: ${{ github.sha }}
+          sparse-checkout: tools/release
+      - name: Re-queue the mac leg while it comes back with no runner, up to three times
+        # THE LOOP LIVES IN A SCRIPT SO IT CAN BE PROVEN. tools/release/mac-requeue-loop.sh --self-test covers five
+        # cases in CI: a leg that succeeds on the first re-queue stops the loop after exactly one ask; a leg that ran
+        # on a machine and was cancelled there is never re-queued; a leg never assigned a runner is asked three times
+        # and then named; and a re-queue the API refuses is reported rather than counted as a retry.
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
-        run: |
-          set -euo pipefail
-          RUN="${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          JOB=$(gh api "$RUN/jobs?per_page=100" --jq '.jobs[] | select(.name | endswith("/ mac") or . == "mac") | .id' | head -1)
-          if [ -z "${JOB:-}" ]; then
-            echo "the mac leg was cancelled and this run has no mac job to re-queue - not retried"; exit 0
-          fi
-          RUNNER=$(gh api "${{ github.repository }}/actions/jobs/$JOB" --jq '.runner_name // ""')
-          if [ -n "$RUNNER" ]; then
-            # It got a machine and was cancelled on it, which is a different problem and not this job's to retry.
-            echo "mac leg job $JOB ran on [$RUNNER] and was cancelled there, not while queued - not retried"; exit 0
-          fi
-          echo "mac leg job $JOB was cancelled while queued: no runner was ever assigned, so nothing was built and nothing failed."
-          if gh api -X POST "${{ github.repository }}/actions/jobs/$JOB/rerun" >/dev/null 2>&1; then
-            echo "re-queued that job once. The release itself is not re-run and nothing here can publish."
-          else
-            echo "queued fifteen minutes, no runner, and the re-queue was refused - not retried"
-          fi
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPTS: '3'
+          GAP: '120'      # seconds between attempts: enough for the queue to move
+          WAIT: '1080'    # 18 minutes per attempt, above the ~15-minute queue-and-cancel this loop is written for
+        run: bash tools/release/mac-requeue-loop.sh
 
   finalize:
     needs: [linux, windows, mac]
