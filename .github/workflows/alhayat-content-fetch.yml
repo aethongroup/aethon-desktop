@@ -54,6 +54,8 @@ jobs:
           SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
           yes | "$SM" --licenses >/dev/null 2>&1 || true
           "$SM" "platform-tools" >/dev/null || true
+      - name: The report proves it can say each answer before it reads one
+        run: bash tools/android/content-fetch-report.sh --selftest
       - name: What the device answered about the course
         uses: ./.github/actions/android-emu
         with:
@@ -79,8 +81,7 @@ jobs:
             sleep 25
             adb logcat -d > out/logcat.txt
             echo '--- the page, in its own words'
-            grep -E 'AlHayatContent|content-ok|content-failed' out/logcat.txt | tail -25 | tee out/content-lines.txt \
-              || echo "COULD-NOT-RUN: the page said nothing about its content (no AlHayatContent line in the capture)"
+            grep -E 'AlHayatContent|content-ok|content-failed' out/logcat.txt | tail -25 | tee out/content-lines.txt || true
             echo '--- what the device can reach'
             { adb shell 'getprop net.dns1; getprop net.dns2' || true
               adb shell 'ping -c 2 -W 2 alhayat-room.aethongroup.workers.dev' 2>&1 || echo 'ping: refused or blocked'
@@ -90,6 +91,8 @@ jobs:
             else
               echo 'COULD-NOT-RUN: this image has no curl, so the device-side fetch was not made; the page lines are the only evidence' | tee -a out/device-network.txt
             fi
+      - name: The verdict about the course, from a script that can say every answer
+        run: bash tools/android/content-fetch-report.sh --logcat out/logcat.txt --net out/device-network.txt | tee out/verdict.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
