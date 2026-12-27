@@ -1,10 +1,10 @@
 {
-  "version": "1.5.316",
-  "webVersion": "1.5.316",
+  "version": "1.5.317",
+  "webVersion": "1.5.317",
   "date": "2026-12-27",
   "notes": {
-    "ar": "فصل المكتبة بيفتح دلوقتي، والشريط الفاضي اللي كان تحت كروت الدخول على الكمبيوتر اتشال.",
-    "en": "A library chapter opens now, and the empty bar under the sign-in cards on a computer is gone."
+    "ar": "شاشة الكود رجعت زي ما اخترتها، والشرح بقى زرار جوه شريط المحرر بيفتح لوحده. وكود الشرح بقى مقروء في الوضع النهاري.",
+    "en": "The code screen is the one you chose again, the explanation is a button in the editor toolbar, and the explanation sheet's code is readable in the light theme."
   },
   "id_def": 4
 }

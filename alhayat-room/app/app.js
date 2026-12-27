@@ -1126,8 +1126,23 @@ function explainSheet() {
   </div></div>`;
 }
 function wireExplain() {
+  /* THE CONTROL BELONGS TO THE EDITOR'S TOOLBAR, SO IT IS PUT THERE. #wsTabs is the row the workspace draws above the
+     code - the files button, the open files, the keys button - and one more button in that row costs no height at all.
+     Appended here rather than written into viewCode because that row is the workspace's markup: the page asks for the
+     button, the workspace does not have to know about the explanation. */
+  const tabs = document.getElementById("wsTabs");
+  if (tabs && !document.getElementById("explainBtn")) {
+    const nb = document.createElement("button");
+    nb.type = "button"; nb.id = "explainBtn"; nb.className = "ws-explain";
+    nb.textContent = t("explain");
+    nb.setAttribute("aria-label", escA(t("explain"))); nb.title = escA(t("explain"));
+    nb.onclick = () => { state.explainOpen = !state.explainOpen; render(); };
+    tabs.appendChild(nb);
+  }
   const b = document.getElementById("explainBtn");
-  if (b) b.onclick = () => { state.explainOpen = true; state.explainMode = "whole"; render(); };
+  if (b && !b.onclick) b.onclick = () => { state.explainOpen = !state.explainOpen; render(); };
+  const lc = document.getElementById("liveClose");
+  if (lc) lc.onclick = () => { state.explainOpen = false; render(); };
   const m = document.getElementById("liveMore");
   if (m) m.onclick = () => { liveAll = !liveAll; paintLive(); };
   const ta = document.getElementById("wsTa");
@@ -2231,19 +2246,26 @@ function viewCode() {
      sit at its trailing edge, and the open files are tabs inside the code area again, where the workspace draws them.
      The run control is written BEFORE the picker so that, in the page's right-to-left row, it lands to the picker's
      right - his words: the run button belongs beside the language picker but on its right, language first then run. */
-  return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div>
+  /* HIS SCREEN, NOT A THIRD DESIGN FOR IT. 1.5.251 (eb6a3362) is the last code screen he accepted, and its header is
+     the title alone with the picker and the run control at the trailing edge - no hint line under the title, no third
+     control. The explanation he never asked for, and the version that put its button in the header (1.5.265) is the one
+     he rejected twice tonight. It comes back as a control INSIDE the editor's own toolbar, which costs no row until it
+     is pressed, and its panel opens over the editor rather than under it. */
+  return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1></div>
     <div class="code-tools">
       ${runBtn}
       ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}</div></div>
   <div id="wsHost"></div>
-  <div class="code-acts"><button class="btn-sm ghost" id="explainBtn" aria-label="${escA(t("explain"))}" title="${escA(t("explain"))}">${t("explain")}</button></div>
-  <!-- THE EXPLANATION UNDER THE EDITOR, WHICH IS THE POINT OF THE PROGRAM. It was in the classroom app, explain.js is
-       still shipped and loaded with the same words, and nothing called it: this is the panel that reads the code the
-       way a teacher would, one plain sentence per line, as the student types. -->
-  <section class="card live" id="liveCard">
+  <!-- THE LIVE CARD IS NOT ON THIS SCREEN. It was the panel that sat under the editor in 1.5.265 and took the code
+       area's height, which is the thing he rejected. The explanation he asked for is the sheet the toolbar control
+       opens - one surface, over the editor, closed by default and never remembered (state.explainOpen starts false on
+       every load). The card stays in the markup, hidden, because paintLive() fills it as he types and the sheet's
+       "الملف كله" tab reads the same words; showing it is what changed. -->
+  <section class="card live live-over" id="liveCard" hidden>
     <div class="live-h">
       <b>${escH(t("live_t"))}</b><span class="live-hint">${escH(t("live_hint"))}</span>
       <button class="btn-sm ghost" id="liveMore">${escH(t("live_more"))}</button>
+      <button class="btn-sm ghost live-x" id="liveClose" aria-label="${escA(t("pic_cancel"))}" title="${escA(t("pic_cancel"))}">&#10005;</button>
     </div>
     <p class="live-sum" id="liveSum"></p>
     <div class="live-vars" id="liveVars"></div>

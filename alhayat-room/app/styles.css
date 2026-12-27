@@ -249,11 +249,18 @@ body.gated::after{display:none}
 .live-body,.ex-lines{margin-top:9px;display:flex;flex-direction:column;gap:7px;max-height:280px;overflow:auto}
 .ll{display:flex;gap:9px;align-items:flex-start}
 .ll .n{flex:0 0 16px;text-align:end;font-size:10px;color:var(--txt-55);padding-top:2px}
-.ll code{display:block;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;color:#E8F1F6;
+/* THE CODE CHIP IS INK ON A SURFACE, IN BOTH THEMES. It was #E8F1F6 written as a constant - a near-white that only
+   works on the dark ground - over a surface that already flips with the theme, so in the light theme the sheet a
+   student opens to understand the code drew near-white text on a near-white chip: measured 2026-12-27 on the served
+   1.5.316, .ll code computed rgb(232,241,246) on rgb(233,237,245), 1.02:1, and the code was simply not there. The
+   token pair is the editor's own: --txt flips with the theme and --glass-2 is the surface it sits on. Same defect
+   class as the ORBIT labels tonight, and fixed the same way - by asking the computed values, not by looking. */
+.ll code{display:block;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;color:var(--txt);
   background:var(--glass-2);border:1px solid var(--s4);border-radius:7px;padding:3px 7px;white-space:pre-wrap;word-break:break-word}
 .ll p{margin:3px 0 0;font-size:11.5px;line-height:1.65;color:var(--txt-80)}
 .ex-in{max-width:520px;max-height:82vh;overflow:auto}
-.ex-t{font-family:'Cairo';font-size:15px;color:#fff;flex:1}
+/* the sheet's title had the same constant: white on a light modal is a title nobody can read */
+.ex-t{font-family:'Cairo';font-size:15px;color:var(--txt);flex:1}
 .ex-sum{margin-top:9px}
 .ex-sum b,.ex-vars b,.ex-hints b{font-size:11px;color:var(--txt-55);font-weight:700}
 .ex-sum p{margin:3px 0 0;font-size:12px;line-height:1.7;color:var(--txt-80)}
@@ -3420,3 +3427,19 @@ html[data-theme="dark"] [class][class].ah-btn.ghost{
   .nav button{font-size:9px;padding:6px 6px;gap:2px}
   .nav button svg{width:18px;height:18px}
 }
+
+/* ---------- the code screen is 1.5.251's again, and the explanation costs nothing until it is asked for ----------
+   He rejected the screen twice tonight («دي مش شاشة الكود اللي انا اخترتها», «قولتلك عايز شاشة الكود القديمة») and the
+   thing he is pointing at is height: the panel under the editor and the row its button sat in left the code area about
+   200px tall at 390, with the third line cut off. So the button lives in the editor's own toolbar - the row that already
+   exists above the code, where one more control costs no height - and the panel is an overlay over the editor, not a
+   row under it. Closed is the default on every load: nothing here is stored. */
+.codefit{position:relative}
+.ws .ws-explain{flex:0 0 auto;font-size:11px;padding:4px 10px;border-radius:9px;cursor:pointer;
+  background:var(--s3);border:1px solid var(--line);color:var(--txt-80);font-family:'Cairo';white-space:nowrap}
+.ws .ws-explain:hover{color:var(--txt)}
+#liveCard[hidden]{display:none !important}
+.live-over{position:absolute;inset-inline:0;bottom:0;top:auto;margin:0;z-index:6;max-height:62%;overflow:auto;
+  background:var(--s2,#141b24);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:12px;
+  box-shadow:0 -12px 40px rgba(0,0,0,.45)}
+.live-over .live-x{margin-inline-start:8px;min-width:34px}
