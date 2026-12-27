@@ -297,14 +297,6 @@ jobs:
         run: |
           node tools/release/gate-trigger-coverage.mjs --self-test
           node tools/release/gate-trigger-coverage.mjs
-      # The product-list lint. Every defect of 2026-12-20 had one shape: a script held its own copy of a
-      # decision that lives in a data file, and the copy drifted. This fails on the next copy.
-      - name: The product-list lint still catches a planted copy, and a recorded one that grows
-        if: ${{ !cancelled() }}
-        run: python3 tools/ci/lint-product-lists.py --self-test
-      - name: No script carries its own list of product names
-        if: ${{ !cancelled() }}
-        run: python3 tools/ci/lint-product-lists.py
 
       - name: Every generated tree is in the table, and every row is a tree
         # THE TABLE THAT WOULD HAVE STOPPED 6dd2bdd. A title change landed in cortex/site-src/public/index.html
@@ -1215,6 +1207,19 @@ jobs:
       - name: Every step that bypasses gate-exit.sh is on the record, and every recorded one still bypasses
         if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-gate-exit-unadopted.py
+      # THE PRODUCT-LIST LINT RUNS WHERE MAIN MOVES. Every defect of 2026-12-20 had one shape: a script held its
+      # own copy of a decision that lives in a data file, and the copy drifted. This lint has failed on those
+      # copies since it was written - and until 2026-12-27 it ran only in gate-rules, which is `!= push`, while
+      # main only ever moves by push. Measured that day: it was red on main with six unrecorded copies, none of
+      # which had ever been seen, because the job that runs it is skipped on exactly the event that adds them.
+      # A lint that only runs where we never push has never protected main. It runs here, on every event, and
+      # the self-test runs first so the check is seen refusing before it is trusted.
+      - name: The product-list lint still catches a planted copy, and a recorded one that grows
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/lint-product-lists.py --self-test
+      - name: No script carries its own list of product names
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/lint-product-lists.py
   report-red:
     name: Publish a red receipt (files an issue)
     # The receipt for this run, filed by this run.

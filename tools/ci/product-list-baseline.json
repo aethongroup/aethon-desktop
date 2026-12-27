@@ -393,6 +393,52 @@
     "prism"
    ],
    "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/check-version-docs.mjs": {
+   "names": [
+    "eon",
+    "forge",
+    "prism"
+   ],
+   "reason": "mixed: the display-label map must name products, because a page's own name for a product is not derivable ('the page's display name, where it is not the key'), and one id list (feedKeys) must read the vocabulary. Not converted yet; converted on next touch, and this entry closes when feedKeys reads products.json"
+  },
+  "tools/release/datum-dl-worker/route-parity.mjs": {
+   "names": [
+    "alhayat-room",
+    "almahdy",
+    "cortex",
+    "datum-tv",
+    "eon",
+    "forge",
+    "hub",
+    "ident",
+    "lucid",
+    "nur",
+    "prism"
+   ],
+   "reason": "id list: the router's families this parity check walks. Not converted yet; converted on next touch, and this entry closes when the list comes from products.json rather than from the script"
+  },
+  "tools/release/i18n-locale-census.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "ident",
+    "lucid",
+    "nur",
+    "prism"
+   ],
+   "reason": "id list: the fleet this census counts locales for. Not converted yet; converted on next touch, and this entry closes when the list comes from products.json"
+  },
+  "tools/release/i18n-pack-honesty.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "ident",
+    "lucid",
+    "nur",
+    "prism"
+   ],
+   "reason": "id list: the fleet this honesty check walks. Not converted yet; converted on next touch, and this entry closes when the list comes from products.json"
   }
  }
 }

@@ -46,6 +46,8 @@ ALLOWED = {
     "tools/release/availability-reasons.json": "the reasons a product is not installable, one entry each",
     "tools/release/id-def-baseline.json": "the baseline of derived ids, one entry per product",
     "tools/ci/lint-product-lists.py": "this lint: it has to know the vocabulary to look for copies of it",
+    "tools/ci/check-update-cards-manual.mjs": "a workflow path filter: these are the files whose change triggers the check, and a `paths:` filter cannot read a map",
+    "tools/release/apk-identity-schema.py": "a self-test fixture: the names are the cases being graded, not a claim about which products exist",
 }
 
 THRESHOLD = 3   # three names in one file is a list; one or two are a mention
