@@ -162,6 +162,26 @@ jobs:
           python3 buildstamp.py --dir /tmp/dist
           python3 -c 'import json;d=json.load(open("/tmp/dist/version.json"));print("built tag",d.get("b"),"id",d.get("id"))'
 
+      - name: The committed outputs are what this build produces
+        # index.html, _worker.js and sw.js are generated - build.py writes them from index.src.html,
+        # worker.src.js and sw.src.js - and this deploy rebuilds them a few lines above. So a committed
+        # copy that disagrees with its source is a difference nothing in this repository could see, and
+        # a fix that went into a generated file would be published once and then quietly rebuilt away.
+        # Measured 2026-12-27: three refusal-message fixes were patched into the generated files and the
+        # next build would have discarded all three. Same inputs, same bytes, or the run stops.
+        run: |
+          set -e
+          rc=0
+          for f in index.html _worker.js sw.js; do
+            if cmp -s "$GITHUB_WORKSPACE/almahdy-store-src/$f" "/tmp/dist/$f"; then
+              echo "same: $f"
+            else
+              echo "FAIL: $f is not what build.py produces from its source - regenerate it and commit it (python3 build.py <label>)" >&2
+              rc=1
+            fi
+          done
+          exit $rc
+
       - name: The deploy script refuses what it claims, before it is trusted to publish
         shell: bash
         # The promote logic is the product's own deploy script now, so this grades that script - run
