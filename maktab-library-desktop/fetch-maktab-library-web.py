@@ -33,9 +33,9 @@ UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
 
 # The page this cut was tested against: deployed 2026-12-27 15:55 EET, deployment c5375f66, read back from
 # https://maktab-library.pages.dev/ after the deploy rather than taken from the deploy's own report.
-PINNED_STAMP = 'v2445d078'
-PINNED_SHA256 = '0e135fde0076c4cd113eb8aecf7b7e9845701162c88aa8c6e85ff8f70c3c751e'
-PINNED_BYTES = 4589062
+PINNED_STAMP = '2445d078bfdd'
+PINNED_SHA256 = 'dd1b0b28f0d6e9aa6566878a52b01d302ac24833c88fc4de15fecb575d028a02'
+PINNED_BYTES = 4589065
 
 
 def fail(msg):
