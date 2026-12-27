@@ -473,6 +473,48 @@
           "route_error": "not_available"
         }
       }
+    },
+    "maktab-library": {
+     "unavailable": {
+      "mac": {
+       "status": "not_published",
+       "code": "not_built",
+       "kind": "missing_build",
+       "reason": "No mac package is published for the library. Its release carries the Windows installer, the AppImage and the .deb, and no dmg exists for either mac architecture.",
+       "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/maktab-library/mac",
+       "route_error": "no_release",
+       "owner": "the library desktop lane - maktab-library-desktop.yml, whose mac leg has never produced a package",
+       "blocked_on": "no mac build has run for this product: no mac runner is granted to this account, so the leg has nothing to run on"
+      },
+      "mac-intel": {
+       "status": "not_published",
+       "code": "not_built",
+       "kind": "missing_build",
+       "reason": "No mac package is published for the library. Its release carries the Windows installer, the AppImage and the .deb, and no dmg exists for either mac architecture.",
+       "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/maktab-library/mac-intel",
+       "route_error": "no_release",
+       "owner": "the library desktop lane - maktab-library-desktop.yml, whose mac leg has never produced a package",
+       "blocked_on": "no mac build has run for this product: no mac runner is granted to this account, so the leg has nothing to run on"
+      },
+      "android": {
+       "status": "not_published",
+       "code": "not_built",
+       "kind": "missing_build",
+       "reason": "No Android package has been built for the library. It ships as a desktop program, and maktab-library-desktop-v1.0.1 carries a Windows installer, an AppImage and a .deb.",
+       "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/maktab-library/android",
+       "route_error": "no_release",
+       "owner": "the library lane - maktab-library-desktop.yml, which builds the desktop packages",
+       "blocked_on": "no Android leg has been written or run for this product"
+      },
+      "web": {
+       "status": "not_available",
+       "code": "served_at_its_own_site",
+       "kind": "product_decision",
+       "reason": "The library runs at its own page, https://maktab-library.pages.dev/. There is no separate web package to download.",
+       "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/maktab-library/web",
+       "route_error": "not_available"
+      }
+     }
     }
   },
   "_note_ident_web": "IDENT web said not_published until 2026-12-14, measured 2026-12-11 against that day's feed snapshot - and it was true then: ident-web-v* had never been published and GET /version/ident/web answered no_release. The tree was built (ident-web/, generated from the console the Worker serves) and published as ident-web-v0275d27-s756d5a4, so the reason stopped being true and the declaration is removed rather than left to win over a build that exists. A declaration still wins when it is present; that is what makes it a declaration.",
