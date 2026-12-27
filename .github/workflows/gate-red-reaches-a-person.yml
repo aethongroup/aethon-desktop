@@ -337,6 +337,16 @@ jobs:
             fi
           fi
 
+          # NO LOG, NO CLOSE - AND THE COUNT HAS TO EXIST. LOGS_READ is what lets a run say a file is fixed, and it
+          # was read here without ever being assigned: 444d6bb22 introduced the test and nothing set the variable, and
+          # the step never reached it because the guard above exited first on every run. The never-refuse patch let
+          # execution past that guard, so the first run on it died on an unbound variable at 16:10Z and posted
+          # nothing - a notifier silenced by a missing assignment, which is the same failure as a guard that refuses,
+          # one line further down. failed.log is read above and written by no step in this workflow, so this counts 0
+          # on every run today; it is counted from the file rather than hardcoded so that the day a step writes it,
+          # closing starts working on its own.
+          LOGS_READ=0
+          if [ -s /tmp/failed.log ]; then LOGS_READ=$(wc -l < /tmp/failed.log); fi
           # THE PER-FILE RECEIPTS ARE CLOSED WITH A POINTER, not deleted and not silently: each keeps its history and
           # says where the list went. Only a run that read the failing logs may say a file is fixed, so the same rule as
           # before applies - no log, no close.
