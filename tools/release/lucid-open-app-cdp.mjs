@@ -230,12 +230,21 @@ const stepDeadline = Date.now() + WAIT_STEP_MS;
 let lastSeen = { approveSent: false, events: 0, stepStatus: '', claim: null, errorAfter: null };
 while (Date.now() < stepDeadline) {
   lastSeen = await ev(cdp, `(function(){
-    var t=window.__lucidDeskTrace||{}; var evs=t.events||[]; var out={approveSent:!!t.approveSent,events:evs.length,stepStatus:'',claim:null,errorAfter:null,last:''};
+    var t=window.__lucidDeskTrace||{}; var evs=t.events||[]; var out={approveSent:!!t.approveSent,events:evs.length,stepStatus:'',claim:null,errorAfter:null,last:'',denied:false};
     for (var i=0;i<evs.length;i++){
       var b=null; try{ b=JSON.parse(evs[i].body||''); }catch(e){ b=null; }
       if(!b) continue;
       if(b.kind==='open_app'){ out.stepStatus=b.status||''; if(b.pid||b.title){ out.claim={pid:b.pid,title:b.title}; } }
       if(b.event==='error'){ out.errorAfter=b.message_ar||b.message||'error'; }
+      /* THE APP'S OWN RECORD OF A DENIAL. window.__lucidDeskTrace.approveSent is written in exactly one place -
+         the approve button's handler (lucid-web/app.js line 1842) - so a deny can never set it, and a deny branch
+         that waits for it is unsatisfiable by construction. Run 52033020539 was red on that alone, after three
+         approves had opened Chrome. What the app does record is its own result: { event:'result', ok:false,
+         code:'cancelled' } on a deny, a step with status 'denied' for a gated step, and 'stopped' for a stop. Those
+         are the app's words, read from the trace the page already keeps. */
+      if(b.code==='cancelled'||b.code==='approval_timeout'){ out.denied=true; }
+      if(b.status==='denied'){ out.denied=true; }
+      if(b.event==='stopped'){ out.denied=true; }
       out.last=(b.summary_ar||b.label_ar||out.last||'');
     }
     return out;
@@ -243,16 +252,17 @@ while (Date.now() < stepDeadline) {
   if (DECISION === 'approve') {
     if (lastSeen.stepStatus === 'done' || lastSeen.stepStatus === 'failed' || lastSeen.errorAfter) break;
   } else {
-    if (lastSeen.stepStatus === 'denied' || lastSeen.stepStatus === 'cancelled' || lastSeen.approveSent) break;
+    if (lastSeen.stepStatus === 'denied' || lastSeen.stepStatus === 'cancelled' || lastSeen.approveSent || lastSeen.denied) break;
   }
   await sleep(500);
 }
 RESULT.approveSent = !!lastSeen.approveSent;
+RESULT.denied = !!lastSeen.denied;
 RESULT.events = lastSeen.events || 0;
 RESULT.stepStatus = lastSeen.stepStatus || '';
 RESULT.claim = lastSeen.claim || null;
 RESULT.errorAfter = lastSeen.errorAfter || null;
-say('trace: approveSent=' + RESULT.approveSent + ' events=' + RESULT.events + ' step=' + (RESULT.stepStatus || 'none') + ' claim=' + JSON.stringify(RESULT.claim));
+say('trace: approveSent=' + RESULT.approveSent + ' denied=' + RESULT.denied + ' events=' + RESULT.events + ' step=' + (RESULT.stepStatus || 'none') + ' claim=' + JSON.stringify(RESULT.claim));
 
 if (SHOT) {
   try {
@@ -266,7 +276,7 @@ if (SHOT) {
 
 if (DECISION === 'deny') {
   if (lastSeen.errorAfter) finish(1, 'measured-but-did-not-act', 'the deny answer produced an error in the trace: ' + lastSeen.errorAfter);
-  if (!RESULT.approveSent) finish(1, 'measured-but-did-not-act', 'the deny button was pressed but no answer reached the trace, so the card may not have been answered at all');
+  if (!RESULT.approveSent && !RESULT.denied) finish(1, 'measured-but-did-not-act', 'the deny button was pressed but neither the page\'s answer flag nor the app\'s own cancelled result reached the trace, so the card may not have been answered at all');
   finish(0, 'denied', 'the card was denied and the app recorded the answer; whether Chrome stayed shut is the OS reading, which this script cannot take');
 }
 
