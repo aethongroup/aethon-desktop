@@ -884,20 +884,32 @@ cpSync(renderer, join(out, 'renderer'), { recursive: true });
 // found in a year can be traced to the deploy that produced it. Nothing in the shell reads it to fetch
 // anything - the window loads the copy inside the package - and this field must never become the thing
 // that decides what the app shows. version.json and app-config.json are the two places it appears.
-writeFileSync(join(out, 'renderer', 'version.json'), JSON.stringify({
-  product,
-  version,
-  site,
-  commit: process.env.GITHUB_SHA || '',
-  built_at: new Date().toISOString()
-}, null, 1));
-
 copyFileSync(icon, join(out, 'icon.png'));
 copyFileSync(icon, join(out, 'build', 'icon.png'));
 if (winIcon) copyFileSync(winIcon, join(out, 'build', 'icon.ico'));
 
 const files = readFileSync(join(out, 'renderer', 'index.html'), 'utf8');
 const meta = /<meta name="build" content="([^"]*)"/.exec(files);
+
+/* THE COMMIT IN THIS DOCUMENT IS THE ONE THE PACKAGE WAS BUILT FROM, NOT THE ONE THE DISPATCH CAME FROM.
+   It was process.env.GITHUB_SHA, which is the dispatch's commit, and the two agree only when the dispatch
+   happens to name the same commit as the tree the leg resolved - which is exactly the case where nobody
+   looks. Measured 2026-12-27: PRISM 1.0.156's package named source_commit 94e9c141 while its tag named
+   1521dadc and its web tag named 5e0877de, three values and none equal; the leg already exports BUILT_SHA
+   from its own HEAD for the build-identity files, and this document was the one place that ignored it.
+   source_commit is written under that name as well as the old `commit`, because a reader looking for either
+   finds the same fact rather than a field that means something else. build is the shell the PACKAGED page
+   carries, so the id can be tested against this document without opening the page. */
+const BUILT_COMMIT = process.env.BUILT_SHA || process.env.GITHUB_SHA || '';
+writeFileSync(join(out, 'renderer', 'version.json'), JSON.stringify({
+  product,
+  version,
+  site,
+  build: meta ? meta[1] : '',
+  source_commit: BUILT_COMMIT,
+  commit: BUILT_COMMIT,
+  builtAt: new Date().toISOString()
+}, null, 1));
 console.log(`assembled ${product} ${version} from ${site}`);
 console.log(`  homepage    ${homepage}`);
 console.log(`  app id      ${appid}`);
