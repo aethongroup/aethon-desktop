@@ -48,8 +48,26 @@ jobs:
         with:
           node-version: '22'
 
+      # THE TOOLS COME FROM MAIN, THE PRODUCT TREE FROM THE NAMED COMMIT. This workflow checks out the commit it is told to
+      # pack, which means it also runs THAT COMMIT'S copy of tools/release/payload-release.mjs - so a fix to the writer could
+      # not take effect without a product commit to carry it. Measured 2026-12-27: the first re-dispatch failed for exactly
+      # that reason, because the named commit predated the writer's own test fix. A gate whose own repair needs a release is a
+      # gate that stays broken on the day it is needed.
+      #
+      # The product bytes below are the named commit's, unchanged; only tools/ is taken from main.
+      - name: Take the release tools from main, and say which tree each path is
+        run: |
+          set -euo pipefail
+          echo "product tree: $(git rev-parse HEAD)   (the commit this payload packs)"
+          git fetch --depth=1 origin main
+          git checkout FETCH_HEAD -- tools/
+          echo "tools tree:   $(git rev-parse FETCH_HEAD)  (main, where the writer lives)"
+          test -f tools/release/payload-release.mjs || { echo "COULD-NOT-RUN: main carries no payload-release.mjs, so the writer is not the one this run trusts"; exit 3; }
+
       # THE SCRIPT'S OWN REFUSALS ARE THE FIRST THING THAT RUNS, so a bad commit or a taken tag costs one step and no build.
       - name: Prove the writer refuses what it should
+        # AND THE FIXTURES ARE BUILT IN THE TEST, NEVER READ FROM THE MACHINE. The first version's "good payload directory" case
+        # pointed at /tmp, which held a manifest on a laptop and none on a runner: a test of the environment, not of the script.
         run: node tools/release/payload-release.mjs --self-test
 
       - name: Build the payload from this tree
