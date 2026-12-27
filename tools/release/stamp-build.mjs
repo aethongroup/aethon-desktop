@@ -417,6 +417,22 @@ function selfTest() {
     else console.log(`ok    a planted stale cache (${carried.cache}) is replaced by the id (${merged.cache}), and ${kept.join(', ')} is carried and named`);
   }
   {
+    /* THE SENTENCE NAMES THE FIELD. The case that produced this fix: build agreed and source_commit did not, and
+       the old verdict printed "reads … build v98cb3ca …, expected build v98cb3ca". Driven here in both directions,
+       so a future edit that collapses back to naming build alone fails. */
+    ran++;
+    const want = { build: 'v98cb3ca', product: 'prism', version: '1.0.157', server: 'v9346792', id_def: 5, source_commit: 'aaa111' };
+    const same = { build: 'v98cb3ca', product: 'prism', version: '1.0.157', server: 'v9346792', id_def: 5, source_commit: 'aaa111' };
+    const moved = { ...same, source_commit: 'bbb222' };
+    const clean = fieldDiffs(same, want, Object.keys(same));
+    const named = fieldDiffs(moved, want, Object.keys(moved));
+    const ok = clean.length === 0 && named.length === 1
+      && named[0].includes('source_commit') && named[0].includes('bbb222') && named[0].includes('aaa111')
+      && !named[0].startsWith('build:');
+    if (!ok) { console.log(`FAIL  a disagreement names its field with both values: clean ${JSON.stringify(clean)}, moved ${JSON.stringify(named)}`); bad = 1; }
+    else console.log(`ok    a disagreement names the field, not the build: ${named[0]}`);
+  }
+  {
     ran++;
     const once = withBuiltAt({ build: 've734d3e8', version: '1.12.35' }, new Date('2026-12-27T12:00:00.000Z'));
     const again = withBuiltAt(once, new Date('2026-12-27T12:00:05.000Z'));
@@ -426,7 +442,7 @@ function selfTest() {
     if (!(same && moved && added)) { console.log(`FAIL  the build time is written and nothing else moves: ${JSON.stringify({ once, again })}`); bad = 1; }
     else console.log('ok    the package says when it was cut, and the clock touches no derived field');
   }
-  const expected = cases.length + authCases.length + followCases.length + docCases.length + ownCases.length + carrierCases.length + 2;
+  const expected = cases.length + authCases.length + followCases.length + docCases.length + ownCases.length + carrierCases.length + 3;
   if (ran !== expected) {
     console.log(`FAIL  ${ran} case(s) ran and ${expected} are declared, so "all passed" is not something this run can say`);
     return 1;
@@ -798,9 +814,41 @@ if (strays.length) {
   console.error(`FAIL [stamp-build]: ${strays.length} carrier(s) this stamper does not write carry a build id. Run the product's own build for them, or teach this tool to write them; nothing here is left to be discovered at a deploy.`);
   process.exit(1);
 }
+/* THE DISAGREEMENT IS NAMED, FIELD BY FIELD, AND IT IS A FUNCTION SO THE SUITE CAN DRIVE IT. Measured
+ * 2026-12-27, payload run 52116094824: this check refused a version.json that read build v98cb3ca against
+ * "expected build v98cb3ca" - two identical numbers in one sentence - because the field that disagreed was
+ * source_commit and the sentence only knew how to talk about build. A reader cannot act on that, and a defect in
+ * the sentence looks exactly like a defect in the product. Each disagreement now names its field with both
+ * values; the field set is compared by name, so a missing or extra key says which one it is; and an undefined
+ * expectation means the deploy owns that field and it is not compared at all. */
+function fieldDiffs(got, want, wroteKeys) {
+  const out = [];
+  for (const [k, v] of Object.entries(want)) {
+    if (v === undefined) continue;
+    if (String(got[k]) !== String(v)) out.push(`${k}: reads ${JSON.stringify(got[k] ?? null)}, expected ${JSON.stringify(v)}`);
+  }
+  if ('commit' in got) out.push('a field named commit: present, and it must not be - the source commit is recorded as source_commit');
+  if (Array.isArray(wroteKeys)) {
+    const wrote = [...wroteKeys].sort(), have = Object.keys(got).sort();
+    const extra = have.filter((k) => !wrote.includes(k)), missing = wrote.filter((k) => !have.includes(k));
+    if (extra.length) out.push(`extra field(s) the run did not write: ${extra.join(', ')}`);
+    if (missing.length) out.push(`field(s) the run wrote that are not in the file: ${missing.join(', ')}`);
+  }
+  return out;
+}
 const reread = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
-if (reread.build !== build || reread.product !== product || reread.version !== productVersion || (!deployOwns.has('source_commit') && reread.source_commit !== buildCommit) || reread.server !== server || reread.id_def !== Number(idDef) || 'commit' in reread || Object.keys(reread).length !== Object.keys(merged).length) {
-  console.error(`FAIL [stamp-build]: version.json reads ${JSON.stringify(reread)}, expected build ${build}`);
+/* A VERDICT MUST NAME THE FIELD IT IS ABOUT. Measured 2026-12-27, payload run 52116094824: this check refused a
+ * version.json that read build v98cb3ca against "expected build v98cb3ca" - two identical numbers in one sentence,
+ * because the field that disagreed was source_commit and the sentence only knew how to talk about build. A reader
+ * cannot act on that, and a defect in the sentence looks exactly like a defect in the product. Each disagreement
+ * now names its field with both values, and the field set is compared by name rather than by count so a missing or
+ * extra key says which one it is. */
+const diffs = fieldDiffs(reread, {
+  build, product, version: productVersion, server, id_def: Number(idDef),
+  source_commit: deployOwns.has('source_commit') ? undefined : buildCommit,
+}, Object.keys(merged));
+if (diffs.length) {
+  console.error(`FAIL [stamp-build]: version.json does not carry what this run wrote - ${diffs.join('; ')}`);
   process.exit(1);
 }
 console.log(`wrote ${versionPath} with build ${build}, server ${server}, version ${productVersion === null ? 'none (the payload pack writes it)' : productVersion}, id definition ${idDef}`);
