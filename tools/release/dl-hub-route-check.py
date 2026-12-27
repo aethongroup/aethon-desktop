@@ -310,6 +310,49 @@ def probe(u):
     return u, status, ctype, length, hops, final
 
 
+# --- a digest a release publishes in its own body ------------------------------------------------
+# Measured 2026-12-27: aethongroup/majlis-desktop v1.1.1 publishes exactly four files and no checksum
+# asset at all, and it carries its digests in the release body under "Digests (sha256)" - one
+# "<digest> <name>" line per file. This reader knew one way a release can carry a digest (a sidecar file)
+# and called every other way absent, so four rows were reported as impossible to prove and "only a new
+# release fixes this" went out as the answer. The digest was there the whole time, in the release's own
+# words, and the release was not the thing that needed changing.
+#
+# The rule does not move: a row is proved only when the digest compared came from bytes this run actually
+# read. So the body's line is not used as a sidecar. The file is downloaded, hashed here, and the body's
+# line is checked against those bytes: agreement proves the row, and a body line that disagrees with the
+# bytes it names is a red - never a fallback to the other claim.
+BODY_HEADING = "digests (sha256)"
+
+def parse_body_digests(text):
+    """{norm(file name): digest} from a release body's own digest block, or {} when it has none."""
+    out = {}
+    low = (text or "").lower()
+    if BODY_HEADING not in low:
+        return out
+    tail = (text or "")[low.index(BODY_HEADING):]
+    for line in tail.splitlines():
+        bits = line.strip().split(None, 1)
+        if len(bits) != 2:
+            continue
+        digest, name = bits[0].strip("`*"), bits[1].strip().strip("`").lstrip("*").strip()
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+            continue
+        key = norm(name)
+        if not key:
+            continue
+        if key in out and out[key] != digest.lower():
+            out[key] = "AMBIGUOUS"
+        else:
+            out[key] = digest.lower()
+    return out
+
+def body_digest_verdict(body_digest, downloaded_digest):
+    """"agrees", "disagrees" or None when there is no body line to judge."""
+    if not body_digest or body_digest == "AMBIGUOUS" or not downloaded_digest:
+        return None
+    return "agrees" if body_digest == downloaded_digest else "disagrees"
+
 # --- why a row has no digest, in words that tell a person what to do --------------------------------
 # "unread" is true of two very different releases. One publishes checksums and misses this file's name: a
 # naming gap in that release. The other publishes no checksum at all, and where the lane has published one
@@ -487,6 +530,11 @@ def main():
 
     feed_sha = {(p, plat): str(row.get("sha256") or "").lower()
                 for p, rows in feed_rows.items() for plat, row in rows.items() if row.get("sha256")}
+    # The release asset URL the feed itself names for the row. The digest route is asked first and stays
+    # first; this is what a row falls back to when the route states nothing, so a digest a release publishes
+    # in its own body can still be checked against bytes without guessing which release the route meant.
+    feed_asset_url = {(p, plat): str(row.get("url") or "")
+                      for p, rows in feed_rows.items() for plat, row in rows.items()}
 
     # --- the link cache: only links, never routes ----------------------------------------
     # A download URL is immutable by construction - its path carries the release tag - so a link that
@@ -540,6 +588,46 @@ def main():
     # read from the release page, and take the line that names THIS file. A sidecar that names another
     # file proves nothing about this one.
     SIDECARS = {}   # (repo, tag) -> {file name: digest}, built once per release per run
+    BODY_DIGESTS = {}   # (repo, tag) -> {file name: digest}, from the release's own body
+    BODY_TEXT = {}
+
+    def release_body_digests(repo, tag):
+        """The digests the release publishes in its body, read from the release page as text."""
+        if (repo, tag) in BODY_DIGESTS:
+            return BODY_DIGESTS[(repo, tag)]
+        table = {}
+        try:
+            import html as _html   # the body arrives as rendered HTML; the digest block is a <pre> in it
+            _, page = fetch_text(f"https://github.com/{repo}/releases/tag/{tag}", 25)
+            text = _html.unescape(re.sub(r"<[^>]+>", "\n", page or ""))
+            table = parse_body_digests(text)
+            BODY_TEXT[(repo, tag)] = text
+        except Exception:
+            table = {}
+        if TRACE:
+            print(f"TRACE   release body {tag} states {len(table)} digest(s)", flush=True)
+        BODY_DIGESTS[(repo, tag)] = table
+        return table
+
+    def downloaded_sha256(u, budget=45):
+        """sha256 of the bytes this run actually downloaded, or "" when it did not finish in budget."""
+        import hashlib
+        h = hashlib.sha256()
+        deadline = time.time() + budget
+        try:
+            req = urllib.request.Request(u, headers={"User-Agent": "dl-hub-route-check"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                while True:
+                    chunk = r.read(1 << 20)
+                    if not chunk:
+                        break
+                    h.update(chunk)
+                    if time.time() > deadline:
+                        return ""
+            return h.hexdigest()
+        except Exception:
+            return ""
+
 
     def release_sidecars(repo, tag):
         if (repo, tag) in SIDECARS:
@@ -581,7 +669,7 @@ def main():
         SIDECARS[(repo, tag)] = table
         return table
 
-    def sidecar_digest(slug, plat, u):
+    def sidecar_digest(slug, plat, u, asset_url=""):
         """(digest, where it came from) for exactly this file, or ("", why not) when there is none to read.
 
         A CACHE-BUSTER MAY NOT CHANGE THE ANSWER, AND A READ THAT DID NOT ANSWER IS NOT AN EMPTY DIGEST.
@@ -608,9 +696,15 @@ def main():
                 if status != 200:
                     return "", ("the digest route answered %s, so whether there is a digest was not measured"
                                 % status)
-                if not side.strip():
-                    return "", "the digest route answered 200 and stated no digest"
-                return side.strip().split()[0].lower(), "hub-sidecar"
+                if side.strip():
+                    return side.strip().split()[0].lower(), "hub-sidecar"
+                # THE ROUTE STATING NOTHING IS NOT THE SAME AS THE RELEASE STATING NOTHING. A release can
+                # carry its digests in its own body, which no per-file route can know about; measured
+                # 2026-12-27 on majlis-desktop v1.1.1, four files, no checksum asset, the digests in the
+                # body. So when the route has nothing, the row's own release asset is what gets asked.
+                if not asset_url:
+                    return "", "the digest route answered 200 and stated no digest, and the feed names no release asset to ask"
+                u = asset_url
             parts = [x for x in urllib.parse.urlparse(u).path.split("/") if x]
             repo = tag = fname = ""
             for i, seg in enumerate(parts):
@@ -636,6 +730,18 @@ def main():
                 return "", "two sidecar entries on %s normalise to %s" % (tag, fname)
             if hit:
                 return hit, "platform sidecar"
+            body_digest = release_body_digests(repo, tag).get(norm(fname))
+            if body_digest and body_digest != "AMBIGUOUS":
+                got = downloaded_sha256(u)
+                if not got:
+                    return "", ("the release body on %s states a digest for %s, and the file was not downloaded "
+                                "inside this run's budget, so that line was not compared against bytes" % (tag, fname))
+                verdict = body_digest_verdict(body_digest, got)
+                if verdict == "disagrees":
+                    return ("MISMATCH:" + body_digest,
+                            "the release body on %s says %s for %s and the downloaded bytes hash to %s"
+                            % (tag, body_digest, fname, got))
+                return got, "release body digest, compared against the downloaded bytes"
             return "", sidecar_gap_note(repo, tag, fname, SIDECAR_ASSETS.get((repo, tag)) or [])
         except Exception as e:
             # A read that failed is retried once before it is called unread: a transport hiccup that
@@ -682,10 +788,13 @@ def main():
                   flush=True)
         if not want:
             return ("unproven", None, slug, plat, u, None, "the feed row states no digest")
-        got, why = sidecar_digest(slug, plat, u)
+        got, why = sidecar_digest(slug, plat, u, feed_asset_url.get((slug, plat), ""))
         if TRACE:
             print(f"TRACE   sidecar digest {got or '(nothing read)'} from {why} | "
                   f"{('equal' if got == want else 'differs')}", flush=True)
+        if got and got.startswith("MISMATCH:"):
+            return ("fail", f"FAIL link digest {slug}/{plat}: {why}",
+                    slug, plat, u, None, None)
         if got and got != want:
             return ("fail", f"FAIL link digest {slug}/{plat}: {why} says {got}, the feed says {want}",
                     slug, plat, u, None, None)
@@ -1196,6 +1305,34 @@ def self_test():
     if "if it predates" not in n3:
         bad.append(f"sidecar note: an unknown lane must make the predating conditional: {n3}")
 
+    # A DIGEST IN THE BODY IS A DIGEST, AND A BODY LINE THAT DISAGREES IS A RED. Planted, because the
+    # live shape only appears on one lane and a reader that cannot be given the shape cannot be trusted
+    # with it. The body below is the shape majlis-desktop v1.1.1 actually publishes.
+    body = """Desktop packages for Majlis 1.1.1.
+
+Digests (sha256):
+
+```
+""" + "a" * 64 + """ Majlis-Setup-1.1.1.exe
+""" + "b" * 64 + """ majlis_1.1.1_amd64.deb
+```
+"""
+    parsed = parse_body_digests(body)
+    if parsed.get(norm("Majlis-Setup-1.1.1.exe")) != "a" * 64:
+        bad.append("a digest the release body publishes was not read: " + repr(parsed))
+    if parsed.get(norm("majlis_1.1.1_amd64.deb")) != "b" * 64:
+        bad.append("the second body digest was not read, so only the first line is parsed: " + repr(parsed))
+    if parse_body_digests("no digests here at all\n") != {}:
+        bad.append("a body with no digest block produced digests")
+    if parse_body_digests("Digests (sha256):\n```\n" + "c" * 63 + " short.exe\n```\n") != {}:
+        bad.append("a 63-character digest was accepted as a sha256")
+    if body_digest_verdict("a" * 64, "a" * 64) != "agrees":
+        bad.append("a body digest equal to the downloaded bytes was not called agreement")
+    if body_digest_verdict("a" * 64, "b" * 64) != "disagrees":
+        bad.append("a body digest that differs from the downloaded bytes was not called a disagreement")
+    if body_digest_verdict("", "b" * 64) is not None or body_digest_verdict("AMBIGUOUS", "b" * 64) is not None:
+        bad.append("a row with no body line was judged instead of left unread")
+
     for line in bad:
         print(f"SELFTEST FAIL: {line}")
     if bad:
@@ -1205,7 +1342,9 @@ def self_test():
           "is COULD-NOT-MEASURE exit 3 while a JSON 404 is still a dead route exit 1 and outranks it, "
           "a route that fails its first read answers on the retry, an unmeasured read is COULD-NOT-MEASURE "
           "exit 3 and a dead route among unmeasured reads still exits 1, "
-          "route floor positive, a cached row counts only while the feed still states its digest")
+          "route floor positive, a cached row counts only while the feed still states its digest, "
+          "and a digest a release publishes in its own body proves a row only against the bytes this run "
+          "downloaded, while a body line that disagrees with those bytes is a red")
     return 0
 
 
