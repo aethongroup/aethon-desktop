@@ -711,6 +711,25 @@ jobs:
       - name: No definition moves without its record
         run: python3 tools/ci/gate-vs-base.py id-def-record/lint-id-def-record.py python3 tools/ci/lint-id-def-record.py
 
+  gate-labels:
+    # The record's names are what every row reads, and until now nothing asked whether they exist. On
+    # 2026-12-27 all seven declared reds named a row the workflow never invoked, so the declarations excused
+    # nothing through a whole run and the findings they should have held were absorbed by the base comparison.
+    # This is the same fault as the marker list and the product vocabulary: a name a check greps that does not
+    # exist in the thing it greps.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The check still catches a name that answers to nothing
+        if: always()
+        run: python3 tools/ci/lint-gate-labels.py --self-test
+      - name: Every name the two records use is a row this tree runs
+        run: python3 tools/ci/gate-vs-base.py gate-labels/lint-gate-labels.py python3 tools/ci/lint-gate-labels.py
+
   web-tree-stamp-all:
     # Every web tree, not only the ones this push touched. The per-push check in hygiene-checks.yml measures a
     # tree only when a commit changes it, so a tree whose carriers went stale while nobody touched it is green

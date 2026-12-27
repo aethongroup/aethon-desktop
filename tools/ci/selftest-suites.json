@@ -122,6 +122,7 @@
     "tools/ci/lint-gate-exit-adapter.mjs",
     "tools/ci/lint-gate-exit-bypass.py",
     "tools/ci/lint-gate-exit-code.py",
+ "tools/ci/lint-gate-labels.py",
     "tools/ci/lint-gate-rows.py",
     "tools/ci/lint-gate-rules.py",
     "tools/ci/lint-id-def-record.py",
