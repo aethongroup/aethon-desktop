@@ -357,7 +357,15 @@ concurrency:
   # Two generations of two different commits can still overlap, which is why the deploy step refuses when its
   # generation is older than the release list it read - that guard is the thing that makes the order safe, and
   # it is the only reason the constant was ever needed.
-  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || format('commit-{0}', github.sha) }}
+  # THE EVENT IS PART OF THE KEY, BECAUSE A RELEASE AND A PUSH ABOUT ONE COMMIT ARE TWO ARRIVALS THAT MUST BOTH RUN.
+  # Measured 2026-12-27: creating a release with a new tag creates the tag too, so one commit produced a push run and
+  # a release run inside the same second. Under `commit-<sha>` they shared a group, GitHub keeps one pending run per
+  # group, and the release run waited behind the push run - the planted handoff sat pending for 25 minutes behind a
+  # push run on the same sha, which from outside is indistinguishable from a run that never started. The key now
+  # names the event: `commit-<sha>-<event>`. Two arrivals of the same kind about one commit still collapse (there is
+  # only ever one document per commit per event), the deploy, edge and site jobs keep their own groups so two runs
+  # that both deploy still queue behind each other, and a release no longer waits for a push.
+  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || format('commit-{0}-{1}', github.sha, github.event_name) }}
   cancel-in-progress: false
 
 env:

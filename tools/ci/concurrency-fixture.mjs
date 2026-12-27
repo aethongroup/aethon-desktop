@@ -187,7 +187,7 @@ if (!wfGroup) { console.error('COULD-NOT-RUN: downloads-page.yml has no workflow
 // declaration against the run. It is not the number of refusal sites - a refusal is a line that can say
 // FAIL, a case is one property proved - and two of the properties here would still be proved if the file
 // printed no FAIL line at all.
-const CASES_DECLARED = 17;
+const CASES_DECLARED = 18;
 const problems = [];
 let casesRun = 0;
 const say = (ok, msg) => {
@@ -216,7 +216,16 @@ const otherRelease = keyFor(relCtx('ident-android-v2.2.45', 'deadbee'));
 say(!sameReleaseA.includes('${{'), `the key this fixture reads is evaluated, not left as literal text (${sameReleaseA.slice(0, 80)})`);
 say(sameReleaseA === sameReleaseB, `two arrivals for the same commit share a group (${sameReleaseA})`);
 say(sameReleaseA !== otherRelease, `two arrivals for different commits do not (${sameReleaseA} vs ${otherRelease})`);
-say(sameReleaseA === keyFor(pushCtx('c0ffee1')), `a release and a push about the same commit share a group - one rebuild per commit, whichever event asked (${sameReleaseA} vs ${keyFor(pushCtx('c0ffee1'))})`);
+/* 2026-12-27: THE EVENT IS PART OF THE KEY NOW, AND THIS PROPERTY IS ITS MIRROR.
+   It used to assert that a release and a push about one commit SHARE a group, because one commit is one document.
+   That is still true of the document, and it cost the release its run: creating a release with a new tag creates the
+   tag too, both runs land in one group, GitHub keeps one pending run per group, and the release waited 25 minutes
+   behind a push run on the same sha (planted handoff 52092381017 behind 52092224787). So the key names the event,
+   and what must hold now is the opposite: a release and a push about the same commit do NOT share a group, while two
+   arrivals of the same kind about the same commit still do. The deploy-side serialisation is unchanged and is
+   asserted separately below. */
+say(sameReleaseA !== keyFor(pushCtx('c0ffee1')), `a release and a push about the same commit do not share a group, so neither can evict the other (${sameReleaseA} vs ${keyFor(pushCtx('c0ffee1'))})`);
+say(sameReleaseA === keyFor(relCtx('ident-android-v2.2.44', 'c0ffee1')), `two release arrivals about the same commit still share a group (${sameReleaseA})`);
 
 // 2. the burst: six arrivals, one minute apart, each generation four minutes. One bucket first, the key above
 //    second. This is the 2026-12-14 timeline in miniature.
