@@ -60,6 +60,23 @@ on:
       - 'tests/dl-subrequest-budget.mjs'
       - 'tests/dl-aggregate.mjs'
       - '.github/workflows/dl-worker-push-deploy.yml'
+    # THE DIAGNOSTICS IN THE WORKER'S DIRECTORY ARE NOT THE WORKER, AND THEY ARE NAMED ONE BY ONE. Measured 2026-12-27: a
+    # change to compare-programs.py - a readback tool that never reaches the bundle - redeployed aethon-dl, which serves every
+    # download in the fleet, and moved the very body the readback was comparing against. A pattern would be shorter and would
+    # be one glob away from ignoring the worker itself on the deploy that mattered, so the files are listed.
+    paths-ignore:
+      - 'tools/release/datum-dl-worker/compare-programs.py'
+      - 'tools/release/datum-dl-worker/BUILD-STATUS.md'
+      - 'tools/release/datum-dl-worker/PROPOSAL-feed-vs-release.md'
+      - 'tools/release/datum-dl-worker/README.md'
+      - 'tools/release/datum-dl-worker/build-status.test.mjs'
+      - 'tools/release/datum-dl-worker/document-route.test.mjs'
+      - 'tools/release/datum-dl-worker/document-stale.test.mjs'
+      - 'tools/release/datum-dl-worker/door-copy-age.test.mjs'
+      - 'tools/release/datum-dl-worker/hash-walkback.test.mjs'
+      - 'tools/release/datum-dl-worker/newest-tag-test.mjs'
+      - 'tools/release/datum-dl-worker/retired-page.test.mjs'
+      - 'tools/release/datum-dl-worker/retired-version.test.mjs'
   workflow_dispatch:
     inputs:
       simulate_readback_failure:
