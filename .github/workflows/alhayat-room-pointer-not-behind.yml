@@ -1,0 +1,77 @@
+name: The Android pointer has not fallen behind the page
+
+# FOUR RELEASES WENT BY WITH THE PHONE ON 1.5.284 WHILE THE SITE MOVED TO 1.5.290, AND NOTHING SAID SO.
+#
+# Every one of those cuts was red, and every one of those failures was in a build tool - a bundler that refused a
+# script in a subdirectory, then a vendored page whose hash had moved - so each run said something and none of it
+# reached a person as "the pointer did not move". A red cut reads as noise; a pointer that never moves reads as
+# nothing at all. This is the instrument that watches for the second thing.
+#
+# It is a failure, not a warning, because a warning is what we had for four releases.
+#
+# TWO DIRECTIONS, BOTH WRONG:
+#   the pointer BEHIND the page  - the site has work the phone cannot install
+#   the pointer AHEAD of the page - the APK wraps a page nobody can download, which is worse
+#
+# THE ONE LEGITIMATE LAG, NAMED: a cut is in flight. A cut is dispatched by the deploy workflow and takes minutes,
+# and during those minutes the pointer is behind by construction. So a lag passes when, and only when, a run of the
+# cut workflow is queued or in progress, or one finished within the grace window below. The check prints which of
+# those it found, so a pass is as readable as a failure.
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  pointer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read the page and the pointer, and decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: https://alhayat-room.aethongroup.workers.dev
+          GRACE_MINUTES: '90'
+        run: |
+          set -uo pipefail
+          page=$(curl -fsS -m 20 "$BASE/version.json" | jq -r '.webVersion // .version // empty')
+          [ -n "$page" ] || { echo "FAIL: the page did not say which version it is, so nothing was compared"; exit 1; }
+          ptr=$(curl -fsS -m 20 "$BASE/apk.json" | jq -r '.versionName // empty')
+          [ -n "$ptr" ] || { echo "FAIL: the pointer did not say which version it is, so nothing was compared"; exit 1; }
+          echo "page $page / pointer $ptr"
+          cmp_ver() { # prints -1, 0 or 1
+            local a=$1 b=$2
+            [ "$a" = "$b" ] && { echo 0; return; }
+            local hi; hi=$(printf '%s\n%s\n' "$a" "$b" | sort -V | tail -1)
+            [ "$hi" = "$a" ] && echo 1 || echo -1
+          }
+          c=$(cmp_ver "$ptr" "$page")
+          if [ "$c" = "0" ]; then echo "OK: the pointer is the page ($page)"; exit 0; fi
+          if [ "$c" = "1" ]; then
+            echo "FAIL: the pointer is AHEAD of the page - it says $ptr and the site serves $page."
+            echo "  An APK wrapping a page nobody can download is worse than an old one: the phone runs something"
+            echo "  that is not on the site and cannot be reproduced from it."
+            exit 1
+          fi
+          echo "the pointer is behind: $ptr < $page. Is a cut in flight?"
+          since=$(date -u -d "-${GRACE_MINUTES} minutes" +%Y-%m-%dT%H:%M:%SZ)
+          runs=$(curl -fsS -m 20 -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$REPO/actions/workflows/alhayat-room-android-publish.yml/runs?per_page=30" \
+            | jq -r --arg since "$since" '[.workflow_runs[] | select(.created_at >= $since)] | length')
+          if [ "${runs:-0}" -gt 0 ]; then
+            echo "OK, with the reason named: $runs cut run(s) of this workflow started in the last ${GRACE_MINUTES} minutes."
+            curl -fsS -m 20 -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/$REPO/actions/workflows/alhayat-room-android-publish.yml/runs?per_page=5" \
+              | jq -r '.workflow_runs[] | "  \(.created_at) \(.status) \(.conclusion // "-") \(.html_url)"'
+            exit 0
+          fi
+          echo "FAIL: the pointer has not moved to the page and nothing is cutting it."
+          echo "  pointer $ptr, page $page, and no run of the Android cut workflow started in the last ${GRACE_MINUTES} minutes."
+          echo "  Either the deploy that moved the page never dispatched a cut, or the cut is failing where its failure"
+          echo "  reads as infrastructure rather than as a phone that is behind. Both are this check's business."
+          exit 1
