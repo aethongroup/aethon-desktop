@@ -803,6 +803,20 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify({ ok: false, error: "turn_not_configured" }));
   }
 
+  /* THE RELAY, mirrored for the build check and for local work: a frame with no account is refused here exactly as
+     the Worker refuses it, which is the only answer this process can give without the room's live clients. */
+  if (url.pathname === "/relay" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 200000) req.destroy(); });
+    req.on("end", () => {
+      let m = {}; try { m = JSON.parse(body || "{}"); } catch { m = {}; }
+      const acc = tokens.get(String(m.token || ""));
+      res.writeHead(acc ? 200 : 401, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify(acc ? { ok: true, sent: 0, speakers: 0 } : { ok: false, error: "no_account" }));
+    });
+    return;
+  }
+
   if (url.pathname === "/account" && req.method === "POST") {
     let body = "";
     req.on("data", (d) => { body += d; if (body.length > 100000) req.destroy(); });

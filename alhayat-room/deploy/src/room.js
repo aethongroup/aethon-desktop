@@ -53,6 +53,22 @@ const MAX_SELF = 500;
    day means a student who opens the room tomorrow does not meet an expiry in the middle of a lesson, and the page
    stops using it a minute before it ends. The key itself never leaves this server. */
 const TURN_TTL = 86400;
+/* THE RELAY'S BOUNDS, AND WHERE THEY COME FROM.
+   Measured on the live room, 2026-12-27, one sender fanning out to nine SSE receivers in one room, 300-byte text
+   payloads, five-second windows: at 10 posts/s every receiver got every frame (450 deliveries), worst p95 84 ms,
+   worst max 102 ms; at 20 posts/s 900 deliveries, p95 74 ms; at 40 posts/s 1,800, p95 76 ms; at 60 posts/s 2,700,
+   p95 60 ms. Zero POST errors at any rate. No break point was found - latency there is set by the send cadence, not
+   by load, which is why the p95 falls as the rate rises.
+   WHAT THOSE NUMBERS ARE NOT: five-second windows, synthetic frames rather than an Opus encode loop, one Durable
+   Object in one location, and receivers that only read a stream rather than decode and play. The CPU cost of
+   encoding sits on the phones; the room's cost is what was measured.
+   So the bounds below are a policy on top of a measured headroom, not a discovered limit: ten speakers relaying at
+   once in a room, one frame every 8 ms at the very most, 4 KB of base64 per frame. A classroom is one speaker and
+   nine listeners; ten speakers is the case where a whole class is relaying at once and the room is already full. */
+const RELAY_MAX_FRAME = 4096;
+const RELAY_MAX_SPEAKERS = 10;
+const RELAY_IDLE_MS = 5000;
+const RELAY_MIN_GAP_MS = 8;
 const MAX_SELF_TEXT = 4000;
 /* THE LIVENESS WINDOW IS THE PAGE'S BEAT, NOT A NUMBER OF ITS OWN. It was 40s beside a 15s beat; the page
    now beats at 60s with 0-20% jitter (app/app.js), so the window is 120s - above the 72s a fully jittered
@@ -1351,6 +1367,54 @@ export class Room {
       const d = await r.json();
       return (d && Array.isArray(d.iceServers) && d.iceServers.length) ? d.iceServers : null;
     } catch (e) { return null; }
+  }
+
+  /* THE RELAY: THE AUDIO PATH FOR THE CALLS THAT CANNOT CONNECT DIRECTLY.
+     WebRTC carries a call whenever the two ends can reach each other, and nothing at all when they cannot: a school
+     firewall or a carrier NAT on one side leaves the peer connection failed with no relay to fall back to. This is
+     that fallback, and it uses the transport the room already has - a POST in, an SSE write out - so it needs no third
+     party, no card and no per-gigabyte bill. It is deliberately NOT the first path: it costs the classroom's own
+     server for every frame, and a direct connection costs nothing.
+     WHAT THE SERVER KNOWS ABOUT THE AUDIO: nothing. The frame is opaque base64 to this route, so a payload that is
+     end-to-end encrypted stays end-to-end encrypted, and one that is not is a decision made on the phone.
+     BOUNDED, because a relay with no ceiling is how one room takes the server down for every other room. */
+  async relay(request) {
+    const json = { "content-type": "application/json" };
+    let body = {};
+    try { body = await request.json(); } catch {}
+    const me = await this.accNameOf(body.token);
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
+      { status: 401, headers: this.cors(json) });
+    const from = String(body.from || "");
+    let mine = false;
+    for (const c of this.clients.values()) if (c.device === from && c.acc === me) mine = true;
+    if (!mine) return new Response(JSON.stringify({ ok: false, error: "not_your_device" }),
+      { status: 403, headers: this.cors(json) });
+    const b64 = String(body.b64 || "");
+    if (!b64) return new Response(JSON.stringify({ ok: false, error: "bad_input" }),
+      { status: 400, headers: this.cors(json) });
+    if (b64.length > RELAY_MAX_FRAME) return new Response(JSON.stringify({ ok: false, error: "frame_too_big" }),
+      { status: 413, headers: this.cors(json) });
+    const now = Date.now();
+    if (!this.relay) this.relay = new Map();
+    for (const [d, s] of this.relay) if (now - s.at > RELAY_IDLE_MS) this.relay.delete(d);
+    const cur = this.relay.get(from);
+    if (!cur && this.relay.size >= RELAY_MAX_SPEAKERS)
+      return new Response(JSON.stringify({ ok: false, error: "relay_full", speakers: this.relay.size }),
+        { status: 429, headers: this.cors(json) });
+    if (cur && now - cur.at < RELAY_MIN_GAP_MS)
+      return new Response(JSON.stringify({ ok: false, error: "too_fast" }),
+        { status: 429, headers: this.cors(json) });
+    this.relay.set(from, { at: now, acc: me });
+    for (const c of this.clients.values()) if (c.device === from) c.seen = now;
+    const seq = Number(body.seq) || 0;
+    let sent = 0;
+    for (const c of this.clients.values()) {
+      if (c.device === from) continue;
+      this.send(c, "relay", { from, seq, b64 });
+      sent++;
+    }
+    return new Response(JSON.stringify({ ok: true, sent, speakers: this.relay.size }), { headers: this.cors(json) });
   }
 
   async selfList(request, url) {
