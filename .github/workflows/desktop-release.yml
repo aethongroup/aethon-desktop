@@ -22,6 +22,15 @@ name: Desktop release
 # platforms carry the same bytes.
 #
 #   uses: ./.github/workflows/desktop-release.yml
+#
+# The site being current is a PREREQUISITE of this build, not a sibling of it. The mac and windows legs
+# assemble the package around the page the site is serving, so a site that is behind main fails that step
+# with a digest mismatch, and the fix is a deploy, not a rebuild. Measured 2026-12-15: the site served
+# 432,719 bytes / sha256 13dddd87... while the tree built 433,851 bytes / sha256 8d8626a1..., the mac leg
+# failed at "Fetch the live shell, then assemble the app from the shared shell", and the next run built
+# every platform and was then stopped by "Publish only when every platform's assets are on the release".
+# Retrying the cut before the site is current fails the same way, and a red run that repeats a known
+# refusal teaches nothing.
 #   with: { product: ORION, slug: orion, app_id: com.aethon.orion, ... }
 #
 # Three things about tags and drafts that each cost an hour to learn, written here because the next
@@ -84,6 +93,21 @@ on:
         required: false
         default: ''
         type: string
+      shell_kind:
+        description: 'Which identity the packages record, for the site comparison. Empty keeps the existing rule for the product. content-id compares the page meta build (the 12-hex id in every app.asar) and ignores a display stamp in version.json.'
+        required: false
+        default: ''
+        type: string
+      source_ref:
+        description: 'The tree to build, as a 40-hex commit, when it is not the one this dispatch runs from. Every job checks it out (linux, windows, mac, finalize, platforms-note) while the tools come from the dispatching commit. Give a commit, not a tag name: a tag is not a branch, and the tip check asks the remote for refs/heads/<ref>.'
+        required: false
+        default: ''
+        type: string
+      mac_runner:
+        description: 'The macOS runner label. Default macos-15-intel. macos-13 is the other Intel label; macos-14 and macos-latest are arm64 hosts, so naming one of those changes which machine builds BOTH dmgs - a deliberate choice, not a free swap. Any other value is refused before a job queues.'
+        required: false
+        default: 'macos-15-intel'
+        type: string
       icon:
         description: 'PNG at 1024, and it cannot be an .ico: assemble.mjs copies this file into build/icon.png and the app itself loads it (main.js sets the window icon from it, splash.html shows it with a relative img src). Every leg builds from it.'
         required: true
@@ -107,6 +131,11 @@ on:
         required: false
         default: 'false'
         type: string
+      body_writer:
+        description: 'How the release body is written. replace (default) sets the whole body, which is what every lane does today. lines hands this lane''s sentence to tools/release/rewrite-body.sh, which keeps every other lane''s evidenced sentence on the same tag and reads the body back: adopt it per lane, once that lane''s own sentences carry evidence=.'
+        required: false
+        default: 'replace'
+        type: string
       platforms:
         description: 'Which leg to build. "all" for a release, one platform to finish a release whose other legs are already on the tag, "none" to run only the checks and the publish step.'
         required: false
@@ -123,10 +152,31 @@ on:
         required: false
         default: ''
         type: string
+      carries_android:
+        description: 'Whether this desktop release family also carries Android. auto (default) keeps the rule every lane had: a product with <slug>-android-publish.yml or <slug>-android-release.yml claims Android, and the release must carry an .apk before it is published. none says this family''s Android app is a separate product with its own tag family, so no .apk belongs on this tag; the step then prints that and stops. Any other value fails, so a typo cannot quietly drop the assertion.'
+        required: false
+        default: 'auto'
+        type: string
+
       mac_unrun_note:
         description: 'A sentence the note carries about macOS, passed by the caller that knows it. Empty means none.'
         required: false
         default: ''
+        type: string
+      window_controls_probe:
+        description: 'true asks the windows leg to press the built app middle window control twice and read the window state back from the OS. Off by default because it is a fact about one product until its caller declares it: a product whose shell does not draw the dots would red here for a reason that is not a defect. The caller that declares it is saying its window has the dots.'
+        required: false
+        default: 'false'
+        type: string
+      capture_frames:
+        description: 'true asks the windows leg to start the built app, wait for its window and upload one frame of it. Off by default: it costs a step and it can only speak about the machine it ran on.'
+        required: false
+        default: 'false'
+        type: string
+      mac_retry:
+        description: 'true on a second dispatch of the same release after a REFUSED mac runner. A refused runner is a retry, not an absence: the first refusal is a red that says dispatch again, and the waiver is earned by the second, with the note saying it was tried twice.'
+        required: false
+        default: 'false'
         type: string
       others_phrase:
         description: 'The platforms this release does carry, as they read in the missing-macOS sentence, e.g. "Windows and Linux". Required when allow_missing names mac: the script default is true only for the product it was written for, and a false sentence is worse than a missing one.'
@@ -134,6 +184,13 @@ on:
         default: ''
         type: string
   workflow_call:
+    # THE SECRET THE FINALIZE JOB NEEDS, DECLARED SO A CALLER CAN PASS IT BY NAME. Without this a caller that names it
+    # is a startup_failure (measured 2026-12-25, run 51763524448: the desktop release refused to start), and a caller
+    # that inherits everything passes it without either side ever saying what it is for. Optional: the build legs do not
+    # need it, only the job that writes the release, and that job refuses by name when it is empty.
+    secrets:
+      RELEASE_TOKEN:
+        required: false
     inputs:
       # Who the app credits as its maker. Declared here, in the block a caller's `with:` is checked
       # against: putting it only in the workflow_dispatch block above made every call fail at startup
@@ -150,6 +207,23 @@ on:
       tag: { required: true, type: string }
       version: { required: true, type: string }
       expected_shell: { required: false, type: string, default: '' }
+      shell_kind: { required: false, type: string, default: '' }
+      # THE LANGUAGE THE PRODUCT IS. Required by assemble.mjs, which refuses a package that does not name one, because
+      # the shell sets Chromium's --lang from it instead of inheriting the machine's. It is a fact about the product, so
+      # it is declared once in the caller beside product and slug - never a dispatch input, where it would become a
+      # per-run choice.
+      lang: { required: false, type: string, default: '' }
+      # Off unless a caller asks. The frame is evidence about the machine that produced it, so it is never part
+      # of a normal release; a caller that wants one names it.
+      capture_frames: { required: false, type: string, default: 'false' }
+      # AND IN THIS BLOCK TOO, for the reason the comment above records: an input declared only in the dispatch
+      # block makes every call fail at startup. That is exactly what happened when this was added for the room -
+      # run 52024540358, "startup_failure", no job, no sentence.
+      window_controls_probe: { required: false, type: string, default: 'false' }
+      # THE PRODUCT'S OWN THREE, IN ITS OWN NAMES. No default: the probe refuses to press anything when this is empty,
+      # because a default that silently stands in for a missing declaration is exactly how a probe came to press the
+      # room's '#datum-max' in LUCID's window and report a product defect. Order is minimise, maximise, close.
+      window_controls_selectors: { required: false, type: string, default: '' }
       icon: { required: true, type: string }
       # The Windows installer's icon, generated by tools/brand/make-desktop-ico.py. The .ico cannot go in
       # `icon`: the app loads that file as a PNG and so do the mac and linux builds. Empty means build the
@@ -157,6 +231,9 @@ on:
       icon_win: { required: false, type: string, default: '' }
       # The Windows installer's own icon resource. The .ico cannot go in `icon`: the app loads that
       fetcher: { required: true, type: string }
+      # The site whose page this package may refresh at startup (tools/release/PAGE-CACHE.md). Empty for every
+      # product that does not, and then app-config.json carries no pageCache and the shell does nothing.
+      page_cache: { required: false, type: string, default: '' }
       background: { required: false, type: string, default: '#05070f' }
       serve_scheme: { required: false, type: string, default: '' }
       # A product that runs its own engine on this machine names it here: the directory in the product tree,
@@ -167,9 +244,14 @@ on:
       engine_entry: { required: false, type: string, default: '' }
       engine_data_env: { required: false, type: string, default: '' }
       publish: { required: false, type: string, default: 'false' }
+      body_writer: { required: false, type: string, default: 'replace' }
       platforms: { required: false, type: string, default: 'all' }
       allow_missing: { required: false, type: string, default: '' }
+      carries_android: { required: false, type: string, default: 'auto' }
       mac_unrun_note: { required: false, type: string, default: '' }
+      # true on a second dispatch of the same release after a REFUSED mac runner. The first refusal is a red
+      # that says "dispatch again"; the waiver is earned by the second. See the guard in the finalize job.
+      mac_retry: { required: false, type: string, default: 'false' }
       others_phrase: { required: false, type: string, default: '' }
       # A product that declares an ordered version publishes under it and nobody types it. Empty
       # means this product does not: its tag and version are exactly what its caller passed, which
@@ -180,6 +262,11 @@ on:
       # checkout below is the caller's ref, which is how FERRY's desktop release failed on
       # 2026-12-13 with "no ferry/VERSION-ORDER" while the file existed one branch away.
       source_ref: { required: false, type: string, default: '' }
+      # Which macOS machine builds this product. Empty keeps macos-15-intel, so every caller that does
+      # not name one behaves exactly as before. Measured 2026-12-22: macos-15-intel sat queued and was
+      # cancelled for three cuts across two products, so the label is a declared choice now rather than
+      # a string inside one job.
+      mac_runner: { required: false, type: string, default: '' }
       version_order_file: { required: false, type: string, default: '' }
       version_order_family: { required: false, type: string, default: '' }
 
@@ -199,32 +286,109 @@ env:
   TAG: ${{ inputs.tag }}
   VERSION: ${{ inputs.version }}
   EXPECTED_SHELL: ${{ inputs.expected_shell }}
+  SHELL_KIND: ${{ inputs.shell_kind }}
+  # The language the product declares. Empty means the product did not say, and the assemble step refuses by name rather
+  # than packaging a shell that would open in whatever language the machine speaks.
+  LANG_CODE: ${{ inputs.lang }}
   ICON: ${{ inputs.icon }}
   ICON_WIN: ${{ inputs.icon_win }}
   FETCHER: ${{ inputs.fetcher }}
   BACKGROUND: ${{ inputs.background }}
   SERVE_SCHEME: ${{ inputs.serve_scheme }}
+  PAGE_CACHE: ${{ inputs.page_cache }}
   ENGINE: ${{ inputs.engine }}
   ENGINE_ENTRY: ${{ inputs.engine_entry }}
   ENGINE_DATA_ENV: ${{ inputs.engine_data_env }}
   ALLOW_MISSING: ${{ inputs.allow_missing }}
+  # replace (default) or lines - see the body_writer input. The default is the whole-body write this workflow
+  # has always done, so a dispatch that does not name it behaves exactly as before.
+  RELEASE_BODY_MODE: ${{ inputs.body_writer }}
   MAC_UNRUN_NOTE: ${{ inputs.mac_unrun_note }}
+  # the same input before the default sentence fills MAC_UNRUN_NOTE, so a caller's own sentence can replace
+  # the generated one instead of following it
+  MAC_NOTE_INPUT: ${{ inputs.mac_unrun_note }}
+  MAC_RETRY: ${{ inputs.mac_retry }}
   OTHERS_PHRASE: ${{ inputs.others_phrase }}
   SOURCE_REF: ${{ inputs.source_ref }}
   VERSION_ORDER_FILE: ${{ inputs.version_order_file }}
   VERSION_ORDER_FAMILY: ${{ inputs.version_order_family }}
 
 jobs:
+  # A SHORT SHA IN source_ref FAILS EVERY LEG AT CHECKOUT AND SAYS NOTHING USEFUL. Measured 2026-12-22:
+  # the Al-Hayat 1.5.75 cut was dispatched with source_ref=eb100af, actions/checkout turned it into a
+  # refspec for a BRANCH called eb100af (refs/heads/eb100af*), git exited 1, and all three platforms died
+  # before a single file was built - with the run's colour saying several things at once and no line saying
+  # "the dispatch named a tree that cannot be checked out". A commit is not a ref: a full 40-character sha
+  # is checked out by content, an abbreviated one is not a ref at all. This job refuses the abbreviated form
+  # by name, before anything is queued on a platform.
+  dispatch-guard:
+    name: The dispatch names a tree that can be checked out
+    if: inputs.platforms != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: source_ref is a branch, a tag, or a full commit
+        env:
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: |
+          if [ -z "$SOURCE_REF" ]; then
+            echo "source_ref is empty: each leg builds the commit this run came from."
+            exit 0
+          fi
+          if printf '%s' "$SOURCE_REF" | grep -Eq '^[0-9a-fA-F]{40}$'; then
+            echo "source_ref is a full commit: $SOURCE_REF"
+            exit 0
+          fi
+          if printf '%s' "$SOURCE_REF" | grep -Eq '^[0-9a-fA-F]{7,39}$'; then
+            echo "REFUSED: source_ref '$SOURCE_REF' is an abbreviated commit. actions/checkout turns a short"
+            echo "sha into a refspec for a BRANCH of that name, so every leg fails at checkout with 'git"
+            echo "failed with exit code 1' and nothing is built. Pass the full 40-character commit, a branch"
+            echo "name, or leave source_ref empty and dispatch from the ref that already points at the tree."
+            exit 1
+          fi
+          echo "source_ref is a branch or tag: $SOURCE_REF"
+      - name: the macOS runner is a label GitHub serves
+        env:
+          MAC_RUNNER: ${{ inputs.mac_runner }}
+        run: |
+          LABEL="${MAC_RUNNER:-macos-15-intel}"
+          case "$LABEL" in
+            macos-15-intel|macos-13)
+              echo "$LABEL is an Intel host: it builds both dmgs, as every cut so far has." ;;
+            macos-14|macos-latest)
+              echo "$LABEL is an arm64 host. It builds the same two dmgs from a different machine than every"
+              echo "cut so far, so the first cut on it is also a test of the x64 dmg. Named on purpose, allowed." ;;
+            *)
+              echo "REFUSED: '$LABEL' is not a macOS label this workflow knows. Use macos-15-intel (default) or"
+              echo "macos-13 for an Intel host."
+              exit 1 ;;
+          esac
+
   linux:
+    permissions:
+      id-token: write
+      contents: write
+    needs: [dispatch-guard]
     # A release builds all three; finishing a release whose other legs already published builds one.
     if: inputs.platforms == 'all' || inputs.platforms == 'linux'
     runs-on: ubuntu-latest
+    # WHAT THIS LEG WRAPPED, CARRIED TO THE JOB THAT PUBLISHES. The identity document says which page
+    # a release carries; only the leg that fetched and assembled the app knows, so it hands the stamp it
+    # measured to finalize. A publish that cannot read this says COULD-NOT-RUN rather than writing a
+    # document with nothing in it. Shape taken from ident-mac-release.yml (8e872e116), which did it first.
+    outputs:
+      shell_stamp: ${{ steps.fetch.outputs.shell_stamp }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      # NO GUARD HERE, BECAUSE THIS JOB READS NO SECRET. It builds the Linux package and reads the
+      # release with the job token; the release itself is written in finalize. A guard call in a job
+      # that does not need the token is a read that exists only to satisfy a check, which is the check
+      # testing itself - and it leaves its marker in this job's $RUNNER_TEMP, where the assertion in
+      # finalize cannot see it. That mistake put an exit 3 on every desktop release on 2026-12-17.
       - uses: actions/checkout@v4
         with:
           # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
@@ -243,7 +407,17 @@ jobs:
           # tooling lives under its own directory (ferry/tools/...), which this does not touch.
           rm -rf tools
           cp -a harness/tools tools
-          echo "tools/ is the harness copy from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
+          # gate-common too, and for the same reason. The note writer lives there, and every call below
+          # runs it out of the product's checkout - so a fix to release-notes.sh on main reached every
+          # product except the one being released. On 2026-12-14 that cost FERRY two runs: the first refused
+          # a committed: address for carrying the "; built by ..." sentence, the second refused a body that
+          # named its shell because the reader knew only one of the two sentences. Both were fixed on main
+          # and neither fix was in the tree the note was written from. gate-common is shared tooling with no
+          # product data in it - eight files, the same eight on every branch - so the harness copy is the
+          # right one for every product.
+          rm -rf gate-common
+          cp -a harness/gate-common gate-common
+          echo "tools/ and gate-common/ are the harness copies from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
       - name: The commit this platform was built from
         shell: bash
         # source_ref can be a branch, so the run's own SHA is not the tree this leg built. Each leg
@@ -255,6 +429,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/source-commit"
           printf '%s %s\n' "${{ github.job }}" "$SHA" > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
           echo "this leg built $SHA"
+          # THE COMMIT THIS LEG BUILT, FOR EVERY RECORD THE LEG WRITES ABOUT ITSELF. github.sha is the commit
+          # the workflow file came from, which is the caller's branch and NOT the tree this leg built whenever
+          # source_ref names something else. On 2026-12-23 ferry-v0.1.20 was cut from the tagged commit
+          # 966c5d069 while the dispatch came from main, so the windows build.txt said "at commit f3909f3e" -
+          # main's tip - and the provenance check refused the release: a tag naming one tree and a build
+          # record naming another. The tag was right and the record was wrong. Exported here, once per leg,
+          # so a file that names the commit is written from the commit that was checked out.
+          echo "BUILT_SHA=$SHA" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: source-commit-${{ github.job }}
@@ -292,19 +474,34 @@ jobs:
           # named one, otherwise the commit the run was created for. Asked of the remote rather than
           # assumed, so the check still proves something instead of comparing the tree to itself.
           if [ -n "${SOURCE_REF:-}" ]; then
-            WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
-            test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            # source_ref names what to build. Usually a branch, and its tip is asked of the remote rather
+            # than assumed. It may also be a commit, which is how a release is cut from the exact commit a
+            # previous run measured after the branch has moved on. A commit is never taken at its word: a
+            # 40-character string is not a commit, so the remote is asked for it and has to hand it back.
+            if printf '%s' "$SOURCE_REF" | grep -Eq '^[0-9a-f]{40}$'; then
+              if ! git fetch -q --no-tags origin "$SOURCE_REF" 2>/dev/null; then
+                echo "FAIL: $SOURCE_REF is a commit and origin would not hand it back, so nothing proves it exists there. Asked: git fetch origin $SOURCE_REF. A commit that cannot be fetched from the remote is a string, not a commit."
+                exit 1
+              fi
+              WANT_SHA=$(git rev-parse --verify "$SOURCE_REF^{commit}" 2>/dev/null || true)
+              test -n "$WANT_SHA" || { echo "FAIL: origin answered the fetch for $SOURCE_REF but no commit object came back, so the tree cannot be checked against it"; exit 1; }
+              echo "source_ref is a commit, and origin handed it back: $WANT_SHA"
+            else
+              WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
+              test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            fi
           else
             WANT_SHA="$GITHUB_SHA"
           fi
           if [ "$HEAD_SHA" != "$WANT_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
             exit 1
           fi
           echo "building $HEAD_SHA, which is the commit this build was told to use"
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Fetch the live shell, then assemble the app from the shared shell
+        id: fetch
         run: |
           set -e
           mkdir -p work/renderer
@@ -318,38 +515,67 @@ jobs:
           if [ -z "${SITE:-}" ]; then
             echo "site: none given, so this package carries the committed page - the fetcher is asked for it and must record committed:<path> as where the page came from"
           fi
-          FETCH_LOG=$(mktemp)
-          if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
-            # The old wording said the fetch "did not complete", which read as a network failure every time
-            # the fetcher finished its work and refused one file for differing from the manifest. The
-            # fetcher's own lines say which happened, so this line no longer guesses.
-            if grep -q 'did not match the tested build\|sha256 differs\|served HTML under' "$FETCH_LOG"; then
-              echo "FAIL: the fetcher reached $SITE and refused the tree it fetched - the site answered, and the files below differ from the manifest this build was pinned to. The fetcher said:"
-            elif grep -q 'request failed' "$FETCH_LOG"; then
-              echo "FAIL: the fetcher could not fetch some files from $SITE - the requests themselves failed. The fetcher said:"
-            else
-              echo "FAIL: the fetcher exited without saying which files it compared, so neither the site nor the tree can be blamed from this output. The fetcher said:"
-            fi
-            tail -30 "$FETCH_LOG"
-            # Which of the three it was, from this machine: the site answered an error, answered nothing, or
-            # this runner could not reach it. A later attempt succeeding is the finding - see gate-common.
-            bash "$GITHUB_WORKSPACE/gate-common/probe-site.sh" "$SITE" 3 5 || true
-            exit 1
-          fi
-          cat "$FETCH_LOG"
+          # THE CUT WAITS FOR THE DEPLOY IT NEEDS. tools/release/fetch-shell.sh runs the product's fetcher and,
+          # when the fetcher's refusal is the one a deploy still in flight produces, asks again, bounded:
+          # measured on the room's 1.5.248 cut, where the desktop dispatch and the web deploy were fired in the
+          # same minute and the linux leg read the previous page ninety seconds before the site moved. Every
+          # other refusal is reported at once with the fetcher's own sentence. One file for all three legs, so
+          # the windows and mac legs wait the same way and cannot drift from the rule.
+          sh "$GITHUB_WORKSPACE/tools/release/fetch-shell.sh" "$FETCHER" "${SITE:-}" work/renderer work/fetch.log
           # The package's version is its own number; the thing inside it is whatever the live
           # shell was at fetch time. Record which shell went in, so a regression in three
           # weeks can be traced to the shell that shipped with the package that shows it.
           SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
-          if [ -z "$SHELL_BUILD" ]; then
-            echo "FAIL: $SITE answered, but its page carries no <meta name=\"build\"> - this is not an unreachable site, it is a page this build cannot identify, so the package could not say which shell it carries. The page begins:"
-            head -c 400 work/renderer/index.html; echo; exit 1
+          # ONE QUESTION, ONE IMPLEMENTATION, ALL THREE LEGS. This step used to exist in three copies and only
+          # one of them asked whether the page this cut fetched is the page the site names now: the other two
+          # passed by never asking, and the copy that asked compared a content id with a semver - so for a
+          # product whose shell identity is the page's 12-hex build id it failed by construction on a healthy
+          # site (ORION 0.6.9, run 51615332309, linux leg). The comparison lives in
+          # tools/release/page-vs-site.py, it picks the identity by the product's shell kind, and every leg
+          # calls it. tools/release/page-vs-site.test.sh fails if any leg stops calling it.
+          # THE DOCUMENT IS READ WITH CURL, NOT FROM INSIDE THE SCRIPT. Cloudflare answers python-urllib with
+          # 403 on this site - measured 2026-12-24, the same URL reads fine with curl and answered "HTTP Error
+          # 403: Forbidden" to urllib - so a script that fetched its own input reported COULD-NOT-RUN on a
+          # healthy site and turned the windows leg red beside the linux one (run 51617263380).
+          VJSON=""
+          if [ -n "${SITE:-}" ]; then
+            VJSON=$(mktemp)
+            if ! curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null; then
+              echo "COULD-NOT-RUN: $SITE/version.json could not be read, so whether the page this cut fetched is the page the site names now was not measured (exit 3)."
+              exit 3
+            fi
           fi
+          # A LEG CAN READ AN EDGE THAT IS ONE DEPLOY BEHIND. Measured 2026-12-25 on the room's 1.5.222 cut: the windows leg
+          # assembled and packaged, and the linux leg - started at the same second, fetching the same URL - read a page that
+          # was still the previous cut and refused, so the release published without Linux. The deploy is atomic; the edge
+          # is not, and two runners can be answered by two deployments for a few seconds after a ship. A mismatch is
+          # retried three times over ninety seconds, re-reading version.json between attempts, and every attempt prints what
+          # the site said. A site genuinely serving another build still fails, with the last attempt's line - the same
+          # verdict as before, reached after asking more than once instead of once.
+          rc=0
+          attempt=0
+          while :; do
+            attempt=$((attempt + 1))
+            out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" 2>&1) || rc=$?
+            printf 'attempt %s: %s\n' "$attempt" "$(printf '%s' "$out" | head -1)"
+            [ "$rc" = 0 ] && break
+            if [ "$attempt" -ge 3 ]; then printf '%s\n' "$out"; echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
+            echo "the site answered with a different build; a deploy can still be reaching this edge, asking again in 30s"
+            sleep 30
+            if [ -n "${SITE:-}" ]; then
+              curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null || true
+            fi
+            rc=0
+          done
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
+          # THE STAMP IS HANDED ON WHERE IT IS MEASURED. The identity document says which page a release carries,
+          # and this leg is the only place in the run that knows it: the publish job reads it from here rather
+          # than re-reading a package, which would be a second measurement of the same thing.
+          printf 'shell_stamp=%s\n' "$SHELL_BUILD" >> "$GITHUB_OUTPUT"
           # The address named here is the one the fetcher actually read, not the one this job passed in: a
           # fetcher may pin itself to an immutable deployment named in its own manifest, and a line that
           # printed the argument would then report an address nothing was fetched from.
-          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' "$FETCH_LOG" | head -1)
+          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' work/fetch.log | head -1)
           # The note is written in a later step, and a variable set in this one does not cross that
           # boundary: every note so far fell back to $SITE, the alias, while the package records the
           # address the fetcher actually read. The check that refuses a note naming an address the
@@ -395,7 +621,8 @@ jobs:
           fi
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --homepage "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" $ENGINE_ARGS
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --homepage "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \
+            --lang "${LANG_CODE:?the product names no language, and assemble.mjs refuses a package that does not}"
           # The site is the source of truth for which shell this package carries: whatever it served when
           # this job fetched it. No constant in the caller can say otherwise, and a caller's constant would
           # only be a stale copy of this fact that blocks a good build or passes a bad one.
@@ -432,12 +659,21 @@ jobs:
           if [ -n "${EXPECTED_SHELL:-}" ]; then
             echo "shell demanded by the caller: $EXPECTED_SHELL, and $SITE is serving exactly that"
           fi
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: ${{ inputs.slug }}
+          DATUM_BUILD_PLATFORMS: linux,linux-deb
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+
       - name: Build the Linux packages
         run: |
           set -e
           cd work/app
           npm install --no-audit --no-fund
-          npx electron-builder@25.1.8 --linux AppImage deb --publish never
+          npx electron-builder@26.18.0 --linux AppImage deb --publish never
           ls -la dist
           ls dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }
           ls dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
@@ -473,6 +709,22 @@ jobs:
           set -e
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
+          # The same question, asked of every script in the package and not only main.js. The check above follows
+          # main.js's requires, which is how updatelog.cjs was caught; it cannot see a file the shell names by path
+          # (splash.html, which main.js passes to loadFile through a variable) or one a module required by another
+          # module asks for. Measured 2026-12-14: EON 1.12.24/1.12.23, Nur 0.1.7, ORION 0.5.5/0.5.4 and Al-Hayat
+          # 2.6.17/2.6.16 shipped with no splash.html while this lane was green, and each one logs "a file it needs
+          # is not in the package, so none is shown" at run time. That sentence is a build failure wearing a runtime
+          # apology: the build should refuse the package, not the app apologise for it.
+          set +e
+          node "$GITHUB_WORKSPACE/tools/release/check-packaged-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" | tee /tmp/packaged-requires-linux.log
+          walk_rc=${PIPESTATUS[0]}
+          set -e
+          # A pipe hands back the exit status of tee, not of the check, so the status is taken from PIPESTATUS and
+          # read explicitly. Two different failures, named differently: a package that names a file it does not
+          # carry, and a walk that saw nothing (which is not a pass, it is an absence of evidence).
+          [ "$walk_rc" = 0 ] || { echo "FAIL: the package names a file it does not carry; the missing ones are named above"; exit 1; }
+          grep -q '^PASS: walked' /tmp/packaged-requires-linux.log || { echo "FAIL: the walk over the packaged scripts reported nothing checked"; exit 1; }
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
       - name: The checkers still reject what they are meant to reject
@@ -521,6 +773,27 @@ jobs:
         run: |
           set -e
           DEB=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.deb | head -1)
+          # The page's own stylesheet, when the package carries one, so the accent the checker looks for is
+          # the product's rather than the shared default. Empty means the shared default.
+          if [ -f "$GITHUB_WORKSPACE/work/renderer/app.css" ]; then
+            export ACCENTS_FROM="$GITHUB_WORKSPACE/work/renderer/app.css"
+            echo "accents read from $ACCENTS_FROM"
+          fi
+          # A product that ROTATES its accent declares the hues in a palette, not in the stylesheet.
+          # Al-Hayat Room's app.js walks six curated hues and resumes where it stopped, so two launches of
+          # one version draw two accents; the hue list is what makes its frame check a measurement rather
+          # than a coin flip. Nothing is exported for a product whose accent is a literal hex.
+          for palette in "$GITHUB_WORKSPACE/work/renderer/app.js" "$GITHUB_WORKSPACE/work/app/app.js"; do
+            # BOTH tests, because `h: <n>` alone matches any config object: a product whose accent is a
+            # literal hex must not be handed a hue list it never declared, which would loosen its check
+            # rather than describe it. A palette plus the runtime hue setter is a computed accent.
+            if [ -f "$palette" ] && grep -qE '\bh\s*:\s*[0-9]+' "$palette" \
+               && grep -q 'setProperty("--h"' "$palette"; then
+              export HUES_FROM="$palette"
+              echo "hues read from $HUES_FROM"
+              break
+            fi
+          done
           bash "$GITHUB_WORKSPACE/tools/release/deb-sandbox-proof.sh" \
             --deb "$DEB" --ev "$GITHUB_WORKSPACE/ev/sandbox" --product "$PRODUCT"
       - name: Keep the sandbox proof's frame
@@ -528,9 +801,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: deb-sandbox-proof
+          # EVERYTHING THE PROOF WROTE, not the two patterns that were here. `*.log` does not match
+          # app-first.log.rescue - the file the GPU rescue writes when the first launch's GPU process died -
+          # and frame-content.txt, which the FAIL line tells the reader to open, was never uploaded at all.
+          # Measured 2026-12-17 on NUR 0.1.9's linux leg (run 50017996315): the app log showed the GPU process
+          # failing and the renderer killed, the artifact held no rescue log, and so whether the rescue ran,
+          # what it printed and why its window was still empty could not be answered from the evidence.
           path: |
-            ev/sandbox/frame-first.png
-            ev/sandbox/*.log
+            ev/sandbox/*
           if-no-files-found: warn
 
       - name: The deb and the AppImage this leg just built, installed and opened
@@ -551,6 +829,18 @@ jobs:
           # The check does not decide for itself that a product has no engine - a product that names one can
           # never skip the engine and api rows, and a product that names none gets them stated as not
           # applicable in its own terms instead of a red about a port it was never going to open.
+          # The same hue list the sandbox proof uses, so the two legs judge one page one way.
+          for palette in "$GITHUB_WORKSPACE/work/renderer/app.js" "$GITHUB_WORKSPACE/work/app/app.js"; do
+            # BOTH tests, because `h: <n>` alone matches any config object: a product whose accent is a
+            # literal hex must not be handed a hue list it never declared, which would loosen its check
+            # rather than describe it. A palette plus the runtime hue setter is a computed accent.
+            if [ -f "$palette" ] && grep -qE '\bh\s*:\s*[0-9]+' "$palette" \
+               && grep -q 'setProperty("--h"' "$palette"; then
+              export HUES_FROM="$palette"
+              echo "hues read from $HUES_FROM"
+              break
+            fi
+          done
           KIND=deb FILE="$DEB" EV="$GITHUB_WORKSPACE/ev/deb" SHOT="$GITHUB_WORKSPACE/ev/deb/frame.png" PRODUCT="$PRODUCT" ENGINE_DECLARED="${ENGINE:+yes}" \
             bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh"
           KIND=appimage FILE="$APPIMAGE" EV="$GITHUB_WORKSPACE/ev/appimage" SHOT="$GITHUB_WORKSPACE/ev/appimage/frame.png" PRODUCT="$PRODUCT" ENGINE_DECLARED="${ENGINE:+yes}" \
@@ -587,14 +877,36 @@ jobs:
         run: |
           set -e
           cd work/app/dist
-          sha256sum *.AppImage *.deb > "$PRODUCT-$VERSION-linux.sha256"
+          # A sidecar has to name the file a person will download. GitHub replaces the spaces in an
+          # uploaded asset's name with dots, so "Al-Hayat Room-1.5.25-x64.dmg" is served as
+          # "Al-Hayat.Room-1.5.25-x64.dmg". Measured 2026-12-17: the sidecar named the spaced form while
+          # the asset was the dotted one, so `sha256sum -c` failed on a good download.
+          # THE SIDECAR NAMES THE FILE THAT EXISTS. It used to rewrite spaces to dots, from the days when
+          # the product string itself was dotted and electron-builder therefore produced dotted assets. Once
+          # the product name became "Al-Hayat Room" the assets carry a space and the rewrite made the sidecar
+          # name a file nobody has: on 2026-12-19 the publisher refused it - "names
+          # Al-Hayat.Room-1.5.29-x86_64.AppImage, which is neither in this upload nor on
+          # alhayat-room-desktop-v1.5.29, so this checksum describes nothing" - after all three legs had
+          # built green. `sha256sum` already prints the name as it is, and both readers take the name from
+          # the line's remainder, so nothing needs rewriting for a space.
+          # THE IDENTITY DOCUMENT, written in the same step that names the page and hashes the artefact, so it
+          # cannot be written afterwards from memory. `build` is the shell the PACKAGED page carries, read out of
+          # the fetched page in this job; an empty one is a failure, not a document claiming a build it cannot name.
+          # Its source_commit is the leg's own resolved HEAD, the same value the build.txt names: a document that
+          # records the commit the DISPATCH came from is the caller's commit wearing the build's name, and the two
+          # agree only when they happen to be the same commit - which is exactly the case where nobody notices.
+          [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
+          printf '{"product":"%s","container":"linux","build":"%s","version":"%s","source_commit":"%s"}\n' \
+            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" > "$PRODUCT-$VERSION.build-identity-linux.json"
+          cat "$PRODUCT-$VERSION.build-identity-linux.json"
+          sha256sum *.AppImage *.deb "$PRODUCT-$VERSION.build-identity-linux.json" > "$PRODUCT-$VERSION-linux.sha256"
           cat "$PRODUCT-$VERSION-linux.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
           # and wedging the next deploy of this product. The files are staged and handed to finalize,
           # which is the only job that makes a release, and it makes it whole or not at all.
           mkdir -p "$GITHUB_WORKSPACE/staged"
-          cp *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256" "$GITHUB_WORKSPACE/staged/"
+          cp *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256" "$PRODUCT-$VERSION.build-identity-linux.json" "$GITHUB_WORKSPACE/staged/"
       - uses: actions/upload-artifact@v4
         with:
           name: release-linux
@@ -618,7 +930,22 @@ jobs:
           name: source-origin-${{ github.job }}
           path: ${{ runner.temp }}/source-origin/${{ github.job }}.txt
           if-no-files-found: error
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        env:
+          CUT_JOB_STATUS: ${{ job.status }}
+        run: |
+          mode=finish
+          if [ "$CUT_JOB_STATUS" = success ]; then mode=end-phase; fi
+          node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" "$mode" cut
+
   windows:
+    permissions:
+      id-token: write
+      contents: write
+    needs: [dispatch-guard]
     # A release builds all three; finishing a release whose other legs already published builds one.
     if: inputs.platforms == 'all' || inputs.platforms == 'windows'
     # Pinned to the windows-2022 label, and the step below refuses any runner that is not on it. The
@@ -629,6 +956,12 @@ jobs:
     # of it a runner gets is a rollout detail that churns under us, and pinning it made every rollout
     # a coin flip.
     runs-on: windows-2022
+    # WHAT THIS LEG WRAPPED, CARRIED TO THE JOB THAT PUBLISHES. The identity document says which page
+    # a release carries; only the leg that fetched and assembled the app knows, so it hands the stamp it
+    # measured to finalize. A publish that cannot read this says COULD-NOT-RUN rather than writing a
+    # document with nothing in it. Shape taken from ident-mac-release.yml (8e872e116), which did it first.
+    outputs:
+      shell_stamp: ${{ steps.fetch.outputs.shell_stamp }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
@@ -665,6 +998,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/source-commit"
           printf '%s %s\n' "${{ github.job }}" "$SHA" > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
           echo "this leg built $SHA"
+          # THE COMMIT THIS LEG BUILT, FOR EVERY RECORD THE LEG WRITES ABOUT ITSELF. github.sha is the commit
+          # the workflow file came from, which is the caller's branch and NOT the tree this leg built whenever
+          # source_ref names something else. On 2026-12-23 ferry-v0.1.20 was cut from the tagged commit
+          # 966c5d069 while the dispatch came from main, so the windows build.txt said "at commit f3909f3e" -
+          # main's tip - and the provenance check refused the release: a tag naming one tree and a build
+          # record naming another. The tag was right and the record was wrong. Exported here, once per leg,
+          # so a file that names the commit is written from the commit that was checked out.
+          echo "BUILT_SHA=$SHA" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: source-commit-${{ github.job }}
@@ -676,14 +1017,23 @@ jobs:
         # desktop build died on tools/release/icon-png-check.py, a file main has and ferry does not.
         # So the tree is the product's and the tooling is main's, taken from the commit this
         # workflow is running at.
+        #
+        # gate-common travels with tools/release for the same reason, and a release paid for it: on
+        # 2026-12-15 the note generator gained a fallback for a product that has never shipped macOS,
+        # main carried it, and this job still ran gate-common/release-notes.sh out of the product
+        # tree - a commit from before the fallback - so the release refused with the exact message the
+        # fallback had replaced. The workflow was new, the script it ran was old, and nothing in the
+        # log said which copy had spoken. A script that decides whether a release publishes is
+        # tooling, not tree.
         if: inputs.source_ref != ''
         shell: bash
         run: |
           set -e
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release gate-common
           test -f tools/release/icon-png-check.py || { echo "FAIL: tools/release from $GITHUB_SHA has no icon-png-check.py, so the tooling did not arrive"; exit 1; }
-          echo "tooling from $GITHUB_SHA, tree from $SOURCE_REF"
+          test -f gate-common/release-notes.sh || { echo "FAIL: gate-common from $GITHUB_SHA has no release-notes.sh, so this lane would run the product tree's copy of the note generator"; exit 1; }
+          echo "tooling from $GITHUB_SHA (tools/release and gate-common), tree from $SOURCE_REF"
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -716,13 +1066,27 @@ jobs:
           # named one, otherwise the commit the run was created for. Asked of the remote rather than
           # assumed, so the check still proves something instead of comparing the tree to itself.
           if [ -n "${SOURCE_REF:-}" ]; then
-            WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
-            test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            # source_ref names what to build. Usually a branch, and its tip is asked of the remote rather
+            # than assumed. It may also be a commit, which is how a release is cut from the exact commit a
+            # previous run measured after the branch has moved on. A commit is never taken at its word: a
+            # 40-character string is not a commit, so the remote is asked for it and has to hand it back.
+            if printf '%s' "$SOURCE_REF" | grep -Eq '^[0-9a-f]{40}$'; then
+              if ! git fetch -q --no-tags origin "$SOURCE_REF" 2>/dev/null; then
+                echo "FAIL: $SOURCE_REF is a commit and origin would not hand it back, so nothing proves it exists there. Asked: git fetch origin $SOURCE_REF. A commit that cannot be fetched from the remote is a string, not a commit."
+                exit 1
+              fi
+              WANT_SHA=$(git rev-parse --verify "$SOURCE_REF^{commit}" 2>/dev/null || true)
+              test -n "$WANT_SHA" || { echo "FAIL: origin answered the fetch for $SOURCE_REF but no commit object came back, so the tree cannot be checked against it"; exit 1; }
+              echo "source_ref is a commit, and origin handed it back: $WANT_SHA"
+            else
+              WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
+              test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            fi
           else
             WANT_SHA="$GITHUB_SHA"
           fi
           if [ "$HEAD_SHA" != "$WANT_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
             exit 1
           fi
           echo "building $HEAD_SHA, which is the commit this build was told to use"
@@ -756,6 +1120,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Fetch the live shell, then assemble the app from the shared shell
+        id: fetch
         shell: bash
         run: |
           set -e
@@ -766,39 +1131,81 @@ jobs:
           if [ -z "${SITE:-}" ]; then
             echo "site: none given, so this package carries the committed page - the fetcher is asked for it and must record committed:<path> as where the page came from"
           fi
-          FETCH_LOG=$(mktemp)
-          if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
-            # The old wording said the fetch "did not complete", which read as a network failure every time
-            # the fetcher finished its work and refused one file for differing from the manifest. The
-            # fetcher's own lines say which happened, so this line no longer guesses.
-            if grep -q 'did not match the tested build\|sha256 differs\|served HTML under' "$FETCH_LOG"; then
-              echo "FAIL: the fetcher reached $SITE and refused the tree it fetched - the site answered, and the files below differ from the manifest this build was pinned to. The fetcher said:"
-            elif grep -q 'request failed' "$FETCH_LOG"; then
-              echo "FAIL: the fetcher could not fetch some files from $SITE - the requests themselves failed. The fetcher said:"
-            else
-              echo "FAIL: the fetcher exited without saying which files it compared, so neither the site nor the tree can be blamed from this output. The fetcher said:"
-            fi
-            tail -30 "$FETCH_LOG"
-            # Which of the three it was, from this machine: the site answered an error, answered nothing, or
-            # this runner could not reach it. A later attempt succeeding is itself the finding.
-            bash "$GITHUB_WORKSPACE/gate-common/probe-site.sh" "$SITE" 3 5 || true
-            exit 1
-          fi
-          cat "$FETCH_LOG"
+          # THE CUT WAITS FOR THE DEPLOY IT NEEDS. tools/release/fetch-shell.sh runs the product's fetcher and,
+          # when the fetcher's refusal is the one a deploy still in flight produces, asks again, bounded:
+          # measured on the room's 1.5.248 cut, where the desktop dispatch and the web deploy were fired in the
+          # same minute and the linux leg read the previous page ninety seconds before the site moved. Every
+          # other refusal is reported at once with the fetcher's own sentence. One file for all three legs, so
+          # the windows and mac legs wait the same way and cannot drift from the rule.
+          sh "$GITHUB_WORKSPACE/tools/release/fetch-shell.sh" "$FETCHER" "${SITE:-}" work/renderer work/fetch.log
           # The package's version is its own number; the thing inside it is whatever the live
           # shell was at fetch time. Record which shell went in, so a regression in three
           # weeks can be traced to the shell that shipped with the package that shows it.
           SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
-          test -n "$SHELL_BUILD" || { echo "FAIL: the fetched page carries no build identity, so the package could not say which shell it carries"; exit 1; }
+          # ONE QUESTION, ONE IMPLEMENTATION, ALL THREE LEGS. This step used to exist in three copies and only
+          # one of them asked whether the page this cut fetched is the page the site names now: the other two
+          # passed by never asking, and the copy that asked compared a content id with a semver - so for a
+          # product whose shell identity is the page's 12-hex build id it failed by construction on a healthy
+          # site (ORION 0.6.9, run 51615332309, linux leg). The comparison lives in
+          # tools/release/page-vs-site.py, it picks the identity by the product's shell kind, and every leg
+          # calls it. tools/release/page-vs-site.test.sh fails if any leg stops calling it.
+          # THE DOCUMENT IS READ WITH CURL, NOT FROM INSIDE THE SCRIPT. Cloudflare answers python-urllib with
+          # 403 on this site - measured 2026-12-24, the same URL reads fine with curl and answered "HTTP Error
+          # 403: Forbidden" to urllib - so a script that fetched its own input reported COULD-NOT-RUN on a
+          # healthy site and turned the windows leg red beside the linux one (run 51617263380).
+          VJSON=""
+          if [ -n "${SITE:-}" ]; then
+            VJSON=$(mktemp)
+            if ! curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null; then
+              echo "COULD-NOT-RUN: $SITE/version.json could not be read, so whether the page this cut fetched is the page the site names now was not measured (exit 3)."
+              exit 3
+            fi
+          fi
+          # A LEG CAN READ AN EDGE THAT IS ONE DEPLOY BEHIND. Measured 2026-12-25 on the room's 1.5.222 cut: the windows leg
+          # assembled and packaged, and the linux leg - started at the same second, fetching the same URL - read a page that
+          # was still the previous cut and refused, so the release published without Linux. The deploy is atomic; the edge
+          # is not, and two runners can be answered by two deployments for a few seconds after a ship. A mismatch is
+          # retried three times over ninety seconds, re-reading version.json between attempts, and every attempt prints what
+          # the site said. A site genuinely serving another build still fails, with the last attempt's line - the same
+          # verdict as before, reached after asking more than once instead of once.
+          rc=0
+          attempt=0
+          while :; do
+            attempt=$((attempt + 1))
+            out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" 2>&1) || rc=$?
+            printf 'attempt %s: %s\n' "$attempt" "$(printf '%s' "$out" | head -1)"
+            [ "$rc" = 0 ] && break
+            if [ "$attempt" -ge 3 ]; then printf '%s\n' "$out"; echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
+            echo "the site answered with a different build; a deploy can still be reaching this edge, asking again in 30s"
+            sleep 30
+            if [ -n "${SITE:-}" ]; then
+              curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null || true
+            fi
+            rc=0
+          done
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
+          # THE STAMP IS HANDED ON WHERE IT IS MEASURED. The identity document says which page a release carries,
+          # and this leg is the only place in the run that knows it: the publish job reads it from here rather
+          # than re-reading a package, which would be a second measurement of the same thing.
+          printf 'shell_stamp=%s\n' "$SHELL_BUILD" >> "$GITHUB_OUTPUT"
           echo "shell fetched: $SHELL_BUILD"
+          # The caller's named shell is held here too, as the linux leg holds it. It was checked in one leg only, so a
+          # stale windows or mac leg would wrap whatever the alias served at its own fetch and only finalize, after the
+          # build, could notice. Equality, never parsed, and it fails before anything is built.
+          if [ -n "${EXPECTED_SHELL:-}" ] && [ "$SHELL_BUILD" != "$EXPECTED_SHELL" ]; then
+            echo "FAIL: this build was told to package shell $EXPECTED_SHELL, and ${SITE:-the committed page} gave $SHELL_BUILD. The shell this dispatch named is not the one fetched, so this package would carry a page the caller did not ask for."
+            exit 1
+          fi
+          if [ -n "${EXPECTED_SHELL:-}" ]; then
+            echo "shell demanded by the caller: $EXPECTED_SHELL, and the fetch gave exactly that"
+          fi
           # The tree moves under a build: 0.1.3 fetched v87 and v89 went live four minutes later,
           # and a package fetched before a deploy and built after it looked exactly like one fetched
           # after. The linux job has printed this since 16e89807; this copy was missed, which is a
           # second list beside the first and the same defect. Read the address the fetcher actually
           # used out of its own output, never the argument, and print the time this job fetched
           # beside the deployed_at of the tree it got.
-          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' "$FETCH_LOG" | head -1)
+          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' work/fetch.log | head -1)
           # The note is written in a later step, and a variable set in this one does not cross that
           # boundary: every note so far fell back to $SITE, the alias, while the package records the
           # address the fetcher actually read. The check that refuses a note naming an address the
@@ -845,17 +1252,163 @@ jobs:
           fi
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" $ENGINE_ARGS \
-            "${WIN_ICON_ARG[@]}"
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \
+            "${WIN_ICON_ARG[@]}" --lang "${LANG_CODE:?the product names no language, and assemble.mjs refuses a package that does not}"
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: ${{ inputs.slug }}
+          DATUM_BUILD_PLATFORMS: windows
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+
       - name: Build the Windows installer
         shell: bash
         run: |
           set -e
           cd work/app
           npm install --no-audit --no-fund
-          npx electron-builder@25.1.8 --win --publish never
+          # 26.18.0, not 25.1.8. The 25.1.8 NSIS multiUser.nsh does a fixed-length System::Call over a short
+          # heap string and crashes on roughly one in three true first installs on a clean machine, which is
+          # the fault every installer built before 2026-12-16 carries. The pin is on all three legs because a
+          # builder version is not a per-platform choice: one number, or the fleet has three of them.
+          npx electron-builder@26.18.0 --win --publish never
           ls -la dist
           ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
+      - name: The window controls, pressed twice on the built window
+        # THE DOTS WERE PAINTED AND DID NOTHING for as long as anyone has looked, because a headless runner that
+        # only screenshots a window cannot see a press that moves nothing. This presses the middle dot through the
+        # app's own debugging port with a real mouse event and reads the window state back from the OS after each
+        # press: out of full screen and back into it. Its own self-test runs first, so a broken instrument reds
+        # here on the instrument's sentence and not on the product's.
+        if: inputs.window_controls_probe == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $probe = 'tools/release/window-controls-probe.ps1'
+          if (-not (Test-Path $probe)) { Write-Output '::error::FAIL: the window-controls probe is not in this tree'; exit 1 }
+          & pwsh -NoProfile -ExecutionPolicy Bypass -File $probe -SelfTest
+          if ($LASTEXITCODE -ne 0) { Write-Output '::error::FAIL: the window-controls probe self-test did not behave, so its verdict about the dots would be about nothing'; exit 1 }
+          $exe = Get-ChildItem -Path 'work/app/dist/win-unpacked' -Filter '*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Write-Output '::error::FAIL: no unpacked executable to press the dots on'; exit 1 }
+          $selectors = '${{ inputs.window_controls_selectors }}'
+          if ([string]::IsNullOrWhiteSpace($selectors)) {
+            Write-Output '::error::FAIL: this product declared no window-control selectors, so the probe would be pressing buttons it was never told about. Pass window_controls_selectors with the product''s own three, in the order minimise, maximise, close.'
+            exit 1
+          }
+          & pwsh -NoProfile -ExecutionPolicy Bypass -File $probe -Exe $exe.FullName -Selectors $selectors
+          exit $LASTEXITCODE
+      - name: A frame of the built window, when this run asked for one
+        # ASKED FOR, NOT ASSUMED. "It works on my machine" is not a claim anyone can check: the window this app
+        # draws is drawn by a shell that ships inside the installer, so the only honest picture of it comes from
+        # the installed package on a machine that is not the author's. It never blocks the release, and a black
+        # rectangle is a FAIL here rather than a picture handed to someone as the app.
+        #
+        # MEASURED 2026-12-25, run 51775800879: the first version of this step found a main window handle and then
+        # read a rect of 0x0 - the handle was real, the window had never been sized. So the handle is a candidate,
+        # not the answer: the rect is what is measured, it is waited for, and if the process's main handle stays
+        # empty every visible top-level window of the process is tried and the largest one is taken.
+        if: inputs.capture_frames == 'true'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = 'work/app/dist/win-unpacked'
+          if (-not (Test-Path $dir)) { Write-Output '::error::FAIL: no win-unpacked directory, so there is no app to start'; exit 0 }
+          $exe = Get-ChildItem -Path $dir -Filter '*.exe' | Select-Object -First 1
+          if (-not $exe) { Write-Output '::error::FAIL: no executable in win-unpacked'; exit 0 }
+          Write-Output "starting $($exe.FullName)"
+          $p = Start-Process -FilePath $exe.FullName -PassThru
+
+          Add-Type -AssemblyName System.Drawing
+          Add-Type @"
+          using System;
+          using System.Collections.Generic;
+          using System.Runtime.InteropServices;
+          public class WinFrame {
+            public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+            [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc cb, IntPtr l);
+            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+            public static List<IntPtr> Visible(uint pid) {
+              var found = new List<IntPtr>();
+              EnumWindows(delegate(IntPtr h, IntPtr l) {
+                uint p; GetWindowThreadProcessId(h, out p);
+                if (p == pid && IsWindowVisible(h)) found.Add(h);
+                return true;
+              }, IntPtr.Zero);
+              return found;
+            }
+          }
+          "@
+
+          # A window that exists and a window that is drawn are different states: wait for one with an area.
+          $deadline = (Get-Date).AddSeconds(90)
+          $hwnd = [IntPtr]::Zero
+          $r = New-Object WinFrame+RECT
+          $w = 0; $h = 0
+          while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 700
+            $p.Refresh()
+            if ($p.HasExited) { Write-Output "::error::FAIL: the app exited before it drew a window (exit $($p.ExitCode))"; exit 0 }
+            $candidates = New-Object System.Collections.ArrayList
+            if ($p.MainWindowHandle -ne [IntPtr]::Zero) { [void]$candidates.Add($p.MainWindowHandle) }
+            foreach ($c in [WinFrame]::Visible([uint32]$p.Id)) { if (-not $candidates.Contains($c)) { [void]$candidates.Add($c) } }
+            foreach ($c in $candidates) {
+              $rect = New-Object WinFrame+RECT
+              [WinFrame]::GetWindowRect($c, [ref]$rect) | Out-Null
+              $cw = $rect.Right - $rect.Left
+              $ch = $rect.Bottom - $rect.Top
+              if ($cw -gt 0 -and $ch -gt 0 -and ($cw * $ch) -gt ($w * $h)) { $hwnd = $c; $r = $rect; $w = $cw; $h = $ch }
+            }
+            if ($hwnd -ne [IntPtr]::Zero) { break }
+          }
+          if ($hwnd -eq [IntPtr]::Zero) {
+            Write-Output '::error::FAIL: the app started but no window of it ever had a nonzero rect within 90s'
+            exit 0
+          }
+          Write-Output "window: handle $hwnd, rect $($r.Left),$($r.Top) ${w}x${h}"
+          [WinFrame]::ShowWindow($hwnd, 9) | Out-Null   # SW_RESTORE: a minimised window has no pixels on screen
+          [WinFrame]::SetForegroundWindow($hwnd) | Out-Null
+          Start-Sleep -Seconds 6
+
+          # The rect can move when the window is restored, so it is measured again for the capture itself.
+          [WinFrame]::GetWindowRect($hwnd, [ref]$r) | Out-Null
+          $w = $r.Right - $r.Left; $h = $r.Bottom - $r.Top
+          if ($w -le 0 -or $h -le 0) { Write-Output "::error::FAIL: window rect after restore is ${w}x${h}"; exit 0 }
+
+          $bmp = New-Object System.Drawing.Bitmap $w, $h
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+          # A BLACK RECTANGLE IS NOT A FRAME. A session with no visible desktop captures only the background, and
+          # that would sail through as a picture of the app. Count the distinct colours actually sampled.
+          $seen = @{}
+          for ($x = 0; $x -lt $w; $x += 17) {
+            for ($y = 0; $y -lt $h; $y += 17) {
+              $seen[$bmp.GetPixel($x, $y).ToArgb()] = 1
+            }
+          }
+          $colours = $seen.Count
+          New-Item -ItemType Directory -Force -Path 'frame' | Out-Null
+          $out = Join-Path 'frame' 'window.png'
+          $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
+          Write-Output "::notice::VERDICT: ${w}x${h} at $($r.Left),$($r.Top), $colours distinct sampled colours, title '$($p.MainWindowTitle)', saved $out"
+          if ($colours -lt 12) { Write-Output '::error::FAIL: the capture is one flat colour - this session has no visible desktop, so this is not a frame of the app'; exit 0 }
+          $p.CloseMainWindow() | Out-Null
+          Start-Sleep -Seconds 2
+          if (-not $p.HasExited) { $p.Kill() }
+      - uses: actions/upload-artifact@v4
+        if: inputs.capture_frames == 'true' && hashFiles('frame/window.png') != ''
+        continue-on-error: true
+        with:
+          name: window-frame-${{ github.job }}
+          path: frame/window.png
+          if-no-files-found: warn
       - name: Read the installer back and prove what shipped
         shell: bash
         run: |
@@ -885,13 +1438,52 @@ jobs:
           set -e
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-windows
+          # The same question, asked of every script in the package and not only main.js. The check above follows
+          # main.js's requires, which is how updatelog.cjs was caught; it cannot see a file the shell names by path
+          # (splash.html, which main.js passes to loadFile through a variable) or one a module required by another
+          # module asks for. Measured 2026-12-14: EON 1.12.24/1.12.23, Nur 0.1.7, ORION 0.5.5/0.5.4 and Al-Hayat
+          # 2.6.17/2.6.16 shipped with no splash.html while this lane was green, and each one logs "a file it needs
+          # is not in the package, so none is shown" at run time. That sentence is a build failure wearing a runtime
+          # apology: the build should refuse the package, not the app apologise for it.
+          set +e
+          node "$GITHUB_WORKSPACE/tools/release/check-packaged-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" | tee /tmp/packaged-requires-windows.log
+          walk_rc=${PIPESTATUS[0]}
+          set -e
+          # A pipe hands back the exit status of tee, not of the check, so the status is taken from PIPESTATUS and
+          # read explicitly. Two different failures, named differently: a package that names a file it does not
+          # carry, and a walk that saw nothing (which is not a pass, it is an absence of evidence).
+          [ "$walk_rc" = 0 ] || { echo "FAIL: the package names a file it does not carry; the missing ones are named above"; exit 1; }
+          grep -q '^PASS: walked' /tmp/packaged-requires-windows.log || { echo "FAIL: the walk over the packaged scripts reported nothing checked"; exit 1; }
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-windows
+      # THE CADENCE IS A CHECK NOBODY RAN ON EVERY PUSH. tools/desktop/shared/update-check.cjs carries the
+      # four-hour floor, the ETag, the 429-is-not-retried rule and the backoff, with seventeen planted cases in its
+      # own --self-test - and no workflow invoked it. A check that only runs when somebody remembers is the shape
+      # this fleet spent 2026-12-23 removing. One line, before the build, so a broken cadence stops the package
+      # rather than shipping inside it.
+      - name: The update cadence still refuses what it is supposed to refuse
+        run: node tools/desktop/shared/update-check.cjs --self-test
+
       - name: The update file electron-updater reads, built from the installer itself
         shell: bash
         run: |
           set -e
           cd work/app/dist
+          # THE NAME IS SETTLED HERE, ONCE, BEFORE ANYTHING NAMES IT. GitHub replaces the spaces in an
+          # uploaded asset's name with dots, so a product called "Al-Hayat Room" builds
+          # "Al-Hayat Room-1.5.76-x64.exe" and is served as "Al-Hayat.Room-1.5.76-x64.exe". latest.yml was
+          # written from the local name and the upload renamed the file, so every in-app updater fetched a
+          # 404: measured 2026-12-23, ten releases carried it - 1.5.130, 1.5.76, 1.5.75, 1.5.73, 1.5.70,
+          # 1.5.67, 1.5.32, 1.5.21, 1.5.15, 1.5.11 - and the manifests were repaired by hand that night.
+          # A rewrite at the upload is the same mistake in the other direction; the file is renamed to the
+          # name it will be served under, and the local file, the sidecar, latest.yml and the upload all
+          # take their name from it afterwards.
+          for f in *.exe; do
+            [ -e "$f" ] || continue
+            case "$f" in
+              *" "*) n=$(printf '%s' "$f" | tr ' ' '.'); mv -- "$f" "$n"; echo "name settled: '$f' -> '$n', which is the name it will be served under";;
+            esac
+          done
           EXE=$(ls *.exe | head -1)
           test -n "$EXE" || { echo "FAIL: no installer to build latest.yml from"; exit 1; }
           SIZE=$(stat -c%s "$EXE")
@@ -936,17 +1528,33 @@ jobs:
           # line's first field, which was "#". `sha256sum -c` tolerates a comment on GNU 8.32 and nobody has
           # measured the BSD shasum a Mac user runs. So the checksum file is a checksum file, exactly what
           # every reader already expects, and the machine is a sibling asset with the same stem.
-          sha256sum *.exe > "$PRODUCT-$VERSION-windows.sha256"
-          cat "$PRODUCT-$VERSION-windows.sha256"
-          printf '# built on %s at commit %s\n' "${IMAGE_BUILD:-unknown}" "$GITHUB_SHA" \
+          # EVERY ASSET THIS LEG UPLOADS IS NAMED IN THE SIDECAR, not only the installer. The leg hands the
+          # release three files - the exe, latest.yml (what electron-updater reads) and the build.txt that
+          # says which machine and commit built it - and the sidecar named one. A servability check on
+          # 2026-12-17 failed eon-desktop-v1.12.29 at its fourth step for exactly that: two assets whose
+          # download route would serve a digest nobody could check. The build.txt is written first now,
+          # because a file is hashed after it exists, not before.
+          # the commit this leg built, not the commit the dispatch came from: see the BUILT_SHA export above
+          printf '# built on %s at commit %s\n' "${IMAGE_BUILD:-unknown}" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" \
             > "$PRODUCT-$VERSION-windows.build.txt"
           cat "$PRODUCT-$VERSION-windows.build.txt"
+          # no space-to-dot rewrite: the sidecar has to name the file that is actually uploaded (see the
+          # Linux leg's note; the same rewrite made every product whose name carries a space unshippable)
+          # THE IDENTITY DOCUMENT, written in the same step that names the page and hashes the artefact, so it
+          # cannot be written afterwards from memory. `build` is the shell the PACKAGED page carries, read out of
+          # the fetched page in this job; an empty one is a failure, not a document claiming a build it cannot name.
+          [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
+          printf '{"product":"%s","container":"windows","build":"%s","version":"%s","source_commit":"%s"}\n' \
+            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" > "$PRODUCT-$VERSION.build-identity-windows.json"
+          cat "$PRODUCT-$VERSION.build-identity-windows.json"
+          sha256sum *.exe latest.yml "$PRODUCT-$VERSION-windows.build.txt" "$PRODUCT-$VERSION.build-identity-windows.json" > "$PRODUCT-$VERSION-windows.sha256"
+          cat "$PRODUCT-$VERSION-windows.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
           # and wedging the next deploy of this product. The files are staged and handed to finalize,
           # which is the only job that makes a release, and it makes it whole or not at all.
           mkdir -p "$GITHUB_WORKSPACE/staged"
-          cp *.exe latest.yml "$PRODUCT-$VERSION-windows.sha256" "$PRODUCT-$VERSION-windows.build.txt" "$GITHUB_WORKSPACE/staged/"
+          cp *.exe latest.yml "$PRODUCT-$VERSION-windows.sha256" "$PRODUCT-$VERSION-windows.build.txt" "$PRODUCT-$VERSION.build-identity-windows.json" "$GITHUB_WORKSPACE/staged/"
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows
@@ -970,10 +1578,38 @@ jobs:
           name: source-origin-${{ github.job }}
           path: ${{ runner.temp }}/source-origin/${{ github.job }}.txt
           if-no-files-found: error
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        env:
+          CUT_JOB_STATUS: ${{ job.status }}
+        run: |
+          mode=finish
+          if [ "$CUT_JOB_STATUS" = success ]; then mode=end-phase; fi
+          node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" "$mode" cut
+
   mac:
+    permissions:
+      id-token: write
+      contents: write
+    needs: [dispatch-guard]
     # A release builds all three; finishing a release whose other legs already published builds one.
-    if: inputs.platforms == 'all' || inputs.platforms == 'mac'
-    runs-on: macos-15-intel
+    # AND A RELEASE DECLARED FINISHED-WITHOUT-MACOS DOES NOT SCHEDULE THE LEG AT ALL. allow_missing said the
+    # release may be finished without macOS, and then the job was still gated only on platforms - so on
+    # 2026-12-22/23 the mac leg queued on macos-15-intel with no runner offered, the matrix could never
+    # complete, and ferry-v0.1.20 sat as a draft for hours after windows and linux had both built. A queued
+    # leg is a wall, not a failure: nothing times out, nothing turns red, the run just waits. An input that
+    # says "may be missing" has to mean the leg is not scheduled, or it is an input that lies. The finalize
+    # job is `if: always()`, so it still runs and states the hole through mac_unrun_note.
+    if: (inputs.platforms == 'all' || inputs.platforms == 'mac') && inputs.allow_missing != 'mac'
+    runs-on: ${{ inputs.mac_runner != '' && inputs.mac_runner || 'macos-15-intel' }}
+    # WHAT THIS LEG WRAPPED, CARRIED TO THE JOB THAT PUBLISHES. The identity document says which page
+    # a release carries; only the leg that fetched and assembled the app knows, so it hands the stamp it
+    # measured to finalize. A publish that cannot read this says COULD-NOT-RUN rather than writing a
+    # document with nothing in it. Shape taken from ident-mac-release.yml (8e872e116), which did it first.
+    outputs:
+      shell_stamp: ${{ steps.fetch.outputs.shell_stamp }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -1010,6 +1646,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/source-commit"
           printf '%s %s\n' "${{ github.job }}" "$SHA" > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
           echo "this leg built $SHA"
+          # THE COMMIT THIS LEG BUILT, FOR EVERY RECORD THE LEG WRITES ABOUT ITSELF. github.sha is the commit
+          # the workflow file came from, which is the caller's branch and NOT the tree this leg built whenever
+          # source_ref names something else. On 2026-12-23 ferry-v0.1.20 was cut from the tagged commit
+          # 966c5d069 while the dispatch came from main, so the windows build.txt said "at commit f3909f3e" -
+          # main's tip - and the provenance check refused the release: a tag naming one tree and a build
+          # record naming another. The tag was right and the record was wrong. Exported here, once per leg,
+          # so a file that names the commit is written from the commit that was checked out.
+          echo "BUILT_SHA=$SHA" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: source-commit-${{ github.job }}
@@ -1021,14 +1665,23 @@ jobs:
         # desktop build died on tools/release/icon-png-check.py, a file main has and ferry does not.
         # So the tree is the product's and the tooling is main's, taken from the commit this
         # workflow is running at.
+        #
+        # gate-common travels with tools/release for the same reason, and a release paid for it: on
+        # 2026-12-15 the note generator gained a fallback for a product that has never shipped macOS,
+        # main carried it, and this job still ran gate-common/release-notes.sh out of the product
+        # tree - a commit from before the fallback - so the release refused with the exact message the
+        # fallback had replaced. The workflow was new, the script it ran was old, and nothing in the
+        # log said which copy had spoken. A script that decides whether a release publishes is
+        # tooling, not tree.
         if: inputs.source_ref != ''
         shell: bash
         run: |
           set -e
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release gate-common
           test -f tools/release/icon-png-check.py || { echo "FAIL: tools/release from $GITHUB_SHA has no icon-png-check.py, so the tooling did not arrive"; exit 1; }
-          echo "tooling from $GITHUB_SHA, tree from $SOURCE_REF"
+          test -f gate-common/release-notes.sh || { echo "FAIL: gate-common from $GITHUB_SHA has no release-notes.sh, so this lane would run the product tree's copy of the note generator"; exit 1; }
+          echo "tooling from $GITHUB_SHA (tools/release and gate-common), tree from $SOURCE_REF"
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -1061,19 +1714,34 @@ jobs:
           # named one, otherwise the commit the run was created for. Asked of the remote rather than
           # assumed, so the check still proves something instead of comparing the tree to itself.
           if [ -n "${SOURCE_REF:-}" ]; then
-            WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
-            test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            # source_ref names what to build. Usually a branch, and its tip is asked of the remote rather
+            # than assumed. It may also be a commit, which is how a release is cut from the exact commit a
+            # previous run measured after the branch has moved on. A commit is never taken at its word: a
+            # 40-character string is not a commit, so the remote is asked for it and has to hand it back.
+            if printf '%s' "$SOURCE_REF" | grep -Eq '^[0-9a-f]{40}$'; then
+              if ! git fetch -q --no-tags origin "$SOURCE_REF" 2>/dev/null; then
+                echo "FAIL: $SOURCE_REF is a commit and origin would not hand it back, so nothing proves it exists there. Asked: git fetch origin $SOURCE_REF. A commit that cannot be fetched from the remote is a string, not a commit."
+                exit 1
+              fi
+              WANT_SHA=$(git rev-parse --verify "$SOURCE_REF^{commit}" 2>/dev/null || true)
+              test -n "$WANT_SHA" || { echo "FAIL: origin answered the fetch for $SOURCE_REF but no commit object came back, so the tree cannot be checked against it"; exit 1; }
+              echo "source_ref is a commit, and origin handed it back: $WANT_SHA"
+            else
+              WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
+              test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            fi
           else
             WANT_SHA="$GITHUB_SHA"
           fi
           if [ "$HEAD_SHA" != "$WANT_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
             exit 1
           fi
           echo "building $HEAD_SHA, which is the commit this build was told to use"
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Fetch the live shell, then assemble the app from the shared shell
+        id: fetch
         run: |
           set -e
           mkdir -p work/renderer
@@ -1083,39 +1751,81 @@ jobs:
           if [ -z "${SITE:-}" ]; then
             echo "site: none given, so this package carries the committed page - the fetcher is asked for it and must record committed:<path> as where the page came from"
           fi
-          FETCH_LOG=$(mktemp)
-          if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
-            # The old wording said the fetch "did not complete", which read as a network failure every time
-            # the fetcher finished its work and refused one file for differing from the manifest. The
-            # fetcher's own lines say which happened, so this line no longer guesses.
-            if grep -q 'did not match the tested build\|sha256 differs\|served HTML under' "$FETCH_LOG"; then
-              echo "FAIL: the fetcher reached $SITE and refused the tree it fetched - the site answered, and the files below differ from the manifest this build was pinned to. The fetcher said:"
-            elif grep -q 'request failed' "$FETCH_LOG"; then
-              echo "FAIL: the fetcher could not fetch some files from $SITE - the requests themselves failed. The fetcher said:"
-            else
-              echo "FAIL: the fetcher exited without saying which files it compared, so neither the site nor the tree can be blamed from this output. The fetcher said:"
-            fi
-            tail -30 "$FETCH_LOG"
-            # Which of the three it was, from this machine: the site answered an error, answered nothing, or
-            # this runner could not reach it. A later attempt succeeding is itself the finding.
-            bash "$GITHUB_WORKSPACE/gate-common/probe-site.sh" "$SITE" 3 5 || true
-            exit 1
-          fi
-          cat "$FETCH_LOG"
+          # THE CUT WAITS FOR THE DEPLOY IT NEEDS. tools/release/fetch-shell.sh runs the product's fetcher and,
+          # when the fetcher's refusal is the one a deploy still in flight produces, asks again, bounded:
+          # measured on the room's 1.5.248 cut, where the desktop dispatch and the web deploy were fired in the
+          # same minute and the linux leg read the previous page ninety seconds before the site moved. Every
+          # other refusal is reported at once with the fetcher's own sentence. One file for all three legs, so
+          # the windows and mac legs wait the same way and cannot drift from the rule.
+          sh "$GITHUB_WORKSPACE/tools/release/fetch-shell.sh" "$FETCHER" "${SITE:-}" work/renderer work/fetch.log
           # The package's version is its own number; the thing inside it is whatever the live
           # shell was at fetch time. Record which shell went in, so a regression in three
           # weeks can be traced to the shell that shipped with the package that shows it.
           SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
-          test -n "$SHELL_BUILD" || { echo "FAIL: the fetched page carries no build identity, so the package could not say which shell it carries"; exit 1; }
+          # ONE QUESTION, ONE IMPLEMENTATION, ALL THREE LEGS. This step used to exist in three copies and only
+          # one of them asked whether the page this cut fetched is the page the site names now: the other two
+          # passed by never asking, and the copy that asked compared a content id with a semver - so for a
+          # product whose shell identity is the page's 12-hex build id it failed by construction on a healthy
+          # site (ORION 0.6.9, run 51615332309, linux leg). The comparison lives in
+          # tools/release/page-vs-site.py, it picks the identity by the product's shell kind, and every leg
+          # calls it. tools/release/page-vs-site.test.sh fails if any leg stops calling it.
+          # THE DOCUMENT IS READ WITH CURL, NOT FROM INSIDE THE SCRIPT. Cloudflare answers python-urllib with
+          # 403 on this site - measured 2026-12-24, the same URL reads fine with curl and answered "HTTP Error
+          # 403: Forbidden" to urllib - so a script that fetched its own input reported COULD-NOT-RUN on a
+          # healthy site and turned the windows leg red beside the linux one (run 51617263380).
+          VJSON=""
+          if [ -n "${SITE:-}" ]; then
+            VJSON=$(mktemp)
+            if ! curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null; then
+              echo "COULD-NOT-RUN: $SITE/version.json could not be read, so whether the page this cut fetched is the page the site names now was not measured (exit 3)."
+              exit 3
+            fi
+          fi
+          # A LEG CAN READ AN EDGE THAT IS ONE DEPLOY BEHIND. Measured 2026-12-25 on the room's 1.5.222 cut: the windows leg
+          # assembled and packaged, and the linux leg - started at the same second, fetching the same URL - read a page that
+          # was still the previous cut and refused, so the release published without Linux. The deploy is atomic; the edge
+          # is not, and two runners can be answered by two deployments for a few seconds after a ship. A mismatch is
+          # retried three times over ninety seconds, re-reading version.json between attempts, and every attempt prints what
+          # the site said. A site genuinely serving another build still fails, with the last attempt's line - the same
+          # verdict as before, reached after asking more than once instead of once.
+          rc=0
+          attempt=0
+          while :; do
+            attempt=$((attempt + 1))
+            out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" 2>&1) || rc=$?
+            printf 'attempt %s: %s\n' "$attempt" "$(printf '%s' "$out" | head -1)"
+            [ "$rc" = 0 ] && break
+            if [ "$attempt" -ge 3 ]; then printf '%s\n' "$out"; echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
+            echo "the site answered with a different build; a deploy can still be reaching this edge, asking again in 30s"
+            sleep 30
+            if [ -n "${SITE:-}" ]; then
+              curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null || true
+            fi
+            rc=0
+          done
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
+          # THE STAMP IS HANDED ON WHERE IT IS MEASURED. The identity document says which page a release carries,
+          # and this leg is the only place in the run that knows it: the publish job reads it from here rather
+          # than re-reading a package, which would be a second measurement of the same thing.
+          printf 'shell_stamp=%s\n' "$SHELL_BUILD" >> "$GITHUB_OUTPUT"
           echo "shell fetched: $SHELL_BUILD"
+          # The caller's named shell is held here too, as the linux leg holds it. It was checked in one leg only, so a
+          # stale windows or mac leg would wrap whatever the alias served at its own fetch and only finalize, after the
+          # build, could notice. Equality, never parsed, and it fails before anything is built.
+          if [ -n "${EXPECTED_SHELL:-}" ] && [ "$SHELL_BUILD" != "$EXPECTED_SHELL" ]; then
+            echo "FAIL: this build was told to package shell $EXPECTED_SHELL, and ${SITE:-the committed page} gave $SHELL_BUILD. The shell this dispatch named is not the one fetched, so this package would carry a page the caller did not ask for."
+            exit 1
+          fi
+          if [ -n "${EXPECTED_SHELL:-}" ]; then
+            echo "shell demanded by the caller: $EXPECTED_SHELL, and the fetch gave exactly that"
+          fi
           # The tree moves under a build: 0.1.3 fetched v87 and v89 went live four minutes later,
           # and a package fetched before a deploy and built after it looked exactly like one fetched
           # after. The linux job has printed this since 16e89807; this copy was missed, which is a
           # second list beside the first and the same defect. Read the address the fetcher actually
           # used out of its own output, never the argument, and print the time this job fetched
           # beside the deployed_at of the tree it got.
-          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' "$FETCH_LOG" | head -1)
+          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' work/fetch.log | head -1)
           # The note is written in a later step, and a variable set in this one does not cross that
           # boundary: every note so far fell back to $SITE, the alias, while the package records the
           # address the fetcher actually read. The check that refuses a note naming an address the
@@ -1158,7 +1868,17 @@ jobs:
           fi
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" $ENGINE_ARGS
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \
+            --lang "${LANG_CODE:?the product names no language, and assemble.mjs refuses a package that does not}"
+      - name: Record this public build as in progress
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: ${{ inputs.slug }}
+          DATUM_BUILD_PLATFORMS: mac,mac-intel
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+
       - name: Build the macOS images
         run: |
           set -e
@@ -1184,7 +1904,7 @@ jobs:
           # No space before ${arch}: the macro brings its own separator, so "Nur 0.1.3 ${arch}" came out
           # as the volume "Nur 0.1.3 -arm64" - a name a person sees in Finder and reads as something
           # having gone wrong. "$PRODUCT $VERSION${arch}" gives "Nur 0.1.3-arm64".
-          npx electron-builder@25.1.8 --mac --publish never --config.dmg.title="$PRODUCT $VERSION\${arch}"
+          npx electron-builder@26.18.0 --mac --publish never --config.dmg.title="$PRODUCT $VERSION\${arch}"
           # The name to look for is the one electron-builder actually created. On 9 Dec the title
           # "$PRODUCT $VERSION ${arch}" produced the volumes "Nur 0.1.3 -x64" and "Nur 0.1.3 -arm64" -
           # the macro expands with a leading hyphen - so the detach below searched for a name nothing
@@ -1248,6 +1968,22 @@ jobs:
           set -e
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-mac
+          # The same question, asked of every script in the package and not only main.js. The check above follows
+          # main.js's requires, which is how updatelog.cjs was caught; it cannot see a file the shell names by path
+          # (splash.html, which main.js passes to loadFile through a variable) or one a module required by another
+          # module asks for. Measured 2026-12-14: EON 1.12.24/1.12.23, Nur 0.1.7, ORION 0.5.5/0.5.4 and Al-Hayat
+          # 2.6.17/2.6.16 shipped with no splash.html while this lane was green, and each one logs "a file it needs
+          # is not in the package, so none is shown" at run time. That sentence is a build failure wearing a runtime
+          # apology: the build should refuse the package, not the app apologise for it.
+          set +e
+          node "$GITHUB_WORKSPACE/tools/release/check-packaged-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" | tee /tmp/packaged-requires-mac.log
+          walk_rc=${PIPESTATUS[0]}
+          set -e
+          # A pipe hands back the exit status of tee, not of the check, so the status is taken from PIPESTATUS and
+          # read explicitly. Two different failures, named differently: a package that names a file it does not
+          # carry, and a walk that saw nothing (which is not a pass, it is an absence of evidence).
+          [ "$walk_rc" = 0 ] || { echo "FAIL: the package names a file it does not carry; the missing ones are named above"; exit 1; }
+          grep -q '^PASS: walked' /tmp/packaged-requires-mac.log || { echo "FAIL: the walk over the packaged scripts reported nothing checked"; exit 1; }
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-mac
       - name: Stage the macOS images for the release
@@ -1256,14 +1992,22 @@ jobs:
         run: |
           set -e
           cd work/app/dist
-          sha256sum *.dmg > "$PRODUCT-$VERSION-mac.sha256"
+          # no space-to-dot rewrite: the sidecar has to name the file that is actually uploaded
+          # THE IDENTITY DOCUMENT, written in the same step that names the page and hashes the artefact, so it
+          # cannot be written afterwards from memory. `build` is the shell the PACKAGED page carries, read out of
+          # the fetched page in this job; an empty one is a failure, not a document claiming a build it cannot name.
+          [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
+          printf '{"product":"%s","container":"mac","build":"%s","version":"%s","source_commit":"%s"}\n' \
+            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" > "$PRODUCT-$VERSION.build-identity-mac.json"
+          cat "$PRODUCT-$VERSION.build-identity-mac.json"
+          sha256sum *.dmg "$PRODUCT-$VERSION.build-identity-mac.json" > "$PRODUCT-$VERSION-mac.sha256"
           cat "$PRODUCT-$VERSION-mac.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
           # and wedging the next deploy of this product. The files are staged and handed to finalize,
           # which is the only job that makes a release, and it makes it whole or not at all.
           mkdir -p "$GITHUB_WORKSPACE/staged"
-          cp *.dmg "$PRODUCT-$VERSION-mac.sha256" "$GITHUB_WORKSPACE/staged/"
+          cp *.dmg "$PRODUCT-$VERSION-mac.sha256" "$PRODUCT-$VERSION.build-identity-mac.json" "$GITHUB_WORKSPACE/staged/"
       - uses: actions/upload-artifact@v4
         with:
           name: release-mac
@@ -1291,8 +2035,81 @@ jobs:
   # first one did: ORION desktop 0.5.2 was downloadable with two of its three platforms for the
   # minutes the mac leg was still building. Every leg now creates the release as a draft, and
   # this is the only thing that publishes it - after the assets every platform owes are there.
+
+      - name: Stop this job's build status lease
+        if: ${{ always() }}
+        shell: bash
+        env:
+          CUT_JOB_STATUS: ${{ job.status }}
+        run: |
+          mode=finish
+          if [ "$CUT_JOB_STATUS" = success ]; then mode=end-phase; fi
+          node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" "$mode" cut
+
+  mac-requeue:
+    # A QUEUED LEG IS A WALL, NOT A FAILURE, AND IT HAS TO SAY SO. On 2026-12-25 the mac leg of two releases (ORION
+    # desktop, Al-Hayat room desktop) was cancelled while still queued: no runner name, zero steps recorded, about
+    # fifteen minutes between queue and cancel, while the same macos-15-intel label had run at 05:17 that morning.
+    # finalize then refused because a platform was missing, and what the run showed was a hole that looks like a
+    # missing platform rather than a missing runner. This job re-queues the mac job and nothing else: it never
+    # re-runs the release, it runs at most once per run (a job-level rerun re-runs only the job it names), and when
+    # it cannot help it says so in one line instead of leaving the hole unexplained.
+    needs: [mac]
+    # THE SAME THREE STATES finalize's infra() TREATS AS INFRASTRUCTURE, because they are one fact with three
+    # names. Measured 2026-12-25 on run 51784002797: the jobs list reported the mac leg as 'cancelled' while
+    # needs.mac.result inside the workflow was 'abandoned', so this condition compared 'abandoned' against
+    # 'cancelled', did not fire, and the retry the release note promises never ran. finalize waived the leg on all
+    # three, which is why the release published with the hole named while this job stayed skipped. Not a wider
+    # condition: the same three states the waiver already decides on.
+    if: always() && contains(fromJSON('["cancelled","timed_out","abandoned"]'), needs.mac.result) && (inputs.platforms == 'all' || inputs.platforms == 'mac') && inputs.allow_missing != 'mac'
+    runs-on: ubuntu-latest
+    # A LOOP, BECAUSE ONE TRY IS NOT A MEASUREMENT. On 2026-12-27 every cancelled mac leg in the fleet had the
+    # same fingerprint - zero steps, no runner name, about fifteen minutes between start and cancel - which is a
+    # machine that was never assigned, not a build that failed. One re-queue answers a transient shortage; a
+    # shortage that lasts hours needs more than one ask, and a leg waived after a single try is a leg nobody
+    # tried twice against. Three attempts, a gap between them, and the same fingerprint test each time: a leg
+    # that comes back with a runner is not re-queued again, because that is a machine that ran and a different
+    # problem than this job exists for.
+    timeout-minutes: 70
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # the script is in this repo at this run's commit, so the run re-queues with the code it was dispatched with
+          ref: ${{ github.sha }}
+          sparse-checkout: tools/release
+      - name: Re-queue the mac leg while it comes back with no runner, up to three times
+        # THE LOOP LIVES IN A SCRIPT SO IT CAN BE PROVEN. tools/release/mac-requeue-loop.sh --self-test covers five
+        # cases in CI: a leg that succeeds on the first re-queue stops the loop after exactly one ask; a leg that ran
+        # on a machine and was cancelled there is never re-queued; a leg never assigned a runner is asked three times
+        # and then named; and a re-queue the API refuses is reported rather than counted as a retry.
+        env:
+          # THE READ TOKEN IS NOT THE WRITE TOKEN. Measured 2026-12-27: the old inline step read its own run's jobs with
+          # RELEASE_TOKEN, a fine-grained token, which answers 404 - not 403 - outside its scope, so the requeue died on
+          # "gh: Not Found (HTTP 404)" before trying anything and the record said an attempt was made. github.token always
+          # has actions:read on its own run; RELEASE_TOKEN is only for the rerun POST, which needs actions:write.
+          READ_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPTS: '3'
+          GAP: '120'      # seconds between attempts: enough for the queue to move
+          WAIT: '1080'    # 18 minutes per attempt, above the ~15-minute queue-and-cancel this loop is written for
+        run: bash tools/release/mac-requeue-loop.sh
+
   finalize:
     needs: [linux, windows, mac]
+    # ONE WRITER PER RELEASE FAMILY. This job writes the release body, and so does the Android lane that
+    # publishes to the same tag; the releases API has no conditional write, so two writers at once read the
+    # same body and the second write drops the first lane's sentence - which is exactly how FERRY 0.1.13's
+    # install line disappeared at 08:40 on 15 December. A concurrency group name is repo-wide in GitHub, so
+    # this queues against ferry-android-release.yml's release job (group release-body-ferry) and not only
+    # against another desktop finalize. Keyed on the family rather than the tag because the tag can be
+    # computed from VERSION-ORDER inside a job, and a group expression cannot see that.
+    concurrency:
+      group: release-body-${{ inputs.slug }}
+      cancel-in-progress: false
     # always(): a leg that did not run is not a leg that failed, and this job's own checks are what decide
     # whether the tag carries every platform. Without it, finishing a release with one leg skipped the one
     # job that can publish it.
@@ -1306,9 +2123,15 @@ jobs:
     # pass is not something this workflow can do, and saying so by skipping is the honest ending.
     if: always() && !cancelled() && inputs.platforms != 'none'
     runs-on: ubuntu-latest
-    # 20, not 10: the body-versus-payload check downloads the release's own assets and opens each
-    # one, which is the only read that cannot be fooled by the build that produced them.
-    timeout-minutes: 20
+    # 45, AND THE ARITHMETIC IS THE REASON. The body-versus-payload check downloads the release's own
+    # assets and opens each one (the only read that cannot be fooled by the build that produced them), and
+    # then the feed step waits: a first ask of 900s and four re-asks of 300s = 2100s = 35 minutes. With a
+    # 20-minute ceiling the job was killed mid-wait - 2026-12-22, run 51040648119, "ask 1 of 4: the feed is
+    # readable and still behind; waiting 300s" at 11:37:52 and the job dead at 11:41:13 - so the wait could
+    # never finish and never got to say "still behind after four asks". A ceiling has to sit above the wait
+    # it contains, or it reports nothing: that is the rule this file already carries for the cut, applied
+    # to the job that waits for the feed.
+    timeout-minutes: 45
     permissions:
       contents: write
       actions: write   # to dispatch the download feed rebuild once the release is public
@@ -1352,14 +2175,23 @@ jobs:
         # desktop build died on tools/release/icon-png-check.py, a file main has and ferry does not.
         # So the tree is the product's and the tooling is main's, taken from the commit this
         # workflow is running at.
+        #
+        # gate-common travels with tools/release for the same reason, and a release paid for it: on
+        # 2026-12-15 the note generator gained a fallback for a product that has never shipped macOS,
+        # main carried it, and this job still ran gate-common/release-notes.sh out of the product
+        # tree - a commit from before the fallback - so the release refused with the exact message the
+        # fallback had replaced. The workflow was new, the script it ran was old, and nothing in the
+        # log said which copy had spoken. A script that decides whether a release publishes is
+        # tooling, not tree.
         if: inputs.source_ref != ''
         shell: bash
         run: |
           set -e
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release gate-common
           test -f tools/release/icon-png-check.py || { echo "FAIL: tools/release from $GITHUB_SHA has no icon-png-check.py, so the tooling did not arrive"; exit 1; }
-          echo "tooling from $GITHUB_SHA, tree from $SOURCE_REF"
+          test -f gate-common/release-notes.sh || { echo "FAIL: gate-common from $GITHUB_SHA has no release-notes.sh, so this lane would run the product tree's copy of the note generator"; exit 1; }
+          echo "tooling from $GITHUB_SHA (tools/release and gate-common), tree from $SOURCE_REF"
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -1392,13 +2224,27 @@ jobs:
           # named one, otherwise the commit the run was created for. Asked of the remote rather than
           # assumed, so the check still proves something instead of comparing the tree to itself.
           if [ -n "${SOURCE_REF:-}" ]; then
-            WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
-            test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            # source_ref names what to build. Usually a branch, and its tip is asked of the remote rather
+            # than assumed. It may also be a commit, which is how a release is cut from the exact commit a
+            # previous run measured after the branch has moved on. A commit is never taken at its word: a
+            # 40-character string is not a commit, so the remote is asked for it and has to hand it back.
+            if printf '%s' "$SOURCE_REF" | grep -Eq '^[0-9a-f]{40}$'; then
+              if ! git fetch -q --no-tags origin "$SOURCE_REF" 2>/dev/null; then
+                echo "FAIL: $SOURCE_REF is a commit and origin would not hand it back, so nothing proves it exists there. Asked: git fetch origin $SOURCE_REF. A commit that cannot be fetched from the remote is a string, not a commit."
+                exit 1
+              fi
+              WANT_SHA=$(git rev-parse --verify "$SOURCE_REF^{commit}" 2>/dev/null || true)
+              test -n "$WANT_SHA" || { echo "FAIL: origin answered the fetch for $SOURCE_REF but no commit object came back, so the tree cannot be checked against it"; exit 1; }
+              echo "source_ref is a commit, and origin handed it back: $WANT_SHA"
+            else
+              WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
+              test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            fi
           else
             WANT_SHA="$GITHUB_SHA"
           fi
           if [ "$HEAD_SHA" != "$WANT_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
             exit 1
           fi
           echo "building $HEAD_SHA, which is the commit this build was told to use"
@@ -1427,11 +2273,149 @@ jobs:
           pattern: source-origin-*
           path: ${{ runner.temp }}/source-origin
           merge-multiple: true
-      - name: Create the release once, and attach every leg
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: The page in the package is the page the deployment serves
+        # IN FRONT OF THE RELEASE, NOT BEHIND IT. Until 2026-12-26 this lived in the caller as a job with
+        # `needs: release`, so it ran after the release had been created, published and had its feed
+        # rebuilt: on run 51915634102 it started at 08:07:55Z and failed at 08:08:08Z, twenty-one minutes
+        # after alhayat-room-desktop-v1.5.246 was public. A check that runs after the thing it guards is a
+        # report. The .deb is already here - the step above downloads every leg's artifact - so the same
+        # comparison costs one unpack and stops the cut before a single asset is attached.
+        #
+        # TWO HALVES, and the order matters. The package is read against itself first, with no network: the
+        # build stamp on the page it carries must name the version it publishes under. That half cannot be
+        # fooled by a deployment moving while the check looks, and it is the one that catches a package
+        # assembled from an older fetch. The second half compares bytes with the deployment and, when they
+        # differ, names both builds so the verdict reads "the package wraps X and the site now serves Y,
+        # re-cut" rather than "the package is broken".
+        #
+        # THE LINUX PACKAGE IS THE ONE READ, AND THIS IS THE LIMIT OF THE GATE. A .deb unpacks with ar and
+        # tar, so it needs no container; the Windows installer and the macOS dmg each need their own
+        # extractor and this step does not pretend to have one. So a cut that carries only Windows, or only
+        # macOS, is NOT gated by this rule - the step prints a ::warning:: and carries on, because refusing
+        # a platform it cannot read would block a release for a reason that has nothing to do with the
+        # release. If a product ever cuts Windows-only and someone wonders why the page-in-the-package rule
+        # went quiet, this paragraph is the answer: it is the linux package that is read, and a cut without
+        # one was never measured. Extending it means writing an extractor for that container, not removing
+        # the warning.
         run: |
           set -e
+          deb=$(ls "$GITHUB_WORKSPACE"/assets/*.deb 2>/dev/null | head -1 || true)
+          if [ -z "$deb" ]; then
+            echo "::warning::this release carries no .deb, so the page-in-the-package rule was not applied to this cut - it reads the linux package and this cut has none"
+            exit 0
+          fi
+          echo "reading the page out of $deb"
+          work="$RUNNER_TEMP/payload-vs-deployment"
+          rm -rf "$work" && mkdir -p "$work" && cd "$work"
+          ar x "$deb"
+          tar xf data.tar.xz
+          ASAR=$(find . -name app.asar -path '*resources*' | head -1)
+          [ -n "$ASAR" ] || { echo "::error::the package carries no resources/app.asar, so there is no page to read"; exit 1; }
+          npx --yes @electron/asar@3 extract "$ASAR" rb >/dev/null
+          [ -f rb/renderer/index.html ] || { echo "::error::the package carries no renderer/index.html"; ls -la rb; exit 1; }
+          echo "packaged page: $(wc -c < rb/renderer/index.html) bytes"
+
+          # THE CHECK'S OWN EXIT GOES THROUGH THE SHARED READER. Until 2026-12-26 this step mapped the
+          # check's exit by hand and its *) arm called every unexpected exit "could not be read" with a
+          # FAIL, so a refusal whose own sentence named the cause reached the run page as an unreadable
+          # package. The reader decides from the log and the exit together: a line that says FAIL is FAILED,
+          # something unreadable is COULD-NOT-RUN, exit 0 with neither is a pass. Its exit code is the
+          # verdict, so it is passed on rather than re-derived, and the check's own sentence is what the
+          # annotation carries.
+          #
+          # --kind IS THE PRODUCT'S, and it is the other half of the same failure: a content-addressed page
+          # names a 12-hex id, not a version, so comparing it as a version called a correct package "a page
+          # from a different tree" (ORION 0.6.50, run 51945952042). shell_kind is the input that already
+          # says which identity a product records - page-vs-site.py reads the same one - so it is passed
+          # here rather than guessed from the strings.
+          rc=0
+          python3 "$GITHUB_WORKSPACE/tools/release/check-package-matches-deployment.py" --asar-dir rb --self-consistent --kind "${SHELL_KIND:-}" > "$RUNNER_TEMP/pkg-itself.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/pkg-itself.log"
+          vrc=0
+          node "$GITHUB_WORKSPACE/tools/ci/log-verdict.mjs" --log "$RUNNER_TEMP/pkg-itself.log" --exit "$rc" --oneline > "$RUNNER_TEMP/pkg-itself.verdict" || vrc=$?
+          cat "$RUNNER_TEMP/pkg-itself.verdict"
+          case "$vrc" in
+            0) ;;
+            1) echo "::error::$(cat "$RUNNER_TEMP/pkg-itself.verdict")"; exit 1 ;;
+            3) echo "::error::$(cat "$RUNNER_TEMP/pkg-itself.verdict")"; exit 3 ;;
+            *) echo "::error::COULD-NOT-RUN: the log reader exited $vrc on the package's own output, so nothing in this run says the page inside it is the page it claims"; exit 3 ;;
+          esac
+
+          site=$(node -p "require('./rb/renderer/version.json').site")
+          echo "the package says it wraps: $site"
+          rc=0
+          python3 "$GITHUB_WORKSPACE/tools/release/check-package-matches-deployment.py" --asar-dir rb --site "$site" > "$RUNNER_TEMP/pkg-vs-site.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/pkg-vs-site.log"
+          vrc=0
+          node "$GITHUB_WORKSPACE/tools/ci/log-verdict.mjs" --log "$RUNNER_TEMP/pkg-vs-site.log" --exit "$rc" --oneline > "$RUNNER_TEMP/pkg-vs-site.verdict" || vrc=$?
+          cat "$RUNNER_TEMP/pkg-vs-site.verdict"
+          case "$vrc" in
+            0) ;;
+            1) echo "::error::$(cat "$RUNNER_TEMP/pkg-vs-site.verdict")"; exit 1 ;;
+            3) echo "::error::$(cat "$RUNNER_TEMP/pkg-vs-site.verdict")"; exit 3 ;;
+            *) echo "::error::COULD-NOT-RUN: the log reader exited $vrc on the comparison's own output, so nothing in this run says the package matches the deployment"; exit 3 ;;
+          esac
+          # THE PAGE AND THE SHELL MUST AGREE ABOUT WHICH BUILD THIS IS. The three checks above compare the page to
+          # its label in the source, to the assembler's recorded identity and to what the site serves - and none of
+          # them compares it to the shell's own number, so a package carrying shell 1.5.275 with a page at 1.5.263
+          # was green on all three and told the student he was up to date with a page twelve builds behind. Runs on
+          # the same unpacked package, and its exit goes through the same reader.
+          # ITS OWN CASES RUN FIRST, ON THE RUNNER, BEFORE IT IS ASKED ABOUT A REAL PACKAGE. A gate whose failing side
+          # has never been run is not a gate: the self-test plants a package whose page is a build behind its shell and
+          # asserts the refusal, plus the agreeing, page-ahead, no-stamp and not-a-package cases, and prints how many
+          # it ran. The argument is `rb` because that is the directory the extraction above writes - the same one the
+          # three checks before this read - so there is no placeholder here to fill in later.
+          python3 "$GITHUB_WORKSPACE/tools/release/check-shell-and-page-agree.py" --self-test | tee "$RUNNER_TEMP/shell-vs-page-selftest.log"
+          rc=0
+          python3 "$GITHUB_WORKSPACE/tools/release/check-shell-and-page-agree.py" rb > "$RUNNER_TEMP/shell-vs-page.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/shell-vs-page.log"
+          vrc=0
+          node "$GITHUB_WORKSPACE/tools/ci/log-verdict.mjs" --log "$RUNNER_TEMP/shell-vs-page.log" --exit "$rc" --oneline > "$RUNNER_TEMP/shell-vs-page.verdict" || vrc=$?
+          cat "$RUNNER_TEMP/shell-vs-page.verdict"
+          case "$vrc" in
+            0) ;;
+            1) echo "::error::$(cat "$RUNNER_TEMP/shell-vs-page.verdict")"; exit 1 ;;
+            3) echo "::error::$(cat "$RUNNER_TEMP/shell-vs-page.verdict")"; exit 3 ;;
+            *) echo "::error::COULD-NOT-RUN: the log reader exited $vrc on the comparison's own output, so nothing in this run says the page inside this package is the build the shell claims"; exit 3 ;;
+          esac
+      - name: The release token, read through the guard before the release is written with it
+        # THE GUARD SITS IN THE JOB THAT USES THE TOKEN, and that is the whole point of it. The marker
+        # it leaves lives in $RUNNER_TEMP/secret-guard, which is one job's temp directory: a guard call
+        # in another job - or in another step of this one - cannot be seen from here. So the call and
+        # the assertion at the end of this job are in the same job by construction, not by convention.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "creating the release, pushing its tag and making it public, none of which the job token can do"
+      - name: Create the release once, and attach every leg
+        env:
+          # THE RELEASE IS WRITTEN WITH RELEASE_TOKEN. `gh release create` asks whether the release already
+          # exists before it creates anything, and the job's installation token is refused on that read, so a
+          # default-token publish stops with what looks like a publish failure and is a token-scope failure.
+          # Every caller of this workflow passes `secrets: inherit`, so the token the calling repository holds
+          # is here. When it is empty the step refuses by name below instead of falling back to the default
+          # token: a release written with the default token is the defect this line exists to prevent.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          # A TAG WHOSE TREE CARRIES WORKFLOW FILES CANNOT BE CREATED BY THIS JOB'S TOKEN. Measured
+          # 2026-12-14, run 49349937781: the push was refused "refusing to allow a GitHub App to create or
+          # update workflow `.github/workflows/hygiene-checks.yml`" - a file that cut never touched - and
+          # the API fallback was refused for the same reason, so EON's 1.12.24 could not publish from a
+          # tree other lanes had edited. RELEASE_TOKEN is a PAT that holds the workflow scope. It is passed
+          # through the environment only: never on a command line, never echoed, and the runner masks its
+          # value in any output that quotes it. When it is absent the old path is used unchanged, so this
+          # cannot break a repository that has not set it.
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -e
+          # Say which command died. On 2026-12-14 this step exited 1 with no message at all, immediately
+          # after the asset listing: the shell's own -e ended it on the next command and nothing was
+          # printed, so the log held the ls and then a failure. A step that can fail without a message is
+          # the same defect as a gate that reads exit 3 as success - the reader has to guess, and the guess
+          # is always "the release is broken" rather than "this command returned non-zero".
+          [ -n "${GH_TOKEN:-}" ] || { echo "::error::REFUSING TO CREATE THE RELEASE: secrets.RELEASE_TOKEN is empty in this repository, so $TAG cannot be created - the default workflow token cannot write a release. Set RELEASE_TOKEN and re-run."; exit 1; }
+          # ::error::, not a bare line: the annotations are where triage looks, and runs 49564945971 and
+          # 49568845208 had only a Node deprecation warning and "Process completed with exit code 1" while
+          # the real reason sat 900 lines into this step's stdout. The text is unchanged; only the prefix is.
+          trap 'rc=$?; echo "::error::FAIL: this step stopped at line $LINENO (exit $rc): $BASH_COMMAND"; exit $rc' ERR
           mkdir -p "$GITHUB_WORKSPACE/assets"
           cd "$GITHUB_WORKSPACE/assets"
           echo "collected from the legs:"
@@ -1443,7 +2427,12 @@ jobs:
           # release's tag. The thing that made a draft look unfindable was GET /releases/tags/<tag>, which
           # answers 404 for a draft while the same release comes back fine under the alias. Resolve a draft
           # by id (gh release view --json databaseId), never through the tag endpoint.
-          git tag "$TAG" >/dev/null 2>&1 || true
+          # `cmd; rc=$?` is not "ignore the failure" under set -e with an ERR trap: the trap fires on the failing
+          # command and the step dies before the next line reads $?. A tag that already exists makes this exit
+          # 128, and FERRY's android leg publishes its tag first, so this killed the desktop finalize on 2026-12-15
+          # (run 49497009471) - on the one line whose own message says the result is ignored.
+          TAG_LOCAL_RC=0; git tag "$TAG" >/dev/null 2>&1 || TAG_LOCAL_RC=$?
+          echo "tag: local 'git tag $TAG' exit $TAG_LOCAL_RC at $(date -u +%H:%M:%SZ)$([ "$TAG_LOCAL_RC" -ne 0 ] && echo ' - ignored: the ref below is what decides' || true)"
           # A tag push that fails for any reason other than "already there" used to be swallowed by a note,
           # and the failure then surfaced three lines later as "tag <tag> doesn't exist in the repo, aborting
           # due to --verify-tag" - a message about the symptom, with the reason gone. On 2026-12-13 that cost
@@ -1461,14 +2450,32 @@ jobs:
           # nothing and the same words came back twice. The API creates the ref from the commit and says
           # what it objected to when it objects. Same fix, same reason, as ferry-android-release.yml:281,
           # where the android lane hit this on 0.1.2; the shared desktop path never got it.
-          TAG_SHA=$(git rev-parse HEAD)
+          # Under `set -e` a failing command substitution ends the step at the assignment, so the status has
+          # to be handled on the same line rather than read afterwards.
+          TAG_SHA=$(git rev-parse HEAD) || { RC=$?; echo "FAIL: 'git rev-parse HEAD' exited $RC at $(date -u +%H:%M:%SZ), so there is no commit for the tag to name"; exit 1; }
+          echo "tag: this job built $TAG_SHA at $(date -u +%H:%M:%SZ)"
           TAG_CREATE=""
           # THE RELEASE MUST NAME THE COMMIT THAT WAS BUILT, and this is where that is decided rather than
           # assumed. Measured 2026-12-14: eon-desktop-v1.12.21 named a commit whose shared shell is 31,467
           # bytes with the updater's log inside it, and the packages on every platform carried a 17,576-byte
           # main.js with no log and no update UI - a tree the release does not name. Nothing compared the two,
           # so a package that was built from something else published under a tag that says otherwise.
-          if TAG_REF_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null); then
+          # A REF THAT IS ABSENT IS NOT A REF THAT NAMES ANOTHER TREE. Measured 2026-12-14 on run
+          # 49311655973 (EON 1.12.24, first cut): GET /git/ref/tags/<tag> answered 404 and gh printed the
+          # error body on stdout, so TAG_REF_SHA held '{"message":"Not Found",...}' - non-empty - and the
+          # guard below refused with "already names {..}" against a tag that did not exist yet. Windows and
+          # Linux had built green in that run and nothing was published. The same shape fails every first
+          # cut of every desktop product, so a value counts as a ref only when it is a sha.
+          TAG_REF_ERR=$(mktemp)
+          TAG_REF_RAW=""
+          if TAG_REF_RAW=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>"$TAG_REF_ERR") && printf '%s' "$TAG_REF_RAW" | grep -Eq '^[0-9a-f]{40}$'; then
+            TAG_REF_SHA="$TAG_REF_RAW"
+            echo "tag: the ref read found $TAG_REF_SHA at $(date -u +%H:%M:%SZ)"
+          else
+            TAG_REF_SHA=""
+            echo "tag: the ref read found no ref at $(date -u +%H:%M:%SZ) (it answered: $(printf '%s' "${TAG_REF_RAW:-no answer}" | tr '\n' ' ' | cut -c1-160))$( [ -s "$TAG_REF_ERR" ] && echo " (stderr: $(head -1 "$TAG_REF_ERR"))" || true)"
+          fi
+          if [ -n "${TAG_REF_SHA:-}" ]; then
             if [ "$TAG_REF_SHA" != "$TAG_SHA" ]; then
               echo "FAIL: $TAG already names $TAG_REF_SHA, and this job built $TAG_SHA. The release would publish"
               echo "      a package built from one tree under a tag that names another. Nothing was published."
@@ -1486,18 +2493,78 @@ jobs:
             # commit changes a workflow file, where a push is refused because an installation token cannot
             # hold the `workflows` scope. Whichever path lands it, the assertion below still has to prove
             # the tag names the commit this job built, and the log says which path did it.
+            # The fallback is decided by the PUSH's exit status, not by an API read. Until 2026-12-14 the
+            # read was the oracle: it asked GET /git/ref/tags/<tag> and treated a non-zero answer as "the
+            # push failed". A read can fail for its own reasons - run 49271388756's read was refused 403
+            # while the job held contents: write - and then the step took the API path for a push that may
+            # well have landed, POST /git/refs was refused 403 as well, and the fallback overwrote
+            # TAG_CREATE so the push's own sentence was gone. EON lost its 1.12.24 cut to that.
+            # Both messages are kept now, labelled, so the next reader sees which of the two refused.
             TAG_PATH="push"
-            TAG_CREATE=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || true
-            if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
-              TAG_PATH="api"
-              TAG_CREATE=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                -f "ref=refs/tags/${TAG}" -f "sha=${TAG_SHA}" 2>&1) || true
+            PUSH_RC=0
+            # A FAILING COMMAND SUBSTITUTION ENDS THE STEP UNDER `set -e`, before the fallback below can
+            # run. Measured 2026-12-14 on run 49344531531: the tag push failed, the step's ERR trap printed
+            # only "this step stopped at line 89" plus the script's own source, and the API fallback never
+            # ran - so the one fact this step exists to record, which path refused and what it said, was the
+            # one fact the log did not carry. The status is consumed on the same line instead.
+            if [ -n "${RELEASE_TOKEN:-}" ]; then
+              # The token reaches git through an askpass helper that reads it from the environment, so it is
+              # never part of the push URL, never an argument, and never in a line this step prints.
+              ASKPASS="$RUNNER_TEMP/tag-askpass.sh"
+              printf '#!/bin/sh\nprintf "%%s" "$RELEASE_TOKEN"\n' > "$ASKPASS"
+              chmod 700 "$ASKPASS"
+              PUSH_OUT=$(GIT_ASKPASS="$ASKPASS" GIT_TERMINAL_PROMPT=0 git push "https://x-access-token@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || PUSH_RC=$?
+              echo "tag: pushed with RELEASE_TOKEN (the workflow-scope token), not the job token"
+            else
+              # Unreachable while the guard at the top of this step stands, and kept as a second refusal rather
+              # than a silent fallback: a push with the job token cannot create a ref whose tree carries
+              # workflow changes, so "the fallback" was a path that could only fail later and less clearly.
+              echo "::error::REFUSING TO PUSH THE TAG: RELEASE_TOKEN is empty in this repository, and the job token cannot create a ref whose tree carries workflow changes"
+              exit 1
             fi
-            echo "creating $TAG on $TAG_SHA by $TAG_PATH: ${TAG_CREATE:-no answer}"
+            TAG_CREATE="push said: $(printf '%s' "${PUSH_OUT:-no answer}" | tr '\n' ' ')"
+            echo "tag: the push exited $PUSH_RC at $(date -u +%H:%M:%SZ)"
+            if [ "$PUSH_RC" != 0 ]; then
+              TAG_PATH="api"
+              API_RC=0
+              API_OUT=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+                -f "ref=refs/tags/${TAG}" -f "sha=${TAG_SHA}" 2>&1) || API_RC=$?
+              TAG_CREATE="$TAG_CREATE | api said: $(printf '%s' "${API_OUT:-no answer}" | tr '\n' ' ')"
+              echo "the push was refused (exit $PUSH_RC), so the ref was created through the API instead (exit $API_RC)"
+            fi
+            echo "creating $TAG on $TAG_SHA by $TAG_PATH: $TAG_CREATE"
+            # THIS RUN CREATED THE REF, AND IT SAYS SO WHERE A LATER STEP CAN READ IT. A cut that fails after
+            # the ref exists leaves a tag behind that every later cut for that version is refused by, because
+            # the release must name the commit that was built and the tag already names an older one. Measured
+            # 2026-12-21 on alhayat-room 1.5.58: run 39 pushed the tag and failed at finalize, runs 40 and 41
+            # were refused by that tag, and none of it was visible from outside. The marker names the ref this
+            # run created and the commit it names, so the failure path below can remove exactly its own work
+            # and nothing else.
+            printf '%s\n%s\n' "$TAG" "$TAG_SHA" > "$RUNNER_TEMP/tag-created-by-this-run"
           fi
-          if ! TAG_REF_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null); then
-            echo "FAIL: $TAG is not on the remote after creating the ref by ${TAG_PATH:-an existing ref}, and the release below is created with --verify-tag, so it would fail there instead of here. The push and the API said:"
+          # A read that follows a write may be reading a stale view. Measured 2026-12-14: the API created the ref
+          # (exit 0) and the very next read found nothing, so this step reported "not on the remote" for a tag that
+          # existed - and died, leaving the tag behind, which made the NEXT run refuse because the tag named the
+          # older commit. So the verify retries before it calls the write a failure, and it says how many attempts
+          # it made. A verify that reports failure after one read is the mirror image of a missing measurement
+          # reported as an answer: the write did happen and we called it a failure.
+          TAG_REF_SHA=""; READ_TRY=0
+          while [ "$READ_TRY" -lt 5 ]; do
+            READ_TRY=$((READ_TRY+1))
+            if TAG_REF_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null); then break; fi
+            TAG_REF_SHA=""
+            echo "tag: verifying read attempt $READ_TRY of 5 found no ref at $(date -u +%H:%M:%SZ); retrying in 2s"
+            sleep 2
+          done
+          if [ -z "$TAG_REF_SHA" ]; then
+            echo "tag: the verifying read found no ref after $READ_TRY attempts at $(date -u +%H:%M:%SZ) (this is the assertion failing, not a silent death)"
+            echo "FAIL: $TAG is not on the remote after creating the ref by ${TAG_PATH:-an existing ref} (read back $READ_TRY times), and the release below is created with --verify-tag, so it would fail there instead of here. The push and the API said:"
             printf '%s\n' "$TAG_CREATE"
+            # NO DELETE AND NO FORCE-MOVE, NOT EVEN AS A FALLBACK. This path used to remove the ref it had just
+            # created. A published tag is never deleted or recreated to retry: a verification failure that
+            # removes the tag leaves the next run free to create it again at a different sha, and nobody sees
+            # the swap. The ref is left exactly where it is, and the failure names the tag and the mismatch.
+            echo "REFUSING TO DELETE $TAG: this run expected it to name $TAG_SHA and the verifying read found no ref after $READ_TRY attempts. Nothing was deleted and nothing was moved. If the ref landed after that read it names $TAG_SHA and the release can be finished from it; if it names another tree, the next run refuses to move it."
             exit 1
           fi
           if [ "$TAG_REF_SHA" != "$TAG_SHA" ]; then
@@ -1566,25 +2633,230 @@ jobs:
             echo "::error::no leg handed finalize the commit it built, so the note cannot name what shipped"
             exit 1
           fi
-          SOURCE_DESC="$SOURCE_DESC; built by $PLATFORM_COMMITS"
-          echo "note: $SOURCE_DESC"
+          # THE COMMITS ARE NOT PART OF THE ADDRESS. Appending them to SOURCE_DESC put them inside the
+          # note's own sentence - the writer pastes that value into "<product> desktop <version>, built from
+          # the shell <stamp> that <site> was serving when this package fetched it" - and 1.5.70 and 1.5.73
+          # of Al-Hayat Room both published as "that https://... ; built by linux <sha>; mac <sha>; windows
+          # <sha> was serving when this package fetched it". BUILT_BY is its own sentence, and the writer
+          # refuses a site field that is more than one address.
+          echo "note: the page is $SOURCE_DESC"
+          echo "note: the legs built $PLATFORM_COMMITS"
+          # THE BODY NAMES THE BUILDER, so "which electron-builder made this file" is answered from the
+          # release itself and not from a workflow file someone has to go and read. The version here is the
+          # same pin the three legs install above (`npx electron-builder@26.18.0`); if that pin moves, this
+          # sentence moves with it in the same commit, and a body that names the wrong builder is exactly
+          # the kind of claim this release note exists to make checkable.
+          BUILT_BY="$PLATFORM_COMMITS" \
+          EXTRA_NOTE="Built with electron-builder 26.18.0 on all three legs: the Windows installer, the Linux deb and AppImage, and the macOS dmg are each that builder's output." \
           bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "$SOURCE_DESC" \
             '*.exe' '*.deb' '*.AppImage' '*.dmg'
 
+      - name: The updater manifest names the installer bytes attached to this release
+        # The feed only reads public releases. Before publication, verify the manifest against the
+        # release's own installer; after publication, rebuild the feed and read all rows back below.
+        run: python3 tools/release/verify-desktop-updater-assets.py "$GITHUB_WORKSPACE/assets" "$VERSION"
       - name: Publish only when every platform's assets are on the release
         env:
-          GH_TOKEN: ${{ github.token }}
+          # The publish is the release write, so it is done with RELEASE_TOKEN and never with the job token.
+          # An empty secret stops it by name in the first line of the step rather than publishing with a
+          # token that cannot.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           PUBLISH: ${{ inputs.publish }}
+          LINUX_RESULT: ${{ needs.linux.result }}
+          WINDOWS_RESULT: ${{ needs.windows.result }}
+          MAC_RESULT: ${{ needs.mac.result }}
         run: |
           set -e
+          [ -n "${GH_TOKEN:-}" ] || { echo "::error::REFUSING TO PUBLISH: secrets.RELEASE_TOKEN is empty in this repository, so $TAG would be made public with the default workflow token, which cannot write a release. Set RELEASE_TOKEN and re-run."; exit 1; }
           # A platform may be declared missing, and only the one this note has a sentence for. Anything
           # else in this input is a mistake, and a mistake here is what turns "a platform that did not
           # publish is not a release" into a release that quietly lacks one.
           ALLOW="${ALLOW_MISSING:-}"
+          # AUTO: THE RELEASE'S OWN RESULT DECIDES, NOT A FLAG TYPED BEFORE THE RUN. Measured 2026-12-22 on
+          # three Al-Hayat 1.5.75 attempts: a dispatcher cannot know whether a macOS machine will appear, so
+          # the flag was wrong in one direction or the other every time - empty when mac never got a runner
+          # (the release stayed a draft), and mac when mac then built (the release stayed a draft again, and
+          # the cleanup deleted the finished bytes with it). Both refusals were correct; the input was the
+          # defect. auto means: mac built, so nothing is missing; mac did not, so mac is the one platform
+          # this release names as missing. The note is then written from what happened, which cannot be
+          # wrong, instead of from what someone expected.
+          if [ "$ALLOW" = "auto" ]; then
+            case "${MAC_RESULT:-}" in
+              success|skipped) ALLOW=""; echo "auto: macOS ended '${MAC_RESULT}', so nothing is missing and no sentence is written." ;;
+              *) ALLOW="mac"; echo "auto: macOS ended '${MAC_RESULT:-none}', so the release names macOS as the one platform it does not carry." ;;
+            esac
+            if [ "$ALLOW" = "mac" ] && [ -z "${OTHERS_PHRASE:-}" ]; then
+              OTHERS_PHRASE="Windows and Linux"
+              echo "auto: the missing-macOS sentence names the platforms that did publish: $OTHERS_PHRASE"
+            fi
+          fi
+          # A macOS leg that could not be acquired must not hold a release hostage. On 2026-12-14 every desktop
+          # release sat as a draft because macos-15-intel never got a runner, and Al-Hayat shipped with no mac
+          # by hand. The rule here is narrow on purpose:
+          #   - linux or windows failing or being cancelled still stops the release. Those can always be built,
+          #     so a release without one of them is a failure, not a capacity accident.
+          #   - macOS failing or being cancelled is waived automatically, with the sentence the feed generator
+          #     writes, and only when linux and windows both built. Nobody has to remember allow_missing.
+          #   - a leg that was skipped was not asked for (platforms names one leg to finish a release whose
+          #     other legs are already on the tag), so it is not a failure and not a waiver.
+          # The macOS row in the feed keeps answering the previous version, which is honest, and the note says
+          # in the generator's own words what a Mac user gets instead.
+          # THE EXEMPTION IS ABOUT CAUSE, NOT ABOUT macOS. cancelled, timed_out and abandoned all mean GitHub
+          # never ran our code - no machine, no runner - and none of them is a statement about our build.
+          # failure is different: that is our code or our machine saying no, and a release must not go out
+          # with a platform that failed to build. So the waiver covers infrastructure and never covers failure.
+          infra() { case "${1:-}" in cancelled|timed_out|abandoned) return 0 ;; *) return 1 ;; esac; }
+          gone() { case "${1:-}" in failure|cancelled|timed_out|abandoned) return 0 ;; *) return 1 ;; esac; }
+          if gone "$LINUX_RESULT" || gone "$WINDOWS_RESULT"; then
+            echo "FAIL: linux ended '$LINUX_RESULT' and windows ended '$WINDOWS_RESULT'. Only macOS may be missing from a release - linux and windows can always be built, so a release without one of them is a failure and not a capacity accident. Nothing is published."
+            exit 1
+          fi
+          if [ -z "$ALLOW" ] && [ "$MAC_RESULT" = "failure" ]; then
+            echo "FAIL: the macOS leg failed. That is our build saying no, not a machine we never got, so it is not waived: nothing is published and the version waits."
+            exit 1
+          fi
+          # The explanation of WHY a macOS leg is absent runs whoever asked for it, so a release that names
+          # the hole also says whether the hole was a machine we never got.
+          # THE REASON COMES FROM THE RUN, NOT FROM A SENTENCE SOMEBODY HAS TO REMEMBER TO PASS - and it is
+          # defined here, before the branch that first needs it, because it is called on the allow_missing path
+          # too. Defined inside that branch it was a "command not found" everywhere else: run 51358346060's
+          # finalize died at "line 140: mac_unrun_note: command not found" after windows and linux had built.
+          #
+          # THREE WAYS A MAC IS MISSING, and they read identically unless the run is asked which one it was:
+          #   refused a runner   the mac job is cancelled with no runner name while the other legs got one
+          #   never dispatched   the mac job is skipped, or there is no mac job in the run at all
+          #   ran and failed     the mac job ran and no dmg came out of it
+          # The note names which, because "has not published yet" reads as pending and cost alhayat-room seven
+          # cuts whose mac leg had never been asked for at all.
+          mac_unrun_note() {
+            if [ -n "${MAC_UNRUN_NOTE:-}" ]; then return 0; fi
+            MAC_CONC=""; MAC_RUNNER=""; MAC_STEPS=""
+            MAC_JOBS=$(curl -sS -m 20 -H "Authorization: Bearer ${GH_TOKEN:-}" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" 2>/dev/null || true)
+            # A RUN WITH NO MAC JOB AT ALL IS NOT "UNKNOWN". `.[0]` on an empty list is null, and the row then
+            # read "null|EMPTY|0" - a value, so the "skipped|''" branch that means "never dispatched" was
+            # unreachable, and a product that never asked for a mac leg got the unknown sentence instead of
+            # "was never asked for". That is the case this rule was written for (four products sat with
+            # "incomplete: mac" and no reason), so an empty list now yields an empty row and takes that branch.
+            MAC_ROW=$(printf '%s' "${MAC_JOBS:-}" | jq -r '[.jobs[] | select((.name|ascii_downcase)|contains("mac"))] | if length == 0 then "" else (.[0] | "\(.conclusion // "null")|\(.runner_name // "EMPTY")|\(.steps|length)") end' 2>/dev/null || true)
+            if [ -n "${MAC_ROW:-}" ] && [ "$MAC_ROW" != "null" ] && [ "$MAC_ROW" != "||" ]; then
+              IFS='|' read -r MAC_CONC MAC_RUNNER MAC_STEPS <<< "$MAC_ROW"
+            fi
+            case "${MAC_CONC:-}" in
+              skipped|'') MAC_KIND="never" ;;
+              cancelled|abandoned)
+                if [ -z "${MAC_RUNNER:-}" ] || [ "$MAC_RUNNER" = "EMPTY" ] || [ "${MAC_STEPS:-0}" = "0" ]; then
+                  MAC_KIND="refused"
+                else
+                  MAC_KIND="failed"
+                fi ;;
+              failure|timed_out) MAC_KIND="failed" ;;
+              *) MAC_KIND="unknown" ;;
+            esac
+            MAC_LAST=$(curl -sS -m 20 "${FEED_BASE:-https://datum-dl.pages.dev}/versions.json?cb=$(date +%s)" 2>/dev/null \
+              | jq -r --arg p "${SLUG:-}" '.products[$p].platforms.mac.version // empty' 2>/dev/null || true)
+            case "$MAC_KIND" in
+              refused)
+                MAC_TRIED=""
+                if [ "${MAC_RETRY:-false}" = "true" ]; then
+                  MAC_TRIED=" It was dispatched twice and the runner was refused both times."
+                fi
+                MAC_UNRUN_NOTE="mac is not carried on this release. Its leg was cancelled before it was given a runner - the job never acquired a hosted macOS runner - so no dmg was built.${MAC_TRIED} macOS remains on ${MAC_LAST:-the last version that carried one}." ;;
+              never)
+                MAC_UNRUN_NOTE="mac is not carried on this release. No mac build was dispatched for this cut: the release was finished by the other legs and the mac leg was never asked for. macOS remains on ${MAC_LAST:-the last version that carried one}." ;;
+              failed)
+                MAC_SAID_WHY=""
+                MAC_JOB_ID=$(printf '%s' "${MAC_JOBS:-}" | jq -r '[.jobs[] | select((.name|ascii_downcase)|contains("mac"))] | .[0].id // empty' 2>/dev/null || true)
+                if [ -n "${MAC_JOB_ID:-}" ]; then
+                  MAC_SAID=$(curl -sS -m 20 -H "Authorization: Bearer ${GH_TOKEN:-}" \
+                    "https://api.github.com/repos/${GITHUB_REPOSITORY}/check-runs/${MAC_JOB_ID}/annotations" 2>/dev/null \
+                    | jq -r '.[0].message // empty' 2>/dev/null || true)
+                  if [ -n "${MAC_SAID:-}" ]; then
+                    MAC_SAID_WHY=" The run says, in its own words: \"$MAC_SAID\" (run ${GITHUB_RUN_ID})."
+                  fi
+                fi
+                MAC_UNRUN_NOTE="mac is not carried on this release. The mac lane ran for this version and did not produce a dmg.${MAC_SAID_WHY} The last mac release is ${MAC_LAST:-the last version that carried one}." ;;
+              *)
+                # THE ONE BRANCH THAT USED TO SAY NOTHING. "the reason is not recorded" is the silence this rule
+                # exists to forbid: a body that admits it does not know is a body a reader cannot act on, and it
+                # dropped the last mac version every other branch carries. A run whose mac job record names no
+                # conclusion is now said out loud, with the version a person can still install.
+                MAC_UNRUN_NOTE="mac is not carried on this release. The run does not say what happened to the mac leg - its record names no conclusion - so this body cannot name a cause. The last mac release is ${MAC_LAST:-the last version that carried one}." ;;
+            esac
+            export MAC_UNRUN_NOTE
+            echo "the macOS note this release will carry: $MAC_UNRUN_NOTE"
+            return 0
+          }
+          if infra "$MAC_RESULT"; then
+            # SAY WHICH KIND OF CANCELLED. A macOS job that was never given a runner is a capacity accident and
+            # reads identically to a job that ran and was killed, unless the run says which it was. Measured on
+            # run 49821329335: the mac job sat 14:34:53 to 14:52:36 with ZERO steps and an EMPTY runner name -
+            # queued, never picked up. So the run asks the API for that job's own record and prints the answer,
+            # and when the evidence says queued it says "queued and never got a runner" instead of "cancelled".
+            # Bounded and non-failing: if the API cannot be read, it says so and carries on.
+            if [ "$MAC_RESULT" = "cancelled" ] || [ "$MAC_RESULT" = "abandoned" ]; then
+              MAC_JOB=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" 2>/dev/null \
+                | jq -r '[.jobs[] | select((.name|ascii_downcase)|startswith("mac"))] | .[0] | "\(.conclusion // "no-conclusion")|\((.steps|length))|\(.runner_name // "EMPTY")|\(.started_at // "none")|\(.completed_at // "none")"' 2>/dev/null || true)
+              if [ -n "${MAC_JOB:-}" ] && [ "${MAC_JOB}" != "null" ]; then
+                IFS='|' read -r MJ_CONC MJ_STEPS MJ_RUNNER MJ_START MJ_END <<< "$MAC_JOB"
+                echo "note: the macOS job's own record says conclusion '$MJ_CONC', $MJ_STEPS step(s), runner '$MJ_RUNNER', started $MJ_START, ended $MJ_END."
+                if [ "$MJ_STEPS" = "0" ] || [ -z "$MJ_RUNNER" ] || [ "$MJ_RUNNER" = "EMPTY" ]; then
+                  MAC_RESULT="queued and never got a runner"
+                fi
+              else
+                echo "note: the macOS job's own record could not be read, so this run cannot say whether it was queued or ran. That is a could-not-measure about the instrument, not a verdict about macOS."
+              fi
+            fi
+            echo "note: macOS ended '$MAC_RESULT' while linux and windows both built, so this release is finished without macOS and the note says so in the feed's own words. The macOS row in the feed keeps answering the previous version."
+            # PUBLISHING WITH A NAMED HOLE IS NOT PUBLISHING QUIETLY. Two things have to be true when the
+            # waiver applies: the release body says which platform is missing and why in plain words, and a
+            # row goes red so it is tracked rather than forgotten. The red row is this annotation; the words
+            # are MAC_UNRUN_NOTE, which the note generator writes into the body and the feed.
+          # THE REASON COMES FROM THE RUN, NOT FROM A SENTENCE SOMEBODY HAS TO REMEMBER TO PASS. Four
+          # products sat with "incomplete: mac" and no reason at all - cortex stopped dispatching its mac lane
+          # after 5.162.21, lucid's has failed since 12-07, alhayat-room has seven cuts with no dmg - because
+          # mac_unrun_note is an input and every caller left it empty. A body that says a download "appears
+          # when it lands" seven cuts in a row is the same defect: it promises instead of explaining.
+          #
+          # A function because the note is owed on BOTH paths: the one where the leg ran and ended badly, and
+          # the one where a dispatch declared mac missing and the leg never ran at all. Two copies of this
+          # sentence would drift, and the second copy is always the one nobody updates.
+            mac_unrun_note
+            echo "::error::macOS is missing from $TAG for an infrastructure reason ('$MAC_RESULT', no runner), not a build failure. The release publishes with that hole named in its body and in the feed, and this row is red so it is tracked."
+            # A REFUSED RUNNER IS A RETRY, NOT AN ABSENCE. Measured 2026-12-23: 17 mac jobs in the previous seven
+            # days, 11 acquired a hosted runner, 8 produced a build, and the latest was two days old - the runner
+            # exists and the refusal is intermittent. Waiving on the first refusal is how a platform disappears
+            # for a month without anybody noticing, which is exactly what cortex's mac lane did. So the first
+            # refusal is a red that says "dispatch again", and the waiver is earned by the second.
+            if [ "$MAC_RESULT" = "queued and never got a runner" ] && [ "${MAC_RETRY:-false}" != "true" ]; then
+              echo "FAIL: the macOS leg was refused a runner, and this release has not retried it. A refused runner is a retry, not an absence: dispatch this release again with mac_retry=true and let the mac leg try once more. If the second attempt is refused too, the waiver stands and the note will say it was tried twice."
+              exit 1
+            fi
+            ALLOW=mac
+            OTHERS_PHRASE="${OTHERS_PHRASE:-Windows and Linux}"
+            export OTHERS_PHRASE
+          fi
           case "$ALLOW" in
             ''|mac) ;;
             *) echo "FAIL: allow_missing is '$ALLOW'; the only platform this release note can describe as missing is mac, so nothing else may be declared missing"; exit 1 ;;
           esac
+          # A DECLARED GAP OWES THE SAME SENTENCE AS A MISSING RUNNER. A dispatch with allow_missing=mac never
+          # enters the branch above, so without this the release publishes with mac absent and no reason - which
+          # is the state four products are in today. The function reads the run and the feed and writes the note.
+          if [ "$ALLOW" = "mac" ]; then mac_unrun_note; fi
+          # The phrase default belongs to the waiver, not to the branch that happens to set the flag. A run
+          # dispatched with allow_missing=mac skips the auto branch above, so OTHERS_PHRASE stayed empty and
+          # the guard further down refused the release with "allow_missing=mac needs others_phrase" - a
+          # waiver that exists so nobody has to remember, refusing when someone does remember. Measured on
+          # run 49821329335 (2026-12-16), which was dispatched with allow_missing=mac and died on its own
+          # phrase with both Windows and Linux assets already on the tag. The default is only used when both
+          # of those legs really built, so the sentence cannot name a platform this release does not carry.
+          if [ "$ALLOW" = "mac" ] && [ -z "${OTHERS_PHRASE:-}" ] && [ "$LINUX_RESULT" = "success" ] && [ "$WINDOWS_RESULT" = "success" ]; then
+            OTHERS_PHRASE="Windows and Linux"
+            export OTHERS_PHRASE
+            echo "note: allow_missing=mac was passed without others_phrase, and both Windows and Linux built, so the note names those two"
+          fi
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > assets.txt \
             || { echo "FAIL: $TAG does not exist, so no leg published"; exit 1; }
           cat assets.txt
@@ -1617,7 +2889,20 @@ jobs:
             n=$(grep -cE -- '\.dmg$' assets.txt || true)
             [ "$n" -ge 2 ] || { echo "FAIL: $n dmg(s) on the release; the workflow builds arm64 and x64"; miss=1; }
           fi
-          [ "$miss" -eq 0 ] || { echo "FAIL: leaving $TAG a draft - a platform that did not publish is not a release"; exit 1; }
+          if [ "$miss" -ne 0 ]; then
+            # A condition on publishing is not a condition on building. Runs 49390615422 (ORION 0.5.7) and
+            # 49390619305 (EON 1.12.25) were dispatched with publish=false and failed here because the mac leg
+            # never produced assets - the guard refused a run whose purpose was never to publish, which is the
+            # same shape as a readback that would refuse every good release. When the dispatch is not
+            # publishing, a missing platform is reported and the release stays a draft, which is what the
+            # dispatch asked for anyway.
+            if [ "${PUBLISH}" != "true" ]; then
+              echo "NOT PUBLISHING: publish is '${PUBLISH}' and this release is missing a platform's assets, so it stays a draft. The every-platform requirement is a condition on publishing, not on building."
+              exit 0
+            fi
+            echo "FAIL: leaving $TAG a draft - a platform that did not publish is not a release"
+            exit 1
+          fi
           echo "every platform's assets are on $TAG"
           # The note itself. The legs wrote it from the payload; what goes on the end here is generated
           # too - the missing-platform sentence comes from the feed (so it names the version a macOS
@@ -1638,12 +2923,24 @@ jobs:
             # different product on a different version).
             [ -n "${OTHERS_PHRASE:-}" ] || {
               echo "FAIL: allow_missing=mac needs others_phrase - the missing-macOS sentence names the platforms this release does carry, and nothing is published on a sentence this workflow had to guess. Pass e.g. \"Windows and Linux\"."; exit 1; }
-            sent=$(FEED_BASE=https://datum-dl.pages.dev bash gate-common/release-notes.sh missing "$SLUG" "$VERSION" mac "$OTHERS_PHRASE") || {
+            # The fifth argument is the caller's own sentence, used only when the feed names NO mac
+            # version for this product at all - a product that has never shipped mac has no version to
+            # point a mac user at, and the feed cannot name one until a mac leg publishes. When the feed
+            # names an older version, the generated sentence is used and this one is ignored, so a
+            # supplied sentence can never paper over a real previous version.
+            # THE SIXTH ARGUMENT IS THE DISPATCHER'S OWN SENTENCE, AND IT REPLACES THE GENERATED ONE: FERRY
+            # 0.1.20 carried "did not publish, so macOS stays on 0.1.19" and then "was not built for this cut:
+            # no Intel runner was offered", two claims about one fact. MAC_NOTE_INPUT is the dispatch input
+            # before the default below fills MAC_UNRUN_NOTE, so a run nobody told why keeps the generated one.
+            sent=$(FEED_BASE=https://datum-dl.pages.dev bash gate-common/release-notes.sh missing "$SLUG" "$VERSION" mac "$OTHERS_PHRASE" "${MAC_UNRUN_NOTE:-}" "${MAC_NOTE_INPUT:-}") || {
               echo "FAIL: the macOS sentence could not be generated from the feed, so no note can say what a macOS user gets instead - nothing is published"; exit 1; }
             echo "generated: $sent"
             extra="$sent"
           fi
-          if [ -n "${MAC_UNRUN_NOTE:-}" ]; then
+          # The caller's sentence is appended only when it is not already the one the feed path used:
+          # for a product that has never shipped mac, $sent IS that sentence, and appending it again
+          # would put the same paragraph on the note twice.
+          if [ -n "${MAC_UNRUN_NOTE:-}" ] && [ "${MAC_UNRUN_NOTE}" != "${sent:-}" ]; then
             extra="${extra:+$extra }${MAC_UNRUN_NOTE}"
           fi
           if [ -n "$extra" ]; then
@@ -1651,7 +2948,16 @@ jobs:
             [ -n "$body" ] || { echo "FAIL: $TAG carries no body to add the sentence to, and a note written here would be the only thing it says"; exit 1; }
             case "$body" in
               *"$extra"*) echo "the note already carries the sentence" ;;
-              *) gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$body $extra"
+              *) if [ "${RELEASE_BODY_MODE:-replace}" = "lines" ]; then
+                   # The same writer as the note itself, so this sentence cannot undo it: an append to the body
+                   # this step just read would put back the whole-body write the mode exists to stop, and two
+                   # runs of it would stack the sentence.
+                   bash tools/release/rewrite-body.sh --repo "$GITHUB_REPOSITORY" --tag "$TAG" --require-evidence \
+                     --line "platforms: $extra evidence=run:${GITHUB_RUN_ID:-unknown}" \
+                     || { echo "FAIL: the platform sentence could not be written through the line-owning writer, so $TAG's note does not say which platform is missing"; exit 1; }
+                 else
+                   gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$body $extra"
+                 fi
                  echo "note now reads:"; gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body ;;
             esac
           fi
@@ -1683,36 +2989,231 @@ jobs:
                 echo "the site input is $SITE - a committed page, not a host, so there is no served shell to compare the note against; the package carries its own copy and the note names the path it was packed from"
                 ;;
               *)
-                site_shell=$(bash gate-common/release-notes.sh site-shell "$VERSION" "$SITE") || {
+                site_shell=$(bash gate-common/release-notes.sh site-shell "$VERSION" "$SITE" "${SHELL_KIND:-}") || {
                   echo "FAIL: the shell $SITE serves at $VERSION could not be measured, so the body was not checked against it - $TAG stays a draft"
                   exit 1; }
                 [ "$body_shell" = "$site_shell" ] || {
                   echo "FAIL: the note names shell $body_shell, and $SITE serves $site_shell at $VERSION."
+                  echo "      Compared as kind '${SHELL_KIND:-display stamp}': the note's value is the shell the package"
+                  echo "      carries and the site's is what it answers for that kind. Two different kinds can never be"
+                  echo "      equal, which is how ORION 0.6.3 stayed a draft with every platform built."
                   echo "      A release whose shell the site does not serve hands people a page that does not match"
                   echo "      the app it came in. $TAG stays a draft."
                   exit 1; }
-                echo "the note names shell $body_shell and $SITE serves $site_shell at $VERSION - the app and the page agree"
+                echo "the note names shell $body_shell and $SITE serves $site_shell at $VERSION (kind '${SHELL_KIND:-display stamp}') - the app and the page agree"
                 ;;
             esac
           fi
-          if [ "${PUBLISH:-false}" != "true" ]; then
-            echo "NOT PUBLISHING: publish is '${PUBLISH:-false}', so $TAG stays a draft. A run that cannot help but publish is a control the operator does not have."
+          if [ "${PUBLISH}" != "true" ]; then
+            echo "NOT PUBLISHING: publish is '${PUBLISH}', so $TAG stays a draft. A run that cannot help but publish is a control the operator does not have."
             exit 0
           fi
           echo "PUBLISHING: publish is 'true', so $TAG is being made public now"
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          # The draft becomes public in one place, not here, and this lane serves SIX families -
+          # alhayat-desktop, alhayat-room-desktop, eon-desktop, ferry-desktop, nur-desktop and orion-desktop -
+          # so it was six families' worth of "publish whatever this leg happened to have attached".
+          # tools/release/publish-platforms.sh reads the platforms the tag's family builds for from
+          # tools/release/products.json and what the release actually carries, and publishes only when every
+          # one is there - or when the DISPATCHER declared the missing platform through allow_missing AND the
+          # release's own platform set, which annotate-platforms.sh writes from the same assets, names exactly
+          # that platform. The declaration is passed below; it is what makes the ALLOW=mac case data rather than
+          # a phrase this file has to remember. Until 2026-12-23 this comment described that route and the gate
+          # had no way to take it, which is how ferry-v0.1.20 was refused after both legs had built.
+          bash tools/release/annotate-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null \
+            || echo "::warning title=platform set not written::annotate-platforms.sh did not write the platform set onto $TAG, so the publish gate below will refuse to publish it without one"
+          prc=0
+          # THE DISPATCHER'S DECLARATION, AND NOTHING ELSE, OPENS THE DOOR FOR A MISSING PLATFORM. allow_missing
+          # is a dispatch input: a person said which platform this cut is not building. The gate publishes on it
+          # only when the release's own platform set names exactly that platform and its note says so, and it
+          # refuses a declaration that does not match the gap. Without the input this is the refusal it has been
+          # since 2026-12-19 - a page saying "something is missing" is not permission to publish.
+          # THE DECLARATION THE GATE READS IS THE ONE THIS STEP DERIVED, NOT THE RAW INPUT. Measured
+          # 2026-12-25 on ferry-v0.1.26: allow_missing=auto is resolved above into ALLOW='mac' when the mac leg
+          # was cancelled, but this line passed the raw 'auto' through, so publish-platforms compared 'auto'
+          # against the gap 'mac', refused, and left the release a draft - after both other legs had built and
+          # after the row had already said mac was missing for an infrastructure reason. auto is a way of
+          # deciding, never a platform name.
+          # The derived platform travels to the steps after this one through GITHUB_ENV, never as the raw input:
+          # a later step that read allow_missing directly would treat 'auto' as "mac is missing" even on a run
+          # where mac built, which is the same defect one step downstream.
+          echo "ALLOW_PLATFORM=$ALLOW" >> "$GITHUB_ENV"
+          bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" ${ALLOW:+--allow-missing "$ALLOW"} || prc=$?
+          case "$prc" in
+            0) echo "published the draft $TAG" ;;
+            3) echo "::error::FAIL: $TAG stays a draft - a platform its family builds for is missing and the release does not say so, so the gate will not make it public. The gate named the platform above."; exit 3 ;;
+            *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $prc), so the release stays a draft"; exit "$prc" ;;
+          esac
+          # A RELEASE THAT LOSES ITS TAG IS NOT PUBLISHED, IT IS ORPHANED. Measured 2026-12-17 on
+          # alhayat-room-desktop-v1.5.25: between a body edit and the publish, the release detached from its
+          # tag and GitHub renamed it untagged-4da44cced035f1388f40, leaving ten assets under a name nobody
+          # would find. So the publish is read back rather than announced: public, its tag still resolves,
+          # and it still carries assets.
+          NOW_DRAFT=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+          NOW_TAG=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || echo "")
+          NOW_ASSETS=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets|length')
+          [ "$NOW_DRAFT" = "false" ] || { echo "::error::FAIL: $TAG is still a draft after publishing, so nothing was made public"; exit 1; }
+          [ -n "$NOW_TAG" ] || { echo "::error::FAIL: $TAG is published but its tag does not resolve, so the release names no tree"; exit 1; }
+          [ "${NOW_ASSETS:-0}" -gt 0 ] || { echo "::error::FAIL: $TAG is published and carries no asset"; exit 1; }
+          echo "PUBLISHED AND READ BACK: $TAG is public, its tag names $NOW_TAG, and it carries $NOW_ASSETS asset(s)"
           if [ "$ALLOW" = "mac" ]; then
             echo "$TAG is published with ${OTHERS_PHRASE}; the macOS build did not publish and the note says what a Mac user gets instead"
           else
             echo "$TAG is published with all three platforms"
           fi
 
+      # A RELEASE THAT CANNOT SAY WHICH PAGE IT CARRIES IS A RELEASE NOBODY CAN AUDIT. The stamp comes from the leg
+      # that fetched and assembled the app, carried here as a job output; this writes one document per container
+      # that actually published, attaches it, and refuses if it is not on the release afterwards. It sits after
+      # the published-bytes check, so a document only exists for a release whose artifacts are the ones this run
+      # built. Shape taken from ident-mac-release.yml (8e872e116), which did it first for macOS.
+      - name: The release says which page each container carries
+        if: inputs.publish == 'true' && inputs.platforms != 'none'
+        shell: bash
+        env:
+          # THE TAG IS THE JOB'S OWN, NOT A STEP OUTPUT THAT DOES NOT EXIST. Measured 2026-12-23 on the room's
+          # 1.5.82 cut: this line read steps.version.outputs.tag, no step in this job has that id, so TAG was
+          # empty, publish-release-asset.sh answered "usage: <tag> <file>", both attaches failed, and the cut
+          # went red AFTER its release was already public. The job's env.TAG is the same tag every other step
+          # in this job uses.
+          # THIS STEP HAD NO TOKEN, AND THAT IS THE WHOLE OF THE RED IT PRODUCED. Measured 2026-12-23 on
+          # the room's 1.5.163 cut: step 14 published the release at 22:10:32, this step started at
+          # 22:10:34.50 and failed at 22:10:34.58 - a tenth of a second - because gh without GH_TOKEN
+          # answers its own boilerplate and the last line of that boilerplate ("GH_TOKEN: ${{ github.token }}")
+          # was printed as the reason. Both identity documents were already on the release, attached with
+          # every other leg's assets by the step that creates it. The token is the publish step's own, above:
+          # the read-back needs to read, and the re-attach of identical bytes is allowed to skip.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ env.TAG }}
+          VERSION: ${{ inputs.version }}
+          PRODUCT: ${{ inputs.product }}
+          CONTAINERS: linux=${{ needs.linux.outputs.shell_stamp }} windows=${{ needs.windows.outputs.shell_stamp }} mac=${{ needs.mac.outputs.shell_stamp }}
+        run: |
+          set -uo pipefail
+          rc=0
+          wrote=""
+          for pair in $CONTAINERS; do
+            c="${pair%%=*}"; stamp="${pair#*=}"
+            if [ -z "$stamp" ]; then
+              # A leg that did not run has no stamp and owes no document; a leg that ran and produced no stamp is
+              # a measurement that failed, and that is COULD-NOT-RUN rather than a document with a blank field.
+              echo "note: the $c leg carries no page stamp in this run, so no build-identity-$c.json was written for it"
+              continue
+            fi
+            # THE COMMIT IS THE LEG'S, NOT THE DISPATCH'S. This writer used $GITHUB_SHA - the commit the workflow
+            # file came from - while the legs had already been fixed to resolve their own HEAD and export BUILT_SHA
+            # (cdaa9ec2a). On a cut from a tag whose dispatch comes from main, the legs write the tagged commit and
+            # this fallback wrote main's tip: two different truths in one document, and the wrong one reads as true.
+            # The leg's own record is already in this job - source-commits/<job>.txt, downloaded above, one line of
+            # "<job> <sha>" written by the step that resolves HEAD. It is read here, and $GITHUB_SHA is used only
+            # when the leg genuinely recorded nothing, in which case the document says so instead of pretending.
+            leg_sha=""
+            if [ -f "source-commits/$c.txt" ]; then
+              leg_sha=$(awk 'NF{print $2; exit}' "source-commits/$c.txt")
+            fi
+            if [ -n "$leg_sha" ]; then
+              src_sha="$leg_sha"; src_from="leg"
+            else
+              src_sha="$GITHUB_SHA"; src_from="dispatch-fallback"
+              echo "note: the $c leg recorded no source commit in this run, so this document names the dispatch commit $GITHUB_SHA and says so in source_commit_from"
+            fi
+            # jq rather than a python heredoc: a heredoc body has to sit at column 0, which ends the YAML block
+            # scalar this step is written in. The document is six fields and jq writes them without a language
+            # that needs its own indentation rules.
+            # GITHUB STORES A SPACE IN AN ASSET NAME AS A DOT, AND THIS CHECK DID NOT KNOW THAT. It wrote
+            # "<product>-<version>.build-identity-<c>.json" and then looked for that same string on the release -
+            # but the host stores "Al-Hayat Room-1.5.220-..." as "Al-Hayat.Room-1.5.220-...", so the lookup could
+            # never match for a product whose name has a space in it, while one without a space (FERRY 0.1.23)
+            # matched and the check passed. Measured 2026-12-25 on the room's 1.5.218, 1.5.219 and 1.5.220 cuts:
+            # both documents were on the release, the grep failed on the dots, and this step exited 3 AFTER the
+            # release had already published - a red that says "the release cannot say which page it carries" about
+            # a release that says it, on every cut, which is how a red stops being read. The name is normalised
+            # once, here, and the file, the attach and the lookup all use the name the host actually stores.
+            asset_product="${PRODUCT// /.}"
+            jq -n --arg p "$PRODUCT" --arg c "$c" --arg b "$stamp" --arg v "$VERSION" --arg s "$src_sha" --arg f "$src_from" \
+              '{product:$p, container:$c, build:$b, version:$v, source_commit:$s, source_commit_from:$f}' > "$asset_product-$VERSION.build-identity-$c.json"
+            cat "$asset_product-$VERSION.build-identity-$c.json"
+            bash tools/release/publish-release-asset.sh "$TAG" "$asset_product-$VERSION.build-identity-$c.json" \
+              || { echo "FAIL: $asset_product-$VERSION.build-identity-$c.json could not be attached to $TAG"; rc=1; continue; }
+            # MATCH ON THE SUFFIX, NOT THE BARE NAME. The uploader prefixes an asset with the release name -
+            # both documents landed as FERRY-0.1.23.build-identity-linux.json and .windows.json - so an exact
+            # comparison against "build-identity-linux.json" failed on run 51364621351 after both files were
+            # on the release, and the cut went red on a false negative. Neither side's naming convention can
+            # break this now: what matters is that the document for this container is on the release.
+            # THE REFUSAL PRINTS WHAT IT SAW. A check that says "no asset ends with X" without listing the names
+            # sends the next reader to the uploader; the names are the evidence, and they are one line here.
+            names=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets -q '.assets[].name')
+            if ! printf '%s\n' "$names" | grep -q "$asset_product-$VERSION.build-identity-$c.json$"; then
+              echo "FAIL: no asset on $TAG ends with $asset_product-$VERSION.build-identity-$c.json, so the document for $c is not on the release after the upload. The release carries:"
+              printf '%s\n' "$names"
+              rc=1; continue
+            fi
+            wrote="$wrote $c"
+          done
+          if [ -z "$wrote" ]; then
+            # WHICH FAILURE IT WAS. Saying "no leg carried a page stamp" when the legs did carry one and the
+            # attach failed sends the next reader to the fetch step; measured on the room's 1.5.82 cut, where
+            # linux and windows both measured alhayat-room-web-1.5.147 and the upload was what broke.
+            had=0
+            for pair in $CONTAINERS; do [ -n "${pair#*=}" ] && had=1; done
+            if [ "$had" = 1 ]; then
+              echo "COULD-NOT-RUN: a leg measured a page stamp and its identity document did not reach the release, so the release cannot say which page it carries (exit 3). The reasons are in the FAIL lines above."
+            else
+              echo "COULD-NOT-RUN: no leg carried a page stamp in this run, so no identity document was written (exit 3)"
+            fi
+            exit 3
+          fi
+          echo "identity documents on the release:$wrote"
+          exit "$rc"
+
       # A release that is public and a feed that says it is not is the failure that cost three
       # agents a night: every status green, the feed a version behind. The publish path asks.
+      - name: The release says which commit built its bytes
+        # Runs even when the publish did not. This is the shared desktop lane, so every product that publishes
+        # through it gets the provenance line the fleet's six original paths already carried.
+        if: always()
+        shell: bash
+        # THE STEP NEEDS A TOKEN. It reads the release list to measure provenance, and gh without
+        # GH_TOKEN answers "To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN
+        # environment variable" - so on 2026-12-22 the desktop 1.5.70 finalize could not look at all
+        # and said so only as a warning beside the Node deprecation notices. Read-only: it lists
+        # releases and, when a release could not be measured, records that on the release body.
+        env:
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: reads the release list and annotates the release body; it publishes nothing
+        run: |
+          # A DESKTOP RELEASE HAS NO APK, and until 2026-12-22 this step passed no --asset, so the check
+          # looked for one, could not find it, and answered COULD NOT LOOK - which the wrapper then wrote
+          # onto the release as "treat its provenance as unproven" for builds whose bytes were right.
+          # What a desktop release does carry is the commit each leg wrote beside its installer
+          # (<stem>-windows.build.txt, "# built on <image> at commit <sha>"), the Windows sidecar listing
+          # the installer's digest, and the tag. Those three are the check.
+          A=$(ls "$GITHUB_WORKSPACE/assets" 2>/dev/null || true)
+          PEXE=$(printf '%s\n' "$A" | grep -m1 -- '-x64\.exe$' || true)
+          PSIDE=$(printf '%s\n' "$A" | grep -m1 -- '-windows\.sha256$' || true)
+          PIDENT=$(printf '%s\n' "$A" | grep -m1 -- '-windows\.build\.txt$' || true)
+          if [ -n "$PEXE" ] && [ -n "$PSIDE" ] && [ -n "$PIDENT" ]; then
+            bash tools/release/provenance-step.sh "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+              --asset "$(basename "$PEXE")" --sidecar "$(basename "$PSIDE")" --identity "$(basename "$PIDENT")"
+          else
+            # A release with no Windows installer has nothing this check can read, and it says so in this
+            # log rather than on the release: the wrapper writes nothing anywhere now.
+            echo "note: this release carries no Windows installer with a sidecar and a build record, so no desktop asset could be measured. Nothing was written to the release."
+          fi
+
       - name: Ask the download feed to rebuild
         if: inputs.publish == 'true'
+        # THREE MINUTES, AND IT CANNOT FAIL A FINALIZE. This asks a convenience document to refresh; it is not
+        # part of publishing, and it has now cost two investigations. On 2026-12-26 Al-Hayat Room's finalize
+        # went red at 08:26:10Z over a release that was public with all nine assets, and ORION's run 51915706798
+        # sat here from 07:41 holding a concurrency group until it was cancelled at 07:56. The feed's own
+        # generation is 08:56:57Z, later than every release published that morning - whatever rebuilds it is the
+        # schedule or the release trigger, not this step.
+        #
+        # So: a three-minute ceiling, no re-asks, and the step ends 0 whatever came back, with what came back
+        # written to the summary. A release that built and published is not made worse by a document that has
+        # not caught up yet, and a step that can hold a concurrency group is a step that can stop the fleet.
+        timeout-minutes: 3
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the feed rebuild and writes no release; the release itself was made public by the step above with RELEASE_TOKEN
           # What this step waits for is the feed carrying this release, not the run it dispatched: a run
           # that was superseded is cancelled by the workflow's own group, and holding its id turned ORION
           # 0.5.4's publish red while the feed was catching up. The tag is the subject; the run is how the
@@ -1721,24 +3222,106 @@ jobs:
           # The script refuses to guess which feed to ask: the document host and the route host are
           # different objects, and a default is how a check measures production by accident.
           FEED_BASE: https://datum-dl.pages.dev
+          # A "behind" answer is re-asked rather than failed on the first reading. The first ask waits 900s
+          # and then reports lateness; on 2026-12-19 ORION desktop 0.6.4 published, the feed still named the
+          # previous release after those 900s, the step went red - and the feed carried 0.6.4 seven minutes
+          # later. A race that resolves on its own must not be reported as "not done", so the re-ask gives it
+          # four more asks five minutes apart before the ceiling. The ceiling is still a ceiling: the step
+          # ends either way, and when it ends it names what the host answered.
+          # No re-asks inside a three-minute ceiling: the schedule owns catching up, and a step that waits for
+          # it is the hang this replaces.
+          FEED_REASK: "0"
+          FEED_REASK_ATTEMPTS: "0"
+          FEED_REASK_WAIT: "0"
+          # The script's own waits, cut to fit inside the step's ceiling rather than being killed by it.
+          FEED_WAIT_SECONDS: "45"
+          FEED_REBUILD_WAIT: "0"
+          FEED_REBUILD_WAIT_SECONDS: "45"
+          FEED_DEBOUNCE_WAIT_SECONDS: "20"
         run: |
           # The dedupe decision has fixtures, and they run before the dispatch they describe: a publish
           # that relies on a queued regeneration and a publish that must add its own are two endings, and
           # a fixture that stops looking must not be able to go green.
           bash tools/release/ask-feed-rebuild.sh --self-test
-          bash tools/release/ask-feed-rebuild.sh
+          # A run that built one platform attached its assets to a release that was already published. The
+          # feed stops reading at the previous generation's stamp, so without a full read it would never see
+          # them: measured 2026-12-15, AL-HAYAT 2.6.20's dmgs were invisible to four generations and the mac
+          # row stayed on 2.6.17. The finish asks for the full list itself rather than leaving it to whoever
+          # remembers.
+          if [ "${{ inputs.platforms }}" != "all" ]; then export FULL_RELEASE_LIST=1; fi
+          # Through the wrapper: exit 4 is lateness and must not read as a failed build.
+          ask_rc=0
+          bash tools/release/feed-ask-step.sh "whether the download feed carries the release this run published" -- || ask_rc=$?
+          # Exit 4 is lateness, which is not a failed build; anything else here is the poke not working, which is
+          # also not a failed build. Both are recorded and neither ends the step red.
           # The ask proves a request was made; this proves the feed agrees afterwards, for each platform
           # that should be on it. A release that is public and a feed that still names the previous
           # version is the failure that cost three agents a night with every status green.
           # macOS is skipped only when the caller declared it missing, because the note then says so and
           # the feed legitimately has no new row for it.
-          for os in windows linux mac; do
-            if [ "$os" = mac ] && [ -n "${ALLOW_MISSING:-}" ]; then
-              echo "note: allow_missing is ${ALLOW_MISSING}, so the feed is not expected to carry a new macOS row"
-              continue
-            fi
-            node tools/release/feed-readback.mjs --product "$SLUG" --os "$os" --version "$VERSION" --wait 300
+          # EVERY ROW THIS RELEASE FEEDS, not three of them. The loop named windows, linux and mac, and the
+          # feed also carries linux-deb and mac-intel - rows the site's version-document check reads and
+          # this step did not. On 2026-12-17 eon-desktop-v1.12.29 published with all three legs and this
+          # step green, while the site's check found EON/linux-deb and EON/mac-intel still naming older
+          # versions: the publish's own verification covered three of the five rows it had just moved.
+          # The rows are derived from the assets this run attached, so a product without a .deb is not
+          # asked for a linux-deb row and one without an arm64 dmg is not asked for a mac row.
+          # if/then, not `grep -q ... && ROWS=...`: under set -e a product with no .deb would end the step on
+          # a grep that correctly found nothing, which is the shape that turns a working check into a red run.
+          A=$(ls "$GITHUB_WORKSPACE/assets" 2>/dev/null || true)
+          ROWS=""
+          readback=""
+          if printf '%s\n' "$A" | grep -q '\.exe$'; then ROWS="$ROWS windows"; fi
+          if printf '%s\n' "$A" | grep -q '\.AppImage$'; then ROWS="$ROWS linux"; fi
+          if printf '%s\n' "$A" | grep -q '\.deb$'; then ROWS="$ROWS linux-deb"; fi
+          if printf '%s\n' "$A" | grep -q 'arm64\.dmg$'; then ROWS="$ROWS mac"; fi
+          if printf '%s\n' "$A" | grep -q 'x64\.dmg$'; then ROWS="$ROWS mac-intel"; fi
+          [ -n "$ROWS" ] || { echo "FAIL: no asset this run attached maps to a feed row, so the feed was not checked against anything"; exit 1; }
+          echo "rows this release feeds:$ROWS"
+          for os in $ROWS; do
+            case "$os" in
+              mac|mac-intel)
+                if [ -n "${ALLOW_PLATFORM:-}" ]; then
+                  echo "note: $ALLOW_PLATFORM is the platform this release names as missing, so the feed is not expected to carry a new $os row"
+                  continue
+                fi ;;
+            esac
+            rb=0
+            bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published" -- --product "$SLUG" --os "$os" --version "$VERSION" --wait 45 || rb=$?
+            readback="$readback $os:$rb"
           done
+          # WHAT IT SAID, WHERE PEOPLE LOOK, AND THEN THE STEP ENDS HAPPY. The release is published before this
+          # step runs, so nothing here can change what a person downloads; the only thing a red here produces is
+          # a wrong story about a good release.
+          echo "- feed poke for ${{ inputs.tag }}: ask rc=$ask_rc, readback$readback" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          echo "feed poke: ask rc=$ask_rc, readback$readback - the feed's own generation is later than this release, so lateness here is the schedule's business and not this release's"
+          exit 0
+      - name: Every secret this job needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves in this job's temp directory
+        # and exits 3 without it. It is in this job and not in a later one for that reason alone - the
+        # marker does not cross a job boundary, and an assertion that cannot see it fails every run.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
+      # A FAILED CUT MUST LEAVE NOTHING BEHIND THAT REFUSES THE NEXT ONE. The ref is created here, after every
+      # leg is green, and the draft follows it - so a failure between those two points leaves a tag naming this
+      # commit and a release nobody finished, and the next cut for the same version is refused because the tag
+      # already names an older tree. That is what cost alhayat-room 1.5.58 two runs on 2026-12-21.
+      #
+      # It removes only what this run created: the marker is written by the step that created the ref, and it
+      # carries the commit. A published release is never touched, and a tag is only deleted while the release
+      # it names is still a draft and the tag still points at the commit this run built. Anything else is
+      # reported and left alone - the rule that a published tag is never moved still stands.
+      - name: A failed cut leaves nothing behind that refuses the next one
+        if: failure()
+        shell: bash
+        env:
+          # The same token the other release-writing steps read, so the delete has the authority the create had.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        # The body is a script, not an inline block, so the rule can be planted: tools/release/failed-cut-cleanup.sh
+        # takes the repository and the marker this job wrote and removes only what this run created.
+        run: bash tools/release/failed-cut-cleanup.sh "$GITHUB_REPOSITORY" "$RUNNER_TEMP/tag-created-by-this-run"
 
   platforms-note:
     # It edits the release: annotate-platforms.sh writes which platforms the release carries.
@@ -1781,14 +3364,23 @@ jobs:
         # desktop build died on tools/release/icon-png-check.py, a file main has and ferry does not.
         # So the tree is the product's and the tooling is main's, taken from the commit this
         # workflow is running at.
+        #
+        # gate-common travels with tools/release for the same reason, and a release paid for it: on
+        # 2026-12-15 the note generator gained a fallback for a product that has never shipped macOS,
+        # main carried it, and this job still ran gate-common/release-notes.sh out of the product
+        # tree - a commit from before the fallback - so the release refused with the exact message the
+        # fallback had replaced. The workflow was new, the script it ran was old, and nothing in the
+        # log said which copy had spoken. A script that decides whether a release publishes is
+        # tooling, not tree.
         if: inputs.source_ref != ''
         shell: bash
         run: |
           set -e
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release gate-common
           test -f tools/release/icon-png-check.py || { echo "FAIL: tools/release from $GITHUB_SHA has no icon-png-check.py, so the tooling did not arrive"; exit 1; }
-          echo "tooling from $GITHUB_SHA, tree from $SOURCE_REF"
+          test -f gate-common/release-notes.sh || { echo "FAIL: gate-common from $GITHUB_SHA has no release-notes.sh, so this lane would run the product tree's copy of the note generator"; exit 1; }
+          echo "tooling from $GITHUB_SHA (tools/release and gate-common), tree from $SOURCE_REF"
       - name: The version this release publishes under
         shell: bash
         run: |
@@ -1805,6 +3397,59 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "this product declares $VERSION_ORDER_FILE: publishing under $TAG / $VERSION"
+      - name: A version is not released until every platform it claims has an asset
+        # FERRY 0.1.9 published at 10:14Z on 2026-12-14 with a .deb, a .dmg, an .exe and an .AppImage and no
+        # .apk, and the note below said "Every platform this product builds for is on this release" - because
+        # the note can only describe the assets it finds, and nothing in this path knows an Android publisher
+        # exists. The phone is the only device he actually has. So the product's own platform list is read
+        # from its publisher workflows rather than from the assets: if <slug>-android-release.yml or
+        # <slug>-android-publish.yml exists, this release is not finished without an .apk on it.
+        if: always() && !cancelled()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # TAG is not set here from inputs.tag. A step-level env wins over $GITHUB_ENV, so naming the raw
+          # input here overwrote the tag the step above had just resolved from VERSION-ORDER - and for the
+          # one product that leaves version empty (FERRY), that meant reading a release called "ferry-v".
+          # Run 49494959521 died here with "the assets of ferry-v could not be read" while the legs it was
+          # judging had built 0.1.13 correctly. A product that passes its tag explicitly never sees this,
+          # which is why it survived every desktop release before FERRY's.
+          SLUG: ${{ inputs.slug }}
+          CARRIES_ANDROID: ${{ inputs.carries_android }}
+        run: |
+          set -uo pipefail
+          case "${CARRIES_ANDROID}" in
+            auto) ;;
+            none)
+              echo "$TAG does not claim Android: this family's Android app publishes under its own tag family, so no .apk belongs on this release"
+              exit 0;;
+            *)
+              echo "FAIL: carries_android is \"${CARRIES_ANDROID}\"; it takes auto or none, and any other value would decide whether this release must carry an .apk by accident"
+              exit 1;;
+          esac
+          ANDROID_WF=""
+          for f in "${SLUG}-android-release.yml" "${SLUG}-android-publish.yml"; do
+            if [ -f ".github/workflows/$f" ]; then ANDROID_WF="$f"; break; fi
+          done
+          if [ -z "$ANDROID_WF" ]; then
+            echo "no android publisher for $SLUG; desktop platforms are all this product claims"
+            exit 0
+          fi
+          ASSETS=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name]|join(" ")') || {
+            echo "COULD-NOT-RUN: the assets of $TAG could not be read, so whether Android is on it was not measured"; exit 3; }
+          case " $ASSETS " in
+            *".apk "*)
+              echo "android is on $TAG: $(printf '%s\n' "$ASSETS" | tr ' ' '\n' | grep '\.apk$' | sed -n '1,3p' | tr '\n' ' ')"
+              exit 0;;
+          esac
+          echo "FAIL: $TAG has no .apk, and this product publishes Android (.github/workflows/$ANDROID_WF)."
+          echo "      Assets on it: $ASSETS"
+          echo "      A version is not released until every platform it claims has a build. Dispatch $ANDROID_WF for this version;"
+          echo "      until then the note must not be read as 'this version is out'."
+          exit 1
+      - name: Every path the packaging config names resolves
+        if: always() && !cancelled()
+        run: bash tools/release/packaging-paths.sh --self-test && bash tools/release/packaging-paths.sh
       - name: The release says which platforms are on it
         env:
           GH_TOKEN: ${{ github.token }}
