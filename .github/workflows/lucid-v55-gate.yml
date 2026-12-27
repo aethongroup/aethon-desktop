@@ -70,4 +70,4 @@ jobs:
           git add -f ev || true
           if git diff --cached --quiet; then echo "the branch already carries this evidence; nothing new to commit"; exit 0; fi
           git commit -m 'LUCID v55 gate evidence' || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
-          git push -f origin lucid-v55-evidence || true || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }
+          git push -f origin lucid-v55-evidence || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }

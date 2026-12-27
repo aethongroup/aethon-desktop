@@ -445,7 +445,11 @@ jobs:
           node tools/release/console-record-page.mjs /tmp/served-page.html ident-console/provenance.json
           git add ident-console/provenance.json
           git -c user.name='Instinct CI' -c user.email='ci@datum.local' commit -q -m "ident console: the record names the page this run serves" || true
-          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done || true
+          # A RECORD THAT NEVER LANDED IS NOT A RECORD. This loop used to end in "|| true", so three
+          # failed attempts to pull and push were green: the commit existed on the runner and the page this
+          # run serves never named it, which is the same shape as the evidence pushes that swallowed their
+          # own FAIL branch. The third failure now fails the step and says what did not land.
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done || { echo "FAIL: three attempts to pull --rebase origin main and push HEAD:main failed, so the commit that names the page this run serves exists only on this runner and the record this run depends on never landed"; exit 1; }
 
       - name: The host serves the page the commit declared
         shell: bash

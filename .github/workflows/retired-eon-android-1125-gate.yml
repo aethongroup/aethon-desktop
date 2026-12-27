@@ -80,7 +80,7 @@ jobs:
           git add -f ev 2>/dev/null || true
           if git diff --cached --quiet; then echo "the branch already carries this evidence; nothing new to commit"; exit 0; fi
           git commit -m "EON 1.12.5 evidence" || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
-          git push -f origin eon-android-1125-evidence || true || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }
+          git push -f origin eon-android-1125-evidence || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }
       - name: Publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
