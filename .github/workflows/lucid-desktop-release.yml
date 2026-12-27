@@ -107,12 +107,18 @@ jobs:
           # answers 4 aborts the step before the case below is reached - measured 2026-12-27 on run 52171049240,
           # which printed the ADOPTABLE line and then "Process completed with exit code 4". `|| rc=$?` suspends -e
           # for this one command, so the verdict is read rather than the shell exiting on it.
+          LOG=$(mktemp)
           rc=0
-          bash tools/release/assert-tag-is-free.sh "$TAG" --payload-tag "$PAYLOAD" --source-sha "$SRC" || rc=$?
+          bash tools/release/assert-tag-is-free.sh "$TAG" --payload-tag "$PAYLOAD" --source-sha "$SRC" > "$LOG" 2>&1 || rc=$?
+          cat "$LOG"
           case "$rc" in
             0) echo "the tag is free: no release with it, draft or published, and no tag ref" ;;
             4) echo "ADOPTABLE: the draft on $TAG names this dispatch's payload ($PAYLOAD) and source ($SRC), so it is this publisher's own earlier attempt. The legs build into it." ;;
-            *) exit "$rc" ;;
+            # A 3 ARRIVING AS A PLAIN RED CARRIES ONLY THE NUMBER. gate-exit.sh is the one place that keeps 1 and 3
+            # apart in words while failing both, so a lane reading this step at 2am can tell "the tag is taken"
+            # from "the listing could not be read". The step used to re-exit the code itself, which is the shape the
+            # gate-exit lint names as a bypass.
+            *) bash tools/release/gate-exit.sh "the tag this dispatch is about to cut is free, or holds this publisher's own draft" "$rc" "$LOG" ;;
           esac
 
   win:
