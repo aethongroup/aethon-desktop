@@ -159,6 +159,20 @@ export function cacheField({ product, build, swCache }) {
  * uses. Everything the id produces is written; a field the tool cannot derive is carried and NAMED, because
  * a silent carry is how the cache contradiction survived - nothing in the output said the value came from
  * the tree rather than from the id. */
+/* WHEN THE PACKAGE WAS CUT. A package has to be able to say when it was made, because that is the only way to
+ * answer "is this download older than the page" from the artefact itself instead of by comparing release dates.
+ * The site documents now carry the same field (cortex's build.mjs, version-document.py for forge), so the two
+ * shapes of this file stay one shape.
+ *
+ * Written at the write site and not inside versionDoc: everything this tool DERIVES stays a function of the
+ * tree, and only the file on disk carries a clock. That keeps the id derivation and the document merge
+ * deterministic, which is what lets a planted fixture hold them. */
+export function withBuiltAt(doc, now = new Date()) {
+  const out = { ...((doc && typeof doc === 'object' && !Array.isArray(doc)) ? doc : {}) };
+  out.builtAt = now.toISOString();
+  return out;
+}
+
 export function mergeVersionDoc(carried, version) {
   const source = (carried && typeof carried === 'object' && !Array.isArray(carried)) ? carried : {};
   const own = new Set(Object.keys(version));
@@ -402,7 +416,17 @@ function selfTest() {
     if (!ok) { console.log(`FAIL  a planted stale cache is replaced by the id and the underivable field is kept: merged ${JSON.stringify(merged)}, kept ${JSON.stringify(kept)}, replaced ${JSON.stringify(replaced)}`); bad = 1; }
     else console.log(`ok    a planted stale cache (${carried.cache}) is replaced by the id (${merged.cache}), and ${kept.join(', ')} is carried and named`);
   }
-  const expected = cases.length + authCases.length + followCases.length + docCases.length + ownCases.length + carrierCases.length + 1;
+  {
+    ran++;
+    const once = withBuiltAt({ build: 've734d3e8', version: '1.12.35' }, new Date('2026-12-27T12:00:00.000Z'));
+    const again = withBuiltAt(once, new Date('2026-12-27T12:00:05.000Z'));
+    const same = once.build === again.build && once.version === again.version;
+    const moved = once.builtAt === '2026-12-27T12:00:00.000Z' && again.builtAt === '2026-12-27T12:00:05.000Z';
+    const added = withBuiltAt({ build: 'v1' }, new Date('2026-12-27T00:00:00.000Z')).builtAt === '2026-12-27T00:00:00.000Z';
+    if (!(same && moved && added)) { console.log(`FAIL  the build time is written and nothing else moves: ${JSON.stringify({ once, again })}`); bad = 1; }
+    else console.log('ok    the package says when it was cut, and the clock touches no derived field');
+  }
+  const expected = cases.length + authCases.length + followCases.length + docCases.length + ownCases.length + carrierCases.length + 2;
   if (ran !== expected) {
     console.log(`FAIL  ${ran} case(s) ran and ${expected} are declared, so "all passed" is not something this run can say`);
     return 1;
@@ -734,7 +758,7 @@ for (const k of dropDeployOwned(carried, deployOwns)) console.log(`version.json:
 const { merged, kept, replaced } = mergeVersionDoc(carried, version);
 for (const k of replaced) console.log(`version.json: ${k} was written from the id (${JSON.stringify(version[k])}), replacing the value the tree carried (${JSON.stringify(carried[k])})`);
 for (const k of kept) console.log(`version.json: carried ${k} from the tree - this tool cannot derive it from the id, so it was not rewritten`);
-fs.writeFileSync(versionPath, JSON.stringify(merged, null, 2) + '\n');
+fs.writeFileSync(versionPath, JSON.stringify(withBuiltAt(merged), null, 2) + '\n');
 
 /* Every carrier of the id this tool did not write, named before anything is called done. Measured 2026-12-14:
  * CORTEX's manifest-files.json carries a "build" field, this stamper wrote sw.js, index.html and version.json,
