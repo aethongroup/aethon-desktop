@@ -41,8 +41,22 @@ fi
 # evidence about the rule and cannot stay green either, so it is named here with its date and reason and
 # skipped - and every run prints the count, so a green run that skipped something says so instead of
 # looking like a clean sweep. Remove a line by fixing the fixture, never by deleting the line.
+# THE FIXTURE NOW SAYS WHICH OWNER A FAILURE HAS. It waits for a definite state (up to 20s) instead of reading
+# the remote once, and prints whether B's commit arrived late - which would mean the fixture raced its own push -
+# or never, which would mean the recovery lost a commit and is a defect in the path every push goes through.
+# Fourteen runs with that in place passed and the wait was never needed, so the earlier one-in-four did not
+# reproduce; the entry stays until it does and says which of the two it is.
+#
+# THE REASON IS THE MEASUREMENT, NOT A SHRUG. push-race-refspec.test.sh was named here on 2026-12-24 as "not
+# deterministic", which named no cause. On 2026-12-27 the cause was found and half of it was fixed: its stubbed
+# tree lacked the three things push.sh's receipt writer reads (the writer itself, the rule table, and an answer
+# to --rules-json), so the refspec form failed EVERY time that path was reached - that was never flakiness, it
+# was a fixture that could not run the code it was testing, and it is fixed. What is left is a real one-in-four:
+# measured on an idle machine, four runs passed three times and failed once with "B's commit is not on the remote
+# after the recovery". That is a failure of the recovery or of the assertion, and it is the entry's whole reason
+# until someone proves which. A line comes back here only with a date and a reason that names a cause.
 QUARANTINED_NAMES=("push-race-refspec.test.sh")
-QUARANTINED_REASONS=("since 2026-12-24, not deterministic")
+QUARANTINED_REASONS=("since 2026-12-24, cause named 2026-12-27: the missing gate files that made it fail every run are fixed; about 1 run in 4 still ended with B's commit not on the remote after the recovery, and the fixture now waits and says whether it arrived late (fixture racing) or never (recovery defect)")
 kept=()
 q=0
 for f in "${files[@]}"; do

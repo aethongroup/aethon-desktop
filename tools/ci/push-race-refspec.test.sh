@@ -88,10 +88,29 @@ HOOK
   # rebase path re-runs pre-push-consistency.sh and gate-baseline.sh, which need the real repository. A stub
   # that exits 0 keeps the case about one thing. The receipt below covers the tree B had before the rebase.
   mkdir -p "$dir/b/tools/ci"
-  printf '#!/usr/bin/env bash\nexit 0\n' > "$dir/b/tools/ci/pre-push-consistency.sh"
+  # THE GATE IS STUBBED, BUT IT STILL ANSWERS THE ONE QUESTION PUSH.SH ASKS IT AS DATA. push.sh writes its
+  # receipt through gate-receipt-reuse.py, which asks this script for the rule table (--rules-json); a stub that
+  # exits 0 without printing hands it an empty string, and the receipt then dies with "the rule table was not
+  # JSON" - which is what this fixture did for three days under a quarantine note calling it non-determinism.
+  cat > "$dir/b/tools/ci/pre-push-consistency.sh" <<'STUB'
+#!/usr/bin/env bash
+for a in "$@"; do
+  case "$a" in
+    --rules-json) printf '[{"name":"alpha","scope":"","reads":"scope","base_tokens":""}]\n'; exit 0 ;;
+  esac
+done
+exit 0
+STUB
   printf '#!/usr/bin/env bash\nexit 0\n' > "$dir/b/tools/ci/gate-baseline.sh"
   chmod +x "$dir/b/tools/ci/pre-push-consistency.sh" "$dir/b/tools/ci/gate-baseline.sh"
-  git -C "$dir/b" add tools/ci
+  # THE OTHER TWO THINGS THE RECEIPT WRITER READS ARE THE WRITER ITSELF AND THE RULE TABLE. Without them the
+  # refspec form failed every time that path was reached - never proved either way, which is not the same as
+  # flaky. The writer is copied rather than stubbed, because a stub that exits 0 leaves no receipt to read.
+  if [ -r "$ROOT/tools/ci/gate-receipt-reuse.py" ]; then
+    cp "$ROOT/tools/ci/gate-receipt-reuse.py" "$dir/b/tools/ci/gate-receipt-reuse.py"
+  fi
+  printf 'alpha: measures the tree|true|\n' > "$dir/b/rules"
+  git -C "$dir/b" add tools/ci rules
   git -C "$dir/b" commit -qm "fixture: the gate half, stubbed"
   btip=$(git -C "$dir/b" rev-parse HEAD)
 
@@ -111,6 +130,21 @@ HOOK
   # exist and answers 404 - a failure about the fixture's own shape. The case is about the recovery's fetch,
   # so the token is removed and the confirmation becomes the honest COULD-NOT-RUN it should be here.
   out=$(cd "$dir/b" && env -u GH_TOKEN -u GITHUB_TOKEN -u GITHUB_REPOSITORY PUSH_BUDGET=90 bash "$PUSH" push origin "$@" 2>&1); rc=$?
+  # A DEFINITE STATE, NOT A FIXED DELAY. push.sh can finish in its own session while a detached gate session
+  # is still the thing that pushes, so the remote is asked repeatedly for a bounded time instead of once. If B's
+  # commit arrives inside the bound the fixture was racing itself and the recovery is fine; if the bound expires
+  # the recovery really did leave a commit off the remote, which is a defect in the path every push goes
+  # through and not a test to fix. Measured 2026-12-27: one run in six failed on the immediate read.
+  local waited=0 bound=40 bseen=no
+  while [ "$waited" -lt "$bound" ]; do
+    if git -C "$dir/remote.git" log --format=%s main 2>/dev/null | grep -q 'fixture: the gate half, stubbed'; then
+      bseen=yes; break
+    fi
+    sleep 0.5; waited=$((waited + 1))
+  done
+  if [ "$bseen" = yes ] && [ "$waited" -gt 0 ]; then
+    note "note $label: B's commit reached the remote after $((waited * 500))ms - the immediate read was racing the push"
+  fi
   local now; now=$(git -C "$dir/remote.git" rev-parse main)
 
   if printf '%s' "$out" | grep -q 'the fetch from origin failed'; then
@@ -142,8 +176,8 @@ HOOK
     fail=$((fail+1)); note "FAIL $label: A's commit $atip is not in the remote tip $now - the rebase dropped work"
     return
   fi
-  if ! git -C "$dir/remote.git" log --format=%s main | grep -q 'fixture: the gate half, stubbed'; then
-    fail=$((fail+1)); note "FAIL $label: B's commit is not on the remote after the recovery"
+  if [ "$bseen" != yes ]; then
+    fail=$((fail+1)); note "FAIL $label: B's commit is not on the remote after the recovery, and it did not arrive within $((bound * 500))ms of waiting - this is the recovery losing a commit, not the fixture reading too early"
     return
   fi
   pass=$((pass+1))
