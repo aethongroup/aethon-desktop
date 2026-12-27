@@ -602,8 +602,16 @@ jobs:
           # off paints the real shell before you report it". The built page itself goes into the package, and the wrapper
           # serves it at the site's own URL when the main frame fails, so the origin, the cookies and the page's relative
           # calls are exactly what they are online. 432 KB, against the 1.28 MB package.
-          cp almahdy-store-src/index.html "$A/shell.html"
-          echo "shell.html: $(stat -c%s "$A/shell.html") bytes, from almahdy-store-src/index.html"
+          # THE SHELL IS THE PAGE THIS RUN WAS ORDERED AGAINST, not the repository's copy of it.
+          # Measured 2026-12-27 (run 52096364686): this line used to copy almahdy-store-src/index.html,
+          # whose asset URLs are stamped ?v=almahdy-1.0.48, while the run was ordered against the gate
+          # store's 1.0.50 page. The APK then carried the 1.0.48 page and painted it with no signal, and
+          # the row that would have caught it - "the page the app opens is the page this build was made
+          # against" - compared the FETCHED page's digest, so it passed while the bundled shell was wrong.
+          # /tmp/page.html is that fetched page, already pinned to PAGE_MD5 earlier in this job.
+          test -s /tmp/page.html || { echo "FAIL: the page this run was ordered against is not on disk, so the shell this APK would carry cannot be it"; exit 1; }
+          cp /tmp/page.html "$A/shell.html"
+          echo "shell.html: $(stat -c%s "$A/shell.html") bytes, from the page this run was ordered against ($PAGE_SITE)"
           python3 - "$A" <<'PY'
           import json, os, sys, datetime
           a = sys.argv[1]
@@ -632,6 +640,20 @@ jobs:
           for f in ('version.json', 'build-stamp.json', 'build-identity.json'):
               print(a + '/' + f + ': ' + open(os.path.join(a, f)).read().replace(chr(10), ' '))
           PY
+
+      - name: The shell the APK carries is the page this run was ordered against
+        # THE ROW NEITHER EXISTING ROW ASKED FOR. In run 52096364686 the record said pageMd5 dd52aedb
+        # (the gate store's 1.0.50 page) and assets/shell.html was md5 0dd431f9 (the repository's
+        # 1.0.48 page): two identities for one page, and both existing rows measured what they named.
+        # This compares the bundled bytes with the ordered digest and with the APK's own record, and
+        # refuses the build when they are not the same file. Proved red on that artifact before it was
+        # wired in: 0dd431f9 against dd52aedb, exit 1.
+        shell: bash
+        run: |
+          set -euo pipefail
+          A=almahdy-android-src/app/src/main/assets
+          python3 tools/release/shell-carries-the-page.py --self-test
+          python3 tools/release/shell-carries-the-page.py --assets "$A" --page-md5 "${PAGE_MD5:?}" --identity "$A/build-identity.json"
 
       - name: The permission file and the manifest agree, before anything is built
         # ALMAHDY's permission block is generated from almahdy-android-src/permissions.json, and the APK gate later in
