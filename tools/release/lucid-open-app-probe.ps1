@@ -60,7 +60,13 @@ function Get-RunVerdict {
   if (-not $Run.claimPid) { return @{ verdict = 'fail'; why = 'the app claimed nothing it opened (no pid in its own trace)' } }
   if (-not $Run.osFound) { return @{ verdict = 'fail'; why = "the app claimed pid $($Run.claimPid) but no such process exists - the claim is not a measurement" } }
   if (-not $Run.osStartedAfter) { return @{ verdict = 'fail'; why = "pid $($Run.claimPid) was already running before the click, so it is not what this run opened" } }
-  if (-not $Run.osTitle) { return @{ verdict = 'fail'; why = "pid $($Run.claimPid) has no window title, so nothing was drawn for a person" } }
+  # TWO CLAIMS, NOT ONE. "The program is running" and "a person can see it" are different promises; when the process
+  # is there and no titled window ever appeared, the sentence says exactly that instead of calling the open a failure
+  # to open.
+  if (-not $Run.osTitle) {
+    if ($Run.osFound) { return @{ verdict = 'fail'; why = "pid $($Run.claimPid) is running, but no window was titled within the wait - the program opened and whether a person can see it is unproven" } }
+    return @{ verdict = 'fail'; why = "pid $($Run.claimPid) was claimed and no such process exists" }
+  }
   if (-not $Run.shotBytes -or $Run.shotBytes -lt 20000) { return @{ verdict = 'fail'; why = "the screenshot is $($Run.shotBytes) bytes, which is not a picture of a window" } }
   return @{ verdict = 'pass'; why = "chrome pid $($Run.claimPid) started after the click with title '$($Run.osTitle)'" }
 }
@@ -325,7 +331,20 @@ function Invoke-OpenAppRun {
     }
     if ($hit) {
       $rec.osFound = $true
+      # A PROCESS IS NOT A WINDOW. The loop above stops the moment the process exists, and Chrome's process exists
+      # long before its window is titled - run 52029825138 read the title in that gap and reported "pid 9688 has no
+      # window title, so nothing was drawn for a person" about a Chrome that was in fact starting. So the title is
+      # waited for, and the wait is the same budget as the process: if it never arrives, that is a different fact and
+      # the sentence says which one it is.
+      $titleDeadline = (Get-Date).AddSeconds($ChromeAppearSec)
       try { $rec.osTitle = [string]$hit.MainWindowTitle } catch { $rec.osTitle = '' }
+      while (-not $rec.osTitle -and (Get-Date) -lt $titleDeadline) {
+        Start-Sleep -Milliseconds 500
+        try { $hit.Refresh() } catch { }
+        try { $rec.osTitle = [string]$hit.MainWindowTitle } catch { $rec.osTitle = '' }
+        if (-not $rec.osTitle) { $alt = Get-Chrome | Where-Object { $_.MainWindowTitle } | Select-Object -First 1; if ($alt) { $hit = $alt; $rec.osTitle = [string]$alt.MainWindowTitle } }
+      }
+      if (-not $rec.osTitle) { Say ("run {0}: pid {1} is running and never drew a titled window within {2}s" -f $Index, $hit.Id, $ChromeAppearSec) }
       $started = $true
       try {
         if ($rec.clickedAtMs) {
