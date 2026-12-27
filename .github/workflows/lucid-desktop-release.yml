@@ -103,8 +103,12 @@ jobs:
           SRC: ${{ inputs.source_sha }}
         run: |
           set -uo pipefail
-          bash tools/release/assert-tag-is-free.sh "$TAG" --payload-tag "$PAYLOAD" --source-sha "$SRC"
-          rc=$?
+          # THE CALL IS IN A CONDITIONAL CONTEXT BECAUSE GITHUB RUNS THIS AS `bash -e`. With -e, a script that
+          # answers 4 aborts the step before the case below is reached - measured 2026-12-27 on run 52171049240,
+          # which printed the ADOPTABLE line and then "Process completed with exit code 4". `|| rc=$?` suspends -e
+          # for this one command, so the verdict is read rather than the shell exiting on it.
+          rc=0
+          bash tools/release/assert-tag-is-free.sh "$TAG" --payload-tag "$PAYLOAD" --source-sha "$SRC" || rc=$?
           case "$rc" in
             0) echo "the tag is free: no release with it, draft or published, and no tag ref" ;;
             4) echo "ADOPTABLE: the draft on $TAG names this dispatch's payload ($PAYLOAD) and source ($SRC), so it is this publisher's own earlier attempt. The legs build into it." ;;
