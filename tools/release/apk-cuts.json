@@ -127,7 +127,7 @@
       "needs": [
         "site"
       ],
-      "note": "The cut takes the site whose payload it must wrap, and its gate inputs (gate_run, gate_store_run) name earlier runs by id, which a deploy cannot invent.",
+      "note": "The cut takes the site whose payload it must wrap, and its gate inputs (gate_run, gate_store_run) name earlier runs by id, which a deploy cannot invent. WHAT IT WOULD TAKE TO DISPATCH FROM A DEPLOY, so the next reader does not have to work it out: the site value exists (https://almahdy-store.pages.dev, tools/android/publish-destinations.txt), the version and code come from the store tree the deploy just built (almahdy-store-src/version.json, and almahdy-android-src/app/build.gradle's versionCode), and the one thing a deploy cannot supply is gate_store_run - the id of a gate run that passed for this version. That is a lookup, not a value: the newest successful almahdy-android.yml run whose verdict artifact names this version, refused when there is none, which is the state today. The step that would call this tool lives in almahdy-site-deploy.yml, the publishing path, so it is not written from here; and this entry's payload_deploy still points at aethongroup/almahdy, whose Actions are billing-blocked and have never run - the deploy that actually publishes almahdy's store is the one in this repository.",
       "tree_file": "almahdy-android-src/app/build.gradle"
     },
     "ferry": {
@@ -166,7 +166,9 @@
         "workflow": "deploy.yml"
       },
       "note": "Its cut takes version and version_code, and since 2026-12-20 both come from the trees rather than from the caller: aethongroup/forge carries VERSION.json beside VERSION with {version, versionCode} (19f18e2), aethon-desktop's forge-android-src/AndroidManifest.xml carries the same pair, and forge-android.yml reads both and FAILS when the two disagree, printing each pair (b629fd6df). Proved on run 50621859193: 'tree says: versionName=1.0.47 versionCode=10047' and 'product repo says: version=1.0.47 versionCode=10047', with no version_code input given. That run then stopped on the spent-number gate, correctly - forge-android-v1.0.47 was already published - so no package reading exists yet at a version after this change; the first cut after the next real bump is where one will. Nothing about the number now lives in whoever dispatches.",
-      "ready": true
+      "ready": true,
+      "tree_file": "forge-android-src/AndroidManifest.xml",
+      "tree_format": "manifest"
     },
     "alhayat-room": {
       "repo": "aethongroup/aethon-desktop",

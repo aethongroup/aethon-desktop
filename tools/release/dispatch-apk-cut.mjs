@@ -299,13 +299,27 @@ async function cutInFlight({ repo, workflow, token, dryRun }) {
 // So the tree is bumped here, in this same act, before anything is dispatched. If it cannot be bumped, nothing
 // is dispatched and this names the tree it could not bump - a gate that refuses a dispatch the deploy itself
 // created is a gate that will keep doing this every time somebody ships a site change.
-function treeNumbers(text) {
+// TWO SHAPES CARRY THE PAIR, and which one a product uses is a fact about its tree rather than a preference:
+// most products keep versionName/versionCode in app/build.gradle, and FORGE keeps them as attributes of the
+// manifest (forge-android-src/AndroidManifest.xml, read the same way by forge-android.yml). An entry names
+// which with tree_format, so a manifest product is checked rather than silently reported as unchecked.
+function treeNumbers(text, format = 'gradle') {
+  if (format === 'manifest') {
+    const name = text.match(/android:versionName="([^"]+)"/);
+    const code = text.match(/android:versionCode="(\d+)"/);
+    return { name: name ? name[1] : '', code: code ? code[1] : '' };
+  }
   const name = text.match(/versionName\s+["']([^"']+)["']/);
   const code = text.match(/versionCode\s+(\d+)/);
   return { name: name ? name[1] : '', code: code ? code[1] : '' };
 }
 
-function bumpTreeText(text, version, versionCode) {
+function bumpTreeText(text, version, versionCode, format = 'gradle') {
+  if (format === 'manifest') {
+    return text
+      .replace(/(android:versionName=")[^"]+(")/, `$1${version}$2`)
+      .replace(/(android:versionCode=")\d+(")/, `$1${versionCode}$2`);
+  }
   return text
     .replace(/(versionName\s+["'])[^"']+(["'])/, `$1${version}$2`)
     .replace(/(versionCode\s+)\d+/, `$1${versionCode}`);
@@ -332,7 +346,8 @@ async function ensureTreeCarries({ entry, product, values, token, dryRun }) {
   }
   const doc = await res.json();
   const text = Buffer.from(doc.content || '', 'base64').toString('utf8');
-  const have = treeNumbers(text);
+  const fmt = entry.tree_format || 'gradle';
+  const have = treeNumbers(text, fmt);
   if (have.name === String(values.version) && String(have.code) === String(values.versionCode)) {
     say(`tree check: ${tf} carries ${have.name} / ${have.code}, which is what this cut asks for`);
     return { bumped: false };
@@ -347,7 +362,7 @@ async function ensureTreeCarries({ entry, product, values, token, dryRun }) {
       headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({
         message: `the app tree follows the payload: ${have.name} -> ${values.version} (${have.code} -> ${values.versionCode})`,
-        content: Buffer.from(bumpTreeText(text, values.version, values.versionCode), 'utf8').toString('base64'),
+        content: Buffer.from(bumpTreeText(text, values.version, values.versionCode, fmt), 'utf8').toString('base64'),
         sha: doc.sha,
         branch: 'main'
       })
@@ -744,6 +759,20 @@ if (has('--self-test')) {
     failures.push(`a refused bump did not name the tree and say nothing was dispatched: ${c.out}`);
   }
   treePutStatus = 200;
+
+  // THE TWO SHAPES, READ DIRECTLY. FORGE carries the pair as manifest attributes (forge-android-src/
+  // AndroidManifest.xml, the same file forge-android.yml reads), so a parser that only knew build.gradle
+  // would have reported it as unchecked - honest, and still a hole. Both shapes are held here, so a change
+  // to one cannot quietly swap one blindness for another.
+  const man = '<manifest package="dev.aethongroup.forge" android:versionCode="10059" android:versionName="1.0.59">';
+  const mn = treeNumbers(man, 'manifest');
+  if (mn.name !== '1.0.59' || mn.code !== '10059') failures.push(`the manifest shape was not read: ${JSON.stringify(mn)}`);
+  const mb = bumpTreeText(man, '1.0.60', 10060, 'manifest');
+  if (!/android:versionName="1\.0\.60"/.test(mb) || !/android:versionCode="10060"/.test(mb) || /10059/.test(mb) || /1\.0\.59/.test(mb)) {
+    failures.push(`the manifest shape was not bumped cleanly: ${mb}`);
+  }
+  const gr = treeNumbers('versionCode 11231\nversionName "1.12.31"', 'gradle');
+  if (gr.name !== '1.12.31' || gr.code !== '11231') failures.push(`the gradle shape stopped being read: ${JSON.stringify(gr)}`);
 
   srv.close();
 
