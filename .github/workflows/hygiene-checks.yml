@@ -223,11 +223,34 @@ jobs:
         if: ${{ !cancelled() }}
         shell: bash
         run: |
+          # A CASE THAT MUST REFUSE MAKES THE STEP PASS ONLY IF SOMETHING AFTER IT RESETS THE STATUS.
+          # Measured 2026-12-27 (run 52091429295, job "The gate rules live in one file"): this step was red on
+          # every run. Its last line was `node ... --dir $F/tree/a && exit 1` under GitHub's bash -e -o pipefail,
+          # the gate refused the missing path exactly as it should, that refusal became the AND-list's status,
+          # and the script ended there with 1. The gate was right and the harness could not pass - a check that
+          # cannot pass is a broken check, and it held a row that names two lints which were never the cause.
+          # So each case states its expectation here: refuse() fails the step when the gate accepts, pass()
+          # fails it when the gate refuses, and the step ends on an explicit green.
           F=test/fixtures/packaged-paths
-          node tools/ci/electron-resources-exist.mjs --tree $F/tree --producers $F/no-producers.json && exit 1
-          node tools/ci/electron-resources-exist.mjs --tree $F/tree --producers $F/producers-ok.json
-          node tools/ci/electron-resources-exist.mjs --tree $F/tree --producers $F/producers-stale.json && exit 1
-          node tools/ci/electron-resources-exist.mjs --dir $F/tree/a && exit 1
+          refuse() {
+            if node tools/ci/electron-resources-exist.mjs "$@"; then
+              echo "FAIL: the gate accepted $*, which it must refuse"
+              exit 1
+            fi
+            echo "ok: the gate refused $*"
+          }
+          pass() {
+            if ! node tools/ci/electron-resources-exist.mjs "$@"; then
+              echo "FAIL: the gate refused $*, which it must accept"
+              exit 1
+            fi
+            echo "ok: the gate accepted $*"
+          }
+          refuse --tree $F/tree --producers $F/no-producers.json
+          pass --tree $F/tree --producers $F/producers-ok.json
+          refuse --tree $F/tree --producers $F/producers-stale.json
+          refuse --dir $F/tree/a
+          echo "PASS: the packaged-path gate refuses a missing path and a producer that no longer copies it, and accepts the producer that does"
       - name: The tree is the commit this run was created for
         if: ${{ !cancelled() }}
         shell: bash
@@ -1128,8 +1151,20 @@ jobs:
       - name: The silence rule fires on a run that stopped talking, and not on one that has not
         shell: bash
         run: |
-          node tools/ci/silent-run-watchdog.mjs --fixture test/fixtures/run-silent.json --silence-minutes 15 && exit 1
-          node tools/ci/silent-run-watchdog.mjs --fixture test/fixtures/run-working.json --silence-minutes 15
+          # Same shape as the packaged-path harness, and it survives only because a second command follows it:
+          # if that line ever moves to the end, the step turns red for doing its job. Stated as an expectation
+          # so it cannot depend on what comes after it.
+          if node tools/ci/silent-run-watchdog.mjs --fixture test/fixtures/run-silent.json --silence-minutes 15; then
+            echo "FAIL: the silence rule stayed green on a run that stopped talking, so it cannot fire"
+            exit 1
+          fi
+          echo "ok: the silence rule fires on the silent run"
+          if ! node tools/ci/silent-run-watchdog.mjs --fixture test/fixtures/run-working.json --silence-minutes 15; then
+            echo "FAIL: the silence rule fired on a run that is still talking"
+            exit 1
+          fi
+          echo "ok: the silence rule stays green on the run that is talking"
+          echo "PASS: the silence rule fires on a silent run and not on a talking one"
 
   report-red:
     name: Publish a red receipt (files an issue)
