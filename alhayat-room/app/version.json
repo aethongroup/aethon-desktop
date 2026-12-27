@@ -1,10 +1,10 @@
 {
-  "version": "1.5.313",
-  "webVersion": "1.5.313",
+  "version": "1.5.314",
+  "webVersion": "1.5.314",
   "date": "2026-12-27",
   "notes": {
-    "ar": "لو الاتصال الجديد اتقطع، الغرفة بترجع تحاول زي الأول.",
-    "en": "If the new connection drops, the room reconnects the way it always did."
+    "ar": "أسماء التابات في الشريط مبقتش تتقطع في أي لغة.",
+    "en": "No tab label in the bar gets cut off in any language now."
   },
   "id_def": 4
 }

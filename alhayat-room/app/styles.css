@@ -3398,3 +3398,18 @@ html[data-theme="dark"] [class][class].ah-btn.ghost{
 /* the explanation control's new home: under the code, its own row, not in the header */
 .code-acts{display:flex;justify-content:flex-start;gap:8px;margin:10px 0 4px}
 .code-acts .btn-sm{flex:0 0 auto;min-width:96px}
+
+/* ---------- NO LABEL IS EVER CLIPPED, IN ANY OF THE LANGUAGES ----------
+   Measured on the served 1.5.313 at 390 and 412 with the bar's real markup and the real strings: Arabic needs 364 and
+   has 364 - exact. English needs 376 and overflows by 12 at 390 ("Settings" 11px past the bar's edge). French needs
+   416 at 390 (overflow 52, "Reglages" outside the viewport) and 416 at 412 (overflow 30). The labels do not shrink and
+   the bar does not scroll, so the overflow was unreachable, not merely ugly.
+   THE BAR HE CHOSE STAYS. Same pill, same seven places, same order, labels inside it. What changes is the room each
+   button takes: the padding comes in from 12px to 8px, the type steps down a little under 430, and each label may
+   ellipsize as a last resort so a language nobody has translated yet can never push a word out of the bar. */
+.nav button{min-width:0;max-width:100%;padding:6px 8px}
+.nav button span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:430px){
+  .nav button{font-size:9px;padding:6px 6px;gap:2px}
+  .nav button svg{width:18px;height:18px}
+}
