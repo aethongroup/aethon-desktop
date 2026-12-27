@@ -140,8 +140,52 @@ def has_main(argv):
     print("not found: " + needle)
     return 1
 
+# ---- THE PLANTED CASES ------------------------------------------------------------------------------------
+# A gate whose failing side has never been seen to fail is a plan. These run with no device: they drive the same
+# parsers the taps use, against synthetic trees, and one case in each family is one that MUST come back empty -
+# because the way this harness has gone wrong tonight is not "found the wrong thing", it is "found nothing and
+# carried on". Run: python3 tools/android/tap-text.py --selftest
+TREE = ('<?xml version="1.0" encoding="UTF-8"?><hierarchy>'
+        '<node class="android.widget.EditText" text="" content-desc="" bounds="[100,200][500,260]"/>'
+        '<node class="android.widget.Button" text="ادخل" content-desc="" bounds="[120,900][600,960]"/>'
+        '</hierarchy>')
+EMPTY_TREE = ('<?xml version="1.0" encoding="UTF-8"?><hierarchy>'
+              '<node class="android.widget.TextView" text="Search" content-desc="" bounds="[0,0][100,50]"/>'
+              '</hierarchy>')
+
+
+def selftest():
+    cases = []
+    def case(name, got, want):
+        cases.append((name, got, want))
+
+    hit = find(TREE, "ادخل")
+    case('an exact label is found at its own centre', hit[0:2] if hit else None, (360, 930))
+    case('a label that is not there is not found', find(TREE, "مش موجود"), None)
+    case('a tree that will not parse is not a hit', find("<hierarchy", "ادخل"), None)
+    case('a tree with no edit field yields none', len(edit_fields(EMPTY_TREE) or []), 0)
+    fields = edit_fields(TREE) or []
+    case('a tree with one edit field yields its box', (fields[0]['cx'], fields[0]['cy']) if fields else None, (300, 230))
+    case('an edit field carries the value it holds', fields[0]['value'] if fields else 'MISSING', '')
+
+    bad = 0
+    for name, got, want in cases:
+        if got != want:
+            bad += 1
+            print("FAIL selftest: %s -> wanted %r, got %r" % (name, want, got))
+        else:
+            print("ok   selftest: %s" % name)
+    print("CASES RUN: %d" % len(cases))
+    if bad:
+        print("FAIL: tap-text self-test: %d of %d cases did not behave" % (bad, len(cases)))
+        return 1
+    print("PASS: tap-text self-test")
+    return 0
+
 def main_entry():
     argv = sys.argv[1:]
+    if "--selftest" in argv:
+        return selftest()
     if "--has" in argv:
         return has_main([a for a in argv if a != "--has"])
     if "--edit" in argv:

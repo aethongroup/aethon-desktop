@@ -90,6 +90,13 @@ jobs:
       - name: The six behaviours can be tested without a device
         shell: bash
         run: bash tools/android/six-behaviours-selftest.sh
+      - name: The tap harness proves itself before it touches a device
+        # NO EMULATOR. The taps find their targets by what the accessibility tree says, and the way this
+        # harness has gone wrong tonight is not finding the wrong thing - it is finding nothing and carrying on:
+        # run 52023435320 asked for an edit field the page never exposes and reported zero as a tap. The planted
+        # cases below are one per family, and each family has one that must come back empty.
+        run: python3 tools/android/tap-text.py --selftest
+
       - name: Six behaviours, each a tap at a measured coordinate and a picture of what it left
         uses: ./.github/actions/android-emu
         with:
