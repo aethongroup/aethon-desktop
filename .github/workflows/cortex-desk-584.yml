@@ -566,6 +566,10 @@ jobs:
             evidence
             !evidence/**/*.png
             !evidence/**/*.jpg
+            !evidence/**/*.jpeg
+            !evidence/**/*.mp4
+          compression-level: 0
+          retention-days: 3
       # THE ONE PICTURE OF THE FAILING STATE IS WORTH MORE THAN THE LOG LINE THAT DESCRIBES IT.
       # Measured 2026-12-27, run 52096166263: the window-chrome gate wrote evidence\chrome/native-chrome.png
       # and failed, the artifact above excludes every .png by rule, and the evidence branch carries text, log
@@ -581,10 +585,6 @@ jobs:
             evidence/**/*.png
           if-no-files-found: warn
           retention-days: 7
-            !evidence/**/*.jpeg
-            !evidence/**/*.mp4
-          compression-level: 0
-          retention-days: 3
       # The tag this release will use, created while this commit is certainly the tip of main - and with the
       # release token, because the runner's installation token may only write a ref at the current tip.
       # Measured 11 December: a tag ref at an ancestor commit answers 403 "Resource not accessible by
