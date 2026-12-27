@@ -305,6 +305,16 @@ jobs:
       - name: No script carries its own list of product names
         if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-product-lists.py
+
+      - name: Every generated tree is in the table, and every row is a tree
+        # THE TABLE THAT WOULD HAVE STOPPED 6dd2bdd. A title change landed in cortex/site-src/public/index.html
+        # without the build that produces it, and the deploy went red at "The tree is the build of its own source".
+        # The guard was right and the rule was written down nowhere. A table nothing verifies goes stale the first
+        # time a fifth tree appears, so this step searches for the trees rather than trusting the file, and fails
+        # both ways: a tree found and not recorded, and a row naming a tree that is gone.
+        run: |
+          python3 tools/ci/lint-generated-trees.py --self-test
+          python3 tools/ci/lint-generated-trees.py
       # The fan-out guard. On 2026-12-20 one release started six workflows and cost 1,329 runner-seconds plus
       # about 21 minutes of cancelled duplicates; they were folded into downloads-page.yml's release job, and this
       # is what stops a seventh arriving unnoticed.

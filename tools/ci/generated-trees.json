@@ -1,0 +1,42 @@
+{
+  "what": "Every tree in this repository that is generated from a source directory by a build script, with the command that regenerates it and the place a stale one is refused.",
+  "why": "On 2026-12-27 a title change landed in cortex/site-src/public/index.html without the build that produces it, and CORTEX site deploy run 52107572993 failed at 'The tree is the build of its own source'. The guard was right and the rule it enforces was written down nowhere: the answer to 'which patches must carry a build' cannot be a rule about patches, it is a table of trees. A fourth column exists in spirit and not as a column: the last row's refusal is that its output is not committed at all, which is a different fact from having no guard, and only one of those is a gap.",
+  "trees": [
+    {
+      "tree": "cortex/site-src",
+      "regenerates": "cd cortex/site-src && npm ci && node build.mjs",
+      "refused_by": ".github/workflows/cortex-web-deploy.yml step 7 'The tree is the build of its own source, and the id it carries is the one that ships', plus .github/workflows/build-id-invariant.yml's tools/release/second-tree.sh --tree cortex/site-src"
+    },
+    {
+      "tree": "ident-web",
+      "regenerates": "node ident-web/build.mjs",
+      "refused_by": ".github/workflows/ident-web-deploy.yml runs 'node ident-web/build.mjs --check' before it stamps and deploys"
+    },
+    {
+      "tree": "ident-console",
+      "regenerates": "node ident-console/build.mjs",
+      "refused_by": "the builder itself: ident-console/build.mjs refuses to produce dist/worker.mjs unless the tree reproduces the deployed script byte for byte"
+    },
+    {
+      "tree": "tools/catalogue",
+      "regenerates": "node tools/catalogue/build.mjs",
+      "refused_by": "output not committed - tools/catalogue/dist is not in git, so there is nothing to go stale (this is not a missing guard)"
+    },
+    {
+      "tree": "almahdy-store-src",
+      "regenerates": "python3 build.py <label>",
+      "refused_by": ".github/workflows/almahdy-site-deploy.yml compares each generated file: \"FAIL: $f is not what build.py produces from its source - regenerate it and commit it\""
+    },
+    {
+      "tree": "alhayat-room/maktab/worker",
+      "regenerates": "node build.mjs",
+      "refused_by": "output not committed - alhayat-room/maktab/worker/web/ is not in git, so there is nothing to go stale"
+    },
+    {
+      "tree": "tools/translation-worker/memory",
+      "regenerates": "python3 build.py",
+      "refused_by": "output not committed - its .gitignore lists out/, so there is nothing to go stale"
+    }
+  ],
+  "discovery": "lint-generated-trees.py searches for build.mjs/build.cjs/build.py up to three directories deep (skipping .git, node_modules, dist, build, .next, vendor) and fails both ways: a tree found and not recorded, and a row naming a tree that is gone."
+}
