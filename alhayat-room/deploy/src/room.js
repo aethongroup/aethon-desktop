@@ -936,7 +936,14 @@ export class Room {
     const device = String(body.device || "");
     for (const c of this.clients.values()) if (c.device === device) c.seen = Date.now();
     this.prune();
-    return new Response(JSON.stringify({ ok: true, count: this.clients.size }),
+    /* THE ONE READING THAT SHOWS HIBERNATION IS REAL, so a deploy is not mistaken for the fix. "instance" is a value
+       this object makes once, in memory: a fresh number means the object was evicted and re-created. "sockets" is what
+       the platform still holds for this room through getWebSockets(). An idle socket that survives a changed instance
+       is a socket the object was NOT holding open - which is the saving. Same instance means nothing was proved yet;
+       the object was simply still warm. */
+    if (!this.instance) this.instance = Math.random().toString(36).slice(2, 10);
+    return new Response(JSON.stringify({ ok: true, count: this.clients.size,
+      instance: this.instance, sockets: this.ctx.getWebSockets().length }),
       { headers: this.cors({ "content-type": "application/json" }) });
   }
 

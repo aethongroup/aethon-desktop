@@ -1,10 +1,10 @@
 {
-  "version": "1.5.311",
-  "webVersion": "1.5.311",
+  "version": "1.5.312",
+  "webVersion": "1.5.312",
   "date": "2026-12-27",
   "notes": {
-    "ar": "اتصال الغرفة بقى بيسيب السيرفر ينام وهو مش بيحصل حاجة، فاليوم مش بيخلص من القعدة الطويلة.",
-    "en": "The room’s connection lets the server sleep while nothing is happening, so a long session no longer spends the day’s allowance."
+    "ar": "الغرفة بقت تسيب السيرفر ينام، وفيه قراية بتثبت إن ده بيحصل فعلاً.",
+    "en": "The room lets the server sleep, and there is a reading that shows it happening."
   },
   "id_def": 4
 }
