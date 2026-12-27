@@ -97,6 +97,25 @@ async function servedHash(url) {
   }
 }
 
+/* A ROW THAT WAITS FOR A BUILD TELLS THE RUN WHEN THE BUILD ARRIVES. Cortex sat unpinned for four days after the
+ * look he approved had shipped, because the only way it moved was somebody noticing. A row that names the change it
+ * waits for (pin_when.since, and the commit it landed in) is judged here: when a release of that product is published
+ * after the change, the run says so in its own line. The row stays could-not-check until a person pins it - this does
+ * not pin anything - but the gap stops being silent, which is the part that needed a memory.
+ *
+ * Kept as a pure function of the rows so the planted cases can drive it without the network. */
+function pinnableNow(pin, rows) {
+  const w = pin.pin_when;
+  if (!w || !w.since) return [];
+  const since = Date.parse(w.since);
+  if (!Number.isFinite(since)) return [`PINNABLE NOW could not be judged for ${pin.product}: pin_when.since ${JSON.stringify(w.since)} is not a date`];
+  const after = (rows || []).filter((r) => r && r.tag && r.published && Number.isFinite(Date.parse(r.published)) && Date.parse(r.published) > since);
+  if (after.length === 0) return [];
+  after.sort((a, b) => Date.parse(a.published) - Date.parse(b.published));
+  const first = after[0];
+  return [`PINNABLE NOW: ${pin.product} - ${first.tag} was published ${first.published}, after ${w.since_commit || w.since} (${w.what || 'the change this row waits for'}), so the look now has a build to be pinned to`];
+}
+
 async function servedVersion(url) {
   try {
     const res = await fetch(url, { redirect: 'follow' });
@@ -162,6 +181,18 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
     const noBuild = current.length === 0 || !current[0].build;
     if (noBuild) {
       cannot(`${pinsPath}: ${who}: no pinned_build - ${current.length === 0 ? 'the pin has no current row' : 'the current row names no build'}, so nothing here can be compared with what is shipped`, `${who}: no pinned_build`);
+      if (pin.pin_when && !offline) {
+        const platforms = Array.isArray(pin.pin_when.platforms) && pin.pin_when.platforms.length ? pin.pin_when.platforms : ['windows', 'linux', 'mac'];
+        const feeds = [];
+        for (const os of platforms) {
+          const url = `https://datum-dl.pages.dev/version/${pin.product}/${os}`;
+          try {
+            const res = await fetch(`${url}?cb=${Date.now()}`, { headers: { 'user-agent': 'aethon-look-pins/1' } });
+            if (res.ok) feeds.push(await res.json());
+          } catch { /* a feed that cannot be read is not a release that did not happen; the row stays could-not-check */ }
+        }
+        for (const l of pinnableNow(pin, feeds)) lines.push(l);
+      }
     } else if (pin.claim_form !== 'first_carried_at' && pin.claim_form !== 'first_pinned_at') {
       fail(`${pinsPath}: ${who} declares claim_form ${JSON.stringify(pin.claim_form)}, which is neither first_carried_at nor first_pinned_at - a pin has to say which of the two forms it uses`);
       continue;
@@ -511,6 +542,24 @@ async function selfTest() {
   noBuild.pins[0].rows = [];
   r = await run(noBuild);
   r.code === 3 && r.lines.some((l) => l.includes('no pinned_build')) ? ok('a pin with no build is could-not-check, and says no pinned_build') : no(`no build gave ${r.code}: ${r.lines.join(' | ')}`);
+
+  /* THE ROW THAT WAITS FOR A BUILD, PLANTED. Three directions, driven through the same function the live row uses:
+     a release after the change is named with its tag and time, a release before it says nothing, and a pin_when.since
+     that is not a date says so rather than waiting quietly forever. */
+  {
+    const waiting = { product: 'fixture', look: 'x', pin_when: { since: '2026-12-23T18:35:08+02:00', since_commit: '178349a55b', what: 'the aurora look' } };
+    const after = pinnableNow(waiting, [{ tag: 'fixture-v9.9.9', published: '2026-12-23T17:47:18Z' }]);
+    after.length === 1 && /PINNABLE NOW: fixture - fixture-v9\.9\.9 was published/.test(after[0]) && /after 178349a55b/.test(after[0])
+      ? ok('a release after the change makes the row print PINNABLE NOW with the tag and the time')
+      : no(`a release after the change did not print PINNABLE NOW: ${JSON.stringify(after)}`);
+    const before = pinnableNow(waiting, [{ tag: 'fixture-v9.9.8', published: '2026-12-23T16:00:00Z' }]);
+    before.length === 0 ? ok('a release before the change says nothing') : no(`a release before the change printed ${JSON.stringify(before)}`);
+    const bad = pinnableNow({ product: 'fixture', pin_when: { since: 'soon' } }, []);
+    bad.length === 1 && /is not a date/.test(bad[0]) ? ok('a since that is not a date is named rather than waited on') : no(`a bad since printed ${JSON.stringify(bad)}`);
+    const none = pinnableNow({ product: 'fixture' }, []);
+    none.length === 0 ? ok('a row with no pin_when prints nothing at all') : no(`a row with no pin_when printed ${JSON.stringify(none)}`);
+  }
+
 
   const noBuildNoLook = base();
   noBuildNoLook.pins[0].rows = [];
