@@ -796,6 +796,13 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  /* THE RELAY ROUTE, mirrored for the build check and for local work. The Worker mints credentials from a key in its
+     environment; this process has no such key, so it answers the unconfigured shape honestly instead of pretending. */
+  if (url.pathname === "/turn/ice") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ ok: false, error: "turn_not_configured" }));
+  }
+
   if (url.pathname === "/account" && req.method === "POST") {
     let body = "";
     req.on("data", (d) => { body += d; if (body.length > 100000) req.destroy(); });

@@ -49,6 +49,10 @@ const MAX_ATT_KEEP = 10;
    project is long, so one note takes four thousand characters; five hundred of them is more than a student writes
    in a year, and the oldest fall off the front rather than the store growing for ever. */
 const MAX_SELF = 500;
+/* HOW LONG A MINTED RELAY CREDENTIAL IS GOOD FOR, AND WHY IT IS A DAY. A call lasts minutes; a credential that lives a
+   day means a student who opens the room tomorrow does not meet an expiry in the middle of a lesson, and the page
+   stops using it a minute before it ends. The key itself never leaves this server. */
+const TURN_TTL = 86400;
 const MAX_SELF_TEXT = 4000;
 /* THE LIVENESS WINDOW IS THE PAGE'S BEAT, NOT A NUMBER OF ITS OWN. It was 40s beside a 15s beat; the page
    now beats at 60s with 0-20% jitter (app/app.js), so the window is 120s - above the 72s a fully jittered
@@ -1307,6 +1311,48 @@ export class Room {
      could name somebody else's notes, the store is keyed by the token's own account, and it is there the first time
      it is opened - no setup step and nothing to invite anyone into.
      The three routes are /self (read), /self/send and /self/delete, and each answers only to a token. */
+  /* THE RELAY'S CREDENTIALS ARE MINTED HERE, AND THE KEY NEVER LEAVES THIS SERVER.
+     The page used to carry one Google STUN entry and nothing else, which is enough only when two students can reach
+     each other directly: behind a school firewall or a carrier NAT they cannot, and a call that needs a relay simply
+     fails. A TURN credential is short-lived and per-caller; a TURN key is neither, so the key stays in this Worker's
+     environment and this route is the only thing that ever sees it. What the page receives is a list of servers and
+     the ttl they are good for.
+     TWO PROVIDERS, ONE SHAPE, because the switch has to be a secret and not a code change: TURN_PROVIDER=metered reads
+     TURN_APP and TURN_API_KEY, anything else (or unset) reads TURN_KEY_ID and TURN_KEY_SECRET for Cloudflare.
+     AN UNCONFIGURED ROOM IS NOT AN ERROR THE PAGE SHOWS: it answers ok:false, the page keeps its STUN fallback, and a
+     call still works wherever it works today. */
+  async turnIce(request) {
+    const json = { "content-type": "application/json" };
+    const list = await this.mintIce();
+    if (!list) return new Response(JSON.stringify({ ok: false, error: "turn_not_configured" }), { headers: this.cors(json) });
+    return new Response(JSON.stringify({ ok: true, iceServers: list, ttl: TURN_TTL }), { headers: this.cors(json) });
+  }
+
+  async mintIce() {
+    const env = this.env || {};
+    const provider = String(env.TURN_PROVIDER || "cloudflare").toLowerCase();
+    try {
+      if (provider === "metered") {
+        const app = String(env.TURN_APP || "");
+        const key = String(env.TURN_API_KEY || "");
+        if (!app || !key) return null;
+        const r = await fetch("https://" + app + ".metered.live/api/v1/turn/credentials?apiKey=" + encodeURIComponent(key));
+        const d = await r.json();
+        return Array.isArray(d) && d.length ? d : null;
+      }
+      const id = String(env.TURN_KEY_ID || "");
+      const secret = String(env.TURN_KEY_SECRET || "");
+      if (!id || !secret) return null;
+      const r = await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/" + encodeURIComponent(id) + "/credentials/generate-ice-servers", {
+        method: "POST",
+        headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
+        body: JSON.stringify({ ttl: TURN_TTL })
+      });
+      const d = await r.json();
+      return (d && Array.isArray(d.iceServers) && d.iceServers.length) ? d.iceServers : null;
+    } catch (e) { return null; }
+  }
+
   async selfList(request, url) {
     const json = { "content-type": "application/json" };
     const name = await this.accNameOf(url.searchParams.get("token"));

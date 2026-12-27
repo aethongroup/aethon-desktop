@@ -2629,7 +2629,42 @@ async function sendMsg() {
 }
 
 /* ---------- screen share and voice over WebRTC ---------- */
-const RTC_CFG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+/* THE ICE LIST IS NOT A CONSTANT ANY MORE, AND THE RELAY CREDENTIAL NEVER REACHES THE PAGE.
+   It was one Google STUN entry, which is enough when two students can reach each other and nothing at all when they
+   cannot: no NAT or firewall gets crossed without a relay. The list now comes from the room's own route, which mints
+   short-lived TURN credentials server-side and hands back iceServers with the ttl they are good for. This page never
+   holds a TURN key or a secret - it holds credentials that expire.
+   THE STUN ENTRY STAYS AS THE FALLBACK, because a call that works today must not stop working because a route is
+   down: if the fetch fails, or answers nothing, or answers something that is not a list, this is the list. And the
+   minted list is never kept past its own ttl - a stale credential is a connection that fails at the worst moment. */
+const RTC_FALLBACK = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+let rtcCfg = RTC_FALLBACK;
+let rtcCfgUntil = 0;
+let rtcCfgPending = null;
+async function ensureIce() {
+  if (rtcCfgUntil > Date.now()) return rtcCfg;
+  if (rtcCfgPending) return rtcCfgPending;
+  rtcCfgPending = (async () => {
+    try {
+      const r = await fetch(ROOM + "/turn/ice", { cache: "no-store" });
+      const d = await r.json();
+      if (d && d.ok && Array.isArray(d.iceServers) && d.iceServers.length) {
+        rtcCfg = { iceServers: d.iceServers };
+        const ttl = Number(d.ttl) || 0;
+        /* a minute early, and never a zero-length window: a list that expires while a call is being set up is the
+           same as no list */
+        rtcCfgUntil = ttl > 120 ? Date.now() + (ttl - 60) * 1000 : 0;
+        try { console.log("AlHayatIce: relay list from the room, " + d.iceServers.length + " server(s), ttl " + ttl); } catch (e) {}
+        return rtcCfg;
+      }
+      try { console.log("AlHayatIce: the room has no relay list (" + ((d && d.error) || "empty") + "), using STUN only"); } catch (e) {}
+    } catch (e) {
+      try { console.log("AlHayatIce: the relay route did not answer, using STUN only"); } catch (e2) {}
+    }
+    rtcCfg = RTC_FALLBACK; rtcCfgUntil = 0; return rtcCfg;
+  })();
+  try { return await rtcCfgPending; } finally { rtcCfgPending = null; }
+}
 const peers = new Map();          // peer device -> RTCPeerConnection
 let localStream = null;           // screen (and mic when on)
 
@@ -2658,7 +2693,7 @@ async function signalSend(to, data) {
 
 function newPeer(peerDevice) {
   if (peers.has(peerDevice)) return peers.get(peerDevice);
-  const pc = new RTCPeerConnection(RTC_CFG);
+  const pc = new RTCPeerConnection(rtcCfg);
   pc.onicecandidate = (ev) => { if (ev.candidate) signalSend(peerDevice, { type: "ice", candidate: ev.candidate }); };
   pc.ontrack = (ev) => {
     state.room.remoteStream = ev.streams[0];
@@ -2708,6 +2743,7 @@ async function startShare() {
     localStream.getVideoTracks()[0].onended = () => stopShare();
     if (state.route === "room") render();
     signalSend(null, { type: "share-start", name: MY_NAME() });
+    await ensureIce();
     for (const p of otherDevices()) {
       const pc = newPeer(p.id);
       localStream.getTracks().forEach((t) => pc.addTrack(t, localStream));
@@ -2774,6 +2810,7 @@ async function toggleMic() {
     /* THE MIC IS LIVE, AND THE LINE SAYS SO. A microphone that opens and a microphone that is refused look the same in
        a frame; they do not look the same in the log. */
     try { console.log("AlHayatMic: on tracks=" + mic.getAudioTracks().length); } catch (e) {}
+    await ensureIce();
     for (const p of otherDevices()) {
       const pc = newPeer(p.id);
       mic.getTracks().forEach((t) => pc.addTrack(t, mic));
@@ -2805,6 +2842,7 @@ async function rtcOnSignal(from, data) {
     return;
   }
   if (data.type === "offer") {
+    await ensureIce();
     const pc = newPeer(from);
     await pc.setRemoteDescription(data.sdp);
     const answer = await pc.createAnswer();
@@ -2818,6 +2856,7 @@ async function rtcOnSignal(from, data) {
     return;
   }
   if (data.type === "ice") {
+    if (!peers.get(from)) await ensureIce();
     const pc = peers.get(from) || newPeer(from);
     try { await pc.addIceCandidate(data.candidate); } catch {}
   }

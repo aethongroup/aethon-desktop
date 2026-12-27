@@ -1,10 +1,10 @@
 {
-  "version": "1.5.291",
-  "webVersion": "1.5.291",
+  "version": "1.5.292",
+  "webVersion": "1.5.292",
   "date": "2026-12-27",
   "notes": {
-    "ar": "اختصارات VS Code وSpck بقت شغالة في شاشة الكود: تعليق السطر والكتلة، نسخ السطر وتحريكه، مسح السطر، تحديد السطر، سطر جديد فوق وتحت، مسافة زيادة وأقل، تراجع وإعادة، بحث واستبدال، روح للسطر، وتحديد متعدد حقيقي بـ Ctrl+D. وعلى الموبايل شريط فوق الكيبورد وقائمة بكل الأوامر بمفاتيحها، والاتنين بينادوا نفس الكود اللي المفتاح بيناديه.",
-    "en": "VS Code's and Spck's shortcuts now work in the code screen: line and block comments, copy and move a line, delete line, select line, a new line above and below, indent and outdent, undo and redo, find and replace, go to line, and a real multi-cursor on Ctrl+D. On a phone a bar above the keyboard and a list of every command with its key, and both call the same code the key calls."
+    "ar": "المكالمة بقت بتاخد سيرفرات التوصيل من الغرفة نفسها بدل سيرفر واحد ثابت، ولو الغرفة ماعندهاش سيرفر توصيل بيفضل الشغّال زي ما هو. مفيش حاجة هتلاحظها دلوقتي، بس ده اللي بيخلي المكالمة تعدي من شبكة مقفولة لما نشغل التوصيل.",
+    "en": "The call now takes its connection servers from the room itself instead of one fixed server, and falls back to that one when the room has no relay. Nothing changes on screen today; this is what lets a call cross a locked-down network once a relay is switched on."
   },
   "id_def": 4
 }
