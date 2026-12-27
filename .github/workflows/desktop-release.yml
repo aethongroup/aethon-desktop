@@ -3414,6 +3414,35 @@ jobs:
           echo "- feed poke for ${{ inputs.tag }}: ask rc=$ask_rc, readback$readback" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
           echo "feed poke: ask rc=$ask_rc, readback$readback - the feed's own generation is later than this release, so lateness here is the schedule's business and not this release's"
           exit 0
+      # THE DOWNLOAD LINK MUST HAND PEOPLE THIS RELEASE, NOT THE ONE BEFORE IT. The feed poke above ends
+      # `exit 0` on purpose - a queued regeneration is the schedule's business, and a red there would be a
+      # wrong story about a good release. Measured 2026-12-27, that left the other half unmeasured:
+      # alhayat-room-desktop-v1.5.318 went public at 21:19 and /latest/alhayat-room/windows kept serving the
+      # 1.5.315 installer until the rebuild landed at about 21:32. Thirteen minutes of every release handing
+      # out the previous build, and nothing failed in them.
+      #
+      # So this asserts the pointer itself, for the platforms the release carries, and names a platform it
+      # does not carry instead of leaving that platform quietly two versions behind. It waits, because the
+      # rebuild is asynchronous, and then it is a verdict: the sentence names the build a person actually got.
+      - name: The download link hands people this release, not the one before it
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          SLUG: ${{ inputs.slug }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null || true)
+          if [ -z "$assets" ]; then
+            echo "COULD-NOT-RUN: the release's own asset list did not read, so which platforms it carries is unknown and no pointer was asserted"
+            exit 3
+          fi
+          export CARRY_WINDOWS=0 CARRY_LINUX=0 CARRY_MAC=0
+          printf '%s\n' "$assets" | grep -qE '\.exe$' && export CARRY_WINDOWS=1 || true
+          printf '%s\n' "$assets" | grep -qE '\.AppImage$|_amd64\.deb$' && export CARRY_LINUX=1 || true
+          printf '%s\n' "$assets" | grep -qE '\.dmg$' && export CARRY_MAC=1 || true
+          bash tools/release/latest-pointer-assert.sh --slug "$SLUG" --tag "$TAG" --version "$VERSION" --wait 60
+
       - name: Every secret this job needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report
