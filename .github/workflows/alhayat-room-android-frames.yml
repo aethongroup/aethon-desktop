@@ -80,6 +80,22 @@ jobs:
           test -s alhayat-room-android-src/app/src/main/assets/content.json || { echo "FAIL: no content.json was generated"; exit 1; }
           test -s alhayat-room-android-src/app/src/main/assets/i18n.json || { echo "FAIL: no i18n.json was generated"; exit 1; }
 
+      - name: The page this package carries, composed from the shell this tree builds
+        # THE TWIN IS GONE. assets/app.html used to be checked in, and it was a snapshot stamped by hand: this
+        # file read alhayat-room-web-1.5.24 while the tree built 1.5.282, and a lane that read it photographed a
+        # page the tree no longer had. The asset is produced here, from alhayat-room/app at the version that tree
+        # names, so the page and the stamp inside it cannot disagree with the shell.
+        run: |
+          set -euo pipefail
+          SHELL_V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
+          echo "the shell this tree builds: alhayat-room-web-$SHELL_V"
+          python3 alhayat-room-android-src/bundle-page.py \
+            --src alhayat-room/app \
+            --out alhayat-room-android-src/app/src/main/assets/app.html \
+            --room-base http://10.0.2.2:8100 \
+            --version "$SHELL_V"
+          echo "packaged page: $(wc -c < alhayat-room-android-src/app/src/main/assets/app.html) bytes"
+
       - name: Build the debug APK these frames are taken from
         working-directory: alhayat-room-android-src
         run: |

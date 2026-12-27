@@ -42,3 +42,7 @@ ev/
 # nobody thought to ignore.
 ev[0-9]*/
 *-evidence/
+
+# Produced at build time from alhayat-room/app by bundle-page.py. A checked-in copy is a second
+# source, and the second source is the one that goes stale (it read 1.5.24 while the tree built 1.5.282).
+alhayat-room-android-src/app/src/main/assets/app.html
