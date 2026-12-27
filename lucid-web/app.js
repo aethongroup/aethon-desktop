@@ -1799,12 +1799,25 @@ async function sendMessage(text, attachments) {
       /* THE CARD'S "NO" GOES TO THE AGENT NOW. It used to print the sentence and send nothing, so the agent waited
          out its 300 seconds and then told the person the plan had timed out - a sentence about them that was not
          true. The plan id travels with it, and the trace keeps the fact so a probe can read it. */
+      /* THE ANSWER IS RECORDED WHERE THE INSTRUMENT READS IT, AND THE SENTENCE IS THE ANSWER'S OWN. Measured on run
+         52045653495 (Windows, 1.10.170): the deny button was pressed, the page sent the deny, and the probe read
+         events:0 and denied:false - because denyPlan returns a PROMISE, this handler threw its .text away (a promise
+         has none) and nothing put the agent's answer into window.__lucidDeskTrace. The probe looks for the app's own
+         cancelled result, and the page never wrote one down. So: the answer is awaited, the trace keeps both the fact
+         that the deny was sent and the agent's own reply, and the sentence a person reads is the resolved one. */
       no.onclick = () => {
         const denied = d.denyPlan(plan.planId);
         if (window.__lucidDeskTrace) window.__lucidDeskTrace.denySent = { op: 'deny', planId: plan.planId };
-        dm.content = (denied && denied.text) || window.LucidDesk.strings('denied'); dm.desk = 'denied';
+        dm.content = window.LucidDesk.strings('denied'); dm.desk = 'denied';
         saveNow(); renderAll(); scrollBottom(true);
-        if (denied && denied.catch) denied.catch(() => {});
+        if (denied && denied.then) {
+          denied.then((r) => {
+            if (window.__lucidDeskTrace) window.__lucidDeskTrace.denyAnswer = { ok: !!(r && r.ok), raw: (r && r.raw) || null, at: Date.now() };
+            if (r && r.text) { dm.content = r.text; saveNow(); renderAll(); }
+          }).catch((e) => {
+            if (window.__lucidDeskTrace) window.__lucidDeskTrace.denyAnswer = { ok: false, error: String((e && e.message) || e), at: Date.now() };
+          });
+        }
       };
       /* A GATED STEP IS A QUESTION THE PERSON ANSWERS, IN HIS OWN LANGUAGE, WITH THE ANSWER RECORDED.
          The agent stops and asks before it does anything that needs permission, and it waits. A page with

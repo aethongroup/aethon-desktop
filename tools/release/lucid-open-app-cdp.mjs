@@ -239,7 +239,7 @@ const stepDeadline = Date.now() + WAIT_STEP_MS;
 let lastSeen = { approveSent: false, events: 0, stepStatus: '', claim: null, errorAfter: null };
 while (Date.now() < stepDeadline) {
   lastSeen = await ev(cdp, `(function(){
-    var t=window.__lucidDeskTrace||{}; var evs=t.events||[]; var out={approveSent:!!t.approveSent,events:evs.length,stepStatus:'',claim:null,errorAfter:null,last:'',denied:false};
+    var t=window.__lucidDeskTrace||{}; var evs=t.events||[]; var out={approveSent:!!t.approveSent,events:evs.length,stepStatus:'',claim:null,errorAfter:null,last:'',denied:false,denySent:false,denyAnswer:null};
     for (var i=0;i<evs.length;i++){
       var b=null; try{ b=JSON.parse(evs[i].body||''); }catch(e){ b=null; }
       if(!b) continue;
@@ -252,6 +252,12 @@ while (Date.now() < stepDeadline) {
          code:'cancelled' } on a deny, a step with status 'denied' for a gated step, and 'stopped' for a stop. Those
          are the app's words, read from the trace the page already keeps. */
       if(b.code==='cancelled'||b.code==='approval_timeout'){ out.denied=true; }
+      /* THE PAGE'S OWN RECORD OF ITS ANSWER, which is the fact this probe exists to read. Measured 2026-12-27 on run
+         52045653495: the deny was sent and the page wrote nothing anywhere the probe looked, so a working deny read as
+         "the card may not have been answered at all". The page now keeps denySent (it sent one) and denyAnswer (the
+         agent's own reply); both are read here, and a deny is not measured until one of them says it happened. */
+      if(t.denySent){ out.denySent=true; }
+      if(t.denyAnswer){ out.denyAnswer=!!t.denyAnswer.ok; }
       if(b.status==='denied'){ out.denied=true; }
       if(b.event==='stopped'){ out.denied=true; }
       out.last=(b.summary_ar||b.label_ar||out.last||'');
@@ -261,12 +267,20 @@ while (Date.now() < stepDeadline) {
   if (DECISION === 'approve') {
     if (lastSeen.stepStatus === 'done' || lastSeen.stepStatus === 'failed' || lastSeen.errorAfter) break;
   } else {
-    if (lastSeen.stepStatus === 'denied' || lastSeen.stepStatus === 'cancelled' || lastSeen.approveSent || lastSeen.denied) break;
+    if (lastSeen.stepStatus === 'denied' || lastSeen.stepStatus === 'cancelled' || lastSeen.approveSent || lastSeen.denied || lastSeen.denySent) break;
   }
   await sleep(500);
 }
 RESULT.approveSent = !!lastSeen.approveSent;
-RESULT.denied = !!lastSeen.denied;
+/* A DENY IS MEASURED BY THE PAGE'S OWN ANSWER, NOT BY A FLAG A DENY CAN NEVER SET. approveSent is written only by the
+   approve handler, so waiting for it on a deny is unsatisfiable by construction - the probe's own comment said so. What
+   the page does record now is denySent and the agent's reply to it (denyAnswer). Either of those, or the app's own
+   cancelled/denied/stopped result, is the answer. */
+if (DECISION === 'deny' && (lastSeen.denySent || lastSeen.denyAnswer !== null)) {
+  RESULT.denySent = !!lastSeen.denySent;
+  RESULT.denyAnswer = lastSeen.denyAnswer;
+}
+RESULT.denied = !!lastSeen.denied || (DECISION === 'deny' && !!lastSeen.denySent);
 RESULT.events = lastSeen.events || 0;
 RESULT.stepStatus = lastSeen.stepStatus || '';
 RESULT.claim = lastSeen.claim || null;

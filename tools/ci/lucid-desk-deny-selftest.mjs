@@ -61,6 +61,17 @@ calls.length = 0;
 const r = await task.denyPlan('pl-deny-2');
 check('a deny still answers with the denied sentence', typeof (r && r.text) === 'string' && r.text.length > 0, true);
 
+/* THE PAGE'S OWN HANDLER HAS TO USE IT, AND ITS ANSWER HAS TO BE WRITTEN DOWN. The three cases above drive the module,
+   so they are green on a page whose deny button never calls denyPlan - which is exactly the shape that failed on run
+   52045653495: the module sent the deny, the page threw the promise's .text away and recorded nothing, and the probe
+   read events:0, denied:false. These two cases read the page itself, and each fails when the call is never made. */
+const fs = await import('node:fs');
+const appJs = (() => { try { return fs.readFileSync(path.resolve('lucid-web/app.js'), 'utf8'); } catch (e) { return ''; } })();
+check('the page has a deny handler at all', appJs.includes('no.onclick'), true);
+check('the card\'s no calls denyPlan', /no\.onclick[\s\S]{0,400}?d\.denyPlan\(/.test(appJs), true);
+check('the deny answer is recorded in the trace', /denyAnswer\s*=/.test(appJs), true);
+check('the deny answer is read from the promise, not from the promise object', /denied\.then\(/.test(appJs), true);
+
 let bad = 0;
 for (const [name, got, want] of cases) {
   if (JSON.stringify(got) !== JSON.stringify(want)) {
