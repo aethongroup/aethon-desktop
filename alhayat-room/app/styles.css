@@ -729,6 +729,14 @@ body.gated .view{padding-bottom:24px}
 .share{margin-top:16px}
 .share-h{display:flex;align-items:center;justify-content:space-between}
 .share-row{display:flex;gap:8px;margin-top:8px}
+/* FOUR CONTROLS, ONE SHAPE EACH. On a phone the room row holds screen share, the mic, hold-to-talk and the hand;
+   four across 362px makes every label wrap and no two buttons the same height, which reads as a control that is
+   not complete in itself. Two even columns on phones, one row from 600px up, and every button full width of its
+   cell so all four are equal by construction rather than by the length of their words. */
+@media (max-width:599px){
+  .share-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .share-row>.btn-sm,.share-row>.btn{width:100%;min-width:0;justify-content:center;white-space:nowrap}
+}
 .stage{margin-top:10px;border-radius:10px;overflow:hidden;background:#0b1118;position:relative;aspect-ratio:16/9}
 .stage video{width:100%;height:100%;object-fit:contain;display:block;background:#0b1118}
 .stage-note{position:absolute;inset:auto 8px 8px 8px;background:rgba(179,38,30,.92);color:#fff;font-size:10px;padding:6px 9px;border-radius:10px;text-align:center}

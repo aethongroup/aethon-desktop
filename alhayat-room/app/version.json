@@ -1,10 +1,10 @@
 {
-  "version": "1.5.304",
-  "webVersion": "1.5.304",
+  "version": "1.5.305",
+  "webVersion": "1.5.305",
   "date": "2026-12-27",
   "notes": {
-    "ar": "زر «اضغط واتكلم» رجع في الغرفة جنب مايك التشغيل، وبيفضل مضغوط طول ما صباعك عليه.",
-    "en": "Hold-to-talk is back in the room beside the mic toggle, and stays pressed while your finger is on it."
+    "ar": "زر «اضغط واتكلم» رجع، وأزرار الغرفة الأربعة بقوا اتنين فوق واتنين تحت بنفس المقاس.",
+    "en": "Hold-to-talk is back, and the room's four controls are two rows of two, all the same size."
   },
   "id_def": 4
 }
