@@ -869,6 +869,13 @@ var PRODUCTS = {
   // shared desktop workflow, which puts Linux, Windows and macOS assets on one tag, so the same
   // prefix answers both the desk and the mac route rather than a second family nobody has.
   nur: { desk: ["nur-desktop-v"], mac: ["nur-desktop-v"], android: ["nur-android-v"], web: null },
+  // MAKTAB LIBRARY publishes one desktop tag carrying the Windows installer, the AppImage and the .deb, and no
+  // mac, Android or web package. It went missing from the feed rather than lagging in it: the release
+  // maktab-library-desktop-v1.0.1 was published on 2026-12-27, no family here claimed its tag, so the
+  // generation refused with "1 release(s) carry a desktop package that no product family in the download
+  // router claims" and the downloads feed froze at its 15:37 generation for every product. A product missing
+  // from the table is not a product with nothing to download; it is a route that cannot exist.
+  "maktab-library": { desk: ["maktab-library-desktop-v"], mac: null, android: null, web: null },
   // ORBIT is the system's own shell - the thing a device boots into - and not a program a person installs from a
   // browser. Its browser surface at orion-2t5.pages.dev is a preview of the interface, and there is no separate web
   // package to download. This entry exists so the absence is a declaration rather than an omission: without it,

@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-22T19:53:20.714Z",
+  "generated": "2026-12-27T16:35:11.339Z",
   "families": {
     "forge": {
       "windows": [
@@ -273,6 +273,25 @@
       "android": [
         "nur-android-v"
       ],
+      "web": null
+    },
+    "maktab-library": {
+      "windows": [
+        "maktab-library-desktop-v"
+      ],
+      "linux": [
+        "maktab-library-desktop-v"
+      ],
+      "linux-deb": [
+        "maktab-library-desktop-v"
+      ],
+      "mac": [
+        "maktab-library-desktop-v"
+      ],
+      "mac-intel": [
+        "maktab-library-desktop-v"
+      ],
+      "android": null,
       "web": null
     },
     "orbit": {
@@ -599,6 +618,14 @@
       "android": [
         "nur-android-v"
       ],
+      "web": null
+    },
+    "maktab-library": {
+      "desk": [
+        "maktab-library-desktop-v"
+      ],
+      "mac": null,
+      "android": null,
       "web": null
     },
     "orbit": {
