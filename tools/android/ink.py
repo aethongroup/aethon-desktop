@@ -1,94 +1,151 @@
 #!/usr/bin/env python3
-"""Read the boxes ink.mjs captured and say which ones paint nothing, or paint a hollow rectangle.
+"""What changed inside one box of the screen, read from raw pixels and from nothing else.
 
-    python3 tools/android/ink.py /tmp/ink/index.json
+    adb exec-out screencap > out/a.raw          # raw: w, h, format, then RGBA_8888
+    adb exec-out screencap > out/b.raw
+    python3 tools/android/ink.py diff --box 20,562,700,663 --min 100 out/a.raw out/b.raw
 
-A control with a character in it passes every structural test and can still paint a missing-glyph box: the DOM has
-a glyph, the font does not, and the renderer draws tofu. So the test is the pixels. For each box the background is
-estimated by blurring the image, the ink is what differs from that estimate, and a box is reported when
+Why this exists: on this panel uiautomator never returns the app's window - run 52036902317 spent twenty seconds
+dumping and every dump came from package com.android.launcher3 while the app was the focused, resumed activity and
+the entry form was on the screen. A read-back that depends on that tree is a read-back that cannot run here. The
+pixels are what the person sees, and screencap's raw stream is stdlib-parseable, so the field's own ink is the
+evidence: the placeholder gone and the typed name in its place changes hundreds of pixels inside the box, and a tap
+that missed changes none of them.
 
-  blank   the ink covers less than 0.6% of the box (nothing was drawn)
-  hollow  the ink is a rectangle outline with an empty middle - the tofu box
-
-Both are printed with the route, the id or label, and the glyph that was asked for.
+Exit 0 when at least --min pixels inside the box changed, 1 when fewer did (and it prints the number), 3 when a
+frame cannot be read at all - a frame that is not a frame is not a measurement.
 """
-import json
 import sys
 
-from PIL import Image, ImageFilter
 
-INK_DIFF = 26          # a pixel is ink when it differs from the blurred background by this much
-BLANK_FRACTION = 0.006  # less ink than this and the box paints nothing
-EDGE_COVERAGE = 0.55   # how much of a bbox edge must be ink before the shape counts as a rectangle
-HOLLOW_FILL = 0.40     # and how little of the inside may be ink for it to be a hollow one
+def load(path):
+    with open(path, "rb") as f:
+        b = f.read()
+    if len(b) < 12:
+        raise ValueError("%s is %d bytes, too short for a screencap header" % (path, len(b)))
+    w = int.from_bytes(b[0:4], "little")
+    h = int.from_bytes(b[4:8], "little")
+    fmt = int.from_bytes(b[8:12], "little")
+    for header in (12, 16):
+        if len(b) - header == w * h * 4:
+            return w, h, fmt, header, b
+    raise ValueError("%s: header says %dx%d (format %d) but the file is %d bytes, which is not w*h*4 plus 12 or 16"
+                     % (path, w, h, fmt, len(b)))
 
 
-def analyse(path):
-    """Ink inside a control, with the control's own background and border kept out of it.
+def box(argv):
+    spec = argv[argv.index("--box") + 1]
+    x1, y1, x2, y2 = (int(v) for v in spec.split(","))
+    return x1, y1, x2, y2
 
-    The centre 60% is what is examined: a glyph lives there, and the border and the rounded corners do not. The
-    background is the most common value in that region, so a fill, a gradient's middle or a lifted surface all
-    read as "not ink"; ink is what differs from it. A tofu box is a rectangle outline - high coverage on all four
-    edges of its own bounding box and little inside it.
-    """
-    im = Image.open(path).convert('L')
-    w, h = im.size
-    if w < 12 or h < 12:
-        return None
-    cx0, cy0 = int(w * 0.20), int(h * 0.20)
-    cx1, cy1 = int(w * 0.80), int(h * 0.80)
-    crop = im.crop((cx0, cy0, cx1, cy1))
-    cw, ch = crop.size
-    hist = crop.histogram()
-    bgv = max(range(256), key=lambda v: hist[v])
-    px = crop.load()
-    mask = [[1 if abs(px[x, y] - bgv) > 30 else 0 for x in range(cw)] for y in range(ch)]
-    ink = sum(sum(r) for r in mask)
-    frac = ink / float(cw * ch)
-    if ink < 6:
-        return {'verdict': 'blank', 'ink_fraction': round(frac, 4)}
-    xs = [x for x in range(cw) for y in range(ch) if mask[x][y]]
-    ys = [y for y in range(ch) for x in range(cw) if mask[x][y]]
-    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-    bw, bh = x1 - x0 + 1, y1 - y0 + 1
-    fill = ink / float(bw * bh)
-    top = sum(mask[x][y0] for x in range(x0, x1 + 1)) / float(bw)
-    bot = sum(mask[x][y1] for x in range(x0, x1 + 1)) / float(bw)
-    left = sum(mask[x0][y] for y in range(y0, y1 + 1)) / float(bh)
-    right = sum(mask[x1][y] for y in range(y0, y1 + 1)) / float(bh)
-    edges = min(top, bot, left, right)
-    if frac < BLANK_FRACTION:
-        v = 'blank'
-    elif fill < HOLLOW_FILL and edges > EDGE_COVERAGE and 0.15 <= bw / float(cw) <= 0.9:
-        v = 'hollow'
-    else:
-        v = 'ok'
-    return {'verdict': v, 'ink_fraction': round(frac, 4), 'fill': round(fill, 3), 'edges': round(edges, 2),
-            'bbox': [x0, y0, bw, bh], 'size': [cw, ch]}
+
+def pixel(b, header, w, x, y):
+    i = header + (y * w + x) * 4
+    return b[i], b[i + 1], b[i + 2]
+
+
+def diff(argv):
+    x1, y1, x2, y2 = box(argv)
+    mn = int(argv[argv.index("--min") + 1]) if "--min" in argv else 100
+    paths = [a for a in argv if a.endswith(".raw")]
+    if len(paths) != 2:
+        print("usage: ink.py diff --box x1,y1,x2,y2 [--min N] before.raw after.raw", file=sys.stderr)
+        return 2
+    try:
+        wa, ha, fa, haa, ba = load(paths[0])
+        wb, hb, fb, hab, bb = load(paths[1])
+    except Exception as e:
+        print("COULD-NOT-RUN: a frame could not be read (%s), so what changed inside the box was not measured" % (e,))
+        return 3
+    if (wa, ha) != (wb, hb):
+        print("COULD-NOT-RUN: the two frames are %dx%d and %dx%d, so nothing inside a fixed box can be compared"
+              % (wa, ha, wb, hb))
+        return 3
+    x2 = min(x2, wa - 1)
+    y2 = min(y2, hb - 1)
+    changed = 0
+    total = 0
+    for y in range(max(0, y1), y2 + 1):
+        for x in range(max(0, x1), x2 + 1):
+            total += 1
+            a = pixel(ba, haa, wa, x, y)
+            c = pixel(bb, hab, wb, x, y)
+            if abs(a[0] - c[0]) + abs(a[1] - c[1]) + abs(a[2] - c[2]) > 24:
+                changed += 1
+    print("ink: %d of %d pixel(s) inside %d,%d,%d,%d changed (the bar is %d)"
+          % (changed, total, x1, y1, x2, y2, mn))
+    return 0 if changed >= mn else 1
+
+
+def selftest():
+    """The planted cases: a box that changed, a box that did not, and a file that is not a frame at all. Runs with
+    no device - it writes its own raw frames - so the instrument that replaces the tree can be proved where the tree
+    cannot be read."""
+    import struct
+    import tempfile
+    d = tempfile.mkdtemp(prefix="ink-selftest-")
+    w, h = 200, 300
+
+    def write(path, fill, box=None):
+        px = bytearray()
+        for y in range(h):
+            for x in range(w):
+                c = fill
+                if box and box[0] <= x < box[2] and box[1] <= y < box[3]:
+                    c = (230, 230, 210)
+                px += bytes((c[0], c[1], c[2], 255))
+        with open(path, "wb") as f:
+            f.write(struct.pack("<III", w, h, 1) + bytes(px))
+
+    a = d + "/a.raw"
+    b = d + "/b.raw"
+    c = d + "/c.raw"
+    write(a, (20, 20, 24))
+    write(b, (20, 20, 24), box=(10, 20, 190, 60))
+    write(c, (20, 20, 24))
+    with open(d + "/short.raw", "wb") as f:
+        f.write(b"\x01\x02")
+    cases = [
+        ("a box that changed is a change", diff(["diff", "--box", "0,20,199,60", "--min", "100", a, b]), 0),
+        ("a box that did not change is not", diff(["diff", "--box", "0,100,199,140", "--min", "100", a, c]), 1),
+        ("a file that is not a frame is COULD-NOT-RUN", diff(["diff", "--box", "0,0,10,10", d + "/short.raw", a]), 3),
+        ("frames of different sizes are COULD-NOT-RUN", diff(["diff", "--box", "0,0,10,10", a, short_frame(d, w, h)]), 3),
+    ]
+    bad = 0
+    for name, got, want in cases:
+        if got != want:
+            bad += 1
+            print("FAIL ink selftest: %s -> wanted exit %d, got %d" % (name, want, got))
+        else:
+            print("ok   ink selftest: %s" % name)
+    print("CASES RUN: %d" % len(cases))
+    if bad:
+        print("FAIL: ink self-test: %d of %d cases did not behave" % (bad, len(cases)))
+        return 1
+    print("PASS: ink self-test")
+    return 0
+
+
+def short_frame(d, w, h):
+    import struct
+    path = d + "/small.raw"
+    with open(path, "wb") as f:
+        f.write(struct.pack("<III", w // 2, h, 1) + bytes((w // 2) * h * 4))
+    return path
 
 
 def main():
-    index = json.load(open(sys.argv[1]))
-    rows = []
-    for c in index['controls']:
-        try:
-            r = analyse(c['file'])
-        except Exception as e:
-            continue
-        if not r:
-            continue
-        if r['verdict'] != 'ok':
-            rows.append((c, r))
-    print('captured %d boxes, flagged %d' % (len(index['controls']), len(rows)))
-    for c, r in rows:
-        print('%-7s %-9s %-14s %-26s %-18s ink=%.4f fill=%s edges=%s' % (
-            r['verdict'], c['route'], (c['id'] or '-')[:14], (c['txt'] or '')[:26], (c['cls'] or '')[:18],
-            r['ink_fraction'], r.get('fill'), r.get('edges')))
-    json.dump([{'verdict': r['verdict'], **{k: c[k] for k in ('route', 'id', 'cls', 'txt', 'tag', 'hook')},
-                'box': c['box'], 'file': c['file'], 'ink': r['ink_fraction']} for c, r in rows],
-              open(sys.argv[1].replace('index.json', 'flagged.json'), 'w'), ensure_ascii=False, indent=1)
-    print('wrote %s' % sys.argv[1].replace('index.json', 'flagged.json'))
+    argv = sys.argv[1:]
+    if "--selftest" in argv:
+        return selftest()
+    if not argv:
+        print(__doc__.strip().splitlines()[0], file=sys.stderr)
+        return 2
+    if argv[0] == "diff":
+        return diff(argv)
+    print("usage: ink.py diff --box x1,y1,x2,y2 [--min N] before.raw after.raw", file=sys.stderr)
+    return 2
 
 
-if __name__ == '__main__':
-    main()
+if __name__ == "__main__":
+    sys.exit(main())

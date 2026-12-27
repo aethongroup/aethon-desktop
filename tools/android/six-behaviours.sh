@@ -194,69 +194,64 @@ if [ -z "$NAME" ] || [ -z "$PIN" ]; then
   echo "COULD-NOT-RUN: ACCOUNT_NAME and ACCOUNT_PIN must be passed to this script (the workflow passes them as env); nothing was typed and nothing below is a verdict about the app"
   exit 3
 fi
-# THE STATE BEFORE THE FIRST DUMP, so the next run can tell two different things apart. If this read says the app is
-# in front and its pid is alive, and the refusal's read says the launcher and no pid, then the accessibility dump is
-# what took the app off the screen - the harness destroying the thing it measures. If this read already says the
-# launcher, the app left on its own before anything touched it. The instrument does not pick; the two reads do.
-whats_on_screen before-name-field "nothing - this is the state before the first dump"
-field_tap "اكتب اسمك" || { whats_on_screen name-field "the name field's placeholder"; echo "COULD-NOT-RUN: the name field's own placeholder is not on the entry screen, so nothing was tapped and nothing below this line is a verdict about the app"; exit 3; }
-sleep 2
-adb shell input text "$NAME"
-sleep 2
+# THE ENTRY IS MEASURED IN PIXELS AND IN THE APP'S OWN LOG, NOT IN THE ACCESSIBILITY TREE.
+# Run 52036902317 spent twenty seconds dumping and every dump came from package com.android.launcher3 while the app
+# was the focused, resumed activity with its pid alive and the entry form on the screen. A read-back that needs that
+# tree cannot run on this panel, so it stops being a dependency: the boxes and taps below are measured off the frame
+# itself (720x1600) - name 562..663, PIN 687..788, door 816..896 - and tools/android/coords.md's entry rows, which
+# sit 30 px above the fields' top edges here, are not used at all.
+NAME_BOX="20,562,700,663"; NAME_TAP="360,612"
+PIN_BOX="20,687,700,788";  PIN_TAP="360,737"
+DOOR_TAP="360,856"
+
+whats_on_screen before-entry "nothing - this is the state before the first tap"
+
+# entry_field <what> <box> <tap> <value>: tap the box, type, put the layout back with ESCAPE, and require the box's
+# own pixels to have changed. A tap that missed leaves the box identical, and that is COULD-NOT-RUN - the harness
+# could not do its part - never a verdict about the app.
+entry_field() {
+  _what="$1"; _box="$2"; _tap="$3"; _val="$4"
+  adb exec-out screencap > "out/1b-$_what-before.raw"
+  tap "$_tap" 2
+  adb shell input text "$_val"
+  sleep 2
+  adb shell input keyevent 111
+  sleep 2
+  adb exec-out screencap > "out/1c-$_what-after.raw"
+  if python3 tools/android/ink.py diff --box "$_box" --min 100 "out/1b-$_what-before.raw" "out/1c-$_what-after.raw"; then
+    echo "the $_what box changed after the tap and the typing: what was typed is in the field"
+  else
+    echo "COULD-NOT-RUN: the $_what box is unchanged after tapping it and typing, so nothing was typed into the field and nothing below this line is a verdict about the app"
+    exit 3
+  fi
+}
+
+entry_field name "$NAME_BOX" "$NAME_TAP" "$NAME"
+entry_field pin  "$PIN_BOX"  "$PIN_TAP"  "$PIN"
 ime_dialog
-if ! field_has "$NAME"; then
-  echo "COULD-NOT-RUN: '$NAME' is not in the accessibility tree after typing it - the tap did not land in the field, so nothing below this line is a verdict about the app"
-  exit 3
-fi
-echo "the name field holds the name it typed"
-field_tap "PIN" || { whats_on_screen pin-field "the PIN field's placeholder"; echo "COULD-NOT-RUN: the PIN field's own placeholder is not on the entry screen"; exit 3; }
-sleep 2
-adb shell input text "$PIN"
-sleep 2
-ime_dialog
-if ! field_has "$PIN"; then
-  echo "COULD-NOT-RUN: the PIN is not in the accessibility tree after typing it - the tap did not land in the field"
-  exit 3
-fi
-echo "the PIN field holds the PIN it typed"
-# THE KEYBOARD COVERS THE DOOR. On this panel the keyboard's top edge is above the button's, so the
-# button is pressed by its own word after the keyboard is put away - ESCAPE closes the IME without
-# leaving the WebView, which BACK does.
-adb shell input keyevent 111
-sleep 2
 shot 1a-entry-filled
-python3 tools/android/tap-text.py "ادخل" || python3 tools/android/tap-text.py "Enter" || { echo "COULD-NOT-RUN: the door's own label is not on the entry screen, so the sign-in could not be pressed"; exit 3; }
-sleep 8
+
+# THE DOOR IS PRESSED AT THE FRAME'S OWN NUMBER, and the proof that it opened is the app's own paint line: the page
+# logs "console paint route=<x>" every time it paints, so the room painting is the app saying it is in the room.
+ROOM_PAINTS_BEFORE=$(adb logcat -d 2>/dev/null | grep -c 'console paint route=room' || true)
+tap "$DOOR_TAP" 8
 ensure_app
 ime_dialog
-shot 1a-after-enter
-# THE FIELDS ARE READ BACK BEFORE ANYTHING IS PRESSED: a sign-in typed into one field is a frame of the
-# entry screen pretending to be a room, and every behaviour after it would be photographed on the wrong
-# screen.
-# THE DOOR HAS TO HAVE SHUT. A frame of the entry screen is not a room, and the six behaviours below
-# would be photographed on it. If an edit field is still on screen, the sign-in did not happen.
-{ echo "--- is the entry screen still up after pressing the door? ---"
-  # THE CALLER HAS TO CARRY WHAT THE CALLEE NOW SAYS. tap-text.py --has exits 3 when every dump came from another
-  # window (the launcher, while the app was still the focused activity - run 11). Read as "not found" that would
-  # declare the entry screen gone on a tree that never belonged to the app, and every behaviour after it would be
-  # photographed on the wrong screen.
-  python3 tools/android/tap-text.py --has "اكتب اسمك" --timeout 6 >/dev/null 2>&1
-  case "$?" in
-    0) echo "the name field's placeholder is still on screen" ;;
-    1) echo "the entry screen is gone" ;;
-    *) echo "COULD-NOT-RUN: the accessibility tree never came from the app after the door, so whether the entry screen is gone was not measured"; exit 3 ;;
-  esac
+ROOM_PAINTS_AFTER=$(adb logcat -d 2>/dev/null | grep -c 'console paint route=room' || true)
+{
+  echo "--- did the door open? the app's own paint lines ---"
+  echo "route=room paints before the press: ${ROOM_PAINTS_BEFORE:-0}"
+  echo "route=room paints after the press:  ${ROOM_PAINTS_AFTER:-0}"
 } | tee out/1c-entry-fields.txt
-python3 tools/android/tap-text.py --has "اكتب اسمك" --timeout 6 >/dev/null 2>&1
-HAS_RC=$?
-if [ "$HAS_RC" -eq 0 ]; then
-  echo "COULD-NOT-RUN: the entry screen is still up after pressing the door - its name field is still on screen - so the room was never entered and nothing below this line is a verdict about the app"
+if [ "${ROOM_PAINTS_AFTER:-0}" -gt "${ROOM_PAINTS_BEFORE:-0}" ]; then
+  echo "the door opened: the app painted route=room after the press"
+else
+  echo "COULD-NOT-RUN: the app painted route=room ${ROOM_PAINTS_AFTER:-0} time(s) after the door and ${ROOM_PAINTS_BEFORE:-0} before it, so the room was never entered and nothing below this line is a verdict about the app"
   exit 3
 fi
-if [ "$HAS_RC" -eq 3 ]; then
-  echo "COULD-NOT-RUN: the accessibility tree never came from the app after pressing the door, so whether the entry screen is gone was not measured - and a room nobody read is not a room"
-  exit 3
-fi
+shot 1a-after-enter
+# THE ENTRY SCREEN IS GONE WHEN THE APP SAYS IT PAINTED THE ROOM, which is the check above; there is no second
+# read of the same fact here, and nothing below depends on the accessibility tree to know where it is.
 python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || echo "note: no enter-the-room control"
 sleep 8
 ensure_app

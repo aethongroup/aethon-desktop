@@ -161,15 +161,26 @@ fi
 # after 20s" and its artifact held no picture of what was on the screen at that moment - the only evidence was a list
 # of launcher labels inside a sentence. Each screen refusal has to call whats_on_screen before it refuses, and the
 # read has to ask the system (dumpsys, pidof) rather than the accessibility walk that may have caused the change.
-# every screen refusal names its own read, so a refusal added later without one shows up here
+# THE ENTRY DOES NOT NEED THE TREE, because on this panel it never comes back: run 52036902317 dumped for twenty
+# seconds and every dump was package com.android.launcher3 while the app was focused, resumed, alive, and drawing the
+# entry form. The entry is proved in pixels and in the app's own paint line now, and each of those has to be there.
 MISSING=""
-grep -q 'whats_on_screen before-name-field' "$SCRIPT" || MISSING="$MISSING before-the-first-dump"
-grep -q 'field_tap "اكتب اسمك" || { whats_on_screen name-field' "$SCRIPT" || MISSING="$MISSING name-field"
-grep -q 'field_tap "PIN" || { whats_on_screen pin-field' "$SCRIPT" || MISSING="$MISSING pin-field"
+grep -q 'ink.py diff --box' "$SCRIPT" || MISSING="$MISSING the-pixel-read-back"
+grep -q 'NAME_BOX="20,562,700,663"' "$SCRIPT" || MISSING="$MISSING the-name-box-from-the-frame"
+grep -q 'PIN_BOX="20,687,700,788"' "$SCRIPT" || MISSING="$MISSING the-pin-box-from-the-frame"
+grep -q 'DOOR_TAP="360,856"' "$SCRIPT" || MISSING="$MISSING the-door-at-the-frame-number"
+grep -q "console paint route=room" "$SCRIPT" || MISSING="$MISSING the-apps-own-paint-line"
+grep -q 'whats_on_screen before-entry' "$SCRIPT" || MISSING="$MISSING the-state-before-the-first-tap"
 if [ -z "$MISSING" ]; then
-  pass "the three screen reads are in place: before the first dump, at the name field, at the PIN field"
+  pass "the entry is measured in pixels and in the app's own paint line, with no dependency on the tree"
 else
-  fail "a refusal about the screen leaves no frame:$MISSING"
+  fail "the tree-free entry is incomplete:$MISSING"
+fi
+# and the tree-dependent entry must not come back
+if grep -q 'field_tap "اكتب اسمك"' "$SCRIPT"; then
+  fail "the entry taps the name field by its accessibility label again: on this panel that dump is the launcher"
+else
+  pass "the entry no longer taps by accessibility label"
 fi
 if grep -q 'dumpsys window' "$SCRIPT" && grep -q 'dumpsys activity activities' "$SCRIPT" && grep -q 'pidof com.alhayat.room' "$SCRIPT"; then
   pass "the screen read asks dumpsys and pidof, not the accessibility walk it is checking against"
@@ -190,6 +201,13 @@ if grep -q 'if python3 tools/android/tap-text.py --has' "$SCRIPT"; then
 else
   pass "the --has caller tells 1 (not on screen) from 3 (no dump from the app)"
 fi
+
+# ink.py has its own planted cases, and it is the instrument the entry now rests on.
+INK=$(python3 "$HERE/ink.py" --selftest 2>&1 | tail -1)
+case "$INK" in
+  PASS:*) pass "ink.py's own cases pass ($INK)" ;;
+  *) fail "ink.py's cases did not pass: $INK" ;;
+esac
 
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
