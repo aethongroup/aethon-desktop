@@ -281,8 +281,23 @@ entry_geometry() {  # prints eval-able NAME_X=.., PIN_X=.., DOOR_X=.., DPR=.. ; 
   python3 - <<'GEOM9'
 import json
 raw = open("out/1e-entry-geometry.raw", encoding="utf-8", errors="replace").read()
+# PAGE-EVAL PRINTS ITS OWN NOTE BEFORE THE JSON ("the page advertised ...; attaching through ..."), so the file is a note
+# and then one JSON object. The reader takes the LAST line that parses, not the whole file: run 52054245727 answered with
+# the geometry - {"dpr": 2, "name": [31, 241.5, 329, 292], ...} - and this reader called it "neither a geometry nor a
+# reason" because the note above it made the file invalid JSON.
+o = None
+for line in reversed(raw.splitlines()):
+    line = line.strip()
+    if not line.startswith("{"):
+        continue
+    try:
+        o = json.loads(line)
+        break
+    except Exception:
+        continue
 try:
-    o = json.loads(raw)
+    if o is None:
+        raise ValueError("no JSON line")
 except Exception:
     print("REASON " + (" ".join(raw.split())[:400] or "<page-eval printed nothing at all>"))
     raise SystemExit
@@ -306,8 +321,19 @@ entry_values() {  # prints "name=<value> pin=<value>" from the page, or nothing
   python3 - <<'VALS9'
 import json
 raw = open("out/1e-entry-values.raw", encoding="utf-8", errors="replace").read()
+o = None
+for line in reversed(raw.splitlines()):
+    line = line.strip()
+    if not line.startswith("{"):
+        continue
+    try:
+        o = json.loads(line)
+        break
+    except Exception:
+        continue
 try:
-    o = json.loads(raw)
+    if o is None:
+        raise ValueError("no JSON line")
 except Exception:
     print("REASON " + (" ".join(raw.split())[:400] or "<page-eval printed nothing at all>"))
     raise SystemExit
