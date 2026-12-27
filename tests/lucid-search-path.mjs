@@ -27,8 +27,8 @@ ok(/function tooThin/.test(app) && /aiMsg\.sources && aiMsg\.sources\.length && 
   'a one-word reply on a search turn is not shipped as the answer');
 ok(/function clipTitle/.test(app) && /clipTitle\(s\.title, 52\)/.test(app),
   'source titles are cut at a word boundary through clipTitle');
-ok(/data-datum-legal="lucid"/.test(html),
-  'the legal row is the shared span, not hand-written labels');
+ok(!/data-datum-legal/.test(html),
+  'no legal row is drawn in the app: the shared span is gone (his rule, 2026-12-12)');
 ok(/datumhq\.pages\.dev\/datum-account\.js/.test(html),
   'datum-account.js is loaded once on the page');
 
