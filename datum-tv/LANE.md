@@ -115,5 +115,7 @@ the previous version and the new one. Its fixture (`tools/ci/datum-tv-publish-pr
 
 Measured before the change, on this tree: the newest published release is `datum-tv-android-v1.0.7`
 (asset `datum-tv-release.apk`, sha256 `e832879e159d36077c9976495e3a71db5683ebfc68731f76a817555c65d1cc1e`), and
-`datum-tv/android/VERSION.json` carries 1.0.7 / 10007 - so the next cut has to raise the number before this lane
-will publish, which the previous-build step now says by name rather than leaving to a phone.
+`datum-tv/android/VERSION.json` carried 1.0.7 / 10007 at the time of that measurement - equal to what was already
+published, so the lane would have refused its own next cut. It is raised to 1.0.8 / 10008 in the commit after this
+one, so the bump is visible on its own: the first build under these gates is the first build that installs over
+1.0.7 with nothing removed.

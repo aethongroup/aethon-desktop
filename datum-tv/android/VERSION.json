@@ -1,6 +1,6 @@
 {
   "product": "datum-tv",
-  "version": "1.0.7",
-  "versionCode": 10007,
-  "note": "One number for the package. 1.0.7 is the first build signed with the key this lane now records (SHA-256 87:86:9B:2E:37:7C:05:2E:45:8B:A6:7B:63:1A:61:C7:24:FA:03:8A:FE:B2:34:8A:45:66:71:C6:EB:48:D5:D6). It is ABOVE 1.0.6 on purpose: 1.0.6 is published and signed with the certificate LANE.md declares lost (A2:3D:21...), so the feed - which serves the release published last and refuses to move a row backwards - would keep 1.0.6 if a lower number were published tonight. The forward move past it is what makes the signed build the one a person gets. versionCode 10007 stays above the 10006 that 1.0.6 carries, and the applicationId is unchanged, so this is a fresh install after one uninstall, as decision 1 in LANE.md says."
+  "version": "1.0.8",
+  "versionCode": 10008,
+  "note": "One number for the package. 1.0.8 is above 1.0.7 by rule: 1.0.7 is published (datum-tv-android-v1.0.7, asset datum-tv-release.apk) and signed with the key this lane records, so 1.0.8 is the build a phone installs ON TOP OF it with nothing removed - the case datum-tv-android.yml proves with tools/release/apk-install-proof.sh --upgrade-from. Two things have to move for that proof to be worth anything, and both are refused by name when they do not: the versionCode must be above the 10007 that 1.0.7 carries (adb install -r accepts an equal code, and the phone would then offer nothing), and the certificate must be the same one (Android refuses an install across two keys). The applicationId is unchanged."
 }
