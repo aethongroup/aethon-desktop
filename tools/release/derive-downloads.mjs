@@ -3097,6 +3097,11 @@ const WEB_APPS = {
      which build is running, and that fix belongs in the hub's own version document. */
   nur: 'https://nur-bpc.pages.dev/',
   orion: 'https://orion-2t5.pages.dev/',
+  /* MEASURED 2026-12-27. ORBIT is ORION's own web build served from the same origin - orion-2t5.pages.dev
+     answers for both names - and it was not in this map, so ORBIT's rows were written with no comparison while
+     ORION's were, on the same document. That is the blind spot IDENT had. One entry, and ORBIT's rows say
+     whether the page they package is ahead or behind like every other product's. */
+  orbit: 'https://orion-2t5.pages.dev/',
   hub: 'https://datum-hub-4o8.pages.dev/',
   /* MEASURED 2026-12-25: alhayat-room.aethongroup.workers.dev/version.json answers version 1.5.227 and
      webVersion 1.5.227 today, so it is a usable web document right now. When the room's /version.json becomes
