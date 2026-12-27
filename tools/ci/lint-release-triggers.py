@@ -11,8 +11,10 @@ Two rules, one per kind of release-triggered workflow:
 
   1. A PRODUCT-SPECIFIC workflow (its first job's `if` mentions github.event.release.tag_name) must have EVERY other job
      reachable from that gate through `needs:`. A job that does not depend on the gate runs on a foreign tag.
-  2. A workflow with no release-tag gate at all must SAY it is product-agnostic, with a marker comment
-     `# release-trigger: any-product` in the file. Otherwise the missing gate is indistinguishable from a forgotten one.
+WHO MAY LISTEN AT ALL IS NOT THIS LINT'S QUESTION. tools/ci/one-release-listener.py already answers it, with an
+explicit allow-list and a reason for each entry, and a second rule about the same thing in a second place is how the
+two come to disagree. This lint asks only the question that one does not: once a workflow does gate on a tag, is every
+job behind that gate?
 
 Exit 0 clean, 1 a finding, 3 could not look (a workflow that will not parse).
 """
@@ -26,7 +28,6 @@ except ImportError:  # pragma: no cover
     print("COULD-NOT-RUN: PyYAML is not installed, so no workflow could be parsed")
     sys.exit(3)
 
-MARKER = "# release-trigger: any-product"
 
 
 def triggers(doc):
@@ -43,7 +44,7 @@ def triggers(doc):
 
 
 def analyse(path):
-    """-> (kind, findings, note). kind is 'specific', 'any-product' or 'not-release'."""
+    """-> (kind, findings, note). kind is 'specific', 'not-gated' or 'not-release'."""
     try:
         doc = yaml.safe_load(open(path, encoding="utf-8"))
     except Exception as e:
@@ -55,7 +56,6 @@ def analyse(path):
     jobs = doc.get("jobs") or {}
     if not jobs:
         return "error", ["%s fires on release and has no jobs" % path], ""
-    text = open(path, encoding="utf-8").read()
     gate = None
     for name, job in jobs.items():
         cond = str((job or {}).get("if") or "")
@@ -63,12 +63,8 @@ def analyse(path):
             gate = name
             break
     if gate is None:
-        if MARKER in text:
-            return "any-product", [], ""
-        return "ungated", [
-            "%s fires on every published release and has no job that reads github.event.release.tag_name; "
-            "if that is intended, say so with '%s'" % (os.path.basename(path), MARKER)
-        ], ""
+        # Whether it should be listening at all is one-release-listener.py's question; this lint has nothing to say.
+        return "not-gated", [], ""
     # every job must reach the gate through needs
     reached = {gate}
     changed = True
@@ -109,7 +105,7 @@ def main(argv):
             err += 1
             print("COULD-NOT-RUN: " + findings[0])
             continue
-        if kind == "not-release":
+        if kind in ("not-release", "not-gated"):
             continue
         label = "any-product" if kind == "any-product" else kind
         print("%-46s %-12s %s" % (os.path.basename(f), label, note))
@@ -122,7 +118,7 @@ def main(argv):
     if bad:
         print("FAIL: %d release trigger(s) can fire work on a tag that is not theirs" % bad)
         return 1
-    print("PASS: every release-triggered workflow is gated to its own tags, or says it is any-product")
+    print("PASS: every job of every tag-gated release workflow sits behind the gate")
     return 0
 
 
@@ -193,8 +189,8 @@ def self_test():
         for name, want in [
             ("gated.yml", ("specific", 0)),
             ("orphan.yml", ("specific", 1)),
-            ("silent.yml", ("ungated", 1)),
-            ("declared.yml", ("any-product", 0)),
+            ("silent.yml", ("not-gated", 0)),
+            ("declared.yml", ("not-gated", 0)),
         ]:
             kind, findings, _ = analyse(os.path.join(wf, name))
             ok = kind == want[0] and len(findings) == want[1]
