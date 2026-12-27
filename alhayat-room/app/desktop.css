@@ -78,8 +78,15 @@
     max-width:none;
     margin:0;
     padding-inline:clamp(28px, 3.2vw, 64px);
+    /* THE TOP EDGE BELONGS TO THE HEADER. With the phone's clock strip gone the header starts at y=0 and the app's
+       own mark is clipped by the window edge - measured on the English light frame. The strip was 44px of air; 18px
+       of padding is the air the header needs and no more. */
+    padding-block-start:18px;
     padding-block-end:40px;
   }
+  /* THE WINDOW'S OWN EDGE IS THE APP'S GROUND. A 1-2px light seam showed down the far edge where the root element's
+     background met the app's - invisible in the dark theme, a bright hairline in the light one. */
+  html,body{background:var(--bg)}
   #view > .hd,
   #view > .hero,
   #view > .fold,
