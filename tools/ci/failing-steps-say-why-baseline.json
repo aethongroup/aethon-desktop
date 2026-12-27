@@ -21,7 +21,6 @@
   ".github/workflows/alhayat-room-deny-live.yml": 1,
   ".github/workflows/alhayat-room-desktop-open.yml": 2,
   ".github/workflows/alhayat-room-fallback.yml": 2,
-  ".github/workflows/alhayat-room-lesson-counts.yml": 2,
   ".github/workflows/alhayat-room-native-build.yml": 4,
   ".github/workflows/alhayat-room-parity.yml": 1,
   ".github/workflows/alhayat-room-pointer.yml": 1,
