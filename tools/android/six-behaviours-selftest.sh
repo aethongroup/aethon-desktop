@@ -157,6 +157,31 @@ else
   esac
 fi
 
+# 6. A REFUSAL ABOUT THE SCREEN LEAVES THE SCREEN. Run 10 refused the first tap with "'اكتب اسمك' is not on screen
+# after 20s" and its artifact held no picture of what was on the screen at that moment - the only evidence was a list
+# of launcher labels inside a sentence. Each screen refusal has to call whats_on_screen before it refuses, and the
+# read has to ask the system (dumpsys, pidof) rather than the accessibility walk that may have caused the change.
+# every screen refusal names its own read, so a refusal added later without one shows up here
+MISSING=""
+grep -q 'whats_on_screen before-name-field' "$SCRIPT" || MISSING="$MISSING before-the-first-dump"
+grep -q 'field_tap "اكتب اسمك" || { whats_on_screen name-field' "$SCRIPT" || MISSING="$MISSING name-field"
+grep -q 'field_tap "PIN" || { whats_on_screen pin-field' "$SCRIPT" || MISSING="$MISSING pin-field"
+if [ -z "$MISSING" ]; then
+  pass "the three screen reads are in place: before the first dump, at the name field, at the PIN field"
+else
+  fail "a refusal about the screen leaves no frame:$MISSING"
+fi
+if grep -q 'dumpsys window' "$SCRIPT" && grep -q 'dumpsys activity activities' "$SCRIPT" && grep -q 'pidof com.alhayat.room' "$SCRIPT"; then
+  pass "the screen read asks dumpsys and pidof, not the accessibility walk it is checking against"
+else
+  fail "the screen read does not ask dumpsys and pidof, so it cannot say whether the app was in front or alive"
+fi
+if grep -q '/tmp/gate-logcat.txt' "$WORKFLOW"; then
+  pass "the artifact keeps the whole run's logcat, not the door's copy of it"
+else
+  fail "the artifact does not keep /tmp/gate-logcat.txt, so the log stops where the door step ended"
+fi
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 exit 0

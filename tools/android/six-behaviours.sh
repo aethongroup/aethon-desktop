@@ -28,6 +28,25 @@ TAKE_SHOT="510,1130"
 CANCEL_SHOT="212,1130"
 tap() { adb shell input tap ${1%,*} ${1#*,}; sleep "${2:-2}"; }
 shot() { adb exec-out screencap -p > "out/$1.png"; echo "frame: out/$1.png"; }
+
+# WHAT WAS ON THE SCREEN WHEN THE THING WAS NOT. Run 10 (52033610039) refused the first tap with "'اكتب اسمك' is not
+# on screen after 20s" and its artifact held four files, none of them a picture of what was on the screen at that
+# moment: the only evidence was a list of launcher labels inside a sentence. A refusal about the screen now leaves the
+# screen, the window that had focus and the activity that was resumed, in out/, under a name that says which refusal
+# wrote it. Nothing here judges the app; it records what the instrument could see.
+whats_on_screen() {
+  _tag="${1:-unlabelled}"
+  adb exec-out screencap -p > "out/9-what-was-on-screen-$_tag.png" 2>/dev/null
+  {
+    echo "--- what was on the screen when '$2' was not, $(date -u +%Y-%m-%dT%H:%M:%SZ) ---"
+    echo "frame: out/9-what-was-on-screen-$_tag.png"
+    adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -4
+    adb shell dumpsys activity activities 2>/dev/null | grep -E 'ResumedActivity|topResumedActivity' | head -4
+    adb shell pidof com.alhayat.room 2>/dev/null | sed 's/^/app pid: /'
+    adb shell dumpsys activity processes 2>/dev/null | grep -iE 'ProcessRecord.*alhayat' | head -2
+  } > "out/9-what-was-on-screen-$_tag.txt" 2>&1
+  cat "out/9-what-was-on-screen-$_tag.txt"
+}
 # WHAT A BEHAVIOUR LEFT ON DISK, READ WHERE IT LIVES. A screen recording goes to Movies/Al-Hayat/*.mp4,
 # which is external and adb can stat it; a camera photo lands in a real directory too. Only the code
 # section's workspace is private, and that is localStorage, so there is nothing there to read.
@@ -175,7 +194,12 @@ if [ -z "$NAME" ] || [ -z "$PIN" ]; then
   echo "COULD-NOT-RUN: ACCOUNT_NAME and ACCOUNT_PIN must be passed to this script (the workflow passes them as env); nothing was typed and nothing below is a verdict about the app"
   exit 3
 fi
-field_tap "اكتب اسمك" || { echo "COULD-NOT-RUN: the name field's own placeholder is not on the entry screen, so nothing was tapped and nothing below this line is a verdict about the app"; exit 3; }
+# THE STATE BEFORE THE FIRST DUMP, so the next run can tell two different things apart. If this read says the app is
+# in front and its pid is alive, and the refusal's read says the launcher and no pid, then the accessibility dump is
+# what took the app off the screen - the harness destroying the thing it measures. If this read already says the
+# launcher, the app left on its own before anything touched it. The instrument does not pick; the two reads do.
+whats_on_screen before-name-field "nothing - this is the state before the first dump"
+field_tap "اكتب اسمك" || { whats_on_screen name-field "the name field's placeholder"; echo "COULD-NOT-RUN: the name field's own placeholder is not on the entry screen, so nothing was tapped and nothing below this line is a verdict about the app"; exit 3; }
 sleep 2
 adb shell input text "$NAME"
 sleep 2
@@ -185,7 +209,7 @@ if ! field_has "$NAME"; then
   exit 3
 fi
 echo "the name field holds the name it typed"
-field_tap "PIN" || { echo "COULD-NOT-RUN: the PIN field's own placeholder is not on the entry screen"; exit 3; }
+field_tap "PIN" || { whats_on_screen pin-field "the PIN field's placeholder"; echo "COULD-NOT-RUN: the PIN field's own placeholder is not on the entry screen"; exit 3; }
 sleep 2
 adb shell input text "$PIN"
 sleep 2

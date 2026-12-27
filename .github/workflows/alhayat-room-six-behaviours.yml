@@ -116,6 +116,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: alhayat-six-behaviours
-          path: out/
+          # THE WHOLE RUN'S LOGCAT, not the door's copy of it. Run 10's artifact stopped at 02:50:19 and the dump that
+          # found the launcher came 20 seconds later, so nothing we kept covered the moment the app left the screen.
+          # The gate's live capture is still being written when this step runs; it covers the door and every behaviour.
+          path: |
+            out/
+            /tmp/gate-logcat.txt
           if-no-files-found: warn
           retention-days: 14
