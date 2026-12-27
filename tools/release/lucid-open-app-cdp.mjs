@@ -39,6 +39,34 @@ const opt = (name, dflt) => {
 const PORT = Number(opt('port', '9222'));
 const SENTENCE = opt('sentence', '');
 const DECISION = opt('decision', 'approve');
+/* THE FOUR CASES, PLANTED. Main's instruction, 27 Dec 07:36: a planted case where denySent is true and denyAnswer is absent
+   must produce the "SENT but never answered" sentence and not the "threw" one. */
+if (process.argv.includes('--self-test')) {
+  const cases = [
+    ['sent and never answered',
+     { denyClicked: true, denySent: true, denyAnswer: null, denyConsole: ['LUCID-DENY marker pl1', 'LUCID-DENY sent pl1'] },
+     'SENT the deny', 'threw'],
+    ['clicked and threw before sending',
+     { denyClicked: true, denySent: false, denyError: 'denyPlan is not a function' },
+     'threw before sending: denyPlan is not a function', 'SENT the deny'],
+    ['never clicked',
+     { denyClicked: false },
+     'never reached the deny handler', 'SENT the deny'],
+    ['clicked and stopped with nothing recorded',
+     { denyClicked: true },
+     'where it stopped is not recorded', 'SENT the deny'],
+  ];
+  let bad = 0;
+  for (const [name, r, want, notWant] of cases) {
+    const got = denyWhy(r);
+    const ok = got.includes(want) && !got.includes(notWant);
+    console.log((ok ? 'PASS: ' : 'FAIL: ') + name + ' -> ' + got);
+    if (!ok) bad++;
+  }
+  console.log('deny verdict self-test: ' + (cases.length - bad) + ' of ' + cases.length + ' cases behaved');
+  process.exit(bad ? 1 : 0);
+}
+
 const WAIT_CARD_MS = Number(opt('wait-ms', '45000'));
 const WAIT_STEP_MS = Number(opt('step-wait-ms', '60000'));
 const SHOT = opt('shot', '');
@@ -51,6 +79,24 @@ const RESULT = {
 };
 
 function say(s) { console.log(s); }
+/* THE DENY VERDICT, AS A FUNCTION, so it can be tested without a device and cannot drift from the fields it describes.
+   It used to be an inline ternary that said "wrote neither denySent nor denyAnswer, so it threw in between" while its own
+   RESULT carried denySent: true - run 52060034125's console lines were "LUCID-DENY marker pl108b7dd0" and "LUCID-DENY
+   sent pl108b7dd0" with no error line. A wrapper that paraphrases its callee's answer into a different verdict is the
+   defect. Each branch below reads exactly the fields it names. */
+function denyWhy(r) {
+  const said = (r.pageErrors && r.pageErrors.length) ? ' - the page said: ' + r.pageErrors[0] : '';
+  if (!r.denyClicked) {
+    return 'the click never reached the deny handler (no denyClicked in the trace), so the selector or an overlay is the suspect' + said;
+  }
+  if (r.denySent) {
+    return 'the deny handler ran and SENT the deny (' + ((r.denyConsole || []).join(' / ') || 'the trace says denySent')
+      + '), and the agent never answered it: the page recorded no denyAnswer, so nothing came back';
+  }
+  if (r.denyError) return 'the deny handler ran and threw before sending: ' + r.denyError;
+  return 'the deny handler RAN (denyClicked is in the trace) and wrote neither denySent nor denyAnswer and no error line, so where it stopped is not recorded' + said;
+}
+
 function finish(code, verdict, why) {
   RESULT.verdict = verdict;
   RESULT.why = why;
@@ -355,15 +401,7 @@ if (DECISION === 'deny') {
        and "LUCID-DENY sent pl108b7dd0", with no error line at all. The handler ran to the end and the deny was sent; what
        did not happen is the agent answering it. A wrapper that paraphrases its callee's answer into a different verdict is
        the defect. */
-    const said = (RESULT.pageErrors && RESULT.pageErrors.length) ? ' - the page said: ' + RESULT.pageErrors[0] : '';
-    const why = !RESULT.denyClicked
-      ? 'the click never reached the deny handler (no denyClicked in the trace), so the selector or an overlay is the suspect' + said
-      : (RESULT.denySent
-          ? 'the deny handler ran and SENT the deny (' + (RESULT.denyConsole || []).join(' / ') + '), and the agent never answered it: the page recorded no denyAnswer, so nothing came back'
-          : (RESULT.denyError
-              ? 'the deny handler ran and threw before sending: ' + RESULT.denyError
-              : 'the deny handler RAN (denyClicked is in the trace) and wrote neither denySent nor denyAnswer and no error line, so where it stopped is not recorded' + said));
-    finish(1, 'measured-but-did-not-act', 'the deny button was pressed and nothing answered: ' + why);
+    finish(1, 'measured-but-did-not-act', 'the deny button was pressed and nothing answered: ' + denyWhy(RESULT));
   }
   finish(0, 'denied', 'the card was denied and the app recorded the answer; whether Chrome stayed shut is the OS reading, which this script cannot take');
 }
