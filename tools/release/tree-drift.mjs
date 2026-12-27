@@ -35,6 +35,12 @@
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
+const DECLARED_HEX = (() => {
+  try { return Number(JSON.parse(fs.readFileSync(new URL('./content-id.json', import.meta.url), 'utf8')).hex); }
+  catch { return 0; }
+})();
+if (!Number.isInteger(DECLARED_HEX) || DECLARED_HEX < 7) { console.error('FAIL [tree-drift]: content-id.json gave no usable width'); process.exit(1); }
+
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const only = opt('product');
@@ -179,7 +185,8 @@ for (const [name, p] of Object.entries(products)) {
       record(name, 'broken', `the tree's own id could not be derived from ${dir}: ${e.message}`); continue;
     }
     /* The shape is the product's own declaration, defaulting to the fleet's 7 hex; eon publishes 8. */
-    const idPattern = new RegExp(((p.web && p.web.build && p.web.build.fingerprint && p.web.build.fingerprint.id_pattern) || (p.web && p.web.build && p.web.build.id_pattern)) || '^v[0-9a-f]{7}$');
+    /* THE FALLBACK IS THE ONE DECLARATION (tools/release/content-id.json), not a seven typed here. */
+    const idPattern = new RegExp(((p.web && p.web.build && p.web.build.fingerprint && p.web.build.fingerprint.id_pattern) || (p.web && p.web.build && p.web.build.id_pattern)) || `^v[0-9a-f]{${DECLARED_HEX}}$`);
     if (!idPattern.test(derivedNow)) {
       rows.push(`${name}: NO DERIVED ID ${dir} (${JSON.stringify(derivedNow)})`); bad++;
       record(name, 'broken', `the derivation of ${dir} returned ${JSON.stringify(derivedNow)}, which is not an id`); continue;

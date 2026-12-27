@@ -71,6 +71,23 @@ if (!src) { console.error('usage: stamp-build.mjs --src <app dir> [--out <dir>] 
  * entry it needs named - a no-op stamp is a payload that ships a cache name shared by every build,
  * which is exactly the failure the stamp exists to prevent. */
 const toolsDir = path.dirname(new URL(import.meta.url).pathname);
+
+/* THE DECLARED ID WIDTH, READ ONCE, AT MODULE SCOPE, FROM THE ONE FILE THAT DECLARES IT.
+ * Three places in this file check a hex id for its shape: the derived id, the server id, and every carrier
+ * the stray scan finds. Each of them was a literal seven typed here at some point, and each of those literals
+ * refused a correct twelve-hex id after the fleet moved to twelve (2026-12-27: "the derivation gave
+ * 've7ca0f0e4238', which is not a content id" from fast-lints' prism-label-from-feed fixture, and "the server
+ * id ... is neither a content id nor none" from the fleet test). The width lives in tools/release/content-id.json
+ * and nowhere else; a declaration that cannot be read is a failure, not a guess. */
+const declaredHexWidth = () => {
+  let n = 0;
+  try { n = Number(JSON.parse(fs.readFileSync(path.join(toolsDir, 'content-id.json'), 'utf8')).hex); } catch (e) { n = 0; }
+  if (!Number.isInteger(n) || n < 7) {
+    console.error('FAIL [stamp-build]: tools/release/content-id.json gave no usable width, so an id cannot be checked for its shape');
+    process.exit(1);
+  }
+  return n;
+};
 const products = JSON.parse(fs.readFileSync(path.join(toolsDir, 'products.json'), 'utf8'));
 const matchesTree = (dir, declared) => {
   if (!declared) return false;
@@ -661,7 +678,13 @@ if (spec.content_addressed) {
   /* The shape comes from the product's declaration when it has one: eon publishes 8 hex, every other product
      7, and a reader that types 7 into itself refuses eon's correct id as "not a content id" (measured on
      13 December 2026, the first time this stamper was run over eon's tree). */
-  const idPattern = new RegExp((spec && ((spec.fingerprint && spec.fingerprint.id_pattern) || spec.id_pattern)) || '^v[0-9a-f]{7}$');
+  /* THE FALLBACK IS THE ONE DECLARATION, NOT A SEVEN TYPED HERE. This literal was the last place in the
+     deploy path that refused a correct twelve-hex id: fast-lints' prism-label-from-feed fixture failed with
+     "the derived id ve7ca0f0e4238 is not a content id (expected /^v[0-9a-f]{7}$/)" on 2026-12-27, after the
+     fleet moved to twelve hex. A product that declares id_pattern still wins; everything else reads
+     tools/release/content-id.json, and a declaration that cannot be read is a failure rather than a guess. */
+  const declaredHex = declaredHexWidth();
+  const idPattern = new RegExp((spec && ((spec.fingerprint && spec.fingerprint.id_pattern) || spec.id_pattern)) || `^v[0-9a-f]{${declaredHex}}$`);
   if (!idPattern.test(derived)) { console.error(`FAIL [stamp-build]: the derived id ${JSON.stringify(derived)} is not a content id (expected ${idPattern})`); process.exit(1); }
   const before = fs.readFileSync(buildFilePath, 'utf8');
   const hit = before.match(specRe);
@@ -735,7 +758,10 @@ console.log(`stamped ${page} with build ${build} (${bytes} bytes, sha256 ${(awai
  * the id. So the identity is the pair, and the guard keys on both. Same definition as the id: this calls
  * build-id.py rather than hashing here, so there is one implementation and not two. */
 const server = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--server-of', out, '--file-list-from', src], { encoding: 'utf8' }).trim();
-if (!/^(v[0-9a-f]{7}|none)$/.test(server)) { console.error(`FAIL [stamp-build]: the server id ${JSON.stringify(server)} is neither a content id nor "none"`); process.exit(1); }
+/* Same literal, same defect, one line later: the server id is derived by the same build-id.py at the same
+   declared width, so a seven here refuses a correct twelve-hex server id (measured 2026-12-27:
+   "the server id v934679246349 is neither a content id nor none"). */
+if (!new RegExp(`^(v[0-9a-f]{${declaredHexWidth()}}|none)$`).test(server)) { console.error(`FAIL [stamp-build]: the server id ${JSON.stringify(server)} is neither a content id nor "none"`); process.exit(1); }
 /* The definition the id came from, written beside it. A derivation is only comparable with another id
  * produced by the same definition, and 0e8a4b68 changed it on 2026-12-09 - so an id with no definition
  * recorded cannot be checked against a fresh derivation. The number comes from build-id.py, not from a
@@ -842,7 +868,9 @@ const scan = (dir) => {
      * a carrier holding "build". Both sent the next person to a file that carries no id. The shape is the
      * product's own id_pattern from products.json - the same one the derivation writes - so a carrier that
      * really holds a stale id is still named, and a file that merely mentions the word is not. */
-    const idShape = new RegExp((spec && ((spec.fingerprint && spec.fingerprint.id_pattern) || spec.id_pattern)) || '^v[0-9a-f]{7}$');
+    /* The carrier check's fallback, same defect as the tree id's: seven typed here refuses a correct
+       twelve-hex carrier id. The declared width is read once near the top of this file. */
+    const idShape = new RegExp((spec && ((spec.fingerprint && spec.fingerprint.id_pattern) || spec.id_pattern)) || `^v[0-9a-f]{${declaredHexWidth()}}$`);
     if (val && !idShape.test(val)) continue;
     if (val && val !== build) strays.push([path.relative(out, p), val]);
   }

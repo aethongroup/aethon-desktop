@@ -502,10 +502,15 @@ APP=prism/desk-src/app
 # other, and the deploy then publishes a tree under a name it does not have. An argument is still accepted,
 # but only as an expectation: if it disagrees with the derivation, this stops before anything is uploaded.
 DERIVED=$(python3 tools/release/build-id.py prism --from-tree "$APP")
-case "$DERIVED" in
-  v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
-  *) echo "FAIL: the derivation gave '$DERIVED', which is not a content id"; exit 1 ;;
+# THE WIDTH IS THE DECLARATION, NOT SEVEN GROUPS TYPED HERE. This pattern had exactly seven [0-9a-f]
+# groups, so when the fleet moved to twelve hex it refused a correct id: fast-lints' fixture
+# prism-label-from-feed.test.sh failed with "the derivation gave 've7ca0f0e4238', which is not a content
+# id" on a derivation that was right. Read the number from tools/release/content-id.json, once.
+CID_HEX=$(python3 -c 'import json,sys;print(json.load(open("tools/release/content-id.json"))["hex"])' 2>/dev/null || true)
+case "$CID_HEX" in
+  ''|*[!0-9]*) echo "FAIL: tools/release/content-id.json did not give a width, so the id's shape cannot be checked"; exit 1 ;;
 esac
+printf '%s' "$DERIVED" | grep -Eq "^v[0-9a-f]{$CID_HEX}$" || { echo "FAIL: the derivation gave '$DERIVED', which is not a content id ($CID_HEX hex, the declared width)"; exit 1; }
 if [ -n "$B" ] && [ "$B" != "$DERIVED" ]; then
   echo "FAIL: asked to deploy $B and the tree's own bytes are $DERIVED; a deploy cannot name a tree it does not have"
   exit 1

@@ -530,7 +530,10 @@ def _excluded(rel, patterns):
 # 2026-12-15, it moved IDENT's id from vb064e65 to vc171b8c the moment this rule arrived, and that is the
 # cost accepted: an id blind to one constant is cheaper than a rule an undeclared carrier can defeat, and
 # --audit-normalisation below names every token this blanks, so the blind spot is printed rather than silent.
-ID_TOKEN = re.compile(rb'(?<![\w.-])v[0-9a-f]{7}(?![\w.-])')
+# THE TOKEN'S WIDTH IS THE DECLARATION TOO. Typed as seven, a twelve-hex id was not blanked whole - the scan
+# matched its first seven characters and left the remaining five in the hash, so an id could never agree with
+# the bytes that carry it.
+ID_TOKEN = re.compile(rb'(?<![\w.-])v[0-9a-f]{' + str(CONTENT_ID_HEX).encode() + rb'}(?![\w.-])')
 
 
 def _normalise(rel, data, spec):
