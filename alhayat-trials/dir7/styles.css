@@ -812,7 +812,7 @@ html[data-theme="dark"] .sheet{
 html[data-theme="dark"] #nav{
   /* it was rgba(9,14,22,.62): the last near-black surface left once the top band went. Same glass as the cards, a
      little stronger because a bar floating over moving content has to hold its own labels apart from it. */
-  background:linear-gradient(180deg,rgba(255,255,255,.115),rgba(255,255,255,.065)) !important;
+  background:linear-gradient(180deg,rgba(255,255,255,.115),rgba(255,255,255,.065)), rgba(19,26,35,.97) !important;
   border-top:1px solid rgba(255,255,255,.1) !important;
   -webkit-backdrop-filter:blur(20px) saturate(150%); backdrop-filter:blur(20px) saturate(150%);
 }
