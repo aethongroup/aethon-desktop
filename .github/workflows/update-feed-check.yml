@@ -17,13 +17,17 @@ name: Update feed names a real asset
 # This reads the OTHER side: the release's own asset list, from the API. It runs when a release is published, so
 # the failure lands on the release that caused it rather than on a user's updater a week later.
 on:
-  release:
-    types: [published]
+  # NO RELEASE TRIGGER, AND THAT IS THE POINT. A published release answers in exactly one workflow, and that
+  # workflow is downloads-page.yml: its `release` job now runs this same check as a step. Measured
+  # 2026-12-27: a CI handoff tag published as a release started twelve workflows in this repository, and
+  # this was one of them - a second runner for every release, which is the fan-out
+  # tools/ci/one-release-listener.py exists to stop (on 2026-12-20 six workflows answered one release and
+  # the queue backed up for half an hour). The check itself is unchanged; only who runs it is.
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to check (blank = the release that triggered this run)'
-        required: false
+        description: 'Tag to check. Required: nothing triggers this on a release any more, so a blank tag is an error rather than a default.'
+        required: true
         default: ''
         type: string
 
@@ -36,7 +40,7 @@ jobs:
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

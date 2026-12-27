@@ -135,22 +135,49 @@ def self_test():
         if got != want:
             bad += 1
             print(f"SELF-TEST FAIL {doc!r}: has_release_trigger said {got}, wanted {want}")
+    # THE FLEET CASE, NOT ONLY THE PARSER. Recognising a release trigger is not the same as refusing a second
+    # listener: on 2026-12-27 update-feed-check.yml listened for published releases, and the check that exists
+    # to stop exactly that was red in a job nobody had read. So the planted case is a directory, not a document:
+    # one listener must pass, and the same directory with a second listener added must fail and name it.
+    import tempfile
+    import shutil
+    d = tempfile.mkdtemp()
+    try:
+        with open(os.path.join(d, LISTENER), "w", encoding="utf-8") as f:
+            f.write("on:\n  release:\n    types: [published]\n")
+        code_one, _ = audit(d)
+        if code_one != 0:
+            bad += 1
+            print(f"SELF-TEST FAIL: a directory holding only {LISTENER} returned {code_one}, wanted 0")
+        with open(os.path.join(d, "second-listener.yml"), "w", encoding="utf-8") as f:
+            f.write("on:\n  release:\n    types: [published]\n")
+        code_two, lines_two = audit(d)
+        if code_two != 1:
+            bad += 1
+            print(f"SELF-TEST FAIL: a directory holding a second listener returned {code_two}, wanted 1")
+        if not any("second-listener.yml" in l for l in lines_two):
+            bad += 1
+            print("SELF-TEST FAIL: the second listener was refused without being named, so a reader cannot act on it")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
     if bad:
         return 1
     print("SELF-TEST OK: a release trigger is recognised however it is written - a bare mapping, a mapping with "
           "types, a list, a bare string - and a workflow that only listens to workflow_dispatch, workflow_run or "
           "push is not counted; a release trigger limited to types this check does not treat as a publish is not "
-          "counted either.")
+          "counted either; and on a directory, one listener passes while a second one is refused by name.")
     return 0
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--workflows-dir", default=WORKFLOWS,
+                    help="read this directory instead of the repository's .github/workflows (for the planted case)")
     a = ap.parse_args()
     if a.self_test:
         return self_test()
-    code, lines = audit()
+    code, lines = audit(a.workflows_dir)
     for line in lines:
         print(line, file=sys.stderr if code else sys.stdout)
     if code == 0:

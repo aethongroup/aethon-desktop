@@ -4534,6 +4534,22 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node tools/ci/record-deployment.mjs --surface '${{ steps.rel.outputs.surface }}' --from-host --by release-run
+      - name: The updater feed this release publishes names a file the release carries
+        # FOLDED IN FROM update-feed-check.yml, which used to listen for published releases itself. One release
+        # answers in one workflow: a second listener is a second runner on every release, and on 2026-12-27 a
+        # CI handoff tag published as a release started twelve workflows across this repository.
+        # EXIT 3 IS A QUESTION THAT CANNOT BE ANSWERED YET, NOT A FAILED RELEASE - the script answers 3 when it
+        # can prove it could not measure (a release a run is still filling, or an unreachable endpoint), and
+        # folding 3 into failure is how a check reports a conclusion it did not reach.
+        run: |
+          set -uo pipefail
+          rc=0
+          node tools/release/check-update-feed.mjs --repo "${{ github.repository }}" --tag '${{ steps.rel.outputs.tag }}' || rc=$?
+          case "$rc" in
+            0) ;;
+            3) echo "::warning::the updater question could not be answered for ${{ steps.rel.outputs.tag }} - see the NOT YET JUDGEABLE or COULD-NOT-RUN line above" ;;
+            *) exit "$rc" ;;
+          esac
 
   alias:
     permissions:
