@@ -2379,6 +2379,23 @@ function render() {
      threw nor drew empty, and the frame showed the door - two things that cannot both be true. This line settles
      which it is: the route, and the first thing in the markup that was put on the glass. */
   try { console.log("paint route=" + state.route + " head=" + String(html).replace(/\s+/g, " ").slice(0, 70)); } catch (e) {}
+  /* THE DESTINATION BAR, PRINTED ON EVERY PAINT THE RUN ALREADY COUNTS. Two frames of the room show the bar's band
+     flat dark and a tap at its centre does nothing, while the CSS puts a 64px pill at bottom 12px + --sa-b. Three
+     causes look identical in a screenshot and this line tells them apart: display=none with gated in the body's
+     classes is the class bug; display=flex with a rect well above the band is the inset bug and the rect prints the
+     number; display=flex inside the band is a modal over it (the count is printed too). Main's line, 27 Dec 03:54. */
+  try {
+    var n = document.getElementById("nav");
+    var r = n ? n.getBoundingClientRect() : null;
+    console.log("nav state=" + (document.body.className || "-")
+      + " innerH=" + Math.round(window.innerHeight)
+      + " saB=" + getComputedStyle(document.documentElement).getPropertyValue("--native-sa-b").trim()
+      + " saBcalc=" + getComputedStyle(document.documentElement).getPropertyValue("--sa-b").trim()
+      + " display=" + (n ? getComputedStyle(n).display : "no-element")
+      + " rect=" + (r ? Math.round(r.top) + ".." + Math.round(r.bottom) + " w=" + Math.round(r.width) : "none")
+      + " kids=" + (n ? n.children.length : -1)
+      + " modals=" + document.querySelectorAll(".modal").length);
+  } catch (e) {}
   view.innerHTML = html;
   /* THE SCREEN SAYS WHICH SCREEN IT IS, SO THE STYLESHEET CAN SIZE IT. «كل شاشة تكون بحجم اكبر من كدا يغطي الشاشة» -
      every screen fills the screen. Each screen is drawn as a run of siblings directly under #view (a title row, a
