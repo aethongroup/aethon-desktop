@@ -671,10 +671,15 @@ PY
       # would leave; the behaviour below is still unmeasured, but the product question is answered by this line.
       tap "$_tpt" 3
       shot "ctrl-$_tslug.aftertap"
+      # THREE CONTROLS THAT ALL ANSWERED null LEAVE THREE IDENTICAL FILES. Run 52074724905's micBtn, startShare and
+      # camCancel raws were byte-identical - same ws line, same {"value": null} - and that is the answer, not a
+      # collapsed transfer: the page was asked three different questions and gave the same "nothing here" to each.
+      # THE COMMENT GOES ABOVE THE COMMAND, NOT INSIDE IT. These three lines used to sit between the python3 line and
+      # its --expr, and a line ending in a backslash continued into a comment: bash ends the comment at the newline, so
+      # the command kept only "python3 tools/android/page-eval.py --json", the --expr below it ran as a command of its
+      # own, and "|| true" swallowed the failure. Nothing was written and nothing said so - which is how three after-tap
+      # files came back as three identical nulls that were really no file at all.
       python3 tools/android/page-eval.py --json \
-        # THREE CONTROLS THAT ALL ANSWERED null LEAVE THREE IDENTICAL FILES. Run 52074724905's micBtn, startShare and
-        # camCancel raws were byte-identical - same ws line, same {"value": null} - and that is the answer, not a
-        # collapsed transfer: the page was asked three different questions and gave the same "nothing here" to each.
         --expr "(function(){var b=document.querySelector('$_tprobe');var e=$_tfind;var r=e?e.getBoundingClientRect():null;return {probe_present:!!b,probe_tag: b? b.tagName.toLowerCase() : null,target_w: r?Math.round(r.width):null,target_h: r?Math.round(r.height):null};})()" \
         > "out/ctrl-$_tslug.aftertap" 2>&1 || true
       _tat=$(python3 - "$_tslug" "$_tprobe" <<'PY'

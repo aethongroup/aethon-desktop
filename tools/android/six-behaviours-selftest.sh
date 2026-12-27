@@ -658,6 +658,15 @@ else
   fail "the probe's label is not built from the selector it uses"
 fi
 
+# A CONTINUATION THAT LANDS ON A COMMENT IS A COMMAND THAT SILENTLY LOSES ITS ARGUMENTS.
+# Run 52074724905's after-tap files were never written: a line ending in a backslash was followed by a comment, bash
+# ended the comment at the newline, the command kept only its first line, and the --expr that followed ran as a
+# command of its own and failed into "|| true". Nothing said so, and three files that did not exist were read as
+# three identical null answers. This reads every line of the script and refuses that shape.
+CC=$(awk 'prev ~ /\\$/ && $0 ~ /^[[:space:]]*#/ {printf "%d ", NR-1} {prev=$0}' "$SCRIPT")
+if [ -z "$CC" ]; then pass "no command is continued onto a comment line"
+else fail "a line ends in a backslash and the next line is a comment, so that command loses its arguments: line(s) $CC"; fi
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 [ "${CR:-0}" -eq 0 ] || { echo "the self-test measured everything except the packed page, so this is a could-not-run rather than a pass"; exit 3; }
