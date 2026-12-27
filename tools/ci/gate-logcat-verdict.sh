@@ -65,6 +65,28 @@ judge() {  # $1 log path, $2 declared, $3 memory
     echo "      not on its own a statement about the app: the rows above say whether anything was drawn."
     grep -m3 'tile memory limits exceeded' "$log" | sed 's/^/    /' || true
   fi
+  # THE GUEST'S OWN CAPTURE FAILING IS THE MACHINE, NOT THE APP. On 2026-12-27 the PRISM 1.0.158 cut ran the
+  # opens gate, the app drew, and the emulator then failed to bind a texture - "Failed to find ColorBuffer: 150"
+  # and "Failed to bind to texture: invalid color buffer" - so the gate answered 3 (COULD NOT MEASURE) and the
+  # workflow's own retry step was SKIPPED, because the retry was asked for only when chromium reported tile
+  # memory AND the guest killed an app process in the same window. Neither was true here, and one bad emulator
+  # ended a release. A renderer that cannot bind a texture has told us about the machine in its own words, so
+  # that is a second reason to ask for the retry.
+  local renderer
+  renderer=$(grep -cE 'Failed to find ColorBuffer|Failed to bind to texture|invalid color buffer|eglCreateWindowSurface failed|Failed to create EGL' "$log" 2>/dev/null || true)
+  emit "RENDER_HITS=${renderer:-0}"
+  if [ "${renderer:-0}" -gt 0 ]; then
+    echo "NOT MEASURED: the guest's own renderer could not bind a texture ${renderer} time(s) inside the window,"
+    echo "  so what reached the glass was never captured. That is the machine: the rows above are about a"
+    echo "  screen this emulator could not read, not about the app."
+    grep -m3 -E 'Failed to find ColorBuffer|Failed to bind to texture|invalid color buffer|eglCreateWindowSurface failed|Failed to create EGL' "$log" | sed 's/^/    /' || true
+    local rr=$(( mem + 2048 ))
+    if [ "$rr" -gt 6144 ]; then rr=6144; fi
+    if [ "$rr" -le "$mem" ]; then rr=$(( mem + 1024 )); fi
+    emit RETRY_NEEDED=true
+    emit "RETRY_MEMORY=$rr"
+    echo "  one retry is asked for, with $rr MB of guest RAM instead of $mem"
+  fi
   if [ "${tile:-0}" -gt 0 ] && [ "${kills:-0}" -gt 0 ]; then
     echo "NOT MEASURED: chromium ran out of tile memory ${tile} time(s) and the guest killed an app"
     echo "  process ${kills} time(s) inside the same window, so a row that reports something absent from"
@@ -113,6 +135,11 @@ if [ "${LOG:-}" = "--self-test" ]; then
   else
     fail=$((fail+1)); echo 'FAIL the retry names its memory'; cat "$GITHUB_ENV" | sed 's/^/     /'
   fi
+  printf 'E/EGL_emulation: ERROR | Failed to find ColorBuffer: 150\nE/EGL_emulation: ERROR | Failed to bind to texture: invalid color buffer.\n' > "$T/render.txt"
+  : > "$GITHUB_ENV"
+  bash "$0" --log "$T/render.txt" --declared "" --memory 3072 >/dev/null 2>&1 || true
+  if grep -q '^RETRY_NEEDED=true$' "$GITHUB_ENV"; then echo "  ok: a renderer that cannot bind a texture asks for the retry"
+  else echo "  FAIL: a renderer that cannot bind a texture did not ask for the retry"; fail=$((fail+1)); fi
   printf 'W/chromium: tile memory limits exceeded\n' > "$T/tile.txt"
   export GITHUB_ENV="$T/env-tile"
   : > "$GITHUB_ENV"
