@@ -2898,7 +2898,7 @@ jobs:
           # asked here, ahead of the document check, because on 2026-12-16 three deployments answered /dl
           # with 302 to the release asset while every /latest path answered 404, and the step that would
           # have said so was skipped behind a red document check on every red run of the night.
-          LATEST_PAIR=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 ~ /^\/dl\/[a-z0-9-]+\/[a-z0-9-]+$/ {print $1; exit}')
+          LATEST_PAIR=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 ~ /^\/dl\/[a-z0-9-]+\/[a-z0-9-]+$/ && !f {print $1; f=1}')
           if [ -n "$LATEST_PAIR" ]; then
             ASK="/latest/${LATEST_PAIR#/dl/}"
             # Read it more than once: the alias can answer the previous deployment for up to a minute after
