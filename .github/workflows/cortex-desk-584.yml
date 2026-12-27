@@ -290,6 +290,30 @@ jobs:
           cp cortex/desk-src/app/PAYLOAD-STAMP.json work/dist/win-unpacked/resources/PAYLOAD-STAMP.json
           node -p "JSON.stringify(require('./cortex/desk-src/app/PAYLOAD-STAMP.json'), null, 2)"
 
+      - name: The identity document is written where the facts are, and read back here
+        # THE DOCUMENT IS WRITTEN IN THE JOB THAT HOLDS BOTH FACTS. Before this it was written in the publish job,
+        # which checks out a fresh tree: it has neither the stamp (made here, never committed) nor the packaged
+        # payload, so run 52098174220's publish job could only report "no cortex/desk-src/app/PAYLOAD-STAMP.json".
+        # A document written where its inputs are not is a document that cannot be written; writing it here also
+        # means a run that does not publish still proves it, which is the only way to prove it without publishing.
+        shell: bash
+        env:
+          VERSION: ${{ steps.payload.outputs.payload_version }}
+        run: |
+          set -euo pipefail
+          test -n "${VERSION:-}" || { echo "FAIL: the build reported no payload version, so this package's identity cannot be named"; exit 1; }
+          BUILD=$(node -p "require('./cortex/desk-src/app/PAYLOAD-STAMP.json').site_build")
+          SRC=$(node -p "require('./cortex/desk-src/app/PAYLOAD-STAMP.json').source_commit")
+          node tools/release/desk-identity.mjs --self-test
+          node tools/release/desk-identity.mjs --product cortex --container win \
+            --build "$BUILD" --version "$VERSION" --commit "$SRC" --harness-commit "$GITHUB_SHA" \
+            --note 'the site build this package was mirrored from, recorded by tools/release/payload-stamp.mjs in cortex/desk-src/app/PAYLOAD-STAMP.json from the tree that was packaged, with the digest of the packaged payload' \
+            --out build-identity-win.json
+          # READ BACK WHAT WAS WRITTEN, not the exit code of the writer: a document nobody read back is a
+          # document nobody knows the shape of, and the publish job uploads these bytes unread.
+          node -e "const d=require('./build-identity-win.json'); if(!d.site_build||!d.version) { console.error('FAIL: build-identity-win.json does not name both a site build and a version'); process.exit(1);} console.log('read back: site_build '+d.site_build+', version '+d.version+', commit '+(d.commit||'(none)'));"
+          cat build-identity-win.json
+
       - name: Build the styled setup host
         shell: bash
         run: |
@@ -591,6 +615,7 @@ jobs:
           name: setup-CORTEX
           path: |
             CORTEX-Setup.exe
+            build-identity-win.json
             evidence
             !evidence/**/*.png
             !evidence/**/*.jpg
@@ -846,55 +871,29 @@ jobs:
           gh release edit "$TAG" --repo ${{ github.repository }} --notes-file body2.md
           echo "release body records: $ASSET packages live build $STAMP - $STATE"
           bash tools/release/provenance-step.sh $TAG
-      - name: The package says which web build it carries, and the document is written and read back
-        # WHY THIS EXISTS. A gate that reads build-identity-<container>.json off every desktop release found
-        # cortex-desktop-v5.162.21 carrying none. The LUCID and PRISM desktop releases carry one and CORTEX's
-        # did not, so a CORTEX download could not say which web build it packaged without being opened.
-        #
-        # Written by the fleet's own writer in the fleet's own shape: tools/release/desk-identity.mjs, the tool
-        # the LUCID legs call, so the gate reads the same document it reads for the other products rather than a
-        # CORTEX-shaped one it has to special-case.
-        #
-        # The build id and the sha come from cortex/desk-src/app/PAYLOAD-STAMP.json - the record desk-copy.mjs
-        # wrote when it synced this tree, and the value tools/release/desk-tree-matches-site.sh proved equal to
-        # the build the site serves before anything was packaged. That is the same source the release body
-        # records, so the document and the body cannot name different site builds. --commit is that payload's
-        # source commit, the tree the packaged web was built from; the harness commit is kept beside it under
-        # its own name, because on 2026-12-21 writing the harness commit into the source field put a commit in
-        # every identity document that the tree built was not.
+      - name: The release says which web build it packaged, read from the build that made it
+        # THE PUBLISH JOB DOES NOT RE-DERIVE THE IDENTITY; it uploads the document the build wrote and reads the
+        # release back. This job's checkout is a fresh tree, so a document built here could only be built from
+        # something it does not have - which is what "no cortex/desk-src/app/PAYLOAD-STAMP.json" was saying.
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           VERSION: ${{ needs.build.outputs.payload_version }}
         run: |
           set -euo pipefail
-          STAMPFILE=cortex/desk-src/app/PAYLOAD-STAMP.json
-          # A MISSING STAMP IS NOW A DEFECT, NOT A MEASUREMENT THIS RUN COULD NOT TAKE. The build writes it before
-          # packaging and rewrites it with the payload digest, so absence here means the build skipped its own
-          # record - and a release cut from such a package would be unlabelled. FAIL, not COULD-NOT-RUN.
-          test -f "$STAMPFILE" || { echo "FAIL: no $STAMPFILE, so this package cannot say which web build it carries and no release may be cut from it"; exit 1; }
-          BUILD=$(node -p "require('./'+process.argv[1]).site_build||''" "$STAMPFILE")
-          SRC=$(node -p "require('./'+process.argv[1]).source_commit||''" "$STAMPFILE")
-          test -n "$BUILD" || { echo "COULD-NOT-RUN: $STAMPFILE names no site_build, so there is no build id to record"; exit 3; }
+          VERSION="${VERSION:-}"
+          test -n "$VERSION" || { echo "FAIL: the build reported no payload version, so this release would have nothing to be labelled with"; exit 1; }
           TAG="cortex-desktop-v$VERSION"
-          # The writer proves itself before it writes: seven cases, five of them refusals, so a writer that
-          # stopped refusing would fail here rather than write a document that looks measured.
-          node tools/release/desk-identity.mjs --self-test
-          node tools/release/desk-identity.mjs --product cortex --container win \
-            --build "$BUILD" --version "$VERSION" --commit "$SRC" --harness-commit "$GITHUB_SHA" \
-            --note 'the site build this package was synced from, recorded by tools/release/desk-copy.mjs in cortex/desk-src/app/PAYLOAD-STAMP.json and checked against the live site before packaging' \
-             --out build-identity-win.json
-          cat build-identity-win.json
-          # THE DOCUMENT IS READ BACK BEFORE IT IS UPLOADED, so a run that is not publishing can still prove it was
-          # written. The upload and its read-back are the publish path's, and they run only when this run publishes:
-          # before 2026-12-27 both lived in one step with no condition, so a publish=false run tried to upload to a
-          # tag that does not exist and could not prove the half that matters - that the document says what the
-          # package carries.
-          node -p "const d=require('./build-identity-win.json'); d.site_build ? 'read back: site_build ' + d.site_build + ', version ' + d.version : (()=>{process.exit(1)})()"
+          # The document travelled in the artifact the build job uploaded. Absence is a FAIL: the build writes
+          # it before it uploads anything, so absence means the build skipped its own record and a release cut
+          # from this run would be unlabelled.
+          test -f win/build-identity-win.json || { echo "FAIL: the build uploaded no win/build-identity-win.json, so this package cannot say which web build it carries and no release may be cut from it"; exit 1; }
+          node -e "const d=require('./win/build-identity-win.json'); if(!d.site_build||!d.version){console.error('FAIL: the uploaded document names no site build and version');process.exit(1);} console.log('carried: site_build '+d.site_build+', version '+d.version);"
+          cat win/build-identity-win.json
           if [ "${{ inputs.publish }}" != "true" ]; then
-            echo "not publishing: build-identity-win.json was written and read back here; the upload to $TAG belongs to a publish run"
+            echo "not publishing: the document the build wrote was read back here; the upload to $TAG belongs to a publish run"
             exit 0
           fi
+          cp win/build-identity-win.json build-identity-win.json
           gh release upload "$TAG" build-identity-win.json --repo "$GITHUB_REPOSITORY" --clobber
           # Read it back, because an upload that exits 0 is the client's word. Three answers, three sentences:
           # present is a pass, absent after 60s is a FAIL, and a release this step cannot read is COULD-NOT-RUN -
