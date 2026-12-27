@@ -23,10 +23,10 @@
       "rows": [
         {
           "state": "current",
-          "build": "1.5.284",
-          "commit": "9d1136e2b8242955fbdd61b8543f245075b22fc6",
+          "build": "1.5.285",
+          "commit": "9c33a9f263da0b879a78d146a9f4b3e400b4dc20",
           "date": "2026-12-27",
-          "why": "re-pinned by the deploy that moved the bytes, from the host itself: https://alhayat-room.aethongroup.workers.dev/version.json reports version 1.5.284, build v1d4bc7e, commit 9d1136e2b8242955fbdd61b8543f245075b22fc6, and the page at https://alhayat-room.aethongroup.workers.dev/ hashes to 2416f747015edad49d8eac7c9ff8dac13cc8ae157070ae512ef6f5d6bde8eea5. Read here, not chosen here."
+          "why": "re-pinned by the deploy that moved the bytes, from the host itself: https://alhayat-room.aethongroup.workers.dev/version.json reports version 1.5.285, build v0eaef8f, commit 9c33a9f263da0b879a78d146a9f4b3e400b4dc20, and the page at https://alhayat-room.aethongroup.workers.dev/ hashes to 83aef1db9af8b9e82438d992d4d59f8b7c3192b26e5f1ebcd6621ccd65c8bfba. Read here, not chosen here."
         }
       ],
       "proved_by": {
@@ -68,7 +68,7 @@
       "served": {
         "version_url": "https://alhayat-room.aethongroup.workers.dev/version.json",
         "bytes_url": "https://alhayat-room.aethongroup.workers.dev/",
-        "sha256": "2416f747015edad49d8eac7c9ff8dac13cc8ae157070ae512ef6f5d6bde8eea5"
+        "sha256": "83aef1db9af8b9e82438d992d4d59f8b7c3192b26e5f1ebcd6621ccd65c8bfba"
       },
       "rules": [
         {
@@ -143,7 +143,7 @@
       "look": "the 9 direction, with aurora",
       "claim_form": "first_carried_at",
       "claim_note": "Chosen on 23 Dec and carried by 5.162.26 that evening at 19:47 EET, 72 minutes after he approved it. It was unpinned from 23 to 27 December for a reason that was mine: I compared a UTC publish time against a local approval and concluded the release predated the look.",
-            "rows": [
+      "rows": [
         {
           "state": "current",
           "build": "5.162.26",
