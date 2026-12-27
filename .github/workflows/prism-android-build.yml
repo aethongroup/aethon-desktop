@@ -379,6 +379,13 @@ jobs:
           GRADLE
             ./gradlew --no-daemon assembleRelease
             APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+            # THE NAME MUST NOT BE ABLE TO LIE. Everything below names this file "-release" because a keystore
+            # was set, which says what was INTENDED and not what gradle produced: run 52174158697 built
+            # PRISM-Android-1.0.157-debug.apk from the 'prism' variant and the debuggable gate read
+            # android:debuggable=true in it. It was not published only because the publish step's glob asks for
+            # "-release.apk" - one rename, or one variant that writes into apk/release/, from shipping a
+            # debuggable app to his phone. The manifest decides here, before the file is named.
+            bash prism/tools/release/debuggable-gate.sh "$APK" || { echo "FAIL: the APK this build produced is debuggable (android:debuggable=true in its own manifest), so it is not named a release and nothing is published"; exit 1; }
             echo "signed=release" >> "$GITHUB_OUTPUT"
           else
             echo "FAIL: no keystore reached the build step, which the step at the top of this job should have stopped. A debug-signed APK cannot be published and must not reach a release, so nothing was built."
@@ -482,6 +489,12 @@ jobs:
           # a frame" from "the machine could not draw", and on 2026-12-27 this build reached the publish with
           # an evidence dir that held no verdict at all. The gate now writes one on every exit path.
           bash tools/ci/assert-opens-passed.sh "$GITHUB_WORKSPACE/opens-ev"
+          # And the bytes about to be uploaded are read once more: the file was named for what the build
+          # intended, and this is what it actually is.
+          APK_TO_SHIP=$(ls "$GITHUB_WORKSPACE"/PRISM-Android-*-release.apk | head -1)
+          test -n "$APK_TO_SHIP" || { echo "FAIL: there is no release-named APK to publish"; exit 1; }
+          bash prism/tools/release/debuggable-gate.sh "$APK_TO_SHIP" \
+            || { echo "FAIL: the file about to be published is debuggable, so it is not published"; exit 1; }
           if [ "${{ steps.build.outputs.signed }}" != "release" ]; then
             echo "FAIL: refusing to publish a debug-signed APK"; exit 1
           fi
