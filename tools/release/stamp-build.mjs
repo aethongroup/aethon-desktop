@@ -431,6 +431,18 @@ function selfTest() {
       && !named[0].startsWith('build:');
     if (!ok) { console.log(`FAIL  a disagreement names its field with both values: clean ${JSON.stringify(clean)}, moved ${JSON.stringify(named)}`); bad = 1; }
     else console.log(`ok    a disagreement names the field, not the build: ${named[0]}`);
+    /* AND THE CLOCK THE WRITE ADDS IS NOT AN EXTRA FIELD. This is the case that turned IDENT's web deploy red on
+       2026-12-27: withBuiltAt adds builtAt at write time, and a comparison run against the pre-clock document
+       called it a field the run did not write. Driven with the real shape - clean when the written keys include
+       it, flagged when they do not - so the guard stays honest in both directions. */
+    ran++;
+    const withClock = { ...same, builtAt: '2026-12-27T13:35:00.000Z' };
+    const okKeys = fieldDiffs(withClock, want, [...Object.keys(same), 'builtAt']);
+    const badKeys = fieldDiffs(withClock, want, Object.keys(same));
+    if (!(okKeys.length === 0 && badKeys.some((d) => d.includes('builtAt')))) {
+      console.log(`FAIL  the clock the write adds is an extra field only when it is not declared: ok ${JSON.stringify(okKeys)}, undeclared ${JSON.stringify(badKeys)}`);
+      bad = 1;
+    } else console.log('ok    builtAt is expected when the write declares it and is named as extra when it does not');
   }
   {
     ran++;
@@ -442,7 +454,7 @@ function selfTest() {
     if (!(same && moved && added)) { console.log(`FAIL  the build time is written and nothing else moves: ${JSON.stringify({ once, again })}`); bad = 1; }
     else console.log('ok    the package says when it was cut, and the clock touches no derived field');
   }
-  const expected = cases.length + authCases.length + followCases.length + docCases.length + ownCases.length + carrierCases.length + 3;
+  const expected = cases.length + authCases.length + followCases.length + docCases.length + ownCases.length + carrierCases.length + 4;
   if (ran !== expected) {
     console.log(`FAIL  ${ran} case(s) ran and ${expected} are declared, so "all passed" is not something this run can say`);
     return 1;
@@ -774,7 +786,12 @@ for (const k of dropDeployOwned(carried, deployOwns)) console.log(`version.json:
 const { merged, kept, replaced } = mergeVersionDoc(carried, version);
 for (const k of replaced) console.log(`version.json: ${k} was written from the id (${JSON.stringify(version[k])}), replacing the value the tree carried (${JSON.stringify(carried[k])})`);
 for (const k of kept) console.log(`version.json: carried ${k} from the tree - this tool cannot derive it from the id, so it was not rewritten`);
-fs.writeFileSync(versionPath, JSON.stringify(withBuiltAt(merged), null, 2) + '\n');
+/* THE DOCUMENT THAT IS WRITTEN IS THE ONE THE RE-READ IS COMPARED AGAINST. Measured 2026-12-27: the re-read
+ * check compared against `merged`, and withBuiltAt adds builtAt at write time - so the file carried a field the
+ * comparison did not expect and IDENT's web deploy went red at the step that re-derives the stamp (run
+ * 52116462503, step 10). The written document is built once here and used for both. */
+const writtenDoc = withBuiltAt(merged);
+fs.writeFileSync(versionPath, JSON.stringify(writtenDoc, null, 2) + '\n');
 
 /* Every carrier of the id this tool did not write, named before anything is called done. Measured 2026-12-14:
  * CORTEX's manifest-files.json carries a "build" field, this stamper wrote sw.js, index.html and version.json,
@@ -846,9 +863,9 @@ const reread = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
 const diffs = fieldDiffs(reread, {
   build, product, version: productVersion, server, id_def: Number(idDef),
   source_commit: deployOwns.has('source_commit') ? undefined : buildCommit,
-}, Object.keys(merged));
+}, Object.keys(writtenDoc));
 if (diffs.length) {
-  console.error(`FAIL [stamp-build]: version.json does not carry what this run wrote - ${diffs.join('; ')}`);
+  console.error(`FAIL [stamp-build]: ${versionPath} does not carry what this run wrote - ${diffs.join('; ')}`);
   process.exit(1);
 }
 console.log(`wrote ${versionPath} with build ${build}, server ${server}, version ${productVersion === null ? 'none (the payload pack writes it)' : productVersion}, id definition ${idDef}`);
