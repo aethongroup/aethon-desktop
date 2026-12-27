@@ -67,8 +67,24 @@ if (DECISION !== 'approve' && DECISION !== 'deny') finish(3, 'could-not-measure'
 class CDP {
   constructor(ws) {
     this.ws = ws; this.id = 0; this.pending = new Map();
+    /* PAGE ERRORS ARE EVIDENCE, AND THIS SOCKET ALREADY RECEIVES THEM. Run 52049750498's deny produced an empty trace:
+       no denySent, no events - which is the same reading whether the click missed the button or the handler threw on its
+       first line. Runtime.enable is called below, so Runtime.exceptionThrown and Log.entryAdded arrive here already; they
+       were simply discarded because they carry no id. They are kept now and printed with the result, so the next run
+       says "the page threw X" instead of leaving an absence to be interpreted. */
+    this.events = [];
     ws.addEventListener('message', (m) => {
       let msg; try { msg = JSON.parse(m.data); } catch { return; }
+      if (!msg.id && msg.method) {
+        if (msg.method === 'Runtime.exceptionThrown') {
+          const d = (msg.params || {}).exceptionDetails || {};
+          this.events.push({ method: msg.method, text: (d.exception && (d.exception.description || d.exception.value)) || d.text || 'exception' });
+        } else if (msg.method === 'Log.entryAdded') {
+          const e = (msg.params || {}).entry || {};
+          if (e.level === 'error') this.events.push({ method: msg.method, text: (e.text || '') + (e.url ? ' @ ' + e.url : '') });
+        }
+        return;
+      }
       if (msg.id && this.pending.has(msg.id)) {
         const { resolve, reject, method } = this.pending.get(msg.id);
         this.pending.delete(msg.id);
@@ -143,6 +159,7 @@ const INPUT = `document.querySelector('#input')`;
 
 const cdp = await connect();
 await cdp.send('Runtime.enable');
+await cdp.send('Log.enable').catch(() => {});
 await cdp.send('Page.enable').catch(() => {});
 await cdp.send('Input.enable').catch(() => {});
 
@@ -239,7 +256,7 @@ const stepDeadline = Date.now() + WAIT_STEP_MS;
 let lastSeen = { approveSent: false, events: 0, stepStatus: '', claim: null, errorAfter: null };
 while (Date.now() < stepDeadline) {
   lastSeen = await ev(cdp, `(function(){
-    var t=window.__lucidDeskTrace||{}; var evs=t.events||[]; var out={approveSent:!!t.approveSent,events:evs.length,stepStatus:'',claim:null,errorAfter:null,last:'',denied:false,denySent:false,denyAnswer:null};
+    var t=window.__lucidDeskTrace||{}; var evs=t.events||[]; var out={approveSent:!!t.approveSent,events:evs.length,stepStatus:'',claim:null,errorAfter:null,last:'',denied:false,denySent:false,denyAnswer:null,denyClicked:!!t.denyClicked};
     for (var i=0;i<evs.length;i++){
       var b=null; try{ b=JSON.parse(evs[i].body||''); }catch(e){ b=null; }
       if(!b) continue;
@@ -281,6 +298,13 @@ if (DECISION === 'deny' && (lastSeen.denySent || lastSeen.denyAnswer !== null)) 
   RESULT.denyAnswer = lastSeen.denyAnswer;
 }
 RESULT.denied = !!lastSeen.denied || (DECISION === 'deny' && !!lastSeen.denySent);
+RESULT.denyClicked = !!lastSeen.denyClicked;
+/* WHAT THE PAGE THREW, IF ANYTHING. Printed whether or not the trace moved: a handler that throws on its first line and a
+   click that never reached the button produce the same empty trace, and only this list tells them apart. */
+if (cdp.events && cdp.events.length) {
+  RESULT.pageErrors = cdp.events.slice(0, 10).map((e) => e.method + ': ' + String(e.text).slice(0, 300));
+  for (const line of RESULT.pageErrors) say('page error: ' + line);
+}
 RESULT.events = lastSeen.events || 0;
 RESULT.stepStatus = lastSeen.stepStatus || '';
 RESULT.claim = lastSeen.claim || null;
@@ -299,7 +323,13 @@ if (SHOT) {
 
 if (DECISION === 'deny') {
   if (lastSeen.errorAfter) finish(1, 'measured-but-did-not-act', 'the deny answer produced an error in the trace: ' + lastSeen.errorAfter);
-  if (!RESULT.approveSent && !RESULT.denied) finish(1, 'measured-but-did-not-act', 'the deny button was pressed but neither the page\'s answer flag nor the app\'s own cancelled result reached the trace, so the card may not have been answered at all');
+  if (!RESULT.approveSent && !RESULT.denied) {
+    /* THE THREE CAUSES ARE NAMED, NOT AVERAGED. Without the marker all three read "the card may not have been answered". */
+    const why = RESULT.denyClicked
+      ? 'the deny handler RAN (denyClicked is in the trace) and wrote neither denySent nor denyAnswer, so it threw in between' + (RESULT.pageErrors && RESULT.pageErrors.length ? ' - the page said: ' + RESULT.pageErrors[0] : ' and the page threw nothing it reported')
+      : 'the click never reached the deny handler (no denyClicked in the trace), so the selector or an overlay is the suspect' + (RESULT.pageErrors && RESULT.pageErrors.length ? ' - the page said: ' + RESULT.pageErrors[0] : ' and the page threw nothing it reported');
+    finish(1, 'measured-but-did-not-act', 'the deny button was pressed and nothing answered: ' + why);
+  }
   finish(0, 'denied', 'the card was denied and the app recorded the answer; whether Chrome stayed shut is the OS reading, which this script cannot take');
 }
 

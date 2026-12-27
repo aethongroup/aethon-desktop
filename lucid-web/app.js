@@ -1806,6 +1806,15 @@ async function sendMessage(text, attachments) {
          cancelled result, and the page never wrote one down. So: the answer is awaited, the trace keeps both the fact
          that the deny was sent and the agent's own reply, and the sentence a person reads is the resolved one. */
       no.onclick = () => {
+        /* THE MARKER IS THE FIRST STATEMENT, AND IT IS THE INSTRUMENT. Run 52049750498's deny left an empty trace, which
+           is the same reading for three different causes: the click never reached this handler, the handler threw before
+           it wrote, or it ran and wrote somewhere else. With the marker the trace says which: marker absent = never
+           reached; marker present without denySent = threw in between; marker present and denySent absent with no
+           exception = the write target is wrong. Main's line, 27 Dec 05:46.
+           IT IS A PROPERTY, NOT push(): window.__lucidDeskTrace is an object ({plan, approve, events, permissions}), not
+           an array, so the literal `__lucidDeskTrace.push(...)` would throw a TypeError on the line meant to catch a
+           throw. denyClicked carries the time the handler started. */
+        if (window.__lucidDeskTrace) window.__lucidDeskTrace.denyClicked = Date.now();
         const denied = d.denyPlan(plan.planId);
         if (window.__lucidDeskTrace) window.__lucidDeskTrace.denySent = { op: 'deny', planId: plan.planId };
         dm.content = window.LucidDesk.strings('denied'); dm.desk = 'denied';
