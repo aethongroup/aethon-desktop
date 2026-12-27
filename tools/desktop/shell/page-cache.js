@@ -177,6 +177,15 @@ function applyRoomBase(dir, base) {
    was loaded from code and no fetch took it. The live document's own href/src are therefore read as well,
    with the fetcher's two rules kept: inline script bodies are content the page displays, not files it asks
    for, and a cross-host reference is another site's. */
+/* WHAT THIS LIST CANNOT SEE, AND WHAT BREAKING IT COSTS. It is the live document's own href/src and
+   nothing else: a file a script fetches later by name, and anything a stylesheet references - a font,
+   an icon, a background - never appears here, so the cache never fetches it and the page it swaps in
+   asks for something that is not in the directory. The bundle's own copy is the only reason fonts and
+   icons survive today. So if a later version loads a file any way other than an href/src in
+   index.html, this function has to learn that way first. Nothing will fail loudly: the swap will
+   report success and the page will lose a file. Measured 2026-12-27 while checking whether a connected
+   desktop reaches the live page's tools - the tools and vendor files were on the list, and the fonts
+   were not. */
 function referencesOf(html, site) {
   const text = String(html)
     .replace(/(<script\b[^>]*>)[\s\S]*?(<\/script>)/gi, '$1$2')
