@@ -1,0 +1,92 @@
+name: Maktab Library desktop
+
+# The library's caller for the shared desktop release. The work is in desktop-release.yml; this file names the
+# product's facts, the way nur-desktop.yml, orion-desktop.yml, alhayat-desktop.yml and alhayat-room-desktop.yml do.
+#
+# WHY THIS EXISTS RATHER THAN THE PRIVATE REPO'S WORKFLOW. The library's own repository is the only private one in
+# the estate, and a free account's private-repo Actions allowance is spent until the calendar month turns, so its
+# APK and desktop builds were waiting on 1 January - a property of where the workflow lives, not of the program.
+# The page is already public at maktab-library.pages.dev, so the desktop package can be cut from here today.
+# The APK is NOT cut here: its Android project lives in that private repo and a second copy of a live app is the
+# drift this repository has spent a day removing. Its own workflow builds it on 1 January with the key it has.
+#
+# THE PAGE IS THE PAYLOAD, AND THE FETCHER REFUSES A PAGE IT CANNOT IDENTIFY - the same fetcher the room uses, for
+# the same reason: a sha256 taken from a page that can be replaced tomorrow is a wrapper that lies about what it
+# carries.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version the desktop app carries (1.0.1)
+        required: true
+        type: string
+      publish:
+        description: 'Make the release public when every platform has published its assets'
+        required: false
+        default: 'false'
+        type: string
+      platforms:
+        description: 'all, mac, windows, linux or none. Default all. A finish for one platform names that platform.'
+        required: false
+        default: 'all'
+        type: string
+      source_ref:
+        description: 'What to build: empty for this run''s commit, a branch name, or a full 40-character commit'
+        required: false
+        default: ''
+        type: string
+      allow_missing:
+        description: 'The one platform that may be absent from the release (only mac), or empty for none.'
+        required: false
+        default: ''
+        type: string
+      others_phrase:
+        description: 'What the release does carry, as the missing-macOS sentence reads it, e.g. "Windows and Linux".'
+        required: false
+        default: ''
+        type: string
+      mac_unrun_note:
+        description: 'A sentence the release note carries about macOS when its leg has not published yet.'
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  release:
+    permissions:
+      id-token: write
+      contents: write
+      actions: write
+    uses: ./.github/workflows/desktop-release.yml
+    # NAMED, NOT INHERITED: `secrets: inherit` was here in the room's caller and the finalize job still read
+    # RELEASE_TOKEN as empty, so the secret is named explicitly for the same reason.
+    secrets:
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+    with:
+      product: Maktab Library
+      # The language this product is. The shell sets Chromium's --lang from it and the page reads the same value,
+      # so neither can open in the machine's language. assemble.mjs refuses a package that does not name one.
+      lang: ar
+      slug: maktab-library
+      # THE APP ID NAMES THE APP ON THE OPERATING SYSTEM, and a wrong one is not editable after a release: a
+      # rebuild under a new id is a second app beside the first, with the user's shortcuts and data left behind.
+      # This follows the estate's convention (com.alhayat.room for the room), and it is the one value here that
+      # nothing in the tree established, so it is written down as chosen rather than derived.
+      app_id: com.maktab.library
+      site: https://maktab-library.pages.dev
+      tag: maktab-library-desktop-v${{ inputs.version }}
+      version: ${{ inputs.version }}
+      icon: alhayat-room/maktab/assets/mark-1024.png
+      fetcher: alhayat-room-desktop/fetch-alhayat-room-web.py
+      # THE PAGE FETCHES ITS OWN FILES, AND file:// FORBIDS IT. The same measurement that moved the room to
+      # app://bundle applies here: a package loaded with loadFile ships every screen that reads a local file as a
+      # broken one. The shell's handler serves only files inside the bundle and answers 404 for anything else.
+      serve_scheme: app
+      publish: ${{ inputs.publish }}
+      platforms: ${{ inputs.platforms }}
+      source_ref: ${{ inputs.source_ref }}
+      allow_missing: ${{ inputs.allow_missing }}
+      # The library's Android app is its own product in its own repository: no .apk belongs on this tag.
+      carries_android: none
+      others_phrase: ${{ inputs.others_phrase }}
+      mac_unrun_note: ${{ inputs.mac_unrun_note }}
