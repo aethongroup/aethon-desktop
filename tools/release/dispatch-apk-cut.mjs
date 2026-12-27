@@ -48,7 +48,7 @@ const couldNotRun = (msg) => { console.error(msg); process.exit(3); };
 // the site was deployed from: the deploy proved this payload live, so these three describe the thing that just
 // landed. A value typed by the caller would be a second copy of the release number, which is the fault the
 // version-single-source regression exists to catch.
-function treeValues(file, entry = {}, productName = 'this product') {
+async function treeValues(file, entry = {}, productName = 'this product') {
   if (!existsSync(file)) refuse(`REFUSED: no version file at ${file}, so this cannot name the payload that landed. Nothing was dispatched.`);
   let j;
   try { j = JSON.parse(readFileSync(file, 'utf8')); }
@@ -98,6 +98,38 @@ function treeValues(file, entry = {}, productName = 'this product') {
     pagePair = { versionCode: m[1], version: m[2] };
     if (pagePair.version !== version || (versionCode !== '' && String(pagePair.versionCode) !== String(versionCode))) {
       refuse(`REFUSED: ${file} names ${version}${versionCode === '' ? '' : ' / ' + versionCode} and the page the cut wraps, ${entry.page}, derives ${pagePair.version} / ${pagePair.versionCode}. One number, two computations, and they disagree - so this will not pick one. Nothing was dispatched.`);
+    }
+  }
+  /* A GENERATED PAGE HAS NO PATH IN THIS TREE. The room's page is built by its deploy and served from the
+     host, so a table that names a committed file names something that was never committed: measured
+     2026-12-27 on run 52140332718, where alhayat-room/deploy/public/index.html answered 404 at the very
+     commit the deploy had just published, and the cut refused with that path named. What a package wraps is
+     the page a person is served, so that page is fetched, its own stamp is read, and the feed is held to it.
+     A committed path stays supported for a product whose page really is a file in this tree. */
+  if (!pagePair && entry.page_url) {
+    const url = String(entry.page_url);
+    let body = null;
+    let why = '';
+    try {
+      const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+      if (!res.ok) why = `answered HTTP ${res.status}`;
+      else body = await res.text();
+    }
+    catch (e) { why = `could not be fetched (${e.message})`; }
+    if (body === null) {
+      couldNotRun(`COULD-NOT-RUN: the page this cut wraps, ${url}, ${why}, so what version it was built from is unknown and nothing was dispatched. A package is not cut from a page nobody has seen.`);
+    }
+    const sm = /alhayat-web-([0-9][0-9]*\.[0-9][0-9]*\.[0-9]*)/.exec(body);
+    if (!sm) {
+      refuse(`REFUSED: ${url} is the page this cut wraps and it carries no alhayat-web-<major>.<minor>.<patch> stamp, so the version it was built from cannot be read. Nothing was dispatched.`);
+    }
+    const parts = sm[1].split('.').map(Number);
+    const pageCode = entry.version_code_rule === 'major*10000+minor*100+patch'
+      ? String(parts[0] * 10000 + parts[1] * 100 + parts[2])
+      : '';
+    pagePair = { version: sm[1], versionCode: pageCode, url };
+    if (pagePair.version !== version || (pageCode !== '' && versionCode !== '' && pageCode !== String(versionCode))) {
+      refuse(`REFUSED: ${file} names ${version}${versionCode === '' ? '' : ' / ' + versionCode} and the page a person is served, ${url}, was built from ${pagePair.version}${pageCode === '' ? '' : ' / ' + pageCode}. One number, two computations, and they disagree - so this will not pick one. Nothing was dispatched.`);
     }
   }
   return {
@@ -803,7 +835,7 @@ const versionFile = resolve(flag('--version-file') ?? 'VERSION.json');
    that is not this checkout, so this checkout's page says nothing about it and is not consulted. */
 const ownVersionFile = entry.version_file && resolve(versionFile) === resolve(entry.version_file);
 const pagePath = flag('--page') ?? (ownVersionFile ? entry.page : null);
-const values = treeValues(versionFile, { ...entry, page: pagePath }, product);
+const values = await treeValues(versionFile, { ...entry, page: pagePath, page_url: ownVersionFile ? entry.page_url : null }, product);
 values.tree = flag('--tree') ?? process.env.GITHUB_SHA ?? '';
 const inputs = fill(entry.values, values, product, versionFile);
 

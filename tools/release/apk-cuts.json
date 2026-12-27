@@ -189,7 +189,7 @@
       "version_file": "alhayat-room/app/version.json",
       "version_from": "webVersion",
       "version_code_rule": "major*10000+minor*100+patch",
-      "page": "alhayat-room/deploy/public/index.html",
+      "page_url": "https://alhayat-room.aethongroup.workers.dev/",
       "route_note": "A public release is half the condition. On 2026-12-20 1.5.42's release published and its feed push failed three times, so the route still served 1.5.41; this route is what tells the difference, and feed_only=true is the path that writes the missing row.",
       "tree_file": "alhayat-room-android-src/app/build.gradle"
     },
