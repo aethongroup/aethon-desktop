@@ -3,16 +3,16 @@
   "source": {
     "repo": "aethongroup/eon",
     "path": "web/public",
-    "commit": "cdc875ec1b23234fd3c24d8227d1a960d7ff61d0",
-    "subject": "1.12.36: the number the Android cut needs, on the bytes the site already serves",
+    "commit": "fccb6c5e313fc3f0a62fdb65c1bf28ebc40331fd",
+    "subject": "eon: the tree and its carriers are the 1.12.37 build of a76bb431",
     "product": "eon",
-    "version": "1.12.36",
-    "build": "e8ce7563"
+    "version": "1.12.37",
+    "build": "a76bb431"
   },
   "generated_by": "tools/release/eon-web-mirror.py --source <clone> --commit <sha>",
   "note": "eon-web is a copy of aethongroup/eon web/public at this commit, not a source: edit aethongroup/eon and re-run the mirror. Nothing in this tree is written by hand, and no webfont ships - the served stylesheet references none, so eon-web/fonts was a local artifact and is not here.",
   "count": 129,
-  "bytes": 5434838,
+  "bytes": 5433640,
   "files": [
     {
       "path": "404.html",
@@ -76,8 +76,8 @@
     },
     {
       "path": "eon.js",
-      "bytes": 189999,
-      "sha256": "440697b4cb69329f86bad3ee83568e17348fe2756ddd079150a2ed0c3b5c9e50"
+      "bytes": 188801,
+      "sha256": "13a531a5e8957427863cba27c765c2744406ac2f4723cb17ae1e843c414524dc"
     },
     {
       "path": "favicon-16.png",
@@ -637,7 +637,7 @@
     {
       "path": "index.html",
       "bytes": 26976,
-      "sha256": "4e3337d9b9d10540c67dad404fdca511227a3168f907a91065dbbf06c30e26a7"
+      "sha256": "fa96eb89c07e4ee120a7258619be48097d3df3dec36c6e680c1c88d411d91fa9"
     },
     {
       "path": "manifest.webmanifest",
@@ -647,7 +647,7 @@
     {
       "path": "sw.js",
       "bytes": 3019,
-      "sha256": "93e11913b19fd8479eed8ac6e43b95618b31f98fc00e6eb5aebb7d299304927a"
+      "sha256": "d88f7a8d879fe62de3e6f10c77d1175138fc28fadb0df91f709074861f0774be"
     },
     {
       "path": "tracking-ar.js",
@@ -657,7 +657,7 @@
     {
       "path": "version.json",
       "bytes": 158,
-      "sha256": "7e49f686be42e3159b299f919302088f1dc73a3c70467ad68ca2ca8f8edada09"
+      "sha256": "80680af3555d63fb76c2eb879a349123be46779752f3c62b93817e89490fa583"
     }
   ],
   "unserved": [
