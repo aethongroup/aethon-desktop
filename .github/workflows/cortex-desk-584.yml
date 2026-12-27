@@ -320,7 +320,11 @@ jobs:
             --out build-identity-win.json
           # READ BACK WHAT WAS WRITTEN, not the exit code of the writer: a document nobody read back is a
           # document nobody knows the shape of, and the publish job uploads these bytes unread.
-          node -e "const d=require('./build-identity-win.json'); if(!d.site_build||!d.version) { console.error('FAIL: build-identity-win.json does not name both a site build and a version'); process.exit(1);} console.log('read back: site_build '+d.site_build+', version '+d.version+', commit '+(d.commit||'(none)'));"
+          # THE FIELD IS build, NOT site_build. desk-identity.mjs writes {"container","build","version",...} and
+          # this read-back asked for a key it never writes, so a document that was correct read as absent - run
+          # 52103980322 printed "identity: build-identity-win.json -> {"container":"win","build":"vaaa4dd8",
+          # "version":"5.162.33"}" and then "FAIL: does not name both a site build and a version".
+          node -e "const d=require('./build-identity-win.json'); if(!d.build||!d.version) { console.error('FAIL: build-identity-win.json names no build and version: '+JSON.stringify(d)); process.exit(1);} console.log('read back: build '+d.build+', version '+d.version+', commit '+(d.source_commit||'(none)'));"
           cat build-identity-win.json
 
       - name: Build the styled setup host
@@ -896,7 +900,7 @@ jobs:
           # it before it uploads anything, so absence means the build skipped its own record and a release cut
           # from this run would be unlabelled.
           test -f win/build-identity-win.json || { echo "FAIL: the build uploaded no win/build-identity-win.json, so this package cannot say which web build it carries and no release may be cut from it"; exit 1; }
-          node -e "const d=require('./win/build-identity-win.json'); if(!d.site_build||!d.version){console.error('FAIL: the uploaded document names no site build and version');process.exit(1);} console.log('carried: site_build '+d.site_build+', version '+d.version);"
+          node -e "const d=require('./win/build-identity-win.json'); if(!d.build||!d.version){console.error('FAIL: the uploaded document names no build and version: '+JSON.stringify(d));process.exit(1);} console.log('carried: build '+d.build+', version '+d.version);"
           cat win/build-identity-win.json
           if [ "${{ inputs.publish }}" != "true" ]; then
             echo "not publishing: the document the build wrote was read back here; the upload to $TAG belongs to a publish run"
