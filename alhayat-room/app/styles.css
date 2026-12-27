@@ -564,7 +564,9 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 .sline{display:flex;align-items:baseline;gap:8px;margin-top:8px;font-size:11px;color:var(--txt-55);min-width:0}
 .sline b{color:var(--txt-80);font-weight:600;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sbtns{display:flex;gap:8px;margin-top:11px}
-.btn-sm{flex:1;text-align:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);border-radius:10px;padding:9px 10px;font-size:11px;font-weight:700;font-family:'Cairo'}
+/* ONE HEIGHT FOR THIS KIND. Measured on 1.5.305: اشرح stood 40 tall and كل السطور 32 in the same family, so the row read
+   as two sizes of button. min-height keeps both at 40 without touching what either does. */
+.btn-sm{flex:1;text-align:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);border-radius:10px;padding:9px 10px;font-size:11px;font-weight:700;font-family:'Cairo';min-height:40px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
 .btn-sm.ghost{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);font-weight:600}
 .urow{display:flex;align-items:center;gap:9px;margin-top:8px}
 .urow .ut{flex:1;min-width:0;font-size:10px;color:var(--txt-70);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2125,7 +2127,11 @@ html[data-theme="light"] .modal-in{background:#FFFFFF;border:1px solid rgba(31,4
    «والمفروض شاشة التسجيل متكونش عريضة اوي كدا». The card took the page's full width on a desk screen; it is a form
    of two fields and one button, so it takes a column and stays centred. */
 .wel-card{max-width:460px;margin-inline:auto}
-@media (min-width:1080px){ .wel-card{max-width:420px} }
+/* MAIN'S NUMBER, NOT MINE: the registration card goes to 400px on a desktop and the phone stays as it is. Measured
+   2026-12-27 on the served build: the card rendered 460px at a 1280 window, because max-width was content-box (420 plus
+   32 padding and the border), and the same rule was already in the 1.5.247 build, so it had not moved since 23 December.
+   box-sizing makes 400 mean 400. At 390 the card is full width - 362 of 390 - and narrowing that would only crowd it. */
+@media (min-width:1080px){ .wel-card{max-width:400px;box-sizing:border-box} }
 
 /* ---------- ONE TREATMENT FOR THE BUTTONS ON THE WORKING SURFACE, AND IT WINS ----------
    Measured on the live page at 1.5.161: «ملف +» was transparent with only the old accent glow, «مجلد +» had a fill and
@@ -2299,19 +2305,26 @@ html[data-theme="light"] .ws .ws-acts .ws-tpl{
 }
 /* the shape: radius, a 1px border edge on every button (transparent where it is a fill), one lift, one press */
 .btn,.btn.ghost,.btn-sm,.btn-sm.ghost,.opt,.go,.banner .go,.banner .go.ghost,.banner .quiet,.hd-act,.hero-btn,
-.ah-btn,.runbtn,.expbtn,.acchip,.sw2,.ws-tpl,.lang-pick,.run-glass,.legal-a,.wel-card .btn{
+.ah-btn,.runbtn,.expbtn,.acchip,.sw2,.ws-tpl,.lang-pick,.run-glass,.legal-a,.wel-card .btn,.ws-files,.ws-keys{
   border-radius:var(--r-btn) !important;
   border-width:1px !important;
   border-style:solid;
   transition:transform .12s ease, box-shadow .12s ease, background .2s, color .2s, border-color .2s;
 }
-.btn,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.runbtn,.expbtn,.acchip,.sw2,.opt{
+/* THE LIFT WAS ON SOME CONTROLS AND NOT ON OTHERS. Measured on the served 1.5.305: .btn-sm (اشرح, كل السطور), .ws-files
+   and .ws-keys had box-shadow none while .btn and .go carried the lift, so one row of buttons held two different button
+   kinds. They are in the family now. .run-glass is deliberately NOT here - the glass run control is the exception he
+   asked for by name, and its inner 1px highlight is its own look, not this one. */
+.btn,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.runbtn,.expbtn,.acchip,.sw2,.opt,
+.btn-sm,.btn-sm.ghost,.ws-files,.ws-keys,.lang-pick,.prof{
   box-shadow:var(--btn-lift) !important;
 }
 html[data-theme="light"] .btn,html[data-theme="light"] .go,html[data-theme="light"] .banner .go,
 html[data-theme="light"] .hd-act,html[data-theme="light"] .hero-btn,html[data-theme="light"] .ah-btn,
 html[data-theme="light"] .runbtn,html[data-theme="light"] .expbtn,html[data-theme="light"] .acchip,
-html[data-theme="light"] .sw2,html[data-theme="light"] .opt{
+html[data-theme="light"] .sw2,html[data-theme="light"] .opt,
+html[data-theme="light"] .btn-sm,html[data-theme="light"] .btn-sm.ghost,html[data-theme="light"] .ws-files,
+html[data-theme="light"] .ws-keys,html[data-theme="light"] .lang-pick,html[data-theme="light"] .prof{
   box-shadow:var(--btn-lift-light) !important;
 }
 .btn:active,.btn-sm:active,.go:active,.banner .go:active,.hd-act:active,.hero-btn:active,.ah-btn:active,
