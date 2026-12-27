@@ -21,8 +21,6 @@ jobs:
         # tools/ci/lint-checkout.py named this job on 2026-12-27 (run 52065930087).
         with:
           ref: ${{ github.sha }}
-        with:
-          ref: ${{ github.sha }}
       - name: Upload fixed APKs
         env:
           GH_TOKEN: ${{ github.token }}
