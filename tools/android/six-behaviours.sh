@@ -105,7 +105,8 @@ APKS=$(ls /tmp/apk/*.apk 2>/dev/null || true)
     echo "  bytes:  $(stat -c%s "$a")"
     echo "  sha256: $(sha256sum "$a" | cut -d' ' -f1)"
   done
-  echo "build type: ${AH_BUILD_TYPE:-release} (harness carries the devtools socket; the shipped release does not)"
+  echo "build type: ${AH_BUILD_TYPE:-release} - the harness type is DEBUG-SIGNED on purpose (signingConfigs.debug), so it"
+  echo "  can never be mistaken for shipped bytes, and the shipped release carries no devtools socket at all"
 } | tee out/0-artifact-installed.txt
 
 adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
@@ -116,6 +117,12 @@ for i in 1 2 3; do
   python3 tools/android/tap-text.py "NEXT" --timeout 6 >/dev/null 2>&1 || true
   sleep 1
 done
+# THE OLD COPY GOES FIRST. The harness package is debug-signed and a shipped copy of the same id is signed with the
+# release key, so installing over one gives INSTALL_FAILED_UPDATE_INCOMPATIBLE - and a gate that fails on a leftover app
+# from a previous run is a gate reporting the device's state as the product's. The uninstall's failure is ignored (there
+# may be nothing there) and the fact that it was attempted is printed, so the next run's reader knows the device was
+# cleaned rather than assumed clean.
+adb uninstall com.alhayat.room >/dev/null 2>&1 && echo "uninstalled the previous com.alhayat.room" || echo "uninstall: nothing to remove (or not removable), installing over it"
 adb install -r /tmp/apk/*.apk
 # A PERMISSION DIALOG HAS NO PAGE BOX, so every permission the app asks for at first launch is granted
 # before the first start. Two runs died on exactly this: the microphone dialog, then the camera one.

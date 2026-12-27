@@ -285,6 +285,15 @@ if grep -q 'python3 tools/android/devtools-gate.py --harness' "$WORKFLOW"; then 
 if [ -z "$WG" ]; then pass "the harness devtools gate is addressed absolutely, and a missing gate says COULD-NOT-RUN"
 else fail "the harness gate step can mistake a missing tool for a product failure:$WG"; fi
 
+# 14. THE DEVICE IS CLEANED BEFORE THE INSTALL, AND THE HEADER SAYS THE HARNESS IS DEBUG-SIGNED. A shipped copy under the
+# same id is release-signed, so an install over one gives INSTALL_FAILED_UPDATE_INCOMPATIBLE and the gate would report the
+# device's leftover as the product's state.
+CL=""
+grep -q 'adb uninstall com.alhayat.room' "$SCRIPT" || CL="$CL no-uninstall"
+grep -q 'DEBUG-SIGNED' "$SCRIPT" || CL="$CL the-header-does-not-say-debug-signed"
+if [ -z "$CL" ]; then pass "the run uninstalls the previous package first and says the harness is debug-signed"
+else fail "the install step can fail on a leftover app, or the header hides the signature:$CL"; fi
+
 WV=""
 grep -q 'webview: ' "$SCRIPT" || WV="$WV no-webview-version"
 grep -q 'the artifact this run installs' "$SCRIPT" || WV="$WV no-artifact-line"
