@@ -14,6 +14,7 @@ REPO=${REPO:-}
 RUN_ID=${RUN_ID:-}
 ATTEMPTS=${ATTEMPTS:-3}
 GAP=${GAP:-120}
+SETTLE=${SETTLE:-10}
 WAIT=${WAIT:-1080}
 GH=${GH:-gh}
 # THE READ TOKEN IS NOT THE WRITE TOKEN. Measured 2026-12-27 on the room's 1.5.279 run: the old inline step read its own
@@ -64,8 +65,13 @@ run_loop() {
     echo "the mac leg was cancelled and this run has no mac job to re-queue - not retried"; return 0
   fi
   f=$(fingerprint "$job")
+  # THE SHAPE IS THREE FIELDS SEPARATED BY TWO PIPES, and an empty conclusion is a shape, not a malformed read:
+  # FERRY's mac job came back "||" - no conclusion, no runner, no steps - and the guard below used to refuse it as
+  # "not a conclusion, a runner and a step count" before the loop could ask again. A read with the right shape but
+  # no values yet is the unsettled case the loop now handles; only a read with no separators at all is malformed.
   case "$f" in
-    *"|") echo "requeue refused: the job read answered '$f', which is not a conclusion, a runner and a step count"; return 0;;
+    *"|"*"|"*) ;;
+    *) echo "requeue refused: the job read answered '$f', which is not a conclusion, a runner and a step count"; return 0;;
   esac
   echo "mac leg job $job came back as $f (conclusion|runner|steps)"
   attempt=1
@@ -77,6 +83,28 @@ run_loop() {
     if [ -n "$runner" ]; then
       echo "attempt $attempt: job $job ran on [$runner] and ended '$conc' there, not while queued - this is a build problem, not a runner one, and re-queueing would only hide it"
       return 0
+    fi
+    # AN UNSETTLED READ IS NOT A CONCLUSION. Measured 2026-12-27 on FERRY run 52104226372: the mac job was
+    # cancelled while queued, the read came back with an empty conclusion AND an empty step count, and this loop
+    # called it "not a queued cancel, so not re-queued" - declining to retry the one condition it exists for. A
+    # job with no runner assigned, no steps and no conclusion has not finished being written; it is asked again
+    # until the answer settles, and if it never settles it is a queued cancel, because a runner never touched it.
+    if [ -z "$conc" ] || [ -z "$steps" ]; then
+      settle=0
+      while { [ -z "$conc" ] || [ -z "$steps" ]; } && [ "$settle" -lt 5 ]; do
+        settle=$((settle + 1))
+        sleep "$SETTLE"
+        f=$(fingerprint "$job")
+        conc=${f%%|*}; rest=${f#*|}; runner=${rest%%|*}; steps=${rest#*|}
+      done
+      echo "attempt $attempt: the read settled after $settle re-read(s) as '$conc' with $steps steps and runner [${runner:-none}]"
+      if [ -n "$runner" ]; then
+        echo "attempt $attempt: job $job ran on [$runner] after all - this is a build problem, not a runner one"; return 0
+      fi
+      if [ -z "$conc" ]; then
+        echo "attempt $attempt: job $job still has no conclusion after $settle re-reads, no runner and no steps - a job no runner ever touched is a queued cancel, so it is re-queued rather than called a build problem"
+        conc=cancelled
+      fi
     fi
     case "$conc" in
       cancelled|timed_out|abandoned) ;;
@@ -150,6 +178,18 @@ FAKEGH
   check "$d" "gave up after 3 attempts" "a leg never assigned a runner is tried three times, then named"
   if [ "$(wc -l < "$d/reruns")" = 3 ]; then echo "  pass: it re-queued three times"; else echo "  FAIL: it re-queued $(wc -l < "$d/reruns") times, wanted 3"; fails=$((fails+1)); fi
 
+  # FERRY'S SHAPE, EXACTLY: a first read with no conclusion, no runner and no steps, then a settled queued
+  # cancel. Before the fix this printed "not a queued cancel, so not re-queued" and re-queued nothing.
+  d=$(new_case ferry_unsettled '||' 'cancelled||0' 'success||4')
+  out=$(PATH="$tmp/bin:$PATH" FAKE_DIR="$d" REPO=r/r RUN_ID=1 ATTEMPTS=3 GAP=0 SETTLE=0 WAIT=1 GH=gh bash "$0" 2>&1)
+  if printf '%s' "$out" | grep -qF "the read settled after 1 re-read(s) as 'cancelled'" \
+     && printf '%s' "$out" | grep -qF "cancelled while queued"; then
+    echo "  pass: an unsettled read is asked again and then treated as a queued cancel"
+  else
+    echo "  FAIL: an unsettled read was not classified as a queued cancel"; printf '%s\n' "$out" | sed 's/^/      /' | head -8; fails=$((fails+1))
+  fi
+  if [ -s "$d/reruns" ]; then echo "  pass: FERRY's shape is re-queued"; else echo "  FAIL: FERRY's shape re-queued nothing"; fails=$((fails+1)); fi
+
   d=$(new_case api_refused 'cancelled||0')
   out=$(PATH="$tmp/bin:$PATH" FAKE_DIR="$d" FAKE_RERUN_CODE=1 REPO=r/r RUN_ID=1 ATTEMPTS=3 GAP=0 WAIT=1 GH=gh bash "$0" 2>&1)
   if printf '%s' "$out" | grep -qF "the re-queue was refused by the API"; then echo "  pass: a refused re-queue is reported, not counted as a retry"; else echo "  FAIL: a refused re-queue was not reported"; printf '%s\n' "$out" | sed 's/^/      /' | head -6; fails=$((fails+1)); fi
@@ -164,7 +204,7 @@ FAKEGH
   fi
   if [ -s "$d/reruns" ]; then echo "  FAIL: it re-queued after a read it could not make"; fails=$((fails+1)); else echo "  pass: nothing was re-queued when the read failed"; fi
 
-  echo "mac-requeue-loop self-test: $((7 - fails)) of 7 cases behaved"
+  echo "mac-requeue-loop self-test: $((9 - fails)) of 9 checks behaved"
   rm -rf "$tmp"
   return "$fails"
 }
