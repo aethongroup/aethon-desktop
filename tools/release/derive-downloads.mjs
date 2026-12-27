@@ -333,7 +333,26 @@ const EMIT_PER_PRODUCT_LATEST = false;
  * parts, which still get their own rules above the catch-all, because an ISO is the largest thing we ship and
  * a download that reaches a Function is a download that can be throttled.
  */
-const EMIT_PAIR_RULES = false;
+/* THE MAP IS BOUNDED, AND THE BOUND IS ENFORCED HERE RATHER THAN DISCOVERED AT THE HOST.
+ *
+ * Measured 2026-12-21: a 106-entry table served entries 99 and 100 and answered 404 for 101 through 104, with
+ * wrangler exiting 0 and the tree looking whole. So the tail of an over-long table is silent, and a silent tail
+ * is a download that stops working with nothing to read. The cap below keeps the whole table under that line
+ * with room to spare, and the assertion after the table is assembled refuses a generation that would cross it
+ * rather than writing one and hoping.
+ *
+ * The order is a judgement and it is written as one: these are the products whose download links are handed to
+ * people. There is no traffic table in this repository to rank them by, and inventing one would be worse than
+ * saying so. A pair that misses the cap is not broken - it falls to the catch-all and costs one Worker
+ * invocation, which is what every pair cost before this change.
+ */
+const PAIR_RULE_CAP = 60;
+const PAIR_RULE_FIRST = ['eon', 'lucid', 'alhayat-room', 'ident', 'forge', 'prism', 'nur', 'almahdy', 'alhayat',
+  'hub', 'datum-tv', 'cortex', 'redline', 'ferry', 'majlis'];
+const EMIT_PAIR_RULES = true;
+/* The whole table, not just the pairs: the other routes (versions, aliases, the held paths, the ISO parts and
+   the catch-all) are about twenty-five lines, and the boundary was measured at a hundred applied entries. */
+const TABLE_MAX = 95;
 
 /* The rule budget is enforced where the deployed table is written - tools/release/mirror-version-redirects.mjs
    drops the per-product /latest lines and adds the splat, so that file is the one that knows the final
@@ -7354,11 +7373,14 @@ const doorLine = (line) => line;
  */
 if (EMIT_PAIR_RULES) {
   const haveRule = new Set();
+  const capped = [];
   for (const l of lines) {
     const m = /^\/dl\/([^/*]+)\/([^/*]+)\s/.exec(l);
     if (m) haveRule.add(`${m[1]}/${m[2]}`);
   }
-  for (const product of Object.keys(all)) {
+  const ordered = [...PAIR_RULE_FIRST.filter((p) => all[p]), ...Object.keys(all).filter((p) => !PAIR_RULE_FIRST.includes(p))];
+  let pairRules = 0;
+  for (const product of ordered) {
     const platforms = (all[product] && all[product].platforms) || {};
     for (const os of Object.keys(platforms)) {
       const row = platforms[os];
@@ -7366,8 +7388,10 @@ if (EMIT_PAIR_RULES) {
       if (haveRule.has(`${product}/${os}`)) continue;
       const href = directHref(PRODUCTS[product].repo || REPO_DEFAULT, row.tag, row.file, row) || row.url;
       if (!boundTarget(href)) throw new Error('refusing to write a /dl rule for ' + product + '/' + os + ' from the served row: ' + href + ' does not name the release that carries the file');
+      if (pairRules >= PAIR_RULE_CAP) { capped.push(`${product}/${os}`); continue; }
       lines.push(`/dl/${product}/${os} ${href} 302`);
       haveRule.add(`${product}/${os}`);
+      pairRules += 1;
       console.log(`/dl/${product}/${os}: the resolution this generation did not carry it (${row.tag} came from the feed it was carried in), and the rule is written from the row the feed serves`);
     }
   }
@@ -7685,6 +7709,23 @@ export function hasDlCatchAll(lines) {
   } else {
     console.log(`route table: ${Object.keys(all).length} product row set(s) resolve through the /dl/* catch-all; no per-pair rule is written (EMIT_PAIR_RULES = ${EMIT_PAIR_RULES})`);
   }
+  if (typeof capped !== 'undefined' && capped.length) {
+    console.log(`pair rules capped at ${PAIR_RULE_CAP}: ${capped.length} pair(s) fall to the /dl/* catch-all and cost one Worker invocation each - ${capped.slice(0, 20).join(', ')}${capped.length > 20 ? ', and ' + (capped.length - 20) + ' more' : ''}`);
+  }
+}
+/* THE TABLE IS REFUSED IF IT WOULD CROSS THE BOUNDARY, NOT WRITTEN AND HOPED OVER.
+ *
+ * Measured 2026-12-21: 106 entries applied 99 and 100 and answered 404 for 101 through 104, with wrangler
+ * exiting 0 and the tree looking whole. The cap above keeps the pairs under that line; this is the refusal
+ * that makes the cap true of the FINAL table rather than of the pairs alone, because the other routes are
+ * added after them and a future one could push the whole file over on its own. */
+{
+  const applied = ordered.map(doorLine).filter((l) => l.trim() && !l.trim().startsWith('#')).length;
+  if (applied > TABLE_MAX) {
+    throw new Error(`refusing to write the route table: ${applied} applied rule(s) and the measured boundary is 100, `
+      + `so the tail past it would stop applying silently and a download would 404 with nothing to read (TABLE_MAX = ${TABLE_MAX})`);
+  }
+  console.log(`route table: ${applied} applied rule(s), TABLE_MAX ${TABLE_MAX}; ${PAIR_RULE_CAP} pair rule(s) at most, and any pair past the cap falls to the /dl/* catch-all rather than breaking`);
 }
 writeFileSync(join(OUT, '_redirects'), ordered.map(doorLine).join('\n') + '\n');
 
