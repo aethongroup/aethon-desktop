@@ -130,7 +130,15 @@ android {
            it is cheaper than the hole. */
         harness {
             initWith release
-            signingConfig signingConfigs.release
+            /* SIGNED WITH THE DEBUG KEY, NOT THE RELEASE KEY. Measured 2026-12-27 on run 52047660645: the gate's build
+               stopped at :app:validateSigningHarness with "Keystore file '.../keystore/ah.keystore' not found for signing
+               config 'release'" - because initWith release inherited the release signing config, and the release key
+               exists only in the publish workflow's secrets, where the device gate has no business reaching. A package
+               an emulator installs needs a key it can have, and it must not be the key that signs shipped bytes: a
+               harness artifact signed with the release key is one step from being publishable by accident. The debug
+               keystore is the right one, and it is also the only one that keeps "these are not the shipped bytes" true
+               in the signature as well as in the build type. */
+            signingConfig signingConfigs.debug
             minifyEnabled false
             buildConfigField "boolean", "NATIVE_UI", 'false'
             buildConfigField "boolean", "HARNESS", 'true'
