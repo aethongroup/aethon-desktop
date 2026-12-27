@@ -126,6 +126,14 @@ jobs:
               --build-id "$BUILD_ID" --width "$w" --asset-file "artefact/${{ inputs.asset }}"
             node tools/release/frame-provenance.mjs --check --dir "shots/w$w" --asset-file "artefact/${{ inputs.asset }}" \
               --build-id "$BUILD_ID"
+            # ONE LINE PER CAPTURE, IN THE REPOSITORY. The sidecar written above is thrown away with the runner,
+            # so "which tree were these frames shot from, at what width" could only be answered by opening run
+            # artifacts one at a time. This is the record that survives. A field this run could not fill is
+            # written as "unmeasured" rather than left out, and a failure to write never fails the capture.
+            node tools/release/frames-manifest.mjs --manifest frames-manifest.jsonl \
+              --product "${{ inputs.label }}" --tree "${{ github.sha }}" --tag "${{ inputs.tag }}" \
+              --asset "${{ inputs.asset }}" --asset-sha256 "${{ inputs.sha256 }}" --build-id "${BUILD_ID:-}" \
+              --width "$w" --frame "shots/w$w/served-$w.png"
           done
           find shots -type f | sort
       - name: A picture with no provenance must not leave this job

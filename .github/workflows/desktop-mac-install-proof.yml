@@ -280,7 +280,13 @@ jobs:
                  --tag "${{ inputs.tag }}" --asset "${{ inputs.asset }}" --asset-sha256 "${{ inputs.sha256 }}" \
                  --width 1440 --asset-file "$RUNNER_TEMP/proof/${{ inputs.asset }}" || { echo "FAIL: the screenshot could not be attributed to the release this run tested"; exit 1; }
                node tools/release/frame-provenance.mjs --check --dir "$RUNNER_TEMP/proof" --asset-file "$RUNNER_TEMP/proof/${{ inputs.asset }}" \
-                 || { echo "FAIL: a picture in this run has no provenance, or disagrees with the artefact"; exit 1; } ;;
+                 || { echo "FAIL: a picture in this run has no provenance, or disagrees with the artefact"; exit 1; }
+               # The same line into the committed manifest: the sidecar above does not outlive the runner, so the
+               # frame would otherwise have no record anyone could read later. Bookkeeping never fails a capture.
+               node tools/release/frames-manifest.mjs --manifest frames-manifest.jsonl \
+                 --product "${{ inputs.product }}" --tree "${{ github.sha }}" --tag "${{ inputs.tag }}" \
+                 --asset "${{ inputs.asset }}" --asset-sha256 "${{ inputs.sha256 }}" --width 1440 \
+                 --frame "$RUNNER_TEMP/proof/${{ inputs.product }}-macos-running.png" ;;
             1) echo "FAIL: the screenshot is black, so it proves nothing about the app drawing"; exit 1 ;;
             3) echo "COULD-NOT-RUN: the screenshot could not be read as a bitmap"; exit 3 ;;
             *) echo "FAIL: the screenshot check exited $RC"; exit 1 ;;
