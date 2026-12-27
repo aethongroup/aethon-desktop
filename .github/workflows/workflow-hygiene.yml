@@ -485,6 +485,12 @@ jobs:
       - name: The fetched-digest helper gives a digest only for bytes it actually read
         run: bash tools/ci/fetched-digest.test.sh
 
+      - name: No workflow defines more inputs than the platform will load
+        # MEASURED 2026-12-27: desktop-release.yml went to 26 workflow_dispatch inputs and GitHub stopped loading the file
+        # - "you may only define up to 25 inputs for a workflow_dispatch event", invalid workflow file at line 1. PyYAML
+        # loads it, the duplicate-key lint reports nothing, and the file is valid YAML; the platform's own limit is the
+        # only thing violated. This lint is the only kind that could have caught it.
+        run: node tools/ci/lint-workflow-input-limits.mjs --self-test && node tools/ci/lint-workflow-input-limits.mjs .github/workflows
       - name: The mac re-queue loop stops for the right reasons, proved on all of them
         # A cancelled mac leg with zero steps and no runner name is a machine never assigned, not a build that
         # failed; this loop asks again. The five cases are the ones that decide whether it is safe: it must stop

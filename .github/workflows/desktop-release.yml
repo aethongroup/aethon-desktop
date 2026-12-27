@@ -168,11 +168,6 @@ on:
         required: false
         default: 'false'
         type: string
-      window_controls_selectors:
-        description: 'the three selectors the product''s own window bar draws, in the order minimise, maximise, close, comma separated (for example .ab-min,.ab-max,.ab-close). No default on purpose: the probe refuses to press anything when this is empty, because a default that stands in for a missing declaration is how a probe came to press the room''s #datum-max in LUCID''s window and report a product defect.'
-        required: false
-        default: ''
-        type: string
       capture_frames:
         description: 'true asks the windows leg to start the built app, wait for its window and upload one frame of it. Off by default: it costs a step and it can only speak about the machine it ran on.'
         required: false
