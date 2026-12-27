@@ -753,6 +753,22 @@ jobs:
           STAMP=$(unzip -p "$APK" assets/build-stamp.json | python3 -c 'import sys,json;print(json.load(sys.stdin).get("stamp",""))')
           test "$STAMP" = "$PAGE_STAMP" || { echo "FAIL: the APK's stamp is '$STAMP' and this build was ordered for '$PAGE_STAMP'"; exit 1; }
           echo "identity ok: the APK carries page stamp $STAMP"
+
+          # AND THE SHELL OUT OF THE ZIP. The staging row proved the bytes in the assets directory were the
+          # ordered page; that is one stage before the thing that ships, and every step of today's incident
+          # was a row proving the stage before the one that shipped. So this asks the artifact itself: is the
+          # page inside the APK the digest this run pinned? Measured 2026-12-27 against the 1.0.50 artifact of
+          # run 52096364686 (id 17971870963): unzip -p gives 0dd431f9c19d48341666679e98249080 against an
+          # ordered dd52aedbd49ecea54c93720407b5686b, so the line is red on that package and cannot be read
+          # as a pass there.
+          ORDERED="${PAGE_MD5:?}"
+          unzip -p "$APK" assets/shell.html > /tmp/apk-shell.html 2>/dev/null \
+            || { echo "FAIL: $APK carries no assets/shell.html, so the app would open with no bundled page at all"; exit 1; }
+          SHELL_MD5=$(md5sum /tmp/apk-shell.html | cut -d' ' -f1)
+          echo "the page inside the APK: $SHELL_MD5 ($(stat -c%s /tmp/apk-shell.html) bytes), this run was ordered against $ORDERED"
+          test "$SHELL_MD5" = "$ORDERED" \
+            || { echo "FAIL: the page inside the APK is $SHELL_MD5 and this run was ordered against $ORDERED - the package does not carry the page this build was ordered against, which is the difference between a build and a delivery"; exit 1; }
+          echo "the packaged shell is the ordered page: $SHELL_MD5"
       - name: Read the APK back with aapt2 and check the signature
         shell: bash
         run: |
