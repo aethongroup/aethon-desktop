@@ -310,6 +310,11 @@ grep -q 'the fields do not hold what was typed' "$SCRIPT" || EN="$EN no-value-re
 grep -q 'tap "$DOOR_X,$DOOR_Y"' "$SCRIPT" || EN="$EN the-door-is-not-tapped-at-its-own-rect"
 grep -q 'what was typed is in the field' "$SCRIPT" && EN="$EN the-rectangle-diff-is-the-gate-again"
 grep -q 'AH_BUILD_TYPE: harness' "$WORKFLOW" || EN="$EN the-workflow-does-not-name-the-build-type"
+# THE SOCKET OPENS ONLY FOR A LAUNCH THAT ASKS FOR IT. Run 52051022490 started the harness package with a plain `am start`,
+# so MainActivity never opened the socket and page-eval answered nothing - and the helper had thrown its refusal away.
+grep -q 'START_ARGS="--ez webdebug true"' "$SCRIPT" || EN="$EN the-harness-launch-does-not-ask-for-the-socket"
+grep -q 'am start -n "$ACT" \$START_ARGS' "$SCRIPT" || EN="$EN the-launch-ignores-START_ARGS"
+grep -q 'out/1e-entry-geometry.err' "$SCRIPT" || EN="$EN page-evals-refusal-is-thrown-away"
 if [ -z "$EN" ]; then pass "the entry is aimed from the page's own rects, proved by the fields' values, and the header names the harness"
 else fail "the entry can type into the wrong field and call it a pass:$EN"; fi
 

@@ -131,14 +131,25 @@ for perm in RECORD_AUDIO CAMERA READ_EXTERNAL_STORAGE READ_MEDIA_IMAGES POST_NOT
     || echo "note: could not grant $perm (not declared, or not grantable on this image)"
 done
 ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
+# THE DEVTOOLS SOCKET OPENS ONLY FOR A LAUNCH THAT ASKS FOR IT. MainActivity opens the WebView's remote debugging socket
+# only when BuildConfig.HARNESS is true AND the launch carries --ez webdebug true (MainActivity.java:190-196), so the
+# harness package started with a plain `am start` has no socket at all - which is exactly what run 52051022490 hit:
+# "COULD-NOT-RUN: the page did not answer with the entry form's geometry". The extra is passed only for the harness build,
+# because the release build folds HARNESS to false and would ignore it anyway; passing it always would be a lie about
+# what the shipped package accepts.
+START_ARGS=""
+case "${AH_BUILD_TYPE:-release}" in
+  harness) START_ARGS="--ez webdebug true" ;;
+esac
+echo "launch: am start -n $ACT ${START_ARGS:-(no extra: this is not the harness build, so no devtools socket is asked for)}"
 [ -n "$ACT" ] || { echo "COULD-NOT-RUN: no launchable activity for com.alhayat.room"; exit 3; }
-adb shell am start -n "$ACT"
+adb shell am start -n "$ACT" $START_ARGS
 sleep 8
 ensure_app() {
   F=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1)
   case "$F" in
     *com.alhayat.room*) echo "in front: the app" ;;
-    *) echo "NOT IN FRONT: ${F:-nothing} - relaunching"; adb shell am start -n "$ACT" >/dev/null 2>&1; sleep 3 ;;
+    *) echo "NOT IN FRONT: ${F:-nothing} - relaunching"; adb shell am start -n "$ACT" $START_ARGS >/dev/null 2>&1; sleep 3 ;;
   esac
 }
 ensure_app
@@ -254,7 +265,7 @@ entry_geometry() {  # prints eval-able NAME_X=.., PIN_X=.., DOOR_X=.., DPR=.. ; 
   devtools_forward
   python3 tools/android/page-eval.py --json \
     --expr '(function(){var d=window.devicePixelRatio||1;function r(id){var e=document.getElementById(id);if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];}return {dpr:d,name:r("nameIn"),pin:r("pinIn"),door:r("nameBtn")};})()' \
-    > /tmp/entry-geometry.json 2>/dev/null || true
+    > /tmp/entry-geometry.json 2> out/1e-entry-geometry.err || true
   python3 - <<'GEOM9'
 import json
 try:
@@ -277,7 +288,7 @@ GEOM9
 entry_values() {  # prints "name=<value> pin=<value>" from the page, or nothing
   python3 tools/android/page-eval.py --json \
     --expr '(function(){var n=document.getElementById("nameIn"),p=document.getElementById("pinIn");return {name:(n?n.value:"<no name field>"),pin:(p?p.value:"<no pin field>")};})()' \
-    > /tmp/entry-values.json 2>/dev/null || true
+    > /tmp/entry-values.json 2> out/1e-entry-values.err || true
   python3 - <<'VALS9'
 import json
 try:
@@ -320,7 +331,7 @@ entry_field() {
 GEO="$(entry_geometry)"
 case "$GEO" in
   *NAME_X=*PIN_X=*DOOR_X=*) eval "$GEO"; echo "$GEO" | tr '\n' ' ' | tee out/1e-entry-geometry.txt; echo ;;
-  *) echo "COULD-NOT-RUN: the page did not answer with the entry form's geometry (page-eval's answer is /tmp/entry-geometry.json), so the two fields could not be aimed at and nothing below this line is a verdict about the app"
+  *) echo "COULD-NOT-RUN: the page did not answer with the entry form's geometry. page-eval said: $(tr '\n' ' ' < out/1e-entry-geometry.err 2>/dev/null | head -c 300). Nothing below this line is a verdict about the app."
      exit 3 ;;
 esac
 NAME_BOX="20,$((NAME_Y-50)),700,$((NAME_Y+50))"; PIN_BOX="20,$((PIN_Y-50)),700,$((PIN_Y+50))"
