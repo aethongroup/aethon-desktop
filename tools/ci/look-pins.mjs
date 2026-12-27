@@ -283,7 +283,7 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
   }
 
   const defaults = Array.isArray(doc.defaults) ? doc.defaults : [];
-  for (const row of defaults) checkDefaultRow(row, pinsPath, { cannot, fail, lines });
+  for (const row of defaults) await checkDefaultRow(row, pinsPath, { cannot, fail, lines });
 
   if (wrote) {
     writeFileSync(pinsPath, JSON.stringify(doc, null, 2) + '\n');
@@ -311,7 +311,7 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
  * That last one matters most: a default that lives in two places will disagree with itself one day, and pinning
  * one of the two would be a false pass.
  */
-function checkDefaultRow(row, pinsPath, { cannot, fail, lines }) {
+async function checkDefaultRow(row, pinsPath, { cannot, fail, lines }) {
   const who = `${row.product}/default`;
   if (!row.product) { cannot(`${pinsPath}: a defaults row names no product, so nothing here can be held to it`, 'a defaults row names no product'); return; }
   if (!row.value || typeof row.value.token !== 'string') { cannot(`${pinsPath}: ${who} names no token, so there is nothing to compare`, `${who}: no token`); return; }
@@ -321,8 +321,33 @@ function checkDefaultRow(row, pinsPath, { cannot, fail, lines }) {
   const where = `${src.file || '(no file named)'}${src.line ? ':' + src.line : ''}`;
   if (!src.file) { cannot(`${pinsPath}: ${who} names no source file, so the default was not measured`, `${who}: no source file`); return; }
   if (!pattern) { cannot(`${pinsPath}: ${who} the row has no pattern for ${where}, so the constant was not read - a row that cannot be read is not a row that agrees`, `${who}: no pattern`); return; }
-  if (!existsSync(src.file)) { cannot(`${pinsPath}: ${who} ${src.file} is not in this tree, so the default at ${where} was not measured`, `${who}: source not in this tree`); return; }
-  const text = readFileSync(src.file, 'utf8');
+  /* A SUBJECT WHOSE SOURCE IS NOT IN THIS TREE IS READ FROM THE PAGE THE HOST SERVES, AND ONLY WHILE THAT PAGE IS THE
+     TREE'S OWN BYTES. The row pins the hash of the page the library tree builds; a page hashing to anything else is
+     COULD-NOT-CHECK naming both hashes, because a gate that reads a page nobody is looking at and calls it a verdict is
+     the defect this file exists to catch. Measured 2026-12-27: maktab-library.pages.dev moved to 4,589,022 bytes hashing
+     to 831d6a13..., which is the tree's page, and the constant became readable from the host that day. */
+  let text;
+  if (src.url) {
+    const ask = src.url.includes('?') ? `${src.url}&cb=${Date.now()}` : `${src.url}?cb=${Date.now()}`;
+    let body;
+    try {
+      const res = await fetch(ask, { headers: { 'user-agent': 'aethon-look-pins/1' } });
+      if (!res.ok) { cannot(`${pinsPath}: ${who} ${src.url} answered HTTP ${res.status}, so the default at ${where} was not measured`, `${who}: page unreadable`); return; }
+      body = Buffer.from(await res.arrayBuffer());
+    } catch (e) {
+      cannot(`${pinsPath}: ${who} ${src.url} could not be read (${e.message}), so the default at ${where} was not measured`, `${who}: page unreadable`);
+      return;
+    }
+    const got = sha256(body);
+    if (src.sha256 && got !== src.sha256) {
+      cannot(`${pinsPath}: ${who} ${src.url} serves ${body.length} bytes hashing to ${got}, and the row pins ${src.sha256} - the page is not the page this row is about, so its default was not read`, `${who}: page is not the pinned bytes`);
+      return;
+    }
+    text = body.toString('utf8');
+  } else {
+    if (!existsSync(src.file)) { cannot(`${pinsPath}: ${who} ${src.file} is not in this tree, so the default at ${where} was not measured`, `${who}: source not in this tree`); return; }
+    text = readFileSync(src.file, 'utf8');
+  }
   let hits;
   try { hits = [...text.matchAll(new RegExp(pattern, 'g'))]; }
   catch (e) { cannot(`${pinsPath}: ${who} the row's pattern does not compile (${e.message}), so ${where} was not read`, `${who}: pattern does not compile`); return; }
@@ -573,6 +598,47 @@ async function selfTest() {
   case_('and the same row goes red when the pick stops being checked first',
     r.code === 1 && r.findings.some((f) => /no longer carries/.test(f)));
   writeFileSync(roomFile, roomSrc('6'));
+
+  /* THE URL BRANCH, PLANTED. A row whose subject is not in this tree is read from the page the host serves, and only
+     while that page is the bytes the row pins. Three directions, over a real HTTP server on loopback so the case
+     exercises the same fetch the live row uses: the pinned page passes, a page that hashes to something else is
+     could-not-check naming both hashes, and a page carrying the constant twice is could-not-check because a default
+     in two places will disagree with itself. */
+  {
+    const { createServer } = await import('node:http');
+    const pattern = "localStorage\\.getItem\\(LOOK_KEY\\) \\|\\| '([^']*)'";
+    let pageBody = '<html>\n' + 'x'.repeat(40) + "\nvar LOOK_KEY = 'lib-look';\ntry { var v = localStorage.getItem(LOOK_KEY) || '6'; return v; } catch (e) {}\n</html>\n";
+    const server = createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(pageBody); });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${server.address().port}/`;
+    const urlDoc = (sha, token) => ({
+      schema: 1,
+      products: ['p'],
+      pins: base().pins,
+      defaults: [{
+        kind: 'default',
+        product: 'fixture-url',
+        value: { token: token || '6' },
+        source_of_truth: { file: 'src/app.js', url, sha256: sha },
+        gate: { pattern }
+      }]
+    });
+
+    r = await run(urlDoc(sha256(Buffer.from(pageBody))));
+    case_('a served page that is the pinned bytes is read and agrees',
+      r.code === 0 && r.lines.some((l) => /fixture-url\/default: the fallback is "6"/.test(l)));
+
+    r = await run(urlDoc('0'.repeat(64)));
+    case_('a served page that is not the pinned bytes is could-not-check and names the hashes',
+      r.code === 3 && r.lines.some((l) => /not the page this row is about/.test(l)));
+
+    pageBody = pageBody.replace('</html>', "\ntry { var w = localStorage.getItem(LOOK_KEY) || '6'; } catch (e) {}\n</html>");
+    r = await run(urlDoc(sha256(Buffer.from(pageBody))));
+    case_('the constant twice on the served page is could-not-check',
+      r.code === 3 && r.lines.some((l) => /matches 2 times/.test(l)));
+
+    server.close();
+  }
 
   r = await run(defaultsDoc());
   case_("the room's 'room' setting is not drift: it is noted, not failed", r.code === 0 && r.lines.some((l) => /the 'room' setting is the absence of a material/.test(l)));

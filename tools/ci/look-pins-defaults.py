@@ -27,6 +27,10 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+import hashlib
+import time
+import urllib.request
+
 ROOT = os.path.dirname(os.path.dirname(HERE))
 PINS = os.path.join(ROOT, 'tools', 'release', 'look-pins.json')
 
@@ -39,15 +43,39 @@ def check_row(row, root):
     token = ((row.get('value') or {}).get('token'))
     if not rel:
         return 'COULD-NOT-CHECK', '%s: the row names no source file, so the default was not read' % product
-    path = os.path.join(root, rel)
-    if not os.path.exists(path):
-        # A row whose product is not in this repository is not a failure and not a pass: the row itself says why it cannot
-        # be read here, and the honest output is that reason rather than a green nobody earned.
-        why = (row.get('live_state') or {}).get('deploy_blocked_by') or src.get('tree') or 'the file is not in this tree'
-        return 'COULD-NOT-CHECK', '%s: %s is not in this tree (%s)' % (product, rel, str(why)[:200])
-    with open(path, encoding='utf-8', errors='replace') as handle:
-        text = handle.read()
-    lines = text.split('\n')
+    url = src.get('url')
+    if url:
+        # A SUBJECT WHOSE SOURCE IS NOT IN THIS TREE, READ FROM THE PAGE THE HOST SERVES. The row says which bytes it
+        # expects; a page that is not those bytes is not this row's subject, so it is COULD-NOT-CHECK naming both hashes
+        # rather than a verdict about a page nobody is looking at. Measured 2026-12-27: maktab-library.pages.dev served
+        # 4,589,022 bytes hashing to 831d6a13..., which is the library tree's own page, where the constant and its
+        # fallback can be read - the same page the row had been waiting for since 26 December.
+        try:
+            sep = '&' if '?' in url else '?'
+            ask = url if url.startswith('file:') else url + sep + 'cb=%d' % int(time.time())
+            request = urllib.request.Request(ask, headers={'User-Agent': 'aethon-look-pins-defaults/1'})
+            body = urllib.request.urlopen(request, timeout=40).read()
+        except Exception as exc:
+            return 'COULD-NOT-CHECK', '%s: %s could not be read (%s), so the default was not read' % (product, url, exc)
+        want_sha = src.get('sha256')
+        got_sha = hashlib.sha256(body).hexdigest()
+        if want_sha and got_sha != want_sha:
+            return 'COULD-NOT-CHECK', ('%s: %s serves %d bytes hashing to %s, and the row pins %s - the page is not the '
+                                      'page this row is about, so its default was not read'
+                                      % (product, url, len(body), got_sha, want_sha))
+        text = body.decode('utf-8', 'replace')
+        lines = text.split('\n')
+        rel = rel or url
+    else:
+        path = os.path.join(root, rel)
+        if not os.path.exists(path):
+            # A row whose product is not in this repository is not a failure and not a pass: the row itself says why it
+            # cannot be read here, and the honest output is that reason rather than a green nobody earned.
+            why = (row.get('live_state') or {}).get('deploy_blocked_by') or src.get('tree') or 'the file is not in this tree'
+            return 'COULD-NOT-CHECK', '%s: %s is not in this tree (%s)' % (product, rel, str(why)[:200])
+        with open(path, encoding='utf-8', errors='replace') as handle:
+            text = handle.read()
+        lines = text.split('\n')
 
     pattern = (row.get('gate') or {}).get('pattern')
     if not pattern:
@@ -77,7 +105,9 @@ def check_row(row, root):
         if wanted and wanted not in text:
             return 'FAIL', ('%s: %s no longer carries %r (%s)' % (product, rel, wanted, (need.get('why') if isinstance(need, dict) else '') or 'the row requires it'))
 
-    return 'PASS', '%s: %s:%d falls back to %r, the setting defaults to %r' % (product, rel, line_no, found, sd.get('expect', 'auto'))
+    if sd.get('file'):
+        return 'PASS', '%s: %s:%d falls back to %r, the setting defaults to %r' % (product, rel, line_no, found, sd.get('expect', 'auto'))
+    return 'PASS', '%s: %s:%d falls back to %r' % (product, rel, line_no, found)
 
 
 def absent_verdict(row):
@@ -183,6 +213,50 @@ def self_test():
                 print('       ' + line)
     # A DECLARED ABSENCE, AND THE PLANTED CASE THAT KEEPS IT HONEST. The first is counted absent and prints its reason; the
     # second is a row that says "absent" and nothing else, which must be a FAIL - otherwise any row could be silenced by
+    # THE URL BRANCH, PLANTED. A row whose subject is not in this tree is read from the page the host serves, and the
+    # page is only that subject while it hashes to the row's bytes. Three directions: the page as pinned passes, a page
+    # that hashes to something else is COULD-NOT-CHECK rather than a verdict, and a page carrying the constant twice is
+    # COULD-NOT-CHECK because a default in two places will disagree with itself.
+    import hashlib as _h
+    import tempfile as _tf
+    _url_tmp = _tf.mkdtemp(prefix='look-pins-url-')
+    page = ('<html>\n' + 'x' * 40 + "\nvar LOOK_KEY = 'lib-look';\ntry { var v = localStorage.getItem(LOOK_KEY) || '6'; "
+            "return v; } catch (e) {}\n</html>\n")
+    page_path = os.path.join(_url_tmp, 'page.html')
+    open(page_path, 'w').write(page)
+    pinned = _h.sha256(page.encode()).hexdigest()
+    url_row = {
+        'product': 'fixture-url',
+        'value': {'token': '6'},
+        'source_of_truth': {'url': 'file://' + page_path, 'sha256': pinned, 'file': 'the served page'},
+        'gate': {'pattern': "localStorage\\.getItem\\(LOOK_KEY\\) \\|\\| '([^']*)'", 'must_contain': [{'text': 'LOOK_KEY'}]},
+    }
+    got, line = check_row(url_row, _url_tmp)
+    ok = got == 'PASS'
+    print(('PASS: ' if ok else 'FAIL: ') + '%-38s -> %s' % ('a page that is the pinned bytes', got))
+    if not ok:
+        bad += 1
+        print('       ' + line)
+
+    wrong = dict(url_row, source_of_truth=dict(url_row['source_of_truth'], sha256='0' * 64))
+    got, line = check_row(wrong, _url_tmp)
+    ok = got == 'COULD-NOT-CHECK' and 'not the page this row is about' in line
+    print(('PASS: ' if ok else 'FAIL: ') + '%-38s -> %s' % ('a page that is not the pinned bytes', got))
+    if not ok:
+        bad += 1
+        print('       ' + line)
+
+    twice = page.replace('</html>', "\ntry { var w = localStorage.getItem(LOOK_KEY) || '6'; } catch (e) {}\n</html>")
+    open(page_path, 'w').write(twice)
+    twice_row = dict(url_row, source_of_truth=dict(url_row['source_of_truth'], sha256=_h.sha256(twice.encode()).hexdigest()))
+    got, line = check_row(twice_row, _url_tmp)
+    ok = got == 'COULD-NOT-CHECK' and 'not in exactly one place' in line
+    print(('PASS: ' if ok else 'FAIL: ') + '%-38s -> %s' % ('the constant twice on the page', got))
+    if not ok:
+        bad += 1
+        print('       ' + line)
+    open(page_path, 'w').write(page)
+
     # typing one word, and the gate would report a clean run over a subject nobody checked.
     # These two drive absent_verdict itself - the function run() calls - so the planted case cannot pass while the gate
     # behaves differently.
@@ -200,7 +274,7 @@ def self_test():
         if not ok:
             bad += 1
             print('       ' + line)
-    print('look-pins-defaults self-test: %d of %d cases behaved' % (len(cases) + 3 - bad, len(cases) + 3))
+    print('look-pins-defaults self-test: %d of %d cases behaved' % (len(cases) + 6 - bad, len(cases) + 6))
     return 0 if bad == 0 else 1
 
 

@@ -172,12 +172,6 @@
     {
       "kind": "default",
       "product": "maktab-library",
-      "absent": {
-        "reason": "its source (src/app.js) is not in this tree, and this lane cannot dispatch a job in aethongroup/maktab-library at all",
-        "evidence": "three dispatches - 51420668255, 51769024629, 51985141373 - each produced a job with zero steps, an empty runner name and no log; run 52077284569 on 27 Dec 07:49Z is the run that went red on it",
-        "put_back": "the library's source is checked out here, or a job can run in that repository - the account's private-repo Actions allowance renews on 1 January 2027, or a Pages token arrives and the page the host serves is read instead (gate.planned_read below)",
-        "checked_nowhere": true
-      },
       "scope": "every book and every file in the library",
       "value": {
         "option_number": 6,
@@ -208,7 +202,14 @@
         ],
         "if_not_single_source": "print COULD-NOT-CHECK naming every place the constant appears. A default that lives in three places will disagree with itself, and pinning one of the three would be a false pass.",
         "names": "the file and the line it disagreed with, not a bare value",
-        "pattern_state": "NOT WRITTEN, AND THE REASON IS TWO FACTS RATHER THAN ONE. (1) The page the host serves is not tonight's page: https://maktab-library.pages.dev/ served 4,136,828 bytes, sha256 c253f00f5fe5501c9f674079aa39de0684f6477c86e0fd1e6cc31069607436e9, at 19:50Z on 26 Dec, with no LOOK_KEY anywhere in it, while the library tree at 479401d builds 4,589,022 bytes, sha256 831d6a1317e8022856d3f8bf5e837ed59e369018ad391d9f38f6a673018c7c30, carrying LOOK_KEY at line 557 and the fallback '6' at line 560. (2) This lane cannot move it: it holds no deploy credential for the maktab-library Pages project, and Actions cannot start a job in that repository at all - three dispatches (51420668255, 51769024629, 51985141373) each produced a job with zero steps, an empty runner name and no log. So the row prints COULD-NOT-CHECK until the page is live, and the constant is then read from the served page itself rather than from a tree path. AND THE BLOCK HAS A DATE: aethongroup is a personal account whose private-repo Actions minutes are the included monthly allowance with no card on file, and the billing cycle read from the billing pages is December 1 - December 31, 2026, so every job in that repository starts again by itself on 1 January 2027. This row is therefore expected to stay COULD-NOT-CHECK until then, unless a Pages token is handed over before it.",
+        "pattern": "localStorage\\.getItem\\(LOOK_KEY\\) \\|\\| '([^']*)'",
+        "must_contain": [
+          {
+            "text": "LOOK_KEY",
+            "why": "the constant the default is read through, so the row fails if the reader stops going through it"
+          }
+        ],
+        "pattern_state": "WRITTEN 2026-12-27, because the page the host serves became the library tree's page. Measured at 12:30 EET: https://maktab-library.pages.dev/ served 4,589,022 bytes hashing to 831d6a1317e8022856d3f8bf5e837ed59e369018ad391d9f38f6a673018c7c30 - the same bytes the library tree at 479401d builds - carrying LOOK_KEY at line 557, the fallback at line 560 as localStorage.getItem(LOOK_KEY) || '6', and the setter at line 596. The pattern above matches that one line and nothing else. Until 27 December this row was declared absent because the served page was not the tree's page (4,136,828 bytes, no LOOK_KEY anywhere); that absence is closed by the page moving, not by the row being edited to suit it.",
         "planned_read": {
           "when": "after the page at https://maktab-library.pages.dev/ is the library tree's page",
           "reads": "the served page, line 560",
@@ -219,7 +220,12 @@
       },
       "source_of_truth": {
         "file": "src/app.js",
-        "line": 52,
+        "url": "https://maktab-library.pages.dev/",
+        "sha256": "831d6a1317e8022856d3f8bf5e837ed59e369018ad391d9f38f6a673018c7c30",
+        "why_a_url": "the library's source is not in this tree and a job cannot run in that repository, so the page the host serves is the only copy this lane can read. It is read only while it is the tree's own bytes: the hash above is the page the library tree at 479401d builds, and a page hashing to anything else is refused as COULD-NOT-CHECK rather than judged.",
+        "line": 560,
+        "source_line": 52,
+        "line_note": "560 is the line in the page the host serves, which is the library tree's src/app.js compiled in; 52 is the line in the source tree this lane cannot read. The gate reads the served page, so the served line is the one it reports.",
         "what": "localStorage.getItem('lib-look') || '6', then a test that accepts only 6/7/8/room/auto and otherwise returns '6'",
         "also": [
           "src/app.js:53 - the storage-blocked path returns '6' in its catch",
