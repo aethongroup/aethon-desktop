@@ -189,12 +189,29 @@ if (!card) {
 say('plan card appeared');
 
 // 3. The plan must be the plan this probe is about, read from the app's own trace before its button is pressed.
-const trace = await ev(cdp, `(function(){var t=window.__lucidDeskTrace;if(!t)return null;return {kinds:(t.plan&&t.plan.steps||[]).map(function(s){return (s&&s.kind)||String(s)}),approveSent:!!t.approveSent,events:(t.events||[]).length}})()`);
+//
+// THE CARD CAN BE IN THE PAGE BEFORE ITS STEPS ARE. Run 52029825138 read the trace the instant the card appeared and
+// got [] on two of four runs - and the same Arabic sentence produced ["open_app"] on another run of the same build,
+// so the empty plan was the probe reading early, not the product refusing Arabic. It now reads, waits up to 5s for
+// the steps to arrive, and reads again; both reads are printed, so "empty" and "read too early" are different lines.
+const readTrace = async () => ev(cdp, `(function(){var t=window.__lucidDeskTrace;if(!t)return null;return {kinds:(t.plan&&t.plan.steps||[]).map(function(s){return (s&&s.kind)||String(s)}),approveSent:!!t.approveSent,events:(t.events||[]).length}})()`);
+let trace = await readTrace();
 if (!trace) {
   finish(3, 'could-not-measure', 'the card is in the page but window.__lucidDeskTrace is not, so the plan behind the card cannot be read and a click here would be a guess');
 }
-RESULT.planKinds = trace.kinds || [];
-say('plan steps: ' + JSON.stringify(RESULT.planKinds));
+const firstKinds = (trace.kinds || []).slice();
+RESULT.planKinds = firstKinds;
+say('plan steps at the card: ' + JSON.stringify(firstKinds));
+if (!firstKinds.length) {
+  const planDeadline = Date.now() + 5000;
+  while (Date.now() < planDeadline) {
+    await sleep(250);
+    trace = await readTrace();
+    if (trace && trace.kinds && trace.kinds.length) break;
+  }
+  RESULT.planKinds = (trace && trace.kinds) || [];
+  say('plan steps after waiting 5s: ' + JSON.stringify(RESULT.planKinds));
+}
 if (DECISION === 'approve') {
   if (!RESULT.planKinds.includes('open_app')) {
     finish(1, 'measured-but-did-not-act', 'the card\'s plan is ' + JSON.stringify(RESULT.planKinds) + ', which contains no open_app step - approving it would open nothing, and a Chrome that appeared later would have appeared for another reason');
