@@ -252,6 +252,14 @@ def judge(pairs, runner=run_gate, gates=None, quiet=False, fixtures=None):
     print('finding-shape: %d gate(s) through gate-vs-base, %d red with readable findings, %d green, '
           '%d could not run, %d known unreadable, %d recorded fixture(s) compared against the live line'
           % (len(pairs), read, green, could_not, len(known_gates), compared))
+    # THE COVERAGE, SAID OUT LOUD. An instrument that reports "all gates print in the shape" while some do not is the
+    # same defect one level up, so the count that print and the count that do not are printed on every run, and the ones
+    # that do not are named - the four whose findings have no position are written down in
+    # tools/ci/hygiene-full-known-reds.json under "unshaped", with what each finding actually is.
+    unreadable = sorted({b.split(':')[0] for b in bad})
+    print('finding-shape coverage: %d gate(s) print a finding this reads, %d do not%s'
+          % (max(0, len(pairs) - len(unreadable)), len(unreadable),
+             (' - ' + ', '.join(unreadable)) if unreadable else ''))
     if bad:
         if not quiet:
             print('FAIL: %d gate(s) whose findings gate-vs-base cannot read, or whose entry is stale:'
