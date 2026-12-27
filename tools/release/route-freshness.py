@@ -797,7 +797,7 @@ def run_jobs(run_id):
 def staleness_verdict(age, limit, gen, source_stamp, crons_state=None, now=None, published=None):
     """Which kind of staleness this is: the clock that asks for a run, or the run itself.
 
-    Returns (word, lines). The word is one of FRESH, RUNS FAILED, GENERATOR RAN, SOURCE DID NOT MOVE,
+    Returns (word, lines). The word is one of FRESH, STALE SOURCE, NO VERDICT, GENERATOR RAN, SOURCE DID NOT MOVE,
     RUN SINCE THE SOURCE, FULL READ NOT PROVEN, SCHEDULER GAP, UNMEASURED.
 
     Three rules keep this honest, and each of them exists because the simpler version was wrong:
@@ -821,11 +821,20 @@ def staleness_verdict(age, limit, gen, source_stamp, crons_state=None, now=None,
     failed = [r for r in since if (r.get("conclusion") or "") in RF_FAILED_CONCLUSIONS]
     asked = [r for r in since if r.get("event") in RF_FULL_READ_EVENTS]
     if failed:
+        # STALE SOURCE AND FAILING RUNS ARE TWO FACTS, AND THE FIRST ONE IS THE ONE THAT STOPS THE CHECK.
+        # Measured 2026-12-27: duplicate-names.json was frozen at 2026-12-26T07:04:24.682Z, 1649 minutes
+        # against a 1560 limit, and this branch reported "VERDICT: RUNS FAILED - 17 run(s) ... The cause is
+        # the run, not the clock" - a verdict about the routes, issued by a check that had measured none of
+        # them. A reader takes that as "the routes are broken"; the honest sentence is that the source is
+        # too old to measure anything, and the failed runs are where to look for the cause. Both are said,
+        # and only the first is a verdict.
         n = failed[0]
-        return "RUNS FAILED", [
-            f"VERDICT: RUNS FAILED - {len(failed)} run(s) started after the source was written concluded "
-            f"{n.get('conclusion')} (newest {n['id']} at {n['created'].strftime('%Y-%m-%dT%H:%M:%SZ')}). "
-            f"The cause is the run, not the clock."]
+        return "STALE SOURCE, NO VERDICT", [
+            f"VERDICT: STALE SOURCE, NO VERDICT - duplicate-names.json is {age:.0f} min old against the "
+            f"{limit} min limit, so nothing about the routes was measured and no verdict about them is issued "
+            f"here. {len(failed)} run(s) started after the source was written concluded {n.get('conclusion')} "
+            f"(newest {n['id']} at {n['created'].strftime('%Y-%m-%dT%H:%M:%SZ')}); that is a fact about those "
+            f"runs and where to look for the cause, not a finding about the routes."]
     # A RUN THAT PUBLISHED NOTHING IS NOT A GENERATION. Before blaming the clock or the run, ask the newest
     # few green runs whether any of them actually published: eight serialised runs on 2026-12-23 all came
     # back green having skipped the page and the deploy, and the feed went stale behind a queue of them.
@@ -2671,7 +2680,7 @@ def self_test_staleness_verdict():
          daily_only, "RUN SINCE THE SOURCE, FULL READ NOT PROVEN"),
         ("a run after the source failed",
          {"runs": [run(3, "push", 3, "failure"), old], "newest": run(3, "push", 3, "failure")}, 1600,
-         daily_only, "RUNS FAILED"),
+         daily_only, "STALE SOURCE, NO VERDICT"),
         ("only a cancelled run after the source",
          {"runs": [run(4, "push", 3, "cancelled"), old], "newest": run(4, "push", 3, "cancelled")}, 1600,
          daily_only, "SCHEDULER GAP"),

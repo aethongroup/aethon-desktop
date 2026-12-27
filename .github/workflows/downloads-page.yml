@@ -3826,7 +3826,7 @@ jobs:
     # run reported SUCCESS having skipped its deploy - and that green is the part that hides it. Measured
     # 2026-12-24 on 51538407577 (alhayat-room-desktop-v1.5.169): decide success, page success, deploy skipped.
     needs: [decide, page, deploy]
-    if: ${{ !cancelled() && github.event_name == 'release' && needs.deploy.result == 'skipped' }}
+    if: ${{ !cancelled() && needs.decide.outputs.run == 'true' && github.event_name == 'release' && needs.deploy.result == 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -3895,7 +3895,7 @@ jobs:
     # for the named run to finish, then reads the live document for the tag this release carries, and reds
     # naming both runs when it is not there.
     needs: [ask-main]
-    if: ${{ !cancelled() && needs.ask-main.outputs.deferred_run != '' }}
+    if: ${{ !cancelled() && needs.decide.outputs.run == 'true' && needs.ask-main.outputs.deferred_run != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

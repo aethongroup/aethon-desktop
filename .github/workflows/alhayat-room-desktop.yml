@@ -103,6 +103,13 @@ jobs:
       # THIS PRODUCT'S WINDOW HAS THE THREE DOTS, so its windows leg proves they work: the middle dot is pressed
       # twice on the built window and the OS is asked what the window is after each press.
       window_controls_probe: 'true'
+      # THE THREE SELECTORS ARE THE SHELL'S, NOT THIS PRODUCT'S PAGE'S. Every product built through this
+      # workflow gets tools/desktop/shell/preload.js as its preload (main.js:404), and that preload draws the
+      # bar as #datum-winbar with .datum-dot-min, .datum-dot-max and .datum-dot-close. Naming them here is what
+      # the probe needs: it presses the middle dot through the app's debugging port and reads the window state
+      # back from the OS, and it refuses to press buttons it was never told about (window-controls-probe.ps1:219).
+      # Order is the probe's contract: minimise, maximise, close.
+      window_controls_selectors: '.datum-dot-min,.datum-dot-max,.datum-dot-close'
       slug: alhayat-room
       # The centre's app, not a DATUM product: the same empty credit the older Al-Hayat caller carries, so no
       # DATUM name appears in the menu entry, the copyright or the package author.

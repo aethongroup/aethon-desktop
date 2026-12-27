@@ -27,7 +27,10 @@ Two consequences, both now in the check rather than in someone's memory:
    trigger, and its age) and `CRONS` (the cron set read from the default branch, and which of them turns
    `DATUM_FULL_RELEASE_LIST` on) on every run. When the source is past its cadence it prints a `VERDICT`
    beside the red:
-   - `RUNS FAILED` - runs started after the source was written concluded failure. Ours.
+   - `STALE SOURCE, NO VERDICT` - the source itself is past its cadence, so nothing about the routes was
+     measured and no verdict about them is issued. Runs that started after the source was written and
+     concluded failure are named beside it as where to look, not as the finding: the finding is the stale
+     source. Ours.
    - `GENERATOR RAN, SOURCE DID NOT MOVE` - a schedule run started after the stamp, the file did not move,
      and every cron in the workflow takes a full read, so that run was one. Ours.
    - `RUN SINCE THE SOURCE, FULL READ NOT PROVEN` - a run started after the stamp but the run list cannot
