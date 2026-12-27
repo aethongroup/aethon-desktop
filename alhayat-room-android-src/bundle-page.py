@@ -31,6 +31,49 @@ def _room_base():
     sys.exit('refusing: tools/release/room_base.py was not found, so no script was told where the room is')
 
 
+def declares_build_tag(html):
+    """Does this page CARRY a <meta name="build">, or only ask about one?
+
+    THE QUESTION IS THE WHOLE POINT. This test used to be the bare substring 'name="build"', and app.js:953 reads the
+    page's own stamp with document.querySelector('meta[name="build"]') - so the guard refused a page that only asks what
+    shell it is, with a message about a hand-written stamp that was not there. Every six-behaviours run died at its first
+    step on that sentence (run 52082057097: "the shell this tree builds: alhayat-room-web-1.5.281 / refusing:
+    alhayat-room/app/index.html carries a hand-written <meta name="build">"). A guard that fires on the question is not
+    guarding the answer, and its failing side had been firing on correct input for as long as that line has existed.
+
+    Four cases, and the last three are the ones a regex written to dodge one false positive gets wrong: the selector alone
+    is accepted; a real tag is refused; a page carrying BOTH is refused; and the tag spelled with single quotes or with
+    extra whitespace between meta and name is refused.
+    """
+    return re.search(r'<meta\s+name=["\']build["\']', html, re.I) is not None
+
+
+SELF_TEST_CASES = [
+    ('a page that only reads its own stamp is accepted',
+     '<script>document.querySelector(\'meta[name="build"]\')</script>', False),
+    ('a page that carries a stamp is refused',
+     '<meta name="build" content="alhayat-room-web-1.5.24">', True),
+    ('a page carrying both is refused',
+     '<meta name="build" content="x"><script>document.querySelector(\'meta[name="build"]\')</script>', True),
+    ('the tag in single quotes is refused',
+     "<meta name='build' content='x'>", True),
+    ('the tag with extra whitespace is refused',
+     '<meta   name="build"   content="x">', True),
+]
+
+
+def self_test():
+    bad = 0
+    for name, html, want in SELF_TEST_CASES:
+        got = declares_build_tag(html)
+        ok = got == want
+        print(('PASS: ' if ok else 'FAIL: ') + name + (' -> ' + ('refused' if got else 'accepted')))
+        if not ok:
+            bad += 1
+    print('bundle-page build-stamp self-test: %d of %d cases behaved' % (len(SELF_TEST_CASES) - bad, len(SELF_TEST_CASES)))
+    return 0 if bad == 0 else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--src', required=True)
@@ -161,7 +204,13 @@ def main():
     shell_v = shell_doc.get('webVersion') or shell_doc.get('version')
     if not re.match(r'^\d+\.\d+\.\d+$', shell_v or ''):
         sys.exit('refusing: %s/version.json names %r, which is not a x.y.z shell version' % (S, shell_v))
-    if 'name="build"' in html:
+    # A STAMP THE PAGE CARRIES, NOT A STAMP THE PAGE ASKS ABOUT. This test used to be the substring 'name="build"',
+    # and app.js:953 reads the page's own stamp with document.querySelector('meta[name="build"]') - so the guard refused
+    # a page that only asks what shell it is, with a message about a hand-written stamp that was not there. Every
+    # six-behaviours run died at its first step on that sentence (run 52082057097, "the shell this tree builds:
+    # alhayat-room-web-1.5.281 / refusing: alhayat-room/app/index.html carries a hand-written <meta name="build">").
+    # A guard that fires on the question is not guarding the answer: this matches the TAG.
+    if declares_build_tag(html):
         sys.exit('refusing: %s/index.html carries a hand-written <meta name="build">; the room shell stamp '
                  'comes from version.json only, or the package declares a shell nobody deployed' % S)
     html = html.replace('</head>', '<meta name="build" content="alhayat-room-web-%s">\n</head>' % shell_v, 1)
@@ -191,4 +240,6 @@ def main():
     print('%s  %d bytes  alhayat-web-%s' % (a.out, os.path.getsize(a.out), a.version))
 
 if __name__ == '__main__':
+    if '--self-test' in sys.argv:
+        sys.exit(self_test())
     main()
