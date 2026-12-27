@@ -2582,7 +2582,7 @@ echo "--- microphone log"
 grep -E 'probe=|android permission|page permission' /tmp/almahdy-mic-log.txt | tail -20 || true
 # The verdict is a reading of the log, not a grep for one line: a page that asked and was refused by the
 # platform in 2 ms is not a page that was never granted the microphone. See permission-verdict.py.
-MICV=$(python3 almahdy-android-src/gate/permission-verdict.py /tmp/almahdy-mic-log.txt 2>&1); MICRC=$?
+MICRC=0; MICV=$(python3 almahdy-android-src/gate/permission-verdict.py /tmp/almahdy-mic-log.txt 2>&1) || MICRC=$?
 echo "microphone verdict: $MICV"
 if [ "$MICRC" != "0" ]; then
   if [ "$MICRC" = "3" ]; then
