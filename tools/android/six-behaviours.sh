@@ -644,7 +644,11 @@ tap "112,614" 3
 ensure_app
 tap_id micBtn microphone 3 || true
 shot 7-room-before-camera
-tap "$CAMERA_IN_CARD" 6
+# THE CAMERA CARD IS TAPPED WHERE THE PAGE SAYS IT IS, like the rest. Run 52060031387 found #micBtn at 362,843 by the
+# page's own rect - 156 device pixels from the table's 206,844, which is why the microphone never answered at the old
+# number - and then reported the camera "fails" because this tap was still a coordinate that opened nothing. The control
+# is #picCamera in the room's own card (app.js:867, wired to openCamera at :923).
+tap_id picCamera camera 6 || true
 ensure_app
 shot 8-camera-preview
 tap_id camShot photo 6 || true

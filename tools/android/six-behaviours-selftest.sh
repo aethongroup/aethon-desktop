@@ -456,6 +456,7 @@ TAPS=""
 grep -q 'tap_id micBtn microphone' "$SCRIPT" || TAPS="$TAPS the-mic-is-tapped-at-a-table-coordinate"
 grep -q 'tap_id camShot photo' "$SCRIPT" || TAPS="$TAPS the-shutter-is-tapped-at-a-table-coordinate"
 grep -q 'tap_id camVid recording' "$SCRIPT" || TAPS="$TAPS the-record-control-is-tapped-at-a-table-coordinate"
+grep -q 'tap_id picCamera camera' "$SCRIPT" || TAPS="$TAPS the-camera-card-is-tapped-at-a-table-coordinate"
 grep -qE '^[[:space:]]*tap "\$MIC"' "$SCRIPT" && TAPS="$TAPS a-mic-tap-still-uses-the-old-variable"
 if [ -z "$TAPS" ]; then pass "the mic, the shutter and the record control are tapped at the rect the page reports for them"
 else fail "a control is still tapped at a coordinate from a table:$TAPS"; fi
