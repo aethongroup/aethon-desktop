@@ -32,9 +32,17 @@ jobs:
           curl -fL 'https://drive.usercontent.google.com/download?id=1HedMqGJeDNmsL427iCkOXZtz2WNxVw43&export=download&confirm=t' -o EON-Android-1.1.0.apk
           echo '1a8ff85382954375445d0ffe41fb04b5010caa0131142b92f7a977ede190c3ab  EON-Android-1.1.0.apk' | sha256sum -c -
           sha256sum EON-Android-1.1.0.apk > EON-Android-1.1.0.apk.sha256
-          curl -fL "https://github.com/${{ github.repository }}/archive/refs/heads/eon-android-evidence1.zip" -o ev.zip
-          unzip -q ev.zip
-          cp */ev/5-entity-list-after-restart.png EON-offline-test.png
+          # THE EVIDENCE IMAGE IS ONLY NEEDED BY A RUN THAT CREATES THE RELEASE. Measured 2026-12-27 on run
+          # 52123728110: the branch eon-android-evidence1 is gone, so this curl answered 404 and the job died
+          # before the notes step - on a release that already exists and takes no asset. The APK above still
+          # has to match its pinned sha256, because that check is what says which bytes this run is about.
+          if gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
+            echo "$TAG already exists: no asset is being added, so the evidence image is not fetched"
+          else
+            curl -fL "https://github.com/${{ github.repository }}/archive/refs/heads/eon-android-evidence1.zip" -o ev.zip
+            unzip -q ev.zip
+            cp */ev/5-entity-list-after-restart.png EON-offline-test.png
+          fi
       - name: Create release
         run: |
           cat > notes.md <<'NOTES'
