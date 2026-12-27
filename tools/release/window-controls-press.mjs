@@ -85,6 +85,13 @@ const cdp = await connect();
 await cdp.send('Runtime.enable');
 
 if (LIST) {
+  /* NO BAR AND AN EMPTY BAR ARE DIFFERENT FACTS, AND THIS PROBE USED TO REPORT BOTH AS "the dots are null".
+     Measured 2026-12-27 on LUCID 1.10.179's Windows leg: every dot came back null and nothing said whether the
+     shell had drawn its bar at all - so the reader could not tell a preload that never injected from a bar whose
+     buttons were removed, and the two have different fixes. RESULT.winbar now answers that separately, with the
+     element's own rect and how many children it carries. */
+  RESULT.winbar = await ev(cdp, `(function(){var b=document.getElementById('datum-winbar');if(!b)return null;var r=b.getBoundingClientRect();return {x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height),children:b.children.length,html:b.innerHTML.length};})()`);
+  say('winbar: ' + JSON.stringify(RESULT.winbar));
   RESULT.dots = await ev(cdp, `(function(){var out={};['#datum-min','#datum-max','#datum-close'].forEach(function(s){var e=document.querySelector(s);if(!e){out[s]=null;return;}var r=e.getBoundingClientRect();out[s]={x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height),title:e.getAttribute('title')||''};});return out;})()`);
   say('dots: ' + JSON.stringify(RESULT.dots));
   finish(0, 'listed', '');
