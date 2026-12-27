@@ -468,10 +468,10 @@ jobs:
           [ -n "$DEPLOYED_AT" ] || { echo "FAIL: wrangler printed no deployment address, so nothing can be asked what it serves"; exit 1; }
           echo "the deployment this run made: $DEPLOYED_AT"
           set +e
-          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /build.json 2>&1 | tee /tmp/readback-forge.txt
+          bash "$GITHUB_WORKSPACE/tools/release/deploy-readback.sh" --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /build.json 2>&1 | tee /tmp/readback-forge.txt
           RB=${PIPESTATUS[0]}
           set -e
-          bash tools/release/gate-exit.sh "the deployment's /build.json read-back" "$RB" /tmp/readback-forge.txt
+          bash "$GITHUB_WORKSPACE/tools/release/gate-exit.sh" "the deployment's /build.json read-back" "$RB" /tmp/readback-forge.txt
 
       - name: The host serves the version document this deploy wrote
         if: inputs.publish == 'true'
