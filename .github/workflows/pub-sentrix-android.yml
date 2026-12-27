@@ -54,9 +54,17 @@ jobs:
           curl -fL 'https://drive.usercontent.google.com/download?id=10u90umhyUlE2tWXbD6FNq0RjTbYILg7A&export=download&confirm=t' -o Sentrix-Android-1.2.0.apk
           echo '5156f22cb2a34c18efed0cf7fa54bec87c0c8091a23b60381e4913d1f7a73a96  Sentrix-Android-1.2.0.apk' | sha256sum -c -
           sha256sum Sentrix-Android-1.2.0.apk > Sentrix-Android-1.2.0.apk.sha256
-          curl -fL "https://github.com/${{ github.repository }}/archive/refs/heads/sentrix-offline-evidence1.zip" -o ev.zip
-          unzip -q ev.zip
-          cp */ev/5-after-restart-runs.png Sentrix-offline-test.png
+          # THE EVIDENCE IMAGE IS ONLY NEEDED BY A RUN THAT CREATES THE RELEASE. Measured 2026-12-27 on run
+          # 52124144639: the APK matched its pinned sha256 ("Sentrix-Android-1.2.0.apk: OK") and the evidence
+          # branch sentrix-offline-evidence1 answered 404, which killed the job before the notes step on a tag
+          # that already exists and takes no asset. The APK check stays: it is what says which bytes this is.
+          if gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
+            echo "$TAG already exists: no asset is being added, so the evidence image is not fetched"
+          else
+            curl -fL "https://github.com/${{ github.repository }}/archive/refs/heads/sentrix-offline-evidence1.zip" -o ev.zip
+            unzip -q ev.zip
+            cp */ev/5-after-restart-runs.png Sentrix-offline-test.png
+          fi
       - name: Create release
         run: |
           cat > notes.md <<'NOTES'
