@@ -591,8 +591,73 @@ jobs:
       - name: Is the live feed behind this one?
         id: cmp
         if: steps.queue.outputs.superseded != 'true' && steps.sweep.outputs.behind != 'false'
+        env:
+          # A tag name and a release body are data, never script. Written into the run block as ${{ }}, either
+          # one is substituted before the shell parses the block, so a tag carrying a single quote (git allows
+          # one) or a body carrying anything at all could close the quoting and run as a command with
+          # RELEASE_TOKEN in this step's environment. Through env they arrive as strings the shell never parses.
+          RELEASE_TAG_NAME: ${{ github.event.release.tag_name }}
+          RELEASE_BODY: ${{ github.event.release.body }}
         run: |
           set -euo pipefail
+          # A CI HANDOFF IS NOT A GENERATION, AND IT MUST NOT HOLD THE CONCURRENCY GROUP. NOTHING ELSE IS REFUSED.
+          # Measured 2026-12-27 on run 52086793498, the published release ci-build-52086523434: 36m46s wall
+          # clock, but the decide job did not start until 09:44:21, 28 minutes after the event - that was the
+          # runner queue, not this workflow. What this guard saves is every job after decide: the page job ran
+          # 09:47:49-09:49:58 and the site job 09:50:19-09:52:46 and redeployed the site, for a release nobody
+          # downloads. The receipt job then answered "COULD-NOT-RUN: 'ci-build-52086523434' names no product
+          # release and no payload, so which receipt applies is not known" and exited 3, and deploy, edge, alias
+          # and release were skipped. A release event cannot be filtered by tag at the trigger - GitHub creates
+          # the run before any pattern sees it - so the exclusion happens here.
+          #
+          # THE RULE, AND THE SIDE IT FAILS ON. This refuses ONLY what it can positively identify as a handoff:
+          #   (1) the tag is ^ci-build-[0-9]+$ - the shape the build jobs hand off under, the same family
+          #       tools/release/datum-dl-worker/tag-families.mjs already names; or
+          #   (2) the release body carries the handoff sentence the CI builds write: "Not a product release".
+          # EVERY OTHER TAG IS A GENERATION AND PUBLISHES, including a tag this file has never seen. A door that
+          # misses a real release is far worse than one that wastes half an hour, so an unknown tag is accepted
+          # and, if it turns out to be a handoff, the log below names it and the next one is added to the family.
+          # The feed row and the declared prefixes are printed as evidence, never used as gates.
+          # THE HANDOFF SENTENCE, IN ONE PLACE. The build jobs write it into the handoff release body;
+          # if it ever changes, this is the single line that changes, and nothing else in this step is
+          # keyed on the wording. Measured 2026-12-27 from release ci-build-52086523434, whose body reads
+          # "The files one CI run built, handed from the build jobs to the release job. Not a product
+          # release: this is not what anyone should download, and it is replaced by the next run."
+          HANDOFF_SENTENCE="Not a product release"
+          if [ "${GITHUB_EVENT_NAME:-}" = "release" ]; then
+            TAG_TO_TEST="${RELEASE_TAG_NAME:-}"
+            BODY_TO_TEST="${RELEASE_BODY:-}"
+            if [ -n "$TAG_TO_TEST" ]; then
+              in_feed=false
+              if jq -e --arg t "$TAG_TO_TEST" \
+                   '[.products // {} | to_entries[] | (.value.platforms // {}) | to_entries[] | select(.value.tag == $t)] | length > 0' \
+                   downloads/versions.json >/dev/null 2>&1; then
+                in_feed=true
+              fi
+              declared=false
+              if [ -f tools/release/router-families.json ]; then
+                while IFS= read -r prefix; do
+                  [ -n "$prefix" ] || continue
+                  case "$TAG_TO_TEST" in
+                    "$prefix"*) declared=true; break ;;
+                  esac
+                done < <(jq -r '.families // {} | to_entries[] | .value | to_entries[] | .value[]' tools/release/router-families.json 2>/dev/null | sort -u)
+              fi
+              handoff=""
+              if printf '%s' "$TAG_TO_TEST" | grep -Eq '^ci-build-[0-9]+$'; then handoff="tag shape"; fi
+              case "$BODY_TO_TEST" in
+                *"$HANDOFF_SENTENCE"*) handoff="${handoff:-body sentence}" ;;
+              esac
+              if [ -n "$handoff" ]; then
+                echo "NOT A GENERATION: the release $TAG_TO_TEST is a CI handoff, identified by its $handoff, so nothing here publishes and every job after this one skips. Feed row: $in_feed. Declared prefix: $declared."
+                echo "run=false" >> "$GITHUB_OUTPUT"
+                echo "product=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "product=true" >> "$GITHUB_OUTPUT"
+              echo "A GENERATION: $TAG_TO_TEST is not a CI handoff (feed row: $in_feed, declared prefix: $declared), so it publishes."
+            fi
+          fi
           # Compare what a visitor actually downloads, not the feed's provenance. `generated` is a
           # timestamp, and the rows also carry `compare` and `versionNote`, which record how this
           # generation reached its answer and differ between two runs that name the same builds.
