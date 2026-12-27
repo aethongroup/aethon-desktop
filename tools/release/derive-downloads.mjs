@@ -348,7 +348,7 @@ const EMIT_PER_PRODUCT_LATEST = false;
  * what every pair cost before this change.
  */
 const PAIR_RULE_CAP = 60;
-const EMIT_PAIR_RULES = true;
+const EMIT_PAIR_RULES = false;
 /* The whole table, not just the pairs: the other routes (versions, aliases, the held paths, the ISO parts and
    the catch-all) are about twenty-five lines, and the boundary was measured at a hundred applied entries. */
 const TABLE_MAX = 95;
