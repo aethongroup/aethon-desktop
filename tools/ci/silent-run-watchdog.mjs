@@ -268,9 +268,24 @@ if (FIXTURE) {
     console.error('COULD-NOT-RUN: no GH_TOKEN, so no run could be read. Silence cannot be measured from nothing.');
     process.exit(3);
   }
-  const runs = ONE_RUN
-    ? [await api(`/repos/${REPO}/actions/runs/${ONE_RUN}`)]
-    : (await api(`/repos/${REPO}/actions/runs?status=in_progress&per_page=50`)).workflow_runs || [];
+  /* AN EMPTY LIST IS AN ANSWER, NOT A BLIND SPOT. Until 2026-12-28 this fell through to the `!checked`
+     guard below and exited 3 whenever no run happened to be in progress - which is most of the time - so
+     the gate reddened every hygiene push with "no in-progress run was read, so this measured nothing".
+     Nothing running is the state this check wants to find. What must exit 3 is the list itself failing to
+     answer, so that is caught here and named. */
+  let runs;
+  try {
+    runs = ONE_RUN
+      ? [await api(`/repos/${REPO}/actions/runs/${ONE_RUN}`)]
+      : (await api(`/repos/${REPO}/actions/runs?status=in_progress&per_page=50`)).workflow_runs || [];
+  } catch (e) {
+    console.error(`COULD-NOT-RUN: the in-progress run list could not be read (${e.message}), so silence was not measured`);
+    process.exit(3);
+  }
+  if (!ONE_RUN && runs.length === 0) {
+    console.log('silent-run-watchdog: the list was read and no run is in progress, so none can be silent');
+    process.exit(0);
+  }
   for (const run of runs) {
     const jobs = (await api(`/repos/${REPO}/actions/runs/${run.id}/jobs?per_page=100`)).jobs || [];
     const a = assess(run, jobs, now);
