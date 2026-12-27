@@ -424,6 +424,16 @@ jobs:
           [ "$FPRINT" = "fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76" ] || { echo "FAIL: the APK is signed with $FPRINT, which is not the established AETHON key (fa3ea50e...4e76). His phone would refuse the update over the app it already has, so this run publishes nothing."; exit 1; }
           echo "signature ok: the established AETHON key"
 
+      # THE HARNESS JUDGES THIS BUILD, NOT THE TREE IT BUILT. The emulator action copies harness/tools over
+      # tools/ so the checkers come from the harness commit rather than from the tree under test; without this
+      # checkout it refuses by name and measures nothing (run 52175607101: "this workspace has no harness/tools
+      # ... Nothing was measured.").
+      - name: Check out the harness the gates run from
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
       # A build that cannot open must not reach a release. 1.0.97 through 1.0.100 did exactly that:
       # every gate read the APK's bytes and none of them ever started it, so a crash in onCreate rode
       # along on four releases. This is the cheapest possible device assertion and it runs before the
