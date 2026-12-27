@@ -167,6 +167,16 @@ export function cacheField({ product, build, swCache }) {
  * Written at the write site and not inside versionDoc: everything this tool DERIVES stays a function of the
  * tree, and only the file on disk carries a clock. That keeps the id derivation and the document merge
  * deterministic, which is what lets a planted fixture hold them. */
+/* The committer date of the commit these bytes come from, as a Date. */
+export function commitStamp(sha) {
+  try {
+    const out = execFileSync('git', ['log', '-1', '--format=%cI', String(sha || 'HEAD')], { encoding: 'utf8' }).trim();
+    const d = new Date(out);
+    if (!Number.isNaN(d.getTime())) return d;
+  } catch (e) { /* fall through to the fixed epoch */ }
+  return new Date(0);
+}
+
 export function withBuiltAt(doc, now = new Date()) {
   const out = { ...((doc && typeof doc === 'object' && !Array.isArray(doc)) ? doc : {}) };
   out.builtAt = now.toISOString();
@@ -454,7 +464,17 @@ function selfTest() {
     if (!(same && moved && added)) { console.log(`FAIL  the build time is written and nothing else moves: ${JSON.stringify({ once, again })}`); bad = 1; }
     else console.log('ok    the package says when it was cut, and the clock touches no derived field');
   }
-  const expected = cases.length + authCases.length + followCases.length + docCases.length + ownCases.length + carrierCases.length + 4;
+  {
+    ran++;
+    /* THE STAMP IS A FACT ABOUT THE COMMIT, NOT ABOUT THE MINUTE. Two reads of one commit's committer date
+       must agree, or a committed copy can never match a fresh build of the same commit. */
+    const a = commitStamp('HEAD'), b = commitStamp('HEAD');
+    if (!(a.getTime() === b.getTime() && a.getTime() > 0)) {
+      console.log(`FAIL  the build stamp is not reproducible from the commit: ${a.toISOString()} then ${b.toISOString()}`);
+      bad = 1;
+    } else console.log('ok    two reads of one commit stamp the same build time: ' + a.toISOString());
+  }
+  const expected = cases.length + authCases.length + followCases.length + docCases.length + ownCases.length + carrierCases.length + 5;
   if (ran !== expected) {
     console.log(`FAIL  ${ran} case(s) ran and ${expected} are declared, so "all passed" is not something this run can say`);
     return 1;
@@ -790,7 +810,11 @@ for (const k of kept) console.log(`version.json: carried ${k} from the tree - th
  * check compared against `merged`, and withBuiltAt adds builtAt at write time - so the file carried a field the
  * comparison did not expect and IDENT's web deploy went red at the step that re-derives the stamp (run
  * 52116462503, step 10). The written document is built once here and used for both. */
-const writtenDoc = withBuiltAt(merged);
+/* THE CLOCK IS THE COMMIT'S. withBuiltAt stamped new Date(), so the file a committed copy carries could never
+ * match a fresh build of the same commit - the only difference was this line, and it made the tree-vs-build
+ * comparison red on honest trees. The commit's committer date is a fact about the tree, so two builds of one
+ * commit write one document. A tree with no resolvable commit keeps a fixed epoch rather than a clock. */
+const writtenDoc = withBuiltAt(merged, commitStamp(buildCommit));
 fs.writeFileSync(versionPath, JSON.stringify(writtenDoc, null, 2) + '\n');
 
 /* Every carrier of the id this tool did not write, named before anything is called done. Measured 2026-12-14:

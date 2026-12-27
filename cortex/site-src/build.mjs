@@ -186,7 +186,17 @@ if (!/^\d+$/.test(idDef)) { console.error('build: FAIL - build-id.py reported th
  * alone - so this patch adds it there in the same commit. A second build cannot reproduce a clock, and a
  * comparison that expects one to is a check that fails on every honest deploy.
  */
-const builtAt = new Date().toISOString();
+/* THE CLOCK IS THE COMMIT'S, NOT THE MACHINE'S. A wall clock here made two builds of one tree differ by this
+ * line and nothing else, so a committed copy could never match a fresh build and the gate that compares them
+ * went red on an honest tree (measured 2026-12-27: two clean runs at one commit differed only in builtAt, in
+ * both public/version.json and the desk copy). Deriving it from the source commit's own committer date makes
+ * the stamp a fact about the tree rather than about the minute it was built, so two builds of one commit
+ * agree byte for byte. */
+function commitDate(sha){
+  try { return new Date(execFileSync('git', ['log', '-1', '--format=%cI', sha], { encoding: 'utf8' }).trim()).toISOString(); }
+  catch { return new Date(0).toISOString(); }
+}
+const builtAt = commitDate(sourceCommit);
 writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: PLACEHOLDER, version: pkgVersion, source_commit: sourceCommit, server: serverId, id_def: Number(idDef), builtAt }, null, 2) + '\n');
 
 // Pre-paint theme script: inlined at the top of <body>, hash added to the CSP (no unsafe-inline).
