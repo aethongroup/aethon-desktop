@@ -82,7 +82,53 @@ concurrency:
   group: ${{ github.workflow }}-${{ inputs.version || github.ref }}
   cancel-in-progress: false
 jobs:
+  # THE CUT PUBLISHES AS THE PAGE IT CARRIES, AND THE PAGE MOVES EVERY FEW MINUTES. Measured three times on
+  # 2026-12-27: a cut queued behind another run fetched the page that was live minutes later, and finalize
+  # refused it - correctly - with "the package carries alhayat-room-web-1.5.314 but publishes under 1.5.313".
+  # Each of those cost a full windows and linux build before the refusal, and the refusal names a package
+  # defect when the package was fine and only the payload had moved.
+  #
+  # So the agreement is checked before anything is built, against the page's own <meta name="build"> rather
+  # than a version someone typed, and the page's sha256 is recorded so the bytes this run is about are named
+  # even if the host moves again while the legs build. A cut whose payload no longer matches its version stops
+  # in seconds with the sentence that says what to dispatch instead.
+  stamp-preflight:
+    runs-on: ubuntu-24.04
+    outputs:
+      stamp: ${{ steps.read.outputs.stamp }}
+      sha256: ${{ steps.read.outputs.sha256 }}
+    steps:
+      - id: read
+        name: The page this cut wraps is the page that is live now
+        shell: bash
+        run: |
+          set -euo pipefail
+          SITE="https://alhayat-room.aethongroup.workers.dev"
+          body=$(mktemp)
+          code=$(curl -sS --max-time 30 -o "$body" -w '%{http_code}' "$SITE/")
+          if [ "$code" != "200" ]; then
+            echo "FAIL: $SITE/ answered HTTP $code, so this run cannot read which page it would wrap. That is a could-not-measure about the host, not a verdict about the cut."
+            exit 1
+          fi
+          STAMP=$(grep -o 'alhayat-room-web-[0-9][0-9.]*' "$body" | head -1 || true)
+          if [ -z "$STAMP" ]; then
+            echo "FAIL: the page at $SITE/ carries no alhayat-room-web-<version> stamp, so this cut cannot say which page it wraps and must not build one."
+            exit 1
+          fi
+          SHA=$(sha256sum "$body" | cut -d' ' -f1)
+          echo "stamp:  $STAMP"
+          echo "sha256: $SHA"
+          echo "cut:    alhayat-room-web-${{ inputs.version }}"
+          echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          if [ "$STAMP" != "alhayat-room-web-${{ inputs.version }}" ]; then
+            echo "FAIL: the live page is $STAMP and this cut publishes as ${{ inputs.version }} - the package would wrap the newer page under the older version, and finalize would refuse it after the windows and linux legs had built. Dispatch this release again with version ${STAMP#alhayat-room-web-}."
+            exit 1
+          fi
+          echo "PASS: the live page is $STAMP, which is the version this cut publishes as."
+
   release:
+    needs: stamp-preflight
     permissions:
       id-token: write
       contents: write
