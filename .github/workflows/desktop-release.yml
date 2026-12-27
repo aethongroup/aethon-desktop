@@ -664,6 +664,15 @@ jobs:
           # this job fetched it. No constant in the caller can say otherwise, and a caller's constant would
           # only be a stale copy of this fact that blocks a good build or passes a bad one.
           PKG_SHELL=$(grep -oE '<meta name="build" content="[^"]*"' work/app/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
+          # AN EMPTY ID MATCHES AN EMPTY EXPECTATION. When the fetched page carried no meta, SHELL_BUILD was
+          # empty too, so the equality below held and a package that could not say what it wrapped passed the
+          # only check that asks. Refused by name now, before the comparison.
+          # "unstamped" IS A PLACEHOLDER, NOT AN ID, and prism/desk-src/app/index.html carries exactly that
+          # string, so a cut that packages the tree's page instead of a fetched one would pass an emptiness
+          # test and ship a package claiming a shell called "unstamped". Both shapes are refused here.
+          case "$PKG_SHELL" in
+            ""|unstamped) echo "FAIL: the assembled app's page carries no build id (it is '${PKG_SHELL}', empty or the placeholder 'unstamped'), so this package could not say which shell it wraps; the site must serve a page with a real <meta name=\"build\"> before a package can be cut from it"; exit 1 ;;
+          esac
           [ "$PKG_SHELL" = "$SHELL_BUILD" ] || {
             echo "FAIL: the assembled app carries shell '${PKG_SHELL:-none}', not the $SHELL_BUILD $SITE was serving when it was fetched"; exit 1; }
           echo "shell: ${FETCHED_FROM:-$SITE} served $SHELL_BUILD at fetch time, and the assembled app carries $PKG_SHELL"

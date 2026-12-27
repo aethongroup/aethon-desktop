@@ -905,7 +905,13 @@ writeFileSync(join(out, 'renderer', 'version.json'), JSON.stringify({
   product,
   version,
   site,
-  build: meta ? meta[1] : '',
+  /* A PLACEHOLDER THAT READS LIKE A VALUE IS WORSE THAN AN ABSENCE. This field used to print "unstamped"
+     when the page carried no meta, which a reader takes as a state of the shell rather than as "this package
+     cannot say what it wraps". It says so in words instead, and desktop-release.yml refuses a package whose
+     page carries no id before it ever gets here - so this sentence is what a hand-assembled directory shows,
+     not what a cut ships. */
+  build: (meta && meta[1] && meta[1] !== 'unstamped') ? meta[1]
+    : 'unreadable: the packaged page carries no build id - it is empty or the placeholder "unstamped" - so this package cannot say which shell it wraps',
   source_commit: BUILT_COMMIT,
   commit: BUILT_COMMIT,
   builtAt: new Date().toISOString()
