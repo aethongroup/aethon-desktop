@@ -753,6 +753,27 @@ else
   pass "the share and mic controls are tapped in the room, after the route is set and read back"
 fi
 
+# A FILE NAME IS NOT A PATH. The before/after list was `ls` over two directories, which prints a bare name per line
+# plus a header line per directory; the recording verdict then ran stat on that bare name from adb's own working
+# directory, where it does not exist, so a recording that worked read "0 bytes, header ". The list is now built by a
+# loop that echoes the absolute path, and this case runs the shipped text against a planted tree: one file in, one
+# absolute path out, no header.
+CMD_LINE=$(grep -F 'for d in /sdcard/Movies/Al-Hayat /sdcard/DCIM/Camera; do for f in "$d"/*; do [ -e "$f" ] && echo "$f"; done; done' "$SCRIPT" | head -1)
+if [ -z "$CMD_LINE" ]; then
+  fail "the before/after file list is not built from absolute paths, so the recording verdict's stat reads a name that is not there"
+else
+  CMD=$(printf '%s\n' "$CMD_LINE" | sed "s/.*adb shell '\(.*\)' | tr -d.*/\1/")
+  TB=$(mktemp -d); mkdir -p "$TB/Movies/Al-Hayat" "$TB/DCIM/Camera"; : > "$TB/Movies/Al-Hayat/rec.mp4"
+  OUT=$(bash -c "${CMD//\/sdcard/$TB}" 2>/dev/null)
+  rm -rf "$TB"
+  case "$OUT" in
+    */Movies/Al-Hayat/rec.mp4) pass "the before/after file list carries the absolute path, with no directory header" ;;
+    *) fail "the before/after file list answered '$OUT' for one recording, so a verdict would look for it in the wrong place" ;;
+  esac
+fi
+grep -q "ls /sdcard/Movies/Al-Hayat" "$SCRIPT" && fail "a file list is still built with ls, which prints bare names and directory headers" \
+  || pass "no file list is built with ls"
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 [ "${CR:-0}" -eq 0 ] || { echo "the self-test measured everything except the packed page, so this is a could-not-run rather than a pass"; exit 3; }

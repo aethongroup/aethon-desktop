@@ -525,7 +525,12 @@ shot 2-room
 # the list is taken once, here, and compared at the end: a name in the after list and not in this one is a
 # file the tap wrote. Nothing below presses BACK - BACK leaves a WebView and the gate then measures the
 # launcher - so a keyboard or a system dialog is dismissed by its own word.
-FILES_BEFORE="$(adb shell 'ls /sdcard/Movies/Al-Hayat /sdcard/DCIM/Camera 2>/dev/null' | tr -d '\r')"
+# THE LIST HAS TO CARRY THE PATH, NOT THE NAME. This was `ls` over two directories, which prints a bare file name per
+# line and a header line per directory. The recording verdict then ran `stat` on that bare name from adb's own working
+# directory, where it does not exist, so every recording read "0 bytes, header " - a failure invented by the path, not
+# by the product. One file per line, absolute, no headers: the glob is expanded by the device's shell, and a pattern
+# that matched nothing is dropped rather than echoed.
+FILES_BEFORE="$(adb shell 'for d in /sdcard/Movies/Al-Hayat /sdcard/DCIM/Camera; do for f in "$d"/*; do [ -e "$f" ] && echo "$f"; done; done 2>/dev/null' | tr -d '\r')"
 echo "$FILES_BEFORE" | tee out/0-files-before.txt
 
 # A CONTROL IS TAPPED WHERE THE PAGE SAYS IT IS, ONE AT A TIME, AND A CONTROL THAT IS NOT THERE IS COULD-NOT-RUN.
@@ -1000,7 +1005,7 @@ timeout 60 adb logcat -d > out/logcat.txt || true
 { echo "--- the app's own lines about what it wrote ---"
   grep -E "$MARKER_RE" out/logcat.txt | tail -60 || echo "none"
 } | tee out/15-app-lines.txt
-FILES_AFTER="$(adb shell 'ls /sdcard/Movies/Al-Hayat /sdcard/DCIM/Camera 2>/dev/null' | tr -d '\r')"
+FILES_AFTER="$(adb shell 'for d in /sdcard/Movies/Al-Hayat /sdcard/DCIM/Camera; do for f in "$d"/*; do [ -e "$f" ] && echo "$f"; done; done 2>/dev/null' | tr -d '\r')"
 echo "$FILES_AFTER" | tee out/16-files-after.txt
 NEW_FILES="$(comm -13 <(echo "$FILES_BEFORE" | sort) <(echo "$FILES_AFTER" | sort) | sed '/^$/d')"
 FAILED=0
