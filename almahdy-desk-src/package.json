@@ -50,7 +50,7 @@
       "synopsis": "المهدي store app",
       "description": "The Mahdy store in its own window: nothing bundled, the live site on every launch.",
       "executableName": "almahdy",
-      "artifactName": "AlMahdy-Linux-${arch}.${ext}"
+      "artifactName": "AlMahdy-Linux-${version}-${arch}.${ext}"
     }
   },
   "homepage": "https://almahdy-store.pages.dev"
