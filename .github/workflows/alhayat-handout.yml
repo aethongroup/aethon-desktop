@@ -89,8 +89,24 @@ jobs:
           print(f"identity: {len(page)} bytes, sha256 {doc['page_sha256']}, commit {doc['commit']}, version null by design, feed {doc['versions_source']}")
           PYEOF
 
-      - name: Deploy
-        run: npx --yes wrangler@3 pages deploy alhayat-handout --project-name "$PROJECT" --branch main --commit-dirty=true
+      - name: The tree is clean, so a commit can name what is uploaded
+        # 0002'S INTENT, WRITTEN AGAINST THIS FILE RATHER THAN CHERRY-PICKED. The lane's patch does not apply -
+        # 27c16cce rewrote this region at 10:07Z - so what moved is stated instead of hidden: the deploy step
+        # below it is unchanged in shape, and the clean-tree claim and the commit naming are added here.
+        run: |
+          dirty=$(git status --porcelain)
+          [ -z "$dirty" ] || { echo "FAIL: the tree is not clean, so a commit cannot name what was uploaded:"; echo "$dirty"; exit 1; }
+          echo "the tree is clean; the deployment will name $GITHUB_SHA"
+
+      - name: Deploy, naming the commit it publishes
+        # UNTIL 2026-12-26 THIS STEP WAS ANONYMOUS. It passed --commit-dirty=true and no commit at all, so the
+        # host recorded every deployment on this project with commit_hash "" and commit_dirty true - and the
+        # fleet's deployment audit named alroom as a surface serving a deployment no tree accounts for.
+        run: |
+          npx --yes wrangler@3 pages deploy alhayat-handout --project-name "$PROJECT" --branch main \
+            --commit-hash "$GITHUB_SHA" \
+            --commit-message "hand-out page from $GITHUB_SHA" 2>&1 | tee /tmp/deploy.txt
+          grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: wrangler printed no success line"; exit 1; }
 
       - name: The identity path answers the document, not the fallback
         # A 200 on this path means nothing on its own - that is the whole reason this step exists. What counts
@@ -139,8 +155,31 @@ jobs:
       - name: What the page will show, read from the host
         run: |
           body=$(curl -sS --max-time 30 "$HOST/")
-          for s in 'الحياة' 'noMac'; do
+          for s in 'الحياة' 'plats[os]'; do
             echo "$body" | grep -q "$s" || { echo "FAIL: the served page does not carry '$s'"; exit 1; }
           done
+          # MAC IS READ FROM THE FEED NOW, so the sentence that declared it unbuilt must be gone. This check used
+          # to grep for 'noMac', which only proved the string survived - it would have passed on the very page
+          # that told every Mac visitor there was no build, which is what was on the air this morning.
+          if echo "$body" | grep -q 'مفيش جهاز ماك على حساب البناء'; then echo "FAIL: the served page still declares mac unbuilt"; exit 1; fi
+          if echo "$body" | grep -q 'no macOS runner on the build account'; then echo "FAIL: the served page still declares mac unbuilt (en)"; exit 1; fi
           if echo "$body" | grep -q 'غرفة الحياة'; then echo "FAIL: the served page still carries the old name"; exit 1; fi
-          echo "PASS: the served page carries the name and the mac absence, and no old name"
+          echo "PASS: the served page carries the name and the rows, does not declare mac unbuilt, and carries no old name"
+
+      - name: The host's own record of this deployment names the commit it published
+        # LAST ON PURPOSE, and it runs even when something above failed: a deployment that landed anonymously is
+        # the defect this step exists to catch, and the audit that reads it can only go green if this line does.
+        # It reads the deployment back from the Pages API rather than trusting the upload's own output.
+        if: always()
+        run: |
+          set -uo pipefail
+          for i in 1 2 3 4 5 6; do
+            curl -sS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT/deployments?per_page=1" -o /tmp/dep.json
+            got=$(python3 -c "import json;d=json.load(open('/tmp/dep.json'));r=(d.get('result') or [{}])[0];print(((r.get('deployment_trigger') or {}).get('metadata') or {}).get('commit_hash',''))" 2>/dev/null)
+            if [ "$got" = "$GITHUB_SHA" ]; then echo "PASS: the host records this deployment as $got"; exit 0; fi
+            echo "attempt $i: the host records '${got:-no commit}' for the newest deployment, this run is $GITHUB_SHA"
+            sleep 8
+          done
+          echo "FAIL: the host's newest deployment does not name this commit, so this deploy landed anonymously"
+          exit 1
