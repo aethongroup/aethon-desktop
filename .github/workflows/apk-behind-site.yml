@@ -69,4 +69,4 @@ jobs:
           ARGS=""
           [ -n "${{ inputs.only }}" ] && ARGS="$ARGS --only ${{ inputs.only }}"
           [ "${{ inputs.force_fail }}" = "true" ] && ARGS="$ARGS --force-fail"
-          bash tools/release/apk-behind-fleet.sh $ARGS
+          python3 tools/ci/gate-vs-base.py behind/apk-behind-fleet.sh bash tools/release/apk-behind-fleet.sh $ARGS

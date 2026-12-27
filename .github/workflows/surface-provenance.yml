@@ -109,7 +109,7 @@ jobs:
         run: |
           set -o pipefail
           rc=0
-          node tools/release/served-vs-committed.mjs > /tmp/served-vs-committed.txt 2>&1 || rc=$?
+          python3 tools/ci/gate-vs-base.py provenance/served-vs-committed.mjs node tools/release/served-vs-committed.mjs > /tmp/served-vs-committed.txt 2>&1 || rc=$?
           cat /tmp/served-vs-committed.txt
           {
             echo '### Served vs committed'

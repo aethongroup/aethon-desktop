@@ -52,7 +52,7 @@ jobs:
         # and `node ... | tee` returns tee's code. Redirect, then print, then translate the code once.
         run: |
           rc=0
-          node tools/ci/look-pins.mjs > /tmp/look-pins.txt 2>&1 || rc=$?
+          python3 tools/ci/gate-vs-base.py pins/look-pins.mjs node tools/ci/look-pins.mjs > /tmp/look-pins.txt 2>&1 || rc=$?
           cat /tmp/look-pins.txt
           echo "$rc" > /tmp/look-pins.rc
           bash tools/release/gate-exit.sh "every pinned look" "$rc" /tmp/look-pins.txt
