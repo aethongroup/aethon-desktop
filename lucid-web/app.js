@@ -1815,6 +1815,11 @@ async function sendMessage(text, attachments) {
            an array, so the literal `__lucidDeskTrace.push(...)` would throw a TypeError on the line meant to catch a
            throw. denyClicked carries the time the handler started. */
         if (window.__lucidDeskTrace) window.__lucidDeskTrace.denyClicked = Date.now();
+        /* AND IT PRINTS, because a shared object is not a witness. Run 52056435485 read denyClicked true with neither
+           denySent nor denyError from a page whose own bytes contain both writes, so the object the probe reads is not
+           the object this handler writes. A console line travels on its own channel - the page prints, CDP hands it
+           over - so a missing line becomes a fact about this handler instead of a fact about the reader. */
+        try { console.log('LUCID-DENY marker ' + (plan && plan.planId)); } catch (e) {}
         /* THE CALL IS CAUGHT, BECAUSE THE THROW IS THE FINDING. Run 52052789788 (1.10.172) proved the handler RUNS - the
            marker is in the trace - and that nothing after it was written, and the page reported no exception: so the throw
            is synchronous, inside denyPlan, and nothing recorded its message. Now the message goes into the trace as
@@ -1824,9 +1829,11 @@ async function sendMessage(text, attachments) {
           denied = d.denyPlan(plan.planId);
         } catch (e) {
           if (window.__lucidDeskTrace) window.__lucidDeskTrace.denyError = String((e && e.message) || e);
+          try { console.log('LUCID-DENY error ' + String((e && e.message) || e)); } catch (e2) {}
           denied = null;
         }
         if (window.__lucidDeskTrace) window.__lucidDeskTrace.denySent = { op: 'deny', planId: plan.planId };
+        try { console.log('LUCID-DENY sent ' + plan.planId); } catch (e) {}
         dm.content = window.LucidDesk.strings('denied'); dm.desk = 'denied';
         saveNow(); renderAll(); scrollBottom(true);
         if (denied && denied.then) {

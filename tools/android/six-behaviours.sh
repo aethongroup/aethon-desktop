@@ -575,6 +575,43 @@ shot 5-folder-created
 } | tee out/6-where-the-workspace-lives.txt
 left_after code-section
 
+# A CONTROL IS TAPPED WHERE THE PAGE SAYS IT IS, ONE AT A TIME, AND A CONTROL THAT IS NOT THERE IS COULD-NOT-RUN.
+# The six behaviours used to be tapped at a table of coordinates, and tonight that table rotted twice: the door moved with
+# the dvh fix and the camera and mic controls never answered at their old numbers (408 AlHayat lines in run 27's logcat and
+# not one of them Cam or Mic). The rect is read from the element itself, through the same socket the door uses, and a
+# missing element marks the behaviour unreached rather than tapping the room and calling the product broken.
+tap_id() {  # tap_id <element-id> <behaviour> [hold]
+  _tid="$1"; _tbeh="$2"; _thold="${3:-3}"
+  python3 tools/android/page-eval.py --json \
+    --expr "(function(){var e=document.getElementById('$_tid');if(!e)return null;var b=e.getBoundingClientRect();var d=window.devicePixelRatio||1;return {x:Math.round((b.left+b.right)/2*d),y:Math.round((b.top+b.bottom)/2*d),w:Math.round((b.right-b.left)*d),h:Math.round((b.bottom-b.top)*d),v:(e.value===undefined?null:String(e.value))};})()" \
+    > "out/ctrl-$_tid.raw" 2>&1 || true
+  _txy=$(python3 - "$_tid" <<'PY'
+import json, sys
+tid = sys.argv[1]
+raw = open("out/ctrl-%s.raw" % tid, encoding="utf-8", errors="replace").read()
+o = None
+for line in reversed(raw.splitlines()):
+    line = line.strip()
+    if not line.startswith("{"):
+        continue
+    try:
+        o = json.loads(line); break
+    except Exception:
+        continue
+v = (o or {}).get("value")
+if isinstance(v, dict) and v.get("w", 0) > 0 and v.get("h", 0) > 0:
+    print("%d,%d" % (v["x"], v["y"]))
+PY
+)
+  if [ -z "$_txy" ]; then
+    unreached "$_tbeh"
+    echo "COULD-NOT-RUN: #$_tid is not on the screen, so $_tbeh was not attempted. The page answered: $(tr '\n' ' ' < "out/ctrl-$_tid.raw" | head -c 200)" | tee -a out/3-controls.txt
+    return 1
+  fi
+  echo "$_tbeh: #$_tid is at $_txy by the page's own rect (out/ctrl-$_tid.raw)" | tee -a out/3-controls.txt
+  tap "$_txy" "$_thold"
+}
+
 # ---------------------------------------------------------------- behaviours 3 and 4: camera preview, a photo
 # THE ROOM IS ENTERED BY THE ROUTE, NOT BY A TAP ON THE BAR. This stood as tap "648,1506" 4, and it is the same band as
 # the tap above: y=1506 is inside the system navigation bar's rows, so it either does nothing or opens the overview and
@@ -605,16 +642,16 @@ ensure_app
 # where the table says, and a tap at their numbers lands on the lesson list.
 tap "112,614" 3
 ensure_app
-tap "$MIC" 3
+tap_id micBtn microphone 3 || true
 shot 7-room-before-camera
 tap "$CAMERA_IN_CARD" 6
 ensure_app
 shot 8-camera-preview
-tap "$TAKE_SHOT" 6
+tap_id camShot photo 6 || true
 ensure_app
 shot 9-photo-taken
 left_after photo
-tap "$CANCEL_SHOT" 3
+tap_id camCancel photo 3 || true
 ensure_app
 shot 10-after-photo
 
@@ -623,17 +660,17 @@ tap "$SHARE_SCREEN" 6
 ensure_app
 shot 11-recording
 sleep 4
-tap "$STOP" 8
+tap_id camVid recording 8 || true
 ensure_app
 shot 12-recording-stopped
 left_after recording
 
 # ---------------------------------------------------------------- behaviour 6: audio with a byte count
-tap "$MIC" 6
+tap_id micBtn microphone 6 || true
 ensure_app
 shot 13-mic
 sleep 4
-tap "$MIC" 8
+tap_id micBtn microphone 8 || true
 ensure_app
 shot 14-mic-stopped
 left_after audio
@@ -645,7 +682,7 @@ left_after audio
 # is not a failure - it is a measurement that did not happen, and the line says which one and why.
 timeout 60 adb logcat -d > out/logcat.txt || true
 { echo "--- the app's own lines about what it wrote ---"
-  grep -E "AlHayatWs|AlHayatCam|AlHayatMic|AlHayatShare|AlHayatRecord" out/logcat.txt | tail -60 || echo "none"
+  grep -E "$MARKER_RE" out/logcat.txt | tail -60 || echo "none"
 } | tee out/15-app-lines.txt
 FILES_AFTER="$(adb shell 'ls /sdcard/Movies/Al-Hayat /sdcard/DCIM/Camera 2>/dev/null' | tr -d '\r')"
 echo "$FILES_AFTER" | tee out/16-files-after.txt
@@ -665,14 +702,21 @@ verdict() {  # verdict <behaviour> <works|fails|could-not-run> <detail>
   if [ "$2" = "could-not-run" ]; then COULD_NOT_RUN=$((COULD_NOT_RUN + 1)); fi
   return 0
 }
-if ! grep -qE 'AlHayat(Ws|Cam|Mic|Share|Record)[: ]' out/logcat.txt; then
+# EVERY MARKER THIS GATE GREPS MUST EXIST IN THE PRODUCT. The list used to be five families; alhayat-room/app/app.js
+# writes three - AlHayatCam, AlHayatContent, AlHayatMic - and AlHayatWs, AlHayatShare and AlHayatRecord exist nowhere in
+# the product at all. A gate that names markers nothing writes can never assert those behaviours on any build, and it
+# reports "none of the page's own lines reached logcat" while the page is fine. The selftest now asserts, mechanically,
+# that every marker named here appears in the page's own source, and a behaviour with no marker is refused by name.
+MARKERS="AlHayatCam: AlHayatMic: AlHayatContent:"
+MARKER_RE="AlHayat(Cam|Mic|Content)[: ]"
+if ! grep -qE "$MARKER_RE" out/logcat.txt; then
   # THE GUARD READS THE APP'S OWN TAGS, NOT THE WORD "AlHayat". It used to grep the substring "AlHayat", which is in the
   # process name (com.alhayat.room), the activity label (AlHayatRoom) and the shell's own lines (AlHayatInsets,
   # AlHayatUpdate) - so the guard passed on a capture that carried none of the page's lines, and the six went on to be
   # judged as product failures. A guard whose failing side has never been seen to fail is not a guard; the selftest
   # plants this case.
   for b in file folder camera photo recording microphone; do
-    verdict "$b" "could-not-run" "none of the page's own lines (AlHayatWs/Cam/Mic/Share/Record) reached logcat on this build, so nothing could be asserted"
+    verdict "$b" "could-not-run" "none of the page's own lines ($MARKERS) reached logcat on this build, so nothing could be asserted"
   done
 else
   unmeasured() {  # unmeasured <behaviour> <detail>; true when its control was never on the screen
@@ -681,25 +725,24 @@ else
     esac
     return 1
   }
-  if unmeasured file "the create control was never on the screen, so the file was never created and nothing about it was measured"; then :
-  elif grep -q "AlHayatWs: file created share-notes.txt" out/logcat.txt; then
-    verdict file "works" "AlHayatWs: file created share-notes.txt"
-  else
-    verdict file "fails" "no AlHayatWs line for share-notes.txt: the create never reached the workspace"
-  fi
-  if unmeasured folder "the create control was never on the screen, so the folder was never created and nothing about it was measured"; then :
-  elif grep -q "AlHayatWs: folder created notes" out/logcat.txt; then
-    verdict folder "works" "AlHayatWs: folder created notes"
-  else
-    verdict folder "fails" "no AlHayatWs line for the folder: the create never reached the workspace"
-  fi
-  if grep -q "AlHayatCam: preview open tracks=1" out/logcat.txt; then
-    verdict camera "works" "AlHayatCam: preview open tracks=1"
+  # THESE TWO HAVE NO MARKER IN THE PRODUCT, AND THAT IS SAID RATHER THAN JUDGED. The gate used to read AlHayatWs: file
+  # created / folder created, and the page writes no such line - so on every build these two fell to "fails", which is a
+  # product verdict drawn from a marker nothing writes. They are refused by name until the page writes one or the gate
+  # reads the workspace list the page draws (out/6-where-the-workspace-lives.txt already says where that list lives).
+  verdict file "could-not-run" "the product writes no marker for this behaviour: this gate greps AlHayatWs, and alhayat-room/app/app.js writes none. A marker the product never writes cannot assert a behaviour, so nothing here is a verdict about the app"
+  verdict folder "could-not-run" "the product writes no marker for this behaviour: this gate greps AlHayatWs, and alhayat-room/app/app.js writes none. A marker the product never writes cannot assert a behaviour, so nothing here is a verdict about the app"
+  # A CONTROL THAT WAS NEVER ON THE SCREEN IS NOT A PRODUCT FAILURE. Without this line the four measuring behaviours
+  # judged "fails" whenever their marker was absent, which is the same reading for "the tap missed" and "the product did
+  # not do it" - the exact conflation the door taught us to refuse.
+  if unmeasured camera "the camera's open control was never on the screen, so no preview was asked for and nothing about the camera was measured"; then :
+  elif grep -q "AlHayatCam: preview open tracks=" out/logcat.txt; then
+    verdict camera "works" "$(grep -m1 -o 'AlHayatCam: preview open tracks=[0-9]*' out/logcat.txt)"
   else
     verdict camera "fails" "the camera never reported an open preview"
   fi
   PHOTO="$(echo "$NEW_FILES" | grep -i '\.jpg$' | head -1)"
-  if [ -z "$PHOTO" ]; then
+  if unmeasured photo "the shutter was never on the screen, so no photo was asked for and nothing about the photo was measured"; then :
+  elif [ -z "$PHOTO" ]; then
     verdict photo "fails" "no new .jpg in /sdcard/DCIM/Camera after the shot"
   else
     SZ="$(adb shell "stat -c %s '$PHOTO' 2>/dev/null || echo 0" | tr -d '\r')"
@@ -711,7 +754,8 @@ else
     fi
   fi
   REC="$(echo "$NEW_FILES" | grep -i '\.mp4$' | head -1)"
-  if [ -z "$REC" ]; then
+  if unmeasured recording "the recording control was never on the screen, so no recording was asked for and nothing about it was measured"; then :
+  elif [ -z "$REC" ]; then
     verdict recording "fails" "no new .mp4 in /sdcard/Movies/Al-Hayat after the stop"
   else
     SZ="$(adb shell "stat -c %s '$REC' 2>/dev/null || echo 0" | tr -d '\r')"
@@ -726,7 +770,8 @@ else
       verdict recording "fails" "$REC is ${SZ:-0} bytes, header $HEAD"
     fi
   fi
-  if grep -q "AlHayatMic: on" out/logcat.txt && grep -q "AlHayatMic: off" out/logcat.txt; then
+  if unmeasured microphone "the mic control was never on the screen, so nothing was asked of the microphone and nothing about it was measured"; then :
+  elif grep -q "AlHayatMic: on" out/logcat.txt && grep -q "AlHayatMic: off" out/logcat.txt; then
     verdict microphone "works" "AlHayatMic: on, then off"
   else
     verdict microphone "fails" "the mic never reported on and off"

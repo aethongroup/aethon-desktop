@@ -82,6 +82,15 @@ class CDP {
         } else if (msg.method === 'Log.entryAdded') {
           const e = (msg.params || {}).entry || {};
           if (e.level === 'error') this.events.push({ method: msg.method, text: (e.text || '') + (e.url ? ' @ ' + e.url : '') });
+        } else if (msg.method === 'Runtime.consoleAPICalled') {
+          /* THE PAGE'S OWN WORDS, CARRIED BY A CHANNEL THE TWO SIDES DO NOT SHARE. The deny handler marks the trace and the
+             probe reads the trace, and run 52056435485 came back with denyClicked true and neither denySent nor denyError
+             from a page whose own bytes contain both writes - so the object the probe reads is not the object the handler
+             writes. A console line travels on its own channel: the page prints it, CDP hands it to us, and no shared
+             variable can lose it. Every step of the deny path prints one. */
+          const a = (msg.params || {}).args || [];
+          const text = a.map((x) => (x && (x.value !== undefined ? String(x.value) : (x.description || x.type))) || '').join(' ');
+          if (/LUCID-DENY/.test(text)) this.events.push({ method: 'console', text: text.slice(0, 300) });
         }
         return;
       }
@@ -299,6 +308,17 @@ if (DECISION === 'deny' && (lastSeen.denySent || lastSeen.denyAnswer !== null)) 
 }
 RESULT.denied = !!lastSeen.denied || (DECISION === 'deny' && !!lastSeen.denySent);
 RESULT.denyClicked = !!lastSeen.denyClicked;
+/* THE CONSOLE LINES ARE THE SECOND WITNESS, and they outrank the trace object: if the page printed "LUCID-DENY error ..."
+   then it threw and here is the message, whatever the shared object ended up holding. */
+const denyConsole = (cdp.events || []).filter((e) => e.method === 'console').map((e) => e.text);
+if (denyConsole.length) {
+  RESULT.denyConsole = denyConsole;
+  for (const line of denyConsole) say('the page printed: ' + line);
+  const errLine = denyConsole.find((l) => /LUCID-DENY error/.test(l));
+  const sentLine = denyConsole.find((l) => /LUCID-DENY sent/.test(l));
+  if (errLine) RESULT.denyError = errLine.replace(/^.*LUCID-DENY error\s*/, '');
+  if (sentLine) RESULT.denySent = true;
+}
 if (lastSeen.denyError) { RESULT.denyError = String(lastSeen.denyError).slice(0, 300); say('deny error: ' + RESULT.denyError); }
 /* WHAT THE PAGE THREW, IF ANYTHING. Printed whether or not the trace moved: a handler that throws on its first line and a
    click that never reached the button produce the same empty trace, and only this list tells them apart. */

@@ -257,10 +257,18 @@ fi
 # ever asks it - so the wiring is asserted by name, and breaking the call site turns this case red (proved by hand:
 # replacing "if unmeasured file" with "if false" left the function cases green and this one red).
 WIRE=""
-grep -q 'if unmeasured file ' "$SCRIPT" || WIRE="$WIRE file-does-not-ask"
-grep -q 'if unmeasured folder ' "$SCRIPT" || WIRE="$WIRE folder-does-not-ask"
-if [ -z "$WIRE" ]; then pass "the file and folder verdicts ask whether their control was ever on the screen"
+for b in camera photo recording microphone; do
+  grep -q "if unmeasured $b " "$SCRIPT" || WIRE="$WIRE $b-does-not-ask"
+done
+if [ -z "$WIRE" ]; then pass "the four behaviours that measure a control ask whether it was ever on the screen"
 else fail "a behaviour does not consult the unreached list:$WIRE"; fi
+# AND THE TWO THAT HAVE NO MARKER ARE REFUSED BY NAME, not judged from a marker nothing writes.
+NM=""
+for b in file folder; do
+  grep -q "verdict $b \"could-not-run\" \"the product writes no marker" "$SCRIPT" || NM="$NM $b-is-judged-by-a-marker-that-does-not-exist"
+done
+if [ -z "$NM" ]; then pass "the file and folder behaviours are refused by name for having no marker in the product"
+else fail "a behaviour is judged by a marker the product never writes:$NM"; fi
 if grep -q 'grep -q "AlHayat" out/logcat.txt' "$SCRIPT"; then
   fail 'the logcat guard greps the bare word AlHayat, which matches the process name and passes with no page lines'
 else pass "the logcat guard reads the app's own tags, not the process name"; fi
@@ -419,6 +427,41 @@ grep -q 'page-eval.py --hash room' "$SCRIPT" || RS="$RS the-room-is-not-entered-
 grep -q 'out/2y-route-room.txt' "$SCRIPT" || RS="$RS the-room-route-is-not-read-back"
 if [ -z "$RS" ]; then pass "the room is entered by the page's own route and the route is read back before behaviours 3 and 4"
 else fail "behaviours 3 and 4 can run on a screen nobody proved:$RS"; fi
+
+# EVERY MARKER THE GATE GREPS MUST EXIST IN THE PRODUCT. Main's ruling, 27 Dec 06:56: "AlHayatShare exists in the gate
+# and not in the app" - the fifth time tonight that an instrument and the thing it measures disagreed about the same word.
+# This is the gate of its own he asked for: the marker list is read out of the script and each one is looked for in the
+# page's own source, so a marker nothing writes reds the self-test instead of silently making a behaviour unassertable.
+PAGE="$HERE/../../alhayat-room/app/app.js"
+MISSING=""
+for m in $(grep -oE '^MARKERS="[^"]+"' "$SCRIPT" | sed 's/^MARKERS="//; s/"$//'); do
+  grep -qF "$m" "$PAGE" || MISSING="$MISSING $m"
+done
+# AND NO MARKER OUTSIDE THAT LIST MAY BE GREPPED: a grep for a name the product does not write is the same defect even if
+# it is not in MARKERS. The five families are named here so the check does not depend on the gate's own wording.
+for m in AlHayatWs AlHayatShare AlHayatRecord; do
+  # ONLY ACTUAL grep INVOCATIONS COUNT: the message this gate prints names AlHayatWs in prose, and a substring search over
+  # the whole file matched that sentence and called the file a liar. The lines that matter are the ones that run grep.
+  if awk '/^[[:space:]]*(if |elif )?grep /' "$SCRIPT" | grep -qF "$m"; then
+    grep -qF "$m" "$PAGE" || MISSING="$MISSING $m(grepped)"
+  fi
+done
+if [ -z "$MISSING" ]; then pass "every marker this gate greps exists in the page's own source"
+else fail "the gate greps markers the product never writes:$MISSING - a behaviour with no marker can never be asserted"; fi
+
+# EVERY CONTROL IS TAPPED WHERE THE PAGE SAYS IT IS. The coordinate table rotted twice in one night - the door moved with
+# the dvh fix, and the camera and mic controls never answered at their old numbers (408 AlHayat lines, not one Cam or Mic).
+# A tap at a variable that came from a table is the defect; a tap at a rect read from the element is the fix.
+TAPS=""
+grep -q 'tap_id micBtn microphone' "$SCRIPT" || TAPS="$TAPS the-mic-is-tapped-at-a-table-coordinate"
+grep -q 'tap_id camShot photo' "$SCRIPT" || TAPS="$TAPS the-shutter-is-tapped-at-a-table-coordinate"
+grep -q 'tap_id camVid recording' "$SCRIPT" || TAPS="$TAPS the-record-control-is-tapped-at-a-table-coordinate"
+grep -qE '^[[:space:]]*tap "\$MIC"' "$SCRIPT" && TAPS="$TAPS a-mic-tap-still-uses-the-old-variable"
+if [ -z "$TAPS" ]; then pass "the mic, the shutter and the record control are tapped at the rect the page reports for them"
+else fail "a control is still tapped at a coordinate from a table:$TAPS"; fi
+# AND A MISSING CONTROL REFUSES RATHER THAN TAPPING THE ROOM: the helper must mark the behaviour unreached.
+grep -q 'unreached "$_tbeh"' "$SCRIPT" || fail "tap_id does not mark the behaviour unreached when the element is absent"
+[ -n "$(grep 'unreached "$_tbeh"' "$SCRIPT")" ] && pass "a control that is not on the screen marks its behaviour unreached instead of tapping blind"
 
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
