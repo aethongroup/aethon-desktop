@@ -225,6 +225,61 @@ else
   fail "the destination-bar probe is incomplete:$NAV"
 fi
 
+# 9. THE BAR'S VERDICT READS THE BAR'S OWN ROWS. Run 52043854361 printed "the band has ink in it" on 815 pixels while
+# its own rows line said the bar's rows were zero - all 815 were the card's shadow 40 rows above. The planted case is
+# the pair: the bar's rows are their own box, the strip above is its own box, and the verdict reads the first.
+NB=""
+grep -q 'NAV_ROWS="12,1376,708,1476"' "$SCRIPT" || NB="$NB the-bars-own-rows-are-not-a-box"
+grep -q 'NAV_ABOVE="12,1336,708,1376"' "$SCRIPT" || NB="$NB the-shadow-strip-is-not-measured-separately"
+grep -q 'if python3 tools/android/ink.py band --box "$NAV_ROWS"' "$SCRIPT" || NB="$NB the-verdict-does-not-read-the-bars-rows"
+if grep -q 'NAV_BAND=' "$SCRIPT"; then NB="$NB the-old-whole-band-box-is-back"; fi
+if [ -z "$NB" ]; then pass "the bar's verdict reads the bar's own rows, and the shadow above it is measured and not counted"
+else fail "the band verdict still counts what it printed as not-the-bar:$NB"; fi
+
+# 10. A CONTROL THAT WAS NEVER ON THE SCREEN IS NOT-MEASURED, NOT FAILED. Run 52043854361 tapped five controls on the
+# room screen because nothing had navigated to the code screen, then reported "0 of 6 worked, 6 failed". The planted
+# case runs the shipped verdict chain with the file behaviour's control recorded as unreached and asserts it comes back
+# could-not-run, and that a behaviour which WAS reached is not marked unmeasured.
+VFN=$(awk '/^verdict\(\) *\{/{f=1} f{print} f&&/^\}/{exit}' "$SCRIPT")
+UFN=$(awk '/^  unmeasured\(\) *\{/{f=1} f{print} f&&/^  \}/{exit}' "$SCRIPT")
+if [ -z "$VFN" ] || [ -z "$UFN" ]; then
+  fail "the verdict chain or the unmeasured function could not be extracted from $SCRIPT, so whether a missed tap is not-measured is unknown"
+else
+  OUT=$(bash -c 'FAILED=0; COULD_NOT_RUN=0; UNREACHED=" file "; '"$VFN"'; '"$UFN"'; unmeasured file "the control was never on the screen" >/dev/null 2>&1; echo "$FAILED/$COULD_NOT_RUN"' 2>&1)
+  if [ "$OUT" != "0/1" ]; then fail "a behaviour whose control was never on the screen was not counted as unmeasured (FAILED/COULD_NOT_RUN=$OUT)"; else pass "a control that was never on the screen is not-measured, not failed"; fi
+  OUT=$(bash -c 'FAILED=0; COULD_NOT_RUN=0; UNREACHED=""; '"$VFN"'; '"$UFN"'; unmeasured file "x" >/dev/null 2>&1; echo "$FAILED/$COULD_NOT_RUN"' 2>&1)
+  if [ "$OUT" != "0/0" ]; then fail "a behaviour that WAS reached was still counted as unmeasured (FAILED/COULD_NOT_RUN=$OUT)"; else pass "a behaviour that was reached is not marked unmeasured"; fi
+fi
+# AND THE CALL SITES HAVE TO USE IT. The two cases above prove the function; nothing in them proves the verdict chain
+# ever asks it - so the wiring is asserted by name, and breaking the call site turns this case red (proved by hand:
+# replacing "if unmeasured file" with "if false" left the function cases green and this one red).
+WIRE=""
+grep -q 'if unmeasured file ' "$SCRIPT" || WIRE="$WIRE file-does-not-ask"
+grep -q 'if unmeasured folder ' "$SCRIPT" || WIRE="$WIRE folder-does-not-ask"
+if [ -z "$WIRE" ]; then pass "the file and folder verdicts ask whether their control was ever on the screen"
+else fail "a behaviour does not consult the unreached list:$WIRE"; fi
+if grep -q 'grep -q "AlHayat" out/logcat.txt' "$SCRIPT"; then
+  fail 'the logcat guard greps the bare word AlHayat, which matches the process name and passes with no page lines'
+else pass "the logcat guard reads the app's own tags, not the process name"; fi
+
+# 11. THE SIX ARE TAPPED ON A SCREEN THAT WAS ENTERED BY THE ROUTE. Main's ruling, 27 Dec 04:51: the bar's coordinate
+# is informational, page-eval sets the route, and a route that did not change is COULD-NOT-RUN rather than six taps on
+# the room screen.
+RT=""
+grep -q 'page-eval.py --hash code' "$SCRIPT" || RT="$RT no-route-step"
+grep -q 'the page never moved to the code route' "$SCRIPT" || RT="$RT no-refusal"
+if [ -z "$RT" ]; then pass "the code screen is entered by page-eval's route step, and a route that did not change is COULD-NOT-RUN"
+else fail "the route step is incomplete:$RT"; fi
+
+# 12. THE RUN SAYS WHICH BROWSER AND WHICH BYTES IT MEASURED. The emulator's WebView is Chromium 101, where dvh does not
+# exist, and that is the whole cause of the bar's night; the artifact line is what tells a harness build from a release.
+WV=""
+grep -q 'webview: ' "$SCRIPT" || WV="$WV no-webview-version"
+grep -q 'the artifact this run installs' "$SCRIPT" || WV="$WV no-artifact-line"
+grep -q 'AH_BUILD_TYPE=harness' "$HERE/../../.github/workflows/alhayat-room-six-behaviours.yml" || WV="$WV the-workflow-does-not-build-the-harness-type"
+if [ -z "$WV" ]; then pass "the run prints its WebView version and the sha256 of the artifact it installs"
+else fail "the run header is incomplete:$WV"; fi
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 exit 0

@@ -29,6 +29,21 @@ CANCEL_SHOT="212,1130"
 tap() { adb shell input tap ${1%,*} ${1#*,}; sleep "${2:-2}"; }
 shot() { adb exec-out screencap -p > "out/$1.png"; echo "frame: out/$1.png"; }
 
+# A CONTROL THAT WAS NEVER ON THE SCREEN IS NOT A PRODUCT FAILURE. Run 52043854361 tapped the file toggle, the folder,
+# the camera card, the mic and the share on the ROOM screen, because the bar never answered and nothing had navigated
+# to the code screen - and then reported "0 of 6 worked, 6 failed". Six consequences of one missing navigation, written
+# down as six defects in the app. A miss is recorded against the behaviour that needed it and its verdict says "not
+# measured", so a reader can tell "this does not work" from "we never got there".
+UNREACHED=""
+unreached() { UNREACHED="$UNREACHED $1"; echo "note: $1 was never attempted - the control it needs was not on the screen"; }
+tap_word() {  # tap_word <what> <arabic> [<english>]
+  _what="$1"; _ar="$2"; _en="${3:-}"
+  if python3 tools/android/tap-text.py "$_ar"; then return 0; fi
+  if [ -n "$_en" ] && python3 tools/android/tap-text.py "$_en"; then return 0; fi
+  echo "note: no $_what control"
+  return 1
+}
+
 # WHAT WAS ON THE SCREEN WHEN THE THING WAS NOT. Run 10 (52033610039) refused the first tap with "'اكتب اسمك' is not
 # on screen after 20s" and its artifact held four files, none of them a picture of what was on the screen at that
 # moment: the only evidence was a list of launcher labels inside a sentence. A refusal about the screen now leaves the
@@ -70,7 +85,28 @@ left_after() {
 
 { echo "wm size: $(adb shell wm size | tr -d '\r')"
   echo "wm density: $(adb shell wm density | tr -d '\r')"
+  # WHICH BROWSER MEASURED THIS. The emulator's WebView is 101.0.4951.61 - four years old, and older than the dvh
+  # unit by seven majors - so a gate that does not print this can spend a night measuring a browser no modern phone
+  # runs. Main's line, 27 Dec 04:51. If the runtime cannot be read, that is said here rather than left blank.
+  WV=$(adb shell dumpsys webviewupdate 2>/dev/null | grep -iE 'Current WebView package' | head -1 | tr -d '\r')
+  [ -n "$WV" ] || WV=$(adb shell dumpsys package com.google.android.webview 2>/dev/null | grep -m1 versionName | tr -d '\r')
+  echo "webview: ${WV:-COULD-NOT-RUN: the device did not report which WebView it runs}"
 } | tee out/0-device-pixels.txt
+
+# WHICH ARTIFACT THIS RUN MEASURES. Main's ruling, 27 Dec 04:51: the gate measures the harness build type, because
+# the devtools socket page-eval asks the page through exists only there and the shipped release cannot open it. A
+# measurement of that artifact is a measurement of this app's page on this shell, not of the release APK - so the run
+# names the bytes it installed, and refuses rather than installing nothing and reporting on the result.
+APKS=$(ls /tmp/apk/*.apk 2>/dev/null || true)
+[ -n "$APKS" ] || { echo "COULD-NOT-RUN: no APK in /tmp/apk, so no behaviour below was measured"; exit 3; }
+{ echo "--- the artifact this run installs ---"
+  for a in $APKS; do
+    echo "installing: $a"
+    echo "  bytes:  $(stat -c%s "$a")"
+    echo "  sha256: $(sha256sum "$a" | cut -d' ' -f1)"
+  done
+  echo "build type: ${AH_BUILD_TYPE:-release} (harness carries the devtools socket; the shipped release does not)"
+} | tee out/0-artifact-installed.txt
 
 adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
 adb shell pm disable-user --user 0 com.google.android.apps.photos >/dev/null 2>&1 || true
@@ -258,14 +294,34 @@ shot 1a-after-enter
 # (pixels against the band's own colour), and whether a tap at the band's centre CHANGES THE ROUTE (the app's own
 # paint line). If nothing is drawn and nothing answers, the room has no way to reach الكود on this build, and that is
 # a fact about the app - every behaviour below would be measured from the room, so nothing below is run.
-NAV_BAND="12,1336,708,1476"
+NAV_ROWS="12,1376,708,1476"    # the bar's own 100 device rows: CSS 688..738 of an 800-tall viewport
+NAV_ABOVE="12,1336,708,1376"   # the 40 rows above it, which are the card's shadow and are not the bar
 NAV_TAP="360,1400"
 adb exec-out screencap > out/2a-nav-band.raw
-if python3 tools/android/ink.py band --box "$NAV_BAND" --min 200 out/2a-nav-band.raw; then
-  echo "the destination bar's band has ink in it: something is drawn where the bar belongs"
+{ echo "--- the destination bar's band, in two boxes ---"
+  echo "the bar's own rows ($NAV_ROWS):"
+  python3 tools/android/ink.py band --box "$NAV_ROWS" --min 200 out/2a-nav-band.raw || true
+  echo "the rows above it ($NAV_ABOVE) - the card's shadow, not the bar:"
+  python3 tools/android/ink.py band --box "$NAV_ABOVE" --min 200 out/2a-nav-band.raw || true
+} | tee out/2a-nav-band.txt
+# THE VERDICT READS THE BAR'S OWN ROWS, NOT THE BAND TOTAL. Run 52043854361 printed "the destination bar's band has ink
+# in it: something is drawn where the bar belongs" on 815 changed pixels, and its own rows line said 1376..1415: 0,
+# 1416..1455: 0, 1456..1476: 0 - every one of the 815 was the card's shadow in the 40 rows above. A verdict that
+# discards the evidence printed directly above it is worse than no verdict, so the shadow is measured, printed, and
+# not counted.
+if python3 tools/android/ink.py band --box "$NAV_ROWS" --min 200 out/2a-nav-band.raw >/dev/null 2>&1; then
+  echo "the bar's own rows have ink in them: something is drawn where the bar belongs"
 else
-  echo "the destination bar's band is flat: nothing is drawn where the bar belongs"
+  echo "the bar's own rows are flat: nothing is drawn where the bar belongs"
 fi
+# THE PAGE'S OWN LINE ABOUT THE BAR, READ OUT LOUD. It was in run 52043854361's artifact fourteen times and no step
+# ever read it, so the bar's verdict sat in the artifact while we measured pixels. Whatever the page prints under
+# "nav state=" is copied here verbatim, with its count, so the next reading is a sentence rather than an inference.
+{ echo "--- the page's own line about the bar ---"
+  N=$(adb logcat -d 2>/dev/null | grep -c 'nav state=' || true)
+  echo "nav state lines in this capture: ${N:-0}"
+  adb logcat -d 2>/dev/null | grep -o 'nav state=[^"]*' | tail -8 || true
+} | tee out/2a-nav-state.txt
 ROUTE_BEFORE_NAV=$(adb logcat -d 2>/dev/null | grep -o 'console paint route=[a-z]*' | tail -1)
 tap "$NAV_TAP" 4
 ensure_app
@@ -310,22 +366,47 @@ FILES_BEFORE="$(adb shell 'ls /sdcard/Movies/Al-Hayat /sdcard/DCIM/Camera 2>/dev
 echo "$FILES_BEFORE" | tee out/0-files-before.txt
 
 # ---------------------------------------------------------------- behaviour 1 and 2: a file, a folder
-# The code screen is a nav control, and its box is in the table: الكود at 472,1506.
+# THE CODE SCREEN IS ENTERED BY THE ROUTE, NOT BY A TAP ON A BAR THAT MAY NOT BE DRAWN. Main's ruling, 27 Dec 04:51:
+# with the bar not answering, every tap below landed on the room, where none of these controls exists - six
+# consequences of one missing navigation. The bar's coordinate is kept as an informational line only, because the
+# gate must never wait behind the bar again.
 tap "472,1506" 6
+ensure_app
+# page-eval asks the page itself, through the socket the harness build type opens (build.gradle: HARNESS=true; the
+# shipped release carries no webdebug extra at all). If the socket is not there the refusal below is COULD-NOT-RUN,
+# and it names the socket rather than the app.
+adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof -s com.alhayat.room | tr -d '\r') >/dev/null 2>&1 || true
+python3 tools/android/page-eval.py --hash code --json --settle 3 > out/2z-route-code.json 2>out/2z-route-code.err || true
+CODE_HASH=$(python3 - <<'PY'
+import json
+try:
+    o = json.load(open("out/2z-route-code.json"))
+except Exception:
+    print(""); raise SystemExit
+v = o.get("value") or {}
+p = v.get("page") or {}
+print(p.get("hash") or "")
+PY
+)
+case "$CODE_HASH" in
+  */code|*/code/*) echo "the page says its route is '$CODE_HASH': the code screen is the screen the six are tapped on" | tee out/2z-route-code.txt ;;
+  *) echo "COULD-NOT-RUN: the page never moved to the code route - it read back '${CODE_HASH:-nothing}', and page-eval's own answer is out/2z-route-code.json ($(head -c 200 out/2z-route-code.err 2>/dev/null | tr '\n' ' ')). The six behaviours below were never attempted; this is the harness, not six product defects." | tee out/2z-route-code.txt
+     exit 3 ;;
+esac
 ensure_app
 tap "$FILES_TOGGLE" 3
 shot 3-code-files
 tap "$NEW_FILE" 2
 adb shell input text "share-notes.txt"
 sleep 1
-python3 tools/android/tap-text.py "إنشاء" || python3 tools/android/tap-text.py "Create" || echo "note: no create control"
+tap_word file-create "إنشاء" "Create" || unreached file
 sleep 3
 ensure_app
 shot 4-file-created
 tap "$NEW_FOLDER" 2
 adb shell input text "notes"
 sleep 1
-python3 tools/android/tap-text.py "إنشاء" || python3 tools/android/tap-text.py "Create" || echo "note: no create control"
+tap_word folder-create "إنشاء" "Create" || unreached folder
 sleep 3
 ensure_app
 shot 5-folder-created
@@ -407,17 +488,30 @@ verdict() {  # verdict <behaviour> <works|fails|could-not-run> <detail>
   if [ "$2" = "could-not-run" ]; then COULD_NOT_RUN=$((COULD_NOT_RUN + 1)); fi
   return 0
 }
-if ! grep -q "AlHayat" out/logcat.txt; then
+if ! grep -qE 'AlHayat(Ws|Cam|Mic|Share|Record)[: ]' out/logcat.txt; then
+  # THE GUARD READS THE APP'S OWN TAGS, NOT THE WORD "AlHayat". It used to grep the substring "AlHayat", which is in the
+  # process name (com.alhayat.room), the activity label (AlHayatRoom) and the shell's own lines (AlHayatInsets,
+  # AlHayatUpdate) - so the guard passed on a capture that carried none of the page's lines, and the six went on to be
+  # judged as product failures. A guard whose failing side has never been seen to fail is not a guard; the selftest
+  # plants this case.
   for b in file folder camera photo recording microphone; do
-    verdict "$b" "could-not-run" "the page's own lines did not reach logcat on this build, so nothing could be asserted"
+    verdict "$b" "could-not-run" "none of the page's own lines (AlHayatWs/Cam/Mic/Share/Record) reached logcat on this build, so nothing could be asserted"
   done
 else
-  if grep -q "AlHayatWs: file created share-notes.txt" out/logcat.txt; then
+  unmeasured() {  # unmeasured <behaviour> <detail>; true when its control was never on the screen
+    case " $UNREACHED " in
+      *" $1 "*) verdict "$1" "could-not-run" "$2"; return 0 ;;
+    esac
+    return 1
+  }
+  if unmeasured file "the create control was never on the screen, so the file was never created and nothing about it was measured"; then :
+  elif grep -q "AlHayatWs: file created share-notes.txt" out/logcat.txt; then
     verdict file "works" "AlHayatWs: file created share-notes.txt"
   else
     verdict file "fails" "no AlHayatWs line for share-notes.txt: the create never reached the workspace"
   fi
-  if grep -q "AlHayatWs: folder created notes" out/logcat.txt; then
+  if unmeasured folder "the create control was never on the screen, so the folder was never created and nothing about it was measured"; then :
+  elif grep -q "AlHayatWs: folder created notes" out/logcat.txt; then
     verdict folder "works" "AlHayatWs: folder created notes"
   else
     verdict folder "fails" "no AlHayatWs line for the folder: the create never reached the workspace"
@@ -464,4 +558,13 @@ fi
 echo "VERDICTS: $((6 - FAILED - COULD_NOT_RUN)) of 6 worked, $FAILED failed, $COULD_NOT_RUN not measured" | tee -a out/17-verdicts.txt
 ls -l out
 [ "$FAILED" -eq 0 ] || { echo "FAIL: $FAILED of the six behaviours did not leave the fact they were supposed to leave"; exit 1; }
-[ "$COULD_NOT_RUN" -eq 0 ] || { echo "COULD-NOT-RUN: $COULD_NOT_RUN of the six behaviours were never asserted on this build, so this run measured $((6 - COULD_NOT_RUN)) of 6 and the rest are unknown - not a pass"; exit 3; }
+[ "$COULD_NOT_RUN" -eq 0 ] || {
+  # A HARNESS FAULT, NAMED AS ONE. When a control was never on the screen the run is not six product defects and it is
+  # not a pass either: nothing was measured, and the fault is in the screen the harness drove or in the harness itself.
+  # The two sentences are kept apart so a reader cannot mistake one for the other.
+  case "$UNREACHED" in
+    *[!\ ]*) echo "HARNESS: $COULD_NOT_RUN of the six behaviours were never attempted on this build because the control they need was never on the screen (unreached:$UNREACHED). Nothing was measured; this is a fault in the harness or in the screen it drove, not six product defects." ;;
+    *) echo "COULD-NOT-RUN: $COULD_NOT_RUN of the six behaviours were never asserted on this build, so this run measured $((6 - COULD_NOT_RUN)) of 6 and the rest are unknown - not a pass" ;;
+  esac
+  exit 3
+}

@@ -61,16 +61,37 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: The published APK, from the release page
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: The artifact this gate measures - the harness build type, built from this tree
+        # THE GATE MEASURES THE HARNESS BUILD, AND EVERY RUN SAYS SO. page-eval asks the page its own questions through
+        # the devtools socket, and build.gradle gives that socket only to the harness type (HARNESS=true); the release
+        # type cannot open it at all, which is what closes the exported-activity hole. So this job composes the page
+        # from the shell's own tree and packages it as harness, and prints the bytes it will install. The package is
+        # never uploaded anywhere: a harness APK cannot reach a download page because no step here publishes one.
+        # Main's ruling, 27 Dec 04:51 - the price of closing the hole is that this gate measures the app's page on
+        # this shell, not the release APK, and it must say which one it measured.
         run: |
           set -euo pipefail
           mkdir -p /tmp/apk
-          gh release download "alhayat-room-android-v${{ inputs.version }}" \
-            --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir /tmp/apk
+          SHELL_V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
+          echo "the shell this tree builds: alhayat-room-web-$SHELL_V"
+          python3 alhayat-room-android-src/bundle-page.py \
+            --src alhayat-room/app \
+            --out alhayat-room-android-src/app/src/main/assets/app.html \
+            --room-base https://alhayat-room.aethongroup.workers.dev/room/hayat \
+            --version "$SHELL_V"
+          echo "packaged page: $(wc -c < alhayat-room-android-src/app/src/main/assets/app.html) bytes, sha256 $(sha256sum alhayat-room-android-src/app/src/main/assets/app.html | cut -d' ' -f1)"
+          cd alhayat-room-android-src
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          AH_BUILD_TYPE=harness ./build-apk.sh --stacktrace
+          cp app/build/outputs/apk/harness/app-harness.apk /tmp/apk/alhayat-room-harness.apk
+          echo "--- the artifact this run installs ---"
           ls -l /tmp/apk
           sha256sum /tmp/apk/*.apk
+          # THE HARNESS PACKAGE MUST NOT BE ABLE TO REACH A DOWNLOAD PAGE. The publish workflow's devtools gate reads
+          # the release APK; this reads the package about to be installed, so a harness build that lost its socket is
+          # a sentence here rather than a page-eval refusal twenty minutes later.
+          python3 tools/android/devtools-gate.py --harness /tmp/apk/alhayat-room-harness.apk \
+            || { echo "FAIL: the harness package does not carry the webdebug extra, so page-eval could not ask the page anything and the run would measure nothing"; exit 1; }
 
       - name: The Android SDK this lane needs
         run: |

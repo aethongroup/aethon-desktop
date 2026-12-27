@@ -1,10 +1,10 @@
 {
-  "version": "1.5.276",
-  "webVersion": "1.5.276",
+  "version": "1.5.277",
+  "webVersion": "1.5.277",
   "date": "2026-12-27",
   "notes": {
-    "ar": "سطر التشخيص بيطبع حالة شريط التنقل نفسه: الكلاسات، ارتفاع الشاشة، الإنست، هل الشريط ظاهر، ومكانه، وعدد أزراره",
-    "en": "the room's paint log now prints what its destination bar actually is: the body's classes, the viewport height, the safe-area inset, the bar's computed display, its rect and how many buttons it holds - one line, no product change"
+    "ar": "شريط التنقل بقى له ارتفاع على أي WebView: الصندوق بياخد 100vh قبل 100dvh، فالشريط يقف على آخر الشاشة بدل آخر الصفحة",
+    "en": "the destination bar has a height on every WebView: .app, the office frame and the code card take 100vh before 100dvh, so the bar lands at the bottom of the screen on a runtime older than Chromium 108 instead of at the bottom of the page"
   },
   "id_def": 4
 }

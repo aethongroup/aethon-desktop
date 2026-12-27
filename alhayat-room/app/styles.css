@@ -81,7 +81,17 @@ html,body{margin:0;padding:0;height:100%}
 body{background:var(--page);color:var(--txt);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;overflow:hidden}
 button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer}
 input{font-family:inherit}
-.app{height:100dvh;display:flex;flex-direction:column;background:var(--bg);background-attachment:fixed;position:relative;transition:background .5s linear}
+/* A BOX WHOSE ONLY HEIGHT IS 100dvh HAS NO HEIGHT WHERE dvh DOES NOT EXIST. Measured on run 52043854361 (1.5.276)
+   inside the room: the bar was built, displayed, seven destinations, insets correct - and laid out at CSS y 1452..1516
+   in a viewport 800 tall. The line that said so, printed by the page on every paint:
+     nav state=- innerH=800 saB=48px saBcalc=max( 0px, 48px) display=flex rect=1452..1516 w=336 kids=7 modals=0
+   and the same bar read rect 86..150, 1182..1246, 1368..1432, 800..864 and 80051..80115 across that run: it tracked
+   the content, which only a `bottom:` inset against a box with no height does. The runtime was Chromium 101.0.4951.61
+   (the logcat's own webview version line), and dvh/svh/lvh arrive in 108 - so this declaration was invalid there and
+   was dropped, .app fell to auto, and the absolutely positioned bar went to the bottom of the page instead of the
+   bottom of the screen. vh first, dvh second: a runtime without dvh keeps a height, and one with dvh gets the dynamic
+   one. Both numbers named, in that order, everywhere a height is taken from the viewport. */
+.app{height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--bg);background-attachment:fixed;position:relative;transition:background .5s linear}
 /* the light itself: two soft sources that travel with the hue */
 .app::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
   background:
@@ -1434,7 +1444,8 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    given a real height - a section inside a scrolling view has none to inherit, and an iframe with no
    height collapses to a hairline. The ground behind it is the room's own colour, so a slow load shows the
    room's dark ground instead of a white sheet, which is the flash he would see on a phone. */
-.office iframe{width:100%;height:calc(100dvh - 214px);min-height:420px;border:0;display:block;background:var(--bg)}
+/* the same pair as .app: without the vh line this iframe has no height at all on a WebView older than 108 */
+.office iframe{width:100%;height:calc(100vh - 214px);height:calc(100dvh - 214px);min-height:420px;border:0;display:block;background:var(--bg)}
 
 /* ===================================================================================================
    الشات INSIDE THE ROOM: THE ORBIT, WITH GROUPS AS THE UNITS.
@@ -2390,7 +2401,7 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
      788px and the editor inside it 240px, with 488px of empty card under the code and the sixth line sliced in half at
      the boundary. A flex child with nothing to fill collapses to its content - so the card gets a height, not a
      min-height, and the editor takes what is left of it. */
-  .codefit{height:calc(100dvh - 168px)}
+  .codefit{height:calc(100vh - 168px);height:calc(100dvh - 168px)}
   .codefit #wsHost{flex:1 1 auto;display:flex;min-height:0;height:100%}
   .codefit .ws{flex:1 1 auto;min-height:0;height:100%}
   .ws .ws-edit{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}

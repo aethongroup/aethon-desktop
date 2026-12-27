@@ -14,6 +14,18 @@ set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ASSETS="$HERE/app/src/main/assets"
 
+# WHICH BUILD TYPE THIS CUTS, FROM ONE VALUE. release is what ships; harness is the artifact the device gate measures,
+# because the devtools socket page-eval asks the page through exists only there (build.gradle: HARNESS=true) and the
+# shipped bytes must never carry it. The task and the output path are derived from the same word, so a harness build
+# cannot be mistaken for the shipped one by the step that reads its path.
+AH_BUILD_TYPE="${AH_BUILD_TYPE:-release}"
+case "$AH_BUILD_TYPE" in
+  release) GRADLE_TASK=assembleRelease; APK_OUT="$HERE/app/build/outputs/apk/release/app-release.apk" ;;
+  harness) GRADLE_TASK=assembleHarness; APK_OUT="$HERE/app/build/outputs/apk/harness/app-harness.apk" ;;
+  *) echo "FAIL: AH_BUILD_TYPE='$AH_BUILD_TYPE' is neither release nor harness, and a build type nobody named is a package nobody can describe"; exit 1 ;;
+esac
+echo "build type: $AH_BUILD_TYPE (gradle task $GRADLE_TASK, artifact $APK_OUT)"
+
 PAGE="$ASSETS/app.html"
 [ -f "$PAGE" ] || { echo "FAIL: no page at $ASSETS/app.html - the publish run fetches it before this script runs"; exit 1; }
 
@@ -184,5 +196,11 @@ cd "$HERE"
 # version behind with nobody to notice. The retry lives in tools/ci/fetch-retry.sh, which runs this once, and runs
 # it once more ONLY when the failure names a fetch - printing the url and the attempt either way, and failing with
 # that url when the second attempt fails too. A compile error or a refused guard is not retried.
-bash "$HERE/../tools/ci/fetch-retry.sh" --name 'the room APK build (assembleRelease)' -- \
-  "${GRADLE:-gradle}" --no-daemon -q -PahVersionCode="$AH_VC" -PahVersionName="$AH_VN" -PahRoomBase="$AH_ROOM_BASE" assembleRelease "$@"
+bash "$HERE/../tools/ci/fetch-retry.sh" --name "the room APK build ($GRADLE_TASK)" -- \
+  "${GRADLE:-gradle}" --no-daemon -q -PahVersionCode="$AH_VC" -PahVersionName="$AH_VN" -PahRoomBase="$AH_ROOM_BASE" "$GRADLE_TASK" "$@"
+
+# THE ARTIFACT, NAMED WITH ITS BYTES. A run that installs a package has to be able to say which package it was, and
+# the path it expected is printed here whether or not the file is there - so a wrong output path is a sentence, not a
+# silent empty install.
+[ -f "$APK_OUT" ] || { echo "FAIL: gradle finished $GRADLE_TASK and there is no $APK_OUT"; exit 1; }
+echo "built: $APK_OUT ($(stat -c%s "$APK_OUT") bytes, sha256 $(sha256sum "$APK_OUT" | cut -d' ' -f1))"
