@@ -118,7 +118,7 @@ jobs:
         run: |
           set -uo pipefail
           bash tools/ci/site-deploy-release-guard.sh --self-test
-          bash tools/ci/site-deploy-release-guard.sh --version-file almahdy-store-src/version.json --repo "$GITHUB_REPOSITORY"
+          bash tools/ci/site-deploy-release-guard.sh --version-file almahdy-store-src/version.json --page almahdy-store-src/index.html --repo "$GITHUB_REPOSITORY"
 
       - name: Say which commit of the product this deploys
         shell: bash
