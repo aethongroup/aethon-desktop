@@ -137,6 +137,10 @@ jobs:
         env:
           ACCOUNT_NAME: ${{ inputs.account_name }}
           ACCOUNT_PIN: ${{ inputs.account_pin }}
+          # THE HEADER HAS TO NAME THE ARTIFACT IT INSTALLS. Run 52049439274 printed "build type: release" while installing
+          # the harness package, because this value never reached the emulator action's environment - and the one line a
+          # reader uses to compare two runs was the one line that lied.
+          AH_BUILD_TYPE: harness
         uses: ./.github/actions/android-emu
         with:
           target: default

@@ -166,15 +166,18 @@ fi
 # entry form. The entry is proved in pixels and in the app's own paint line now, and each of those has to be there.
 MISSING=""
 grep -q 'ink.py diff --box' "$SCRIPT" || MISSING="$MISSING the-pixel-read-back"
-grep -q 'NAME_BOX="20,562,700,663"' "$SCRIPT" || MISSING="$MISSING the-name-box-from-the-frame"
-grep -q 'PIN_BOX="20,687,700,788"' "$SCRIPT" || MISSING="$MISSING the-pin-box-from-the-frame"
-grep -q 'DOOR_TAP="360,856"' "$SCRIPT" || MISSING="$MISSING the-door-at-the-frame-number"
+# THE FIXED COORDINATES ARE GONE ON PURPOSE. Main's ruling, 27 Dec 05:28: the dvh fix moved the door down 110 device
+# pixels and the table typed the name into the PIN field, so the boxes are no longer constants in this script - they come
+# from the page (case 15 below asserts that). What this case keeps is the part that must not come back: the entry must not
+# read the accessibility tree, and the door must still be proved by the app's own paint line, not by a picture.
+grep -q 'NAME_BOX="20,562,700,663"' "$SCRIPT" && MISSING="$MISSING the-fixed-name-box-is-back"
+grep -q 'DOOR_TAP="360,856"' "$SCRIPT" && MISSING="$MISSING the-fixed-door-number-is-back"
 grep -q "console paint route=room" "$SCRIPT" || MISSING="$MISSING the-apps-own-paint-line"
 grep -q 'whats_on_screen before-entry' "$SCRIPT" || MISSING="$MISSING the-state-before-the-first-tap"
 if [ -z "$MISSING" ]; then
-  pass "the entry is measured in pixels and in the app's own paint line, with no dependency on the tree"
+  pass "the entry carries no fixed coordinates and still proves the door by the app's own paint line"
 else
-  fail "the tree-free entry is incomplete:$MISSING"
+  fail "the entry regressed:$MISSING"
 fi
 # and the tree-dependent entry must not come back
 if grep -q 'field_tap "اكتب اسمك"' "$SCRIPT"; then
@@ -293,6 +296,22 @@ grep -q 'adb uninstall com.alhayat.room' "$SCRIPT" || CL="$CL no-uninstall"
 grep -q 'DEBUG-SIGNED' "$SCRIPT" || CL="$CL the-header-does-not-say-debug-signed"
 if [ -z "$CL" ]; then pass "the run uninstalls the previous package first and says the harness is debug-signed"
 else fail "the install step can fail on a leftover app, or the header hides the signature:$CL"; fi
+
+# 15. THE ENTRY IS AIMED BY THE PAGE AND PROVED BY THE PAGE'S OWN VALUE. Run 52049439274 typed the account name into
+# the PIN field and reported "what was typed is in the field", because the check read a rectangle diff and a keyboard
+# satisfies one. The planted cases: the geometry must come from the page, the value must be read back and compared to
+# what was typed, the pixel diff must NOT be the gate, and the workflow must pass AH_BUILD_TYPE so the header cannot say
+# "release" while installing the harness.
+EN=""
+grep -q 'entry_geometry()' "$SCRIPT" || EN="$EN no-geometry-reader"
+grep -q 'devicePixelRatio' "$SCRIPT" || EN="$EN no-device-pixel-ratio"
+grep -q 'entry_values()' "$SCRIPT" || EN="$EN no-value-reader"
+grep -q 'the fields do not hold what was typed' "$SCRIPT" || EN="$EN no-value-refusal"
+grep -q 'tap "$DOOR_X,$DOOR_Y"' "$SCRIPT" || EN="$EN the-door-is-not-tapped-at-its-own-rect"
+grep -q 'what was typed is in the field' "$SCRIPT" && EN="$EN the-rectangle-diff-is-the-gate-again"
+grep -q 'AH_BUILD_TYPE: harness' "$WORKFLOW" || EN="$EN the-workflow-does-not-name-the-build-type"
+if [ -z "$EN" ]; then pass "the entry is aimed from the page's own rects, proved by the fields' values, and the header names the harness"
+else fail "the entry can type into the wrong field and call it a pass:$EN"; fi
 
 WV=""
 grep -q 'webview: ' "$SCRIPT" || WV="$WV no-webview-version"

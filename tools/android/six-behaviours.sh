@@ -237,15 +237,59 @@ if [ -z "$NAME" ] || [ -z "$PIN" ]; then
   echo "COULD-NOT-RUN: ACCOUNT_NAME and ACCOUNT_PIN must be passed to this script (the workflow passes them as env); nothing was typed and nothing below is a verdict about the app"
   exit 3
 fi
-# THE ENTRY IS MEASURED IN PIXELS AND IN THE APP'S OWN LOG, NOT IN THE ACCESSIBILITY TREE.
-# Run 52036902317 spent twenty seconds dumping and every dump came from package com.android.launcher3 while the app
-# was the focused, resumed activity with its pid alive and the entry form on the screen. A read-back that needs that
-# tree cannot run on this panel, so it stops being a dependency: the boxes and taps below are measured off the frame
-# itself (720x1600) - name 562..663, PIN 687..788, door 816..896 - and tools/android/coords.md's entry rows, which
-# sit 30 px above the fields' top edges here, are not used at all.
-NAME_BOX="20,562,700,663"; NAME_TAP="360,612"
-PIN_BOX="20,687,700,788";  PIN_TAP="360,737"
-DOOR_TAP="360,856"
+# THE ENTRY'S COORDINATES COME FROM THE PAGE, AND WHAT WAS TYPED IS PROVED BY THE PAGE'S OWN VALUE. Main's ruling,
+# 27 Dec 05:28, after run 52049439274: the dvh fix gave .app a real height, .wel's centring moved the door down 110
+# device pixels, and the hardcoded table typed the account name into the PIN field while the check said "what was
+# typed is in the field" - because it read a change in a rectangle, and a keyboard sliding over that rectangle
+# satisfies it. A coordinate table that rots whenever a layout changes is what we spent the night fighting.
+#
+# So: the page says where the two inputs and the door button are, in CSS pixels, with its own devicePixelRatio; the
+# script converts to device pixels, taps with adb and TYPES WITH ADB (never by setting .value through CDP - that
+# would test our own assignment, not the app's typing); and the proof that it landed is the field's .value read back
+# from the page. The pixel diff stays as an informational line, because it is evidence of a redraw and nothing more.
+devtools_forward() {
+  adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof -s com.alhayat.room | tr -d '\r') >/dev/null 2>&1 || true
+}
+entry_geometry() {  # prints eval-able NAME_X=.., PIN_X=.., DOOR_X=.., DPR=.. ; or nothing
+  devtools_forward
+  python3 tools/android/page-eval.py --json \
+    --expr '(function(){var d=window.devicePixelRatio||1;function r(id){var e=document.getElementById(id);if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];}return {dpr:d,name:r("nameIn"),pin:r("pinIn"),door:r("nameBtn")};})()' \
+    > /tmp/entry-geometry.json 2>/dev/null || true
+  python3 - <<'GEOM9'
+import json
+try:
+    o = json.load(open("/tmp/entry-geometry.json"))
+except Exception:
+    raise SystemExit
+v = o.get("value") or {}
+if not isinstance(v, dict) or not v.get("name") or not v.get("pin") or not v.get("door"):
+    raise SystemExit
+d = float(v.get("dpr") or 1)
+def centre(r):
+    return int(round((r[0] + r[2]) / 2 * d)), int(round((r[1] + r[3]) / 2 * d))
+nx, ny = centre(v["name"]); px, py = centre(v["pin"]); dx, dy = centre(v["door"])
+print("DPR=%s" % (int(d) if d == int(d) else d))
+print("NAME_X=%d" % nx); print("NAME_Y=%d" % ny)
+print("PIN_X=%d" % px);  print("PIN_Y=%d" % py)
+print("DOOR_X=%d" % dx); print("DOOR_Y=%d" % dy)
+GEOM9
+}
+entry_values() {  # prints "name=<value> pin=<value>" from the page, or nothing
+  python3 tools/android/page-eval.py --json \
+    --expr '(function(){var n=document.getElementById("nameIn"),p=document.getElementById("pinIn");return {name:(n?n.value:"<no name field>"),pin:(p?p.value:"<no pin field>")};})()' \
+    > /tmp/entry-values.json 2>/dev/null || true
+  python3 - <<'VALS9'
+import json
+try:
+    o = json.load(open("/tmp/entry-values.json"))
+except Exception:
+    raise SystemExit
+v = o.get("value") or {}
+if not isinstance(v, dict):
+    raise SystemExit
+print("name=%r pin=%r" % (v.get("name"), v.get("pin")))
+VALS9
+}
 
 whats_on_screen before-entry "nothing - this is the state before the first tap"
 
@@ -261,23 +305,43 @@ entry_field() {
   adb shell input keyevent 111
   sleep 2
   adb exec-out screencap > "out/1c-$_what-after.raw"
-  if python3 tools/android/ink.py diff --box "$_box" --min 100 "out/1b-$_what-before.raw" "out/1c-$_what-after.raw"; then
-    echo "the $_what box changed after the tap and the typing: what was typed is in the field"
+  # THE PIXEL DIFF IS EVIDENCE OF A REDRAW AND NOTHING MORE. It used to be the gate, and it said "what was typed is in
+  # the field" on a run where the name field was empty and the PIN field held the account name - a keyboard sliding over
+  # the rectangle satisfies a rectangle diff. The gate is the page's own .value, read after both fields are typed.
+  if python3 tools/android/ink.py diff --box "$_box" --min 100 "out/1b-$_what-before.raw" "out/1c-$_what-after.raw" >/dev/null 2>&1; then
+    echo "note: the $_what box was redrawn after the tap and the typing (evidence of a redraw; the value check below is the proof)"
   else
-    echo "COULD-NOT-RUN: the $_what box is unchanged after tapping it and typing, so nothing was typed into the field and nothing below this line is a verdict about the app"
-    exit 3
+    echo "note: the $_what box was not redrawn after the tap and the typing - if the value check below passes, the field took the text without a visible repaint"
   fi
 }
 
-entry_field name "$NAME_BOX" "$NAME_TAP" "$NAME"
-entry_field pin  "$PIN_BOX"  "$PIN_TAP"  "$PIN"
+# THE GEOMETRY IS READ BEFORE ANYTHING IS TAPPED, AND A PAGE THAT WILL NOT ANSWER IS COULD-NOT-RUN. Without the socket
+# there is no honest way to aim at these fields: the numbers rot, and a miss reads as a product failure.
+GEO="$(entry_geometry)"
+case "$GEO" in
+  *NAME_X=*PIN_X=*DOOR_X=*) eval "$GEO"; echo "$GEO" | tr '\n' ' ' | tee out/1e-entry-geometry.txt; echo ;;
+  *) echo "COULD-NOT-RUN: the page did not answer with the entry form's geometry (page-eval's answer is /tmp/entry-geometry.json), so the two fields could not be aimed at and nothing below this line is a verdict about the app"
+     exit 3 ;;
+esac
+NAME_BOX="20,$((NAME_Y-50)),700,$((NAME_Y+50))"; PIN_BOX="20,$((PIN_Y-50)),700,$((PIN_Y+50))"
+entry_field name "$NAME_BOX" "$NAME_X,$NAME_Y" "$NAME"
+entry_field pin  "$PIN_BOX"  "$PIN_X,$PIN_Y"  "$PIN"
+# THE PAGE SAYS WHAT THE FIELDS HOLD. This is the sentence that would have named tonight's cause in one line: run
+# 52049439274 read "the name box changed" while the name field was empty and the PIN field held the account name.
+VALUES="$(entry_values)"
+{ echo "--- what the page says the two fields hold ---"; echo "${VALUES:-<the page did not answer>}"; } | tee out/1e-entry-values.txt
+case "$VALUES" in
+  *"name='$NAME'"*"pin='$PIN'"*) echo "the page says both fields hold what was typed" ;;
+  *) echo "COULD-NOT-RUN: the fields do not hold what was typed - the page reads ${VALUES:-nothing}. Nothing below this line is a verdict about the app."
+     exit 3 ;;
+esac
 ime_dialog
 shot 1a-entry-filled
 
-# THE DOOR IS PRESSED AT THE FRAME'S OWN NUMBER, and the proof that it opened is the app's own paint line: the page
+# THE DOOR IS PRESSED AT ITS OWN RECT'S CENTRE, and the proof that it opened is the app's own paint line: the page
 # logs "console paint route=<x>" every time it paints, so the room painting is the app saying it is in the room.
 ROOM_PAINTS_BEFORE=$(adb logcat -d 2>/dev/null | grep -c 'console paint route=room' || true)
-tap "$DOOR_TAP" 8
+tap "$DOOR_X,$DOOR_Y" 8
 ensure_app
 ime_dialog
 ROOM_PAINTS_AFTER=$(adb logcat -d 2>/dev/null | grep -c 'console paint route=room' || true)
