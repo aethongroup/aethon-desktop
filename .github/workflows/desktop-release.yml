@@ -2717,10 +2717,23 @@ jobs:
           # defect. auto means: mac built, so nothing is missing; mac did not, so mac is the one platform
           # this release names as missing. The note is then written from what happened, which cannot be
           # wrong, instead of from what someone expected.
+          # EMPTY MEANS AUTO, AND THAT IS THE CHANGE OF 2026-12-27. The flag was still something a dispatcher
+          # had to remember to pass, and the fleet shows what forgetting it costs: forge 1.0.59, ident 2.2.97,
+          # prism 1.0.157, cortex 5.162.26, redline 0.8.60, alhayat 2.6.25 and alhayat-room 1.5.281 each have
+          # Windows and Linux built and a macOS that cannot be built at all, and each waits as a draft. What a
+          # leg did is a fact of the run, so the release reads it rather than asking for a prediction. An
+          # explicit value still wins, and a required platform is untouched: linux and windows are refused
+          # below exactly as before.
+          [ -n "$ALLOW" ] || ALLOW="auto"
           if [ "$ALLOW" = "auto" ]; then
             case "${MAC_RESULT:-}" in
               success|skipped) ALLOW=""; echo "auto: macOS ended '${MAC_RESULT}', so nothing is missing and no sentence is written." ;;
-              *) ALLOW="mac"; echo "auto: macOS ended '${MAC_RESULT:-none}', so the release names macOS as the one platform it does not carry." ;;
+              # NO RUNNER RAN OUR CODE. cancelled, timed_out and abandoned are the machine, not the app, and
+              # they are the only shapes a missing macOS may take.
+              cancelled|timed_out|abandoned) ALLOW="mac"; echo "auto: macOS ended '${MAC_RESULT:-none}' - no runner ran our code - so the release names macOS as the one platform it does not carry." ;;
+              # A LEG THAT RAN AND FAILED IS OUR BUILD SAYING NO, AND IS NEVER WAIVED. It is the one case the
+              # old wildcard got wrong: it turned every non-success into "mac is missing", including a failure.
+              *) ALLOW=""; echo "::error::FAIL: the macOS leg ended '${MAC_RESULT:-none}'. A leg that ran and failed is our build saying no, not a machine we never got, so it is not waived: nothing is published and the version waits."; exit 1 ;;
             esac
             if [ "$ALLOW" = "mac" ] && [ -z "${OTHERS_PHRASE:-}" ]; then
               OTHERS_PHRASE="Windows and Linux"
