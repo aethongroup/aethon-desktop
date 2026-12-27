@@ -28,6 +28,14 @@
 # moment that platform publishes a release dated after its since, the gate prints STALE DECLARATION and the
 # row goes back to being a disagreement. A blocked row still prints both numbers, because a row that prints
 # only the word blocked is a row nobody comes back to.
+#
+# WHAT A PUBLISHED MAC ROW PROVES, AND WHAT IT DOES NOT. The mac entry was removed on 2026-12-27: the dmgs
+# on the release list are real electron-builder builds made on a macos runner (desktop-release.yml 1652 on
+# macos-15-intel, electron-builder at 1953), published every day since 2026-12-22 across lucid, alhayat-room
+# and orion. So mac is a platform that publishes. What the chain proves about it is narrower than the word
+# "verified" suggests: the dmg is a valid mountable image, attached and detached with hdiutil, and nothing
+# launches the app inside it. A mac row here therefore means "published, image mounts, app not launched",
+# and that is the sentence to use - never "mac verified", and never nothing at all.
 set -uo pipefail
 # tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
 command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no jq on this machine, so nothing was proved here"; exit 3; }
