@@ -1,10 +1,10 @@
 {
-  "version": "1.5.319",
-  "webVersion": "1.5.319",
+  "version": "1.5.320",
+  "webVersion": "1.5.320",
   "date": "2026-12-27",
   "notes": {
-    "ar": "زرار اشرح بقى بنفس شكل باقي الزراير، وفيه ظله زيهم.",
-    "en": "The explain control now matches the rest of the buttons, lift included."
+    "ar": "سهم اختيار اللغة رجع يبان في شاشة الكود، والاسم مش فوقه.",
+    "en": "The language picker's arrow is back in the code screen, and the label no longer sits on top of it."
   },
   "id_def": 4
 }

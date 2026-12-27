@@ -2258,6 +2258,17 @@ html[data-theme="light"] .ws .ws-acts .run:not(:disabled){
    keeps its own look, only its box is fixed, and the run control keeps the glass treatment he asked for by name. */
 .code-tools>#explainBtn,.code-tools>#wsRun,.code-tools>.lang-pick{
   width:96px;min-width:96px;max-width:96px;height:40px;min-height:40px;box-sizing:border-box;padding:0 8px;flex:0 0 auto}
+/* THE PICKER'S ARROW WAS THERE AND THE LABEL WAS SITTING ON TOP OF IT. «سهم اختيار اللغة مش موجود» (27 Dec). The
+   caret is painted by the .lang-pick background gradients at calc(100% - 15px) and calc(100% - 10px), which is 10 to
+   15 css px in from the right edge, and it needs the 26px right padding the .lang-pick rule above gives it. The rule
+   on the line before this one equalised the three controls' boxes and wrote `padding:0 8px` for all three, so the
+   picker lost that room: measured on the served 1.5.319 at 1280, #codeLang's label ended 9.5 css px from its right
+   edge, straight over the caret's 75-85, and the 0.58-alpha caret under an opaque glyph is invisible. The arrow was
+   never missing, only covered. So the two buttons keep `0 8px` and the picker gets its side back: 24px on the caret's
+   side (the caret starts at 75, the longest label HTML/CSS measures 57.8px against the 62px of content this leaves)
+   and 8px on the other. The box stays 96x40, the run control and اشرح are untouched. The room section has no select
+   to match - it is segmented [data-lang] buttons - so there was nothing there for this to drift from. */
+.code-tools>.lang-pick{padding:0 24px 0 8px}
 .run-glass{flex:0 0 auto;width:46px;height:40px;display:grid;place-items:center;
   border-radius:var(--r-ctl);cursor:pointer;transition:background .2s,transform .12s}
 .run-glass svg{width:15px;height:15px;display:block}
