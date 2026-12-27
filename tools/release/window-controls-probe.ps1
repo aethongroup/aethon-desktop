@@ -20,6 +20,13 @@ param(
   [string]$Exe = '',
   [string]$Installer = '',
   [string]$ExeName = 'LUCID.exe',
+  # THE PRODUCT DECLARES ITS OWN THREE, AND THERE IS NO DEFAULT. This probe pressed '#datum-max' - the ids of the shared
+  # shell bar - on every product, so on LUCID it measured the room's buttons in LUCID's window and reported
+  # "measured-but-not-there": a true reading of the wrong selector. Measured 2026-12-27 on 1.10.179, whose page draws
+  # .ab-close/.ab-min/.ab-max and whose preload has no datum-* at all. A product that declares nothing now fails loudly
+  # here instead of inheriting another product's names, because a default that stands in for a missing declaration is how
+  # this happened.
+  [string]$Selectors = '',
   [string]$ExpectVersion = '',
   [int]$Port = 9333,
   [string]$OutDir = 'ev',
@@ -209,7 +216,18 @@ if (-not $settled) { Say ("COULD-NOT-RUN: the app's window never held one size f
 Say ("window before: zoomed={0} iconic={1} rect={2}" -f $state.zoomed, $state.iconic, $state.rect)
 $A = $state
 
-$listOut = & node $pressScript --port $Port --list 2>&1 | Out-String
+if ([string]::IsNullOrWhiteSpace($Selectors)) {
+  Say 'COULD-NOT-RUN: this product declared no window-control selectors, so which buttons its window draws was never said and nothing here can be pressed. Pass -Selectors with the product''s own three, in the order minimise, maximise, close.'
+  exit 3
+}
+$Sel = $Selectors -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+if ($Sel.Count -lt 3) {
+  Say ("COULD-NOT-RUN: this product declared {0} selector(s) ({1}) and the press needs three - minimise, maximise, close - so the middle one cannot be named" -f $Sel.Count, $Selectors)
+  exit 3
+}
+$Middle = $Sel[1]
+Say ("selectors: {0} (middle: {1})" -f ($Sel -join ', '), $Middle)
+$listOut = & node $pressScript --port $Port --list --selectors $Selectors 2>&1 | Out-String
 Say $listOut.TrimEnd()
 
 function Press($selector, $label) {
@@ -219,14 +237,14 @@ function Press($selector, $label) {
   return $rc
 }
 
-$rc1 = Press '#datum-max' 'middle dot, first'
+$rc1 = Press $Middle 'middle dot, first'
 if ($rc1 -ne 0) { Say ("COULD-NOT-RUN: the middle dot could not be pressed ({0}), so the window's answer would be about nothing" -f $rc1); exit 3 }
 Start-Sleep -Milliseconds $WaitMs
 $B = Read-State $proc
 if (-not $B) { Say 'COULD-NOT-RUN: the window could not be read after the first press'; exit 3 }
 Say ("window after first press: zoomed={0} iconic={1} rect={2}" -f $B.zoomed, $B.iconic, $B.rect)
 
-$rc2 = Press '#datum-max' 'middle dot, second'
+$rc2 = Press $Middle 'middle dot, second'
 if ($rc2 -ne 0) { Say ("COULD-NOT-RUN: the second press could not be made ({0}); one press alone proves the dot does something but not that it comes back" -f $rc2); exit 3 }
 Start-Sleep -Milliseconds $WaitMs
 $C = Read-State $proc

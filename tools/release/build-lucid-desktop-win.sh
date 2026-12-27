@@ -653,7 +653,12 @@ if [ $_wc_self -ne 0 ]; then
   exit 1
 fi
 _wc_rc=0
-pwsh -NoProfile -ExecutionPolicy Bypass -File tools/release/window-controls-probe.ps1 -Installer "$INSTALLER" -ExpectVersion "$VERSION" || _wc_rc=$?
+# LUCID DECLARES ITS OWN THREE, because its window bar is its own: the page draws .ab-close/.ab-min/.ab-max
+# (lucid-web/lucid-device.js:185-187) and its preload carries no datum-* at all. Until 2026-12-27 this probe pressed the
+# room's '#datum-max' here, so on LUCID 1.10.179 it read "measured-but-not-there" - a true reading of the wrong selector,
+# and the most convincing kind of wrong answer there is.
+LUCID_WINDOW_SELECTORS='.ab-min,.ab-max,.ab-close'
+pwsh -NoProfile -ExecutionPolicy Bypass -File tools/release/window-controls-probe.ps1 -Installer "$INSTALLER" -ExpectVersion "$VERSION" -Selectors "$LUCID_WINDOW_SELECTORS" || _wc_rc=$?
 if [ $_wc_rc -ne 0 ]; then
   if [ $_wc_rc -eq 3 ]; then echo "COULD NOT MEASURE: the window controls could not be pressed on this build (see the probe's own COULD-NOT-RUN line), so nothing is published from it"; exit 3; fi
   echo "FAIL: a press on the middle dot did not move the window on this build; nothing is published from it"; exit 1

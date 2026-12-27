@@ -21,6 +21,10 @@ const opt = (name, dflt) => {
 };
 const PORT = Number(opt('port', '9333'));
 const SELECTOR = opt('selector', '');
+/* THE PRODUCT'S OWN THREE, NAMED BY THE CALLER. There is no default: this script used to list the room's three ids for
+   every product, so on a product with its own bar it answered "the dots are not there" about buttons that product never
+   had. Measured 2026-12-27 on LUCID 1.10.179, whose page draws .ab-close/.ab-min/.ab-max. */
+const SELECTORS = (opt('selectors', '') || '').split(',').map((x) => x.trim()).filter(Boolean);
 const LIST = argv.includes('--list');
 const APP_MATCH = opt('app-match', 'lucid');
 
@@ -85,6 +89,7 @@ const cdp = await connect();
 await cdp.send('Runtime.enable');
 
 if (LIST) {
+  if (SELECTORS.length === 0) finish(3, 'could-not-measure', 'this product declared no window-control selectors, so there is nothing here to look for and nothing to report about its buttons');
   /* NO BAR AND AN EMPTY BAR ARE DIFFERENT FACTS, AND THIS PROBE USED TO REPORT BOTH AS "the dots are null".
      Measured 2026-12-27 on LUCID 1.10.179's Windows leg: every dot came back null and nothing said whether the
      shell had drawn its bar at all - so the reader could not tell a preload that never injected from a bar whose
@@ -92,7 +97,7 @@ if (LIST) {
      element's own rect and how many children it carries. */
   RESULT.winbar = await ev(cdp, `(function(){var b=document.getElementById('datum-winbar');if(!b)return null;var r=b.getBoundingClientRect();return {x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height),children:b.children.length,html:b.innerHTML.length};})()`);
   say('winbar: ' + JSON.stringify(RESULT.winbar));
-  RESULT.dots = await ev(cdp, `(function(){var out={};['#datum-min','#datum-max','#datum-close'].forEach(function(s){var e=document.querySelector(s);if(!e){out[s]=null;return;}var r=e.getBoundingClientRect();out[s]={x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height),title:e.getAttribute('title')||''};});return out;})()`);
+  RESULT.dots = await ev(cdp, `(function(){var out={};${JSON.stringify(SELECTORS)}.forEach(function(s){var e=document.querySelector(s);if(!e){out[s]=null;return;}var r=e.getBoundingClientRect();out[s]={x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height),title:e.getAttribute('title')||''};});return out;})()`);
   say('dots: ' + JSON.stringify(RESULT.dots));
   finish(0, 'listed', '');
 }
