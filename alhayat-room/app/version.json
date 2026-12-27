@@ -1,10 +1,10 @@
 {
-  "version": "1.5.299",
-  "webVersion": "1.5.299",
+  "version": "1.5.300",
+  "webVersion": "1.5.300",
   "date": "2026-12-27",
   "notes": {
-    "ar": "العمود بقى بيقف نضيف فوق شريط التابات، مفيش كارت بيبان في الفراغ تحته.",
-    "en": "The column ends clean above the tab bar; no card shows in the strip under it."
+    "ar": "آخر الكارت اللي تحت بيبان بيخف بدل ما يتقطع فجأة.",
+    "en": "The card at the fold fades out instead of being cut off."
   },
   "id_def": 4
 }
