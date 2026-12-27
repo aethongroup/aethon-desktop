@@ -220,20 +220,6 @@ fs.writeFileSync("deploy/public/version/web.json", WEB_BODY);
 fs.writeFileSync("deploy/public/version/build.json", WEB_BODY);
 console.log("web version document: /version/web.json " + doc.build + (doc.commit ? " at " + doc.commit.slice(0, 8) : ""));
 '
-# AND /version.json ITSELF NAMES THE BUILD. Every other product answers /version.json with a document that carries a
-# build id; the room answered the app's own version file there - version, webVersion, date, notes - and no build at all,
-# so the site lane's behind check had nothing to compare and graded the room HELD rather than in step, and the look pin
-# reddened on the same host because a pin that names bytes and a document that names no build cannot agree about the
-# same deployment even when they are looking at identical files. The field is written here from the same WEB_ID the web
-# document carries, into the copy the deploy serves; app/version.json stays the source and is never rewritten.
-WEB_ID="$WEB_ID" node -e '
-const fs = require("fs");
-const p = "deploy/public/version.json";
-const doc = JSON.parse(fs.readFileSync(p, "utf8"));
-doc.build = process.env.WEB_ID;
-fs.writeFileSync(p, JSON.stringify(doc, null, 2) + "\n");
-console.log("/version.json names build " + doc.build);
-'
 node check/build-stamp.mjs deploy/public
 # the sheet must parse to its last rule, and every ghost class the templates use must have a rule that wins:
 # 2026-12-26 a comment closed itself early, the page shipped 982 of 1088 rules, and two rounds of pictures were
