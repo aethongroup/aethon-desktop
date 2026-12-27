@@ -29,8 +29,10 @@ comparison, because
 the comparison is what let the red go quiet the first time. The entry says which row it belongs to in a
 "gate" field naming that row's label exactly; an entry named after a row but carrying no "gate" is refused
 rather than compared. A row that passes while its entry still exists is red, because a record that outlives
-the defect is room for the next one to land quietly. Only a finding with no entry at all is written off as
-pre-existing.
+the defect is room for the next one to land quietly. A finding with no entry at all is red too: the base
+having it is not evidence that anybody decided to carry it, and on 2026-12-27 that fallback was measured
+standing in for a record entry that never matched its row, absorbing every finding that should have been
+declared with nothing fixed.
 
 The deadline on a declared entry is not a caption. It used to be printed and never read: a declared red went
 green with a deadline in the past, with a deadline that was not a date, and with no deadline at all. That is
@@ -488,16 +490,18 @@ def main(argv):
             return 1
         return 0
     if not recorded:
-        # Red here meant a push that touched something unrelated went red for debt it did not create, which
-        # is the one thing a base comparison exists to prevent. The finding is named, counted and printed;
-        # what it is not is this push's failure. Recording it stays worth doing - a recorded entry gets a
-        # deadline, and a deadline that passes is red - but not recording it cannot accuse the wrong commit.
-        print('PRE-EXISTING, UNRECORDED: %s has %d finding(s) the base %s already had, so this push did not '
-              'introduce them. Record them in tools/ci/pre-existing-gates.json (a count, a reason under '
-              '"carried", and a deadline a few days out) or fix them; until then they are debt with no date '
-              'on it, and the count is printed on every run.'
+        # This returned 0: "the base had it too, so it is not this push's". On 2026-12-27 that fallback was
+        # measured standing in for a record entry that never matched its row - every finding that should have
+        # been declared was absorbed here instead, silently, and the run said the push was clean. A finding
+        # nobody has looked at is not this push's break, but it is not nobody's either: the base comparison is
+        # not evidence that somebody decided to carry it, so it is red until somebody does.
+        print('FAIL: %s failed with %d finding(s) the base %s already had, and nothing records them: no entry '
+              'in tools/ci/hygiene-full-known-reds.json names this row, and no count in '
+              'tools/ci/pre-existing-gates.json carries them. The base comparison is what excused this, and '
+              'that is how a red goes quiet with nothing fixed. Record the finding - an entry with a "gate", '
+              'an owner and a deadline, or a count with a reason and a date - or fix it.'
               % (label, len(pre), base[:9]))
-        return 0
+        return 1
     if not deadline:
         print('PRE-EXISTING, NO DEADLINE: %s is recorded as carrying %d finding(s) and has no date to be gone '
               'by. That is not this push\'s failure, so it is not red - but an entry with no deadline is a '
@@ -634,8 +638,10 @@ def self_test():
         case('a row that passes while an ungated entry still declares it red',
              '', {}, 'red',
              record={'probe': {'owner': 'the lane that owns it', 'reason': 'not fixed yet'}})
+        # An entry naming another row is not this row's red, and not this row's excuse either: with nothing
+        # recording this row the finding is red, not absorbed.
         case('an entry that names another row is not this row\'s red',
-             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'green',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red',
              record={'probe': {'gate': 'some-other-row', 'owner': 'x', 'reason': 'y'}})
         case('an entry named after the row with no gate field is refused, not compared',
              'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red',
@@ -679,6 +685,12 @@ def self_test():
         if r5.returncode != 3:
             problems.append('a base run that examined nothing: expected COULD-NOT-RUN exit 3, got %d\n%s'
                             % (r5.returncode, r5.stdout))
+        # A finding the base already had is green only when the record carries it: the base comparison alone
+        # is not evidence that anybody decided to carry the debt, so these two probes need a recorded count.
+        open(os.path.join(tmp, 'baseline.json'), 'w').write(
+            json.dumps({'entries': {'probe': 1},
+                        'carried': {'probe': 'the self-test carries this one, and says so, which is the point'},
+                        'deadlines': {'probe': soon}}))
         r4 = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
                              os.path.join(tmp, 'gate-ls-files.sh')], env=env, cwd=tmp,
                             capture_output=True, text=True)
@@ -702,8 +714,10 @@ def self_test():
              'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'green', reason)
         case('the same finding the base already had, recorded with no reason written down',
              'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'red', None, {'probe': soon})
-        case('the same finding the base already had, not recorded',
-             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'green')
+        # Was green until 2026-12-27, which is the whole defect: nothing recorded the finding and the run
+        # said the push was clean, so every red the record should have held was absorbed here instead.
+        case('the same finding the base already had, with nothing recording it',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red')
         case('a clean gate with a record left behind', '', {'probe': 1}, 'red', reason, {'probe': soon})
         case('a clean gate with nothing recorded', '', {}, 'green')
 
@@ -731,8 +745,10 @@ def self_test():
              'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red',
              base_env=dict(sched, PATH=bin_answers + ':' + os.environ.get('PATH', '')))
         case('the same run when that run cannot be read, so the base is the previous commit',
-             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'green',
-             base_env=dict(sched, PATH=bin_silent + ':' + os.environ.get('PATH', '')))
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'green', reason,
+             {'probe': soon},
+             base_env=dict(sched, PATH=bin_silent + ':' + os.environ.get('PATH', ''),
+                           GATE_BASELINE=os.path.join(tmp, 'baseline.json')))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -744,8 +760,9 @@ def self_test():
     print('SELF-TEST PASS: a finding the base did not have is red; a run with no push behind it is measured '
           'against the head of the last completed run rather than the previous commit, and says so when that '
           'run cannot be read; the same finding on both sides is not '
-          'this push\'s, so it is green whether or not it is recorded, and it is named and counted either '
-          'way; a recorded one with no reason written down is red because the record is the defect, and one '
+          'this push\'s, so it is green when the record carries it and red when nothing does, because the base '
+          'comparison is not evidence that anybody decided to carry the debt; a recorded one with no reason '
+          'written down is red because the record is the defect, and one '
           'whose deadline passed is red because the date is the enforcement; a record left behind after a '
           'fix is red; a base that could not run is COULD-NOT-RUN exit 3, not a red about this push; a red the '
           'record declares is excused by its entry, with the owner and the deadline printed, and never by the '

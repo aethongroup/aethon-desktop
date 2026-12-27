@@ -1,6 +1,6 @@
 {
  "measured_at": "2026-12-26",
- "measured_from": "run 51887861264 on 45b4e13, a completed full run read job by job on 2026-12-26: 95 jobs, 61 succeeded, 31 failed, 1 cancelled, 2 skipped. 30 of the 31 failures are entries below; the 31st is the red-receipt reporter, which not_counted excludes. Nine entries were green in this run and only two of them were fixed: pipefail-pipes and workflow-parse are in fixed, with the evidence. The other seven stay red below, because gate-vs-base returns green for a finding the base commit already had, which is absorption and not a fix; each of those seven names the count its lint still prints at 45b4e13. Those seven now carry a gate field naming the gate-vs-base row they belong to, and the wrapper refuses to excuse a declared red by the base having it too, so the absorption that made them green is closed at the wrapper and not only written down here. The previous text, kept for the reason it was written: run 51825080206 on a95c73e, a completed full run read job by job on 2026-12-25: 41 of its 95 jobs failed, 40 distinct by name. 19 of those are entries below that were already recorded and still hold, with their owners and reasons kept; 21 were not in this record at all and are now named here with the standing review as their owner, because a red with no owner is what this file exists to prevent. The six that the previous measurement recorded and that now pass are in `fixed` rather than deleted, so a red that was once real stays visible. The previous text, kept for the reason it was written: run 50742009440 on 2026-12-21 was the measurement before this one.",
+ "measured_from": "run 51887861264 on 45b4e13, a completed full run read job by job on 2026-12-26: 95 jobs, 61 succeeded, 31 failed, 1 cancelled, 2 skipped. 30 of the 31 failures are entries below; the 31st is the red-receipt reporter, which not_counted excludes. Nine entries were green in this run and only two of them were fixed: pipefail-pipes and workflow-parse are in fixed, with the evidence. The other seven stay red below, because gate-vs-base returns green for a finding the base commit already had, which is absorption and not a fix; each of those seven names the count its lint still prints at 45b4e13. Those seven were given a gate field on 2026-12-26, and on 2026-12-27 they were measured against the workflow: every one named the short key while the row is invoked as <key>/<lint file>, so not one of them matched a row, the declarations excused nothing, and the absorption they were meant to end was still running. The gate values now name the row label exactly, the two rows that pass with an entry still naming them are red, and the wrapper refuses a pre-existing finding that nothing records instead of writing it off as the base having it too. Two of the seven carry a deadline (id-def-record 2027-01-02, forge-desk-source 2027-01-03); the other five are red, because a fleet-wide count sitting in other lanes' workflows cannot be dated honestly from here, and a date chosen to keep the tree green is the defect this file exists to end. The previous text, kept for the reason it was written: run 51825080206 on a95c73e, a completed full run read job by job on 2026-12-25: 41 of its 95 jobs failed, 40 distinct by name. 19 of those are entries below that were already recorded and still hold, with their owners and reasons kept; 21 were not in this record at all and are now named here with the standing review as their owner, because a red with no owner is what this file exists to prevent. The six that the previous measurement recorded and that now pass are in `fixed` rather than deleted, so a red that was once real stays visible. The previous text, kept for the reason it was written: run 50742009440 on 2026-12-21 was the measurement before this one.",
  "not_counted": {
   "Publish a cancelled receipt (files an issue)": "Same job by another name, same reason.",
   "Publish a red receipt (files an issue)": "The reporter, not a gate. It fails when the run is red because that is its job, so counting it would make the record self-referential: every red run would add a red that the next run has to match. A broken reporter shows up as a missing receipt instead."
@@ -11,7 +11,7 @@
    "reason": "One Windows job runs on an image family the installer crashes on with 0xC0000005; windows-2022 is the one measured clean. One baseline line matches no job any more and is an entry to delete, because that list may only shrink."
   },
   "A baseline entry names the defect, not the line it currently sits on": {
-   "owner": "this lane",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "Four baselines are not classified: tools/ci/gate-exit-unadopted.json, readback-baseline.json, release-atomicity.json and step-phases-unadopted.json. Each needs the question answered - does its key name the thing, or where the thing currently sits?"
   },
   "A build pins the tree it builds": {
@@ -27,7 +27,7 @@
    "reason": "alhayat-site-deploy.yml:146 job deploy step \"The live pointer is the one this run published\" waits but names no window, so the wait has no bound a reader can see."
   },
   "A workflow that exists is one every reader has heard of": {
-   "owner": "this lane",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "tools/ci/provenance-check.mjs names dw.yml and w.yml, which do not exist, and 3 readers cover a workflow family incompletely. Name the sibling too, name the family by glob, or record the omission in tools/ci/workflow-reader-exceptions.json with a reason."
   },
   "A workflow that publishes a release calls the provenance guard": {
@@ -43,7 +43,7 @@
    "reason": "Five scheduled workflows whose newest verdict is a failure inside their own cadence: apk-behind-site.yml (2.8h ago, 4h cadence), console-drift.yml (1.5h, 24h), datum-dl-check.yml (1.6h, 24h), dl-route-watch.yml (0.4h, 24h) and door-reconcile.yml (6.1h, 6h). A red alarm nobody reads is the state this declaration exists to end."
   },
   "Every self-test in the tree runs, or the record says why it cannot": {
-   "owner": "this lane",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "18 scripts are unread and not named in the record: tools/android/gate-home.sh, tools/ci/fleet-verdicts.py, tools/ci/lint-asset-names-from-tags.py, tools/ci/lint-dispatch-through-guard.py and 14 more. Each needs a case or a recorded reason."
   },
   "No caller throws away a script's could-not-measure": {
@@ -51,7 +51,7 @@
    "reason": "datum-hub.yml:672 flattens tools/release/publish-platforms.sh's exit 3 with `|| echo`, and i18n-source-gate.yml:117 flattens i18n-fallback-scan.mjs's exit 3 with `|| true`, so a run that measured nothing reads as a failure. Carry the code through (`|| rc=$?`) and branch on it."
   },
   "No job needs a job that does not exist, and the web deploy asks in the right order": {
-   "owner": "this lane",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "The gate's own harness fails: case ok - the feed was never dispatched, and the router was dispatched before it; case slow - expected 12 bounded reads and got 0, and a router that never caught up was not reported as COULD-NOT-MEASURE. 7 checks failed. A harness that cannot demonstrate the rule is not measuring the tree."
   },
   "The files this push changed, through the lints that read them": {
@@ -59,25 +59,28 @@
    "reason": "One job needs attention by name: lift-press-tests.yml::lift, which lift-press-tests.yml's own lints flag."
   },
   "The gate rules live in one file, and a lane that keeps its own copy says so": {
-   "owner": "this lane",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "Six problems measured: a lane keeps its own copy of a gate rule instead of calling the shared one."
   },
+  "gate-exit-adapter": {
+   "owner": "CORTEX desktop lane and this lane",
+   "reason": "cortex-desk-publish.yml's step \"Publish the tag only when every required platform is on it\" re-exits a gate's code without gate-exit.sh and without a COULD-NOT-RUN sentence, so a 3 arrives as a red that says only a number. Two unadopted-list entries no longer match a step and must come out: cortex-desk-mac.yml \"Everything the packaged app loads is in the app bundle\" and desktop-release.yml \"The updater manifest does not name a version the feed cannot serve\"."
+  },
   "id-def-record": {
-   "gate": "id-def-record",
-   "owner": "this lane, to make the lint name a file, and the product that declares an unrecorded definition",
-   "reason": "One product declares a definition tools/release/id-def-baseline.json does not record, and lint-id-def-record.py failed without naming a file, so the failure cannot be attributed to the base. A finding a reader cannot attribute is a red that stays red: naming the file is this lane's first job.",
-   "action": "this lane makes the lint name the file that declares the unrecorded definition, so the finding can be attributed; it is this tree's code and nothing else blocks it"
+   "gate": "id-def-record/lint-id-def-record.py",
+   "owner": "build lane, to make the lint name the file; the product that declares an unrecorded definition, for its own baseline entry; the standing review lane reports this red and does not fix it",
+   "reason": "One product declares a definition tools/release/id-def-baseline.json does not record, and lint-id-def-record.py failed without naming a file, so the failure cannot be attributed to the base. A finding a reader cannot attribute is a red that stays red: naming the file is this lane's first job."
   },
   "pin-wiring": {
    "owner": "Al-Hayat Room, DATUM hub, fleet-signing, majlis and IDENT lanes",
    "reason": "Five workflows restore a keystore and never compare what they sign to a recorded certificate: alhayat-room-android-publish, datum-hub, fleet-signing-credential-probe, majlis-rooms-release and majlis-rooms-sign (the last has no build step above it, so there is nothing for it to read)."
   },
   "A gate row that can be wrong about what it checks is named, not counted as green": {
-   "owner": "standing review",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. The lint still reports 16 new finding(s) and 4 stale frozen entries at 45b4e13."
   },
   "A generated file matches the sources it is generated from": {
-   "owner": "standing review",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "Every APK publish installs what it publishes, or says plainly that it did not": {
@@ -85,11 +88,11 @@
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "Every shell block in every workflow parses": {
-   "owner": "standing review",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "No gate reads a number out of a tool it never checked was there": {
-   "owner": "standing review",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 6 finding(s) at 45b4e13 against 4 at a95c73e, so the rule got worse rather than better."
   },
   "The composer lifts by the keyboard, and not by a number nobody measured": {
@@ -101,36 +104,36 @@
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "The lints nothing ran": {
-   "owner": "standing review",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "checkout": {
-   "gate": "checkout",
-   "owner": "standing review",
-   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 113 step(s) at 45b4e13, the same count as at a95c73e.",
-   "action": "this lane writes the fixer once (tools/ci/fix-checkout-refs.py) and applies it in named tranches, one commit per workflow family, starting with the release workflows; the count is printed on every run until it reaches zero"
+   "gate": "checkout/lint-checkout.py",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
+   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 113 step(s) at 45b4e13, the same count as at a95c73e."
   },
   "defaulted-inputs": {
-   "gate": "defaulted-inputs",
-   "owner": "standing review",
-   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 44 finding(s) and 3 stale frozen entries at 45b4e13, the same as at a95c73e.",
-   "action": "this lane adds the missing default to the dispatch inputs the lint names, one workflow per commit, and the lint's count is the measure"
+   "gate": "defaulted-inputs/lint-defaulted-inputs.py",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
+   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 44 finding(s) and 3 stale frozen entries at 45b4e13, the same as at a95c73e."
   },
   "empty-verdict": {
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
+   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
+  },
+  "eon-web is the pinned aethongroup/eon commit, not a hand-kept copy": {
    "owner": "standing review",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "forge-desk-source": {
-   "gate": "forge-desk-source",
+   "gate": "forge-desk-source/forge-desk-source-gate.mjs",
    "owner": "standing review",
-   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item.",
-   "action": "the desk source is FORGE's: this lane writes the exact file list into a handoff in the entry and FORGE pins the ref; the date is when the handoff is due, not when FORGE must have finished"
+   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "lost-reason": {
-   "gate": "lost-reason",
-   "owner": "standing review",
-   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 115 file(s) at 45b4e13, the same as at a95c73e.",
-   "action": "this lane writes the reason into the 115 files in named tranches and the lint's count falls tranche by tranche; no bulk edit, because a generated reason is the defect the entry exists for"
+   "gate": "lost-reason/lint-lost-reason.py",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
+   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 115 file(s) at 45b4e13, the same as at a95c73e."
   },
   "pipe-status": {
    "owner": "standing review, and the lane that owns .github/workflows/redline-win-installer.yml",
@@ -141,28 +144,26 @@
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "publish-gate": {
-   "gate": "publish-gate",
-   "owner": "standing review",
-   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 56 publish site(s) at 45b4e13, the same as at a95c73e.",
-   "action": "this lane adds the provenance call to the 56 publish sites in named tranches, publishing lanes first, and the count is the measure"
+   "gate": "publish-gate/lint-publish-gate.py",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
+   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 56 publish site(s) at 45b4e13, the same as at a95c73e."
   },
   "report": {
-   "owner": "standing review",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "shell-declarations": {
-   "owner": "standing review",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "step-phases": {
-   "owner": "standing review",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
   },
   "swallowed-failures": {
-   "gate": "swallowed-failures",
-   "owner": "standing review",
-   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 276 swallowed failure(s) in 84 file(s) at 45b4e13, 275 in 84 at a95c73e.",
-   "action": "the largest of the seven: 276 in 84 files. This lane fixes them by file family, cheapest family first, and the lint count is the measure; the date is later than the others because the work is"
+   "gate": "swallowed-failures/lint-swallowed-failures.py",
+   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
+   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 276 swallowed failure(s) in 84 file(s) at 45b4e13, 275 in 84 at a95c73e."
   },
   "desktop-behind": {
    "owner": "build lane",
@@ -194,16 +195,6 @@
   "pipefail-empty": "recorded as red in run 50742009440 on 2026-12-21 and green in run 51825080206 on 2026-12-25, so it is kept here as a fixed red rather than deleted. Reason it was red: The gate reports one piped assignment that would kill the run on the empty case plus two introduced since the base, and its finding lines still name no file, so the first job is to make it name one - a finding a reader cannot attribute is a red that stays red.",
   "i18n source drift: 96 SENTRIX cells translate a source that has since changed": "recorded as red in run 50742009440 on 2026-12-21 and green in run 51825080206 on 2026-12-25, so it is kept here as a fixed red rather than deleted. Reason it was red: Red by design, approved blocking on 2026-12-21: the source gate counts a cell whose source string arrived after the baseline and whose value is already translated, so the carried value translates something else. On the tree that landed (1882ec2c6) that is 96 cells in android/sentrix/assets/i18n, all",
   "pipefail-pipes": "recorded as red in run 51825080206 on a95c73e and green in run 51887861264 on 45b4e13, so it is kept here as a fixed red rather than deleted. Reason it was red: Measured on a95c73e: exit 1 with 3 new findings, all in .github/workflows/window-frame-readings.yml (:49 and :50 pipe into head and grep -q under pipefail, :89 ls into head). The frame lane's later commits removed all three - on 67156c5 the same lint reads 76 sites, 0 new, exit 0. So this red was the frame workflow's own pipelines, reported correctly, and it is already fixed on main. Why green in run 51887861264 on 45b4e13: the lint exits 0 and its frozen list is identical at both commits, so the pipelines it named were removed from the tree rather than frozen.",
-  "Every workflow file GitHub has to load parses, and every context it names is allowed there": "recorded as red in run 51825080206 on a95c73e and green in run 51887861264 on 45b4e13, so it is kept here as a fixed red rather than deleted. Reason it was red: Four gating findings: i18n-route-fill.yml:153 names a property \"branch\" that is not in its input object type, and lucid-desktop-release.yml:78, :90 and :102 pass a bool to an \"announce\" input that lucid-build-win/linux/mac declare as string. A file GitHub will not load can land today. Fix the file or add a line to tools/ci/actionlint-baseline.json with the reason. Why green in run 51887861264 on 45b4e13: the lint reports no gating finding outside its baseline, and the three lucid-desktop-release \"announce\" findings are gone from the tree; lucid-desktop-release.yml and lucid-build-mac.yml changed between the two commits and tools/ci/actionlint-baseline.json did not, so the workflows were fixed rather than baselined.",
-  "gate-exit-adapter": {
-   "owner": "CORTEX desktop lane and this lane",
-   "reason": "cortex-desk-publish.yml's step \"Publish the tag only when every required platform is on it\" re-exits a gate's code without gate-exit.sh and without a COULD-NOT-RUN sentence, so a 3 arrives as a red that says only a number. Two unadopted-list entries no longer match a step and must come out: cortex-desk-mac.yml \"Everything the packaged app loads is in the app bundle\" and desktop-release.yml \"The updater manifest does not name a version the feed cannot serve\".",
-   "fixed": "The row passes in the newest completed full run. cortex-desk-publish.yml now calls gate-exit.sh instead of re-exiting the code itself, so there is no defect left to declare; the entry moves here with the row's own result as the evidence."
-  },
-  "eon-web is the pinned aethongroup/eon commit, not a hand-kept copy": {
-   "owner": "standing review",
-   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item.",
-   "fixed": "The row passes in the newest completed full run: eon-web is pinned to the commit its host serves, so the hand-kept copy the entry named is gone; the entry moves here rather than staying as an excuse for a defect that no longer exists."
-  }
+  "Every workflow file GitHub has to load parses, and every context it names is allowed there": "recorded as red in run 51825080206 on a95c73e and green in run 51887861264 on 45b4e13, so it is kept here as a fixed red rather than deleted. Reason it was red: Four gating findings: i18n-route-fill.yml:153 names a property \"branch\" that is not in its input object type, and lucid-desktop-release.yml:78, :90 and :102 pass a bool to an \"announce\" input that lucid-build-win/linux/mac declare as string. A file GitHub will not load can land today. Fix the file or add a line to tools/ci/actionlint-baseline.json with the reason. Why green in run 51887861264 on 45b4e13: the lint reports no gating finding outside its baseline, and the three lucid-desktop-release \"announce\" findings are gone from the tree; lucid-desktop-release.yml and lucid-build-mac.yml changed between the two commits and tools/ci/actionlint-baseline.json did not, so the workflows were fixed rather than baselined."
  }
 }
