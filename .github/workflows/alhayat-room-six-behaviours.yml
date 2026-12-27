@@ -130,6 +130,16 @@ jobs:
         # cases below are one per family, and each family has one that must come back empty.
         run: python3 tools/android/tap-text.py --selftest
 
+      # THE COLUMN THE SIX BEHAVIOURS COULD NOT GET THROUGH, PROVED ON ITS OWN. The gate found [data-wsnew="file"], tapped
+      # it and then read #wsNewName as absent - because every render() replaced the panel with markup that did not carry
+      # files-open, so the column folded away under the tap and the field was in the DOM at 0x0. This runs the browser
+      # test for that: the column open and new-file pressed leaves the field on the screen (210x30), a rename does the
+      # same through the same render, and a re-render with nothing open changes the markup not at all. Measured on
+      # bda4488ad in this repository: 8 passed, 0 failed with the fix, and 6 passed, 2 failed with only workspace.js
+      # reverted - both failures reading w:0 h:0, columnOpen:false.
+      - name: The files column survives its own actions
+        run: bash tools/android/wsfix.sh
+
       - name: Six behaviours, each a tap at a measured coordinate and a picture of what it left
         # THE ACCOUNT IS PASSED AS ENVIRONMENT, because GitHub expands ${{ }} in the workflow file and nowhere else:
         # the script died on a bad substitution the first time it ran as a file (run 52033085876, line 168, after the

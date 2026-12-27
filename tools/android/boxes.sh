@@ -11,20 +11,7 @@
 set -u
 ROUTE="${1:?route}"; W="${2:?width}"; H="${3:?height}"; shift 3
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REPO="$(cd "$HERE/../.." && pwd)"
-ROOT="${ALHAYAT_ROOT:-$REPO/alhayat-room/app}"
-PORT="${BOXES_PORT:-8811}"
-CDP="${CDP_PORT:-9222}"
-CHROME="${CHROME:-$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)}"
-[ -x "$CHROME" ] || { echo "no chrome: set CHROME=/path/to/chrome" >&2; exit 2; }
-PROF="$(mktemp -d)"
-LOG="$(mktemp)"
-python3 -m http.server "$PORT" --directory "$ROOT" >"$LOG" 2>&1 &
-SPID=$!
-"$CHROME" --headless=new --remote-debugging-port="$CDP" --no-sandbox --disable-gpu --hide-scrollbars \
-  --user-data-dir="$PROF" about:blank >"$LOG" 2>&1 &
-CPID=$!
-cleanup() { kill "$CPID" "$SPID" 2>/dev/null; wait "$CPID" "$SPID" 2>/dev/null; rm -rf "$PROF" "$LOG"; }
-trap cleanup EXIT
-for i in $(seq 1 60); do curl -s "localhost:$CDP/json/version" >/dev/null 2>&1 && break; sleep 0.25; done
-CDP_PORT="$CDP" node "$HERE/boxes.mjs" "http://localhost:$PORT/index.html" "$W" "$H" "$ROUTE" "$@"
+# THE BROWSER AND THE SERVER COME FROM ONE PLACE. This file used to start both itself, and wsfix.sh needs the same pair -
+# so the launcher moved to browser-run.sh and this is now the route, the size and the flags. Two copies of a launcher is
+# the second place a flag gets fixed and the first place it gets forgotten.
+exec "$HERE/browser-run.sh" bash -c 'node "$0" "$BROWSER_URL" "$@"' "$HERE/boxes.mjs" "$W" "$H" "$ROUTE" "$@"
