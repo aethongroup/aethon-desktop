@@ -86,6 +86,16 @@ PROSE = {'why', 'reason', 'note', '_comment', '_doc', '_note', 'carried', 'retir
 BASELINES = {
     # FIFTEEN THAT WERE NEVER CLASSIFIED, answered 2026-12-25. Each one had a reader and a key that
     # names a thing; nobody had said which. The question for each is the one at the top of this file.
+    # THE ONE THAT WAS LEFT UNCLASSIFIED, answered 2026-12-27. The gate was red on the tree it guards - "1 baseline
+    # file(s) in tools/ci are not classified in BASELINES, so their keys were never read" - for a file whose reader has
+    # existed all along. The question is the one at the top of this file, and the answer is the thing, not the line: a
+    # record names the package, the field and where the value comes from, and that triple survives a build moving.
+    'packaged-path-producers.json': dict(
+        parts=[('records', 'produced')],
+        note='key is the triple in produced[] - the package that names a path, the field it names it in, and where the '
+             'value comes from - which is the thing the reader (tools/ci/lint-packaged-path-producers.py) matches on; '
+             'the producers list and the why are the evidence beside it, not keys, and a build that produces the path '
+             'somewhere else keeps the same triple'),
     'retired-workflows.json': dict(
         parts=[('records', 'entries')],
         note='key is the workflow path in entries[]; the reader is tools/ci/check-workflows.py, which maps each entry '
