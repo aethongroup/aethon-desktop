@@ -1,3 +1,8 @@
+// THIS FILE IS AN INPUT OF THE PUSH DEPLOY, AND THAT IS A FACT THE FILTER HAS TO CARRY. The workflow's paths list named
+// this directory with a glob until 2026-12-27, so a change to a readback tool in it redeployed aethon-dl - the host every
+// download in the fleet goes through - and moved the body the readback was comparing against. The list names the shipped
+// files now; this comment is here so the worker.js path itself is exercised by a push rather than by a manual dispatch, and
+// the bundler strips comments, so the deployed program is unchanged.
 // AETHON / DATUM download router.
 // /gh/<owner>/<repo>/<tag>/<file> stream the release asset for a repo we own, 302 to GitHub otherwise
 // /latest/<product>/<os>           302 to the newest release that really has an asset for that OS
