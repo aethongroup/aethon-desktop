@@ -37,6 +37,11 @@ on:
         required: false
         default: ''
         type: string
+      seed_gate_store:
+        description: "When 1, seed the gate store from this tree before the gate reads it. Inert at 0, which is the default and today's behaviour: the step reads the store, says what it serves beside what the tree builds, and dispatches nothing. It writes only to the recorded gate destination, never to the live store, and it is off until the owner says otherwise."
+        required: false
+        default: '0'
+        type: string
       expect_cert_sha256:
         description: "Plant a different certificate SHA-256 fingerprint to prove this check refuses (blank = the recorded one). 64 hex characters, not a commit."
         required: false
@@ -139,6 +144,17 @@ on:
 
 jobs:
   android:
+    # GATE RUNS ARE SERIALISED ON THE STORE THEY READ. Every run of this job reads the gate store - a
+    # publish run embeds its page, a gate run measures the installed app against it - and a seed wipes and
+    # reseeds that store. Two runs in flight therefore means one can pull the store out from under the
+    # other mid-measurement, and a seed that creates a new way to get a false reading is worse than no
+    # seed. Queueing, not cancelling: a cancelled run loses the rows it had already measured.
+    # The one thing to know about queueing here: GitHub keeps one running and one pending run per group,
+    # so a third dispatch while two are queued replaces the pending one. That is the lane's own rule -
+    # one gate at a time - and it is why a dispatch says so in its note.
+    concurrency:
+      group: almahdy-gate-store-reader
+      cancel-in-progress: false
     permissions:
       id-token: write
       actions: write
@@ -310,6 +326,37 @@ jobs:
             }
           fi
           command -v magick || command -v convert
+
+      - name: The gate store holds this tree's page, or it is seeded from it
+        # A GATE NOBODY CAN SEED IS A GATE NO FIX CAN REACH. The gate measures an installed app against a
+        # store of its own, and that store could only be refreshed by a person dispatching
+        # almahdy-gate-store.yml by hand - so on 2026-12-27 it held page dd52aedb with the old update check
+        # while the tree built the fixed page, and no run could close the gap by itself. The gate store is
+        # exempt from the release guard for exactly this reason: a version must be deployable there before
+        # any release exists for it.
+        # INERT AT 0, which is the default: it reads the store, prints what it serves beside what the tree
+        # builds, and dispatches nothing, so a run with the flag off behaves exactly as it did before this
+        # step existed. At 1 it seeds only when the store does not already hold this tree's page, and it
+        # refuses to wipe a store it cannot read.
+        # IT WRITES TO THE GATE STORE ONLY. The live store is never named here: the destination comes from
+        # the record, and a run whose page comes from anywhere else is told so and seeds nothing.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the gate-store workflow, writes no release
+          SEED_ENABLED: ${{ inputs.seed_gate_store }}
+        run: |
+          set -euo pipefail
+          GATE=$(awk '/^[[:space:]]*#/{next} NF>=3 && toupper($1)=="ALMAHDY" && $3=="gate"{print $2; exit}' tools/android/publish-destinations.txt)
+          test -n "$GATE" || { echo "COULD-NOT-RUN: tools/android/publish-destinations.txt records no gate destination for ALMAHDY, so there is nothing to seed"; exit 3; }
+          if [ "${PAGE_SITE:-}" != "$GATE" ]; then
+            if [ "${SEED_ENABLED:-0}" = "1" ]; then
+              echo "FAIL: this run embeds the page from ${PAGE_SITE:-nowhere} and the gate store is $GATE. A seed writes to the gate store and nothing else."; exit 1
+            fi
+            echo "the page this run embeds comes from ${PAGE_SITE:-nowhere}, not the gate store, so nothing is seeded"
+            exit 0
+          fi
+          python3 tools/release/gate-store-seed.py --self-test
+          python3 tools/release/gate-store-seed.py --tree almahdy-store-src --site "$GATE" --enabled "${SEED_ENABLED:-0}"
 
       - name: Take the store's mark and the page the app opens
         shell: bash
