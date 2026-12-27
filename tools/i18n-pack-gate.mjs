@@ -54,6 +54,15 @@ const LATIN = /^(en|fr|de|es|it|pt|nl|sv|da|no|nb|fi|is|pl|cs|sk|hu|ro|hr|bs|sl|
 
 function load(web, code) {
   const p = join(web, 'i18n', code + '.js');
+  /* A KEYED-JSON PACK IS THE SAME MODEL IN ANOTHER CONTAINER. ident-web ships i18n/<code>.json, an object whose
+     keys are the English strings - exactly what window.LUCIDTR['<code>'] holds - so it is read as JSON and every
+     rule below applies unchanged: the same missing-key test, the same English-echo test, the same brand test.
+     Without this the gate had no reader for that shape and the product had no instrument at all. */
+  const j = join(web, 'i18n', code + '.json');
+  if (!existsSync(p) && existsSync(j)) {
+    try { return { obj: JSON.parse(readFileSync(j, 'utf8')), json: true }; }
+    catch (e) { return { unparsable: true, text: String(e.message) }; }
+  }
   if (!existsSync(p)) return { missing: true };
   const t = readFileSync(p, 'utf8');
   const m = t.match(/window\.LUCIDTR\[['"][^'"]+['"]\]\s*=\s*(\{[\s\S]*\})\s*;?\s*$/);
@@ -70,14 +79,14 @@ function check(web, code, sourceKeys, notes, brandNotes) {
   const fails = [];
   const r = load(web, code);
   if (r.missing) return ['no pack file at i18n/' + code + '.js'];
-  if (r.unparsable) return ['pack does not parse as window.LUCIDTR[\'' + code + '\'] = {…}'];
+  if (r.unparsable) return ['pack does not parse as ' + (r.json ? 'JSON' : "window.LUCIDTR['" + code + "'] = {…}")];
   const obj = r.obj;
   /* _-prefixed keys are metadata (_meta: who wrote the pack). They are not interface keys, so they are
      not counted, not asserted as strings, and a pack carrying only metadata is still an empty pack. */
   const keys = Object.keys(obj).filter(k => !k.startsWith('_'));
   if (!keys.length) return ['pack is empty'];
   const prov = provenance(code);
-  const raw = readFileSync(join(web, 'i18n', code + '.js'), 'utf8');
+  const raw = r.json ? '' : readFileSync(join(web, 'i18n', code + '.js'), 'utf8');
   const marked = /MACHINE TRANSLATION, UNREVIEWED/.test(raw);
   if (prov && prov.source === 'machine' && !marked) fails.push('provenance says machine but the file does not say MACHINE TRANSLATION, UNREVIEWED');
   if (!prov && marked) fails.push('file claims machine provenance that tools/i18n-provenance.json does not record');
@@ -249,17 +258,53 @@ function selftest() {
   let noFlag = 0;
   try { execFileSync(process.execPath, [process.argv[1]], { stdio: 'pipe' }); } catch (e) { noFlag = e.status; }
   ok('run with no pack named, it refuses to report a pass', noFlag === 3, 'exit ' + noFlag + ', expected 3');
+  /* A KEYED-JSON PACK IS THE SAME MODEL IN ANOTHER CONTAINER, and the reader for it is new, so it carries its own
+     fixtures: a JSON pack missing an asked key fails, a complete one passes, and one echoing English fails. Without
+     these the reader could stop reading and the gate would report a clean run over 97 packs it never opened. */
+  const jwork = mkdtempSync(join(tmpdir(), 'json-pack-gate-test-'));
+  try {
+    const jweb = join(jwork, 'web');
+    mkdirSync(join(jweb, 'i18n'), { recursive: true });
+    /* Multi-word keys, because a single capitalised word is treated as a proper noun by the echo rule and
+       would pass for a reason this case is not about. */
+    writeFileSync(join(jweb, 'i18n-src.json'), JSON.stringify({ keys: ['Save the file', 'Cancel the run'] }));
+    writeFileSync(join(jweb, 'i18n', 'xx-ZZ.json'), JSON.stringify({ 'Save the file': 'Enregistrer le fichier' }));
+    const short = check(jweb, 'xx-ZZ', ['Save the file', 'Cancel the run'], []);
+    ok('a JSON pack missing an asked key is rejected', short.some(x => /asked key\(s\) missing/.test(x)), short[0] || 'no reason given');
+    writeFileSync(join(jweb, 'i18n', 'xx-ZZ.json'), JSON.stringify({ 'Save the file': 'Enregistrer le fichier', 'Cancel the run': 'Annuler la course' }));
+    const full = check(jweb, 'xx-ZZ', ['Save the file', 'Cancel the run'], []);
+    ok('a complete JSON pack passes', full.length === 0, full.join(' | ') || 'no failures');
+    writeFileSync(join(jweb, 'i18n', 'xx-ZZ.json'), JSON.stringify({ 'Save the file': 'Save the file', 'Cancel the run': 'Annuler la course' }));
+    const echo = check(jweb, 'xx-ZZ', ['Save the file', 'Cancel the run'], []);
+    ok('a JSON pack echoing English is rejected', echo.some(x => /identical to the English source/.test(x)), echo[0] || 'no reason given');
+  } finally { rmSync(jwork, { recursive: true, force: true }); }
   if (bad) { console.log(bad + ' gate self-check(s) failed'); process.exit(1); }
   console.log('gate self-check passed: it accepts the real Arabic packs, rejects an empty stub, rejects an English echo, passes a pack that carries an unasked key with a note, and still rejects a pack missing an asked key');
 }
 
 if (args.includes('--selftest')) { selftest(); process.exit(0); }
-const src = JSON.parse(readFileSync(join(WEB, 'i18n-src.json'), 'utf8')).keys;
+/* A PRODUCT THIS GATE CANNOT READ MUST SAY SO, NOT THROW. On 2026-12-27 `--web ident-web --all` died with
+   ENOENT on ident-web/i18n-src.json: an uncaught throw, a stack trace and exit 1, which reads to a lane as
+   "the gate ran and something is wrong with the product" when in fact the gate never looked at the product
+   at all. ident-web's packs are keyed JSON under i18n/, not the window.LUCIDTR .js packs this file reads,
+   so the honest answer is that this gate has no reader for that shape - and it has to name what is missing.
+   A tool that refuses names what is missing; a tool that throws tells you nothing. */
+const SRC_PATH = join(WEB, 'i18n-src.json');
+if (!existsSync(SRC_PATH)) {
+  console.log('COULD-NOT-RUN: ' + WEB + ' has no i18n-src.json, so the strings this product asks for were not read and no pack was gated.');
+  console.log('              That file is the English source: without it there is no list of what the screens ask for, which is the thing a pack is measured against.');
+  process.exit(3);
+}
+const src = JSON.parse(readFileSync(SRC_PATH, 'utf8')).keys;
 // LUCID_HAVE is written with single quotes ('en', 'ar-EG'), which is not JSON - JSON.parse threw
 // here and --all exited on a syntax error instead of gating anything. Read the entries as text,
 // and treat "found no codes" as a failure: a gate that passes because it checked nothing is the
 // exact failure this file exists to catch.
 function haveCodes() {
+  /* A product whose packs are JSON has no i18n.js picker list; its offered codes are its pack files, which
+     --all reads anyway. Throwing here was the same defect as the missing manifest: the gate died instead of
+     answering, and it died before it had gated anything. */
+  if (!existsSync(join(WEB, 'i18n.js'))) return [];
   const src = readFileSync(join(WEB, 'i18n.js'), 'utf8');
   const m = src.match(/window\.LUCID_HAVE\s*=\s*\[([^\]]*)\]/s);
   if (!m) return [];
@@ -269,7 +314,27 @@ function haveCodes() {
 // on disk but not in LUCID_HAVE is exactly what a half-finished batch leaves behind, and it should
 // be visible as a FAIL rather than invisible because the picker does not list it. 'en' is skipped:
 // English is the source (i18n-src.json), not a translation, so it has no pack to check.
-const onDisk = existsSync(join(WEB, 'i18n')) ? readdirSync(join(WEB, 'i18n')).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)) : [];
+/* A PRODUCT HAS ONE PACK SHAPE, AND THE GATE READS THAT ONE. lucid-web keeps window.LUCIDTR .js packs and also
+   keeps data files under i18n/ (brand-debt.json); counting those as packs made the brand check report 106 where
+   it had reported 104, which is a gate measuring its own file listing. So the shape is decided once per product:
+   any .js pack means the .js shape and every .json there is data; otherwise the .json shape, minus underscore
+   files and the known data files. */
+const i18nFiles = existsSync(join(WEB, 'i18n')) ? readdirSync(join(WEB, 'i18n')) : [];
+const JSON_DATA = new Set(['brand-debt.json', 'index.json']);
+const jsPacks = i18nFiles.filter(f => f.endsWith('.js'));
+const jsonPacks = i18nFiles.filter(f => f.endsWith('.json') && !JSON_DATA.has(f) && !f.startsWith('_'));
+const onDisk = jsPacks.length
+  ? [...new Set(jsPacks.map(f => f.slice(0, -3)))]
+  : [...new Set(jsonPacks.map(f => f.slice(0, -5)))];
+/* The same refusal for the other shape: a directory full of packs this gate does not read. ident-web holds
+   .json packs, so --all found no .js pack, gated nothing and printed a clean run - the silent zero this file
+   has spent the evening removing. Name what is there and stop. */
+if (args.includes('--all') && onDisk.length === 0 && existsSync(join(WEB, 'i18n'))) {
+  const seen = [...new Set(readdirSync(join(WEB, 'i18n')).map(f => (f.match(/\.[^.]+$/) || [''])[0]).filter(Boolean))];
+  console.log('COULD-NOT-RUN: ' + WEB + '/i18n holds no .js pack, so --all gated nothing. It holds: ' + (seen.join(', ') || 'nothing') + '.');
+  console.log('              This gate reads window.LUCIDTR .js packs only; a product whose packs are another shape needs a reader for that shape, not a pass.');
+  process.exit(3);
+}
 const codes = args.includes('--all') ? [...new Set([...haveCodes(), ...onDisk])].filter(c => c !== 'en').sort() : [opt('code')];
 if (args.includes('--all')) console.log('skip en: source language, not a pack');
 /* A gate that read nothing has not answered. With no flag this used to fall through with codes = [undefined],
