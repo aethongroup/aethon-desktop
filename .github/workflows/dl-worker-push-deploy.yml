@@ -485,7 +485,25 @@ jobs:
           cb="rb-$GITHUB_RUN_ID-$(date +%s)"
           for host in aethon-dl datum-dl; do
             base="https://$host.aethongroup.workers.dev"
-            curl -fsS --max-time 20 "$base/build-status.json?cb=$cb" -o "$RUNNER_TEMP/build-status-$host.json"
+            code=$(curl -sS --max-time 20 -o "$RUNNER_TEMP/build-status-$host.json" -w '%{http_code}' "$base/build-status.json?cb=$cb" || echo 000)
+            # THE DOCUMENT IS BACKED BY A DURABLE OBJECT, AND A DURABLE OBJECT THAT CANNOT BE READ IS NOT A
+            # CONTRACT THAT BROKE. Measured 2026-12-27 on run 52140508945: the account's Durable Objects daily
+            # free limit was reached at 16:36Z, every DO-backed read answered 503 with verified:false, and this
+            # step reported it as a failure of the contract. A service that is down for the day is a
+            # measurement that did not happen, and the words have to say so - a red here sends someone to look
+            # for a broken document that is intact. It does not fail the run: the deploy itself is already
+            # finished at this point and nothing here can undo it, so a red would only be a red about the
+            # provider. A 200 that says verified:false still fails below - that is a document that was read and
+            # said no.
+            if [ "$code" = "503" ] || [ "$code" = "000" ]; then
+              echo "::warning::COULD-NOT-RUN: $base/build-status.json answered HTTP $code, so the live build status document could not be read. Its verified flag reads false because the service behind it (the BUILD_STATUS Durable Object) is unavailable, not because the contract is broken. This is not a contract verdict, and nothing about the deploy is known from it. HTTP 000 means the request never reached the host."
+              echo "COULD-NOT-RUN: build status unread at $base (HTTP $code) - the deploy already landed, and this comparison did not happen."
+              exit 0
+            fi
+            if [ "$code" != "200" ]; then
+              echo "::error::the live build status document at $base/build-status.json answered HTTP $code, which is neither a document nor the status service being unavailable. Read that answer before the deploy is called either way."
+              exit 1
+            fi
             jq -e '.schema == 1 and .verified == true and (.products | type == "object")' "$RUNNER_TEMP/build-status-$host.json"
             curl -fsS --max-time 20 "$base/build-status.js?cb=$cb" -o "$RUNNER_TEMP/build-status-$host.js"
             node --check "$RUNNER_TEMP/build-status-$host.js"
