@@ -2692,7 +2692,7 @@ const DIAG=false;
   Promise.all(J).then(go,go);
  }).catch(function(){});
 }catch(e){}})();
-async function chkVer(){try{if(!navigator.onLine||DEMO)return;const r=await fetch('/version.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!j.b)return;
+async function chkVer(){try{if(!navigator.onLine||DEMO)return;const res=await AethonVersionCheck.fetchDoc('/version.json');if(res.kind!=='ok'&&res.kind!=='not-modified')return;const j=res.doc;if(!j||!j.b)return;
  if(j.b!==BUILD){if(sessionStorage.getItem('mh_rl')==j.b)return;if(document.querySelector('.modal')||(typeof cart!=='undefined'&&cart.length)||(typeof sending!=='undefined'&&sending)||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;sessionStorage.setItem('mh_rl',j.b);try{const rg=await navigator.serviceWorker.getRegistration();if(rg)await rg.update()}catch(e){}location.reload();return}
  if(window.AndroidShell&&localStorage.getItem('mh_shell')!=BUILD){const t=await (await fetch('/?s='+Date.now(),{cache:'no-store'})).text();if(t.length>5000&&t.includes("BUILD='"+BUILD+"'")){AndroidShell.saveShell(t);localStorage.setItem('mh_shell',BUILD)}}}catch(e){}}
 /* nothing touches the network before the app is on screen: the update check waits for the first
