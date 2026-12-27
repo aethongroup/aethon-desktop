@@ -1824,6 +1824,21 @@ async function sendMessage(text, attachments) {
            marker is in the trace - and that nothing after it was written, and the page reported no exception: so the throw
            is synchronous, inside denyPlan, and nothing recorded its message. Now the message goes into the trace as
            denyError, so the next run says what threw instead of only that something did. */
+        /* THE DENY PATH LISTENS TOO, AND IT DID NOT. Main's read, 27 Dec 10:14: the page subscribes to the shell's
+           'lucid:agent:event' stream in exactly one place - inside the APPROVE handler below - so a deny sent every hop
+           the shell reports to a page with no listener. The shell was right the whole time: the packaged app carries
+           main-in, main-out, client-write and client-nowire, and none of them could land. That is why run 52076073493's
+           RESULT had no denyHops key at all rather than an empty one: the probe reads a field the page never writes.
+           The listener is created here, before the deny is sent, and stopped when the answer settles - a deny that
+           answered leaves nothing behind to collect the next plan's events. */
+        let stopDeny = function () {};
+        try {
+          stopDeny = d.onEvent((ev) => {
+            if (!ev) return;
+            const tr = window.__lucidDeskTrace;
+            if (tr && tr.events.length < 40) tr.events.push({ e: ev.event || '?', t: Date.now(), body: (() => { try { return JSON.stringify(ev).slice(0, 300); } catch (x) { return ''; } })() });
+          }) || function () {};
+        } catch (e) {}
         let denied;
         try {
           denied = d.denyPlan(plan.planId);
@@ -1840,8 +1855,10 @@ async function sendMessage(text, attachments) {
           denied.then((r) => {
             if (window.__lucidDeskTrace) window.__lucidDeskTrace.denyAnswer = { ok: !!(r && r.ok), raw: (r && r.raw) || null, at: Date.now() };
             if (r && r.text) { dm.content = r.text; saveNow(); renderAll(); }
+            try { stopDeny(); } catch (e) {}
           }).catch((e) => {
             if (window.__lucidDeskTrace) window.__lucidDeskTrace.denyAnswer = { ok: false, error: String((e && e.message) || e), at: Date.now() };
+            try { stopDeny(); } catch (e) {}
           });
         }
       };

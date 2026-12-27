@@ -408,7 +408,17 @@ if (DECISION === 'deny' && (lastSeen.denySent || lastSeen.denyAnswer !== null)) 
 }
 RESULT.denied = !!lastSeen.denied || (DECISION === 'deny' && !!lastSeen.denySent);
 RESULT.denyClicked = !!lastSeen.denyClicked;
-if (lastSeen.denyHops) RESULT.denyHops = lastSeen.denyHops;
+// ABSENT AND EMPTY ARE DIFFERENT FACTS, AND THE PROBE USED TO REPORT THEM THE SAME WAY - by leaving the key out.
+// Absent means the page never wrote a deny_hop event at all, which says nothing about the shell: run 52076073493 read
+// as "no hops" when the truth was that the deny path never subscribed to the shell's event stream, and the packaged app
+// carried all four hops the whole time. Empty means the page listened and nothing landed, which is a fact about the wire.
+// The next reader should not have to infer which from a null, so the probe says it in words.
+if (Array.isArray(lastSeen.denyHops)) {
+  RESULT.denyHops = lastSeen.denyHops.length ? lastSeen.denyHops
+    : 'EMPTY: the page listened for the shell\'s hops and none landed - this is a fact about the wire, not the page';
+} else {
+  RESULT.denyHops = 'ABSENT: the page never wrote a deny_hop event, so no listener was subscribed on this path - this says nothing about the shell';
+}
 if (DECISION === 'deny') {
   /* THE AGENT'S OWN STATE AFTER THE DENY, NOT ONLY BEFORE IT. An instrument that reads its own state once, before the
      question, cannot see what the question changed - the same shape as the watch loop that broke on denySent. */

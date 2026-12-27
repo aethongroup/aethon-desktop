@@ -68,12 +68,19 @@ check('a deny still answers with the denied sentence', typeof (r && r.text) === 
 const fs = await import('node:fs');
 const appJs = (() => { try { return fs.readFileSync(path.resolve('lucid-web/app.js'), 'utf8'); } catch (e) { return ''; } })();
 check('the page has a deny handler at all', appJs.includes('no.onclick'), true);
-check('the card\'s no calls denyPlan', /no\.onclick[\s\S]{0,3000}?d\.denyPlan\(/.test(appJs), true);
+/* THE HANDLER IS READ TO ITS OWN CLOSING BRACE, NOT TO A CHARACTER COUNT. These two cases used a 3000-character window, so
+   a handler that grew - which it did, when the deny path gained the listener that was missing - pushed its own call out of
+   the window and the cases went red on a page that was correct. A check that names a length breaks when the code grows; a
+   check that names the block does not. */
+const denyStart = appJs.indexOf('no.onclick = () => {');
+const denyEnd = denyStart < 0 ? -1 : appJs.indexOf('\n      };', denyStart);
+const denyBody = denyStart < 0 ? '' : appJs.slice(denyStart, denyEnd < 0 ? appJs.length : denyEnd);
+check('the card\'s no calls denyPlan', /d\.denyPlan\(/.test(denyBody), true);
 check('the deny answer is recorded in the trace', /denyAnswer\s*=/.test(appJs), true);
 check('the deny answer is read from the promise, not from the promise object', /denied\.then\(/.test(appJs), true);
 /* THE MARKER HAS TO BE THE FIRST STATEMENT OF THE HANDLER, and it has to be a property write: the trace is an object, so
    a push() there would throw on the line meant to catch a throw. Main's line, 27 Dec 05:46. */
-const handlerBody = (appJs.match(/no\.onclick = \(\) => \{([\s\S]{0,3000})/) || [])[1] || '';
+const handlerBody = denyBody;
 check('the deny handler marks that it was reached', /denyClicked\s*=/.test(handlerBody), true);
 check('the marker is a property write, not a push on an object', /\.push\(/.test(handlerBody.split('\n')[1] || ''), false);
 /* AND THE CALL IS CAUGHT, so a throw names itself: run 52052789788 showed the handler ran and wrote nothing, with no
@@ -90,6 +97,32 @@ for (const [name, got, want] of cases) {
     console.log('ok   selftest: ' + name);
   }
 }
+// THE DENY PATH HAS TO LISTEN, AND THIS IS THE CASE THAT SAYS SO. Run 52076073493's deny RESULT carried no denyHops key
+// at all while the packaged app carried all four hops: the page subscribed to the shell's 'lucid:agent:event' stream in
+// exactly one place, inside the APPROVE handler, so every hop a deny produced went to a page with no listener. The check
+// reads lucid-web/app.js - the page, not the bridge - and requires a d.onEvent( subscription inside the no.onclick
+// handler, before the deny is sent. Its failing side was seen first: with the subscription removed this case prints FAIL
+// and the suite exits 1.
+{
+  const page = path.resolve(process.argv[2] || 'lucid-web/lucid-desk-agent.js').replace(/lucid-desk-agent\.js$/, 'app.js');
+  let src = '';
+  try { src = fs.readFileSync(page, 'utf8'); } catch (e) { src = ''; }
+  if (!src) {
+    console.log('COULD-NOT-RUN selftest: the deny path listens -> ' + page + ' could not be read');
+    process.exitCode = 3;
+  } else {
+    const start = src.indexOf('no.onclick = () => {');
+    const end = start < 0 ? -1 : src.indexOf('\n      };', start);
+    const body = start < 0 ? '' : src.slice(start, end < 0 ? src.length : end);
+    const listens = /d\.onEvent\(/.test(body);
+    const sends = /denyPlan\(/.test(body);
+    if (start < 0) { console.log('FAIL selftest: the deny path listens -> no no.onclick handler in ' + page); bad++; }
+    else if (!sends) { console.log('FAIL selftest: the deny path listens -> the handler does not call denyPlan, so this case read the wrong block'); bad++; }
+    else if (!listens) { console.log('FAIL selftest: the deny path listens -> the deny handler never subscribes to the shell\'s events, so every hop it produces lands nowhere'); bad++; }
+    else console.log('ok   selftest: the deny path listens to the shell\'s hops before it sends');
+  }
+}
+
 console.log('CASES RUN: ' + cases.length);
 if (bad) {
   console.log('FAIL: lucid-desk deny self-test: ' + bad + ' of ' + cases.length + ' cases did not behave');
