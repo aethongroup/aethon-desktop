@@ -593,6 +593,54 @@ MZ4Q
   fi
 fi
 
+# 21. A FRAME AFTER A TAP IS ONLY EVIDENCE IF IT WAS TAKEN AFTER THE TAP. Run 52074724905 tapped [data-wsnew="file"] at the
+# point the page itself named and the next control read "not on the screen" with no frame in between, so "the product ignored
+# the tap" and "the tap opened something else" were the same evidence. The gate now keeps a frame before and after every tap
+# and compares their bytes. The comparator gets its own planted cases here, built in this test and never read from the
+# machine: two identical frames must come back unchanged, two different frames changed, and a missing frame must be a
+# could-not-run rather than "unchanged" - which is the answer a comparator that quietly skips a missing file would give.
+FRAMES="$HERE/frames-differ.sh"
+if [ ! -f "$FRAMES" ]; then
+  echo "COULD-NOT-RUN: $FRAMES is missing, so whether the frames are fresh cannot be tested"
+  CR=$((CR + 1))
+else
+  FT=$(mktemp -d)
+  printf 'first frame\n' > "$FT/a.png"
+  printf 'second frame\n' > "$FT/b.png"
+  : > "$FT/empty.png"
+  O1=$(sh "$FRAMES" "$FT/a.png" "$FT/a.png" 2>&1); E1=$?
+  O2=$(sh "$FRAMES" "$FT/a.png" "$FT/b.png" 2>&1); E2=$?
+  O3=$(sh "$FRAMES" "$FT/a.png" "$FT/nosuch.png" 2>&1); E3=$?
+  O4=$(sh "$FRAMES" "$FT/a.png" "$FT/empty.png" 2>&1); E4=$?
+  if [ "$O1" = "unchanged" ] && [ "$E1" -eq 0 ] && [ "$O2" = "changed" ] && [ "$E2" -eq 0 ]; then
+    pass "two identical frames read unchanged and two different frames read changed"
+  else
+    fail "the frame comparator does not separate identical from different frames (identical: '$O1' exit $E1, different: '$O2' exit $E2)"
+  fi
+  if [ "$E3" -eq 3 ] && [ "$E4" -eq 3 ] && [ "${O3#COULD-NOT-RUN}" != "$O3" ] && [ "${O4#COULD-NOT-RUN}" != "$O4" ]; then
+    pass "a missing or empty frame is a could-not-run, not an unchanged screen"
+  else
+    fail "a missing or empty frame was not reported as a could-not-run (missing: '$O3' exit $E3, empty: '$O4' exit $E4)"
+  fi
+  rm -rf "$FT"
+  # the call site, so the comparator cannot sit in the tree unused while the taps go unframed
+  if grep -q 'frames-differ.sh "out/ctrl-\$_tslug.before.png" "out/ctrl-\$_tslug.tap.png"' "$SCRIPT"; then
+    pass "every control the gate taps compares the frame before it with the frame after it"
+  else
+    fail "the gate no longer compares a frame before and after the tap, so a tap's picture is assumed rather than taken"
+  fi
+  if grep -q '_data_wsfiles__1__)' "$SCRIPT" && grep -q 'NOT FRESH' "$SCRIPT"; then
+    pass "the files toggle, whose tap is known to open the column, must come back changed or the run says the frames are not fresh"
+  else
+    fail "nothing asserts that a tap known to change the screen changed it, so a stale frame would read as a product that did nothing"
+  fi
+  if grep -q 'STALE_FRAMES' "$SCRIPT" && grep -q 'THE FRAMES ARE NOT FRESH' "$SCRIPT"; then
+    pass "the summary carries the not-fresh finding, so a stale frame cannot end as a quiet pass"
+  else
+    fail "the summary does not carry the not-fresh finding"
+  fi
+fi
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 [ "${CR:-0}" -eq 0 ] || { echo "the self-test measured everything except the packed page, so this is a could-not-run rather than a pass"; exit 3; }

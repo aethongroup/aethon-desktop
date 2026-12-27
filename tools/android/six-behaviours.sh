@@ -35,6 +35,8 @@ shot() { adb exec-out screencap -p > "out/$1.png"; echo "frame: out/$1.png"; }
 # down as six defects in the app. A miss is recorded against the behaviour that needed it and its verdict says "not
 # measured", so a reader can tell "this does not work" from "we never got there".
 UNREACHED=""
+# FRAMES THAT ARE NOT FRESH. Set by the one control whose tap is known to change the screen; read by the summary.
+STALE_FRAMES=0
 unreached() {  # unreached <behaviour> [<control that was not there>]
   # THE CONTROL IS RECORDED, NOT JUST THE BEHAVIOUR. Run 52064026295 measured #camShot at 510,1130 and tapped it, then
   # found #camCancel absent and marked photo unreached - and the verdict still said "the shutter was never on the screen",
@@ -665,6 +667,7 @@ PY
       # THE TAP A PERSON MAKES, ONCE, AT THE SAME POINT - and then the page is read again. Whatever this leaves is what a thumb
       # would leave; the behaviour below is still unmeasured, but the product question is answered by this line.
       tap "$_tpt" 3
+      shot "ctrl-$_tslug.aftertap"
       python3 tools/android/page-eval.py --json \
         --expr "(function(){var b=document.querySelector('[data-wsnew]');var e=$_tfind;var r=e?e.getBoundingClientRect():null;return {naming_row_present:!!b,naming_row: b? b.tagName.toLowerCase() : null,target_w: r?Math.round(r.width):null,target_h: r?Math.round(r.height):null};})()" \
         > "out/ctrl-$_tslug.aftertap" 2>&1 || true
@@ -691,7 +694,29 @@ PY
       return 1 ;;
   esac
   echo "$_tbeh: $_tid is at $_tpt by the page's own rect, and the page says '$_tfound' is at that point (out/ctrl-$_tslug.raw)" | tee -a out/3-controls.txt
+  # A TAP THE GATE MADE IS A TAP THE GATE MUST SHOW. Run 52074724905 measured [data-wsnew="file"] at 359,396, the page said
+  # the button itself was at that point, the run's own frame agreed with both - and then the next control was "not on the
+  # screen" with no frame in between, so "the product ignored the tap" and "the tap opened something else" were
+  # indistinguishable and the verdict had to say unmeasured. The frame after the tap is the difference between a finding and
+  # an inference: it is taken here, on every control that was tapped, and its path is written down so a reader knows where
+  # to look. A gate that cannot show what its own tap did has not measured the product, it has measured itself.
+  # AND A FRAME AFTER A TAP IS ONLY EVIDENCE IF IT WAS TAKEN AFTER THE TAP. A screenshot step that silently re-serves the
+  # previous frame looks exactly like a product that ignored the tap, which is the same answer with the opposite meaning. So
+  # the frame before the tap is kept as well, and the one control whose tap is known to change the screen - the files toggle,
+  # which opens the column - must come back changed. If it does not, the frames are not fresh and the summary says so instead
+  # of reporting verdicts built on a stale picture.
+  shot "ctrl-$_tslug.before"
   tap "$_tpt" "$_thold"
+  shot "ctrl-$_tslug.tap"
+  _tdiff=$(sh tools/android/frames-differ.sh "out/ctrl-$_tslug.before.png" "out/ctrl-$_tslug.tap.png" 2>&1) || _tdiff="COULD-NOT-RUN: the two frames were not compared ($_tdiff)"
+  echo "  frames around the tap: out/ctrl-$_tslug.before.png -> out/ctrl-$_tslug.tap.png: $_tdiff" | tee -a out/3-controls.txt
+  case "$_tslug" in
+    _data_wsfiles__1__)
+      if [ "$_tdiff" != "changed" ]; then
+        STALE_FRAMES=$((STALE_FRAMES + 1))
+        echo "NOT FRESH: the files toggle was tapped and the frame after it is $_tdiff from the frame before it, and that tap opens the column - so the frames this run kept are not pictures of the screen after the tap, and no verdict here can be read as a picture of what the product did. This is the gate, not the product." | tee -a out/3-controls.txt
+      fi ;;
+  esac
 }
 
 # ---------------------------------------------------------------- behaviour 1 and 2: a file, a folder
@@ -1048,6 +1073,9 @@ fi
 # a run list exactly like a job that failed, so the red has to say which it is without anyone opening it: measured,
 # failed and unmeasured, by number, in one sentence, at the top of the summary.
 SUMMARY="six behaviours: $((6 - FAILED - COULD_NOT_RUN)) measured and working, $FAILED failed, $COULD_NOT_RUN unmeasured"
+if [ "${STALE_FRAMES:-0}" -gt 0 ]; then
+  SUMMARY="$SUMMARY; THE FRAMES ARE NOT FRESH ($STALE_FRAMES control(s) tapped without the screen changing), so no verdict above is a picture of what the product did"
+fi
 echo "VERDICTS: $SUMMARY" | tee -a out/17-verdicts.txt
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   _sm="${GITHUB_STEP_SUMMARY}.ah"
