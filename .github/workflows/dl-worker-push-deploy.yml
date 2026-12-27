@@ -229,6 +229,13 @@ jobs:
           node-version: '22'
       - name: Build leases clear on finish, expire on dead runs and preserve the release document
         run: node --test tools/release/datum-dl-worker/build-status.test.mjs
+      # The document route is retired on this Worker's own host (main, 2026-12-27 19:49: it answered 500
+      # "error code: 1101" there while every other route answered, and nothing in this tree reads it from that
+      # host). This runs on every deploy so the retirement cannot quietly un-retire, and so the successor urls
+      # are held to a host that resolves rather than to the one with no DNS that they named until tonight.
+      - name: The document is retired on the Worker host, and the successor urls name a host that resolves
+        if: ${{ !cancelled() }}
+        run: node tools/release/datum-dl-worker/retired-on-worker-host.test.mjs
       # The hooks live in seventeen jobs across sixteen workflows, and the first landing of them was
       # checked by reading a truncated file list - which is how a claim about twenty-odd files gets made
       # without a check. This asks each hook the four questions a reader cannot ask by eye.

@@ -1282,7 +1282,14 @@ function boundAsset(repo, tag, asset) {
 /* A retired row's successor is an object on BOTH hosts, with absolute urls, so the two answers are the
    same fact addressed the same way. The generator (tools/release/route-answer.mjs) writes the same object
    and the same sentence; route-answer-equal.test.mjs asserts the two are identical. */
-var PUBLIC_BASE = "https://aethon-dl.aethongroup.workers.dev";
+/* THE SUCCESSOR URLS POINT AT A HOST THAT RESOLVES. This was https://aethon-dl.aethongroup.workers.dev, and that host has
+   no DNS at all (measured 2026-12-27 19:47 EET: Name or service not known from two resolvers), so every
+   retired row's successor named an address nobody could reach - in a document that is live. datum-dl.pages.dev
+   is the host every consumer in this tree already reads and the one that answers /dl and /version. The
+   generator writes the same object (tools/release/route-answer.mjs) and route-answer-equal.test.mjs asserts
+   the two are identical, so the base is changed in both files in one commit: fixing one would leave the
+   document and the Worker disagreeing about the same row. */
+var PUBLIC_BASE = "https://datum-dl.pages.dev";
 function successorObject(retiredOf, os) {
   return {
     product: retiredOf,
@@ -3042,6 +3049,23 @@ async function handle(request, env, sentrixCompat) {
     var origin = url.origin;
     // /dl/version/... and /dl/sha256/... mean the same as /version/... and /sha256/...
     var path = url.pathname.replace(/^\/dl\/(?=(?:version|sha256)\/)/, "/");
+
+    /* /versions.json IS RETIRED ON THE WORKER'S OWN HOST. Measured 2026-12-27 19:47 EET: it answered 500
+       "error code: 1101" - a Worker exception - on datum-dl.aethongroup.workers.dev while every other route on
+       the same host answered (/version 200, /latest 302, /dl 302, / 302). Nothing in this repository reads the
+       document from that host: all seven consumers - ask-feed-rebuild.sh, deploy-prism.sh, latest-freshness.mjs,
+       page-version-check.py, publish-web-release.mjs, served-bytes.mjs and shortlink/index.html - read
+       https://datum-dl.pages.dev/versions.json. A 500 on a route nobody calls reads as an outage to anyone who
+       probes it; a 410 that names the document reads as a decision. main's call, 2026-12-27 19:49: retire it.
+       The canonical document is untouched and still served by the pages host. */
+    if (/^\/(?:document\/)?versions\.json$/.test(path) && /\.workers\.dev$/.test(url.hostname)) {
+      return jsonOut({
+        retired: true,
+        why: "/versions.json is served by the pages host, not by the Worker's own host",
+        document: "https://datum-dl.pages.dev/versions.json",
+        since: "2026-12-27"
+      }, 410, "no-store");
+    }
 
     if (path === '/build-status.js' && (request.method === 'GET' || request.method === 'HEAD')) {
       return new Response(request.method === 'HEAD' ? null : BUILD_STATUS_CLIENT_JS, {

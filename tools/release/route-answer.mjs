@@ -26,7 +26,14 @@
 /* The host that answers /dl and /version for a route the pages host does not serve. A retired row's
    successor is an object with absolute urls, identical on both hosts, so a reader never has to know which
    one answered. */
-const PUBLIC_BASE = 'https://aethon-dl.aethongroup.workers.dev';
+/* THE SUCCESSOR URLS POINT AT A HOST THAT RESOLVES. This was https://aethon-dl.aethongroup.workers.dev, and that host has
+   no DNS at all (measured 2026-12-27 19:47 EET: Name or service not known from two resolvers), so every
+   retired row's successor named an address nobody could reach - in a document that is live. datum-dl.pages.dev
+   is the host every consumer in this tree already reads and the one that answers /dl and /version. The
+   generator writes the same object (tools/release/route-answer.mjs) and route-answer-equal.test.mjs asserts
+   the two are identical, so the base is changed in both files in one commit: fixing one would leave the
+   document and the Worker disagreeing about the same row. */
+const PUBLIC_BASE = 'https://datum-dl.pages.dev';
 /* The sentence both hosts put on a retired row. Duplicated in worker.js because the worker cannot import
    from tools/; route-answer-equal.test.mjs asserts the two are the same string, which is the check that
    catches the drift. */
