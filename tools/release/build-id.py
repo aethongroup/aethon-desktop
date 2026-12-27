@@ -666,7 +666,7 @@ def _audit_self_test():
         subprocess.run(["git", "-C", os.path.join(d, "tree"), "init", "-q"], check=False)
         subprocess.run(["git", "-C", os.path.join(d, "tree"), "add", "-A"], check=False)
         return d, os.path.join(d, "tree")
-    d, t = tree('<meta name="build" content="vabc1234">\n')
+    d, t = tree('<meta name="build" content="vabc123456789">\n')
     rc = audit_normalisation(t, None)
     ok("a stamped page passes: the token is blanked before it is hashed") if rc == 0 else bad("a stamped page wanted 0, got %d" % rc)
     real = globals()["_normalise"]
