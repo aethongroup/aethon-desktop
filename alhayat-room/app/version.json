@@ -1,10 +1,10 @@
 {
-  "version": "1.5.280",
-  "webVersion": "1.5.280",
+  "version": "1.5.281",
+  "webVersion": "1.5.281",
   "date": "2026-12-27",
   "notes": {
-    "ar": "شاشة الإعدادات اتظبطت: رقم النسخة بقى في مكان واحد، والسطر اللي كان بيقول «تحت الخط ده · إعدادات البرنامج» اتشال، وزر «صورتك» اللي كان في الهيدر وملوش لازمة اتشال، وصفوف الشكل والكتب واللغة بقت على نظام واحد، وزر التحديث بقى «افحص الآن» عشان الصف ما يقولش اسمه مرتين، وكلمة «تلقائي» بقت «حسب الموبايل» في الشكل عشان ما تتلخبطش مع «تلقائي» بتاع الكتب.",
-    "en": "The settings screen: the version number now appears once, the \"under this line · the program's settings\" note is gone, the header \"your picture\" button that could not reach anything is gone, the appearance, shelf and language rows share one pattern, the update row's button reads \"check now\" so the row does not say its own name twice, and the appearance \"auto\" reads \"follow the phone\" so it is not confused with the shelf's \"auto\"."
+    "ar": "شاشة الإعدادات كملت: «مرخص من وزارة العمل» بقت في مكان واحد، وصف «التحديثات» اللي كان فاضي اتشال، وسطر الأرقام بقى يقول البيلد الحقيقي وبيقول الحساب موجود ولا لأ بشكل صح.",
+    "en": "The settings screen finished: the licence line appears once, the empty \"updates\" row is gone, and the identity line reports the real build and whether an account is present."
   },
   "id_def": 4
 }

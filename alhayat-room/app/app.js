@@ -950,13 +950,14 @@ function diagLine() {
     /* a page served straight from the tree has no build stamp and answers 0.0.0; saying "unknown" is honest, and the
        deployed page answers its own version */
     "app=" + (APP_VERSION && APP_VERSION !== "0.0.0" ? APP_VERSION : "unknown"),
-    "build=" + ((state.banner && state.banner.build) || (state.banner && state.banner.version) || "-"),
+    "build=" + ((document.querySelector('meta[name="build"]') || {}).content || (state.banner && state.banner.build) || "-"),
     "device=" + DEVICE,
     "lang=" + state.lang,
     "theme=" + state.theme,
     "colour=" + (c.mode === "cycle" ? "cycle" : (c.pick || "-")),
     "room=" + (state.room.conn || "idle") + "/" + people,
-    "account=" + (LS.get("ah.token", null) ? "yes" : "no"),
+    "account=" + ((LS.get("ah.name", "") || "").trim() ? "yes" : "no"),
+    "token=" + (LS.get("ah.token", null) ? "yes" : "no"),
     "screen=" + innerWidth + "x" + innerHeight,
     "shell=" + (window.AlHayatNative ? "native" : "web"),
     "content=" + (window.CONTENT ? (window.CONTENT.version || "loaded") : "none"),
@@ -1948,7 +1949,6 @@ function viewSettings() {
            the thing on this screen that is his; it used to become a second, larger copy of the update sentence. -->
       <div class="hero-k">${escH(t("account"))}</div>
       <h2 class="hero-t" dir="auto">${escH(nm || t("guest"))}</h2>
-      <div class="hero-m">${escH(t("licence"))}</div>
     </div>
   </section>
   `;
@@ -1988,7 +1988,6 @@ function viewSettings() {
   </section>
   <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("about_name")}</b><small>${t("licence")}</small></div><img class="cmark sm" src="brand/alhayat-mark-148.png" alt=""></div>
-    <div class="row" style="border-bottom:0"><div class="tx"><b>${t("updates")}</b><small>${t("about_hint")}</small></div></div>
   </section>
   ${state.avatars && !state.profile ? avatarSheet() : ""}
   ${state.cam && !state.profile ? camSheet() : ""}
