@@ -12,6 +12,13 @@ name: Al-Mahdy site deploy
 # has: buildstamp's content id, lint-edits, routegate, smoke, bootguard, the served-bytes comparison and the
 # two 401 assertions. If any of them fails, nothing is uploaded and this job is red.
 #
+# BEFORE DISPATCHING THIS, ASK WHETHER ONE IS ALREADY QUEUED:
+#   node tools/ci/dispatch-guard.mjs --workflow almahdy-site-deploy.yml --ref main
+# It names any run on this ref that has not finished, with its id, its state and how long it has waited, and
+# refuses when there is one. Measured 2026-12-27: two lanes dispatched this workflow fifty seconds apart, each
+# for the gate store, neither knowing about the other - and the guard would have told the second one the first
+# one's run id. A second dispatch does not make the first faster; it takes the slot the first is waiting for.
+#
 # What it needs: a Cloudflare Pages deploy token for the almahdy-store project, as ALMAHDY_CF_API_TOKEN or,
 # failing that, the account token a dozen workflows here already share. It does NOT need a credential for
 # aethongroup/almahdy any more: from 2026-12-16 the product is vendored at almahdy-store-src/, pinned by
