@@ -135,12 +135,20 @@ def load_state():
 
 
 def save_state(state):
+    """Write the state, and say so when it cannot be written.
+
+    A capture-mode NOTICE is printed once and remembered here. When the write failed silently, the next run
+    printed it again and the run after that printed it again, and the only visible difference was noise -
+    the same class as an exception landing in the branch that means "found nothing", one level up: a
+    failure that reads as a normal run.
+    """
     try:
         os.makedirs(os.path.dirname(STATE), exist_ok=True)
         with open(STATE, "w") as fh:
             json.dump(state, fh, indent=2)
-    except Exception:
-        pass
+    except Exception as e:
+        print("STATE NOT SAVED: %s could not be written (%s: %s), so a notice already printed may print again"
+              % (STATE, type(e).__name__, e))
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
