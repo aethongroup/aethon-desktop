@@ -160,8 +160,11 @@ jobs:
       - name: What the page will show, read from the host
         run: |
           body=$(curl -sS --max-time 30 "$HOST/")
+          # FIXED-STRING GREP, because the token is a literal. 'plats[os]' as a basic regular expression means
+          # "plats" followed by one of o or s - so it matched neither the page nor anything else, and run
+          # 52104720919 failed with "the served page does not carry 'plats[os]'" on the page that carries it.
           for s in 'الحياة' 'plats[os]'; do
-            echo "$body" | grep -q "$s" || { echo "FAIL: the served page does not carry '$s'"; exit 1; }
+            echo "$body" | grep -qF -- "$s" || { echo "FAIL: the served page does not carry '$s'"; exit 1; }
           done
           # MAC IS READ FROM THE FEED NOW, so the sentence that declared it unbuilt must be gone. This check used
           # to grep for 'noMac', which only proved the string survived - it would have passed on the very page
