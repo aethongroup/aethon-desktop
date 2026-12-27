@@ -2222,6 +2222,14 @@ html[data-theme="light"] .ws .ws-acts .run:not(:disabled){
    the header row where the languages are and keeping its one shape: a square-ish glass control with the play mark,
    not a full-width pill. It carries its own theme rules at the end of the file for the same reason the column's
    version does - an older rule of equal specificity must not repaint it. */
+/* ONE SIZE FOR THE THREE CONTROLS, BECAUSE HE ASKED FOR IT THREE TIMES. His words on 26 Dec: option 1 at the size of
+   option 2, the buttons a little bigger so they read, the width shorter in the code screen, and «ابعت حجم التلات ازرار
+   قد بعض» - make the three buttons the same size. Measured on the served 1.5.301 before this rule: اشرح 48x32, the run
+   control 46x40, the language picker 98 wide - three sizes in one row. They are now 96 by 40 each: equal, taller than
+   the 32 two of them were, and narrower than the 97 the widest thing in this row's neighbourhood measured. The picker
+   keeps its own look, only its box is fixed, and the run control keeps the glass treatment he asked for by name. */
+.code-tools>#explainBtn,.code-tools>#wsRun,.code-tools>.lang-pick{
+  width:96px;min-width:96px;max-width:96px;height:40px;min-height:40px;box-sizing:border-box;padding:0 8px;flex:0 0 auto}
 .run-glass{flex:0 0 auto;width:46px;height:40px;display:grid;place-items:center;
   border-radius:var(--r-ctl);cursor:pointer;transition:background .2s,transform .12s}
 .run-glass svg{width:15px;height:15px;display:block}

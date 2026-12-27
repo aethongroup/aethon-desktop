@@ -1,10 +1,10 @@
 {
-  "version": "1.5.302",
-  "webVersion": "1.5.302",
+  "version": "1.5.303",
+  "webVersion": "1.5.303",
   "date": "2026-12-27",
   "notes": {
-    "ar": "زر «اضغط واتكلم» رجع في الغرفة جنب مايك التشغيل. اضغط واتكلم، وسيب صباعك والمايك بيقفل لوحده.",
-    "en": "Hold-to-talk is back in the room beside the mic toggle. Hold to speak, let go and the mic closes itself."
+    "ar": "التلات أزرار في شاشة الكود بقوا نفس الحجم: أطول شوية وأقصر في العرض.",
+    "en": "The three controls on the code screen are one size now: a little taller, and shorter in width."
   },
   "id_def": 4
 }
