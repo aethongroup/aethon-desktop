@@ -116,8 +116,8 @@
       "product": "cortex",
       "look": "the 9 direction, with aurora",
       "claim_form": null,
-      "claim_note": "Chosen on 23 Dec and not yet pinned to a build. The row exists so the gap is printed rather than forgotten.",
-      "unpinned_reason": "no pinned_build and no round reference. The id previously carried as CORTEX's round is LUCID's ten-directions list at 18:34:37, so round_ref is null and must stay null rather than cite a round that is not CORTEX's.",
+      "claim_note": "Chosen on 23 Dec and not yet pinned to a build. The row exists so the gap is printed rather than forgotten, and so the next person knows the look is his decision that nothing has carried yet.",
+      "unpinned_reason": "no pinned_build, and this is a statement about the look rather than a missing number: no build is known to carry it. He chose the 9 direction with aurora on 2026-12-23 (the two approval ids below), the decision was never carried into a build this lane can name, and CORTEX's shipped row is app 5.162.23 carrying web build v8bb3cc8 - which is the build a future pin should compare against, not evidence that it carries this look. Naming a build without that evidence would turn a gap into a claim, so the row says so in words instead of being absent. A pin deleted for having no approval would be a different thing: this one has two.",
       "rows": [],
       "proved_by": {
         "approval_refs": [
@@ -134,32 +134,6 @@
         ],
         "round_ref": null,
         "proof": []
-      },
-      "served": {
-        "version_url": null,
-        "bytes_url": null,
-        "sha256": null
-      },
-      "rules": []
-    },
-    {
-      "product": "lucid",
-      "look": "not direction 4",
-      "claim_form": null,
-      "claim_note": "The direction he turned down on 18 Dec is recorded; the look he chose in its place is not yet pinned to a build.",
-      "unpinned_reason": "the hold quote has no message id in the record, so it is written here and not cited as an approval",
-      "rows": [],
-      "proved_by": {
-        "approval_refs": [],
-        "round_ref": null,
-        "proof": [],
-        "uncited": [
-          {
-            "at": "2026-12-18",
-            "said": "direction 4 is not it",
-            "why_uncited": "the quote has no message id in the record, so citing it as an approval would be citing something nobody can look up. It stays a statement until an id exists."
-          }
-        ]
       },
       "served": {
         "version_url": null,
