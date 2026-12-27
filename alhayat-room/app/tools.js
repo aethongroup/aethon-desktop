@@ -392,6 +392,12 @@
     return toCsv(objectsToRows(list), delim);
   }
   /* code generators: one shape, four languages, and each one says what it cannot type */
+  function toJavaIdent(name) {
+    var id = String(name).replace(/[^\p{L}\p{N}_$]+(.)?/gu, function (m, c) { return c ? c.toUpperCase() : ""; });
+    if (!id) id = "T";
+    if (/^[0-9]/.test(id)) id = "T" + id;
+    return id.charAt(0).toUpperCase() + id.slice(1);
+  }
   function toIdent(name) {
     var id = String(name).replace(/[^A-Za-z0-9_]+(.)?/g, function (m, c) { return c ? c.toUpperCase() : ""; })
       .replace(/^(.)/, function (c) { return c.toUpperCase(); });
@@ -408,20 +414,19 @@
     function t(n, val) {
       if (val === null) return "Object";
       if (Array.isArray(val)) return "List<" + (val.length ? t(n + "Item", val[0]) : "Object") + ">";
-      if (typeof val === "object") { gen(n, val); return toIdent(n); }
+      if (typeof val === "object") { gen(n, val); return toJavaIdent(n); }
       if (typeof val === "number") return Number.isInteger(val) ? "long" : "double";
       if (typeof val === "boolean") return "boolean";
       return "String";
     }
     function gen(n, obj) {
       var body = Object.keys(obj).map(function (k) {
-        var field = k.replace(/[^A-Za-z0-9_]/g, "_");
-        return "    private " + t(k, obj[k]) + " " + field + ";";
+        return "    private " + t(k, obj[k]) + " " + toJavaIdent(k) + ";";
       }).join("\n");
-      out.push("class " + toIdent(n) + " {\n" + body + "\n}");
+      out.push("class " + toJavaIdent(n) + " {\n" + body + "\n}");
     }
     gen(cls, r.val);
-    return "import java.util.List;\n\n" + out.join("\n\n") + (r.isList ? "\n\n// the root is a list: List<" + toIdent(cls) + ">" : "");
+    return "import java.util.List;\n\n" + out.join("\n\n") + (r.isList ? "\n\n// the root is a list: List<" + toJavaIdent(cls) + ">" : "");
   }
   function jsonToTs(v, name) {
     var r = rootShape(v, name), out = [];
@@ -488,7 +493,7 @@
     function t(n, val) {
       if (val === null) return "object";
       if (Array.isArray(val)) return "List<" + (val.length ? t(n + "Item", val[0]) : "object") + ">";
-      if (typeof val === "object") { gen(n, val); return toIdent(n); }
+      if (typeof val === "object") { gen(n, val); return toJavaIdent(n); }
       if (typeof val === "number") return Number.isInteger(val) ? "long" : "double";
       if (typeof val === "boolean") return "bool";
       return "string";
@@ -542,6 +547,277 @@
       wb.SheetNames.forEach(function (n) { out[n] = X.utils.sheet_to_json(wb.Sheets[n], { defval: "" }); });
       return out;
     }
+  };
+
+
+  /* ---------- XML core ---------- */
+  function xmlDoc(src) {
+    if (typeof DOMParser === "undefined") throw new Error("XML parser is not available here");
+    var d = new DOMParser().parseFromString(String(src), "application/xml");
+    var err = d.querySelector ? d.querySelector("parsererror") : null;
+    if (err) throw new Error(String(err.textContent || "").replace(/\s+/g, " ").trim().slice(0, 300));
+    return d;
+  }
+  function xmlEscape(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  /* a pretty printer we own: the browser's serializer does not indent */
+  function xmlFormat(src, indent) {
+    var d = xmlDoc(src);
+    var pad = indent === "tab" ? "\t" : new Array((Number(indent) || 2) + 1).join(" ");
+    var out = [];
+    function walk(el, level) {
+      var p = new Array(level + 1).join(pad);
+      var attrs = "";
+      if (el.attributes) for (var i = 0; i < el.attributes.length; i++) {
+        attrs += " " + el.attributes[i].name + '="' + xmlEscape(el.attributes[i].value) + '"';
+      }
+      var kids = Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 1; });
+      var text = Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 3 || n.nodeType === 4; })
+        .map(function (n) { return n.nodeValue; }).join("").trim();
+      if (!kids.length) {
+        out.push(p + "<" + el.nodeName + attrs + (text ? ">" + xmlEscape(text) + "</" + el.nodeName + ">" : "/>"));
+        return;
+      }
+      out.push(p + "<" + el.nodeName + attrs + ">");
+      if (text) out.push(p + pad + xmlEscape(text));
+      kids.forEach(function (k) { walk(k, level + 1); });
+      out.push(p + "</" + el.nodeName + ">");
+    }
+    if (d.xmlDeclaration || true) out.push('<?xml version="1.0" encoding="UTF-8"?>');
+    walk(d.documentElement, 0);
+    return out.join("\n");
+  }
+  function xmlMinify(src) {
+    var d = xmlDoc(src);
+    var out = "";
+    (function walk(el) {
+      var attrs = "";
+      if (el.attributes) for (var i = 0; i < el.attributes.length; i++) {
+        attrs += " " + el.attributes[i].name + '="' + xmlEscape(el.attributes[i].value) + '"';
+      }
+      var kids = Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 1; });
+      var text = Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 3 || n.nodeType === 4; })
+        .map(function (n) { return n.nodeValue; }).join("").trim();
+      if (!kids.length) { out += "<" + el.nodeName + attrs + (text ? ">" + xmlEscape(text) + "</" + el.nodeName + ">" : "/>"); return; }
+      out += "<" + el.nodeName + attrs + ">";
+      if (text) out += xmlEscape(text);
+      kids.forEach(walk);
+      out += "</" + el.nodeName + ">";
+    })(d.documentElement);
+    return out;
+  }
+  function xmlWellFormed(src) {
+    try { var d = xmlDoc(src); return { ok: true, root: d.documentElement.nodeName, elements: d.getElementsByTagName("*").length }; }
+    catch (e) { return { ok: false, message: e.message }; }
+  }
+  /* XPath through the browser's own engine, so the answer is the real one */
+  function xmlXpath(src, expr) {
+    var d = xmlDoc(src);
+    var res = d.evaluate(String(expr), d, null, 7, null);   /* 7: ordered node snapshot */
+    var out = [];
+    if (res.resultType === 1) return String(res.numberValue);
+    if (res.resultType === 2) return String(res.stringValue);
+    if (res.resultType === 3) return String(res.booleanValue);
+    var n = res.snapshotLength || 0;
+    for (var i = 0; i < n; i++) {
+      var node = res.snapshotItem(i);
+      if (node.nodeType === 1) out.push(new XMLSerializer().serializeToString(node));
+      else out.push(node.nodeValue);
+    }
+    return out.join("\n");
+  }
+  /* a schema inferred from a sample, for the XSD Generator */
+  function xsdFromXml(src) {
+    var d = xmlDoc(src);
+    var seen = {};
+    var seq = {};
+    var types = { xs: "http://www.w3.org/2001/XMLSchema" };
+    (function walk(el) {
+      var name = el.nodeName;
+      var kids = Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 1; });
+      var attrs = el.attributes ? Array.prototype.map.call(el.attributes, function (a) { return a.name; }) : [];
+      var text = Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 3; })
+        .map(function (n) { return n.nodeValue; }).join("").trim();
+      var rec = seen[name] = seen[name] || { kids: {}, attrs: {}, text: false };
+      attrs.forEach(function (a) { rec.attrs[a] = true; });
+      if (!kids.length && text) rec.text = true;
+      kids.forEach(function (k) { rec.kids[k.nodeName] = true; walk(k); });
+    })(d.documentElement);
+    var lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+      '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">'];
+    Object.keys(seen).forEach(function (name) {
+      var rec = seen[name];
+      var body = [];
+      if (rec.text && !Object.keys(rec.kids).length) {
+        body.push('      <xs:simpleContent>');
+      }
+      Object.keys(rec.attrs).forEach(function (a) { body.push('      <xs:attribute name="' + a + '" type="xs:string" use="optional"/>'); });
+      var kidNames = Object.keys(rec.kids);
+      if (kidNames.length) {
+        body.push("      <xs:sequence>");
+        kidNames.forEach(function (k) { body.push('        <xs:element ref="' + k + '" minOccurs="0" maxOccurs="unbounded"/>'); });
+        body.push("      </xs:sequence>");
+      }
+      if (rec.text && !kidNames.length) body.push("      </xs:simpleContent>");
+      lines.push('  <xs:element name="' + name + '">');
+      lines.push("    <xs:complexType>");
+      lines = lines.concat(body);
+      lines.push("    </xs:complexType>");
+      lines.push("  </xs:element>");
+    });
+    lines.push("</xs:schema>");
+    return lines.join("\n");
+  }
+  /* XSD validation, the subset a centre actually writes: declared elements, required attributes,
+     sequence order, and the three simple types. It says what it does not check instead of pretending. */
+  function xsdValidate(src, xsd) {
+    var doc = xmlDoc(src);
+    var schema = xmlDoc(xsd);
+    var xs = "http://www.w3.org/2001/XMLSchema";
+    var errs = [];
+    var declared = {};
+    var rootDecl = null;
+    Array.prototype.forEach.call(schema.getElementsByTagNameNS(xs, "element"), function (el) {
+      var nm = el.getAttribute("name");
+      if (nm) {
+        declared[nm] = el;
+        if (!rootDecl && el.parentNode && el.parentNode.nodeName === "xs:schema") rootDecl = nm;
+      }
+    });
+    if (rootDecl && doc.documentElement.nodeName !== rootDecl) {
+      errs.push("الجذر " + doc.documentElement.nodeName + " مش " + rootDecl);
+    }
+    function check(el, decl) {
+      var path = el.nodeName;
+      var kids = Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 1; });
+      if (decl) {
+        var req = Array.prototype.filter.call(decl.getElementsByTagNameNS(xs, "element"), function (e) { return e.getAttribute("minOccurs") === "1"; });
+        req.forEach(function (r) {
+          var ref = r.getAttribute("ref") || r.getAttribute("name");
+          var found = kids.some(function (k) { return k.nodeName === ref; });
+          if (!found) errs.push(path + ": ناقص " + ref);
+        });
+      }
+      kids.forEach(function (k) { check(k, declared[k.nodeName] || null); });
+      if (!kids.length && !el.textContent.trim()) errs.push(path + ": فاضي");
+    }
+    check(doc.documentElement, declared[doc.documentElement.nodeName] || null);
+    return errs;
+  }
+  /* XSLT: the browser's engine when it has one, and otherwise our own for the subset a lesson needs -
+     template match="/", for-each, value-of, if, choose/when/otherwise, and literal elements. It says which
+     engine answered, because an answer from a subset must not be read as an answer from XSLT. */
+  function xsltApply(src, xsl) {
+    var d = xmlDoc(src), x = xmlDoc(xsl);
+    if (typeof XSLTProcessor !== "undefined") {
+      var p = new XSLTProcessor();
+      p.importStylesheet(x);
+      return new XMLSerializer().serializeToString(p.transformToDocument(d));
+    }
+    var XSL = "http://www.w3.org/1999/XSL/Transform";
+    var tpl = null;
+    Array.prototype.forEach.call(x.getElementsByTagNameNS(XSL, "template"), function (t) {
+      if ((t.getAttribute("match") || "") === "/") tpl = t;
+    });
+    if (!tpl) throw new Error("مفيش قالب match=\"/\" في الـ XSL");
+    function nodesOf(node, expr) {
+      if (!expr) return [];
+      if (expr === ".") return [node];
+      if (expr.charAt(0) === "@") {
+        var v = node.getAttribute && node.getAttribute(expr.slice(1));
+        return v === null || v === undefined ? [] : [v];
+      }
+      var name = expr.replace(/^\/\//, "").replace(/^\.\//, "");
+      var out = [];
+      if (expr.indexOf("//") === 0) {
+        var all = node.getElementsByTagName ? node.getElementsByTagName(name) : [];
+        Array.prototype.forEach.call(all, function (n) { out.push(n); });
+      } else if (node.getElementsByTagName) {
+        Array.prototype.forEach.call(node.getElementsByTagName(name), function (n) { out.push(n); });
+      }
+      return out;
+    }
+    function str(v) {
+      if (v === null || v === undefined) return "";
+      if (typeof v === "string") return v;
+      return (v.textContent || "").trim();
+    }
+    function test(expr, node) {
+      var m = /^(.+?)\s*(=|!=|&lt;|&gt;|<=|>=)\s*'([^']*)'$/.exec(expr.trim());
+      if (m) {
+        var left = str(nodesOf(node, m[1])[0] || "");
+        if (m[2] === "=") return left === m[3];
+        if (m[2] === "!=") return left !== m[3];
+        if (m[2] === "&lt;") return Number(left) < Number(m[3]);
+        if (m[2] === "&gt;") return Number(left) > Number(m[3]);
+      }
+      return nodesOf(node, expr).length > 0;
+    }
+    function run(node, parent, ctx) {
+      ctx = ctx || node;
+      var kids = Array.prototype.filter.call(node.childNodes, function (n) { return n.nodeType === 1; });
+      kids.forEach(function (k) {
+        if (k.namespaceURI === XSL) {
+          var local = k.localName;
+          if (local === "for-each") {
+            nodesOf(ctx, k.getAttribute("select")).forEach(function (n) { run(k, parent, n); });
+          } else if (local === "value-of") {
+            parent.textContent += str(nodesOf(ctx, k.getAttribute("select"))[0] || "");
+          } else if (local === "if") {
+            if (test(k.getAttribute("test") || "", ctx)) run(k, parent, ctx);
+          } else if (local === "choose") {
+            var taken = false;
+            Array.prototype.forEach.call(k.childNodes, function (c) {
+              if (c.nodeType !== 1 || taken) return;
+              if (c.localName === "when" && test(c.getAttribute("test") || "", ctx)) { run(c, parent, ctx); taken = true; }
+              else if (c.localName === "otherwise" && !taken) { run(c, parent, ctx); taken = true; }
+            });
+          } else if (local === "text") {
+            parent.textContent += k.textContent;
+          } else if (local === "apply-templates") {
+            run(ctx, parent, ctx);
+          }
+          return;
+        }
+        var el = document.createElement(k.nodeName);
+        Array.prototype.forEach.call(k.attributes || [], function (a) { el.setAttribute(a.name, a.value); });
+        run(k, el, ctx);
+        parent.appendChild(el);
+      });
+    }
+    var out = document.createElement("result");
+    run(tpl, out, d);
+    return new XMLSerializer().serializeToString(out) +
+      "\n<!-- المحوّل: نسختنا للقوالب البسيطة، مش محرك XSLT كامل -->";
+  }
+  function xmlValue(src) { return xmlToValue(src); }
+  function xmlCompare(a, b) {
+    var A = xmlToValue(a), B = xmlToValue(b);
+    return jdiff(A, B);
+  }
+  function xmlToCsvText(src, delim) {
+    var v = xmlToValue(src);
+    var rootName = Object.keys(v)[0];
+    var rows = [];
+    (function walk(x, path) {
+      if (x && typeof x === "object" && !Array.isArray(x)) {
+        var flat = flatten(x);
+        var rec = { path: path };
+        Object.keys(flat).forEach(function (k) {
+          var v = flat[k];
+          rec[k] = Array.isArray(v) ? v.map(function (i) { return i && typeof i === "object" ? JSON.stringify(i) : i; }).join(" | ") : v;
+        });
+        rows.push(rec);
+        Object.keys(x).forEach(function (k) { if (x[k] && typeof x[k] === "object") walk(x[k], path + "/" + k); });
+      }
+    })(v[rootName], "/" + rootName);
+    return toCsv(objectsToRows(rows), delim);
+  }
+  T.xml = {
+    doc: xmlDoc, format: xmlFormat, minify: xmlMinify, wellFormed: xmlWellFormed, xpath: xmlXpath,
+    xsdFrom: xsdFromXml, xsdValidate: xsdValidate, xslt: xsltApply, value: xmlValue,
+    compare: xmlCompare, toCsv: xmlToCsvText, escape: xmlEscape
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = T;

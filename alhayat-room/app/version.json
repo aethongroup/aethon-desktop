@@ -1,10 +1,10 @@
 {
-  "version": "1.5.285",
-  "webVersion": "1.5.285",
+  "version": "1.5.286",
+  "webVersion": "1.5.286",
   "date": "2026-12-27",
   "notes": {
-    "ar": "مكتبة الأدوات جوه التطبيق: 28 أداة شغالة على الجهاز من غير نت ولا صفحات برّه، ومعاها SheetJS لملفات Excel.",
-    "en": "The tools library inside the app: 28 utilities that run on the device with no network and no third-party page, plus SheetJS for Excel files."
+    "ar": "مكتبة الأدوات كملت: 43 أداة، منها مجموعة XML (XPath وXSL بجزء بنشتغله بنفسنا، ومكتوب في الشاشة إنه جزء مش XSLT كامل) وملفات Excel.",
+    "en": "The tools library is complete: 43 utilities, including the XML group (XPath, and an XSL viewer that runs our own subset rather than full XSLT - the screen says so) and Excel files."
   },
   "id_def": 4
 }

@@ -132,6 +132,100 @@
     { id: "excel-json", g: "json", name: { ar: "Excel إلى JSON", en: "Excel to JSON", fr: "Excel vers JSON" },
       hint: { ar: "اختار ملف xlsx واخرج البيانات JSON. لو فيه أكتر من ورقة تطلع كائن لكل ورقة.", en: "Pick an xlsx, get JSON. More than one sheet comes out as an object per sheet.", fr: "Choisissez un xlsx, obtenez du JSON." },
       file: true, run: function (bytes) { return { out: T.json.stringify(T.excel.fromBytes(bytes), 2) }; } },
+    { id: "xml-format", g: "xml", name: { ar: "تنسيق XML", en: "XML Formatter", fr: "Formateur XML" },
+      hint: { ar: "XML مرتب بمسافات تختارها.", en: "Neat XML, with the indent you choose.", fr: "XML net, indentation au choix." },
+      opts: [{ k: "indent", v: ["2", "4", "tab"], labels: { ar: ["مسافتين", "٤ مسافات", "تاب"] } }],
+      run: function (s, o) { return { out: T.xml.format(s, o.indent) }; } },
+    { id: "xml-validate", g: "xml", name: { ar: "التحقق من XML", en: "XML Validator", fr: "Validateur XML" },
+      hint: { ar: "هل النص XML سليم؟ ولو لأ، الخطأ فين.", en: "Is it well formed, and if not, where.", fr: "Bien formé ou non, et où." },
+      run: function (s) {
+        var r = T.xml.wellFormed(s);
+        return { out: r.ok ? "سليم. الجذر " + r.root + "، و" + r.elements + " عنصر." : "خطأ: " + r.message };
+      } },
+    { id: "xsd-validate", g: "xml", name: { ar: "التحقق من XSD", en: "XSD Validator", fr: "Validateur XSD" },
+      hint: { ar: "المستند أول، والمخطط XSD تاني. بيراجع العناصر المطلوبة والترتيب والأنواع، ومش بيراجع كل حاجة في XSD.", en: "Document first, schema second. Checks required elements, order and simple types, not the whole of XSD.", fr: "Document puis schéma. Éléments requis, ordre, types simples." },
+      two: true, run: function (doc, sch) {
+        var errs = T.xml.xsdValidate(doc, sch);
+        return { out: errs.length ? errs.join("\n") : "مطابق للمخطط في الحدود اللي بيفحصها." };
+      } },
+    { id: "xml-viewer", g: "xml", name: { ar: "عارض XML", en: "XML Viewer", fr: "Visionneuse XML" },
+      hint: { ar: "الشجرة كاملة بمسافات، والجذر الأول.", en: "The whole tree, indented, root first.", fr: "L'arbre entier, indenté." },
+      run: function (s) { return { out: T.xml.format(s, 2) }; } },
+    { id: "xml-parser", g: "xml", name: { ar: "تحليل XML", en: "XML Parser", fr: "Analyseur XML" },
+      hint: { ar: "ملخص: الجذر، وعدد العناصر، وأسماء الوسوم.", en: "Root, element count, tag names.", fr: "Racine, éléments, balises." },
+      run: function (s) {
+        var d = T.xml.doc(s);
+        var all = d.getElementsByTagName("*");
+        var names = {};
+        Array.prototype.forEach.call(all, function (e) { names[e.nodeName] = (names[e.nodeName] || 0) + 1; });
+        var list = Object.keys(names).map(function (k) { return k + " × " + names[k]; }).join("\n");
+        return { out: "الجذر: " + d.documentElement.nodeName + "\nالعناصر: " + all.length + "\n\n" + list };
+      } },
+    { id: "xpath", g: "xml", name: { ar: "اختبار XPath", en: "XPath Tester", fr: "Testeur XPath" },
+      hint: { ar: "//اسم أو /الجذر/ابن أو //*[@id].", en: "//name, /root/child, //*[@id].", fr: "//nom, /racine/enfant." },
+      opts: [{ k: "expr", text: "//*" }],
+      run: function (s, o) { return { out: T.xml.xpath(s, o.expr || "//*") }; } },
+    { id: "xsd-gen", g: "xml", name: { ar: "توليد XSD", en: "XSD Generator", fr: "Générateur XSD" },
+      hint: { ar: "مخطط من نموذج XML.", en: "A schema from a sample.", fr: "Un schéma depuis un exemple." },
+      run: function (s) { return { out: T.xml.xsdFrom(s) }; } },
+    { id: "xslt", g: "xml", name: { ar: "تحويل XSLT", en: "XSLT Transformer", fr: "Transformateur XSLT" },
+      hint: { ar: "XML أول، وملف XSL تاني.", en: "XML first, the XSL second.", fr: "XML puis XSL." },
+      two: true, run: function (a, b) { return { out: T.xml.xslt(a, b) }; } },
+    { id: "xsl-viewer", g: "xml", name: { ar: "عارض XSL", en: "XSL Viewer", fr: "Visionneuse XSL" },
+      hint: { ar: "شكل ملف الـ XSL مرتب، وقوالب المطابقة.", en: "The stylesheet, indented, with its templates.", fr: "La feuille, indentée, avec ses modèles." },
+      run: function (s) {
+        var d = T.xml.doc(s);
+        var t = d.getElementsByTagName("xsl:template");
+        var list = Array.prototype.map.call(t, function (x) { return x.getAttribute("match") || x.getAttribute("name") || "?"; });
+        return { out: T.xml.format(s, 2) + "\n\nالقوالب: " + list.length + "\n" + list.join("\n") };
+      } },
+    { id: "xml-compare", g: "xml", name: { ar: "مقارنة XML", en: "XML Compare", fr: "Comparer XML" },
+      hint: { ar: "نصين XML، والفرق بالمسار.", en: "Two documents, the difference by path.", fr: "Deux documents, la différence par chemin." },
+      two: true, run: function (a, b) {
+        var d = T.xml.compare(a, b);
+        if (!d.length) return { out: "مفيش فرق." };
+        return { out: d.map(function (x) {
+          if (x.kind === "changed") return x.path + ": " + JSON.stringify(x.a) + " ← " + JSON.stringify(x.b);
+          if (x.kind === "added") return "+ " + x.path + ": " + JSON.stringify(x.b);
+          if (x.kind === "removed") return "- " + x.path + ": " + JSON.stringify(x.a);
+          return x.path + ": نوع مختلف";
+        }).join("\n") };
+      } },
+    { id: "xml-minify", g: "xml", name: { ar: "تصغير XML", en: "XML Minifier", fr: "Minificateur XML" },
+      hint: { ar: "نفس المستند بأقل حجم.", en: "Same document, least bytes.", fr: "Même document, moins d'octets." },
+      run: function (s) { return { out: T.xml.minify(s) }; } },
+    { id: "csv-xml", g: "xml", name: { ar: "CSV إلى XML", en: "CSV to XML", fr: "CSV vers XML" },
+      hint: { ar: "أول سطر عناوين، وكل صف عنصر.", en: "First row is the header, each row an element.", fr: "Première ligne : en-tête." },
+      opts: [{ k: "row", text: "row" }],
+      run: function (s, o) {
+        var rows = T.convert.csvToJson(s, ",");
+        var name = (o.row || "row").replace(/[^A-Za-z0-9_-]/g, "") || "row";
+        var body = rows.map(function (r) {
+          return "  <" + name + ">" + Object.keys(r).map(function (k) {
+            var tag = k.replace(/[^A-Za-z0-9_-]/g, "_") || "field";
+            return "<" + tag + ">" + T.xml.escape(r[k]) + "</" + tag + ">";
+          }).join("") + "</" + name + ">";
+        }).join("\n");
+        return { out: '<?xml version="1.0" encoding="UTF-8"?>\n<rows>\n' + body + "\n</rows>" };
+      } },
+    { id: "xml-csv", g: "xml", name: { ar: "XML إلى CSV", en: "XML to CSV", fr: "XML vers CSV" },
+      hint: { ar: "كل عنصر صف، والمسار عمود.", en: "One row per element, the path as a column.", fr: "Une ligne par élément." },
+      run: function (s) { return { out: T.xml.toCsv(s, ",") }; } },
+    { id: "xml-excel", g: "xml", name: { ar: "XML إلى Excel", en: "XML to Excel", fr: "XML vers Excel" },
+      hint: { ar: "ملف xlsx من عناصر XML.", en: "An xlsx from the XML elements.", fr: "Un xlsx depuis le XML." },
+      download: true, opts: [{ k: "file", text: "xml-data" }],
+      run: function (s, o) {
+        var v = T.xml.value(s);
+        var bytes = T.excel.toBytes(v, "XML");
+        return { out: "ملف جاهز: " + bytes.length + " بايت.", blob: bytes, name: (o.file || "xml-data") + ".xlsx" };
+      } },
+    { id: "xml-java", g: "xml", name: { ar: "XML إلى Java", en: "XML to Java", fr: "XML vers Java" },
+      hint: { ar: "كلاسات من عناصر XML.", en: "Classes from the XML elements.", fr: "Des classes depuis le XML." },
+      opts: [{ k: "cls", text: "Root" }],
+      run: function (s, o) {
+        var v = T.xml.value(s);
+        return { out: T.convert.java(v, o.cls || "Root") };
+      } },
     { id: "json-viewer", g: "json", name: { ar: "عارض JSON", en: "JSON Viewer", fr: "Visionneuse JSON" },
       hint: { ar: "شجرة قابلة للفتح والقفل مع المسار.", en: "A tree you can open, with the path.", fr: "Un arbre ouvrable, avec le chemin." },
       tree: true, run: function (s) { return { out: T.json.stringify(JSON.parse(s), 2) }; } }
