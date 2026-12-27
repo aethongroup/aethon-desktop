@@ -182,6 +182,15 @@ else
   fail "the artifact does not keep /tmp/gate-logcat.txt, so the log stops where the door step ended"
 fi
 
+# 7. THE CALLER CARRIES THE CALLEE'S COULD-NOT-RUN. tap-text.py --has now exits 3 when every dump came from
+# another window. Read as "not found", that would declare the entry screen gone on a tree that never belonged to the
+# app - so the caller has to tell 1 from 3, and the shape that loses it is the one-liner "if ... --has ...; then".
+if grep -q 'if python3 tools/android/tap-text.py --has' "$SCRIPT"; then
+  fail 'the --has caller is a one-liner again: exit 3 (no dump from the app) would read as "the entry screen is gone"'
+else
+  pass "the --has caller tells 1 (not on screen) from 3 (no dump from the app)"
+fi
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 exit 0

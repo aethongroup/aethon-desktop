@@ -236,10 +236,25 @@ shot 1a-after-enter
 # THE DOOR HAS TO HAVE SHUT. A frame of the entry screen is not a room, and the six behaviours below
 # would be photographed on it. If an edit field is still on screen, the sign-in did not happen.
 { echo "--- is the entry screen still up after pressing the door? ---"
-  if python3 tools/android/tap-text.py --has "اكتب اسمك" --timeout 6 >/dev/null 2>&1; then echo "the name field's placeholder is still on screen"; else echo "the entry screen is gone"; fi
+  # THE CALLER HAS TO CARRY WHAT THE CALLEE NOW SAYS. tap-text.py --has exits 3 when every dump came from another
+  # window (the launcher, while the app was still the focused activity - run 11). Read as "not found" that would
+  # declare the entry screen gone on a tree that never belonged to the app, and every behaviour after it would be
+  # photographed on the wrong screen.
+  python3 tools/android/tap-text.py --has "اكتب اسمك" --timeout 6 >/dev/null 2>&1
+  case "$?" in
+    0) echo "the name field's placeholder is still on screen" ;;
+    1) echo "the entry screen is gone" ;;
+    *) echo "COULD-NOT-RUN: the accessibility tree never came from the app after the door, so whether the entry screen is gone was not measured"; exit 3 ;;
+  esac
 } | tee out/1c-entry-fields.txt
-if python3 tools/android/tap-text.py --has "اكتب اسمك" --timeout 6 >/dev/null 2>&1; then
+python3 tools/android/tap-text.py --has "اكتب اسمك" --timeout 6 >/dev/null 2>&1
+HAS_RC=$?
+if [ "$HAS_RC" -eq 0 ]; then
   echo "COULD-NOT-RUN: the entry screen is still up after pressing the door - its name field is still on screen - so the room was never entered and nothing below this line is a verdict about the app"
+  exit 3
+fi
+if [ "$HAS_RC" -eq 3 ]; then
+  echo "COULD-NOT-RUN: the accessibility tree never came from the app after pressing the door, so whether the entry screen is gone was not measured - and a room nobody read is not a room"
   exit 3
 fi
 python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || echo "note: no enter-the-room control"

@@ -11,6 +11,7 @@ description contains the string, so a frame is taken after a real press on a rea
 Exit 3 when the string is not on screen: that is COULD-NOT-RUN - the harness could not find its target -
 and never a verdict about the app. Exit 1 only when the string was found and the tap was refused.
 """
+import os
 import re
 import subprocess
 import sys
@@ -22,6 +23,30 @@ def dump():
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     out = subprocess.run(["adb", "shell", "cat", "/sdcard/ui.xml"], capture_output=True, text=True)
     return out.stdout
+
+# ---- A DUMP IS ONLY A READ OF THE APP IF IT CAME FROM THE APP ------------------------------------------
+# Run 11 (52034708134) dumped three times while dumpsys said com.alhayat.room was the focused window AND the
+# resumed activity with pid 2930 alive, and the frames taken at the same two moments show the entry form with
+# "اكتب اسمك" plainly on it - yet the dumps carried the launcher's labels (Search|Gallery|Home|Phone|Messaging|
+# WebView Browser Tester|Camera) and the tap refused. The app's own log says why: "a client arrived after the
+# paint" then "tree published at 150ms / 800ms / 2500ms after a client arrived". uiautomator attaches as an
+# accessibility client and dumps immediately; a window with no nodes yet is skipped, and the window behind it -
+# the launcher - is what comes back. A dump from another package is not a read of the app, so it is retried
+# rather than believed, and a run that never gets one says so instead of reporting the launcher as the app's
+# screen.
+APP_PACKAGE = os.environ.get("APP_PACKAGE", "com.alhayat.room")
+
+def dump_package(xml):
+    try:
+        return ET.fromstring(xml).get("package") or ""
+    except Exception:
+        return ""
+
+def not_the_app(xml, app=None):
+    """True when this dump belongs to some other window. A dump with no package at all is left to the other
+    checks: they own empty and unparseable, and a synthetic tree in the self-test has no package."""
+    pkg = dump_package(xml)
+    return bool(pkg) and pkg != (app or APP_PACKAGE)
 
 def find(xml, needle):
     try:
@@ -137,11 +162,22 @@ def has_main(argv):
     if "--timeout" in argv:
         timeout = int(argv[argv.index("--timeout") + 1])
     deadline = time.time() + timeout
+    foreign = ""
     while time.time() < deadline:
-        if tree_has(dump(), needle):
+        xml = dump()
+        if not_the_app(xml):
+            foreign = dump_package(xml)
+            time.sleep(0.6)
+            continue
+        foreign = ""
+        if tree_has(xml, needle):
             print("found: " + needle)
             return 0
         time.sleep(1)
+    if foreign:
+        print("COULD-NOT-RUN: the accessibility tree never came from the app - the last dump was package '%s', "
+              "not %s - so whether '%s' is on screen was not measured" % (foreign, APP_PACKAGE, needle))
+        return 3
     print("not found: " + needle)
     return 1
 
@@ -157,6 +193,12 @@ TREE = ('<?xml version="1.0" encoding="UTF-8"?><hierarchy>'
 EMPTY_TREE = ('<?xml version="1.0" encoding="UTF-8"?><hierarchy>'
               '<node class="android.widget.TextView" text="Search" content-desc="" bounds="[0,0][100,50]"/>'
               '</hierarchy>')
+# The tree run 11 actually got back while the app was the focused, resumed activity: the launcher's home screen.
+LAUNCHER_TREE = ('<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0" package="com.android.launcher3">'
+                 '<node class="android.widget.FrameLayout" text="" content-desc="" bounds="[0,0][720,1600]"/>'
+                 '<node class="android.widget.TextView" text="Search" content-desc="" bounds="[0,1400][360,1440]"/>'
+                 '</hierarchy>')
+APP_TREE = TREE.replace('<hierarchy>', '<hierarchy package="com.alhayat.room">')
 
 
 def selftest():
@@ -178,6 +220,12 @@ def selftest():
          'class="android.widget.Button" text="ikhtibar2631"'), 'ikhtibar2631'), True)
     case('a value that was never typed is not', tree_has(TREE, 'ikhtibar2631'), False)
     case('a tree that will not parse holds nothing', tree_has("<hierarchy", 'ikhtibar2631'), False)
+
+    # A dump from another package is not a read of the app, and the app's own is.
+    case('a launcher tree is not a read of the app', not_the_app(LAUNCHER_TREE), True)
+    case("the app's own tree is a read of the app", not_the_app(APP_TREE), False)
+    case('a tree with no package at all is not called foreign', not_the_app(TREE), False)
+    case('the launcher tree names the package it came from', dump_package(LAUNCHER_TREE), 'com.android.launcher3')
 
     bad = 0
     for name, got, want in cases:
@@ -213,10 +261,16 @@ def main():
     if "--timeout" in sys.argv:
         timeout = int(sys.argv[sys.argv.index("--timeout") + 1])
     deadline = time.time() + timeout
+    foreign = ""
     while time.time() < deadline:
         xml = dump()
         if "--dump" in sys.argv:
             print(xml[:2000])
+        if not_the_app(xml):
+            foreign = dump_package(xml)
+            time.sleep(0.6)
+            continue
+        foreign = ""
         hit = find(xml, needle)
         if hit:
             x, y, label = hit
@@ -231,6 +285,11 @@ def main():
     last = ""
     try:
         last = dump()
+        if not_the_app(last):
+            print("COULD-NOT-RUN: '%s' is not on screen after %ds AND EVERY DUMP CAME FROM ANOTHER WINDOW - the "
+                  "last one was package '%s', not %s - so uiautomator never read the app's own tree and nothing "
+                  "here is a verdict about the app" % (needle, timeout, dump_package(last), APP_PACKAGE))
+            return 3
     except Exception as e:
         print("the last dump could not be read at all (%s)" % (e,))
     if not last.strip():
