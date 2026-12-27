@@ -1920,17 +1920,9 @@ async function sendOffice() {
   state.officeBusy = false;
   if (state.route === "office") render();
 }
-function legalRow() {
-  const open = (u) => {
-    const nat = nativeUpd();
-    if (nat && typeof nat.openUrl === "function") { try { nat.openUrl(u); return true; } catch (e) {} }
-    return false;
-  };
-  return `<section class="legal">
-    <button class="legal-a" data-legal="privacy">${t("legal_privacy")}</button>
-    <button class="legal-a" data-legal="terms">${t("legal_terms")}</button>
-  </section>`;
-}
+/* NO LEGAL LINES INSIDE AN APP. His rule, 12 December: "مفيش سطور خصوصية وشروط جوه أي تطبيق". The two buttons that
+   sat at the foot of settings opened the policy pages in a browser; the pages stay live at their own addresses, because a
+   store or a legal page may need them, but the row inside the program goes. A link to a policy belongs on the site. */
 function viewSettings() {
   const c = state.colour;
   const upTxt = state.banner ? `${t("update_ready")} · ${state.banner.version}`
@@ -2003,7 +1995,6 @@ function viewSettings() {
       <button class="btn-sm ghost" id="diagCopy">${escH(t("diag_copy"))}</button>
     </div>
   </section>
-  ${legalRow()}
   </div>`;
 }
 
@@ -2484,13 +2475,6 @@ function wire() {
   /* the lesson's hero action goes to the exercise it names, rather than to a screen the student then has to
      search. scrollIntoView on the element the exercise already is: no new state, and a reload lands the same. */
   /* a legal link opens in the phone's browser when the shell can do that, and in a new tab otherwise */
-  document.querySelectorAll("[data-legal]").forEach((b) => b.onclick = () => {
-    const u = LEGAL[b.dataset.legal];
-    if (!u) return;
-    const nat = nativeUpd();
-    if (nat && typeof nat.openUrl === "function") { try { nat.openUrl(u); return; } catch (e) {} }
-    try { window.open(u, "_blank", "noopener"); } catch (e) {}
-  });
   const hu = document.getElementById("heroUpdate");
   if (hu) hu.onclick = () => { const b = document.getElementById("checkBtn"); if (b) b.click(); };
   document.querySelectorAll("[data-scroll]").forEach((b) => b.onclick = () => {
