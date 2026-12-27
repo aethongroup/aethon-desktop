@@ -1340,7 +1340,19 @@ let confirming = null;
   function render() {
     const host = document.getElementById("wsHost");
     if (!host) return;
+    /* THE FILES COLUMN IS OPEN UNTIL IT IS CLOSED, AND A RE-RENDER USED TO CLOSE IT. The column is drawn only while
+       the panel carries `files-open` (styles.css: `.ws.files-open .ws-tree{display:block}`), and that class was set
+       straight on the element by the files control and never kept anywhere - so every render() replaced the panel
+       with markup that did not have it. Measured 2026-12-27 in a headless browser at 360x800: press the files
+       control, press «ملف جديد», and the column folds away under the thumb that pressed it, taking the naming field
+       with it (the field is in the markup, at zero size). Every action inside the column goes through this render -
+       new file, new folder, rename, delete - so on a phone the column closed itself on the first thing a student did
+       in it. The class is carried across the replacement here; a column that was closed stays closed, and the markup
+       with nothing open is unchanged. */
+    const prev = document.getElementById("ws");
+    const keepFiles = !!(prev && prev.classList.contains("files-open"));
     host.innerHTML = card();
+    if (keepFiles) { const now = document.getElementById("ws"); if (now) now.classList.add("files-open"); }
     wire(host);
     paintHeaderTabs();
     /* the editor's height is a whole number of lines, measured after the card is in the document */
