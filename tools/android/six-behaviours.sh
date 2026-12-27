@@ -553,7 +553,11 @@ for line in reversed(raw.splitlines()):
         continue
 v = (o or {}).get("value")
 if isinstance(v, dict) and v.get("w", 0) > 0 and v.get("h", 0) > 0:
-    print("%d,%d" % (v["x"], v["y"]))
+    # THE POINT HAS TO BE THE THING, NOT ONLY THE RIGHT COORDINATES. A rect says where an element is; it does not say what
+    # a finger at that point reaches. Run 52065744212 measured [data-wsnew="file"] at 359,396, tapped it, and the naming row
+    # never appeared - and the screen afterwards had a file open, so the tap did something, just not that. elementFromPoint
+    # is the page's own answer to "what is here", and it costs nothing: it is the same eval.
+    print("%s %d,%d" % (v.get("hit") or "nothing", v["x"], v["y"]))
 PY
 )
   if [ -z "$_oxy" ]; then
@@ -581,7 +585,7 @@ tap_id() {  # tap_id <element-id|css-selector> <behaviour> [hold]
   # the selector cannot be a file name, so the log is keyed by a slug of it
   _tslug=$(printf '%s' "$_tid" | tr -c 'A-Za-z0-9' '_')
   python3 tools/android/page-eval.py --json \
-    --expr "(function(){var e=$_tfind;if(!e)return null;var b=e.getBoundingClientRect();var d=window.devicePixelRatio||1;return {x:Math.round((b.left+b.right)/2*d),y:Math.round((b.top+b.bottom)/2*d),w:Math.round((b.right-b.left)*d),h:Math.round((b.bottom-b.top)*d),v:(e.value===undefined?null:String(e.value))};})()" \
+    --expr "(function(){var e=$_tfind;if(!e)return null;var b=e.getBoundingClientRect();var d=window.devicePixelRatio||1;var cx=(b.left+b.right)/2,cy=(b.top+b.bottom)/2;var hit=document.elementFromPoint(cx,cy);var ok=!!(hit&&(hit===e||e.contains(hit)||hit.contains(e)));var nm=function(n){if(!n)return null;var t=(n.tagName||'').toLowerCase();if(n.id)t+='#'+n.id;if(n.dataset){if(n.dataset.wsnew)t+='[data-wsnew='+n.dataset.wsnew+']';if(n.dataset.wsnewok)t+='[data-wsnewok]';if(n.dataset.wsfiles)t+='[data-wsfiles]';}var c=(n.getAttribute&&n.getAttribute('class'))||'';if(c)t+='.'+String(c).split(/\\s+/)[0];return t;};return {x:Math.round(cx*d),y:Math.round(cy*d),w:Math.round((b.right-b.left)*d),h:Math.round((b.bottom-b.top)*d),v:(e.value===undefined?null:String(e.value)),hit:nm(hit),hitOk:ok};})()" \
     > "out/ctrl-$_tslug.raw" 2>&1 || true
   _txy=$(python3 - "$_tslug" <<'PY'
 import json, sys
@@ -598,7 +602,11 @@ for line in reversed(raw.splitlines()):
         continue
 v = (o or {}).get("value")
 if isinstance(v, dict) and v.get("w", 0) > 0 and v.get("h", 0) > 0:
-    print("%d,%d" % (v["x"], v["y"]))
+    # THE POINT HAS TO BE THE THING, NOT ONLY THE RIGHT COORDINATES. A rect says where an element is; it does not say what
+    # a finger at that point reaches. Run 52065744212 measured [data-wsnew="file"] at 359,396, tapped it, and the naming row
+    # never appeared - and the screen afterwards had a file open, so the tap did something, just not that. elementFromPoint
+    # is the page's own answer to "what is here", and it costs nothing: it is the same eval.
+    print("%s %d,%d" % (v.get("hit") or "nothing", v["x"], v["y"]))
 PY
 )
   if [ -z "$_txy" ]; then
@@ -606,8 +614,25 @@ PY
     echo "COULD-NOT-RUN: $_tid is not on the screen, so $_tbeh was not attempted. The page answered: $(tr '\n' ' ' < "out/ctrl-$_tslug.raw" | head -c 200)" | tee -a out/3-controls.txt
     return 1
   fi
-  echo "$_tbeh: $_tid is at $_txy by the page's own rect (out/ctrl-$_tslug.raw)" | tee -a out/3-controls.txt
-  tap "$_txy" "$_thold"
+  # EVERY TAP SAYS WHAT IT ASKED FOR AND WHAT THE PAGE SAYS IS THERE. A match still prints the element it found, so a log
+  # reads as "I asked for X, the page says X is here, I pressed it" - and a mismatch refuses by name instead of tapping
+  # somewhere the gate never looked at.
+  _tfound=${_txy%% *}
+  _tpt=${_txy##* }
+  # The comparison is on letters and digits only, because the two sides spell the same selector differently: the gate
+  # asks for [data-wsnew="file"] and the page's own name for the element is button[data-wsnew=file]. Quoting differences
+  # are not a mismatch, and a comparison that called them one would refuse every selector tap in this file.
+  _tneed=$(printf '%s' "$_tid" | tr -cd 'A-Za-z0-9')
+  _thave=$(printf '%s' "$_tfound" | tr -cd 'A-Za-z0-9')
+  case "$_thave" in
+    *"$_tneed"*) ;;
+    *)
+      unreached "$_tbeh" "$_tid"
+      echo "COULD-NOT-RUN: I asked for '$_tid', and the element at $_tpt (the point its own rect names) is '$_tfound', so $_tbeh was not tapped - a tap there would have hit something else" | tee -a out/3-controls.txt
+      return 1 ;;
+  esac
+  echo "$_tbeh: $_tid is at $_tpt by the page's own rect, and the page says '$_tfound' is at that point (out/ctrl-$_tslug.raw)" | tee -a out/3-controls.txt
+  tap "$_tpt" "$_thold"
 }
 
 # ---------------------------------------------------------------- behaviour 1 and 2: a file, a folder

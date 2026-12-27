@@ -489,6 +489,28 @@ if [ -z "$TAPS" ]; then pass "the mic, the shutter and the record control are ta
 else fail "a control is still tapped at a coordinate from a table:$TAPS"; fi
 # AND A MISSING CONTROL REFUSES RATHER THAN TAPPING THE ROOM: the helper must mark the behaviour unreached.
 grep -q 'unreached "$_tbeh"' "$SCRIPT" || fail "tap_id does not mark the behaviour unreached when the element is absent"
+# AND A RECT IS NOT A TAP TARGET. Run 52065744212 measured [data-wsnew="file"] at 359,396, tapped it, and the naming row never
+# appeared - the screen afterwards had a file open, so the tap did something the gate never asked for. The gate now asks the
+# page what is at the point before it presses it, refuses by name when that is not the thing, and prints what it found when
+# it is. Three source assertions and one behavioural one: the behavioural case runs the same normalisation the gate uses, so
+# a selector written with quotes on one side and without on the other is a match rather than a refusal.
+EP=""
+grep -q 'document.elementFromPoint' "$SCRIPT" || EP="$EP the-point-is-never-asked"
+grep -q "a tap there would have hit something else" "$SCRIPT" || EP="$EP a-mismatch-does-not-refuse-by-name"
+grep -q "the page says '\$_tfound' is at that point" "$SCRIPT" || EP="$EP a-match-does-not-name-what-it-found"
+if [ -z "$EP" ]; then pass "every tap asks the page what is at the point, refuses a mismatch by name, and names what it found on a match"
+else fail "a tap can still press a point it never checked:$EP"; fi
+CMPSH=$(mktemp)
+cat > "$CMPSH" <<'EOS'
+n() { printf '%s' "$1" | tr -cd 'A-Za-z0-9'; }
+a=$(n '[data-wsnew="file"]'); b=$(n 'button[data-wsnew=file]'); c=$(n 'div.ws-row')
+case "$b" in *"$a"*) r1=yes ;; *) r1=no ;; esac
+case "$c" in *"$a"*) r2=yes ;; *) r2=no ;; esac
+echo "$r1/$r2"
+EOS
+MATCHES=$(bash "$CMPSH" 2>&1); rm -f "$CMPSH"
+if [ "$MATCHES" = "yes/no" ]; then pass "the same selector spelled with and without quotes is a match, and a different element is not"
+else fail "the selector comparison does not tell a quoting difference from a different element ($MATCHES)"; fi
 [ -n "$(grep 'unreached "$_tbeh"' "$SCRIPT")" ] && pass "a control that is not on the screen marks its behaviour unreached instead of tapping blind"
 
 
