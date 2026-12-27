@@ -83,6 +83,14 @@ jobs:
       # 'v2445d078', and this cut is 'alhayat-room-web-1.5.291'". This one pins the library's page in three
       # numbers - bytes, sha256, and the page's own build id - and refuses a page that moved without the pin.
       fetcher: maktab-library-desktop/fetch-maktab-library-web.py
+      # THIS PRODUCT'S PAGE NAMES A CONTENT ID, NOT A DISPLAY STAMP. Its build is v2445d078, the hash of its own
+      # bytes, and it carries no version anywhere - so the default comparison, which asks whether the release
+      # version appears inside the page's stamp, cannot answer and says so: run 52125511032's finalize stopped
+      # with "the packaged page's build stamp v2445d078 carries no version, so it cannot be compared with 1.0.1
+      # as a version - a product whose page names a content id passes --kind content-id". That sentence is the
+      # instruction, and content-id is the honest kind for this page: the id is compared with version.json's
+      # build, which the site publishes and which is derived from the same bytes.
+      shell_kind: content-id
       # THE PAGE FETCHES ITS OWN FILES, AND file:// FORBIDS IT. The same measurement that moved the room to
       # app://bundle applies here: a package loaded with loadFile ships every screen that reads a local file as a
       # broken one. The shell's handler serves only files inside the bundle and answers 404 for anything else.
