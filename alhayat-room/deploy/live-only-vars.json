@@ -1,0 +1,36 @@
+{
+  "_why": "The live-only vars of alhayat-room that are live ON PURPOSE. tools/release/live-vars-check.sh compares the Worker this deploy made against alhayat-room/deploy/wrangler.jsonc, and its rule is 'the live vars are the declared vars, or the difference has a name'. A name here is that name: it is printed as 'kept by --keep-vars, not drift' and it does not fail the run. A live-only var that is NOT here still fails, which is the point - an allowlist that silenced the check would be the --keep-vars silence this rule exists to replace. Every entry needs a reason and the date it was written down, and tools/release/live-only-vars.py refuses the file if one is missing, so a name cannot be added without saying why.",
+  "worker": "alhayat-room",
+  "live_only": [
+    {
+      "name": "BRIDGE_URL",
+      "reason": "injected as a Worker secret by the deploy workflow. A secret cannot be declared in wrangler.jsonc without becoming a plain-text var in the repository, so the config cannot name it and the deploy must.",
+      "added": "2026-12-23"
+    },
+    {
+      "name": "BRIDGE_KEY",
+      "reason": "injected as a Worker secret by the deploy workflow, same shape as BRIDGE_URL: declaring it would put the value in the repository.",
+      "added": "2026-12-23"
+    },
+    {
+      "name": "AH_PEPPER",
+      "reason": "injected as a Worker secret by the deploy workflow; it salts stored values and must never appear in a committed config.",
+      "added": "2026-12-23"
+    },
+    {
+      "name": "AH_STAFF",
+      "reason": "injected as a Worker secret by the deploy workflow; it is a credential list, not configuration.",
+      "added": "2026-12-23"
+    },
+    {
+      "name": "TURN_KEY_ID",
+      "reason": "minted in CI from a separate Cloudflare account and injected as a secret at deploy time, so it is not config and is never declared. TURN works precisely because it is live; deleting it to satisfy a naming complaint would break calls.",
+      "added": "2026-12-27"
+    },
+    {
+      "name": "TURN_KEY_SECRET",
+      "reason": "the secret half of TURN_KEY_ID: minted in CI from a separate Cloudflare account and injected at deploy time. Not config, never declared, and removing it would break TURN.",
+      "added": "2026-12-27"
+    }
+  ]
+}

@@ -394,9 +394,20 @@ jobs:
           # own words, never a shell error. This step only maps that code to this product's policy, which is a
           # warning: a deploy that could not read the vars has not established anything about them.
           set +e
+          # THE ALLOWLIST IS A FILE WITH REASONS, NOT A LIST IN THIS STEP. A name typed here carries no
+          # reason, and adding one was a comma away from silencing a real drift. Measured 2026-12-27: TURN_KEY_ID
+          # and TURN_KEY_SECRET were live-only and unnamed, and three deploys (52143172939, 52143621804,
+          # 52143928606) went red at this step for a difference that was intended - while a genuinely stray var
+          # would have looked exactly the same. Each entry in alhayat-room/deploy/live-only-vars.json carries
+          # why it is live-only and the date it was written down; this reader refuses an entry missing either,
+          # so an exception cannot arrive without its reason. A live-only var that is NOT in the file still
+          # fails, which is what keeps the rule "the difference has a name" from becoming --keep-vars silence.
+          python3 tools/release/live-only-vars.py --self-test
+          ALLOW=$(python3 tools/release/live-only-vars.py --file alhayat-room/deploy/live-only-vars.json)
+          echo "live-only vars named on purpose: $ALLOW"
           bash tools/release/live-vars-check.sh alhayat-room \
             --config alhayat-room/deploy/wrangler.jsonc \
-            --allow-live-only BRIDGE_URL,BRIDGE_KEY,AH_PEPPER,AH_STAFF
+            --allow-live-only "$ALLOW"
           rc=$?
           set -e
           if [ "$rc" -eq 3 ]; then
