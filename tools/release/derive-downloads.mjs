@@ -7388,7 +7388,10 @@ if (EMIT_PAIR_RULES) {
       if (!row || typeof row !== 'object' || !row.tag || !row.url) continue;
       if (haveRule.has(`${product}/${os}`)) continue;
       const href = directHref(PRODUCTS[product].repo || REPO_DEFAULT, row.tag, row.file, row) || row.url;
-      if (!boundTarget(href)) throw new Error('refusing to write a /dl rule for ' + product + '/' + os + ' from the served row: ' + href + ' does not name the release that carries the file');
+      if (!boundTarget(href)) {
+        console.log(`/dl/${product}/${os}: the served row names no address that carries the file (${href}), so this pair keeps the catch-all and gets no rule`);
+        continue;
+      }
       if (pairRules >= PAIR_RULE_CAP) { capped.push(`${product}/${os}`); continue; }
       lines.push(`/dl/${product}/${os} ${href} 302`);
       haveRule.add(`${product}/${os}`);
