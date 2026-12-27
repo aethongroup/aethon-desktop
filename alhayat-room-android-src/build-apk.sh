@@ -47,30 +47,21 @@ python3 "$HERE/tools/asset-scripts.py" --page "$PAGE" --src "$(cd "$HERE/../alha
 python3 "$HERE/tools/page-insets.py" --page "$PAGE" \
   || { echo "FAIL: the packaged page cannot clear the status bar on a WebView that reports no inset"; exit 1; }
 
-# The classroom page comes from THIS TREE, not from a host. It used to be fetched at build time from
-# https://alhayat-789.pages.dev/ - the retired classroom host - so a product build depended on a retired app
-# staying published, and closing that host on 2026-12-24 broke this build. It is vendored at
-# alhayat-room/classroom/classroom.html with its provenance and sha256, and the copy is refused when it does
-# not match the hash the tree records. The stamp is still read back out of the bytes.
+# THE CLASSROOM IS GONE, SO ITS ABSENCE IS WHAT THE BUILD CHECKS. It used to be required here: a page vendored at
+# alhayat-room/classroom/classroom.html with a sha256 beside it, refused when the hash did not match. On 2026-12-27
+# the product decided the classroom is not part of the app any more - its entry is off on main, the site 404s it, and
+# the desktop packer had it removed with the assertion inverted so it cannot come back. This script was the last place
+# still demanding it, and it refused every cut: "FAIL: no classroom page at .../classroom/classroom.html" (run
+# 52149146906). A build that requires a page the product no longer has is the build holding a decision the product
+# already made. Same inversion as the desktop packer: the rule is that this file must NOT be in the package.
 CLASSROOM="$ASSETS/classroom.html"
-# The classroom page comes from the override, or from tools/release/product-hosts.json, or the build stops.
-# It used to default to the live page here, which the defaulted-inputs check refuses: a missing input that
-# becomes a plausible production host is invisible to the run that then verifies it.
 CLASSROOM_SRC="$(dirname "$0")/../alhayat-room/classroom/classroom.html"
 CLASSROOM_SHA_FILE="$(dirname "$0")/../alhayat-room/classroom/classroom.html.sha256"
-[ -f "$CLASSROOM_SRC" ] || { echo "FAIL: no classroom page at $CLASSROOM_SRC - it is vendored in this repository, not fetched from a host"; exit 1; }
-WANT_SHA="$(tr -d ' \n' < "$CLASSROOM_SHA_FILE" 2>/dev/null || true)"
-GOT_SHA="$(sha256sum "$CLASSROOM_SRC" | cut -d' ' -f1)"
-[ -n "$WANT_SHA" ] && [ "$WANT_SHA" = "$GOT_SHA" ] \
-  || { echo "FAIL: the vendored classroom page hashes to $GOT_SHA and its record says ${WANT_SHA:-nothing} - refusing to pack a file nobody vouched for"; exit 1; }
-cp "$CLASSROOM_SRC" "$CLASSROOM"
-[ -f "$CLASSROOM" ] || { echo "FAIL: no classroom page at $CLASSROOM"; exit 1; }
-STAMP="$(grep -o 'alhayat-web-[0-9][0-9.]*' "$CLASSROOM" | sort -u | tail -1)"
-case "$STAMP" in
-  alhayat-web-2.*) ;;
-  *) echo "FAIL: $CLASSROOM does not carry a classroom stamp (found: ${STAMP:-none})"; exit 1 ;;
-esac
-echo "classroom page: $STAMP, $(wc -c < "$CLASSROOM") bytes, sha256 $(sha256sum "$CLASSROOM" | cut -d' ' -f1)"
+for stray in "$CLASSROOM_SRC" "$CLASSROOM_SHA_FILE" "$CLASSROOM"; do
+  [ -e "$stray" ] && { echo "FAIL: $stray is back in the tree - the classroom is not part of this product, so an APK must not carry it"; exit 1; }
+done
+echo "classroom: not in the package, by the product's own decision"
+
 
 
 # The build's own identity, inside the APK. A tag is a claim about provenance that nobody checked
