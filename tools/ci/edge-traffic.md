@@ -1,6 +1,6 @@
 # What our own edge sees
 
-Read at 2026-12-26T05:24:09Z over 2026-12-25T05:24:09Z .. 2026-12-26T05:24:09Z (24 hours). Written by `tools/ci/edge-traffic.mjs`, committed by the workflow of the same name so that reading it needs no token.
+Read at 2026-12-27T05:27:56Z over 2026-12-26T05:27:56Z .. 2026-12-27T05:27:56Z (24 hours). Written by `tools/ci/edge-traffic.mjs`, committed by the workflow of the same name so that reading it needs no token.
 
 ## What this page cannot see
 
@@ -27,15 +27,16 @@ _Read with the same limit: a request the edge refused never became an invocation
 
 | script | requests (24h) | errors |
 | --- | ---: | ---: |
-| `aethon-dl` | 74,811 | 0 |
-| `sentrix` | 4,172 | 0 |
-| `alhayat-room` | 3,617 | 0 |
-| `majlis-rooms-live` | 324 | 0 |
-| `datum-dl` | 192 | 0 |
-| `alhayat-bridge` | 128 | 0 |
-| `datum-tr` | 117 | 0 |
-| `cortex-cloud-api` | 95 | 0 |
+| `aethon-dl` | 69,471 | 6 |
+| `alhayat-room` | 4,225 | 0 |
+| `sentrix` | 3,367 | 0 |
+| `datum-tr` | 1,352 | 0 |
+| `majlis-rooms-live` | 357 | 0 |
+| `datum-dl` | 194 | 7 |
+| `alhayat-bridge` | 179 | 0 |
+| `cortex-cloud-api` | 105 | 0 |
 | `aethon-api` | 4 | 0 |
+| `forge-publish` | 2 | 0 |
 
 ## Which of our workflows made the runs
 
@@ -45,13 +46,13 @@ A count marked `+` means the run list could not be paged to the end of the windo
 
 | repo | runs in 24h | runs in the last hour | most runs in 24h |
 | --- | ---: | ---: | --- |
-| aethon-desktop | 1000+ | 82+ | Surface record (85); Pins follow the releases (81); Every workflow can run (54) |
-| eon | 19 | 1 | asset shrink (5); Hygiene (4); The app carries what the site carries (4) |
-| orion-web | 130 | 1 | The brand list is the same in both repositories (38); ORBIT site deploy (35); The deployment audit, from the committed tree (23) |
+| aethon-desktop | 1000+ | 150+ | Every workflow can run (88); .github/workflows/main-rewrite-guard.yml (76); The push that just landed did not remove what main's table carries (76) |
+| eon | 66 | 1 | Tree check (30); Hygiene (14); asset shrink (7) |
+| orion-web | 178 | 1 | The brand list is the same in both repositories (53); ORBIT site deploy (41); The language worker's own tests, run from the repository (33) |
 
 Runs in the last hour, by workflow (where a workflow is responsible for most of a repository's traffic, this is the line that names it):
 
-- **aethon-desktop**: Surface record (5), Hygiene checks (5), .github/workflows/main-rewrite-guard.yml (5), Every workflow can run (5), The push that just landed did not remove what main's table carries (5), LUCID web deploy - the site is the tree, and the tree is the site (4), Release tools guard (3), i18n route fill - one slice on a runner, with its spend recorded (3), Every container that writes an identity document still delivers it (3), Record fold (2)
+- **aethon-desktop**: Every workflow can run (14), Hygiene checks (13), .github/workflows/main-rewrite-guard.yml (13), The push that just landed did not remove what main's table carries (13), Surface record (8), Pins follow the releases (6), Android gate - every declared input is passed or declined (5), Every container that writes an identity document still delivers it (4), Pinned looks (4), Download page and update feeds (4)
 - **eon**: asset shrink (1)
 - **orion-web**: The deployment audit, from the committed tree (1)
 
