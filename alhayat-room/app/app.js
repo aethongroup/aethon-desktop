@@ -2820,7 +2820,12 @@ function newPeer(peerDevice) {
   pc.onconnectionstatechange = () => {
     try {
       if (pc.connectionState === "failed") relayStart("ice_failed");
-      if (pc.connectionState === "connected") { state.room.path = "direct"; if (state.route === "room") render(); }
+      /* THE LINE FOLLOWS WHAT CARRIES THE VOICE, NOT WHAT THE PEER CONNECTION DID. A call that is being relayed
+         can still see its own peer connection reach "connected" - the signalling socket is up, and on one machine
+         ICE always succeeds - so this line rewrote a relayed call to «الصوت مباشر» while every frame was going
+         through the room. Measured 2026-12-27 on 1.5.293: both ends read direct, the sender had 80 frames accepted
+         and the receiver had received all 80. When the relay is on, it is what is heard. */
+      if (pc.connectionState === "connected" && !relay.on) { state.room.path = "direct"; if (state.route === "room") render(); }
     } catch (e) {}
     const bad = ["disconnected", "failed", "closed"].includes(pc.connectionState);
     if (bad) { state.room.degraded = true; if (state.route === "room") render(); }
@@ -2930,7 +2935,7 @@ async function toggleMic() {
        a frame; they do not look the same in the log. */
     try { console.log("AlHayatMic: on tracks=" + mic.getAudioTracks().length); } catch (e) {}
     await ensureIce();
-    state.room.path = "direct";
+    if (!relay.on) state.room.path = "direct";
     /* IF NOTHING CONNECTS, THE RELAY TAKES IT: longer than a normal negotiation, shorter than a lesson spent
        wondering why nobody can hear anybody. */
     setTimeout(() => { if (state.room.micOn && !peersConnected()) relayStart("timeout"); }, 10000);

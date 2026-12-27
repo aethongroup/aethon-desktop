@@ -1,10 +1,10 @@
 {
-  "version": "1.5.293",
-  "webVersion": "1.5.293",
+  "version": "1.5.294",
+  "webVersion": "1.5.294",
   "date": "2026-12-27",
   "notes": {
-    "ar": "المكالمة بقت ليها طريق تاني: لو الاتصال المباشر فشل، الصوت بيمشي عن طريق الغرفة نفسها بدل ما يقطع، وفيه سطر بيقولك إنت على مباشر ولا عن طريق الغرفة.",
-    "en": "The call has a second path now: if the direct connection fails, the audio goes through the room itself instead of dropping, and a line tells you whether you are direct or relayed."
+    "ar": "السطر اللي تحت المايك كان بيقول «مباشر» وانت فعلاً ماشي عن طريق الغرفة. بقى يقول الحقيقة.",
+    "en": "The line under the mic said \"direct\" while the call was actually going through the room. It now says what is true."
   },
   "id_def": 4
 }
