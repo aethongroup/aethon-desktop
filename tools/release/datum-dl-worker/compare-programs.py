@@ -37,12 +37,57 @@ def unwrap_multipart(text):
     return text
 
 
+ESCAPES = {'n': '\n', 'r': '\r', 't': '\t', 'b': '\b', 'f': '\f', 'v': '\v', '0': '\0',
+           '\\': '\\', "'": "'", '"': '"', '`': '`', '/': '/'}
+
+
+def decode_literal(value):
+    """The string the program actually holds, not the spelling of it.
+
+    A literal inside a template string is written `\\n` in the source and lands in the bundle as `\n` or as a real
+    newline, and the same string then reads as three different values to a comparison that compares spellings. That is
+    exactly what happened on 2026-12-27: the readback printed twelve literals "missing from the deployed script" and the
+    same twelve "never in the repo copy" - '<h1>Downloads</h1>...', '<li><a href="/dl/', ' \u00b7 ' - while both sides
+    held the same strings. A comparison that reports phantom misses is worse than one that refuses.
+    """
+    out = []
+    i = 0
+    while i < len(value):
+        ch = value[i]
+        if ch != '\\' or i + 1 >= len(value):
+            out.append(ch)
+            i += 1
+            continue
+        nxt = value[i + 1]
+        if nxt in ESCAPES:
+            out.append(ESCAPES[nxt])
+            i += 2
+        elif nxt == 'u' and i + 5 < len(value):
+            try:
+                out.append(chr(int(value[i + 2:i + 6], 16)))
+                i += 6
+            except ValueError:
+                out.append(ch)
+                i += 1
+        elif nxt == 'x' and i + 3 < len(value):
+            try:
+                out.append(chr(int(value[i + 2:i + 4], 16)))
+                i += 4
+            except ValueError:
+                out.append(ch)
+                i += 1
+        else:
+            out.append(nxt)
+            i += 2
+    return ''.join(out)
+
+
 def literals(text):
     out = []
     for match in LITERAL.finditer(text):
         value = match.group(1) or match.group(2) or match.group(3) or ''
         if len(value) >= 3:
-            out.append(value)
+            out.append(decode_literal(value))
     return out
 
 
@@ -53,6 +98,14 @@ def compare(repo_text, live_text):
     live_literals = literals(live_clean)
 
     lines = ['string literals: repo %d, deployed %d' % (len(repo_literals), len(live_literals))]
+    # A SIDE THAT YIELDS NOTHING IS NOT A DIFFERENCE, IT IS A FAILED READ. If the literal extraction finds no strings on
+    # one side, the instrument could not look - a truncated download, a body that is not the script, a minifier that
+    # spelled everything some way this reader does not know - and saying DIFFER there is the check borrowing the words of
+    # a finding it never made.
+    if not repo_literals or not live_literals:
+        lines.append('COULD-NOT-RUN: %s yielded no string literals, so the two programs were not compared'
+                     % ('the repo copy' if not repo_literals else 'the deployed script'))
+        return 'COULD-NOT-RUN', lines
 
     repo_set, live_set = set(repo_literals), set(live_literals)
     missing = [v for v in repo_literals if v not in live_set]
@@ -79,6 +132,22 @@ def compare(repo_text, live_text):
         lines.append('SAME PROGRAM: the deployed script carries the repo copy\'s string literals in the same order,'
                      ' and the only literals it adds are the bundle\'s own identifiers')
         return 'SAME', lines
+    # THE STRING STREAM, WHICH IS WHAT MINIFICATION PRESERVES. A bundler folds adjacent literals and re-spells escapes,
+    # so the set of literals can differ while the program's strings are identical in the same order - which is what
+    # happened on 2026-12-27: five "missing" and five "never in the repo copy", each pair the same text split differently.
+    # The stream is the concatenation of the literals in source order, with the bundle's own identifier allowance dropped,
+    # and it survives both of those rewrites. It is checked before the set difference is believed.
+    live_stream = ''.join(v for v in live_literals if v in repo_set or not IDENTIFIER.match(v))
+    repo_stream = ''.join(repo_literals)
+    if live_stream == repo_stream:
+        lines.append('SAME PROGRAM: the deployed script carries the repo copy\'s string literals in the same order and the'
+                     ' same text - %d literal(s) against %d, the same stream of %d character(s) after the bundle\'s own'
+                     ' identifiers are dropped. Adjacent literals folded differently are not a difference.'
+                     % (len(live_literals), len(repo_literals), len(repo_stream)))
+        return 'SAME', lines
+    at = next((i for i, (a, b) in enumerate(zip(repo_stream, live_stream)) if a != b), min(len(repo_stream), len(live_stream)))
+    lines.append('the string streams diverge at character %d: repo %r, deployed %r'
+                 % (at, repo_stream[max(0, at - 40):at + 40], live_stream[max(0, at - 40):at + 40]))
     for value in missing[:12]:
         lines.append('missing from the deployed script: %r' % (value,))
     for value in unexplained[:12]:
@@ -112,6 +181,14 @@ function route(product) { return "version/" + product; }
         ('the deployed script carries a route the repo never had', repo, bundled.replace('"orion-desktop-v"', '"orion-desktop-v", "ghost-v"'), 'DIFFER'),
         ('the deployed script wraps it in a multipart body', repo, '--abc123\r\nContent-Disposition: form-data; name="worker.js"\r\n\r\n' + bundled, 'SAME'),
         ('the deployed script serves an older router with the family absent', repo, bundled.replace('sim: ["orion-sim-v"]', 'sim: []'), 'DIFFER'),
+        # THE ESCAPING CASE, WHICH IS THE ONE THAT COST A NIGHT. A template literal in the source holds REAL newlines and
+        # real quotes; the bundle holds the same value spelled with \n and \". Comparing spellings calls that a difference
+        # in both directions at once, which is exactly what the readback printed twelve times on 2026-12-27.
+        ('a template literal with real newlines against the bundle\'s escaped spelling',
+         'const H = `<h1>Downloads</h1>\n<p class="sub">x`;',
+         'var H = "<h1>Downloads</h1>\\n<p class=\\"sub\\">x";', 'SAME'),
+        ('a side that yields no literals at all is could-not-run, not a difference',
+         'const H = 1;', 'var H = 1;', 'COULD-NOT-RUN'),
     ]
     bad = 0
     for name, repo_text, live_text, expected in cases:
@@ -139,7 +216,7 @@ def main(argv):
     verdict, lines = compare(repo_text, live_text)
     for line in lines:
         print(line)
-    return 0 if verdict == 'SAME' else 1
+    return 0 if verdict == 'SAME' else (3 if verdict == 'COULD-NOT-RUN' else 1)
 
 
 if __name__ == '__main__':
