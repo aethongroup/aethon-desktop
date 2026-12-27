@@ -1,10 +1,10 @@
 {
-  "version": "1.5.284",
-  "webVersion": "1.5.284",
+  "version": "1.5.285",
+  "webVersion": "1.5.285",
   "date": "2026-12-27",
   "notes": {
-    "ar": "التطبيق بقى يعلن صلاحية MODIFY_AUDIO_SETTINGS جنب صلاحية التسجيل، وده اللي بيخلي WebView يفتح الميكروفون بدل ما يرفض من غير ما يقول حاجة. ولو الرفض حصل تاني، سببه بيتكتب في اللوج بدل ما يختفي.",
-    "en": "The app now declares MODIFY_AUDIO_SETTINGS beside RECORD_AUDIO, which is what lets the WebView open the microphone instead of refusing without saying anything. And if a refusal happens again, its cause is written into the log instead of disappearing."
+    "ar": "مكتبة الأدوات جوه التطبيق: 28 أداة شغالة على الجهاز من غير نت ولا صفحات برّه، ومعاها SheetJS لملفات Excel.",
+    "en": "The tools library inside the app: 28 utilities that run on the device with no network and no third-party page, plus SheetJS for Excel files."
   },
   "id_def": 4
 }

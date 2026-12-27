@@ -510,6 +510,40 @@
     java: jsonToJava, ts: jsonToTs, python: jsonToPython, go: jsonToGo, csharp: jsonToCsharp
   };
 
+
+  /* ---------- Excel, through the one library we ship (SheetJS 0.20.3, Apache-2.0) ---------- */
+  function xl() {
+    var X = (typeof window !== "undefined" && window.XLSX) || null;
+    if (!X) throw new Error("مكتبة Excel مش محمّلة");
+    return X;
+  }
+  T.excel = {
+    available: function () { return !!(typeof window !== "undefined" && window.XLSX); },
+    /* value -> xlsx bytes: an array of objects becomes a sheet, a single object a one row sheet */
+    toBytes: function (value, sheetName) {
+      var X = xl();
+      var list = Array.isArray(value) ? value : [value];
+      var rows = list.map(function (r) {
+        if (r && typeof r === "object" && !Array.isArray(r)) return r;
+        return { value: r };
+      });
+      var ws = X.utils.json_to_sheet(rows);
+      var wb = X.utils.book_new();
+      X.utils.book_append_sheet(wb, ws, (sheetName || "Sheet1").slice(0, 31));
+      var out = X.write(wb, { type: "array", bookType: "xlsx" });
+      return new Uint8Array(out);
+    },
+    /* xlsx bytes -> an array of objects, every sheet, so nothing is silently dropped */
+    fromBytes: function (bytes) {
+      var X = xl();
+      var wb = X.read(bytes, { type: "array" });
+      if (wb.SheetNames.length === 1) return X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+      var out = {};
+      wb.SheetNames.forEach(function (n) { out[n] = X.utils.sheet_to_json(wb.Sheets[n], { defval: "" }); });
+      return out;
+    }
+  };
+
   if (typeof module !== "undefined" && module.exports) module.exports = T;
   root.AH = root.AH || {};
   root.AH.T = T;

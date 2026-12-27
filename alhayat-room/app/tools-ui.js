@@ -120,6 +120,18 @@
     { id: "xml-json", g: "json", name: { ar: "XML إلى JSON", en: "XML to JSON", fr: "XML vers JSON" },
       hint: { ar: "نفس الشكل اللي بيطلعه الموقع: الجذر مفتاح، والأبناء كائنات.", en: "The root becomes a key, children become objects.", fr: "La racine devient une clé." },
       run: function (s) { return { out: T.json.stringify(T.convert.xmlToValue(s), 2) }; } },
+    { id: "json-excel", g: "json", name: { ar: "JSON إلى Excel", en: "JSON to Excel", fr: "JSON vers Excel" },
+      hint: { ar: "مصفوفة كائنات إلى ملف xlsx ينفتح في إكسل.", en: "An array of objects to a real xlsx file.", fr: "Un tableau d'objets vers un fichier xlsx." },
+      download: true, run: function (s, o) {
+        var v = JSON.parse(s);
+        var bytes = T.excel.toBytes(v, o.sheet || "Sheet1");
+        return { out: "ملف جاهز: " + bytes.length + " بايت، " + (Array.isArray(v) ? v.length : 1) + " صف.", blob: bytes,
+          name: (o.file || "data") + ".xlsx" };
+      },
+      opts: [{ k: "sheet", text: "Sheet1" }, { k: "file", text: "data" }] },
+    { id: "excel-json", g: "json", name: { ar: "Excel إلى JSON", en: "Excel to JSON", fr: "Excel vers JSON" },
+      hint: { ar: "اختار ملف xlsx واخرج البيانات JSON. لو فيه أكتر من ورقة تطلع كائن لكل ورقة.", en: "Pick an xlsx, get JSON. More than one sheet comes out as an object per sheet.", fr: "Choisissez un xlsx, obtenez du JSON." },
+      file: true, run: function (bytes) { return { out: T.json.stringify(T.excel.fromBytes(bytes), 2) }; } },
     { id: "json-viewer", g: "json", name: { ar: "عارض JSON", en: "JSON Viewer", fr: "Visionneuse JSON" },
       hint: { ar: "شجرة قابلة للفتح والقفل مع المسار.", en: "A tree you can open, with the path.", fr: "Un arbre ouvrable, avec le chemin." },
       tree: true, run: function (s) { return { out: T.json.stringify(JSON.parse(s), 2) }; } }
@@ -180,13 +192,16 @@
       return '<label style="display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:10px">' +
         '<b style="font-size:13px">' + esc(o.k) + "</b>" + ctrl + "</label>";
     }).join("");
+    var fileRow = t.file ? '<input id="toolFile" type="file" accept=".xlsx,.xls,.csv" style="' + SEL + ';width:100%;margin-top:10px">' : "";
     return '<div data-toolid="' + esc(t.id) + '"><div class="hd"><div><h1>' + esc(L(t.name)) + '</h1><span class="lic">' + esc(L(t.hint)) + "</span></div></div>" +
       '<section class="card" style="padding:14px">' +
-        '<textarea id="toolIn" spellcheck="false" style="' + TA + '" placeholder="' + esc(L({ ar: "الصق هنا", en: "Paste here", fr: "Collez ici" })) + '"></textarea>' +
+        (t.file ? fileRow : "") +
+        (t.file ? "" : '<textarea id="toolIn" spellcheck="false" style="' + TA + '" placeholder="' + esc(L({ ar: "الصق هنا", en: "Paste here", fr: "Collez ici" })) + '"></textarea>') +
         (t.two ? '<textarea id="toolIn2" spellcheck="false" style="' + TA + ';margin-top:8px" placeholder="' + esc(L({ ar: "المستند التاني أو المخطط", en: "Second document or schema", fr: "Second document" })) + '"></textarea>' : "") +
         opts +
         '<div style="' + BTNS + '"><button class="btn" id="toolRun" style="flex:1 1 120px">' + esc(L({ ar: "نفّذ", en: "Run", fr: "Exécuter" })) + "</button>" +
-        '<button class="btn btn-sm" id="toolClear" style="flex:0 0 auto;width:auto;padding:8px 20px">' + esc(L({ ar: "مسح", en: "Clear", fr: "Effacer" })) + "</button></div>" +
+        '<button class="btn btn-sm" id="toolClear" style="flex:0 0 auto;width:auto;padding:8px 20px">' + esc(L({ ar: "مسح", en: "Clear", fr: "Effacer" })) + "</button>" +
+        '<button class="btn btn-sm" id="toolSave" style="display:none;flex:0 0 auto;width:auto;padding:8px 20px">' + esc(L({ ar: "حفظ الملف", en: "Save file", fr: "Enregistrer" })) + "</button></div>" +
       "</section>" +
       '<section class="card" style="padding:14px"><b style="font-size:13px">' + esc(L({ ar: "النتيجة", en: "Result", fr: "Résultat" })) + "</b>" +
       '<pre id="toolOut" style="white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left;margin:8px 0 0;min-height:64px;font-family:var(--mono,monospace);font-size:13px;color:var(--txt-55)">' + esc(L({ ar: "النتيجة هتظهر هنا", en: "The result appears here", fr: "Le résultat apparaît ici" })) + '</pre></section>' +
@@ -202,6 +217,7 @@
     });
     var run = q("#toolRun");
     if (!run) return;
+    var lastFile = null;
     run.onclick = function () {
       var holder = root.querySelector("[data-toolid]");
       var tid = holder ? holder.getAttribute("data-toolid") : "";
@@ -209,16 +225,44 @@
       if (!t) return;
       var o = {};
       root.querySelectorAll("[data-opt]").forEach(function (el) { o[el.getAttribute("data-opt")] = el.value; });
-      var out = q("#toolOut");
+      var out = q("#toolOut"), save = q("#toolSave");
       var a = (q("#toolIn") || {}).value || "", b = (q("#toolIn2") || {}).value || "";
-      try {
-        var r = t.two ? t.run(a, b, o) : t.run(a, o);
+      function show(r) {
         out.textContent = r.err ? "✗ " + r.err : r.out;
         out.style.color = r.err ? "var(--danger)" : "var(--txt)";
-      } catch (e) {
-        out.textContent = "✗ " + (e && e.message ? e.message : String(e));
-        out.style.color = "var(--danger)";
+        lastFile = r.blob || null;
+        if (save) save.style.display = lastFile ? "" : "none";
       }
+      try {
+        if (t.file) {
+          var f = (q("#toolFile") || {}).files;
+          if (!f || !f[0]) { show({ err: A.L({ ar: "اختار ملف الأول", en: "Pick a file first", fr: "Choisissez un fichier" }) }); return; }
+          var rd = new FileReader();
+          rd.onload = function () {
+            try { show(t.run(new Uint8Array(rd.result))); }
+            catch (e) { show({ err: e.message || String(e) }); }
+          };
+          rd.onerror = function () { show({ err: "مقدرتش أقرا الملف" }); };
+          rd.readAsArrayBuffer(f[0]);
+          return;
+        }
+        show(t.two ? t.run(a, b, o) : t.run(a, o));
+      } catch (e) {
+        show({ err: e && e.message ? e.message : String(e) });
+      }
+    };
+    var saveBtn = q("#toolSave");
+    if (saveBtn) saveBtn.onclick = function () {
+      if (!lastFile) return;
+      var tid2 = (root.querySelector("[data-toolid]") || {}).getAttribute ? root.querySelector("[data-toolid]").getAttribute("data-toolid") : "";
+      var t2 = A.list.filter(function (x) { return x.id === tid2; })[0];
+      var nm = "data.xlsx";
+      if (t2) { try { var oo = {}; root.querySelectorAll("[data-opt]").forEach(function (el) { oo[el.getAttribute("data-opt")] = el.value; }); nm = (oo.file || "data") + ".xlsx"; } catch (e) {} }
+      var blob = new Blob([lastFile], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      var url = URL.createObjectURL(blob);
+      var a2 = document.createElement("a");
+      a2.href = url; a2.download = nm; document.body.appendChild(a2); a2.click();
+      setTimeout(function () { URL.revokeObjectURL(url); a2.remove(); }, 2000);
     };
     var clr = q("#toolClear");
     if (clr) clr.onclick = function () {

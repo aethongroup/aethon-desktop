@@ -102,6 +102,11 @@ s = s.replace("</head>", `<meta name="build" content="alhayat-room-web-${v}">` +
 fs.writeFileSync(p, s);
 console.log("build stamp: alhayat-room-web-" + v);
 '
+# AND EVERY LOCAL SCRIPT ASKS FOR THE BUILD IT BELONGS TO. A browser holding an old app.js under the same URL
+# can pair it with a new index.html, and the pair throws instead of drawing - a student who sees that does not
+# reload, they tell the teacher the app is broken. The stamp comes from the page's own meta build, written in the
+# step above, so it cannot disagree with it; the script is idempotent and rewrites a stamp rather than doubling it.
+node ../build/version-scripts.mjs deploy/public/index.html
 # The service worker names the same build, from the same file. A cache name typed by hand is how the
 # room once shipped a new page behind a worker that still said alhayat-1.5.11: the browser had no
 # reason to install it, and the cache-first handler kept serving the old shell.
