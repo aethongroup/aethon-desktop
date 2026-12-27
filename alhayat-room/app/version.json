@@ -1,10 +1,10 @@
 {
-  "version": "1.5.283",
-  "webVersion": "1.5.283",
+  "version": "1.5.284",
+  "webVersion": "1.5.284",
   "date": "2026-12-27",
   "notes": {
-    "ar": "شاشة الإعدادات بقت إعدادات بس: سطر «الخصوصية» و«الشروط» اتشال منها، زي قاعدة «مفيش سطور خصوصية وشروط جوه أي تطبيق». الصفحتين نفسهم شغالين على عنوانهم زي ما هما.",
-    "en": "Settings is settings only: the privacy and terms row is gone from it, per the rule that no app carries privacy or terms lines. The pages themselves stay live at their own addresses."
+    "ar": "التطبيق بقى يعلن صلاحية MODIFY_AUDIO_SETTINGS جنب صلاحية التسجيل، وده اللي بيخلي WebView يفتح الميكروفون بدل ما يرفض من غير ما يقول حاجة. ولو الرفض حصل تاني، سببه بيتكتب في اللوج بدل ما يختفي.",
+    "en": "The app now declares MODIFY_AUDIO_SETTINGS beside RECORD_AUDIO, which is what lets the WebView open the microphone instead of refusing without saying anything. And if a refusal happens again, its cause is written into the log instead of disappearing."
   },
   "id_def": 4
 }
