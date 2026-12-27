@@ -510,42 +510,17 @@ jobs:
           done
           if [ "$waited" = "0" ]; then echo "no other generation was in flight: this arrival decided on its own tree"; else echo "queued behind the generation in flight for ${waited}s, then decided on its own tree"; fi
 
-      - name: Sweep - is the live generation older than the newest successful one?
-        id: sweep
-        # Only the 30-minute sweep takes this path. A release, a dispatch and the daily clock all have
-        # work to do regardless, and the daily clock in particular exists to notice a release that was
-        # pulled, which never changes the feed.
-        if: steps.queue.outputs.superseded != 'true' && github.event.schedule == '*/30 * * * *'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          live=$(curl -A "$UA" -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
-            | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
-          # pagination-cap-ok: the run list is newest-first and only the most recent successful run is
-          # read, so the newest page is the whole answer; a second page could only hold older runs, which
-          # are never the newest.
-          # A refused read is not "the edge is behind". With `|| true` a 403 made newest empty, the
-          # comparison below fell to behind=true, and the sweep generated and deployed a generation
-          # because the account's API budget would not answer. On 2026-12-11 that is exactly what the
-          # installation limit did: "API rate limit exceeded for installation ... (HTTP 403)".
-          # pagination-cap-ok: pagination-cap-ok: takes the newest successful run on main from a newest-first list, so it would only be wrong if 20 newer successful generations of this same workflow existed
-          if ! newest=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=20&status=success" \
-            --jq '[.workflow_runs[] | select(.head_branch == "main")] | .[0].head_sha // ""' 2>/tmp/newest.err); then
-            echo "COULD-NOT-RUN: the newest successful generation could not be read ($(tail -1 /tmp/newest.err 2>/dev/null || echo no reason given)), so this sweep cannot tell an edge that is behind from a list it was refused. Nothing was generated and nothing was deployed."
-            exit 3
-          fi
-          echo "live generation: ${live:-an unreadable build.json}; newest successful generation: ${newest:-unknown}"
-          if [ -n "$live" ] && [ -n "$newest" ] && [ "$live" = "$newest" ]; then
-            echo "the edge already serves the newest successful generation, so there is nothing to deploy: the sweep stops here and reads no release list"
-            echo "behind=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "the live generation is not the newest successful one, so this sweep generates and lets the comparison below decide"
-            echo "behind=true" >> "$GITHUB_OUTPUT"
-          fi
-
+      # REMOVED 2026-12-27: the 30-minute sweep, gated on github.event.schedule == '*/30 * * * *'.
+      # The file says at line 113 that the */30 cron was trimmed on 2026-12-15, so this condition has
+      # named a schedule nobody has declared ever since and the step has never run - a step that reads as
+      # coverage and is none. What it did, in one line: it read the live build.json, compared it with the
+      # newest successful generation, and set steps.sweep.outputs.behind so the three steps below could
+      # skip when the live generation was already the newest. Its outputs were always empty, so those
+      # three steps always ran; their now-inert `steps.sweep.outputs.behind != 'false'` clause went with
+      # it. If the half-hourly cadence ever returns, this step must return with it, and the cron must be
+      # declared in the schedule block in the same commit - tools/ci/lint-schedule-names.py is the check.
       - name: The visibility answers an earlier run already read
-        if: steps.queue.outputs.superseded != 'true' && steps.sweep.outputs.behind != 'false'
+        if: steps.queue.outputs.superseded != 'true'
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/visibility.json

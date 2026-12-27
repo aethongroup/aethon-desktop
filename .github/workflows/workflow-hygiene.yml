@@ -119,6 +119,19 @@ jobs:
       - name: No workflow file carries the same key twice
         if: always()
         run: python3 tools/ci/lint-workflow-duplicate-keys.py .
+      # A COMPARISON ON A CRON NOBODY SCHEDULES IS A CHECK THAT NEVER RUNS.
+      # Measured 2026-12-27: downloads-page.yml asked for its full release-list read with
+      # `github.event.schedule == '37 3 * * *'` after the daily clock had moved to 10:37 on 2026-12-23.
+      # Five comparisons in that file named the old time; the served duplicate report froze at
+      # 2026-12-26T07:04Z and the step that reads it only went red a day later. This catches the class in
+      # one place instead of five, and the self-test proves it refuses the exact drift before it judges
+      # the tree - a lint that has never been seen to fail is a lint nobody knows the shape of.
+      - name: The schedule-name lint refuses the 23 December drift before it judges the tree
+        if: always()
+        run: python3 tools/ci/lint-schedule-names.py --self-test
+      - name: Every comparison against the schedule event names a cron the same file declares
+        if: always()
+        run: python3 tools/ci/lint-schedule-names.py .
       - name: Every path a workflow runs exists in the tree that runs it
         run: python3 tools/ci/lint-referenced-paths-exist.py
       - name: A read-back polls the artifact it grades, never a proxy for it
