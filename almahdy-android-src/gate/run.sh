@@ -465,8 +465,20 @@ verdict() {  # verdict [state] [exit code]
   # names the reason the suite stopped, and a red added on top of it would report a check that was
   # never reached as a check that failed.
   if [ "$rc" != "0" ] && [ "$rc" != "4" ] && [ "$red" = "0" ] && [ "$cnr" = "0" ]; then
-    printf 'FAIL|the run exited %s without naming a failed row; the FAIL line above it is the reason\n' "$rc" >> "$ROWS"
-    red=1
+    # EXIT 3 IS THIS MACHINE'S BLINDNESS, NOT THE PRODUCT'S FAILURE, AND THE ROW MUST SAY SO.
+    # Measured 2026-12-27 (run 52100244564): the strip's instrument would not settle on any of its three
+    # attempts, the strip row was booked DECLARED, no row named a failure - and this line wrote "FAIL|the
+    # run exited 3 without naming a failed row", so the verdict read verdict=FAILED failed=1
+    # could_not_measure=0 over a run whose only trouble was that an instrument could not see. A
+    # could-not-measure wearing a failure's clothes is the same defect as a null field reading as zero,
+    # and it cost a run: the counts are read from the register, so the register must carry the right state.
+    if [ "$rc" = "3" ]; then
+      printf 'COULD-NOT-MEASURE|the run exited 3 without naming a row it could not measure; the COULD-NOT-MEASURE line above it is the reason\n' >> "$ROWS"
+      cnm=$((cnm + 1))
+    else
+      printf 'FAIL|the run exited %s without naming a failed row; the FAIL line above it is the reason\n' "$rc" >> "$ROWS"
+      red=1
+    fi
   fi
   # A run in which every row is not applicable has measured nothing, and a green tick on it is the
   # exact shape this gate spent the night removing. It is not a failure either - the device is simply
@@ -479,6 +491,10 @@ verdict() {  # verdict [state] [exit code]
   if [ "$state" = "auto" ]; then
     if [ "$rc" = "4" ]; then
       state=QUARANTINED
+    elif [ "$rc" = "3" ] && [ "$red" = "0" ]; then
+      # The row above already booked the exit as could-not-measure; without this arm the ladder would
+      # turn the same exit into FAILED and the verdict would contradict its own counts.
+      state=COULD-NOT-MEASURE
     elif [ "$rc" != "0" ] || [ "$red" -gt 0 ]; then
       state=FAILED
     elif [ "$cnr" -gt 0 ]; then

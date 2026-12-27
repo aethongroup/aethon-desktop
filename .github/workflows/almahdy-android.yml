@@ -300,6 +300,7 @@ jobs:
           node almahdy-android-src/gate/lint-raw-verdicts.mjs
           bash almahdy-android-src/gate/tests/coldstart-verdict-test.sh
           bash almahdy-android-src/gate/tests/strip-env-test.sh
+          bash almahdy-android-src/gate/tests/verdict-exit3-test.sh
 
       - uses: actions/setup-java@v4
         with:
@@ -385,6 +386,15 @@ jobs:
           fi
           echo "page: $(stat -c%s /tmp/page.html) bytes md5 $GOT"
           test "$GOT" = "$PAGE_MD5" || { echo "FAIL: the store served page $GOT, not the $PAGE_MD5 this build was ordered with"; exit 1; }
+          # A CUT MAY NOT SHIP A SHELL THAT ANNOUNCES THE APP'S ABSENCE. The shell this APK carries IS
+          # this page - copied into assets/shell.html further down - so a cut made while the page still
+          # declares the Android build not ready would embed a page telling the user there is nothing to
+          # install: an app that denies itself on its own first screen. 29d0fd2ce put that declaration in
+          # while nothing installable existed for 1.0.50; it comes out when there is a build to point at,
+          # and only then does a cut run. This is the assertion, not a note, so a cut in the wrong order
+          # refuses here. Measured 2026-12-27: the store's page carries it, so this refuses today.
+          python3 tools/release/page-denies-its-app.py --self-test
+          python3 tools/release/page-denies-its-app.py --page /tmp/page.html
           # The end-of-run step reads this, so a run that took the store's own digest is still tied to
           # the page it started against.
           printf 'PAGE_MD5=%s\n' "$PAGE_MD5" > /tmp/md5-pin.env
