@@ -116,13 +116,23 @@ const winH = sizeMatch ? Math.max(600, Number(sizeMatch[2])) : 800;
 // platform where it could happen. The comment above the line already said macOS was the frameless window
 // with our dots; the code said otherwise. Now both say the same thing.
 //
-// NO OS CAPTION BUTTONS ON ANY PLATFORM. Windows and Linux used to keep titleBarOverlay, so the system drew
-// its own close, minimize and maximize - glyphs, in the Windows style - over the right end of a bar that
-// already carried our three dots at the left. Two sets of controls on one window, and the wrong one of them
-// was the set a person could click. Snap Layouts and the window menu came with the overlay and are given up
-// with it: the three buttons are the same three dots in every program, drawn by the program, and a feature
-// we did not draw does not get to bring its own buttons back.
-const winOpts = {width: winW, height: winH, minWidth: 900, minHeight: 600, backgroundColor: '#070b16', title: 'CORTEX', icon: path.join(__dirname, 'icon.png'), frame: false};
+// ON WINDOWS THE CAPTION BUTTONS ARE THE SYSTEM'S, AND THE BAR LEAVES THEM THEIR SPACE.
+//
+// The rule is not "draw or do not draw": it is that on win32 the close, minimise and maximise a person
+// clicks are the OS's own, and our bar keeps that corner clear. Measured 2026-12-27, run 52096166263:
+// "FAIL CORTEX: the app still draws 3 macOS-style window dot(s) where the OS draws the caption buttons"
+// and "FAIL CORTEX: the bar reserves only 0px on the right, so the system caption buttons would sit on top
+// of the CORTEX title". Before that the same run's gate had passed on the installer, the update over an
+// OMNIVERSE folder and the updater registration, so the window chrome was the only thing left wrong.
+//
+// So win32 gets titleBarStyle: 'hidden' with titleBarOverlay, which is how Electron hands a frameless-looking
+// window its native caption buttons back; the bar keeps 138px clear at the inline end for them (titlebar.html)
+// and draws no dots of its own there. Linux and macOS keep the program's own three dots, because on those
+// two the OS is not drawing anything for us to defer to. Snap Layouts and the window menu come back with the
+// overlay on Windows, which is a gain, not a cost: they were only ever lost because the overlay was.
+const isWin32 = process.platform === 'win32';
+const winOpts = {width: winW, height: winH, minWidth: 900, minHeight: 600, backgroundColor: '#070b16', title: 'CORTEX', icon: path.join(__dirname, 'icon.png'), frame: false,
+  ...(isWin32 ? {titleBarStyle: 'hidden', titleBarOverlay: {color: '#070b16', symbolColor: '#dbeeff', height: 36}} : {})};
 win = new BaseWindow(winOpts);
   bar = new WebContentsView({webPreferences: {preload: path.join(__dirname, 'tb-preload.js'), contextIsolation: true, nodeIntegration: false}});
   content = new WebContentsView({webPreferences: {preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false}});

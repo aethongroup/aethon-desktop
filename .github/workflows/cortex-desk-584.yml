@@ -566,6 +566,21 @@ jobs:
             evidence
             !evidence/**/*.png
             !evidence/**/*.jpg
+      # THE ONE PICTURE OF THE FAILING STATE IS WORTH MORE THAN THE LOG LINE THAT DESCRIBES IT.
+      # Measured 2026-12-27, run 52096166263: the window-chrome gate wrote evidence\chrome/native-chrome.png
+      # and failed, the artifact above excludes every .png by rule, and the evidence branch carries text, log
+      # and verdict but not screens - so the only photograph of the failing chrome died with the runner and
+      # nobody could look at it twice. On failure the screens are kept, separately and named for the gate that
+      # took them, so the installer artifact keeps its shape and the picture exists exactly when it is needed.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: chrome-evidence-CORTEX
+          path: |
+            evidence/chrome
+            evidence/**/*.png
+          if-no-files-found: warn
+          retention-days: 7
             !evidence/**/*.jpeg
             !evidence/**/*.mp4
           compression-level: 0

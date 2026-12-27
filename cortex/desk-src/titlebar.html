@@ -28,15 +28,23 @@ html:not([data-os="darwin"]) .t{padding-inline-start:96px}
    system's own three: red/amber/green until 2026-12-25, and a per-product accent derivation for part of
    that day, replaced at his word by these three values, which do not move with the product or the theme. */
 #x{background:#ff5f57}#m{background:#febc2e}#z{background:#28c840}
-/* THE DOTS ARE DRAWN ON EVERY PLATFORM. This rule hid them on Windows and Linux, where the OS overlay
-   drew its own caption buttons in their place - so the same program had three dots on a Mac and a
-   Windows-style close/minimize/maximize on Windows, which is the one thing the rule forbids. The overlay
-   is gone from main.js and the dots are no longer hidden here. */
+/* THE DOTS ARE DRAWN ON macOS AND LINUX, AND NOT ON WINDOWS. Measured 2026-12-27, run 52096166263: on win32
+   the OS draws the caption buttons (main.js sets titleBarStyle: hidden with titleBarOverlay there), and a
+   bar that draws its own three dots beside them is two sets of controls on one window - the defect the
+   gate named in its own words: "the app still draws 3 macOS-style window dot(s) where the OS draws the
+   caption buttons". On macOS and Linux nothing draws caption buttons for us, so the program's own three
+   dots stay: they are the only controls on those two. */
+html[data-os="win32"] .wcs{display:none}
 
-/* NO CORNER RESERVED. The 150px of padding-inline-end here held the space the system's own caption
-   buttons drew into on Windows and Linux; those buttons are gone, so the bar uses the whole width and the
-   only controls on it are the three dots at the inline start. */
-html[data-os="win32"] #bar,html[data-os="linux"] #bar{padding-inline-end:0}
+/* THE CORNER IS RESERVED WHERE THE OS PUTS ITS BUTTONS. 138px at the inline end on win32 holds the space
+   the system's close, minimise and maximise draw into - the gate refuses anything under 100px, and 138 is
+   three caption buttons at the runner's scale, measured from the failing frame. Linux keeps the whole
+   width, because there the program draws its own controls and no overlay takes a corner. */
+html[data-os="win32"] #bar{padding-inline-end:138px}
+html[data-os="linux"] #bar{padding-inline-end:0}
+/* With no dots at the inline start on win32, the title's inset there is the bar's own padding, not 96px of
+   room for controls that are not drawn. */
+html[data-os="win32"] .t{padding-inline-start:13px}
 
 /* HIS FINAL READING (2026-12-25). The order reads minimise, maximise, close on Windows and Linux, and the two
    end dots exchange their colours: close takes the colour the minimise dot had, minimise takes the colour the
