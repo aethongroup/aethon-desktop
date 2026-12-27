@@ -51,6 +51,12 @@ jobs:
               echo 'COULD-NOT-RUN: the reader wrote no output this run, so no project source is reported here. An empty table would read as "no projects", which is a conclusion this run did not reach.'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+          # A 3 ARRIVES AS A BARE RED UNLESS THE STEP SAYS WHAT IT COULD NOT READ. exit 3 means a project source
+          # could not be read, and the annotation on a plain red carries only the number - a lane reads "the thing
+          # is wrong" when the truth may be "the reader could not look". The sentence names it before the code goes.
+          if [ "$rc" -eq 3 ]; then
+            echo 'COULD-NOT-RUN: the reader exited 3, so at least one project source could not be read this run. The table above names which project; a project that could not be read is not a project with no source.' >&2
+          fi
           # exit 1 means a project builds from git on push - a finding, and the job says so in red so it is
           # seen. exit 3 means a project could not be read, which is not a pass either.
           exit "$rc"

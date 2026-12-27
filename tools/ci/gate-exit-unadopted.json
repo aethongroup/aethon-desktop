@@ -1,5 +1,5 @@
 {
- "_note": "Steps that capture a gate's exit code and re-exit it without going through tools/release/gate-exit.sh. A 3 arriving that way reaches the runner as a plain red whose annotation carries only the number, so a lane reads 'the thing is wrong' when the truth may be 'the gate could not look'. The list may only shrink: convert a step by routing its code through gate-exit.sh with the gate's own log, or by printing a COULD-NOT-RUN sentence before it exits 3. Named 2026-12-18 from the tree, after IDENT's run 50270386211 showed the symptom. RE-MEASURED 2026-12-27 BY STEP, NOT BY FILE: each workflow was loaded and the named step's own run block read for the capture-and-re-exit shape. The earlier reading counted gate-exit.sh occurrences per file and concluded six of the nine were adopted; at step level none of them were, and twenty-three bypassing steps were missing from the list entirely. Every bypassing step in the tree is named here as recorded debt; a step converts when its own workflow is next cut for something real, never in a sweep of its own.",
+ "_note": "Steps that capture a gate's exit code and re-exit it without going through tools/release/gate-exit.sh. A 3 arriving that way reaches the runner as a plain red whose annotation carries only the number, so a lane reads 'the thing is wrong' when the truth may be 'the gate could not look'. The list may only shrink: convert a step by routing its code through gate-exit.sh with the gate's own log, or by printing a COULD-NOT-RUN sentence before it exits 3. Named 2026-12-18 from the tree, after IDENT's run 50270386211 showed the symptom. RE-MEASURED 2026-12-27 BY STEP, NOT BY FILE: each workflow was loaded and the named step's own run block read for the capture-and-re-exit shape. The earlier reading counted gate-exit.sh occurrences per file and concluded six of the nine were adopted; at step level none of them were, and twenty-three bypassing steps were missing from the list entirely. Every bypassing step in the tree is named here as recorded debt; a step converts when its own workflow is next cut for something real, never in a sweep of its own. 2026-12-27: pages-sources.yml 'Read every project's source' is converted - it now prints a COULD-NOT-RUN sentence before it re-exits 3 - so its entry is removed and twenty-six remain.",
  "unadopted": {
   "alhayat-room-android-publish.yml": [
    "Publish the APK on its own tag"
@@ -53,9 +53,6 @@
   ],
   "majlis-rooms-sign.yml": [
    "Publish, when a tag was named"
-  ],
-  "pages-sources.yml": [
-   "Read every project's source"
   ],
   "prism-build-desktop.yml": [
    "Install the exact toolchain and pack"
