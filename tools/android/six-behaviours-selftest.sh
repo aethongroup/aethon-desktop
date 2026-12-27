@@ -282,13 +282,25 @@ else
     *) fail "the photo sentence does not name the control that actually failed: $OUT" ;;
   esac
 fi
-# AND THE TWO THAT HAVE NO MARKER ARE REFUSED BY NAME, not judged from a marker nothing writes.
+# AND THE TWO THAT HAVE NO MARKER ARE JUDGED ON THE LIST THE PAGE DRAWS. They used to be refused by name, which was
+# honest and left every run red with two unmeasured behaviours; the workspace list carries the path of every file and
+# folder the app's own model holds, so the behaviour is asserted on that. What must not come back is a verdict read from
+# a marker nothing writes, and what must not appear is an empty list standing in for a failed read.
 NM=""
 for b in file folder; do
-  grep -q "verdict $b \"could-not-run\" \"the product writes no marker" "$SCRIPT" || NM="$NM $b-is-judged-by-a-marker-that-does-not-exist"
+  grep -q "ws_verdict $b " "$SCRIPT" || NM="$NM $b-is-not-judged-on-the-workspace-list"
 done
-if [ -z "$NM" ]; then pass "the file and folder behaviours are refused by name for having no marker in the product"
-else fail "a behaviour is judged by a marker the product never writes:$NM"; fi
+grep -q 'data-wsopen' "$SCRIPT" || NM="$NM no-workspace-read"
+grep -q 'REASON\*)' "$SCRIPT" || NM="$NM a-failed-read-is-not-separated-from-an-empty-list"
+if [ -z "$NM" ]; then pass "the file and folder behaviours are judged on the workspace list the page draws, and a read that failed is a refusal rather than an empty list"
+else fail "a behaviour is still judged by something the product never writes:$NM"; fi
+# THE COUNTS IN WORDS, FIRST IN THE SUMMARY. A job that exits 3 for two unmeasured behaviours looks in a run list exactly
+# like a job that failed, so the red has to say which it is without being opened.
+CS=""
+grep -q 'measured and working' "$SCRIPT" || CS="$CS no-words"
+grep -q 'GITHUB_STEP_SUMMARY' "$SCRIPT" || CS="$CS no-step-summary"
+if [ -z "$CS" ]; then pass "the counts are printed in words and put first in the step summary"
+else fail "the counts are not readable from the run list:$CS"; fi
 if grep -q 'grep -q "AlHayat" out/logcat.txt' "$SCRIPT"; then
   fail 'the logcat guard greps the bare word AlHayat, which matches the process name and passes with no page lines'
 else pass "the logcat guard reads the app's own tags, not the process name"; fi

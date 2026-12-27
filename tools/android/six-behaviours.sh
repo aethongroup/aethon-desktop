@@ -672,6 +672,43 @@ ensure_app
 # confirms it, and #wsNewName is the one that does have an id - which is why these two behaviours were still driven by a
 # word-tap through the accessibility tree. Each is measured from its own rect at the moment it is tapped, and the naming
 # row only exists after the tap before it, so they are sequential on purpose.
+# WHAT THE WORKSPACE HOLDS, READ FROM THE PAGE ITSELF, BEFORE AND AFTER THE TWO CREATES.
+# Behaviours 1 and 2 have no line in logcat to assert on - the page writes AlHayatCam, AlHayatMic and AlHayatContent and
+# nothing for a file - so the gate used to refuse them by name and every run ended red with two unmeasured behaviours.
+# The workspace list is drawn by the page from its own model and every row carries its path: a file is
+# data-wsopen="<path>" and a folder is data-wsdir="<path>" (workspace.js:329 and 334). That list is a stronger fact than
+# a log line, because it is the app's own model saying the file exists, and it is read through the same socket the entry
+# uses. A read that fails is a REASON line, never an empty list, so "no files" cannot be mistaken for "could not look".
+ws_list() {  # the workspace list the page draws, one path per line, or "REASON <why>"
+  python3 tools/android/page-eval.py --json \
+    --expr '(function(){return Array.from(document.querySelectorAll("[data-wsopen],[data-wsdir]")).map(function(e){return e.getAttribute("data-wsopen")||e.getAttribute("data-wsdir");});})()' \
+    > out/7-workspace-list.raw 2>&1 || true
+  python3 - <<'WL7Q'
+import json
+raw = open("out/7-workspace-list.raw", encoding="utf-8", errors="replace").read()
+o = None
+for line in reversed(raw.splitlines()):
+    line = line.strip()
+    if not line.startswith("{"):
+        continue
+    try:
+        o = json.loads(line); break
+    except Exception:
+        continue
+if o is None:
+    print("REASON " + (" ".join(raw.split())[:300] or "page-eval printed nothing"))
+elif not o.get("ok", False):
+    print("REASON " + str(o.get("could_not_run") or "the page refused"))
+else:
+    v = o.get("value")
+    if isinstance(v, list):
+        for p in v:
+            print(str(p))
+    else:
+        print("REASON the answer was not a list: " + repr(v)[:200])
+WL7Q
+}
+WS_BEFORE="$(ws_list)"
 tap_id '[data-wsfiles="1"]' files 3 || true
 shot 3-code-files
 tap_id '[data-wsnew="file"]' file 2 || true
@@ -690,6 +727,11 @@ tap_id '[data-wsnewok="1"]' folder 3 || true
 sleep 3
 ensure_app
 shot 5-folder-created
+WS_AFTER="$(ws_list)"
+{ echo "--- the workspace list the page draws, before and after the two creates ---"
+  echo "before:"; printf '%s\n' "${WS_BEFORE:-REASON nothing was read}"
+  echo "after:";  printf '%s\n' "${WS_AFTER:-REASON nothing was read}"
+} | tee out/7-workspace-list.txt
 # WHAT IT LEFT BEHIND, AND WHERE IT IS. The code section's workspace is the page's own localStorage, so
 # there is no file on disk to stat and this says exactly that rather than implying a look it could not
 # take. A release build is not debuggable either, so /data/data is not readable at all - which is not the
@@ -869,8 +911,29 @@ else
   # created / folder created, and the page writes no such line - so on every build these two fell to "fails", which is a
   # product verdict drawn from a marker nothing writes. They are refused by name until the page writes one or the gate
   # reads the workspace list the page draws (out/6-where-the-workspace-lives.txt already says where that list lives).
-  verdict file "could-not-run" "the product writes no marker for this behaviour: this gate greps AlHayatWs, and alhayat-room/app/app.js writes none. A marker the product never writes cannot assert a behaviour, so nothing here is a verdict about the app"
-  verdict folder "could-not-run" "the product writes no marker for this behaviour: this gate greps AlHayatWs, and alhayat-room/app/app.js writes none. A marker the product never writes cannot assert a behaviour, so nothing here is a verdict about the app"
+  # BEHAVIOURS 1 AND 2 ARE ASSERTED ON THE LIST THE PAGE DRAWS. They have no logcat line to read, and refusing them by
+  # name made every run red with two unmeasured behaviours; the list is the app's own model and it carries the paths.
+  ws_verdict() {  # ws_verdict <behaviour> <name that was typed>
+    _wb="$1"; _wn="$2"
+    case "${WS_AFTER:-REASON no read}" in
+      REASON*) verdict "$_wb" "could-not-run" "the workspace list could not be read from the page after the create (${WS_AFTER#REASON }), so whether $_wn exists was not measured"; return 0 ;;
+    esac
+    case "${WS_BEFORE:-REASON no read}" in
+      REASON*) verdict "$_wb" "could-not-run" "the workspace list could not be read before the create (${WS_BEFORE#REASON }), so what the create added was not measured"; return 0 ;;
+    esac
+    if printf '%s\n' "$WS_AFTER" | grep -Fxq -- "$_wn"; then
+      if printf '%s\n' "$WS_BEFORE" | grep -Fxq -- "$_wn"; then
+        verdict "$_wb" "could-not-run" "$_wn was already in the workspace before this behaviour ran, so its creation is not what put it there"
+      else
+        verdict "$_wb" "works" "$_wn is in the workspace list the page draws (out/7-workspace-list.txt)"
+      fi
+    else
+      verdict "$_wb" "fails" "$_wn is not in the workspace list after the create; the list the page draws is out/7-workspace-list.txt"
+    fi
+    return 0
+  }
+  ws_verdict file "share-notes.txt"
+  ws_verdict folder "notes"
   # A CONTROL THAT WAS NEVER ON THE SCREEN IS NOT A PRODUCT FAILURE. Without this line the four measuring behaviours
   # judged "fails" whenever their marker was absent, which is the same reading for "the tap missed" and "the product did
   # not do it" - the exact conflation the door taught us to refuse.
@@ -917,7 +980,16 @@ else
     verdict microphone "fails" "the mic never reported on and off"
   fi
 fi
-echo "VERDICTS: $((6 - FAILED - COULD_NOT_RUN)) of 6 worked, $FAILED failed, $COULD_NOT_RUN not measured" | tee -a out/17-verdicts.txt
+# THE COUNTS IN WORDS, AND FIRST IN THE STEP SUMMARY. A job that exits 3 because two behaviours were unmeasured looks in
+# a run list exactly like a job that failed, so the red has to say which it is without anyone opening it: measured,
+# failed and unmeasured, by number, in one sentence, at the top of the summary.
+SUMMARY="six behaviours: $((6 - FAILED - COULD_NOT_RUN)) measured and working, $FAILED failed, $COULD_NOT_RUN unmeasured"
+echo "VERDICTS: $SUMMARY" | tee -a out/17-verdicts.txt
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  _sm="${GITHUB_STEP_SUMMARY}.ah"
+  { echo "**$SUMMARY**"; cat "$GITHUB_STEP_SUMMARY" 2>/dev/null; } > "$_sm" && mv "$_sm" "$GITHUB_STEP_SUMMARY" \
+    || echo "note: the step summary could not be written, so the counts are only in out/17-verdicts.txt"
+fi
 ls -l out
 [ "$FAILED" -eq 0 ] || { echo "FAIL: $FAILED of the six behaviours did not leave the fact they were supposed to leave"; exit 1; }
 [ "$COULD_NOT_RUN" -eq 0 ] || {
