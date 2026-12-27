@@ -140,6 +140,12 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
    * else, so a reader saw "3 things" and had to open the log to learn which. */
   const tags = [];
   const cannot = (s, tag) => { unknown.push(s); if (tag) tags.push(tag); lines.push(`COULD-NOT-CHECK: ${s}`); };
+  /* ABSENT IS NOT COULD-NOT-CHECK. A row that says nobody chose a look is a decision waiting on him, and a check
+   * that could not look is a defect in the instrument. Counted together, the first keeps the job red every hour
+   * until a person acts, which is how a red stops being read - the same reason the defaults gate grew ABSENT.
+   * It applies to one case only: no approval AND no build, declared by the row itself. A row with an approval and
+   * no build is a real gap and stays could-not-check. */
+  const absent = [];
 
   if (!existsSync(pinsPath)) {
     cannot(`the pins file ${pinsPath} does not exist, so no look is pinned and nothing about a shipped look was measured`);
@@ -179,6 +185,14 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
     /* NO PINNED BUILD IS NAMED, AND IT IS SAID BY NAME. A product whose look is chosen but whose build is not yet
      * recorded is not a pass and not a failure of the app: nothing here can be compared with what is shipped. */
     const noBuild = current.length === 0 || !current[0].build;
+    /* ABSENT COMES FIRST, because it is the opposite of a could-not-check and must not be printed beside one. */
+    const provedEarly = pin.proved_by || {};
+    const refsEarly = [].concat(provedEarly.approval_refs || [], provedEarly.round_ref || [], provedEarly.proof || []);
+    if (noBuild && pin.unpinned_kind === 'nothing_to_approve' && refsEarly.length === 0) {
+      absent.push(`${who}: nobody chose a look here`);
+      lines.push(`ABSENT: ${who} - nobody chose a look here, so there is nothing to pin and nothing to hold a build to. ${pin.unpinned_reason || '(the row records no reason, which is itself a finding)'} Counted apart from the pins that agreed and from the checks that could not look: a decision waiting on him is neither.`);
+      continue;
+    }
     if (noBuild) {
       cannot(`${pinsPath}: ${who}: no pinned_build - ${current.length === 0 ? 'the pin has no current row' : 'the current row names no build'}, so nothing here can be compared with what is shipped`, `${who}: no pinned_build`);
       if (pin.pin_when && !offline) {
@@ -321,6 +335,7 @@ async function check(pinsPath, { offline, writeHashes, pinsOverride }) {
     lines.push(`wrote the hashes back into ${pinsPath}`);
   }
   const code = findings.length ? 1 : (unknown.length ? 3 : 0);
+  if (absent.length) lines.push(`ABSENT: ${absent.length} row(s) where nobody chose a look - ${absent.join('; ')}. These are decisions waiting on him, not defects in a build, and they are counted apart from both the pins that agreed and the checks that could not look.`);
   if (code === 0) lines.push(`PASS: ${pins.length} pin(s) read, every one holding a shipped build and a tree that still carry the look`);
   if (code === 3) lines.push(`COULD-NOT-CHECK: ${unknown.length} thing(s) about the pins could not be measured, so this is not a pass${tags.length ? ' - ' + tags.join(', ') : ''}`);
   return { code, lines, findings, unknown, wrote };
@@ -542,6 +557,28 @@ async function selfTest() {
   noBuild.pins[0].rows = [];
   r = await run(noBuild);
   r.code === 3 && r.lines.some((l) => l.includes('no pinned_build')) ? ok('a pin with no build is could-not-check, and says no pinned_build') : no(`no build gave ${r.code}: ${r.lines.join(' | ')}`);
+
+  /* ABSENT, PLANTED BOTH WAYS. A row that declares nobody chose a look is ABSENT and does not red the job; a row
+     that has an approval and no build is a real gap and stays COULD-NOT-CHECK. If the second ever reads as ABSENT,
+     the first has become a way to silence a pin. */
+  {
+    const choseNothing = JSON.parse(JSON.stringify(noBuild));
+    choseNothing.pins[0].unpinned_kind = 'nothing_to_approve';
+    choseNothing.pins[0].proved_by = { approval_refs: [], proof: [] };
+    choseNothing.pins[0].unpinned_reason = 'nobody picked a look here, and the row says so rather than being absent';
+    const ra = await run(choseNothing);
+    ra.code === 0 && ra.lines.some((l) => /^ABSENT: .*nobody chose a look here/.test(l))
+      ? ok('a row that says nobody chose a look is ABSENT and does not red the job')
+      : no(`an unpinnable-by-choice row gave ${ra.code}: ${ra.lines.join(' | ')}`);
+
+    const choseSomething = JSON.parse(JSON.stringify(noBuild));
+    choseSomething.pins[0].unpinned_kind = 'nothing_to_approve';
+    const rb = await run(choseSomething);
+    rb.code === 3 && rb.lines.some((l) => l.includes('no pinned_build'))
+      ? ok('the same declaration with an approval and no build stays could-not-check')
+      : no(`an approved row with no build gave ${rb.code}: ${rb.lines.join(' | ')}`);
+  }
+
 
   /* THE ROW THAT WAITS FOR A BUILD, PLANTED. Three directions, driven through the same function the live row uses:
      a release after the change is named with its tag and time, a release before it says nothing, and a pin_when.since

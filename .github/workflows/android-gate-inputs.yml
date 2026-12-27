@@ -6,6 +6,12 @@ name: Android gate - every declared input is passed or declined
 # every push that touches the action or any workflow (a call site can be added to any of them), and on demand.
 on:
   push:
+    # BRANCHES, NOT TAGS. A push trigger with paths and no branches fires on every tag whose commit
+    # touches one of those paths, so a CI handoff tag ran this gate on a commit with nothing to do with
+    # it (measured 2026-12-27: ci-build-99999999997, cf23d6e). tools/ci/lint-push-trigger-branches.py
+    # refuses the shape; this line is what makes this file pass it.
+    branches:
+      - main
     paths:
       - '.github/actions/android-emu/**'
       - '.github/workflows/**.yml'

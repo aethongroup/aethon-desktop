@@ -285,6 +285,16 @@ jobs:
       - name: The push-gate lint still catches a whole-tree push gate with no entry
         if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-push-gates.py --self-test
+      # A PUSH TRIGGER THAT NAMES PATHS AND NOT BRANCHES FIRES ON EVERY TAG whose commit touches them. Measured
+      # 2026-12-27: the handoff tag ci-build-99999999997 ran look-pins on a commit with nothing to do with a look,
+      # and eleven other workflows started from the same tag. The self-test runs first, so the check is seen
+      # refusing the shape before it is trusted to pass the tree.
+      - name: The push-paths lint still refuses a paths trigger that names no branches
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/push-paths-name-branches.py --self-test
+      - name: Every push trigger that names paths also names the branches it watches
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/push-paths-name-branches.py
       - name: Every push workflow reads the files the push changed, or is declared in the debt file
         if: ${{ !cancelled() }}
         run: python3 tools/ci/gate-vs-base.py gate-rules/lint-push-gates.py python3 tools/ci/lint-push-gates.py

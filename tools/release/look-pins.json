@@ -116,6 +116,7 @@
       "product": "lucid",
       "look": "the direction he never chose",
       "claim_form": null,
+      "unpinned_kind": "nothing_to_approve",
       "claim_note": "NOBODY PICKED A LOOK HERE, AND THE ROW SAYS SO RATHER THAN BEING ABSENT. He turned down direction 4 on 2026-12-18 and never named the one he wanted in its place, so there is no approval to cite, no round to point at and no build that could carry it.",
       "unpinned_reason": "the look was never chosen. Direction 4 was turned down on 2026-12-18 and nothing was chosen in its place, so there is no approval id to cite - not because a record was lost, but because there is nothing to approve. This row will stay in this state until he picks a direction, and it is here so the gate prints 'nobody chose a look here' instead of a hole with no line explaining it. A deleted pin would lose that distinction: a product with no pin and a pin nobody approved are different absences, and only one of them is finished.",
       "proved_by": {
