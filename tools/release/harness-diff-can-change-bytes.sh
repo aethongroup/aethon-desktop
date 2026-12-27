@@ -31,18 +31,22 @@
 set -uo pipefail
 
 # PUBLISH-TIME. Each pattern is a path that cannot change the bytes of an artifact that already exists.
-PUBLISH_TIME_RE='^([^/]*\.md|docs/.*|.*\.md)$|^tools/ci/.*$|^tools/release/(unblock\.mjs|publish-gate\.sh|assert-tag-is-free\.sh|latest-pointer-assert\.sh|harness-diff-can-change-bytes\.sh)$|^tools/release/[^/]*\.test\.(mjs|js|py|sh)$|^\.github/workflows/[a-z0-9-]*-desktop-release\.yml$|^\.github/workflows/lucid-desktop-release\.yml$'
+PUBLISH_TIME_RE='^([^/]*\.md|docs/.*|.*\.md)$|^tools/ci/.*$|^tools/release/(unblock\.mjs|unblock-gate\.sh|publish-gate\.sh|assert-tag-is-free\.sh|latest-pointer-assert\.sh|harness-diff-can-change-bytes\.sh)$|^tools/release/[^/]*\.test\.(mjs|js|py|sh)$|^\.github/workflows/[a-z0-9-]*-desktop-release\.yml$|^\.github/workflows/lucid-desktop-release\.yml$'
 # Everything else is build-time. Written as a comment rather than a pattern so a reader can check the claim:
 # product trees (lucid-desk-src/, sentrix-desk-src/, ...), *-build-*.yml, desktop-release.yml itself (its legs
 # build), tools/desktop/**, tools/release/build-*, make-*, package.json, electron-builder configs, icons, fonts.
 
 if [ "${1:-}" = "--self-test" ]; then
-  T=$(mktemp -d); F=0
-  ok() { echo "PASS self-test: $*"; }
+  T=$(mktemp -d); F=0; PASSED=0
+  ok() { echo "PASS self-test: $*"; PASSED=$((PASSED+1)); }
   bad() { echo "SELF-TEST FAIL: $*"; F=$((F+1)); }
   run() { printf '%s\n' "$1" > "$T/diff.txt"; DIFF_CMD="cat $T/diff.txt" bash "$0" aaaa bbbb 2>&1; }
   out=$(run 'tools/release/gate-lessons.md'); rc=$?
   [ "$rc" = 0 ] && ok "a documentation-only diff is safe to adopt across" || bad "docs wanted 0, got $rc: $out"
+  out=$(run 'tools/release/unblock-gate.sh'); rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'PUBLISH-TIME ONLY'; then
+    ok "the unblock gate is publish-time: it runs after the artifacts exist and cannot move a byte"
+  else bad "unblock-gate.sh wanted 0 publish-time, got $rc: $out"; fi
   out=$(run 'tools/release/unblock.mjs'); rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'PUBLISH-TIME ONLY'; then
     ok "the unblock step changing is publish-time, so a platform built before it can be adopted - tonight's case"
@@ -71,7 +75,9 @@ if [ "${1:-}" = "--self-test" ]; then
   else bad "lucid tree wanted 1 naming it, got $rc: $out"; fi
   out=$(run_p 'tools/desktop/shell/main.js'); rc=$?
   [ "$rc" = 1 ] && ok "the shared shell refuses for any product" || bad "shared shell wanted 1, got $rc: $out"
-  if [ "$F" = 0 ]; then echo "selftest passed: 11 cases"; exit 0; fi
+  # COUNTED, NOT REMEMBERED. The total used to be the string "11 cases", so adding a case above left the
+  # self-test reporting coverage it no longer had.
+  if [ "$F" = 0 ]; then echo "selftest passed: $PASSED cases"; exit 0; fi
   echo "selftest FAILED: $F case(s)"; exit 1
 fi
 
