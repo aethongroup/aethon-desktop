@@ -124,10 +124,14 @@ ime_dialog() {
 # would have failed a working app that took twenty-five seconds, as the content job shows it can.
 DOOR_WAIT="${DOOR_WAIT:-120}"
 
+# The file is an argument so the self-test can point this at a planted log without a device. The precedence is
+# deliberate and asserted there: the course arriving wins over a stale failed line, because a page that loaded its
+# course and then logged a failed fetch for something else is a door that is open.
 door_state() {
-  if grep -q "AlHayatContent: loaded subjects=" out/logcat-door.txt 2>/dev/null; then echo "ready"; return 0; fi
-  if grep -q "AlHayatContent: state=failed" out/logcat-door.txt 2>/dev/null; then echo "failed"; return 0; fi
-  if grep -q "AlHayatContent: state=slow" out/logcat-door.txt 2>/dev/null; then echo "slow"; return 0; fi
+  local f="${1:-out/logcat-door.txt}"
+  if grep -q "AlHayatContent: loaded subjects=" "$f" 2>/dev/null; then echo "ready"; return 0; fi
+  if grep -q "AlHayatContent: state=failed" "$f" 2>/dev/null; then echo "failed"; return 0; fi
+  if grep -q "AlHayatContent: state=slow" "$f" 2>/dev/null; then echo "slow"; return 0; fi
   echo "unknown"; return 0
 }
 door_log() { timeout 60 adb logcat -d > out/logcat-door.txt 2>/dev/null || true; }

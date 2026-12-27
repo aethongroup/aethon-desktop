@@ -92,6 +92,32 @@ else
   echo "note: $WORKFLOW not found, so the workflow half of this test did not run"
 fi
 
+# 4. THE DOOR CHECK CAN SAY EVERY ANSWER IT HAS, INCLUDING "UNKNOWN". Extracted from the shipped script, driven
+# against planted logs: a course that loaded, a page that said failed, one that said slow, and one that said
+# nothing at all - that last one is the case that must NOT come back ready, because a door check that treats
+# silence as ready is how run 52016302130 photographed six behaviours on the entry screen.
+DOOR_FN=$(awk '/^door_state\(\) *\{/{f=1} f{print} f&&/^\}/{exit}' "$SCRIPT")
+if [ -z "$DOOR_FN" ]; then
+  fail "the door check could not be extracted from $SCRIPT, so what it says about a silent page is unknown"
+else
+  TMPD=$(mktemp -d)
+  printf 'AlHayatContent: loaded subjects=6\n' > "$TMPD/ready.txt"
+  printf 'AlHayatContent: state=failed\n' > "$TMPD/failed.txt"
+  printf 'AlHayatContent: state=slow\n' > "$TMPD/slow.txt"
+  printf 'no content lines at all\n' > "$TMPD/silent.txt"
+  door_case() {
+    local want="$1" file="$2" name="$3"
+    local got
+    got=$(bash -c "$DOOR_FN"'; door_state '"$file" 2>&1)
+    if [ "$got" = "$want" ]; then pass "the door says $want for $name"; else fail "the door said '$got' for $name, wanted '$want'"; fi
+  }
+  door_case ready  "$TMPD/ready.txt"  "a course that loaded"
+  door_case failed "$TMPD/failed.txt" "a page that said failed"
+  door_case slow   "$TMPD/slow.txt"   "a page that said slow"
+  door_case unknown "$TMPD/silent.txt" "a log with no content lines at all"
+  rm -rf "$TMPD"
+fi
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 exit 0
