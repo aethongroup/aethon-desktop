@@ -227,11 +227,33 @@ if [ -n "$FOUND" ]; then
     # dispatch names and the commit it names. Anything else - an identity that cannot be read, a missing
     # asset, one fact agreeing and the other not - is refused, because adopting the wrong bytes is exactly
     # the failure this script exists to prevent.
+    # AN ASSET'S BYTES ARE BEHIND A REDIRECT, AND THE REDIRECT MUST NOT CARRY THE TOKEN. curl -L with the
+    # Authorization header set sends it on to the storage host, which refuses the request, so the identity read
+    # came back as an error body and the draft was reported as naming payload 'unreadable' and source
+    # 'unreadable'. Measured 2026-12-27 on LUCID 1.10.179's own draft, whose build-identity-linux.json plainly
+    # carries both facts. The signed URL is followed without the header, which is how the job logs are read here.
+    asset_body() {  # asset_body <asset-id> -> the bytes, or non-zero when they could not be read
+      local aid="$1" hdrs loc
+      hdrs=$(mktemp) || return 1
+      curl -sS -m 30 -D "$hdrs" -o /dev/null -H "Authorization: Bearer ${GH_TOKEN:-}" \
+        -H "Accept: application/octet-stream" \
+        "https://api.github.com/repos/$REPO/releases/assets/$aid" >/dev/null 2>&1
+      loc=$(tr -d '\r' < "$hdrs" | awk 'tolower($1) == "location:" { print $2 }' | tail -1)
+      rm -f "$hdrs"
+      [ -n "$loc" ] || return 1
+      curl -sS -L -m 30 "$loc"
+    }
+
     if [ -n "$WANT_PAYLOAD" ] || [ -n "$WANT_SOURCE" ]; then
-      ident=$(
-        list_releases 2>/dev/null | python3 - "$TAG" <<'PYID'
-import json, sys
-tag = sys.argv[1]
+      # THE PROGRAM AND THE LISTING CANNOT BOTH COME IN ON STDIN. This was `list_releases | python3 - "$TAG" <<'PYID'`,
+      # and a heredoc replaces the pipe: python read its own source to EOF and then read an empty stdin, so the
+      # asset id came back blank, the identity was never fetched, and every draft was reported as naming payload
+      # 'unreadable' and source 'unreadable' - which refuses a retry that should adopt. Measured 2026-12-27 on
+      # LUCID 1.10.179, whose own build-identity names both facts. The listing comes from $LIST and the program
+      # from -c, so nothing is competing for stdin.
+      ident=$(printf '%s\n' "$LIST" | TAG="$TAG" python3 -c '
+import json, os, sys
+tag = os.environ["TAG"]
 d = []
 for line in sys.stdin.read().splitlines():
     line = line.strip()
@@ -244,17 +266,16 @@ for line in sys.stdin.read().splitlines():
 for r in d:
     if r.get("tag_name") == tag:
         for a in (r.get("assets") or []):
-            if str(a.get("name", "")).startswith("build-identity") and str(a.get("name", "")).endswith(".json"):
+            n = str(a.get("name", ""))
+            if n.startswith("build-identity") and n.endswith(".json"):
                 print(a.get("id") or "")
                 sys.exit(0)
-PYID
-      )
+' 2>/dev/null || true)
       got_payload=""; got_source=""
       if [ -n "${IDENTITY_CMD:-}" ]; then
         ident_body=$($IDENTITY_CMD)
       elif [ -n "$ident" ]; then
-        ident_body=$(curl -sS -L -m 30 -H "Authorization: Bearer ${GH_TOKEN:-}" -H "Accept: application/octet-stream" \
-          "https://api.github.com/repos/$REPO/releases/assets/$ident" 2>/dev/null || true)
+        ident_body=$(asset_body "$ident" || true)
       else
         ident_body=""
       fi

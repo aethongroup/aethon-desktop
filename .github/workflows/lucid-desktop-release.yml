@@ -88,11 +88,28 @@ jobs:
           fi
           echo "source_sha is a full commit: $SRC"
 
-      - name: The tag this dispatch is about to cut is empty
+      # THE SCRIPT LEARNED TO ADOPT A DRAFT AND THIS CALL NEVER TOLD IT WHICH DRAFT WAS OURS. assert-tag-is-free.sh
+      # answers 4 when the draft on the tag names the payload tag and the source commit this dispatch is cutting -
+      # its own earlier attempt rather than someone else's bytes - and this step called it with the tag alone, so
+      # 4 was unreachable and every retry was refused as a collision. Measured 2026-12-27: LUCID 1.10.179's draft
+      # held linux at source 162b7d0db, the re-dispatch asked for that same source, and the free-tag job ended
+      # "FAIL: lucid-desktop-v1.10.179 already has a DRAFT release (id 499975423) carrying 5 asset(s)". A retry
+      # rule that every re-dispatch is blocked by its own failure is the worst rule for a step whose job is to retry.
+      - name: The tag this dispatch is about to cut is empty, or holds this publisher's own draft
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           TAG: ${{ inputs.tag }}
-        run: bash tools/release/assert-tag-is-free.sh "$TAG"
+          PAYLOAD: ${{ inputs.payload_tag }}
+          SRC: ${{ inputs.source_sha }}
+        run: |
+          set -uo pipefail
+          bash tools/release/assert-tag-is-free.sh "$TAG" --payload-tag "$PAYLOAD" --source-sha "$SRC"
+          rc=$?
+          case "$rc" in
+            0) echo "the tag is free: no release with it, draft or published, and no tag ref" ;;
+            4) echo "ADOPTABLE: the draft on $TAG names this dispatch's payload ($PAYLOAD) and source ($SRC), so it is this publisher's own earlier attempt. The legs build into it." ;;
+            *) exit "$rc" ;;
+          esac
 
   win:
     # A CALLER'S GRANT HAS TO COVER WHAT THE CALLEE ASKS FOR. These three jobs call a reusable workflow that
