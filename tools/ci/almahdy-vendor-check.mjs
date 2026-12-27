@@ -50,6 +50,49 @@ async function api(path) {
   return { body: await r.json() };
 }
 
+/* A COPY THAT CARRIES A FIX THE SOURCE NEVER GOT. The check below answers "is the copy behind"; it cannot answer
+   "does the copy say something the source does not", and on 2026-12-27 that was the failure: the privacy and terms
+   row was removed in the copy alone, the copy was then re-vendored at the source's HEAD, and the removal went with
+   it - green build, live regression, nobody named. So the copy is compared against the source AT THE COMMIT IT
+   NAMES, file by file, and any file that differs is named. A file the source does not carry at all is a copy-only
+   file and is named too, except PROVENANCE.json and the paths PROVENANCE lists as excluded. */
+async function divergence() {
+  const tree = await api(`/repos/${repo}/git/trees/${pinned}?recursive=1`);
+  if (tree.unreadable) return { unreadable: tree.unreadable };
+  const want = new Map();
+  for (const e of tree.body.tree || []) if (e.type === 'blob') want.set(e.path, e.sha);
+  const skip = new Set(['PROVENANCE.json', ...((prov.excluded || []).map((x) => String(x).replace(/^\/+|\/$/g, '')))]);
+  const excludedDir = (p) => [...skip].some((x) => p === x || p.startsWith(x + '/'));
+  const { readdirSync, readFileSync, statSync } = await import('node:fs');
+  const { createHash } = await import('node:crypto');
+  const gitSha = (buf) => createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
+  const differs = [];
+  const walk = (dir, prefix) => {
+    for (const name of readdirSync(dir).sort()) {
+      const full = join(dir, name);
+      const rel = prefix ? `${prefix}/${name}` : name;
+      if (excludedDir(rel)) continue;
+      const st = statSync(full);
+      if (st.isDirectory()) { walk(full, rel); continue; }
+      const theirs = want.get(rel);
+      if (!theirs) { differs.push(`${rel} (in the copy, not in ${repo}@${pinned.slice(0, 12)})`); continue; }
+      if (gitSha(readFileSync(full)) !== theirs) differs.push(`${rel} (differs from the source at that commit)`);
+    }
+  };
+  walk(join(ROOT, 'almahdy-store-src'), '');
+  return { differs };
+}
+
+const div = await divergence();
+if (div.unreadable) fail3(`the token cannot read the tree of ${repo}@${pinned.slice(0, 12)} (HTTP ${div.unreadable}), so whether the copy diverges from it is not known`);
+if (div.differs.length) {
+  console.log('FAIL: almahdy-store-src is not the commit PROVENANCE.json names - it carries changes the source does not have:');
+  for (const d of div.differs.slice(0, 40)) console.log(`  ${d}`);
+  if (div.differs.length > 40) console.log(`  and ${div.differs.length - 40} more`);
+  console.log('A fix that lives only in the copy is deleted by the next re-vendor. Make the change in the source, re-vendor, and name that commit in PROVENANCE.json.');
+  process.exit(1);
+}
+
 const head = await api(`/repos/${repo}/commits/main`);
 if (head.unreadable) {
   fail3(`the token cannot read ${repo} (HTTP ${head.unreadable}), so whether the copy is behind is not known`);
