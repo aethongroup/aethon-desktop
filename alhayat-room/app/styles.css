@@ -3248,3 +3248,41 @@ html[data-theme="dark"] .sw{background:rgba(255,255,255,.16);border-color:rgba(2
    `.sw.on`, so it painted the on state with the off state's 16% wash and the two states differed only by the knob.
    The on state keeps the fill the stylesheet intends for it - white at 55% - and its dark knob. */
 html[data-theme="dark"] .sw.on{background:rgba(255,255,255,.55);border-color:transparent}
+
+/* ---- THE EDITOR'S SHORTCUTS: the layer for extra carets, the palette's filter, and the thumb bar ----
+   Ctrl+D no longer just moves the selection: it collects occurrences, and a textarea can only show one. The others are
+   drawn here, at the same font metrics as the code (same family, size and line height), above the highlighted layer and
+   under nothing, with pointer-events off so a tap still lands on the text. */
+.ws .ws-sel{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden;direction:ltr}
+.ws .ws-sel .ws-mark{position:absolute;background:rgba(47,158,143,.22);border-radius:2px}
+.ws .ws-sel .ws-mark.on{background:rgba(47,158,143,.34);box-shadow:inset 0 0 0 1px rgba(47,158,143,.5)}
+html[data-theme="light"] .ws .ws-sel .ws-mark{background:rgba(47,158,143,.18)}
+html[data-theme="light"] .ws .ws-sel .ws-mark.on{background:rgba(47,158,143,.3)}
+/* the command list is a palette now: one box, and the rows filter under it as it is typed */
+.ws-keylist .ws-keyfilter{display:block;width:100%;box-sizing:border-box;margin:0 0 4px;padding:9px 11px;
+  border-radius:10px;border:1px solid var(--line-2);background:var(--s2);color:var(--text);
+  font-family:inherit;font-size:13px;outline:0}
+.ws-keylist .ws-keyfilter:focus{border-color:var(--accent-line)}
+.ws-keylist button[hidden]{display:none}
+.ws-keylist .ws-nocmd{padding:12px 10px;font-size:12px;color:var(--txt-55);text-align:center}
+.ws-keylist .ws-nocmd[hidden]{display:none}
+/* THE THUMB BAR IS FOR TOUCH, AND IT FLOATS ABOVE THE KEYBOARD. On a computer every one of these has a key, so the
+   bar is not drawn at all; on a phone it appears while the editor has focus and sits on the keyboard's edge, which is
+   where a thumb already is. It is on the body, not in the card, so a fixed bottom is the viewport's bottom. */
+#wsQuick{display:none}
+@media (pointer:coarse){
+  #wsQuick{display:none;position:fixed;inset-inline:0;bottom:0;z-index:60;gap:6px;align-items:center;
+    justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom, 0px));background:var(--card);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-top:1px solid var(--line-2);box-shadow:0 -12px 28px rgba(0,0,0,.4);direction:ltr}
+  body.ws-typing #wsQuick{display:flex}
+  /* AND THE STATE THE BROWSER ALREADY KNOWS. The class is set by the editor's own listeners; :has() reads the focus
+     itself, so a shell that never delivers a focus event (a WebView that focuses the field as it is inserted, or a
+     headless run) still gets the bar. A browser without :has drops this rule and keeps the class. */
+  body:has(#wsTa:focus) #wsQuick{display:flex}
+  #wsQuick .ws-q{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:40px;
+    border-radius:10px;border:1px solid var(--line-2);background:var(--s2);color:var(--txt-55);cursor:pointer;padding:0}
+  #wsQuick .ws-q:active{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}
+}
+/* Ctrl+B puts the files column away and brings it back, the one piece of VS Code's window furniture this screen has */
+.ws.hide-files .ws-tree,.ws.hide-files.files-open .ws-tree{display:none}

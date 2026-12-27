@@ -346,19 +346,462 @@ let confirming = null;
   /* ONE LIST OF THE COMMANDS, WITH THE KEYS. This is the only place the phone and the lesson get their words from, so
      a student reads "Ctrl+/ - تعليق" on the phone and the same line in the lesson, and the row runs the same command
      the key runs. */
-  function keyRows() {
-    const R = [
-      ["comment", "Ctrl + /", t("ws_cmd_comment")],
-      ["dup", "Shift + Alt + ↓", t("ws_cmd_dup")],
-      ["up", "Alt + ↑", t("ws_cmd_up")],
-      ["down", "Alt + ↓", t("ws_cmd_down")],
-      ["goto", "Ctrl + G", t("ws_cmd_goto")],
-      ["find", "Ctrl + H", t("ws_find")],
-    ];
-    return R.map(([cmd, key, name]) =>
-      `<button type="button" data-wscmd="${cmd}"><kbd>${esc(key)}</kbd><span>${esc(name)}</span></button>`).join("");
+  /* ---------- THE COMMANDS: ONE TABLE, THREE READERS ----------
+     He asked twice for VS Code's shortcuts on this screen, and on 2026-12-27 named Spck editor beside them:
+     «كل اختصارات الكيبورد اللي بتشتغل في vs code و spck editor يشتغلو في شاشة كود الحياة». The two lists disagree in
+     three places - Ctrl+D is "add selection to next match" in VS Code and "duplicate line" in Spck, Ctrl+G is
+     "go to line" against "find next", Ctrl+L is "select line" against "go to line" - and where they disagree this
+     table takes VS Code's binding, because its list is the longer one, its binding is what the lesson teaches, and
+     Spck's duplicate line is still here on Shift+Alt+Down, which is VS Code's own copy-line-down.
+
+     THE TABLE IS THE ONLY PLACE A COMMAND IS DEFINED. The keyboard turns a key press into a signature and looks it up
+     here; the phone's list draws its rows from here; both call exec(id). A command therefore cannot mean one thing
+     under a key and another under a thumb - which is exactly what the old pair of implementations (a keydown handler
+     and a runCmd switch) had already started to do, with the phone's list carrying six of the ten commands.
+
+     NO BINDING IS A BARE CHARACTER. Every key below needs Ctrl, Cmd or Alt, so a letter, an Arabic letter or a
+     shortcut-less keystroke can never trip a command while somebody types. The one exception is F3, which types
+     nothing either. */
+  const CMDS = [
+    { id: "undo", keys: ["ctrl+z"], n: { ar: "تراجع", en: "Undo", fr: "Annuler" } },
+    { id: "redo", keys: ["ctrl+shift+z", "ctrl+y"], n: { ar: "إعادة", en: "Redo", fr: "Rétablir" } },
+    { id: "comment", keys: ["ctrl+/"], n: { ar: "تعليق السطر", en: "Comment line", fr: "Commenter la ligne" } },
+    { id: "blockcomment", keys: ["shift+alt+a"], n: { ar: "تعليق الكتلة", en: "Block comment", fr: "Commentaire de bloc" } },
+    { id: "dup", keys: ["shift+alt+arrowdown", "ctrl+shift+alt+arrowdown"], n: { ar: "نسخ السطر لتحت", en: "Copy line down", fr: "Copier la ligne en bas" } },
+    { id: "dupup", keys: ["shift+alt+arrowup", "ctrl+shift+alt+arrowup"], n: { ar: "نسخ السطر لفوق", en: "Copy line up", fr: "Copier la ligne en haut" } },
+    { id: "down", keys: ["alt+arrowdown"], n: { ar: "سطر لتحت", en: "Move line down", fr: "Descendre la ligne" } },
+    { id: "up", keys: ["alt+arrowup"], n: { ar: "سطر لفوق", en: "Move line up", fr: "Monter la ligne" } },
+    { id: "delline", keys: ["ctrl+shift+k"], n: { ar: "امسح السطر", en: "Delete line", fr: "Supprimer la ligne" } },
+    { id: "selline", keys: ["ctrl+l"], n: { ar: "حدّد السطر", en: "Select line", fr: "Sélectionner la ligne" } },
+    { id: "above", keys: ["ctrl+shift+enter"], n: { ar: "سطر جديد فوق", en: "Insert line above", fr: "Ligne au-dessus" } },
+    { id: "below", keys: ["ctrl+alt+enter"], n: { ar: "سطر جديد تحت", en: "Insert line below", fr: "Ligne en dessous" } },
+    { id: "indent", keys: ["ctrl+]", "tab"], n: { ar: "زود المسافة", en: "Indent", fr: "Indenter" } },
+    { id: "outdent", keys: ["ctrl+[", "shift+tab"], n: { ar: "قلّل المسافة", en: "Outdent", fr: "Désindenter" } },
+    { id: "mnext", keys: ["ctrl+d"], n: { ar: "حدّد الظهور اللي بعده", en: "Add next occurrence", fr: "Occurrence suivante" } },
+    { id: "mall", keys: ["ctrl+shift+l", "ctrl+f2"], n: { ar: "حدّد كل الظهور", en: "Select all occurrences", fr: "Toutes les occurrences" } },
+    { id: "mup", keys: ["ctrl+alt+arrowup"], n: { ar: "مؤشر زيادة فوق", en: "Add cursor above", fr: "Curseur au-dessus" } },
+    { id: "mdown", keys: ["ctrl+alt+arrowdown"], n: { ar: "مؤشر زيادة تحت", en: "Add cursor below", fr: "Curseur en dessous" } },
+    { id: "suggest", keys: ["ctrl+space"], n: { ar: "اقتراحات", en: "Suggestions", fr: "Suggestions" } },
+    { id: "format", keys: ["shift+alt+f", "alt+f"], n: { ar: "نسّق الملف", en: "Format document", fr: "Formater" } },
+    { id: "find", keys: ["ctrl+f"], n: { ar: "بحث", en: "Find", fr: "Rechercher" } },
+    { id: "replace", keys: ["ctrl+h"], n: { ar: "بحث واستبدال", en: "Find and replace", fr: "Rechercher et remplacer" } },
+    { id: "findnext", keys: ["f3"], n: { ar: "النتيجة اللي بعدها", en: "Find next", fr: "Suivant" } },
+    { id: "findprev", keys: ["shift+f3"], n: { ar: "النتيجة اللي قبلها", en: "Find previous", fr: "Précédent" } },
+    { id: "goto", keys: ["ctrl+g"], n: { ar: "روح للسطر", en: "Go to line", fr: "Aller à la ligne" } },
+    { id: "palette", keys: ["ctrl+shift+p", "f1", "ctrl+k"], n: { ar: "كل الأوامر", en: "All commands", fr: "Toutes les commandes" } },
+    { id: "files", keys: ["ctrl+b"], n: { ar: "الملفات", en: "Files", fr: "Fichiers" } },
+    { id: "save", keys: ["ctrl+s"], n: { ar: "حفظ", en: "Save", fr: "Enregistrer" } },
+    { id: "run", keys: ["ctrl+enter"], n: { ar: "شغّل", en: "Run", fr: "Exécuter" } }
+  ];
+  /* the first binding wins, so the canonical key of a command is the one its row shows */
+  const KEYMAP = {};
+  CMDS.forEach((c) => c.keys.forEach((k) => { if (!KEYMAP[k]) KEYMAP[k] = c.id; }));
+  const cmdOf = (id) => CMDS.find((c) => c.id === id) || null;
+  const uiLang = () => String(document.documentElement.lang || "ar").slice(0, 2);
+  const nm = (c) => (c && c.n && (c.n[uiLang()] || c.n.ar || c.n.en)) || (c && c.id) || "";
+  /* the key a row shows, in the shape a keyboard has it: Ctrl + Shift + Z, Alt + ↓ */
+  const KEYLABEL = { arrowup: "↑", arrowdown: "↓", arrowleft: "←", arrowright: "→", space: "Space", enter: "Enter",
+    tab: "Tab", backspace: "Backspace", delete: "Delete", escape: "Esc", home: "Home", end: "End" };
+  function pretty(sig) {
+    return sig.split("+").map((p) => {
+      if (p === "ctrl") return "Ctrl";
+      if (p === "shift") return "Shift";
+      if (p === "alt") return "Alt";
+      if (KEYLABEL[p]) return KEYLABEL[p];
+      return p.length === 1 ? p : p.toUpperCase();
+    }).join(" + ");
+  }
+  /* A KEY PRESS AS ONE STRING. Ctrl and Cmd are the same modifier here, because the app runs in a WebView on a
+     phone, in Electron on a computer and in a browser on both, and a student should not have to know which one
+     they are on. Shift is part of the signature only when it changes the meaning, which it does for every entry
+     in the table that names it. */
+  function sigOf(ev) {
+    const raw = ev.key || "";
+    let k = raw;
+    if (raw === " ") k = "space";
+    else if (raw.length > 1) k = raw.toLowerCase();
+    else k = raw.toLowerCase();
+    const parts = [];
+    if (ev.ctrlKey || ev.metaKey) parts.push("ctrl");
+    if (ev.shiftKey) parts.push("shift");
+    if (ev.altKey) parts.push("alt");
+    parts.push(k);
+    return parts.join("+");
+  }
+  /* ---- the document, and the two ways a command may change it ----
+     setDoc records an undo step; setRaw does not, because undo and redo write the document while reading the stack
+     they would otherwise clear. Both go through write(), so the file in storage, the colours and the gutter move with
+     the text - a command that only moved the caret could claim an edit it never made. */
+  function doc() {
+    const ta = el.ta;
+    if (!ta || ta.disabled) return null;
+    const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
+    const start = v.lastIndexOf("\n", a - 1) + 1;
+    let end = v.indexOf("\n", b); if (end < 0) end = v.length;
+    return { ta, v, a, b, start, end, lines: v.slice(start, end).split("\n") };
+  }
+  function setRaw(value, caret, caretEnd) {
+    const ta = el.ta;
+    ta.value = value;
+    const at = Math.max(0, Math.min(caret, value.length));
+    const to = caretEnd == null ? at : Math.max(at, Math.min(caretEnd, value.length));
+    ta.selectionStart = at; ta.selectionEnd = to;
+    write(state().active, value); paint(); count(); suggest();
+  }
+  function setDoc(value, caret, caretEnd) {
+    const p0 = state().active;
+    if (!history[p0]) history[p0] = { past: [], future: [] };
+    history[p0].past.push(el.ta.value);
+    if (history[p0].past.length > 50) history[p0].past.shift();
+    history[p0].future.length = 0;
+    setRaw(value, caret, caretEnd);
   }
 
+  /* ---- MORE THAN ONE CARET ----
+     The lesson used to say this editor had none, and it said so because it was true. It is true no longer: Ctrl+D
+     collects the next occurrence, Ctrl+Shift+L collects all of them, Ctrl+Alt+Up/Down put a caret on the line above or
+     below, and while more than one is live the typed character, Backspace, Delete, Enter and Tab are applied to every
+     one of them. A textarea holds a single selection, so the extra ones are drawn in their own layer at the same font
+     metrics - the same technique the indent guides already use - and the native selection keeps the last one, which is
+     the one the keyboard is attached to. Escape drops back to one. */
+  let multi = null;
+  function clearMulti() { multi = null; if (el.sel) el.sel.innerHTML = ""; }
+  function multiSet(ranges, primary) {
+    const seen = {};
+    const list = [];
+    ranges.forEach((r) => {
+      const s = Math.max(0, Math.min(r.s, r.e)), e = Math.max(r.s, r.e);
+      const k = s + ":" + e;
+      if (seen[k]) return;
+      seen[k] = 1; list.push({ s, e });
+    });
+    list.sort((x, y) => x.s - y.s);
+    if (list.length < 2) { clearMulti(); return list.length === 1 ? list : []; }
+    multi = { ranges: list, primary: Math.max(0, Math.min(primary == null ? list.length - 1 : primary, list.length - 1)) };
+    const p = list[multi.primary];
+    el.ta.selectionStart = p.s; el.ta.selectionEnd = p.e;
+    paintMulti();
+    return list;
+  }
+  let CW = 0;
+  function charW() {
+    if (CW) return CW;
+    const ta = el.ta;
+    if (!ta) return 7.2;
+    const cs = getComputedStyle(ta);
+    const sp = document.createElement("span");
+    sp.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font:" + cs.font + ";letter-spacing:0";
+    sp.textContent = "MMMMMMMMMM";
+    document.body.appendChild(sp);
+    CW = sp.getBoundingClientRect().width / 10;
+    document.body.removeChild(sp);
+    return CW || 7.2;
+  }
+  /* a column is a count of character cells, and a tab advances to the next multiple of two, which is what the
+     editor's tab-size draws */
+  function colOf(line, n) {
+    let col = 0;
+    for (let i = 0; i < n && i < line.length; i++) col += line[i] === "\t" ? 2 - (col % 2) : 1;
+    return col;
+  }
+  function paintMulti() {
+    if (!el.sel) return;
+    if (!multi || multi.ranges.length < 2) { el.sel.innerHTML = ""; return; }
+    const ta = el.ta, v = ta.value, cw = charW();
+    const cs = getComputedStyle(ta);
+    const lh = parseFloat(cs.lineHeight) || 20;
+    const padL = parseFloat(cs.paddingLeft) || 10, padT = parseFloat(cs.paddingTop) || 8;
+    const sx = ta.scrollLeft, sy = ta.scrollTop;
+    const lines = v.split("\n");
+    const offs = [0];
+    for (let i = 0; i < lines.length; i++) offs.push(offs[i] + lines[i].length + 1);
+    const where = (idx) => {
+      const at = Math.max(0, Math.min(idx, v.length));
+      let li = lines.length - 1;
+      for (let i = 0; i < lines.length; i++) {
+        if (at <= offs[i] + lines[i].length) { li = i; break; }
+      }
+      return { li, col: colOf(lines[li], at - offs[li]) };
+    };
+    let html = "";
+    multi.ranges.forEach((r, i) => {
+      const p1 = where(r.s), p2 = where(r.e);
+      const cls = "ws-mark" + (i === multi.primary ? " on" : "");
+      const box = (li, c1, c2) => {
+        const w = Math.max(c2 - c1, 0) * cw;
+        const left = padL + c1 * cw - sx, top = padT + li * lh - sy;
+        return `<i class="${cls}" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${(w || 2).toFixed(1)}px;height:${lh.toFixed(1)}px"></i>`;
+      };
+      if (p1.li === p2.li) html += box(p1.li, p1.col, p2.col);
+      else {
+        html += box(p1.li, p1.col, colOf(lines[p1.li], lines[p1.li].length));
+        for (let li = p1.li + 1; li < p2.li; li++) html += box(li, 0, colOf(lines[li], lines[li].length));
+        html += box(p2.li, 0, p2.col);
+      }
+    });
+    el.sel.innerHTML = html;
+  }
+  /* ONE EDIT, APPLIED TO EVERY CARET. The ranges are walked from the end of the document backwards so an edit at one
+     caret cannot move the offsets of the ones before it. */
+  function applyMulti(kind, text) {
+    if (!multi || multi.ranges.length < 2) return false;
+    let v = el.ta.value;
+    const out = [];
+    const list = multi.ranges.slice().sort((x, y) => y.s - x.s);
+    list.forEach((r) => {
+      let s = r.s, e = r.e, ins = "";
+      if (kind === "insert") ins = text;
+      else if (kind === "back") {
+        if (s === e) { if (s > 0) s -= 1; }
+        ins = "";
+      } else if (kind === "del") {
+        if (s === e) e = Math.min(v.length, e + 1);
+        ins = "";
+      } else if (kind === "line") ins = "\n";
+      else if (kind === "tab") ins = INDENT;
+      v = v.slice(0, s) + ins + v.slice(e);
+      out.push({ s: s + ins.length, e: s + ins.length });
+    });
+    out.sort((x, y) => x.s - y.s);
+    multi = { ranges: out, primary: out.length - 1 };
+    setDoc(v, out[out.length - 1].s);
+    paintMulti();
+    return true;
+  }
+
+  /* ---- THE COMMANDS THEMSELVES ---- */
+  /* THE THUMB BAR LIVES ON THE BODY, NOT IN THE CARD. Inside the card a fixed element is positioned against the
+     editor, so the bar landed across the card's own hint line instead of the keyboard's edge (measured at 390x844 on
+     2026-12-27). One element on the body, made once, is the only way a fixed bar is fixed to the viewport; its five
+     buttons carry the same command ids and call the same exec() the keys call. */
+  function mountQuick() {
+    let bar = document.getElementById("wsQuick");
+    if (bar) return bar;
+    bar = document.createElement("div");
+    bar.id = "wsQuick"; bar.className = "ws-quick"; bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", t("ws_cmd_title"));
+    /* the command's id is not the icon's name: comment draws the two slashes, delline the bin */
+    const ICON_OF = { undo: "undo", comment: "slash", dup: "copy", delline: "trash", palette: "keys" };
+    bar.innerHTML = ["undo", "comment", "dup", "delline", "palette"].map((id) => {
+      const c = cmdOf(id);
+      return `<button type="button" class="ws-q" data-wscmd="${id}" aria-label="${esc(nm(c))}" title="${esc(pretty(c.keys[0]))}">${QICON[ICON_OF[id]] || QICON.keys}</button>`;
+    }).join("");
+    /* a press here must not take the caret out of the editor, or the bar would close under the thumb that pressed it */
+    bar.addEventListener("pointerdown", (ev) => ev.preventDefault());
+    bar.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-wscmd]");
+      if (!b) return;
+      ev.stopPropagation();
+      exec(b.dataset.wscmd);
+      if (el.ta && !el.ta.disabled) el.ta.focus();
+    });
+    document.body.appendChild(bar);
+    return bar;
+  }
+  function openPalette() {
+    const list = document.getElementById("wsKeys");
+    const btn = document.querySelector("[data-wskeys]");
+    if (!list) return;
+    list.hidden = false;
+    if (btn) btn.setAttribute("aria-expanded", "true");
+    const f = document.getElementById("wsKeyFilter");
+    if (f) { f.value = ""; filterRows(""); f.focus(); try { f.select(); } catch (e) {} }
+  }
+  function filterRows(q) {
+    const list = document.getElementById("wsKeys");
+    if (!list) return;
+    const needle = String(q || "").trim().toLowerCase();
+    let shown = 0;
+    [...list.querySelectorAll("[data-wscmd]")].forEach((row) => {
+      /* a command is found by its name in any of the app's three languages, or by the keys it is bound to */
+      const hay = ((row.getAttribute("data-wsnames") || "") + " " + row.textContent).toLowerCase();
+      const hit = !needle || hay.indexOf(needle) >= 0;
+      row.hidden = !hit;
+      if (hit) shown++;
+    });
+    const none = list.querySelector(".ws-nocmd");
+    if (none) none.hidden = shown > 0;
+  }
+  function toggleFiles() {
+    const sec = document.getElementById("ws");
+    if (!sec) return;
+    const open = !sec.classList.contains("hide-files");
+    sec.classList.toggle("hide-files", open);
+    const btn = document.querySelector("[data-wsfiles]");
+    if (btn) btn.setAttribute("aria-expanded", open ? "false" : "true");
+  }
+  function findBar(which) {
+    if (!el.bar) return;
+    el.bar.hidden = false;
+    const f = which === "replace" ? (el.rep || el.find) : el.find;
+    if (f) { f.focus(); try { f.select(); } catch (e) {} }
+  }
+  function findStep(dir) {
+    if (!el.find || !el.find.value) {
+      const ta = el.ta;
+      const sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+      if (sel && el.find && el.bar) { el.find.value = sel; el.bar.hidden = false; count(); }
+    }
+    if (!el.find || !el.find.value) return;
+    dir < 0 ? findPrev() : findNext();
+  }
+
+  function exec(id) {
+    const keepMulti = id === "mnext" || id === "mall" || id === "mup" || id === "mdown";
+    if (!keepMulti) clearMulti();
+    const d = doc();
+    if (!d) return;
+    const { ta, v, a, b, start, end, lines } = d;
+    const fam = famOf(langOf(state().active));
+    const put = (value, caret, caretEnd) => setDoc(value, caret, caretEnd);
+    const lineOf = (idx) => v.slice(0, idx).split("\n").length - 1;
+
+    if (id === "undo" || id === "redo") {
+      const p0 = state().active;
+      if (!history[p0]) history[p0] = { past: [], future: [] };
+      const h = history[p0];
+      if (id === "redo") {
+        const next = h.future.pop();
+        if (next == null) return;
+        h.past.push(ta.value);
+        setRaw(next, next.length);
+      } else {
+        const prev = h.past.pop();
+        if (prev == null) return;
+        h.future.push(ta.value);
+        setRaw(prev, prev.length);
+      }
+      return;
+    }
+    if (id === "comment" || (id === "blockcomment" && fam === "hash")) {
+      /* Python, Ruby, Bash and R have no block comment, so Shift+Alt+A does what Ctrl+/ does there rather than
+         inserting a marker the language does not know. */
+      const mark = fam === "hash" ? "# " : "// ";
+      const all = lines.every((l) => !l.trim() || l.trimStart().startsWith(mark.trim()));
+      const out = lines.map((l) => (!l.trim() ? l : all ? l.replace(mark.trim() + " ", "").replace(mark.trim(), "") : mark + l)).join("\n");
+      put(v.slice(0, start) + out + v.slice(end), start, start + out.length);
+      return;
+    }
+    if (id === "blockcomment") {
+      const open = fam === "markup" ? "<!-- " : "/* ", close = fam === "markup" ? " -->" : " */";
+      const sel = v.slice(a, b);
+      const wrapped = open + sel + close;
+      const already = sel.startsWith(open.trim()) && sel.endsWith(close.trim());
+      if (already) {
+        const inner = sel.slice(open.trim().length, sel.length - close.trim().length);
+        put(v.slice(0, a) + inner + v.slice(b), a, a + inner.length);
+      } else {
+        put(v.slice(0, a) + wrapped + v.slice(b), a, a + wrapped.length);
+      }
+      return;
+    }
+    if (id === "dup" || id === "dupup") {
+      const out = lines.concat(lines).join("\n");
+      const at = id === "dup" ? start + out.length : start + lines.join("\n").length + 1;
+      put(v.slice(0, start) + out + v.slice(end), at);
+      return;
+    }
+    if (id === "up" || id === "down") {
+      if (id === "down") {
+        const nextEnd = v.indexOf("\n", end + 1);
+        if (nextEnd < 0) return;
+        const next = v.slice(end + 1, nextEnd);
+        const out = next + "\n" + lines.join("\n");
+        put(v.slice(0, start) + out + v.slice(nextEnd), start + out.length);
+      } else {
+        const prevStart = v.lastIndexOf("\n", start - 2) + 1;
+        if (prevStart === start) return;
+        const prev = v.slice(prevStart, start - 1);
+        const out = lines.join("\n") + "\n" + prev;
+        put(v.slice(0, prevStart) + out + v.slice(end), prevStart + out.length);
+      }
+      return;
+    }
+    if (id === "delline") {
+      /* the whole line goes, with its newline: the last line has none, so the newline before it goes instead */
+      if (end < v.length) { put(v.slice(0, start) + v.slice(end + 1), Math.min(start, v.length - (end + 1 - start))); }
+      else if (start > 0) { put(v.slice(0, start - 1), start - 1); }
+      else { put("", 0); }
+      return;
+    }
+    if (id === "selline") {
+      if (end < v.length) { ta.setSelectionRange(start, end + 1); } else { ta.setSelectionRange(start, end); }
+      return;
+    }
+    if (id === "above" || id === "below") {
+      const ind = (/^[ \t]*/.exec(lines[0]) || [""])[0];
+      if (id === "below") {
+        const at = end;
+        const add = "\n" + ind;
+        put(v.slice(0, at) + add + v.slice(at), at + add.length);
+      } else {
+        const add = ind + "\n";
+        put(v.slice(0, start) + add + v.slice(start), start + ind.length);
+      }
+      return;
+    }
+    if (id === "indent" || id === "outdent") {
+      const out = id === "indent"
+        ? lines.map((l) => INDENT + l).join("\n")
+        : lines.map((l) => l.replace(/^ {1,2}|^\t/, "")).join("\n");
+      /* THE BLOCK STAYS SELECTED. VS Code keeps the selection after an indent, which is what makes Shift+Tab act on
+         the lines Tab has just moved; a bare caret here meant the outdent hit one line and the pair was useless. */
+      put(v.slice(0, start) + out + v.slice(end), start, start + out.length);
+      return;
+    }
+    if (id === "mnext" || id === "mall") {
+      const sel = v.slice(a, b);
+      const word = sel || (/[A-Za-z0-9_$\u0600-\u06FF]+/.exec(v.slice(a)) || [""])[0];
+      if (!word) return;
+      const base = multi && multi.ranges.length ? multi.ranges.slice() : [{ s: a, e: a + (sel ? 0 : word.length) }];
+      const hits = [];
+      let at = v.indexOf(word, 0);
+      while (at >= 0) { hits.push({ s: at, e: at + word.length }); at = v.indexOf(word, at + word.length); }
+      if (!hits.length) return;
+      if (id === "mall") { multiSet(hits, 0); return; }
+      const last = base[base.length - 1];
+      const next = hits.find((h) => h.s >= Math.max(last.e, last.s + 1)) || hits[0];
+      multiSet(base.concat([next]), base.length);
+      return;
+    }
+    if (id === "mup" || id === "mdown") {
+      const base = multi && multi.ranges.length ? multi.ranges.slice() : [{ s: a, e: b }];
+      const lead = id === "mdown" ? base[base.length - 1] : base[0];
+      const li = lineOf(lead.s);
+      const target = id === "mdown" ? li + 1 : li - 1;
+      const all = v.split("\n");
+      if (target < 0 || target >= all.length) return;
+      const col = colOf(all[li], lead.s - (li ? all.slice(0, li).join("\n").length + 1 : 0));
+      let idx = target === 0 ? 0 : all.slice(0, target).join("\n").length + 1;
+      idx += Math.min(col, all[target].length);
+      multiSet(base.concat([{ s: idx, e: idx }]), base.length);
+      return;
+    }
+    if (id === "suggest") { suggest(); return; }
+    if (id === "format") { formatAll(); return; }
+    if (id === "find") { findBar("find"); return; }
+    if (id === "replace") { findBar("replace"); return; }
+    if (id === "findnext") { findStep(1); return; }
+    if (id === "findprev") { findStep(-1); return; }
+    if (id === "goto") {
+      naming = "goto"; render();
+      const box = document.getElementById("wsNewName");
+      if (box) { box.focus(); try { box.select(); } catch (e) {} }
+      return;
+    }
+    if (id === "palette") { openPalette(); return; }
+    if (id === "files") { toggleFiles(); return; }
+    if (id === "save") {
+      const w = document.querySelector(".ws-where");
+      if (w) {
+        const was = w.textContent;
+        w.textContent = t("ws_saved");
+        setTimeout(() => { w.textContent = was; }, 1200);
+      }
+      return;
+    }
+    if (id === "run") { run(); return; }
+  }
   /* THE EDITOR'S HEIGHT IS A WHOLE NUMBER OF LINES. Measured 2026-12-25 on the installed package: the code area ended
      half way through a line and the closing brace under console.log(i * i) was sliced. A height that is not a multiple
      of the line height always slices one, so the code area is rounded down to the nearest whole line after layout. */
@@ -368,9 +811,26 @@ let confirming = null;
     if (!code || !ta) return;
     const lh = parseFloat(getComputedStyle(ta).lineHeight) || 20;
     const pad = 16;                                   // the 8px padding above and below the text
-    const avail = code.getBoundingClientRect().height;
+    /* MEASURE THE LAYOUT, NOT THE LAST MEASUREMENT. The height this function pins was the height it then measured on
+       the next resize, so a window that changed size kept the old number and the code ran under the hint - measured
+       on 2026-12-27 by turning a 1280x900 render into a 390x844 one: two and a half lines of code with the card's own
+       footer drawn across line three. Clearing the pin first makes every measurement a measurement of the layout. */
+    code.style.height = "";
+    code.style.flex = "";
+    /* AND WHAT IS LEFT IS THE COLUMN'S, NOT THE CODE'S OWN LAST HEIGHT. The code sits under the find bar and the thumb
+       bar, and both of those can open or close after this ran; the space it may use is the column's height minus
+       whatever its siblings currently occupy, which is the only number that stays true when a bar appears. */
+    const col = code.parentElement;
+    const taken = col ? [...col.children].reduce((sum, c) => (c === code || c.hidden ? sum : sum + c.getBoundingClientRect().height), 0) : 0;
+    let avail = (col ? col.getBoundingClientRect().height : code.getBoundingClientRect().height) - taken;
+    /* AND NEVER PAST THE CARD'S OWN FOOTER. Measured 2026-12-27 at 390x844 with the update banner on screen: the card
+       was 204px, the column 172, the thumb bar 49, and the code was pinned 22px taller than the space left - so line
+       three of the file had the card's own hint drawn across it. The hint's top edge is the hard limit. */
+    const cardEl = code.closest(".ws");
+    const hintEl = cardEl ? cardEl.querySelector(".ws-hint") : null;
+    if (hintEl) avail = Math.min(avail, hintEl.getBoundingClientRect().top - code.getBoundingClientRect().top);
     if (avail < lh) return;
-    const lines = Math.max(4, Math.floor((avail - pad) / lh));
+    const lines = Math.max(2, Math.floor((avail - pad) / lh));
     /* an explicit height on a flex item is only its basis - the item grows back to fill the line and the slice returns.
        Pinning the flex shorthand is what makes the number stick. */
     code.style.flex = "0 0 auto";
@@ -380,54 +840,29 @@ let confirming = null;
 
   /* THE SAME COMMANDS THE KEYS ISSUE, for the touchscreen: each does what its key does, through the same steps, so the
      phone and the desk cannot drift into two behaviours under one name. */
-  function runCmd(what) {
-    const ta = document.getElementById("wsTa");
-    if (!ta) return;
-    const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
-    const start = v.lastIndexOf("\n", a - 1) + 1;
-    let end = v.indexOf("\n", b); if (end < 0) end = v.length;
-    const lines = v.slice(start, end).split("\n");
-    const put = (value, caret) => {
-      ta.value = value;
-      ta.selectionStart = ta.selectionEnd = Math.max(0, Math.min(caret, value.length));
-      write(state().active, value); paint(); count(); suggest();
-    };
-    if (what === "comment") {
-      const mark = famOf(langOf(state().active)) === "hash" ? "# " : "// ";
-      const all = lines.every((l) => !l.trim() || l.trimStart().startsWith(mark.trim()));
-      const out = lines.map((l) => (!l.trim() ? l : all ? l.replace(mark.trim() + " ", "").replace(mark.trim(), "") : mark + l)).join("\n");
-      put(v.slice(0, start) + out + v.slice(end), start + out.length);
-    } else if (what === "dup") {
-      const out = lines.concat(lines).join("\n");
-      put(v.slice(0, start) + out + v.slice(end), start + out.length);
-    } else if (what === "up") {
-      const prevStart = v.lastIndexOf("\n", start - 2) + 1;
-      if (prevStart === start) return;
-      const prev = v.slice(prevStart, start - 1);
-      const out = lines.join("\n") + "\n" + prev;
-      put(v.slice(0, prevStart) + out + v.slice(end), prevStart + out.length);
-    } else if (what === "down") {
-      const nextEnd = v.indexOf("\n", end + 1);
-      if (nextEnd < 0) return;
-      const next = v.slice(end + 1, nextEnd);
-      const out = next + "\n" + lines.join("\n");
-      put(v.slice(0, start) + out + v.slice(nextEnd), start + out.length);
-    } else if (what === "goto") {
-      naming = "goto"; render();
-      const box = document.getElementById("wsNewName");
-      if (box) { box.focus(); try { box.select(); } catch (e) {} }
-    } else if (what === "find") {
-      const bar = document.querySelector(".ws-findbar, #wsFindBar");
-      if (bar) bar.hidden = false;
-      const f = document.getElementById("wsFind");
-      if (f) { f.focus(); try { f.select(); } catch (e) {} }
-    }
+  /* THE THUMB BAR'S MARKS. A command on a phone is reached by a mark, not by a word that has to fit in 40px in
+     three languages; the word is in the aria-label and the key is in the title, so a screen reader and a pointer both
+     get it. */
+  const QICON = {
+    undo: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 14.5 4.5 9.5l5-5"/><path d="M4.5 9.5h9a5.5 5.5 0 0 1 0 11H8"/></svg>',
+    slash: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9.5 4 7 20"/><path d="M17 4l-2.5 16"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7 7.5 20h9L17.5 7"/></svg>',
+    keys: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2.2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 13.4h.01M9.5 13.4h.01M13 13.4h.01M16.5 13.4h.01M7.5 16.2h9"/></svg>'
+  };
+
+  /* ONE LIST OF THE COMMANDS, DRAWN FROM THE TABLE. The phone reads this, the lesson's table says the same thing, and
+     the row it draws calls exec() with the command's own id - so the thumb and the keyboard run one implementation and
+     cannot drift. It is also what Ctrl+Shift+P and F1 open on a computer, filtered by what is typed in the box, which
+     is the only part of VS Code's command palette this editor can honestly have. */
+  const NONE_MSG = { ar: "مفيش أمر بالاسم ده", en: "No command by that name", fr: "Aucune commande de ce nom" };
+  function keyRows() {
+    const rows = CMDS.map((c) => {
+      const names = [c.n.ar, c.n.en, c.n.fr].filter(Boolean).join(" | ");
+      return `<button type="button" data-wscmd="${c.id}" data-wsnames="${esc(names)}"><kbd>${esc(pretty(c.keys[0]))}</kbd><span>${esc(nm(c))}</span></button>`;
+    }).join("");
+    return rows + `<div class="ws-nocmd" hidden>${esc(NONE_MSG[uiLang()] || NONE_MSG.ar)}</div>`;
   }
-
-  /* one undo stack per file, written by setDoc's callers below */
-  const history = {};
-
-  /* ---- the card ---- */
   function card() {
     const s = state();
     /* ONE STATE, ONE SOURCE. This is decided here, before the tab and the hint are drawn: if nothing is open and
@@ -562,7 +997,7 @@ let confirming = null;
                screen quieter - so the phone does not get a row of Arabic buttons that teaches a different vocabulary.
                It gets one small key mark at the edge of the editor that opens a list of the same commands, each row
                showing the key and its name in the words the lesson uses; tapping the row runs the command. -->
-          <div class="ws-keylist" id="wsKeys" hidden>${keyRows()}</div>
+          <div class="ws-keylist" id="wsKeys" hidden><input id="wsKeyFilter" class="ws-keyfilter" type="search" autocomplete="off" spellcheck="false" placeholder="${esc(t("ws_find_ph"))}" aria-label="${esc(t("ws_cmd_title"))}">${keyRows()}</div>
 
 
           <!-- THE FIND BAR IS DRAWN, WHICH IT WAS NOT. Ctrl+H and the shortcut list's own «بحث» row both reached
@@ -586,6 +1021,7 @@ let confirming = null;
             <div class="ws-gutter" id="wsGutter"></div>
             <div class="ws-layer">
               <pre class="ws-guides" id="wsGuides" aria-hidden="true"></pre>
+              <div class="ws-sel" id="wsSel" aria-hidden="true"></div>
               <pre class="ws-hl" id="wsHl" aria-hidden="true"></pre>
               <textarea class="ws-ta" id="wsTa" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
             </div>
@@ -669,6 +1105,7 @@ let confirming = null;
     el.hl.scrollLeft = el.ta.scrollLeft;
     el.gutter.scrollTop = el.ta.scrollTop;
     paintGuides(text);
+    if (multi) paintMulti();
   }
 
   function caretXY() {
@@ -935,10 +1372,23 @@ let confirming = null;
     el = {
       ta: root.querySelector("#wsTa"), hl: root.querySelector("#wsHl"), gutter: root.querySelector("#wsGutter"),
       sug: root.querySelector("#wsSug"), find: root.querySelector("#wsFind"), rep: root.querySelector("#wsRep"),
-      guides: root.querySelector("#wsGuides"),
+      guides: root.querySelector("#wsGuides"), sel: root.querySelector("#wsSel"),
       out: root.querySelector("#wsOut"), count: root.querySelector("#wsCount"), bar: root.querySelector("#wsFindBar"),
       hint: root.querySelector(".ws-hint")
     };
+    /* THE CARD'S HEIGHT IS NOT FINAL WHEN THIS RUNS. The live-explanation card under it paints after the render and
+       takes height from the card above, so a single measurement inside the first frame pinned a number the layout had
+       already outgrown - measured at 390x844 on 2026-12-27: six lines pinned where five fit, and the file's sixth line
+       under the card's own hint. A ResizeObserver on the card re-measures whenever the card actually changes size,
+       which is the only moment the answer can be right. */
+    if (window.ResizeObserver) {
+      if (wire.__ro) { try { wire.__ro.disconnect(); } catch (e) {} }
+      const cardEl = root.querySelector(".ws");
+      if (cardEl) {
+        wire.__ro = new ResizeObserver(() => requestAnimationFrame(fitLines));
+        try { wire.__ro.observe(cardEl); } catch (e) {}
+      }
+    }
     const active = state().active && node(state().active) ? state().active : null;
     /* THE HEADER'S RUN CONTROL FOLLOWS THE FILE THAT IS OPEN. On the code screen the control is drawn by the view
        (app.js), and the view does not re-render when a file is opened or closed in this card - so the card tells it,
@@ -1029,7 +1479,8 @@ let confirming = null;
         ev.stopPropagation();
         const list = document.getElementById("wsKeys");
         if (list) { list.hidden = true; const g = document.querySelector("[data-wskeys]"); if (g) g.setAttribute("aria-expanded", "false"); }
-        runCmd(cmd.dataset.wscmd);
+        exec(cmd.dataset.wscmd);
+        if (el.ta && !el.ta.disabled) el.ta.focus();
         return;
       }
       const keyBtn = q("[data-wskeys]");
@@ -1079,8 +1530,77 @@ let confirming = null;
       /* A NEW LINE STAYS IN ITS BLOCK. Enter carries the line's own indent, and adds a level when the line it is
          pressed on opens one - the brace for the C-like languages, the colon for Python - which is the half of
          «فورمات لكل مكان» that a person feels while typing. */
+      /* ---- THE KEYBOARD: A SIGNATURE, A LOOKUP, THE SAME exec() THE PHONE CALLS ----
+         Nothing here decides what a key means; this block only decides whether the editor may claim the key at all.
+         Three guards, each for a way a shortcut can eat typing rather than save it:
+           * a key pressed while the keyboard is composing a word (an Arabic or Japanese IME reports isComposing, and
+             229 on older WebViews) is never claimed - the word being typed is worth more than any command;
+           * no binding in the table is a bare character, so an ordinary letter, an Arabic letter or a space can never
+             trip a command, and the only non-modifier key claimed is F3;
+           * AltGr reports itself as Ctrl+Alt on Windows and types a character, so a Ctrl+Alt press that produced a
+             printable character is left alone as well.
+         The two keys this editor keeps for itself, and the reason they are not VS Code's: Enter with no modifier keeps
+         its auto-indent, and Ctrl+Enter runs the file - the lesson «اختصارات VS Code» has taught that since 2026-12-25,
+         so VS Code's insert-line-below lives on Ctrl+Alt+Enter instead and says so in the list. */
+      el.ta.addEventListener("input", () => { if (multi) clearMulti(); });
+      /* THE THUMB BAR IS ABOVE THE KEYBOARD, NOT IN THE CARD. In the card it took 49 of the 172 pixels a phone leaves
+         for the editor - measured at 390x844 with the update banner up, and the file fell to two lines. So it floats:
+         it appears when the editor has focus (which is when a keyboard is up), it sits on the keyboard's own edge by
+         reading visualViewport, and it costs the layout nothing when nobody is typing. The key mark in the tab row is
+         still the way to the whole list with no keyboard at all. */
+      const quickBar = mountQuick();
+      const placeQuick = () => {
+        if (!quickBar) return;
+        const vv = window.visualViewport;
+        const lift = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+        /* WITH NO KEYBOARD THE BAR STILL HAS TO CLEAR THE APP'S OWN BOTTOM BAR, or it is drawn across it: measured at
+           390x844 on 2026-12-27, five marks sitting on top of the seven the app already has. */
+        const nav = document.querySelector(".nav");
+        const navH = lift ? 0 : Math.round((nav ? nav.getBoundingClientRect().height : 0));
+        quickBar.style.bottom = (lift || navH) + "px";
+      };
+      if (quickBar) quickBar.addEventListener("pointerdown", (ev) => ev.preventDefault());
+      el.ta.addEventListener("focus", () => { document.body.classList.add("ws-typing"); placeQuick(); });
+      el.ta.addEventListener("blur", () => {
+        setTimeout(() => { if (document.activeElement !== el.ta) document.body.classList.remove("ws-typing"); }, 80);
+      });
+      /* FOCUS MAY ALREADY BE HERE. wire() runs after every render, and a render that happens while the student is in
+         the editor rebuilds the textarea and re-focuses it - a focus() on the element that already has focus fires
+         nothing, so the bar stayed hidden while the caret was visibly in the code (measured 2026-12-27). The state is
+         read, not assumed. */
+      const typing = () => { document.body.classList.add("ws-typing"); placeQuick(); };
+      el.ta.addEventListener("pointerdown", typing);
+      el.ta.addEventListener("keydown", typing);
+      if (document.activeElement === el.ta) typing();
+      if (window.visualViewport) { window.visualViewport.addEventListener("resize", placeQuick); window.visualViewport.addEventListener("scroll", placeQuick); }
+      el.ta.addEventListener("scroll", () => { if (multi) paintMulti(); });
       el.ta.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter" && !ev.shiftKey && el.sug.hidden) {
+        if (ev.isComposing || ev.keyCode === 229) return;
+        const mod = ev.ctrlKey || ev.metaKey;
+        /* the suggestion list owns these four keys while it is open, because they are how a list is used */
+        if (!el.sug.hidden) {
+          if (ev.key === "Tab" || ev.key === "Enter") { ev.preventDefault(); takeSug(sugIdx); return; }
+          if (ev.key === "ArrowDown") { ev.preventDefault(); sugIdx = (sugIdx + 1) % sugWords.length; [...el.sug.children].forEach((c, i) => c.classList.toggle("on", i === sugIdx)); return; }
+          if (ev.key === "ArrowUp") { ev.preventDefault(); sugIdx = (sugIdx - 1 + sugWords.length) % sugWords.length; [...el.sug.children].forEach((c, i) => c.classList.toggle("on", i === sugIdx)); return; }
+          if (ev.key === "Escape") { ev.preventDefault(); el.sug.hidden = true; return; }
+        }
+        /* Escape closes what is open, in the order it was opened, and only then drops the extra carets */
+        if (ev.key === "Escape") {
+          if (el.bar && !el.bar.hidden) { ev.preventDefault(); el.bar.hidden = true; el.ta.focus(); return; }
+          const list = document.getElementById("wsKeys");
+          if (list && !list.hidden) {
+            ev.preventDefault(); list.hidden = true;
+            const g = document.querySelector("[data-wskeys]");
+            if (g) g.setAttribute("aria-expanded", "false");
+            return;
+          }
+          if (multi) { ev.preventDefault(); clearMulti(); return; }
+          return;
+        }
+        /* Enter on its own stays the editor's: a new line in its block, one level deeper when the line opens one */
+        if (ev.key === "Enter" && !ev.shiftKey && !mod && !ev.altKey) {
+          ev.preventDefault();
+          if (multi && multi.ranges.length > 1) { applyMulti("line"); return; }
           const ta = el.ta;
           const before = ta.value.slice(0, ta.selectionStart);
           const ls = before.lastIndexOf("\n") + 1;
@@ -1089,179 +1609,21 @@ let confirming = null;
           const fam = famOf(langOf(state().active));
           const opens = /[{[(:]\s*$/.test(line) && (fam === "hash" ? /:\s*$/.test(line) : /[{[()]\s*$/.test(line));
           const insert = "\n" + ind + (opens ? INDENT : "");
-          ev.preventDefault();
           ta.value = before + insert + ta.value.slice(ta.selectionEnd);
           ta.selectionStart = ta.selectionEnd = before.length + insert.length;
           write(state().active, ta.value); paint(); count(); suggest();
           return;
         }
-        if (ev.key === "Tab" && !el.sug.hidden && sugWords.length) { ev.preventDefault(); takeSug(sugIdx); return; }
-        if (ev.key === "ArrowDown" && !el.sug.hidden) { ev.preventDefault(); sugIdx = (sugIdx + 1) % sugWords.length; [...el.sug.children].forEach((c, i) => c.classList.toggle("on", i === sugIdx)); return; }
-        if (ev.key === "ArrowUp" && !el.sug.hidden) { ev.preventDefault(); sugIdx = (sugIdx - 1 + sugWords.length) % sugWords.length; [...el.sug.children].forEach((c, i) => c.classList.toggle("on", i === sugIdx)); return; }
-        if (ev.key === "Escape") { el.sug.hidden = true; return; }
-        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "f") { ev.preventDefault(); if (!el.bar) return; el.bar.hidden = false; el.find.focus(); return; }
-        /* THE SHORTCUTS ARE BEHAVIOUR, NOT A LESSON. «ودي كمان بتطبق في شاشة الكود في البرنامج» - his words on
-           2026-12-25 - so the editor does what the lesson will teach, and the lesson documents what the editor really
-           does. Where a shortcut cannot exist on a touchscreen the lesson says so; nothing here pretends to a key that
-           does nothing. Each of these edits the document through write(), so the file on disk and the highlight layer
-           move with the text rather than a handler claiming it happened. */
-        const mod = ev.ctrlKey || ev.metaKey;
-        const lineBounds = () => {
-          const v = el.ta.value, a = el.ta.selectionStart, b = el.ta.selectionEnd;
-          const start = v.lastIndexOf("\n", a - 1) + 1;
-          let end = v.indexOf("\n", b); if (end < 0) end = v.length;
-          return { v, start, end, a, b };
-        };
-        /* undo and redo write the document without touching the stack they are reading, or every undo would clear
-           the redo it just created */
-        const setRaw = (value, caret) => {
-          el.ta.value = value;
-          el.ta.selectionStart = el.ta.selectionEnd = Math.max(0, Math.min(caret, value.length));
-          write(state().active, value); paint(); count(); suggest();
-        };
-        const setDoc = (value, caret) => {
-          const p0 = state().active;
-          if (!history[p0]) history[p0] = { past: [], future: [] };
-          history[p0].past.push(el.ta.value);
-          if (history[p0].past.length > 50) history[p0].past.shift();
-          history[p0].future.length = 0;
-          el.ta.value = value;
-          el.ta.selectionStart = el.ta.selectionEnd = Math.max(0, Math.min(caret, value.length));
-          write(state().active, value); paint(); count(); suggest();
-        };
-        /* TAB INDENTS, SHIFT+TAB OUTDENTS - unless the suggestion list is open, where Tab accepts the suggestion.
-           This is the pair a student presses every minute, and it is VS Code's behaviour for a selection: every line
-           it touches moves, and the caret stays with the text it was on. */
-        if (ev.key === "Tab" && el.sug.hidden) {
-          ev.preventDefault();
-          const v = el.ta.value, a = el.ta.selectionStart, b = el.ta.selectionEnd;
-          const first = v.lastIndexOf("\n", a - 1) + 1;
-          let last = v.indexOf("\n", b); if (last < 0) last = v.length;
-          const block = v.slice(first, last);
-          const out = ev.shiftKey
-            ? block.split("\n").map((l) => l.replace(/^ {1,2}|^\t/, "")).join("\n")
-            : block.split("\n").map((l) => INDENT + l).join("\n");
-          setDoc(v.slice(0, first) + out + v.slice(last), first + out.length);
-          return;
+        const sig = sigOf(ev);
+        const cmd = KEYMAP[sig];
+        if (cmd) { ev.preventDefault(); exec(cmd); return; }
+        /* typing, with more than one caret live */
+        if (multi && multi.ranges.length > 1) {
+          if (ev.key === "Backspace") { ev.preventDefault(); applyMulti("back"); return; }
+          if (ev.key === "Delete") { ev.preventDefault(); applyMulti("del"); return; }
+          if (ev.key === "Tab") { ev.preventDefault(); applyMulti("tab"); return; }
+          if (ev.key.length === 1 && !mod && !ev.altKey) { ev.preventDefault(); applyMulti("insert", ev.key); return; }
         }
-        /* UNDO AND REDO ARE OURS, because the document is written by this code rather than typed into a native
-           buffer: the browser's own stack does not see a value assigned from script, so Ctrl+Z would do nothing after
-           a comment toggle. One stack per file, bounded, and the same keys VS Code binds. */
-        if (mod && ev.key.toLowerCase() === "z") {
-          ev.preventDefault();
-          const p0 = state().active;
-          if (!history[p0]) history[p0] = { past: [], future: [] };
-          const h = history[p0];
-          if (ev.shiftKey) {
-            const next = h.future.pop();
-            if (next == null) return;
-            h.past.push(el.ta.value);
-            setRaw(next, next.length);
-          } else {
-            const prev = h.past.pop();
-            if (prev == null) return;
-            h.future.push(el.ta.value);
-            setRaw(prev, prev.length);
-          }
-          return;
-        }
-        /* Ctrl/Cmd + D : the next occurrence of what is selected becomes a second selection, as VS Code does. A
-           textarea holds one selection, so the second occurrence is selected and the first is what the find bar
-           remembers - the student sees the same movement of the caret without a claim of multi-cursor that the control
-           cannot keep. */
-        if (mod && ev.key.toLowerCase() === "d") {
-          ev.preventDefault();
-          const v = el.ta.value, a = el.ta.selectionStart, b = el.ta.selectionEnd;
-          const word = v.slice(a, b) || (/[A-Za-z0-9_$]+/.exec(v.slice(a)) || [""])[0];
-          if (!word) return;
-          const from = b > a ? b : a + word.length;
-          let at = v.indexOf(word, from);
-          if (at < 0) at = v.indexOf(word, 0);
-          if (at < 0) return;
-          el.ta.focus(); el.ta.setSelectionRange(at, at + word.length);
-          return;
-        }
-        /* Ctrl/Cmd + H : replace, in the bar that already has the field. */
-        if (mod && ev.key.toLowerCase() === "h") {
-          ev.preventDefault();
-          if (!el.bar) return;
-          el.bar.hidden = false;
-          (el.rep || el.find).focus();
-          return;
-        }
-        /* Ctrl/Cmd + / : the whole line becomes a comment, or stops being one. One marker per family - // for the
-           C-likes and JavaScript, # for Python - because a comment marker that the language does not know is a syntax
-           error the student then has to find. */
-        if (mod && (ev.key === "/" || ev.code === "Slash")) {
-          ev.preventDefault();
-          const { v, start, end } = lineBounds();
-          const fam = famOf(langOf(state().active));
-          const mark = fam === "hash" ? "# " : "// ";
-          const block = v.slice(start, end).split("\n");
-          const allCommented = block.every((l) => l.trim() === "" || l.trimStart().startsWith(mark.trim()));
-          const out = block.map((l) => {
-            if (!l.trim()) return l;
-            return allCommented ? l.replace(mark.trim() + " ", "").replace(mark.trim(), "") : mark + l;
-          }).join("\n");
-          setDoc(v.slice(0, start) + out + v.slice(end), start + out.length);
-          return;
-        }
-        /* THE KEYS ARE VS CODE'S OWN. «نفس الاخصا» - his answer on 2026-12-25 - so nothing here is an equivalent I
-           invented: Shift+Alt+Down copies the line down, Shift+Alt+Up copies it up, Alt+Down and Alt+Up MOVE the line,
-           which is the pair VS Code binds them to. The copy keeps the caret on the copy, as VS Code does. */
-        if (ev.altKey && !ev.ctrlKey && !ev.metaKey && (ev.key === "ArrowDown" || ev.key === "ArrowUp")) {
-          ev.preventDefault();
-          const { v, start, end } = lineBounds();
-          const lines = v.slice(start, end).split("\n");
-          if (ev.shiftKey) {                                  // copy line down / up
-            if (ev.key === "ArrowDown") {
-              const out = lines.concat(lines).join("\n");
-              setDoc(v.slice(0, start) + out + v.slice(end), start + out.length);
-            } else {
-              const out = lines.concat(lines).join("\n");
-              setDoc(v.slice(0, start) + out + v.slice(end), start + lines.join("\n").length + 1);
-            }
-          } else {                                            // move line down / up
-            if (ev.key === "ArrowDown") {
-              const nextEnd = v.indexOf("\n", end + 1);
-              if (nextEnd < 0) return;                        // last line, nothing below to swap with
-              const next = v.slice(end + 1, nextEnd);
-              const out = next + "\n" + lines.join("\n");
-              setDoc(v.slice(0, start) + out + v.slice(nextEnd), start + out.length);
-            } else {
-              const prevStart = v.lastIndexOf("\n", start - 2) + 1;
-              if (prevStart === start) return;                // first line
-              const prev = v.slice(prevStart, start - 1);
-              const out = lines.join("\n") + "\n" + prev;
-              setDoc(v.slice(0, prevStart) + out + v.slice(end), prevStart + out.length);
-            }
-          }
-          return;
-        }
-        /* Ctrl/Cmd + G : go to a line, asked in the same bar the find box uses. */
-        if (mod && ev.key.toLowerCase() === "g") {
-          ev.preventDefault();
-          naming = "goto"; render();
-          const box = document.getElementById("wsNewName");
-          if (box) { box.focus(); try { box.select(); } catch (e) {} }
-          return;
-        }
-        /* Ctrl/Cmd + S : the file is already saved on every keystroke - that is how this editor works - so the key
-           says so instead of doing nothing. Ctrl/Cmd + Enter runs, which is the other half of what a student presses. */
-        /* Ctrl/Cmd + S says the file is saved, quietly: a toast on every press is the loudest thing in a lesson by
-           the third one. The line the card already carries for "where this runs" says it for a moment and goes. */
-        if (mod && ev.key.toLowerCase() === "s") {
-          ev.preventDefault();
-          const w = document.querySelector(".ws-where");
-          if (w) {
-            const was = w.textContent;
-            w.textContent = t("ws_saved");
-            setTimeout(() => { w.textContent = was; }, 1200);
-          }
-          return;
-        }
-        if (mod && ev.key === "Enter") { ev.preventDefault(); run(); return; }
-        if (ev.key === "Enter" && !el.sug.hidden) { ev.preventDefault(); takeSug(sugIdx); return; }
       });
       /* the template select answers to a CHANGE, not to a click inside the card: the value lands after the click, so a
        click handler read the previous value and the template never loaded. */
@@ -1269,6 +1631,22 @@ let confirming = null;
     if (tsel) tsel.onchange = () => { const v = tsel.value; tsel.value = ""; if (v) loadTemplate(v); };
     if (el.find) el.find.addEventListener("input", count);
     if (el.rep) el.rep.addEventListener("input", count);
+    /* THE LIST FILTERS AS YOU TYPE, AND ENTER RUNS THE FIRST ROW LEFT. That is the half of a command palette this
+       editor can have: one list of everything it can do, reachable by name from the keyboard and by thumb from the
+       key mark. */
+    const kf = root.querySelector("#wsKeyFilter");
+    if (kf) {
+      kf.addEventListener("input", () => filterRows(kf.value));
+      kf.addEventListener("keydown", (ev) => {
+        const list = document.getElementById("wsKeys");
+        if (ev.key === "Escape") { ev.preventDefault(); if (list) list.hidden = true; if (el.ta) el.ta.focus(); return; }
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          const row = list && [...list.querySelectorAll("[data-wscmd]")].find((r) => !r.hidden);
+          if (row) { list.hidden = true; exec(row.dataset.wscmd); if (el.ta && !el.ta.disabled) el.ta.focus(); }
+        }
+      });
+    }
     /* THE BAR'S OWN CONTROLS. One handler for the four of them, because they are four verbs on one bar. */
     root.querySelectorAll("[data-wsformat]").forEach((b) => { b.onclick = () => formatAll(); });
     root.querySelectorAll("[data-find]").forEach((b) => {

@@ -1,10 +1,10 @@
 {
-  "version": "1.5.290",
-  "webVersion": "1.5.290",
+  "version": "1.5.291",
+  "webVersion": "1.5.291",
   "date": "2026-12-27",
   "notes": {
-    "ar": "الأذونات بقت بتتطلب وقت الحاجة بس: مفيش أي طلب للميكروفون أو الكاميرا أول ما تفتح البرنامج، والطلب بييجي لما تضغط على حاجة محتاجاها. وشيلنا سطور الخصوصية والشروط من جوه البرامج، والصفحات فضلت على النت.",
-    "en": "Permissions are asked only when a feature needs one: nothing asks for the microphone or the camera when the program opens, and the ask comes when you press something that needs it. The privacy and terms rows are out of the programs; the pages stay online."
+    "ar": "اختصارات VS Code وSpck بقت شغالة في شاشة الكود: تعليق السطر والكتلة، نسخ السطر وتحريكه، مسح السطر، تحديد السطر، سطر جديد فوق وتحت، مسافة زيادة وأقل، تراجع وإعادة، بحث واستبدال، روح للسطر، وتحديد متعدد حقيقي بـ Ctrl+D. وعلى الموبايل شريط فوق الكيبورد وقائمة بكل الأوامر بمفاتيحها، والاتنين بينادوا نفس الكود اللي المفتاح بيناديه.",
+    "en": "VS Code's and Spck's shortcuts now work in the code screen: line and block comments, copy and move a line, delete line, select line, a new line above and below, indent and outdent, undo and redo, find and replace, go to line, and a real multi-cursor on Ctrl+D. On a phone a bar above the keyboard and a list of every command with its key, and both call the same code the key calls."
   },
   "id_def": 4
 }
