@@ -367,6 +367,22 @@ esac
 ime_dialog
 shot 1a-entry-filled
 
+# THE DOOR IS RE-READ AFTER THE KEYBOARD IS PUT AWAY, AND BOTH READS ARE PRINTED. Main's line, 27 Dec 05:51: the geometry
+# was read once before any typing, and the door is tapped after two rounds of typing and two ESCAPEs. If the keyboard was
+# up at read time, DOOR_Y was the shifted-up position and the tap after the ESCAPE lands above the button - and whether the
+# IME is up at read time is a property of the WebView and the image, not something anybody can know by reasoning. So the
+# door's rect is read again here, both reads are written down, and the tap uses the second one: the tap is on the button by
+# measurement rather than by assumption, and if the two differ the shift is in the log as evidence.
+GEO2="$(entry_geometry)"
+{ echo "--- the door's rect, read twice ---"
+  echo "before typing: ${GEO:-<none>}" | tr '\n' ' '; echo
+  echo "after the keyboard was put away: ${GEO2:-<none>}" | tr '\n' ' '; echo
+} | tee out/1e-door-rect-twice.txt
+case "$GEO2" in
+  *DOOR_X=*) eval "$GEO2"; echo "the door is tapped at the position the page reports now: $DOOR_X,$DOOR_Y" ;;
+  *) echo "COULD-NOT-RUN: the door's rect could not be re-read after the keyboard was put away (${GEO2:-nothing}), so where the button is now is unknown and a tap here would be a guess. Nothing below this line is a verdict about the app."
+     exit 3 ;;
+esac
 # THE DOOR IS PRESSED AT ITS OWN RECT'S CENTRE, and the proof that it opened is the app's own paint line: the page
 # logs "console paint route=<x>" every time it paints, so the room painting is the app saying it is in the room.
 ROOM_PAINTS_BEFORE=$(adb logcat -d 2>/dev/null | grep -c 'console paint route=room' || true)

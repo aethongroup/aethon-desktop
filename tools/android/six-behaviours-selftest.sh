@@ -315,6 +315,15 @@ grep -q 'AH_BUILD_TYPE: harness' "$WORKFLOW" || EN="$EN the-workflow-does-not-na
 grep -q 'START_ARGS="--ez webdebug true"' "$SCRIPT" || EN="$EN the-harness-launch-does-not-ask-for-the-socket"
 grep -q 'am start -n "$ACT" \$START_ARGS' "$SCRIPT" || EN="$EN the-launch-ignores-START_ARGS"
 grep -q 'out/1e-entry-geometry.raw' "$SCRIPT" || EN="$EN page-evals-refusal-is-thrown-away"
+# THE DOOR IS MEASURED AFTER THE KEYBOARD IS PUT AWAY, NOT BEFORE. The geometry is read once before any typing and the door
+# is tapped after two ESCAPEs; if the IME was up at read time the tap lands above the button.
+grep -q 'out/1e-door-rect-twice.txt' "$SCRIPT" || EN="$EN the-door-is-not-re-read-after-the-keyboard"
+# and it has to be a SECOND READ, not the first one copied: the function must be called at least three times (its
+# definition, the read before typing, the read after the keyboard). A case that only greps the file name passed while the
+# second read was `GEO2="$GEO"`, which is the defect this line exists for.
+CALLS=$(grep -c 'entry_geometry' "$SCRIPT")
+[ "${CALLS:-0}" -ge 3 ] || EN="$EN the-door-rect-is-not-read-a-second-time(${CALLS:-0}-calls)"
+grep -q 'the door is tapped at the position the page reports now' "$SCRIPT" || EN="$EN the-door-tap-does-not-say-which-read-it-used"
 if [ -z "$EN" ]; then pass "the entry is aimed from the page's own rects, proved by the fields' values, and the header names the harness"
 else fail "the entry can type into the wrong field and call it a pass:$EN"; fi
 
