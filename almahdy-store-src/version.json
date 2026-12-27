@@ -1,1 +1,10 @@
-{"product": "almahdy", "version": "1.0.50", "b": "almahdy-1.0.50"}
+{
+ "product": "almahdy",
+ "version": "1.0.50",
+ "b": "almahdy-1.0.50",
+ "android": {
+  "state": "not-ready",
+  "reason": "the APK is built in a private repository whose Actions are billing-blocked, so no installable build exists for 1.0.50",
+  "page_says": "نسخة الأندرويد لسه مش جاهزة"
+ }
+}

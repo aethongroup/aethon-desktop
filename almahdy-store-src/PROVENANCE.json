@@ -1,10 +1,10 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "7a8980590783e12f51c875f9fbac34fc4742f308",
-  "source_commit_date": "2026-12-22T16:18:09+02:00",
-  "source_commit_subject": "update check: a skipped check has no verdict, and a 304 does",
-  "copied_at": "2026-12-22T16:18:13+02:00",
-  "copied_by": "Instinct, the APK and wrapper builds lane, at the main agent's instruction and without publishing",
+  "source_commit": "674d0b508e0b0c74dcc22d4cc8996e9a6fb96486",
+  "source_commit_date": "2026-12-27T18:14:00+02:00",
+  "source_commit_subject": "store: the install card says the Android build is not ready, and the tree declares it",
+  "copied_at": "2026-12-27T18:15:00+02:00",
+  "copied_by": "Instinct, the APK and wrapper builds lane, at the main agent's instruction; not published",
   "excluded": [
     ".git",
     ".github",
