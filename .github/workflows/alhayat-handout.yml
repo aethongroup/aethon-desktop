@@ -157,6 +157,16 @@ jobs:
           echo "FAIL: $HOST does not serve the committed file, so this deploy did not land"
           exit 1
 
+      - name: The page is a page, not only the right bytes
+        # The read-back above proves the host serves the committed file. It does not prove the file still does
+        # what the page promises: a row for every platform the feed declares, an accent that moves, a retry
+        # that works. This does, by rendering the live page and driving its own script. Its self-test runs
+        # first and has to go red on four deliberately broken pages - so a check that has stopped checking
+        # fails here rather than passing quietly.
+        run: |
+          node alhayat-handout/check/page.mjs --self-test
+          node alhayat-handout/check/page.mjs --url "$HOST/"
+
       - name: What the page will show, read from the host
         run: |
           body=$(curl -sS --max-time 30 "$HOST/")

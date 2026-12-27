@@ -1,0 +1,43 @@
+name: Hand-out page, seen on a screen
+# The nightly browser pass for the Al-Hayat hand-out page.
+#
+# Why this is not in the deploy workflow: the deploy already renders the page in a DOM shim (page.mjs) and
+# proves the rows are built, the accent is written and the retry works. What a shim cannot see is whether a
+# row is visible - display:none, height 0, opacity 0, or an ancestor that clips it leaves a row in the DOM
+# and off the screen, and that is the failure a person actually notices. This runs a real Chromium, asks the
+# computed style, and reads the accent twice five seconds apart.
+#
+# Nightly rather than per-deploy: a browser on every publish buys little over the shim and costs a runner.
+# A red here means the page a student lands on looks wrong even though its bytes are right.
+on:
+  schedule:
+    # 03:23 UTC, a quiet hour, once a night. Not a clock anyone waits on - it is a sweep.
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The browser this check needs, installed once
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm install --no-audit --no-fund playwright@1.49.0
+          npx playwright install --with-deps chromium
+
+      - name: Every platform visible on screen, and the accent moving
+        run: node alhayat-handout/check/browser.mjs --url https://alroom.pages.dev/
