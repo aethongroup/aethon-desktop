@@ -1,10 +1,10 @@
 {
-  "version": "1.5.277",
-  "webVersion": "1.5.277",
+  "version": "1.5.278",
+  "webVersion": "1.5.278",
   "date": "2026-12-27",
   "notes": {
-    "ar": "شريط التنقل بقى له ارتفاع على أي WebView: الصندوق بياخد 100vh قبل 100dvh، فالشريط يقف على آخر الشاشة بدل آخر الصفحة",
-    "en": "the destination bar has a height on every WebView: .app, the office frame and the code card take 100vh before 100dvh, so the bar lands at the bottom of the screen on a runtime older than Chromium 108 instead of at the bottom of the page"
+    "ar": "صفحة الفصل جوه التطبيق بقت الصفحة اللي لها طريق واحد: البروكرين العامّين اتشالوا منها خالص، والغرفة بقت هي اللي في لينك المعلّم مش اسم بيتحسب من الصفحة، والصفحة بقت 2.7.15. النسخة اللي كانت في الباكدج قبل كده كان فيها البروكرين ومكانش فيها سيرفر الغرفة أصلاً.",
+    "en": "the classroom page inside the app is the page with one transport: both public brokers are gone from it, the room is the one in the teacher's link rather than a name computed from the page, and the page is 2.7.15. The copy the previous package carried had both brokers and no room server at all."
   },
   "id_def": 4
 }
