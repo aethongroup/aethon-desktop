@@ -117,6 +117,20 @@ def edit_main(argv):
 # (run 52023435320, "the screen exposes 0 edit field(s) and field 0 was asked for"), because the page draws its
 # own fields. So the value is proved the way a person would prove it - the text is in the tree or it is not -
 # instead of by the widget class the page never claimed to use.
+def tree_has(xml, needle):
+    """Is this text anywhere in the tree? False for a tree that will not parse - an unreadable tree is not a hit."""
+    try:
+        root = ET.fromstring(xml)
+    except Exception:
+        return False
+    for node in root.iter("node"):
+        text = node.get("text", "") or ""
+        desc = node.get("content-desc", "") or ""
+        if needle in text or needle in desc:
+            return True
+    return False
+
+
 def has_main(argv):
     needle = argv[0]
     timeout = 15
@@ -124,18 +138,9 @@ def has_main(argv):
         timeout = int(argv[argv.index("--timeout") + 1])
     deadline = time.time() + timeout
     while time.time() < deadline:
-        xml = dump()
-        try:
-            root = ET.fromstring(xml)
-        except Exception:
-            root = None
-        if root is not None:
-            for node in root.iter("node"):
-                text = node.get("text", "") or ""
-                desc = node.get("content-desc", "") or ""
-                if needle in text or needle in desc:
-                    print("found: " + (text or desc)[:80])
-                    return 0
+        if tree_has(dump(), needle):
+            print("found: " + needle)
+            return 0
         time.sleep(1)
     print("not found: " + needle)
     return 1
@@ -167,6 +172,12 @@ def selftest():
     fields = edit_fields(TREE) or []
     case('a tree with one edit field yields its box', (fields[0]['cx'], fields[0]['cy']) if fields else None, (300, 230))
     case('an edit field carries the value it holds', fields[0]['value'] if fields else 'MISSING', '')
+    # The entry read-back uses tree_has: the typed name is in the tree or the tap did not land. Both directions,
+    # because "found everything" and "found nothing" are the same failure from a run's point of view.
+    case('a value that was typed is in the tree', tree_has(TREE.replace('class="android.widget.Button" text="ادخل"',
+         'class="android.widget.Button" text="ikhtibar2631"'), 'ikhtibar2631'), True)
+    case('a value that was never typed is not', tree_has(TREE, 'ikhtibar2631'), False)
+    case('a tree that will not parse holds nothing', tree_has("<hierarchy", 'ikhtibar2631'), False)
 
     bad = 0
     for name, got, want in cases:
