@@ -306,6 +306,11 @@ jobs:
         run: |
           set -uo pipefail
           python3 tools/release/build-id.py --audit-self-test
+          # THE WIDTH EVERY DERIVATION SLICES, PROVED ON THE DERIVATIONS. content-id.json declared 12 hex on
+          # 2026-12-27 while this tool kept slicing 7, so every product that bumped a version shipped a
+          # 7-hex id under a 12-hex declaration (measured on e0669719: alhayat-room derived v3e85444). This
+          # fails if any path here can produce fewer hex than the one declaration names.
+          python3 tools/release/build-id.py --id-width-self-test
           rc=0
           python3 tools/release/build-id.py --audit-fleet . > /tmp/id-audit.log 2>&1 || rc=$?
           cat /tmp/id-audit.log

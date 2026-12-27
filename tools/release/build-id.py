@@ -43,6 +43,26 @@ import hashlib, json, os, re, subprocess, sys, urllib.request
 # label moved and no release was cut" was the only thing that could happen. With the version in the id a
 # bump changes the id, changes the tag, and forces a new release; the circularity that excluded version.json
 # stays solved because the id is derived from the hash and the version, not written into the file first.
+# THE WIDTH OF A CONTENT ID IS ONE DECLARATION, NOT A NUMBER TYPED INTO EACH DERIVATION.
+# tools/release/content-id.json holds it, and two other readers already take it from there:
+# tools/release/content-id.sh and tools/payload-stamp-check.mjs. This file - which DERIVES the id, three
+# ways - was the place still slicing seven, so on 2026-12-27 the declaration said 12 hex while every
+# product that bumped a version kept shipping a 7-hex id (measured on e0669719: alhayat-room derived
+# v3e85444). Read here, once, and every derivation below slices this.
+def _declared_content_id_hex():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "content-id.json")
+    try:
+        n = int(json.load(open(path, encoding="utf-8"))["hex"])
+    except Exception as exc:  # noqa: BLE001 - any failure here is the same finding
+        sys.exit("FAIL: the content id's width could not be read from %s (%s); deriving an id at a guessed "
+                 "width is how a seven-hex id shipped under a twelve-hex declaration" % (path, exc))
+    if not 7 <= n <= 64:
+        sys.exit("FAIL: content-id.json declares %d hex, which is not a width this derivation will use" % n)
+    return n
+
+
+CONTENT_ID_HEX = _declared_content_id_hex()
+
 ID_DEF = 6
 # Definition 5 says a provenance record is metadata about a pack, not the pack, and leaves it out of the id.
 # Definition 4's rule - every byte that ships, and a file is out only if git does not track it - is right
@@ -288,7 +308,7 @@ def tree_id(webdir, definition=None, product=None):
             sys.exit("FAIL: no readable version beside %s (desk package or version.json), so its definition-%d id "
                      "cannot be derived. Looked in: %s" % (webdir, d, tried))
         mixed = hashlib.sha256((base + "\0" + ver).encode("utf-8")).hexdigest()
-        return "v" + mixed[:7]
+        return "v" + mixed[:CONTENT_ID_HEX]
     return base
 
 
@@ -374,7 +394,7 @@ def server_id(webdir, product=None):
     h = hashlib.sha256()
     for rel, path in sorted(files):
         h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(open(path, "rb").read()).hexdigest().encode("ascii") + b"\0")
-    return "v" + h.hexdigest()[:7]
+    return "v" + h.hexdigest()[:CONTENT_ID_HEX]
 
 
 def _missing_root(root):
@@ -552,7 +572,7 @@ def _hash_files(files, spec):
     for rel, path in sorted(files):
         data = _normalise(rel, open(path, "rb").read(), spec)
         h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(data).hexdigest().encode("ascii") + b"\0")
-    return "v" + h.hexdigest()[:7]
+    return "v" + h.hexdigest()[:CONTENT_ID_HEX]
 
 
 def audit_normalisation(webdir, product):
@@ -656,6 +676,65 @@ def _audit_self_test():
     return 0 if not fails else 1
 
 
+def _id_width_self_test():
+    """Every path in this file derives twelve hex, and none of them can quietly go back to seven.
+
+    The defect this exists for: content-id.json declared 12 on 2026-12-27 and this file kept slicing 7, so
+    a product that bumped a version shipped a 7-hex id under a 12-hex declaration (measured on e0669719:
+    alhayat-room derived v3e85444). A fixture that only checked the declaration would have passed the whole
+    time, so the checks below are about the DERIVATIONS, not the number they are supposed to read.
+    """
+    fails = 0
+
+    def ok(m):
+        print("PASS id-width: " + m)
+
+    def bad(m):
+        nonlocal fails
+        print("FAIL id-width: " + m)
+        fails += 1
+
+    if CONTENT_ID_HEX >= 12:
+        ok("the one declaration reads %d hex" % CONTENT_ID_HEX)
+    else:
+        bad("the one declaration reads %d hex; twelve is the floor this derivation ships at" % CONTENT_ID_HEX)
+
+    # No derivation may slice a literal. A number typed beside a hash is how the two numbers drifted apart.
+    src = open(os.path.abspath(__file__), encoding="utf-8").read()
+    literals = re.findall(r'"v"\s*\+\s*[A-Za-z_][A-Za-z0-9_.]*\[\s*:\s*(\d+)\s*\]'
+                          r'|hexdigest\(\)\[\s*:\s*(\d+)\s*\]', src)
+    short = sorted({int(a or b) for a, b in literals if int(a or b) < CONTENT_ID_HEX})
+    if short:
+        bad("this file still slices a literal width of %s, which is below the declared %d" % (short, CONTENT_ID_HEX))
+    else:
+        ok("no derivation slices a literal narrower than the declaration")
+
+    d = deploy_id("buildvalue", "servervalue")
+    if re.fullmatch(r"v[0-9a-f]{%d}" % CONTENT_ID_HEX, d):
+        ok("the deploy id is %d hex (%s)" % (CONTENT_ID_HEX, d))
+    else:
+        bad("the deploy id is %r, not v plus %d hex" % (d, CONTENT_ID_HEX))
+
+    # A real derivation, through the real product table, on a tree this test builds.
+    import tempfile
+    import subprocess
+    with tempfile.TemporaryDirectory() as t:
+        open(os.path.join(t, "_worker.js"), "w").write("export default {}\n")
+        open(os.path.join(t, "index.html"), "w").write("<!doctype html>\n")
+        # the file list comes from git in this tool, so the fixture is a work tree, not a directory
+        for cmd in (["git", "init", "-q", "."], ["git", "add", "."],
+                    ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "fixture"]):
+            subprocess.run(cmd, cwd=t, capture_output=True)
+        out = subprocess.run([sys.executable, os.path.abspath(__file__), "eon", "--server-of", t],
+                             capture_output=True, text=True)
+        got = (out.stdout or "").strip()
+        if re.fullmatch(r"v[0-9a-f]{%d}" % CONTENT_ID_HEX, got):
+            ok("--server-of derives %d hex (%s)" % (CONTENT_ID_HEX, got))
+        else:
+            bad("--server-of derived %r (stderr: %s)" % (got, (out.stderr or "").strip()[:200]))
+    return 0 if not fails else 1
+
+
 def deploy_id(build, server):
     """The id a deployment serves: the served bytes and the shipped worker code, under their own name.
 
@@ -665,7 +744,7 @@ def deploy_id(build, server):
     compares deploy ids because its deployment is a page and a worker.
     """
     h = hashlib.sha256(("served:" + build + "\0worker:" + server + "\0").encode("utf-8"))
-    return "v" + h.hexdigest()[:7]
+    return "v" + h.hexdigest()[:CONTENT_ID_HEX]
 
 
 def _spec_for(product):
@@ -766,6 +845,8 @@ if len(sys.argv) == 4 and sys.argv[2] == "--audit-normalisation":
     sys.exit(audit_normalisation(sys.argv[3], sys.argv[1]))
 if len(sys.argv) == 3 and sys.argv[1] == "--audit-fleet":
     sys.exit(audit_fleet(sys.argv[2]))
+if len(sys.argv) == 2 and sys.argv[1] == "--id-width-self-test":
+    sys.exit(_id_width_self_test())
 if len(sys.argv) == 2 and sys.argv[1] == "--audit-self-test":
     sys.exit(_audit_self_test())
 if len(sys.argv) == 4 and sys.argv[2] == "--pair-of":
@@ -782,7 +863,7 @@ if len(sys.argv) == 4 and sys.argv[2] == "--from-commit":
     sys.stderr.write("DEPRECATED [build-id]: --from-commit is kept for the products still calling it; "
                      "a commit cannot be the id of a tree that stamps the id into itself, so new callers "
                      "use --from-tree. This flag goes when no product calls it.\n")
-    print("v" + commit[:7])
+    print("v" + commit[:CONTENT_ID_HEX])
     sys.exit(0)
 if len(sys.argv) != 3:
     sys.exit("usage: build-id.py <product> <url-or-path> | <product> --published-pointer <url-or-dir> | <product> --from-tree <webdir> [--def N] | <product> --from-roots <repo-root> | <product> --server-of <webdir> | <product> --pair-of <webdir> | <product> --current-def | <product> --resolved-def")
