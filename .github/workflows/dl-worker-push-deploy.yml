@@ -505,9 +505,20 @@ jobs:
         # faithfully every time. Rolling the Worker back for it makes the situation worse - it removes
         # the route that tells the truth about the staleness - so the two questions are measured apart
         # from now on, and only this one may fail the run.
+        # ALWAYS RUNS, AND MEASURES NOTHING WHEN THE DEPLOY DID NOT FINISH. Without this the step was skipped on
+        # a failed deploy, no verdict file was written, and the reader below reported "the parity step wrote
+        # nothing at all" - naming the comparison for a deploy that never landed. Measured 2026-12-27 on run
+        # 52138767190: the deploy step failed at 16:39 and the run page blamed parity. So the step now records
+        # what actually happened and leaves the comparison to a deploy that finished.
+        if: always()
         shell: bash
         run: |
           set -o pipefail
+          if [ "${{ steps.deploy.outcome }}" != "success" ]; then
+            echo "worker-parity:not-reached deploy=${{ steps.deploy.outcome }}" > "$RUNNER_TEMP/verdict"
+            echo "the deploy step concluded ${{ steps.deploy.outcome }}, so the served script was never compared with this run's document: parity was not reached, and this step measured nothing."
+            exit 0
+          fi
           python3 tools/release/dl-worker-parity.py --attempts 3 --wait 10 2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
           rc=${PIPESTATUS[0]}
           if [ "$rc" -eq 0 ]; then
@@ -531,11 +542,13 @@ jobs:
         run: |
           set -uo pipefail
           f="$RUNNER_TEMP/verdict"
-          # FOUR WAYS TO HAVE NO MEASUREMENT, AND EVERY ONE OF THEM IS RED. The verdict file is the only
-          # record of what the parity step decided, so its absence, its emptiness, a first word this step does
-          # not recognise, and a line written by some other step that overwrote the parity verdict all mean the
-          # same thing: the comparison was never recorded, so it was not measured. Passing on any of them is the
-          # silent green this step was added to remove, one layer quieter than the ones already fixed.
+          # FIVE WAYS TO HAVE NO MEASUREMENT, AND EVERY ONE OF THEM IS RED - but they are not one sentence.
+          # The verdict file is the only record of what the parity step decided, so its absence, its emptiness,
+          # a first word this step does not recognise, and a line written by some other step that overwrote the
+          # parity verdict all mean the comparison was never recorded. Passing on any of them is the silent green
+          # this step was added to remove. The fifth is different in kind and has its own words below: a deploy
+          # that failed before parity ran is a deploy failure, not a parity verdict, and it must send a reader to
+          # the deploy rather than to this comparison.
           if [ ! -e "$f" ]; then
             echo "::error::COULD-NOT-RUN: there is no verdict file at $f - the parity step wrote nothing at all, so worker parity was not measured. A push that cannot show parity must not report success."
             exit 3
@@ -547,6 +560,9 @@ jobs:
           v=$(cat "$f" 2>/dev/null || true)
           first=${v%%[[:space:]]*}
           case "$first" in
+            worker-parity:not-reached)
+              echo "::error::the deploy step did not succeed ($v), so worker parity was never reached - the served script was not compared with this run's document, and this is not a parity verdict. The deploy's own failure, above this step, is the one to read."
+              exit 1 ;;
             worker-parity:not-measured)
               echo "::error::COULD-NOT-RUN: worker parity was not measured - some routes answered a copy older than this deploy or could not be read. The routes that did answer agreed with the document, so this is not a contradiction; it is a comparison that did not happen, and a push that cannot show parity must not report success."
               exit 3 ;;
