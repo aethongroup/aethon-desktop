@@ -27,6 +27,7 @@ PANEL_W=720
 PANEL_H=1600
 FAILED=0
 PASSED=0
+CR=0
 
 fail() { echo "FAIL: $*"; FAILED=$((FAILED + 1)); }
 pass() { echo "PASS: $*"; PASSED=$((PASSED + 1)); }
@@ -471,6 +472,67 @@ else fail "a control is still tapped at a coordinate from a table:$TAPS"; fi
 grep -q 'unreached "$_tbeh"' "$SCRIPT" || fail "tap_id does not mark the behaviour unreached when the element is absent"
 [ -n "$(grep 'unreached "$_tbeh"' "$SCRIPT")" ] && pass "a control that is not on the screen marks its behaviour unreached instead of tapping blind"
 
+
+# EVERY CONTROL THE GATE TAPS EXISTS IN THE PAGE THE BUILD PACKS.
+# A tap addressed by an id or an attribute the page does not carry is the fault that has cost the most tonight: run
+# 52043854361 tapped five controls on a screen that did not have them and wrote the result down as six product
+# failures, and the door's fields were typed at numbers that had moved. The page read here is the one build-apk.sh
+# composes into assets and the APK carries - not a source module - because a check against the wrong file is the
+# defect it exists to catch. So: if the page is missing, or older than the source it is composed from, the case says
+# so rather than passing on a copy.
+PAGE="$HERE/../../alhayat-room-android-src/app/src/main/assets/app.html"
+PAGE_SRC="$HERE/../../alhayat-room/app"
+if [ ! -f "$PAGE" ]; then
+  echo "COULD-NOT-RUN: no packed page at $PAGE, so whether the gate's controls exist in it was never checked"
+  CR=1
+elif [ -f "$PAGE_SRC/workspace.js" ] && grep -q 'data-wsnew=' "$PAGE_SRC/workspace.js" && ! grep -q 'data-wsnew=' "$PAGE"; then
+  echo "COULD-NOT-RUN: $PAGE is older than $PAGE_SRC/workspace.js - the source carries data-wsnew= and the page does not - so it is not the page a build would pack, and nothing is claimed about it"
+  CR=1
+else
+  MISSING=$(python3 - "$SCRIPT" "$PAGE" <<'MZ4Q'
+import re, sys
+script = open(sys.argv[1], encoding="utf-8").read()
+page = open(sys.argv[2], encoding="utf-8", errors="replace").read()
+# comment lines are prose, not taps; a usage comment must not become an argument
+body = "\n".join(re.sub(r"\s+#.*$", "", l) for l in script.splitlines() if not l.lstrip().startswith("#"))
+args = []
+for m in re.finditer(r"tap_id(?:_optional)?\s+(?:'([^']*)'|\"([^\"]*)\"|([^\s;|]+))", body):
+    a = (m.group(1) or m.group(2) or m.group(3) or "").strip()
+    if a:
+        args.append(a)
+missing, seen = [], set()
+for a in args:
+    if a in seen:
+        continue
+    seen.add(a)
+    if a.startswith("#"):
+        ok = ('id="%s"' % a[1:]) in page
+    elif a.startswith("["):
+        m = re.match(r"\[([A-Za-z0-9_-]+)(?:=[\"']?([^\"']*)[\"']?)?\]", a)
+        if not m:
+            missing.append(a + " (a selector this check cannot read)")
+            continue
+        attr, val = m.group(1), m.group(2)
+        ok = (attr + "=") in page if val is None else ('%s="%s"' % (attr, val)) in page
+    else:
+        ok = ('id="%s"' % a) in page
+    if not ok:
+        missing.append(a)
+# an id read through page-eval's own expression is a control the gate aims at, so it is checked the same way
+for tid in sorted(set(re.findall(r"getElementById\(\\?['\"]([A-Za-z0-9_]+)\\?['\"]\)", body))):
+    if ('id="%s"' % tid) not in page:
+        missing.append("getElementById(%s)" % tid)
+print(" ".join(missing))
+MZ4Q
+)
+  if [ -n "$MISSING" ]; then
+    fail "the gate aims at controls the packed page does not carry: $MISSING"
+  else
+    pass "every id and every data- attribute the gate taps exists in the packed page ($(wc -c < "$PAGE") bytes, $PAGE)"
+  fi
+fi
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
+[ "${CR:-0}" -eq 0 ] || { echo "the self-test measured everything except the packed page, so this is a could-not-run rather than a pass"; exit 3; }
 exit 0

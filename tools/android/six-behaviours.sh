@@ -517,64 +517,6 @@ shot 2-room
 FILES_BEFORE="$(adb shell 'ls /sdcard/Movies/Al-Hayat /sdcard/DCIM/Camera 2>/dev/null' | tr -d '\r')"
 echo "$FILES_BEFORE" | tee out/0-files-before.txt
 
-# ---------------------------------------------------------------- behaviour 1 and 2: a file, a folder
-# THE CODE SCREEN IS ENTERED BY THE ROUTE, NOT BY A TAP ON A BAR THAT MAY NOT BE DRAWN. Main's ruling, 27 Dec 04:51:
-# with the bar not answering, every tap below landed on the room, where none of these controls exists - six
-# consequences of one missing navigation. THE TAP THAT USED TO STAND HERE IS GONE (main's ruling, 27 Dec 06:51):
-# tap "472,1506" 6 aimed at the system navigation bar - the pill's bottom edge is at 1480 and the system bar starts at
-# 1472, and x=472 sits between home at 360 and recents at 540 - so it either did nothing or opened the overview and took
-# the app out of the foreground, after which the route would be set on a WebView that is no longer resumed. Everything it
-# was meant to tell us is said better by the page's own nav state and the ink band on the bar's own rows. A step whose
-# information is available elsewhere and whose only remaining power is to break the run is not an informational line.
-ensure_app
-# page-eval asks the page itself, through the socket the harness build type opens (build.gradle: HARNESS=true; the
-# shipped release carries no webdebug extra at all). If the socket is not there the refusal below is COULD-NOT-RUN,
-# and it names the socket rather than the app.
-adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof -s com.alhayat.room | tr -d '\r') >/dev/null 2>&1 || true
-python3 tools/android/page-eval.py --hash code --json --settle 3 > out/2z-route-code.json 2>out/2z-route-code.err || true
-CODE_HASH=$(python3 - <<'PY'
-import json
-try:
-    o = json.load(open("out/2z-route-code.json"))
-except Exception:
-    print(""); raise SystemExit
-v = o.get("value") or {}
-p = v.get("page") or {}
-print(p.get("hash") or "")
-PY
-)
-case "$CODE_HASH" in
-  */code|*/code/*) echo "the page says its route is '$CODE_HASH': the code screen is the screen the six are tapped on" | tee out/2z-route-code.txt ;;
-  *) echo "COULD-NOT-RUN: the page never moved to the code route - it read back '${CODE_HASH:-nothing}', and page-eval's own answer is out/2z-route-code.json ($(head -c 200 out/2z-route-code.err 2>/dev/null | tr '\n' ' ')). The six behaviours below were never attempted; this is the harness, not six product defects." | tee out/2z-route-code.txt
-     exit 3 ;;
-esac
-ensure_app
-tap "$FILES_TOGGLE" 3
-shot 3-code-files
-tap "$NEW_FILE" 2
-adb shell input text "share-notes.txt"
-sleep 1
-tap_word file-create "إنشاء" "Create" || unreached file
-sleep 3
-ensure_app
-shot 4-file-created
-tap "$NEW_FOLDER" 2
-adb shell input text "notes"
-sleep 1
-tap_word folder-create "إنشاء" "Create" || unreached folder
-sleep 3
-ensure_app
-shot 5-folder-created
-# WHAT IT LEFT BEHIND, AND WHERE IT IS. The code section's workspace is the page's own localStorage, so
-# there is no file on disk to stat and this says exactly that rather than implying a look it could not
-# take. A release build is not debuggable either, so /data/data is not readable at all - which is not the
-# same finding and is not reported as one.
-{ echo "the code section's workspace is the page's localStorage: there is no file on disk for a created"
-  echo "file or folder to be measured against. The evidence for these two is the frame and the workspace"
-  echo "list the page itself draws, not a byte count."
-} | tee out/6-where-the-workspace-lives.txt
-left_after code-section
-
 # A CONTROL IS TAPPED WHERE THE PAGE SAYS IT IS, ONE AT A TIME, AND A CONTROL THAT IS NOT THERE IS COULD-NOT-RUN.
 # The six behaviours used to be tapped at a table of coordinates, and tonight that table rotted twice: the door moved with
 # the dvh fix and the camera and mic controls never answered at their old numbers (408 AlHayat lines in run 27's logcat and
@@ -613,12 +555,26 @@ PY
   tap "$_oxy" "$_ohold"
 }
 
-tap_id() {  # tap_id <element-id> <behaviour> [hold]
+tap_id() {  # tap_id <element-id|css-selector> <behaviour> [hold]
   _tid="$1"; _tbeh="$2"; _thold="${3:-3}"
+  # A SELECTOR IS ACCEPTED WHERE THERE IS NO ID, because the controls that have none are the ones this gate has never
+  # measured. The workspace's own buttons carry attributes and no ids: the files column toggle is [data-wsfiles="1"],
+  # new file is [data-wsnew="file"], new folder is [data-wsnew="dir"], and the confirm that creates either is
+  # [data-wsnewok="1"] (workspace.js:518-519, 558). So behaviours 1 and 2 were the last two driven by a word-tap through
+  # the accessibility tree - the instrument that came back from com.android.launcher3 while the app was in front. An
+  # argument that starts with '[' or '#' is a selector and is looked up with querySelector; anything else is an id.
+  # Everything after this case is unchanged on purpose: the same rect, the same "not on the screen is unreached" rule,
+  # and a selector that matches nothing is the same named refusal as a missing id, with the selector printed in it.
+  case "$_tid" in
+    \[*|\#*) _tfind="document.querySelector('$_tid')" ;;
+    *)         _tfind="document.getElementById('$_tid')" ;;
+  esac
+  # the selector cannot be a file name, so the log is keyed by a slug of it
+  _tslug=$(printf '%s' "$_tid" | tr -c 'A-Za-z0-9' '_')
   python3 tools/android/page-eval.py --json \
-    --expr "(function(){var e=document.getElementById('$_tid');if(!e)return null;var b=e.getBoundingClientRect();var d=window.devicePixelRatio||1;return {x:Math.round((b.left+b.right)/2*d),y:Math.round((b.top+b.bottom)/2*d),w:Math.round((b.right-b.left)*d),h:Math.round((b.bottom-b.top)*d),v:(e.value===undefined?null:String(e.value))};})()" \
-    > "out/ctrl-$_tid.raw" 2>&1 || true
-  _txy=$(python3 - "$_tid" <<'PY'
+    --expr "(function(){var e=$_tfind;if(!e)return null;var b=e.getBoundingClientRect();var d=window.devicePixelRatio||1;return {x:Math.round((b.left+b.right)/2*d),y:Math.round((b.top+b.bottom)/2*d),w:Math.round((b.right-b.left)*d),h:Math.round((b.bottom-b.top)*d),v:(e.value===undefined?null:String(e.value))};})()" \
+    > "out/ctrl-$_tslug.raw" 2>&1 || true
+  _txy=$(python3 - "$_tslug" <<'PY'
 import json, sys
 tid = sys.argv[1]
 raw = open("out/ctrl-%s.raw" % tid, encoding="utf-8", errors="replace").read()
@@ -638,12 +594,78 @@ PY
 )
   if [ -z "$_txy" ]; then
     unreached "$_tbeh"
-    echo "COULD-NOT-RUN: #$_tid is not on the screen, so $_tbeh was not attempted. The page answered: $(tr '\n' ' ' < "out/ctrl-$_tid.raw" | head -c 200)" | tee -a out/3-controls.txt
+    echo "COULD-NOT-RUN: $_tid is not on the screen, so $_tbeh was not attempted. The page answered: $(tr '\n' ' ' < "out/ctrl-$_tslug.raw" | head -c 200)" | tee -a out/3-controls.txt
     return 1
   fi
-  echo "$_tbeh: #$_tid is at $_txy by the page's own rect (out/ctrl-$_tid.raw)" | tee -a out/3-controls.txt
+  echo "$_tbeh: $_tid is at $_txy by the page's own rect (out/ctrl-$_tslug.raw)" | tee -a out/3-controls.txt
   tap "$_txy" "$_thold"
 }
+
+# ---------------------------------------------------------------- behaviour 1 and 2: a file, a folder
+# THE CODE SCREEN IS ENTERED BY THE ROUTE, NOT BY A TAP ON A BAR THAT MAY NOT BE DRAWN. Main's ruling, 27 Dec 04:51:
+# with the bar not answering, every tap below landed on the room, where none of these controls exists - six
+# consequences of one missing navigation. THE TAP THAT USED TO STAND HERE IS GONE (main's ruling, 27 Dec 06:51):
+# tap "472,1506" 6 aimed at the system navigation bar - the pill's bottom edge is at 1480 and the system bar starts at
+# 1472, and x=472 sits between home at 360 and recents at 540 - so it either did nothing or opened the overview and took
+# the app out of the foreground, after which the route would be set on a WebView that is no longer resumed. Everything it
+# was meant to tell us is said better by the page's own nav state and the ink band on the bar's own rows. A step whose
+# information is available elsewhere and whose only remaining power is to break the run is not an informational line.
+ensure_app
+# page-eval asks the page itself, through the socket the harness build type opens (build.gradle: HARNESS=true; the
+# shipped release carries no webdebug extra at all). If the socket is not there the refusal below is COULD-NOT-RUN,
+# and it names the socket rather than the app.
+adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof -s com.alhayat.room | tr -d '\r') >/dev/null 2>&1 || true
+python3 tools/android/page-eval.py --hash code --json --settle 3 > out/2z-route-code.json 2>out/2z-route-code.err || true
+CODE_HASH=$(python3 - <<'PY'
+import json
+try:
+    o = json.load(open("out/2z-route-code.json"))
+except Exception:
+    print(""); raise SystemExit
+v = o.get("value") or {}
+p = v.get("page") or {}
+print(p.get("hash") or "")
+PY
+)
+case "$CODE_HASH" in
+  */code|*/code/*) echo "the page says its route is '$CODE_HASH': the code screen is the screen the six are tapped on" | tee out/2z-route-code.txt ;;
+  *) echo "COULD-NOT-RUN: the page never moved to the code route - it read back '${CODE_HASH:-nothing}', and page-eval's own answer is out/2z-route-code.json ($(head -c 200 out/2z-route-code.err 2>/dev/null | tr '\n' ' ')). The six behaviours below were never attempted; this is the harness, not six product defects." | tee out/2z-route-code.txt
+     exit 3 ;;
+esac
+ensure_app
+# THE FILES COLUMN AND THE TWO CREATE CONTROLS ARE TAPPED WHERE THE PAGE SAYS THEY ARE. None of the four has an id -
+# [data-wsfiles="1"] opens the column, [data-wsnew="file"] and [data-wsnew="dir"] open the naming row, [data-wsnewok="1"]
+# confirms it, and #wsNewName is the one that does have an id - which is why these two behaviours were still driven by a
+# word-tap through the accessibility tree. Each is measured from its own rect at the moment it is tapped, and the naming
+# row only exists after the tap before it, so they are sequential on purpose.
+tap_id '[data-wsfiles="1"]' files 3 || true
+shot 3-code-files
+tap_id '[data-wsnew="file"]' file 2 || true
+tap_id '#wsNewName' file 1 || true
+adb shell input text "share-notes.txt"
+sleep 1
+tap_id '[data-wsnewok="1"]' file 3 || true
+sleep 3
+ensure_app
+shot 4-file-created
+tap_id '[data-wsnew="dir"]' folder 2 || true
+tap_id '#wsNewName' folder 1 || true
+adb shell input text "notes"
+sleep 1
+tap_id '[data-wsnewok="1"]' folder 3 || true
+sleep 3
+ensure_app
+shot 5-folder-created
+# WHAT IT LEFT BEHIND, AND WHERE IT IS. The code section's workspace is the page's own localStorage, so
+# there is no file on disk to stat and this says exactly that rather than implying a look it could not
+# take. A release build is not debuggable either, so /data/data is not readable at all - which is not the
+# same finding and is not reported as one.
+{ echo "the code section's workspace is the page's localStorage: there is no file on disk for a created"
+  echo "file or folder to be measured against. The evidence for these two is the frame and the workspace"
+  echo "list the page itself draws, not a byte count."
+} | tee out/6-where-the-workspace-lives.txt
+left_after code-section
+
 
 # ---------------------------------------------------------------- behaviours 3 and 4: camera preview, a photo
 # THE ROOM IS ENTERED BY THE ROUTE, NOT BY A TAP ON THE BAR. This stood as tap "648,1506" 4, and it is the same band as
