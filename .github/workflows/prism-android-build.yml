@@ -1,0 +1,488 @@
+name: PRISM Android build and publish (signed here)
+# PARAMETERISED: no payload numbers live in this file. The payload tag is an input and every hash it
+# checks comes from prism-payload-manifest.json inside that payload release at run time, so a new
+# payload needs no new workflow and a wrong-payload build fails instead of shipping.
+#
+# The wrapper is prism/prism-android-src in this repo - a plain Gradle project, not Capacitor - so the only
+# native step is copying the payload's app/ into app/src/main/assets/ and building it.
+#
+# WHY THIS BUILD RUNS IN THIS REPOSITORY. The APK has to carry the shared AETHON certificate
+# (fa3ea50e...4e76, CN=Sentrix, O=Aethon Group) or it cannot install over the app already on his phone.
+# The only durable copy of that keystore is THIS repository's `signing` environment (FORGE_KEYSTORE_B64,
+# FORGE_KEYSTORE_PASSWORD, FORGE_KEY_ALIAS, keystore sha256 cc14c8ae...c21f), and an environment secret
+# cannot be used from another repository. aethongroup/prism is public, so the key must not be copied
+# there either; and this environment's branch policy allows main only, which a workflow that lives on
+# main satisfies by construction. So the private repository holds the key and runs the build, and it
+# checks out aethongroup/prism at the ref below for the wrapper, the payload checks and the gates.
+#
+# THE LOGIC IS PRISM'S, NOT A FORK OF IT. Every step below is the body of
+# aethongroup/prism/.github/workflows/prism-build-android.yml, with two mechanical differences: the
+# checkout puts prism in ./prism so its paths are prefixed, and the signing key comes from this
+# repository's `signing` environment as FORGE_*. When prism's build changes, change this file to match -
+# prism's own copy stays the shape of record, and it is the one that documents why each check exists.
+#
+# The LUCID keystore is NOT this key and is never a fallback here: it is CN=DATUM, OU=LUCID,
+# E3:FF:86:77..., a different certificate, and an APK signed with it cannot install over the app his
+# phone already has.
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+# WHERE THIS PRODUCT'S RELEASES ACTUALLY LIVE. Every prism-payload-* and prism-android-* release is in
+# aethongroup/aethon-desktop - this repository has none at all (measured 2026-12-27: GET
+# /repos/aethongroup/prism/releases answers an empty list, while prism-android-v1.0.156 and
+# prism-payload-v1.0.157-v2720 both answer 200 in aethon-desktop, and the download door reads that repo).
+# This file looked all of them up in ${{ github.repository }}, so its payload step refused with "no PRISM
+# payload release exists" while the payload was published, and its publish step would have written the APK
+# into a repository the door never reads.
+env:
+  RELEASES_REPO: aethongroup/aethon-desktop
+  # THE PAYLOAD FAMILY HAS TWO SHAPES AND BOTH ARE CURRENT. The old numeric one (prism-payload-v2719) and
+  # the versioned one this estate derives now (prism-payload-v1.0.157-v2720). One pattern for both, so a
+  # consumer cannot be right about one generation and blind to the next - which is what happened here.
+  PAYLOAD_TAG_RE: '^prism-payload-v([0-9]+|[0-9]+\.[0-9]+\.[0-9]+-v[0-9]+)$'
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload_tag:
+        description: Payload release tag to build (for example prism-payload-v95)
+        required: true
+        type: string
+      tag:
+        description: Release tag to attach the APK to (for example prism-android-v1.0.62)
+        required: true
+        type: string
+      version:
+        description: versionName the APK must carry
+        required: true
+        type: string
+      version_code:
+        description: versionCode the APK must carry (a whole number, higher than the last published)
+        required: true
+        type: string
+      publish:
+        description: "Attach the built installers to the release. true publishes, false keeps them as artifacts only."
+        required: true
+        type: string
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    environment: signing
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      # The product's tree, at the ref this build is of. aethongroup/prism is public, so this needs no
+      # credential; a private fork would need one and that is a change to make deliberately.
+      - name: Check out the PRISM tree this build is of
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: aethongroup/prism
+          ref: main
+          path: prism
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # REFUSE BEFORE THE BUILD, NOT AFTER IT. A run with no keystore used to spend a minute producing a
+      # debug-signed APK and then fail at the debuggable gate, which reads like a broken build when it is a
+      # missing secret. This step builds nothing: it names what is missing and stops.
+      - name: The signing key and the release token are set, or nothing is built
+        shell: bash
+        env:
+          FORGE_B64: ${{ secrets.FORGE_KEYSTORE_B64 }}
+          FORGE_PW: ${{ secrets.FORGE_KEYSTORE_PASSWORD }}
+          FORGE_ALIAS: ${{ secrets.FORGE_KEY_ALIAS }}
+          PRISM_B64: ${{ secrets.PRISM_KEYSTORE_BASE64 }}
+          PRISM_PW: ${{ secrets.PRISM_KEYSTORE_PASSWORD }}
+          PRISM_ALIAS: ${{ secrets.PRISM_KEY_ALIAS }}
+          PRISM_KEYPW: ${{ secrets.PRISM_KEY_PASSWORD }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -e
+          # A base64 with no password or no alias is not a signing key. It is a build that fails later with a
+          # message about a null password, which reads like a broken keystore when it is a missing secret.
+          if [ -n "$FORGE_B64" ]; then
+            MISSING=""; SRC="FORGE_* (this repository's signing environment)"
+            [ -n "$FORGE_PW" ] || MISSING="$MISSING FORGE_KEYSTORE_PASSWORD"
+            [ -n "$FORGE_ALIAS" ] || MISSING="$MISSING FORGE_KEY_ALIAS"
+          elif [ -n "$PRISM_B64" ]; then
+            MISSING=""; SRC="PRISM_*"
+            [ -n "$PRISM_PW" ] || MISSING="$MISSING PRISM_KEYSTORE_PASSWORD"
+            [ -n "$PRISM_ALIAS" ] || MISSING="$MISSING PRISM_KEY_ALIAS"
+            [ -n "$PRISM_KEYPW" ] || MISSING="$MISSING PRISM_KEY_PASSWORD"
+          else
+            MISSING="FORGE_KEYSTORE_B64 FORGE_KEYSTORE_PASSWORD FORGE_KEY_ALIAS"; SRC="none"
+          fi
+          if [ -n "$MISSING" ]; then
+            echo "FAIL: this repository cannot sign an APK - no complete keystore is set (keystore source: $SRC; missing:$MISSING). A build without one is debug-signed and cannot be published, so this run stops before it builds anything. The key that signs what his phone installs is the shared AETHON keystore (certificate fa3ea50e...4e76) in this repository's signing environment as FORGE_KEYSTORE_B64."
+            exit 1
+          fi
+          if [ "$PUBLISH" = "true" ] && [ -z "$RELEASE_TOKEN" ]; then
+            echo "FAIL: publish is true and RELEASE_TOKEN is not set in this repository, so the APK could be built but never attached to a release here. Set RELEASE_TOKEN, or dispatch with publish=false to build without publishing."
+            exit 1
+          fi
+          echo "signing key present from $SRC; release token present: $([ -n "$RELEASE_TOKEN" ] && echo yes || echo no)"
+
+      - name: The payload must be the newest one for this product
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          # The chain is web tree -> payload -> APK, and this is the step that stops it being started at
+          # the middle: an APK built from a payload the product has already moved past is the pinned
+          # payload defect with a green tick on it. A newer payload existing means this run is stale.
+          WANT="${{ inputs.payload_tag }}"
+          # --arg IS A jq FLAG, NOT A gh FLAG. Written as `gh release list ... --jq --arg re "$RE" '...'`, gh takes
+          # "--arg" as the value of --jq and reads "re" as a subcommand: "unknown command \"re\" for \"gh release
+          # list\"", usage, exit 1 - four seconds in, before this step's own FAIL could print. So gh prints its
+          # JSON and jq is a separate command that can take its own flags. Measured against aethon-desktop:
+          # NEWEST=prism-payload-v1.0.157-v2720.
+          NEWEST=$(gh release list --repo "$RELEASES_REPO" --limit 500 --json tagName,createdAt \
+            | jq -r --arg re "$PAYLOAD_TAG_RE" '[.[] | select(.tagName | test($re))] | sort_by(.createdAt) | last | .tagName // ""')
+          echo "newest PRISM payload: ${NEWEST:-none}; this run was given $WANT"
+          test -n "$NEWEST" || { echo "FAIL: no PRISM payload release exists, so there is nothing to build from. Cut one with the release chain workflow."; exit 1; }
+          test "$NEWEST" = "$WANT" || { echo "FAIL: $WANT is not the newest PRISM payload ($NEWEST is), so this APK would ship a payload the product has already moved past. Build $NEWEST, or cut a fresh payload for the web build you want."; exit 1; }
+
+      - name: Take the payload the manifest names, and prove its bytes
+        shell: bash
+        run: |
+          set -e
+          MANIFEST="${{ inputs.payload_tag }}"
+          BASE="https://github.com/$RELEASES_REPO/releases/download/$MANIFEST"
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "$BASE/prism-payload-manifest.json"
+          test "$(jq -r .payload_tag /tmp/manifest.json)" = "$MANIFEST" || { echo "FAIL: the manifest does not belong to $MANIFEST"; exit 1; }
+          # The payload carries one source tarball; the manifest names it and its hash. Older PRISM
+          # payloads called it .assets.desktop, so both shapes are read rather than guessed.
+          NAME=$(jq -r '.assets.desktop.name // .assets.android.name // .assets.source.name // empty' /tmp/manifest.json)
+          SHA=$(jq -r '.assets.desktop.sha256 // .assets.android.sha256 // .assets.source.sha256 // empty' /tmp/manifest.json)
+          test -n "$NAME" -a -n "$SHA" || { echo "FAIL: the manifest names no payload tarball"; cat /tmp/manifest.json; exit 1; }
+          echo "payload: $NAME expected sha256 $SHA"
+          # A release is readable a moment before its assets settle; re-read before calling a mismatch wrong.
+          # An empty read is an unknown, not a difference: wait for the asset to settle rather than
+          # calling the payload wrong because nothing came back.
+          for i in 1 2 3 4 5 6; do
+            rm -f /tmp/payload.tar.gz
+            curl -fsSL --retry 3 --retry-all-errors --retry-delay 3 -o /tmp/payload.tar.gz "$BASE/$NAME" || true
+            GOT=$(sha256sum /tmp/payload.tar.gz 2>/dev/null | cut -d' ' -f1)
+            if [ -z "$GOT" ]; then
+              echo "  nothing read back for the payload yet - not settled, re-reading in 10s (attempt $i of 6)"
+              sleep 10
+              continue
+            fi
+            [ "$GOT" = "$SHA" ] && { echo "  payload reads back as $SHA"; break; }
+            echo "  payload read $GOT, manifest says $SHA - re-reading in 10s (attempt $i of 6)"
+            sleep 10
+            [ "$i" = "6" ] && { echo "FAIL: the payload is not the one the manifest names (read $GOT, manifest says $SHA after a minute of re-reads)"; exit 1; }
+          done
+          # Six empty reads must not fall out of the loop as success: the curl above is tolerant of a
+          # 404 while a release settles, so the settled state is asserted here, once, in the open.
+          test -s /tmp/payload.tar.gz || { echo "FAIL: nothing was ever read back from $BASE/$NAME, so there is no payload to build from"; exit 1; }
+          test "$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "$SHA" || { echo "FAIL: the payload bytes on disk are not the ones the manifest names"; exit 1; }
+
+      - name: Put the payload's app/ into the wrapper and check what landed
+        shell: bash
+        run: |
+          set -e
+          rm -rf /tmp/pl && mkdir -p /tmp/pl
+          tar xzf /tmp/payload.tar.gz -C /tmp/pl
+          ENTRY=$(find /tmp/pl -path '*/app/index.html' | head -1)
+          test -n "$ENTRY" || { echo "FAIL: the payload carries no app/index.html"; find /tmp/pl -maxdepth 3 | head -30; exit 1; }
+          WEB=$(dirname "$ENTRY")
+          echo "payload web root $WEB"
+          rm -rf prism/prism-android-src/app/src/main/assets
+          mkdir -p prism/prism-android-src/app/src/main/assets
+          cp -a "$WEB/." prism/prism-android-src/app/src/main/assets/
+          test -f prism/prism-android-src/app/src/main/assets/index.html || { echo "FAIL: the wrapper has no bundled index.html"; exit 1; }
+          # Sign-in is the shared account script from the API host, mounted on the page's own account host, and the
+          # shell still hands it the app's return URL. A stale local auth client here is the exact failure this
+          # build exists to prevent, so it is proven rather than assumed.
+          test -f prism/prism-android-src/app/src/main/assets/index.html || { echo "FAIL: assets carry no index.html"; exit 1; }
+          grep -q "https://datumhq.pages.dev/datum-account.js" prism/prism-android-src/app/src/main/assets/index.html || { echo "FAIL: bundled index.html does not load the shared account script"; exit 1; }
+          grep -q "data-datum-account" prism/prism-android-src/app/src/main/assets/index.html || { echo "FAIL: bundled index.html has no account host for the shared modal"; exit 1; }
+          if [ -f prism/prism-android-src/app/src/main/assets/aethon-auth.js ]; then echo "FAIL: the payload still carries the old local auth client, which would block the shared modal"; exit 1; fi
+          grep -q 'window.AethonReturn' prism/prism-android-src/app/src/main/java/dev/aethongroup/prism/MainActivity.java || { echo "FAIL: the shell no longer hands the page its return URL"; exit 1; }
+          echo "auth ok: shared account script + account host + AethonReturn from the shell"
+          WEBV=$(grep -oE 'CACHE="prism-static-[^"]+"' prism/prism-android-src/app/src/main/assets/sw.js | cut -d'"' -f2)
+          test -n "$WEBV" || { echo "FAIL: the bundled sw.js has no cache version"; exit 1; }
+          echo "bundled web build: $WEBV"
+          test "$(grep -o 'dev.aethongroup.prism' prism/prism-android-src/app/build.gradle | head -1)" = "dev.aethongroup.prism" || { echo "FAIL: the wrapper is not the PRISM package"; exit 1; }
+          grep -q 'android:scheme="aethonprism"' prism/prism-android-src/app/src/main/AndroidManifest.xml || { echo "FAIL: the wrapper does not register aethonprism://"; exit 1; }
+
+      - name: The payload's web build must not be older than the site's
+        shell: bash
+        run: |
+          set -e
+          # The chain is web tree -> payload -> APK. "Newest payload" is not the same question as "the
+          # build the site serves now": a payload can be the newest one and still carry a web build older
+          # than the site, and then the APK ships yesterday's app with a green tick on it. So the two
+          # numbers are compared here, at build time, and an older payload fails instead of publishing.
+          # A STEP THAT CANNOT SAY WHY IS A STEP THAT FAILED SILENTLY. This body runs under set -e and its first
+          # commands are command substitutions, so a jq that fails kills the step before any echo can print - which
+          # is what run 52130472492 did: the step went red with nothing after the previous step's last line. Each
+          # read now names itself and its failure, and the values are printed before anything is compared.
+          SITE=$(jq -r '.prism.site' tools/release/products.json) || { echo "FAIL: tools/release/products.json could not be read, so there is no site to compare against"; exit 1; }
+          echo "site: ${SITE:-none}"
+          test -n "$SITE" -a "$SITE" != "null" || { echo "FAIL: products.json names no site for prism, so there is nothing to compare against"; exit 1; }
+          PAY_MANIFEST=$(jq -r .web_build /tmp/manifest.json) || { echo "FAIL: the payload manifest could not be read, so the web build it names is unknown"; exit 1; }
+          BUNDLED=$(grep -oE 'CACHE="prism-static-[^"]+"' prism/prism-android-src/app/src/main/assets/sw.js | cut -d'"' -f2 | sed 's/prism-static-//')
+          test -n "$BUNDLED" || { echo "FAIL: the bundled sw.js carries no build id"; exit 1; }
+          echo "payload manifest web build: ${PAY_MANIFEST:-none}; bundled sw.js build: ${BUNDLED:-none}"
+          test "$PAY_MANIFEST" = "$BUNDLED" || { echo "FAIL: the manifest says web build $PAY_MANIFEST but the payload's own sw.js says $BUNDLED, so the manifest and the bytes disagree"; exit 1; }
+          # The build stamp has to be visible inside the app, not only in the manifest: the About surface
+          # reads this meta tag, so a payload without it ships an app that cannot say what it is.
+          grep -q "name=\"build\" content=\"$BUNDLED\"" prism/prism-android-src/app/src/main/assets/index.html || { echo "FAIL: the bundled index.html does not carry <meta name=\"build\" content=\"$BUNDLED\">, so the app cannot show which web build it is"; exit 1; }
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 4 -o /tmp/site.html "$SITE/" || { echo "FAIL: could not read $SITE to compare builds"; exit 1; }
+          # THE BUILD ID IS HEX, NOT A NUMBER, AND THIS READ IT AS ONE. Measured 2026-12-27 against
+          # prism-axd.pages.dev (694,576 bytes): 'name="build" content="v[0-9]+"' matches nothing on that page
+          # while 'content="v[0-9a-f]+"' finds v98cb3ca - the build the site's own version.json names and the
+          # one the payload bundles. So this step compared the payload against an empty string, and the
+          # arithmetic below would have been worse: ${BUNDLED#v} -lt ${LIVE#v} on two hex strings is not an
+          # ordering, it is bash reading 98cb3ca as a number it is not.
+          # The question the step actually asks is "is this APK carrying the page the site serves now", and
+          # with content ids the answer is equality: there is no ordering between two hashes, so "older"
+          # cannot be measured and must not be claimed.
+          LIVE=$(grep -oE 'name="build" content="[^"]+"' /tmp/site.html | head -1 | sed 's/.*content="//;s/"$//')
+          test -n "$LIVE" || { echo "FAIL: $SITE carries no build stamp, so this build cannot be shown to match it"; exit 1; }
+          echo "payload web build: $BUNDLED; site build: $LIVE"
+          if [ "$BUNDLED" != "$LIVE" ]; then
+            echo "FAIL: this APK would carry web build $BUNDLED while $SITE serves $LIVE, so the app would carry a page the site has already replaced. Cut a payload from the current web tree."
+            exit 1
+          fi
+          # A build number is a claim; the bytes are the page. The app must carry the file the site is
+          # serving right now, not a page that merely says the same version number.
+          SITE_SHA=$(sha256sum /tmp/site.html | cut -d' ' -f1)
+          APP_SHA=$(sha256sum prism/prism-android-src/app/src/main/assets/index.html | cut -d' ' -f1)
+          test "$APP_SHA" = "$SITE_SHA" || { echo "FAIL: the page inside this APK is not the page $SITE serves ($APP_SHA vs $SITE_SHA), so the app would ship a different app than the site"; exit 1; }
+          echo "parity ok: the app carries the web build the site serves, page sha256 $SITE_SHA, and says so in its own About surface"
+
+      - name: The versionCode must be higher than anything already published
+        shell: bash
+        env:
+          # A TOKEN THAT CAN REACH $RELEASES_REPO. github.token is scoped to this repository and cannot
+          # create or upload a release in another one, so every step that touches the product's releases
+          # takes RELEASE_TOKEN when the repository has one and falls back to github.token otherwise - the
+          # fallback keeps the read-only steps working where no cross-repo secret exists, and the publish
+          # step's own read-back fails loudly rather than reporting a publish it did not make.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          # Android refuses to install an update whose code is not higher than the installed one, so
+          # the floor is read from the APK that is actually published, not typed in by whoever dispatches.
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          gh release list --repo "$RELEASES_REPO" --limit 200 --json tagName --jq '.[].tagName' > /tmp/tags.txt \
+            || { echo "FAIL: could not list releases, so the versionCode floor cannot be read and a non-installable update could ship"; exit 1; }
+          TAG=$(grep -E '^prism-android-v[0-9]' /tmp/tags.txt | sort -V | tail -1 || true)
+          if [ -n "$TAG" ]; then
+            echo "newest published Android release: $TAG"
+            rm -rf /tmp/pubapk && mkdir -p /tmp/pubapk
+            gh release download "$TAG" --repo "$RELEASES_REPO" --pattern '*.apk' --dir /tmp/pubapk \
+              || { echo "FAIL: could not download the APK published under $TAG, so the versionCode floor cannot be read"; exit 1; }
+            APK=$(ls /tmp/pubapk/*.apk 2>/dev/null | head -1 || true)
+            test -n "$APK" || { echo "FAIL: $TAG carries no .apk, so the versionCode floor cannot be read"; exit 1; }
+            if [ -n "$APK" ]; then
+              CODE=$("$AAPT" dump badging "$APK" | head -1 | grep -oE "versionCode='[0-9]+'" | cut -d"'" -f2)
+              echo "published versionCode: $CODE; this run asks for ${{ inputs.version_code }}"
+              if [ "${{ inputs.version_code }}" -le "$CODE" ]; then
+                echo "FAIL: versionCode ${{ inputs.version_code }} is not higher than the published $CODE, so the update would refuse to install over the app on his phone"
+                exit 1
+              fi
+            fi
+          else
+            echo "no published PRISM Android release yet; nothing to compare against"
+          fi
+
+      - name: Stamp the version the release must carry
+        shell: bash
+        run: |
+          set -e
+          G=prism/prism-android-src/app/build.gradle
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ inputs.version_code }}/" "$G"
+          sed -i -E "s/versionName \"[^\"]*\"/versionName \"${{ inputs.version }}\"/" "$G"
+          grep -qE "versionCode ${{ inputs.version_code }}" "$G" || { echo "FAIL: the versionCode did not land in build.gradle"; exit 1; }
+          grep -qE "versionName \"${{ inputs.version }}\"" "$G" || { echo "FAIL: the versionName did not land in build.gradle"; exit 1; }
+          echo "stamped versionName ${{ inputs.version }} versionCode ${{ inputs.version_code }}"
+
+      # The shell has its own string table and its own language list, separate from the web's 98. A key in
+      # the default table that a shipped locale is missing is a dialog that renders English to that user -
+      # which is how PRISM's Arabic table carried ORION's product name in four strings until 2026-12-07.
+      - name: The shell's string table must not lose a key in a shipped language
+        run: node prism/tools/release/i18n_surface_gate.mjs prism/prism-android-src
+      - name: Build the APK
+        shell: bash
+        id: build
+        env:
+          FORGE_B64: ${{ secrets.FORGE_KEYSTORE_B64 }}
+          FORGE_PW: ${{ secrets.FORGE_KEYSTORE_PASSWORD }}
+          FORGE_ALIAS: ${{ secrets.FORGE_KEY_ALIAS }}
+          PRISM_B64: ${{ secrets.PRISM_KEYSTORE_BASE64 }}
+          PRISM_PW: ${{ secrets.PRISM_KEYSTORE_PASSWORD }}
+          PRISM_ALIAS: ${{ secrets.PRISM_KEY_ALIAS }}
+          PRISM_KEYPW: ${{ secrets.PRISM_KEY_PASSWORD }}
+        run: |
+          set -e
+          cd prism/prism-android-src
+          chmod +x gradlew
+          # Which keystore: the certificate the shipped APK carries decides, not the product's name. The
+          # shared AETHON key (CN=Sentrix, O=Aethon Group, fa3ea50e...) is what PRISM 1.0.60, 1.0.61 and
+          # 1.0.156 are signed with. The LUCID keystore is a DIFFERENT key (CN=DATUM, OU=LUCID,
+          # E3:FF:86:77...) and signing with it would produce an APK his phone refuses to update over, so
+          # there is no LUCID branch here to fall into. The step above has already stopped the run when no
+          # complete keystore is set, and the signer assertion after the build proves which key was used.
+          if [ -n "$PRISM_B64" ]; then
+            KEYSTORE_B64="$PRISM_B64"; KEYSTORE_PASSWORD="$PRISM_PW"; KEY_ALIAS="$PRISM_ALIAS"; KEY_PASSWORD="$PRISM_KEYPW"
+            KEYSTORE_SOURCE="PRISM_*"
+          else
+            KEYSTORE_B64="$FORGE_B64"; KEYSTORE_PASSWORD="$FORGE_PW"; KEY_ALIAS="$FORGE_ALIAS"; KEY_PASSWORD="${FORGE_PW}"
+            KEYSTORE_SOURCE="FORGE_*"
+          fi
+          # build.gradle reads these through System.getenv, so they have to be exported: a shell
+          # variable is invisible to the Gradle daemon and the packaging step then fails with a null
+          # password, which reads like a broken keystore.
+          export KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          echo "keystore source: $KEYSTORE_SOURCE (PRISM_KEYSTORE_BASE64 set: $([ -n "$PRISM_B64" ] && echo yes || echo no))"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/prism-release.keystore
+            cat >> app/build.gradle <<GRADLE
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file('/tmp/prism-release.keystore')
+                      storePassword System.getenv('KEYSTORE_PASSWORD')
+                      keyAlias System.getenv('KEY_ALIAS')
+                      keyPassword System.getenv('KEY_PASSWORD')
+                  }
+              }
+              buildTypes {
+                  release { signingConfig signingConfigs.release }
+              }
+          }
+          GRADLE
+            ./gradlew --no-daemon assembleRelease
+            APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+            echo "signed=release" >> "$GITHUB_OUTPUT"
+          else
+            echo "FAIL: no keystore reached the build step, which the step at the top of this job should have stopped. A debug-signed APK cannot be published and must not reach a release, so nothing was built."
+            exit 1
+          fi
+          test -n "$APK" || { echo "FAIL: no APK was produced"; exit 1; }
+          SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
+          cp "$APK" "$GITHUB_WORKSPACE/PRISM-Android-${{ inputs.version }}-$SUFFIX.apk"
+          ls -l "$GITHUB_WORKSPACE"/*.apk
+
+      - name: Read the APK back, including the file this build is about
+        shell: bash
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/PRISM-Android-*.apk | head -1)
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT" dump badging "$APK" | tee /tmp/badging.txt | head -5
+          grep -q "package: name='dev.aethongroup.prism'" /tmp/badging.txt || { echo "FAIL: package id is not dev.aethongroup.prism"; exit 1; }
+          grep -q "versionName='${{ inputs.version }}'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionName ${{ inputs.version }}"; exit 1; }
+          grep -q "versionCode='${{ inputs.version_code }}'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionCode ${{ inputs.version_code }}"; exit 1; }
+          grep -q "application-label:'PRISM'" /tmp/badging.txt || { echo "FAIL: install name is not PRISM"; exit 1; }
+          # THE GATE READS THE VALUE, NOT THE ATTRIBUTE'S NAME. It was `grep -qi debuggable`, which matches
+          # android:debuggable="false" too - so a correct release failed it, and it is what refused the publish
+          # twice (run 52146240461 was red on a build whose only change was the fix). The gate now lives in
+          # tools/release/debuggable-gate.sh with three fixtures it builds itself: false passes, true fails,
+          # absent passes because absent is the platform default.
+          # Bare, not `|| exit 1`: the gate exits 3 when it could not read the manifest at all, and that
+          # is a different sentence from a debuggable APK. Flattening 3 into 1 would make a could-not-measure
+          # look like a verdict. `set -e` above carries the real code.
+          bash prism/tools/release/debuggable-gate.sh "$APK"
+          # The scheme has to be in the installed manifest or sign-in cannot come back at all.
+          "$AAPT" dump xmltree --file AndroidManifest.xml "$APK" | grep -q 'aethonprism' || { echo "FAIL: the APK does not register aethonprism://"; exit 1; }
+          rm -rf /tmp/rb && mkdir -p /tmp/rb
+          unzip -q -o "$APK" 'assets/*' -d /tmp/rb
+          test -f /tmp/rb/assets/index.html || { echo "FAIL: the APK carries no assets/index.html"; exit 1; }
+          grep -q "https://datumhq.pages.dev/datum-account.js" /tmp/rb/assets/index.html || { echo "FAIL: the APK's index.html does not load the shared account script"; exit 1; }
+          if [ -f /tmp/rb/assets/aethon-auth.js ]; then echo "FAIL: the APK still ships the old local auth client"; exit 1; fi
+          echo "auth ok in the built APK: index.html loads the shared account script from datumhq"
+          # The hash a person checks must be runnable where they sit: sha256sum writes the path it was
+          # given, and a runner path in the file makes "sha256sum -c" fail on their machine for a reason
+          # that has nothing to do with the download.
+          ( cd "$(dirname "$APK")" && sha256sum "$(basename "$APK")" ) | tee "$APK.sha256"
+          # THE SIGNER IS ASSERTED ON EVERY BUILD, NOT ONLY ON ONE THAT CALLS ITSELF A RELEASE. This block
+          # used to run only when the build step wrote signed=release, which is the build step grading its
+          # own work: a debug APK skipped the one check that says whether his phone will take the update. It
+          # now reads the certificate out of the APK whatever the build step claims, prints the fingerprint,
+          # and fails by name when it is not the established key.
+          ASIGN=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$ASIGN" verify --print-certs "$APK" > /tmp/certs.txt 2>&1 || true
+          cat /tmp/certs.txt
+          FPRINT=$(grep -i -m1 'SHA-256 digest' /tmp/certs.txt | sed 's/.*digest: //' | tr -d ' :' | tr 'A-F' 'a-f')
+          echo "signer certificate: ${FPRINT:-could not be read}"
+          [ -n "$FPRINT" ] || { echo "FAIL: no signer certificate could be read out of $APK, so nothing can be said about whether his phone would install it"; exit 1; }
+          [ "$FPRINT" = "fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76" ] || { echo "FAIL: the APK is signed with $FPRINT, which is not the established AETHON key (fa3ea50e...4e76). His phone would refuse the update over the app it already has, so this run publishes nothing."; exit 1; }
+          echo "signature ok: the established AETHON key"
+
+      # A build that cannot open must not reach a release. 1.0.97 through 1.0.100 did exactly that:
+      # every gate read the APK's bytes and none of them ever started it, so a crash in onCreate rode
+      # along on four releases. This is the cheapest possible device assertion and it runs before the
+      # publish step, so a broken build fails the run instead of shipping.
+      - name: The APK must open and draw a first frame
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/PRISM-Android-${{ inputs.version }}-release.apk
+          OUT: ${{ github.workspace }}/opens-ev
+        with:
+          script: bash tools/release/gate/android-opens.sh
+
+      - name: Keep the opening evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PRISM-Android-${{ inputs.version }}-opens-evidence
+          path: opens-ev/
+          if-no-files-found: warn
+
+      - name: Publish, then read the published file back
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          # A TOKEN THAT CAN REACH $RELEASES_REPO. github.token is scoped to this repository and cannot
+          # create or upload a release in another one, so every step that touches the product's releases
+          # takes RELEASE_TOKEN when the repository has one and falls back to github.token otherwise - the
+          # fallback keeps the read-only steps working where no cross-repo secret exists, and the publish
+          # step's own read-back fails loudly rather than reporting a publish it did not make.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if [ "${{ steps.build.outputs.signed }}" != "release" ]; then
+            echo "FAIL: refusing to publish a debug-signed APK"; exit 1
+          fi
+          APK=$(ls "$GITHUB_WORKSPACE"/PRISM-Android-*-release.apk | head -1)
+          gh release view "${{ inputs.tag }}" --repo "$RELEASES_REPO" >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --repo "$RELEASES_REPO" --title "PRISM Android ${{ inputs.version }}" --notes "PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
+          # A re-run must not quietly validate one build and ship another. If this tag already carries an
+          # APK from an earlier attempt, that asset is deleted HERE, loudly, before this run uploads - so
+          # there is never a moment where the file at the public URL is not the file this run built and
+          # read back. (REDLINE's Windows gate downloaded a stale draft asset, gated it, and then uploaded
+          # a different installer over it: three stale drafts, one per attempt.)
+          OLD=$(gh release view "${{ inputs.tag }}" --repo "$RELEASES_REPO" --json assets \
+                  --jq '.assets[].name' 2>/dev/null | grep -E '\.apk$|\.apk\.sha256$' || true)
+          if [ -n "$OLD" ]; then
+            echo "deleting assets a previous attempt left under ${{ inputs.tag }}: $OLD"
+            for a in $OLD; do gh release delete-asset "${{ inputs.tag }}" "$a" --repo "$RELEASES_REPO" --yes; done
+          fi
+          gh release upload "${{ inputs.tag }}" "$APK" "$APK.sha256" --repo "$RELEASES_REPO"
+          rm -rf /tmp/back && mkdir -p /tmp/back
+          gh release download "${{ inputs.tag }}" --repo "$RELEASES_REPO" --pattern '*.apk' --dir /tmp/back --clobber
+          BACK=$(ls /tmp/back/*.apk | head -1)
+          test "$(sha256sum "$BACK" | cut -d' ' -f1)" = "$(sha256sum "$APK" | cut -d' ' -f1)" || { echo "FAIL: the published file is not the one this build produced"; exit 1; }
+          echo "published and read back: $(basename "$BACK") $(stat -c%s "$BACK") bytes"
+          sha256sum "$BACK"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PRISM-Android-${{ inputs.version }}-${{ steps.build.outputs.signed }}
+          path: |
+            PRISM-Android-*.apk
+            PRISM-Android-*.apk.sha256
