@@ -213,22 +213,24 @@ jobs:
           # "everybody was told and then the script tripped" is a red that gets ignored on the night it is real.
           RECEIPT=""
           PER_CHECK=0
-          # A RECEIPT WITH NO ROWS IS A PROMISE, NOT A RECORD. Between 2026-12-25T16:05Z and 2026-12-27T12:30Z this
-          # writer posted 154 receipts to issue #4032, every one of them promising "each row below names the file
-          # and the line a check printed when it refused" and carrying none, because it reads three files that no
-          # step in this workflow writes. Fixed on 27 December: the guard below refuses to post when all three are
-          # empty, so the next such run says COULD-NOT-RUN instead of posting a document that reads as coverage.
-          # The 154 stay where they are; this comment is for whoever next touches the writer, which is the person
-          # who needs to know why the guard is there. Measured 2026-12-27: issue #4032 held 154 comments
-          # between 25 and 27 December, every one of them 560 bytes, every one saying "each row below names the
-          # file and the line a check printed when it refused", and not one carrying a row. The reason is here:
-          # the body below is built from /tmp/files.txt, /tmp/failed.log and /tmp/verdict.txt, and no step in this
-          # workflow writes any of the three. A document that claims to hold a list it does not hold is worse than
-          # no document, because it is read as coverage. So the body is built and posted only when at least one of
-          # them has something in it; a run where all three are empty says so by name and posts nothing.
-          if [ ! -s /tmp/files.txt ] && [ ! -s /tmp/verdict.txt ] && [ ! -s /tmp/failed.log ]; then
-            echo "COULD-NOT-RUN: nothing named a file and no failing step left a verdict, so the consolidated receipt would carry zero rows - and a receipt that promises a row per file while carrying none reads as coverage and is not. Nothing was posted. This is a defect in what feeds this body: files.txt, failed.log and verdict.txt are read here and written by no step in this workflow."
-            exit 3
+          # THE RECEIPT NEVER REFUSES. A gate fails closed; a receipt is the only path by which a red reaches a
+          # person, and a receipt that refuses is a receipt that silences. Between 2026-12-25T16:05Z and
+          # 2026-12-27T12:30Z this writer posted 154 receipts to issue #4032, every one promising "each row below
+          # names the file and the line" and carrying none, because it reads three files no step in this workflow
+          # writes. Refusing on that emptiness was the next mistake: from the moment that guard landed, every red
+          # posted nothing at all. So the body always posts. When the run's rows can be read it carries them; when
+          # they cannot, it carries a row that says so, and that row is the alarm.
+          ROWS_SOURCE="this run's own job list"
+          if [ ! -s /tmp/verdict.txt ]; then
+            if JOBS_JSON=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" 2>/dev/null); then
+              printf '%s' "$JOBS_JSON" | jq -r '.jobs[] | select(.conclusion == "failure") | .name as $j | (.steps[]? | select(.conclusion == "failure") | "\($j) / \(.name)")' > /tmp/verdict.txt 2>/dev/null || : > /tmp/verdict.txt
+            else
+              : > /tmp/verdict.txt
+            fi
+          fi
+          if [ ! -s /tmp/verdict.txt ] && [ ! -s /tmp/files.txt ]; then
+            printf 'COULD-NOT-READ: the job and step list for this run could not be read, and nothing else named a file, so this receipt cannot say which check refused. The red is real; what it was is in the run log. This line is the alarm, not a blank.\n' > /tmp/verdict.txt
+            ROWS_SOURCE="a fallback: the job and step list could not be read"
           fi
           {
             echo "**Every file a check names, in one place.**"
@@ -236,8 +238,8 @@ jobs:
             echo "Newest: [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`."
             echo
             echo "One issue for the whole tag, updated on every red rather than filed once per file: 97 receipts for one"
-            echo "gate is a wall, and a wall is what the next reader scrolls past. Each row below names the file and the"
-            echo "line a check printed when it refused. This closes on the first green run."
+            echo "gate is a wall, and a wall is what the next reader scrolls past. Each row below names the job and the"
+            echo "step a check refused in, read from $ROWS_SOURCE. This closes on the first green run."
             echo
             if [ -s /tmp/files.txt ]; then
               echo "## $(wc -l < /tmp/files.txt) file(s) named by this run"
