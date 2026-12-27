@@ -67,12 +67,22 @@ jobs:
             | tee /tmp/route-watch-out.txt
           RC=${PIPESTATUS[0]}
           echo "rc=${RC}" >> "$GITHUB_OUTPUT"
-          {
-            echo '### Route watch'
-            echo '```'
-            cat /tmp/route-watch-out.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          # THE SAME BLANK, ONE FILE OVER: a fence whose input is missing reads as "the walk found nothing".
+          # The walk's output is checked before it is quoted, and an empty one says so in words.
+          if [ -s /tmp/route-watch-out.txt ]; then
+            {
+              echo '### Route watch'
+              echo '```'
+              cat /tmp/route-watch-out.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo '### Route watch'
+              echo ''
+              echo "COULD-NOT-RUN: the walk wrote no output this run (exit ${RC:-unknown}), so this section reports no route. An empty fence would read as a clean walk."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           # The self-test runs beside the walk, because a watch that has drifted from the script it reads
           # is a watch whose green means nothing.
           # THE SELF-TEST'S OWN FAILURE HAS TO REACH THE VERDICT. This ran `node ... | tee`, and a pipeline

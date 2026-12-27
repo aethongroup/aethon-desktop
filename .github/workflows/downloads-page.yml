@@ -1037,6 +1037,22 @@ jobs:
                 exit 3 ;;
             esac
           fi
+          # ROWS THE GENERATION COULD NOT MEASURE ARE SAID HERE, BESIDE THE VERDICT, not only in the log.
+          # main, 2026-12-27: the generator's carry threshold had been firing for two generations and nothing
+          # acted on it, because the only place it said so was a line in a run log - a signal that reaches
+          # nobody is a log line. A row published with no comparison in it is the honest shape (the alternative
+          # was re-publishing an old pair of tags as if they were today's), so it does not stop the deploy:
+          # stopping would leave the PREVIOUS generation served, and that is the document that carries the old
+          # pair. It says so instead, in the step's own summary, in the same breath as the verdict.
+          if [ -s /tmp/gen-verdict.json ]; then
+            UNM_COUNT=$(node -e 'try{const v=JSON.parse(require("fs").readFileSync("/tmp/gen-verdict.json","utf8"))||{};process.stdout.write(String((v.unmeasured||[]).length))}catch(e){process.stdout.write("0")}')
+            if [ "${UNM_COUNT:-0}" != "0" ]; then
+              {
+                echo "NOT MEASURED: $UNM_COUNT row(s) in this generation carry no comparison at all - the router's tag and the release list's tag are not published for them, so nothing in this feed says those two layers agree:"
+                node -e 'try{const v=JSON.parse(require("fs").readFileSync("/tmp/gen-verdict.json","utf8"))||{};for(const x of (v.unmeasured||[]))console.log("  "+x.row+" - no comparison; carried "+(x.carried_count||"?")+" generation(s), last measured "+(x.last_measured||"an unrecorded time"))}catch(e){}'
+              } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            fi
+          fi
           # ONLY WHEN THERE IS NO VERDICT FILE. With one, the status field decided above and the prose is for a
           # person; reading the prose as well is what let a word beat a reading five times tonight.
           if [ ! -s /tmp/gen-verdict.json ]; then

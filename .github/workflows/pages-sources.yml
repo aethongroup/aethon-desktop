@@ -34,13 +34,23 @@ jobs:
           set -uo pipefail
           rc=0
           node tools/ci/pages-sources.mjs | tee /tmp/sources.txt || rc=$?
-          {
-            echo '### Pages sources'
-            echo ''
-            echo '```'
-            cat /tmp/sources.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          # A FENCE WITH NOTHING IN IT READS AS "NO PROJECTS", NOT AS "THE READER PRINTED NOTHING". The
+          # reader's output is checked before it is quoted, and an empty one is named instead of fenced.
+          if [ -s /tmp/sources.txt ]; then
+            {
+              echo '### Pages sources'
+              echo ''
+              echo '```'
+              cat /tmp/sources.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo '### Pages sources'
+              echo ''
+              echo 'COULD-NOT-RUN: the reader wrote no output this run, so no project source is reported here. An empty table would read as "no projects", which is a conclusion this run did not reach.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           # exit 1 means a project builds from git on push - a finding, and the job says so in red so it is
           # seen. exit 3 means a project could not be read, which is not a pass either.
           exit "$rc"

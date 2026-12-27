@@ -722,6 +722,18 @@ jobs:
           # somewhere else: a product added to the matrix and not reported then shows up as BROKEN
           # instead of quietly missing from the summary.
           EXPECTED=$(grep -oE '^ +- product: [a-z0-9-]+' .github/workflows/web-drift.yml | awk '{print $3}' | sort)
+          # A MATRIX THAT COULD NOT BE READ IS NOT AN EMPTY MATRIX. With no products the loop below runs zero
+          # times and the summary says "0 clean, 0 drifted, 0 not measured, 0 broken of 0 rows" - an all-clear
+          # produced by a failed read. Nothing is measured in that case, so nothing is concluded either.
+          if [ -z "$EXPECTED" ]; then
+            {
+              echo "## Packaged page against live site"
+              echo
+              echo "COULD-NOT-RUN: this workflow's own matrix could not be read, so this run has no list of products it owes an answer for and nothing below is a verdict about any of them."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "FAIL: the matrix in this workflow could not be read, so no product was measured - an empty matrix is not a clean one."
+            exit 1
+          fi
           CLEAN=0; DRIFT=0; UNM=0; BROKEN=0
           # The legs that failed as JOBS, named. A finding is what a leg managed to write; this is whether the
           # leg finished, and the two are not the same fact.

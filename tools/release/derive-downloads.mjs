@@ -215,7 +215,7 @@ if (NO_CHECK_LINKS && !PUBLISHES_NOTHING && !process.argv.includes('--allow-drop
 }
 const CHECK_LINKS = !NO_CHECK_LINKS;
 console.log(`link check: ${CHECK_LINKS ? 'on - every row that names a file is fetched and the bytes hashed' : 'OFF - this generation publishes nothing (--no-check-links with --allow-dropped-fields)'}`);
-import { carryDisagreement, classifyCarriedLong, carryComparison, staleComparisons, COMPARISON_FIELDS } from './carry-verdict.mjs';
+import { carryDisagreement, classifyCarriedLong, carryComparison, staleComparisons, COMPARISON_FIELDS, carriedNote } from './carry-verdict.mjs';
 const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : null;
 /* THIS COMMAND'S OUTPUT WILL BE PUBLISHED. A flag on the command line is the only thing that distinguishes a
  * tree that is about to be deployed from a tree a check built to compare against - both pass --publishes-nothing,
@@ -1788,6 +1788,45 @@ if (process.argv.includes('--self-test')) {
     if (carryDisagreement({}, {}, '/latest/forge/windows', unread)) failures.push('a previous row with no note was treated as carried');
     if (carryDisagreement(noted, { disagreement: { fresh: true } }, '/latest/forge/windows', unread)) {
       failures.push('a fresh note this generation was overwritten by a carried one');
+    }
+
+    /* A CARRIED NOTE IS A MEASUREMENT AND IT KEEPS ITS OWN SHAPE, AND PAST THE LIMIT IT IS NOT PUBLISHED.
+       main, 2026-12-27: the pair used to be re-published in the live shape with a note beside it, and the
+       threshold that was supposed to notice had been firing unread for two generations. */
+    {
+      const before = { worker_tag: 'w1', feed_tag: 'f1', first_seen: '2026-12-24T10:00:00.000Z', seen_count: 3 };
+      const firstCarry = carriedNote(before, { product: 'forge', os: 'windows', carriedCount: 1,
+        generated: '2026-12-27T12:00:00.000Z', previousGenerated: '2026-12-26T12:00:00.000Z', asked: true });
+      if (!firstCarry.publish) failures.push('carried note: the first carry must still be published with its measurement');
+      if ('worker_tag' in firstCarry.note || 'feed_tag' in firstCarry.note) {
+        failures.push('carried note: a carried note still carries the live tag fields, so no reader can tell it from a comparison taken today: ' + JSON.stringify(firstCarry.note));
+      }
+      if (!(firstCarry.note.measured && firstCarry.note.measured.worker_tag === 'w1' && firstCarry.note.measured.feed_tag === 'f1')) {
+        failures.push('carried note: the measured pair did not move under measured: ' + JSON.stringify(firstCarry.note));
+      }
+      if (firstCarry.note.measured.measured_at !== '2026-12-24T10:00:00.000Z') {
+        failures.push('carried note: the measurement lost the moment it was taken: ' + JSON.stringify(firstCarry.note.measured));
+      }
+      if (firstCarry.note.measured.generation !== '2026-12-26T12:00:00.000Z') {
+        failures.push('carried note: the measurement lost the generation it was taken in: ' + JSON.stringify(firstCarry.note.measured));
+      }
+      if (firstCarry.note.seen_count !== 3) failures.push('carried note: the note lost its own history while being carried: ' + JSON.stringify(firstCarry.note));
+      const thirdCarry = carriedNote(firstCarry.note, { product: 'forge', os: 'windows', carriedCount: 3,
+        generated: '2026-12-27T13:00:00.000Z', previousGenerated: '2026-12-27T12:00:00.000Z', asked: true });
+      if (!thirdCarry.publish) failures.push('carried note: a note carried up to the limit must still be published');
+      if (thirdCarry.note.measured.generation !== '2026-12-26T12:00:00.000Z') {
+        failures.push('carried note: a later carry moved the generation the measurement was taken in, so the pair now claims a generation it was not measured in: ' + JSON.stringify(thirdCarry.note.measured));
+      }
+      const past = carriedNote(thirdCarry.note, { product: 'forge', os: 'windows', carriedCount: 4,
+        generated: '2026-12-27T14:00:00.000Z', previousGenerated: '2026-12-27T13:00:00.000Z', asked: true });
+      if (past.publish) failures.push('carried note: a note carried past the limit was published with the old pair beside a note');
+      if (past.note.measured !== null || 'worker_tag' in past.note || 'feed_tag' in past.note) {
+        failures.push('carried note: the refusal still carries a pair somewhere: ' + JSON.stringify(past.note));
+      }
+      if (!past.note.unmeasured) failures.push('carried note: the refusal is not marked unmeasured, so a reader has nothing to test');
+      if (!/^NOT MEASURED/.test(String(past.note.note))) {
+        failures.push('carried note: the refusal does not say it in its first two words: ' + past.note.note);
+      }
     }
 
     // A comparison field is carried only when the site was not read this generation, and it keeps the date it
@@ -4924,10 +4963,30 @@ const carriedNotes = [];
    the staleness limit, so an unmeasured row keeps its date and cannot become a way to never look again. */
 const carriedComparisons = [];
 const STALE_COMPARISON_HOURS = 24;
-/* Notes carried more than three generations. A warning, never a refusal: the note is truthful for as long
-   as it says when it was measured, and refusing on age would take the site down for a reason nobody reading
-   the page could act on. */
+/* Notes carried past CARRIED_REFUSAL_GENERATIONS. The note stops being a comparison at that point: the row
+   is written with no pair in it at all (see carriedNote), and the route is listed here so the edge can be
+   asked about it after it is asked - the same resolution path a note carried past three generations has
+   always taken. */
 const carriedLong = [];
+/* Rows published this generation with no comparison in them, named so the run log, the verdict file and the
+   deploy's own summary can all say it in the same breath as the result. Read off the finished rows rather
+   than off the carry decision, because a row the edge resolved later is no longer unmeasured. */
+const unmeasuredRows = () => {
+  const out = [];
+  for (const [product, body] of Object.entries(all || {})) {
+    for (const [os, row] of Object.entries((body && body.platforms) || {})) {
+      const n = row && row.disagreement;
+      if (!n || !n.unmeasured) continue;
+      out.push({
+        row: `${product}/${os}`,
+        route: `/latest/${product}/${os}`,
+        carried_count: n.carried_count || null,
+        last_measured: (n.measured && n.measured.measured_at) || n.first_seen || null,
+      });
+    }
+  }
+  return out;
+};
 // Held markers this generation dropped because the release contradicts them. Same idea as the fields above
 // whose absence is a state: listed here so the guard can tell a marker that stopped being true from one the
 // generator lost.
@@ -5036,37 +5095,23 @@ if (previousFeed && previousFeed.products) {
            edgeAnsweredRoutes, so the note is re-measured or dropped as resolved. */
         if (field === 'disagreement' && carryDisagreement(prevRow, nextRow, `/latest/${product}/${os}`, edgeAnsweredRoutes)) {
           const carriedCount = (Number(prevRow.disagreement.carried_count) || 0) + 1;
-          const carriedReason = (function () {
-            const route = `/latest/${product}/${os}`;
-            if (!askedRoutes.has(route)) {
-              return `Not measured now, and the route was NOT ASKED this generation: the feed carried no ${route} line for it, so nothing read the edge and nothing can say the edge was silent. The comparison was measured at ${prevRow.disagreement.first_seen || 'an unrecorded time'} and carried forward ${carriedCount} generation(s).`;
-            }
-            return `Not measured now. The comparison was measured at ${prevRow.disagreement.first_seen || 'an unrecorded time'} and has been carried forward ${carriedCount} generation(s) since; ${route} was read this generation and did not answer with a build. Nothing here says the two layers agree now.`;
-          })();
-          /* The age belongs at the front of the sentence a reader sees, not only in a field beside it.
-             "The router answers X and the release list resolves Y" reads as a finding about today, and
-             on 2026-12-17 seven of those sentences were measured on 13-14 December and printed by the
-             pins workflow as today's finding. A measurement that stopped being taken has to say so in
-             its first six words. */
-          const lastMeasured = prevRow.disagreement.first_seen || 'an unrecorded time';
-          nextRow.disagreement = {
-            ...prevRow.disagreement,
-            carried_forward: true,
-            carried_count: carriedCount,
-            carried_at: generated,
-            carried_reason: carriedReason,
-            note: `Not measured since ${lastMeasured}: the router answered ${prevRow.disagreement.worker_tag} for /latest/${product}/${os} and the release list resolved ${prevRow.disagreement.feed_tag} when this was last measured. ${carriedReason}`
-          };
+          const route = `/latest/${product}/${os}`;
+          /* The shape and the refusal are decided in carry-verdict.mjs, where a planted case can hold both.
+             The pair goes under `measured`; past the limit the row is published with no pair at all. */
+          const carried = carriedNote(prevRow.disagreement, {
+            product, os, carriedCount, generated,
+            previousGenerated: (previousFeed && previousFeed.generated) || null,
+            asked: askedRoutes.has(route),
+          });
+          nextRow.disagreement = carried.note;
           carriedNotes.push(`${product}/${os}`);
-          /* Not a refusal and not a field change: a note carried a long time is a measurement problem
-             somebody should see, and a line in the log is the right size of signal for it. The route is
-             carried with the sentence because whether this is the edge's fault is decided later: at this
-             point in the run the edge has not been asked yet, and a route nobody asked about is not a
-             route that failed to answer. */
-          if (carriedCount > 3) {
+          /* The route is carried with the sentence because whether this is the edge's fault is decided
+             later: at this point in the run the edge has not been asked yet, and a route nobody asked about
+             is not a route that failed to answer. */
+          if (!carried.publish || carriedCount > 3) {
             carriedLong.push({
-              route: `/latest/${product}/${os}`,
-              text: `${product}/${os}: carried ${carriedCount} generations, last measured ${prevRow.disagreement.carried_at || 'unknown'}`
+              route,
+              text: `${product}/${os}: carried ${carriedCount} generations, last measured ${(prevRow.disagreement.measured && prevRow.disagreement.measured.measured_at) || prevRow.disagreement.first_seen || 'unknown'}${carried.publish ? '' : ' - no comparison is published for this row'}`,
             });
           }
           continue;
@@ -5306,10 +5351,21 @@ if (carriedLong.length) {
      not been asked at all - the set of answered routes is filled after this function has returned. Measured
      2026-12-15: ferry/linux-deb carried 150 generations on that sentence while /latest/ferry/linux-deb
      answers 302 to a plain read, and the deploy of the router was stopped by it. */
-  console.log(`${carriedLong.length} note(s) have been carried more than three generations; whether the edge answered for those routes is decided after it is asked`);
+  console.log(`${carriedLong.length} note(s) have been carried past three generations; whether the edge answered for those routes is decided after it is asked`);
   for (const d of carriedLong) console.log('  ' + d.text);
 }
-
+/* A ROW WITH NO COMPARISON IN IT IS NOT A CALM ROW, AND THIS IS THE PLACE A PERSON LOOKS. The threshold above
+   fired for two generations on 2026-12-26 and 2026-12-27 and nothing acted on it, because the only place it
+   said so was this log - which is the shape main named on 2026-12-27: a signal that reaches nobody is a log
+   line. So the rows are named here, in the same words the verdict file carries, and the deploy's own step
+   summary repeats them beside its result. */
+{
+  const unmeasured = unmeasuredRows();
+  if (unmeasured.length) {
+    console.error(`NOT MEASURED: ${unmeasured.length} row(s) in this generation carry no comparison at all - the router's tag and the release list's tag are not published for them, so nothing in this feed says those two layers agree:`);
+    for (const u of unmeasured) console.error(`  ${u.row}: no comparison; carried ${u.carried_count} generation(s), last measured ${u.last_measured || 'an unrecorded time'}`);
+  }
+}
 // Written here rather than inside the loop above, so no feed row reaches the output directory
 // before the guard has looked at it.
 //
@@ -5960,14 +6016,23 @@ export function newestReleaseOf(products) {
 const parts = await verifiedParts();
 for (const h of heldParts) console.log(`HELD OUT of this generation: ${h.path} - ${h.why}`);
 if (heldParts.length) console.log(`HELD OUT: ${heldParts.length} part(s) are not in this generation; every other row was published normally. This is absence, not a mismatch: a published part that does not match its record still refuses the whole generation.`);
-writeVerdict(heldParts.length ? 'held-out' : 'ok', {
+const GENERATION_VERDICT = heldParts.length ? 'held-out' : 'ok';
+/* ONE SET OF EXTRAS, WRITTEN TWICE: here, and again after the edge has been asked. A row the edge resolves is
+   no longer unmeasured, and the file a caller reads has to be the final state rather than the state at the
+   moment this line ran. */
+const verdictExtras = () => ({
   heldOut: heldParts.map((h) => ({ path: h.path, why: h.why })),
   /* THE COUNT, SO A QUIET DROP IS ONE NUMBER. A generation that stepped past three deleted releases must not
      read like a generation that had nothing to step past - the diff would show it, but nobody reads a diff of a
      generated document looking for absence. */
   withdrawn: WITHDRAWN,
   withdrawnCount: WITHDRAWN.length,
+  /* ROWS PUBLISHED WITHOUT A MEASUREMENT, NAMED IN THE MACHINE-READABLE VERDICT. The deploy step prints these
+     beside its verdict and into its own summary, so a generation that could not measure a row says so where
+     the result is read instead of only in a log nobody opens. */
+  unmeasured: unmeasuredRows(),
 });
+writeVerdict(GENERATION_VERDICT, verdictExtras());
 const newestRelease = newestReleaseOf(all);
 const freshness = {
   claim: newestRelease
@@ -6851,6 +6916,20 @@ if (ASSETS_OUT) {
         for (const d of stillUnanswered) console.log('  ' + d.text);
         process.exit(1);
       }
+    }
+  }
+  /* THE FINAL WORD ON ROWS WITH NO COMPARISON, AFTER THE EDGE HAS BEEN ASKED. Everything above can resolve a
+     note: a route the edge answers, or one the door follows through to the row's own tag, drops the note and
+     the row is measured again. What is left here was not resolved by any of that, and the feed is about to
+     publish it with no pair. That is the honest shape - the alternative was publishing an old pair beside a
+     note - but it must not be quiet: the log says it, and the verdict file the deploy reads carries it so the
+     step can say it beside its result. */
+  {
+    const stillUnmeasured = unmeasuredRows();
+    if (stillUnmeasured.length) {
+      console.error(`NOT MEASURED: ${stillUnmeasured.length} row(s) will be published with no comparison in them - every route above was asked and none of them re-measured these:`);
+      for (const u of stillUnmeasured) console.error(`  ${u.row}: no comparison; carried ${u.carried_count} generation(s), last measured ${u.last_measured || 'an unrecorded time'}`);
+      writeVerdict(GENERATION_VERDICT, verdictExtras());
     }
   }
   // Which routes were ASKED at all. A route with no /latest line in the feed is never read, and the carry

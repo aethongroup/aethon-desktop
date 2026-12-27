@@ -111,13 +111,23 @@ jobs:
           rc=0
           python3 tools/ci/gate-vs-base.py provenance/served-vs-committed.mjs node tools/release/served-vs-committed.mjs > /tmp/served-vs-committed.txt 2>&1 || rc=$?
           cat /tmp/served-vs-committed.txt
-          {
-            echo '### Served vs committed'
-            echo ''
-            echo '```'
-            cat /tmp/served-vs-committed.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          # AN EMPTY FENCE HERE READS AS "EVERY SURFACE MATCHES", which is the one conclusion this check
+          # exists to refuse without measuring. The reader's file is checked before it is quoted.
+          if [ -s /tmp/served-vs-committed.txt ]; then
+            {
+              echo '### Served vs committed'
+              echo ''
+              echo '```'
+              cat /tmp/served-vs-committed.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo '### Served vs committed'
+              echo ''
+              echo "COULD-NOT-RUN: the check wrote nothing this run (exit ${rc:-unknown}), so no surface was compared. That is not a match and not a drift."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           bash tools/release/gate-exit.sh "the site serves the tree this repository commits" "$rc" /tmp/served-vs-committed.txt
 
       - name: Read every surface's newest production deployment and its record

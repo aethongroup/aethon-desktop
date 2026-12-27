@@ -69,3 +69,71 @@ export function staleComparisons(entries, nowMs, hours) {
     return !Number.isFinite(t) || (nowMs - t) > limit;
   });
 }
+
+/* A CARRIED NOTE IS A MEASUREMENT, AND A MEASUREMENT KEEPS ITS OWN SHAPE.
+ *
+ * main, 2026-12-27: a carried row must not carry the tag fields in their live shape. `worker_tag` and
+ * `feed_tag` at the top of a note are how this generator writes a comparison it took THIS generation, so a
+ * carried note wearing the same two fields reads as today's pair to every reader - the page, the pins
+ * workflow, and any script that asks a row what the two layers said. The pair moves under `measured`, with
+ * the moment it was taken and the generation it was taken in, so a reader that wants today's comparison
+ * finds nothing and knows to ask.
+ *
+ * And past CARRIED_REFUSAL_GENERATIONS the pair is not published at all. A note carried four generations is
+ * no longer a fact about the product, it is a fact about this check - the run keeps re-printing an old
+ * measurement while looking exactly like a run that measured. Measured 2026-12-27: the threshold had been
+ * firing for two generations and nothing read it, because the only place it said so was a line in a run log.
+ * A signal that fires and reaches nobody is a log line, so the refusal is a shape in the document, not a
+ * sentence beside one.
+ *
+ * Pure, so the planted cases can hold both branches without a generation. */
+export const CARRIED_REFUSAL_GENERATIONS = 3;
+
+export function carriedNote(prevNote, ctx) {
+  const { product, os, carriedCount, generated, previousGenerated = null, asked = false,
+          limit = CARRIED_REFUSAL_GENERATIONS } = ctx || {};
+  const route = `/latest/${product}/${os}`;
+  /* The pair as it was measured. A note carried before this shape existed kept the two tags at the top;
+     they are read from there once, and the note is rewritten under `measured` from then on. */
+  const measured = (prevNote && prevNote.measured) || {
+    worker_tag: (prevNote && prevNote.worker_tag) ?? null,
+    feed_tag: (prevNote && prevNote.feed_tag) ?? null,
+    measured_at: (prevNote && prevNote.first_seen) || null,
+    generation: previousGenerated || null,
+  };
+  const lastMeasured = measured.measured_at || 'an unrecorded time';
+  const reason = asked
+    ? `Not measured now. The comparison was measured at ${lastMeasured} and has been carried forward ${carriedCount} generation(s) since; ${route} was read this generation and did not answer with a build. Nothing here says the two layers agree now.`
+    : `Not measured now, and the route was NOT ASKED this generation: the feed carried no ${route} line for it, so nothing read the edge and nothing can say the edge was silent. The comparison was measured at ${lastMeasured} and carried forward ${carriedCount} generation(s).`;
+  /* Everything the previous note carried except the live pair: seen_count, first_seen and the rest stay,
+     because they are the note's own history and dropping them would make a carried note look like a fresh
+     one to the next generation. */
+  const { worker_tag, feed_tag, measured: _measured, unmeasured: _unmeasured, ...rest } = prevNote || {};
+  if (carriedCount > limit) {
+    return {
+      publish: false,
+      note: {
+        ...rest,
+        carried_forward: true,
+        unmeasured: true,
+        carried_count: carriedCount,
+        carried_at: generated,
+        carried_reason: reason,
+        measured: null,
+        note: `NOT MEASURED: this row carries no comparison in this generation, so nothing here says the router and the release list agree. It was last measured at ${lastMeasured}, when the router answered ${measured.worker_tag} and the release list resolved ${measured.feed_tag} - a pair ${carriedCount} generations old, which is why it is not published as one. ${reason}`,
+      },
+    };
+  }
+  return {
+    publish: true,
+    note: {
+      ...rest,
+      carried_forward: true,
+      carried_count: carriedCount,
+      carried_at: generated,
+      carried_reason: reason,
+      measured,
+      note: `Not measured since ${lastMeasured}: the router answered ${measured.worker_tag} for ${route} and the release list resolved ${measured.feed_tag} when this was last measured. ${reason}`,
+    },
+  };
+}

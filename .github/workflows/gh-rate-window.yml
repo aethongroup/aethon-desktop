@@ -56,8 +56,18 @@ jobs:
       - name: Keep the row
         if: always()
         run: |
-          {
-            echo '### GitHub rate windows'
-            echo ''
-            cat /tmp/rl.json 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);print(json.dumps({k:{kk:d["resources"][k][kk] for kk in ("used","limit","remaining","reset")} for k in ("core","graphql","search") if k in d.get("resources",{})},indent=1))' 2>/dev/null || echo 'no row'
-          } >> "$GITHUB_STEP_SUMMARY"
+          # "no row" READ AS "THE WINDOWS ARE FINE". A missing document and an empty one are different facts:
+          # the first means nothing was read, and it says so.
+          if [ -s /tmp/rl.json ]; then
+            {
+              echo '### GitHub rate windows'
+              echo ''
+              cat /tmp/rl.json | python3 -c 'import json,sys;d=json.load(sys.stdin);print(json.dumps({k:{kk:d["resources"][k][kk] for kk in ("used","limit","remaining","reset")} for k in ("core","graphql","search") if k in d.get("resources",{})},indent=1))' 2>/dev/null || echo 'the document was read and could not be parsed, so no bucket is reported'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo '### GitHub rate windows'
+              echo ''
+              echo 'COULD-NOT-RUN: the rate window step wrote no document this run, so this section says nothing about any bucket. It is not a quiet window.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
