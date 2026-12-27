@@ -61,7 +61,12 @@ def vocabulary():
     doc = json.loads(PRODUCTS.read_text(encoding="utf-8"))
     if not isinstance(doc, dict) or not doc:
         raise ValueError("products.json is not a non-empty object of product keys")
-    return sorted(doc)
+    # METADATA IS NOT A PRODUCT. products.json carries keys that describe the file rather than name a
+    # product: _note, _comment, version_series. Taking every top-level key made the lint accuse
+    # tools/release/products-removal-guard.py of naming "_note" and "version_series" as products, which is
+    # the lint misreading its own file format. A vocabulary that includes its own annotations finds copies
+    # of them everywhere.
+    return sorted(k for k in doc if not k.startswith("_") and k != "version_series")
 
 
 def clusters_in(text, vocab, window=400):
@@ -98,8 +103,21 @@ def load_baseline(path=BASELINE):
         names = entry.get("names") if isinstance(entry, dict) else None
         if not isinstance(names, list) or not names:
             raise ValueError(f"{rel} carries no names list")
+        reason = entry.get("reason") if isinstance(entry, dict) else None
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError(f"{rel} carries no reason, and an entry with no reason is a name with no decision on it")
         out[rel] = set(names)
     return out
+
+
+def baseline_reasons(path=BASELINE):
+    """file -> the sentence recorded with it. A grown entry has to say WHY it grew in the same breath as it
+    fails, or the next person reads a count with no story behind it and adds a name to make the number go
+    away. The reason is already in the file; this only puts it on screen."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    files = doc.get("files") or {}
+    return {rel: (entry.get("reason") or "").strip()
+            for rel, entry in files.items() if isinstance(entry, dict)}
 
 
 def scan(vocab, root=ROOT, allowed=None, suffixes=None, scan_dirs=None):
@@ -224,6 +242,7 @@ def main(argv):
     for rel, names in new:
         print(f"FAIL {rel}: carries its own list of {len(names)} product name(s) - {', '.join(names)}")
         print("     read tools/release/products.json (the vocabulary) or tools/release/unlisted-products.json (the decisions) instead, or record it in tools/ci/product-list-baseline.json with the reason it must name them.")
+    reasons = baseline_reasons()
     for rel, extra in grown:
         # NAME THE PRODUCT. "Its recorded list grew" reads as a broken rule; what actually happened is that
         # a product started being named somewhere and nobody wrote the decision down. The difference matters
@@ -232,6 +251,9 @@ def main(argv):
         print(f"FAIL {rel}: a product list grew by {len(extra)} name(s) nobody recorded - {', '.join(extra)}. "
               f"That is a shipped product that was not written down, not a broken rule: if {', '.join(extra)} "
               f"is real, record it in tools/ci/product-list-baseline.json in the same commit that named it.")
+        why = reasons.get(rel)
+        if why:
+            print(f"     the reason on record for this entry: {why}")
     print(f"FAIL: {len(baseline)} recorded copies owed a decision, {len(new)} added, {len(grown)} grown. A copy drifts from the decision it copied, and when it drifts nothing says so.")
     return 1
 

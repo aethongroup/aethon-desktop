@@ -1,6 +1,16 @@
 {
  "$comment": "Copies of the product vocabulary that existed when the lint was written. The lint fails on a new copy or on a recorded list that grows, so this file can only shrink on purpose. Each entry is a decision still owed: read tools/release/products.json, or keep naming products and keep the entry.",
  "files": {
+  ".github/workflows/install-probe-win.yml": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
   "tools/brand/make-icons.py": {
    "names": [
     "alhayat-room",
@@ -25,9 +35,11 @@
    "names": [
     "alhayat-room",
     "forge",
+    "lucid",
+    "nur",
     "prism"
    ],
-   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change; grown 2026-12-27: nur joined the fleet, and this list named it in the same change - the record grows with the shipping, deliberately."
   },
   "tools/ci/fleet-verdicts.py": {
    "names": [
@@ -58,6 +70,18 @@
    ],
    "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
   },
+  "tools/i18n-pack-gate.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "nur",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change; grown 2026-12-27: nur joined the fleet, and this list named it in the same change - the record grows with the shipping, deliberately."
+  },
   "tools/i18n/near-miss.py": {
    "names": [
     "cortex",
@@ -66,6 +90,16 @@
     "prism"
    ],
    "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/i18n/pack-meta.py": {
+   "names": [
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-27 when this lint was read against main: a per-product record shape: what a pack must say about itself differs by product (forge: machine/date/hand, sentrix: source/reviewed), so the shape is a decision per product. It must name products for that reason, so it stays in this file rather than being converted."
   },
   "tools/i18n/source-gate.py": {
    "names": [
@@ -76,16 +110,13 @@
    ],
    "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
   },
-  "tools/i18n-pack-gate.mjs": {
+  "tools/icon-mark-check.py": {
    "names": [
-    "cortex",
     "eon",
-    "forge",
-    "ident",
     "lucid",
     "prism"
    ],
-   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+   "reason": "pre-existing copy, recorded 2026-12-27 when this lint was read against main: a per-product path table: each product's master mark and the surfaces that ship it, one row per product, and the row is a decision about which files carry that product's seal. It must name products for that reason, so it stays in this file rather than being converted."
   },
   "tools/lang-census.mjs": {
    "names": [
@@ -106,9 +137,10 @@
     "forge",
     "ident",
     "lucid",
+    "nur",
     "prism"
    ],
-   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change; grown 2026-12-27: nur joined the fleet, and this list named it in the same change - the record grows with the shipping, deliberately."
   },
   "tools/release/dl-hub-route-check.py": {
    "names": [
@@ -140,9 +172,10 @@
     "forge",
     "ident",
     "lucid",
+    "nur",
     "prism"
    ],
-   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change; grown 2026-12-27: nur joined the fleet, and this list named it in the same change - the record grows with the shipping, deliberately."
   },
   "tools/release/i18n-product-names.mjs": {
    "names": [
@@ -151,9 +184,10 @@
     "forge",
     "ident",
     "lucid",
+    "nur",
     "prism"
    ],
-   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change; grown 2026-12-27: nur joined the fleet, and this list named it in the same change - the record grows with the shipping, deliberately."
   },
   "tools/release/i18n-two-sided-sweep.mjs": {
    "names": [
@@ -162,9 +196,10 @@
     "forge",
     "ident",
     "lucid",
+    "nur",
     "prism"
    ],
-   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change; grown 2026-12-27: nur joined the fleet, and this list named it in the same change - the record grows with the shipping, deliberately."
   },
   "tools/release/i18n_arabic_shaping.mjs": {
    "names": [
@@ -224,9 +259,10 @@
     "eon",
     "forge",
     "lucid",
+    "nur",
     "prism"
    ],
-   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change; grown 2026-12-27: nur joined the fleet, and this list named it in the same change - the record grows with the shipping, deliberately."
   },
   "tools/release/i18n_split_report.mjs": {
    "names": [
@@ -255,9 +291,10 @@
     "forge",
     "ident",
     "lucid",
+    "nur",
     "prism"
    ],
-   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change; grown 2026-12-27: nur joined the fleet, and this list named it in the same change - the record grows with the shipping, deliberately."
   },
   "tools/release/patch-derive-graphql.mjs": {
    "names": [
@@ -268,9 +305,10 @@
     "forge",
     "ident",
     "lucid",
+    "nur",
     "prism"
    ],
-   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; it plants the derived list as a literal on purpose: the fixture IS the answer it proves the derivation produces, so converting it would delete the fixture."
   },
   "tools/release/prism-i18n-value-rules.mjs": {
    "names": [
@@ -279,9 +317,19 @@
     "forge",
     "ident",
     "lucid",
+    "nur",
     "prism"
    ],
-   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change; grown 2026-12-27: nur joined the fleet, and this list named it in the same change - the record grows with the shipping, deliberately."
+  },
+  "tools/release/route-freshness.py": {
+   "names": [
+    "eon",
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-27 when this lint was read against main: an alias table: sentrix->ident, lucide->lucid. Each row is a decision that two names mean one product, and it cannot be derived from the vocabulary. It must name products for that reason, so it stays in this file rather than being converted."
   },
   "tools/release/sr-transliterate.mjs": {
    "names": [
@@ -290,9 +338,10 @@
     "forge",
     "ident",
     "lucid",
+    "nur",
     "prism"
    ],
-   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change; grown 2026-12-27: nur joined the fleet, and this list named it in the same change - the record grows with the shipping, deliberately."
   },
   "tools/release/version-parity.mjs": {
    "names": [
@@ -300,11 +349,13 @@
     "cortex",
     "eon",
     "forge",
+    "hub",
     "ident",
     "lucid",
+    "nur",
     "prism"
    ],
-   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change; grown 2026-12-27: nur joined the fleet, and this list named it in the same change - the record grows with the shipping, deliberately."
   },
   "tools/themeboot.py": {
    "names": [
@@ -334,16 +385,6 @@
    "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
   },
   "tools/translation-worker/memory/build.py": {
-   "names": [
-    "cortex",
-    "eon",
-    "forge",
-    "lucid",
-    "prism"
-   ],
-   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-  },
-  ".github/workflows/install-probe-win.yml": {
    "names": [
     "cortex",
     "eon",
