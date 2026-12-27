@@ -520,9 +520,12 @@ echo "$FILES_BEFORE" | tee out/0-files-before.txt
 # ---------------------------------------------------------------- behaviour 1 and 2: a file, a folder
 # THE CODE SCREEN IS ENTERED BY THE ROUTE, NOT BY A TAP ON A BAR THAT MAY NOT BE DRAWN. Main's ruling, 27 Dec 04:51:
 # with the bar not answering, every tap below landed on the room, where none of these controls exists - six
-# consequences of one missing navigation. The bar's coordinate is kept as an informational line only, because the
-# gate must never wait behind the bar again.
-tap "472,1506" 6
+# consequences of one missing navigation. THE TAP THAT USED TO STAND HERE IS GONE (main's ruling, 27 Dec 06:51):
+# tap "472,1506" 6 aimed at the system navigation bar - the pill's bottom edge is at 1480 and the system bar starts at
+# 1472, and x=472 sits between home at 360 and recents at 540 - so it either did nothing or opened the overview and took
+# the app out of the foreground, after which the route would be set on a WebView that is no longer resumed. Everything it
+# was meant to tell us is said better by the page's own nav state and the ink band on the bar's own rows. A step whose
+# information is available elsewhere and whose only remaining power is to break the run is not an informational line.
 ensure_app
 # page-eval asks the page itself, through the socket the harness build type opens (build.gradle: HARNESS=true; the
 # shipped release carries no webdebug extra at all). If the socket is not there the refusal below is COULD-NOT-RUN,
@@ -573,7 +576,29 @@ shot 5-folder-created
 left_after code-section
 
 # ---------------------------------------------------------------- behaviours 3 and 4: camera preview, a photo
-tap "648,1506" 4
+# THE ROOM IS ENTERED BY THE ROUTE, NOT BY A TAP ON THE BAR. This stood as tap "648,1506" 4, and it is the same band as
+# the tap above: y=1506 is inside the system navigation bar's rows, so it either does nothing or opens the overview and
+# leaves the app out of the foreground - and behaviours 3 and 4 would then be measured on a WebView that is not resumed.
+# The page's own router is the mechanism (location.hash, default "room"), the same one that took us to the code screen,
+# and the read-back REFUSES rather than proceeding: if the page does not report the room, the next two behaviours are not
+# attempted and the run says so.
+python3 tools/android/page-eval.py --hash room --json --settle 3 > out/2y-route-room.json 2>out/2y-route-room.err || true
+ROOM_HASH=$(python3 - <<'PY'
+import json
+try:
+    o = json.load(open("out/2y-route-room.json"))
+except Exception:
+    print(""); raise SystemExit
+v = o.get("value") or {}
+p = v.get("page") or {}
+print(p.get("hash") or "")
+PY
+)
+case "$ROOM_HASH" in
+  */room|*/room/*|*/) echo "the page says its route is '${ROOM_HASH}': back on the room for behaviours 3 and 4" | tee out/2y-route-room.txt ;;
+  *) echo "COULD-NOT-RUN: the page did not report the room route after the code section - it read back '${ROOM_HASH:-nothing}', and page-eval's own answer is out/2y-route-room.json ($(head -c 200 out/2y-route-room.err 2>/dev/null | tr '\n' ' ')). Behaviours 3 and 4 were never attempted; this is the harness, not the product." | tee out/2y-route-room.txt
+     exit 3 ;;
+esac
 ensure_app
 # ON A FIRST RUN THE ROOM DRAWS THE PICTURE CARD and pushes the capture card down, so the card is put away
 # before any room control is tapped: «بعدين» at 112,614, which is the 360x800 table's own number (the 112,768 it was first written with came from the 640 frame). Without this the mic and the share box are not

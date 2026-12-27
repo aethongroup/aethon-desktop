@@ -407,6 +407,19 @@ grep -q 'tee out/1e-devtools.txt$' "$SCRIPT" && GCS="$GCS the-devtools-notes-are
 if [ -z "$GCS" ]; then pass "the geometry is only ever evalled through geo_eval, and the devtools notes go to stderr"
 else fail "the geometry transcript can become commands again:$GCS"; fi
 
+# NO TAP IN THE SYSTEM NAVIGATION BAR'S ROWS. Main's ruling, 27 Dec 06:51: tap "472,1506" 6 aimed at the system bar
+# (the pill's bottom edge is at 1480, the system bar starts at 1472) and could only do nothing or open the overview and
+# take the app out of the foreground. The band's taps are gone; the room is entered by the page's own route instead, with
+# a read-back that refuses. A literal tap above the band would be the same defect back in the file.
+NAVTAPS=$(grep -oE '^[[:space:]]*tap "[0-9]+,[0-9]+"' "$SCRIPT" 2>/dev/null | sed 's/.*"\([0-9]*\),\([0-9]*\)"/\2/' | awk '$1>=1472 {printf "%s ", $1}' || true)
+if [ -z "$NAVTAPS" ]; then pass "no tap aims at the system navigation bar's rows (y >= 1472); the literal taps left are inside the app's own frame"
+else fail "a tap still aims at the system navigation bar's rows (y=$NAVTAPS), where it can only do nothing or leave the app out of the foreground"; fi
+RS=""
+grep -q 'page-eval.py --hash room' "$SCRIPT" || RS="$RS the-room-is-not-entered-by-the-page-route"
+grep -q 'out/2y-route-room.txt' "$SCRIPT" || RS="$RS the-room-route-is-not-read-back"
+if [ -z "$RS" ]; then pass "the room is entered by the page's own route and the route is read back before behaviours 3 and 4"
+else fail "behaviours 3 and 4 can run on a screen nobody proved:$RS"; fi
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 exit 0
