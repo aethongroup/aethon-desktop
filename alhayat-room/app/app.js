@@ -1184,6 +1184,12 @@ function openStream(sseUrl, wsUrl) {
     for (const fn of handlers[name]) { try { fn({ data: JSON.stringify(data) }); } catch (e) {} }
   };
   const api = {
+    /* onerror is a PROPERTY the page assigns (es.onerror = ...), not a listener: the reconnect logic hangs off it, and
+       an adapter without it would swallow every drop and leave the room saying connected forever. A socket that closes
+       after the hello calls it; a socket that never opened has already fallen back to the SSE stream, which calls it
+       the way EventSource always did. */
+    onerror: null,
+    onopen: null,
     addEventListener(name, fn) {
       (handlers[name] = handlers[name] || []).push(fn);
       for (let i = backlog.length - 1; i >= 0; i--) {
@@ -1200,6 +1206,7 @@ function openStream(sseUrl, wsUrl) {
     try {
       src = new EventSource(sseUrl);
       src.addEventListener("hello", () => { hello = true; });
+      src.onerror = () => { try { if (typeof api.onerror === "function") api.onerror(); } catch (e) {} };
       for (const k of ["hello", "presence", "chat", "msg", "relay", "signal", "groups", "self", "state", "pong"]) {
         src.addEventListener(k, (ev) => { let d = {}; try { d = JSON.parse(ev.data); } catch (e) { d = {}; } fire(k, d); });
       }
@@ -1213,8 +1220,12 @@ function openStream(sseUrl, wsUrl) {
       if (m.e === "hello") hello = true;
       fire(m.e, m.d);
     };
+    sock.onopen = () => { try { if (typeof api.onopen === "function") api.onopen(); } catch (e) {} };
     sock.onerror = () => { if (!hello) fallback("error"); };
-    sock.onclose = () => { if (!hello) fallback("closed"); };
+    sock.onclose = () => {
+      if (!hello) { fallback("closed"); return; }
+      try { if (typeof api.onerror === "function") api.onerror(); } catch (e) {}
+    };
     setTimeout(() => { if (!hello && !fellBack && !closed) fallback("timeout"); }, 2500);
   } catch (e) { fallback("throw"); }
   return api;

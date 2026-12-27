@@ -1,10 +1,10 @@
 {
-  "version": "1.5.312",
-  "webVersion": "1.5.312",
+  "version": "1.5.313",
+  "webVersion": "1.5.313",
   "date": "2026-12-27",
   "notes": {
-    "ar": "الغرفة بقت تسيب السيرفر ينام، وفيه قراية بتثبت إن ده بيحصل فعلاً.",
-    "en": "The room lets the server sleep, and there is a reading that shows it happening."
+    "ar": "لو الاتصال الجديد اتقطع، الغرفة بترجع تحاول زي الأول.",
+    "en": "If the new connection drops, the room reconnects the way it always did."
   },
   "id_def": 4
 }
