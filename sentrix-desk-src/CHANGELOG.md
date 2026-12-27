@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.98 - 2026-12-27
+- The console page moved, so the number moved with it: this build carries the console page at v2b7a9f3, and the phone page inside the app is regenerated from that same page, so the app and the site are one number and one build again. // صفحة الكونسول اتغيّرت، فالرقم اتحرك معاها: البيلد ده شايل صفحة الكونسول ببيلد v2b7a9f3، وصفحة الموبايل جوه التطبيق اتعملت من نفس الصفحة، فالتطبيق والموقع بقوا رقم واحد وبيلد واحد تاني.
 ## 2.2.97 - 2026-12-26
 - The app and the site now say which build they are by the same rule: the number written beside the build is the number that produced it, so the build the app carries and the build the site serves can be compared instead of looking like two different things. // التطبيق والموقع بقوا يقولوا هما أنهي بيلد بنفس القاعدة: الرقم المكتوب جانب البيلد بقى هو الرقم اللي طلّعه، فالبيلد اللي جوه التطبيق والبيلد اللي الموقع بيخدمه بقوا ينفعوا يتقارنوا بدل ما يبانوا حاجتين مختلفين.
 - The desktop carries the console page the site serves, at build vb2aa43b, so what you install and what you read about the product are the same page. // الديسكتوب شايل نفس صفحة الكونسول اللي الموقع بيخدمها، ببيلد vb2aa43b، فاللي بتثبته واللي بتقرا عنه بقوا نفس الصفحة.
