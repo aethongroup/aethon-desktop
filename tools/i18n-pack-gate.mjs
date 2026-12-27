@@ -17,6 +17,27 @@ import { execFileSync, spawnSync } from 'node:child_process';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
+/* A POSITIONAL ARGUMENT IS NOT A PRODUCT, AND SAYING SO IS THE WHOLE POINT. The product comes from
+   --web, and a bare word was silently ignored: `--all --brands ident-web` gated lucid-web and exited 0,
+   so the tool could report a clean run about a product nobody asked about - the same defect as the silent
+   zero over a directory it could not read, one argument over. Measured 2026-12-27 while checking ident's
+   first instrument: the run that was meant to measure ident reported lucid's 104 packs. Any word that is
+   not a flag and not a flag's value now refuses by name, with the sentence that says where the product
+   goes. */
+const FLAGS_WITH_VALUE = ['web', 'code', 'brands-json'];
+const stray = (() => {
+  const takesValue = new Set();
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a.startsWith('--')) { const k = a.slice(2); if (FLAGS_WITH_VALUE.includes(k)) takesValue.add(i + 1); }
+    else if (!takesValue.has(i)) return a;
+  }
+  return null;
+})();
+if (stray !== null) {
+  console.error('COULD-NOT-RUN: "' + stray + '" is a positional argument, and this gate takes no product that way - it would be ignored and the run would gate the default product instead. Name the product with --web ' + stray + ' (or whichever product you meant). Nothing was gated.');
+  process.exit(3);
+}
 const WEB = opt('web', 'lucid-web');
 
 /* Brands are names, not words. A pack that translates one leaves the product called something else on
