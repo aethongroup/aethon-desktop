@@ -1141,8 +1141,6 @@ function wireExplain() {
   }
   const b = document.getElementById("explainBtn");
   if (b && !b.onclick) b.onclick = () => { state.explainOpen = !state.explainOpen; render(); };
-  const lc = document.getElementById("liveClose");
-  if (lc) lc.onclick = () => { state.explainOpen = false; render(); };
   const m = document.getElementById("liveMore");
   if (m) m.onclick = () => { liveAll = !liveAll; paintLive(); };
   const ta = document.getElementById("wsTa");
@@ -2265,7 +2263,6 @@ function viewCode() {
     <div class="live-h">
       <b>${escH(t("live_t"))}</b><span class="live-hint">${escH(t("live_hint"))}</span>
       <button class="btn-sm ghost" id="liveMore">${escH(t("live_more"))}</button>
-      <button class="btn-sm ghost live-x" id="liveClose" aria-label="${escA(t("pic_cancel"))}" title="${escA(t("pic_cancel"))}">&#10005;</button>
     </div>
     <p class="live-sum" id="liveSum"></p>
     <div class="live-vars" id="liveVars"></div>

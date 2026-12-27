@@ -3442,4 +3442,3 @@ html[data-theme="dark"] [class][class].ah-btn.ghost{
 .live-over{position:absolute;inset-inline:0;bottom:0;top:auto;margin:0;z-index:6;max-height:62%;overflow:auto;
   background:var(--s2,#141b24);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:12px;
   box-shadow:0 -12px 40px rgba(0,0,0,.45)}
-.live-over .live-x{margin-inline-start:8px;min-width:34px}
