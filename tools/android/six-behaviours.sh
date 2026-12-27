@@ -557,7 +557,11 @@ if isinstance(v, dict) and v.get("w", 0) > 0 and v.get("h", 0) > 0:
     # a finger at that point reaches. Run 52065744212 measured [data-wsnew="file"] at 359,396, tapped it, and the naming row
     # never appeared - and the screen afterwards had a file open, so the tap did something, just not that. elementFromPoint
     # is the page's own answer to "what is here", and it costs nothing: it is the same eval.
-    print("%s %d,%d" % (v.get("hit") or "nothing", v["x"], v["y"]))
+    # A HIT IS THE TARGET OR ANY DESCENDANT OF IT. The files toggle is a <button data-wsfiles="1"> whose content is an inline
+    # <svg>, so elementFromPoint answers "svg" at the button's centre - and the svg is a child of the element that owns the
+    # click handler, so a thumb there fires the button. Comparing the hit's NAME with the selector's name refused that, which
+    # is a check stricter than reality; the containment is the fact, the name is only how the sentence reads.
+    print("%s %s %d,%d" % ("OK" if v.get("hitOk") else "OBSTRUCT", v.get("hit") or "nothing", v["x"], v["y"]))
 PY
 )
   if [ -z "$_oxy" ]; then
@@ -606,7 +610,11 @@ if isinstance(v, dict) and v.get("w", 0) > 0 and v.get("h", 0) > 0:
     # a finger at that point reaches. Run 52065744212 measured [data-wsnew="file"] at 359,396, tapped it, and the naming row
     # never appeared - and the screen afterwards had a file open, so the tap did something, just not that. elementFromPoint
     # is the page's own answer to "what is here", and it costs nothing: it is the same eval.
-    print("%s %d,%d" % (v.get("hit") or "nothing", v["x"], v["y"]))
+    # A HIT IS THE TARGET OR ANY DESCENDANT OF IT. The files toggle is a <button data-wsfiles="1"> whose content is an inline
+    # <svg>, so elementFromPoint answers "svg" at the button's centre - and the svg is a child of the element that owns the
+    # click handler, so a thumb there fires the button. Comparing the hit's NAME with the selector's name refused that, which
+    # is a check stricter than reality; the containment is the fact, the name is only how the sentence reads.
+    print("%s %s %d,%d" % ("OK" if v.get("hitOk") else "OBSTRUCT", v.get("hit") or "nothing", v["x"], v["y"]))
 PY
 )
   if [ -z "$_txy" ]; then
@@ -617,15 +625,16 @@ PY
   # EVERY TAP SAYS WHAT IT ASKED FOR AND WHAT THE PAGE SAYS IS THERE. A match still prints the element it found, so a log
   # reads as "I asked for X, the page says X is here, I pressed it" - and a mismatch refuses by name instead of tapping
   # somewhere the gate never looked at.
-  _tfound=${_txy%% *}
-  _tpt=${_txy##* }
-  # The comparison is on letters and digits only, because the two sides spell the same selector differently: the gate
-  # asks for [data-wsnew="file"] and the page's own name for the element is button[data-wsnew=file]. Quoting differences
-  # are not a mismatch, and a comparison that called them one would refuse every selector tap in this file.
-  _tneed=$(printf '%s' "$_tid" | tr -cd 'A-Za-z0-9')
-  _thave=$(printf '%s' "$_tfound" | tr -cd 'A-Za-z0-9')
-  case "$_thave" in
-    *"$_tneed"*) ;;
+  _tstate=${_txy%% *}
+  _trest=${_txy#* }
+  _tfound=${_trest%% *}
+  _tpt=${_trest##* }
+  # THE STATE DECIDES, AND IT IS CONTAINMENT: OK means the element at the point is the target or inside it (a descendant
+  # that is what is painted there, like the button's own icon), and only OBSTRUCT - an element that is neither - refuses.
+  # The caveat that keeps this from always passing: containment is on the TARGET'S subtree, not on the document, so a fixed
+  # band, a modal backdrop or another card's shadow over the point is not a descendant and still refuses.
+  case "$_tstate" in
+    OK) ;;
     *)
       # A REFUSAL IS NOT THE END OF THE QUESTION, IT IS THE START OF IT. A person's thumb lands on that same point, so before
       # this behaviour is marked unmeasured the page is asked what is actually there - the matched element, the hit element and

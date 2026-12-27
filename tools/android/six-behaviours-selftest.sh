@@ -512,6 +512,10 @@ grep -q 'unreached "$_tbeh"' "$SCRIPT" || fail "tap_id does not mark the behavio
 # a selector written with quotes on one side and without on the other is a match rather than a refusal.
 EP=""
 grep -q 'document.elementFromPoint' "$SCRIPT" || EP="$EP the-point-is-never-asked"
+# AND CONTAINMENT DECIDES, NOT THE HIT'S NAME. The files toggle is a <button data-wsfiles="1"> whose content is an inline <svg>,
+# so elementFromPoint answers "svg" at its centre - a descendant of the element that owns the click handler, and a thumb there
+# fires the button. Run 52071737083 refused that tap because the names did not match, which is a check stricter than reality.
+grep -q 'if v.get("hitOk")' "$SCRIPT" || EP="$EP the-hit-is-judged-by-its-name-not-by-containment"
 grep -q "a tap there would have hit something else" "$SCRIPT" || EP="$EP a-mismatch-does-not-refuse-by-name"
 grep -q "the page says '\$_tfound' is at that point" "$SCRIPT" || EP="$EP a-match-does-not-name-what-it-found"
 if [ -z "$EP" ]; then pass "every tap asks the page what is at the point, refuses a mismatch by name, and names what it found on a match"
