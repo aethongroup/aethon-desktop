@@ -213,6 +213,14 @@ jobs:
         with:
           script: bash alhayat-android-gate/device.sh
           api-level: '33'
+          # THE DIALOG IS THE HARNESS, NOT THE APP. The composite action pre-grants every permission the package
+          # declares, but only when it is given the app id - and this caller never passed one, so the grant loop ran
+          # its else branch ("no app-id given, so no permissions were pre-granted") and the gate met the camera
+          # permission dialog instead of the room. Measured on run 52074694828: GrantPermissionsActivity on screen,
+          # the window dump carried no requested size for com.alhayat.room, 0 of the room's three markers, and every
+          # row after that COULD-NOT-RUN about a screen it never saw. A gate that cannot get past the first dialog is
+          # not measuring the product.
+          app-id: 'com.alhayat.room'
 
           logcat-declared: none
       # The evidence is not uploaded, and this is the one upload here that was never ours to publish. Al-Hayat is
