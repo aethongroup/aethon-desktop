@@ -1,34 +1,180 @@
 #!/usr/bin/env bash
-# A gh that answers from $FIX: release.json, assets/<name>, and a mutable draft flag.
+# A gh that answers from $FIX: release.json, assets/<name>, a mutable draft flag, releases.json, and run records.
+#
+# THE FAKE HAS TO ANSWER WHAT THE REAL gh ANSWERS, OR THE FIXTURE PROVES A DIFFERENT SCRIPT. Measured 2026-12-27:
+# publish-gate fixture case 2 (the --apply pass) failed identically on two commits with "COULD-NOT-MEASURE: the
+# release list ... could not be read", because the version-forward guard asks for the paged release list with
+# `gh api --paginate repos/<repo>/releases?per_page=100 --jq '.[] | {...}'` and this fake answered nothing. Case 1
+# passed, so the gate was not blind - but a pass case that cannot run is a hole in the instrument, and the honest
+# fix is to teach the fake the call, never to teach the guard to stop asking.
+#
+# The shapes below are the real ones:
+#   gh api --paginate <path> --jq EXPR   one compact result per line (gh prints the jq output per page)
+#   gh api <path> --jq EXPR              the same, for a single object
+#   gh api -X PATCH <path> -F k=v        the edit, answered by changing releases.json and the draft flag
 set -u
+
+# The release list the real API would serve. A fixture that does not carry one is a fixture whose list cannot be
+# read - which is a verdict, not a pass - so the file is required for the api paths below.
+LIST="$FIX/releases.json"
+
+# THE RELEASE OBJECT'S ASSETS CARRY A SIZE, because the API's do and every reader of them asks. publish-platforms.sh
+# reads `size` to tell an asset that was attached from one a leg created empty, and a fake that answers names only
+# made a release with six assets look like a release with six empty ones.
+assets_json() {
+  local out='[' first=1 n sz
+  for n in $(jq -r '.assets[]?.name' "$FIX/release.json" 2>/dev/null); do
+    sz=0; [ -f "$FIX/assets/$n" ] && sz=$(stat -c%s "$FIX/assets/$n")
+    [ "$first" = 1 ] || out="$out,"
+    first=0
+    out="$out{\"name\":\"$n\",\"size\":$sz}"
+  done
+  printf '%s]' "$out"
+}
+
+api_path() {  # the path argument of an `gh api` call: the first value that is neither a flag nor a flag's value
+  local -a a=("$@")
+  local i=0
+  while [ $i -lt ${#a[@]} ]; do
+    case "${a[$i]}" in
+      -X|--method|-F|--field|-f|--raw-field|--jq|-q|--input|-H|--header|--hostname|-p|--preview)
+        i=$((i + 2)); continue ;;
+      -*) i=$((i + 1)); continue ;;
+      *) printf '%s' "${a[$i]}"; return 0 ;;
+    esac
+  done
+  return 1
+}
+
+api_flag() {  # api_flag <name> <args...>: the value of a flag, or empty
+  local want="$1"; shift
+  local -a a=("$@")
+  local i=0
+  while [ $i -lt ${#a[@]} ]; do
+    if [ "${a[$i]}" = "$want" ]; then printf '%s' "${a[$((i + 1))]:-}"; return 0; fi
+    i=$((i + 1))
+  done
+  return 0
+}
+
 case "$1 $2" in
   "release view")
-    jq --argjson d "$(cat "$FIX/draft")" '.isDraft=$d' "$FIX/release.json"; exit 0;;
+    # --json AND --jq ARE PART OF THE ANSWER, NOT DECORATION. The real gh builds an object from the requested
+    # fields and runs the jq expression over it; this fake printed the whole fixture record and ignored both, so a
+    # caller asking for `.databaseId` was handed the release JSON and built a URL like releases/{...}. That is how
+    # publish-platforms.sh --verify-only exited 64 in the --apply case. The fields below are the ones this fixture
+    # can honestly answer; a field it does not carry comes back empty, the way an absent field does from gh.
+    shift 2
+    tag=""; want=""; jqexpr=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --json) want="$2"; shift 2 ;;
+        --jq|-q) jqexpr="$2"; shift 2 ;;
+        --repo) shift 2 ;;
+        *) [ -n "$tag" ] || tag="$1"; shift ;;
+      esac
+    done
+    rid=$(jq -r --arg t "$tag" '.[] | select(.tag_name == $t) | .id' "$LIST" 2>/dev/null | head -1)
+    full=$(jq -c --argjson d "$(cat "$FIX/draft")" --arg id "${rid:-0}" --arg t "$tag" --argjson assets "$(assets_json)" \
+      '.isDraft=$d | {databaseId: ($id|tonumber), tagName: (.tagName // $t), isDraft: .isDraft, assets: $assets, body: (.body // ""), name: (.name // "")}' \
+      "$FIX/release.json")
+    if [ -n "$want" ]; then
+      full=$(printf '%s' "$full" | jq -c --argjson f "$(printf '%s' "$want" | jq -R 'split(",")')" 'with_entries(select(.key as $k | $f | index($k)))')
+      if [ -n "$jqexpr" ]; then printf '%s' "$full" | jq -c -r "$jqexpr"; else printf '%s\n' "$full"; fi
+      exit 0
+    fi
+    if [ -n "$jqexpr" ]; then printf '%s' "$full" | jq -c -r "$jqexpr"; else printf '%s\n' "$full"; fi
+    exit 0;;
   "release download")
     pat=""; dir=""
     shift 2
     while [ $# -gt 0 ]; do case "$1" in --pattern) pat="$2"; shift 2;; --dir) dir="$2"; shift 2;; *) shift;; esac; done
-    [ -f "$FIX/assets/$pat" ] || { echo "no asset $pat" >&2; exit 1; }
-    cp "$FIX/assets/$pat" "$dir/$pat"; exit 0;;
+    [ -n "$pat" ] || { echo "fakegh: no --pattern" >&2; exit 1; }
+    # A PATTERN IS A PATTERN. The real gh expands it against the release's asset names, so `--pattern '*.zip'`
+    # answers every zip on the release; this fake used to require the pattern to be an exact filename, which made
+    # a caller that asks for a glob look like a release with no assets.
+    found=0
+    for f in "$FIX"/assets/$pat; do
+      [ -e "$f" ] || continue
+      cp "$f" "$dir/$(basename "$f")"; found=1
+    done
+    [ "$found" = 1 ] || { echo "no asset $pat" >&2; exit 1; }
+    exit 0;;
   "release edit")
     # Two different edits arrive here now: the gate writes the platform set into the body, and only the
     # publish edit carries --draft=false. A fake that flips the draft on any edit would publish on the body
     # write and then report the real publish as a failure - which is exactly what it did on its first run.
+    #
+    # THE BODY EDIT IS KEPT. The API stores what a body write sends, and the next reader - promote-release.sh's
+    # platform-set pre-check, one script later - reads it back. A fake that answered "body written" and dropped
+    # it made that reader see an empty body on a release that had just been annotated, so a release whose mac leg
+    # was cancelled could never be promoted: the gate wrote the platform set, and the promote could not see it.
+    shift 2
+    bodyfile=""; bodytext=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --notes-file) bodyfile="$2"; shift 2 ;;
+        --notes) bodytext="$2"; shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    if [ -n "$bodyfile" ] || [ -n "$bodytext" ]; then
+      if [ -n "$bodyfile" ]; then
+        [ -f "$bodyfile" ] || { echo "fakegh: no body file $bodyfile" >&2; exit 1; }
+        jq --rawfile b "$bodyfile" '.body=$b' "$FIX/release.json" > "$FIX/release.json.tmp" && mv "$FIX/release.json.tmp" "$FIX/release.json"
+      else
+        jq --arg b "$bodytext" '.body=$b' "$FIX/release.json" > "$FIX/release.json.tmp" && mv "$FIX/release.json.tmp" "$FIX/release.json"
+      fi
+    fi
     if printf '%s ' "$@" | grep -q -- '--draft=false'; then
       [ "$(cat "$FIX/draft")" = "true" ] || { echo "already public" >&2; exit 1; }
       echo false > "$FIX/draft"; echo "published"; exit 0
     fi
     echo "body written"; exit 0;;
 esac
-# RUN RECORDS. The gate reads a run's jobs to decide whether a mac leg was cancelled or failed, so the fixture answers
-# from $FIX/runs/<id>.json and nothing else: a run the fixture does not carry is a record the gate cannot read, which is
-# its own verdict (could-not-read), not a pass.
+
 if [ "$1" = "api" ]; then
-  case "$2" in
+  shift
+  path=$(api_path "$@") || { echo "fakegh: no path" >&2; exit 64; }
+  jqexpr=$(api_flag --jq "$@"); [ -n "$jqexpr" ] || jqexpr=$(api_flag -q "$@")
+  method=$(api_flag -X "$@"); [ -n "$method" ] || method=$(api_flag --method "$@")
+  case "$path" in
     */actions/runs/*/jobs)
-      id=$(printf '%s' "$2" | sed -n 's#.*/actions/runs/\([0-9]*\)/jobs#\1#p')
+      id=$(printf '%s' "$path" | sed -n 's#.*/actions/runs/\([0-9]*\)/jobs#\1#p')
       [ -n "$id" ] && [ -f "$FIX/runs/$id.json" ] && { cat "$FIX/runs/$id.json"; exit 0; }
       echo "fakegh: no run record $id" >&2; exit 1;;
+    */releases\?per_page=100)
+      # THE PAGED RELEASE LIST. One page, printed the way gh prints it: a compact object per line when a jq
+      # expression was given, the page's array otherwise. The expression is run by the real jq, so the fake cannot
+      # drift from what the caller asked for.
+      [ -f "$LIST" ] || { echo "fakegh: no release list at $LIST" >&2; exit 1; }
+      if [ -n "$jqexpr" ]; then jq -c "$jqexpr" "$LIST"; else jq -c '.' "$LIST"; fi
+      exit 0;;
+    */releases/*)
+      id=$(printf '%s' "$path" | sed -n 's#.*/releases/\([0-9]*\)$#\1#p')
+      [ -n "$id" ] || { echo "fakegh: no release id in $path" >&2; exit 64; }
+      [ -f "$LIST" ] || { echo "fakegh: no release list at $LIST" >&2; exit 1; }
+      if [ "$method" = "PATCH" ]; then
+        # -F draft=false, the one edit the promote makes. Recorded in the list AND in the draft flag, because the
+        # gate reads the flag and the promote reads the release back by id: two readers, one truth.
+        want=$(api_flag -F "$@"); [ -n "$want" ] || want=$(api_flag --field "$@")
+        case "$want" in
+          draft=false)
+            jq --argjson id "$id" 'map(if .id == $id then .draft = false else . end)' "$LIST" > "$LIST.tmp" && mv "$LIST.tmp" "$LIST"
+            echo false > "$FIX/draft" ;;
+          *) echo "fakegh: unsupported field '$want'" >&2; exit 64 ;;
+        esac
+      fi
+      # A RELEASE READ BY ID CARRIES ITS ASSETS. The list row has the id and the tag; the assets live in the
+      # fixture's release.json, which is the same record `gh release view` answers from. Returning only the list
+      # row told publish-platforms.sh that a release with six assets carried none, and it refused the publish for
+      # a missing platform that was right there.
+      full=$(jq -c --argjson d "$(cat "$FIX/draft")" --arg id "$id" --argjson assets "$(assets_json)" \
+        '.isDraft=$d | {id: ($id|tonumber), tag_name: .tagName, draft: .isDraft, assets: $assets, body: (.body // "")}' \
+        "$FIX/release.json")
+      if [ -n "$jqexpr" ]; then printf '%s' "$full" | jq -c -r "$jqexpr"; else printf '%s\n' "$full"; fi
+      exit 0;;
   esac
 fi
-echo "fakegh: unsupported $*" >&2; exit 64
+echo "fakegh: unsupported $*" >&2
+exit 64

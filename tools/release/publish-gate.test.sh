@@ -8,9 +8,10 @@ BIN=$(mktemp -d); cp "$FIXTURE/gh" "$BIN/gh"; chmod +x "$BIN/gh"
 trap 'rm -rf "$BIN"' EXIT
 mkfix() {
   rm -rf "$1"; mkdir -p "$1/assets"; echo true > "$1/draft"
-  jq -n '{tagName:"lucid-desktop-v1.10.73",isDraft:true,assets:[
+  jq -n '{tagName:"lucid-desktop-v1.10.73",isDraft:true,body:"",assets:[
     {name:"LUCID.Setup.1.10.73.exe"},{name:"LUCID-1.10.73.AppImage"},{name:"LUCID_1.10.73_amd64.deb"},
-    {name:"LUCID-1.10.73.dmg"},{name:"build-identity-win.json"},{name:"build-identity-linux.json"},
+    {name:"LUCID-1.10.73.dmg"},{name:"LUCID.Setup.1.10.73.exe.sha256"},{name:"LUCID-1.10.73.dmg.sha256"},
+    {name:"build-identity-win.json"},{name:"build-identity-linux.json"},
     {name:"build-identity-linux-deb.json"},{name:"build-identity-mac.json"},
     {name:"LUCID-windows-unblock.txt"},{name:"LUCID-windows-unblock.cmd"},
     {name:"LUCID-macos-unblock.txt"},{name:"LUCID-macos-unblock.command"},
@@ -18,7 +19,12 @@ mkfix() {
   for c in win linux linux-deb mac; do
     printf '{"product":"LUCID","container":"%s","build":"v77aa11b","version":"1.10.73","source_commit":"77aa11b0c1"}' "$c" > "$1/assets/build-identity-$c.json"
   done
-  for a in LUCID.Setup.1.10.73.exe LUCID-1.10.73.AppImage LUCID_1.10.73_amd64.deb LUCID-1.10.73.dmg; do : > "$1/assets/$a"; done
+  # ONE BYTE, NOT ZERO, and the .sha256 sidecars beside the installers. publish-platforms.sh reads an asset's
+  # size to tell one a leg attached from one a leg created empty, and it asks for the digest files the mac and
+  # windows legs declare - so an empty placeholder and a missing sidecar both make a platform look absent, and
+  # the pass cases would refuse for a reason the fixture invented rather than for the release they describe.
+  for a in LUCID.Setup.1.10.73.exe LUCID-1.10.73.AppImage LUCID_1.10.73_amd64.deb LUCID-1.10.73.dmg \
+           LUCID.Setup.1.10.73.exe.sha256 LUCID-1.10.73.dmg.sha256; do printf 'x' > "$1/assets/$a"; done
   # THE UNBLOCK FILES ARE PART OF A RELEASE THAT MAY GO PUBLIC, so the passing fixtures carry them. Without
   # this every pass case below would be refused by the unblock check added on 2026-12-27, and the fixture
   # would be describing a release shape that can no longer ship.
@@ -26,6 +32,12 @@ mkfix() {
            LUCID-macos-unblock.command LUCID-linux-unblock.txt LUCID-linux-unblock.sh; do
     echo "$a for LUCID 1.10.73" > "$1/assets/$a"
   done
+  # THE RELEASE LIST THE REAL API WOULD SERVE. The version-forward guard pages the whole list through
+  # `gh api --paginate ... --jq`, and without this every --apply case dies on a list that cannot be read - a
+  # could-not-measure in the pass case, which proves nothing about publishing. One draft (this tag) and one
+  # published release below it, so the guard compares against something real.
+  jq -n '[{id:1001,tag_name:"lucid-desktop-v1.10.73",draft:true,published_at:null},
+          {id:1002,tag_name:"lucid-desktop-v1.10.72",draft:false,published_at:"2026-12-20T08:00:00Z"}]' > "$1/releases.json"
 }
 run() { FIX="$1" PATH="$BIN:$PATH" ./publish-gate.sh --tag lucid-desktop-v1.10.73 --version 1.10.73 --expect "$FIXTURE/expect.json" ${2:-}; echo "   exit=$?"; }
 case1() { mkfix /tmp/publish-gate-f1; run /tmp/publish-gate-f1; }
@@ -41,8 +53,13 @@ case5() { mkfix /tmp/publish-gate-f5
   run /tmp/publish-gate-f5 --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f5/draft)"; }
 mkfixweb() { # $1=dir $2=layout(root|public|noindex)
   rm -rf "$1"; mkdir -p "$1/assets"; echo true > "$1/draft"
-  jq -n '{tagName:"forge-web-vvaacfd55",isDraft:true,assets:[
-    {name:"forge-web-vvaacfd55.zip"},{name:"forge-web-vvaacfd55.json"}]}' > "$1/release.json"
+  jq -n '{tagName:"forge-web-vvaacfd55",isDraft:true,body:"",assets:[
+    {name:"forge-web-vvaacfd55.zip"},{name:"forge-web-vvaacfd55.tar.gz"},{name:"forge-web-vvaacfd55.json"}]}' > "$1/release.json"
+  # THE WEB FAMILY CARRIES BOTH FILES IT DECLARES. products.json asks web for a zip and a tar.gz; a fixture that
+  # ships only the zip declares web missing on its own release, and the publish then refuses for a gap the
+  # fixture invented rather than for the layout the case is about.
+  printf 'x' > "$1/assets/forge-web-vvaacfd55.tar.gz"
+  jq -n '[{id:2001,tag_name:"forge-web-vvaacfd55",draft:true,published_at:null}]' > "$1/releases.json"
   printf '{"product":"forge","container":"web","build":"forge-vvaacfd55","version":"1.0.45","source_commit":"4c96fa1994"}' > "$1/assets/forge-web-vvaacfd55.json"
   python3 - "$1/assets/forge-web-vvaacfd55.zip" "$2" <<'ZIP'
 import json, sys, zipfile
@@ -70,8 +87,8 @@ case6() { mkfix /tmp/publish-gate-f6; echo false > /tmp/publish-gate-f6/draft; r
 # ---- the mac-cancelled exception: a leg that RAN and was cancelled is excused only beside a mac leg that COMPLETED
 mkcancel() {  # $1=dir $2=cancelled-run-id $3=cancelled-conclusion $4=prior-run-id $5=prior-conclusion
   mkfix "$1"
-  jq 'del(.assets[] | select(.name=="LUCID-1.10.73.dmg"))' "$1/release.json" > /tmp/x && mv /tmp/x "$1/release.json"
-  rm -f "$1/assets/LUCID-1.10.73.dmg"
+  jq 'del(.assets[] | select(.name=="LUCID-1.10.73.dmg" or .name=="LUCID-1.10.73.dmg.sha256"))' "$1/release.json" > /tmp/x && mv /tmp/x "$1/release.json"
+  rm -f "$1/assets/LUCID-1.10.73.dmg" "$1/assets/LUCID-1.10.73.dmg.sha256"
   mkdir -p "$1/runs"
   printf '{"jobs":[{"name":"mac / mac","conclusion":"%s","started_at":"2026-12-27T08:32:15Z","completed_at":"2026-12-27T08:47:16Z"}]}' "$3" > "$1/runs/$2.json"
   if [ -n "${4:-}" ]; then
@@ -98,5 +115,13 @@ case15() { mkfix /tmp/publish-gate-f15
   jq '.assets |= map(select(.name | test("unblock") | not))' /tmp/publish-gate-f15/release.json > /tmp/x \
     && mv /tmp/x /tmp/publish-gate-f15/release.json
   run /tmp/publish-gate-f15 --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f15/draft)"; }
+
+# THE OTHER HALF OF CASE 11, ASSERTED SEPARATELY. Same absent mac leg, same evidence, same --allow-missing - and a
+# release that does not say what it carries. The exception says a leg may be missing; it does not say a release may
+# go public without stating what is on it. promote-release.sh is asked directly because that is the reader that
+# decides, and the answer must be a refusal that names the missing set: not a pass, and not a could-not-measure.
+case16() { mkcancel /tmp/publish-gate-f16 900001 cancelled 900002 success
+  FIX=/tmp/publish-gate-f16 PATH="$BIN:$PATH" ./promote-release.sh lucid-desktop-v1.10.73 --allow-missing mac; echo "   exit=$?"
+  echo "   draft flag now: $(cat /tmp/publish-gate-f16/draft)"; }
 
 for n in "$@"; do echo "=== CASE $n"; "case$n"; echo; done
