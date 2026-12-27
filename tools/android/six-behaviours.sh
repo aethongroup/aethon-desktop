@@ -652,11 +652,15 @@ PY
 # The page's own router is the mechanism (location.hash, default "room"), the same one that took us to the code screen,
 # and the read-back REFUSES rather than proceeding: if the page does not report the room, the next two behaviours are not
 # attempted and the run says so.
-python3 tools/android/page-eval.py --hash room --json --settle 3 > out/2y-route-room.json 2>out/2y-route-room.err || true
+# THE PICTURE CARD IS ON THE SETTINGS SCREEN, NOT THE ROOM. #picCamera lives inside picCard() (app.js:855-870), and
+# picCard() is only called from the settings screen (app.js:1964) - run 52062034288 went to '#/room', the page confirmed
+# it, and #picCamera was still not on the screen, which is what named the mistake. The route is read back and the run
+# refuses rather than tapping a screen that does not carry the control.
+python3 tools/android/page-eval.py --hash settings --json --settle 3 > out/2y-route-settings.json 2>out/2y-route-settings.err || true
 ROOM_HASH=$(python3 - <<'PY'
 import json
 try:
-    o = json.load(open("out/2y-route-room.json"))
+    o = json.load(open("out/2y-route-settings.json"))
 except Exception:
     print(""); raise SystemExit
 v = o.get("value") or {}
@@ -665,8 +669,8 @@ print(p.get("hash") or "")
 PY
 )
 case "$ROOM_HASH" in
-  */room|*/room/*|*/) echo "the page says its route is '${ROOM_HASH}': back on the room for behaviours 3 and 4" | tee out/2y-route-room.txt ;;
-  *) echo "COULD-NOT-RUN: the page did not report the room route after the code section - it read back '${ROOM_HASH:-nothing}', and page-eval's own answer is out/2y-route-room.json ($(head -c 200 out/2y-route-room.err 2>/dev/null | tr '\n' ' ')). Behaviours 3 and 4 were never attempted; this is the harness, not the product." | tee out/2y-route-room.txt
+  */settings|*/settings/*) echo "the page says its route is '${ROOM_HASH}': on the settings screen, where the picture card is" | tee out/2y-route-settings.txt ;;
+  *) echo "COULD-NOT-RUN: the page did not report the settings route after the code section - it read back '${ROOM_HASH:-nothing}', and page-eval's own answer is out/2y-route-settings.json ($(head -c 200 out/2y-route-settings.err 2>/dev/null | tr '\n' ' ')). Behaviours 3 and 4 were never attempted; this is the harness, not the product." | tee out/2y-route-settings.txt
      exit 3 ;;
 esac
 ensure_app

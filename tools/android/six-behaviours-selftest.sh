@@ -423,9 +423,9 @@ NAVTAPS=$(grep -oE '^[[:space:]]*tap "[0-9]+,[0-9]+"' "$SCRIPT" 2>/dev/null | se
 if [ -z "$NAVTAPS" ]; then pass "no tap aims at the system navigation bar's rows (y >= 1472); the literal taps left are inside the app's own frame"
 else fail "a tap still aims at the system navigation bar's rows (y=$NAVTAPS), where it can only do nothing or leave the app out of the foreground"; fi
 RS=""
-grep -q 'page-eval.py --hash room' "$SCRIPT" || RS="$RS the-room-is-not-entered-by-the-page-route"
-grep -q 'out/2y-route-room.txt' "$SCRIPT" || RS="$RS the-room-route-is-not-read-back"
-if [ -z "$RS" ]; then pass "the room is entered by the page's own route and the route is read back before behaviours 3 and 4"
+grep -q 'page-eval.py --hash settings' "$SCRIPT" || RS="$RS the-settings-screen-is-not-entered-by-the-page-route"
+grep -q 'out/2y-route-settings.txt' "$SCRIPT" || RS="$RS the-settings-route-is-not-read-back"
+if [ -z "$RS" ]; then pass "the settings screen is entered by the page's own route and the route is read back before behaviours 3 and 4"
 else fail "behaviours 3 and 4 can run on a screen nobody proved:$RS"; fi
 
 # EVERY MARKER THE GATE GREPS MUST EXIST IN THE PRODUCT. Main's ruling, 27 Dec 06:56: "AlHayatShare exists in the gate
