@@ -270,17 +270,27 @@ ROUTE_BEFORE_NAV=$(adb logcat -d 2>/dev/null | grep -o 'console paint route=[a-z
 tap "$NAV_TAP" 4
 ensure_app
 shot 2b-after-nav-probe
+adb exec-out screencap > out/2d-after-nav.raw
 ROUTE_AFTER_NAV=$(adb logcat -d 2>/dev/null | grep -o 'console paint route=[a-z]*' | tail -1)
 {
   echo "--- the destination bar: drawn? answered? ---"
   echo "the app's last paint before the tap: ${ROUTE_BEFORE_NAV:-<none>}"
   echo "the app's last paint after the tap:  ${ROUTE_AFTER_NAV:-<none>}"
 } | tee out/2c-nav-probe.txt
+# THE BAR IS AN INFORMATIONAL LINE, NOT A PASS CONDITION. Main's ruling, 27 Dec 04:21: the bar's own defect is tracked
+# on its own, and the six behaviours must not wait behind it. A tap that opened a sheet or a modal without changing the
+# route would also read as a deaf bar, so the answer is taken from the screen as well as from the paint log: the frame
+# before and the frame after are compared over the content area, and a change of more than 5000 pixels is the screen
+# answering even when no route line moved.
 if [ "${ROUTE_BEFORE_NAV:-none}" = "${ROUTE_AFTER_NAV:-none}" ]; then
-  echo "COULD-NOT-RUN: the destination bar did not answer a tap at its own centre (the app's last paint did not change: ${ROUTE_AFTER_NAV:-<none>}), so الكود and every other destination are unreachable from this screen and nothing below this line is a verdict about the app"
-  exit 3
+  if python3 tools/android/ink.py diff --box 0,120,718,1320 --min 5000 out/2a-nav-band.raw out/2d-after-nav.raw >/dev/null 2>&1; then
+    echo "note: the bar's tap changed no route but did change the screen - it opened something without navigating"
+  else
+    echo "note: the bar did not answer a tap at its own centre (no route change, and the screen did not change either) - this line cannot fail the run"
+  fi
+else
+  echo "note: the bar answered: the app painted ${ROUTE_AFTER_NAV#console paint } after a tap at $NAV_TAP"
 fi
-echo "the destination bar answered: the app painted ${ROUTE_AFTER_NAV#console paint } after a tap at $NAV_TAP"
 # THE ENTRY SCREEN IS GONE WHEN THE APP SAYS IT PAINTED THE ROOM, which is the check above; there is no second
 # read of the same fact here, and nothing below depends on the accessibility tree to know where it is.
 python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || echo "note: no enter-the-room control"

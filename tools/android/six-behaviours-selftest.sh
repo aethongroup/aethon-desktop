@@ -216,7 +216,9 @@ NAV=""
 grep -q 'ink.py band --box' "$SCRIPT" || NAV="$NAV the-drawn-read"
 grep -q 'NAV_TAP="360,1400"' "$SCRIPT" || NAV="$NAV the-bands-centre-number"
 grep -q 'tap "\$NAV_TAP" 4' "$SCRIPT" || NAV="$NAV the-tap-that-uses-it"
-grep -q 'the destination bar did not answer a tap at its own centre' "$SCRIPT" || NAV="$NAV the-refusal"
+grep -q 'the bar did not answer a tap at its own centre' "$SCRIPT" || NAV="$NAV the-informational-line"
+grep -q 'this line cannot fail the run' "$SCRIPT" || NAV="$NAV the-cannot-fail-note"
+if grep -q 'the destination bar did not answer a tap at its own centre' "$SCRIPT"; then NAV="$NAV the-bar-still-refuses"; fi
 if [ -z "$NAV" ]; then
   pass "the destination bar is settled by a pixel read and a route change before any behaviour runs"
 else
