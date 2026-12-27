@@ -50,7 +50,7 @@ api = factory('almahdy-1.0.43');
 api.APR = { ok: false, why: 'release_signed_by_unaccounted_key' };
 card = api.instCard();
 if (/<a /.test(card)) bad.push('a link was drawn with no file behind it: ' + card);
-if (!/مفيش ملف APK منشور دلوقتي/.test(card)) bad.push('the empty case does not say there is no file: ' + card);
+if (!/نسخة الأندرويد لسه مش جاهزة/.test(card)) bad.push('the empty case does not say the Android build is not ready: ' + card);
 
 // 4. Inside the wrapper the card stays hidden, as it was.
 const hidden = new Function('isApp', 'esc', 'render', 'BUILD', block + '\nreturn instCard();')(() => true, esc, render, 'almahdy-1.0.43');
