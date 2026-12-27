@@ -774,6 +774,57 @@ fi
 grep -q "ls /sdcard/Movies/Al-Hayat" "$SCRIPT" && fail "a file list is still built with ls, which prints bare names and directory headers" \
   || pass "no file list is built with ls"
 
+# THE RECORDING CONSENT DIALOG IS NOT A PERMISSION DIALOG, AND THE PRESS HAS TO LAND ON IT.
+# Run 52081643432's own dump: a com.android.systemui AlertDialog titled through android:id/alertTitle, buttons
+# android:id/button3 "CANCEL" and android:id/button1 "START NOW". perm-dialog.py looks for permission_message, found no
+# title, and exited 1 without pressing; the caller's "|| true" swallowed it, the dialog stayed up, and every tap after
+# it - stopShare, both mic taps - landed on its backdrop. The planted cases run the shipped press block against that
+# dump with a stub adb: it must tap button1's centre and report the dialog gone, must refuse when the dialog does not
+# go away, and must refuse a systemui window that is not the recording consent.
+PB=$(awk '/^  python3 - <<.PY. \| tee out\/5-consent.txt$/{f=1;next} f&&/^PY$/{exit} f{print}' "$SCRIPT")
+if [ -z "$PB" ]; then
+  fail "the recording consent press could not be extracted from $SCRIPT, so whether the dialog is ever pressed is unknown"
+else
+  consent_case() {  # consent_case <xml> <focus the device reports>
+    d=$(mktemp -d); mkdir -p "$d/out" "$d/bin"
+    printf '%s' "$1" > "$d/out/5-consent.xml"
+    {
+      echo '#!/bin/bash'
+      echo 'if [ "$1" = shell ] && [ "$2" = input ] && [ "$3" = tap ]; then echo "TAP $4 $5" >> "'"$d"'/taps.txt"; exit 0; fi'
+      echo 'if [ "$1" = shell ] && [ "$2" = dumpsys ]; then echo "  mCurrentFocus=Window{8f3c1 u0 '"$2"'"; exit 0; fi'
+      echo 'exit 0'
+    } > "$d/bin/adb"
+    chmod +x "$d/bin/adb"
+    printf '%s\n' "$PB" > "$d/block.py"
+    OUT=$(cd "$d" && PATH="$d/bin:$PATH" python3 "$d/block.py" 2>&1); RC=$?
+    TAPPED=$(cat "$d/taps.txt" 2>/dev/null)
+    rm -rf "$d"
+    printf '%s|%s|%s' "$RC" "$OUT" "$TAPPED"
+  }
+  MEDIA='<hierarchy><node package="com.android.systemui" class="android.widget.TextView" resource-id="android:id/alertTitle" text="Start recording or casting with X?" bounds="[64,400][656,560]"/><node package="com.android.systemui" class="android.widget.Button" resource-id="android:id/button3" text="CANCEL" bounds="[80,960][240,1040]"/><node package="com.android.systemui" class="android.widget.Button" resource-id="android:id/button1" text="START NOW" bounds="[420,960][640,1040]"/></hierarchy>'
+  R=$(consent_case "$MEDIA" "com.alhayat.room/com.datum.alhayat.MainActivity")
+  case "$R" in
+    0*"the dialog is gone"*"TAP 530 1000"*) pass "the recording consent dialog is pressed on its own button and the press is confirmed by focus" ;;
+    *) fail "the consent dialog was not pressed where its button is (rc|out|taps: $R)" ;;
+  esac
+  R=$(consent_case "$MEDIA" "com.android.systemui/com.android.systemui.media.MediaProjectionPermissionActivity")
+  case "$R" in
+    1*"did not go away"*) pass "a consent dialog that survives its own button is a refusal, not a recording" ;;
+    *) fail "a dialog that stayed up was not refused (rc|out|taps: $R)" ;;
+  esac
+  R=$(consent_case '<hierarchy><node package="com.android.systemui" resource-id="android:id/alertTitle" text="System UI is not responding" bounds="[0,0][10,10]"/></hierarchy>' "com.alhayat.room/x")
+  case "$R" in
+    1*"not the recording consent dialog"*) pass "a systemui window that is not the recording consent is refused by name" ;;
+    *) fail "an unrelated systemui dialog was treated as the consent dialog (rc|out|taps: $R)" ;;
+  esac
+fi
+# AND THE PAGE CANNOT SEE A NATIVE WINDOW, SO THE APP HAS TO BE IN FRONT BEFORE A TAP. The gate reads the focused
+# window before every tap and refuses by name when it is not the app; without this the mic taps went into the consent
+# dialog's backdrop while the page still answered that #micBtn was at that point.
+grep -q 'mCurrentFocus' "$SCRIPT" && grep -q '\*alhayat\*)' "$SCRIPT" \
+  && pass "every tap checks that the app is the window with focus before it taps" \
+  || fail "a tap does not check which window has focus, so a native dialog can eat it while the page says the control is there"
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 [ "${CR:-0}" -eq 0 ] || { echo "the self-test measured everything except the packed page, so this is a could-not-run rather than a pass"; exit 3; }

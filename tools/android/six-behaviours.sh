@@ -725,6 +725,18 @@ PY
   # the frame before the tap is kept as well, and the one control whose tap is known to change the screen - the files toggle,
   # which opens the column - must come back changed. If it does not, the frames are not fresh and the summary says so instead
   # of reporting verdicts built on a stale picture.
+  # THE PAGE SAYS THE ELEMENT IS THERE; THE DEVICE HAS TO SAY THE APP IS IN FRONT. Run 52081643432: the MediaProjection
+  # consent dialog was never dismissed, and while it covered the room the page still answered that #micBtn was at
+  # 362,843 - elementFromPoint cannot see a native window - so the gate tapped the dialog's backdrop twice and the
+  # microphone was filed as "the mic never reported on and off" under the product's name. The focused window is read
+  # before every tap, and a window that is not the app refuses by name instead of tapping into it.
+  _tfocus=$(adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus' | grep -o 'u0 [^}]*' | sed 's/^u0 //')
+  case "${_tfocus:-}" in
+    ""|*alhayat*) : ;;
+    *) unreached "$_tbeh" "$_tid, which the page puts at $_tpt, but the app is not in front: the focused window is $_tfocus"
+       echo "COULD-NOT-RUN: $_tid is at $_tpt by the page's own rect, but the window with focus is $_tfocus, so $_tbeh was not tapped - a tap there would have gone to that window, and the page cannot see it." | tee -a out/3-controls.txt
+       return 1 ;;
+  esac
   shot "ctrl-$_tslug.before"
   tap "$_tpt" "$_thold"
   shot "ctrl-$_tslug.tap"
@@ -919,18 +931,68 @@ consent_media_projection() {
   sleep 3
   adb shell uiautomator dump /sdcard/consent.xml >/dev/null 2>&1 || true
   adb pull /sdcard/consent.xml out/5-consent.xml >/dev/null 2>&1 || true
-  if grep -q 'com.android.systemui' out/5-consent.xml 2>/dev/null; then
-    echo "a com.android.systemui dialog is on the screen after the share control: pressing its own button" | tee out/5-consent.txt
-    python3 tools/android/perm-dialog.py --dump out/5-consent.xml --tap android:id/button1 >/dev/null 2>&1 || true
-    sleep 2
-    if python3 tools/android/perm-dialog.py --present >/dev/null 2>&1; then
-      echo "COULD-NOT-RUN: the consent dialog is still on the screen after its own button was pressed, so the recording never started" | tee -a out/5-consent.txt
-      return 1
-    fi
-    echo "the consent dialog was answered: the screen has moved on" | tee -a out/5-consent.txt
-    return 0
-  fi
-  echo "no com.android.systemui consent dialog was on the screen after the share control" | tee out/5-consent.txt
+  # THE DIALOG IS NOT A PERMISSION DIALOG, AND perm-dialog.py WILL NOT PRESS IT. Measured on run 52081643432, whose own
+  # dump is in its artifact: the MediaProjection consent is a com.android.systemui AlertDialog titled through
+  # android:id/alertTitle, with android:id/button3 "CANCEL" and android:id/button1 "START NOW". perm-dialog.py looks for
+  # permission_message, found no title, and exited 1 WITHOUT PRESSING ANYTHING; the caller's "|| true" swallowed that,
+  # the dialog stayed up for the rest of the run, and stopShare and both mic taps landed on its backdrop - which is how
+  # a recording came back unmeasured and a microphone came back "the mic never reported on and off", both with the
+  # product's name on the reason. So the press is by the ids the dump actually carries, it says which node it pressed,
+  # and it verifies by the window the device says has focus rather than by a dump that costs eleven seconds.
+  # >>> consent-press: extracted by tools/android/six-behaviours-selftest.sh between these two markers, so the press
+  # can be run against a planted dump with no device.
+  python3 - <<'PY' | tee out/5-consent.txt
+import re, subprocess, sys, time
+xml = open("out/5-consent.xml", encoding="utf-8", errors="replace").read()
+nodes = []
+for m in re.finditer(r"<node\b[^>]*>", xml):
+    tag = m.group(0)
+    def a(n, tag=tag):
+        mm = re.search(r'\b%s="([^"]*)"' % n, tag)
+        return mm.group(1) if mm else ""
+    nodes.append({"pkg": a("package"), "id": a("resource-id"), "text": a("text"), "bounds": a("bounds")})
+if not any(n["pkg"] == "com.android.systemui" for n in nodes):
+    print("no com.android.systemui dialog was on the screen after the share control")
+    raise SystemExit(0)
+title = next((n["text"] for n in nodes if n["id"].endswith("/alertTitle")), "")
+if not (("record" in title.lower()) or ("casting" in title.lower()) or ("تسجيل" in title)):
+    print("COULD-NOT-RUN: a com.android.systemui window is on the screen but it is not the recording consent dialog (title %r), so nothing was pressed and the recording was not measured" % title)
+    raise SystemExit(1)
+btn = next((n for n in nodes if n["id"] == "android:id/button1" and n["pkg"] == "com.android.systemui"), None)
+if btn is None:
+    btn = next((n for n in nodes if n["pkg"] == "com.android.systemui" and n["text"].strip().upper() in ("START NOW", "ابدأ الآن")), None)
+if btn is None:
+    ids = ", ".join(sorted({n["id"] for n in nodes if n["pkg"] == "com.android.systemui" and n["id"]}))
+    print("COULD-NOT-RUN: the consent dialog %r carries no start button; the ids it does carry are %s" % (title, ids))
+    raise SystemExit(1)
+m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", btn["bounds"])
+if not m:
+    print("COULD-NOT-RUN: %s has no readable bounds (%r)" % (btn["id"] or btn["text"], btn["bounds"]))
+    raise SystemExit(1)
+x1, y1, x2, y2 = (int(v) for v in m.groups())
+x, y = (x1 + x2) // 2, (y1 + y2) // 2
+r = subprocess.run(["adb", "shell", "input", "tap", str(x), str(y)], capture_output=True, text=True)
+if r.returncode != 0:
+    print("COULD-NOT-RUN: the tap at %d,%d on %s was refused (%s)" % (x, y, btn["id"] or btn["text"], r.stderr.strip()))
+    raise SystemExit(1)
+print("pressed %s (%r) at %d,%d on the dialog %r" % (btn["id"] or btn["text"], btn["text"], x, y, title))
+def focus():
+    d = subprocess.run(["adb", "shell", "dumpsys", "window"], capture_output=True, text=True).stdout
+    mm = re.search(r"mCurrentFocus=Window\{[^}]*?\su0\s+([^\s}]+)", d)
+    return mm.group(1) if mm else None
+for _ in range(20):
+    f = focus()
+    if f and not f.startswith("com.android.systemui"):
+        print("the dialog is gone: focus is %s" % f)
+        raise SystemExit(0)
+    time.sleep(0.3)
+print("COULD-NOT-RUN: the consent dialog did not go away after its own button was pressed - focus is %s" % (focus() or "unreadable"))
+raise SystemExit(1)
+PY
+  # <<< consent-press
+  # THE PRESS'S OWN EXIT CODE, THROUGH THE TEE. A pipeline answers with its last command, and tee always succeeds -
+  # which is how a refusal becomes a quiet success. PIPESTATUS is the press's own answer.
+  if [ "${PIPESTATUS[0]:-1}" -ne 0 ]; then return 1; fi
   return 0
 }
 
@@ -974,7 +1036,7 @@ shot 7-room-before-share
 tap_id startShare recording 6 || true
 ensure_app
 if ! consent_media_projection; then
-  unreached recording
+  unreached recording "the recording consent dialog did not go away after its own button was pressed"
 fi
 shot 11-recording
 sleep 4
