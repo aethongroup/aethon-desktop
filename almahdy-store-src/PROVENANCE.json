@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "8e6c6db598e7dc3887d0d4db2e3907a8f7afad80",
+  "source_commit": "948178a2a19784b393c6aac78c57e5fdc07ce904",
   "source_commit_date": "2026-12-27T18:56:40+02:00",
-  "source_commit_subject": "store: the privacy and terms row leaves the page, in the source this time",
-  "copied_at": "2026-12-27T18:57:00+02:00",
+  "source_commit_subject": "store: the last legalFoot call site goes too",
+  "copied_at": "2026-12-27T18:59:30+02:00",
   "copied_by": "Instinct, the APK and wrapper builds lane, at the main agent's instruction; not published",
   "excluded": [
     ".git",
