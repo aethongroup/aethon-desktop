@@ -1,4 +1,4 @@
-const C = "v2cea3c8";
+const C = "vff79cd8";
 const FILES = ["./",
   "viewer",
   "app.js",
