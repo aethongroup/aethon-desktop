@@ -1,10 +1,10 @@
 {
-  "version": "1.5.303",
-  "webVersion": "1.5.303",
+  "version": "1.5.304",
+  "webVersion": "1.5.304",
   "date": "2026-12-27",
   "notes": {
-    "ar": "التلات أزرار في شاشة الكود بقوا نفس الحجم: أطول شوية وأقصر في العرض.",
-    "en": "The three controls on the code screen are one size now: a little taller, and shorter in width."
+    "ar": "زر «اضغط واتكلم» رجع في الغرفة جنب مايك التشغيل، وبيفضل مضغوط طول ما صباعك عليه.",
+    "en": "Hold-to-talk is back in the room beside the mic toggle, and stays pressed while your finger is on it."
   },
   "id_def": 4
 }

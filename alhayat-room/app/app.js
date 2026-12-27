@@ -2986,6 +2986,9 @@ function pttRelease() {
 }
 function wireHoldToTalk(b) {
   pttBtn = b;
+  /* THE ROOM REDRAWS WHEN THE MIC OPENS, so the button that was pressed is a new element. A hold in progress
+     has to look held on the new one, or the press state disappears exactly when the mic comes on. */
+  if (pttHeld) b.classList.add("on");
   b.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     try { b.setPointerCapture(e.pointerId); } catch (err) {}
