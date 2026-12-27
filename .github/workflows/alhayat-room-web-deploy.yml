@@ -347,6 +347,29 @@ jobs:
           # own "build" is a content id, not a commit.
           bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" deploy --keep-vars --tag "$GITHUB_SHA" 2>&1 | tee /tmp/wrangler.log
 
+      - name: The relay's two keys are on the worker, from the repository's own secrets
+        # Main, 2026-12-27: the relay is configured by the deploy, not by a person. The key id and secret live in this
+        # repository's Actions secrets, set there by the lane that minted them; this step puts the same two values on
+        # the Worker's environment, which is the only place the route reads them. Nothing is printed, and the value
+        # never reaches a page, a bundle or a log line.
+        if: env.HELD != '1' && steps.lineage.outputs.superseded != '1'
+        shell: bash
+        working-directory: alhayat-room/deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+          TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
+          TURN_KEY_SECRET: ${{ secrets.TURN_KEY_SECRET }}
+        run: |
+          set -uo pipefail
+          if [ -z "$TURN_KEY_ID" ] || [ -z "$TURN_KEY_SECRET" ]; then
+            echo "COULD-NOT-RUN: this repository carries no TURN_KEY_ID / TURN_KEY_SECRET, so the relay is not configured and nothing was written. The room still answers turn_not_configured and the page keeps its STUN fallback."
+            exit 3
+          fi
+          printf '%s' "$TURN_KEY_ID" | npx --yes wrangler@3 secret put TURN_KEY_ID --name alhayat-room || exit 1
+          printf '%s' "$TURN_KEY_SECRET" | npx --yes wrangler@3 secret put TURN_KEY_SECRET --name alhayat-room || exit 1
+          echo "the relay's two secrets are set on the alhayat-room worker"
+
       - name: The vars check's own cases, before it decides
         run: node tools/release/live-vars-check.test.mjs
 
