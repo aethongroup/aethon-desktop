@@ -84,17 +84,36 @@ def self_test():
             bad += 1
         else:
             print(f'  ok  {name}: {"refused" if got else "accepted"} - {why}')
-    print(f'self-test: {len(cases) - bad} of {len(cases)} cases behave')
+    # THE ZERO-CONFIG CASE, PLANTED. A lint with no configs must refuse, not print 0 and exit 0.
+    import io as _io, contextlib as _ctx
+    buf = _io.StringIO()
+    # main() answers --self-test before it reads its configs, so the flag comes out of argv for this call and
+    # goes back afterwards: without that this case calls the self-test it is standing in.
+    _argv = sys.argv[:]
+    sys.argv = [a for a in sys.argv if a != '--self-test']
+    try:
+        with _ctx.redirect_stdout(buf):
+            zero_rc = main([])
+    finally:
+        sys.argv = _argv
+    zero_text = buf.getvalue()
+    if zero_rc == 1 and 'found nothing to check' in zero_text:
+        print('PASS: a run that checks no config at all refuses instead of passing on nothing')
+    else:
+        bad += 1
+        print(f'FAIL: a run that checks no config exited {zero_rc} and said {zero_text.strip()[:120]!r}')
+    print(f'self-test: {len(cases) - bad} of {len(cases)} cases behave, plus the zero-config refusal')
     return 1 if bad else 0
 
 
-def main():
+def main(configs=None):
     if '--self-test' in sys.argv:
         return self_test()
+    configs = CONFIGS if configs is None else configs
     bad = 0
     checked = 0
     known = baseline()
-    for path in CONFIGS:
+    for path in configs:
         try:
             names = names_of(path)
         except Exception as e:
@@ -112,7 +131,13 @@ def main():
                 bad += 1
             else:
                 print(f'  ok  {path} {key}: {name}')
-    print(f'{checked} name(s) in {len(CONFIGS)} config(s) checked, {bad} refused, {len(known)} in the baseline')
+    print(f'{checked} name(s) in {len(configs)} config(s) checked, {bad} refused, {len(known)} in the baseline')
+    # A CHECK THAT FOUND NOTHING TO CHECK HAS NOT PASSED. Measured 2026-12-27: run from a tree where the config
+    # list resolved to nothing, this lint printed "0 name(s) in 0 config(s) checked" and exited 0 - a green from a
+    # check that never looked at a file. The count is the only thing that tells the two apart, so it is a verdict.
+    if checked == 0:
+        print(f'FAIL: 0 name(s) in {len(configs)} config(s) checked - a lint that found nothing to check has not passed, and an empty answer is not a value')
+        return 1
     return 1 if bad else 0
 
 
