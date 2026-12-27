@@ -1,7 +1,7 @@
 {
   "version": "1.0.7",
   "versionCode": 10007,
-  "builtAt": "2026-12-20T13:09:36.074Z",
+  "builtAt": "2026-12-27T23:26:15.000Z",
   "counts": {
     "live": 70,
     "radio": 17,
@@ -10,9 +10,10 @@
     "episodes": 45
   },
   "product": "datum-tv",
-  "build": "v29fc16a",
-  "source_commit": "1578245fdedb675a63c0fd99ea83184727461be2",
+  "build": "v29fc16a3ff4f",
+  "source_commit": "64e9640705d2aac19ab113d79c0794cb1e8d45a4",
   "server": "none",
   "id_def": 5,
-  "repository": "aethongroup/aethon-desktop"
+  "repository": "aethongroup/aethon-desktop",
+  "cache": "build"
 }
