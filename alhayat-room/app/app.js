@@ -161,7 +161,7 @@ const state = {
   progress: LS.get("ah.progress", {}),          // {lessonId:{ex:{i:true},done:true}}
   recent: LS.get("ah.recent", []),              // [{id, at}] newest first, the lessons he actually opened
   room: { connected: false, conn: 'idle', people: [], messages: [], me: null, beat: null, myHand: false,
-          sharer: null, sharing: false, micOn: false, remote: false, note: null, degraded: false },
+          sharer: null, sharing: false, micOn: false, remote: false, note: null, degraded: false, path: "" },
   authMode: LS.get("ah.authMode", "login"),
   role: LS.get("ah.role", "student"),     // decided by the server, never by the device
   office: LS.get("ah.office", false),     // the server says whether the inbox routes are actually served
@@ -1197,6 +1197,9 @@ function connect() {
     const m = JSON.parse(e.data);
     await rtcOnSignal(m.from, m.data);
   });
+  es.addEventListener("relay", (e) => {
+    try { relayIn(JSON.parse(e.data)); } catch (err) {}
+  });
   es.addEventListener("message", (e) => {
     state.room.messages = state.room.messages.concat([JSON.parse(e.data)]).slice(-60);
     if (state.route === "room") render();
@@ -1438,6 +1441,7 @@ function viewRoom() {
            same kind of thing: something a student does in the room, not a place they go. -->
       <button class="btn-sm ghost${state.room.myHand ? " on" : ""}" id="handBtn" aria-pressed="${state.room.myHand ? "true" : "false"}">&#9995; ${t(state.room.myHand ? "lower_hand" : "raise_hand")}</button>
     </div>
+    ${state.room.path ? `<div class="why" id="relayPath" style="color:var(--txt-70)">${t(state.room.path === "relayed" ? "relay_on" : "relay_direct")}${state.room.path === "relayed" ? " · " + t("relay_hint") : ""}</div>` : ""}
     ${nativeRecord() ? "" : `<div class="why" style="color:var(--txt-70)">${t("rec_unavailable")}</div>`}
     ${state.room.remote || state.room.sharing ? `<div class="stage"><video id="remoteVid" autoplay playsinline muted></video>${state.room.degraded ? `<div class="stage-note">${t("degraded")}</div>` : ""}</div>` : `<div class="stage-empty">${state.room.sharer ? t("waiting_stream") : t("nobody_sharing")}</div>`}
     ${state.room.saved ? `<div class="why" style="color:var(--txt-70)">${state.room.saved}</div>
@@ -2663,6 +2667,121 @@ async function ensureIce() {
 const peers = new Map();          // peer device -> RTCPeerConnection
 let localStream = null;           // screen (and mic when on)
 
+/* ---------- THE RELAY: the audio path for a call that cannot connect directly ----------
+   WebRTC carries a call when the two ends can reach each other and nothing at all when they cannot. When the peer
+   connection fails - a school firewall, a carrier NAT, two networks that will not meet - the call drops to Opus
+   frames over the room's own transport instead of going silent. The room relays them; nobody else sees them and
+   there is no per-gigabyte bill.
+   IT IS THE SECOND PATH, NOT THE FIRST. A direct connection costs the classroom nothing; every relayed frame costs
+   the room's server, so the direct path is tried first, the indicator says which one is in use, and the hint tells
+   a teacher what to do about it.
+   MEASURED, 2026-12-27, on the live room with 300-byte frames: nine receivers per speaker held at 10, 20, 40 and 60
+   posts a second with zero loss and worst p95 60-84 ms. Those were synthetic frames over five-second windows; a real
+   encode loop is the next measurement, not an assumption. */
+const RELAY_CHUNK_MS = 100;
+const RELAY_MIME = "audio/webm; codecs=opus";
+const relay = { on: false, why: "", rec: null, ms: null, sb: null, audio: null, seq: 0, pending: [], lastIn: 0 };
+
+function peersConnected() {
+  for (const pc of peers.values()) { try { if (pc.connectionState === "connected") return true; } catch (e) {} }
+  return false;
+}
+function relaySupported() {
+  try { return !!(window.MediaRecorder && window.MediaSource && window.MediaSource.isTypeSupported(RELAY_MIME)); } catch (e) { return false; }
+}
+function b64Of(buf) { const b = new Uint8Array(buf); let s = ""; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); }
+function u8Of(b64) { const s = atob(b64); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+
+function relayAudioInit() {
+  if (relay.audio) return;
+  try {
+    const a = document.createElement("audio");
+    a.id = "relayAudio"; a.autoplay = true; a.setAttribute("playsinline", "");
+    a.style.display = "none";
+    document.body.appendChild(a);
+    relay.audio = a;
+    const ms = new MediaSource();
+    relay.ms = ms;
+    a.src = URL.createObjectURL(ms);
+    ms.addEventListener("sourceopen", () => {
+      try { relay.sb = ms.addSourceBuffer(RELAY_MIME); relay.sb.mode = "sequence"; } catch (e) { relay.sb = null; }
+      for (const c of relay.pending.splice(0)) relayAppend(c);
+      a.play().catch(() => {});
+    }, { once: true });
+  } catch (e) { relay.audio = null; }
+}
+function relayAppend(u8) {
+  if (!relay.sb) { relay.pending.push(u8); if (relay.pending.length > 60) relay.pending.shift(); return; }
+  try {
+    if (relay.sb.updating) { relay.pending.push(u8); if (relay.pending.length > 60) relay.pending.shift(); return; }
+    relay.sb.appendBuffer(u8);
+    relay.sb.addEventListener("updateend", () => {
+      const next = relay.pending.shift(); if (next) relayAppend(next);
+      try {
+        const a = relay.audio;
+        if (a && relay.sb.buffered.length && a.currentTime - relay.sb.buffered.start(0) > 10) relay.sb.remove(0, a.currentTime - 5);
+      } catch (e) {}
+    }, { once: true });
+  } catch (e) { relay.pending.push(u8); }
+}
+
+function relayStart(why) {
+  if (relay.on || !relaySupported()) return;
+  const src = state.room.micStream;
+  if (!src || !src.getAudioTracks().length) return;
+  relay.on = true; relay.why = why || "ice";
+  state.room.path = "relayed";
+  try { console.log("AlHayatRelay: on (" + relay.why + ")"); } catch (e) {}
+  relayAudioInit();
+  if (state.route === "room") render();
+  try {
+    const rec = new MediaRecorder(src, { mimeType: RELAY_MIME, audioBitsPerSecond: 24000 });
+    relay.rec = rec;
+    rec.ondataavailable = async (ev) => {
+      if (!ev.data || !ev.data.size) return;
+      let b64 = "";
+      try { b64 = b64Of(await ev.data.arrayBuffer()); } catch (e) { return; }
+      if (!b64 || b64.length > 4000) return;
+      relay.seq++;
+      try {
+        await fetch(ROOM + "/relay", { method: "POST", cache: "no-store", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ token: LS.get("ah.token", null), from: myDevice(), seq: relay.seq, b64 }) });
+      } catch (e) {}
+    };
+    rec.start(RELAY_CHUNK_MS);
+  } catch (e) {
+    try { console.log("AlHayatRelay: the recorder refused (" + ((e && e.name) || "?") + ")"); } catch (e2) {}
+    relayStop("encode_failed");
+  }
+}
+
+function relayStop(why) {
+  if (!relay.on) return;
+  relay.on = false; relay.why = "";
+  state.room.path = state.room.micOn ? "direct" : "";
+  try { if (relay.rec && relay.rec.state !== "inactive") relay.rec.stop(); } catch (e) {}
+  relay.rec = null;
+  try { if (relay.ms && relay.ms.readyState === "open" && relay.sb && !relay.sb.updating) relay.ms.endOfStream(); } catch (e) {}
+  relay.ms = null; relay.sb = null; relay.pending.length = 0;
+  try { if (relay.audio) { relay.audio.pause(); relay.audio.removeAttribute("src"); relay.audio.load(); relay.audio.remove(); } } catch (e) {}
+  relay.audio = null;
+  try { console.log("AlHayatRelay: off (" + (why || "") + ")"); } catch (e) {}
+  if (state.route === "room") render();
+}
+
+function relayIn(d) {
+  if (!d || !d.b64) return;
+  relay.lastIn = Date.now();
+  if (!relay.on) {
+    relay.on = true; relay.why = "incoming";
+    state.room.path = "relayed";
+    relayAudioInit();
+    try { console.log("AlHayatRelay: receiving"); } catch (e) {}
+    if (state.route === "room") render();
+  }
+  try { relayAppend(u8Of(d.b64)); } catch (e) {}
+}
+
 function myDevice() { return DEVICE; }
 function otherDevices() { return state.room.people.filter((p) => p.id !== state.room.me); }
 
@@ -2697,7 +2816,12 @@ function newPeer(peerDevice) {
     const v = document.getElementById("remoteVid");
     if (v) { v.srcObject = ev.streams[0]; v.play().catch(() => {}); }
   };
+  /* THE MOMENT A DIRECT CALL IS KNOWN TO HAVE FAILED, the relay takes over rather than leaving silence. */
   pc.onconnectionstatechange = () => {
+    try {
+      if (pc.connectionState === "failed") relayStart("ice_failed");
+      if (pc.connectionState === "connected") { state.room.path = "direct"; if (state.route === "room") render(); }
+    } catch (e) {}
     const bad = ["disconnected", "failed", "closed"].includes(pc.connectionState);
     if (bad) { state.room.degraded = true; if (state.route === "room") render(); }
   };
@@ -2806,6 +2930,11 @@ async function toggleMic() {
        a frame; they do not look the same in the log. */
     try { console.log("AlHayatMic: on tracks=" + mic.getAudioTracks().length); } catch (e) {}
     await ensureIce();
+    state.room.path = "direct";
+    /* IF NOTHING CONNECTS, THE RELAY TAKES IT: longer than a normal negotiation, shorter than a lesson spent
+       wondering why nobody can hear anybody. */
+    setTimeout(() => { if (state.room.micOn && !peersConnected()) relayStart("timeout"); }, 10000);
+    if (LS.get("ah.forceRelay", false)) relayStart("forced");
     for (const p of otherDevices()) {
       const pc = newPeer(p.id);
       mic.getTracks().forEach((t) => pc.addTrack(t, mic));
