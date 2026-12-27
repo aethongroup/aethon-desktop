@@ -103,14 +103,29 @@ jobs:
               --project-name majlisrooms \
               --branch "$BRANCH" \
               --commit-hash "$SHA" \
-              --commit-message "$(git log -1 --format=%s)" 2>&1 | tail -25
+              --commit-message "$(git log -1 --format=%s)" 2>&1 | tee /tmp/deploy.txt | tail -25
           }
+          # THE ATTEMPT THAT SUCCEEDS NO LONGER EXITS THE STEP. It records that it published and falls through
+          # to the read-back below: a deploy that returns 0 and a deployment that answers are two facts, and
+          # exiting on the first one is how a step reports a publish nobody checked.
+          DEPLOYED=0
           echo "attempt 1: CF_API_TOKEN"
-          if [ -n "${CF_API_TOKEN:-}" ] && env -u CLOUDFLARE_API_TOKEN bash -c "$(declare -f deploy_with); BRANCH=$BRANCH SHA=$SHA; deploy_with"; then exit 0; fi
-          echo "attempt 2: CLOUDFLARE_API_TOKEN"
-          if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && env -u CF_API_TOKEN bash -c "$(declare -f deploy_with); BRANCH=$BRANCH SHA=$SHA; deploy_with"; then exit 0; fi
-          echo "FAIL: neither Cloudflare token could publish majlisrooms"
-          exit 1
+          if [ -n "${CF_API_TOKEN:-}" ] && env -u CLOUDFLARE_API_TOKEN bash -c "$(declare -f deploy_with); BRANCH=$BRANCH SHA=$SHA; deploy_with"; then DEPLOYED=1; fi
+          if [ "$DEPLOYED" = 0 ]; then
+            echo "attempt 2: CLOUDFLARE_API_TOKEN"
+            if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && env -u CF_API_TOKEN bash -c "$(declare -f deploy_with); BRANCH=$BRANCH SHA=$SHA; deploy_with"; then DEPLOYED=1; fi
+          fi
+          [ "$DEPLOYED" = 1 ] || { echo "FAIL: neither Cloudflare token could publish majlisrooms"; exit 1; }
+          # THE DEPLOYMENT THIS RUN MADE IS ASKED WHAT IT SERVES. wrangler's completion line carries the
+          # deployment's own address, not the production alias, and deploy-readback.sh turns a 200 on this
+          # surface's version document at that address into a verdict that gate-exit.sh turns into a red or a
+          # green. The step below reads the alias; this one reads what this run published.
+          DEPLOYED_AT=$(grep -oE 'https://[a-z0-9]+\.majlisrooms\.pages\.dev' /tmp/deploy.txt | head -1 || true)
+          [ -n "$DEPLOYED_AT" ] || { echo "FAIL: wrangler printed no deployment address, so nothing can be asked what it serves"; exit 1; }
+          echo "the deployment this run made: $DEPLOYED_AT"
+          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /version.json 2>&1 | tee /tmp/readback-majlis.txt
+          RB=${PIPESTATUS[0]}
+          bash tools/release/gate-exit.sh "the deployment's /version.json read-back" "$RB" /tmp/readback-majlis.txt
       - name: Ask the host which build it is
         if: github.event_name != 'workflow_dispatch' || inputs.branch == '' || inputs.branch == 'main'
         run: |

@@ -64,6 +64,17 @@ jobs:
           OUT=$(bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy datum-tv/web --project-name=datum-tv --branch=main --commit-dirty=true 2>&1 | tee /dev/stderr)
           DEPLOY_URL=$(printf '%s\n' "$OUT" | grep -o 'https://[A-Za-z0-9.-]*\.pages\.dev' | tail -1)
           [ -n "$DEPLOY_URL" ] || { echo "FAIL: wrangler returned no *.pages.dev URL, so where this deployed is not known"; exit 1; }
+          # THE DEPLOYMENT IS ASKED WHAT IT SERVES, BEFORE THE ALIAS IS. Every check below reads the production
+          # alias, and the alias is a different thing from the deployment this run made: a deploy that landed
+          # while the alias still served the previous build passes those checks or fails them for the wrong
+          # reason. deploy-readback.sh asks the deployment's own address, and gate-exit.sh turns its verdict
+          # into a red or a green.
+          printf '%s\n' "$OUT" > /tmp/deploy.txt
+          set +e
+          bash tools/release/deploy-readback.sh --address "$DEPLOY_URL" --output /tmp/deploy.txt --expect-functions no --probe /version.json 2>&1 | tee /tmp/readback-datum-tv.txt
+          RB=${PIPESTATUS[0]}
+          set -e
+          bash tools/release/gate-exit.sh "the deployment's /version.json read-back" "$RB" /tmp/readback-datum-tv.txt
           HOST=${DEPLOY_URL#https://}
           ALIAS="https://$(printf '%s' "$HOST" | sed 's/^[0-9a-f]\{8\}\.//')"
           echo "the deploy printed $DEPLOY_URL, so the project answers at $ALIAS"

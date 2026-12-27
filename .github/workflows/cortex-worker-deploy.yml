@@ -49,6 +49,15 @@ jobs:
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/deploy.log | sed -n '1p')
           [ -n "$URL" ] || { echo "FAIL: wrangler printed no workers.dev URL, so where this deployed is not known"; exit 1; }
           echo "WORKER_URL=$URL" >> "$GITHUB_ENV"
+          # THE WORKER IS ASKED AT THE ADDRESS WRANGLER JUST PRINTED. It is a worker rather than a Pages
+          # project, so there is no deployment alias to confuse it with - but the same rule holds: the address
+          # in this run's own output is the only one that is certainly this deploy, and /health.json is the
+          # document that says the worker is the one that was just published.
+          set +e
+          bash tools/release/deploy-readback.sh --address "$URL" --output /tmp/deploy.log --expect-functions no --probe /health.json 2>&1 | tee /tmp/readback-cortex-worker.txt
+          RB=${PIPESTATUS[0]}
+          set -e
+          bash tools/release/gate-exit.sh "the deployed worker's /health.json read-back" "$RB" /tmp/readback-cortex-worker.txt
           echo "deployed: $URL"
       - name: The live worker's vars are compared against the config that was just deployed
         # ONE CHECK FOR EVERY WORKER, not one per product: tools/release/worker-vars-drift.py reads both config

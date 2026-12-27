@@ -123,6 +123,20 @@ jobs:
           bash "$GITHUB_WORKSPACE/tooling/tools/release/wrangler.sh" pages deploy site --project-name alhayat --branch main \
             --commit-hash "$SITE_COMMIT" \
             --commit-message "site ${{ inputs.want_version }} from $SITE_COMMIT" 2>&1 | tee /tmp/wrangler.log
+      - name: The deployment this run made serves its own version document
+        # THE DEPLOYMENT THE RUN MADE IS ASKED WHAT IT SERVES. wrangler's own completion line carries the
+        # deployment's address - not the production alias - and deploy-readback.sh turns a 200 on this
+        # surface's identity document at that address into a verdict, which gate-exit.sh turns into a red or
+        # a green. This surface had no read-back at its own address at all: the record line below names what was deployed, and
+        # nothing asked the deployment whether it answers.
+        run: |
+          set -uo pipefail
+          DEPLOYED_AT=$(grep -oE 'https://[a-z0-9]+\.alhayat\.pages\.dev' /tmp/wrangler.log | head -1 || true)
+          [ -n "$DEPLOYED_AT" ] || { echo "FAIL: wrangler printed no deployment address, so nothing can be asked what it serves"; exit 1; }
+          echo "the deployment this run made: $DEPLOYED_AT"
+          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/wrangler.log --expect-functions no --probe /version.json 2>&1 | tee /tmp/readback-alhayat.txt
+          RB=${PIPESTATUS[0]}
+          bash tools/release/gate-exit.sh "the deployment's /version.json read-back" "$RB" /tmp/readback-alhayat.txt
       - name: The deployment record line, written by the run that made the deployment
         # THE DEPLOY IS REAL WHETHER OR NOT THIS LINE EXISTS, and a real deployment with no line is what makes a
         # provenance check noise: surface provenance (22:46 on f0a0360) named alhayat-789 as "a surface serving a

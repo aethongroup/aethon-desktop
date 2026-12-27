@@ -324,6 +324,20 @@ jobs:
           grep -qE 'Deployment complete|Success' /tmp/deploy.txt || { echo 'FAIL: wrangler did not report a completed deployment'; exit 1; }
           grep -qF 'ident-web.pages.dev' /tmp/deploy.txt || { echo 'FAIL: the deploy output named no pages.dev URL, so which site this run touched cannot be established'; exit 1; }
 
+      - name: The deployment this run made serves its own version document
+        # THE DEPLOYMENT THE RUN MADE IS ASKED WHAT IT SERVES. wrangler's own completion line carries the
+        # deployment's address - not the production alias - and deploy-readback.sh turns a 200 on this
+        # surface's identity document at that address into a verdict, which gate-exit.sh turns into a red or
+        # a green. The step below compares the served document with the tree; this one proves the deployment wrangler reported is
+        # the one answering, which a comparison against the alias cannot say.
+        run: |
+          set -uo pipefail
+          DEPLOYED_AT=$(grep -oE 'https://[a-z0-9]+\.ident-web\.pages\.dev' /tmp/deploy.txt | head -1 || true)
+          [ -n "$DEPLOYED_AT" ] || { echo "FAIL: wrangler printed no deployment address, so nothing can be asked what it serves"; exit 1; }
+          echo "the deployment this run made: $DEPLOYED_AT"
+          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /version.json 2>&1 | tee /tmp/readback-ident.txt
+          RB=${PIPESTATUS[0]}
+          bash tools/release/gate-exit.sh "the deployment's /version.json read-back" "$RB" /tmp/readback-ident.txt
       - name: The site serves the bytes this tree builds
         # Pages uploads the directory, so the served document must be the file in the tree byte for byte - and
         # this is the step that separates a deploy that worked from a deploy that printed Success. The stamp

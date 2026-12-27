@@ -457,9 +457,21 @@ jobs:
           # --commit-hash: without it the host records a deployment with no commit, and the record step then
           # cannot prove which deployment is this run's (measured on run 49749993180, which published and then
           # could not record). The commit named is forge's own, which is the tree that was built.
+          # THE DEPLOY'S OWN WORDS ARE KEPT: the read-back below asks the deployment this line reports, and a
+          # step that only sees the exit code has to guess the alias, which is the defect deploy-readback.sh
+          # exists to stop. pipefail keeps the pipeline's status wrangler's.
+          set -o pipefail
           bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy public --project-name aethonforge --branch "${{ inputs.branch }}" \
             --commit-hash "${{ steps.forge.outputs.sha }}" \
-            --commit-message "forge $(cat /tmp/forge-src/VERSION) from aethongroup/forge@${{ steps.forge.outputs.sha }}"
+            --commit-message "forge $(cat /tmp/forge-src/VERSION) from aethongroup/forge@${{ steps.forge.outputs.sha }}" 2>&1 | tee /tmp/deploy.txt
+          DEPLOYED_AT=$(grep -oE 'https://[a-z0-9]+\.aethonforge\.pages\.dev' /tmp/deploy.txt | head -1 || true)
+          [ -n "$DEPLOYED_AT" ] || { echo "FAIL: wrangler printed no deployment address, so nothing can be asked what it serves"; exit 1; }
+          echo "the deployment this run made: $DEPLOYED_AT"
+          set +e
+          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /build.json 2>&1 | tee /tmp/readback-forge.txt
+          RB=${PIPESTATUS[0]}
+          set -e
+          bash tools/release/gate-exit.sh "the deployment's /build.json read-back" "$RB" /tmp/readback-forge.txt
 
       - name: The host serves the version document this deploy wrote
         if: inputs.publish == 'true'

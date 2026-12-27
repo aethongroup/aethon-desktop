@@ -136,8 +136,26 @@ jobs:
         run: |
           set -e
           export CLOUDFLARE_API_TOKEN=$(cat "$CLOUDFLARE_API_TOKEN_FILE")
-          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy redline-site --project-name redline-monitor --branch "$BRANCH" --commit-dirty=true
+          # THE DEPLOY'S OWN WORDS ARE KEPT. The read-back below asks the deployment this line reports, and
+          # without a capture there is no address to ask - the step would have to guess the alias, which is the
+          # defect deploy-readback.sh exists to stop. pipefail so the pipeline's status stays wrangler's.
+          set -o pipefail
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy redline-site --project-name redline-monitor --branch "$BRANCH" --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
 
+      - name: The deployment this run made serves its own version document
+        # THE DEPLOYMENT THE RUN MADE IS ASKED WHAT IT SERVES. wrangler's own completion line carries the
+        # deployment's address - not the production alias - and deploy-readback.sh turns a 200 on this
+        # surface's identity document at that address into a verdict, which gate-exit.sh turns into a red or
+        # a green. The step below reads the production alias; this one reads the deployment wrangler just made, so a deploy that
+        # landed while the alias still served the previous build is visible instead of invisible.
+        run: |
+          set -uo pipefail
+          DEPLOYED_AT=$(grep -oE 'https://[a-z0-9]+\.redline-monitor\.pages\.dev' /tmp/deploy.txt | head -1 || true)
+          [ -n "$DEPLOYED_AT" ] || { echo "FAIL: wrangler printed no deployment address, so nothing can be asked what it serves"; exit 1; }
+          echo "the deployment this run made: $DEPLOYED_AT"
+          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /version.json 2>&1 | tee /tmp/readback-redline.txt
+          RB=${PIPESTATUS[0]}
+          bash tools/release/gate-exit.sh "the deployment's /version.json read-back" "$RB" /tmp/readback-redline.txt
       - name: The host serves the document this deploy wrote
         if: ${{ github.event_name == 'push' || inputs.publish != false }}
         run: |
