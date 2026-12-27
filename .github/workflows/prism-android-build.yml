@@ -84,6 +84,17 @@ jobs:
           repository: aethongroup/prism
           ref: main
           path: prism
+      # THE CRASH THAT SHIPPED IN 1.0.97 THROUGH 1.0.156 IS A PROPERTY OF THE SOURCE TEXT, so it is checked
+      # before anything is built: MainActivity registered "/assets/sw.js" as a WebViewAssetLoader path, the
+      # loader refuses any path that does not end in "/", and the app died in onCreate on every launch. The
+      # opens gate below finds it too - on a device, after a payload, a build and a signature. This finds it
+      # in a second, and names the file and line that has to change.
+      - name: Every WebViewAssetLoader path ends in a slash, or this build names the one that does not
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/webview-path-guard.py prism/prism-android-src
+
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
