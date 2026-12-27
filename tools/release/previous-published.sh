@@ -43,6 +43,13 @@ selftest() {
   local st; st=$(mktemp -d) || { echo "SELF-TEST: no temp dir, so no case was exercised"; exit 3; }
   trap 'rm -rf "$st"' EXIT
   mkdir -p "$st/bin"
+  # AN EMPTY SDK, NAMED ON PURPOSE. The certificate comparison looks for apksigner under $ANDROID_HOME/build-tools
+  # FIRST and only then on PATH, and that order is right: a real machine with an SDK should use the SDK's signer.
+  # A GitHub runner HAS an SDK, so before this directory existed the case below found the real apksigner, handed it
+  # a fixture file that is not an APK, got no digest, and failed as "this build signed by: <none printed>" - the
+  # same commit green on a machine with no ANDROID_HOME and red on the runner. Measured 2026-12-27, run 52154867179.
+  # The case gets a home with no build-tools in it, so the SDK search finds nothing and the stub on PATH answers.
+  mkdir -p "$st/android-home"
   # A gh, a git and an apksigner that answer whatever the case says. The control file is JSON so a case can say
   # which releases exist, which are drafts, which have no asset, and which key signed what.
   cat > "$st/bin/gh" <<'STUB'
@@ -103,7 +110,7 @@ STUB
     local dir="$st/dl-$name"; mkdir -p "$dir"
     printf '%s' "$ctl" > "$st/ctl.json"
     local out rc
-    out=$(PATH="$st/bin:$PATH" CTL="$st/ctl.json" SIG_OLD="${SIG_OLD:-aaaaaaaa}" SIG_NEW="${SIG_NEW:-aaaaaaaa}" MANIFEST_TOOL="$st/bin/manifest" \
+    out=$(PATH="$st/bin:$PATH" ANDROID_HOME="$st/android-home" CTL="$st/ctl.json" SIG_OLD="${SIG_OLD:-aaaaaaaa}" SIG_NEW="${SIG_NEW:-aaaaaaaa}" MANIFEST_TOOL="$st/bin/manifest" \
           bash "$0" --family datum-tv-android-v --package com.datum.tv --dir "$dir" "$@" 2>&1) && rc=0 || rc=$?
     LAST_OUT="$out"
     if [ "$rc" != "$want" ]; then
