@@ -213,6 +213,17 @@ jobs:
           # "everybody was told and then the script tripped" is a red that gets ignored on the night it is real.
           RECEIPT=""
           PER_CHECK=0
+          # A RECEIPT WITH NO ROWS IS A PROMISE, NOT A RECORD. Measured 2026-12-27: issue #4032 held 154 comments
+          # between 25 and 27 December, every one of them 560 bytes, every one saying "each row below names the
+          # file and the line a check printed when it refused", and not one carrying a row. The reason is here:
+          # the body below is built from /tmp/files.txt, /tmp/failed.log and /tmp/verdict.txt, and no step in this
+          # workflow writes any of the three. A document that claims to hold a list it does not hold is worse than
+          # no document, because it is read as coverage. So the body is built and posted only when at least one of
+          # them has something in it; a run where all three are empty says so by name and posts nothing.
+          if [ ! -s /tmp/files.txt ] && [ ! -s /tmp/verdict.txt ] && [ ! -s /tmp/failed.log ]; then
+            echo "COULD-NOT-RUN: nothing named a file and no failing step left a verdict, so the consolidated receipt would carry zero rows - and a receipt that promises a row per file while carrying none reads as coverage and is not. Nothing was posted. This is a defect in what feeds this body: files.txt, failed.log and verdict.txt are read here and written by no step in this workflow."
+            exit 3
+          fi
           {
             echo "**Every file a check names, in one place.**"
             echo
