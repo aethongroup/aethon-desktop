@@ -68,14 +68,18 @@ check('a deny still answers with the denied sentence', typeof (r && r.text) === 
 const fs = await import('node:fs');
 const appJs = (() => { try { return fs.readFileSync(path.resolve('lucid-web/app.js'), 'utf8'); } catch (e) { return ''; } })();
 check('the page has a deny handler at all', appJs.includes('no.onclick'), true);
-check('the card\'s no calls denyPlan', /no\.onclick[\s\S]{0,1500}?d\.denyPlan\(/.test(appJs), true);
+check('the card\'s no calls denyPlan', /no\.onclick[\s\S]{0,3000}?d\.denyPlan\(/.test(appJs), true);
 check('the deny answer is recorded in the trace', /denyAnswer\s*=/.test(appJs), true);
 check('the deny answer is read from the promise, not from the promise object', /denied\.then\(/.test(appJs), true);
 /* THE MARKER HAS TO BE THE FIRST STATEMENT OF THE HANDLER, and it has to be a property write: the trace is an object, so
    a push() there would throw on the line meant to catch a throw. Main's line, 27 Dec 05:46. */
-const handlerBody = (appJs.match(/no\.onclick = \(\) => \{([\s\S]{0,1500})/) || [])[1] || '';
+const handlerBody = (appJs.match(/no\.onclick = \(\) => \{([\s\S]{0,3000})/) || [])[1] || '';
 check('the deny handler marks that it was reached', /denyClicked\s*=/.test(handlerBody), true);
 check('the marker is a property write, not a push on an object', /\.push\(/.test(handlerBody.split('\n')[1] || ''), false);
+/* AND THE CALL IS CAUGHT, so a throw names itself: run 52052789788 showed the handler ran and wrote nothing, with no
+   exception reported, which is only answerable if the message is recorded. */
+check('the deny call is inside a try', /try\s*\{[\s\S]{0,120}?d\.denyPlan\(/.test(handlerBody), true);
+check('the throw is recorded as denyError', /denyError\s*=/.test(handlerBody), true);
 
 let bad = 0;
 for (const [name, got, want] of cases) {

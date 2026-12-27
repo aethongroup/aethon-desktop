@@ -256,7 +256,7 @@ const stepDeadline = Date.now() + WAIT_STEP_MS;
 let lastSeen = { approveSent: false, events: 0, stepStatus: '', claim: null, errorAfter: null };
 while (Date.now() < stepDeadline) {
   lastSeen = await ev(cdp, `(function(){
-    var t=window.__lucidDeskTrace||{}; var evs=t.events||[]; var out={approveSent:!!t.approveSent,events:evs.length,stepStatus:'',claim:null,errorAfter:null,last:'',denied:false,denySent:false,denyAnswer:null,denyClicked:!!t.denyClicked};
+    var t=window.__lucidDeskTrace||{}; var evs=t.events||[]; var out={approveSent:!!t.approveSent,events:evs.length,stepStatus:'',claim:null,errorAfter:null,last:'',denied:false,denySent:false,denyAnswer:null,denyClicked:!!t.denyClicked,denyError:t.denyError||null};
     for (var i=0;i<evs.length;i++){
       var b=null; try{ b=JSON.parse(evs[i].body||''); }catch(e){ b=null; }
       if(!b) continue;
@@ -299,6 +299,7 @@ if (DECISION === 'deny' && (lastSeen.denySent || lastSeen.denyAnswer !== null)) 
 }
 RESULT.denied = !!lastSeen.denied || (DECISION === 'deny' && !!lastSeen.denySent);
 RESULT.denyClicked = !!lastSeen.denyClicked;
+if (lastSeen.denyError) { RESULT.denyError = String(lastSeen.denyError).slice(0, 300); say('deny error: ' + RESULT.denyError); }
 /* WHAT THE PAGE THREW, IF ANYTHING. Printed whether or not the trace moved: a handler that throws on its first line and a
    click that never reached the button produce the same empty trace, and only this list tells them apart. */
 if (cdp.events && cdp.events.length) {
