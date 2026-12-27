@@ -190,8 +190,12 @@ jobs:
             echo "record: already on main" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          # THE REBASE MUST TOLERATE THE CAPTURE'S OWN UNSTAGED FILES. Measured 2026-12-27, run 52114073453: the
+          # lines were written and committed, and then `git pull --rebase` refused - "cannot pull with rebase: You
+          # have unstaged changes" - because the capture had written shots/ and ev/ into the same tree. autoStash
+          # moves them aside for the rebase and puts them back, which is exactly the case it exists for.
           if git commit -q -m "frames: ${{ inputs.label }} at ${{ inputs.tag }} (${BUILD_ID:-unmeasured}, run ${{ github.run_id }})" \
-             && git pull --rebase --quiet origin main \
+             && git -c rebase.autoStash=true pull --rebase --quiet origin main \
              && git push --quiet origin "HEAD:main"; then
             echo "RECORD COMMITTED: $(git rev-parse --short HEAD) carries this run's line."
             echo "record: committed $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
