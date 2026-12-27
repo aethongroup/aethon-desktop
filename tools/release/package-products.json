@@ -1,0 +1,33 @@
+{
+  "_why": "Which product a package belongs to. The floors file answers 'what code has this package shipped' and its shape (package code scheme) is a contract several guards parse, so it does not carry a product; the release tags do, because every android release is '<product>-android-v<version>'. This file joins the two. Every entry below was MEASURED on 2026-12-27: the newest published android release of the named product was downloaded and the package read out of its own manifest, and it matched. An entry that cannot be measured says so and why, rather than being left out - a package missing from a map is a package nobody joins, and the join would then be a silent skip.",
+  "measured_at": "2026-12-27",
+  "packages": {
+    "app.ferry": {"product": "ferry", "evidence": "ferry-android-v0.1.26 carries app.ferry"},
+    "app.sentrix": {"product": "ident", "evidence": "ident-android-v2.2.97 carries app.sentrix - IDENT ships under this applicationId"},
+    "com.aethon.almahdy": {"product": "almahdy", "evidence": "almahdy-android-v1.0.48 carries com.aethon.almahdy"},
+    "com.aethon.eon": {"product": "eon", "evidence": "eon-android-v1.12.37 carries com.aethon.eon"},
+    "com.aethon.lucid": {"product": "lucid", "evidence": "lucid-android-v1.10.168 carries com.aethon.lucid"},
+    "com.aethon.nur": {"product": "nur", "evidence": "nur-android-v1.0.20 carries com.aethon.nur"},
+    "com.aethon.omniverse": {"product": "cortex", "evidence": "cortex-android-v5.162.23 carries com.aethon.omniverse"},
+    "com.aethon.omniverse.full": {"product": "cortex-full", "evidence": "cortex-full-android-v5.162.29 carries com.aethon.omniverse.full"},
+    "com.aethon.orion": {"product": "orion", "evidence": "orion-android-v0.6.37 carries com.aethon.orion"},
+    "com.aethon.stash": {"product": "stash", "evidence": "stash-android-v1.1.5 carries com.aethon.stash"},
+    "com.alhayat.room": {"product": "alhayat-room", "evidence": "alhayat-room-android-v1.5.292 carries com.alhayat.room"},
+    "com.datum.alhayat": {"product": "alhayat", "evidence": "alhayat-android-v2.7.14 carries com.datum.alhayat"},
+    "com.datum.tv": {"product": "datum-tv", "evidence": "datum-tv-android-v1.0.7 carries com.datum.tv"},
+    "dev.aethongroup.forge": {"product": "forge", "evidence": "forge-android-v1.0.57 carries dev.aethongroup.forge"},
+    "dev.aethongroup.prism": {"product": "prism", "evidence": "prism-android-v1.0.156 carries dev.aethongroup.prism"},
+    "group.aethon.overdrive": {
+      "product": "overdrive",
+      "evidence": "no published release with tag overdrive-android-v* on 2026-12-27, so the product name is the package's own and the link is unmeasured",
+      "measured": false,
+      "reason": "the package has no published android artifact yet, so a versionCode row about it answers could-not-measure rather than passing"
+    },
+    "group.datum.hub": {
+      "product": "hub",
+      "evidence": "no published release with tag hub-android-v* on 2026-12-27, so the product name is the package's own and the link is unmeasured",
+      "measured": false,
+      "reason": "the package has no published android artifact yet, so a versionCode row about it answers could-not-measure rather than passing"
+    }
+  }
+}

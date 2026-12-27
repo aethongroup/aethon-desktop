@@ -134,7 +134,11 @@ def self_test():
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--product", required=False, help="the product whose android releases to read, e.g. ferry")
+    ap.add_argument("--product", required=False,
+                    help="the product whose android releases to read; omit to resolve it from --map")
+    ap.add_argument("--map", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                  "package-products.json"),
+                    help="package-to-product map used when --product is not given")
     ap.add_argument("--package", required=False, help="the applicationId whose floor to compare, e.g. app.ferry")
     ap.add_argument("--repo", default="aethongroup/aethon-desktop")
     ap.add_argument("--floors", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -146,10 +150,35 @@ def main(argv=None):
 
     if a.self_test:
         return self_test()
-    if not a.product or not a.package:
-        print("usage: live-versioncode.py --product ferry --package app.ferry [--record] | --self-test",
+    if not a.package:
+        print("usage: live-versioncode.py --package app.ferry [--product ferry] [--record] | --self-test",
               file=sys.stderr)
         return 2
+    if not a.product:
+        # THE PRODUCT COMES FROM THE MAP, not from a person remembering it. package-products.json joins the
+        # floors file's packages to the release tags' products, and every entry there was measured from the
+        # published APK's own manifest. A package the map does not carry is a red, not a skip: a row that
+        # silently drops a package is a row that reports a product nobody checked.
+        _pp_spec = importlib.util.spec_from_file_location(
+            "package_product", os.path.join(os.path.dirname(os.path.abspath(__file__)), "package-product.py"))
+        _pp = importlib.util.module_from_spec(_pp_spec)
+        _pp_spec.loader.exec_module(_pp)
+        try:
+            _doc, _pkgs = _pp.load(a.map)
+        except (OSError, ValueError) as e:
+            print("COULD-NOT-RUN: %s could not be read as a package-to-product map (%s), so %s was not joined"
+                  % (a.map, e, a.package))
+            return 3
+        try:
+            a.product, _entry = _pp.lookup(_pkgs, a.package)
+        except KeyError:
+            print("FAIL: %s is not in %s, so which product it belongs to is unknown and no artifact was read"
+                  % (a.package, a.map))
+            return 1
+        if not a.product:
+            print("COULD-NOT-RUN: %s belongs to no product: %s"
+                  % (a.package, (_entry or {}).get("reason") or "no reason given"))
+            return 3
     if not token():
         print("COULD-NOT-RUN: no GH_TOKEN or GITHUB_TOKEN, so the published releases were not read and "
               "nothing about the floor was established. A missing token is not an artifact that agrees.")
