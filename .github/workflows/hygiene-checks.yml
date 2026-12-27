@@ -1132,14 +1132,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: The rule refuses when it is broken
-        shell: bash
-        run: node tools/ci/stuck-run-watchdog.test.mjs
-      - name: No run is in progress past its own declared ceiling
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node tools/ci/stuck-run-watchdog.mjs
+      # THE CEILING WATCHDOG IS GONE, AND NOT BECAUSE IT WAS NOISY. It compared a run's age with the largest
+      # timeout-minutes in its workflow - a number that belongs to some other job - so a run that stopped printing
+      # at 08:54 stayed quiet until that ceiling and then named the wrong job. Measured 2026-12-26 on run
+      # 51913154277: 86 minutes on step 71 and a person watching was the only alarm. A ceiling fires on slow and
+      # stays quiet on stuck, which is backwards. The silence watchdog below measures the run's own last activity
+      # and names the open step, and it has now been proved in both directions in a live run (52137245039): quiet
+      # through four minutes of heartbeats, then "SILENT: step 5 ... has said nothing for 6 minutes".
       # A CEILING IS NOT A SILENCE. The step above compares a run's age with the largest timeout-minutes in its
       # workflow - a number that belongs to some other job - so a run that stopped printing at 08:54 stayed quiet
       # until the ceiling and then named the wrong job. Measured 2026-12-26: run 51913154277 sat on step 71 for 86
