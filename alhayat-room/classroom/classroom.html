@@ -1085,69 +1085,25 @@ var __AHCM=(()=>{var Nr=Object.defineProperty;var kp=Object.getOwnPropertyDescri
   return { detect: detect, guessLang: guessLang };
 });
 
-/* The room link: the client half of the transport that replaces the public broker.
+/* The room socket: the one transport the classroom page has.
 
-   OFF BY DEFAULT. With the flag off nothing in this file runs: the app connects to the brokers exactly as
-   it does today, so a build carrying this can land without changing anything for a class.
+   There used to be two, and this file held the switch between them: a public MQTT broker as the old
+   path, this socket as the new one, and a flag choosing between them. The flag is gone, and so is the
+   broker client in app.js. A page that carries a class token does not also carry a second way out that
+   nobody is watching, and a switch that defaults to the old behaviour is the old behaviour.
 
-   With the flag on there are two rules, and they are the reason the file exists:
+   What is left is the socket, shaped like the MQTT client it replaced so the room's own logic above it
+   did not have to move: connect(), subscribe(), publish(topic, bytes), end(), and onMessage(topic, bytes).
 
-   1. NO SILENT FALLBACK. If the socket is down while the flag is on, the room says so. Quietly going back
-      to the public broker would undo the whole point of the change and nobody would know it happened.
-
-   2. THE RETAINED MESSAGE IS DELETED ONLY ON A CONFIRMED IMPORT. The delete is the one irreversible step
-      in the migration. It runs only when the server answered, in so many words, that it stored the
-      document and that the retained copy may go. A failed import, a partial one, a 500, a timeout, a body
-      that does not say deleteRetained:true - the retained message stays and the room keeps working. A
-      stale copy on a public broker is bad; a class losing its document is worse. */
+   The rule that mattered in the switch survives the cut: NO SILENT FALLBACK. When the socket is down the
+   room says so. There is nothing left for it to fall back to, which is the point. */
 
 const RoomLink = (function () {
   const RETRY_MS = 4000;
 
-  function enabled(cfg) {
-    return !!(cfg && cfg.enabled === true && cfg.server);
-  }
 
-  function pick(cfg) {
-    return enabled(cfg) ? 'ws' : 'mqtt';
-  }
 
-  /* The decision, on its own, so it can be read and tested without a socket or a server:
-     delete only when the answer is a success AND says the document was imported AND says the retained
-     message may be deleted. Anything else is no. */
-  function shouldDelete(status, body) {
-    if (status !== 200) return false;
-    if (!body || typeof body !== 'object') return false;
-    return body.imported === true && body.deleteRetained === true;
-  }
-
-  async function importDoc(opts) {
-    const { server, room, payload, topic, token = '', fetchImpl = fetch } = opts;
-    const url = String(server).replace(/\/+$/, '') + '/r/' + encodeURIComponent(room) + '/import';
-    let status = 0;
-    let body = null;
-    try {
-      const res = await fetchImpl(url, {
-        method: 'POST',
-        headers: token ? { 'content-type': 'application/json', 'x-room-token': token } : { 'content-type': 'application/json' },
-        body: JSON.stringify({ payload, topic }),
-      });
-      status = res.status;
-      body = await res.json().catch(() => null);
-    } catch (e) {
-      return { deleted: false, why: 'the server could not be reached: ' + (e && e.message ? e.message : e) };
-    }
-    if (!shouldDelete(status, body)) {
-      const why = status !== 200
-        ? 'the server answered ' + status
-        : body && body.why ? 'the server said: ' + body.why
-          : 'the server did not say the retained message may be deleted';
-      return { deleted: false, why };
-    }
-    return { deleted: true, rev: body.rev };
-  }
-
-  /* The socket, shaped like the MQTT client the app already uses, so Room's own logic does not change:
+  /* The socket, shaped like the MQTT client it replaced, so Room's own logic did not have to change:
      connect(), subscribe(root), publish(topic, bytes, {retain}), end(), and onMessage(topic, bytes). */
   class WsLink {
     constructor(opts) {
@@ -1240,97 +1196,8 @@ const RoomLink = (function () {
     return out;
   }
 
-  /* The migration, in one place and in the order that matters: look, read, post, and only then delete.
-     Every early return keeps the retained message where it is and says which of the two things happened,
-     because a class losing its document is worse than a stale copy on a public broker - and that ordering
-     should be readable in the code, not inferred from it. */
-  async function migrateOnce(opts) {
-    const { hasDoc, postImport, deleteRetained } = opts;
-    /* Every broker is read, not the first one that answers. A retained message lives on one broker, and the
-       page picks whichever answers first, so "the broker" is only ever a statement about the broker that was
-       read. The reading below says, per broker, whether it held a document and how many characters it was. */
-    const readBrokers = opts.readBrokers || (opts.readBroker ? async () => {
-      const one = await opts.readBroker();
-      return one && one.payload ? [{ broker: one.broker || 'the broker', payload: one.payload, topic: one.topic }] : [];
-    } : null);
-    /* The new home is read as bytes, not as a yes/no. "It already has a document" and "it already has THIS
-       document" are different facts: the first stops a migration that is still needed, the second means the
-       retained copy is redundant. Only the second may delete anything. */
-    let home = null;
-    try {
-      home = opts.readHome ? await opts.readHome() : (await hasDoc() ? 'unknown' : null);
-    } catch (e) {
-      return { migrated: false, deleted: false, why: 'the room could not be asked whether it already has a document: ' + (e && e.message ? e.message : e) };
-    }
 
-    let readings;
-    try {
-      readings = await readBrokers();
-    } catch (e) {
-      return { migrated: false, deleted: false, why: 'the brokers could not be read: ' + (e && e.message ? e.message : e) + ' - the retained message stays where it is' };
-    }
-    const all = Array.isArray(readings) ? readings : [];
-    const read = all.map((r) => ({ broker: (r && r.broker) || 'a broker', held: !!(r && r.payload), chars: r && r.payload ? r.payload.length : 0, ...(r && r.error ? { error: r.error } : {}) }));
-    const holding = all.filter((r) => r && r.payload);
-    if (!holding.length) {
-      return { migrated: false, deleted: false, read, why: 'no broker holds a document for this room' };
-    }
-    const shapes = new Set(holding.map((r) => r.payload));
-    if (shapes.size > 1) {
-      return {
-        migrated: false, deleted: false, read,
-        why: 'more than one broker holds a different document for this room (' + holding.map((r) => r.broker + ' ' + r.payload.length + ' chars').join(', ') + '), so nothing was migrated and nothing was deleted',
-      };
-    }
-    const doc = holding[0];
-    const same = holding.slice(1);
-
-    if (home) {
-      const identical = holding.every((r) => r.payload === home);
-      if (!identical) {
-        return {
-          migrated: false, deleted: false, read, from: doc.broker,
-          why: 'the new home holds a different document (' + home.length + ' chars) from the one on ' + doc.broker + ' (' + doc.payload.length + ' chars), so nothing was migrated and nothing was deleted',
-        };
-      }
-      for (const r of holding) {
-        try {
-          await deleteRetained(r.broker);
-        } catch (e) {
-          return { migrated: false, deleted: false, read, from: doc.broker, why: 'the new home already holds this document, but the retained message on ' + r.broker + ' could not be deleted: ' + (e && e.message ? e.message : e) };
-        }
-      }
-      return {
-        migrated: false, deleted: true, read, from: doc.broker,
-        why: 'the new home already held the same document, so nothing was imported and the retained copy is gone',
-      };
-    }
-
-    let out;
-    try {
-      out = await postImport(doc);
-    } catch (e) {
-      return { migrated: false, deleted: false, read, from: doc.broker, why: 'the import could not be posted: ' + (e && e.message ? e.message : e) + ' - the retained message stays where it is' };
-    }
-    if (!out || out.deleted !== true) {
-      return { migrated: false, deleted: false, read, from: doc.broker, why: 'the import did not confirm, so the retained message stays: ' + ((out && out.why) || 'no answer') };
-    }
-    /* The same document held by a second broker is the same bytes, verified above, so it goes too: a stale copy
-       on a public broker is the thing this whole step exists to remove. */
-    for (const r of holding) {
-      try {
-        await deleteRetained(r.broker);
-      } catch (e) {
-        return { migrated: true, deleted: false, read, from: doc.broker, why: 'the document was imported but the retained message on ' + r.broker + ' could not be deleted: ' + (e && e.message ? e.message : e) };
-      }
-    }
-    return {
-      migrated: true, deleted: true, read, from: doc.broker,
-      why: 'imported from ' + doc.broker + ' and the retained message is gone there' + (same.length ? ' and on ' + same.map((r) => r.broker).join(', ') + ', which held the same document' : ''),
-    };
-  }
-
-  return { enabled, pick, shouldDelete, importDoc, migrateOnce, WsLink, toB64, fromB64 };
+  return { WsLink, toB64, fromB64 };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = RoomLink;
@@ -1437,199 +1304,20 @@ async function mentorHashOf(code, word) {
 return { normalizeCode, randomCode, randomId, roomHash, roomHashHex, encryptJSON, decryptJSON, deriveKeyFromSecret, roomHashFromSecret, mentorHashOf };
 })();
 
-/* ==== mqtt.js ==== */
-const __m_mqtt = (function () {
-/* Al-Hayat - minimal MQTT 3.1.1 client over WebSocket (QoS 0 only).
-   No dependencies. Works in the browser and in Node 22+ (global WebSocket). */
-
-const TE = new TextEncoder();
-const TD = new TextDecoder();
-
-function varint(n) {
-  const out = [];
-  do {
-    let b = n % 128;
-    n = Math.floor(n / 128);
-    if (n > 0) b = b | 0x80;
-    out.push(b);
-  } while (n > 0);
-  return Uint8Array.from(out);
-}
-
-function mbin(b) {
-  const out = new Uint8Array(2 + b.length);
-  out[0] = (b.length >> 8) & 0xff;
-  out[1] = b.length & 0xff;
-  out.set(b, 2);
-  return out;
-}
-
-function mstr(s) {
-  const b = TE.encode(s);
-  const out = new Uint8Array(2 + b.length);
-  out[0] = (b.length >> 8) & 0xff;
-  out[1] = b.length & 0xff;
-  out.set(b, 2);
-  return out;
-}
-
-function packet(type, body) {
-  const len = varint(body.length);
-  const out = new Uint8Array(1 + len.length + body.length);
-  out[0] = type;
-  out.set(len, 1);
-  out.set(body, 1 + len.length);
-  return out;
-}
-
-function cat(...parts) {
-  let n = 0;
-  for (const p of parts) n += p.length;
-  const out = new Uint8Array(n);
-  let o = 0;
-  for (const p of parts) { out.set(p, o); o += p.length; }
-  return out;
-}
-
-class MqttClient {
-  constructor(url, opts = {}) {
-    this.url = url;
-    this.clientId = opts.clientId || 'bench_' + Math.random().toString(16).slice(2, 12);
-    this.keepalive = opts.keepalive || 45;
-    this.connectTimeout = opts.connectTimeout || 9000;
-    this.will = opts.will || null;
-    this.onMessage = opts.onMessage || (() => {});
-    this.onOpen = opts.onOpen || (() => {});
-    this.onClose = opts.onClose || (() => {});
-    this.subs = new Set();
-    this.ws = null;
-    this.buf = new Uint8Array(0);
-    this.pingTimer = null;
-    this.connected = false;
-  }
-
-  connect() {
-    return new Promise((resolve, reject) => {
-      let settled = false;
-      const fail = (err) => { if (!settled) { settled = true; reject(err); } };
-      try { this.ws = new WebSocket(this.url, ['mqtt']); } catch (e) { return fail(e); }
-      this.ws.binaryType = 'arraybuffer';
-      /* A WebSocket that opens is not a broker that accepted us. Treating the socket as the
-         connection meant a network that lets the handshake through and then answers nothing
-         showed "Connected" and delivered nothing, and the teacher found out in front of the
-         room. The connection counts when the broker answers CONNECT with CONNACK. */
-      const timer = setTimeout(() => fail(new Error('connect timeout')), this.connectTimeout);
-      this._onConnack = () => {
-        this.connected = true;
-        clearTimeout(timer);
-        if (!settled) { settled = true; resolve(this); }
-        for (const f of this.subs) this._subscribe(f);
-        this.pingTimer = setInterval(() => this._raw(Uint8Array.from([0xc0, 0x00])), Math.max(5, this.keepalive / 2) * 1000);
-        this.onOpen();
-      };
-      this._onRefuse = (rc) => {
-        fail(new Error('broker refused the connection (' + rc + ')'));
-        try { this.ws.close(); } catch (e) { /* already gone */ }
-      };
-      this.ws.onopen = () => {
-        const flags = 0x02 | (this.will ? 0x04 | (this.will.retain ? 0x20 : 0) : 0);
-        const body = cat(
-          mstr('MQTT'),
-          Uint8Array.from([4, flags, (this.keepalive >> 8) & 0xff, this.keepalive & 0xff]),
-          mstr(this.clientId),
-          this.will ? mstr(this.will.topic) : new Uint8Array(0),
-          this.will ? mbin(this.will.payload instanceof Uint8Array ? this.will.payload : TE.encode(String(this.will.payload))) : new Uint8Array(0)
-        );
-        this.ws.send(packet(0x10, body));
-        /* the connection is not up until CONNACK arrives; see _onConnack */
-      };
-      this.ws.onmessage = (ev) => this._onData(ev.data);
-      this.ws.onerror = () => fail(new Error('websocket error'));
-      this.ws.onclose = () => {
-        this.connected = false;
-        clearTimeout(timer);
-        clearInterval(this.pingTimer);
-        fail(new Error('closed before connect'));
-        this.onClose();
-      };
-    });
-  }
-
-  _raw(bytes) { if (this.ws && this.ws.readyState === 1) this.ws.send(bytes); }
-
-  subscribe(filter) { this.subs.add(filter); if (this.connected) this._subscribe(filter); }
-
-  _subscribe(filter) {
-    this._raw(packet(0x82, cat(Uint8Array.from([0, 1]), mstr(filter), Uint8Array.from([0]))));
-  }
-
-  publish(topic, payload, opts = {}) {
-    const body = payload instanceof Uint8Array ? payload : TE.encode(String(payload));
-    this._raw(packet(0x30 | (opts.retain ? 0x01 : 0x00), cat(mstr(topic), body)));
-  }
-
-  _onData(data) {
-    const chunk = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer || data);
-    this.buf = this.buf.length ? cat(this.buf, chunk) : chunk;
-    for (;;) {
-      if (this.buf.length < 2) return;
-      const type = this.buf[0] & 0xf0;
-      let mult = 1, len = 0, i = 1, byte = 0;
-      do {
-        if (i >= this.buf.length) return;
-        byte = this.buf[i++];
-        len += (byte & 0x7f) * mult;
-        mult *= 128;
-      } while (byte & 0x80);
-      const total = i + len;
-      if (this.buf.length < total) return;
-      const body = this.buf.subarray(i, total);
-      this.buf = this.buf.subarray(total);
-      if (type === 0x20) {
-        /* CONNACK: byte 0 is the session flag, byte 1 is the return code, 0 means accepted */
-        const rc = body.length > 1 ? body[1] : 1;
-        if (rc === 0) { if (this._onConnack) this._onConnack(); }
-        else if (this._onRefuse) this._onRefuse(rc);
-        continue;
-      }
-      if (type === 0x30) {
-        const tlen = (body[0] << 8) | body[1];
-        const topic = TD.decode(body.subarray(2, 2 + tlen));
-        const payload = body.subarray(2 + tlen);
-        try { this.onMessage(topic, payload); } catch (e) { /* a listener error must not kill the socket */ }
-      }
-    }
-  }
-
-  end() {
-    clearInterval(this.pingTimer);
-    try { this._raw(Uint8Array.from([0xe0, 0x00])); } catch (e) {}
-    try { this.ws && this.ws.close(); } catch (e) {}
-  }
-}
-
-return { MqttClient };
-})();
-
 /* ==== net.js ==== */
 const __m_net = (function () {
 /* Al-Hayat - the room: presence, live documents, stage, chat and voice signalling
    over a public MQTT relay, with every payload encrypted by the room key.
    No accounts, no server of our own: the room code is the whole capability. */
 
-const { MqttClient } = __m_mqtt;
 const { encryptJSON, decryptJSON, roomHash, normalizeCode, randomId, deriveKeyFromSecret, roomHashFromSecret, mentorHashOf } = __m_crypto;
-/* hivemq first: measured on this app's own topics, it is the one of the three that hands a
-   retained message to a client that subscribes afterwards. A room that forgets its lesson the
-   moment the last phone closes is not a room. emqx drops retained, so it is last. */
-const BROKERS = [
-  'wss://broker.hivemq.com:8884/mqtt',
-  'wss://broker.emqx.io:8084/mqtt',
-];
+/* The room's topics keep the names they had when a public broker carried them: one string per
+   message kind under one prefix. The prefix is a name inside the room now, not an address, and the
+   transport under it is the room's own socket. */
 const PREFIX = 'bench1';
-/* THE ROOM SERVER IS OFF. With enabled:false nothing below changes a student's session: the app connects
-   to the brokers exactly as it does today. Turning it on is the owner's decision, not a deploy step, and
-   when it is on there is no quiet return to the broker - see _connect(). */
+/* THERE IS ONE TRANSPORT AND IT IS THIS ONE. The public brokers are not in this file any more: not as a
+   fallback, not behind a flag. A build that names no room server therefore has no room - _connect() has
+   nothing else to open, and the room says so rather than reaching for something nobody is watching. */
 /* The build may name a room server: ALHAYAT_ROOM_SERVER='{"enabled":true,"server":"https://..."}' replaces
    the marker, and an empty marker falls back to off. A flagged build is something a build says out loud,
    not something someone edits into the source and forgets. */
@@ -1664,7 +1352,7 @@ class Room {
     /* the class's mentor word, as a hash; empty until a phone sets it or a peer's retained copy
        arrives. Never the word itself: nothing but this hash is published. */
     this.mentorHash = '';
-    this.brokers = opts.brokers || BROKERS;
+    this.brokers = [];
     this.listeners = new Map();
     this.peers = new Map();     // cid -> {name, role, lang, t}
     this.docs = new Map();      // cid -> {name, lang, text, t}
@@ -1701,90 +1389,6 @@ class Room {
      document and that the retained copy may go. Every other outcome leaves the retained message where it is and
      says which of the two things happened: a stale copy on a public broker is bad, a class losing its document
      is worse. */
-  async _migrateOnce() {
-    if (!RoomLink.enabled(ROOM_SERVER) || this.migrated) return null;
-    const base = String(ROOM_SERVER.server).replace(/\/+$/, "");
-    const room = encodeURIComponent(this.code);
-    const out = await RoomLink.migrateOnce({
-      hasDoc: async () => {
-        const res = await fetch(base + "/r/" + room + "/doc", { cache: "no-store" });
-        if (!res.ok) throw new Error("the room server answered " + res.status);
-        const held = await res.json();
-        return !!(held && held.payload);
-      },
-      readHome: async () => {
-        const res = await fetch(base + "/r/" + room + "/doc", { cache: "no-store" });
-        if (!res.ok) throw new Error("the room server answered " + res.status);
-        const held = await res.json();
-        return (held && held.payload) || null;
-      },
-      readBrokers: () => this._readRetainedDocs(),
-      postImport: (doc) => { this._lastImport = doc; return RoomLink.importDoc({ server: base, room: this.code, payload: doc.payload, topic: doc.topic, token: this.token }); },
-      deleteRetained: (broker) => this._deleteRetainedDoc(broker),
-    });
-    this.migrated = out;
-    /* An import that landed is only half the job: the phone that carried the document across has to hold it
-       too, or its own next publish writes an empty document over the class's - which is exactly what happened
-       in the scratch room. So the imported bytes are decrypted and applied here, before this promise settles,
-       and the publish gate above waits for this, not for the import's answer alone. */
-    if (out && out.migrated && this._lastImport && this._lastImport.payload) {
-      try {
-        const parsed = await decryptJSON(this.key, RoomLink.fromB64(this._lastImport.payload));
-        if (parsed) this._ingestRoomDoc({ json: JSON.stringify(parsed), rev: 0 });
-      } catch (e) { /* a document this phone cannot read is still on the server; it is not a reason to publish */ }
-    }
-    this.docApplied = !!(out && out.migrated);
-    this.emit("migration", out);
-    return out;
-  }
-
-  /* Every broker is read, one client each, and the client is closed straight after: the point is to take the
-     copy that exists now and to know which broker holds it, not to keep listening to a broker we are leaving.
-     The result is one reading per broker, so the migration can say which held the document and which held
-     nothing instead of treating "the broker" as a single thing. */
-  _readRetainedDocs() {
-    const topic = this.topicRoot + "/doc";
-    const one = (url) => new Promise((resolve) => {
-      let done = false;
-      const finish = (v) => { if (done) return; done = true; try { client.end(); } catch (e) {} resolve(v); };
-      const client = new MqttClient(url, {
-        clientId: "bench1_mig_" + this.cid + "_" + randomId(2),
-        keepalive: 20,
-        connectTimeout: 6000,
-        onMessage: (t, payload) => {
-          if (t !== topic) return;
-          if (!payload || !payload.length) return finish({ broker: url, payload: null, topic: t });
-          finish({ broker: url, payload: RoomLink.toB64(payload), topic: t });
-        },
-        onClose: () => finish({ broker: url, payload: null }),
-      });
-      client.connect().then(() => client.subscribe(topic)).catch((e) => finish({ broker: url, payload: null, error: (e && e.message) || 'the broker did not open' }));
-      setTimeout(() => finish({ broker: url, payload: null, error: 'no answer within 8 s' }), 8000);
-    });
-    return Promise.all(this.brokers.map(one));
-  }
-
-  /* The delete is a zero-length retained message on the same topic, which is what "no retained message" means
-     in MQTT. It runs only after a confirmed import. */
-  _deleteRetainedDoc(broker) {
-    return new Promise((resolve, reject) => {
-      const topic = this.topicRoot + "/doc";
-      let done = false;
-      const finish = (err) => { if (done) return; done = true; try { client.end(); } catch (e) {} err ? reject(err) : resolve(); };
-      const client = new MqttClient(broker || this.brokers[0], {
-        clientId: "bench1_del_" + this.cid + "_" + randomId(2),
-        keepalive: 20,
-        connectTimeout: 6000,
-        onMessage: () => {},
-        onClose: () => finish(new Error("the broker closed before the delete was sent")),
-      });
-      client.connect()
-        .then(() => { client.publish(topic, new Uint8Array(0), { retain: true }); setTimeout(() => finish(null), 1200); })
-        .catch((e) => finish(e));
-      setTimeout(() => finish(null), 6000);
-    });
-  }
-
   /* The room server hands the room's document over as soon as the socket opens, so a phone that joins a
      room that has been through the migration sees the lesson without anyone publishing it. */
   _ingestRoomDoc(doc) {
@@ -1830,8 +1434,6 @@ class Room {
        not from a binding above: the build splits this file across script blocks and a binding
        declared in one block is not visible in another, which is how a token goes silently missing. */
     this.token = String(this._token || '');
-    const seed = parseInt(this.hash.slice(0, 6), 16);
-    this.brokerIndex = seed % this.brokers.length;
     this.emit('status', { state: 'connecting' });
     await this._connect();
     this._announce();
@@ -1842,123 +1444,6 @@ class Room {
       this._sweep();
     }, 15000);
     return this;
-  }
-
-  /* Open one broker. Each call is independent: whichever answers is held, and the room's status
-     is online as soon as one is, so a slow or dead broker never holds the class up. */
-  _open(url) {
-    /* Counted so a device pass can read the number off the screen rather than infer it: with the room
-       server flag on, the count must stay 0 for the whole session, and the sentence the room shows when
-       the socket drops carries it. */
-    this.brokerOpens = (this.brokerOpens || 0) + 1;
-    const client = new MqttClient(url, {
-      clientId: 'bench1_' + this.cid + '_' + randomId(2),
-      keepalive: 45,
-      connectTimeout: 6000,
-      will: { topic: this.topicRoot + '/p/' + this.cid, payload: new Uint8Array(0), retain: true },
-      onMessage: (topic, payload) => this._ingest(topic, payload),
-      onClose: () => this._dropBroker(url),
-    });
-    return client.connect().then(() => {
-      if (this.status === 'left') { try { client.end(); } catch (e) {} return; }
-      if (this.clients.some((c) => c.url === url)) { try { client.end(); } catch (e) {} return; }
-      this.clients.push({ url, client });
-      try { client.subscribe(this.topicRoot + '/#'); } catch (e) { /* the socket is not up yet */ }
-      this.status = 'online';
-      this.reconnectDelay = 1000;
-      this.emit('status', { state: 'online', broker: url, brokers: this.clients.length });
-      /* Say who we are here, and hand this broker the room state this phone already holds: a phone
-         that was on one broker while the class was writing on another must not leave a broker
-         without the lesson, the removal list, or our own presence. */
-      this._announce();
-      if (this.kicks.length) this._publishKicks();
-      if (this.mentorHash) this._publishMentor();
-      if (this.myDoc && this.myDoc.text && this.myDoc.seq >= (this.seq || 0)) this._publishShared();
-    }).catch(() => { /* that broker is not reachable from this phone right now */ });
-  }
-
-  async _connect() {
-    if (RoomLink.pick(ROOM_SERVER) === 'ws') return this._connectRoomServer();
-    const have = new Set(this.clients.map((c) => c.url));
-    const opening = this.brokers.filter((u) => !have.has(u)).map((u) => this._open(u));
-    let lastErr = null;
-    await new Promise((resolve) => {
-      let settled = false;
-      const done = () => { if (!settled) { settled = true; clearInterval(tick); clearTimeout(cap); resolve(); } };
-      /* one broker answering is a room; the rest join when they arrive */
-      const tick = setInterval(() => { if (this.clients.length) done(); }, 120);
-      const cap = setTimeout(done, 7000);
-      Promise.all(opening.map((p) => p.catch((e) => { lastErr = e; }))).finally(done);
-    });
-    if (this.clients.length) return;
-    this.status = 'offline';
-    this.emit('status', { state: 'offline', error: String(lastErr && lastErr.message || lastErr || 'no broker reachable') });
-    this._scheduleReconnect();
-    throw lastErr || new Error('no broker reachable');
-  }
-
-  /* The room server, when the flag is on. One socket per room, and no broker anywhere in this path: a
-     socket that will not open is reported to the mentor rather than quietly becoming MQTT, because a
-     silent fallback would put the class back on the public broker and nobody would know it happened. */
-  async _connectRoomServer() {
-    if (this.link) return;
-    const base = String(ROOM_SERVER.server).replace(/^http/, 'ws').replace(/\/+$/, '');
-    if (!this.token) {
-      /* No token, no room. Saying so is the whole point: a room that refuses every write while looking
-         connected is worse than one that says it cannot open. */
-      this.status = 'offline';
-      this.emit('status', { state: 'room-no-token' });
-      throw new Error('this room needs the link it was made with');
-    }
-    const url = base + '/r/' + encodeURIComponent(this.code) + '/ws';
-    const link = new RoomLink.WsLink({
-      url,
-      token: this.token,
-      /* The server hands the room's document back as a message on the topic it came in on, which is what
-         the broker's retained message was - so it goes through the app's own reader, decrypts with the room
-         key, and nothing above this line knows the transport moved. */
-      onMessage: (topic, bytes) => this._ingest(topic, bytes),
-      onState: (st) => {
-        if (st.state === 'online') {
-          this.status = 'online';
-          this.emit('status', { state: 'online', broker: url, brokers: 1, roomServer: true });
-        } else if (st.state === 'down') {
-          this.status = 'reconnecting';
-          /* The same sentence, and the same number in it, as the path where the socket never opened: a room
-             that cannot reach its server says the same thing whichever way it found out. */
-          this.emit('status', {
-            state: 'room-server-down',
-            error: 'the room server is not reachable (brokers opened: ' + (this.brokerOpens || 0) + ')',
-          });
-        }
-      },
-    });
-    try {
-      await link.connect();
-      this.link = link;
-      /* after the socket is up, and not before: the room has to be reachable before its old document is carried
-         into it, or the import would post to a server that is not there and a delete could follow it */
-      this.migrationSettled = this._migrateOnce().catch(() => {}).then((out) => { this.migrationDone = true; return out; });
-    } catch (e) {
-      this.status = 'offline';
-      this.emit('status', {
-        state: 'room-server-down',
-        error: 'the room server is not reachable: ' + (e && e.message ? e.message : e) + ' - the room is not on the public broker (brokers opened: ' + (this.brokerOpens || 0) + ')',
-      });
-      this._scheduleReconnect();
-      throw e;
-    }
-  }
-
-  /* One broker going away is not the room going away: the others still carry it, and the missing
-     one is opened again on the next reconnect. */
-  _dropBroker(url) {
-    if (this.status === 'left') return;
-    this.clients = this.clients.filter((c) => c.url !== url);
-    if (this.clients.length) { this.emit('status', { state: 'online', broker: this.clients[0].url, brokers: this.clients.length }); return; }
-    this.status = 'reconnecting';
-    this.emit('status', { state: 'reconnecting' });
-    this._scheduleReconnect();
   }
 
   _scheduleReconnect() {
@@ -1979,8 +1464,7 @@ class Room {
     /* With the room server on, everything the app publishes goes down that one socket. The topic is carried
        as it is, because the room's own logic names its messages by topic and none of that changes for the
        transport. */
-    if (this.link) { try { this.link.publish(topic, payload); } catch (e) { /* the socket says it is down */ } return; }
-    for (const c of this.clients) { try { c.client.publish(topic, payload, opts); } catch (e) { /* one broker down */ } }
+    if (this.link) { try { this.link.publish(topic, payload); } catch (e) { /* the socket says it is down */ } }
   }
 
   async _announce() {
@@ -2179,21 +1663,66 @@ class Room {
   cursor(pos) { return this.sendEvent({ type: 'cursor', pos }); }
   raiseHand(up) { return this.sendEvent({ type: 'hand', up: !!up }); }
 
+  async _connect() {
+    /* ONE TRANSPORT. There is no broker path left in this file to fall back to, so a room that cannot
+       reach its server says so instead of quietly becoming a public MQTT room. */
+    return this._connectRoomServer();
+  }
+
+  /* The room server: one socket per room. A socket that will not open is reported rather than becoming
+     something else, because a silent fallback would put the class back on a public broker and nobody
+     would know it happened. */
+  async _connectRoomServer() {
+    if (this.link) return;
+    const base = String(ROOM_SERVER.server).replace(/^http/, 'ws').replace(/\/+$/, '');
+    if (!this.token) {
+      /* No token, no room. Saying so is the whole point: a room that refuses every write while looking
+         connected is worse than one that says it cannot open. */
+      this.status = 'offline';
+      this.emit('status', { state: 'room-no-token' });
+      throw new Error('this room needs the link it was made with');
+    }
+    const url = base + '/r/' + encodeURIComponent(this.code) + '/ws';
+    const link = new RoomLink.WsLink({
+      url,
+      token: this.token,
+      /* The server hands the room's document back as a message on the topic it came in on, so it goes
+         through the app's own reader and nothing above this line knows the transport moved. */
+      onMessage: (topic, bytes) => this._ingest(topic, bytes),
+      onState: (st) => {
+        if (st.state === 'online') {
+          this.status = 'online';
+          this.emit('status', { state: 'online', roomServer: true });
+        } else if (st.state === 'down') {
+          this.status = 'reconnecting';
+          this.emit('status', { state: 'room-server-down', error: 'the room server is not reachable' });
+        }
+      },
+    });
+    try {
+      await link.connect();
+      this.link = link;
+    } catch (e) {
+      this.status = 'offline';
+      this.emit('status', { state: 'room-server-down', error: 'the room server is not reachable: ' + (e && e.message ? e.message : e) });
+      this._scheduleReconnect();
+      throw e;
+    }
+  }
+
   leave() {
     this.status = 'left';
     clearInterval(this.hbTimer);
     clearTimeout(this.docTimer);
     clearTimeout(this.reconnectTimer);
-    const clients = this.clients.slice();
-    for (const { client } of clients) {
-      try { client.publish(this.topicRoot + '/p/' + this.cid, new Uint8Array(0), { retain: true }); } catch (e) { /* one broker down */ }
-      setTimeout(() => { try { client.end(); } catch (e) {} }, 250);
-    }
+    /* No retained message to clear any more: the room's presence is its sockets, and closing the socket is
+       the whole of leaving. */
+    if (this.link) { try { this.link.end(); } catch (e) {} this.link = null; }
     this.clients = [];
   }
 }
 
-return { BROKERS, PREFIX, Room };
+return { PREFIX, Room };
 })();
 
 /* ==== editor.js ==== */
