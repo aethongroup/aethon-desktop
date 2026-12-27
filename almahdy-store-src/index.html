@@ -822,10 +822,25 @@ var __shlDone=false;
    them had been acknowledged, which is a flash of unstyled content on anything slower than an
    emulator. So the caller hands in what should happen after, and it runs from here. */
 var __shlThen=[];
+/* THE SHELL SIGNAL MUST NOT WAIT FOR A FRAME, for the same reason the fade must not: a WebView that is not
+   painting runs no requestAnimationFrame callback, and this signal was gated behind a frame chain that needs
+   paint entries or eight frames. Measured 2026-12-27 (gate run 52163397011): the page did not commit until
+   23093 ms, the frame chain never got its frames, the wrapper's own valve fired at 8000 ms saying "the page
+   never spoke", and when the signals finally landed the DATA marker arrived at 23104 ms and the SHELL marker
+   at 23258 ms - the numbers on screen before the app had said its frame was up, which is exactly the ordering
+   this page has an explicit rule against. The same run's second launch, where the page painted normally, had
+   the order right (shell 2324, data 2365): the defect is the frame dependency, not the ordering rule.
+   So the shell is sent on whichever comes first - the frame chain or a 50 ms floor - and the data signal
+   refuses to go before it. */
+var __shellSent=false;
 function __shlFire(){var q=__shlThen;__shlThen=[];for(var i=0;i<q.length;i++){try{q[i]()}catch(_){}}}
 function shellReady(then){if(then)__shlThen.push(then);if(__shlDone)return;__shlDone=true;
  try{pgrep('shellReady, bridge shell='+(window.AlmahdyProbe?typeof window.AlmahdyProbe.shell:'no AlmahdyProbe'))}catch(_){}
- try{if(!window.AlmahdyProbe||typeof window.AlmahdyProbe.shell!=='function'){__shlFire();return}}catch(_){__shlFire();return}
+ try{if(!window.AlmahdyProbe||typeof window.AlmahdyProbe.shell!=='function'){__shellSent=true;__shlFire();return}}catch(_){__shellSent=true;__shlFire();return}
+ var sendShell=function(){if(__shellSent)return;__shellSent=true;
+  try{window.AlmahdyProbe.shell()}catch(_){}
+  try{__shlFire()}catch(_){}};
+ setTimeout(sendShell,50);
  var n=0;
  var tick=function(){n++;var painted=false,boxed=false;
   try{painted=performance.getEntriesByType('paint').length>0}catch(_){painted=true}
@@ -848,14 +863,18 @@ function shellReady(then){if(then)__shlThen.push(then);if(__shlDone)return;__shl
       still running when the gate looked 170 ms after the reveal it had been asked for at 1094. The mark
       still drops on the wrapper's visual-state answer, so the order a person meets is unchanged - only the
       moment the wrapper is told the page has content moves. */
+   sendShell();
    signalReady();
-   try{window.AlmahdyProbe.shell()}catch(_){}
-   __shlFire();
    return}
   requestAnimationFrame(tick)};
  requestAnimationFrame(function(){requestAnimationFrame(tick)})}
 function drawShell(){try{var m=document.getElementById('m');if(!m||m.getAttribute('data-shell')==='1'||S){try{pgrep('drawShell skipped: m='+!!m+' seen='+(m&&m.getAttribute('data-shell'))+' S='+!!S)}catch(_){}return}m.setAttribute('data-shell','1');try{document.body.classList.add('opening-ground')}catch(_){}m.innerHTML='<div class="card" id="shl"><h3>المهدي</h3><div class="shlb"><span></span><span></span><span></span></div><div class="mut" id="shlt" style="display:none">بيتم التحميل…</div></div>';try{var _b=document.getElementById('shl').getBoundingClientRect();pgrep('shell card at '+Math.round(_b.left)+','+Math.round(_b.top)+','+Math.round(_b.width)+','+Math.round(_b.height)+' vw='+Math.round(window.innerWidth)+' vh='+Math.round(window.innerHeight))}catch(_){}CARDW=_ms();try{pgrep('card written at='+CARDW)}catch(_){}shellReady();setTimeout(function(){var t=document.getElementById('shlt');if(t&&document.getElementById('shl'))t.style.display=''},600)}catch(_){}}
-function signalReady(){try{if(!window.AlmahdyProbe||typeof window.AlmahdyProbe.ready!=='function')return;requestAnimationFrame(function(){requestAnimationFrame(function(){try{window.AlmahdyProbe.ready()}catch(_){}})})}catch(_){}}
+function signalReady(){/* THE DATA MARKER WAITS FOR THE SHELL MARKER. A row that says the numbers landed before the app
+   said its frame was up is a row about this ordering, and it is right to be red: a person must never see
+   numbers before the frame that holds them is acknowledged. If the shell has not been sent yet, this waits
+   in the same queue the shell fires. */
+ if(!__shellSent){__shlThen.push(signalReady);return}
+ try{if(!window.AlmahdyProbe||typeof window.AlmahdyProbe.ready!=='function')return;requestAnimationFrame(function(){requestAnimationFrame(function(){try{window.AlmahdyProbe.ready()}catch(_){}})})}catch(_){}}
 function dropMark(why){if(splDone)return;splDone=true;var e=document.getElementById('spl');if(!e){try{pgrep('openmark drop skipped: no #spl, reason='+(why||'none'))}catch(_){}return}var w=window.__APPMODE?0:Math.max(0,350-(performance.now()-(SPL0||performance.now())));try{pgrep('openmark dropped at='+_ms()+' reason='+(why||'none')+' since_write='+(CARDW?_ms()-CARDW:-1)+' since_paint='+(SPLAT?_ms()-SPLAT:-1)+' delay='+Math.round(w))}catch(_){}/* الأيقونة بس، مرة واحدة، وسريعة: تفضل ظاهرة 350 مللي كحد أقصى وبعدين تمشي أول ما أول رسم يوصل، في التطبيق وفي المتصفح */setTimeout(function(){try{pgrep('ground fade start at='+_ms())}catch(_){}try{document.body.style.transition='background-color 200ms linear'}catch(_){}try{e.remove()}catch(x){}try{document.body.classList.remove('opening-ground')}catch(_){}try{pgrep('openmark removed at='+_ms())}catch(_){}setTimeout(function(){try{document.body.style.transition=''}catch(_){}try{pgrep('ground fade end at='+_ms())}catch(_){}},260)},w)}
 window.__mahdyCardPainted=function(){try{pgrep('wrapper says the card is drawn at='+_ms()+' since_write='+(CARDW?_ms()-CARDW:-1))}catch(_){}dropMark('wrapper-visual-state')};
 /* جوه التطبيق العلامة مبتنزلش هنا: البيانات بتيجي قبل ما الكارت يرسم، وده بالظبط اللي كان بيخلي
