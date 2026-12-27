@@ -722,17 +722,25 @@ export async function disagreementOutcome(d, row, prior, answers = feedAssetVerd
     if (answered) return { serve: true, code: 'witness_stale', first_seen: null, seen_count: 0 };
     return v.could_not_measure ? unmeasured() : { serve: false, code: 'feed_asset_unreachable' };
   }
+  /* WHEN THE ROUTER WAS READ, NOT WHEN THE FEED WAS BUILT. A reader takes the timestamp on this note for the
+     moment of measurement, and it was not: it was d.feed_published, the generation's own publish time, so a
+     note written at 16:56 still read as current at 19:06 after the router had caught up - measured on the eon
+     rows of the 16:56:26.098Z generation, where /latest/eon/android answered v1.12.36 when the row was
+     written and v1.12.37 twenty minutes later. read_at is the moment this generation asked the router, and
+     first_seen is now that same moment on the first sighting, so the note carries the age of its own answer. */
+  const readAt = new Date().toISOString();
   const pair = prior && Number(prior.seen_count) > 0
     && prior.worker_tag === tagOfUrl(d.worker) && prior.feed_tag === tagOfUrl(d.feed) ? prior : null;
   if (pair) {
-    return { serve: false, code: 'layers_disagree', first_seen: pair.first_seen, seen_count: Number(pair.seen_count) + 1 };
+    return { serve: false, code: 'layers_disagree', first_seen: pair.first_seen, seen_count: Number(pair.seen_count) + 1, read_at: readAt };
   }
   if (!answered) return v.could_not_measure ? unmeasured() : { serve: false, code: 'feed_asset_unreachable' };
   return {
     serve: true,
     code: 'layers_disagree',
-    first_seen: (prior && prior.first_seen) || d.feed_published || new Date().toISOString(),
-    seen_count: 1
+    first_seen: (prior && prior.first_seen) || readAt,
+    seen_count: 1,
+    read_at: readAt
   };
 }
 
@@ -769,7 +777,7 @@ export function priorDisagreement(feed, product, os) {
   if (note && Number(note.seen_count) > 0) return note;
   const held = (p.unavailable && p.unavailable[os]) || null;
   if (held && held.code === 'layers_disagree' && Number(held.seen_count) > 0) {
-    return { worker_tag: held.worker_tag, feed_tag: held.feed_tag, first_seen: held.first_seen, seen_count: Number(held.seen_count) };
+    return { worker_tag: held.worker_tag, feed_tag: held.feed_tag, first_seen: held.first_seen, seen_count: Number(held.seen_count), read_at: held.read_at };
   }
   return null;
 }
@@ -1532,7 +1540,7 @@ if (process.argv.includes('--self-test')) {
     if (!(g2.disagreements.length === 1 && g2.disagreements[0].code === 'layers_disagree')) failures.push('witness: a witness written after the row and still disagreeing must stay layers_disagree, got ' + JSON.stringify(g2.disagreements.map((d) => d.code)));
     // 4. first sighting: served, with the pair recorded so the next generation can count it
     const first = await disagreementOutcome(g2.disagreements[0], row, null, bytes);
-    if (!(first.serve === true && first.seen_count === 1 && first.first_seen === new Date(row.published).toISOString())) failures.push('withhold: a disagreement seen for the first time must be served with its pair recorded, got ' + JSON.stringify(first));
+    if (!(first.serve === true && first.seen_count === 1 && first.first_seen === first.read_at && first.read_at !== new Date(row.published).toISOString())) failures.push('withhold: a disagreement seen for the first time must be served with its pair recorded, and the note must carry the moment the router was read rather than the row\'s publish time, got ' + JSON.stringify(first));
     // 5. the same pair a generation later: withheld, and it keeps the first sighting so the reason can say
     // how long it has been broken
     const again = await disagreementOutcome(g2.disagreements[0], row, { worker_tag: 'forge-android-v1.0.29', feed_tag: 'forge-android-v1.0.30', first_seen: '2026-12-11T08:00:00.000Z', seen_count: 1 }, bytes);
