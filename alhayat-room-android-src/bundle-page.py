@@ -195,6 +195,14 @@ def main():
 
     html = html.replace('<link rel="stylesheet" href="styles.css">',
                         '<style>\n%s\n%s\n</style>' % (fonts_css, css))
+    # THE SECOND STYLESHEET. The page links desktop.css for the window's layout from 1080 up, and it was added to
+    # index.html without teaching this bundler about it - so the Android cut began refusing with "the page still
+    # points at files it would have to fetch: ['desktop.css']" (run 52148713153, 2026-12-27), and no APK could be
+    # cut at all. Same treatment as styles.css, in the same order the page linked them, so the cascade is unchanged.
+    if os.path.isfile(os.path.join(S, 'desktop.css')):
+        desktop_css = open(os.path.join(S, 'desktop.css'), encoding='utf-8').read()
+        html = html.replace('<link rel="stylesheet" href="desktop.css">',
+                            '<style>\n%s\n</style>' % desktop_css)
     html = html.replace('<script>',
                         '<script>window.AH_ROOM_BASE="%s";</script>\n<script>' % a.room_base, 1)
     html = html.replace('<head>', '<head>\n<!-- alhayat-web-%s -->' % a.version, 1)
