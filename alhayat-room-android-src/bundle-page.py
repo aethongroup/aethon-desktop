@@ -210,6 +210,12 @@ def main():
     # six-behaviours run died at its first step on that sentence (run 52082057097, "the shell this tree builds:
     # alhayat-room-web-1.5.281 / refusing: alhayat-room/app/index.html carries a hand-written <meta name="build">").
     # A guard that fires on the question is not guarding the answer: this matches the TAG.
+    # ABSENT AND STALE ARE DIFFERENT FACTS, AND ONLY ONE OF THEM CAN LIE. This file used to be the guard's input
+    # only after the page was composed, and the composed page is written to the tree path - so for a while the
+    # thing being refused was a CHECKED-IN copy of that asset (alhayat-room-web-1.5.24, while the tree built
+    # 1.5.282): the guard was reporting a state the build had already left. The twin is deleted and ignored now,
+    # so this refusal can only fire on a page someone handed the script. A lane that skips the compose step gets
+    # a missing file, which is loud, rather than an old number, which reads like a product defect.
     if declares_build_tag(html):
         sys.exit('refusing: %s/index.html carries a hand-written <meta name="build">; the room shell stamp '
                  'comes from version.json only, or the package declares a shell nobody deployed' % S)
