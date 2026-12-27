@@ -27,12 +27,14 @@ set -eu
 # and its absence is could-not-run.
 command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no curl on this machine, so nothing was proved here"; exit 3; }
 command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
-HOLDS=""; TREE=""; DEST=""; SERVED=""; URL=""; REC=tools/android/publish-destinations.txt
+HOLDS=""; TREE=""; DEST=""; SERVED=""; URL=""; PAGE=""; SERVED_SHA=""; REC=tools/android/publish-destinations.txt
 while [ $# -gt 0 ]; do
   case "$1" in
     --holds) HOLDS=$2; shift 2 ;;
     --tree) TREE=$2; shift 2 ;;
     --dest) DEST=$2; shift 2 ;;
+    --page) PAGE=$2; shift 2 ;;
+    --served-sha) SERVED_SHA=$2; shift 2 ;;
     --served) SERVED=$2; shift 2 ;;
     --served-url) URL=$2; shift 2 ;;
     --record) REC=$2; shift 2 ;;
@@ -87,11 +89,33 @@ if [ -z "$SERVED" ]; then
   [ -n "$SERVED" ] || { echo "COULD-NOT-RUN: $URL/version.json names no version" >&2; exit 3; }
 fi
 
+# A HOLD THAT COMPARES A VERSION PROTECTS THE NUMBER, NOT THE PAGE. While the store already serves the version the
+# hold names, the version cannot tell a fix apart from a republish: both are "1.0.50". So the comparison here is of
+# the page's own bytes. A page that differs is the one way a fix lands on a store whose number cannot move, and a
+# page that is byte-identical is a republish nobody asked for - the hold keeps its meaning by refusing that.
+# Neither answer is guessed: if the page cannot be read on either side, this is COULD-NOT-RUN.
 if [ "$SERVED" = "$HV" ]; then
-  emit true "HELD: the store already serves $SERVED, which is the version the hold names (since $HS)" \
-            "HELD: $HR" \
-            "HELD: released when $HW" \
-            "HELD: nothing is published by this run - the store is standing still where the hold put it. This is a decision recorded in $HOLDS, not a failure; the gates below still run."
+  [ -n "$PAGE" ] || [ -f "$(dirname "$TREE")/index.html" ] || {
+    echo "COULD-NOT-RUN: the store serves $SERVED and no page was named, so whether this deploy changes the page or republishes it was not measured" >&2; exit 3; }
+  [ -n "$PAGE" ] || PAGE=$(dirname "$TREE")/index.html
+  [ -f "$PAGE" ] || { echo "COULD-NOT-RUN: $PAGE does not exist, so what this deploy would publish was not measured" >&2; exit 3; }
+  TREE_SHA=$(sha256sum "$PAGE" 2>/dev/null | cut -d' ' -f1)
+  [ -n "$TREE_SHA" ] || { echo "COULD-NOT-RUN: $PAGE could not be hashed, so what this deploy would publish was not measured" >&2; exit 3; }
+  if [ -z "$SERVED_SHA" ]; then
+    [ -n "$URL" ] || URL=$(awk -v want="$DEST" '/^ALMAHDY/ { dest=($3=="gate")?"gate":"production"; if (dest==want) { print $2; exit } }' "$REC" 2>/dev/null || true)
+    [ -n "$URL" ] || { echo "COULD-NOT-RUN: $REC names no destination '$DEST' for ALMAHDY, so the page it serves is unknown" >&2; exit 3; }
+    SERVED_SHA=$(curl -fsS --max-time 20 "$URL/" 2>/dev/null | sha256sum | cut -d' ' -f1)
+    [ -n "$SERVED_SHA" ] || { echo "COULD-NOT-RUN: $URL/ could not be read, so whether the page changed was not measured" >&2; exit 3; }
+  fi
+  if [ "$TREE_SHA" = "$SERVED_SHA" ]; then
+    emit true "HELD: the store already serves $SERVED, which is the version the hold names (since $HS), and the page this run would publish is byte-identical to the one it serves ($TREE_SHA)" \
+              "HELD: $HR" \
+              "HELD: released when $HW" \
+              "HELD: nothing is published by this run - republishing the same bytes is not a reason to touch a held store."
+    exit 0
+  fi
+  echo "one move: the store serves $SERVED and the hold names it, and the page this run would publish differs from the one served ($TREE_SHA, not $SERVED_SHA) - the number stands still and the page moves"
+  emit false "one move: same version $SERVED, different page ($TREE_SHA), so this run publishes the page and leaves the number where the hold put it"
   exit 0
 fi
 
