@@ -1746,6 +1746,25 @@ function viewLesson(id) {
   </div>`;
 }
 
+/* THE CORRECT ANSWER IS NOT ALWAYS THE FIRST ONE. His words, 26 December 11:32: «كل الاختيارات الصحيحة بتكون في أول
+   اختيار ودا خطأ» - every correct answer is the first option, and that is wrong. The stored data has a: 0 on all 189
+   choice exercises, so the render order was the stored order and the answer sat first every time.
+
+   The shuffle is at render time and never touches the stored data: the answer stays bound to the option (data-opt keeps
+   the STORED index and the grader compares that, so a shuffled render still marks the right option), and the order is
+   drawn once per question per page life and then held - an order that changed under the student's finger between two
+   paints would move the option he was about to press. */
+const optionOrder = new Map();
+function orderFor(key, n) {
+  const have = optionOrder.get(key);
+  if (have && have.length === n) return have;
+  const a = [];
+  for (let k = 0; k < n; k++) a.push(k);
+  for (let k = n - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); const tmp = a[k]; a[k] = a[j]; a[j] = tmp; }
+  optionOrder.set(key, a);
+  return a;
+}
+
 function exerciseHtml(lessonId, e, i, done) {
   const head = `<div class="qn">${String(i + 1).padStart(2, "0")}</div><div class="qh" dir="auto">${tt(e.q)}</div>`;
   if (e.type === "task") {
@@ -1756,7 +1775,7 @@ function exerciseHtml(lessonId, e, i, done) {
   }
   if (e.type === "choice") {
     return `<div class="exq" data-ex="${lessonId}:${i}">${head}
-      <div class="opts">${e.opts.map((o, k) => `<button class="opt ${done && k === e.a ? "ok" : ""}" data-opt="${k}"><span class="mk">✓</span><span>${o}</span></button>`).join("")}</div>
+      <div class="opts">${orderFor(lessonId + ":" + i, e.opts.length).map((k) => `<button class="opt ${done && k === e.a ? "ok" : ""}" data-opt="${k}"><span class="mk">✓</span><span>${e.opts[k]}</span></button>`).join("")}</div>
       <div class="why" ${done ? "" : "hidden"}><b style="color:var(--accent)">${t("correct")}</b> — ${tt(e.why)}</div></div>`;
   }
   return `<div class="exq" data-ex="${lessonId}:${i}">${head}
