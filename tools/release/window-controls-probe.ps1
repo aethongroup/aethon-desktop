@@ -38,6 +38,22 @@ public class WinProbe {
   [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  public delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  public static IntPtr Largest(IntPtr ignored, int wantPid) {
+    IntPtr best = IntPtr.Zero; long bestArea = 0;
+    EnumWindows((h, l) => {
+      uint pid; GetWindowThreadProcessId(h, out pid);
+      if ((int)pid != wantPid || !IsWindowVisible(h)) return true;
+      RECT r; if (!GetWindowRect(h, out r)) return true;
+      long area = (long)(r.Right - r.Left) * (r.Bottom - r.Top);
+      if (area > bestArea) { bestArea = area; best = h; }
+      return true;
+    }, IntPtr.Zero);
+    return best;
+  }
   public static string Rect(IntPtr h) {
     RECT r;
     if (!GetWindowRect(h, out r)) return "";
@@ -138,9 +154,14 @@ if (-not (Test-Path -LiteralPath $pressScript)) { Say "COULD-NOT-RUN: $pressScri
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Say 'COULD-NOT-RUN: node is not on this runner, so the debugging port cannot be spoken to'; exit 3 }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
+# WHICH WINDOW IS "THE WINDOW". The first run of this probe measured the app's opening screen and then its main
+# window and called the difference a broken dot: run 52029792773, "before zoomed=False iconic=False rect=360x240,
+# after ... rect=1000x704". MainWindowHandle was the splash at the first read and the real window a second later, so
+# the probe was comparing two different windows. The largest visible top-level window of the process is the window a
+# person is looking at, and it is resolved again on every read because a handle is not a promise.
 function Read-State($proc) {
   try { $proc.Refresh() } catch { }
-  $h = $proc.MainWindowHandle
+  $h = [WinProbe]::Largest([IntPtr]::Zero, $proc.Id)
   if (-not $h -or $h -eq [IntPtr]::Zero) { return $null }
   $rect = [WinProbe]::Rect($h)
   if (-not $rect) { return $null }
@@ -170,6 +191,21 @@ while ((Get-Date) -lt $deadline) {
   Start-Sleep -Milliseconds 750
 }
 if (-not $state) { Say 'COULD-NOT-RUN: the app never showed a main window, so there was nothing for a dot to move'; exit 3 }
+
+# THE WINDOW HAS TO STOP MOVING BEFORE IT IS MEASURED. The app draws an opening screen and then the real window, and
+# the second one is bigger; reading across that change is what produced a false red. So the same window is read twice
+# 1.5 seconds apart and the presses only start when it has settled. A window that never settles is COULD-NOT-RUN, not
+# a finding - it means the probe could not tell which window it was pressing.
+$settleDeadline = (Get-Date).AddSeconds(60)
+$prev = $state
+$settled = $false
+while ((Get-Date) -lt $settleDeadline) {
+  Start-Sleep -Milliseconds 1500
+  $now = Read-State $proc
+  if ($now -and $prev -and $now.rect -eq $prev.rect -and $now.zoomed -eq $prev.zoomed) { $settled = $true; $state = $now; break }
+  $prev = $now
+}
+if (-not $settled) { Say ("COULD-NOT-RUN: the app's window never held one size for 1.5s within 60s (last seen {0}), so which window the dots belong to is unknown" -f ($prev.rect)); exit 3 }
 Say ("window before: zoomed={0} iconic={1} rect={2}" -f $state.zoomed, $state.iconic, $state.rect)
 $A = $state
 
