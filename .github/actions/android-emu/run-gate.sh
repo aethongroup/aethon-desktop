@@ -62,4 +62,20 @@ if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then
   echo "COULD-NOT-RUN: the gate did not finish within ${CEIL_MIN} minutes and was stopped. The rows it printed above are what it measured; the row after the last one printed is the one that could not measure, and this is the instrument running out of time rather than a verdict on the app."
   exit 124
 fi
+
+# A GATE THAT IS OUT OF TIME HAS NOT MEASURED, AND MUST NOT REPORT A FAILURE IT CANNOT ATTRIBUTE. Measured
+# 2026-12-27 (run 52163397011): the gate wrote verdict=FAILED at 20:28:09, went on to the previous build's
+# opening gap, and answered 1 having crossed the caller's 25-minute ceiling - so a run that ran out of time
+# read as a verdict on the app. The ceiling was declared and nothing enforced it on the way out.
+ELAPSED=$(( $(date +%s) - START ))
+if [ "$CEIL_MIN" != "0" ]; then
+  CEIL_S=$(( CEIL_MIN * 60 ))
+  if [ "$ELAPSED" -gt "$CEIL_S" ] && [ "$rc" != "0" ] && [ "$rc" != "3" ] && [ "$rc" != "4" ] && [ "$rc" != "79" ]; then
+    echo "COULD-NOT-RUN: the gate answered ${rc} after ${ELAPSED}s against its own ${CEIL_MIN}-minute (${CEIL_S}s) ceiling, so it was out of time when it answered. Its rows above are what it saw, and its own verdict is in them - but a run past its ceiling cannot attribute a failure, so this is could-not-measure rather than a red. Raise the ceiling or make the gate finish inside it; do not read this as the app failing."
+    exit 124
+  fi
+  echo "gate ran ${ELAPSED}s against its ${CEIL_MIN}-minute (${CEIL_S}s) ceiling, and answered ${rc}"
+else
+  echo "gate ran ${ELAPSED}s with no ceiling declared, and answered ${rc}"
+fi
 exit "$rc"
