@@ -46,6 +46,11 @@ on:
         required: false
         default: ''
         type: string
+      accept_version_change:
+        description: "the word yes, and nothing else, to let this pack a tree whose package.json version is ahead of the version the site serves. The stamp refuses a silent change of the advertised number, so this is the sentence that makes the change deliberate and visible in the run; a pack without it refuses, by name, exactly as it did on prism 1.0.158."
+        required: false
+        default: ''
+        type: string
       allow_unmeasured_payload:
         description: "Pack even when the freshness check cannot measure this tree against the live site (its exit 3). Default false: an unmeasured payload is refused, because 'the check did not look' is not a pass. When true, the reason is recorded in the payload manifest and in the release body, and printed as the run's last line."
         required: false
@@ -431,7 +436,19 @@ jobs:
           fi
           OUT="$RUNNER_TEMP/served"
           rm -rf "$OUT"
-          node tools/release/stamp-build.mjs --src "$WEBDIR" --out "$OUT" --version-from "$DESKDIR/package.json"
+          # A VERSION BUMP IS AN ACT, AND THIS IS WHERE IT IS SAID OUT LOUD. The site's label is the feed's
+          # (deploy-prism.sh writes the newest version every platform carries), so a tree that has just bumped
+          # its package.json is ahead of what the site serves by design, and the stamp refuses that as a silent
+          # change: "the stamp says 1.0.157 and the authority prism/desk-src/package.json says 1.0.158 ...
+          # pass --accept-version-change once you mean it" (run 52186962177, prism 1.0.158). The flag is the
+          # dispatch input, not a default, so a pack that changes the advertised number always has a run that
+          # says so.
+          ACCEPT=""
+          if [ "${{ inputs.accept_version_change }}" = "yes" ]; then
+            ACCEPT="--accept-version-change"
+            echo "accepting the version change this run was dispatched to make: the pack will write the version from $DESKDIR/package.json"
+          fi
+          node tools/release/stamp-build.mjs --src "$WEBDIR" --out "$OUT" --version-from "$DESKDIR/package.json" $ACCEPT
           # THE PACK WRITES THE version.json THE DEPLOY WOULD HAVE WRITTEN, INTO ITS OWN OUTPUT TREE.
           # CORTEX's site tree does not carry one - build.mjs writes it and deploy-cortex.sh stamps it, and
           # .gitignore says nothing commits it - so this pack died on "the web build has no version.json" and no
