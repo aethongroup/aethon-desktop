@@ -1396,16 +1396,19 @@ export class Room {
     if (b64.length > RELAY_MAX_FRAME) return new Response(JSON.stringify({ ok: false, error: "frame_too_big" }),
       { status: 413, headers: this.cors(json) });
     const now = Date.now();
-    if (!this.relay) this.relay = new Map();
-    for (const [d, s] of this.relay) if (now - s.at > RELAY_IDLE_MS) this.relay.delete(d);
-    const cur = this.relay.get(from);
-    if (!cur && this.relay.size >= RELAY_MAX_SPEAKERS)
-      return new Response(JSON.stringify({ ok: false, error: "relay_full", speakers: this.relay.size }),
+    /* NOT this.relay: that name is this method, and assigning a Map over a prototype method is how the first
+       version of this route threw a 1101 on its first real call - `for (const [d, s] of this.relay)` iterated a
+       function. The state is this.relaySpeakers, and it never shares a name with a handler. */
+    if (!this.relaySpeakers) this.relaySpeakers = new Map();
+    for (const [d, s] of this.relaySpeakers) if (now - s.at > RELAY_IDLE_MS) this.relaySpeakers.delete(d);
+    const cur = this.relaySpeakers.get(from);
+    if (!cur && this.relaySpeakers.size >= RELAY_MAX_SPEAKERS)
+      return new Response(JSON.stringify({ ok: false, error: "relay_full", speakers: this.relaySpeakers.size }),
         { status: 429, headers: this.cors(json) });
     if (cur && now - cur.at < RELAY_MIN_GAP_MS)
       return new Response(JSON.stringify({ ok: false, error: "too_fast" }),
         { status: 429, headers: this.cors(json) });
-    this.relay.set(from, { at: now, acc: me });
+    this.relaySpeakers.set(from, { at: now, acc: me });
     for (const c of this.clients.values()) if (c.device === from) c.seen = now;
     const seq = Number(body.seq) || 0;
     let sent = 0;
@@ -1414,7 +1417,7 @@ export class Room {
       this.send(c, "relay", { from, seq, b64 });
       sent++;
     }
-    return new Response(JSON.stringify({ ok: true, sent, speakers: this.relay.size }), { headers: this.cors(json) });
+    return new Response(JSON.stringify({ ok: true, sent, speakers: this.relaySpeakers.size }), { headers: this.cors(json) });
   }
 
   async selfList(request, url) {
