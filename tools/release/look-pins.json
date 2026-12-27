@@ -23,10 +23,10 @@
       "rows": [
         {
           "state": "current",
-          "build": "1.5.278",
-          "commit": "edd8a8e61810dd26ff5687c1cbc633c71426e7c0",
+          "build": "1.5.279",
+          "commit": "912bafec01103040cec65a56a21036b5005a1376",
           "date": "2026-12-27",
-          "why": "re-pinned by the deploy that moved the bytes, from the host itself: https://alhayat-room.aethongroup.workers.dev/version.json reports version 1.5.278, build v4e7097c, commit edd8a8e61810dd26ff5687c1cbc633c71426e7c0, and the page at https://alhayat-room.aethongroup.workers.dev/ hashes to abd8a8003a5576bd96d196a10a52eb6710dd32637a30873bf0782f8943d4e83d. Read here, not chosen here."
+          "why": "re-pinned by the deploy that moved the bytes, from the host itself: https://alhayat-room.aethongroup.workers.dev/version.json reports version 1.5.279, build v7b606c6, commit 912bafec01103040cec65a56a21036b5005a1376, and the page at https://alhayat-room.aethongroup.workers.dev/ hashes to 49de82ddaac62252d54d51f21e83942570ede36840735e77a1c16880c969eaf3. Read here, not chosen here."
         }
       ],
       "proved_by": {
@@ -68,7 +68,7 @@
       "served": {
         "version_url": "https://alhayat-room.aethongroup.workers.dev/version.json",
         "bytes_url": "https://alhayat-room.aethongroup.workers.dev/",
-        "sha256": "abd8a8003a5576bd96d196a10a52eb6710dd32637a30873bf0782f8943d4e83d"
+        "sha256": "49de82ddaac62252d54d51f21e83942570ede36840735e77a1c16880c969eaf3"
       },
       "rules": [
         {
@@ -173,12 +173,12 @@
     {
       "kind": "default",
       "product": "maktab-library",
-  "absent": {
-   "reason": "its source (src/app.js) is not in this tree, and this lane cannot dispatch a job in aethongroup/maktab-library at all",
-   "evidence": "three dispatches - 51420668255, 51769024629, 51985141373 - each produced a job with zero steps, an empty runner name and no log; run 52077284569 on 27 Dec 07:49Z is the run that went red on it",
-   "put_back": "the library's source is checked out here, or a job can run in that repository - the account's private-repo Actions allowance renews on 1 January 2027, or a Pages token arrives and the page the host serves is read instead (gate.planned_read below)",
-   "checked_nowhere": true
-  },
+      "absent": {
+        "reason": "its source (src/app.js) is not in this tree, and this lane cannot dispatch a job in aethongroup/maktab-library at all",
+        "evidence": "three dispatches - 51420668255, 51769024629, 51985141373 - each produced a job with zero steps, an empty runner name and no log; run 52077284569 on 27 Dec 07:49Z is the run that went red on it",
+        "put_back": "the library's source is checked out here, or a job can run in that repository - the account's private-repo Actions allowance renews on 1 January 2027, or a Pages token arrives and the page the host serves is read instead (gate.planned_read below)",
+        "checked_nowhere": true
+      },
       "scope": "every book and every file in the library",
       "value": {
         "option_number": 6,
