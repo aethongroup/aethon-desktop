@@ -88,7 +88,12 @@ textarea{resize:vertical;min-height:76px}
 /* Label boxes hold two lines at their longest word, and the bar follows the label instead of a fixed height:
    a German compound or a Welsh word is longer than the English key and will not break on its own. The tab bar
    has no set height, so a wrapped label makes it taller and the measured bottom stack follows it. */
-.nav a{flex:1;text-align:center;color:var(--mu);text-decoration:none;font-size:11px;padding:4px 0;line-height:1.2;hyphens:auto}.nav a svg{display:block;margin:0 auto 2px}.nav a.on{color:var(--c1)}
+/* NO LABEL PUSHES ITS WAY OUT OF THE BAR. Measured on the served Al-Hayat bar on 2026-12-27: French needed 416px in a
+   364px bar, the labels could not shrink and the bar does not scroll, so "Réglages" ended outside the viewport. EON is
+   English today and measures 0 overflow at 390 and 412, so nothing moves now - this is the same two properties put in
+   before a translation makes them matter: min-width:0 lets the item shrink, and the label truncates with an ellipsis
+   instead of pushing past the bar. No padding, type, colour or spacing changed. */
+.nav a{flex:1;min-width:0;text-align:center;color:var(--mu);text-decoration:none;font-size:11px;padding:4px 0;line-height:1.2;hyphens:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nav a svg{display:block;margin:0 auto 2px}.nav a.on{color:var(--c1)}
 .chat{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;margin-bottom:10px}
 .m{padding:9px 12px;border-radius:14px;max-width:88%;white-space:pre-wrap;word-break:break-word}
 .m.u{align-self:flex-end;background:linear-gradient(135deg,var(--c1),var(--c2));color:var(--on)}
