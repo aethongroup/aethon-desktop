@@ -599,9 +599,20 @@ jobs:
             if [ "$attempt" -ge 3 ]; then printf '%s\n' "$out"; echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
             echo "the site answered with a different build; a deploy can still be reaching this edge, asking again in 30s"
             sleep 30
+            # A RETRY THAT ONLY RE-READS version.json IS NOT A RETRY. What was compared is the page in
+            # work/renderer, so that is what has to be fetched again: re-reading the site's document only tells
+            # the loop the same number twice, and a cut that started one deploy early then fails every attempt
+            # identically against a page it never replaced (EON 1.12.37, run 52160132316 - attempts 1, 2 and 3
+            # each compared the page a76bb431). The product's own fetcher is the only thing that knows how to
+            # fetch this page, so it runs again, and the stamp is re-read from what it wrote.
             if [ -n "${SITE:-}" ]; then
               curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null || true
             fi
+            if ! sh "$GITHUB_WORKSPACE/tools/release/fetch-shell.sh" "$FETCHER" "${SITE:-}" work/renderer work/fetch.log; then
+              echo "::error::attempt $((attempt + 1)) could not fetch the page again, so the page this cut carries cannot be brought up to the one the site names - the fetcher's refusal above is the verdict"
+              exit 1
+            fi
+            SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
             rc=0
           done
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
@@ -1224,9 +1235,20 @@ jobs:
             if [ "$attempt" -ge 3 ]; then printf '%s\n' "$out"; echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
             echo "the site answered with a different build; a deploy can still be reaching this edge, asking again in 30s"
             sleep 30
+            # A RETRY THAT ONLY RE-READS version.json IS NOT A RETRY. What was compared is the page in
+            # work/renderer, so that is what has to be fetched again: re-reading the site's document only tells
+            # the loop the same number twice, and a cut that started one deploy early then fails every attempt
+            # identically against a page it never replaced (EON 1.12.37, run 52160132316 - attempts 1, 2 and 3
+            # each compared the page a76bb431). The product's own fetcher is the only thing that knows how to
+            # fetch this page, so it runs again, and the stamp is re-read from what it wrote.
             if [ -n "${SITE:-}" ]; then
               curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null || true
             fi
+            if ! sh "$GITHUB_WORKSPACE/tools/release/fetch-shell.sh" "$FETCHER" "${SITE:-}" work/renderer work/fetch.log; then
+              echo "::error::attempt $((attempt + 1)) could not fetch the page again, so the page this cut carries cannot be brought up to the one the site names - the fetcher's refusal above is the verdict"
+              exit 1
+            fi
+            SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
             rc=0
           done
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
@@ -1844,9 +1866,20 @@ jobs:
             if [ "$attempt" -ge 3 ]; then printf '%s\n' "$out"; echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
             echo "the site answered with a different build; a deploy can still be reaching this edge, asking again in 30s"
             sleep 30
+            # A RETRY THAT ONLY RE-READS version.json IS NOT A RETRY. What was compared is the page in
+            # work/renderer, so that is what has to be fetched again: re-reading the site's document only tells
+            # the loop the same number twice, and a cut that started one deploy early then fails every attempt
+            # identically against a page it never replaced (EON 1.12.37, run 52160132316 - attempts 1, 2 and 3
+            # each compared the page a76bb431). The product's own fetcher is the only thing that knows how to
+            # fetch this page, so it runs again, and the stamp is re-read from what it wrote.
             if [ -n "${SITE:-}" ]; then
               curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null || true
             fi
+            if ! sh "$GITHUB_WORKSPACE/tools/release/fetch-shell.sh" "$FETCHER" "${SITE:-}" work/renderer work/fetch.log; then
+              echo "::error::attempt $((attempt + 1)) could not fetch the page again, so the page this cut carries cannot be brought up to the one the site names - the fetcher's refusal above is the verdict"
+              exit 1
+            fi
+            SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
             rc=0
           done
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"

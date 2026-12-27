@@ -102,6 +102,14 @@ jobs:
       slug: eon
       app_id: com.aethon.eon
       site: https://aethon-eon.pages.dev
+      # EON'S SHELL IDENTITY IS A CONTENT ID, NOT A VERSION, and this is where the product says so. The page
+      # carries <meta name="build" content="<12 hex>">; with no shell_kind the shared legs compared that id
+      # with the site's version string and asked whether "1.12.37" appears inside "a76bb431" - false by
+      # construction, on every attempt, on a healthy site. Measured 2026-12-27 (run 52160132316): attempts 1,
+      # 2 and 3 all refused the same pair while the page the cut fetched WAS the page the site named. ORION
+      # and maktab-library declare the same word for the same reason; a product that publishes a content id
+      # and declares nothing is silently locked out of ever publishing.
+      shell_kind: content-id
       tag: eon-desktop-v${{ inputs.version }}
       version: ${{ inputs.version }}
       icon: eon-android-src/www/icon-512.png
