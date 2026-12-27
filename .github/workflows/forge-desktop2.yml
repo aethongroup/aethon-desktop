@@ -500,7 +500,17 @@ jobs:
       - name: "Provenance: the release says which commit built its bytes"
         if: always()
         shell: bash
-        run: bash tools/release/provenance-step.sh "forge-desktop-v$VER"
+        env:
+          # THIS STEP HAD NO TOKEN, so provenance-step.sh below it answered "COULD NOT LOOK: gh has no GH_TOKEN in
+          # this step" - and a check that cannot look is not a check. The same token every other gh step in this
+          # job uses, so the write above and the check below both have something to read.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          # THE BODY NAMES THE COMMIT THESE BYTES WERE BUILT FROM. This lane assembles the desktop packages from
+          # forge-desk-src in this repository, so the commit is this run's own checkout - and until now the body
+          # said which tree the source lives in without saying which commit.
+          bash tools/release/name-the-commit.sh "forge-desktop-v$VER" --commit "$GITHUB_SHA" --repo "${{ github.repository }}" --soft-3
+          bash tools/release/provenance-step.sh "forge-desktop-v$VER"
 
       - name: The identity document, so which page this release wraps is readable afterwards
         # THE MISSING HALF OF A RELEASE'S PROVENANCE. desk-identity-present.sh compares every publishing

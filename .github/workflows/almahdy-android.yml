@@ -1773,6 +1773,10 @@ jobs:
             echo "The step that names the tag is 'Name it', which runs only when the gate-store step before it passed; when that step fails, this one has nothing to name."
             exit 3
           fi
+          # THE BODY NAMES THE COMMIT THIS RUN BUILT. The tag is created with --target "$GITHUB_SHA" for exactly
+          # this reason, and the body was still silent about it: 13 published almahdy-android bodies name no
+          # commit, and a build id cannot stand in for one.
+          bash tools/release/name-the-commit.sh "$TAG" --commit "$GITHUB_SHA" --repo "${{ github.repository }}" --soft-3
           bash tools/release/provenance-step.sh "$TAG" --asset "Almahdy-Android-$VERSION-release.apk" --sidecar "Almahdy-Android-$VERSION-release.apk.sha256" --repo "${{ github.repository }}"
 
       - name: Publish the draft, now that its asset is up

@@ -256,6 +256,12 @@ jobs:
             exit 2
           fi
           [ -n "$TAG" ] || TAG="cortex-desktop-v$VERSION"
+          # THE BODY NAMES THE COMMIT THE LEGS BUILT, NOT THE DISPATCH'S. This job publishes a draft that other
+          # runs built, so $GITHUB_SHA here names the publish, not the tree - the same trap that made PRISM's
+          # document, desktop tag and web tag three different commits on 2026-12-27. The legs each attached
+          # build-identity-<container>.json when they measured the page they packaged, so the commit is read
+          # from those documents and refused if the containers disagree.
+          bash tools/release/name-the-commit.sh "$TAG" --from-identity --repo "$GITHUB_REPOSITORY" --soft-3
           bash tools/release/provenance-step.sh "$TAG" --repo "$GITHUB_REPOSITORY"
 
       - name: The routes agree with what was just published

@@ -753,6 +753,10 @@ jobs:
           echo "published $TAG; isDraft=$STATE"
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
 
+          # THE STORE BUILD NAMES ITS COMMIT TOO. The APK carries the page it wrapped and a build id, and a build
+          # id is a content hash of that page, not a commit; the tag was created with --target "$GITHUB_SHA",
+          # which is this run's checkout, so this is the tree these bytes came from.
+          bash tools/release/name-the-commit.sh "$TAG" --commit "$GITHUB_SHA" --repo "${{ github.repository }}"
           bash tools/release/provenance-step.sh $TAG
       - name: Publish the channel build
         shell: bash
@@ -855,6 +859,22 @@ jobs:
           fi
           echo "published $TAG; isDraft=$STATE"
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
+
+      - name: The release body names the commit the channel APK was built from
+        # THE CHANNEL BUILD HAD NO PROVENANCE STEP AT ALL. The store build's step is in the job above, and a step
+        # in one job cannot see the other job's tag, so every ident-android body named a build id and nothing a
+        # reader could check out. Measured 2026-12-27: 25 published ident-android bodies, none naming a commit.
+        if: ${{ always() && inputs.publish != 'false' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${TAG_FULL:-}"
+          if [ -z "$TAG" ]; then
+            echo "NOT MEASURED: the guard step did not decide a channel tag, so there is no release whose body could name a commit."
+            exit 3
+          fi
+          bash tools/release/name-the-commit.sh "$TAG" --commit "$GITHUB_SHA" --repo "${{ github.repository }}" --soft-3
 
       - name: Ask the download feed to rebuild
         # A draft is not in the feed and must not be: nothing public moved, so there is nothing to rebuild.
