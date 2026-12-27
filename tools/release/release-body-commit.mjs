@@ -169,11 +169,22 @@ export function judgeHistory(rows, history) {
   /* Regressed: a tag that was present at the recording WITH a commit, and whose body no longer names one. It was
      not debt then and it is not a new tag now, and it must not be able to slip in through the seen half. */
   const regressed = legacyNoCommit.filter((t) => history.seen.has(t));
-  /* Amended: recorded debt whose body now names a commit. Removing its line is how the shrink is recorded. */
-  const amended = [...history.debt].filter((t) => !legacyNoCommit.includes(t));
+  /* Read: the tags this run actually had a release for. A recorded tag that is absent from the supplied
+     releases was NOT MEASURED, and the difference matters more than it looks: measured 2026-12-27, a run given
+     the newest thirty releases reported 1,433 AMENDED lines - every recorded tag that was simply not in its
+     input - and not one of them had been judged. A shrink claim built on that would have deleted 1,433 lines of
+     baseline on the strength of thirty reads. */
+  const read = new Set(rows.map((r) => r.tag));
+  /* Amended: recorded debt that WAS read and whose body now names a commit. Removing its line is how the shrink
+     is recorded, and it can only be claimed for a tag this run looked at. */
+  const amended = [...history.debt].filter((t) => read.has(t) && !legacyNoCommit.includes(t));
+  /* Not read: recorded debt the supplied releases did not carry at all. Not amended, not a shrink, not a pass -
+     the state the tool had no word for, which is why a partial read could look like progress. */
+  const notRead = [...history.debt].filter((t) => !read.has(t));
   return {
     count: legacyNoCommit.length, recorded: history.debt.size, seen: history.seen.size,
-    joined, regressed, amended, grew: legacyNoCommit.length > history.debt.size
+    joined, regressed, amended, notRead, shrinkReportable: notRead.length === 0,
+    grew: legacyNoCommit.length > history.debt.size
   };
 }
 
@@ -233,8 +244,12 @@ function selftest() {
   want(j.count === 2 && j.recorded === 2 && !j.grew && j.joined.length === 0, 'the debt at its recorded size is not a failure');
   j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }, { verdict: 'LEGACY', tag: 'v2', named: null }, { verdict: 'LEGACY', tag: 'v6', named: null }], H);
   want(j.grew && j.joined.includes('v6'), 'a tag that is not in the recorded set has joined the debt, and the run says which');
+  j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }, { verdict: 'PASS', tag: 'v2', named: 'abcdef1' }], H);
+  want(!j.grew && j.amended.includes('v2') && !j.notRead.length && j.shrinkReportable, 'a recorded tag that was read and now names a commit is amended, and that is the line to remove');
+  /* THE CASE THAT WAS MISSING, and the reason the tool could report 1,433 shrinks on a thirty-release read:
+     a recorded tag the run was not given is NOT amended. It was not measured at all. */
   j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }], H);
-  want(!j.grew && j.amended.includes('v2'), 'an amended body is reported as amended, and its line is what has to go');
+  want(!j.amended.includes('v2') && j.notRead.includes('v2') && !j.shrinkReportable, 'a recorded tag absent from the supplied releases is not read, is not amended, and stops the run claiming a shrink');
   j = judgeHistory([{ verdict: 'FAIL', tag: 'v9', named: null }, { verdict: 'LEGACY', tag: 'v1', named: null }], H);
   want(j.count === 1, 'a post-rule release is not counted as historical debt - it is a failure of its own');
 
@@ -324,7 +339,14 @@ else {
      may not grow, and a tag recorded WITH a commit whose body loses it is still a FAIL below. */
   if (debt.joined.length) console.log(`not in the recorded historical set: ${debt.joined.length} pre-rule tag(s), a recording gap rather than a body to repair (first: ${debt.joined.slice(0, 5).join(', ')}${debt.joined.length > 5 ? ', ...' : ''})`);
   for (const t of debt.regressed) console.log(`FAIL: ${t}: was recorded with a commit in its body and its body no longer names one - a body that loses its commit is a new debt, not an old one`);
-  for (const t of debt.amended) console.log(`AMENDED: ${t}: now names a commit, so remove its line from ${historyPath.split('/').pop()} and the debt shrinks`);
+  /* A SHRINK IS ONLY REPORTED WHEN EVERY RECORDED TAG WAS READ. A partial read cannot tell an amended body from
+     one it never fetched, and the two produce the same sentence in the old code. So the not-read count is named
+     first and the AMENDED lines are withheld while it is not zero: no shrink is claimed from a slice. */
+  if (debt.notRead.length) {
+    console.log(`NOT READ: ${debt.notRead.length} recorded tag(s) are not in the releases this run was given, so whether their bodies name a commit is unknown - no AMENDED line is reported and no shrink is claimed from a partial read (first: ${debt.notRead.slice(0, 5).join(', ')}${debt.notRead.length > 5 ? ', ...' : ''})`);
+  } else {
+    for (const t of debt.amended) console.log(`AMENDED: ${t}: now names a commit, so remove its line from ${historyPath.split('/').pop()} and the debt shrinks`);
+  }
   if (debt.grew) console.log(`FAIL: the debt grew: ${debt.count} historical bodies name no commit against ${debt.recorded} recorded`);
   if (drafts.length) console.log(`drafts not judged: ${drafts.length} (${drafts.map((d) => d.tag).join(', ')}) - a draft has no tag and its body is not written until it publishes`);
 }
