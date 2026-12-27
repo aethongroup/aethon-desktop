@@ -286,15 +286,23 @@ jobs:
           # The names the legs write, built from the version rather than typed here twice. The linux leg
           # uploads two assets under one identity file - the AppImage and the deb - so both are asserted and
           # both must agree with the same build.
+          # THE PRODUCT IS IN THE EXPECTATIONS BECAUSE THE UNBLOCK GATE READS IT FROM THERE. Without it the gate
+          # answers COULD-NOT-RUN - "neither --product nor the expectations file names the product, so which
+          # unblock files this release should carry is unknown" - and the release never publishes. Measured
+          # 2026-12-27 on run 52171310962, whose publish job had every asset, both identities and both unblock
+          # pairs on the draft and still refused at 21:29:23Z. The same missing field was in the self-test's
+          # fixtures, which had been red since the unblock gate landed: the fixture was telling the truth about
+          # the workflow, and I fixed the fixture before I read the workflow.
           python3 - "$VERSION" > /tmp/expect.json <<'PY'
           import json, sys
           v = sys.argv[1]
+          P = "LUCID"
           print(json.dumps([
-            {"container": "windows", "identity_container": "win",
+            {"product": P, "container": "windows", "identity_container": "win",
              "asset": f"LUCID.Setup.{v}.exe", "identity": "build-identity-win.json"},
-            {"container": "linux", "identity_container": "linux",
+            {"product": P, "container": "linux", "identity_container": "linux",
              "asset": f"LUCID-{v}.AppImage", "identity": "build-identity-linux.json"},
-            {"container": "linux-deb", "identity_container": "linux",
+            {"product": P, "container": "linux-deb", "identity_container": "linux",
              "asset": f"lucid-desktop_{v}_amd64.deb", "identity": "build-identity-linux.json"},
             # The mac leg builds two dmgs, one per architecture, and the release carries both. This
             # expectation named a single LUCID-<v>.dmg, which the leg has never produced: on 2026-12-18 the
