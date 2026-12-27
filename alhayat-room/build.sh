@@ -22,6 +22,11 @@ node check/i18n-langs.mjs --self-test >/dev/null || { node check/i18n-langs.mjs 
 node check/i18n-langs.mjs || exit 1
 # one stray brace once closed the phone media block early and the page drew the desk on a phone; this is the
 # cheap catch, and it runs where a red can stop a package
+# THE RULES ARE PROVED ABLE TO FAIL BEFORE THEY JUDGE THE STYLESHEET. A check whose only reds have been accidents
+# has no red side: this one went red once because the product grew a third row action and once because its own
+# matcher mis-read a comment, and neither was a planted case. The self-test runs first and drives the same rules
+# against stylesheets that must come back red.
+node check/phone-css.mjs --selftest || exit 1
 node check/phone-css.mjs || exit 1
 # A shell swallows prompt/confirm/alert - the phone's WebView has no prompt, so a button wired to it does
 # nothing at all, which is what «+ مجلد» was. The gate has its own planted cases so the shape of a catch is
