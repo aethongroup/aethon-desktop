@@ -284,9 +284,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ASAR=work/dist/win-unpacked/resources/app.asar
-          test -f "$ASAR" || { echo "COULD-NOT-RUN: no packaged payload at $ASAR, so the digest of the package is not in the stamp"; exit 3; }
-          node tools/release/payload-stamp.mjs --site-tree cortex-site-tree --app cortex/desk-src/app --payload "$ASAR"
+          # THE PAYLOAD IS WHATEVER ELECTRON-BUILDER MADE, ASKED FOR BY LOOKING, NOT ASSUMED. On 2026-12-27 run
+          # 52101480915 this step named resources/app.asar and the package held resources/app, a directory: the
+          # step died on its own path with "COULD-NOT-RUN: no packaged payload at .../app.asar". A fixed path is a
+          # check that breaks when the packaging changes; this asks the package which shape it has and names it.
+          RES=work/dist/win-unpacked/resources
+          PAYLOAD=""
+          if [ -f "$RES/app.asar" ]; then PAYLOAD="$RES/app.asar"
+          elif [ -d "$RES/app" ]; then PAYLOAD="$RES/app"
+          fi
+          test -n "$PAYLOAD" || { echo "COULD-NOT-RUN: no packaged payload at $RES (neither app.asar nor app/), so the digest of the package is not in the stamp"; ls -l "$RES" 2>/dev/null || true; exit 3; }
+          echo "packaged payload: $PAYLOAD"
+          node tools/release/payload-stamp.mjs --site-tree cortex-site-tree --app cortex/desk-src/app --payload "$PAYLOAD"
           cp cortex/desk-src/app/PAYLOAD-STAMP.json work/dist/win-unpacked/resources/PAYLOAD-STAMP.json
           node -p "JSON.stringify(require('./cortex/desk-src/app/PAYLOAD-STAMP.json'), null, 2)"
 

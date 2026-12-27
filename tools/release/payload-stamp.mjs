@@ -20,8 +20,8 @@
 //   node tools/release/payload-stamp.mjs --self-test
 // Exit: 0 written and read back, 1 refused (a fact about the tree), 3 could not measure (a missing input).
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
 const args = process.argv.slice(2);
 const opt = (name) => {
@@ -31,6 +31,28 @@ const opt = (name) => {
 const has = (name) => args.includes(name);
 
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
+
+// A DIRECTORY PAYLOAD IS DIGESTED AS A TREE, NOT AS A FILE. electron-builder produced
+// work/dist/win-unpacked/resources/app as a directory on 2026-12-27 (run 52101480915), and this tool refused
+// it by looking for app.asar - "COULD-NOT-RUN: no packaged payload at .../app.asar". The digest is over the
+// sorted list of relative paths and each file's own sha256, so the same bytes always give the same value and
+// two trees that differ only in walk order do not.
+const treeDigest = (root) => {
+  const rows = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir).sort()) {
+      const full = join(dir, name);
+      const st = statSync(full);
+      if (st.isDirectory()) walk(full);
+      else rows.push([relative(root, full).split(/[\\/]/).join('/'), sha256(full), st.size]);
+    }
+  };
+  walk(root);
+  rows.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const h = createHash('sha256');
+  for (const [rel, digest, size] of rows) h.update(`${rel}\0${digest}\0${size}\n`);
+  return { sha256: h.digest('hex'), files: rows.length, bytes: rows.reduce((n, r) => n + r[2], 0) };
+};
 const readJson = (path) => {
   try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return null; }
 };
@@ -76,8 +98,21 @@ function build({ siteTree, app, payload, expectSiteBuild, quiet }) {
       return 3;
     }
     stamp.payload_path = payload.split(/[\\/]/).slice(-3).join('/');
-    stamp.payload_sha256 = sha256(payload);
-    stamp.payload_bytes = statSync(payload).size;
+    if (statSync(payload).isDirectory()) {
+      const tree = treeDigest(payload);
+      if (tree.files === 0) {
+        console.error(`COULD-NOT-RUN: the packaged payload at ${payload} is an empty directory, so its digest would describe nothing`);
+        return 3;
+      }
+      stamp.payload_kind = 'dir';
+      stamp.payload_sha256 = tree.sha256;
+      stamp.payload_bytes = tree.bytes;
+      stamp.payload_files = tree.files;
+    } else {
+      stamp.payload_kind = 'file';
+      stamp.payload_sha256 = sha256(payload);
+      stamp.payload_bytes = statSync(payload).size;
+    }
   }
   const out = join(app, 'PAYLOAD-STAMP.json');
   writeFileSync(out, JSON.stringify(stamp, null, 2) + '\n');
@@ -96,10 +131,12 @@ function build({ siteTree, app, payload, expectSiteBuild, quiet }) {
 }
 
 function selfTest() {
+  let cases = 0;
   const { mkdtempSync, mkdirSync } = require('node:fs');
   const { tmpdir } = require('node:os');
   let bad = 0;
-  const casePass = (name, ok) => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} self-test: ${name}`); };
+  const casePass = (name, ok) => {
+    cases += 1; if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} self-test: ${name}`); };
   const mk = (version) => {
     const d = mkdtempSync(join(tmpdir(), 'stamp-'));
     mkdirSync(join(d, 'site'), { recursive: true });
@@ -122,13 +159,23 @@ function selfTest() {
   casePass('a payload that is not there is could-not-measure',
     build({ siteTree: join(d, 'site'), app: join(d, 'app'), payload: join(d, 'nope.asar'), quiet: true }) === 3);
   writeFileSync(join(d, 'app.asar'), 'payload bytes');
+  mkdirSync(join(d, 'appdir', 'sub'), { recursive: true });
+  writeFileSync(join(d, 'appdir', 'main.js'), 'main');
+  writeFileSync(join(d, 'appdir', 'sub', 'x.js'), 'x');
+  casePass('a payload that is a directory lands a tree digest, not a refusal',
+    build({ siteTree: join(d, 'site'), app: join(d, 'app'), payload: join(d, 'appdir'), quiet: true }) === 0 &&
+    readJson(join(d, 'app', 'PAYLOAD-STAMP.json')).payload_kind === 'dir' &&
+    readJson(join(d, 'app', 'PAYLOAD-STAMP.json')).payload_files === 2);
+  mkdirSync(join(d, 'emptydir'), { recursive: true });
+  casePass('an empty payload directory is could-not-measure, not a digest of nothing',
+    build({ siteTree: join(d, 'site'), app: join(d, 'app'), payload: join(d, 'emptydir'), quiet: true }) === 3);
   casePass('a payload that is there lands its digest in the stamp',
     build({ siteTree: join(d, 'site'), app: join(d, 'app'), payload: join(d, 'app.asar'), quiet: true }) === 0 &&
     /^[0-9a-f]{64}$/.test(readJson(join(d, 'app', 'PAYLOAD-STAMP.json')).payload_sha256 || ''));
   d = mk({ build: '202612271107', source_commit: 'abcdef123456' });
   casePass('a tree that is not the build the run asked for is refused',
     build({ siteTree: join(d, 'site'), app: join(d, 'app'), expectSiteBuild: '999', quiet: true }) === 1);
-  console.log(bad === 0 ? 'SELF-TEST PASS: 7 cases, and every refusal is a distinct exit' : `SELF-TEST FAIL: ${bad} case(s)`);
+  console.log(bad === 0 ? `SELF-TEST PASS: ${cases} cases, and every refusal is a distinct exit` : `SELF-TEST FAIL: ${bad} case(s)`);
   return bad === 0 ? 0 : 1;
 }
 
