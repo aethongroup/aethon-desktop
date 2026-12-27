@@ -9,10 +9,20 @@
 # A reader that answers 404 for something that exists makes every decision after it wrong, so the
 # question is asked the only way that can see a draft: list the releases and look.
 #
-# Usage: assert-tag-is-free.sh <tag> [--repo owner/name]
+# Usage: assert-tag-is-free.sh <tag> [--repo owner/name] [--payload-tag T --source-sha S]
 #   0 the tag is free: no release with it, draft or published, and no tag ref
 #   1 something is there, and it is named - a draft with its asset count, a published release, or a ref
 #   3 nothing was measured: the API could not be read, so "free" would be a guess
+#   4 ADOPTABLE: a draft with the tag names the payload and the source commit this dispatch is cutting, so
+#     it is this publisher's own earlier attempt rather than someone else's bytes.
+#
+# WHY 4 EXISTS. Measured 2026-12-27: a publisher refused to run because its own previous attempt had left a
+# draft behind - "lucid-desktop-v1.10.179 already has a DRAFT release (id 499339111) carrying 9 asset(s), so
+# a dispatch now would build into a tag that already holds someone else's bytes". It was not someone else's:
+# it was the same version, the same payload and the same source commit. A retry rule that every re-dispatch
+# is blocked by its own failure is the worst possible rule for a step whose whole job is to retry, so the
+# question "is this draft mine" is asked of the draft's own build-identity, which records the payload tag and
+# the source commit it was built from. A draft that disagrees is still refused, and both shas are named.
 #
 # Fixtures, for the self-test and for a tree with no network: RELEASES_LIST_CMD prints the JSON the
 # releases list returns, TAG_REF_CMD prints "yes" or "no" for the ref.
@@ -25,7 +35,13 @@ TAG=${1:-}
 [ -n "$TAG" ] || { echo "usage: assert-tag-is-free.sh <tag> [--repo owner/name] | --self-test"; exit 3; }
 shift || true
 REPO=aethongroup/aethon-desktop
-while [ $# -gt 0 ]; do case "$1" in --repo) REPO=${2:-}; shift 2 ;; *) shift ;; esac; done
+WANT_PAYLOAD=""; WANT_SOURCE=""
+while [ $# -gt 0 ]; do case "$1" in
+  --repo) REPO=${2:-}; shift 2 ;;
+  --payload-tag) WANT_PAYLOAD=${2:-}; shift 2 ;;
+  --source-sha) WANT_SOURCE=${2:-}; shift 2 ;;
+  *) shift ;;
+esac; done
 
 # One page per line, because three pages concatenated are not one JSON document - that mistake answered
 # COULD-NOT-RUN on the first live call, which is at least the honest ending for a reader that broke.
@@ -152,7 +168,33 @@ FAKECURL
     ok "a listing that never names its last page answers COULD-NOT-RUN, not a free tag"
   else bad "an endless listing wanted 3 with COULD-NOT-RUN, got rc=$rc: $out"; fi
   rm -rf "$T"
-  if [ "$F" = 0 ]; then echo "selftest passed: 8 cases"; exit 0; fi
+  # THE THIRD ANSWER, BOTH WAYS. A draft whose identity names this dispatch's payload and commit is adopted;
+  # a draft that names anything else is refused and both shas are printed, because the one thing worse than
+  # blocking a retry is adopting bytes from a different cut.
+  # A FRESH DIRECTORY: the walk fixtures above end by removing theirs, and reusing $T here made the first run of
+  # these cases fail with "No such file or directory" - which is the self-test doing its job on itself.
+  T=$(mktemp -d)
+  DRAFT='[{"id":487284324,"tag_name":"lucid-desktop-v1.10.73","draft":true,"assets":[{"name":"build-identity-win.json","id":555},{"name":"x.exe","id":556}]}]'
+  run_adopt() { # <identity-json> -> prints verdict, returns exit
+    printf '%s' "$DRAFT" > "$T/list.json"
+    printf 'no' > "$T/ref.txt"
+    printf '%s' "$1" > "$T/ident.json"
+    RELEASES_LIST_CMD="cat $T/list.json" TAG_REF_CMD="cat $T/ref.txt" IDENTITY_CMD="cat $T/ident.json" \
+      bash "$0" lucid-desktop-v1.10.73 --payload-tag lucide-payload-v1.10.73-vabc1234 --source-sha 162b7d0dbc5fff33b28d9c8735c21391f80c9596 2>&1
+  }
+  out=$(run_adopt '{"payload":"lucide-payload-v1.10.73-vabc1234","source_commit":"162b7d0dbc5fff33b28d9c8735c21391f80c9596"}'); rc=$?
+  if [ "$rc" = 4 ] && printf '%s' "$out" | grep -q 'ADOPTABLE'; then
+    ok "a draft naming this payload and this commit is adoptable (exit 4), not refused"
+  else bad "a matching draft wanted 4 ADOPTABLE, got $rc: $out"; fi
+  out=$(run_adopt '{"payload":"lucide-payload-v1.10.73-v9e35431","source_commit":"deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"}'); rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'v9e35431' && printf '%s' "$out" | grep -q '162b7d0d'; then
+    ok "a draft from a different payload and commit is refused, and both shas are named"
+  else bad "a mismatched draft wanted 1 naming both shas, got $rc: $out"; fi
+  out=$(run_adopt 'not json'); rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'unreadable'; then
+    ok "an unreadable identity is refused, not adopted"
+  else bad "an unreadable identity wanted 1, got $rc: $out"; fi
+  if [ "$F" = 0 ]; then echo "selftest passed: 11 cases"; exit 0; fi
   echo "SELF-TEST FAIL: $F case(s)"; exit 1
 fi
 
@@ -180,6 +222,53 @@ for r in d:
 if [ -n "$FOUND" ]; then
   KIND=${FOUND%%:*}; REST=${FOUND#*:}; RID=${REST%%:*}; N=${REST##*:}
   if [ "$KIND" = draft ]; then
+    # IS THIS DRAFT MINE? Asked of the draft's own build-identity, which records the payload tag and the
+    # source commit it was built from. Two facts have to agree before a draft is adopted: the payload this
+    # dispatch names and the commit it names. Anything else - an identity that cannot be read, a missing
+    # asset, one fact agreeing and the other not - is refused, because adopting the wrong bytes is exactly
+    # the failure this script exists to prevent.
+    if [ -n "$WANT_PAYLOAD" ] || [ -n "$WANT_SOURCE" ]; then
+      ident=$(
+        list_releases 2>/dev/null | python3 - "$TAG" <<'PYID'
+import json, sys
+tag = sys.argv[1]
+d = []
+for line in sys.stdin.read().splitlines():
+    line = line.strip()
+    if not line:
+        continue
+    try:
+        d.extend(json.loads(line))
+    except ValueError:
+        continue
+for r in d:
+    if r.get("tag_name") == tag:
+        for a in (r.get("assets") or []):
+            if str(a.get("name", "")).startswith("build-identity") and str(a.get("name", "")).endswith(".json"):
+                print(a.get("id") or "")
+                sys.exit(0)
+PYID
+      )
+      got_payload=""; got_source=""
+      if [ -n "${IDENTITY_CMD:-}" ]; then
+        ident_body=$($IDENTITY_CMD)
+      elif [ -n "$ident" ]; then
+        ident_body=$(curl -sS -L -m 30 -H "Authorization: Bearer ${GH_TOKEN:-}" -H "Accept: application/octet-stream" \
+          "https://api.github.com/repos/$REPO/releases/assets/$ident" 2>/dev/null || true)
+      else
+        ident_body=""
+      fi
+      if [ -n "$ident_body" ]; then
+        got_payload=$(printf '%s' "$ident_body" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("payload") or "")' 2>/dev/null || true)
+        got_source=$(printf '%s' "$ident_body" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("source_commit") or "")' 2>/dev/null || true)
+      fi
+      if [ -n "$got_payload" ] && [ "$got_payload" = "$WANT_PAYLOAD" ] && [ "$got_source" = "$WANT_SOURCE" ]; then
+        echo "ADOPTABLE: $TAG already has a DRAFT release (id $RID) carrying $N asset(s), and its build-identity names payload $got_payload and source $got_source - the same payload and commit this dispatch is cutting, so it is this publisher's own earlier attempt. Adopt it rather than refusing the retry."
+        exit 4
+      fi
+      echo "FAIL: $TAG already has a DRAFT release (id $RID) carrying $N asset(s), and it is not this dispatch's: its build-identity names payload '${got_payload:-unreadable}' and source '${got_source:-unreadable}', while this dispatch is payload '$WANT_PAYLOAD' and source '$WANT_SOURCE'. Refusing rather than adopting bytes from a different cut."
+      exit 1
+    fi
     echo "FAIL: $TAG already has a DRAFT release (id $RID) carrying $N asset(s), so a dispatch now would build into a tag that already holds someone else's bytes and every leg would refuse. A draft is invisible to the by-tag release lookup - that is how 1.10.73 was dispatched into a full draft on 2026-12-18. Delete the draft by id, or cut a new version."
   else
     echo "FAIL: $TAG already has a published release (id $RID) carrying $N asset(s). A published release's assets are immutable and a spent number stays spent; cut a new version."
