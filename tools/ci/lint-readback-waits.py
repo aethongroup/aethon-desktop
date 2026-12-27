@@ -150,7 +150,10 @@ def main(argv):
     # them reports every named entry as stale, which is what this did on its first run.
     seen = set("%s|%s|%s" % (rel, job, name) for rel, job, ln, name, why in findings(files, {}))
     for rel, job, ln, name, why in found:
-        print("FAIL: %s:%d job %s step %r %s." % (rel, ln, job, name, why))
+        # PATH:LINE FIRST. gate-vs-base reads findings through tools/ci/findings.py, whose shape starts with the
+        # path; a finding that began with "FAIL: " could not be attributed, so this gate's rows could never be
+        # recorded as pre-existing and every one of them read as this push's.
+        print("%s:%d  job %s step %r %s." % (rel, ln, job, name, why))
     stale = sorted(k for k in baseline if k not in seen)
     for k in stale:
         print("STALE: %s is named in the baseline and no longer reads a host after an upload; remove the entry." % k)

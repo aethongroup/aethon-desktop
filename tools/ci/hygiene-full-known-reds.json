@@ -96,8 +96,8 @@
    "gate": "tool-absence/lint-tool-absence.py"
   },
   "The composer lifts by the keyboard, and not by a number nobody measured": {
-   "owner": "standing review",
-   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
+   "owner": "LIFT, for the tree check this job does not have; the standing review lane reports this red and does not fix it",
+   "reason": "The job keyboard-lift in workflow-hygiene.yml runs one step: node tools/lucid/keyboard-inset.selftest.mjs. That file requires lucid-web/keyboard-inset.js and calls compute() on planted inputs - the two lies measured in run 51042568196, a value from the wrong place, and the quiet case. It never reads the tree, enumerates nothing and cannot fail on anything in the repository, so this job has no tree check at all and there is nothing here for gate-vs-base to compare: a self-test compared against a base is not a verdict, and this row stays unwrapped on purpose. Measured on 2026-12-27 at e109e946 by reading the job and the file it runs. LIFT gets a row here when the job gains a check that reads LUCID's source and refuses the shape the case file plants - the lift computed from the visual viewport, not from a shell --ime value - and that check prints its finding as file:line so the wrapper can attribute it."
   },
   "The download Worker's host is written once, and an empty variable stops the run": {
    "owner": "standing review",
@@ -105,7 +105,7 @@
   },
   "The lints nothing ran": {
    "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
-   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
+   "reason": "Two lints nothing ran, named by this entry: tools/ci/lint-referenced-paths-exist.py and tools/ci/lint-readback-proxy.py. Measured on 2026-12-27 at e109e946 by running both, and they do not stand in the same place. lint-referenced-paths-exist.py exits 1 and prints \"FAIL: .github/workflows/alhayat-share-probe.yml:80 runs tools/android/share-probe/build.sh, which is not in the tree at this commit\" and \"FAIL: 1 referenced path(s) missing, of 2299 judged\" - a real finding that a step names a file the tree does not carry. It cannot be wrapped yet: its finding lines carry a \"FAIL: \" prefix, and neither tools/ci/findings.py nor gate-vs-base.py's copy of the same shape parses a line that does not start with the path, so a wrap today would be a permanently red row the base could never attribute or excuse. The fix is one line in that lint - print path:line and put the objection after it - and the wrap follows it. lint-readback-proxy.py exits 0: \"PASS: no read-back in these scripts polls a proxy for the artifact it grades\", 294 scripts read. It gets no row and no entry: a declaration for a red that is not there is the record outliving the defect, and the wrapper now fails a row that passes while an entry still declares it. If it reds again it gets its own entry and its own label. The job has grown to a dozen further steps since this entry was written - duplicate keys, no-feed-revert, prove-route-no-revert, workflow filenames, concurrency claim, committed generated output, platform coverage, no-token-in-url, asset shrink, asset collapse, updater refusals, literal light surfaces - and none of them is mentioned in this record: a family label for this job would let one lint's debt excuse eleven rules with no entry and no owner."
   },
   "checkout": {
    "gate": "checkout/lint-checkout.py",

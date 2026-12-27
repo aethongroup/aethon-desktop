@@ -163,10 +163,21 @@ def check(root):
         out.append('FAIL: %d name(s) in the two records answer to nothing. Every name a gate greps must exist '
                    'in the thing it greps: a name that exists nowhere is a control that reads as present and '
                    'does nothing.' % len(bad))
-    out.append('gate-labels: %d label(s) passed to the wrapper in %d file(s) read, %d name(s) that answer to '
-               'nothing, %d record entr(y/ies) with no gate, %d baseline key(s) checked'
-               % (len(labels), read, len(bad), sum(1 for e in reds.values() if isinstance(e, dict) and not e.get('gate')),
-                  sum(len(baseline.get(s) or {}) for s in SECTIONS)))
+    # COVERAGE, printed whether or not anything failed. A check that says "no name answers to nothing" without
+    # saying how many names it read is the silence this tree has spent a night removing: it cannot be told from a
+    # check that read three names and found them fine. The second number is the other half - every label the tree
+    # passes that no entry mentions - because a record that covers a third of the rows is a record somebody
+    # should look at, and a green will never say so.
+    gated = sum(1 for e in reds.values() if isinstance(e, dict) and e.get('gate'))
+    named = {e.get('gate') for e in reds.values() if isinstance(e, dict) and e.get('gate')}
+    unmentioned = sorted(set(labels) - named)
+    out.append('gate-labels: %d label(s) passed to the wrapper in %d file(s) read; %d name(s) that answer to '
+               'nothing; %d record entr(y/ies) name a row, %d carry no gate; %d baseline key(s) checked; '
+               '%d label(s) the tree passes that no entry mentions'
+               % (len(labels), read, len(bad), gated, sum(1 for e in reds.values() if isinstance(e, dict) and not e.get('gate')),
+                  sum(len(baseline.get(s) or {}) for s in SECTIONS), len(unmentioned)))
+    if unmentioned:
+        out.append('  no entry mentions: %s' % ', '.join(unmentioned))
     return (1 if bad else 0), out
 
 

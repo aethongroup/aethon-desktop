@@ -298,7 +298,10 @@ def main(argv):
             print(f"known offender: {key} runs on {label} because it {reason or why} (until {until}, {left} days left)")
         else:
             new.append((name, job_id, label))
-            print(f"VIOLATION: {key} runs on {label} - name the Windows it runs on (windows-2022 is the "
+            # PATH:LINE FIRST. The position is a job id rather than a line, and the shape gate-vs-base reads needs a
+            # number: 0 is the honest token - it parses, nobody mistakes it for line one, and the objection says the
+            # position is a job. Without this the finding began with "VIOLATION: " and could not be attributed at all.
+            print(f"{key.split(':')[0]}:0  job {job_id} runs on {label} - name the Windows it runs on (windows-2022 is the "
                   f"one tools/release/windows-images.md measured installing clean); {label} is the image "
                   f"family the installer crashes on with 0xC0000005")
     for key in sorted(set(known) - seen):

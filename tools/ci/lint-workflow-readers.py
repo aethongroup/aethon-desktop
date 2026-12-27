@@ -311,7 +311,10 @@ def main(argv):
     for rel, named, globs in sorted(reads):
         print('  %-44s names %-40s globs %s' % (rel, ', '.join(sorted(named)) or '-', ', '.join(sorted(globs)) or '-'))
     for f in found + uncovered:
-        print('FAIL: %s: %s %s' % (f['workflow'], f['file'], f['why']))
+        # PATH:LINE FIRST, THE OBJECTION AFTER. This printed "FAIL: <workflow>: <file> <why>", which reads the file as
+        # the line and carries no number at all, so gate-vs-base could not attribute a single one of its findings.
+        # The position is the workflow file as a whole (its scheduled triggers), so 0 is the honest line token.
+        print('%s:0  %s %s' % (f['workflow'], f['file'], f['why']))
     if uncovered:
         print('FAIL: %d scheduled workflow(s) have no reader that would notice them failing. An alarm nobody '
               'reads is worse than no alarm: declare it in %s with its owner and the reason it is watched, or '

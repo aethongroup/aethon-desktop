@@ -166,7 +166,10 @@ def main(argv):
         with open(wf, encoding='utf8', errors='replace') as fh:
             text = fh.read()
         for n, script, how, why in scan(wf, text, exceptions):
-            print('FAIL: %s:%d  flattened-exit  %s' % (os.path.basename(wf), n, why))
+            # PATH:LINE FIRST, NO "FAIL: " IN FRONT. gate-vs-base reads findings through tools/ci/findings.py, whose
+            # shape is "path:line  objection"; a finding that begins with "FAIL: " cannot be attributed, so a real
+            # defect could never be called pre-existing and the row could never be recorded.
+            print('%s:%d  flattened-exit  %s' % (wf, n, why))
             bad += 1
     for key, why in sorted(exceptions.items()):
         print('  recorded exception: %s - %s' % (key.replace('\t', ' -> '), why))

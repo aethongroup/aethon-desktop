@@ -235,7 +235,10 @@ def main(argv):
         return 3
     if missing:
         for name, n, path in missing:
-            print('FAIL: .github/workflows/%s:%d runs %s, which is not in the tree at this commit. A step that runs a '
+            # PATH:LINE FIRST, THE OBJECTION AFTER. The finding used to begin with "FAIL: " and carry the position
+            # inside the sentence, so the parser that gate-vs-base reads (tools/ci/findings.py) could not attribute it -
+            # a gate whose findings cannot be recorded is a gate that gets excused by accident.
+            print('.github/workflows/%s:%d  runs %s, which is not in the tree at this commit. A step that runs a '
                   'missing file dies with exit 127 before it measures anything.' % (name, n, path))
         print('FAIL: %d referenced path(s) missing, of %d judged' % (len(missing), checked))
         return 1

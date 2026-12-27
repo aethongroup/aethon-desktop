@@ -26,7 +26,10 @@ FAIL=0
 # wrong" when it means that is what trains people to ignore reds.
 CANNOT=0
 say() { printf '%s\n' "$*"; }
-bad() { FAIL=1; say "FAIL: $*"; }
+# THE FINDING SHAPE gate-vs-base READS IS "path:line  objection", path first and the position a real number. This
+# printed "FAIL: <workflow> ..." with no line at all, so nothing could attribute its findings; the line it knows is passed
+# in, and 0 is the honest token for a finding about the file as a whole.
+bad() { FAIL=1; say "$1:${2:-0}  $3"; }
 ok()  { say "ok: $*"; }
 
 # keystore-check answers "does this keystore open" - a different question, and it must keep being able
@@ -57,7 +60,7 @@ for f in .github/workflows/*.yml; do
   # Comments do not count: redline names the audit script in a comment three lines above the call, and
   # counting that made the file look like it had two checks.
   n_script=$(grep -vE '^[[:space:]]*#' "$f" | grep -cE 'check-signer\.sh|apk-release-audit\.sh')
-  [ "$n_script" -le 1 ] || { bad "$base has $n_script check-signer blocks, expected at most 1"; continue; }
+  [ "$n_script" -le 1 ] || { bad "$base" 0 "$base has $n_script check-signer blocks, expected at most 1"; continue; }
   if [ "$n_script" -eq 1 ]; then
     line=$(grep -nE 'check-signer\.sh|apk-release-audit\.sh' "$f" | grep -vE ':[[:space:]]*#' | head -1 | cut -d: -f1)
     # Any input name, not just expect_sha: a product may call its pin expected_cert, and the recorded
@@ -143,7 +146,7 @@ for f in .github/workflows/*.yml; do
       CANNOT=$((CANNOT + 1))
       say "COULD-NOT-RUN: $base signs with $unknown, which this guard cannot classify, so whether the APK is pinned was NOT MEASURED here - teach check-pin-wiring.sh this instrument. This is not a finding about the workflow."
     else
-      bad "$base restores a keystore and never compares what it signs to a recorded certificate"
+      bad "$base" 0 "$base restores a keystore and never compares what it signs to a recorded certificate"
     fi
     continue
   fi
@@ -151,7 +154,7 @@ for f in .github/workflows/*.yml; do
   before_fail=$FAIL
   slug=$(printf '%s' "$base" | sed 's/-android.*//; s/-build.*//; s/-src-gate.*//; s/-publish.*//; s/-desktop.*//')
   want=$(pin_for "$slug")
-  if [ -n "$want" ] && [ "$want" != "$pin" ]; then bad "$base pins $pin but $DOC records $want for $slug"; fi
+  if [ -n "$want" ] && [ "$want" != "$pin" ]; then bad "$base" 0 "$base pins $pin but $DOC records $want for $slug"; fi
 
   # every step in the file, as "line<TAB>name", plus the job each belongs to
   steps=$(awk '/^      - name:/ {sub(/^      - name: */,""); print NR"\t"$0}' "$f")
@@ -166,9 +169,9 @@ for f in .github/workflows/*.yml; do
   pub_first=$(printf '%s\n' "$steps" | awk -F'\t' -v B="$build_last" -v re="$PUB_RE" 'tolower($2) ~ re && $1 > B {print $1; exit}')
   bname=$(printf '%s\n' "$steps" | awk -F'\t' -v B="$build_last" '$1==B {print $2}')
   pname=$(printf '%s\n' "$steps" | awk -F'\t' -v P="${pub_first:-0}" '$1==P {print $2}')
-  [ "$build_last" -gt 0 ] || { bad "$base: the check has no build step above it, so there is nothing for it to read"; continue; }
+  [ "$build_last" -gt 0 ] || { bad "$base" "${line:-0}" "$base: the check has no build step above it, so there is nothing for it to read"; continue; }
   if [ -n "${pub_first:-}" ] && [ "$pub_first" -lt "$mine" ]; then
-    bad "$base: the check sits after a publish step, so it would publish before it checked (check at $mine, publish at $pub_first)"
+    bad "$base" "${line:-0}" "$base: the check sits after a publish step, so it would publish before it checked (check at $mine, publish at $pub_first)"
   fi
   [ "$FAIL" -eq "$before_fail" ] && ok "$base: $how pins ${pin:0:12}... after build '$bname'${pname:+, before publish $pname}"
 done

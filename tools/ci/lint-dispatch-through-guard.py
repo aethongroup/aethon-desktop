@@ -149,7 +149,11 @@ def main(argv):
     for rel, lineno, text, kind in unreadable:
         print('COULD-NOT-RUN: %s' % text)
     for rel, lineno, text, _ in real:
-        print('FAIL: %s:%d dispatches a workflow without tools/release/dispatch.sh, so nothing asked whether a run was already waiting:' % (rel, lineno))
+        # PATH:LINE FIRST, THE OBJECTION ON THE SAME LINE, THE SOURCE UNDERNEATH. The finding began with "FAIL: ", and
+        # gate-vs-base reads findings through tools/ci/findings.py, whose shape starts with the path - so a real call
+        # site could never be attributed and the row could never be recorded as pre-existing.
+        print('%s:%d  dispatches a workflow without tools/release/dispatch.sh, so nothing asked whether a run was '
+              'already waiting:' % (rel, lineno))
         print('   %s' % text)
     for rel in stale:
         print('STALE: %s is named in the baseline and no longer dispatches anything, so its entry is out of date and can be removed' % rel)
