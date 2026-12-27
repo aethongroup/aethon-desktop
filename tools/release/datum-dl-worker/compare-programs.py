@@ -115,7 +115,11 @@ def compare(repo_text, live_text):
     # Anything carrying a space, a slash, a dot, a hyphen or punctuation is reported.
     IDENTIFIER = re.compile(r'^[A-Za-z_$][A-Za-z0-9_$]*$')
     deployed_only = [v for v in live_literals if v not in repo_set]
-    unexplained = [v for v in deployed_only if not IDENTIFIER.match(v)]
+    repo_stream_for_folds = ''.join(repo_literals)
+    # A FOLDED LITERAL IS NOT A LITERAL THE SOURCE CANNOT PRODUCE. When the bundle joins two adjacent source literals into
+    # one, that joined text is absent from the source's set and present in its stream; calling it unexplained would make
+    # every fold look like a divergence. It is unexplained only when its text appears nowhere in the source's strings.
+    unexplained = [v for v in deployed_only if not IDENTIFIER.match(v) and v not in repo_stream_for_folds]
     ignored = [v for v in deployed_only if IDENTIFIER.match(v)]
     if ignored:
         lines.append('allowance: %d deployed-only bare identifier(s) from the bundle ignored: %r'
@@ -148,14 +152,40 @@ def compare(repo_text, live_text):
     at = next((i for i, (a, b) in enumerate(zip(repo_stream, live_stream)) if a != b), min(len(repo_stream), len(live_stream)))
     lines.append('the string streams diverge at character %d: repo %r, deployed %r'
                  % (at, repo_stream[max(0, at - 40):at + 40], live_stream[max(0, at - 40):at + 40]))
+    # A SOURCE LITERAL THE BUNDLE LACKS IS NOT EVIDENCE THAT THE HOST IS STALE. esbuild eliminates a function nothing can
+    # reach and takes its literals with it: measured 2026-12-27, the literals this tool called missing all live in
+    # missingOut() (worker.js:2162), the function does not appear in the built bundle at all, and the route that would
+    # reach it answers "unknown_product" from an earlier check. So this tool is a DIAGNOSTIC, run after a hash mismatch
+    # has already been found by rebuilding: only a bundle the source cannot produce at all - one carrying literals the
+    # source never had - is a difference this can judge.
+    if missing and not unexplained:
+        lines.append('NOT-COMPARABLE: every difference is a source literal the bundle does not carry. A rebuild drops dead'
+                     ' code and its literals, so this is not evidence that the host is stale. Compare a fresh build of this'
+                     ' source with the live body by hash; run this tool only when those differ.')
+        return 'NOT-COMPARABLE', lines
     for value in missing[:12]:
         lines.append('missing from the deployed script: %r' % (value,))
     for value in unexplained[:12]:
         lines.append('in the deployed script, never in the repo copy: %r' % (value,))
     for value in out_of_order[:12]:
         lines.append('present in both, but out of order in the deployed script: %r' % (value,))
-    lines.append('DIFFER: the deployed script is not this repo copy')
+    lines.append('DIFFER: the deployed script carries something this source cannot produce')
     return 'DIFFER', lines
+
+
+QUOTED = (
+    'function page(name) {\n'
+    '  return "<!doctype html>\\n<html lang=\\"en\\">\\n" +'
+    ' "<h1>" + name + "</h1>" +'
+    ' "<p class=\\"sub\\">The download document could not be read</p>";\n'
+    '}\n'
+)
+# The same program as the bundle emits it: single quotes, no escapes, and the adjacent literals folded.
+QUOTED_BUNDLED = (
+    "function page(name) {\n"
+    "  return '<!doctype html>\\n<html lang=\"en\">\\n<h1>'+name+'</h1><p class=\"sub\">The download document could not be read</p>';\n"
+    "}\n"
+)
 
 
 def self_test():
@@ -180,7 +210,9 @@ function route(product) { return "version/" + product; }
         ('the deployed script lost a route family', repo, bundled.replace('"orion-sim-v"', '"orion-sim-vX"'), 'DIFFER'),
         ('the deployed script carries a route the repo never had', repo, bundled.replace('"orion-desktop-v"', '"orion-desktop-v", "ghost-v"'), 'DIFFER'),
         ('the deployed script wraps it in a multipart body', repo, '--abc123\r\nContent-Disposition: form-data; name="worker.js"\r\n\r\n' + bundled, 'SAME'),
-        ('the deployed script serves an older router with the family absent', repo, bundled.replace('sim: ["orion-sim-v"]', 'sim: []'), 'DIFFER'),
+        # An older bundle that lost a literal looks exactly like a tree-shaken one from here, so the verdict is "not
+        # comparable" and the hash of a fresh build is what decides. Measured 2026-12-27: the real pair is this case.
+        ('a bundle that lacks a source literal is not comparable, not a difference', repo, bundled.replace('sim: ["orion-sim-v"]', 'sim: []'), 'NOT-COMPARABLE'),
         # THE ESCAPING CASE, WHICH IS THE ONE THAT COST A NIGHT. A template literal in the source holds REAL newlines and
         # real quotes; the bundle holds the same value spelled with \n and \". Comparing spellings calls that a difference
         # in both directions at once, which is exactly what the readback printed twelve times on 2026-12-27.
@@ -189,6 +221,11 @@ function route(product) { return "version/" + product; }
          'var H = "<h1>Downloads</h1>\\n<p class=\\"sub\\">x";', 'SAME'),
         ('a side that yields no literals at all is could-not-run, not a difference',
          'const H = 1;', 'var H = 1;', 'COULD-NOT-RUN'),
+        # MEASURED 2026-12-27: the bundle re-quotes what it emits and folds adjacent literals, and the first version of this
+        # file called both of those a difference.
+        ('the bundle re-quotes and folds adjacent literals', QUOTED, QUOTED_BUNDLED, 'SAME'),
+        ('a fold does not hide one changed character', QUOTED, QUOTED_BUNDLED.replace('</h1><p class="sub">', '</h1><p class="sub"> '), 'DIFFER'),
+        ('a source literal the bundle does not carry is not comparable, not a difference', QUOTED, QUOTED_BUNDLED.replace('</h1>', ''), 'NOT-COMPARABLE'),
     ]
     bad = 0
     for name, repo_text, live_text, expected in cases:
@@ -229,7 +266,11 @@ def main(argv):
     verdict, lines = compare(repo_text, live_text)
     for line in lines:
         print(line)
-    return 0 if verdict == 'SAME' else (3 if verdict == 'COULD-NOT-RUN' else 1)
+    if verdict == 'COULD-NOT-RUN':
+        return 3
+    if verdict == 'NOT-COMPARABLE':
+        return 4
+    return 0 if verdict == 'SAME' else 1
 
 
 if __name__ == '__main__':
