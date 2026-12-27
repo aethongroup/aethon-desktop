@@ -83,3 +83,37 @@ The line starts again at the first build under the new key. That build needs the
 named for the 87:86:9B certificate, and no token this lane holds can write repository secrets - the CI token gets
 403 on the secrets API. Setting them needs a fine-grained token scoped to aethongroup/aethon-desktop with
 Repository permissions Secrets: read and write, and Actions: read and write to dispatch and follow the build.
+
+## 2026-12-27: the lane installs what it publishes, and proves the install-over
+
+The user's rule, stated that day: every APK is test-installed before it publishes. Read against this lane, it
+found two defects, both in `.github/workflows/datum-tv-android.yml`:
+
+1. **The device was handed the wrong file.** The gate installed `datum-tv-debug.apk` and the publish shipped
+   `datum-tv-release.apk` - two files from two builds, and the bytes a person downloads were installed on
+   nothing. The gate now installs `datum-tv-release.apk` whenever one was built and prints the file it installed
+   with its size and sha256; the debug package survives only as the fallback for a run with no signing key, and
+   the run says so. The identity read above the gate reads the same file for the same reason.
+2. **Nothing measured installing this build over the one a person already has.** That is the case that produces
+   the bare "the app is not installed" dialog on a phone (INSTALL_FAILED_UPDATE_INCOMPATIBLE), and no proof that
+   clears the device first can see it. The gate now runs
+   `tools/release/apk-install-proof.sh --apk <new> --upgrade-from <previous published>`: the previous build is
+   installed first, the device is made to prove it carries it, and this build goes on top with nothing removed.
+
+Which build "previous published" means is the release feed's fact, read before the device is asked anything:
+the newest published `datum-tv-android-v*` release (drafts skipped, a lookup that cannot answer is a
+could-not-run), its APK downloaded from the release and not from the `/dl` route, held to the package name, to
+a versionCode this build is above, and to the certificate this build is signed with - because two builds under
+two keys can never install over each other, and the 1.0.4-1.0.6 line is exactly that case.
+
+The publish refuses without a line starting `UPGRADE PROOF:` from a proof that exited 0:
+`tools/ci/datum-tv-publish-proof.py` asks it from the proof's own log, as its own named step before the publish
+and again inside the publish step, and the line is carried into the release notes so the body names the device,
+the previous version and the new one. Its fixture (`tools/ci/datum-tv-publish-proof.test.sh`, run by
+`tools/ci/run-rule-fixtures.sh` on every push) refuses a gate that installs the debug package, a gate with no
+`--upgrade-from`, and a publish with no proof step before it, and passes this lane.
+
+Measured before the change, on this tree: the newest published release is `datum-tv-android-v1.0.7`
+(asset `datum-tv-release.apk`, sha256 `e832879e159d36077c9976495e3a71db5683ebfc68731f76a817555c65d1cc1e`), and
+`datum-tv/android/VERSION.json` carries 1.0.7 / 10007 - so the next cut has to raise the number before this lane
+will publish, which the previous-build step now says by name rather than leaving to a phone.

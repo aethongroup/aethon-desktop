@@ -391,7 +391,7 @@
           "reason": "DATUM TV ships as a web app and an Android build. No Windows package has been published for it.",
           "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/windows",
           "route_error": "no_build_published",
-          "owner": "the DATUM TV lane - datum-tv-android.yml builds and gates the Android shell, and the web build is the app itself",
+          "owner": "the DATUM TV lane (agent-01MAWC8B7M2XDAFKJA8K7PQXJ5) - datum-tv-android.yml builds and gates the Android shell, and the web build is the app itself",
           "blocked_on": "no desktop build leg exists for DATUM TV: the product is built as a web app and an Android shell, and nothing in this repository cuts a desktop package for it"
         },
         "linux": {
@@ -401,7 +401,7 @@
           "reason": "DATUM TV is a television app. It ships as a web surface and an Android build for the TV, and a desktop package is not part of the product - so this is a decision rather than a build that is behind.",
           "reason_source": "decision, 2026-12-24: this is not a gap and not a build that is late; the platform is not part of the product",
           "route_error": "not_available",
-          "owner": "the DATUM TV lane - datum-tv-android.yml builds and gates the Android shell, and the web build is the app itself"
+          "owner": "the DATUM TV lane (agent-01MAWC8B7M2XDAFKJA8K7PQXJ5) - datum-tv-android.yml builds and gates the Android shell, and the web build is the app itself"
         },
         "linux-deb": {
           "status": "not_available",
@@ -410,7 +410,7 @@
           "reason": "DATUM TV is a television app. It ships as a web surface and an Android build for the TV, and a desktop package is not part of the product - so this is a decision rather than a build that is behind.",
           "reason_source": "decision, 2026-12-24: this is not a gap and not a build that is late; the platform is not part of the product",
           "route_error": "not_available",
-          "owner": "the DATUM TV lane - datum-tv-android.yml builds and gates the Android shell, and the web build is the app itself"
+          "owner": "the DATUM TV lane (agent-01MAWC8B7M2XDAFKJA8K7PQXJ5) - datum-tv-android.yml builds and gates the Android shell, and the web build is the app itself"
         },
         "mac": {
           "status": "not_published",
@@ -419,7 +419,7 @@
           "reason": "No macOS image has been built for DATUM TV yet.",
           "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/mac",
           "route_error": "no_build_published",
-          "owner": "the DATUM TV lane - datum-tv-android.yml builds and gates the Android shell, and the web build is the app itself",
+          "owner": "the DATUM TV lane (agent-01MAWC8B7M2XDAFKJA8K7PQXJ5) - datum-tv-android.yml builds and gates the Android shell, and the web build is the app itself",
           "blocked_on": "no desktop build leg exists for DATUM TV: the product is built as a web app and an Android shell, and nothing in this repository cuts a desktop package for it"
         },
         "mac-intel": {
@@ -429,7 +429,7 @@
           "reason": "No Intel macOS image has been built for DATUM TV yet.",
           "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/mac-intel",
           "route_error": "no_build_published",
-          "owner": "the DATUM TV lane - datum-tv-android.yml builds and gates the Android shell, and the web build is the app itself",
+          "owner": "the DATUM TV lane (agent-01MAWC8B7M2XDAFKJA8K7PQXJ5) - datum-tv-android.yml builds and gates the Android shell, and the web build is the app itself",
           "blocked_on": "no desktop build leg exists for DATUM TV: the product is built as a web app and an Android shell, and nothing in this repository cuts a desktop package for it"
         },
         "web": {

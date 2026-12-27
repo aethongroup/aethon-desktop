@@ -8,6 +8,20 @@ name: DATUM TV Android build
 # gate photographs the screen, counts what is on it, refuses a single-colour frame, and keeps the picture with
 # the run.
 #
+# THE PACKAGE THAT PUBLISHES IS THE PACKAGE THE DEVICE GETS, AND IT IS PROVEN OVER THE ONE A PERSON HAS.
+# Measured 2026-12-27, by reading this file: the gate installed datum-tv-debug.apk and the publish shipped
+# datum-tv-release.apk, so the bytes a person downloads were installed on nothing; and nothing anywhere
+# installed the new build over the previous published one with nothing removed, which is the case that
+# produces "the app is not installed" (INSTALL_FAILED_UPDATE_INCOMPATIBLE) on a phone. Both are the user's
+# rule of 2026-12-27 - every APK is test-installed before it publishes - and both are gates here now:
+#   - the device is handed datum-tv-release.apk whenever one was built, and the fallback to the debug package
+#     (a run with no signing key) says which package it installed, so a green run cannot be read as the other;
+#   - tools/release/apk-install-proof.sh --upgrade-from installs the previous published build, proves the
+#     device carries it, then installs this one over it with nothing removed, and fails by name when Android
+#     answers INSTALL_FAILED_UPDATE_INCOMPATIBLE;
+#   - the publish refuses without a line starting "UPGRADE PROOF:" in that proof's log, asked by
+#     tools/ci/datum-tv-publish-proof.py from the log itself and again at the top of the publish step.
+#
 # The signing key is a repository secret (DATUMTV_KEYSTORE_B64, DATUMTV_KEYSTORE_PASSWORD, DATUMTV_KEY_ALIAS,
 # DATUMTV_KEY_PASSWORD), with a backup in the vault under a name that states the certificate's SHA-256. Without
 # it the debug gate still runs and the release is refused by name - it is never built unsigned and never
@@ -36,6 +50,7 @@ jobs:
       APP_ID: com.datum.tv
       MAIN_ACTIVITY: com.aethon.omniverse.MainActivity
     steps:
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -74,7 +89,34 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: The signing key this lane must use
+        id: key
+        run: |
+          set -euo pipefail
+          if [ -z "${DATUMTV_KEYSTORE_B64:-}" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "COULD-NOT-RUN: no DATUMTV_KEYSTORE_B64 in this repository's secrets, so no signed package was built."
+            echo "                The debug gate above is a real gate on the shell and the site; it is not a releasable package."
+            exit 0
+          fi
+          echo "present=true" >> "$GITHUB_OUTPUT"
+        env:
+          DATUMTV_KEYSTORE_B64: ${{ secrets.DATUMTV_KEYSTORE_B64 }}
+
+      - name: Record this public build as in progress
+        if: ${{ steps.key.outputs.present == 'true' && inputs.publish }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: datum-tv
+          DATUM_BUILD_PLATFORMS: android
+        run: |
+          release_version=$(jq -r .version "$GITHUB_WORKSPACE/datum-tv/android/VERSION.json")
+          DATUM_BUILD_VERSION="$release_version" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+
       - name: Build the gate package (debug, signed with the runner's own debug key)
+        # THE FALLBACK PACKAGE, NOT THE ONE THAT PUBLISHES. It is built every run because it is the package a
+        # run without the signing secrets can still install and photograph, and because the identity read below
+        # has something to read on such a run. When the release was built, the release is what the device gets.
         working-directory: datum-tv/android
         run: |
           set -euo pipefail
@@ -82,12 +124,62 @@ jobs:
           ./gradlew --no-daemon assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/datum-tv-debug.apk"
 
-      - name: "Read the package back: what it says it is, and what it carries"
+      - name: Build and sign the release
+        if: steps.key.outputs.present == 'true'
+        working-directory: datum-tv/android
+        env:
+          DATUMTV_KEYSTORE_B64: ${{ secrets.DATUMTV_KEYSTORE_B64 }}
+          DATUMTV_KEYSTORE_PASSWORD: ${{ secrets.DATUMTV_KEYSTORE_PASSWORD }}
+          DATUMTV_KEY_ALIAS: ${{ secrets.DATUMTV_KEY_ALIAS }}
+          DATUMTV_KEY_PASSWORD: ${{ secrets.DATUMTV_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$DATUMTV_KEYSTORE_B64" | base64 -d > release.jks
+          cat > keystore.properties <<PROPS
+          storeFile=$PWD/release.jks
+          storePassword=$DATUMTV_KEYSTORE_PASSWORD
+          keyAlias=$DATUMTV_KEY_ALIAS
+          keyPassword=$DATUMTV_KEY_PASSWORD
+          PROPS
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/datum-tv-release.apk"
+          rm -f release.jks keystore.properties
+
+      - name: The release is signed by the key this lane records
+        if: steps.key.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          "$APKSIGNER" verify --print-certs datum-tv-release.apk | head -20
+          # 87:86:9B:2E:...:D5:D6 is the certificate this lane created on 2026-12-19; a package signed by
+          # anything else cannot update the one already on a phone, so it is refused here rather than published.
+          #
+          # COMPARED AS A DIGEST, NOT AS A SPELLING. This step used to grep for the colon-separated form, and
+          # apksigner prints the same value as a plain lowercase hex string - so on 2026-12-21 run 50893399588
+          # the package WAS signed by the recorded key (V2 Signer: certificate SHA-256 digest
+          # 87869b2e377c052e458ba67b631a61c724fa038afeb2348a456671c6eb48d5d6, the same 32 bytes as
+          # 87:86:9B:2E:...:D5:D6) and the step failed anyway. A guard that cannot recognise its own subject
+          # fails every release it is meant to protect. Strip the colons from both sides, and print both.
+          WANT=$(printf '%s' '87:86:9B:2E:37:7C:05:2E:45:8B:A6:7B:63:1A:61:C7:24:FA:03:8A:FE:B2:34:8A:45:66:71:C6:EB:48:D5:D6' | tr -d ':' | tr 'A-F' 'a-f')
+          GOT=$("$APKSIGNER" verify --print-certs datum-tv-release.apk \
+                  | grep -oE 'certificate SHA-256 digest: [0-9a-fA-F:]+' \
+                  | head -1 | sed 's/.*digest: //' | tr -d ':' | tr 'A-F' 'a-f')
+          [ -n "$GOT" ] || { echo "COULD-NOT-RUN: the package prints no SHA-256 certificate digest, so the key it carries is unmeasured"; exit 1; }
+          echo "signed by: $GOT"
+          echo "recorded:  $WANT"
+          [ "$GOT" = "$WANT" ] || { echo "FAIL: the release is signed by $GOT, and this lane records $WANT"; exit 1; }
+
+      - name: "Read the package that will be installed back: what it says it is, and what it carries"
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json, sys, zipfile, re
-          apk = 'datum-tv-debug.apk'
+          import json, os, sys, zipfile, re
+          # THE PACKAGE THAT PUBLISHES IS THE ONE READ. This step, and the device gate below it, used to read
+          # datum-tv-debug.apk while the publish shipped datum-tv-release.apk. The release is read whenever it
+          # was built; the debug package only when no key was present to build one, and the line printed first
+          # says which file this run is measuring.
+          apk = 'datum-tv-release.apk' if os.path.exists('datum-tv-release.apk') else 'datum-tv-debug.apk'
+          print('reading', apk)
           z = zipfile.ZipFile(apk)
           names = z.namelist()
           fail = []
@@ -128,13 +220,49 @@ jobs:
           print('the package carries the site, the identity document and the install permission')
           PY
 
+      - name: The previous published build this one has to install over
+        # THE BUILD A PERSON ALREADY HAS, NAMED BEFORE THE DEVICE IS ASKED TO PROVE ANYTHING. The release feed is
+        # read for the newest published datum-tv-android-v* release - not the /dl route, which is an edge copy and
+        # can serve an older build - its APK downloaded from there, and the file held to this package, to a
+        # versionCode this build is above, and to the certificate this build is signed with. All three refusals
+        # and the draft skip are cases in tools/release/previous-published.sh --self-test, which is run by
+        # tools/ci/previous-published.test.sh on every push.
+        id: previous
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          V=$(jq -r .version datum-tv/android/VERSION.json)
+          C=$(jq -r .versionCode datum-tv/android/VERSION.json)
+          rc=0
+          bash "$GITHUB_WORKSPACE/tools/release/previous-published.sh" \
+            --family datum-tv-android-v --package com.datum.tv \
+            --new-version-code "$C" --cut-tag "datum-tv-android-v$V" \
+            --new-apk "$GITHUB_WORKSPACE/datum-tv-release.apk" \
+            --publishing "${{ inputs.publish }}" \
+            --dir "$RUNNER_TEMP/previous-published" \
+            --env-file "$GITHUB_ENV" || rc=$?
+          # 4 is the one answer that is not a failure: no previous published build, and this run is not
+          # publishing, so there is nothing to prove and nothing to stop. Everything else is that exit.
+          [ "$rc" = 4 ] && exit 0
+          exit "$rc"
+
       - name: Install it clean, open it, and photograph what it drew
         uses: ./.github/actions/android-emu
         with:
           app-id: com.datum.tv
           script: |
             set -eu
-            adb install -r "$GITHUB_WORKSPACE/datum-tv-debug.apk"
+            # THE DEVICE IS HANDED THE PACKAGE THAT PUBLISHES. Until 2026-12-27 this script installed
+            # datum-tv-debug.apk and the publish shipped datum-tv-release.apk: two files from two builds, and the
+            # one a person downloads was installed on nothing. The release is the package under test whenever one
+            # was built; the debug package is the fallback for a run with no signing key, and the line below says
+            # which file this run installed so a green run cannot be read as the other one.
+            APK="$GITHUB_WORKSPACE/datum-tv-release.apk"
+            [ -s "$APK" ] || APK="$GITHUB_WORKSPACE/datum-tv-debug.apk"
+            [ -s "$APK" ] || { echo "FAIL: neither datum-tv-release.apk nor datum-tv-debug.apk exists, so there is nothing to install"; exit 1; }
+            echo "installing: $(basename "$APK"), $(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+            adb install -r "$APK"
             adb shell pm list packages | grep -qx 'package:com.datum.tv' || { echo "FAIL: the package did not install"; exit 1; }
             adb shell am start -W -n "$APP_ID/$MAIN_ACTIVITY" || { echo "FAIL: the activity did not start"; exit 1; }
             sleep 15
@@ -164,7 +292,35 @@ jobs:
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/datum-tv-screen.png"
             ls -l "$GITHUB_WORKSPACE/datum-tv-screen.png"
 
+            # THE CASE A PERSON MEETS EVERY TIME AN UPDATE SHIPS: the previous published build is installed
+            # first, the device is made to prove it carries it, and then this build goes on top of it with
+            # nothing removed. tools/release/apk-install-proof.sh answers INSTALL_FAILED_UPDATE_INCOMPATIBLE
+            # when that is what Android says, which is the dialog a phone shows as "the app is not installed".
+            # The log and the exit code are kept in the workspace because the publish step reads them: a
+            # publish that cannot name a line starting "UPGRADE PROOF:" does not happen.
+            PROOF_LOG="$GITHUB_WORKSPACE/datum-tv-upgrade-proof.log"
+            PROOF_EXIT_FILE="$GITHUB_WORKSPACE/datum-tv-upgrade-proof.exit"
+            if [ -n "${PREVIOUS_APK:-}" ] && [ -s "${PREVIOUS_APK:-}" ]; then
+              set +e
+              bash "$GITHUB_WORKSPACE/tools/release/apk-install-proof.sh" --apk "$APK" --upgrade-from "$PREVIOUS_APK" > "$PROOF_LOG" 2>&1
+              rc=$?
+              set -e
+              cat "$PROOF_LOG"
+              echo "$rc" > "$PROOF_EXIT_FILE"
+              echo "upgrade proof exit: $rc (the log is $PROOF_LOG)"
+              if [ "$rc" != "0" ]; then
+                echo "FAIL: the upgrade proof did not pass (exit $rc): installing $(basename "$APK") over the previous published build with nothing removed was not proven, so this build publishes nothing"
+                exit "$rc"
+              fi
+              grep -q '^UPGRADE PROOF:' "$PROOF_LOG" || { echo "FAIL: the upgrade proof exited 0 and wrote no line starting 'UPGRADE PROOF:', so the publish would carry no proof"; exit 1; }
+            else
+              echo "COULD-NOT-RUN: no previous published build was resolved for this run, so installing this build over the one a person already has was not measured"
+              : > "$PROOF_LOG"
+              echo 3 > "$PROOF_EXIT_FILE"
+            fi
+
           logcat-declared: none
+
       - name: What is on the screen is a screen, not a blank
         run: |
           set -euo pipefail
@@ -248,77 +404,26 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: datum-tv-screen
-          path: datum-tv-screen.png
+          # The proof travels with the picture: a run that refuses at the publish step is read from these
+          # files, and the proof's own evidence directory carries the window dumps its verdicts came from.
+          path: |
+            datum-tv-screen.png
+            datum-tv-upgrade-proof.log
+            datum-tv-upgrade-proof.exit
+            apk-proof-evidence/
           if-no-files-found: warn
 
-      - name: The signing key this lane must use
-        id: key
+      - name: The publish carries the install-over proof
+        # THE RULE OF 2026-12-27, ASKED BY NAME BEFORE ANYTHING IS CREATED. The device gate above writes the
+        # proof's log and its exit code; this step refuses a publish without a line starting "UPGRADE PROOF:"
+        # from a proof that exited 0. It is asked here, as a step with its own name in the run, and again inside
+        # the publish step, because a rule enforced in one place is a rule one reordering away from being gone.
+        if: steps.key.outputs.present == 'true' && inputs.publish
         run: |
           set -euo pipefail
-          if [ -z "${DATUMTV_KEYSTORE_B64:-}" ]; then
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "COULD-NOT-RUN: no DATUMTV_KEYSTORE_B64 in this repository's secrets, so no signed package was built."
-            echo "                The debug gate above is a real gate on the shell and the site; it is not a releasable package."
-            exit 0
-          fi
-          echo "present=true" >> "$GITHUB_OUTPUT"
-        env:
-          DATUMTV_KEYSTORE_B64: ${{ secrets.DATUMTV_KEYSTORE_B64 }}
-
-      - name: Record this public build as in progress
-        if: ${{ steps.key.outputs.present == 'true' && inputs.publish }}
-        shell: bash
-        env:
-          DATUM_BUILD_PRODUCT: datum-tv
-          DATUM_BUILD_PLATFORMS: android
-        run: |
-          release_version=$(jq -r .version "$GITHUB_WORKSPACE/datum-tv/android/VERSION.json")
-          DATUM_BUILD_VERSION="$release_version" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
-
-      - name: Build and sign the release
-        if: steps.key.outputs.present == 'true'
-        working-directory: datum-tv/android
-        env:
-          DATUMTV_KEYSTORE_B64: ${{ secrets.DATUMTV_KEYSTORE_B64 }}
-          DATUMTV_KEYSTORE_PASSWORD: ${{ secrets.DATUMTV_KEYSTORE_PASSWORD }}
-          DATUMTV_KEY_ALIAS: ${{ secrets.DATUMTV_KEY_ALIAS }}
-          DATUMTV_KEY_PASSWORD: ${{ secrets.DATUMTV_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          printf '%s' "$DATUMTV_KEYSTORE_B64" | base64 -d > release.jks
-          cat > keystore.properties <<PROPS
-          storeFile=$PWD/release.jks
-          storePassword=$DATUMTV_KEYSTORE_PASSWORD
-          keyAlias=$DATUMTV_KEY_ALIAS
-          keyPassword=$DATUMTV_KEY_PASSWORD
-          PROPS
-          ./gradlew --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/datum-tv-release.apk"
-          rm -f release.jks keystore.properties
-
-      - name: The release is signed by the key this lane records
-        if: steps.key.outputs.present == 'true'
-        run: |
-          set -euo pipefail
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
-          "$APKSIGNER" verify --print-certs datum-tv-release.apk | head -20
-          # 87:86:9B:2E:...:D5:D6 is the certificate this lane created on 2026-12-19; a package signed by
-          # anything else cannot update the one already on a phone, so it is refused here rather than published.
-          #
-          # COMPARED AS A DIGEST, NOT AS A SPELLING. This step used to grep for the colon-separated form, and
-          # apksigner prints the same value as a plain lowercase hex string - so on 2026-12-21 run 50893399588
-          # the package WAS signed by the recorded key (V2 Signer: certificate SHA-256 digest
-          # 87869b2e377c052e458ba67b631a61c724fa038afeb2348a456671c6eb48d5d6, the same 32 bytes as
-          # 87:86:9B:2E:...:D5:D6) and the step failed anyway. A guard that cannot recognise its own subject
-          # fails every release it is meant to protect. Strip the colons from both sides, and print both.
-          WANT=$(printf '%s' '87:86:9B:2E:37:7C:05:2E:45:8B:A6:7B:63:1A:61:C7:24:FA:03:8A:FE:B2:34:8A:45:66:71:C6:EB:48:D5:D6' | tr -d ':' | tr 'A-F' 'a-f')
-          GOT=$("$APKSIGNER" verify --print-certs datum-tv-release.apk \
-                  | grep -oE 'certificate SHA-256 digest: [0-9a-fA-F:]+' \
-                  | head -1 | sed 's/.*digest: //' | tr -d ':' | tr 'A-F' 'a-f')
-          [ -n "$GOT" ] || { echo "COULD-NOT-RUN: the package prints no SHA-256 certificate digest, so the key it carries is unmeasured"; exit 1; }
-          echo "signed by: $GOT"
-          echo "recorded:  $WANT"
-          [ "$GOT" = "$WANT" ] || { echo "FAIL: the release is signed by $GOT, and this lane records $WANT"; exit 1; }
+          python3 "$GITHUB_WORKSPACE/tools/ci/datum-tv-publish-proof.py" \
+            --log "$GITHUB_WORKSPACE/datum-tv-upgrade-proof.log" \
+            --proof-exit-file "$GITHUB_WORKSPACE/datum-tv-upgrade-proof.exit"
 
       - name: Publish the signed package
         if: steps.key.outputs.present == 'true' && inputs.publish
@@ -326,6 +431,14 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
+          # THE RULE, ASKED HERE TOO. The named step above refuses a publish without the install-over proof, and
+          # this line asks again inside the step that creates the release, because a step that can be reordered
+          # is a step that can be skipped. Two asks for one rule is cheaper than one publish without it.
+          GATE_OUT=$(python3 "$GITHUB_WORKSPACE/tools/ci/datum-tv-publish-proof.py" \
+                       --log "$GITHUB_WORKSPACE/datum-tv-upgrade-proof.log" \
+                       --proof-exit-file "$GITHUB_WORKSPACE/datum-tv-upgrade-proof.exit")
+          echo "$GATE_OUT"
+          PROOF=$(printf '%s\n' "$GATE_OUT" | grep -m1 '^UPGRADE PROOF:')
           V=$(jq -r .version datum-tv/android/VERSION.json)
           TAG="datum-tv-android-v$V"
           # THREE ANSWERS, NOT TWO. `gh release view "$TAG" || create` reads a 403 as "no such release" and
@@ -341,7 +454,7 @@ jobs:
           # first and uploads after, so for a window the release exists with no asset - and an updater that
           # reads the tag finds a release it cannot download.
           gh release create "$TAG" datum-tv-release.apk --draft --title "DATUM TV $V" \
-            --notes "DATUM TV $V. The shell is CORTEX's updater over this repository's bundled site; the identity document is at assets/version.json."
+            --notes "DATUM TV $V. The shell is CORTEX's updater over this repository's bundled site; the identity document is at assets/version.json. $PROOF"
           gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF datum-tv-release.apk \
             || { echo "FAIL: datum-tv-release.apk is not on draft $TAG, so the release stays a draft"; exit 1; }
           gh release edit "$TAG" --draft=false

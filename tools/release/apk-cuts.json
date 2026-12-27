@@ -228,6 +228,7 @@
     "datum-tv": {
       "repo": "aethongroup/aethon-desktop",
       "workflow": "datum-tv-android.yml",
+      "owner": "the DATUM TV lane, agent-01MAWC8B7M2XDAFKJA8K7PQXJ5 - datum-tv-android.yml builds, gates and publishes the Android shell; the lane that used to own it (agent-01MA021YM8CDPA86PCNXBMDDX9) is gone",
       "payload_deploy": {
         "repo": "aethongroup/datum-tv",
         "workflow": "deploy.yml"
