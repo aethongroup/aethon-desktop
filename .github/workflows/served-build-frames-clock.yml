@@ -34,7 +34,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: tools/release/frames-targets.json
+          # The reader and the table it reads are checked out beside the targets file: the report below answers
+          # "every surface at 390 and 1440, and which products have no row" from the committed manifest.
+          sparse-checkout: |
+            tools/release/frames-targets.json
+            tools/release/frames-table.mjs
+            frames-manifest.jsonl
           sparse-checkout-cone-mode: false
       - name: Every target is photographed, or named as unmeasured with what it needs
         env:
@@ -81,3 +86,64 @@ jobs:
             exit 3
           fi
           exit $r
+
+      # THE TABLE HAS ALWAYS BEEN WRITTEN AND NEVER BEEN READ. frames-manifest.jsonl carries one line per capture,
+      # and until now nothing in the tree answered, for a person, "every surface at 390 and 1440, and which
+      # products have no row" - so the two PRISM rows on main read as coverage of a fleet.
+      #
+      # THIS STEP NEVER FAILS, AND ITS NAME SAYS WHY. The missing-product gate is deliberately OFF: six of the seven
+      # products the targets file names have no row at all tonight, so that gate would be red on every run for a
+      # reason nobody can fix this week, and a red that cannot be fixed is a red nobody reads. The fix is the label
+      # and the summary, not the exit code: a green that hides six missing products is the same silence this reader
+      # was written to end, so the VERDICT line - which names them - is printed above the table in the run summary.
+      #
+      # TO TURN THE MISSING-PRODUCT GATE ON: add --fail-on-missing-product to this step when the VERDICT line in
+      # this step's summary stops naming any product. That is the day "no row" means a regression rather than the
+      # backlog, and it is a fact this run prints, not a date somebody has to remember.
+      - name: 'frames coverage: report, missing-product gate off until every product has a capture'
+        if: always()
+        run: |
+          set -uo pipefail
+          r=0
+          node tools/release/frames-table.mjs > /tmp/frames-table.txt 2>&1 || r=$?
+          cat /tmp/frames-table.txt
+          verdict="$(grep '^VERDICT' /tmp/frames-table.txt || true)"
+          summary="$(grep '^SUMMARY' /tmp/frames-table.txt || true)"
+          {
+            echo '### frames coverage: report, missing-product gate off until every product has a capture'
+            echo
+            echo "**${verdict:-COULD-NOT-READ: the table could not be read (exit $r), so no surface was reported}**"
+            echo
+            echo "${summary}"
+            echo
+            echo '```'
+            cat /tmp/frames-table.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$r" != "0" ]; then
+            echo "COULD-NOT-READ: the table could not be read (exit $r), so no surface was reported"
+          fi
+          exit 0
+
+      # ACTIONABLE THE MOMENT IT FIRES: an unmeasured field means a capture ran and its record could not be filled,
+      # which is one thing to fix in one place. This one is a real gate.
+      - name: A row that cannot answer is a red clock
+        if: always()
+        run: |
+          set -uo pipefail
+          r=0
+          node tools/release/frames-table.mjs --fail-on-unmeasured > /tmp/gate-unmeasured.txt 2>&1 || r=$?
+          grep -E '^(VERDICT|GATE|COULD-NOT-RUN)' /tmp/gate-unmeasured.txt || true
+          exit "$r"
+
+      # ALSO REAL: a product photographed at one width and not the other is a hole a person can point at, and it is
+      # a different hole from a product with no row at all - folding the two together would mean fixing one never
+      # teaches a reader about the other.
+      - name: A product missing a width is a red clock
+        if: always()
+        run: |
+          set -uo pipefail
+          r=0
+          node tools/release/frames-table.mjs --fail-on-missing-width > /tmp/gate-width.txt 2>&1 || r=$?
+          grep -E '^(VERDICT|GATE|COULD-NOT-RUN)' /tmp/gate-width.txt || true
+          exit "$r"

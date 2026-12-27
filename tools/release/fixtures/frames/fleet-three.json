@@ -1,0 +1,25 @@
+{
+ "_note": [
+  "A fixture fleet list, shaped like tools/release/frames-targets.json: the products the frame clock dispatches",
+  "from. Three labels, one of them pointed, because a fixture that names every product the manifest covers could",
+  "not show that a missing product is named at all."
+ ],
+ "targets": [
+  {
+   "label": "PRISM",
+   "pointed": true,
+   "url": "https://fixture.invalid",
+   "tag": "fixture-web-vabc1234"
+  },
+  {
+   "label": "LUCID",
+   "pointed": false,
+   "needs": "a fixture row, so that \"no row at any width\" has something to name"
+  },
+  {
+   "label": "EON",
+   "pointed": false,
+   "needs": "a fixture row"
+  }
+ ]
+}
