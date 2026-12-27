@@ -37,7 +37,7 @@
     "nsis"
    ],
    "icon": "icon.ico",
-   "artifactName": "AlMahdy-Windows-${arch}.${ext}"
+   "artifactName": "AlMahdy-Windows-${version}-${arch}.${ext}"
   },
   "linux": {
       "target": [
