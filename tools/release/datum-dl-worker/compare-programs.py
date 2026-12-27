@@ -206,6 +206,19 @@ function route(product) { return "version/" + product; }
 def main(argv):
     if '--self-test' in argv:
         return self_test()
+    # The readback hashes the live body, so it needs the script out of whatever envelope the API used - the API answers
+    # multipart/form-data. This is here rather than in a second script so there is one reader of that envelope, not two.
+    if '--unwrap' in argv:
+        at = argv.index('--unwrap')
+        if len(argv) < at + 3:
+            print('usage: compare-programs.py --unwrap <in> <out>')
+            return 2
+        with open(argv[at + 1], encoding='utf-8', errors='replace') as handle:
+            body = unwrap_multipart(handle.read())
+        with open(argv[at + 2], 'w', encoding='utf-8') as handle:
+            handle.write(body)
+        print('unwrapped %d byte(s) to %s' % (len(body), argv[at + 2]))
+        return 0
     if len(argv) != 3:
         print('usage: compare-programs.py <deployed.js> <repo worker.js> | --self-test')
         return 2

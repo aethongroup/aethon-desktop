@@ -2,9 +2,14 @@ name: Download router readback
 # Reads the deployed aethon-dl script and compares it with tools/release/datum-dl-worker/worker.js.
 # It deploys nothing.
 #
-# Byte equality is the wrong test on its own: wrangler bundles and minifies worker.js, so the deployed
-# script is a build output and can never match the source byte for byte. What must match is the program:
-# the same string literals, in the same order, with no route or family present on one side only.
+# THE TEST IS BYTE EQUALITY, AGAINST A BUNDLE BUILT HERE. Comparing the deployed script with worker.js
+# cannot work - the deployed script is wrangler's build output - and comparing string literals was tried
+# instead and failed: on 2026-12-27 it printed twelve literals missing from the deployed script and the same
+# twelve never in the repo copy, on a deploy that was correct, because minification folds adjacent literals
+# and re-spells escapes. A bundle built from this tree with the same wrangler, the same flags and the same
+# generated assets directory is deterministic - it reproduced the deployed body exactly (128,657 bytes,
+# sha256 01330ab8) - so the verdict is a hash comparison and nothing else. The literal comparison is kept
+# below as a diagnostic that runs only after a DIFFER and never decides.
 on:
   workflow_dispatch:
   # A SOURCE THAT HAS MOVED AHEAD OF THE LIVE WORKER IS A STANDING FACT, NOT A SURPRISE. This ran on
@@ -33,6 +38,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+
+      # THE BUNDLE THIS TREE WOULD UPLOAD, BUILT HERE. Byte equality against worker.js is the wrong test - the deployed
+      # script is wrangler's bundle of it - so the test is equality against a bundle built from the same tree, which is
+      # deterministic: on 2026-12-27 it reproduced the deployed body exactly (128,657 bytes, sha256 01330ab8) while the
+      # literal comparison beside it printed twelve phantom misses in each direction.
+      # The assets directory has to be generated first, exactly as the deploy job does: `--assets ./public` points at a
+      # directory that does not exist in the tree, and wrangler refuses to run without it.
+      - name: Build the bundle the deploy would upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd tools/release/datum-dl-worker
+          node ../derive-downloads.mjs --out /tmp/feed --assets ./public --publishes-nothing --no-check-links
+          bash ../wrangler3.sh deploy --dry-run --outdir /tmp/bundle --assets ./public
+          test -s /tmp/bundle/worker.js || { echo "COULD-NOT-RUN: the dry run produced no bundle, so there is nothing to compare against"; exit 3; }
+          echo "bundle: $(wc -c < /tmp/bundle/worker.js) bytes sha256 $(sha256sum /tmp/bundle/worker.js | cut -d' ' -f1)"
 
       - name: Fetch the deployed script
         shell: bash
@@ -67,16 +90,36 @@ jobs:
           set -euo pipefail
           python3 tools/release/datum-dl-worker/compare-programs.py --self-test
 
-      - name: Compare the two programs, not their formatting
+      - name: The live body against the bundle this tree builds
         shell: bash
         run: |
           set -euo pipefail
-          echo "What this comparison is and is not: the deployed script is wrangler's bundle of the repo"
-          echo "copy, so byte equality is the wrong test. It strips comments on both sides, drops the"
-          echo "bundler's own __name(fn,\"fn\") identifiers, and compares the string literals in order."
-          echo "A deployed-only literal that is a bare identifier is the bundle's machinery and is counted"
-          echo "in the output, never silently dropped. Anything with a space, slash, dot or hyphen is named."
-          python3 tools/release/datum-dl-worker/compare-programs.py /tmp/live.js tools/release/datum-dl-worker/worker.js
+          # The API answers multipart/form-data; one reader of that envelope, in the tool that already had one.
+          python3 tools/release/datum-dl-worker/compare-programs.py --unwrap /tmp/live.js /tmp/live-body.js
+          if [ ! -s /tmp/live-body.js ]; then
+            echo "COULD-NOT-RUN: the live body could not be unwrapped, so nothing was compared"; exit 3
+          fi
+          if [ ! -s /tmp/bundle/worker.js ]; then
+            echo "COULD-NOT-RUN: no bundle was built from this tree, so nothing was compared"; exit 3
+          fi
+          LIVE_SHA=$(sha256sum /tmp/live-body.js | cut -d' ' -f1)
+          BUNDLE_SHA=$(sha256sum /tmp/bundle/worker.js | cut -d' ' -f1)
+          LIVE_BYTES=$(wc -c < /tmp/live-body.js)
+          BUNDLE_BYTES=$(wc -c < /tmp/bundle/worker.js)
+          # BOTH NUMBERS, EVERY TIME, WHETHER OR NOT THEY AGREE. They are the two facts that settle the question, and a
+          # verdict without them is a claim a reader cannot check.
+          echo "live body: ${LIVE_BYTES} bytes sha256 ${LIVE_SHA}"
+          echo "bundle:    ${BUNDLE_BYTES} bytes sha256 ${BUNDLE_SHA}"
+          if [ "$LIVE_SHA" = "$BUNDLE_SHA" ]; then
+            echo "SAME: the deployed script is byte for byte the bundle this tree builds"
+            exit 0
+          fi
+          echo "DIFFER: the deployed script is not the bundle this tree builds"
+          # THE LITERAL COMPARISON IS A DIAGNOSTIC NOW, NOT A VERDICT. It runs only after a DIFFER and it never decides
+          # anything: a tool that reported twelve phantom misses twice in one night has lost the right to say SAME or DIFFER.
+          echo "--- diagnostic: where the two programs' strings diverge ---"
+          python3 tools/release/datum-dl-worker/compare-programs.py /tmp/live-body.js tools/release/datum-dl-worker/worker.js || true
+          exit 1
 
       - uses: actions/upload-artifact@v4
         if: always()
