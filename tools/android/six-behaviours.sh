@@ -871,15 +871,11 @@ case "$ROOM_HASH" in
      exit 3 ;;
 esac
 ensure_app
-# ON A FIRST RUN THE ROOM DRAWS THE PICTURE CARD and pushes the capture card down, so the card is put away
-# before any room control is tapped: «بعدين» at 112,614, which is the 360x800 table's own number (the 112,768 it was first written with came from the 640 frame). Without this the mic and the share box are not
-# where the table says, and a tap at their numbers lands on the lesson list.
-# «بعدين» IS CALLED BY ITS ID AND ITS ABSENCE IS NORMAL: picSkip (app.js:894) is drawn only while state.picAsk is true,
-# which is the app's first run on a device. Tapping a coordinate here was tapping the card whether or not it was drawn.
-tap_id_optional picSkip 3
+# THE SETTINGS SCREEN CARRIES NO ROOM CONTROL, so nothing of the room is tapped here. This used to put the picture
+# card away and tap #micBtn before the camera, on a screen where picSkip (drawn by viewRoom) and #micBtn (drawn by
+# viewRoom, app.js:1459) are not present - which marked the microphone unreached before behaviour 6 was reached.
 ensure_app
-tap_id micBtn microphone 3 || true
-shot 7-room-before-camera
+shot 7-settings-before-camera
 # THE CAMERA CARD IS TAPPED WHERE THE PAGE SAYS IT IS, like the rest. Run 52060031387 found #micBtn at 362,843 by the
 # page's own rect - 156 device pixels from the table's 206,844, which is why the microphone never answered at the old
 # number - and then reported the camera "fails" because this tap was still a coordinate that opened nothing. The control
@@ -891,7 +887,22 @@ tap_id camShot photo 6 || true
 ensure_app
 shot 9-photo-taken
 left_after photo
-tap_id camCancel photo 3 || true
+# THE PHOTO IS READ FROM THE APP'S OWN STORE, AT THE MOMENT OF THE SHOT. setPic (app.js:747-753) draws the frame to a
+# 144px square JPEG (shrinkToSquare, :756-764, toDataURL("image/jpeg")) and writes the data URL to localStorage
+# 'ah.pic', then posts it to the room. Nothing in this app or its wrapper writes /sdcard/DCIM, so the verdict's
+# "no new .jpg in DCIM" could never pass on a photo that worked - the same shape as the folder: an assertion on
+# something the product does not write. avatarHTML (:2318-2324) draws state.pic into #picCard, so the store and the
+# card are both read here, on the route the camera was opened from, before anything else is tapped.
+python3 tools/android/page-eval.py --json \
+  --expr "(function(){var v=null;try{v=JSON.parse(localStorage.getItem('ah.pic'));}catch(e){}if(typeof v!=='string'||v.indexOf('data:image/jpeg')!==0)return null;var i=document.querySelector('#picCard img');var b=null;if(i){var r=i.getBoundingClientRect();b={w:Math.round(r.width),h:Math.round(r.height)};}return {len:v.length,card:b};})()" \
+  > out/photo-pic.raw 2>&1 || true
+# THE SHEET CLOSES ITSELF ON A SHOT THAT WORKED, SO #camCancel IS GONE BY DESIGN ONE TAP LATER. shootPhoto
+# (app.js:805-810) takes the frame, calls setPic, then closeCamera() -> state.cam = null -> render(), which destroys the
+# sheet that carried camShot and camCancel. Tapping the cancel under the behaviour's own name therefore marked photo
+# unreached on every build that took a picture - the control the gate demanded is the one success removes - and the
+# verdict could never read anything but could-not-run. It is a cleanup for a sheet left open, so it is recorded under
+# its own name and cannot touch the photo verdict.
+tap_id camCancel photo-cleanup 3 || true
 ensure_app
 shot 10-after-photo
 
@@ -917,6 +928,40 @@ consent_media_projection() {
   echo "no com.android.systemui consent dialog was on the screen after the share control" | tee out/5-consent.txt
   return 0
 }
+
+# ---------------------------------------------------------------- back to the room, where behaviours 5 and 6 live
+# THE ROOM'S CONTROLS ARE NOT ON THE SETTINGS SCREEN. #startShare and #micBtn are drawn by viewRoom (app.js:1457-1459)
+# and by nothing else. The gate hashed to settings for behaviours 3 and 4 and never came back, so it then tapped
+# #startShare and #micBtn on a screen that carries neither, and both behaviours were filed as unreached with the
+# product's name on it. That is the harness, not the product, and it is the same shape as the folder verdict: a
+# reading taken from a screen the step was not on. The route is set and read back first, and a route that does not
+# come back refuses by name instead of tapping.
+python3 tools/android/page-eval.py --hash room --json --settle 3 > out/2x-route-room.json 2>out/2x-route-room.err || true
+ROOM_BACK=$(python3 - <<'PY'
+import json
+try:
+    o = json.load(open("out/2x-route-room.json"))
+except Exception:
+    print(""); raise SystemExit
+v = o.get("value") or {}
+p = v.get("page") or {}
+print(p.get("hash") or "")
+PY
+)
+case "$ROOM_BACK" in
+  */room|*/room/*) echo "the page says its route is '${ROOM_BACK}': back in the room, where the share and mic controls are" | tee out/2x-route-room.txt ;;
+  *) echo "COULD-NOT-RUN: the page did not report the room route before behaviours 5 and 6 - it read back '${ROOM_BACK:-nothing}', and page-eval's own answer is out/2x-route-room.json ($(head -c 200 out/2x-route-room.err 2>/dev/null | tr '\n' ' ')). This is the harness, not the product." | tee out/2x-route-room.txt
+     unreached recording "the room screen was never reached, so the share control was never on the screen"
+     unreached microphone "the room screen was never reached, so the mic control was never on the screen" ;;
+esac
+ensure_app
+# ON A FIRST RUN THE ROOM DRAWS THE PICTURE CARD ABOVE THE SHARE BOX and pushes it down, so it is put away here, in the
+# room, which is the only screen that draws it (picAskCard, app.js:894, called from viewRoom). «بعدين» is called by its
+# id and its absence is normal: picSkip is drawn only while state.picAsk is true, which is the app's first run on a
+# device. Tapping a coordinate for it was tapping the card whether or not it was drawn.
+tap_id_optional picSkip 3
+ensure_app
+shot 7-room-before-share
 
 # ---------------------------------------------------------------- behaviour 5: a screen recording with a byte count
 # THE SHARE CONTROL BY ITS ID, NOT BY ITS WORD: startShare (app.js:1458) changes its label to «سجّل الشاشة» when the build
@@ -1025,14 +1070,24 @@ else
     case "${WS_BEFORE:-REASON no read}" in
       REASON*) verdict "$_wb" "could-not-run" "the workspace list could not be read before the create (${WS_BEFORE#REASON }), so what the create added was not measured"; return 0 ;;
     esac
-    if printf '%s\n' "$WS_AFTER" | grep -Fxq -- "$_wn"; then
-      if printf '%s\n' "$WS_BEFORE" | grep -Fxq -- "$_wn"; then
+    # A FOLDER'S PATH ENDS IN A SLASH AND THE NAME HE TYPED DOES NOT. Measured in a browser on this page on 2026-12-27,
+    # driving the real controls: pressing the new-folder control with "notes" typed makes the list read
+    # ["notes/","main.js","notes.txt"] and stores the node as {p:"notes/",d:1} - addDir writes the slash, and buildTree
+    # builds a dir's path as parts.join("/") + "/". The create and the list agree with each other; this grep compared a
+    # name with a path, and so the one behaviour that worked was reported as a failure on every run that created a
+    # folder. Both sides are compared with the trailing slash removed, and the fixed-line grep stays: "notes" still
+    # does not match "notes2" or a substring of a longer path.
+    _wn="${_wn%/}"
+    _after_paths="$(printf '%s\n' "$WS_AFTER" | sed 's#/*$##')"
+    _before_paths="$(printf '%s\n' "$WS_BEFORE" | sed 's#/*$##')"
+    if printf '%s\n' "$_after_paths" | grep -Fxq -- "$_wn"; then
+      if printf '%s\n' "$_before_paths" | grep -Fxq -- "$_wn"; then
         verdict "$_wb" "could-not-run" "$_wn was already in the workspace before this behaviour ran, so its creation is not what put it there"
       else
         verdict "$_wb" "works" "$_wn is in the workspace list the page draws (out/7-workspace-list.txt)"
       fi
     else
-      verdict "$_wb" "fails" "$_wn is not in the workspace list after the create; the list the page draws is out/7-workspace-list.txt"
+      verdict "$_wb" "fails" "$_wn is not in the workspace list after the create, read with a folder's trailing slash removed; the list the page draws is out/7-workspace-list.txt"
     fi
     return 0
   }
@@ -1047,19 +1102,58 @@ else
   else
     verdict camera "fails" "the camera never reported an open preview"
   fi
-  PHOTO="$(echo "$NEW_FILES" | grep -i '\.jpg$' | head -1)"
+  # THE PHOTO IS JUDGED ON WHAT THE APP ITSELF KEEPS, read at the shot (out/photo-pic.raw). Three answers, and the
+  # third is not a failure: the store holds no JPEG (a shot that did not happen), the store holds one and the card
+  # draws it (a photo that worked), or the page did not answer at all (could-not-run, because an absent answer is a
+  # fact about the instrument until the source says otherwise).
+  # >>> photo-verdict: extracted by tools/android/six-behaviours-selftest.sh between these two markers, so the
+  # judgment can be run with no device. Everything between them reads out/photo-pic.raw and nothing else.
+  PHOTO="$(python3 - <<'PY'
+import json
+o = None
+try:
+    raw = open("out/photo-pic.raw", encoding="utf-8", errors="replace").read()
+except OSError:
+    raw = ""
+for line in reversed(raw.splitlines()):
+    line = line.strip()
+    if not line.startswith("{"):
+        continue
+    try:
+        o = json.loads(line); break
+    except Exception:
+        continue
+# NO JSON AT ALL AND AN ANSWER OF null ARE DIFFERENT FACTS. The first is the instrument not answering (could-not-run);
+# the second is the page saying its store holds no picture (a shutter that did nothing), and the third, ok=false, is
+# the expression failing to run, which is the instrument again.
+if o is None:
+    print(""); raise SystemExit
+if not o.get("ok"):
+    print(""); raise SystemExit
+v = o.get("value")
+if v is None or not isinstance(v, dict):
+    print("NULL"); raise SystemExit
+b = v.get("card") or {}
+print("%d %d %d" % (v.get("len") or 0, b.get("w") or 0, b.get("h") or 0))
+PY
+)"
   if unmeasured photo "the shutter was never on the screen, so no photo was asked for and nothing about the photo was measured"; then :
+  elif [ "$PHOTO" = "NULL" ]; then
+    verdict photo "fails" "the app's own store holds no JPEG after the shutter - the page answered that ah.pic is not a picture (out/photo-pic.raw)"
   elif [ -z "$PHOTO" ]; then
-    verdict photo "fails" "no new .jpg in /sdcard/DCIM/Camera after the shot"
+    verdict photo "could-not-run" "the page did not answer what it holds as the picture after the shutter (out/photo-pic.raw), so the shot was not measured"
   else
-    SZ="$(adb shell "stat -c %s '$PHOTO' 2>/dev/null || echo 0" | tr -d '\r')"
-    MAGIC="$(adb shell "od -An -tx1 -N3 '$PHOTO' 2>/dev/null" | tr -d ' \r\n')"
-    if [ "${SZ:-0}" -gt 5000 ] && [ "$MAGIC" = "ffd8ff" ]; then
-      verdict photo "works" "$PHOTO, $SZ bytes, header $MAGIC"
+    set -- $PHOTO
+    PLEN="${1:-0}"; PW="${2:-0}"; PH="${3:-0}"
+    if [ "$PLEN" -gt 2000 ] && [ "$PW" -gt 0 ] && [ "$PH" -gt 0 ]; then
+      verdict photo "works" "ah.pic holds a JPEG data URL of $PLEN characters and the picture card draws it at ${PW}x${PH} (out/photo-pic.raw)"
+    elif [ "$PLEN" -gt 2000 ]; then
+      verdict photo "could-not-run" "ah.pic holds a JPEG data URL of $PLEN characters, but the picture card was not drawn when the check ran, so the picture was not seen on the screen"
     else
-      verdict photo "fails" "$PHOTO is ${SZ:-0} bytes with header '$MAGIC', not a JPEG over 5000 bytes"
+      verdict photo "fails" "the app's own store holds a picture of only $PLEN characters, too small to be the 144px JPEG the shutter writes (out/photo-pic.raw)"
     fi
   fi
+  # <<< photo-verdict
   REC="$(echo "$NEW_FILES" | grep -i '\.mp4$' | head -1)"
   if unmeasured recording "the recording control was never on the screen, so no recording was asked for and nothing about it was measured"; then :
   elif [ -z "$REC" ]; then

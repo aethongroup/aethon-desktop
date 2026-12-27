@@ -667,6 +667,92 @@ CC=$(awk 'prev ~ /\\$/ && $0 ~ /^[[:space:]]*#/ {printf "%d ", NR-1} {prev=$0}' 
 if [ -z "$CC" ]; then pass "no command is continued onto a comment line"
 else fail "a line ends in a backslash and the next line is a comment, so that command loses its arguments: line(s) $CC"; fi
 
+# A FOLDER'S PATH CARRIES A SLASH AND THE NAME HE TYPED DOES NOT.
+# Measured in a browser on the real page on 2026-12-27, driving the app's own controls: pressing the new-folder control
+# with "notes" typed makes the list read ["notes/","main.js","notes.txt"], because addDir stores {p:"notes/",d:1} and
+# buildTree builds a dir's path as parts.join("/") + "/". A fixed-line compare of the typed name against the drawn path
+# reported the one behaviour that worked as a failure on every run that created a folder. The planted cases run the
+# shipped function against that list: the folder must come back works; a name that is genuinely absent must still come
+# back fails; a look-alike folder must not match; and one that was already there must still come back could-not-run.
+# Proved by hand: with the trailing-slash compare removed, the first case goes red and the other three stay green.
+WVFN=$(awk '/^  ws_verdict\(\) *\{/{f=1} f{print} f&&/^  \}/{exit}' "$SCRIPT")
+if [ -z "$WVFN" ]; then
+  fail "the workspace-list verdict could not be extracted from $SCRIPT, so whether a folder's path matches the typed name is unknown"
+else
+  OUT=$(bash -c 'unmeasured() { return 1; }; verdict() { echo "$1=$2"; }; '"$WVFN"'; WS_BEFORE="main.js"; WS_AFTER=$'"'"'notes/\nmain.js\nnotes.txt'"'"'; ws_verdict folder "notes"' 2>&1)
+  if [ "$OUT" = "folder=works" ]; then pass "a folder the page draws with a trailing slash matches the name that was typed for it"
+  else fail "a folder the page created and draws was not read as created (verdict was: $OUT)"; fi
+  OUT=$(bash -c 'unmeasured() { return 1; }; verdict() { echo "$1=$2"; }; '"$WVFN"'; WS_BEFORE="main.js"; WS_AFTER=$'"'"'notes/\nmain.js\nnotes.txt'"'"'; ws_verdict file "share-notes.txt"' 2>&1)
+  if [ "$OUT" = "file=fails" ]; then pass "a file that is not in the list is still a failure, so the folder fix is not a blanket pass"
+  else fail "a file that is absent from the list did not come back fails (verdict was: $OUT)"; fi
+  OUT=$(bash -c 'unmeasured() { return 1; }; verdict() { echo "$1=$2"; }; '"$WVFN"'; WS_BEFORE="main.js"; WS_AFTER=$'"'"'notes2/\nmain.js'"'"'; ws_verdict folder "notes"' 2>&1)
+  if [ "$OUT" = "folder=fails" ]; then pass "a look-alike folder (notes2/) does not satisfy the name notes"
+  else fail "a different folder satisfied the typed name (verdict was: $OUT)"; fi
+  OUT=$(bash -c 'unmeasured() { return 1; }; verdict() { echo "$1=$2"; }; '"$WVFN"'; WS_BEFORE=$'"'"'notes/'"'"'; WS_AFTER=$'"'"'notes/\nmain.js'"'"'; ws_verdict folder "notes"' 2>&1)
+  if [ "$OUT" = "folder=could-not-run" ]; then pass "a folder that was already there is still could-not-run, not works"
+  else fail "a folder that existed before the create was reported as created (verdict was: $OUT)"; fi
+fi
+# A PHOTO IS JUDGED ON WHAT THE APP KEEPS, NOT ON A FILE IT NEVER WRITES.
+# The photo verdict used to look for a new .jpg in /sdcard/DCIM/Camera. This app writes nothing there: setPic
+# (app.js:747-753) stores a 144px JPEG data URL in localStorage 'ah.pic' and posts it to the room, and the picture card
+# draws it. So the verdict could not pass on a photo that worked, and the control it waited on (#camCancel) is destroyed
+# by the shot itself (shootPhoto -> closeCamera -> render). The four planted cases run the shipped judgment over a stub
+# out/photo-pic.raw: a stored JPEG the card draws, a store with no JPEG, no answer at all, and an answer with no card.
+# Proved by hand: put the DCIM grep back and the fourth line below goes red while the other three stay green.
+PV=$(awk '/^  # >>> photo-verdict/{f=1;next} f&&/^  # <<< photo-verdict/{exit} f{print}' "$SCRIPT")
+if [ -z "$PV" ]; then
+  fail "the photo verdict could not be extracted from $SCRIPT, so whether a photo that worked can be reported is unknown"
+else
+  photo_case() {  # photo_case <raw file contents or ""> <expected verdict>
+    d=$(mktemp -d); mkdir -p "$d/out"
+    [ -n "$1" ] && printf '%s\n' "$1" > "$d/out/photo-pic.raw"
+    ( cd "$d" && bash -c 'unmeasured() { return 1; }; verdict() { echo "$1=$2"; }; '"$PV"'; ' 2>&1 )
+    rm -rf "$d"
+  }
+  OUT=$(photo_case '{"ok": true, "what": "expr", "value": {"len": 8000, "card": {"w": 72, "h": 72}}}')
+  if [ "$OUT" = "photo=works" ]; then pass "a stored JPEG that the picture card draws is a photo that worked"
+  else fail "a photo the app stored and drew was not read as works (verdict was: $OUT)"; fi
+  OUT=$(photo_case '{"ok": true, "what": "expr", "value": null}')
+  if [ "$OUT" = "photo=fails" ]; then pass "a shutter that left no JPEG in the app's own store is still a failure"
+  else fail "a shot that stored nothing did not come back fails (verdict was: $OUT)"; fi
+  OUT=$(photo_case '{"ok": false, "what": "expr", "error": "the page threw"}')
+  if [ "$OUT" = "photo=could-not-run" ]; then pass "an expression that failed to run is could-not-run, not a failed photo"
+  else fail "a failed expression was read as a product verdict (verdict was: $OUT)"; fi
+  OUT=$(photo_case '')
+  if [ "$OUT" = "photo=could-not-run" ]; then pass "no answer from the page is could-not-run, not a failed photo"
+  else fail "a missing answer was read as something other than could-not-run (verdict was: $OUT)"; fi
+  OUT=$(photo_case '{"ok": true, "what": "expr", "value": {"len": 8000, "card": {"w": 0, "h": 0}}}')
+  if [ "$OUT" = "photo=could-not-run" ]; then pass "a stored JPEG the card does not draw is could-not-run, not works"
+  else fail "a picture that was never on the screen was reported as works (verdict was: $OUT)"; fi
+fi
+grep -q 'DCIM/Camera after the shot' "$SCRIPT" && fail "the photo verdict still looks for a .jpg in DCIM, which this app never writes" \
+  || pass "the photo verdict reads the app's own store and no longer looks for a file the app never writes"
+grep -q 'tap_id camCancel photo ' "$SCRIPT" && fail "the cancel is still tapped under the photo behaviour's own name, so a successful shot marks it unreached" \
+  || pass "the cancel that a successful shot destroys cannot mark the photo unreached"
+
+# A ROOM CONTROL TAPPED FROM THE SETTINGS SCREEN IS A MISS WITH THE PRODUCT'S NAME ON IT.
+# #startShare and #micBtn are drawn by viewRoom (app.js:1457-1459) and nowhere else. The gate hashed to settings for the
+# camera and the photo and never came back, then tapped the share and the mic there and filed both behaviours as
+# unreached. The script must hash back to the room, read the route back, and only then tap - and it must not tap a room
+# control anywhere between the settings hash and that return.
+SET_LINE=$(grep -n 'page-eval.py --hash settings' "$SCRIPT" | head -1 | cut -d: -f1)
+ROOM_LINE=$(grep -n 'page-eval.py --hash room' "$SCRIPT" | head -1 | cut -d: -f1)
+SHARE_LINE=$(grep -n 'tap_id startShare' "$SCRIPT" | head -1 | cut -d: -f1)
+MIC6_LINE=$(grep -n 'tap_id micBtn microphone 6' "$SCRIPT" | head -1 | cut -d: -f1)
+if [ -z "$ROOM_LINE" ]; then
+  fail "the script never hashes back to the room, so the share and mic controls are tapped on the settings screen"
+elif ! grep -q 'case "$ROOM_BACK" in' "$SCRIPT"; then
+  fail "the room route is set and never read back, so a page that did not go there is not refused"
+elif [ -n "$SHARE_LINE" ] && [ "$ROOM_LINE" -gt "$SHARE_LINE" ]; then
+  fail "the share control is tapped (line $SHARE_LINE) before the room route is set (line $ROOM_LINE)"
+elif [ -n "$MIC6_LINE" ] && [ "$ROOM_LINE" -gt "$MIC6_LINE" ]; then
+  fail "the mic is tapped for behaviour 6 (line $MIC6_LINE) before the room route is set (line $ROOM_LINE)"
+elif [ -n "$SET_LINE" ] && [ "$(awk -v a="$SET_LINE" -v b="$ROOM_LINE" 'NR>a && NR<b && /tap_id (micBtn|startShare|stopShare)/ {c++} END{print c+0}' "$SCRIPT")" -gt 0 ]; then
+  fail "a room control is tapped between the settings hash and the return to the room, where it does not exist"
+else
+  pass "the share and mic controls are tapped in the room, after the route is set and read back"
+fi
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 [ "${CR:-0}" -eq 0 ] || { echo "the self-test measured everything except the packed page, so this is a could-not-run rather than a pass"; exit 3; }
