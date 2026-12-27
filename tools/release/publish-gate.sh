@@ -64,6 +64,15 @@ while [ $# -gt 0 ]; do
     # The run id is the cut's own run, and this reads its jobs and their annotations rather than trusting the
     # dispatch to describe itself.
     --mac-not-acquired) MAC_RUN="$2"; shift 2;;
+    # THE SECOND NARROW EXCEPTION, AND WHY IT IS NARROWER THAN IT LOOKS. A mac leg that RAN and was cancelled is a
+    # different fact from one that never got a runner, and --mac-not-acquired may not describe it: that flag's own
+    # sentence says "a runner that was never acquired excuses nothing about a leg that ran". Measured 2026-12-27: LUCID
+    # 1.10.179's mac leg started 08:32:15Z and was cancelled at 08:47:16Z, and its log endpoint answered BlobNotFound, so
+    # the record could not say why. A cancellation on its own proves nothing about the app - it could be the fleet, or it
+    # could be the app hanging - so this excuses it only with a second record: the same product's mac leg COMPLETING
+    # successfully on a recent run, named by the caller and then verified here. Both run ids are read; neither is trusted.
+    --mac-cancelled) MAC_CANCELLED="$2"; shift 2;;
+    --mac-prior-success) MAC_PRIOR="$2"; shift 2;;
     *) echo "publish-gate: unknown argument $1" >&2; exit 64;;
   esac
 done
@@ -147,6 +156,26 @@ mac_never_acquired() {
   return $found
 }
 
+mac_jobs_of() {  # mac_jobs_of <run-id>; prints the run's jobs json, or exits 3 when the record cannot be read
+  gh api "repos/${REPO:-aethongroup/aethon-desktop}/actions/runs/$1/jobs" --paginate 2>/dev/null
+}
+
+# mac_cancelled_evidenced <cancelled-run> <prior-success-run>
+#   0  the cancelled run's mac leg was cancelled (not failed) AND the prior run's mac leg succeeded - declared absent
+#   1  refused: the mac leg failed, or no mac leg was cancelled, or the prior run carries no successful mac leg
+#   3  could not read one of the two records, so nothing was measured
+mac_cancelled_evidenced() {
+  cur=$(mac_jobs_of "$1") || return 3
+  [ -n "$cur" ] || return 3
+  printf '%s' "$cur" | jq -e '[.jobs[]|select(.name|test("mac";"i"))|select(.conclusion=="failure")]|length>0' >/dev/null 2>&1 && return 1
+  printf '%s' "$cur" | jq -e '[.jobs[]|select(.name|test("mac";"i"))|select(.conclusion=="cancelled")]|length>0' >/dev/null 2>&1 || return 1
+  [ -n "${2:-}" ] || return 1
+  pri=$(mac_jobs_of "$2") || return 3
+  [ -n "$pri" ] || return 3
+  printf '%s' "$pri" | jq -e '[.jobs[]|select(.name|test("mac";"i"))|select(.conclusion=="success")]|length>0' >/dev/null 2>&1 || return 1
+  return 0
+}
+
 while [ "$i" -lt "$N" ]; do
   C=$(jq -r ".[$i].container" "$EXPECT")
   A=$(jq -r ".[$i].asset" "$EXPECT")
@@ -157,8 +186,20 @@ while [ "$i" -lt "$N" ]; do
   if ! grep -qxF "$A" "$WORK/assets.txt"; then
     case "$C" in
       mac*)
+        if [ -z "$MAC_RUN" ] && [ -n "${MAC_CANCELLED:-}" ]; then
+          mac_cancelled_evidenced "$MAC_CANCELLED" "${MAC_PRIOR:-}"; _mc_rc=$?
+          case "$_mc_rc" in
+            0) _times=$(mac_jobs_of "$MAC_CANCELLED" | jq -r '[.jobs[]|select(.name|test("mac";"i"))|select(.conclusion=="cancelled")][0] | "started \(.started_at // "unknown") and cancelled \(.completed_at // "unknown")"' 2>/dev/null)
+               echo "$C: NOT CARRIED - $TAG carries no $A. Run $MAC_CANCELLED's mac leg was cancelled ($_times), and run $MAC_PRIOR's mac leg COMPLETED successfully, so the app is proved on mac by that run and this absence is fleet-side. Declared absent, named here and in the release body."
+               MAC_MISSING="$MAC_MISSING $C"; continue ;;
+            1) echo "$C: NO ARTIFACT - $TAG carries no asset named $A, and the record does not excuse it: either run $MAC_CANCELLED's mac leg failed rather than being cancelled, or run ${MAC_PRIOR:-none} carries no successful mac leg. A cancellation with nothing to compare it to is not evidence that the app works on mac."
+               BAD=$((BAD+1)); continue ;;
+            *) echo "$C: NO ARTIFACT - $TAG carries no asset named $A, and one of the two mac records could not be read, so whether this leg is excused was not measured."
+               BAD=$((BAD+1)); continue ;;
+          esac
+        fi
         if [ -z "$MAC_RUN" ]; then
-          echo "$C: NO ARTIFACT - $TAG carries no asset named $A, and this run was not told which leg record to check. A mac container may be absent only on the record that its runner was never acquired (--mac-not-acquired RUN_ID); without it this is the same refusal as any other missing leg."
+          echo "$C: NO ARTIFACT - $TAG carries no asset named $A, and this run was not told which leg record to check. A mac container may be absent only on the record that its runner was never acquired (--mac-not-acquired RUN_ID) or on a cancellation with a successful mac leg beside it (--mac-cancelled RUN_ID --mac-prior-success RUN_ID); without one of those this is the same refusal as any other missing leg."
           BAD=$((BAD+1)); continue
         fi
         mac_never_acquired "$MAC_RUN"; _mac_rc=$?

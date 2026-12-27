@@ -57,4 +57,26 @@ case10() { # a "together" family whose assertions quietly leave out one leg
   echo "   draft flag now: $(cat /tmp/publish-gate-f10/draft)"
 }
 case6() { mkfix /tmp/publish-gate-f6; echo false > /tmp/publish-gate-f6/draft; run /tmp/publish-gate-f6 --apply; }
+# ---- the mac-cancelled exception: a leg that RAN and was cancelled is excused only beside a mac leg that COMPLETED
+mkcancel() {  # $1=dir $2=cancelled-run-id $3=cancelled-conclusion $4=prior-run-id $5=prior-conclusion
+  mkfix "$1"
+  jq 'del(.assets[] | select(.name=="LUCID-1.10.73.dmg"))' "$1/release.json" > /tmp/x && mv /tmp/x "$1/release.json"
+  rm -f "$1/assets/LUCID-1.10.73.dmg"
+  mkdir -p "$1/runs"
+  printf '{"jobs":[{"name":"mac / mac","conclusion":"%s","started_at":"2026-12-27T08:32:15Z","completed_at":"2026-12-27T08:47:16Z"}]}' "$3" > "$1/runs/$2.json"
+  if [ -n "${4:-}" ]; then
+    printf '{"jobs":[{"name":"mac / mac","conclusion":"%s","started_at":"2026-12-27T07:52:00Z","completed_at":"2026-12-27T08:10:00Z"}]}' "$5" > "$1/runs/$4.json"
+  fi
+}
+runcancel() { FIX="$1" PATH="$BIN:$PATH" ./publish-gate.sh --tag lucid-desktop-v1.10.73 --version 1.10.73 \
+  --expect "$FIXTURE/expect.json" --mac-cancelled "$2" ${3:+--mac-prior-success "$3"} ${4:-}; echo "   exit=$?"; }
+case11() { mkcancel /tmp/publish-gate-f11 900001 cancelled 900002 success
+  runcancel /tmp/publish-gate-f11 900001 900002 --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f11/draft)"; }
+case12() { mkcancel /tmp/publish-gate-f12 900003 failure 900004 success
+  runcancel /tmp/publish-gate-f12 900003 900004 --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f12/draft)"; }
+case13() { mkcancel /tmp/publish-gate-f13 900005 cancelled 900006 failure
+  runcancel /tmp/publish-gate-f13 900005 900006 --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f13/draft)"; }
+case14() { mkcancel /tmp/publish-gate-f14 900007 cancelled ""
+  runcancel /tmp/publish-gate-f14 900007 "" --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f14/draft)"; }
+
 for n in "$@"; do echo "=== CASE $n"; "case$n"; echo; done

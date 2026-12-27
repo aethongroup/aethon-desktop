@@ -20,4 +20,15 @@ case "$1 $2" in
     fi
     echo "body written"; exit 0;;
 esac
+# RUN RECORDS. The gate reads a run's jobs to decide whether a mac leg was cancelled or failed, so the fixture answers
+# from $FIX/runs/<id>.json and nothing else: a run the fixture does not carry is a record the gate cannot read, which is
+# its own verdict (could-not-read), not a pass.
+if [ "$1" = "api" ]; then
+  case "$2" in
+    */actions/runs/*/jobs)
+      id=$(printf '%s' "$2" | sed -n 's#.*/actions/runs/\([0-9]*\)/jobs#\1#p')
+      [ -n "$id" ] && [ -f "$FIX/runs/$id.json" ] && { cat "$FIX/runs/$id.json"; exit 0; }
+      echo "fakegh: no run record $id" >&2; exit 1;;
+  esac
+fi
 echo "fakegh: unsupported $*" >&2; exit 64
