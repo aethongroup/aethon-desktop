@@ -347,6 +347,43 @@ jobs:
             exit 1
           fi
           echo "source_ref is a branch or tag: $SOURCE_REF"
+      - name: this branch's release workflow is main's
+        # THE FILE THAT RUNS THE CUT MUST BE THE FILE MAIN MAINTAINS. Measured 2026-12-27: FERRY built every
+        # package of 0.1.27 and could not create its tag - "The push and the API said: Resource not accessible by
+        # integration (403)" - because the `ferry` branch's copy of .github/workflows/desktop-release.yml had no
+        # RELEASE_TOKEN path at all (0 references; main has 22) and was 79 commits behind main on that one file.
+        # The 403 was the refusal that path was introduced to prevent. Nothing in the run could say that, so a
+        # lane learned it from an API error instead of from its own gate.
+        #
+        # Compared by content, through the API, so no checkout is needed here and no clone depth can hide the
+        # answer: two blob shas that differ mean the branch is not running main's workflow.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          BRANCH="${GITHUB_REF_NAME:-}"
+          if [ -z "$BRANCH" ]; then echo "COULD-NOT-RUN: this run names no branch, so the copy it is running cannot be compared with main's"; exit 3; fi
+          if [ "$BRANCH" = "main" ]; then echo "this run is on main: the workflow is main's own"; exit 0; fi
+          FILE=".github/workflows/desktop-release.yml"
+          mine=$(gh api "repos/${GITHUB_REPOSITORY}/contents/${FILE}?ref=${BRANCH}" --jq .sha 2>/dev/null) || mine=""
+          theirs=$(gh api "repos/${GITHUB_REPOSITORY}/contents/${FILE}?ref=main" --jq .sha 2>/dev/null) || theirs=""
+          if [ -z "$mine" ] || [ -z "$theirs" ]; then
+            echo "COULD-NOT-RUN: could not read the blob of ${FILE} on ${BRANCH} (got '${mine}') or on main (got '${theirs}'), so whether this branch runs main's workflow was not measured"
+            exit 3
+          fi
+          if [ "$mine" = "$theirs" ]; then
+            echo "${BRANCH} runs main's ${FILE} (blob ${mine})"
+            exit 0
+          fi
+          # The number is the point of the message: "differs" sends the reader to look at a file; "N commits
+          # behind" tells them how much of the lane's own history has to travel with it.
+          BEHIND=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${BRANCH}...main" --jq .ahead_by 2>/dev/null) || BEHIND=""
+          echo "FAIL: this branch's release workflow is ${BEHIND:-an unmeasured number of} commits behind main: ${FILE} on ${BRANCH} is blob ${mine}, and main's is ${theirs}."
+          echo "      A lane that builds from a copy of this file runs the cut without every fix main has made to it,"
+          echo "      and the refusal it gets then names an API or a permission rather than this file. Sync the file"
+          echo "      (and the tools it names) from main before cutting again. Nothing was published."
+          exit 1
+
       - name: the macOS runner is a label GitHub serves
         env:
           MAC_RUNNER: ${{ inputs.mac_runner }}
