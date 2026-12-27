@@ -30,6 +30,10 @@ USAGE
   python3 tools/android/page-eval.py --hash code
   python3 tools/android/page-eval.py --click '[data-nav="code"]'
 
+STREAMS. --json puts one JSON object on stdout and nothing else; notes go to stderr, so a reader
+that parses stdout does not have to know which sentences this tool felt like printing. The
+human-readable mode still prints VALUE on stdout.
+
 EXIT CODES, because a gate reads them:
   0  the page answered, and the answer is printed
   1  the page answered, and the answer is a refusal by the page: the expression threw, or the
@@ -63,8 +67,37 @@ def say(line):
         pass
 
 
+def note(line):
+    """Anything a reader does not need to parse goes to stderr.
+
+    --json promises stdout is one JSON object and nothing else. This tool printed an informational
+    note on stdout ahead of that object, and the gate's reader called a perfectly good geometry
+    "neither a geometry nor a reason" because the file it parsed began with a sentence (run
+    52054245727). A machine-readable stream that is sometimes prefixed by prose is not machine
+    readable; the note is still worth having, so it moves to the stream nobody parses.
+    """
+    try:
+        sys.stderr.write(line + "\n")
+        sys.stderr.flush()
+    except (BrokenPipeError, OSError):
+        pass
+
+
+JSON_MODE = False
+
+
 def refuse(why):
+    """The sentence a person reads, and in --json mode the object a parser reads after it.
+
+    A refusal is not an answer, so it is not dressed up as one: the COULD-NOT-RUN line stays the
+    first line because that is the word this project greps for, and the object that follows says
+    the same thing in the shape a --json caller asked for. A reader that takes the last line that
+    parses gets an answer in every path instead of having to special-case the failures.
+    """
     say("%s: %s" % (COULD_NOT_RUN, why))
+    if JSON_MODE:
+        print(json.dumps({"ok": False, "could_not_run": why}, ensure_ascii=False))
+        sys.stdout.flush()
     return 3
 
 
@@ -231,6 +264,8 @@ def main(argv):
     ap.add_argument("--why-safe", action="store_true",
                     help="print what can and cannot open the devtools socket, and stop")
     a = ap.parse_args(argv)
+    global JSON_MODE
+    JSON_MODE = bool(a.json)
 
     if a.why_safe:
         say("The extra is read in MainActivity.onCreate as getBooleanExtra(\"webdebug\", false).")
@@ -296,10 +331,10 @@ def main(argv):
         adv = urlsplit(ws_url)
         if ep.hostname and ep.port and (adv.hostname != ep.hostname or adv.port != ep.port):
             fixed = "ws://%s:%d%s" % (ep.hostname, ep.port, adv.path or "/")
-            say("the page advertised %s; attaching through the endpoint this run reached: %s" % (ws_url, fixed))
+            note("the page advertised %s; attaching through the endpoint this run reached: %s" % (ws_url, fixed))
             ws_url = fixed
     except Exception as e:
-        say("note: the advertised socket url could not be rewritten (%s); using it as given" % e)
+        note("note: the advertised socket url could not be rewritten (%s); using it as given" % e)
     try:
         ws = Ws(ws_url, a.timeout)
     except (IOError, OSError, socket.timeout) as e:

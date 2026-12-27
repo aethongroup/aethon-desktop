@@ -334,6 +334,47 @@ grep -q 'AH_BUILD_TYPE=harness' "$HERE/../../.github/workflows/alhayat-room-six-
 if [ -z "$WV" ]; then pass "the run prints its WebView version and the sha256 of the artifact it installs"
 else fail "the run header is incomplete:$WV"; fi
 
+# PAGE-EVAL'S STREAMS, because a reader cannot parse prose: a note ahead of the object made a good geometry read as
+# "neither a geometry nor a reason" (run 52054245727), and a refusal printed only a sentence left a --json caller with
+# nothing to parse exactly when it needed the reason.
+STREAM=$(python3 - <<'PY' 2>/dev/null
+import importlib.util, io, json, contextlib
+spec = importlib.util.spec_from_file_location("pe", "tools/android/page-eval.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.JSON_MODE = True
+o, e = io.StringIO(), io.StringIO()
+with contextlib.redirect_stdout(o), contextlib.redirect_stderr(e):
+    rc = m.refuse("stub refusal")
+lines = [l for l in o.getvalue().splitlines() if l.strip()]
+parsed = False
+try:
+    json.loads(lines[-1]); parsed = True
+except Exception:
+    pass
+o2, e2 = io.StringIO(), io.StringIO()
+with contextlib.redirect_stdout(o2), contextlib.redirect_stderr(e2):
+    m.note("the page advertised ws://127.0.0.1/devtools/page/A; attaching through ws://127.0.0.1:9222/devtools/page/A")
+print("refuse=%d first=%s parses=%s note_stdout_empty=%s note_stderr=%s" % (
+    rc, lines[0].split(":")[0] if lines else "none", parsed, o2.getvalue() == "", bool(e2.getvalue().strip())))
+PY
+)
+case "$STREAM" in
+  *"refuse=3 first=COULD-NOT-RUN parses=True note_stdout_empty=True note_stderr=True"*)
+    pass "page-eval keeps stdout to one object: a refusal is its sentence and then a parseable object, and the note goes to stderr" ;;
+  *) fail "page-eval's streams do not hold: [$STREAM]" ;;
+esac
+
+# AND THE CALL SITE, because the case above tests the note() function and would pass while the call site printed the
+# note with say(): a case that does not exercise the path the product takes is a test of the test (the first version of
+# this case passed with the call site planted back to say(), which is how it was caught).
+PE="$HERE/page-eval.py"
+CS=""
+grep -q 'say("the page advertised' "$PE" && CS="$CS the-ws-rewrite-note-is-still-printed-on-stdout"
+grep -q 'note("the page advertised' "$PE" || CS="$CS the-ws-rewrite-note-does-not-go-to-stderr"
+grep -q 'if JSON_MODE:' "$PE" || CS="$CS the-refusal-has-no-json-object"
+if [ -z "$CS" ]; then pass "page-eval's ws-rewrite note is written with note() at its call site, and the refusal carries an object"
+else fail "page-eval's streams are right in the function and wrong where they are used:$CS"; fi
+
 echo "six-behaviours self-test: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ] || exit 1
 exit 0
