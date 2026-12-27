@@ -1124,8 +1124,13 @@ html[data-theme="dark"] .sheet{
 }
 html[data-theme="dark"] #nav{
   /* it was rgba(9,14,22,.62): the last near-black surface left once the top band went. Same glass as the cards, a
-     little stronger because a bar floating over moving content has to hold its own labels apart from it. */
-  background:linear-gradient(180deg,rgba(255,255,255,.115),rgba(255,255,255,.065)) !important;
+     little stronger because a bar floating over moving content has to hold its own labels apart from it.
+     AND THE GLASS NEEDS A PANE UNDER IT. Measured 2026-12-27 at 390x844 on the served build: this rule's !important
+     gradient is the only thing painting the bar, and it is 6-11% white, so the bar's background-color computed to
+     fully transparent and the page showed through it - a card's rounded corner read as a purple shape sitting on the
+     bar's top edge, and the bar's own bottom edge was not its edge at all. The gradient stays as the highlight and
+     the dark base goes under it, in one declaration, so the bar paints its whole 64px box again. */
+  background:linear-gradient(180deg,rgba(255,255,255,.115),rgba(255,255,255,.065)), rgba(19,26,35,.97) !important;
   border-top:1px solid rgba(255,255,255,.1) !important;
   -webkit-backdrop-filter:blur(20px) saturate(150%); backdrop-filter:blur(20px) saturate(150%);
 }
