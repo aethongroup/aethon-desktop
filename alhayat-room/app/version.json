@@ -1,11 +1,9 @@
 {
-  "version": "1.5.275",
-  "webVersion": "1.5.275",
+  "version": "1.5.276",
+  "webVersion": "1.5.276",
   "date": "2026-12-27",
   "notes": {
-    "ar": "زرار النافذة التلاتة (تصغير وتكبير وقفل) اتنقلوا شمال وبقوا شغالين: الكود كان بينادي bind() تلات مرات من غير ما يعرّفها، فالتلات نقط كانوا مرسومين وبيتعملوا حاجة. وده في الشِل نفسه، فهييجي مع نسخة الديسكتوب الجاية لكل برنامج بيستخدم الشِل. ومعاها اللي في النسخ اللي قبلها: سهم المشاركة لكل ملف في قسم الكود، وزرار الأرقام في المجموعات، وأيقونات شريط الكتابة، والشات على اتصال واحد، والصورة الشخصية والخروج، وشريط البحث، و«اشرح»، وزرار نَسّق، وأرقام البناء، وكروت الشات، وصف الفصل.",
-    "en": "The three window controls moved to the left and now work: preload.js called bind() three times without ever defining it, so all three dots were painted and did nothing. The fix is in the shell, so it comes with the next desktop release for every product that vendors the shell. With it, from the versions before: a share arrow on every file in the code section, the numbers button on the groups screen, composer icons, the chat on one connection, the avatar and sign-out, the find bar, explain, the format button, the build numbers, the chat cards, and the class row.",
-    "fr": "Les trois controles de fenetre sont passes a gauche et fonctionnent : preload.js appelait bind() trois fois sans jamais la definir, donc les trois points etaient dessines sans rien faire. Le correctif est dans le shell, il arrive donc avec la prochaine version de bureau pour chaque produit qui embarque le shell. Avec, depuis les versions precedentes : une fleche de partage sur chaque fichier du code, le bouton des numeros, les icones du compositeur, le chat sur une seule connexion, l'avatar et la deconnexion, la barre de recherche, « Expliquer », le bouton de mise en forme, les numeros de build, les cartes de chat et la ligne de classe."
-  },
-  "id_def": 4
+    "ar": "سطر التشخيص بيطبع حالة شريط التنقل نفسه: الكلاسات، ارتفاع الشاشة، الإنست، هل الشريط ظاهر، ومكانه، وعدد أزراره",
+    "en": "the room's paint log now prints what its destination bar actually is: the body's classes, the viewport height, the safe-area inset, the bar's computed display, its rect and how many buttons it holds - one line, no product change"
+  }
 }
