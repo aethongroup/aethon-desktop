@@ -2424,6 +2424,65 @@ jobs:
             3) echo "::error::$(cat "$RUNNER_TEMP/shell-vs-page.verdict")"; exit 3 ;;
             *) echo "::error::COULD-NOT-RUN: the log reader exited $vrc on the comparison's own output, so nothing in this run says the page inside this package is the build the shell claims"; exit 3 ;;
           esac
+      - name: the linux package carries the page it claims to
+        # NAMED FOR WHAT IT CHECKS, NOT FOR WHAT IT HOPES. This reads a .deb and nothing else: the exe and
+        # the AppImage carry the same app.asar and check-archive.py does not open them, so the step does
+        # not say "the package". Widening it to the other two is a later item, not a claim to make now.
+        #
+        # IN FRONT OF THE RELEASE, like the three checks above it, and for the reason that was measured on
+        # 2026-12-26: a check that runs after the release is created and published is a report, not a gate.
+        # This one refuses the cut before a single asset is attached.
+        #
+        # THE PRODUCT IS NAMED BECAUSE EVERY RULE IN THE SCRIPT IS THIS PRODUCT'S. It asserts that
+        # classroom.html is gone, that no privacy/terms row survives, that the first-open permissions
+        # prompt is gone, that its six renderer files are present, and that the version in the package is
+        # the one being published. Running it against another product would fail a correct package for a
+        # rule that product never had.
+        if: inputs.product == 'Al-Hayat Room'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # EXACTLY ONE .deb, OR THE ONE THAT NAMES THE VERSION BEING PUBLISHED. `ls dist/*.deb | head -1`
+          # gates whichever name sorts first and then reports a verdict about it - if two packages are ever
+          # in the release, that verdict is about an arbitrary one. And `head` in a pipeline killed a step
+          # with SIGPIPE on 2026-12-27 and the red was never filed, so no first line is taken through a
+          # pipe here: the array is walked and the choice is stated.
+          shopt -s nullglob
+          debs=("$GITHUB_WORKSPACE"/assets/*.deb)
+          if [ ${#debs[@]} -eq 0 ]; then
+            echo "::error::this release carries no .deb, so the linux package was not read at all - and for this product the .deb is the only container this check can open"
+            exit 1
+          fi
+          deb=""
+          if [ ${#debs[@]} -eq 1 ]; then
+            deb="${debs[0]}"
+          else
+            for f in "${debs[@]}"; do
+              case "$(basename "$f")" in
+                *"$VERSION"*) deb="$f" ;;
+              esac
+            done
+            if [ -z "$deb" ]; then
+              echo "::error::${#debs[@]} .deb files are in this release and none of them names version $VERSION, so which package this verdict would be about is not decidable"
+              for f in "${debs[@]}"; do echo "  $(basename "$f")"; done
+              exit 1
+            fi
+          fi
+          # THE VERSION IS THE ONE THE RELEASE PUBLISHES, read from the same resolve-version step that set
+          # TAG and VERSION for the release body, not typed into this step.
+          echo "reading $(basename "$deb") against version ${VERSION:-<unset>}"
+          rc=0
+          python3 "$GITHUB_WORKSPACE/tools/release/check-archive.py" "$deb" "$VERSION" > "$RUNNER_TEMP/archive.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/archive.log"
+          vrc=0
+          node "$GITHUB_WORKSPACE/tools/ci/log-verdict.mjs" --log "$RUNNER_TEMP/archive.log" --exit "$rc" --oneline > "$RUNNER_TEMP/archive.verdict" || vrc=$?
+          cat "$RUNNER_TEMP/archive.verdict"
+          case "$vrc" in
+            0) ;;
+            1) echo "::error::$(cat "$RUNNER_TEMP/archive.verdict")"; exit 1 ;;
+            3) echo "::error::$(cat "$RUNNER_TEMP/archive.verdict")"; exit 3 ;;
+            *) echo "::error::COULD-NOT-RUN: the log reader exited $vrc on the archive check's own output, so nothing in this run says the linux package carries the page it claims to"; exit 3 ;;
+          esac
       - name: The release token, read through the guard before the release is written with it
         # THE GUARD SITS IN THE JOB THAT USES THE TOKEN, and that is the whole point of it. The marker
         # it leaves lives in $RUNNER_TEMP/secret-guard, which is one job's temp directory: a guard call
