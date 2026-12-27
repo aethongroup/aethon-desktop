@@ -20,12 +20,17 @@
 #        unblock-gate.sh --self-test
 set -uo pipefail
 
-EXPECT=""; ASSETS=""; PRODUCT=""
+EXPECT=""; ASSETS=""; PRODUCT=""; TAG=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --expect) EXPECT="$2"; shift 2 ;;
     --assets) ASSETS="$2"; shift 2 ;;
     --product) PRODUCT="$2"; shift 2 ;;
+    # THE PRODUCT COMES FROM THE ARTIFACT, NOT FROM A CALLER'S DECLARATION. It was read from the expectations file
+    # when no caller named it, and three times in one night (2026-12-27) that field was missing, so the gate answered
+    # COULD-NOT-RUN and the release did not publish. The release tag names the product and the asset names carry it;
+    # this takes it from there and refuses when the two disagree.
+    --tag) TAG="$2"; shift 2 ;;
     --self-test) SELF_TEST=1; shift ;;
     *) echo "unblock-gate: unknown argument $1" >&2; exit 64 ;;
   esac
@@ -53,8 +58,21 @@ check() { # check <expect> <assets> <product>
   # the version is in the asset name, the product is not separable from it by any rule this file can state, and
   # a derivation that is nearly right refuses every correct release. The expectations file is written by the
   # lane that cut the release, so it is the one place that knows what the product is called.
+  # FROM THE TAG FIRST, because the tag is the artifact's own name for itself and no caller can forget to send it.
+  local from_tag=""
+  if [ -n "$TAG" ]; then
+    from_tag="${TAG%%-v*}"          # lucid-desktop-v1.10.179 -> lucid-desktop
+    from_tag="${from_tag%%-*}"      # lucid-desktop          -> lucid
+  fi
+  if [ -z "$product" ]; then product="$from_tag"; fi
   if [ -z "$product" ]; then
     product=$(jq -r '[.[] | .product // empty] | map(select(. != "")) | first // ""' "$expect" 2>/dev/null)
+  fi
+  # AND WHEN BOTH ARE KNOWN THEY HAVE TO AGREE. A declaration that contradicts the tag is the wrong product being
+  # handed to a gate, which is the failure this removes rather than renames.
+  if [ -n "$from_tag" ] && [ -n "$product" ] && [ "$(printf '%s' "$from_tag" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$product" | tr 'A-Z' 'a-z')" ]; then
+    echo "REFUSED: the tag $TAG names the product '$from_tag' and the expectations name '$product'. The artifact and the declaration disagree, so which unblock files this release should carry is not something this gate will guess."
+    return 1
   fi
   [ -n "$product" ] || { echo "COULD-NOT-RUN: neither --product nor the expectations file names the product, so which unblock files this release should carry is unknown"; return 3; }
   local slug
@@ -77,6 +95,17 @@ check() { # check <expect> <assets> <product>
     if [ -n "$_asset" ] && ! grep -qxF "$_asset" "$assets"; then
       echo "SKIPPED: $c is not carried on this release ($_asset is absent), so there is no installer of its to unblock"
       continue
+    fi
+    # THE INSTALLER'S OWN NAME HAS TO NAME THE PRODUCT. This is the cross-check the tag is held to: a release whose
+    # tag says one product and whose installers say another is not a release this gate can build a file name for.
+    if [ -n "$_asset" ]; then
+      _norm=$(printf '%s' "$_asset" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9')
+      _slug_norm=$(printf '%s' "$slug" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9')
+      case "$_norm" in
+        "$_slug_norm"*) : ;;
+        *) echo "REFUSED: $c's installer is named $_asset, which does not start with the product '$slug' that $TAG names. The asset names and the tag disagree about what this release is."
+           missing=$((missing+1)) ;;
+      esac
     fi
     looked=$((looked+1))
     local pair
@@ -107,14 +136,17 @@ check() { # check <expect> <assets> <product>
 self_test() {
   local dir ok=0 total=0
   dir=$(mktemp -d)
-  case_() { # name want_expect want_assets want_product want_exit
-    local name="$1" ex="$2" as="$3" prod="$4" want="$5"
+  case_() { # name want_expect want_assets want_product want_exit [want_text] [tag]
+    local name="$1" ex="$2" as="$3" prod="$4" want="$5" want_text="${6:-}" tag="${7:-}"
     local got
+    local saved_tag="$TAG"; TAG="$tag"
     check "$ex" "$as" "$prod" > "$dir/out" 2>&1
     got=$?
+    TAG="$saved_tag"
     total=$((total+1))
-    if [ "$got" = "$want" ]; then ok=$((ok+1)); echo "PASS self-test: $name (exit $got)"
-    else echo "FAIL self-test: $name: exit $got, wanted $want"; sed -n '1,6p' "$dir/out"; fi
+    if [ "$got" = "$want" ] && { [ -z "$want_text" ] || grep -qi -- "$want_text" "$dir/out"; }; then
+      ok=$((ok+1)); echo "PASS self-test: $name (exit $got)"
+    else echo "FAIL self-test: $name: exit $got, wanted $want${want_text:+ matching /$want_text/}"; sed -n '1,6p' "$dir/out"; fi
   }
 
   cat > "$dir/expect.json" <<'EOF'
@@ -175,6 +207,12 @@ EOF
   case_ "a container whose installer is absent is skipped, not refused" "$dir/expect.json" "$dir/winonly.txt" "LUCID" 0
   case_ "an absent mac installer needs no mac unblock" "$dir/mac-expect.json" "$dir/winonly.txt" "LUCID" 0
   case_ "a carried installer still needs its pair" "$dir/mac-expect.json" "$dir/macinstalleronly.txt" "LUCID" 1
+  # THE PRODUCT COMES FROM THE TAG WHEN NOBODY DECLARES IT, and a tag that disagrees with the asset names refuses.
+  # This is the class the declaration kept failing: three times in one night the field was missing and the gate
+  # answered COULD-NOT-RUN on a release that was complete.
+  case_ "the tag names the product when no caller does" "$dir/expect.json" "$dir/all.txt" "" 0 "" "lucid-desktop-v1.10.168"
+  case_ "a tag that disagrees with the installers refuses" "$dir/expect.json" "$dir/all.txt" "" 1 "disagree" "prism-desktop-v1.10.168"
+  case_ "a declaration that contradicts the tag refuses" "$dir/expect.json" "$dir/all.txt" "PRISM" 1 "disagree" "lucid-desktop-v1.10.168"
 
   echo "self-test: $ok/$total"
   [ "$ok" = "$total" ]

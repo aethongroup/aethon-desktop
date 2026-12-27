@@ -287,7 +287,11 @@ echo "ALL $N CONTAINERS HOLD: $VERSION build $IDENT_BUILD from $IDENT_COMMIT"
 # them, because an unblock in a build artifact is a file nobody downloads.
 if jq -r '.[].container' "$EXPECT" | grep -qE '^(win|mac|linux)'; then
   [ -f "$(dirname "$0")/unblock-gate.sh" ] || cant "tools/release/unblock-gate.sh is missing, so whether this release carries its unblock files was not measured"
-  bash "$(dirname "$0")/unblock-gate.sh" --expect "$EXPECT" --assets "$WORK/assets.txt" \
+  # THE TAG GOES WITH IT, because the product is the artifact's own fact: unblock-gate.sh reads it from the tag and
+  # cross-checks it against the asset names, and refuses when they disagree. The expectations' product is passed too
+  # and is now a cross-check rather than the only source - it was missing three times in one night and each time the
+  # release did not publish.
+  bash "$(dirname "$0")/unblock-gate.sh" --expect "$EXPECT" --assets "$WORK/assets.txt" --tag "$TAG" \
     --product "$(jq -r '[.[] | .product // empty] | map(select(. != "")) | first // ""' "$EXPECT" 2>/dev/null)"
   _ub=$?
   case "$_ub" in

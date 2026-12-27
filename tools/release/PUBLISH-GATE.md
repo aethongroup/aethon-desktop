@@ -61,6 +61,12 @@ attempts"). Anything else refuses:
 - a mac job that is merely `cancelled` with no such annotation could be a concurrency cancel, so it refuses;
 - a record that cannot be read is COULD-NOT-RUN, and nothing is published.
 
+**The product comes from the artifact, never from a declaration.** `unblock-gate.sh` reads it from the release
+tag (`lucid-desktop-v1.10.179` names `lucid`) and cross-checks it against the asset names: an installer whose
+name does not start with the product, or a caller-declared product that contradicts the tag, is refused. A
+field a caller has to remember is a field that goes missing - on 2026-12-27 the expectations' product was
+missing three times in one night and each time a complete release did not publish.
+
 **And a cut that never had a mac leg is not excused at all.** The record is read, it carries no mac job, and
 that is a hole in the dispatch rather than a runner the account refused: the gate refuses it in those words.
 Dispatched-and-no-runner is a reason; never-dispatched is a hole. Measured 2026-12-27, when the room's and

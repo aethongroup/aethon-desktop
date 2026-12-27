@@ -7,7 +7,7 @@
 # a guess.
 #
 # THIS FILE WAS GREEN AGAINST A GATE THAT NO LONGER EXISTS. On 2026-12-23 it failed 6 of 6 cases with "unknown
-# argument cortex-desktop-v9.9.9": it called the gate with three positional arguments, and the gate had moved to
+# argument lucid-desktop-v9.9.9": it called the gate with three positional arguments, and the gate had moved to
 # --tag/--version/--expect on 2026-12-18 when the identity assertions arrived. A self-test that cannot reach the
 # gate is worse than none, because it is read as coverage. So this is rewritten against the contract the gate
 # prints in its own header, and every verdict it can now reach is a case below.
@@ -29,7 +29,11 @@ ln -sf "$STUB" "$TMP/bin/gh"
 fails=0; cases=0
 say() { printf '%s\n' "$*"; }
 
-TAG="cortex-desktop-v9.9.9"; V="9.9.9"
+# THE TAG NAMES THE PRODUCT AND THE FIXTURES HAVE TO AGREE WITH IT. The unblock gate reads the product from the
+# tag and cross-checks the asset names, so a fixture whose tag said cortex and whose installers said LUCID is a
+# release that contradicts itself - and the gate refuses it, correctly. Measured 2026-12-27: two cases went red
+# on that disagreement the moment the tag became the source.
+TAG="lucid-desktop-v9.9.9"; V="9.9.9"
 SHA="0123456789abcdef0123456789abcdef01234567"
 
 # run_case <name> <want exit> <want regex> [extra gate args...]
@@ -76,7 +80,7 @@ J
 
 # A release carrying every container, identity included.
 cat > "$SC/full.json" <<'J'
-{"isDraft":true,"tagName":"cortex-desktop-v9.9.9","body":"CORTEX 9.9.9\n","assets":[
+{"isDraft":true,"tagName":"lucid-desktop-v9.9.9","body":"CORTEX 9.9.9\n","assets":[
 {"name":"LUCID.Setup.9.9.9.exe"},{"name":"build-identity-win.json"},
 {"name":"LUCID-9.9.9.AppImage"},{"name":"build-identity-linux.json"},
 {"name":"LUCID-9.9.9-arm64.dmg"},{"name":"build-identity-mac.json"},
@@ -86,7 +90,7 @@ cat > "$SC/full.json" <<'J'
 J
 # The same, with mac absent: the shape the billing limit produces.
 cat > "$SC/nomac.json" <<'J'
-{"isDraft":true,"tagName":"cortex-desktop-v9.9.9","body":"CORTEX 9.9.9\n","assets":[
+{"isDraft":true,"tagName":"lucid-desktop-v9.9.9","body":"CORTEX 9.9.9\n","assets":[
 {"name":"LUCID.Setup.9.9.9.exe"},{"name":"build-identity-win.json"},
 {"name":"LUCID-9.9.9.AppImage"},{"name":"build-identity-linux.json"},
 {"name":"LUCID-windows-unblock.txt"},{"name":"LUCID-windows-unblock.cmd"},
@@ -107,12 +111,12 @@ run_case "an unreadable isDraft is refused, not read as false" 3 "cannot tell a 
 
 # 3. Already public. A published release may be in someone's hands; this gate does not touch one.
 printf 'release view\t0\tpublic.json\n' > "$SC/responses"
-printf '{"isDraft":false,"tagName":"cortex-desktop-v9.9.9","assets":[]}\n' > "$SC/public.json"
+printf '{"isDraft":false,"tagName":"lucid-desktop-v9.9.9","assets":[]}\n' > "$SC/public.json"
 run_case "a release that is already public is left alone" 1 "already public"
 
 # 4. A non-mac container with no artifact. Windows, Linux or Android missing is a hard refusal, always.
 printf 'release view\t0\tnowin.json\trepeat\nrelease download\t0\t-\tdownload,repeat\n' > "$SC/responses"
-printf '{"isDraft":true,"tagName":"cortex-desktop-v9.9.9","assets":[{"name":"LUCID-9.9.9.AppImage"},{"name":"build-identity-linux.json"}]}\n' > "$SC/nowin.json"
+printf '{"isDraft":true,"tagName":"lucid-desktop-v9.9.9","assets":[{"name":"LUCID-9.9.9.AppImage"},{"name":"build-identity-linux.json"}]}\n' > "$SC/nowin.json"
 run_case "a missing windows artifact refuses" 1 "windows: NO ARTIFACT"
 
 # 5. A mac container absent with no record to check: not excused. The exception is evidence, never a say-so.
@@ -151,14 +155,14 @@ run_case "a cut never dispatched for mac is refused as never dispatched, not exc
 printf 'release view\t0\tnomac.json\trepeat\nrelease download\t0\t-\tdownload,repeat\napi repos/aethongroup/aethon-desktop/actions/runs/51287929153/jobs\t0\tjobs.json\trepeat\napi repos/aethongroup/aethon-desktop/check-runs/11/annotations\t0\tann-notacquired.json\trepeat\n' > "$SC/responses"
 cp "$SC/expect.json" "$SC/expect.json.tmp"
 printf '[{"container":"windows","asset":"LUCID.Setup.9.9.9.exe","identity":"build-identity-win.json","identity_container":"win","product":"LUCID"},{"container":"linux","asset":"LUCID-9.9.9.AppImage","identity":"build-identity-linux.json","identity_container":"linux","product":"LUCID"},{"container":"mac","asset":"LUCID-9.9.9-arm64.dmg","identity":"build-identity-mac.json","identity_container":"mac","product":"LUCID"}]\n' > "$SC/expect.json"
-printf '{"isDraft":true,"tagName":"cortex-desktop-v9.9.9","assets":[{"name":"LUCID-9.9.9.AppImage"},{"name":"build-identity-linux.json"}]}\n' > "$SC/nomac.json"
+printf '{"isDraft":true,"tagName":"lucid-desktop-v9.9.9","assets":[{"name":"LUCID-9.9.9.AppImage"},{"name":"build-identity-linux.json"}]}\n' > "$SC/nomac.json"
 run_case "an excused mac does not excuse a missing windows" 1 "windows: NO ARTIFACT" --mac-not-acquired 51287929153
 mv "$SC/expect.json.tmp" "$SC/expect.json"
 
 # 11. The artifact is there but its identity file is not: no identity, no publish.
 printf 'release view\t0\tnoident.json\trepeat\nrelease download\t0\t-\tdownload,repeat\n' > "$SC/responses"
 cat > "$SC/noident.json" <<'J'
-{"isDraft":true,"tagName":"cortex-desktop-v9.9.9","assets":[
+{"isDraft":true,"tagName":"lucid-desktop-v9.9.9","assets":[
 {"name":"LUCID.Setup.9.9.9.exe"},{"name":"build-identity-win.json"},
 {"name":"LUCID-9.9.9.AppImage"},
 {"name":"LUCID-9.9.9-arm64.dmg"},{"name":"build-identity-mac.json"}]}

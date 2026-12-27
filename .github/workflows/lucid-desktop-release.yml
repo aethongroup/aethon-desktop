@@ -286,23 +286,20 @@ jobs:
           # The names the legs write, built from the version rather than typed here twice. The linux leg
           # uploads two assets under one identity file - the AppImage and the deb - so both are asserted and
           # both must agree with the same build.
-          # THE PRODUCT IS IN THE EXPECTATIONS BECAUSE THE UNBLOCK GATE READS IT FROM THERE. Without it the gate
-          # answers COULD-NOT-RUN - "neither --product nor the expectations file names the product, so which
-          # unblock files this release should carry is unknown" - and the release never publishes. Measured
-          # 2026-12-27 on run 52171310962, whose publish job had every asset, both identities and both unblock
-          # pairs on the draft and still refused at 21:29:23Z. The same missing field was in the self-test's
-          # fixtures, which had been red since the unblock gate landed: the fixture was telling the truth about
-          # the workflow, and I fixed the fixture before I read the workflow.
+          # THE PRODUCT IS NOT IN HERE, ON PURPOSE. It is the artifact's own fact - the tag names it and the asset
+          # names carry it - and the unblock gate reads it from there and refuses when the two disagree. A field a
+          # caller has to remember is a field that goes missing: on 2026-12-27 run 52171310962 refused at the gate
+          # with "neither --product nor the expectations file names the product" while every asset, both identities
+          # and both unblock pairs were already on the draft. The expectations carry what only a person knows.
           python3 - "$VERSION" > /tmp/expect.json <<'PY'
           import json, sys
           v = sys.argv[1]
-          P = "LUCID"
           print(json.dumps([
-            {"product": P, "container": "windows", "identity_container": "win",
+            {"container": "windows", "identity_container": "win",
              "asset": f"LUCID.Setup.{v}.exe", "identity": "build-identity-win.json"},
-            {"product": P, "container": "linux", "identity_container": "linux",
+            {"container": "linux", "identity_container": "linux",
              "asset": f"LUCID-{v}.AppImage", "identity": "build-identity-linux.json"},
-            {"product": P, "container": "linux-deb", "identity_container": "linux",
+            {"container": "linux-deb", "identity_container": "linux",
              "asset": f"lucid-desktop_{v}_amd64.deb", "identity": "build-identity-linux.json"},
             # The mac leg builds two dmgs, one per architecture, and the release carries both. This
             # expectation named a single LUCID-<v>.dmg, which the leg has never produced: on 2026-12-18 the
