@@ -106,13 +106,15 @@ jobs:
           set -uo pipefail
           title='[fleet] a desktop release is behind its site, or carries no identity document'
           run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          # AWK MUST READ THE WHOLE STREAM, OR gh DIES OF SIGPIPE. Measured 2026-12-27 (run 52165241667): the
+          # awk here ended `{print $1; exit}`, so it closed the pipe while gh was still writing, gh was killed
+          # by SIGPIPE, `set -uo pipefail` turned that into 141, and the step that exists to make a red reach
+          # somebody exited 141 instead - a broken instrument reading exactly like a finding. Taking the first
+          # match without leaving the loop reads everything and prints once. The comment sits above the whole
+          # command and not inside it: a comment after a line ending in a backslash swallows the rest of it,
+          # which is the rule hygiene-checks' continuation lint exists for and caught this on the next push.
           existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
             --json number,title --jq '.[] | "\(.number)\t\(.title)"' 2>/dev/null \
-            # AWK MUST READ THE WHOLE STREAM, OR gh DIES OF SIGPIPE. Measured 2026-12-27 (run 52165241667):
-            # this line ended `{print $1; exit}`, so awk closed the pipe while gh was still writing, gh was
-            # killed by SIGPIPE, `set -uo pipefail` turned that into 141, and the step that exists to make a
-            # red reach somebody exited 141 instead - a broken instrument reading exactly like a finding.
-            # Taking the first match without leaving the loop reads everything and prints once.
             | awk -F'\t' -v t="$title" '$2==t && !f{print $1; f=1}')
           body="$(printf '%s\n' \
             "The hourly desktop-behind check is red: $run_url" \
