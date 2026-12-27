@@ -49,24 +49,45 @@ jobs:
         # that has no file. A real file is served before the fallback can see the path, so writing this file
         # is what makes the identity readable at all - and the readback below proves it is the file answering
         # and not the shell.
+        #
+        # AND IT NAMES NO PRODUCT VERSION, BY DESIGN. This page shows whatever the feed says, so a version in
+        # its identity document would be a claim it cannot honestly make: run 52102872245 failed here with
+        # "names 0 distinct versions (none)" because the page stopped hardcoding versions and started reading
+        # them, which is the fix. The document therefore carries what the page can support - the commit, the
+        # digest of the bytes being uploaded, and the feed it renders from - and says in its own body that
+        # version is null on purpose, so a reader can tell "does not pin one" from "the number went missing".
         run: |
           set -euo pipefail
           mkdir -p alhayat-handout/version
-          # The version this page hands out, read from the page itself rather than typed here: the page is the
-          # thing a person lands on, so the version it names is the one the document must name. More than one
-          # distinct version means this file would be guessing which row it describes, so that fails instead.
-          mapfile -t VERSIONS < <(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' alhayat-handout/index.html | sort -u)
-          if [ "${#VERSIONS[@]}" -ne 1 ]; then
-            echo "FAIL: alhayat-handout/index.html names ${#VERSIONS[@]} distinct versions (${VERSIONS[*]:-none}), so the identity document cannot say which version this page hands out"
-            exit 1
-          fi
-          VERSION="${VERSIONS[0]}"
+          PAGE=alhayat-handout/index.html
+          FEED=$(grep -oE 'https://[A-Za-z0-9./-]*versions\.json' "$PAGE" | head -1)
+          test -n "$FEED" || { echo "FAIL: $PAGE names no versions.json feed, so a document that says this page renders from a feed would be describing a page that does not"; exit 1; }
+          PAGE_SHA=$(sha256sum "$PAGE" | cut -d' ' -f1)
           SHA="$GITHUB_SHA"
-          PAGE_SHA=$(sha256sum alhayat-handout/index.html | cut -d' ' -f1)
-          printf '{\n  "product": "alroom",\n  "version": "%s",\n  "build": "%s",\n  "commit": "%s",\n  "page_sha256": "%s",\n  "generated": "%s"\n}\n' \
-            "$VERSION" "${SHA:0:12}" "$SHA" "$PAGE_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          printf '{\n  "product": "alroom",\n  "version": null,\n  "version_policy": "this page renders product versions from the feed at versions_source and does not pin one; version is null by design, not missing",\n  "versions_source": "%s",\n  "build": "%s",\n  "commit": "%s",\n  "page_sha256": "%s",\n  "generated": "%s"\n}\n' \
+            "$FEED" "${SHA:0:12}" "$SHA" "$PAGE_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             > alhayat-handout/version/web.json
-          echo "identity: $(cat alhayat-handout/version/web.json)"
+          # READ THE DOCUMENT BACK, AND CHECK IT AGAINST THE BYTES IT DESCRIBES. A document written from a value
+          # and never compared with the file it names is the shape that shipped a page nobody could identify.
+          python3 - <<'PYEOF'
+          import hashlib, json, sys
+          doc = json.load(open("alhayat-handout/version/web.json"))
+          page = open("alhayat-handout/index.html", "rb").read()
+          missing = [k for k in ("product", "versions_source", "commit", "page_sha256", "version_policy") if not doc.get(k)]
+          if missing:
+              print(f"FAIL: version/web.json is missing {', '.join(missing)}, so a reader cannot tell what this deploy published")
+              sys.exit(1)
+          if "version" not in doc:
+              print("FAIL: version/web.json carries no version key at all; null is a statement, an absent key is a hole")
+              sys.exit(1)
+          if doc["version"] is not None:
+              print(f"FAIL: version/web.json names version {doc['version']!r}, but this page pins none")
+              sys.exit(1)
+          if hashlib.sha256(page).hexdigest() != doc["page_sha256"]:
+              print(f"FAIL: version/web.json names page_sha256 {doc['page_sha256']}, and the bytes being uploaded are {hashlib.sha256(page).hexdigest()}")
+              sys.exit(1)
+          print(f"identity: {len(page)} bytes, sha256 {doc['page_sha256']}, commit {doc['commit']}, version null by design, feed {doc['versions_source']}")
+          PYEOF
 
       - name: Deploy
         run: npx --yes wrangler@3 pages deploy alhayat-handout --project-name "$PROJECT" --branch main --commit-dirty=true
