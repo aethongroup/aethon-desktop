@@ -784,6 +784,27 @@ export function priorDisagreement(feed, product, os) {
 
 import { routeAnswer } from './route-answer.mjs';
 
+/* WHAT THE OPERATING SYSTEM DOES TO AN UNSIGNED BUILD, SAID PER PLATFORM, BECAUSE IT IS DIFFERENT ON EACH.
+ *
+ * Until 2026-12-27 one sentence covered all of them and it was wrong for two: it told a Mac user to
+ * right-click and choose Open, a shortcut macOS removed in version 15, and it said nothing at all to the
+ * Windows and Linux rows where the block is a different dialog and a missing execute bit. A person reading
+ * the Mac line on a Windows machine learns nothing they can use, and a person on macOS 15 following it
+ * finds no such command - which is worse than no instruction, because it reads as the page being out of date
+ * about its own product.
+ *
+ * Each sentence names only what the platform's own guidance names: SmartScreen's More info > Run anyway
+ * (Microsoft's route for an unsigned build), System Settings > Privacy and Security > Open Anyway > Open
+ * (support.apple.com/en-us/102445, Apple's current route), and the execute bit plus libfuse2t64 on Ubuntu
+ * 24.04 for an AppImage. The runnable versions of these steps are generated per release by
+ * tools/release/unblock.mjs; where the release carries them the sentence links the release's own text file
+ * beside it, read from the asset list rather than assumed, so the page never links a file that is not there.
+ */
+const FIRST_OPEN = {
+  win: 'First time on Windows: SmartScreen says it protected your PC because the build is not signed. Choose More info, then Run anyway.',
+  mac: 'First time on macOS: try to open the app, then System Settings › Privacy and Security › Open Anyway › Open.',
+  linux: 'The AppImage arrives without the execute bit. Allow executing it, or run chmod +x; on Ubuntu 24.04 it also needs libfuse2t64.'
+};
 const GENERATOR = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
 if (process.argv.includes('--self-test')) {
   /* The feed's shape does not follow the file's shape. */
@@ -1987,6 +2008,7 @@ if (process.argv.includes('--self-test')) {
     process.exit(1);
   }
   console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it; and since the served tree writes /latest as one splat, every build row is asked on its own - a route that answers an older build is a note on the row, a route ahead of it is the feed lagging a release, and a route that answers no redirect is a missing route, and none of the three writes a /latest rule; and a web row states the version its tag or file name carries, a name and bytes that agree carry no note, and a nameless row states the artifact\'s version whether the live app agrees, differs, or reports a build id - agreement is never a refusal - while an unreadable zip and an artifact with no version are still refused and named');
+  unblockCases();
   process.exit(0);
 }
 
@@ -2342,12 +2364,43 @@ const AVAILABILITY = (() => {
   return table;
 })();
 
-// Our dmgs are unsigned, and macOS blocks the first launch of an unsigned app with a dialog that says it
-// is damaged or cannot be verified. Someone who has never seen that dialog concludes the download is
-// broken and stops, so the instruction sits beside the Mac button rather than in a support note at the
-// bottom of the page - it has to be read by the person who is about to give up, not by someone who
-// already gave up and went looking.
-const MAC_FIRST_OPEN = 'First time on Mac: right-click the app and choose Open, then Open again.';
+
+
+/* WHICH NOTE A ROW CARRIES, AS A PURE FUNCTION, SO THE RULE CAN BE GIVEN A FIXTURE. The rule is three
+   sentences and one conditional link, and every part of it can be wrong in a way no reader would catch
+   from a screenshot: the wrong platform's sentence, a link to a file the release does not carry, a deb row
+   told about an execute bit it does not need. --self-test drives each of those. */
+export function unblockNoteFor(os, row, repo) {
+  const key = os === 'windows' ? 'win' : (os === 'mac' || os === 'mac-intel') ? 'mac' : os === 'linux' ? 'linux' : null;
+  if (!key) return '';
+  const asset = ((row && row.unblock) || {})[key];
+  /* The release asset URL, built here rather than through githubTarget: this function is driven by the
+     self-test that runs at the top of this file, before that constant exists. Same shape, no ordering trap. */
+  const href = asset && repo && row.tag
+    ? `https://github.com/${repo}/releases/download/${encodeURIComponent(row.tag)}/${encodeURIComponent(asset)}`
+    : null;
+  const link = href ? ` <a class="unblock" href="${esc(href)}" rel="noopener">unblock steps</a>` : '';
+  return `<span class="macfirst" dir="auto">${esc(FIRST_OPEN[key])}</span>${link}`;
+}
+
+function unblockCases() {
+  const pass = [];
+  const check = (name, cond) => pass.push([name, !!cond]);
+  const win = unblockNoteFor('windows', { tag: 'v1', unblock: { win: 'P-windows-unblock.txt' } }, 'o/r');
+  check('a Windows row gets SmartScreen, not the Mac shortcut', /More info, then Run anyway/.test(win) && !/macOS|right-click/i.test(win));
+  check('and it links the release asset the release actually carries', /href="https:\/\/github\.com\/o\/r\/releases\/download\/v1\/P-windows-unblock\.txt"/.test(win));
+  const mac = unblockNoteFor('mac', { tag: 'v1' }, 'o/r');
+  check('a Mac row gets Open Anyway and never the right-click route macOS 15 removed', /Open Anyway/.test(mac) && !/right-click/i.test(mac));
+  check('a row whose release carries no unblock file links nothing rather than a 404', !/href=/.test(mac));
+  const lin = unblockNoteFor('linux', { tag: 'v1', unblock: { linux: 'P-linux-unblock.txt' } }, 'o/r');
+  check('a Linux row names the execute bit and libfuse2t64', /execute bit/.test(lin) && /libfuse2t64/.test(lin));
+  check('a deb row is told none of it', unblockNoteFor('linux-deb', { tag: 'v1' }, 'o/r') === '');
+  check('a phone or web row is told none of it', unblockNoteFor('android', { tag: 'v1' }, 'o/r') === '' && unblockNoteFor('web', { tag: 'v1' }, 'o/r') === '');
+  const bad = pass.filter(([, ok]) => !ok);
+  for (const [name, ok] of pass) console.log(`${ok ? 'PASS' : 'FAIL'}: ${name}`);
+  if (bad.length) { console.error(`unblock note: ${bad.length}/${pass.length} case(s) failed`); process.exit(1); }
+  console.log(`unblock note: ${pass.length}/${pass.length} cases passed`);
+}
 
 /* THE TOKEN HAS TWO NAMES IN THIS FLEET AND THIS FILE ONLY READ ONE. Workflows export GH_TOKEN (it is the
    name push.sh and the release scripts use); this file read GITHUB_TOKEN. So the convergence step in
@@ -3754,7 +3807,12 @@ function productSection(product) {
      * label sitting next to a Latin version reorders unless each run is isolated. <bdi> isolates the number and
      * every label span carries its own dir, so the same line reads correctly in both directions. */
     const liveNote = liveVersionLabel(r.assetCompare);
-    const macNote = (os === 'mac' || os === 'mac-intel') ? `<span class="macfirst">${esc(MAC_FIRST_OPEN)}</span>` : '';
+    /* THE BLOCK A PERSON MEETS IS THE ONE THEIR OWN PLATFORM SHOWS THEM. A Windows row gets SmartScreen, a
+       Mac row gets Gatekeeper's current route, a Linux row gets the execute bit; a deb row gets none of them,
+       because a deb installs without any of this and an instruction it does not need is noise on a row a
+       person is already deciding about. Where the release carries the generated unblock text, the sentence
+       links it: that link comes from the release's own asset list, so it is present exactly when the file is. */
+    const unblockNote = unblockNoteFor(os, r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT);
     // A quarantined row is shown, not hidden: the build is real and downloadable, and the one thing this
     // page must never do is present an unverified row as the newest thing we have.
     const staleNote = r.stale ? `<span class="stale">${esc(staleLine(r.stale))}</span>` : '';
@@ -3788,7 +3846,7 @@ function productSection(product) {
        through one metered host fails completely when that host does. Both, then: href is ours, the
        fallback is the file itself, and the handler below uses it only when the door does not answer. */
     const fallback = directHref((PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT, r.tag, r.file, r) || '';
-    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}"${fallback ? ` data-fallback="${esc(fallback)}"` : ''} rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span>${liveNote}<span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}${behindNote}${statusSlot(os,r)}</li>`;
+    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}"${fallback ? ` data-fallback="${esc(fallback)}"` : ''} rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span>${liveNote}<span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${unblockNote}${staleNote}${heldNote}${behindNote}${statusSlot(os,r)}</li>`;
   }).join('\n');
   /* THE SENTENCE AND THE REASON, both from the feed.
    *
@@ -4754,6 +4812,21 @@ for (const product of Object.keys(PRODUCTS)) {
         const namesForRow = relForRow ? (relForRow.assets || []).map((a) => a.name) : null;
         const bad = disagreement(product, os, platforms[os], namesForRow, R.bestAsset);
         if (bad) rowDoorDisagreements.push(bad);
+        /* THE UNBLOCK FILE THIS RELEASE CARRIES, NAMED FROM THE RELEASE ITSELF. tools/release/unblock.mjs
+           generates <Product>-windows-unblock.txt, -macos-unblock.txt and -linux-unblock.txt beside each
+           installer, but not every release has been through it, and a page that links a file the release
+           does not carry hands a person a 404 in the moment they are already stuck. So the row records
+           only the names present in this release's own asset list, and the page links exactly those. */
+        if (namesForRow) {
+          const pickUnblock = (re) => namesForRow.find((n) => re.test(n)) || null;
+          const carried = {
+            win: pickUnblock(/-windows-unblock\.txt$/i),
+            mac: pickUnblock(/-macos-unblock\.txt$/i),
+            linux: pickUnblock(/-linux-unblock\.txt$/i)
+          };
+          const present = Object.fromEntries(Object.entries(carried).filter(([, v]) => v));
+          if (Object.keys(present).length) platforms[os].unblock = present;
+        }
       }
       // Why this row is not the newest release of its product, when a newer one published without it. Absent
       // on a normal row, so a consumer that ignores the field sees exactly what it saw before.

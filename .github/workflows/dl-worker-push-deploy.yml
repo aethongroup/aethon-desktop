@@ -827,10 +827,26 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          # THE RUNNER RUNS THIS STEP AS `bash -eo pipefail`, SO ERREXIT ENDS IT AT THE PIPELINE. Measured
+          # 2026-12-27 on run 52150160720: the sweep classified correctly (96 agree, 0 disagree, 1 behind)
+          # and exited 2, and the step died at the tee before reading the code - so the exit-2 handling
+          # below was unreachable, no verdict was written, and the rollback narrated the stale
+          # worker-parity:pass as a router-parity disagreement. A behind row must be named as behind.
+          set +e
           python3 tools/release/dl-latest-parity.py --attempts 2 --wait 5 --sweeps 4 --sweep-wait 25 \
             --write-rules tools/release/datum-dl-worker/public/_redirects --corrected-out /tmp/corrected.txt \
             2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
           rc=${PIPESTATUS[0]}
+          set -e
+          # A VERDICT THIS STEP DID NOT WRITE IS NOT THIS STEP'S VERDICT. Measured 2026-12-27 on run
+          # 52150160720: the sweep printed its table and this step failed without reaching the verdict
+          # writes below, so the file still held worker-parity:pass from the step before - and the rollback
+          # narrated that as a router-parity disagreement. An empty code is recorded as unrecorded, by name.
+          if [ -z "$rc" ]; then
+            echo "router-parity:unrecorded" > "$RUNNER_TEMP/verdict"
+            echo "COULD-NOT-RUN: the parity sweep wrote no exit code, so /latest was not compared with /version on any row. That is a measurement that did not happen, not a disagreement."
+            exit 3
+          fi
           # EXIT 2 IS THE GENERATION BEHIND THE RELEASE LIST, AND IT IS NOT THIS DEPLOY'S TO FIX. A row
           # where /latest hands a NEWER build than /version is a fact about the document; a row where
           # /latest hands an older build, a different shape or nothing is the router disagreeing with
@@ -906,13 +922,18 @@ jobs:
           # WHICH VERDICT FIRED, IN ITS OWN SENTENCE. A rollback that does not say why is a rollback
           # someone has to reconstruct at five in the morning, and until 2026-12-24 four of them were
           # for a reason outside the thing being deployed.
+          # THE REASON IS A VERDICT, NOT A DEFAULT BRANCH. This block knew two verdicts and treated every
+          # other value as a router-parity disagreement, so on 2026-12-27 (run 52150160720) a stale
+          # worker-parity:pass - left by an earlier step because the failing step wrote no verdict of its
+          # own - was narrated as "THIS ROLLBACK FIRED ON A ROUTER-PARITY DISAGREEMENT" over a table that
+          # said 0 disagree, 1 behind. tools/release/rollback-reason.sh owns the sentence now, with a
+          # fixture for each verdict and one for a missing file, and it may say "no verdict" but never a
+          # cause the recorded evidence contradicts.
+          bash "$GITHUB_WORKSPACE/tools/release/rollback-reason.sh" "$RUNNER_TEMP/verdict" \
+            "${{ steps.parity.outcome == 'failure' && 'the parity sweep' || 'the step this run names as failed' }}" \
+            || true
           if [ -f "$RUNNER_TEMP/verdict" ]; then
             echo "the verdict recorded before this rollback was: $(cat "$RUNNER_TEMP/verdict")"
-            case "$(cat "$RUNNER_TEMP/verdict")" in
-              worker-parity:fail) echo "THIS ROLLBACK FIRED ON WORKER PARITY: the served script contradicted the document it names, which is the only verdict allowed to roll this Worker back." ;;
-              generation-freshness) echo "THIS ROLLBACK DID NOT FIRE ON GENERATION FRESHNESS: the document being behind the release list is never a reason to roll the router back, and something else in this run failed." ;;
-              *) echo "THIS ROLLBACK FIRED ON A ROUTER-PARITY DISAGREEMENT: /latest and /version named different builds in a way the router owns, not on the generation being behind." ;;
-            esac
           fi
           OUTCOME="rolled back"
           echo "the readback failed, so the router is going back to the version that was serving before this push"

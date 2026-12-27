@@ -151,8 +151,16 @@ const LANG_PAIRS = [
   ['macOS (Apple silicon)', 'ماك (شريحة Apple)', 'NEW'],
   ['macOS (Intel)', 'ماك (Intel)', 'NEW'],
   ['no build published', 'لا يوجد بناء منشور', 'NEW'],
-  ['First time on Mac: right-click the app and choose Open, then Open again.',
-   'أول مرة على ماك: انقر على التطبيق بالزر الأيمن واختر Open ثم Open مرة أخرى.', 'NEW'],
+  /* Three sentences now, because the block is a different one on each platform: one Mac line taught a
+     Windows reader nothing and told a macOS 15 reader to use a shortcut Apple removed. Each is paired with
+     the file the release carries beside it, so the link's own label is paired too. */
+  ['First time on Windows: SmartScreen says it protected your PC because the build is not signed. Choose More info, then Run anyway.',
+   'أول مرة على ويندوز: SmartScreen يقول إنه حمى جهازك لأن البناء غير موقّع. اختر More info ثم Run anyway.', 'NEW'],
+  ['First time on macOS: try to open the app, then System Settings › Privacy and Security › Open Anyway › Open.',
+   'أول مرة على ماك: جرّب فتح التطبيق، ثم إعدادات النظام › الخصوصية والأمان › Open Anyway › Open.', 'NEW'],
+  ['The AppImage arrives without the execute bit. Allow executing it, or run chmod +x; on Ubuntu 24.04 it also needs libfuse2t64.',
+   'ملف AppImage يصل بدون صلاحية التنفيذ. اسمح بتنفيذه أو نفّذ chmod +x، وعلى Ubuntu 24.04 يحتاج أيضًا libfuse2t64.', 'NEW'],
+  ['unblock steps', 'خطوات التشغيل', 'NEW'],
   /* The heading and the two platform names that stayed English on the live page while macOS and Linux
      were Arabic. The heading follows the install page's voice ("تثبيت تطبيقات DATUM") rather than
      transliterating two English words. */
