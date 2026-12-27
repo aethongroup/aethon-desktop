@@ -1257,13 +1257,46 @@ public class MainActivity extends Activity {
                     }
                     String n = ln.replace("\\", "\\\\").replace("'", "\\'");
                     String k = lp.replace("\\", "\\\\").replace("'", "\\'");
+                    /* A PROBE THAT FAILS MUST SAY WHY IT FAILED.
+                     *
+                     * Measured 2026-12-27, run 52173015985: the gate's login probe printed
+                     * "probe=login=fail" with nothing after it, twelve minutes before the same run's mode proof
+                     * signed the same fixture in on the same store. The row said "the page did not accept the
+                     * fixture sign-in" and every reader was left to guess whether that was the name, the PIN, a
+                     * lock, a dead store, or the emulator being slow - and the guess decides who has to fix it.
+                     *
+                     * Two things were wrong in this block. The verdict came from a single look five seconds
+                     * after the submit, while the page's own api() allows nine seconds for the same call and
+                     * the race around it twelve: on a CPU-drawn emulator a correct sign-in that took six
+                     * seconds read as a refusal. And the failure carried no reason at all, because the one
+                     * branch that can fire on a real page printed a bare 'fail'.
+                     *
+                     * So: the same page's own form, the same submit, and a verdict that waits twenty seconds -
+                     * and when there is still no token, the line names what it saw: the login response if the
+                     * fetch answered, whether the page's call was still in flight, whether the form is still
+                     * there, how long it waited, and whatever the page's own error element says. The PIN is
+                     * never in the line. */
                     web.evaluateJavascript(
                             "(function(){try{var a=document.getElementById('ln'),b=document.getElementById('lp');"
                           + "if(!a||!b){AlmahdyProbe.report('login=fail reason=no-form');return 'no-form';}"
                           + "a.value='" + n + "';b.value='" + k + "';"
-                          + "try{doLogin2()}catch(e){AlmahdyProbe.report('login=fail reason=submit-threw');return 'threw';}"
-                          + "setTimeout(function(){try{AlmahdyProbe.report('login='+(localStorage.getItem('mh_tok')?'ok':'fail'));}catch(e){}},5000);"
-                          + "return 'submitted';}catch(e){AlmahdyProbe.report('login=fail reason=outer');return 'err';}})()",
+                          + "var seen='',t0=Date.now(),of=window.fetch;"
+                          + "try{window.fetch=function(u,o){var p=of.apply(this,arguments);"
+                          + "try{if(String(u).indexOf('/api/login')>=0){p.then(function(r){seen='http-'+r.status;})"
+                          + ".catch(function(e){seen='net-'+((e&&e.name)||'err');});}}catch(x){}return p;};}catch(x){}"
+                          + "try{doLogin2()}catch(e){AlmahdyProbe.report('login=fail reason=submit-threw '+((e&&e.message)||''));return 'threw';}"
+                          + "var MAXN=(typeof window!=='undefined'&&window.__probePollMax)||40;"
+                          + "var n2=0,iv=setInterval(function(){n2++;"
+                          + "try{if(localStorage.getItem('mh_tok')){clearInterval(iv);AlmahdyProbe.report('login=ok elapsed='+(Date.now()-t0));return;}"
+                          + "if(n2<MAXN)return;clearInterval(iv);"
+                          + "var err='',apiw='',form='';"
+                          + "try{var e2=document.querySelector('#enrNote,#fre,.toast,.err');err=e2?String(e2.textContent||'').trim().slice(0,60):'';}catch(x){}"
+                          + "try{apiw=(typeof APIW!=='undefined'&&APIW)?('apiw='+APIW.p):'apiw=none';}catch(x){apiw='apiw=?';}"
+                          + "try{form=(document.getElementById('ln')?'form=1':'form=0');}catch(x){form='form=?';}"
+                          + "AlmahdyProbe.report('login=fail reason='+(seen||'no-response')+' '+apiw+' '+form"
+                          + "+' elapsed='+(Date.now()-t0)+' page='+err);"
+                          + "}catch(x){clearInterval(iv);AlmahdyProbe.report('login=fail reason=poll-'+((x&&x.message)||'err'));}},500);"
+                          + "return 'submitted';}catch(e){AlmahdyProbe.report('login=fail reason=outer '+((e&&e.message)||''));return 'err';}})()",
                             null);
                 }
             }, 3000);
