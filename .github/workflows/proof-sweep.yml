@@ -125,9 +125,35 @@ jobs:
           ROWS: ${{ steps.plan.outputs.rows }}
         run: |
           set -euo pipefail
+          # THREE STATES, NOT A BLANK. An empty plan table appended to the summary is not a blank: it reads as
+          # "nothing to sweep", which is a conclusion nobody drew and which a reader acts on by stopping. So the
+          # three outcomes are named separately - no product matched the filters, the planner produced no table,
+          # and the plan itself - and only the third is a table.
+          TRIMMED=$(printf '%s' "${ROWS:-}" | tr -d '[:space:]')
+          if [ -z "$TRIMMED" ] || [ "$TRIMMED" = "[]" ]; then
+            {
+              echo "### Proof sweep: no product matched"
+              echo
+              echo "The plan is empty: no declared product matched the filters this run passed (only='${ONLY:-}', platform='${PLATFORM:-}'). That is a statement about the filters, not an all-clear - no installer was measured by this run."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           printf '%s' "$ROWS" > /tmp/rows.json
           python3 tools/release/proof-sweep-plan.py --releases-map /tmp/rels-map.json --render /tmp/rows.json --markdown /tmp/plan-table.md > /dev/null
-          cat /tmp/plan-table.md >> "$GITHUB_STEP_SUMMARY"
+          if [ ! -s /tmp/plan-table.md ]; then
+            {
+              echo "### Proof sweep: the plan was not produced"
+              echo
+              echo "The planner exited 0 and wrote no table, so which installers this run would measure is unknown. That is a defect in the planner, not an empty plan, and it is not an all-clear."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "COULD-NOT-RUN: proof-sweep-plan.py wrote no plan table, so the rows this run would measure are unknown"
+            exit 3
+          fi
+          {
+            echo "### Proof sweep: what this run will measure"
+            echo
+            cat /tmp/plan-table.md
+          } >> "$GITHUB_STEP_SUMMARY"
 
   mac:
     needs: plan
