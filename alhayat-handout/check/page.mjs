@@ -257,7 +257,10 @@ else {
   const res = await fetch(url + (url.includes("?") ? "&" : "?") + "cb=" + Date.now(), { cache: "no-store" });
   if (!res.ok) { console.log(`FAIL: ${url} answered ${res.status}`); process.exit(1); }
   html = await res.text();
-  console.log(`read ${url} (${html.length} bytes)`);
+  // CHARACTERS ARE NOT BYTES. html.length counts UTF-16 code units, and this page is Arabic, so it reported
+  // 155,485 "bytes" for a page that is 155,939 bytes on the host - two numbers for one page, which is the shape
+  // that bites a month later. Both numbers are printed with their names so the next reader never has to guess.
+  console.log(`read ${url} (${Buffer.byteLength(html, 'utf8')} bytes, ${html.length} characters)`);
 }
 
 if (args.includes("--self-test")) {
