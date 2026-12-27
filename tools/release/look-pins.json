@@ -23,10 +23,10 @@
       "rows": [
         {
           "state": "current",
-          "build": "1.5.283",
-          "commit": "feebf2ca939e391e9572409782268cf17fcae293",
+          "build": "1.5.284",
+          "commit": "9d1136e2b8242955fbdd61b8543f245075b22fc6",
           "date": "2026-12-27",
-          "why": "re-pinned by the deploy that moved the bytes, from the host itself: https://alhayat-room.aethongroup.workers.dev/version.json reports version 1.5.283, build va74e3a4, commit feebf2ca939e391e9572409782268cf17fcae293, and the page at https://alhayat-room.aethongroup.workers.dev/ hashes to 0420c668d5245b3a952d3da02d63eb23505f4d00e88c34b37c2fc6d0cabed5bd. Read here, not chosen here."
+          "why": "re-pinned by the deploy that moved the bytes, from the host itself: https://alhayat-room.aethongroup.workers.dev/version.json reports version 1.5.284, build v1d4bc7e, commit 9d1136e2b8242955fbdd61b8543f245075b22fc6, and the page at https://alhayat-room.aethongroup.workers.dev/ hashes to 2416f747015edad49d8eac7c9ff8dac13cc8ae157070ae512ef6f5d6bde8eea5. Read here, not chosen here."
         }
       ],
       "proved_by": {
@@ -68,7 +68,7 @@
       "served": {
         "version_url": "https://alhayat-room.aethongroup.workers.dev/version.json",
         "bytes_url": "https://alhayat-room.aethongroup.workers.dev/",
-        "sha256": "0420c668d5245b3a952d3da02d63eb23505f4d00e88c34b37c2fc6d0cabed5bd"
+        "sha256": "2416f747015edad49d8eac7c9ff8dac13cc8ae157070ae512ef6f5d6bde8eea5"
       },
       "rules": [
         {
