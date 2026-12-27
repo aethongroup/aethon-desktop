@@ -212,23 +212,12 @@ async function readImage(env,s,mode){const PR=mode=='stock'?PRM.stock:mode=='pap
   const b=await req.json();const s=String(b.audio||'').split(',').pop();if(s.length<100||s.length>4000000)return J({error:'audio'},400);
   const bin=Uint8Array.from(atob(s),c=>c.charCodeAt(0));
   let said='';
-  /* THE ALLOWANCE IS NOT AN UNREADABLE RECORDING. This route used to answer every whisper failure as
-     'stt', and a refused llama step as a 200 carrying {"rows":[]} - so the page, which already has its
-     own sentence for a spent allowance, never received the code that reaches it, and a man at the yard
-     was told his speech was unclear. /api/photo has classified this correctly for weeks; this route now
-     answers the same shape for the same fact. */
-  const QRE=/quota|allocation|neuron|\b4006\b|\b429\b/i;
-  try{const w=await env.AI.run('@cf/openai/whisper',{audio:[...bin],language:'ar'});said=String((w&&w.text)||'').trim()}catch(e){const em=String((e&&e.message)||e);if(QRE.test(em))return J({error:'quota',code:'4006',msg:em.slice(0,200)},429);return J({error:'stt',msg:em.slice(0,200)},502)}
+  try{const w=await env.AI.run('@cf/openai/whisper',{audio:[...bin],language:'ar'});said=String((w&&w.text)||'').trim()}catch(e){return J({error:'stt',msg:String(e).slice(0,200)},502)}
   said=mixQ(said);
   if(said.length<2)return J({error:'empty'},422);
   const md=['paper','inv','cust'].includes(b.mode)?b.mode:'paper';
-  let out='';
-  try{const r=await env.AI.run('@cf/meta/llama-3.1-8b-instruct',{prompt:PRM.voice(md)+'\n\nالكلام: '+said,max_tokens:900});out=String((r&&r.response)||'').trim()}
-  catch(e){const em=String((e&&e.message)||e);if(QRE.test(em))return J({error:'quota',code:'4006',msg:em.slice(0,200)},429);return J({error:'ai',code:em.slice(0,80),msg:em.slice(0,200)},502)}
-  /* A MODEL THAT ANSWERED NOTHING IS NOT A RECORDING WITH NO ROWS. It used to arrive as {"rows":[]} with a
-     200, which the page can only read as "nothing was in what he said". */
-  if(!out)return J({error:'ai',code:'empty-answer',msg:'the model returned nothing'},502);
-  return J({text:out,said})}
+  let out='';try{const r=await env.AI.run('@cf/meta/llama-3.1-8b-instruct',{prompt:PRM.voice(md)+'\n\nالكلام: '+said,max_tokens:900});out=String((r&&r.response)||'').trim()}catch(e){out=''}
+  return J({text:out||'{"rows":[]}',said})}
  if(p=='/api/export'&&req.method=='GET'){
   if(!can(me,'tot')&&!me.su)return J({error:'forbidden'},403);
   return J({sales:S.sales,log:S.log,custs:S.custs,workers:S.workers,items:S.items})}
