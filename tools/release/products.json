@@ -751,7 +751,7 @@
    "desktop": "{tag}-desktop"
   },
   "site": "https://prism-axd.pages.dev",
-  "payload_tag": "prism-payload-v{next}"
+  "payload_tag": "prism-payload-v{version}-v{next}"
  },
  "cortex": {
   "version_from": "cortex/site-src/package.json",
