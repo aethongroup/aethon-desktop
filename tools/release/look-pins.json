@@ -140,10 +140,18 @@
     {
       "product": "cortex",
       "look": "the 9 direction, with aurora",
-      "claim_form": null,
-      "claim_note": "Chosen on 23 Dec and not yet pinned to a build. The row exists so the gap is printed rather than forgotten, and so the next person knows the look is his decision that nothing has carried yet.",
-      "unpinned_reason": "no pinned_build, and this is a statement about the look rather than a missing number: no build is known to carry it. He chose the 9 direction with aurora on 2026-12-23 (the two approval ids below), the decision was never carried into a build this lane can name, and CORTEX's shipped row is app 5.162.23 carrying web build v8bb3cc8 - which is the build a future pin should compare against, not evidence that it carries this look. Naming a build without that evidence would turn a gap into a claim, so the row says so in words instead of being absent. A pin deleted for having no approval would be a different thing: this one has two.",
-      "rows": [],
+      "claim_form": "first_carried_at",
+      "claim_note": "Chosen on 23 Dec and carried by 5.162.26 that evening at 19:47 EET, 72 minutes after he approved it. It was unpinned from 23 to 27 December for a reason that was mine: I compared a UTC publish time against a local approval and concluded the release predated the look.",
+            "rows": [
+        {
+          "state": "current",
+          "build": "5.162.26",
+          "web_build": "v849a312",
+          "commit": "178349a55b",
+          "date": "2026-12-27",
+          "why": "pinned by value and hash, from the served sheet, after reading what the look is made of. He approved the 9 direction with aurora at 2026-12-23T18:35:08 EET (ingressevent-01MAHW3B4GDHMVBV4QR09C3MN1, \"9 وعايز افضل كدا بس اورورا بردو\"). The look was cut as its own number at 18:45 EET that evening (178349a55b, \"5.162.25, the cut the aurora look ships on\"), the 1b icon set landed on top at 19:00 (30c2eb3b21), and the Windows and Linux build 5.162.26 was published at 19:47 EET carrying live web build v849a312. The look itself is body[data-wallpaper=\"aurora\"] in app.css: two radial gradients, #1a2c5e over #123b46, over var(--bg) - the blue and turquoise cover he described on 23 December when he said the shell stayed and the cover behind it changed. mac is not covered: the 5.162.26 release carries no dmg and mac was last at 5.162.21, before the look."
+        }
+      ],
       "proved_by": {
         "approval_refs": [
           {
@@ -161,11 +169,21 @@
         "proof": []
       },
       "served": {
-        "version_url": null,
-        "bytes_url": null,
-        "sha256": null
+        "version_url": "https://cortex-datum.pages.dev/version.json",
+        "bytes_url": "https://cortex-datum.pages.dev/app.css",
+        "sha256": "6981d9e2e1196e1b96b4a3828cbd2f8cdb486bb549900c407d442822e1eeb13b",
+        "note": "the page at this site is an 18KB shell; the look lives in the sheet it loads, so the bytes pinned here are app.css, which is where the aurora declaration is"
       },
-      "rules": []
+      "rules": [
+        {
+          "kind": "declaration_anywhere",
+          "file": "cortex/site-src/public/app.css",
+          "property": "background",
+          "value": "radial-gradient(1200px 800px at 75% -10%, #1a2c5e 0%, transparent 60%), radial-gradient(900px 700px at -10% 110%, #123b46 0%, transparent 55%), var(--bg);",
+          "sha256": "591565e7f441c24b4da603dce19d11a717b2673a0d882c16714b209ba6311408",
+          "why": "the aurora look is this background and nothing else: two radial gradients over the theme's own --bg, on the body that carries data-wallpaper=aurora. Pinned by the value's hash rather than by the selector, so a restyle that moves the declaration to another selector still agrees, and a colour change does not."
+        }
+      ]
     }
   ],
   "defaults": [
