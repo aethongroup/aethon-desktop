@@ -35,7 +35,7 @@ tools/release/ferry-desktop-open-check.sh 3
 tools/release/ferry-open-check.sh 1
 tools/release/gate/emulator-state.sh 1
 tools/release/in-app-update-discover.sh 2
-tools/release/in-app-update-step.sh 2
+tools/release/in-app-update-step.sh 1
 tools/release/redline-publish-install.sh 1
 tools/release/rewrite-body.sh 1
 tools/release/versioncode-floor.sh 1

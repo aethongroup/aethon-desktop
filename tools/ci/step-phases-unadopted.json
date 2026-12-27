@@ -19,9 +19,6 @@
   ],
   "prism-build-android.yml": [
    "Publish, then read the published file back"
-  ],
-  "prism-build-desktop.yml": [
-   "Publish the web build the download router reads"
   ]
  }
 }

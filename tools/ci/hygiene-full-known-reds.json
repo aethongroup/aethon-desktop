@@ -63,11 +63,6 @@
    "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "Six problems measured: a lane keeps its own copy of a gate rule instead of calling the shared one."
   },
-  "id-def-record": {
-   "gate": "id-def-record/lint-id-def-record.py",
-   "owner": "build lane, to make the lint name the file; the product that declares an unrecorded definition, for its own baseline entry; the standing review lane reports this red and does not fix it",
-   "reason": "One product declares a definition tools/release/id-def-baseline.json does not record, and lint-id-def-record.py failed without naming a file, so the failure cannot be attributed to the base. A finding a reader cannot attribute is a red that stays red: naming the file is this lane's first job."
-  },
   "pin-wiring": {
    "owner": "Al-Hayat Room, DATUM hub, fleet-signing, majlis and IDENT lanes",
    "reason": "Five workflows restore a keystore and never compare what they sign to a recorded certificate: alhayat-room-android-publish, datum-hub, fleet-signing-credential-probe, majlis-rooms-release and majlis-rooms-sign (the last has no build step above it, so there is nothing for it to read)."
@@ -84,11 +79,6 @@
   "Every APK publish installs what it publishes, or says plainly that it did not": {
    "owner": "standing review",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
-  },
-  "Every shell block in every workflow parses": {
-   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
-   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item.",
-   "gate": "workflow-shell-syntax/workflow-shell-syntax.mjs"
   },
   "No gate reads a number out of a tool it never checked was there": {
    "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
@@ -107,11 +97,6 @@
    "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "Two lints nothing ran, named by this entry: tools/ci/lint-referenced-paths-exist.py and tools/ci/lint-readback-proxy.py. Measured on 2026-12-27 at e109e946 by running both, and they do not stand in the same place. lint-referenced-paths-exist.py exits 1 and prints \"FAIL: .github/workflows/alhayat-share-probe.yml:80 runs tools/android/share-probe/build.sh, which is not in the tree at this commit\" and \"FAIL: 1 referenced path(s) missing, of 2299 judged\" - a real finding that a step names a file the tree does not carry. It cannot be wrapped yet: its finding lines carry a \"FAIL: \" prefix, and neither tools/ci/findings.py nor gate-vs-base.py's copy of the same shape parses a line that does not start with the path, so a wrap today would be a permanently red row the base could never attribute or excuse. The fix is one line in that lint - print path:line and put the objection after it - and the wrap follows it. lint-readback-proxy.py exits 0: \"PASS: no read-back in these scripts polls a proxy for the artifact it grades\", 294 scripts read. It gets no row and no entry: a declaration for a red that is not there is the record outliving the defect, and the wrapper now fails a row that passes while an entry still declares it. If it reds again it gets its own entry and its own label. The job has grown to a dozen further steps since this entry was written - duplicate keys, no-feed-revert, prove-route-no-revert, workflow filenames, concurrency claim, committed generated output, platform coverage, no-token-in-url, asset shrink, asset collapse, updater refusals, literal light surfaces - and none of them is mentioned in this record: a family label for this job would let one lint's debt excuse eleven rules with no entry and no owner."
   },
-  "checkout": {
-   "gate": "checkout/lint-checkout.py",
-   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
-   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 113 step(s) at 45b4e13, the same count as at a95c73e."
-  },
   "defaulted-inputs": {
    "gate": "defaulted-inputs/lint-defaulted-inputs.py",
    "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
@@ -121,11 +106,6 @@
    "gate": "forge-desk-source/forge-desk-source-gate.mjs",
    "owner": "standing review",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item."
-  },
-  "lost-reason": {
-   "gate": "lost-reason/lint-lost-reason.py",
-   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
-   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Stays red after run 51887861264 on 45b4e13. The job is green there only because gate-vs-base excuses a finding the base commit already had, not because the assertion holds. 115 file(s) at 45b4e13, the same as at a95c73e."
   },
   "pipe-status": {
    "owner": "standing review, and the lane that owns .github/workflows/redline-win-installer.yml",
