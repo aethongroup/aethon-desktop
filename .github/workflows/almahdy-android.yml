@@ -492,6 +492,23 @@ jobs:
           # line above exists to prevent. mark.sh cuts the cover, the canvas, the launcher tile and the
           # adaptive layers from that one file, and checks every one of them.
 
+      - name: The page this run embeds is the page this tree builds
+        # THE ROW NOBODY WROTE, and the incident in one line: on run 52096364686 the run was ordered against
+        # the gate store's page (md5 dd52aedb, BUILD='almahdy-1.0.50') and the tree at 3d5548cdf built md5
+        # 0dd431f9 (BUILD='almahdy-1.0.48'). Every row that could have compared the two compared a page with
+        # itself - the end row compared the FETCHED digest with the ORDERED one, and both were the gate's.
+        # The publish path states the assumption as a fact, at the PAGE_SITE resolution: "the page's bytes are
+        # the same on both hosts, because both are built from this tree". This step asks it instead.
+        # Proved red on both real states before it was wired in, with both labels printed: today's tree
+        # (7c285315, 438841 b, 1.0.48) and the incident's tree (0dd431f9, 438814 b, 1.0.48), each against the
+        # gate page this run embeds (dd52aedb, 435019 b, 1.0.50), exit 1. The self-test's ten controls pass.
+        # The build runs in a COPY of the tree: build.py writes index.html, _worker.js and sw.js where it runs.
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/release/embedded-page-is-the-tree-page.py --self-test
+          python3 tools/release/embedded-page-is-the-tree-page.py --tree almahdy-store-src --served /tmp/page.html
+
       - name: Check the opening screen is the package's own
         shell: bash
         run: |
