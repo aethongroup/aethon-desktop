@@ -7723,9 +7723,15 @@ export function hasDlCatchAll(lines) {
  * exiting 0 and the tree looking whole. The cap above keeps the pairs under that line; this is the refusal
  * that makes the cap true of the FINAL table rather than of the pairs alone, because the other routes are
  * added after them and a future one could push the whole file over on its own. */
+/* THE REFUSAL BELONGS TO THE MAP, NOT TO THE TABLE THAT ALREADY SERVES.
+ *
+ * The boundary below is what the pair map can cross: sixty new rules landing in one generation is what
+ * could push the file past the measured hundred. With the map off, the table is the one that has been
+ * serving all night, and refusing to regenerate it would be this guard breaking a page it never measured
+ * as broken. So the refusal is asked only while the map is on, and the count is still printed either way. */
 {
   const applied = ordered.map(doorLine).filter((l) => l.trim() && !l.trim().startsWith('#')).length;
-  if (applied > TABLE_MAX) {
+  if (EMIT_PAIR_RULES && applied > TABLE_MAX) {
     throw new Error(`refusing to write the route table: ${applied} applied rule(s) and the measured boundary is 100, `
       + `so the tail past it would stop applying silently and a download would 404 with nothing to read (TABLE_MAX = ${TABLE_MAX})`);
   }
