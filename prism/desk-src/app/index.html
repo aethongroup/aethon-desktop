@@ -7931,9 +7931,10 @@ function capWords(){
    same fault at a smaller scale: repaintSurfaces() calls it after every language change, records a throw
    in window.__I18NFAIL instead of swallowing it, and __I18NHOOKS() reports that it registered. */
 (function () {
-  /* v263: the menu now carries a second [data-datum-legal] slot, and this fallback's product line is the
-     About surface's, so it addresses that node directly instead of the first slot on the page. */
-  var node = document.querySelector('#abLegal [data-datum-legal]');
+  /* The About panel's legal slot is gone (his 2026-12-12 rule: no product carries a privacy or terms row),
+     so this surface has no node to paint. It stays registered as a language surface and returns here, which
+     is what __I18NHOOKS() reports; the lookup that used to run against the removed slot is gone with it. */
+  var node = null;
   if (!node) return;
   var wrote = '';
   function fill() {
