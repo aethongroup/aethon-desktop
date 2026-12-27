@@ -496,47 +496,15 @@ def main():
     print('  the page is told its room is %s (rewritten: %s; base injected into %s)'
           % (room_base_url, ', '.join(rewritten), injected_into or 'nothing - already present'))
 
-    # THE CLASSROOM PAGE TRAVELS WITH THE APP, AS IT DOES IN THE APK. Measured 2026-12-22: the phone carries
-    # assets/classroom.html (a whole screen, fetched at build time from the classroom host) and the desktop
-    # package carried nothing, so on the computer that screen simply does not exist while the phone has it.
-    # Same source and same stamp rule as the APK's build-apk.sh: the host comes from
-    # tools/release/product-hosts.json (alhayat-room-classroom), and a page that is not a classroom refuses.
-    # THE CLASSROOM PAGE COMES FROM THIS TREE, NOT FROM A HOST. It used to be fetched from
-    # https://alhayat-789.pages.dev/ (product-hosts.json, alhayat-room-classroom) - the retired classroom host.
-    # That made a product build depend on a retired app staying published: closing that host on 2026-12-24 broke
-    # this build with "does not carry a classroom stamp", which is the right refusal for the wrong reason.
-    # The file is vendored at alhayat-room/classroom/classroom.html with its provenance and its sha256, and the
-    # copy is refused when it does not match the hash the tree records.
+    # THE CLASSROOM PAGE NO LONGER TRAVELS WITH THE APP. It used to: the phone carried assets/classroom.html
+    # and the desktop package carried nothing (measured 2026-12-22), so a vendored copy at
+    # alhayat-room/classroom/classroom.html was packed as classroom.html. That surface is now dead - the site
+    # serves no classroom.html (it 404s) and the app hides the entry when its HEAD probe says so - and a file
+    # packed from the tree kept the entry alive on the desktop alone. A page that exists but cannot be reached
+    # comes back the next time somebody wires an entry to it, so the file is gone from this tree and nothing
+    # here packs one. classroomStamp stays in the identity as an empty string: the field is optional and a
+    # package that carries no classroom page has no classroom stamp to name.
     classroom_stamp = ''
-    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    csrc = os.path.join(repo_root, 'alhayat-room', 'classroom', 'classroom.html')
-    csha_file = os.path.join(repo_root, 'alhayat-room', 'classroom', 'classroom.html.sha256')
-    if not os.path.exists(csrc):
-        fail('there is no classroom page at %s - it is vendored in this repository, not fetched from a host, '
-             'so a missing file is a tree to fix rather than a host to reach' % csrc)
-    with open(csrc, 'rb') as f:
-        cbody = f.read()
-    want = ''
-    if os.path.exists(csha_file):
-        with open(csha_file) as f:
-            want = f.read().strip()
-    got = hashlib.sha256(cbody).hexdigest()
-    if want != got:
-        fail('the vendored classroom page hashes to %s and its record says %s, so this build would pack a '
-             'classroom nobody vouched for' % (got, want or 'nothing'))
-    stamps = sorted(set(re.findall(rb'alhayat-web-[0-9][0-9.]*', cbody)))
-    # THE CLASSROOM'S STAMP IS NOT THIS PAGE'S STAMP. `stamp` is what build-identity.json writes as shellStamp,
-    # so reassigning it made every package claim to wrap the CLASSROOM page (measured 2026-12-23 on 1.5.76).
-    classroom_stamp = stamps[-1].decode() if stamps else ''
-    if not re.match(r'^alhayat-web-2\.', classroom_stamp or ''):
-        fail('the vendored classroom page does not carry a classroom stamp (found: %s), so it is not the '
-             'classroom page and it will not be packed under that name' % (classroom_stamp or 'none'))
-    open(os.path.join(dest, 'classroom.html'), 'wb').write(cbody)
-    # WHICH TREE A FILE CAME FROM TRAVELS WITH IT. The page cache (tools/desktop/shell/page-cache.js) refreshes
-    # a package's own page from this site at startup: unmarked, it would ask the room's host for classroom.html,
-    # get a 404 and refuse the whole refresh. Marked, the file is carried from the package.
-    files.append({'path': 'classroom.html', 'bytes': len(cbody), 'sha256': got, 'origin': 'repo:alhayat-room/classroom/classroom.html'})
-    print('  classroom page: %s, %d bytes, from the tree (sha256 %s)' % (classroom_stamp, len(cbody), got[:12]))
 
     identity = {
         'product': PRODUCT,
