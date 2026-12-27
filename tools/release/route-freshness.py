@@ -64,6 +64,11 @@ FULL_TABLE = os.environ.get("ROUTE_FRESHNESS_TABLE", "/downloads/route-duplicate
 REVIEWED_BASELINE = os.environ.get("ROUTE_FRESHNESS_BASELINE",
                                   os.path.join(os.path.dirname(os.path.abspath(__file__)), "dup-baseline.json"))
 ACCEPT_BASELINE = "--accept-baseline" in sys.argv
+# THE NUMBER THE GENERATOR MUST READ IS THIS ONE, NOT A COPY OF IT. Added 2026-12-27: the workflow has to
+# decide "go full" at the same threshold this check calls stale, and a second copy of 1560 written in YAML
+# is the same defect as a second copy of the cron name - one moves, the other does not, and the drift is
+# silent until a report is a day old. So the workflow asks this file for the number.
+PRINT_FULL_LIMIT = "--print-full-limit" in sys.argv
 SELF_TEST = "--self-test" in sys.argv
 
 
@@ -2963,4 +2968,7 @@ def self_test_exclusion():
 
 
 if __name__ == "__main__":
+    if PRINT_FULL_LIMIT:
+        print(RF_MAX_AGE_FULL_MIN)
+        sys.exit(0)
     sys.exit(main())

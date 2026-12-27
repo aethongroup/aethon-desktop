@@ -124,8 +124,8 @@ jobs:
       # `github.event.schedule == '37 3 * * *'` after the daily clock had moved to 10:37 on 2026-12-23.
       # Five comparisons in that file named the old time; the served duplicate report froze at
       # 2026-12-26T07:04Z and the step that reads it only went red a day later. This catches the class in
-      # one place instead of five, and the self-test proves it refuses the exact drift before it judges
-      # the tree - a lint that has never been seen to fail is a lint nobody knows the shape of.
+      # one place instead of five, and the self-test proves it refuses the exact drift before it judges the
+      # tree - a lint that has never been seen to fail is a lint nobody knows the shape of.
       - name: The schedule-name lint refuses the 23 December drift before it judges the tree
         if: always()
         run: python3 tools/ci/lint-schedule-names.py --self-test

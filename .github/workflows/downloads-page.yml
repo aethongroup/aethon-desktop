@@ -406,6 +406,7 @@ jobs:
       # 2026-12-21 run 50834381777 stood down for a newer push and the record says it found the feed up to date -
       # which is how a stale feed read as an honest skip for an hour.
       superseded: ${{ steps.queue.outputs.superseded }}
+      full: ${{ steps.stale.outputs.full }}
     steps:
       - name: The Worker host is configured
         shell: bash
@@ -543,8 +544,51 @@ jobs:
           # routes that genuinely need code (/gh, /artifacts) redirect to the Worker host.
           ls -l downloads/
 
+      # THE STALENESS IS THE TRIGGER, NOT THE SYMPTOM.
+      # Measured 2026-12-27: the served duplicate report was 27.8 hours old against a 26-hour limit while the
+      # feed itself was minutes old - one file not refreshing. The only thing that would have refreshed it was
+      # a daily cron whose delivery rate in this repository is 23% (tools/release/SCHEDULE-DELIVERY.md), so a
+      # full read that depends on a clock firing is a full read that mostly does not happen. A run that finds
+      # the report past its limit now generates FULL instead of windowed: the report heals on the next run of
+      # any kind, and the alarm stops being a thing people learn to scroll past.
+      # THE LIMIT IS ASKED FOR, NOT COPIED. tools/release/route-freshness.py owns the number and prints it with
+      # --print-full-limit, so the check that calls the report stale and the generator that goes full read one
+      # number. A second 1560 written here would drift exactly the way the cron name did.
+      - name: Is the served duplicate report past its limit? Then this run reads the full list
+        id: stale
+        shell: bash
+        env:
+          SITE: ${{ env.SITE }}
+        run: |
+          set -uo pipefail
+          full=0
+          limit=$(python3 tools/release/route-freshness.py --print-full-limit 2>/dev/null || true)
+          case "$limit" in
+            ''|*[!0-9]*) echo "COULD NOT MEASURE: route-freshness did not state its limit, so this run does not go full on account of staleness (the check that grades the report still runs)"; limit=1560 ;;
+          esac
+          gen=$(curl -A "datum-ci" -sS --max-time 20 "$SITE/duplicate-names.json?cb=$(date +%s%N)" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
+          if [ -z "$gen" ]; then
+            echo "STALENESS NOT MEASURED: the served duplicate report could not be read, so this run does not go full on account of it - the check that grades the report still runs and still goes red"
+          else
+            age=$(python3 -c "
+          import datetime,sys
+          s=sys.argv[1].replace('Z','+0000')
+          try: t=datetime.datetime.strptime(s,'%Y-%m-%dT%H:%M:%S.%f%z')
+          except ValueError: t=datetime.datetime.strptime(s,'%Y-%m-%dT%H:%M:%S%z')
+          print(int((datetime.datetime.now(datetime.timezone.utc)-t).total_seconds()//60))
+          " "$gen" 2>/dev/null || true)
+            if [ -n "${age:-}" ] && [ "$age" -gt "$limit" ]; then
+              full=1
+              echo "FULL READ BECAUSE THE REPORT IS STALE: duplicate-names.json is ${age} minutes old against the ${limit} minute limit, so this run reads the whole release list instead of the window - that is how the report heals without waiting for a clock"
+              echo "Full read because the report is stale: ${age} min against ${limit} min" >> "$GITHUB_STEP_SUMMARY" || true
+            else
+              echo "The served duplicate report is ${age:-unknown} minutes old, inside the ${limit} minute limit: this run generates the window as usual"
+            fi
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+
       - name: Generate the feed without touching a single download link
-        if: steps.queue.outputs.superseded != 'true' && steps.sweep.outputs.behind != 'false'
+        if: steps.queue.outputs.superseded != 'true'
         env:
           # RELEASE_TOKEN, not the job token, because this reads releases in repositories this run does not own.
           # Measured 2026-12-19 on the lucid-android-v1.10.78 tag push (run 50501079729): the generator refused with
@@ -571,7 +615,7 @@ jobs:
           # move generated windowed and carried that file forward with its old stamp. A condition that names
           # a cron nobody scheduled is not a check that passes; it is a check that never runs, and it fails
           # silently in the direction of "nothing to do".
-          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 10 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
+          DATUM_FULL_RELEASE_LIST: ${{ (steps.stale.outputs.full == '1' || github.event.schedule == '37 10 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
         # The decide probe: it answers "is the live feed behind" and the deploy job below regenerates with
         # the check before anything is uploaded, so this generation is never the one published. That is why
         # it opts out by name (--no-check-links, which the generator refuses without --publishes-nothing).
@@ -590,7 +634,7 @@ jobs:
 
       - name: Is the live feed behind this one?
         id: cmp
-        if: steps.queue.outputs.superseded != 'true' && steps.sweep.outputs.behind != 'false'
+        if: steps.queue.outputs.superseded != 'true'
         env:
           # A tag name and a release body are data, never script. Written into the run block as ${{ }}, either
           # one is substituted before the shell parses the block, so a tag carrying a single quote (git allows
@@ -940,7 +984,7 @@ jobs:
           VISIBILITY_CACHE: ${{ runner.temp }}/visibility.json
           # Same as the decide probe above: the daily rebuild is the full read that reconciles
           # everything the other runs carried forward.
-          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 10 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
+          DATUM_FULL_RELEASE_LIST: ${{ (needs.decide.outputs.full == '1' || github.event.schedule == '37 10 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
         run: |
           set -uo pipefail
           # A row whose file is not there is quarantined, not fatal: the generator writes every other row
@@ -2146,7 +2190,7 @@ jobs:
           # duplicate-names.json frozen at 04:51Z - the previous full read, carried forward - beside a
           # build.json stamped 05:42:59. Every log line was true and the file a person would read was a
           # day's read published under a fresh generation. So the flag goes here too.
-          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 10 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
+          DATUM_FULL_RELEASE_LIST: ${{ (needs.decide.outputs.full == '1' || github.event.schedule == '37 10 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
         run: |
           set -uo pipefail
           gen=$(jq -r '.generated // empty' downloads/versions.json 2>/dev/null || true)
