@@ -141,7 +141,6 @@ export function renderAbout(body, params = {}) {
       <h2>${t('Open to everyone')}</h2>
       <p>${t('Anyone will be able to create a world or a service under clear content and safety policies, with reporting and review. Freemium: the basic experience stays free; professional tools are paid later, never basic access.')}</p>
       <p class="muted small"><img class="datum-lock" src="/brand/datum-lockup-on-dark.svg" alt="A PRODUCT OF DATUM TECHNOLOGY GROUP"></p>
-      <p class="about-legal"><span data-datum-legal="cortex"></span></p>
     </div>`;
     body.querySelectorAll('[data-app]').forEach(b => b.onclick = () => openApp(b.dataset.app));
     fillDev();

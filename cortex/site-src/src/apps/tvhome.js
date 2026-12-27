@@ -55,7 +55,6 @@ export function renderTvHome(screen) {
       ${fav.map(id => `<button class="app-icon tv-app" data-app="${id}">${iconTile(id)}<span class="ai-name">${t(APPS[id].nameKey)}</span></button>`).join('')}
       ${hasNative() ? nativeApps().map(nativeTile).join('') : ''}
     </div>
-    <div class="os-legal tv-legal"><span data-datum-legal="cortex"></span></div>
   </div>`;
   const el = (s) => screen.querySelector(s);
   // hero

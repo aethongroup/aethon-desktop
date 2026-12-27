@@ -134,8 +134,6 @@ export function renderSettings(body) {
           <label class="fav-row">${iconTile(id, 'mini')} <span class="fav-name">${t(a.nameKey)}</span><input type="checkbox" data-fav="${id}" ${favs.includes(id) ? 'checked' : ''}></label>
         `).join('')}
       </div>
-      <p class="muted small">${t('The privacy policy and the terms of use, in English and Arabic. They open in a new tab.')}</p>
-      <div class="os-legal" style="justify-content:flex-start"><span data-datum-legal="cortex"></span></div>
       ${hiddenApps().length ? `<h3>${t('Hidden apps')}</h3>
       <p class="muted small">${t('These apps were removed from the home screen. They are still in the app list and in search.')}</p>
       <div class="row">${hiddenApps().map(id => window.__omni.APPS[id] ? `<button class="chip" data-showapp="${id}">${t(window.__omni.APPS[id].nameKey)} · ${t('Restore')}</button>` : '').join('')}</div>` : ''}

@@ -28,7 +28,6 @@ import { initOta } from './ota.js';
 import { store } from './store.js';
 import { openApp, closeAllWindows, wm, snapshotWindows, restoreWindows } from './windows.js';
 import { renderHome } from './apps/home.js';
-import { fillLegalSlots } from './legal.js';
 import { renderBrowser } from './apps/browser.js';
 import { renderFiles } from './apps/files.js';
 import { renderSearch } from './apps/search.js';
@@ -281,21 +280,5 @@ document.addEventListener('omni:wallpaper', applyWallpaper);
 window.addEventListener('resize', () => { if (String(store.get('wallpaper', '')).startsWith('my:')) applyWallpaper(); });
 
 boot();
-// Every surface that carries a legal slot gets it filled: the home app, the TV landing, a desktop
-// style, Settings. Watching the tree covers a surface rendered after this line, which is exactly the
-// case that left the links present in the DOM but unreachable on the landing page.
-fillLegalSlots();
-// Refill only when a slot is actually empty. A blanket observer that re-ran the fill on every DOM
-// mutation (and asked the shared DATUM script to draw its row each time) pegged the main thread and
-// the page never painted. Guard on the empty slot, and do the work once per frame.
-const hasEmptyLegalSlot = () => Array.prototype.some.call(
-  document.querySelectorAll('[data-datum-legal]'),
-  (s) => !s.childElementCount && !(s.textContent || '').trim());
-let legalFillQueued = false;
-new MutationObserver(() => {
-  if (legalFillQueued || !hasEmptyLegalSlot()) return;
-  legalFillQueued = true;
-  requestAnimationFrame(() => { legalFillQueued = false; if (hasEmptyLegalSlot()) fillLegalSlots(); });
-}).observe(document.body, { childList: true, subtree: true });
 // Safety: if boot ever fails before the first render, never leave the app on the flat launch colour.
 setTimeout(() => document.body.classList.remove('boot'), 5000);

@@ -97,7 +97,6 @@ export function renderHome(screen, keep) {
     <div class="os-dock sys-dock">
       ${dockHtml}
     </div>
-    <div class="os-legal"><span data-datum-legal="cortex"></span></div>
   </div>`;
   // Docked site pins keep their place in the strip: rebuild it in saved order.
   const dockEl = screen.querySelector('.os-dock');
@@ -178,19 +177,6 @@ export function renderHome(screen, keep) {
   /* The legal row comes from the shared DATUM script (one label in the active language). If that
      script is blocked or late, the slot would render empty on the first screen he sees, so fill it
      with the same two links after a beat. */
-  const fillLegal = () => {
-    // The shared script fills the slot once, when it runs; an SPA re-render brings the slot back
-    // empty. Ask it to fill again after every render, then fall back to our own links if it is
-    // absent or slow, so the legal row is never missing from the first screen he opens.
-    try { if (window.DatumAccount && typeof window.DatumAccount.legalRow === 'function') window.DatumAccount.legalRow(); } catch (e) {}
-    document.querySelectorAll('[data-datum-legal]').forEach((slot) => {
-      if (slot.childElementCount || (slot.textContent || '').trim()) return;
-      slot.innerHTML = `<a href="https://datum-legal.pages.dev/cortex/privacy" target="_blank" rel="noopener noreferrer">${t('Privacy')}</a>` +
-        `<span class="os-legal-sep" aria-hidden="true">·</span>` +
-        `<a href="https://datum-legal.pages.dev/cortex/terms" target="_blank" rel="noopener noreferrer">${t('Terms')}</a>`;
-    });
-  };
-  fillLegal(); setTimeout(fillLegal, 1500); setTimeout(fillLegal, 4000);
   const fitPlaceholder = () => {
     const el = screen.querySelector('#hs-input');
     if (!el || !el.isConnected) return;

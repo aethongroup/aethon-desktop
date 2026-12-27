@@ -39,12 +39,6 @@ function rebuild() {
   root = document.createElement('div'); root.id = 'deskroot'; root.className = 'desk-' + m;
   document.getElementById('root').appendChild(root);
   api = MODES[m](root);
-  // One legal row for every desktop style: it used to exist only inside the home app, which a desktop
-  // style does not mount, so the links were unreachable here (parent, 2026-12-08 12:10).
-  const legalRow = document.createElement('div');
-  legalRow.className = 'os-legal desk-legal';
-  legalRow.innerHTML = '<span data-datum-legal="cortex"></span>';
-  root.appendChild(legalRow);
   api.sync && api.sync();
 }
 
@@ -197,7 +191,7 @@ MODES.carousel = (root) => {
 
 /* ---------------- PANELS ---------------- */
 MODES.panels = (root) => {
-  root.innerHTML = `<div class="pn-shell"><div class="pn-board"><div class="g pn-w"><span>${t('Time')}</span><b class="pn-t"></b></div><div class="g pn-w"><span>${t('Next prayer')}</span><b class="pn-p"></b></div><div class="g pn-w"><span>${t('Weather')}</span><b class="pn-wx"></b></div><div class="pn-apps"></div><div class="os-legal pn-legal"><span data-datum-legal="cortex"></span></div></div><div class="pn-stack"></div></div>`;
+  root.innerHTML = `<div class="pn-shell"><div class="pn-board"><div class="g pn-w"><span>${t('Time')}</span><b class="pn-t"></b></div><div class="g pn-w"><span>${t('Next prayer')}</span><b class="pn-p"></b></div><div class="g pn-w"><span>${t('Weather')}</span><b class="pn-wx"></b></div><div class="pn-apps"></div></div><div class="pn-stack"></div></div>`;
   const stack = root.querySelector('.pn-stack'), apps = root.querySelector('.pn-apps');
   launchIds().forEach(id => apps.appendChild(appBtn(id)));
   const tick = () => { root.querySelector('.pn-t').textContent = clock(); root.querySelector('.pn-p').textContent = nextPrayer(); const w = cachedVal('omni.tvwx'); root.querySelector('.pn-wx').textContent = w ? w.c + '°C' : '…'; };
