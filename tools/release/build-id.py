@@ -360,7 +360,11 @@ def _fingerprint_id(webdir, spec):
         h.update(rel.encode("utf-8"))
         h.update(b"\0")
         h.update(data)
-    return str(fp.get("prefix") or "") + h.hexdigest()[: int(fp.get("hex") or 8)]
+    # THE FALLBACK IS THE DECLARATION TOO. It was a literal 8, so a fingerprint block that named no width
+    # derived eight hex while content-id.json said twelve - which is exactly how eon's web release cut refused
+    # twice on 2026-12-27: the zip's version.json said build a76bb431204e and the tag would have been named
+    # va76bb431.
+    return str(fp.get("prefix") or "") + h.hexdigest()[: int(fp.get("hex") or CONTENT_ID_HEX)]
 
 
 def server_id(webdir, product=None):
