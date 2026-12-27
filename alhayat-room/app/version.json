@@ -1,10 +1,10 @@
 {
-  "version": "1.5.278",
-  "webVersion": "1.5.278",
+  "version": "1.5.279",
+  "webVersion": "1.5.279",
   "date": "2026-12-27",
   "notes": {
-    "ar": "صفحة الفصل جوه التطبيق بقت الصفحة اللي لها طريق واحد: البروكرين العامّين اتشالوا منها خالص، والغرفة بقت هي اللي في لينك المعلّم مش اسم بيتحسب من الصفحة، والصفحة بقت 2.7.15. النسخة اللي كانت في الباكدج قبل كده كان فيها البروكرين ومكانش فيها سيرفر الغرفة أصلاً.",
-    "en": "the classroom page inside the app is the page with one transport: both public brokers are gone from it, the room is the one in the teacher's link rather than a name computed from the page, and the page is 2.7.15. The copy the previous package carried had both brokers and no room server at all."
+    "ar": "الزر اللي جنب «الألوان تلف لوحدها» في الإعدادات بقى له مسار ظاهر في الوضع النهاري والليلي، فبقى يبان حاجة تتضغط. كان في النهاري دايرة بيضا على كارت أبيض: المسار كان لون الكارت نفسه، ومفيش حدود. اتظبط في الحالتين، ومعاه حالة التشغيل اللي كانت بتبان زي الإطفاء.",
+    "en": "The switch beside \"الألوان تلف لوحدها\" in settings now has a visible track in both the day and night themes, so it reads as something you can press. In the day theme it was a white knob on a white card - the track was the card's own colour and there was no edge. The off and on states now differ in tone in both themes."
   },
   "id_def": 4
 }
