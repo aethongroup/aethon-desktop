@@ -919,6 +919,14 @@ jobs:
           # refuses unless the version, the code, the store and the commit are the ones it is shipping.
           ALMAHDY_VERSION: ${{ inputs.version }}
           ALMAHDY_VERSION_CODE: ${{ inputs.version_code }}
+          # WHICH WINDOW IS THE APP'S. frames.py will not judge a frame unless it is told, and it has no
+          # default on purpose: a default naming one product inside a gate other products call dropped all
+          # 39 LUCID frames in run 48574533808 and judged the one nobody claimed. Nothing set it for
+          # ALMAHDY, so the strip row has never been able to pass - run 52096364686 and run 52100244564
+          # each print "HARNESS FAULT: APP_ACTIVITY is not set" three times and then record the strip as a
+          # declared could-not-measure. This is the product's own applicationId, and the trailing slash is
+          # what frames.py matches in mCurrentFocus (com.aethon.almahdy/com.aethon.almahdy.MainActivity).
+          APP_ACTIVITY: com.aethon.almahdy/
           # The published build the upgrade path installs first. It is the version the phone in his
           # hand is expected to carry, and the gate refuses to guess it.
           PREV_VER: ${{ inputs.prev_version || '1.0.21' }}
