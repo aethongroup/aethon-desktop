@@ -593,7 +593,10 @@ jobs:
           # commit that the cut before it had just made. The pointer is the consequence; the page and the shell
           # are the causes.
           node tools/release/apk-cut-scope.mjs --self-test || { echo "::error::the cut-scope cases do not hold, so its verdict about this push means nothing"; exit 1; }
-          out=$(node tools/release/apk-cut-scope.mjs "$BEFORE" "$SHA"); rc=$?
+          # rc FIRST, then the capture, because `out=$(...); rc=$?` never reads a failure: the capture itself
+          # exits non-zero and errexit takes the step before the assignment. tools/ci/lint-workflow-shell.py names
+          # this exact line, and it is the defect class the lint exists for.
+          rc=0; out=$(node tools/release/apk-cut-scope.mjs "$BEFORE" "$SHA") || rc=$?
           if [ "$rc" != "0" ]; then
             echo "::error::COULD-NOT-RUN: $out -- whether the shell moved was not measured, so nothing was dispatched and nothing is claimed about this push"
             exit 3

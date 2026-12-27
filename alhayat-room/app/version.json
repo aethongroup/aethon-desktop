@@ -1,10 +1,10 @@
 {
-  "version": "1.5.318",
-  "webVersion": "1.5.318",
+  "version": "1.5.319",
+  "webVersion": "1.5.319",
   "date": "2026-12-27",
   "notes": {
-    "ar": "أسماء الشريط على الكمبيوتر بقت تبان كاملة، مش مقطوعة من تحت.",
-    "en": "The bar's labels are drawn whole on a computer, not cut off at the bottom."
+    "ar": "زرار اشرح بقى بنفس شكل باقي الزراير، وفيه ظله زيهم.",
+    "en": "The explain control now matches the rest of the buttons, lift included."
   },
   "id_def": 4
 }

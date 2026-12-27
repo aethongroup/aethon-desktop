@@ -3435,7 +3435,12 @@ html[data-theme="dark"] [class][class].ah-btn.ghost{
    exists above the code, where one more control costs no height - and the panel is an overlay over the editor, not a
    row under it. Closed is the default on every load: nothing here is stored. */
 .codefit{position:relative}
+/* AND IT CARRIES THE FAMILY'S LIFT, like every other button on this screen. Measured on the served 1.5.318 at
+   1280: the picker, the run control's neighbours and the four files-panel buttons all compute --btn-lift, and the
+   explain control I put in this toolbar computed `box-shadow: none` - the one button on the screen that did not
+   match. Same token, not a second shadow written by hand. */
 .ws .ws-explain{flex:0 0 auto;font-size:11px;padding:4px 10px;border-radius:9px;cursor:pointer;
+  box-shadow:var(--btn-lift);
   background:var(--s3);border:1px solid var(--line);color:var(--txt-80);font-family:'Cairo';white-space:nowrap}
 .ws .ws-explain:hover{color:var(--txt)}
 #liveCard[hidden]{display:none !important}
