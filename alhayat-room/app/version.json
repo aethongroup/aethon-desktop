@@ -1,10 +1,10 @@
 {
-  "version": "1.5.317",
-  "webVersion": "1.5.317",
+  "version": "1.5.318",
+  "webVersion": "1.5.318",
   "date": "2026-12-27",
   "notes": {
-    "ar": "شاشة الكود رجعت زي ما اخترتها، والشرح بقى زرار جوه شريط المحرر بيفتح لوحده. وكود الشرح بقى مقروء في الوضع النهاري.",
-    "en": "The code screen is the one you chose again, the explanation is a button in the editor toolbar, and the explanation sheet's code is readable in the light theme."
+    "ar": "أسماء الشريط على الكمبيوتر بقت تبان كاملة، مش مقطوعة من تحت.",
+    "en": "The bar's labels are drawn whole on a computer, not cut off at the bottom."
   },
   "id_def": 4
 }
