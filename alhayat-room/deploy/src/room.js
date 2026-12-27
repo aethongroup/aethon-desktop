@@ -367,13 +367,18 @@ export class Room {
      raised hand) as an attachment the platform stores, so presence is rebuilt by reading the sockets rather than by
      trusting a Map that an eviction would empty. */
   async wsEvents(request, url) {
-    if ((request.headers.get("Upgrade") || "").toLowerCase() !== "websocket")
-      return new Response(JSON.stringify({ ok: false, error: "websocket_required" }), { status: 426, headers: this.cors({ "content-type": "application/json" }) });
+    /* THE ACCOUNT IS CHECKED BEFORE THE UPGRADE, and that order is not cosmetic: the build's own route check
+       calls every route without a token and expects the refusal the other authed routes give. With the upgrade
+       check first this route answered 426 to that probe and the build refused the deploy ("routes: 1 failed") -
+       measured on run 52141123166. Now a plain call without a token answers 401 like its neighbours, and a real
+       upgrade with a valid token still gets its socket. */
     const device = (url.searchParams.get("device") || "").slice(0, 40);
     const tok = String(url.searchParams.get("token") || "");
     let accName = null;
     if (tok) accName = (await this.ctx.storage.get("tok:" + tok)) || null;
     if (!accName) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors({ "content-type": "application/json" }) });
+    if ((request.headers.get("Upgrade") || "").toLowerCase() !== "websocket")
+      return new Response(JSON.stringify({ ok: false, error: "websocket_required" }), { status: 426, headers: this.cors({ "content-type": "application/json" }) });
     const myGroups = await this.groupsFor(accName);
     const acc0 = await this.ctx.storage.get("acc:" + String(accName).toLowerCase());
     const myPic = acc0 && acc0.pic ? acc0.pic.data : null;
