@@ -28,6 +28,11 @@ jobs:
       GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
       TAG: sentrix-android-v1.2.0
     steps:
+      - uses: actions/checkout@v4
+        # The job reads a repository file, so the workspace must hold the tree before it runs.
+        # tools/ci/lint-checkout.py named this job on 2026-12-27 (run 52065930087).
+        with:
+          ref: ${{ github.sha }}
       - name: The token this job needs, read before it is used
         # This job has no checkout, so tools/ci/require-secret.sh is not in the workspace and the runner would
         # fail at 127 trying to run it. The check below is the same rule inline: refuse on an empty value, name

@@ -208,6 +208,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        # The job reads a repository file, so the workspace must hold the tree before it runs.
+        # tools/ci/lint-checkout.py named this job on 2026-12-27 (run 52065930087).
+        with:
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: setup-${{ matrix.p }}

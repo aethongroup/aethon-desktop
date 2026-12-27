@@ -266,6 +266,11 @@ jobs:
     if: failure()
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        # The job reads a repository file, so the workspace must hold the tree before it runs.
+        # tools/ci/lint-checkout.py named this job on 2026-12-27 (run 52065930087).
+        with:
+          ref: ${{ github.sha }}
       - name: The same rules run in the lane, before the push
         run: |
           # pre-push-consistency.sh cannot catch this: its own last line is "Nothing here needs the network",
