@@ -112,7 +112,13 @@ jobs:
       shell_kind: content-id
       tag: eon-desktop-v${{ inputs.version }}
       version: ${{ inputs.version }}
-      icon: eon-android-src/www/icon-512.png
+      # THE ICON COMES FROM A COMMITTED FILE, NOT FROM THE GENERATED www/. eon-android-src/www was removed
+      # from this repository on purpose (eon-android-src/GENERATED-www.md): it was a snapshot the android build
+      # deletes and recreates, so a path into it exists only inside that build and never here. Measured
+      # 2026-12-27 on run 52163313417: both legs died at the icon check with "there is no icon at
+      # eon-android-src/www/icon-512.png, so the package would ship Electron's own", after the page identity
+      # had already passed - a package that ships Electron's icon is not this product.
+      icon: brand/icons/eon/icon-512.png
       # The Windows installer's own icon. Without this the installer is built from the 512 PNG and
       # electron-builder downsamples it, which is how 1.12.33 shipped a 16px entry with no pixel at or
       # above half opacity - a ghost in a taskbar. make-ico.py takes 16 and 24 from
