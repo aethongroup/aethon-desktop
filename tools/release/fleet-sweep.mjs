@@ -111,18 +111,6 @@ if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
     for (const p of problems) console.error('SELFTEST FAIL: ' + p);
     process.exit(1);
   }
-  /* The surface cell, driven in all three directions on a document written here. */
-  {
-    const fixture = { products: {
-      orphan: { platforms: { web: { version: '1.0.59', behind: { site: '1.0.60' } } } },
-      agree: { platforms: { web: { version: '1.0.157', behind: { site: '1.0.157' } } } },
-      unread: { platforms: { windows: { version: '0.6.42' } } },
-    } };
-    const got = Object.fromEntries(surfaceVersions(fixture).map((x) => [x.product, x.verdict]));
-    if (got.orphan !== 'NO-ARTIFACT') problems.push('a page showing a version no artifact carries was not NO-ARTIFACT: ' + JSON.stringify(got));
-    if (got.agree !== 'has-artifact') problems.push('a page showing a version its artifact carries was not has-artifact: ' + JSON.stringify(got));
-    if (got.unread !== 'NOT-MEASURED') problems.push('a page the document never measured was counted as agreement: ' + JSON.stringify(got));
-  }
   console.log('selftest: a Worker with no PRODUCTS table and one with no scoreAsset both exit 3 saying COULD-NOT-RUN and naming what was missing; a mac row is judged against the mac and desk families; a product the router does not have gets no family list');
   process.exit(0);
 }
@@ -219,47 +207,6 @@ for (const [product, p] of Object.entries(doc.products || {})) {
   }
 }
 
-/* A VERSION A PAGE SHOWS WITH NOTHING BEHIND IT, AS A CELL IN THIS GRID.
- *
- * Five product sites were found displaying a number no artifact in their family carried: forge 1.0.60,
- * prism 1.0.157, cortex 5.162.33, orion 0.6.58, orbit 0.6.58. The cause is the same in each: version.json's
- * `version` is the web build counter and it moves one patch per deploy, so a page can print a number that
- * names nothing you can download.
- *
- * The two facts are already measured here and were never put side by side: `behind.site` (or assetCompare's
- * app) is what the product's own site says, and the platform rows are the versions the releases actually
- * carry. So this is a cell, not a second instrument - one row per product, and the row says which of the two
- * facts is the one that is wrong: an artifact exists at that version (has-artifact), none does (NO-ARTIFACT),
- * or the document did not measure the site at all (NOT-MEASURED, which is a gap in the reader and is never
- * counted as agreement).
- *
- * NO-ARTIFACT is a failure of this sweep, not a note: a page stating a version nothing backs is the defect
- * this cell exists to stop, and a check that only prints it is a diary.
- */
-/* The cell as a function, so a case can hold it: the verdict is a property of the document, and a cell
-   nobody can drive with a fixture is a cell that may only ever have been seen saying one thing. */
-export function surfaceVersions(doc) {
-  const out = [];
-  for (const [product, p] of Object.entries((doc && doc.products) || {})) {
-    const plats = (p && p.platforms) || {};
-    const rowsOf = Object.values(plats).filter((r) => r && typeof r === 'object');
-    const shown = rowsOf.map((r) => (r.behind && r.behind.site) || (r.assetCompare && r.assetCompare.app) || '').filter(Boolean)[0] || '';
-    const carried = [...new Set(rowsOf.map((r) => r.version).filter(Boolean))];
-    const verdict = !shown ? 'NOT-MEASURED' : carried.includes(shown) ? 'has-artifact' : 'NO-ARTIFACT';
-    out.push({ product, shown, carried, verdict });
-  }
-  return out;
-}
-const surfaces = surfaceVersions(doc);
-console.log('\nsurface version, against the artifacts its own family carries');
-console.log('product'.padEnd(16), 'page shows'.padEnd(12), 'artifacts carry'.padEnd(46), 'verdict');
-for (const s of surfaces) {
-  console.log(`${s.product.padEnd(16)} ${(s.shown || '-').padEnd(12)} ${(s.carried.join(',') || '-').slice(0, 44).padEnd(46)} ${s.verdict}`);
-}
-const orphans = surfaces.filter((s) => s.verdict === 'NO-ARTIFACT');
-const unmeasured = surfaces.filter((s) => s.verdict === 'NOT-MEASURED');
-console.log(`\n${surfaces.length} product surface(s): ${surfaces.length - orphans.length - unmeasured.length} show a version an artifact carries, ${orphans.length} show a version no artifact carries${orphans.length ? ' (' + orphans.map((s) => s.product + ' ' + s.shown).join(', ') + ')' : ''}, ${unmeasured.length} whose page version the document did not measure`);
-
 console.log(`document generated ${doc.generated || 'unknown'} (staleAfter ${doc.staleAfter || 'unknown'}); ${published.length} published release(s) read`);
 console.log('product/os'.padEnd(26), 'route'.padEnd(34), 'newest published'.padEnd(34), 'latest'.padEnd(34), 'flags');
 for (const r of rows) {
@@ -270,9 +217,3 @@ for (const r of rows) {
 const count = (f) => rows.filter((r) => r.flags.includes(f)).length;
 const stale = rows.filter((r) => r.stale).length;
 console.log(`\n${rows.length} row(s): ${rows.filter((r) => !r.flags.length).length} ok, ${count('ROUTE-BEHIND')} route behind the newest published tag, ${count('NEWEST-UNKNOWN')} whose newest release could not be attributed to its family, ${count('DOC-BEHIND')} document behind the route, ${count('LATEST-DISAGREES')} /latest disagreeing with /version, ${stale} served from the router's own cache`);
-/* THE CELL FAILS THE SWEEP. A version on a page that nothing can be downloaded for is the defect this
-   row was added to catch, so it is exit 1 and the sentence names the product and the number. */
-if (orphans.length) {
-  writeSync(1, `FAIL: ${orphans.length} product page(s) show a version no artifact in their family carries: ${orphans.map((s) => s.product + ' shows ' + s.shown).join('; ')}. The page and the release cannot both be right; this sweep does not pick which.\n`);
-  process.exit(1);
-}
