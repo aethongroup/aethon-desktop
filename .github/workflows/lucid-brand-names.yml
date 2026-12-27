@@ -22,6 +22,15 @@ on:
     branches: [main]
     paths:
       - 'lucid-web/i18n/**'
+      # THE MANIFEST SITS BESIDE THE DIRECTORY, NOT INSIDE IT. A commit that adds an asked string to
+      # lucid-web/i18n-src.json and touches no pack matches nothing above, so no gate ran on the change that
+      # makes every pack short - and the product only finds out at its next cut. This line is the whole fix:
+      # the same push now runs the same gate, minutes after the string arrives instead of at the next release.
+      - 'lucid-web/i18n-src.json'
+      # ident-web had no instrument at all until its packs were given a reader; now that it has one, it has to
+      # run where the packs and their manifest change.
+      - 'ident-web/i18n/**'
+      - 'ident-web/i18n-src.json'
       - 'lucid-web/app.js'
       - 'lucid-web/l/**'
       - 'tools/i18n-pack-gate.mjs'
