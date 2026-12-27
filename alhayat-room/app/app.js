@@ -1506,11 +1506,6 @@ function viewSubjects() {
      and the biggest thing on the page is already it. The header says which screen this is and nothing else. */
   return `<div class="hd"><div><h1>${t("subjects")}</h1><span class="lic">${o.total} ${t("lessons")} · ${o.exTotal} ${t("exercises")} · ${window.CONTENT.subjects.length} ${t("subjects")}</span></div></div>
   ${subjectsHero()}
-  ${state.classroom === true || state.classroom === "unknown" ? `<section class="classrow" id="classEntry">
-    <div class="classrow-t"><b>${t("classroom")}</b><span>${t("classroom_hint")}</span></div>
-    <p>${t("classroom_frame")}</p>
-    <button class="btn-sm quiet" data-go="classroom">${t("classroom_open")}</button>
-  </section>` : ""}
   <div class="second one">
   <section class="sect srows lead">
   ${window.CONTENT.subjects.map((s, i) => {
