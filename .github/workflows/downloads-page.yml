@@ -78,10 +78,15 @@ on:
     # is rebuilt daily whether or not anything changed. The route alarm stays independent and is
     # deliberately not wired to dispatch this: an alarm that mutates the thing it watches makes a red
     # harder to read, and if the regeneration is itself broken the result is a loop instead of a signal.
-    # 10:37, not 03:37: the rebuild is a clock, and a clock that fires into a closed door costs a day.
-    # It sits in the window the door has actually answered in, one sweep per half hour
-    # (docs/decisions/2026-12-23-the-quota-has-no-reset-hour.md).
-    - cron: '37 10 * * *'
+    # THE DAILY FULL READ IS NOT A CRON ANY MORE. It was `37 10 * * *`, and it did not fire on 2026-12-26 or
+    # 2026-12-27: twelve schedule runs in that window and none of them at 10:37Z, against a delivery rate this
+    # repo already measures at 23% of fires (tools/release/SCHEDULE-DELIVERY.md). What healed the duplicate
+    # report was not the clock - it was the step below, "Is the served duplicate report past its limit? Then
+    # this run reads the full list", which found the served report 27.8 hours old against a 26-hour limit and
+    # read the whole list in a run that was already scheduled for another reason (2026-12-27T11:15:54Z).
+    # So the report's freshness is owned by that staleness check, and by nothing else. Do not add a clock back
+    # here: a second owner that fires 23% of the time is how a file gets two reasons to be stale and one to be
+    # fresh. A full read also does the whole-tree read-back in the deploy job, so the daily sweep rides on it.
     # EVERY FOUR HOURS, added 2026-12-26, because the feed's own staleAfter is now six hours and a clock that
     # fires once a day cannot keep a six-hour promise. Measured twice on 2026-12-25/26: the feed sat 95
     # minutes between generations (ended by a dispatch at 01:25:25.957Z) and then 94 minutes, expiring its
@@ -615,7 +620,7 @@ jobs:
           # move generated windowed and carried that file forward with its old stamp. A condition that names
           # a cron nobody scheduled is not a check that passes; it is a check that never runs, and it fails
           # silently in the direction of "nothing to do".
-          DATUM_FULL_RELEASE_LIST: ${{ (steps.stale.outputs.full == '1' || github.event.schedule == '37 10 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
+          DATUM_FULL_RELEASE_LIST: ${{ (steps.stale.outputs.full == '1' || inputs.full_release_list == 'true') && '1' || '' }}
         # The decide probe: it answers "is the live feed behind" and the deploy job below regenerates with
         # the check before anything is uploaded, so this generation is never the one published. That is why
         # it opts out by name (--no-check-links, which the generator refuses without --publishes-nothing).
@@ -816,7 +821,6 @@ jobs:
               unset rc
             fi
           fi
-          if [ "${{ github.event.schedule }}" = "37 10 * * *" ]; then run=true; fi
           if [ -n "${{ inputs.pin }}" ]; then run=true; fi
           if [ "${{ inputs.skip_deploy }}" = "true" ]; then run=true; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
@@ -984,7 +988,7 @@ jobs:
           VISIBILITY_CACHE: ${{ runner.temp }}/visibility.json
           # Same as the decide probe above: the daily rebuild is the full read that reconciles
           # everything the other runs carried forward.
-          DATUM_FULL_RELEASE_LIST: ${{ (needs.decide.outputs.full == '1' || github.event.schedule == '37 10 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
+          DATUM_FULL_RELEASE_LIST: ${{ (needs.decide.outputs.full == '1' || inputs.full_release_list == 'true') && '1' || '' }}
         run: |
           set -uo pipefail
           # A row whose file is not there is quarantined, not fatal: the generator writes every other row
@@ -2206,7 +2210,7 @@ jobs:
           # duplicate-names.json frozen at 04:51Z - the previous full read, carried forward - beside a
           # build.json stamped 05:42:59. Every log line was true and the file a person would read was a
           # day's read published under a fresh generation. So the flag goes here too.
-          DATUM_FULL_RELEASE_LIST: ${{ (needs.decide.outputs.full == '1' || github.event.schedule == '37 10 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
+          DATUM_FULL_RELEASE_LIST: ${{ (needs.decide.outputs.full == '1' || inputs.full_release_list == 'true') && '1' || '' }}
         run: |
           set -uo pipefail
           gen=$(jq -r '.generated // empty' downloads/versions.json 2>/dev/null || true)
@@ -2628,7 +2632,11 @@ jobs:
           #   every other run: the index documents only - versions.json, build.json, and one /version
           #     document per product and platform, which is what an updater reads before it downloads
           #     anything. A few dozen requests, and it still fails on a truncated or stale index.
-          if [ "${{ github.event.schedule }}" = '37 10 * * *' ]; then
+          # THE WHOLE TREE IS READ WHEN THIS RUN IS A FULL READ, NOT ON A CLOCK. It used to be the daily cron;
+          # that cron no longer exists (see the schedule block), and the run that reads the whole release list
+          # is the one that also has the time to read the whole tree - it is the same run, decided by the same
+          # staleness check, so the sweep cannot be lost by a cron that does not fire.
+          if [ "${{ needs.decide.outputs.full }}" = "1" ]; then
             SEL=(--all)
           else
             node -e '
