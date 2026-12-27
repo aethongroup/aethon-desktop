@@ -260,8 +260,14 @@ site_shell() {
     page=$(curl -fsSL -m 30 "$site/" 2>/dev/null) || page=""
     [ -n "$page" ] || { echo "FAIL: $site did not answer, so the content id it serves was not measured" >&2; return 1; }
     sb=$(printf '%s' "$page" | sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' | head -1)
-    printf '%s' "$sb" | grep -qE '^[0-9a-f]{12}$' || {
-      echo "FAIL: $site's page meta build is '${sb:-absent}', which is not a 12-hex content id, so the content-id kind has nothing to compare" >&2; return 1; }
+    if ! printf '%s' "$sb" | grep -qE '^[0-9a-f]{12}$'; then
+      # THE SENTENCE NAMES THE NUMBER IT GOT, because "not a 12-hex content id" is a riddle and the reader is
+      # usually someone deciding whether the page or the rule is wrong. Measured 2026-12-27: EON's page
+      # published the 8-hex 'a76bb431', its 1.12.37 desktop cut built both legs green, and finalize refused
+      # here with a sentence that did not say what it had read.
+      echo "FAIL: $site's page publishes '${sb:-no build id}', which is ${#sb} hex character(s) and this rule compares 12 - a content id is what says a package is the page it was built from, and 12 hex is 48 bits while 8 is 32, so an 8-hex id is a weaker identity rather than a shorter one" >&2
+      return 1
+    fi
     vj=$(curl -fsSL -m 30 "$site/version.json" 2>/dev/null) || vj=""
     if [ -n "$vj" ]; then
       sv=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null) || sv=""
@@ -685,7 +691,10 @@ if [ "${1:-}" = "--self-test" ]; then
   # The site half: the shell a version is supposed to carry, read once, and refused when the site
   # cannot be read or is serving a different version. A site that serves a different shell is the case
   # that a payload-only check cannot see.
-  mkdir -p "$st/site" "$st/site-nobuild" "$st/site-old" "$st/site-two-surfaces" "$st/site-silent" "$st/nofile"
+  mkdir -p "$st/site" "$st/site-nobuild" "$st/site-old" "$st/site-two-surfaces" "$st/site-silent" "$st/site-eon-eight" "$st/nofile"
+  # The shape EON shipped until 2026-12-27: a real id, agreed by the page and by version.json, at 8 hex.
+  printf '<html><head><meta name="build" content="a76bb431"></head><body></body></html>\n' > "$st/site-eon-eight/index.html"
+  printf '{"build":"a76bb431","version":"1.12.37"}\n' > "$st/site-eon-eight/version.json"
   printf '{"version":"1.12.16","build":"0.89"}\n' > "$st/site/version.json"
   printf '{"version":"1.12.16"}\n' > "$st/site-nobuild/version.json"
   printf '{"version":"1.12.15","build":"0.88"}\n' > "$st/site-old/version.json"
@@ -777,7 +786,10 @@ if [ "${1:-}" = "--self-test" ]; then
   sk_run site-shell-content-id-refuses-a-wrong-build-beside-the-right-stamp 0.5.7 "$H/orion-badbuild" content-id 1 '' 'two surfaces, two ids'
   # A wrong id served consistently is returned as the id it is, so the caller's comparison to what the packages carry fails.
   sk_run site-shell-content-id-returns-a-wrong-id-as-wrong 0.5.7 "$H/orion-badpage" content-id 0 'ffffffffffff' ''
-  sk_run site-shell-content-id-needs-a-hex-id 1.12.16 "$H/site" content-id 1 '' 'not a 12-hex content id'
+  # EON'S REAL FAILURE, not a description of it: its page published the 8-hex a76bb431 and its 1.12.37
+  # desktop cut built both legs green before finalize refused here on 2026-12-27.
+  sk_run site-shell-content-id-refuses-an-8-hex-id 1.12.16 "$H/site-eon-eight" content-id 1 '' 'is 8 hex character(s) and this rule compares 12'
+  sk_run site-shell-content-id-needs-a-hex-id 1.12.16 "$H/site" content-id 1 '' 'hex character(s) and this rule compares 12'
   sk_run site-shell-unknown-kind-is-refused 0.5.7 "$H/orion-both" digest 2 '' 'does not know'
   sk_run site-shell-nur-stamp-unchanged 0.1.6 "$H/site-digest" "" 0 'nur-web-v232' ''
   # The feed has no default. A caller that does not name the feed it means fails instead of measuring
