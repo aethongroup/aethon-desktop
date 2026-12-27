@@ -636,3 +636,29 @@ jobs:
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
+  mac-requeue:
+    # THE LOOP IS NOT ONLY FOR THE SHARED DESKTOP WORKFLOW. Measured 2026-12-27: every cancelled mac leg in the fleet
+    # came back with zero steps and no runner name, about fifteen minutes after it queued, and this workflow had no
+    # answer to that at all - it simply ended with the leg missing. tools/release/mac-requeue-loop.sh is the same loop
+    # desktop-release.yml calls, so there is one implementation and one set of five proved cases, not a copy per family.
+    needs: [mac]
+    if: always() && contains(fromJSON('["cancelled","timed_out","abandoned"]'), needs.mac.result)
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: tools/release
+      - name: Re-queue the mac leg while it comes back with no runner, up to three times
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPTS: '3'
+          GAP: '120'
+          WAIT: '1080'
+        run: bash tools/release/mac-requeue-loop.sh
