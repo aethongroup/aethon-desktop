@@ -10,7 +10,14 @@
 #
 # This runs the summary function itself, taken out of run.sh, over a register in the shape that produced the
 # bad verdict: one DECLARED row (the strip's refusal) and nothing red. It asserts three things about what
-# the function then writes and counts, and the whole file is proved to fail when the line is reverted.
+# the function then writes and counts.
+#
+# THE RULE MOVED ON 2026-12-27, ON MAIN'S INSTRUCTION, and this file moved with it in the same commit that moved
+# the ladder: a could-not-measure no longer blocks the release, it is carried by name into the release body. So
+# the same register now reads verdict=PASS with the unmeasured row still named - the defect this file was born
+# to catch is a gap reading as a FAILURE, and that is still what the assertions below refuse. What it also
+# refuses, now that PASS is reachable with an unmeasured row, is a blind run publishing: a register where
+# nothing passed keeps COULD-NOT-MEASURE.
 set -uo pipefail
 cd "$(dirname "$0")/../../.." || exit 2
 SRC=almahdy-android-src/gate/run.sh
@@ -47,8 +54,18 @@ ok 'exit 3 with nothing red books a COULD-NOT-MEASURE row' 'grep -q "^COULD-NOT-
 ok 'and books no FAIL row' '! grep -q "^FAIL|" "$TMP/work/rows.txt"'
 ok 'so the verdict file counts could_not_measure=1' 'grep -qx "could_not_measure=1" "$V"'
 ok 'and counts failed=0' 'grep -qx "failed=0" "$V"'
-ok 'and the verdict itself is COULD-NOT-MEASURE, not FAILED' 'grep -qx "verdict=COULD-NOT-MEASURE" "$V"'
+ok 'and the verdict is PASS, because a could-not-measure does not block' 'grep -qx "verdict=PASS" "$V"'
 ok 'the declared row is still named, not folded into the count' 'grep -q "^declared_row=\[strip frames: refused\]" "$V"'
+
+# THE OTHER SIDE OF THE SAME LINE, and the reason this file still earns its place: main's rule is that an
+# unmeasured row does not block, not that a run which measured nothing publishes. A register where nothing
+# passed at all and the machine could not see keeps COULD-NOT-MEASURE, so the new arm cannot be read as a
+# way to turn a blind run into a pass.
+cat > "$TMP/nothing-passed.txt" <<'ROWS'
+DECLARED|[strip frames: refused] the strip came back could-not-measure (frames.py exit 3) on all 3 attempt(s) of 3
+ROWS
+run_summary "$TMP/nothing-passed.txt" 3
+ok 'a run where nothing passed keeps COULD-NOT-MEASURE' 'grep -qx "verdict=COULD-NOT-MEASURE" "$TMP/work/ev/verdict.txt"'
 
 # The other half: a real failure must still be a failure, and an exit that named a failed row must not have a
 # second row invented on top of it.
