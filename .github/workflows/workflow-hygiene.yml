@@ -210,7 +210,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Every publishing workflow calls the guard
-        run: python3 tools/ci/lint-publish-provenance.py
+        run: python3 tools/ci/gate-vs-base.py publish-provenance/lint-publish-provenance.py python3 tools/ci/lint-publish-provenance.py
   pin-wiring:
     # Every workflow that restores a signing keystore must compare what it signed to the certificate the
     # product ships under, after the build and before the publish. The script existed and nothing ran it:
