@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "d8903f09b072655f4e51cd56b0a2d13ed8c7ec9b",
+  "source_commit": "42120b3d01308591a0fda398e1ae1c4bc5523f1d",
   "source_commit_date": "2026-12-27T18:56:40+02:00",
-  "source_commit_subject": "store: one version path, on the reader own throttle",
-  "copied_at": "2026-12-27T19:02:00+02:00",
+  "source_commit_subject": "the copy three files come into the source",
+  "copied_at": "2026-12-27T19:06:00+02:00",
   "copied_by": "Instinct, the APK and wrapper builds lane, at the main agent's instruction; not published",
   "excluded": [
     ".git",
