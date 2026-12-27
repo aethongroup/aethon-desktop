@@ -86,6 +86,16 @@ jobs:
             echo "COULD-NOT-RUN for$failed - those rows were left exactly as they were. This is not a pass for them, and it is not a change to them either."
           fi
 
+      # A ROW NOBODY CHECKS IS A WISH. The defaults rows pin what a product falls back to; this reads the code they point at
+      # and fails when it disagrees, and says COULD-NOT-CHECK - never a pass - when the constant is not in exactly one place
+      # or lives in a tree this repository does not hold.
+      - name: The defaults rows against the code they pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/look-pins-defaults.py --self-test
+          python3 tools/ci/look-pins-defaults.py
+
       - name: Push the moved rows, rebasing before every attempt
         if: steps.read.outputs.moved != ''
         shell: bash
