@@ -1449,6 +1449,9 @@ function viewRoom() {
         ? `<button class="btn-sm stop" id="stopShare">${t(state.room.rec ? "rec_stop" : "stop_share")}</button>`
         : `<button class="btn-sm" id="startShare">${t(nativeRecord() ? "rec_screen" : "share_screen")}</button>`}
       <button class="btn-sm ghost" id="micBtn">${state.room.micOn ? t("mic_on") : t("mic_off")}</button>
+      <!-- HOLD TO TALK. The 2.7.5 room had this beside the open-mic toggle and the web room lost it; the toggle
+           is untouched and this sits next to it. The finger owns the mic: press to open, release to close. -->
+      <button class="btn-sm ghost" id="pttBtn" aria-label="${t("ptt")}" title="${t("ptt_hint")}">&#127908; ${t("ptt")}</button>
       <!-- THE HAND. The room's object has applied raise-hand since the classroom app and broadcasts it inside
            presence; the page stopped drawing it and stopped sending it. It sits with the mic because it is the
            same kind of thing: something a student does in the room, not a place they go. -->
@@ -2533,6 +2536,8 @@ function wire() {
   if (stp) stp.onclick = stopShare;
   const mb = document.getElementById("micBtn");
   if (mb) mb.onclick = toggleMic;
+  const ptb = document.getElementById("pttBtn");
+  if (ptb) wireHoldToTalk(ptb);
   const hb = document.getElementById("handBtn");
   if (hb) hb.onclick = toggleHand;
   const rs = document.getElementById("recShare");
@@ -2948,6 +2953,58 @@ window.__screenRecord = (st, where, bytes) => {
   else { state.room.saved = null; state.room.note = t("rec_failed"); }
   if (state.route === "room") render();
 };
+
+/* HOLD TO TALK - THE FINGER OWNS THE MIC.
+   Three things have to hold or this button is worse than no button in a classroom:
+   the finger may slide off the button and back and it keeps transmitting (pointer capture does that);
+   a release that lands outside the button, outside the window, or after the screen locks still closes the mic
+   (pointerup, pointercancel, lostpointercapture, window blur, and a hidden document all route to the same stop);
+   and a release that arrives while the microphone is still opening closes it as soon as it opens, because
+   getUserMedia is a promise and a fast tap beats it. The open-mic toggle keeps its own state: if it was already
+   on when the hold started, the release leaves it on. */
+let pttHeld = false;
+let pttWasOn = false;
+async function pttStart() {
+  if (pttHeld) return;
+  pttHeld = true;
+  pttWasOn = !!state.room.micOn;
+  if (state.room.micOn) return;
+  try { await toggleMic(); } catch (e) { try { console.log("AlHayatPtt: open failed " + e); } catch (x) {} }
+  /* THE TAP THAT ENDED WHILE THE MIC WAS OPENING. */
+  if (!pttHeld && state.room.micOn) { try { toggleMic(); } catch (e) {} }
+}
+function pttStop() {
+  if (!pttHeld) return;
+  pttHeld = false;
+  if (!pttWasOn && state.room.micOn) { try { toggleMic(); } catch (e) {} }
+}
+let pttBtn = null;
+let pttWindowWired = false;
+function pttRelease() {
+  if (pttBtn) pttBtn.classList.remove("on");
+  pttStop();
+}
+function wireHoldToTalk(b) {
+  pttBtn = b;
+  b.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    try { b.setPointerCapture(e.pointerId); } catch (err) {}
+    b.classList.add("on");
+    pttStart();
+  });
+  b.addEventListener("pointerup", pttRelease);
+  b.addEventListener("pointercancel", pttRelease);
+  b.addEventListener("lostpointercapture", pttRelease);
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+  /* ONCE PER PAGE, NOT ONCE PER RENDER. The room redraws and the button with it, so the listeners that can outlive
+     the button live on window and document and are added exactly once. */
+  if (pttWindowWired) return;
+  pttWindowWired = true;
+  window.addEventListener("pointerup", pttRelease);
+  window.addEventListener("pointercancel", pttRelease);
+  window.addEventListener("blur", pttRelease);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pttRelease(); });
+}
 
 async function toggleMic() {
   if (state.room.micOn) {
