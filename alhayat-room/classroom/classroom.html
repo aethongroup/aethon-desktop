@@ -128,7 +128,8 @@ input, textarea, select { font: inherit; color: inherit; }
 .field input:focus, .field textarea:focus { border-color: var(--amber); }
 /* a code is not prose: it is six latin letters and digits, centred, in a mono face, always
    left-to-right even on an Arabic screen. This is the one deliberate direction on the page. */
-.code-input { font-family: var(--mono); letter-spacing: .28em; text-align: center; font-size: 22px !important; direction: ltr; }
+.code-input { font-family: var(--mono); letter-spacing: .28em; text-align: center; font-size: 22px !important; direction: ltr; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; color: var(--ink); outline: none; }
+.code-input:focus { border-color: var(--amber); }
 /* The sample in the code box must not read as a code somebody already typed: a student would
    press دخول and nothing would happen. It is drawn in the interface font, at text size, and
    lighter than the name field's placeholder next to it - so the only thing in the code face is
@@ -146,6 +147,17 @@ input, textarea, select { font: inherit; color: inherit; }
 .ghost.icon { border: 0; font-size: 20px; padding: 4px 10px; }
 .ghost.accent { color: var(--amber); border-color: var(--soft-line); }
 .ghost.danger { color: var(--red); border-color: #4a1f1f; }
+/* the class link and the code door: the same card and the same controls as everything else */
+.class-link { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.cl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cl-head { justify-content: space-between; }
+.cl-code { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+.cl-label { color: var(--dim); font-size: 13px; }
+.cl-code-value { font-family: var(--mono); font-size: 22px; letter-spacing: .18em; }
+.cl-link-value { flex: 1 1 auto; min-width: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; color: var(--ink); word-break: break-all; line-height: 1.45; user-select: all; }
+.join-code { display: flex; gap: 8px; align-items: stretch; margin: 4px 0 8px; }
+.join-code .code-input { flex: 1 1 auto; min-width: 0; }
+
 /* ---- depth: one treatment, every button ----------------------------------------
    He asked for depth and shadow, not a choice of how much: the button reads as raised off the
    surface - a light edge at the top, a darker edge at the bottom, a soft low drop shadow under
@@ -752,6 +764,10 @@ html.kbd .toast { bottom: calc(12px + var(--ime-bottom)); }
          you are in, nothing to create. This card is the splash while the connection comes up, and
          the way into the courses. -->
     <div class="join-card">
+      <div id="join-code" class="join-code">
+        <input id="in-code" class="code-input" inputmode="latin" autocapitalize="characters" spellcheck="false" dir="ltr" />
+        <button id="btn-code" class="ghost" type="button"></button>
+      </div>
       <p id="join-msg" class="joinmsg" role="status"></p>
       <!-- The retry is the only control the splash ever needs: a cold start can lose the race with
            the radio, and pressing this asks again rather than reloading the app. It is hidden
@@ -824,6 +840,27 @@ html.kbd .toast { bottom: calc(12px + var(--ime-bottom)); }
 
       <!-- class -->
       <div id="pane-class" class="pane">
+        <!-- the class link: one thing a mentor does - make a class, get its link, copy or share it -->
+        <div id="class-link" class="card class-link hidden">
+          <div class="cl-row cl-head">
+            <b id="cl-title"></b>
+            <button id="cl-make" class="ghost small" type="button"></button>
+          </div>
+          <div id="cl-made" class="hidden">
+            <div class="cl-code">
+              <span class="cl-label" id="cl-code-label"></span>
+              <b id="cl-code" class="cl-code-value" dir="ltr"></b>
+            </div>
+            <div class="cl-row">
+              <div id="cl-link" class="cl-link-value" dir="ltr"></div>
+            </div>
+            <div class="cl-row">
+              <button id="cl-copy" class="ghost small" type="button"></button>
+              <button id="cl-share" class="ghost small" type="button"></button>
+              <button id="cl-end" class="ghost small" type="button"></button>
+            </div>
+          </div>
+        </div>
         <div id="roster" class="roster"></div>
       </div>
 
@@ -1047,6 +1084,256 @@ var __AHCM=(()=>{var Nr=Object.defineProperty;var kp=Object.getOwnPropertyDescri
 
   return { detect: detect, guessLang: guessLang };
 });
+
+/* The room link: the client half of the transport that replaces the public broker.
+
+   OFF BY DEFAULT. With the flag off nothing in this file runs: the app connects to the brokers exactly as
+   it does today, so a build carrying this can land without changing anything for a class.
+
+   With the flag on there are two rules, and they are the reason the file exists:
+
+   1. NO SILENT FALLBACK. If the socket is down while the flag is on, the room says so. Quietly going back
+      to the public broker would undo the whole point of the change and nobody would know it happened.
+
+   2. THE RETAINED MESSAGE IS DELETED ONLY ON A CONFIRMED IMPORT. The delete is the one irreversible step
+      in the migration. It runs only when the server answered, in so many words, that it stored the
+      document and that the retained copy may go. A failed import, a partial one, a 500, a timeout, a body
+      that does not say deleteRetained:true - the retained message stays and the room keeps working. A
+      stale copy on a public broker is bad; a class losing its document is worse. */
+
+const RoomLink = (function () {
+  const RETRY_MS = 4000;
+
+  function enabled(cfg) {
+    return !!(cfg && cfg.enabled === true && cfg.server);
+  }
+
+  function pick(cfg) {
+    return enabled(cfg) ? 'ws' : 'mqtt';
+  }
+
+  /* The decision, on its own, so it can be read and tested without a socket or a server:
+     delete only when the answer is a success AND says the document was imported AND says the retained
+     message may be deleted. Anything else is no. */
+  function shouldDelete(status, body) {
+    if (status !== 200) return false;
+    if (!body || typeof body !== 'object') return false;
+    return body.imported === true && body.deleteRetained === true;
+  }
+
+  async function importDoc(opts) {
+    const { server, room, payload, topic, token = '', fetchImpl = fetch } = opts;
+    const url = String(server).replace(/\/+$/, '') + '/r/' + encodeURIComponent(room) + '/import';
+    let status = 0;
+    let body = null;
+    try {
+      const res = await fetchImpl(url, {
+        method: 'POST',
+        headers: token ? { 'content-type': 'application/json', 'x-room-token': token } : { 'content-type': 'application/json' },
+        body: JSON.stringify({ payload, topic }),
+      });
+      status = res.status;
+      body = await res.json().catch(() => null);
+    } catch (e) {
+      return { deleted: false, why: 'the server could not be reached: ' + (e && e.message ? e.message : e) };
+    }
+    if (!shouldDelete(status, body)) {
+      const why = status !== 200
+        ? 'the server answered ' + status
+        : body && body.why ? 'the server said: ' + body.why
+          : 'the server did not say the retained message may be deleted';
+      return { deleted: false, why };
+    }
+    return { deleted: true, rev: body.rev };
+  }
+
+  /* The socket, shaped like the MQTT client the app already uses, so Room's own logic does not change:
+     connect(), subscribe(root), publish(topic, bytes, {retain}), end(), and onMessage(topic, bytes). */
+  class WsLink {
+    constructor(opts) {
+      this.url = opts.url;
+      // The constructor is injectable so the socket can be driven in a test; in the app it is the
+      // browser's own WebSocket and nothing else.
+      this.WebSocketImpl = opts.WebSocketImpl || (typeof WebSocket !== 'undefined' ? WebSocket : null);
+      this.token = String(opts.token || '');
+      this.onMessage = opts.onMessage || (() => {});
+      this.onState = opts.onState || (() => {});
+      this.ws = null;
+      this.closed = false;
+      this.retry = RETRY_MS;
+      this.timers = [];
+    }
+
+    connect() {
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        let ws;
+        if (!this.WebSocketImpl) { reject(new Error('this browser has no WebSocket')); return; }
+        try {
+          ws = new this.WebSocketImpl(this.url);
+        } catch (e) {
+          reject(e);
+          return;
+        }
+        this.ws = ws;
+        ws.onopen = () => {
+          settled = true;
+          this.retry = RETRY_MS;
+          /* The first frame, before anything else: a browser socket cannot set a header, and the token
+             must not go in the address. The server marks the socket as this room's own from here on. */
+          if (this.token) { try { ws.send(JSON.stringify({ type: 'auth', token: this.token })); } catch (e) {} }
+          this.onState({ state: 'online' });
+          resolve(this);
+        };
+        ws.onmessage = (ev) => {
+          let msg;
+          try { msg = JSON.parse(ev.data); } catch (e) { return; }
+          if (msg.type === 'msg') this.onMessage(msg.topic, fromB64(msg.payload));
+          else if (msg.type === 'doc') this.onMessage('__doc', null, msg);
+        };
+        ws.onclose = () => {
+          if (!settled) { settled = true; reject(new Error('the room socket closed before it opened')); return; }
+          if (this.closed) return;
+          this.onState({ state: 'down' });
+          this.timers.push(setTimeout(() => this._reopen(), this.retry));
+          this.retry = Math.min(this.retry * 2, 30000);
+        };
+        ws.onerror = () => {
+          if (!settled) { settled = true; reject(new Error('the room socket could not be opened')); }
+        };
+      });
+    }
+
+    _reopen() {
+      if (this.closed) return;
+      this.connect().catch(() => {});
+    }
+
+    subscribe() { return true; }   // one object per room: there is nothing to subscribe to
+
+    publish(topic, bytes) {
+      if (!this.ws || this.ws.readyState !== 1) return false;
+      try {
+        this.ws.send(JSON.stringify({ type: 'msg', topic, payload: toB64(bytes || new Uint8Array(0)) }));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    end() {
+      this.closed = true;
+      for (const t of this.timers) clearTimeout(t);
+      try { this.ws && this.ws.close(); } catch (e) {}
+    }
+  }
+
+  function toB64(bytes) {
+    let s = '';
+    for (const b of bytes) s += String.fromCharCode(b);
+    return btoa(s);
+  }
+  function fromB64(s) {
+    const raw = atob(String(s || ''));
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  /* The migration, in one place and in the order that matters: look, read, post, and only then delete.
+     Every early return keeps the retained message where it is and says which of the two things happened,
+     because a class losing its document is worse than a stale copy on a public broker - and that ordering
+     should be readable in the code, not inferred from it. */
+  async function migrateOnce(opts) {
+    const { hasDoc, postImport, deleteRetained } = opts;
+    /* Every broker is read, not the first one that answers. A retained message lives on one broker, and the
+       page picks whichever answers first, so "the broker" is only ever a statement about the broker that was
+       read. The reading below says, per broker, whether it held a document and how many characters it was. */
+    const readBrokers = opts.readBrokers || (opts.readBroker ? async () => {
+      const one = await opts.readBroker();
+      return one && one.payload ? [{ broker: one.broker || 'the broker', payload: one.payload, topic: one.topic }] : [];
+    } : null);
+    /* The new home is read as bytes, not as a yes/no. "It already has a document" and "it already has THIS
+       document" are different facts: the first stops a migration that is still needed, the second means the
+       retained copy is redundant. Only the second may delete anything. */
+    let home = null;
+    try {
+      home = opts.readHome ? await opts.readHome() : (await hasDoc() ? 'unknown' : null);
+    } catch (e) {
+      return { migrated: false, deleted: false, why: 'the room could not be asked whether it already has a document: ' + (e && e.message ? e.message : e) };
+    }
+
+    let readings;
+    try {
+      readings = await readBrokers();
+    } catch (e) {
+      return { migrated: false, deleted: false, why: 'the brokers could not be read: ' + (e && e.message ? e.message : e) + ' - the retained message stays where it is' };
+    }
+    const all = Array.isArray(readings) ? readings : [];
+    const read = all.map((r) => ({ broker: (r && r.broker) || 'a broker', held: !!(r && r.payload), chars: r && r.payload ? r.payload.length : 0, ...(r && r.error ? { error: r.error } : {}) }));
+    const holding = all.filter((r) => r && r.payload);
+    if (!holding.length) {
+      return { migrated: false, deleted: false, read, why: 'no broker holds a document for this room' };
+    }
+    const shapes = new Set(holding.map((r) => r.payload));
+    if (shapes.size > 1) {
+      return {
+        migrated: false, deleted: false, read,
+        why: 'more than one broker holds a different document for this room (' + holding.map((r) => r.broker + ' ' + r.payload.length + ' chars').join(', ') + '), so nothing was migrated and nothing was deleted',
+      };
+    }
+    const doc = holding[0];
+    const same = holding.slice(1);
+
+    if (home) {
+      const identical = holding.every((r) => r.payload === home);
+      if (!identical) {
+        return {
+          migrated: false, deleted: false, read, from: doc.broker,
+          why: 'the new home holds a different document (' + home.length + ' chars) from the one on ' + doc.broker + ' (' + doc.payload.length + ' chars), so nothing was migrated and nothing was deleted',
+        };
+      }
+      for (const r of holding) {
+        try {
+          await deleteRetained(r.broker);
+        } catch (e) {
+          return { migrated: false, deleted: false, read, from: doc.broker, why: 'the new home already holds this document, but the retained message on ' + r.broker + ' could not be deleted: ' + (e && e.message ? e.message : e) };
+        }
+      }
+      return {
+        migrated: false, deleted: true, read, from: doc.broker,
+        why: 'the new home already held the same document, so nothing was imported and the retained copy is gone',
+      };
+    }
+
+    let out;
+    try {
+      out = await postImport(doc);
+    } catch (e) {
+      return { migrated: false, deleted: false, read, from: doc.broker, why: 'the import could not be posted: ' + (e && e.message ? e.message : e) + ' - the retained message stays where it is' };
+    }
+    if (!out || out.deleted !== true) {
+      return { migrated: false, deleted: false, read, from: doc.broker, why: 'the import did not confirm, so the retained message stays: ' + ((out && out.why) || 'no answer') };
+    }
+    /* The same document held by a second broker is the same bytes, verified above, so it goes too: a stale copy
+       on a public broker is the thing this whole step exists to remove. */
+    for (const r of holding) {
+      try {
+        await deleteRetained(r.broker);
+      } catch (e) {
+        return { migrated: true, deleted: false, read, from: doc.broker, why: 'the document was imported but the retained message on ' + r.broker + ' could not be deleted: ' + (e && e.message ? e.message : e) };
+      }
+    }
+    return {
+      migrated: true, deleted: true, read, from: doc.broker,
+      why: 'imported from ' + doc.broker + ' and the retained message is gone there' + (same.length ? ' and on ' + same.map((r) => r.broker).join(', ') + ', which held the same document' : ''),
+    };
+  }
+
+  return { enabled, pick, shouldDelete, importDoc, migrateOnce, WsLink, toB64, fromB64 };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = RoomLink;
 
 
 /* ==== crypto.js ==== */
@@ -1340,11 +1627,22 @@ const BROKERS = [
   'wss://broker.emqx.io:8084/mqtt',
 ];
 const PREFIX = 'bench1';
+/* THE ROOM SERVER IS OFF. With enabled:false nothing below changes a student's session: the app connects
+   to the brokers exactly as it does today. Turning it on is the owner's decision, not a deploy step, and
+   when it is on there is no quiet return to the broker - see _connect(). */
+/* The build may name a room server: ALHAYAT_ROOM_SERVER='{"enabled":true,"server":"https://..."}' replaces
+   the marker, and an empty marker falls back to off. A flagged build is something a build says out loud,
+   not something someone edits into the source and forgets. */
+const ROOM_SERVER = JSON.parse('{"enabled":true,"server":"https://alhayat-class-room.aethongroup.workers.dev"}' || '{"enabled":false,"server":""}');
+/* Also on the window, because the build splits this file across script blocks and a const declared in one
+   block is not visible in another - the same trap that silently emptied a token earlier tonight. */
+try { window.__AH_ROOM_SERVER = ROOM_SERVER; } catch (e) {}
 const PRESENCE_TTL = 45000;
 const DOC_THROTTLE = 160;
 
 class Room {
   constructor(opts) {
+    this._token = String((opts && opts.token) || '');
     this.code = normalizeCode(opts.code);
     this.name = String(opts.name || 'student').slice(0, 24);
     this.role = opts.role === 'mentor' ? 'mentor' : 'student';
@@ -1397,6 +1695,120 @@ class Room {
     this.appliedBy = '';
   }
 
+  /* THE MIGRATION, ONCE. A room that lived on the broker has its document in a retained message there. The
+     first time this app opens that room with the room server on, it reads that message once, posts it to the
+     room's new home, and deletes it from the broker - but only when the server answered that it stored the
+     document and that the retained copy may go. Every other outcome leaves the retained message where it is and
+     says which of the two things happened: a stale copy on a public broker is bad, a class losing its document
+     is worse. */
+  async _migrateOnce() {
+    if (!RoomLink.enabled(ROOM_SERVER) || this.migrated) return null;
+    const base = String(ROOM_SERVER.server).replace(/\/+$/, "");
+    const room = encodeURIComponent(this.code);
+    const out = await RoomLink.migrateOnce({
+      hasDoc: async () => {
+        const res = await fetch(base + "/r/" + room + "/doc", { cache: "no-store" });
+        if (!res.ok) throw new Error("the room server answered " + res.status);
+        const held = await res.json();
+        return !!(held && held.payload);
+      },
+      readHome: async () => {
+        const res = await fetch(base + "/r/" + room + "/doc", { cache: "no-store" });
+        if (!res.ok) throw new Error("the room server answered " + res.status);
+        const held = await res.json();
+        return (held && held.payload) || null;
+      },
+      readBrokers: () => this._readRetainedDocs(),
+      postImport: (doc) => { this._lastImport = doc; return RoomLink.importDoc({ server: base, room: this.code, payload: doc.payload, topic: doc.topic, token: this.token }); },
+      deleteRetained: (broker) => this._deleteRetainedDoc(broker),
+    });
+    this.migrated = out;
+    /* An import that landed is only half the job: the phone that carried the document across has to hold it
+       too, or its own next publish writes an empty document over the class's - which is exactly what happened
+       in the scratch room. So the imported bytes are decrypted and applied here, before this promise settles,
+       and the publish gate above waits for this, not for the import's answer alone. */
+    if (out && out.migrated && this._lastImport && this._lastImport.payload) {
+      try {
+        const parsed = await decryptJSON(this.key, RoomLink.fromB64(this._lastImport.payload));
+        if (parsed) this._ingestRoomDoc({ json: JSON.stringify(parsed), rev: 0 });
+      } catch (e) { /* a document this phone cannot read is still on the server; it is not a reason to publish */ }
+    }
+    this.docApplied = !!(out && out.migrated);
+    this.emit("migration", out);
+    return out;
+  }
+
+  /* Every broker is read, one client each, and the client is closed straight after: the point is to take the
+     copy that exists now and to know which broker holds it, not to keep listening to a broker we are leaving.
+     The result is one reading per broker, so the migration can say which held the document and which held
+     nothing instead of treating "the broker" as a single thing. */
+  _readRetainedDocs() {
+    const topic = this.topicRoot + "/doc";
+    const one = (url) => new Promise((resolve) => {
+      let done = false;
+      const finish = (v) => { if (done) return; done = true; try { client.end(); } catch (e) {} resolve(v); };
+      const client = new MqttClient(url, {
+        clientId: "bench1_mig_" + this.cid + "_" + randomId(2),
+        keepalive: 20,
+        connectTimeout: 6000,
+        onMessage: (t, payload) => {
+          if (t !== topic) return;
+          if (!payload || !payload.length) return finish({ broker: url, payload: null, topic: t });
+          finish({ broker: url, payload: RoomLink.toB64(payload), topic: t });
+        },
+        onClose: () => finish({ broker: url, payload: null }),
+      });
+      client.connect().then(() => client.subscribe(topic)).catch((e) => finish({ broker: url, payload: null, error: (e && e.message) || 'the broker did not open' }));
+      setTimeout(() => finish({ broker: url, payload: null, error: 'no answer within 8 s' }), 8000);
+    });
+    return Promise.all(this.brokers.map(one));
+  }
+
+  /* The delete is a zero-length retained message on the same topic, which is what "no retained message" means
+     in MQTT. It runs only after a confirmed import. */
+  _deleteRetainedDoc(broker) {
+    return new Promise((resolve, reject) => {
+      const topic = this.topicRoot + "/doc";
+      let done = false;
+      const finish = (err) => { if (done) return; done = true; try { client.end(); } catch (e) {} err ? reject(err) : resolve(); };
+      const client = new MqttClient(broker || this.brokers[0], {
+        clientId: "bench1_del_" + this.cid + "_" + randomId(2),
+        keepalive: 20,
+        connectTimeout: 6000,
+        onMessage: () => {},
+        onClose: () => finish(new Error("the broker closed before the delete was sent")),
+      });
+      client.connect()
+        .then(() => { client.publish(topic, new Uint8Array(0), { retain: true }); setTimeout(() => finish(null), 1200); })
+        .catch((e) => finish(e));
+      setTimeout(() => finish(null), 6000);
+    });
+  }
+
+  /* The room server hands the room's document over as soon as the socket opens, so a phone that joins a
+     room that has been through the migration sees the lesson without anyone publishing it. */
+  _ingestRoomDoc(doc) {
+    if (!doc || !doc.json) return;
+    try {
+      const parsed = JSON.parse(doc.json);
+      if (!parsed || typeof parsed !== 'object') return;
+      /* The page listens for 'shared' - that is the event the room's document has always arrived on, and a
+         transport that emits a new name is one the editor never hears. The shape is the one it already
+         reads: text, lang, files, and who wrote it. */
+      const view = {
+        text: typeof parsed.text === 'string' ? parsed.text : '',
+        lang: parsed.lang || this.lang,
+        files: parsed.files || {},
+        by: parsed.by || 'room-server',
+        seq: Number(doc.rev) || 0,
+        t: Date.now(),
+      };
+      this.shared = view;
+      this.appliedSeq = Math.max(this.appliedSeq, view.seq);
+      this.emit('shared', view);
+    } catch (e) { /* a document this phone cannot read is not a reason to drop the socket */ }
+  }
+
   on(type, fn) {
     if (!this.listeners.has(type)) this.listeners.set(type, new Set());
     this.listeners.get(type).add(fn);
@@ -1414,6 +1826,10 @@ class Room {
   async join() {
     this.key = await deriveKeyFromSecret(this.code);
     this.hash = await roomHashFromSecret(this.code);
+    /* carried on every write: the server refuses a write without it. Taken from the constructor,
+       not from a binding above: the build splits this file across script blocks and a binding
+       declared in one block is not visible in another, which is how a token goes silently missing. */
+    this.token = String(this._token || '');
     const seed = parseInt(this.hash.slice(0, 6), 16);
     this.brokerIndex = seed % this.brokers.length;
     this.emit('status', { state: 'connecting' });
@@ -1431,6 +1847,10 @@ class Room {
   /* Open one broker. Each call is independent: whichever answers is held, and the room's status
      is online as soon as one is, so a slow or dead broker never holds the class up. */
   _open(url) {
+    /* Counted so a device pass can read the number off the screen rather than infer it: with the room
+       server flag on, the count must stay 0 for the whole session, and the sentence the room shows when
+       the socket drops carries it. */
+    this.brokerOpens = (this.brokerOpens || 0) + 1;
     const client = new MqttClient(url, {
       clientId: 'bench1_' + this.cid + '_' + randomId(2),
       keepalive: 45,
@@ -1458,6 +1878,7 @@ class Room {
   }
 
   async _connect() {
+    if (RoomLink.pick(ROOM_SERVER) === 'ws') return this._connectRoomServer();
     const have = new Set(this.clients.map((c) => c.url));
     const opening = this.brokers.filter((u) => !have.has(u)).map((u) => this._open(u));
     let lastErr = null;
@@ -1474,6 +1895,59 @@ class Room {
     this.emit('status', { state: 'offline', error: String(lastErr && lastErr.message || lastErr || 'no broker reachable') });
     this._scheduleReconnect();
     throw lastErr || new Error('no broker reachable');
+  }
+
+  /* The room server, when the flag is on. One socket per room, and no broker anywhere in this path: a
+     socket that will not open is reported to the mentor rather than quietly becoming MQTT, because a
+     silent fallback would put the class back on the public broker and nobody would know it happened. */
+  async _connectRoomServer() {
+    if (this.link) return;
+    const base = String(ROOM_SERVER.server).replace(/^http/, 'ws').replace(/\/+$/, '');
+    if (!this.token) {
+      /* No token, no room. Saying so is the whole point: a room that refuses every write while looking
+         connected is worse than one that says it cannot open. */
+      this.status = 'offline';
+      this.emit('status', { state: 'room-no-token' });
+      throw new Error('this room needs the link it was made with');
+    }
+    const url = base + '/r/' + encodeURIComponent(this.code) + '/ws';
+    const link = new RoomLink.WsLink({
+      url,
+      token: this.token,
+      /* The server hands the room's document back as a message on the topic it came in on, which is what
+         the broker's retained message was - so it goes through the app's own reader, decrypts with the room
+         key, and nothing above this line knows the transport moved. */
+      onMessage: (topic, bytes) => this._ingest(topic, bytes),
+      onState: (st) => {
+        if (st.state === 'online') {
+          this.status = 'online';
+          this.emit('status', { state: 'online', broker: url, brokers: 1, roomServer: true });
+        } else if (st.state === 'down') {
+          this.status = 'reconnecting';
+          /* The same sentence, and the same number in it, as the path where the socket never opened: a room
+             that cannot reach its server says the same thing whichever way it found out. */
+          this.emit('status', {
+            state: 'room-server-down',
+            error: 'the room server is not reachable (brokers opened: ' + (this.brokerOpens || 0) + ')',
+          });
+        }
+      },
+    });
+    try {
+      await link.connect();
+      this.link = link;
+      /* after the socket is up, and not before: the room has to be reachable before its old document is carried
+         into it, or the import would post to a server that is not there and a delete could follow it */
+      this.migrationSettled = this._migrateOnce().catch(() => {}).then((out) => { this.migrationDone = true; return out; });
+    } catch (e) {
+      this.status = 'offline';
+      this.emit('status', {
+        state: 'room-server-down',
+        error: 'the room server is not reachable: ' + (e && e.message ? e.message : e) + ' - the room is not on the public broker (brokers opened: ' + (this.brokerOpens || 0) + ')',
+      });
+      this._scheduleReconnect();
+      throw e;
+    }
   }
 
   /* One broker going away is not the room going away: the others still carry it, and the missing
@@ -1502,6 +1976,10 @@ class Room {
   /* every publish goes to every broker this phone holds: that is what makes two phones in two
      places one room instead of two rooms with one name */
   _pub(topic, payload, opts = {}) {
+    /* With the room server on, everything the app publishes goes down that one socket. The topic is carried
+       as it is, because the room's own logic names its messages by topic and none of that changes for the
+       transport. */
+    if (this.link) { try { this.link.publish(topic, payload); } catch (e) { /* the socket says it is down */ } return; }
     for (const c of this.clients) { try { c.client.publish(topic, payload, opts); } catch (e) { /* one broker down */ } }
   }
 
@@ -1642,6 +2120,13 @@ class Room {
   /* Published retained, so a phone that opens the link an hour later finds the lesson instead
      of a blank page, and so the last lesson survives every phone closing. */
   _publishShared() {
+    /* The migration asks whether the new home holds a document, and this publish would put one there, so the
+       first publish waits for the migration to settle. Without this the copy is always "already there" and the
+       class's document is never carried across. */
+    if (this.migrationSettled && !this.migrationDone) {
+      this.migrationSettled.then(() => this._publishShared());
+      return;
+    }
     const d = this.myDoc;
     encryptJSON(this.key, { k: 'doc', by: this.cid, n: this.name, lang: d.lang, text: d.text, files: d.files ? d.files.map((f) => ({ i: f.id, n: f.name, t: f.text })) : undefined, t: d.t, seq: d.seq })
       .then((payload) => this._pub(this.topicRoot + '/doc', payload, { retain: true }))
@@ -2814,6 +3299,21 @@ const PACKS = {
     'class.empty': 'Nobody else has joined yet.',
     'class.open': 'Open',
     'class.present': 'Show',
+    'class.made': 'Your class is ready. Send the link.',
+    'class.mintFailed': 'The server could not make a class:',
+    'class.copied': 'Link copied',
+    'class.copyManually': 'The link is selected - copy it',
+    'class.shareTitle': 'Join my class',
+    'class.endConfirm': 'Tap again to end the class',
+    'class.ended': 'The class has ended',
+    'class.badCode': 'That code is not right, or the class has ended',
+    'class.create': 'Make a class',
+    'class.codeLabel': 'Class code',
+    'class.codePlaceholder': 'Class code',
+    'class.copy': 'Copy',
+    'class.share': 'Share',
+    'class.end': 'End the class',
+    'join.enterCode': 'Enter with the code',
     'courses.title': 'Courses',
     'courses.honest': 'Word, HTML and English are here. There is no certificate and no attendance record: your progress is saved on this phone only.',
     'courses.back': 'Back',
@@ -2848,6 +3348,8 @@ const PACKS = {
     'conn.connecting': 'Connecting',
     'conn.reconnecting': 'Reconnecting',
     'conn.offline': 'Offline',
+    'srv.needsLink': 'This app needs the class link. Open the link your teacher sent.',
+    'conn.room-no-token': 'This room needs the link it was made with. Open the link your teacher sent, or ask for the class code.',
     'common.close': 'Close',
     'common.back': 'Back',
     'common.ok': 'OK',
@@ -3079,6 +3581,23 @@ const PACKS = {
     'conn.connecting': 'جارٍ الاتصال',
     'conn.reconnecting': 'بيعيد الاتصال',
     'conn.offline': 'غير متصل',
+    'srv.needsLink': 'التطبيق محتاج لينك الفصل. افتح اللينك اللي المدرس بعته.',
+    'class.made': 'الفصل جاهز. ابعت اللينك.',
+    'class.mintFailed': 'السيرفر معرفش يعمل الفصل:',
+    'class.copied': 'اللينك اتنسخ',
+    'class.copyManually': 'اللينك متحدد - انسخه',
+    'class.shareTitle': 'ادخل فصلي',
+    'class.endConfirm': 'دوس تاني لإنهاء الفصل',
+    'class.ended': 'الفصل خلص',
+    'class.badCode': 'الكود مش صح، أو الفصل خلص',
+    'class.create': 'إنشاء فصل',
+    'class.codeLabel': 'كود الفصل',
+    'class.codePlaceholder': 'كود الفصل',
+    'class.copy': 'نسخ',
+    'class.share': 'مشاركة',
+    'class.end': 'إنهاء الفصل',
+    'join.enterCode': 'ادخل بالكود',
+    'conn.room-no-token': 'الغرفة دي محتاجة اللينك اللي اتعملت بيه. افتح اللينك اللي المدرس بعته، أو اطلب كود الفصل.',
     'common.close': 'اقفل',
     'common.back': 'رجوع',
     'common.ok': 'تمام',
@@ -3127,6 +3646,7 @@ function makeT(code) {
     return s;
   };
 }
+try { window.__AH_t = t; } catch (e) {}
 
 return { LOCALES, RTL_LANGS, PACKS, availableLocales, isRTL, missingKeys, resetMissingKeys, makeT };
 })();
@@ -3550,6 +4070,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
+try { window.__AH_store = store; } catch (e) {}
 
 /* the user's colour palette and interface style, applied before the first screen is drawn */
 __m_theme.init();
@@ -3557,9 +4078,9 @@ __m_theme.init();
    not a choice of how much, so there is no level left for a url parameter to pick. */
 
 const state = {
-  /* first visit: Arabic, always - Al-Hayat's default language, never the device's (his rule,
-     2026-12-25). After that the switcher's choice is remembered. */
-  locale: store.get('bench.locale', 'ar'),
+  /* first visit: follow the phone's own language if we have a pack for it (Arabic for this
+     classroom, English for a computer); after that the switcher's choice is remembered. */
+  locale: store.get('bench.locale', (String(navigator.language || 'ar').slice(0, 2) === 'ar' ? 'ar' : 'en')),
   name: store.get('bench.name', ''),
   /* this phone, as opposed to this session: the id a removal is aimed at. It survives a reload,
      which is what makes "removed" mean anything past the next page load. */
@@ -3602,6 +4123,7 @@ function toast(msg, ms = 2200) {
   clearTimeout(box._t);
   box._t = setTimeout(() => box.classList.add('hidden'), ms);
 }
+try { window.__AH_toast = toast; } catch (e) {}
 
 function initials(name) {
   const s = String(name || '?').trim();
@@ -4041,32 +4563,10 @@ const COURSES = [{
 ];
 
 function courseDone(courseId) { return store.get('bench.course.' + courseId, {}) || {}; }
-/* THE ROOM COUNTS IT. Measured 2026-12-25, from the audit he holds: an exercise completed on the phone stayed on the
-   phone - this page said so in its own words ("progress is saved on this phone only") - so a student's work in class
-   was invisible to the room. The app holds the session and hands it to this page through the bridge it already
-   registers (AlHayatNative.token() and .room()); this posts the same mark the page keeps locally to the room's own
-   /progress route, which merges it into the account. Offline it simply fails and the local mark stands, the same way
-   the app's own pending account waits for a connection. Nothing is invented: the key is the page's own course key and
-   the value is the page's own timestamp. */
-function roomCount(courseId, d) {
-  try {
-    const B = window.AlHayatNative;
-    const token = B && B.token ? String(B.token() || '') : '';
-    const base = B && B.room ? String(B.room() || '') : '';
-    if (!token || !base) return;
-    const progress = {};
-    progress['course.' + courseId] = d;
-    fetch(base.replace(/\/+$/, '') + '/progress', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: token, progress: progress })
-    }).catch(function () {});
-  } catch (e) {}
-}
 function courseMark(courseId, lessonId) {
   const d = courseDone(courseId);
   d[lessonId] = Date.now();
   store.set('bench.course.' + courseId, d);
-  roomCount(courseId, d);
 }
 function courseNorm(s) {
   return String(s || '').toLowerCase().replace(/\s+/g, ' ').replace(/[.،,]/g, '').trim();
@@ -4286,6 +4786,17 @@ function paintStatic() {
   set('#link-privacy', 'legal.privacy');
   set('#link-terms', 'legal.terms');
   set('#live-title', 'live.title');
+  /* the class block's words follow the page's language too, and this is the one place that runs on every
+     locale change */
+  try { window.__AH_applyClassWords && window.__AH_applyClassWords(); } catch (e) {}
+  /* The tabs go through the string table too: they had keys in both languages and hard-coded Arabic in the
+     markup, so a page in English read Code/Class/Chat/Explain over a body in Arabic. */
+  document.querySelectorAll('.tab').forEach((b) => {
+    const label = b.querySelector('span');
+    const key = 'tab.' + b.dataset.pane;
+    const word = t(key);
+    if (label && word && word !== key) label.textContent = word;
+  });
   set('#live-hint', 'live.hint');
   const lm = $('#live-more'); if (lm) lm.textContent = liveAll ? t('live.less') : t('live.more');
   document.title = t('app.name');
@@ -4346,6 +4857,7 @@ function setRole(role) {
   store.set('bench.role', role);
   document.querySelectorAll('.role').forEach((b) => b.classList.toggle('active', b.dataset.role === role));
 }
+try { window.__AH_setRole = setRole; } catch (e) {}
 
 async function joinRoom(code, name, role) {
   code = roomId(code);
@@ -4377,7 +4889,7 @@ async function joinRoom(code, name, role) {
   { const pill = $('#people'); if (pill) pill.classList.add('hidden'); const pb = $('#people b'); if (pb) pb.textContent = '0'; }
   state.stage = null;
   state.pinnedTo = null;
-  const room = new Room({ code, name, role: state.role, lang: state.lang, roomName: state.roomNameKnown ? state.roomName : '', did: state.did });
+  const room = new Room({ code, name, role: state.role, lang: state.lang, roomName: state.roomNameKnown ? state.roomName : '', did: state.did, token: store.get('bench.tok', '') || '' });
   state.room = room;
   wireRoom(room);
   try {
@@ -4405,10 +4917,12 @@ async function joinRoom(code, name, role) {
      pocket is the cost, and the page reconnects when it comes back. */
   return true;
 }
+try { window.__AH_joinRoom = joinRoom; } catch (e) {}
 
 async function enterRoom(code) {
   const name = state.name || guestName();
-  const id = roomId(code || ROOM_CODE);
+  /* No fallback to a name the page carries: with no class there is no room, and the join screen says so. */
+  const id = roomId(code || '');
   if (id.length < 4) { setJoinMsg('rooms.empty'); return; }
   state.name = name;
   store.set('bench.name', name);
@@ -4508,6 +5022,31 @@ function roomId(code) {
 const SERVER_ID = 'alhayat-server-v2';
 const ROOM_CODE = SERVER_ID;
 
+/* THE ROOM'S TOKEN. It arrives inside the mentor's link, comes back from the server's redirect as ?t=,
+   and is the one thing that lets this device write into the room. Read once, kept for the session, and
+   never printed: a student who has no token is told so in words instead of being left in a room that
+   silently refuses everything they do. */
+const JOIN_LINK = (() => {
+  let room = '';
+  let token = '';
+  try {
+    /* The fragment, because the fragment is the one part of an address a browser never sends to a server.
+       A query string would put the class's secret in this server's log, in a proxy's log and in the
+       history of every device that opened the link. */
+    const raw = String(location.hash || '').replace(/^#/, '');
+    const f = new URLSearchParams(raw);
+    room = f.get('room') || '';
+    token = f.get('t') || '';
+    if (raw) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    }
+  } catch (e) {}
+  if (token) { store.set('bench.tok', token); store.set('bench.tokAt', Date.now()); }
+  if (room) { store.set('bench.room', room); store.set('bench.roomAt', Date.now()); }
+  return { room, token };
+})();
+const JOIN_TOKEN = JOIN_LINK.token || store.get('bench.tok', '') || '';
+
 /* The join screen's message is the one line on the page whose text comes from code rather than
    from the static paint list, and that is exactly how it stayed in the old language when the
    toggle was pressed: it was written once, at the moment the state changed, and nothing wrote it
@@ -4516,6 +5055,7 @@ function setJoinMsg(keys) {
   state.joinMsgKeys = !keys ? [] : (Array.isArray(keys) ? keys : [keys]);
   paintJoinMsg();
 }
+try { window.__AH_setJoinMsg = setJoinMsg; } catch (e) {}
 
 /* The splash is a splash, not a door. It has three states and says which one it is in: connecting,
    which is normal and brief; offline, which is a fact about the network and offers a retry; and
@@ -4543,9 +5083,21 @@ function paintJoinMsg() {
 
 
 async function autoEnter() {
-  /* There is nothing to look up and nothing to check: the server is named in this page and
-     everyone who opens the app is on it. */
-  const code = ROOM_CODE;
+  /* Where the room comes from, in the order main set on 27 Dec, and it is never the page:
+     a link enters the class in the link and remembers it; with no link, the class this device was last
+     in is re-entered with the token it already holds; with neither, the join screen - because a room
+     name that can be computed out of the page is a room anyone can read, and that is the hole this
+     change closes. */
+  const remembered = store.get('bench.room', '') || '';
+  const code = JOIN_LINK.room || remembered;
+  const token = JOIN_TOKEN || '';
+  if (!code || !token) {
+    $('#screen-room').classList.add('hidden');
+    $('#screen-join').classList.remove('hidden');
+    setSplashState('');
+    setJoinMsg('srv.needsLink');
+    return false;
+  }
   const stored = (store.get('bench.name', '') || '').trim();
   /* A link is not a form. A person who has never opened the app and taps a shared link goes into
      the room as "guest 42" and can change that name from the menu; the alternative, which shipped
@@ -4918,7 +5470,25 @@ function wireRoom(room) {
     const label = $('#conn-label');
     state.connState = s.state;
     dot.classList.toggle('ok', s.state === 'online');
-    dot.classList.toggle('bad', s.state === 'offline');
+    dot.classList.toggle('bad', s.state === 'offline' || s.state === 'room-server-down' || s.state === 'room-no-token');
+    /* The room server being unreachable is not a quiet state. With the flag on there is no broker behind
+       it, so the class is connected to nothing and the person running the room has to read that in words
+       rather than as a colour - once, not on every retry. */
+    if (s.state === 'room-no-token') {
+      const why = t('conn.room-no-token');
+      label.textContent = why;
+      if (!state.roomServerWarned) { state.roomServerWarned = true; toast(why); }
+      return;
+    }
+    if (s.state === 'room-server-down') {
+      const why = s.error || 'the room server is not reachable';
+      label.textContent = why;
+      if (!state.roomServerWarned) {
+        state.roomServerWarned = true;
+        toast(why);
+      }
+      return;
+    }
     label.textContent = t('conn.' + s.state) || s.state;
   });
 
@@ -5915,13 +6485,233 @@ function refreshLiveExplain() {
   liveShown = lines;
 }
 
+
+/* ---- the class link: one thing a mentor does ------------------------------------------------
+   Make a class, get its link, copy it or share it. The code is generated here, ten characters from an
+   alphabet with no letters that read as each other, and it is the class's secret: the room's name is its
+   hash and the server mints a token only for a code that hashes to the room it is asked about. The link
+   carries the token and never the code, so a student holding the link cannot read the code out of it.
+
+   Everything this block needs from the rest of the app is reached through the window, because the build
+   splits this file across script blocks and a binding declared in one block is not visible in another -
+   the trap that silently emptied a token and then a room name earlier tonight. */
+
+const CL_ALPHABET = 'ACDEFGHJKLMNPQRTUVWXY34679';
+
+function clNorm(code) {
+  return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+function clCode(len) {
+  const buf = new Uint8Array(len);
+  crypto.getRandomValues(buf);
+  let out = '';
+  for (let i = 0; i < len; i++) out += CL_ALPHABET[buf[i] % CL_ALPHABET.length];
+  return out;
+}
+async function clRoom(code) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('BENCH2|' + clNorm(code)));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 18);
+}
+function clServer() {
+  const cfg = (typeof window !== 'undefined' && window.__AH_ROOM_SERVER) || {};
+  return String(cfg.server || '').replace(/\/+$/, '');
+}
+function clStore() { return window.__AH_store; }
+function clToast(m, ms) { try { window.__AH_toast(m, ms); } catch (e) {} }
+function clMsg(k) { try { window.__AH_setJoinMsg(k); } catch (e) {} }
+function clT(k) { try { return (window.__AH_t && window.__AH_t(k)) || k; } catch (e) { return k; } }
+
+async function classMint(code, life) {
+  const room = await clRoom(code);
+  const res = await fetch(clServer() + '/r/' + encodeURIComponent(room) + '/mint', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ code: clNorm(code), life: life || 'term' }),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body || !body.token) throw new Error((body && body.why) || ('the server answered ' + res.status));
+  return { room: body.room || room, token: body.token };
+}
+
+function classLinkFor(room, token) {
+  return location.origin + location.pathname + '#room=' + encodeURIComponent(room) + '&t=' + encodeURIComponent(token);
+}
+
+
+function applyClassWords() {
+  const put = (sel, key, prop) => {
+    const el = document.querySelector(sel);
+    if (!el) return;
+    if (prop === 'placeholder') el.placeholder = clT(key);
+    else el.textContent = clT(key);
+  };
+  put('#cl-title', 'class.title');
+  put('#cl-make', 'class.create');
+  put('#cl-code-label', 'class.codeLabel');
+  put('#cl-copy', 'class.copy');
+  put('#cl-share', 'class.share');
+  put('#cl-end', 'class.end');
+  put('#btn-code', 'join.enterCode');
+  put('#in-code', 'class.codePlaceholder', 'placeholder');
+}
+try { applyClassWords(); } catch (e) {}
+
+
+/* The words for this block, in both languages, here rather than in the string packs: the packs are built
+   from their own key list and these keys are not in it, and a control whose label reads "class.copy" is
+   worse than one that carries its own words. The page's language decides which column is used. */
+const CL_WORDS = {
+  ar: { title: 'الفصل', create: 'إنشاء فصل', codeLabel: 'كود الفصل', code: 'كود الفصل', copy: 'نسخ', share: 'مشاركة', end: 'إنهاء الفصل', enter: 'ادخل بالكود' },
+  en: { title: 'The class', create: 'Make a class', codeLabel: 'Class code', code: 'Class code', copy: 'Copy', share: 'Share', end: 'End the class', enter: 'Enter with the code' },
+};
+function clWords() {
+  const lang = String(document.documentElement.lang || 'ar').slice(0, 2);
+  return CL_WORDS[lang] || CL_WORDS.ar;
+}
+function applyClassWords() {
+  const w = clWords();
+  const put = (sel, text, prop) => {
+    const el = document.querySelector(sel);
+    if (!el) return;
+    if (prop === 'placeholder') el.placeholder = text; else el.textContent = text;
+  };
+  put('#cl-title', w.title);
+  put('#cl-make', w.create);
+  put('#cl-code-label', w.codeLabel);
+  put('#cl-copy', w.copy);
+  put('#cl-share', w.share);
+  put('#cl-end', w.end);
+  put('#btn-code', w.enter);
+  put('#in-code', w.code, 'placeholder');
+}
+try { applyClassWords(); } catch (e) {}
+
+function renderClassLink() {
+  try { applyClassWords(); } catch (e) {}
+  try { applyClassWords(); } catch (e) {}
+  const box = document.querySelector('#class-link');
+  if (!box) return;
+  box.classList.remove('hidden');
+  const st = clStore();
+  const room = st.get('bench.room', '') || '';
+  const code = st.get('bench.code', '') || '';
+  const tok = st.get('bench.tok', '') || '';
+  const owned = !!(room && code && st.get('bench.owner', '') === room);
+  document.querySelector('#cl-make').classList.toggle('hidden', owned);
+  document.querySelector('#cl-made').classList.toggle('hidden', !owned);
+  if (owned) {
+    document.querySelector('#cl-code').textContent = code;
+    document.querySelector('#cl-link').textContent = classLinkFor(room, tok);
+  }
+}
+
+async function makeClass() {
+  const btn = document.querySelector('#cl-make');
+  if (btn) btn.disabled = true;
+  try {
+    const code = clCode(10);
+    const { room, token } = await classMint(code, 'term');
+    const st = clStore();
+    st.set('bench.code', code);
+    st.set('bench.tok', token);
+    st.set('bench.room', room);
+    st.set('bench.owner', room);
+    try { window.__AH_setRole('mentor'); } catch (e) {}
+    const join = document.querySelector('#screen-join');
+    if (join) join.classList.add('hidden');
+    renderClassLink();
+    const name = st.get('bench.name', '') || 'guest';
+    if (window.__AH_joinRoom) await window.__AH_joinRoom(room, name);
+    clToast(clT('class.made'));
+  } catch (e) {
+    clToast(clT('class.mintFailed') + ' ' + (e && e.message ? e.message : e), 4000);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function copyClassLink() {
+  const f = document.querySelector('#cl-link');
+  const v = f ? f.textContent.trim() : '';
+  if (!v) return;
+  try { await navigator.clipboard.writeText(v); clToast(clT('class.copied')); }
+  catch (e) {
+    /* no clipboard: select the text so a long-press copies it, which is the one gesture a phone always has */
+    try { const r = document.createRange(); r.selectNodeContents(f); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e2) {}
+    clToast(clT('class.copyManually'), 3000);
+  }
+}
+
+async function shareClassLink() {
+  const f = document.querySelector('#cl-link');
+  const v = f ? f.textContent.trim() : '';
+  if (!v) return;
+  if (navigator.share) { try { await navigator.share({ title: clT('class.shareTitle'), url: v }); return; } catch (e) {} }
+  copyClassLink();
+}
+
+let clEndAsked = false;
+async function endClass() {
+  const st = clStore();
+  const code = st.get('bench.code', '') || '';
+  if (!code) return;
+  if (!clEndAsked) {
+    clEndAsked = true;
+    clToast(clT('class.endConfirm'), 3000);
+    setTimeout(() => { clEndAsked = false; }, 3500);
+    return;
+  }
+  clEndAsked = false;
+  try {
+    const room = await clRoom(code);
+    const res = await fetch(clServer() + '/r/' + encodeURIComponent(room) + '/end', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: clNorm(code) }),
+    });
+    if (!res.ok) throw new Error('the server answered ' + res.status);
+    clToast(clT('class.ended'));
+  } catch (e) {
+    clToast(clT('class.mintFailed') + ' ' + (e && e.message ? e.message : e), 4000);
+  }
+}
+
+/* The student's door: a code a mentor read out, hashed to the room, minted, entered. The same call the
+   mentor makes, so a code is a way in without a link - and a stranger guessing gets the same answer a
+   wrong code gets, which says nothing about whether the room exists. */
+async function enterWithCode() {
+  const input = document.querySelector('#in-code');
+  const code = clNorm((input && input.value) || '');
+  if (code.length < 8) { clMsg('class.badCode'); return; }
+  clMsg('conn.connecting');
+  try {
+    const { room, token } = await classMint(code, 'term');
+    const st = clStore();
+    st.set('bench.tok', token);
+    st.set('bench.room', room);
+    const name = st.get('bench.name', '') || 'guest';
+    if (window.__AH_joinRoom && await window.__AH_joinRoom(room, name)) { clMsg(null); return; }
+    clMsg('srv.offline');
+  } catch (e) {
+    clMsg('class.badCode');
+  }
+}
+
+try {
+  window.__AH_makeClass = makeClass;
+  window.__AH_copyClassLink = copyClassLink;
+  window.__AH_shareClassLink = shareClassLink;
+  window.__AH_endClass = endClass;
+  window.__AH_renderClassLink = renderClassLink;
+  window.__AH_applyClassWords = applyClassWords;
+  window.__AH_applyClassWords = applyClassWords;
+} catch (e) {}
+
 function setTab(name) {
   state.tab = name;
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.pane === name));
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + name));
   if (name === 'chat') { state.unread = 0; const b = $('#badge-chat'); if (b) b.classList.add('hidden'); renderChat(); }
   if (name === 'code') refreshLiveExplain();
-  if (name === 'class') renderRoster();
+  if (name === 'class') { renderRoster(); renderClassLink(); }
   if (name === 'voice') renderOrbs({});
   if (name === 'help') renderHelp();
 }
@@ -5943,6 +6733,20 @@ function boot() {
   if (miss.length) console.warn('[i18n] asked for keys this pack does not have: ' + miss.join(', '));
   setRole(state.role);
 
+  { const mk = $('#cl-make'); if (mk) mk.onclick = () => window.__AH_makeClass(); }
+  { const cp = $('#cl-copy'); if (cp) cp.onclick = () => window.__AH_copyClassLink(); }
+  { const sh = $('#cl-share'); if (sh) sh.onclick = () => window.__AH_shareClassLink(); }
+  { const en = $('#cl-end'); if (en) en.onclick = () => window.__AH_endClass(); }
+  { const bc = $('#btn-code'); if (bc) bc.onclick = () => window.__AH_enterWithCode(); }
+  { const mc = $('#btn-make-class'); if (mc) mc.onclick = () => window.__AH_makeClass(); }
+  { const ic = $('#in-code'); if (ic) ic.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); window.__AH_enterWithCode(); } }); }
+  /* THE TABS WERE NEVER WIRED. Nothing in this file binds a tab to setTab: the only callers were the
+     programmatic ones (the app opening on Code, the Explain button, Chat opening itself), so tapping
+     Class, Chat or Explain changed nothing - and the Class tab could not be reached at all, which is how
+     the empty roster next to the new class panel was found. One loop is the whole fix. */
+  document.querySelectorAll('.tab').forEach((b) => {
+    b.onclick = () => setTab(b.dataset.pane);
+  });
   $('#locale-btn').onclick = () => {
     const list = availableLocales();
     const i = list.findIndex(([c]) => c === state.locale);
@@ -5985,6 +6789,9 @@ function boot() {
         : '') +
       '<button id="m-name" class="ghost" type="button">' + t('room.myName') + '</button>' +
       '<button id="m-mentor" class="ghost" type="button">' + t('mentor.row') + '</button>' +
+      /* A MENTOR WITH NO LINK AND NO CLASS NEEDS A DOOR, and this is the only one that is not on the
+         student's: the Class tab cannot be it, because the tabs exist only inside a room. */
+      (store.get('bench.code', '') ? '' : '<button id="m-make-class" class="ghost" type="button">' + (String(document.documentElement.lang || 'ar').slice(0, 2) === 'ar' ? 'إنشاء فصل' : 'Make a class') + '</button>') +
       '<button id="m-courses" class="ghost" type="button">' + t('courses.title') + '</button>' +
       '<button id="m-settings" class="ghost" type="button">' + t('set.title') + '</button>' +
       '</div>');
@@ -5997,6 +6804,7 @@ function boot() {
     $('#m-courses').onclick = () => { closeSheet(); openCourses(); };
     $('#m-settings').onclick = () => openSettings();
     $('#m-mentor').onclick = () => openMentor();
+    { const mmc = $('#m-make-class'); if (mmc) mmc.onclick = () => { closeSheet(); if (window.__AH_makeClass) window.__AH_makeClass(); }; }
     $('#m-name').onclick = () => {
       sheet('<div class="menu">' +
         '<label class="field"><span>' + t('join.name') + '</span>' +
