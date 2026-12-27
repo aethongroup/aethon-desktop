@@ -82,11 +82,16 @@ check('every other route on the Worker host still answers', d.status === 200, 's
 const e = await ask(PHOST, '/version/alhayat/linux-deb');
 const succ = e.body && e.body.successor;
 check('a retired row still carries a successor object', !!succ, JSON.stringify(e.body));
-check('and its download url names the host that resolves', !!succ && String(succ.download).startsWith('https://datum-dl.pages.dev/'),
-      succ && succ.download);
-check('and its version url too', !!succ && String(succ.version).startsWith('https://datum-dl.pages.dev/'),
+// The base is aethon-dl.aethongroup.workers.dev, measured 2026-12-27 19:54: it resolves and answers /version
+// 200 and /dl 302. An earlier version of this test asserted datum-dl.pages.dev on the false belief that the
+// aethon-dl host had no DNS - the host with no DNS is aethon-dl.PAGES.dev, a different one. What this test can
+// hold without a network is that the urls are absolute and on the host the code names, and that neither names
+// the host that does not resolve.
+check('and its download url is absolute on the host the code names',
+      !!succ && String(succ.download).startsWith('https://aethon-dl.aethongroup.workers.dev/'), succ && succ.download);
+check('and its version url too', !!succ && String(succ.version).startsWith('https://aethon-dl.aethongroup.workers.dev/'),
       succ && succ.version);
-check('and neither names the host with no DNS', !JSON.stringify(succ || {}).includes('aethon-dl'),
+check('and neither names the host that does not resolve', !JSON.stringify(succ || {}).includes('aethon-dl.pages.dev'),
       JSON.stringify(succ));
 
 console.log(failed === 0 ? 'retired-on-worker-host: all cases passed' : `retired-on-worker-host: ${failed} failed`);

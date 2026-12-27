@@ -26,14 +26,16 @@
 /* The host that answers /dl and /version for a route the pages host does not serve. A retired row's
    successor is an object with absolute urls, identical on both hosts, so a reader never has to know which
    one answered. */
-/* THE SUCCESSOR URLS POINT AT A HOST THAT RESOLVES. This was https://aethon-dl.aethongroup.workers.dev, and that host has
-   no DNS at all (measured 2026-12-27 19:47 EET: Name or service not known from two resolvers), so every
-   retired row's successor named an address nobody could reach - in a document that is live. datum-dl.pages.dev
-   is the host every consumer in this tree already reads and the one that answers /dl and /version. The
-   generator writes the same object (tools/release/route-answer.mjs) and route-answer-equal.test.mjs asserts
-   the two are identical, so the base is changed in both files in one commit: fixing one would leave the
-   document and the Worker disagreeing about the same row. */
-const PUBLIC_BASE = 'https://datum-dl.pages.dev';
+/* THE SUCCESSOR URLS NAME A HOST THAT ANSWERS, AND IT IS THIS ONE. Measured 2026-12-27 19:54 EET:
+   aethon-dl.aethongroup.workers.dev resolves (104.21.66.22, 172.67.155.81), answers /version 200 and /dl 302.
+   An earlier note in this file claimed the host had no DNS and moved the base to datum-dl.pages.dev; that was
+   a confusion with aethon-dl.PAGES.dev, a different host that does not resolve, and the claim was wrong. The
+   base stays here. What is true and worth knowing: /versions.json on this host answers 500 "error code: 1101"
+   and /build-status.json answers 503, so the ROUTES on it are unwell even though the host answers - the
+   document route is retired on the Worker hosts (see handle()) and the build-status source is its own red.
+   The generator writes the same object (tools/release/route-answer.mjs) and route-answer-equal.test.mjs
+   asserts the two are identical, so the base lives in both files and moves in one commit or not at all. */
+const PUBLIC_BASE = 'https://aethon-dl.aethongroup.workers.dev';
 /* The sentence both hosts put on a retired row. Duplicated in worker.js because the worker cannot import
    from tools/; route-answer-equal.test.mjs asserts the two are the same string, which is the check that
    catches the drift. */
