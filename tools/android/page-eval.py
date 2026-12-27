@@ -283,7 +283,23 @@ def main(argv):
         seen = ", ".join((t.get("url") or "?") for t in targets) or "none"
         return refuse("the socket is open and carries no page with a debugger URL; targets seen: %s" % seen)
 
+    # THE HOST AND PORT COME FROM THE ENDPOINT WE ACTUALLY REACHED, NOT FROM THE URL THE PAGE ADVERTISES. Measured on run
+    # 52053155791: the forward existed (adb forward --list: emulator-5554 tcp:9222 localabstract:webview_devtools_remote_2939),
+    # the socket existed, the target list came back - and the target advertised ws://127.0.0.1/devtools/page/B5BE... with NO
+    # PORT, so Ws connected to port 80 and the attach was refused ([Errno 111] Connection refused). The page cannot know
+    # which local port the runner forwarded; the runner does. So the path is kept and the authority is replaced with the
+    # one --url names.
     ws_url = page["webSocketDebuggerUrl"]
+    try:
+        from urllib.parse import urlsplit
+        ep = urlsplit(a.url if "://" in a.url else "http://" + a.url)
+        adv = urlsplit(ws_url)
+        if ep.hostname and ep.port and (adv.hostname != ep.hostname or adv.port != ep.port):
+            fixed = "ws://%s:%d%s" % (ep.hostname, ep.port, adv.path or "/")
+            say("the page advertised %s; attaching through the endpoint this run reached: %s" % (ws_url, fixed))
+            ws_url = fixed
+    except Exception as e:
+        say("note: the advertised socket url could not be rewritten (%s); using it as given" % e)
     try:
         ws = Ws(ws_url, a.timeout)
     except (IOError, OSError, socket.timeout) as e:
