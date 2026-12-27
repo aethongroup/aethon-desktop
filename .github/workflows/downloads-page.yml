@@ -585,7 +585,18 @@ jobs:
           # permanent state: a carried row is a claim nothing re-checked. One full read a day reconciles
           # every carried row and every carried duplicate-name entry against the real list, so nothing
           # stays carried for more than a day. Costs about twelve requests, once.
-          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 3 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
+          # THE FULL READ IS ASKED FOR BY THE CRON THAT ACTUALLY EXISTS.
+          # This compared against '37 3 * * *' until 2026-12-27. The daily clock moved to 10:37 on
+          # 2026-12-23 (docs/decisions/2026-12-23-the-quota-has-no-reset-hour.md: "a clock that fires into a
+          # closed door costs a day"), and four places that name the daily cron were not moved with it - this
+          # one, the two below it, and the generation decision further down. The served-files read at the foot
+          # of this file was updated to 10:37, so the page kept doing its daily whole-tree read while the
+          # release-list read it depends on never ran: measured 2026-12-27, duplicate-names.json frozen at
+          # 2026-12-26T07:04:24.682Z, 27.6 hours against a 26-hour limit, and every scheduled run since the
+          # move generated windowed and carried that file forward with its old stamp. A condition that names
+          # a cron nobody scheduled is not a check that passes; it is a check that never runs, and it fails
+          # silently in the direction of "nothing to do".
+          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 10 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
         # The decide probe: it answers "is the live feed behind" and the deploy job below regenerates with
         # the check before anything is uploaded, so this generation is never the one published. That is why
         # it opts out by name (--no-check-links, which the generator refuses without --publishes-nothing).
@@ -786,7 +797,7 @@ jobs:
               unset rc
             fi
           fi
-          if [ "${{ github.event.schedule }}" = "37 3 * * *" ]; then run=true; fi
+          if [ "${{ github.event.schedule }}" = "37 10 * * *" ]; then run=true; fi
           if [ -n "${{ inputs.pin }}" ]; then run=true; fi
           if [ "${{ inputs.skip_deploy }}" = "true" ]; then run=true; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
@@ -954,7 +965,7 @@ jobs:
           VISIBILITY_CACHE: ${{ runner.temp }}/visibility.json
           # Same as the decide probe above: the daily rebuild is the full read that reconciles
           # everything the other runs carried forward.
-          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 3 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
+          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 10 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
         run: |
           set -uo pipefail
           # A row whose file is not there is quarantined, not fatal: the generator writes every other row
@@ -2160,7 +2171,7 @@ jobs:
           # duplicate-names.json frozen at 04:51Z - the previous full read, carried forward - beside a
           # build.json stamped 05:42:59. Every log line was true and the file a person would read was a
           # day's read published under a fresh generation. So the flag goes here too.
-          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 3 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
+          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 10 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
         run: |
           set -uo pipefail
           gen=$(jq -r '.generated // empty' downloads/versions.json 2>/dev/null || true)
@@ -4758,10 +4769,17 @@ jobs:
           grep -E '^COMPARE:|^SIDECAR CONTENTS:|^SIDECAR BUDGET:|^CLASS AUDIT:|^DUPLICATE CLASSES:|^GROWTH' /tmp/cross-check.out >> "$GITHUB_STEP_SUMMARY" || true
           case "$rc" in
             0) echo "CROSS-CHECK: the duplicate report agrees with a live read of the release lists" ;;
-            # FOUR CAUSES, NOT THREE. Measured 2026-12-27 on run 52093505269: the failure was a stale report - the
-            # generator had not published a full read for 27.6 hours - and this line sent the reader to diff release
-            # lists that were fine. The script's own FAIL line names which of the four fired; this says so too.
-            1) echo "CROSS-CHECK RED: one of four - the duplicate report and the release lists disagree, a class count moved, a sidecar states the wrong digest, or the duplicate report is stale (the script's own FAIL line above says which) - see COMPARE and RED above"; exit 1 ;;
+            1) # A STALE SOURCE IS A DIFFERENT RED FROM A DISAGREEMENT, AND IT IS THE ONE THAT FIRED ON
+               # 2026-12-27: route-freshness said the duplicate report was 1659 minutes old against a 1560
+               # minute limit and this line blamed "a disagreement, a class count moved, or a wrong sidecar
+               # digest" - three causes, none of them the one that happened. A reader sent looking for a
+               # disagreement that was never found is worse off than a reader told the check measured nothing.
+               if grep -q '^VERDICT: STALE SOURCE' /tmp/cross-check.out; then
+                 echo "CROSS-CHECK RED: the duplicate report is stale - no full read has regenerated it, so this step measured nothing about the routes and nothing here is a green. See the VERDICT line above for its age and the runs that failed after it."
+               else
+                 echo "CROSS-CHECK RED: the duplicate report and the release lists disagree, a class count moved, or a sidecar states the wrong digest - see COMPARE and RED above"
+               fi
+               exit 1 ;;
             3) echo "CROSS-CHECK DID NOT RUN: could-not-measure - the lists or the sidecars could not be read, and nothing here is a green"; exit 3 ;;
             124) echo "CROSS-CHECK DID NOT RUN: the 200s wrapper stopped it before it finished, so nothing here is a green"; exit 3 ;;
             *) echo "CROSS-CHECK DID NOT RUN: route-freshness exited $rc, and nothing here is a green"; exit 3 ;;
