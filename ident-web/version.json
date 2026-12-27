@@ -1,10 +1,7 @@
 {
   "product": "ident",
-  "build": "v9f39bc8",
-  "version": "2.2.97",
+  "build": "v2b7a9f3",
+  "version": "2.2.98",
   "server": "v4ee37d3",
-  "id_def": 4,
-  "repository": "aethongroup/aethon-desktop",
-  "cache": "v9f39bc8",
-  "builtAt": "2026-12-27T18:06:57.000Z"
+  "id_def": 4
 }
