@@ -80,6 +80,25 @@ def check_row(row, root):
     return 'PASS', '%s: %s:%d falls back to %r, the setting defaults to %r' % (product, rel, line_no, found, sd.get('expect', 'auto'))
 
 
+def absent_verdict(row):
+    """(verdict, line) for a row that declares its subject absent from this tree.
+
+    Run 52077284569 (27 Dec) went red on maktab-library: its source is not in this tree, and this lane cannot dispatch a job
+    in that repository at all - three dispatches (51420668255, 51769024629, 51985141373) each produced a job with zero steps
+    and no log. A gate that waits for a capability nobody has is a red that teaches people to scroll past reds. But an
+    absence must not read as a pass either: it carries its reason, its evidence and what would put it back, and the summary
+    counts it apart from the rows that agreed. A row that says "absent" and nothing else is a FAIL, because one word must
+    never be able to silence a subject.
+    """
+    a = row.get('absent')
+    missing = [k for k in ('reason', 'evidence', 'put_back') if not (isinstance(a, dict) and str(a.get(k) or '').strip())]
+    if missing:
+        return 'FAIL', ('%s: the row is declared absent without %s, so nobody can tell a known gap from a silenced row'
+                        % (row.get('product'), ', '.join(missing)))
+    return 'ABSENT', ('%s: %s - CHECKED NOWHERE. Evidence: %s. It comes back when: %s'
+                      % (row.get('product'), a['reason'], a['evidence'], a['put_back']))
+
+
 def run(pins_path=PINS, root=ROOT):
     with open(pins_path, encoding='utf-8') as handle:
         doc = json.load(handle)
@@ -89,14 +108,32 @@ def run(pins_path=PINS, root=ROOT):
         return 3
     bad = 0
     could = 0
+    absent = 0
     for row in rows:
+        if 'absent' in row:
+            # A SUBJECT THIS TREE DOES NOT CARRY IS DECLARED ABSENT, NOT SILENTLY DROPPED AND NOT LEFT AS A RED THAT NOBODY
+            # CAN ACT ON. Run 52077284569 (27 Dec) went red on maktab-library: its source is not in this tree, and this lane
+            # cannot dispatch a job in that repository at all - three dispatches (51420668255, 51769024629, 51985141373) each
+            # produced a job with zero steps and no log. A gate that waits for a capability nobody has is a red that teaches
+            # people to scroll past reds. But an absence must not read as a pass either, so it is printed with its reason, its
+            # evidence and what would put it back, and the summary counts it apart from the rows that agreed. A row cannot
+            # declare itself absent without those three, because "absent" with no reason is a row somebody silenced.
+            verdict, line = absent_verdict(row)
+            print('%-15s %s' % (verdict + ':', line))
+            if verdict == 'FAIL':
+                bad += 1
+            else:
+                absent += 1
+            continue
         verdict, line = check_row(row, root)
         print('%-15s %s' % (verdict + ':', line))
         if verdict == 'FAIL':
             bad += 1
         elif verdict == 'COULD-NOT-CHECK':
             could += 1
-    print('defaults: %d row(s), %d agreed, %d disagreed, %d could not be checked' % (len(rows), len(rows) - bad - could, bad, could))
+    print('defaults: %d row(s), %d agreed, %d disagreed, %d could not be checked, %d absent (absent means the subject is not'
+          ' in this tree and its default is checked NOWHERE - it is a named gap, not a pass)'
+          % (len(rows), len(rows) - bad - could - absent, bad, could, absent))
     if bad:
         return 1
     if could:
@@ -144,7 +181,26 @@ def self_test():
             if not ok:
                 bad += 1
                 print('       ' + line)
-    print('look-pins-defaults self-test: %d of %d cases behaved' % (len(cases) - bad, len(cases)))
+    # A DECLARED ABSENCE, AND THE PLANTED CASE THAT KEEPS IT HONEST. The first is counted absent and prints its reason; the
+    # second is a row that says "absent" and nothing else, which must be a FAIL - otherwise any row could be silenced by
+    # typing one word, and the gate would report a clean run over a subject nobody checked.
+    # These two drive absent_verdict itself - the function run() calls - so the planted case cannot pass while the gate
+    # behaves differently.
+    for name, row_in, want in (
+        ('a declared absence carries its reason',
+         {'product': 'fixture', 'absent': {'reason': 'the source is not in this tree',
+                                           'evidence': 'a dispatch there produced a job with zero steps',
+                                           'put_back': 'the source is checked out here, or a job runs there'}}, 'ABSENT'),
+        ('a bare "absent" is refused', {'product': 'fixture', 'absent': True}, 'FAIL'),
+        ('an absence missing its put-back', {'product': 'fixture', 'absent': {'reason': 'r', 'evidence': 'e'}}, 'FAIL'),
+    ):
+        got, line = absent_verdict(row_in)
+        ok = got == want
+        print(('PASS: ' if ok else 'FAIL: ') + '%-38s -> %s' % (name, got))
+        if not ok:
+            bad += 1
+            print('       ' + line)
+    print('look-pins-defaults self-test: %d of %d cases behaved' % (len(cases) + 3 - bad, len(cases) + 3))
     return 0 if bad == 0 else 1
 
 

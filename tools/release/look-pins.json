@@ -173,6 +173,12 @@
     {
       "kind": "default",
       "product": "maktab-library",
+  "absent": {
+   "reason": "its source (src/app.js) is not in this tree, and this lane cannot dispatch a job in aethongroup/maktab-library at all",
+   "evidence": "three dispatches - 51420668255, 51769024629, 51985141373 - each produced a job with zero steps, an empty runner name and no log; run 52077284569 on 27 Dec 07:49Z is the run that went red on it",
+   "put_back": "the library's source is checked out here, or a job can run in that repository - the account's private-repo Actions allowance renews on 1 January 2027, or a Pages token arrives and the page the host serves is read instead (gate.planned_read below)",
+   "checked_nowhere": true
+  },
       "scope": "every book and every file in the library",
       "value": {
         "option_number": 6,
