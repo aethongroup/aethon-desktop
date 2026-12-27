@@ -6452,3 +6452,12 @@ The rule that follows: a cut's identity should come from a commit that is alread
 dispatched - the publisher pins source_sha for the app tree already, and the harness commit is the one that
 moves - so that "the same version, the same bytes" is a property of the dispatch rather than a hope about the
 clock.
+
+## A tracked copy of a generated file is a second source, and it lags
+
+Measured 2026-12-27 on the room. `alhayat-room/deploy/room-server.js` is tracked, and `build.sh` rewrites it with
+`cp server/room-server.js deploy/room-server.js` on every build, so the committed copy is whatever the last build
+happened to leave: it was ten lines behind its source, missing the `/ws` route that answers 401 before it looks at
+the Upgrade header. A deploy is not affected, because the build rewrites the file first, but anyone reading the
+tree instead of the build sees a route that is not there. A generated file belongs out of the tree or out of the
+build's way, never in both.
