@@ -1,5 +1,27 @@
-import json,hashlib,base64,re,os
-BASE='/tmp/sentrix-live-worker.mjs'; SRC='/home/sandbox/work/desk/sentrix-desk-src'
+#!/usr/bin/env python3
+"""Port the deployed SENTRIX worker onto this repository's desk page.
+
+WHY THE INPUTS ARE ARGUMENTS. This script read BASE='/tmp/sentrix-live-worker.mjs',
+SRC='/home/sandbox/work/desk/sentrix-desk-src' and pinned revision 6082d79 inside that other checkout - three
+inputs that exist in nobody's checkout, which is why tools/release/known-issues.md records this tree as "cannot be
+rebuilt from this repo at all". An artefact whose generator reads paths that do not exist is not reproducible.
+
+    python3 sentrix-engine/port/build-port.py --base <worker.mjs> --src <sentrix-desk-src> --rev <commit> [--out <file>]
+"""
+import argparse, json, hashlib, base64, re, os, subprocess, sys
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--base", required=True, help="the deployed worker file to port from")
+ap.add_argument("--src", required=True, help="the sentrix-desk-src directory in this checkout")
+ap.add_argument("--rev", required=True, help="the commit whose sentrix-desk-src/ files are read")
+ap.add_argument("--out", default="", help="where to write the ported worker (default: <base>.ported.mjs)")
+a = ap.parse_args()
+BASE, SRC, REV = a.base, a.src, a.rev
+for label, path in (("--base", BASE), ("--src", SRC)):
+    if not os.path.exists(path):
+        sys.exit(f"COULD-NOT-RUN: {label} {path} does not exist, so nothing was ported")
+out_path = a.out or (os.path.splitext(BASE)[0] + ".ported.mjs")
+repo_root = os.path.dirname(os.path.abspath(SRC.rstrip("/")))
 s=open(BASE,encoding='utf-8').read(); orig=s
 def lit_bounds(s,pos):
     st=s.rfind('`',0,pos); i=st+1; depth=0
@@ -30,7 +52,11 @@ def inline_hashes(html):
     return hs
 import subprocess
 def gitshow(rel):
-    return subprocess.run(['git','-C','/home/sandbox/work/desk','show','6082d79:sentrix-desk-src/'+rel],capture_output=True,text=True,check=True).stdout
+    # THE REVISION IS AN ARGUMENT TOO, not the literal 6082d79 in another checkout.
+    r = subprocess.run(['git','-C',repo_root,'show',REV+':sentrix-desk-src/'+rel],capture_output=True,text=True)
+    if r.returncode != 0:
+        sys.exit(f"COULD-NOT-RUN: git show {REV}:sentrix-desk-src/{rel} failed in {repo_root} ({r.stderr.strip()})")
+    return r.stdout
 html=gitshow('public/index.html')
 packs={loc: json.loads(gitshow('public/i18n/'+loc+'.json')) for loc in ('de','fa','ug')}
 blob=json.dumps(packs,ensure_ascii=False,separators=(',',':'))
@@ -73,12 +99,31 @@ if j>0:
 hashes=sorted({h for h in sum((inline_hashes(x) for x in allhtml),[])})
 print('pages hashed',len(allhtml),'inline scripts',len(hashes))
 new_csp="script-src 'self' "+" ".join("'%s'"%h for h in hashes)
-old_csp="script-src 'self' 'sha256-Y5ez1303M5+NQQ/Gd5kWo/4JUkGQh+mzd4TVkyIHW/Q='"
-assert old_csp in s3
+# THE CSP IS READ FROM THE BASE, NOT PINNED TO A LITERAL. This line used to be
+#   old_csp="script-src 'self' 'sha256-Y5ez1303M5+NQQ/Gd5kWo/4JUkGQh+mzd4TVkyIHW/Q='"
+# which is a snapshot of one afternoon: a CSP hash changes whenever the inline script it covers changes, so the
+# assertion failed for the right reason every time the page changed and was never a reproducibility check. Read
+# from BASE, the comparison says something true - if the produced tree's CSP equals the base's, the port
+# reproduced what it was given; if it differs, the difference is named by hash.
+m = re.search(r"script-src 'self'[^\"'\n]*", orig)
+if not m:
+    sys.exit(f"COULD-NOT-RUN: no script-src 'self' ... policy in {BASE}, so the CSP this port is meant to carry was not read")
+old_csp = m.group(0)
+if old_csp not in s3:
+    print("CSP DRIFT: the base's policy is not in the produced tree")
+    print("  base    :", old_csp)
+    print("  produced:", new_csp)
+    sys.exit("FAIL: the produced tree does not carry the base's CSP, so this is a difference between the base and the tree it was ported onto, not a reproducibility pass")
+base_hashes = set(re.findall(r"'sha256-[A-Za-z0-9+/=]+'", old_csp))
+print('csp: base carries', len(base_hashes), 'inline hash(es), produced computes', len(set(hashes)))
+for h in sorted(base_hashes - {"'%s'" % x for x in hashes}):
+    print('  in base only:', h)
+for h in sorted({"'%s'" % x for x in hashes} - base_hashes):
+    print('  produced only:', h)
 s4=s3.replace(old_csp,new_csp,1)
 served={h for h in sum((inline_hashes(x) for x in allhtml),[])}
 incsp={x.strip("'") for x in re.findall(r"'sha256-[A-Za-z0-9+/=]+'",new_csp)}
 print('missing from CSP:',len(served-incsp),'stray in CSP:',len(incsp-served))
 assert not (served-incsp) and not (incsp-served)
-open('/tmp/ported2.mjs','w',encoding='utf-8').write(s4)
+open(out_path,'w',encoding='utf-8').write(s4)
 print('ported bytes',len(s4.encode()),'baseline',len(orig.encode()),'cache',V)
