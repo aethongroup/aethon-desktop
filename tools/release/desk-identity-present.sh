@@ -56,7 +56,12 @@ newest_release() { # <family> -> the newest published tag of that family
     jq -r --arg pre "${fam}-v" '[.[] | select(.draft==false) | select(.tag_name|startswith($pre)) | .tag_name]
       | sort_by(ltrimstr($pre)|split(".")|map(tonumber? // 0)) | last // ""' "$RELEASES_FILE" 2>/dev/null
   else
-    printf '%s\n' "$TAGS" | grep -E "^${fam}-v[0-9]" | sort -Vr | head -1
+    # SED, NOT HEAD, AND THE REASON IS SIGPIPE. This script runs under `set -uo pipefail`, and `head -1` closes the
+    # pipe as soon as it has its line: the upstream sort then dies of SIGPIPE, the pipeline answers 141, and the whole
+    # step reads as a failure of the thing it was measuring. Measured 2026-12-27 on run 52087258216, step 4, exit 141
+    # with no annotation - a check that stops reading is indistinguishable from a check that found nothing. sed reads
+    # the stream to the end and prints the line it was asked for, so the pipeline's status is the reader's, not a race.
+    printf '%s\n' "$TAGS" | grep -E "^${fam}-v[0-9]" | sort -Vr | sed -n '1p'
   fi
 }
 
@@ -154,7 +159,7 @@ check_all() {
     # release is a real state and is said as one; COULD-NOT-RUN is kept for the case where no published release
     # could be found at all, and for a read that failed for a reason that is not a 404.
     tag=""; id=""; skipped=""; local rc why cand
-    for cand in $(printf '%s\n' "$TAGS" | grep -E "^${fam}-v[0-9]" | sort -Vr | head -3); do
+    for cand in $(printf '%s\n' "$TAGS" | grep -E "^${fam}-v[0-9]" | sort -Vr | sed -n '1,3p'); do
       id=$(identity_of "$cand"); rc=$?
       if [ "$rc" -ne 0 ]; then
         why=""; [ -r "$WHY_FILE" ] && why=$(cat "$WHY_FILE")

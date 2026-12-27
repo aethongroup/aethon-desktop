@@ -68,6 +68,11 @@ jobs:
         run: bash tools/release/desk-identity-present.sh --repo "$GITHUB_REPOSITORY"
 
       - name: Which desktop releases package a web build older than their site's
+        # ALWAYS, BECAUSE THIS IS THE MEASUREMENT AND THE STEP BEFORE IT IS A DIFFERENT ONE. Measured 2026-12-27 on run
+        # 52087258216: step 4 died of SIGPIPE (141), and because this step had the default `if: success()` it was
+        # skipped - so a scheduled check that exists to answer the desk-behind question answered nothing, and the red
+        # that should have been filed was skipped behind it too. One failing question must not cancel the other.
+        if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # Through the adapter: this is the step that can say "I could not look" (3) or "nothing to look
@@ -85,7 +90,12 @@ jobs:
           bash tools/release/gate-exit.sh "desk-behind-fleet.sh (which desktop releases package an older web build)" "$rc" "$log"
 
       - name: A red here opens one issue and keeps it open
-        if: failure()
+        # ALWAYS WITH A FAILURE TEST INSIDE, NOT `if: failure()` ALONE. `failure()` is right about when to run, but the
+        # step itself must not be able to die quietly: measured 2026-12-27, this step exited 3 on the run where step 4
+        # had failed, so the red reached nobody and the run showed a number instead of a sentence. Every gh call here
+        # now reports its own failure as an annotation and the step ends 0, because a filing failure is a message
+        # about the filing, not a second failure of the measurement.
+        if: always() && failure()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # One issue, found by its exact title and commented on rather than duplicated. The body names the run and
@@ -107,14 +117,20 @@ jobs:
             "The failing step's own sentence is in the run. For the whole log as an issue body: dispatch job-log-digest.yml with run_id ${GITHUB_RUN_ID}." \
             "" \
             "This issue is closed by the next green run and commented on by every red one, so it stays one place rather than one per hour.")"
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body" \
-              || echo "::error::the tracking issue $existing could not be commented on, so this red reached nobody"
-            echo "commented on the open tracking issue #$existing"
+          if [ -n "${existing:-}" ]; then
+            if gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"; then
+              echo "commented on the open tracking issue #$existing"
+            else
+              echo "::error::the tracking issue $existing could not be commented on (gh exit $?), so this red reached nobody"
+            fi
           else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" \
-              || echo "::error::the tracking issue could not be opened, so this red reached nobody"
+            if gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; then
+              echo "opened the tracking issue"
+            else
+              echo "::error::the tracking issue could not be opened (gh exit $?), so this red reached nobody"
+            fi
           fi
+          exit 0
 
       - name: A green run closes the issue it opened
         if: success()
