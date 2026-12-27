@@ -84,23 +84,41 @@ out["id_def"] = 4
 open("deploy/public/version.json", "w").write(json.dumps(out, ensure_ascii=False, indent=2) + "\n")
 print("composed version.json carries build " + out["build"])
 COMPOSE
-# The build stamp: the served page names itself and the version it is, taken from version.json
-# so the version is typed once. An installed app says which served page it wraps; the shared
-# desktop release refuses to package a page it cannot identify.
-node -e '
+# THE PAGE NAMES THE BUILD IT IS, NOT THE NUMBER SOMEONE TYPED. On 2026-12-27 the fleet's served-document
+# checker began reding a page that prints a display stamp where a content id belongs, and the room's page was
+# printing alhayat-room-web-1.5.320 - a name that says which release a human cut, and nothing about the bytes.
+# The id is derived here, before the stamp needs it, and the same derivation feeds /version/web.json below: one
+# derivation in this file, so the page and the document it is served with cannot name two builds. The number a
+# person reads stays where people read it - the alhayat-web marker written a few lines down, version.json, and
+# the release notes - and only the meta changes meaning.
+WEB_ID=$(python3 ../tools/release/build-id.py alhayat-room --from-tree app 2>/dev/null | tail -1)
+[ -n "$WEB_ID" ] || {
+  echo "COULD-NOT-RUN: the content id of this tree could not be derived, so the page would print no build and the deploy's own read-back would have nothing to compare"
+  exit 3
+}
+# The build stamp: the served page names the build it is, derived from the tree so it cannot be typed. An
+# installed app says which served page it wraps; the shared desktop release refuses to package a page it cannot
+# identify.
+WEB_ID="$WEB_ID" node -e '
 const fs = require("fs");
 const ahDoc = JSON.parse(fs.readFileSync("app/version.json", "utf8"));
 // `version` is what an APK can prove: it names the file the pointer serves, so it only moves when that
 // file does. `webVersion` is the page stamp and moves with the web payload. They were one field until
 // 2026-12-16, and one field cannot be both - the pointer was left advertising a version no asset carried.
 const v = ahDoc.webVersion || ahDoc.version;
+// THE ID, NOT THE VERSION. A page that prints its release number here answers "which cut was this" when the
+// question is "which bytes are these", and two deploys of one number answer it identically. The checker reads
+// this field against the build field of the version document the same deploy writes, so the two are one value
+// from one derivation (build-id.py over app/).
+const id = (process.env.WEB_ID || "").trim();
+if (!/^v[0-9a-f]{7,}$/.test(id)) throw new Error("the derived content id is " + JSON.stringify(id) + ", which is not a v-plus-hex id, so the page would print a name nothing can compare");
 const p = "deploy/public/index.html";
 let s = fs.readFileSync(p, "utf8");
-if (s.indexOf("name=\"build\"") !== -1) throw new Error("build stamp found in app/index.html - it must come from version.json only");
+if (s.indexOf("name=\"build\"") !== -1) throw new Error("build stamp found in app/index.html - it must come from build-id.py only");
 if (s.indexOf("</head>") === -1) throw new Error("no </head> in index.html to carry the build stamp");
-s = s.replace("</head>", `<meta name="build" content="alhayat-room-web-${v}">` + "\n" + "</head>");
+s = s.replace("</head>", `<meta name="build" content="${id}">` + "\n" + "</head>");
 fs.writeFileSync(p, s);
-console.log("build stamp: alhayat-room-web-" + v);
+console.log("build stamp: " + id + " (page version alhayat-web-" + v + ")");
 '
 # AND EVERY LOCAL SCRIPT ASKS FOR THE BUILD IT BELONGS TO. A browser holding an old app.js under the same URL
 # can pair it with a new index.html, and the pair throws instead of drawing - a student who sees that does not
@@ -110,7 +128,7 @@ node ../build/version-scripts.mjs deploy/public/index.html
 # The service worker names the same build, from the same file. A cache name typed by hand is how the
 # room once shipped a new page behind a worker that still said alhayat-1.5.11: the browser had no
 # reason to install it, and the cache-first handler kept serving the old shell.
-node -e '
+WEB_ID="$WEB_ID" node -e '
 const fs = require("fs");
 const ahDoc = JSON.parse(fs.readFileSync("app/version.json", "utf8"));
 // `version` is what an APK can prove: it names the file the pointer serves, so it only moves when that
@@ -134,7 +152,12 @@ const h = crypto.createHash("sha256");
 for (const f of ["index.html", "app.js", "styles.css", "i18n.js"]) {
   try { h.update(fs.readFileSync("deploy/public/" + f)); } catch (e) { h.update(f); }
 }
-const stamp = v + "-" + h.digest("hex").slice(0, 8);
+// THE NAME CARRIES THE IDENTITY OF THE PAGE AS WELL AS THE VERSION. The page prints the content id in its meta
+// and this worker name has to describe the same build, or the host says two things about one deploy - which is
+// the check-worker-stamp question, and the fleet reads a page naming an id against a worker naming only a
+// version as a disagreement. The payload hash stays: the id is derived from the committed tree, and a generated
+// file that changed without the tree moving would otherwise leave a phone holding the old shell.
+const stamp = v + "-" + (process.env.WEB_ID || "") + "-" + h.digest("hex").slice(0, 8);
 fs.writeFileSync(out, s.replace(line, "const VERSION = \"" + stamp + "\";"));
 console.log("service worker cache: alhayat-" + stamp);
 '
@@ -179,11 +202,8 @@ console.log("page version marker: alhayat-web-" + v);
 # with the tree whenever the versions agree - including when the bytes moved - so the bytes guard could not see
 # a rebuild with the same commit, and the comparison it shipped with had to be an interim that compared
 # commits. A tree whose id cannot be derived stops the build rather than writing a document naming no build.
-WEB_ID=$(python3 ../tools/release/build-id.py alhayat-room --from-tree app 2>/dev/null | tail -1)
-[ -n "$WEB_ID" ] || {
-  echo "COULD-NOT-RUN: the content id of this tree could not be derived, so the document this deploy serves would name no build and the bytes guard could not compare it"
-  exit 3
-}
+# The id itself is derived above, where the page stamp needs it; this step reads the same variable, so the
+# page's meta and this document's build are one value and not two derivations that happen to agree today.
 WEB_ID="$WEB_ID" node -e '
 const fs = require("fs");
 const ahDoc = JSON.parse(fs.readFileSync("app/version.json", "utf8"));

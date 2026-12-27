@@ -59,8 +59,19 @@ export function compare(app, live) {
      reported by a check that could not see the difference between a version and its digest. The version is
      the part before the first dash; a page at 1.5.146 against a worker at 1.5.147-... still drifts, and the
      self-test holds both directions. */
+  /* SINCE 2026-12-27 THE LABEL IS A CONTENT ID, SO THE VERSION IS NO LONGER IN IT. The page prints the build
+     the bytes are (v-plus-hex) and keeps the release number in the alhayat-web marker beside it, because the
+     fleet's served-document checker reds a display stamp in that meta. So the self-agreement question changes
+     with the label: an id-shaped label has to be carried by the worker's cache name (alhayat-<version>-<id>-<hash>),
+     and a display label keeps the version rule this check has always had. Both shapes are tested below, because
+     an APK cut from an older tree still carries the old shape and this check reads it. */
+  const labelIsId = /^v[0-9a-f]{7,}$/.test(String(live.label || ''));
   const swVersionOnly = live.swVersion ? String(live.swVersion).split('-')[0] : '';
-  if (live.label && swVersionOnly && !live.label.endsWith(swVersionOnly)) {
+  if (live.label && live.swVersion && labelIsId) {
+    if (!String(live.swVersion).includes(live.label)) {
+      problems.push(`the served page calls itself ${live.label} while its service worker says ${live.swVersion}, so the site disagrees with itself`);
+    }
+  } else if (live.label && swVersionOnly && !live.label.endsWith(swVersionOnly)) {
     problems.push(`the served page calls itself ${live.label} while its service worker says ${live.swVersion}, so the site disagrees with itself`);
   }
 
@@ -161,6 +172,13 @@ function selfTest() {
   // And the other direction still holds with a hash present: 1.5.146 against 1.5.147-... is drift.
   r = compare(app({ label: 'alhayat-room-web-1.5.147' }), live({ label: 'alhayat-room-web-1.5.146', swVersion: '1.5.147-64fa500f' }));
   ok(r.problems.some((p) => /disagrees with itself/.test(p)), 'a version behind the worker still drifts when the worker carries a hash');
+
+  // THE ID SHAPE THE SITE SERVES FROM 2026-12-27: the label is a content id and the worker cache name carries it
+  // after the release (alhayat-1.5.321-v3e85444-1ca92289). Same id, so no drift; another id, drift.
+  r = compare(app({ label: 'v3e85444' }), live({ label: 'v3e85444', swVersion: '1.5.321-v3e85444-1ca92289' }));
+  ok(!r.problems.some((p) => /disagrees with itself/.test(p)), 'an id label the worker cache name carries does not drift');
+  r = compare(app({ label: 'v3e85444' }), live({ label: 'v3e85444', swVersion: '1.5.321-v0badf00-1ca92289' }));
+  ok(r.problems.some((p) => /disagrees with itself/.test(p)), 'an id label the worker cache name does not carry is drift');
 
   r = compare(app({ label: null }), live());
   ok(r.problems.some((p) => /packaged page carries no build label/.test(p)), 'an app that cannot name its build is drift');

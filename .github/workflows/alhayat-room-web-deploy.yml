@@ -690,18 +690,23 @@ jobs:
           for i in $(seq 1 18); do
             curl -fsS -H 'cache-control: no-cache' "https://alhayat-room.aethongroup.workers.dev/sw.js" -o /tmp/live-sw.js || true
             curl -fsS -H 'cache-control: no-cache' "https://alhayat-room.aethongroup.workers.dev/" -o /tmp/live-index.html || true
-            LIVE=$(grep -m1 -oE 'alhayat-room-web-[0-9]+\.[0-9]+\.[0-9]+' /tmp/live-index.html 2>/dev/null | head -1 | sed 's/.*alhayat-room-web-//')
+            # THE PAGE'S RELEASE IS READ FROM ITS MARKER, NOT ITS BUILD META. Since 2026-12-27 the meta names
+            # the content id (the same id /version/web.json carries), so it cannot be ordered against this
+            # run's number; the alhayat-web-<version> marker beside it is the release a person reads, and it is
+            # what this loop has always meant by "which build is live". The worker's cache name begins with
+            # that release, which is the prefix tested below.
+            LIVE=$(grep -m1 -oE 'alhayat-web-[0-9]+\.[0-9]+\.[0-9]+' /tmp/live-index.html 2>/dev/null | head -1 | sed 's/.*alhayat-web-//')
             if [ -n "$LIVE" ] && grep -q "const VERSION = \"$LIVE" /tmp/live-sw.js 2>/dev/null; then
               if [ "$LIVE" = "$V" ]; then
-                echo "live: this run's build is what the site serves - page alhayat-room-web-$V, service worker cache alhayat-$LIVE"
+                echo "live: this run's build is what the site serves - page alhayat-web-$V, service worker cache alhayat-$LIVE"
                 exit 0
               fi
               NEWEST=$(printf '%s\n%s\n' "$V" "$LIVE" | sort -V | tail -1)
               if [ "$NEWEST" = "$LIVE" ]; then
-                echo "live: a LATER build is on the site - it serves alhayat-room-web-$LIVE, this run deployed $V, and $V was superseded. That is a pass: the deploy landed and a newer one replaced it."
+                echo "live: a LATER build is on the site - it serves alhayat-web-$LIVE, this run deployed $V, and $V was superseded. That is a pass: the deploy landed and a newer one replaced it."
                 exit 0
               fi
-              echo "FAIL: the site serves an OLDER build than this run deployed - it serves alhayat-room-web-$LIVE and this run deployed $V, six minutes after the upload."
+              echo "FAIL: the site serves an OLDER build than this run deployed - it serves alhayat-web-$LIVE and this run deployed $V, six minutes after the upload."
               exit 1
             fi
             sleep 20
@@ -710,7 +715,7 @@ jobs:
             echo "FAIL: the site serves a build this run cannot account for - neither this run's $V nor a newer one, six minutes after the upload."
             echo "-- live sw.js says:"; grep -m1 'const VERSION' /tmp/live-sw.js || echo "   (no VERSION line read)"
             echo "-- live page says:";  grep -m1 'name="build"' /tmp/live-index.html || echo "   (no build meta read)"
-            echo "-- this run deployed: alhayat-room-web-$V"
+            echo "-- this run deployed: alhayat-web-$V"
             exit 1
           fi
           echo "COULD-NOT-RUN: the site could not be read back in six minutes, so whether it serves this build is unknown. Nothing here is evidence about the deploy, and it is not a failure."
