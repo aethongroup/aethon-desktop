@@ -60,7 +60,13 @@ check() { # check <expect> <assets> <product>
   local slug
   slug=$(printf '%s' "$product" | tr -c 'A-Za-z0-9' '-' | sed 's/-\{2,\}/-/g; s/^-//; s/-$//')
   [ -n "$slug" ] || { echo "COULD-NOT-RUN: the product name '$product' has no letters or digits in it, so no file name can be built from it"; return 3; }
-  for c in $containers; do
+  # THE REQUIREMENT FOLLOWS THE INSTALLERS THAT ARE ACTUALLY GOING OUT. A container in the expectations whose
+  # installer is not on the release has nothing to unblock, and requiring its pair made the mac exception
+  # unreachable: measured 2026-12-27, LUCID 1.10.179's mac leg was never given a runner, publish-gate.sh excused
+  # it on the run's own annotation, and this gate then refused the release for "mac carries no
+  # LUCID-macos-unblock.txt" - a check that cannot pass on the one path it exists to allow. An absent installer
+  # is the publish gate's business and it refuses it there unless the record excuses it.
+  while IFS=$'\t' read -r c _asset; do
     local kinds="" label=""
     case "$c" in
       win*)   kinds="windows:txt windows:cmd" ; label="windows" ;;
@@ -68,6 +74,10 @@ check() { # check <expect> <assets> <product>
       linux*) kinds="linux:txt linux:sh" ; label="linux" ;;
       *) continue ;;
     esac
+    if [ -n "$_asset" ] && ! grep -qxF "$_asset" "$assets"; then
+      echo "SKIPPED: $c is not carried on this release ($_asset is absent), so there is no installer of its to unblock"
+      continue
+    fi
     looked=$((looked+1))
     local pair
     for pair in $kinds; do
@@ -85,8 +95,10 @@ check() { # check <expect> <assets> <product>
     if grep -qixF "${slug}-${label}-unblock.txt" "$assets"; then
       :
     fi
-  done
-  [ "$looked" -gt 0 ] || { echo "COULD-NOT-RUN: the expectations file names no desktop container, so there is nothing here to check"; return 3; }
+  done < <(jq -r '.[] | [.container, (.asset // "")] | @tsv' "$expect" 2>/dev/null)
+  # NOTHING CARRIED IS NOT A MISSING MEASUREMENT. Every desktop container excused leaves no installer to check,
+  # and publish-gate.sh has already refused or excused each absence before this runs.
+  [ "$looked" -gt 0 ] || { echo "PASS: no desktop installer is carried on this release, so there is no unblock to require"; return 0; }
   [ "$missing" -eq 0 ] || return 1
   echo "PASS: every desktop container ($looked) carries its unblock pair"
   return 0
@@ -146,7 +158,23 @@ EOF
   case_ "an asset list that is not there is could-not-run" "$dir/expect.json" "$dir/nope.txt" "LUCID" 3
   case_ "no product named is could-not-run, never a pass" "$dir/expect.json" "$dir/all.txt" "" 3
   # The installer alone must never satisfy the check: that is the release we have today, and it has to read red.
-  case_ "installers with no unblock are exactly the refusal" "$dir/mac-expect.json" "$dir/none.txt" "LUCID" 1
+  # THE FIXTURE CARRIES THE INSTALLER. It used to be none.txt, which does not hold the dmg the mac expectations
+  # name, so the case was passing for the wrong reason - an absent installer is now skipped, and a case about a
+  # carried installer with no unblock has to carry one.
+  cat > "$dir/macinstalleronly.txt" <<'EOF'
+LUCID-1.10.168-arm64.dmg
+EOF
+  case_ "installers with no unblock are exactly the refusal" "$dir/mac-expect.json" "$dir/macinstalleronly.txt" "LUCID" 1
+  # AND AN INSTALLER THAT IS NOT ON THE RELEASE HAS NO UNBLOCK TO CARRY. Without this the mac exception could
+  # never publish: the gate refused the very release publish-gate.sh had just excused.
+  cat > "$dir/winonly.txt" <<'EOF'
+LUCID.Setup.1.10.168.exe
+LUCID-windows-unblock.txt
+LUCID-windows-unblock.cmd
+EOF
+  case_ "a container whose installer is absent is skipped, not refused" "$dir/expect.json" "$dir/winonly.txt" "LUCID" 0
+  case_ "an absent mac installer needs no mac unblock" "$dir/mac-expect.json" "$dir/winonly.txt" "LUCID" 0
+  case_ "a carried installer still needs its pair" "$dir/mac-expect.json" "$dir/macinstalleronly.txt" "LUCID" 1
 
   echo "self-test: $ok/$total"
   [ "$ok" = "$total" ]

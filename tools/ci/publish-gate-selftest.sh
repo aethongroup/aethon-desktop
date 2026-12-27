@@ -60,14 +60,18 @@ ident "$V" win v1234567 > "$SC/build-identity-win.json"
 ident "$V" linux v1234567 > "$SC/build-identity-linux.json"
 ident "$V" mac v1234567 > "$SC/build-identity-mac.json"
 
+# THE PRODUCT IS IN THE FIXTURE BECAUSE THE GATE READS IT. Since 37c1931f4 the gate hands unblock-gate.sh the
+# product from these expectations, and a fixture without one answers COULD-NOT-RUN - so two cases that want a
+# pass were failing on a missing field rather than on the gate. Measured 2026-12-27: 2 of 18 failed at
+# origin/main for exactly this, and a self-test that is red on arrival is read as coverage it does not have.
 cat > "$SC/expect.json" <<'J'
-[{"container":"windows","asset":"LUCID.Setup.9.9.9.exe","identity":"build-identity-win.json","identity_container":"win"},
- {"container":"linux","asset":"LUCID-9.9.9.AppImage","identity":"build-identity-linux.json","identity_container":"linux"},
- {"container":"mac","asset":"LUCID-9.9.9-arm64.dmg","identity":"build-identity-mac.json","identity_container":"mac"}]
+[{"container":"windows","asset":"LUCID.Setup.9.9.9.exe","identity":"build-identity-win.json","identity_container":"win","product":"LUCID"},
+ {"container":"linux","asset":"LUCID-9.9.9.AppImage","identity":"build-identity-linux.json","identity_container":"linux","product":"LUCID"},
+ {"container":"mac","asset":"LUCID-9.9.9-arm64.dmg","identity":"build-identity-mac.json","identity_container":"mac","product":"LUCID"}]
 J
 cat > "$SC/expect-nomac.json" <<'J'
-[{"container":"windows","asset":"LUCID.Setup.9.9.9.exe","identity":"build-identity-win.json","identity_container":"win"},
- {"container":"linux","asset":"LUCID-9.9.9.AppImage","identity":"build-identity-linux.json","identity_container":"linux"}]
+[{"container":"windows","asset":"LUCID.Setup.9.9.9.exe","identity":"build-identity-win.json","identity_container":"win","product":"LUCID"},
+ {"container":"linux","asset":"LUCID-9.9.9.AppImage","identity":"build-identity-linux.json","identity_container":"linux","product":"LUCID"}]
 J
 
 # A release carrying every container, identity included.
@@ -75,13 +79,18 @@ cat > "$SC/full.json" <<'J'
 {"isDraft":true,"tagName":"cortex-desktop-v9.9.9","body":"CORTEX 9.9.9\n","assets":[
 {"name":"LUCID.Setup.9.9.9.exe"},{"name":"build-identity-win.json"},
 {"name":"LUCID-9.9.9.AppImage"},{"name":"build-identity-linux.json"},
-{"name":"LUCID-9.9.9-arm64.dmg"},{"name":"build-identity-mac.json"}]}
+{"name":"LUCID-9.9.9-arm64.dmg"},{"name":"build-identity-mac.json"},
+{"name":"LUCID-windows-unblock.txt"},{"name":"LUCID-windows-unblock.cmd"},
+{"name":"LUCID-linux-unblock.txt"},{"name":"LUCID-linux-unblock.sh"},
+{"name":"LUCID-macos-unblock.txt"},{"name":"LUCID-macos-unblock.command"}]}
 J
 # The same, with mac absent: the shape the billing limit produces.
 cat > "$SC/nomac.json" <<'J'
 {"isDraft":true,"tagName":"cortex-desktop-v9.9.9","body":"CORTEX 9.9.9\n","assets":[
 {"name":"LUCID.Setup.9.9.9.exe"},{"name":"build-identity-win.json"},
-{"name":"LUCID-9.9.9.AppImage"},{"name":"build-identity-linux.json"}]}
+{"name":"LUCID-9.9.9.AppImage"},{"name":"build-identity-linux.json"},
+{"name":"LUCID-windows-unblock.txt"},{"name":"LUCID-windows-unblock.cmd"},
+{"name":"LUCID-linux-unblock.txt"},{"name":"LUCID-linux-unblock.sh"}]}
 J
 
 # 1. The read is refused. A refused read is about the token, so the gate must not conclude anything about the
@@ -131,15 +140,22 @@ run_case "a mac leg that ran and failed refuses even with the runner note" 1 "RA
 printf 'release view\t0\tnomac.json\trepeat\nrelease download\t0\t-\tdownload,repeat\napi repos/aethongroup/aethon-desktop/actions/runs\t1\t-\trepeat\n' > "$SC/responses"
 run_case "an unreadable leg record refuses instead of excusing" 1 "could not be read, so whether mac" --mac-not-acquired 51287929153
 
-# 9. The excused mac must not open the door for anything else. Same never-acquired record, windows absent.
+# 9. The record was read, and it carries no mac job at all: the cut was never dispatched for mac. That is a
+#    hole the caller dug, not a runner the account refused, and it is refused in those words rather than as a
+#    record that could not be read.
+printf '{"jobs":[{"name":"win / win","conclusion":"success","started_at":"2026-12-23T08:06:08Z","id":31},{"name":"linux / linux","conclusion":"success","started_at":"2026-12-23T08:07:08Z","id":32}]}\n' > "$SC/jobs-nomacatall.json"
+printf 'release view\t0\tnomac.json\trepeat\nrelease download\t0\t-\tdownload,repeat\napi repos/aethongroup/aethon-desktop/actions/runs/51287929153/jobs\t0\tjobs-nomacatall.json\trepeat\n' > "$SC/responses"
+run_case "a cut never dispatched for mac is refused as never dispatched, not excused" 1 "was not dispatched for mac" --mac-not-acquired 51287929153
+
+# 10. The excused mac must not open the door for anything else. Same never-acquired record, windows absent.
 printf 'release view\t0\tnomac.json\trepeat\nrelease download\t0\t-\tdownload,repeat\napi repos/aethongroup/aethon-desktop/actions/runs/51287929153/jobs\t0\tjobs.json\trepeat\napi repos/aethongroup/aethon-desktop/check-runs/11/annotations\t0\tann-notacquired.json\trepeat\n' > "$SC/responses"
 cp "$SC/expect.json" "$SC/expect.json.tmp"
-printf '[{"container":"windows","asset":"LUCID.Setup.9.9.9.exe","identity":"build-identity-win.json","identity_container":"win"},{"container":"linux","asset":"LUCID-9.9.9.AppImage","identity":"build-identity-linux.json","identity_container":"linux"},{"container":"mac","asset":"LUCID-9.9.9-arm64.dmg","identity":"build-identity-mac.json","identity_container":"mac"}]\n' > "$SC/expect.json"
+printf '[{"container":"windows","asset":"LUCID.Setup.9.9.9.exe","identity":"build-identity-win.json","identity_container":"win","product":"LUCID"},{"container":"linux","asset":"LUCID-9.9.9.AppImage","identity":"build-identity-linux.json","identity_container":"linux","product":"LUCID"},{"container":"mac","asset":"LUCID-9.9.9-arm64.dmg","identity":"build-identity-mac.json","identity_container":"mac","product":"LUCID"}]\n' > "$SC/expect.json"
 printf '{"isDraft":true,"tagName":"cortex-desktop-v9.9.9","assets":[{"name":"LUCID-9.9.9.AppImage"},{"name":"build-identity-linux.json"}]}\n' > "$SC/nomac.json"
 run_case "an excused mac does not excuse a missing windows" 1 "windows: NO ARTIFACT" --mac-not-acquired 51287929153
 mv "$SC/expect.json.tmp" "$SC/expect.json"
 
-# 10. The artifact is there but its identity file is not: no identity, no publish.
+# 11. The artifact is there but its identity file is not: no identity, no publish.
 printf 'release view\t0\tnoident.json\trepeat\nrelease download\t0\t-\tdownload,repeat\n' > "$SC/responses"
 cat > "$SC/noident.json" <<'J'
 {"isDraft":true,"tagName":"cortex-desktop-v9.9.9","assets":[
@@ -149,35 +165,35 @@ cat > "$SC/noident.json" <<'J'
 J
 run_case "an artifact with no identity file refuses" 1 "linux: NO IDENTITY"
 
-# 11. An identity naming a different version than the release publishes under.
+# 12. An identity naming a different version than the release publishes under.
 printf 'release view\t0\tfull.json\trepeat\nrelease download\t0\t-\tdownload,repeat\n' > "$SC/responses"
 ident 9.9.8 win v1234567 > "$SC/build-identity-win.json"
 run_case "an identity naming another version refuses" 1 "windows: WRONG VERSION"
 ident "$V" win v1234567 > "$SC/build-identity-win.json"
 
-# 12. An identity naming another container: the file sits under a leg it does not describe.
+# 13. An identity naming another container: the file sits under a leg it does not describe.
 ident "$V" linux v1234567 > "$SC/build-identity-win.json"
 run_case "an identity naming another container refuses" 1 "windows: WRONG CONTAINER"
 ident "$V" win v1234567 > "$SC/build-identity-win.json"
 
-# 13. Two legs from different builds. One release, one build, one source commit.
+# 14. Two legs from different builds. One release, one build, one source commit.
 ident "$V" linux v9999999 > "$SC/build-identity-linux.json"
 run_case "a leg from a different build refuses" 1 "linux: DIFFERENT BUILD"
 ident "$V" linux v1234567 > "$SC/build-identity-linux.json"
 
-# 14. Every container holds and the gate stops before the flip without --apply. This is the only green case,
+# 15. Every container holds and the gate stops before the flip without --apply. This is the only green case,
 #     and it is here so a green run is a measured thing rather than the absence of a refusal.
 run_case "every container holding is a pass that publishes nothing without --apply" 0 "every check passed, nothing published"
 
-# 15. A caller that hands the gate an argument it does not take is a usage error, not a verdict.
+# 16. A caller that hands the gate an argument it does not take is a usage error, not a verdict.
 run_case "an unknown argument is a usage error, not a verdict" 64 "unknown argument" --bogus
 
-# 16. A family that ships every platform together cannot be published on a subset of assertions.
+# 17. A family that ships every platform together cannot be published on a subset of assertions.
 cp "$SC/expect-nomac.json" "$SC/expect.json"
 run_case "asserting a subset of a together-family refuses" 1 "ships every platform together"
 cp "$SC/expect.bak" "$SC/expect.json"
 
-# 17. THE SEAM THAT COST A RUN. The gate now asks annotate-platforms.sh to write the platform set, because the
+# 18. THE SEAM THAT COST A RUN. The gate now asks annotate-platforms.sh to write the platform set, because the
 #     block publish-platforms.sh reads is <!-- platform-set:start --> ... <!-- platform-set:end --> and the prose
 #     this gate used to write was not it: run 51287929153 wrote its sentence, promote-release asked
 #     publish-platforms.sh, and that answered "its body carries no platform set at all" about a body that had
@@ -213,7 +229,7 @@ else
   fails=$((fails + 1)); cases=$((cases + 1))
 fi
 
-# 18. And the gate has to be the one calling that writer. This is a shape check, not a behaviour check, and it is
+# 19. And the gate has to be the one calling that writer. This is a shape check, not a behaviour check, and it is
 #     here because the behaviour is only reachable with --apply, which this file does not exercise: the case above
 #     proves annotate's block is readable, and this one proves the gate asks annotate rather than the prose writer
 #     whose line nothing reads. A revert to the prose would put run 51287929153's refusal back with every
