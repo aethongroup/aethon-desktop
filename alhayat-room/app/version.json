@@ -1,10 +1,10 @@
 {
-  "version": "1.5.306",
-  "webVersion": "1.5.306",
+  "version": "1.5.307",
+  "webVersion": "1.5.307",
   "date": "2026-12-27",
   "notes": {
-    "ar": "الأزرار كلها بقت عيلة واحدة: نفس الظل ونفس الدور ونفس الطول، والمايك الزجاج زي ما هو. وشاشة التسجيل بقت ٤٠٠ على الكمبيوتر.",
-    "en": "Every button is one family now: same lift, same radius, same height, with the glass run control left as it is. The registration card is 400 on a desktop."
+    "ar": "الظل رجع على الأزرار الغامقة كمان.",
+    "en": "The lift reaches the ghost buttons too."
   },
   "id_def": 4
 }

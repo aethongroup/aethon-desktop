@@ -2964,12 +2964,19 @@ html[data-theme] [class][class].hero-btn:not(.ghost):disabled,html[data-theme] [
 /* THE EMPTY BUTTONS. One list, every class the app puts a ghost on: .btn.ghost, .btn-sm.ghost (picture sheet, mic,
    record share, workspace folder), .ah-btn.ghost (chat sheet tabs, library arrows), .go.ghost, .hero-btn.ghost,
    .hd-act.quiet, .banner .quiet. */
+/* THE GHOST FILL STAYS, THE FLAT SHADOW GOES. This block was written when the ghost buttons had no surface at all, and
+   it carried box-shadow:none with doubled specificity - which is why adding the lift to .btn-sm changed nothing on
+   اشرح: the computed shadow still read none on the served 1.5.306. Main's rule is one family for every button, so the
+   fill stays and the lift is named here with the same specificity that took it away. */
 html[data-theme] [class][class].ghost,html[data-theme] [class][class].quiet{
   background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06)) !important;
   color:var(--txt-80) !important;
   border:1px solid rgba(255,255,255,.22) !important;
-  box-shadow:none !important;
+  box-shadow:var(--btn-lift) !important;
   font-weight:700;
+}
+html[data-theme="light"] [class][class].ghost,html[data-theme="light"] [class][class].quiet{
+  box-shadow:var(--btn-lift-light) !important;
 }
 html[data-theme] [class][class].ghost:active:not(:disabled),html[data-theme] [class][class].quiet:active:not(:disabled){
   transform:translateY(3px);
