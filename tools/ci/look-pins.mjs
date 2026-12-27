@@ -526,37 +526,52 @@ async function checkServedStamp(who, served, pinsPath, { cannot, fail, lines }) 
   let re;
   try { re = new RegExp(st.pattern); }
   catch (e) { cannot(`${pinsPath}: ${who} the stamp pattern does not compile (${e.message}), so the page was not read`, `${who}: stamp pattern does not compile`); return; }
-  let body;
-  try {
-    const res = await fetch(`${where}${where.includes('?') ? '&' : '?'}cb=${Date.now()}`, { headers: { 'user-agent': 'aethon-look-pins/1' } });
-    if (!res.ok) { cannot(`${pinsPath}: ${who} the page at ${where} answered HTTP ${res.status}, so its build stamp was not read`, `${who}: stamp page unreadable`); return; }
-    body = await res.text();
-  } catch (e) {
-    cannot(`${pinsPath}: ${who} the page at ${where} could not be read (${e && e.message ? e.message : e}), so its build stamp was not read`, `${who}: stamp page unreadable`);
-    return;
-  }
-  const m = re.exec(body);
-  if (!m) {
-    cannot(`${pinsPath}: ${who} the page at ${where} carries no build stamp matching ${JSON.stringify(st.pattern)}, so which build it is was not established`, `${who}: no build stamp on the page`);
-    return;
-  }
-  const stamp = m[1];
-  const v = await servedVersion(served.version_url);
-  if (!v.ok) {
-    cannot(`${pinsPath}: ${who} the version document could not be read from ${served.version_url} - ${v.why}, so the stamp ${stamp} was not compared with it`, `${who}: version document unreadable`);
-    return;
-  }
   const field = st.version_field || 'webVersion';
-  const want = v.doc[field] ?? v.doc.version ?? null;
-  if (want === null) {
-    cannot(`${pinsPath}: ${who} ${served.version_url} names no ${field} and no version, so the stamp ${stamp} was not compared with anything`, `${who}: version document names no version`);
+
+  const pageStamp = async () => {
+    let body;
+    try {
+      const res = await fetch(`${where}${where.includes('?') ? '&' : '?'}cb=${Date.now()}`, { headers: { 'user-agent': 'aethon-look-pins/1' } });
+      if (!res.ok) return { kind: 'cannot', why: `the page at ${where} answered HTTP ${res.status}, so its build stamp was not read`, tag: `${who}: stamp page unreadable` };
+      body = await res.text();
+    } catch (e) {
+      return { kind: 'cannot', why: `the page at ${where} could not be read (${e && e.message ? e.message : e}), so its build stamp was not read`, tag: `${who}: stamp page unreadable` };
+    }
+    const m = re.exec(body);
+    if (!m) return { kind: 'cannot', why: `the page at ${where} carries no build stamp matching ${JSON.stringify(st.pattern)}, so which build it is was not established`, tag: `${who}: no build stamp on the page` };
+    return { kind: 'stamp', stamp: m[1] };
+  };
+  const servedVersionField = async () => {
+    const v = await servedVersion(served.version_url);
+    if (!v.ok) return { kind: 'cannot', why: `the version document could not be read from ${served.version_url} - ${v.why}, so the stamp was not compared with it`, tag: `${who}: version document unreadable` };
+    const want = v.doc[field] ?? v.doc.version ?? null;
+    if (want === null) return { kind: 'cannot', why: `${served.version_url} names no ${field} and no version, so the stamp was not compared with anything`, tag: `${who}: version document names no version` };
+    return { kind: 'want', want };
+  };
+  const once = async () => {
+    const a = await pageStamp();
+    if (a.kind === 'cannot') return a;
+    const b = await servedVersionField();
+    if (b.kind === 'cannot') return { ...b, why: `${b.why.replace(/^the version document/, 'the version document')} (the page said ${a.stamp})` };
+    if (String(b.want) !== String(a.stamp)) return { kind: 'mismatch', stamp: a.stamp, want: b.want };
+    return { kind: 'ok', stamp: a.stamp, want: b.want };
+  };
+
+  const first = await once();
+  if (first.kind === 'cannot') { cannot(`${pinsPath}: ${who} ${first.why}`, first.tag); return; }
+  if (first.kind === 'ok') { lines.push(`ok ${who}: the page's own build stamp ${first.stamp} is the build ${served.version_url} says it serves (${field})`); return; }
+
+  /* A DEPLOY BETWEEN THE TWO READS IS NOT AN INCONSISTENCY. Measured 2026-12-27 18:43: the room moved 1.5.305 to 1.5.306 inside a
+   * minute, and the two reads here are a page and a document fetched a moment apart, so a release landing between them would red a
+   * host that is perfectly consistent. One second read settles it: a deploy in flight agrees the second time, a real disagreement
+   * gives the same answer twice and is a finding. A red here has to mean the host disagrees with itself, or it stops being read. */
+  const second = await once();
+  if (second.kind === 'ok') {
+    lines.push(`ok ${who}: the page's own build stamp ${second.stamp} is the build ${served.version_url} says it serves (${field}) - read a second time because the first read caught a deploy in flight (${first.stamp} against ${first.want})`);
     return;
   }
-  if (String(want) !== String(stamp)) {
-    fail(`${pinsPath}: ${who} the page at ${where} says it is build ${stamp} and ${served.version_url} says the host serves ${want} at ${field} - the page and the document it is served with disagree`);
-    return;
-  }
-  lines.push(`ok ${who}: the page's own build stamp ${stamp} is the build ${served.version_url} says it serves (${field})`);
+  if (second.kind === 'cannot') { cannot(`${pinsPath}: ${who} ${second.why}`, second.tag); return; }
+  fail(`${pinsPath}: ${who} the page at ${where} says it is build ${second.stamp} and ${served.version_url} says the host serves ${second.want} at ${field} - the page and the document it is served with disagree, and both reads gave the same answer`);
 }
 
 /* ---------------------------------------------------------------------------------------------- self-test */
@@ -957,6 +972,30 @@ async function selfTest() {
       r.code === 3 && r.lines.some((l) => /carries no build stamp matching/.test(l)));
     page = '<html><head><meta name="build" content="app-web-1.5.305"></head></html>';
 
+    server.close();
+  }
+
+  /* A DEPLOY IN FLIGHT, PLANTED. The page is still the old build on the first read and the new one on the second, while the
+     version document already names the new one - which is exactly what a release landing between the two reads looks like. That
+     must be ok with the note and not a finding: a red has to mean the host disagrees with itself. */
+  {
+    const { createServer } = await import('node:http');
+    let reads = 0;
+    const server = createServer((req, res) => {
+      if (req.url.startsWith('/version.json')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ version: '1.5.306', webVersion: '1.5.306' })); return; }
+      reads += 1;
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end(`<meta name="build" content="app-web-${reads === 1 ? '1.5.305' : '1.5.306'}">`);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const live = `http://127.0.0.1:${server.address().port}`;
+    const d = base();
+    d.pins[0].rows[0].build = '1.5.305';
+    d.pins[0].served = { version_url: `${live}/version.json`, stamp: { where: `${live}/`, pattern: '<meta name="build" content="app-web-([0-9][0-9.]*)">', version_field: 'webVersion' } };
+    writeCss(css);
+    r = await run(d, { offline: false });
+    case_('a deploy landing between the two reads is ok on a second read, and says so',
+      r.code === 0 && r.lines.some((l) => /read a second time because the first read caught a deploy in flight \(1\.5\.305 against 1\.5\.306\)/.test(l)));
     server.close();
   }
 
