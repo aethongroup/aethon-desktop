@@ -43,6 +43,34 @@ app_lines() {
   sort -u -o "$out" "$out" 2>/dev/null || true
 }
 
+# --- WHY THE APP IS NO LONGER ALIVE, TOLD APART BY THE LOG --------------------
+# Three outcomes, and only one of them is a verdict on the product:
+#   app            the app's own process died with an exception of its own -> FAIL
+#   platform       the platform killed it and it never drew               -> COULD-NOT-RUN, reason quoted
+#   drew-platform  it drew, and something outside it killed it afterwards  -> its own sentence: not a
+#                                                                           pass, not the product's fault
+# Measured 2026-12-27 on PRISM 1.0.157 (run 52176649570): "Displayed dev.aethongroup.prism/.MainActivity:
+# +2s463ms", then sixteen seconds later "ActivityManager: Killing 5547:dev.aethongroup.prism/u0a174
+# (adj 0): depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc
+# com.google.android.gms.persistent". The gate called that FAIL, which named a healthy app for a machine's
+# death. The distinction is structural here, not a sentence someone has to remember.
+death_verdict() {  # $1 full logcat, $2 the app's own lines -> prints "<kind>\t<reason>"
+  local f="$1" a="$2" syscall drew
+  # The app's own death is an exception in ITS OWN lines. Both shapes are read because the two are not
+  # the same string in a real log: "FATAL EXCEPTION: main" when AndroidRuntime heads the crash, and a bare
+  # "AndroidRuntime: java.lang.RuntimeException: ..." when the head line went to another buffer - which is
+  # exactly what run 52175898552 carried, and what a check for the first shape alone would call unknown.
+  if grep -aqE 'FATAL EXCEPTION|AndroidRuntime: .*(Exception|Error)' "$a" 2>/dev/null; then
+    printf 'app\t%s\n' "$(grep -a -m1 -E 'FATAL EXCEPTION|AndroidRuntime: .*(Exception|Error)' "$a" | sed 's/.*AndroidRuntime: //')"
+    return 0
+  fi
+  syscall=$(grep -a -m1 -E "Killing [0-9]+:${PKG}[^ ]*.*(depends on provider|in dying proc|low memory|empty for [0-9]+s)" "$f" 2>/dev/null || true)
+  drew=$(grep -a -m1 -E "Displayed ${PKG}/" "$f" 2>/dev/null || true)
+  if [ -n "$syscall" ] && [ -n "$drew" ]; then printf 'drew-platform\t%s\n' "$syscall"; return 0; fi
+  if [ -n "$syscall" ]; then printf 'platform\t%s\n' "$syscall"; return 0; fi
+  printf 'unknown\tnone\n'
+}
+
 die_with_log() {
   adb_t logcat -d > "$OUT/logcat-fail.txt" 2>/dev/null
   app_lines "$OUT/logcat-fail.txt" "$OUT/app-lines.txt"
@@ -60,25 +88,24 @@ die_with_log() {
     fi
     could_not_run "$1 - the app never wrote a line, so whether it opens was not measured"
   fi
-  # THE PLATFORM CAN KILL A HEALTHY APP, AND THAT IS NOT A VERDICT ON THE APP. Measured 2026-12-27 on
-  # PRISM 1.0.157: the activity displayed ("Displayed dev.aethongroup.prism/.MainActivity: +2s463ms"), and
-  # sixteen seconds later the system killed the process because a Google Play Services provider died
-  # underneath it:
-  #   ActivityManager: Killing 5547:dev.aethongroup.prism/u0a174 (adj 0): depends on provider
-  #   com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent
-  # The gate read that as "FAIL: no process 11 s after launch" - a machine death reported as a product
-  # defect, on an APK whose onCreate crash had just been fixed. When the kill reason is the system's, say
-  # so and measure nothing; FAIL stays for a process that died of its own accord.
-  SYSCALL=$(grep -a -m2 -E "Killing [0-9]+:${PKG}[^ ]*.*(depends on provider|in dying proc|low memory|empty for [0-9]+s|has died:.*(provider|lmk))" "$OUT/logcat-fail.txt" 2>/dev/null || true)
-  if [ -n "$SYSCALL" ]; then
-    echo "  the system killed ${PKG}, not its own code:"
-    printf '%s\n' "$SYSCALL" | sed 's/^/    /'
-    DISPLAYED=$(grep -a -m1 -E "Displayed ${PKG}/" "$OUT/logcat-fail.txt" 2>/dev/null || true)
-    if [ -n "$DISPLAYED" ]; then
-      echo "  and the app had already drawn its activity: $(printf '%s' "$DISPLAYED" | sed 's/.*Displayed/Displayed/')"
-    fi
-    could_not_run "$1 - the platform killed the app (logcat above), so whether it stays open was not measured; that is a fact about the emulator, not a finding about the APK"
-  fi
+  # THE PLATFORM CAN KILL A HEALTHY APP, AND THAT IS NOT A VERDICT ON THE APP. The three outcomes and
+  # their fixtures live in death_verdict above; this is where they are acted on. FAIL is now only for an
+  # app that died of its own accord.
+  VERDICT=$(death_verdict "$OUT/logcat-fail.txt" "$OUT/app-lines.txt")
+  KIND=${VERDICT%%$'\t'*}
+  REASON=${VERDICT#*$'\t'}
+  case "$KIND" in
+    drew-platform)
+      echo "  the app drew, and something outside it killed it afterwards:"
+      printf '    %s\n' "$REASON"
+      grep -a -m1 -E "Displayed ${PKG}/" "$OUT/logcat-fail.txt" | sed 's/.*Displayed/    Displayed/' || true
+      echo "OUTCOME: the app drew and was then killed by something outside it - that is not a pass, and it is not the product's fault; whether it stays open was not measured on this machine"
+      exit 3 ;;
+    platform)
+      echo "  the platform killed ${PKG}, not its own code:"
+      printf '    %s\n' "$REASON"
+      could_not_run "$1 - the platform killed the app (logcat above), so whether it stays open was not measured; that is a fact about the emulator, not a finding about the APK" ;;
+  esac
   echo "FAIL: $1"
   echo "  --- the app's own lines from logcat ($(wc -l < "$OUT/app-lines.txt")):"
   grep -a -A8 'FATAL EXCEPTION' "$OUT/app-lines.txt" | head -24 | sed 's/^/    /'
@@ -135,6 +162,39 @@ except Exception:
     print(0)
 PY
 }
+
+# --- the three outcomes, proved on fixtures -----------------------------------
+# A rule nobody can run is a sentence. --self-test feeds death_verdict the log from the run that made this
+# necessary (52176649570: drew, then the platform killed it) and a genuine crash in the app's own code,
+# and checks that each one lands on the outcome it should.
+if [ "${1:-}" = "--self-test" ]; then
+  T=$(mktemp -d); rc=0
+  cat > "$T/drew-platform.log" <<'FIXTURE'
+12-27 21:53:58.021   512  2871 D CoreBackPreview: Window{d43e59b u0 dev.aethongroup.prism/dev.aethongroup.prism.MainActivity}: Setting back callback
+12-27 21:53:58.835   512   531 I ActivityTaskManager: Displayed dev.aethongroup.prism/.MainActivity: +2s463ms
+12-27 21:54:14.126   512   874 I ActivityManager: Killing 5547:dev.aethongroup.prism/u0a174 (adj 0): depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent (adj -10000)
+12-27 21:54:14.163   512  2253 I WindowManager: WIN DEATH: Window{d43e59b u0 dev.aethongroup.prism/dev.aethongroup.prism.MainActivity}
+FIXTURE
+  printf 'I ALMAHDY : probe=card painted\n' > "$T/drew-platform.app"
+  cat > "$T/app-crash.log" <<'FIXTURE'
+12-27 21:47:36.154  5629  5629 V GraphicsEnvironment: ANGLE Developer option for 'dev.aethongroup.prism' set to: 'default'
+12-27 21:47:37.213  5629  5629 E AndroidRuntime: Process: dev.aethongroup.prism, PID: 5629
+12-27 21:47:37.213  5629  5629 E AndroidRuntime: java.lang.RuntimeException: Unable to start activity ComponentInfo{dev.aethongroup.prism/dev.aethongroup.prism.MainActivity}: java.lang.IllegalArgumentException: Path should end with a slash '/'
+FIXTURE
+  grep -a 'AndroidRuntime' "$T/app-crash.log" > "$T/app-crash.app"
+  printf 'I something: nothing to do with the app\n' > "$T/quiet.log"; : > "$T/quiet.app"
+
+  check() {  # $1 label, $2 log, $3 app-lines, $4 expected kind
+    local got; got=$(death_verdict "$2" "$3"); got=${got%%$'\t'*}
+    if [ "$got" = "$4" ]; then echo "PASS: $1 reads as $4"
+    else echo "FAIL: $1 reads as '$got', expected $4"; rc=1; fi
+  }
+  check "the app drew and the platform killed it (52176649570)" "$T/drew-platform.log" "$T/drew-platform.app" drew-platform
+  check "a crash in the app's own code" "$T/app-crash.log" "$T/app-crash.app" app
+  check "a process that left no trace" "$T/quiet.log" "$T/quiet.app" unknown
+  rm -rf "$T"
+  exit "$rc"
+fi
 
 if [ -n "$APK" ]; then
   [ -f "$APK" ] || die_with_log "the APK to install is not at $APK"
