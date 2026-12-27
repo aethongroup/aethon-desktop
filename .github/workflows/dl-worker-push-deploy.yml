@@ -26,7 +26,18 @@ on:
     # inputs are not in its filter is the same defect as a check pointed at the wrong file, one level
     # up. The generator, the modules it imports, and the table it derives from are all inputs here.
     paths:
-      - 'tools/release/datum-dl-worker/**'
+      # THE DIAGNOSTICS IN THIS DIRECTORY ARE NOT THE WORKER, SO THEY ARE NOT IN THE FILTER. Measured 2026-12-27: a change to
+      # compare-programs.py - a readback tool that never reaches the bundle - redeployed aethon-dl, which serves every download
+      # in the fleet, and moved the body the readback was comparing against. The glob became this list because GitHub refuses a
+      # workflow that carries both `paths` and `paths-ignore` for one event: it does not warn, it produces a run with no jobs.
+      # Everything here is something the bundle or its checks read; the .md files, the .test.mjs files and compare-programs.py
+      # are deliberately absent, and adding a shipped file here is the edit that keeps this honest.
+      - 'tools/release/datum-dl-worker/worker.js'
+      - 'tools/release/datum-dl-worker/wrangler.toml'
+      - 'tools/release/datum-dl-worker/wrangler.datum-dl.toml'
+      - 'tools/release/datum-dl-worker/route-parity.mjs'
+      - 'tools/release/datum-dl-worker/retired-prefixes.mjs'
+      - 'tools/release/datum-dl-worker/tag-families.mjs'
       - 'tools/release/derive-downloads.mjs'
       # The generator reads this table into AVAILABILITY and a declaration there wins over the feed, so
       # it decides what the document this deploy bakes in says about a route. On 2026-12-17 the hub's
@@ -60,23 +71,6 @@ on:
       - 'tests/dl-subrequest-budget.mjs'
       - 'tests/dl-aggregate.mjs'
       - '.github/workflows/dl-worker-push-deploy.yml'
-    # THE DIAGNOSTICS IN THE WORKER'S DIRECTORY ARE NOT THE WORKER, AND THEY ARE NAMED ONE BY ONE. Measured 2026-12-27: a
-    # change to compare-programs.py - a readback tool that never reaches the bundle - redeployed aethon-dl, which serves every
-    # download in the fleet, and moved the very body the readback was comparing against. A pattern would be shorter and would
-    # be one glob away from ignoring the worker itself on the deploy that mattered, so the files are listed.
-    paths-ignore:
-      - 'tools/release/datum-dl-worker/compare-programs.py'
-      - 'tools/release/datum-dl-worker/BUILD-STATUS.md'
-      - 'tools/release/datum-dl-worker/PROPOSAL-feed-vs-release.md'
-      - 'tools/release/datum-dl-worker/README.md'
-      - 'tools/release/datum-dl-worker/build-status.test.mjs'
-      - 'tools/release/datum-dl-worker/document-route.test.mjs'
-      - 'tools/release/datum-dl-worker/document-stale.test.mjs'
-      - 'tools/release/datum-dl-worker/door-copy-age.test.mjs'
-      - 'tools/release/datum-dl-worker/hash-walkback.test.mjs'
-      - 'tools/release/datum-dl-worker/newest-tag-test.mjs'
-      - 'tools/release/datum-dl-worker/retired-page.test.mjs'
-      - 'tools/release/datum-dl-worker/retired-version.test.mjs'
   workflow_dispatch:
     inputs:
       simulate_readback_failure:
