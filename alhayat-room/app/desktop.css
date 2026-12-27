@@ -129,3 +129,16 @@
     padding:6px 12px !important; border-radius:14px !important; font-size:9.5px !important; font-weight:400 !important;
   }
 }
+
+/* ============ THE BAR'S LABELS ARE DRAWN WHOLE, AT EVERY WIDTH ABOVE A PHONE ============
+   Measured on the 1.5.315 package at 1440x900, both languages: the bar occupies 824..888 in a
+   900 window and each label's box is 860..869 - nine pixels for a 9.5px face, so the glyphs run
+   out of their own line box and the bottom of "Code" and "Library" is cut away. The bar he asked
+   for is not the problem and is not touched here: the same bar, the same height, the same marks,
+   the same fill. Only the line box the words sit in is given the height the face needs, and the
+   active button keeps its 52px lift.
+   Phone widths are untouched: nothing outside this media query changes. */
+@media (min-width:1080px){
+  .nav button{padding:3px 12px !important;line-height:1.4 !important}
+  .nav button span{line-height:1.4 !important;display:block;flex:0 0 auto !important;overflow:visible !important}
+}
