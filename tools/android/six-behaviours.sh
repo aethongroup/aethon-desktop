@@ -580,6 +580,39 @@ left_after code-section
 # the dvh fix and the camera and mic controls never answered at their old numbers (408 AlHayat lines in run 27's logcat and
 # not one of them Cam or Mic). The rect is read from the element itself, through the same socket the door uses, and a
 # missing element marks the behaviour unreached rather than tapping the room and calling the product broken.
+tap_id_optional() {  # like tap_id, but an absent element is normal and marks nothing unreached
+  # «بعدين» on the picture card is drawn only while state.picAsk is true, which is the first run of the app on a device -
+  # so its absence on a re-run is the normal state, not a fault in the harness and not a verdict about the product.
+  _oid="$1"; _ohold="${2:-3}"
+  python3 tools/android/page-eval.py --json \
+    --expr "(function(){var e=document.getElementById('$_oid');if(!e)return null;var b=e.getBoundingClientRect();var d=window.devicePixelRatio||1;return {x:Math.round((b.left+b.right)/2*d),y:Math.round((b.top+b.bottom)/2*d),w:Math.round((b.right-b.left)*d),h:Math.round((b.bottom-b.top)*d)};})()" \
+    > "out/ctrl-$_oid.raw" 2>&1 || true
+  _oxy=$(python3 - "$_oid" <<'PY'
+import json, sys
+tid = sys.argv[1]
+raw = open("out/ctrl-%s.raw" % tid, encoding="utf-8", errors="replace").read()
+o = None
+for line in reversed(raw.splitlines()):
+    line = line.strip()
+    if not line.startswith("{"):
+        continue
+    try:
+        o = json.loads(line); break
+    except Exception:
+        continue
+v = (o or {}).get("value")
+if isinstance(v, dict) and v.get("w", 0) > 0 and v.get("h", 0) > 0:
+    print("%d,%d" % (v["x"], v["y"]))
+PY
+)
+  if [ -z "$_oxy" ]; then
+    echo "#$_oid is not on the screen, which is normal for this control - nothing was tapped and nothing is unreached" | tee -a out/3-controls.txt
+    return 0
+  fi
+  echo "optional: #$_oid is at $_oxy by the page's own rect" | tee -a out/3-controls.txt
+  tap "$_oxy" "$_ohold"
+}
+
 tap_id() {  # tap_id <element-id> <behaviour> [hold]
   _tid="$1"; _tbeh="$2"; _thold="${3:-3}"
   python3 tools/android/page-eval.py --json \
@@ -640,7 +673,9 @@ ensure_app
 # ON A FIRST RUN THE ROOM DRAWS THE PICTURE CARD and pushes the capture card down, so the card is put away
 # before any room control is tapped: «بعدين» at 112,614, which is the 360x800 table's own number (the 112,768 it was first written with came from the 640 frame). Without this the mic and the share box are not
 # where the table says, and a tap at their numbers lands on the lesson list.
-tap "112,614" 3
+# «بعدين» IS CALLED BY ITS ID AND ITS ABSENCE IS NORMAL: picSkip (app.js:894) is drawn only while state.picAsk is true,
+# which is the app's first run on a device. Tapping a coordinate here was tapping the card whether or not it was drawn.
+tap_id_optional picSkip 3
 ensure_app
 tap_id micBtn microphone 3 || true
 shot 7-room-before-camera
@@ -659,12 +694,43 @@ tap_id camCancel photo 3 || true
 ensure_app
 shot 10-after-photo
 
+# THE RECORDING MEETS A CONSENT DIALOG ANDROID SHOWS EVERY SESSION. It comes from com.android.systemui, so no pm grant and
+# no appop pre-answers it, and perm-dialog.py cannot see it either - its PACKAGE is com.android.permissioncontroller. So:
+# press the dialog's own android:id/button1, then CONFIRM the dialog is gone. When it is not, the recording never started,
+# and a recording that never started is COULD-NOT-RUN for that behaviour, not a product failure.
+consent_media_projection() {
+  sleep 3
+  adb shell uiautomator dump /sdcard/consent.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/consent.xml out/5-consent.xml >/dev/null 2>&1 || true
+  if grep -q 'com.android.systemui' out/5-consent.xml 2>/dev/null; then
+    echo "a com.android.systemui dialog is on the screen after the share control: pressing its own button" | tee out/5-consent.txt
+    python3 tools/android/perm-dialog.py --dump out/5-consent.xml --tap android:id/button1 >/dev/null 2>&1 || true
+    sleep 2
+    if python3 tools/android/perm-dialog.py --present >/dev/null 2>&1; then
+      echo "COULD-NOT-RUN: the consent dialog is still on the screen after its own button was pressed, so the recording never started" | tee -a out/5-consent.txt
+      return 1
+    fi
+    echo "the consent dialog was answered: the screen has moved on" | tee -a out/5-consent.txt
+    return 0
+  fi
+  echo "no com.android.systemui consent dialog was on the screen after the share control" | tee out/5-consent.txt
+  return 0
+}
+
 # ---------------------------------------------------------------- behaviour 5: a screen recording with a byte count
-tap "$SHARE_SCREEN" 6
+# THE SHARE CONTROL BY ITS ID, NOT BY ITS WORD: startShare (app.js:1458) changes its label to «سجّل الشاشة» when the build
+# carries a recorder, which is why a tap aimed by its word could never be safe.
+tap_id startShare recording 6 || true
 ensure_app
+if ! consent_media_projection; then
+  unreached recording
+fi
 shot 11-recording
 sleep 4
-tap_id camVid recording 8 || true
+# THE STOP IS stopShare, NOT camVid. camVid (app.js:850) is the camera sheet's preview <video autoplay playsinline muted>
+# - it has no handler and it is gone once the sheet closes, so the old tap could never stop anything: the recording ran to
+# the end of the run or never started. stopShare (app.js:1457) is the same button while state.room.rec is true.
+tap_id stopShare recording 8 || true
 ensure_app
 shot 12-recording-stopped
 left_after recording

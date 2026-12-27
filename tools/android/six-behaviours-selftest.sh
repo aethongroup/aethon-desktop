@@ -455,8 +455,15 @@ else fail "the gate greps markers the product never writes:$MISSING - a behaviou
 TAPS=""
 grep -q 'tap_id micBtn microphone' "$SCRIPT" || TAPS="$TAPS the-mic-is-tapped-at-a-table-coordinate"
 grep -q 'tap_id camShot photo' "$SCRIPT" || TAPS="$TAPS the-shutter-is-tapped-at-a-table-coordinate"
-grep -q 'tap_id camVid recording' "$SCRIPT" || TAPS="$TAPS the-record-control-is-tapped-at-a-table-coordinate"
+grep -q 'tap_id stopShare recording' "$SCRIPT" || TAPS="$TAPS the-record-control-is-tapped-at-a-table-coordinate"
 grep -q 'tap_id picCamera camera' "$SCRIPT" || TAPS="$TAPS the-camera-card-is-tapped-at-a-table-coordinate"
+grep -q 'tap_id startShare recording' "$SCRIPT" || TAPS="$TAPS the-share-control-is-tapped-by-its-word"
+grep -q 'tap_id stopShare recording' "$SCRIPT" || TAPS="$TAPS the-recording-is-stopped-at-a-control-that-has-no-handler"
+grep -q 'tap_id_optional picSkip' "$SCRIPT" || TAPS="$TAPS the-picture-card-dismiss-is-tapped-at-a-coordinate"
+# THE CALL SITE, not the definition: a grep for the function's name passes while nothing calls it, which is the same
+# defect as every other case that tested the tool instead of the path the product takes (proved: replacing the call with
+# "if false; then" left this case green until it named the call).
+grep -qE '^[[:space:]]*if ! consent_media_projection' "$SCRIPT" || TAPS="$TAPS the-media-projection-consent-dialog-is-never-answered"
 grep -qE '^[[:space:]]*tap "\$MIC"' "$SCRIPT" && TAPS="$TAPS a-mic-tap-still-uses-the-old-variable"
 if [ -z "$TAPS" ]; then pass "the mic, the shutter and the record control are tapped at the rect the page reports for them"
 else fail "a control is still tapped at a coordinate from a table:$TAPS"; fi
