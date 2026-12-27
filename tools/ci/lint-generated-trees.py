@@ -16,7 +16,12 @@ import json
 import os
 import sys
 
-BUILD_SCRIPTS = ("build.mjs", "build.cjs", "build.py")
+# A PREFIX, NOT THREE EXACT NAMES. The first version of this list was ("build.mjs", "build.cjs", "build.py") and
+# it missed sentrix-engine/port, whose generator is build-port.py - the same defect as a hardcoded list of trees,
+# one level down. Every candidate found this way is recorded in the table, as a generated tree or as excluded
+# with the reason, so a new one is a row with a decision rather than an absence.
+BUILD_SCRIPT_PREFIX = "build"
+BUILD_SCRIPT_SUFFIXES = (".mjs", ".cjs", ".py")
 SKIP_DIRS = {".git", "node_modules", "dist", "build", ".next", "vendor"}
 
 
@@ -31,7 +36,7 @@ def discover(root):
             dirnames[:] = []
             continue
         for name in filenames:
-            if name in BUILD_SCRIPTS:
+            if name.startswith(BUILD_SCRIPT_PREFIX) and name.endswith(BUILD_SCRIPT_SUFFIXES):
                 found.add(rel if rel != "." else ".")
     return found
 

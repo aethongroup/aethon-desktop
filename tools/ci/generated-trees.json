@@ -36,7 +36,52 @@
       "tree": "tools/translation-worker/memory",
       "regenerates": "python3 build.py",
       "refused_by": "output not committed - its .gitignore lists out/, so there is nothing to go stale"
+    },
+    {
+      "tree": "sentrix-engine/port",
+      "regenerates": "python3 sentrix-engine/port/build-port.py",
+      "refused_by": "nothing - and it cannot be regenerated at all: the script reads BASE='/tmp/sentrix-live-worker.mjs' and SRC='/home/sandbox/work/desk/sentrix-desk-src', paths that exist in no checkout (tools/release/known-issues.md:1137). Its output sentrix-engine/port/worker.ported.mjs and the deployed copy are tracked, so the tree can drift with nothing refusing it and nobody able to rebuild it"
+    },
+    {
+      "tree": "alhayat-room/check",
+      "regenerates": "node alhayat-room/check/build-stamp.mjs",
+      "refused_by": "output not committed - the index.html and sw.js it stamps are not tracked"
+    },
+    {
+      "tree": "alhayat-room/maktab",
+      "regenerates": "node alhayat-room/maktab/build-worker.mjs",
+      "refused_by": "output not committed - dist/ is gitignored"
+    },
+    {
+      "tree": "lucid-island/tools",
+      "regenerates": "node lucid-island/tools/build-win.mjs",
+      "refused_by": "not a generated tree: it packages a binary artefact (\"LUCID Island.exe\") and writes no committed tree"
+    },
+    {
+      "tree": "stash-android-src/tools",
+      "regenerates": "python3 stash-android-src/tools/build-inputs.py",
+      "refused_by": "not a generated tree: it prepares build inputs and writes no committed tree"
+    },
+    {
+      "tree": "tests",
+      "regenerates": "n/a",
+      "refused_by": "not a generated tree: the build-id-* files there are tests and fixtures, not builders"
+    },
+    {
+      "tree": "tools/release",
+      "regenerates": "n/a",
+      "refused_by": "not a generated tree: the build-* files there are release tooling and probes, not builders"
+    },
+    {
+      "tree": "tools/desktop/proof",
+      "regenerates": "n/a",
+      "refused_by": "not a generated tree: build-record-head.mjs reads a build record, it does not produce one"
+    },
+    {
+      "tree": "tools/release/datum-dl-worker",
+      "regenerates": "n/a",
+      "refused_by": "not a generated tree: build-status.test.mjs is the test for the worker's status route, and build-status.json is produced at deploy time, not committed"
     }
   ],
-  "discovery": "lint-generated-trees.py searches for build.mjs/build.cjs/build.py up to three directories deep (skipping .git, node_modules, dist, build, .next, vendor) and fails both ways: a tree found and not recorded, and a row naming a tree that is gone."
+  "discovery": "lint-generated-trees.py searches for build*.mjs / build*.cjs / build*.py up to three directories deep (skipping .git, node_modules, dist, build, .next, vendor) and fails both ways: a tree found and not recorded, and a row naming a tree that is gone. Every candidate is recorded - as a generated tree, or as excluded with the reason - because discovery by exact filename missed sentrix-engine/port, whose generator is build-port.py."
 }
