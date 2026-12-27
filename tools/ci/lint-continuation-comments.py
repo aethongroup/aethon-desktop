@@ -98,6 +98,14 @@ def scan(path):
             if nxt.strip().startswith("#"):
                 hits.append(f"{path}:{i + 1}: a line ending in a backslash is followed by a comment, so the "
                             f"comment swallows the rest of the command: {stripped.strip()[:80]}")
+            elif not nxt.strip():
+                # A BLANK LINE AFTER A BACKSLASH IS THE SAME FAILURE WITH NOTHING TO READ. Bash joins the
+                # backslash to the empty line and the command ends there: every argument after it is lost,
+                # exactly as when a comment eats it - and this is the shape people write by accident when
+                # they delete a line out of the middle of a continuation. Measured 2026-12-27 alongside the
+                # comment case (run 52077935367, tools/android/six-behaviours.sh:674).
+                hits.append(f"{path}:{i + 1}: a line ending in a backslash is followed by a blank line, so the "
+                            f"command ends there and everything after it is lost: {stripped.strip()[:80]}")
         opened = heredocs_on(line)
         if opened:
             pending.extend(opened)
@@ -124,6 +132,9 @@ def self_test():
     # The shape the lint exists for, in a plain shell script.
     bad = write("bad.sh", 'run: |\n  gh release view x \\\n    # a comment\n    || gh release create x\n')
     good = write("good.sh", 'run: |\n  # a comment above the command\n  gh release view x \\\n    || gh release create x\n')
+    # A BLANK LINE AFTER A BACKSLASH: the same failure with nothing to read.
+    blank = write("blank.sh", 'run: |\n  gh release view x \\\n\n    || gh release create x\n')
+    good_blank = write("good_blank.sh", 'run: |\n  gh release view x \\\n    || gh release create x\n\n  echo done\n')
     # The reported false positive: a quoted heredoc whose body IS the bad shape, which is data.
     quoted = write("quoted.sh",
                    "cat > fixture.sh <<'EOF'\n"
@@ -216,13 +227,16 @@ def self_test():
     expect("a violation after a here-string", herestring, True)
     expect("a violation after a << in prose", prose, True)
     expect("a violation after an indented heredoc in a run block", yaml_block, True)
+    expect("a blank line after a backslash", blank, True)
+    expect("a blank line elsewhere in the file", good_blank, False)
     expect("an unterminated heredoc", unterminated, False, want_note=True)
     if fails:
         return 1
     print("self-test passed: the shape is caught in a plain script, after a heredoc closes, after a "
-          "here-string, after a << written as prose and after an indented heredoc in a run block; it is not "
-          "caught inside quoted, unquoted or <<- "
-          "heredoc bodies, and an unterminated heredoc says so instead of passing as a clean read")
+          "here-string, after a << written as prose, after an indented heredoc in a run block, and when the "
+          "line after the backslash is blank; it is not caught inside quoted, unquoted or <<- "
+          "heredoc bodies, a blank line anywhere else is not flagged, and an unterminated heredoc says so "
+          "instead of passing as a clean read")
     return 0
 
 
@@ -265,7 +279,8 @@ def main(argv):
         print("note: " + n)
     for h in hits:
         print(h)
-    print(f"{read} files read, {total} line continuations checked, {len(hits)} of them with a comment inside")
+    print(f"{read} files read, {total} line continuations checked, {len(hits)} of them ending in a comment "
+          f"or a blank line")
     return 1 if hits else 0
 
 
