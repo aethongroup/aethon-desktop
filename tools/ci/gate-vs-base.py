@@ -24,12 +24,19 @@ only in a commit message is a debt nobody picks up.
 The declared reds are the other half of that rule, and the base is not what excuses them. A job listed in
 tools/ci/hygiene-full-known-reds.json is red in a completed full run, with a lane named against it; if the
 base had the same finding, that is the debt being old, not the finding being somebody else's. So the excuse
-is the entry itself - the owner, the reason and the deadline it prints - and never the comparison, because
+is the entry itself - the owner, the reason and the deadline it prints and enforces - and never the
+comparison, because
 the comparison is what let the red go quiet the first time. The entry says which row it belongs to in a
 "gate" field naming that row's label exactly; an entry named after a row but carrying no "gate" is refused
 rather than compared. A row that passes while its entry still exists is red, because a record that outlives
 the defect is room for the next one to land quietly. Only a finding with no entry at all is written off as
 pre-existing.
+
+The deadline on a declared entry is not a caption. It used to be printed and never read: a declared red went
+green with a deadline in the past, with a deadline that was not a date, and with no deadline at all. That is
+an instrument reporting that a control exists instead of applying it - the same defect as an empty catch and
+an eval that is never run - so the declared path now reads the deadline and goes red on all three, in the
+words the recorded-count path already uses.
 
 A gate that fails on the head and passed on the base is red, and says how many findings this push
 introduced. A gate that could not run (exit 3) is never excused by the base: nothing was measured.
@@ -329,6 +336,13 @@ def main(argv):
                   'entry in the commit that fixed it. owner: %s'
                   % (label, name, (entry.get('owner') or 'nobody is named')))
             return 1
+        if ungated:
+            print('FAIL: %s passes, and tools/ci/hygiene-full-known-reds.json still declares it red: "%s", '
+                  'with no "gate" field to say which row it belongs to. A record that outlives the defect is '
+                  'room for the next one to land quietly: remove the entry in the commit that fixed it, or '
+                  'name its row with "gate" and give it a deadline it has to be gone by.'
+                  % (label, ungated[0]))
+            return 1
         if recorded:
             print('FAIL: %s passes, and tools/ci/pre-existing-gates.json still records %d pre-existing '
                   'finding(s) for it. Lower that entry in this commit: a record that outlives the defect '
@@ -451,11 +465,27 @@ def main(argv):
               'not the comparison - the base is what let it go quiet the first time. owner: %s'
               % (label, len(pre), base[:9], name, (entry.get('owner') or 'nobody is named')))
         print('  declared because: %s' % ' '.join((entry.get('reason') or 'no reason written').split()))
-        if due:
-            print('  deadline: %s' % due)
-        else:
-            print('  deadline: none recorded for %s in tools/ci/pre-existing-gates.json - the debt is named '
-                  'and owned, and nothing says when it is gone by.' % label)
+        # The entry is the excuse, and a date is what makes it an excuse rather than a place to put a defect
+        # and stop looking. Until this read the date it printed a deadline and ignored it, so a declared red
+        # was green whether its date had passed, was not a date, or was missing altogether.
+        if not due:
+            print('FAIL: %s is declared red in tools/ci/hygiene-full-known-reds.json and carries no deadline: '
+                  'nothing in tools/ci/pre-existing-gates.json says when it is gone by. An entry with no '
+                  'deadline is a defect filed where nobody looks again: add a "deadlines" date a few days out.'
+                  % label)
+            return 1
+        try:
+            due_date = datetime.date.fromisoformat(due)
+        except ValueError:
+            print('FAIL: the deadline for %s is "%s", which is not a date. Use YYYY-MM-DD.' % (label, due))
+            return 1
+        left = (due_date - datetime.date.today()).days
+        print('  deadline: %s (%s)' % (due, '%d day(s) left' % left if left >= 0 else
+                                       'PASSED %d day(s) ago' % -left))
+        if left < 0:
+            print('FAIL: the deadline for %s passed on %s. Carried debt is debt with a schedule: fix it, or '
+                  'argue for a new date in a commit someone reviews.' % (label, due))
+            return 1
         return 0
     if not recorded:
         # Red here meant a push that touched something unrelated went red for debt it did not create, which
@@ -579,15 +609,31 @@ def self_test():
                  'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red', base_env=env_clean)
         # The declared reds. Every one of these four had the finding on the base as well, which is the
         # comparison that used to excuse it whatever the record said.
+        soon = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
+        late = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+        declared = {'probe': {'gate': 'probe', 'owner': 'the lane that owns it', 'reason': 'not fixed yet'}}
         r_declared = case('a declared red is excused by its entry, not by the base',
                           'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'green',
-                          record={'probe': {'gate': 'probe', 'owner': 'the lane that owns it',
-                                            'reason': 'not fixed yet'}})
+                          deadlines={'probe': soon}, record=declared)
         # Green is not enough: the excuse has to be visible, or it is the silence this replaced.
         for want in ('DECLARED', 'owner: the lane that owns it', 'declared because: not fixed yet',
                      'deadline:'):
             if want not in r_declared.stdout:
                 problems.append('a declared red must print %r; it printed:\n%s' % (want, r_declared.stdout))
+        # The declared path reads its deadline. Each of these was green before this commit, which is what an
+        # excuse with a date nobody reads buys: the entry looked like a control and was a comment.
+        case('a declared red whose deadline has passed',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red',
+             deadlines={'probe': late}, record=declared)
+        case('a declared red whose deadline is not a date',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red',
+             deadlines={'probe': 'soon'}, record=declared)
+        case('a declared red with no deadline at all',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red',
+             record=declared)
+        case('a row that passes while an ungated entry still declares it red',
+             '', {}, 'red',
+             record={'probe': {'owner': 'the lane that owns it', 'reason': 'not fixed yet'}})
         case('an entry that names another row is not this row\'s red',
              'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'green',
              record={'probe': {'gate': 'some-other-row', 'owner': 'x', 'reason': 'y'}})
@@ -646,8 +692,6 @@ def self_test():
             problems.append('a gate whose finding describes a missing file: expected green because the base has '
                             'the same finding, got %d\n%s' % (r3.returncode, r3.stdout))
         reason = {'probe': 'the self-test carries this one, and says so, which is the point'}
-        soon = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
-        late = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
         case('the same finding the base already had, recorded',
              'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'green', reason,
              {'probe': soon})
