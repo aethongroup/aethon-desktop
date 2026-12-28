@@ -31,3 +31,5 @@ seconds of silence while the instance id moved from iybilw6w to t3twf2pf, and a 
 answered with a pong in 30 ms - so the socket outlived the instance. The relay was proved in both directions
 with iceTransportPolicy 'relay' against the worker's own minted TURN credentials: relay/relay pairs, udp, and
 7,209 bytes in at one end and 7,202 at the other.
+
+- 2026-12-28 03:58 — docs-only commit, to prove the deploy trigger ignores it: no page change, no version bump, no deploy expected.
