@@ -35,6 +35,9 @@ mkdir -p "$EV"
 [ -n "$APK" ] && [ -f "$APK" ] || { echo "no APK at '${APK:-<none>}', so nothing was measured" > "$EV/apk-missing.txt"; echo "COULD-NOT-RUN: no APK at '${APK:-<none>}', so nothing was measured"; exit 3; }
 
 cnr() { echo "COULD-NOT-RUN: $*"; exit 3; }
+# EVERY READING BELOW IS adb's. Without it the dumps answer empty and this gate would report a frame it never saw -
+# a verdict about a window it never opened. No device tool is could-not-run, never a verdict about the product.
+command -v adb >/dev/null 2>&1 || cnr "no adb on this machine, so no frame was read: nothing here is a verdict about the product"
 
 echo "=== the file"; ls -l "$APK"; sha256sum "$APK"
 

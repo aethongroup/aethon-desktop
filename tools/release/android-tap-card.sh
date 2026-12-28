@@ -23,6 +23,9 @@ PKG=${PKG:-app.sentrix}
 WAIT=${WAIT:-1.2}
 
 cannot(){ echo "CANNOT MEASURE: $*"; exit 3; }
+# NO DEVICE TOOL, NO MEASUREMENT. Every reading below is adb's, and a machine without it answers empty - which
+# reads as a card that never appeared. That is insufficient evidence (exit 3), never a failure of the app.
+command -v adb >/dev/null 2>&1 || cannot "no adb on this machine, so no device was read and no card was tapped"
 dump(){
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr -d '\r'

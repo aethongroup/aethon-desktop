@@ -2391,3 +2391,48 @@ DO NOT RE-CUT LUCID OR PRISM ON THIS LINE ALONE. A desktop build that packages a
 either a build that ran before the site deployed or a pin that never moved, and those want different fixes; the
 first four rows are tonight's own releases (LUCID 1.10.179, PRISM 1.0.157), so the cause is worth reading before
 the cut.
+
+## Seven gate findings that belong to four other lanes (instrument defect, recorded 2026-12-28)
+
+`tools/ci/lint-tool-absence.py` refuses a line that reads a count or a verdict out of an external tool whose
+failure is swallowed, without asserting the tool exists. On 2026-12-28 it printed 22 findings in 13 files. Fifteen
+of them were in `tools/ci` and `tools/release` and were fixed in the same commit that added this section - each got
+`command -v` at the place the read happens, so a machine without the tool says the tool is missing instead of
+reporting the work as unreadable.
+
+These seven are in files this lane does not own, so they are named here rather than fixed blind. Each is one line,
+and the fix is the same shape as the fifteen: assert the tool before the read, and say the tool is missing rather
+than letting the empty answer become a verdict.
+
+1. `cortex-android-src/gate/keyguard.sh:25` - **adb** - owner: CORTEX Android lane.
+   `boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d ' \r')`
+   A machine or a step without adb reads an empty boot state, which reads as a device that did not boot.
+
+2. `tools/android/alhayat-room-behaviours-drive.sh:213` - **adb** - owner: Al-Hayat room Android lane.
+   `ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')`
+   Without adb the resolved activity is empty, which reads as a package that declares none.
+
+3. `tools/android/alhayat-room-behaviours-drive.sh:455` - **python3** - owner: Al-Hayat room Android lane.
+   `LANDED=$(python3 tools/android/edit-field.py --read "ev/entry-after-$1.xml" 2>/dev/null | \`
+   Without python3 the read is empty, which reads as a field that did not land.
+
+4. `tools/android/alhayat-room-behaviours-drive.sh:777` - **adb** - owner: Al-Hayat room Android lane.
+   `MP4_LIST=$(adb shell ls /sdcard/Movies/Al-Hayat/*.mp4 2>/dev/null | tr -d '\r' || true)`
+   Without adb the list is empty, which reads as a recording that was never written.
+
+5. `tools/android/alhayat-room-behaviours-drive.sh:779` - **adb** - owner: Al-Hayat room Android lane.
+   `MP4_HDR=$(adb shell "head -c 12 /sdcard/Movies/Al-Hayat/*.mp4 2>/dev/null | od -c" 2>/dev/null || true)`
+   Same read, same empty answer, and the header is what the recording claim is made from.
+
+6. `tools/android/six-behaviours-selftest.sh:384` - **python3** - owner: Al-Hayat room Android lane.
+   `STREAM=$(python3 - <<'PY' 2>/dev/null`
+   A suite that cannot run its own reader has not proved anything, and the empty stream reads as a reader that
+   answered nothing.
+
+7. `tools/forge/desktop2-build-installers.sh:76` - **python3** - owner: FORGE lane.
+   `v=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("version",""))' "/tmp/pkjson/$t.json" 2>/dev/null || true)`
+   Without python3 the version is empty, which reads as a package that carries none.
+
+The lint's own `owner_of()` attributes every path under `tools/` to `tools/ci`, which is why the four files above
+are named with their real lane here instead. `tools/ci/pre-existing-gates.json` carries the remaining count of 7
+with a deadline of 2027-01-02, so this list either shrinks or the row comes back red with the reason written down.

@@ -14,6 +14,13 @@ set -u
 # every gate that sources this; CONTENT_ID_ROOT overrides it for a caller outside the tree.
 _cid_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 CONTENT_ID_FILE="${CONTENT_ID_ROOT:-$_cid_root}/tools/release/content-id.json"
+# THE READER NEEDS python3, AND SAYS SO. Without it the read below answers empty and the next line reports the
+# content id as unreadable - true, but for the wrong reason, and a caller could learn to read that as a bad
+# document. Sourced, so it returns rather than exiting its caller.
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "COULD-NOT-RUN: no python3 on this machine, so the content-id width could not be read from $CONTENT_ID_FILE" >&2
+  return 3 2>/dev/null || exit 3
+fi
 CONTENT_ID_HEX=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["hex"])' "$CONTENT_ID_FILE" 2>/dev/null || true)
 [ -n "$CONTENT_ID_HEX" ] || { echo "COULD-NOT-RUN: the content-id width could not be read from $CONTENT_ID_FILE, so whether an id is the right shape was not measured" >&2; exit 3; }
 # THE WIDTH IS THE PRODUCT'S, NOT THE FLEET'S. content-id.json's "hex" is the default and "products" names the

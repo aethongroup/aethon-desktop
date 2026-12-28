@@ -8,6 +8,11 @@
 # (27,769) and forge-desktop2.yml (22,560) were stopped today. The commands below are byte-for-byte the ones
 # that were in the file; only the expression references became environment values, listed in the caller.
 set -euo pipefail
+# THE TWO TOOLS THAT DO THE READING, ASSERTED BEFORE ANYTHING IS READ. curl fetches the two generated documents
+# and gh asks the API what a refused request said; with either missing the script reads an empty string and calls
+# the site unbuilt - a measurement of nothing, dressed as a measurement of the page.
+command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no curl on this machine, so neither generated document was fetched - nothing about the site was measured"; exit 3; }
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, so what the API said about a refused request was not read - nothing about the site was measured"; exit 3; }
 echo "decide=${NEEDS_DECIDE_RESULT} page=${NEEDS_PAGE_RESULT} deploy=${NEEDS_DEPLOY_RESULT} site=${NEEDS_SITE_RESULT} alias=${NEEDS_ALIAS_RESULT}"
 # A SKIPPED JOB HAS NO STEPS, SO A NOTICE INSIDE IT CANNOT FIRE. "Say the read-back did not run" lives
 # in the deploy job and covers the read-back being skipped within a running job; when the deploy job

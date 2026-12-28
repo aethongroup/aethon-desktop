@@ -161,6 +161,9 @@ if [ "$FROM_IDENTITY" = 1 ]; then
   if [ ${#docs[@]} -eq 0 ]; then
     could_not_run "$TAG carries no build-identity-*.json, so nothing on this release says which commit built it. That is the legs not having written one, not a reader that could not look."
   fi
+  # jq IS HOW THE DOCUMENTS ARE READ. Without it every document answers empty and the loop below reports "names
+  # source_commit '', which is not a full commit sha" - the legs blamed for a tool this machine does not have.
+  command -v jq >/dev/null 2>&1 || could_not_run "no jq on this machine, so the identity documents of $TAG could not be read and which commit built these bytes was not measured"
   COMMIT=""; disagree=0; seen_docs=""
   for d in "${docs[@]}"; do
     c=$(jq -r '.source_commit // empty' "$d" 2>/dev/null || true)

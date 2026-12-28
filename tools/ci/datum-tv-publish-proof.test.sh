@@ -11,6 +11,10 @@
 #
 # Run by tools/ci/run-rule-fixtures.sh on every push.
 set -uo pipefail
+# A TEST THAT COULD NOT RUN IS NOT A PASS. python3 runs the checker, and a machine without it would leave every
+# case below comparing against an empty output - the count case would then report "no summary line" as though the
+# checker were broken. That is a fact about this machine, and it exits 3 rather than deciding anything.
+command -v python3 >/dev/null 2>&1 || { echo "datum-tv-publish-proof.test: no python3 on this machine, so the checker was never run - nothing about the rule was proved here"; exit 3; }
 cd "$(dirname "$0")/../.." || exit 3
 CHECKER=tools/ci/datum-tv-publish-proof.py
 TMP=$(mktemp -d)

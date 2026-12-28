@@ -10,6 +10,9 @@
 # to that answer. Exit 0 the carrier is the derivation, 1 it is not (naming both and the command that fixes it),
 # 3 nothing could be measured - which is never a pass.
 set -uo pipefail
+# python3 IS HOW BOTH SIDES ARE READ. Without it the derivation and the carrier would both answer empty, and the
+# script would report "the carrier names no build" - true of the machine, not of the tree.
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so neither the derivation nor the carrier could be read"; exit 3; }
 DIR=${1:-lucid-web}
 DERIVED=$(python3 tools/release/build-id.py lucid --from-tree "$DIR" 2>&1)
 rc=$?

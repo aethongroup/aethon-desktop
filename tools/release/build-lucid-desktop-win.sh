@@ -314,6 +314,10 @@ fi
 # build from this payload would ship an older web under a new version". The site-vs-app question is not dropped: the
 # apk-behind-sites gate asks it after the fact and goes red honestly until the site moves.
 node tools/release/stamp-fresh.mjs --payload "$WEB" --tree-file lucid-web/sw.js || exit $?
+# THE SITE IS READ WITH curl, AND A MISSING curl READS AS "nothing readable" - which is a sentence about the
+# site, printed by a machine that never asked it. Asserted here, where the read happens, so a machine without it
+# says so instead of reporting the site as unreadable.
+command -v curl >/dev/null 2>&1 || { echo "COULD NOT MEASURE: no curl on this machine, so what $MEASURE_SITE serves was not read"; exit 3; }
 LIVE_WEB=$(curl -fsSL --retry 3 --retry-all-errors -m 30 "$MEASURE_SITE/version.json" 2>/dev/null | jqr '.build // empty' || true)
 echo "web in this payload: $WEB; this tree derives $(grep -oE 'const C = "v[0-9a-z]+"' lucid-web/sw.js | head -1 | grep -oE 'v[0-9a-z]+'); $MEASURE_SITE serves: ${LIVE_WEB:-nothing readable} (reported, not gated)" 
 python3 tools/release/visible-check.py --selftest >/dev/null || { echo "FAIL: the rename checker cannot fail, so its verdict is not evidence"; exit 1; }

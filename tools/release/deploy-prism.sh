@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
 command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no jq on this machine, so nothing was proved here"; exit 3; }
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so the content id could not be read and nothing was proved here"; exit 3; }
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install gh \
   || { echo "CANNOT MEASURE: this gate cannot measure anything without gh, and that is not a verdict on the deploy"; exit 3; }
