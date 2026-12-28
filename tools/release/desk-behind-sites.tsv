@@ -42,6 +42,14 @@ alhayat-room-desktop		https://alhayat-room.aethongroup.workers.dev		AL-HAYAT ROO
 # under one name and no row under the name it actually cuts under is measured on paper only.
 hub		https://datum-hub-4o8.pages.dev		HUB desktop	HUB lane
 ident		https://sentrix.aethongroup.workers.dev		IDENT desktop	IDENT lane
+# The three per-platform lucid rows below measure a tag scheme the lane stopped using, and saying so here is
+# the fix rather than deleting the rows: lucid-desktop-linux-v*, -win-v* and -mac-v* stop at 1.10.44-1.10.49
+# and every one of them is still a draft (win-v1.10.48 id=482430316, linux-v1.10.45 id=482241188,
+# mac-v1.10.49 id=482740259, all draft=true), because the lane now cuts one combined lucid-desktop-v*
+# release that carries both platforms - v1.10.179, id=499975423, published 2026-12-27T21:48:36Z with 13
+# assets, and the door serves it (/latest/lucid/windows -> LUCID.Setup.1.10.179.exe). So a 'behind' reading
+# on a per-platform row is the old scheme, not a missing build; the lucid-desktop row above is the one that
+# carries the real comparison, and it is the one that must stay.
 lucid-desktop-linux		https://lucid-aethon.pages.dev		LUCID desktop (linux family)	LUCID build lane
 lucid-desktop-mac		https://lucid-aethon.pages.dev		LUCID desktop (mac family)	LUCID build lane
 lucid-desktop-win		https://lucid-aethon.pages.dev		LUCID desktop (win family)	LUCID build lane
