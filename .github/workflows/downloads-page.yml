@@ -5,6 +5,14 @@
 # shipped. Measured 2026-12-27: the PRISM payload release fired a run of another product's workflow, which skipped;
 # the rule for that case is tools/ci/lint-release-triggers.py, and this file is the declared exception to it.
 name: Download page and update feeds
+# THE RUN LIST SAYS WHICH RUNS COULD HAVE GENERATED. A mark run and a generation run both go green, and until
+# 2026-12-28 the title said the same thing for both, so the only way to tell them apart was to open the run and
+# read which jobs were skipped. The title now carries the event and whether this run is the writer, so a person
+# scanning the list sees at a glance which runs could generate. The three cases are the three that exist: a
+# schedule generates on its clock, a dispatch with writer=1 generates, and every other arrival marks and returns.
+# A title that called a clock run "generates nothing" would be the same lie in a new place.
+run-name: >-
+  Download page and update feeds - ${{ github.event_name }}${{ inputs.writer == '1' && ' - writer, generates' || (github.event_name == 'schedule' && ' - clock, generates' || ' - arrival, marks only') }}${{ inputs.restore_from_run != '' && ' - restore' || '' }}
 # Regenerates the download page and the update feeds from the release feed, then deploys them to
 # the datum-dl Pages project and reads them back.
 #
@@ -483,6 +491,11 @@ jobs:
             echo "\`writer=1\` is the generation path; feed-due.yml passes it after reading the mark."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::error title=This dispatch generated nothing::It marked the feed dirty and returned. writer=1 is the generation path."
+          # THE VERDICT, IN A WORD A LIST CAN READ. This run is red because it was ASKED to generate and could not -
+          # it is not a generation that failed, and a list of failed generations must not carry it. The marker is
+          # the run's own statement of which of the two it is; anything that counts reds should read it before
+          # calling this a failed generation.
+          echo "VERDICT: REFUSED-NO-GENERATION - this run never attempted a generation. It is red because the caller asked for one without writer=1."
           echo "COULD-NOT-RUN: this dispatch marked the feed dirty and returned and generated nothing. A generation runs only with writer=1, which feed-due.yml passes after reading the mark. Nothing was built, deployed or published by this run." >&2
           exit 3
 
