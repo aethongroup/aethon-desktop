@@ -41,7 +41,16 @@ def read_asar(path):
             raise ValueError('the file is too short to be an asar')
         header_size = struct.unpack('<I', head[12:16])[0]
         header = json.loads(f.read(header_size).decode('utf-8', 'replace'))
-        base = 16 + header_size
+        # THE DATA DOES NOT START WHERE THE JSON ENDS. The header JSON is padded to a 4-byte boundary and the
+        # data section begins at 8 + the size pickle (the word at byte 4), so 16 + header_size is short by
+        # that padding - 2 bytes on the shipped 1.5.329 deb, whose header JSON is 29898 long. Every file then
+        # read two bytes early, app-config.json came back as ";\n{...", and this script told a release body the
+        # file was not readable as JSON when it was valid all along. Measured 2026-12-28 on
+        # Al-Hayat.Room-1.5.329-amd64.deb, and its self-test missed it because the fixtures' header JSON is
+        # already 4-aligned, so the wrong base and the right one are the same number there.
+        base = 8 + struct.unpack('<I', head[4:8])[0]
+        if base > os.path.getsize(path):
+            base = 16 + header_size + (-(16 + header_size) % 4)
         files = {}
 
         def walk(node, prefix=''):
@@ -91,7 +100,7 @@ def line_for(asar_path):
     return 'serveScheme: present and empty - shell-built, not converted; the shell keeps loadFile.'
 
 
-def make_asar(directory, files):
+def make_asar(directory, files, misalign=False):
     """A minimal asar, so the self-test exercises the real reader rather than a mock of it."""
     header = {'files': {}}
     blobs = b''
@@ -99,11 +108,26 @@ def make_asar(directory, files):
         header['files'][name] = {'size': len(data), 'offset': str(len(blobs))}
         blobs += data
     hj = json.dumps(header).encode()
-    pad = (4 - len(hj) % 4) % 4
+    # A REAL ARCHIVE'S HEADER IS USUALLY NOT 4-ALIGNED. json.dumps of a handful of entries comes out a
+    # multiple of 4 often enough that every fixture was aligned, which hid the offset bug above: with no
+    # padding the wrong base and the right one coincide. `misalign` adds filler entries until the header
+    # length leaves a remainder, so a fixture can exercise the padded layout the shipped packages have.
+    if misalign:
+        k = 1
+        while len(hj) % 4 == 0:
+            header['files']['f' * k] = {'size': 0, 'offset': str(len(blobs))}
+            hj = json.dumps(header).encode()
+            k += 1
+    # THE LAYOUT ELECTRON ACTUALLY WRITES, taken byte for byte off the 1.5.329 deb: the word at 4 is the header
+    # pickle's payload size (8 + the PADDED JSON length), the word at 8 is the string pickle's payload size
+    # (4 + the padded length), the word at 12 is the JSON length UNPADDED, and the data begins at 8 + the word
+    # at 4. This fixture used to write the padded length at 12 as well, which made 16 + that word the right
+    # base by accident - so the fixture agreed with the reader's bug and neither could see it.
+    raw = len(hj)
+    pad = (4 - raw % 4) % 4
     hj += b' ' * pad
-    # The real layout: 4, the pickle size, the JSON length twice, then the JSON at offset 16.
-    out = (struct.pack('<I', 4) + struct.pack('<I', 8 + len(hj)) + struct.pack('<I', len(hj))
-           + struct.pack('<I', len(hj)) + hj + blobs)
+    out = (struct.pack('<I', 4) + struct.pack('<I', 8 + len(hj)) + struct.pack('<I', 4 + len(hj))
+           + struct.pack('<I', raw) + hj + blobs)
     path = os.path.join(directory, 'app.asar')
     with open(path, 'wb') as f:
         f.write(out)
@@ -119,6 +143,10 @@ FIXTURES = {
         {'app-config.json': json.dumps({'product': 'lucid', 'serveScheme': ''}).encode(),
          'main.js': b'// shell'},
         'present and empty - shell-built, not converted; the shell keeps loadFile'),
+    'present-with-a-scheme-and-a-padded-header': (
+        {'app-config.json': json.dumps({'product': 'room', 'serveScheme': 'app'}).encode(),
+         'main.js': b'// shell'},
+        'present with app - the page is served from a privileged custom scheme'),
     'absent-own-app': (
         {'main.js': b"win.loadFile(path.join(__dirname, 'ui', 'index.html'));"},
         "no app-config.json in this package - it is not assembled by the shared shell. its own main.js loads "
@@ -133,7 +161,7 @@ def self_test():
         for name, (files, want) in FIXTURES.items():
             sub = os.path.join(d, name)
             os.makedirs(sub, exist_ok=True)
-            path = make_asar(sub, files)
+            path = make_asar(sub, files, misalign=name.endswith('padded-header'))
             got = line_for(path)
             ok = want in got
             print(f"{'ok  ' if ok else 'FAIL'} {name}: {got[:120]}")
