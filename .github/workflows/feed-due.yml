@@ -111,11 +111,42 @@ jobs:
           # The decision itself lives in tools/release/feed-due-decide.sh so it can be tested without a network:
           # the backstop first (has the document stopped moving?), then "the document already names every
           # release" (nothing to do, mark or no mark), then the mark, then the release list.
+          # A FIXED GENERATOR IS A REASON TO REGENERATE, AND THE RELEASE LIST CANNOT SEE IT. The files that
+          # produce the document are the ones downloads-page.yml's own push trigger names, read out of that file
+          # rather than copied here, so the two lists cannot drift. Measured 2026-12-28: the maktab-library
+          # android row was withheld by a declaration deleted at 13:49:03Z and two generator fixes landed at
+          # 14:31 and 14:33, and every mark for them was answered "NOT DUE ... it already names every release
+          # there is" because the document (13:45:28Z) was newer than the newest release (13:08:38Z).
+          gh api "repos/$GITHUB_REPOSITORY/contents/.github/workflows/downloads-page.yml?ref=main" --jq .content \
+            | base64 -d > /tmp/writer.yml 2>/dev/null || true
+          content_newest=""; content_path=""; content_unread=""
+          for f in $(awk '
+            /^[[:space:]]+paths:/{f=1;next}
+            !f{next}
+            /^[[:space:]]*#/{next}
+            /^[[:space:]]*- /{line=$0; sub(/^[[:space:]]*- /,"",line); gsub(/["\047]/,"",line); print line; next}
+            /^[[:space:]]*$/{next}
+            {f=0}' /tmp/writer.yml); do
+            t=$(gh api "repos/$GITHUB_REPOSITORY/commits?path=$f&per_page=1" --jq '.[0].commit.committer.date' 2>/dev/null || true)
+            if [ -z "$t" ]; then content_unread="$content_unread $f"; continue; fi
+            # THE COMPARISON IS A STRING COMPARISON, so the time is normalised to UTC first: a commit time
+            # with a local offset ("+02:00") compares against the document's "Z" stamp as if it were an hour
+            # or two later than it is, and a generator fix that predates the document would read as newer.
+            t=$(date -u -d "$t" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "$t")
+            if [ -z "$content_newest" ] || [ "$t" \> "$content_newest" ]; then content_newest="$t"; content_path="$f"; fi
+          done
+          if [ -z "$content_newest" ]; then
+            echo "COULD NOT MEASURE: no generator file's newest commit time was readable, so a generator fix cannot make this feed due on this poll${content_unread:+ (unread:$content_unread)}"
+          else
+            echo "generator newest: $content_path changed at $content_newest"
+            [ -z "$content_unread" ] || echo "COULD NOT MEASURE: the newest commit time of these generator files was not readable:$content_unread"
+          fi
           newest_release=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
             --jq '[.[] | select(.draft == false) | .published_at] | map(select(. != null)) | max' 2>/dev/null || true)
           set +e
           verdict=$(bash tools/release/feed-due-decide.sh --mark "${newest:-}" --generated "${gen:-}" \
             --names-release "${names:-}" \
+            --content-newest "${content_newest:-}" --content-path "${content_path:-}" \
             --newest-release "${newest_release:-}" --age-minutes "${age:-}" --backstop "$backstop")
           drc=$?
           set -e
