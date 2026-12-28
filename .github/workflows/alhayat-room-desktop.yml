@@ -110,19 +110,22 @@ jobs:
             echo "FAIL: $SITE/ answered HTTP $code, so this run cannot read which page it would wrap. That is a could-not-measure about the host, not a verdict about the cut."
             exit 1
           fi
-          STAMP=$(grep -o 'alhayat-room-web-[0-9][0-9.]*' "$body" | head -1 || true)
+          # THE RELEASE IS THE PAGE'S MARKER, NOT ITS BUILD META. Since 2026-12-27 the meta names the content id
+          # (the build the bytes are) and the alhayat-web-<version> marker names the release; this preflight asks
+          # which release is live, so it reads the marker.
+          STAMP=$(grep -o 'alhayat-web-[0-9][0-9.]*' "$body" | head -1 || true)
           if [ -z "$STAMP" ]; then
-            echo "FAIL: the page at $SITE/ carries no alhayat-room-web-<version> stamp, so this cut cannot say which page it wraps and must not build one."
+            echo "FAIL: the page at $SITE/ carries no alhayat-web-<version> marker, so this cut cannot say which page it wraps and must not build one."
             exit 1
           fi
           SHA=$(sha256sum "$body" | cut -d' ' -f1)
           echo "stamp:  $STAMP"
           echo "sha256: $SHA"
-          echo "cut:    alhayat-room-web-${{ inputs.version }}"
+          echo "cut:    alhayat-web-${{ inputs.version }}"
           echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
           echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
-          if [ "$STAMP" != "alhayat-room-web-${{ inputs.version }}" ]; then
-            echo "FAIL: the live page is $STAMP and this cut publishes as ${{ inputs.version }} - the package would wrap the newer page under the older version, and finalize would refuse it after the windows and linux legs had built. Dispatch this release again with version ${STAMP#alhayat-room-web-}."
+          if [ "$STAMP" != "alhayat-web-${{ inputs.version }}" ]; then
+            echo "FAIL: the live page is $STAMP and this cut publishes as ${{ inputs.version }} - the package would wrap the newer page under the older version, and finalize would refuse it after the windows and linux legs had built. Dispatch this release again with version ${STAMP#alhayat-web-}."
             exit 1
           fi
           echo "PASS: the live page is $STAMP, which is the version this cut publishes as."
