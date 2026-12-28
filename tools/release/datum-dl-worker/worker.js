@@ -36,8 +36,11 @@
 
 // Keep the deployed worker self-contained: route and deployment gates import a temporary copy.
 // Build status is deliberately separate from the updater's published artifact rows.
-// Same issuer, dedicated audience and branch binding as ORION's lang-fill verifier. This
-// writer also binds the immutable repo IDs and check run ID. It is never called on a read.
+// The issuer is GitHub's OIDC issuer, the audience is this writer's own, and the token must name this
+// branch and this repository: a token minted for another workflow, another branch or another repository is
+// refused before any write. This writer also binds the immutable repo IDs and check run ID. It is never
+// called on a read. (It used to say "same as ORION's lang-fill verifier"; that door was removed on
+// 2026-12-28 and this sentence now states the binding rather than comparing it to a file that is gone.)
 const ISSUER = 'https://token.actions.githubusercontent.com';
 const REPO = 'aethongroup/aethon-desktop';
 const AUDIENCE = 'datum-build-status-v1';

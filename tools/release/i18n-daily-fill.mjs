@@ -67,9 +67,11 @@ const WRITE = argv.includes('--write');
 const ROOT = opt('root', '.');
 const PRODUCT = opt('product', 'orion');
 const LIMIT = Number(opt('limit', '40'));
-/* The route is an argument, not a weld. datum-tr is the translator this fleet calls today and is the default;
-   the lang-fill worker, when its credential exists, is a --url away. A fill may only spend a route built for
-   fills: a product endpoint is somebody's chat allowance, and this lane already emptied LUCID's once. */
+/* The route is an argument, not a weld, and datum-tr is the one this fleet calls: m2m100 for bulk, the
+   instruct route where a glossary earns its price. THE LANG-FILL WORKER IS NOT A ROUTE ANY MORE - it never
+   answered (a 404 error 1042, a placeholder KV id, no secret) and no fill ever ran through it, so its door was
+   removed from orion-web on 2026-12-28 and the driver there defaults to datum-tr. A fill may only spend a route
+   built for fills: a product endpoint is somebody's chat allowance, and this lane already emptied LUCID's once. */
 /* The host comes from tools/release/product-hosts.json through that file's only reader, never from a literal
    here: a default that resolves to a live host is what the defaulted-inputs check refuses, and a fill that
    spends the wrong route is a shape this lane has already paid for once. The reader exits 3 naming the key. */
