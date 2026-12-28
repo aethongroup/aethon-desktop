@@ -240,12 +240,19 @@ body_shell_of() {
 #
 # If neither surface names a build, the gate fails. Two sources tried and both silent is not a pass.
 site_shell() {
-  local version site kind vj sv sb code page pcode keys
-  version="${1:-}"; site="${2:-}"; kind="${3:-}"
+  local version site kind vj sv sb code page pcode keys product width
+  version="${1:-}"; site="${2:-}"; kind="${3:-}"; product="${4:-${SLUG:-}}"
   [ -n "$version" ] && [ -n "$site" ] || { echo "FAIL: site-shell needs a version and a site" >&2; return 2; }
   # The format selector. Empty is the existing behaviour for every product, unchanged. A caller that names a kind
   # is saying which identity its packages record, and this reads exactly that and nothing else:
-  #   content-id  the page's <meta name="build">, the 12-hex content id every package carries in its app.asar.
+  #   content-id  the page's <meta name="build">, the content id every package carries in its app.asar: hex at
+  #               the width the product declares in tools/release/content-id.json, with an optional leading 'v'.
+  #               THE WIDTH IS THE PRODUCT'S. lucid and cortex publish 7 hex while the fleet moved to 12, and a
+  #               product's width may not change once it has shipped. THE 'v' IS PART OF THE ID: the fleet's own
+  #               derivation, tools/release/build-id.py, returns "v" + hex, and four of the five pages measured on
+  #               2026-12-28 publish it that way. This rule wanted bare hex until that day, so Al-Hayat Room's cut
+  #               built both legs green and died here on 'vf67414e88520' - a gate that could pass EON's bare id
+  #               and refuse every other product's.
   #               A site's version.json may also carry a display stamp (orion-web-v568) beside "build"; that is
   #               not the identity the package records, so it is neither compared nor returned. version.json's
   #               own "build", when there is one, must AGREE with the page - two surfaces naming two ids is a
@@ -266,12 +273,15 @@ site_shell() {
     if [ -z "${CONTENT_ID_HEX:-}" ]; then
       . "$(git rev-parse --show-toplevel 2>/dev/null || pwd)/tools/release/content-id.sh"
     fi
-    if ! printf '%s' "$sb" | grep -qE "^[0-9a-f]{${CONTENT_ID_HEX}}$"; then
+    # The product's own width when the caller names one (or SLUG is in the environment, which every release
+    # step sets), and the fleet default when it does not.
+    width=$(content_id_hex_for "$product")
+    if ! printf '%s' "$sb" | grep -qE "^v?[0-9a-f]{${width}}$"; then
       # THE SENTENCE NAMES THE NUMBER IT GOT, because "not a 12-hex content id" is a riddle and the reader is
       # usually someone deciding whether the page or the rule is wrong. Measured 2026-12-27: EON's page
       # published the 8-hex 'a76bb431', its 1.12.37 desktop cut built both legs green, and finalize refused
       # here with a sentence that did not say what it had read.
-      echo "FAIL: $site's page publishes '${sb:-no build id}', which is ${#sb} hex character(s) and the width declared in ${CONTENT_ID_FILE:-tools/release/content-id.json} is ${CONTENT_ID_HEX} - a content id is what says a package is the page it was built from, and a narrower one is a weaker identity rather than a shorter one" >&2
+      echo "FAIL: $site's page publishes '${sb:-no build id}', which is ${#sb} character(s) and the width declared in ${CONTENT_ID_FILE:-tools/release/content-id.json} for ${product:-the fleet} is ${width} hex - a content id is what says a package is the page it was built from, and a narrower one is a weaker identity rather than a shorter one" >&2
       return 1
     fi
     vj=$(curl -fsSL -m 30 "$site/version.json" 2>/dev/null) || vj=""
@@ -794,8 +804,29 @@ if [ "${1:-}" = "--self-test" ]; then
   sk_run site-shell-content-id-returns-a-wrong-id-as-wrong 0.5.7 "$H/orion-badpage" content-id 0 'ffffffffffff' ''
   # EON'S REAL FAILURE, not a description of it: its page published the 8-hex a76bb431 and its 1.12.37
   # desktop cut built both legs green before finalize refused here on 2026-12-27.
-  sk_run site-shell-content-id-refuses-an-8-hex-id 1.12.16 "$H/site-eon-eight" content-id 1 '' 'is 8 hex character(s) and the width declared in'
-  sk_run site-shell-content-id-needs-a-hex-id 1.12.16 "$H/site" content-id 1 '' 'hex character(s) and the width declared in'
+  sk_run site-shell-content-id-refuses-an-8-hex-id 1.12.16 "$H/site-eon-eight" content-id 1 '' 'is 8 character(s) and the width declared in'
+  sk_run site-shell-content-id-needs-a-hex-id 1.12.16 "$H/site" content-id 1 '' 'character(s) and the width declared in'
+  # THE V PREFIX IS PART OF THE ID. Al-Hayat Room's page publishes 'vf67414e88520' and its cut built linux and
+  # windows green on 2026-12-28 before this rule refused it at the last step. Measured the same night: prism,
+  # ident and datum-tv publish a v-prefixed 12 too, while eon and datumhq publish 12 bare. Both shapes are ids.
+  mkdir -p "$st/site-vprefix" "$st/site-seven"
+  printf '<html><head><meta name="build" content="vadc30013942b"></head></html>\n' > "$st/site-vprefix/index.html"
+  printf '{"version":"0.5.7","build":"vadc30013942b"}\n' > "$st/site-vprefix/version.json"
+  sk_run site-shell-content-id-accepts-a-v-prefixed-id 0.5.7 "$H/site-vprefix" content-id 0 'vadc30013942b' ''
+  # AND THE WIDTH IS THE PRODUCT'S, NOT THE FLEET'S. The same 7-hex page is refused under the fleet default and
+  # passes when the caller names a product whose declared width is 7 - which is what lucid and cortex publish,
+  # and a shipped product may not change width.
+  printf '<html><head><meta name="build" content="vdf3618f"></head></html>\n' > "$st/site-seven/index.html"
+  printf '{"version":"1.2.3","build":"vdf3618f"}\n' > "$st/site-seven/version.json"
+  sk_run site-shell-content-id-refuses-a-7-hex-id-under-the-fleet-width 1.2.3 "$H/site-seven" content-id 1 '' 'and the width declared in'
+  croot=$(mktemp -d); mkdir -p "$croot/tools/release"
+  printf '{"hex":12,"products":{"fixture-seven":7}}\n' > "$croot/tools/release/content-id.json"
+  seven_err=$(mktemp)
+  seven_out=$(CONTENT_ID_ROOT="$croot" bash "$0" site-shell 1.2.3 "$H/site-seven" content-id fixture-seven 2>"$seven_err") && seven_rc=0 || seven_rc=$?
+  n=$((n+1))
+  if [ "$seven_rc" = "0" ] && [ "$seven_out" = "vdf3618f" ]; then echo "PASS self-test: site-shell-content-id-uses-the-products-width -> exit 0, stdout 'vdf3618f'"
+  else bad=$((bad+1)); echo "SELF-TEST FAIL site-shell-content-id-uses-the-products-width: exit $seven_rc, stdout '$seven_out'"; fi
+  rm -f "$seven_err"; rm -rf "$croot"
   sk_run site-shell-unknown-kind-is-refused 0.5.7 "$H/orion-both" digest 2 '' 'does not know'
   sk_run site-shell-nur-stamp-unchanged 0.1.6 "$H/site-digest" "" 0 'nur-web-v232' ''
   # The feed has no default. A caller that does not name the feed it means fails instead of measuring

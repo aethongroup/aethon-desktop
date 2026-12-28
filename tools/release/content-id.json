@@ -1,5 +1,18 @@
 {
   "hex": 12,
+  "products": {
+    "alhayat-room": 12,
+    "prism": 12,
+    "ident": 12,
+    "datum-tv": 12,
+    "datumhq": 12,
+    "eon": 12,
+    "lucid": 7,
+    "cortex": 7,
+    "forge": 7
+  },
+  "immutable": "A product's width may not change once it has shipped. Every id that product has published was sliced to that width, so raising it renames the identity of bytes already out there: a package built last week carries a 7-hex id and the page it was built from would then publish 12, which is the provenance break this file exists to prevent. A new product may choose any width from the start; a shipped one keeps the width its packages carry.",
+  "products_note": "MEASURED 2026-12-28 from each product's live page, not typed from memory: <meta name=\"build\"> read at the site products.json declares. lucid vdf3618f, cortex v6380673 and forge v736e9b0 publish 7; alhayat-room vf67414e88520, prism ve7ca0f0e4238, ident v4eeabd5e8d5f and datum-tv v29fc16a3ff4f publish 12 with a leading v; eon a76bb431204e and datumhq d2bd0e445661 publish 12 without one. A product not named here uses hex. almahdy publishes almahdy-1.0.50 and hub publishes no build meta: neither carries a content id, so neither has a width.",
   "why": "12 hex is 48 bits and 8 is 32. The id's whole job is to say a package is the page it was built from; with thousands of builds a 32-bit id can collide, and a collision here is a package that matches a page it was never built from. A shorter id is a weaker identity, not a different one.",
   "measured": "2026-12-27: EON's page published the 8-hex a76bb431. Its 1.12.37 cut built both legs green and finalize refused it as 'not a 12-hex content id'; when the product was moved to 12 hex, its own fetcher refused the same id as 'not eight hex digits' and both legs died. Two guards, one identity, two numbers - which is why the number lives here now."
 }
