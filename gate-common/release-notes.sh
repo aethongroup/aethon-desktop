@@ -409,7 +409,18 @@ note_body() {
     *) body="$product desktop $version, built from the shell $stamp that $site was serving when this package fetched it." ;;
   esac
   [ -n "${BUILT_BY:-}" ] && body="$body Built by $BUILT_BY."
-  body="$body Unsigned builds; Windows SmartScreen may warn."
+  # THE SIGNATURE SENTENCE READS A SIGNATURE. It used to be typed here and appended to every body
+  # unconditionally - "Unsigned builds; Windows SmartScreen may warn." - with nothing reading a signature to
+  # check it. Measured 2026-12-28: that sentence is on every desktop release in the archive, and there is queued
+  # work to sign the installers for SmartScreen and Gatekeeper, so the line does not rot slowly: it becomes false
+  # at a known moment and would go on being written afterwards. SIGNATURE_STATE is what cmd_write measured from
+  # the installer it downloaded, and a state it could not measure says so instead of assuming unsigned.
+  case "${SIGNATURE_STATE:-unmeasured}" in
+    signed) : ;;
+    unsigned) body="$body Unsigned builds; Windows SmartScreen may warn." ;;
+    no-installer) : ;;
+    *) body="$body Signing: the installer's signature was not read for this cut, so this note does not say whether Windows will warn." ;;
+  esac
   [ -n "${EXTRA_NOTE:-}" ] && body="$body $EXTRA_NOTE"
   printf '%s' "$body"
 }
@@ -453,6 +464,18 @@ cmd_write() {
   gh release download "$tag" --dir "$tmp" "${args[@]}" >/dev/null
   local n=0
   stamp=""
+  # THE SIGNATURE IS READ FROM THE INSTALLER THIS NOTE DESCRIBES, downloaded into $tmp below with the rest of the
+  # assets. pe-signature.py reads the PE certificate table; a state it cannot measure is reported as such, never
+  # as unsigned.
+  SIGNATURE_STATE=""
+  for f in "$tmp"/*.exe; do
+    [ -f "$f" ] || continue
+    SIGNATURE_STATE=$(python3 "$(dirname "${BASH_SOURCE[0]:-$0}")/../tools/release/pe-signature.py" "$f" 2>/dev/null) || SIGNATURE_STATE=""
+    echo "signature of $(basename "$f"): ${SIGNATURE_STATE:-unmeasured}"
+    break
+  done
+  [ -n "$SIGNATURE_STATE" ] || SIGNATURE_STATE="unmeasured"
+  if [ -z "$(ls "$tmp"/*.exe 2>/dev/null)" ]; then SIGNATURE_STATE="no-installer"; echo "signature: this release carries no Windows installer, so the note says nothing about signing"; fi
   for f in "$tmp"/*; do
     [ -f "$f" ] || continue
     n=$((n+1))
