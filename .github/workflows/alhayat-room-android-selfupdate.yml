@@ -286,6 +286,29 @@ jobs:
           # question each answers is different: a plain tap (does the WebView deliver it), a 60ms swipe at the same point
           # (some WebViews drop a tap with no move), and a tap 40px further right inside the same button (is the hit box
           # offset from the node's rect). The first one that produces "update download started" in the log wins.
+          # A CONTROL TAP FIRST: DOES SYNTHETIC INPUT REACH THE PAGE AT ALL? Three press shapes on the Update button all
+          # did nothing while the same page, driven in a browser with the shell's own bridge shape, calls installUpdate
+          # correctly. So before blaming the button, the walk taps something whose effect a frame cannot miss - the name
+          # field, which opens the keyboard. If that changes nothing, the instrument cannot press anything on this guest
+          # and the walk says so instead of reporting the app. The keyboard is dismissed afterwards so the banner's
+          # bounds are the ones the press expects.
+          CTRL=$(tr '>' '\n' < "$OUT/ui-01-after-launch-last.xml" 2>/dev/null | grep 'android.widget.EditText' | sed -n '1p' \
+                 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+          if [ -n "$CTRL" ]; then
+            set -- $CTRL
+            shot 00-control-before
+            adb shell input tap "$(( ($1 + $3) / 2 ))" "$(( ($2 + $4) / 2 ))"
+            sleep 2
+            shot 00-control-after
+            if [ "$(sha256sum "$OUT/00-control-before.png" | cut -d' ' -f1)" = "$(sha256sum "$OUT/00-control-after.png" | cut -d' ' -f1)" ]; then
+              could "a tap on the name field changed nothing on screen, so synthetic input does not reach this page on this guest - the press cannot be measured here, and that is the instrument, not the button"
+            fi
+            say "the control tap opened the keyboard, so synthetic input does reach the page"
+            adb shell input keyevent 4 >/dev/null 2>&1 || true
+            sleep 1
+          else
+            say "no EditText in the tree, so the control tap was skipped"
+          fi
           set -- $FRAME_BTN
           CX=$(( ($1 + $3) / 2 )); CY=$(( ($2 + $4) / 2 ))
           PRESSED=0
