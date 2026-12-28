@@ -1,0 +1,44 @@
+name: Al-Hayat Room - the document the app reads names the newest published release
+# WHY THIS EXISTS. The Android app's update check reads one URL - the room worker's /version.json, built by
+# NativeRoot.feedUrl() and allowed only on that exact host by Updater.java. It does not read the fleet feed, so no
+# fleet check can see this document fall behind the release it should name. If it does fall behind, the app compares
+# a newer build on GitHub with its own older code, sees nothing newer, shows no offer and says nothing: a person is
+# told by silence that they are current when they are not. This lane runs the assert that says otherwise.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'alhayat-room/app/version.json'
+      - 'tools/release/room-document-names-the-release.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: alhayat-room-document
+  cancel-in-progress: true
+jobs:
+  document:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # THE DOCUMENT IS DEPLOYED, SO IT LANDS AFTER THIS PUSH. Waiting for it to name the version in the tree is not a
+      # convenience: it is the difference between "the deploy has not finished" and "the document is behind", and
+      # only the second is a defect. After the wait, the assert below decides on its own terms.
+      - name: Wait for the room to serve the version this push carries
+        shell: bash
+        run: |
+          set -euo pipefail
+          WANT=$(python3 -c "import json;print(json.load(open('alhayat-room/app/version.json'))['webVersion'])")
+          echo "this tree carries $WANT"
+          for i in $(seq 1 36); do
+            GOT=$(curl -sS --max-time 20 https://alhayat-room.aethongroup.workers.dev/version.json | python3 -c "import json,sys;print(json.load(sys.stdin).get('versionName',''))" 2>/dev/null || true)
+            echo "  attempt $i: the room serves ${GOT:-<nothing>}"
+            [ "$GOT" = "$WANT" ] && { echo "PASS: the room serves $WANT"; exit 0; }
+            sleep 10
+          done
+          echo "COULD-NOT-RUN: the room did not serve $WANT within six minutes of this push, so the document's content was not measured - that is the deploy, not the document."
+          exit 3
+      - name: The document names the newest published release, and its bytes
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: node tools/release/room-document-names-the-release.mjs
