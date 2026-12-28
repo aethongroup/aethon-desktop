@@ -398,7 +398,14 @@ concurrency:
   # arrival can evict the one writer that matters. GitHub keeps one pending run per group; before this line an
   # arrival dispatch and a writer dispatch on one commit were the same group, which is this file's eviction
   # problem one level up.
-  group: ${{ github.workflow }}-${{ inputs.writer == '1' && format('writer-{0}{1}', github.sha, inputs.full_release_list == 'true' && '-full' || '') || format('arrival-{0}-{1}', github.sha, github.event_name) }}
+  # THE WRITER LANE IS KEYED ON THE FACT THAT IT WRITES, NOT ON THE COMMIT. Measured 2026-12-28: two
+  # release-triggered writers, 108 seconds apart, both in_progress for twenty minutes, one document between
+  # them and no ordering between their writes. Keyed per commit they were two groups and could not serialise;
+  # the document they both write is one file. A full-release-list read keeps its own lane (-full), because it
+  # is half an hour long and nothing replaces its result - that distinction is the one the comment above
+  # measures, and it is untouched. Arrivals are untouched too: they only mark, and the 2026-12-14 starvation
+  # was a burst of arrivals, so their per-commit, per-event key stays exactly as it was.
+  group: ${{ github.workflow }}-${{ inputs.writer == '1' && format('writer{0}', inputs.full_release_list == 'true' && '-full' || '') || format('arrival-{0}-{1}', github.sha, github.event_name) }}
   cancel-in-progress: false
 
 env:
