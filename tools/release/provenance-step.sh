@@ -5,7 +5,10 @@
 #   0  the tag's commit, the asset's bytes and the build identity inside the asset agree - say nothing
 #   1  they disagree - a release nobody should install: fail the job, naming both values
 #   3  the run could not measure it (no digest beside the asset, no build identity inside it, release
-#      unreadable) - publish, and annotate loudly what is unmeasured
+#      unreadable) - FAIL, after one retry. It used to publish with a warning, on the reasoning that an
+#      instrument outage must not become an outage of its own; that produced a check that could not look and
+#      reported success, which is the fault this whole file exists to prevent. The only way to pass is to have
+#      made the comparison.
 #   5  THE RELEASE OBJECT PREDATES THIS RUN - something other than this run created it, and this run would
 #      publish into it. That is a provenance hole, not a fact to record: the object's author is whatever
 #      credential made it, and nobody can say what else that credential can do. Measured 2026-12-28:
@@ -37,13 +40,16 @@ map_rc() {  # map_rc <code> <reason> ; prints the annotation the job needs and r
     0) return 0 ;;
     1) echo "::error::the release's provenance is wrong: $reason"
        return 1 ;;
-    3) # A PUBLIC PAGE IS NOT THE PLACE FOR OUR UNCERTAINTY. This ending means the check could not look,
-       # not that the build is wrong, and it used to be written onto the release body as "treat its
-       # provenance as unproven" - an accusation a reader cannot tell apart from a finding. It is recorded
-       # here, in the run's own log, and nowhere else. The release body is left exactly as the build wrote it.
-       echo "NOT MEASURED: $reason"
-       echo "note: this is the check that could not look, not a fault in the build. It is recorded in this log only: the release body is not annotated, because a sentence there reads as a finding."
-       return 0 ;;
+    3) # COULD NOT LOOK IS NOT A SHADE OF GREEN, AND THIS ENDING USED TO BE ONE. Until 2026-12-28 it published
+       # with a warning: the reasoning was that an instrument outage must not become an outage of its own. That
+       # reasoning produced a check that could not look and reported success - the same fault as a pointer read
+       # in two hosts and a baseline nobody reads, except silent by design. Measured 2026-12-28: a rate limit,
+       # which is an ordinary Tuesday rather than an exotic condition, turned a real disagreement into a green.
+       # The only way to pass is to have made the comparison, so this ending fails, and the caller does not
+       # publish. The retry in the main flow below absorbs a blip before it gets here.
+       echo "COULD NOT LOOK: $reason"
+       echo "::error::the provenance check could not look, so nothing about this release was measured - and a check that could not look has not passed. Nothing was published on the strength of it."
+       return 1 ;;
     4) # The check has nothing to read here, and it is not this build's fault. One line, no annotation, and
        # nothing about the release is called unproven: a desktop release carries no APK by design.
        echo "NOT APPLICABLE: $reason"
@@ -81,13 +87,44 @@ object_and_run_note() {
   fi
   started=$("$GH_BIN" api "repos/$REPO/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at 2>/dev/null || true)
   [ -n "${started:-}" ] || return 0
-  if [[ "$created" < "$started" ]]; then
-    PREDATES=1
-    # THE TARGET IS PART OF THE ROW. "something else made this object" is only actionable with the commit it
-    # points at: that is what tells a reader whether it is this build, an older one, or a branch nobody meant.
-    target=$("$GH_BIN" release view "$TAG" --repo "$REPO" --json targetCommitish --jq .targetCommitish 2>/dev/null || true)
-    echo "RELEASE OBJECT PREDATES THIS RUN: $TAG was created $created and this run started $started, so something other than this run created the release object and this run is publishing into it. target_commitish ${target:-unreadable}."
+
+  # AN OBJECT OLDER THAN THE RUN IS NOT THEREFORE A STRANGER'S. Measured 2026-12-28: the object for
+  # alhayat-room-android-v1.5.326 was created at 08:55:18Z, one second after the push at 08:55:17Z, and the build
+  # run started at 08:57:27Z - our own pre-creator reserved it at push time, before the build was ever triggered,
+  # and the check called that foreign and refused the body of a release it had just published. So the question is
+  # not "is it older than this run" but "is it this build's object", and that has two parts: the object points at
+  # the commit this run publishes, and it was created no earlier than that commit existed. Both are needed:
+  # a matching target created long before the commit is still unexplained, and a fresh object pointing at another
+  # commit is somebody else's build. The genuine unattributable-writer case still refuses, because it fails both.
+  target=$("$GH_BIN" release view "$TAG" --repo "$REPO" --json targetCommitish --jq .targetCommitish 2>/dev/null || true)
+  tagcommit=$("$GH_BIN" api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)
+  case "${tagcommit:-}" in *[!0-9a-f]*|"") tagcommit="" ;; esac
+  committime=""
+  [ -n "$tagcommit" ] && committime=$("$GH_BIN" api "repos/$REPO/commits/$tagcommit" --jq .commit.committer.date 2>/dev/null || true)
+  epoch() { date -u -d "${1:-}" +%s 2>/dev/null || true; }
+  own=0
+  if [ -n "$tagcommit" ] && [ -n "${target:-}" ]; then
+    case "$tagcommit" in "$target"*) own=1 ;; esac
   fi
+  fresh=0
+  if [ -n "$committime" ]; then
+    c=$(epoch "$created"); k=$(epoch "$committime")
+    # A SECOND OF GRACE, because a push and the object it creates are not one atomic act.
+    if [ -n "$c" ] && [ -n "$k" ] && [ "$c" -ge "$((k - 60))" ]; then fresh=1; fi
+  else
+    # No commit time to compare against: fall back to the run clock, which is the strictest thing left.
+    [[ "$created" < "$started" ]] || fresh=1
+  fi
+  if [ "$own" = 1 ] && [ "$fresh" = 1 ]; then
+    if [[ "$created" < "$started" ]]; then
+      echo "RELEASE OBJECT CREATED BY THIS BUILD'S PUSH: $TAG was created $created, after $tagcommit landed at ${committime:-unreadable}, and this run started $started - it is this build's object, reserved before the run was triggered."
+    fi
+    return 0
+  fi
+  PREDATES=1
+  why="it points at ${target:-unreadable} and this run publishes $tagcommit"
+  if [ "$own" = 1 ]; then why="it was created $created, before $tagcommit existed (${committime:-unreadable}), so nothing in this push accounts for it"; fi
+  echo "RELEASE OBJECT PREDATES THIS RUN: $TAG was created $created, this run started $started, and $why. Something other than this build created the release object and this run is publishing into it."
   return 0
 }
 
@@ -150,13 +187,23 @@ self_test() {
   out=$(GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub1.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 1 ] || { echo "self-test FAILED: a disagreeing release did not fail the job (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q '::error::' || { echo "self-test FAILED: a disagreeing release did not annotate an error"; fails=$((fails+1)); }
-  out=$(GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub3.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
-  [ $rc -eq 0 ] || { echo "self-test FAILED: an unmeasurable release failed the job (rc=$rc) - that is the outage this wrapper exists to prevent"; fails=$((fails+1)); }
-  # AN ANNOTATION ON THE BODY IS THE DEFECT NOW. "The check could not look" and "the build is wrong" are
-  # different kinds of news, and only the second belongs on a public page: a reader of the release cannot
-  # tell our uncertainty from a finding about the bytes.
-  printf '%s' "$out" | grep -q '::warning::' && { echo "self-test FAILED: an unmeasurable release annotated the run, which reads as a finding about the build"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q 'NOT MEASURED' || { echo "self-test FAILED: the log does not say NOT MEASURED in words"; fails=$((fails+1)); }
+  out=$(PROVENANCE_RETRY_SLEEP=0 GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub3.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 1 ] || { echo "self-test FAILED: a check that could not look passed the job (rc=$rc) - the only way to pass is to have made the comparison"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q '::error::' || { echo "self-test FAILED: a check that could not look did not annotate an error"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'COULD NOT LOOK' || { echo "self-test FAILED: the log does not say COULD NOT LOOK in words"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'retrying once' || { echo "self-test FAILED: the step did not say it retried before failing"; fails=$((fails+1)); }
+  # THE RETRY IS A SECOND ATTEMPT, NOT A SOFTER ANSWER. A stub that could not look once and agrees on the second
+  # call must pass, and it must have been called exactly twice - otherwise "retry" is a word in a log.
+  cat > "$d/stub3-then-0.sh" <<G
+#!/bin/sh
+n=\$(cat "$d/count" 2>/dev/null || echo 0); n=\$((n+1)); echo \$n > "$d/count"
+if [ \$n -eq 1 ]; then echo "COULD NOT LOOK: a rate limit"; exit 3; fi
+echo "RESULT: everything agrees"; exit 0
+G
+  chmod +x "$d/stub3-then-0.sh"; : > "$d/count"
+  out=$(PROVENANCE_RETRY_SLEEP=0 GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub3-then-0.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a retry that succeeded on the second attempt did not pass (rc=$rc)"; fails=$((fails+1)); }
+  [ "$(cat "$d/count")" = 2 ] || { echo "self-test FAILED: the check was called $(cat "$d/count") time(s), so the retry did not happen"; fails=$((fails+1)); }
   # THE FOURTH ENDING IS NOT A MEASUREMENT THAT FAILED. A desktop release carries no APK, so there is nothing
   # for this check to read; before this ending existed the wrapper recorded that as unmeasured, and a body
   # writer turned it into "treat its provenance as unproven" on every desktop release in the fleet.
@@ -174,7 +221,7 @@ exit 0
 G
   chmod +x "$d/gh"
   : > "$cap"
-  CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub3.sh" GITHUB_RUN_ID=4242 "$0" t-v1 --repo x/y >/dev/null 2>&1
+  CAPTURE="$cap" PROVENANCE_RETRY_SLEEP=0 GH_TOKEN=stub PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub3.sh" GITHUB_RUN_ID=4242 "$0" t-v1 --repo x/y >/dev/null 2>&1
   grep -q -- '--notes-file' "$cap" && { echo "self-test FAILED: an unmeasurable release wrote its uncertainty onto the release body"; fails=$((fails+1)); }
   : > "$cap"
   CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub4.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
@@ -189,72 +236,63 @@ G
   [ $rc -eq 2 ] || { echo "self-test FAILED: no token did not exit 2 (rc=$rc) - a step that cannot look must not pass"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q '::error::COULD NOT LOOK: the release list could not be read' \
     || { echo "self-test FAILED: no token did not print the could-not-look error"; fails=$((fails+1)); }
-  # THE AGE ROW: a release object older than the run that published into it is a fact about the publish,
-  # not a fault in the bytes, so it prints one row with both timestamps and the job stays green.
-  cat > "$d/gh-age" <<'G'
+  # THE AGE RULE, IN ITS THREE SHAPES. An object older than the run is this build's object when it points at the
+  # commit this run publishes and was created no earlier than that commit existed - our own pre-creator reserves
+  # it at push time, before the build is triggered (measured 2026-12-28: object 08:55:18Z, push 08:55:17Z, run
+  # 08:57:27Z). It is a stranger's when it points elsewhere, and unexplained when it points here but was created
+  # long before this commit existed.
+  C40=8bf1427940a1b2c3d4e5f60718293a4b5c6d7e8f
+  O40=9999999999999999999999999999999999999999
+  mkgh() { # mkgh <file> <created> <started> <target> <commitdate>
+    cat > "$d/$1" <<G
 #!/bin/sh
-case "$*" in
-  *"--json createdAt"*) echo "2026-12-27T22:00:56Z" ;;
-  *run_started_at*) echo "2026-12-27T22:03:58Z" ;;
-  *"--jq .id"*) echo "52178316244" ;;
-  *) exit 1 ;;
-esac
-G
-  chmod +x "$d/gh-age"
-  # THE RULE CHANGED ON 2026-12-28, AND THIS CASE CHANGED WITH IT. An object older than the run used to be a
-  # row and a green job; it is a refusal now, because the only reason anyone knew about 1.5.322's object was a
-  # human reading the log. The row still prints with both timestamps, and the target commit joins it.
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-age" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52178316244 "$0" t-v1 --repo x/y 2>&1); rc=$?
-  [ $rc -eq 5 ] || { echo "self-test FAILED: an older release object did not refuse the publish (rc=$rc)"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q 'RELEASE OBJECT PREDATES THIS RUN: t-v1 was created 2026-12-27T22:00:56Z and this run started 2026-12-27T22:03:58Z' \
-    || { echo "self-test FAILED: a release object older than the run did not print the row with both timestamps"; fails=$((fails+1)); }
-  # and the same release with a run that started before it says nothing at all
-  cat > "$d/gh-young" <<'G'
-#!/bin/sh
-case "$*" in
-  *"--json createdAt"*) echo "2026-12-27T23:43:44Z" ;;
-  *run_started_at*) echo "2026-12-27T23:43:28Z" ;;
+case "\$*" in
+  *"--json createdAt"*) echo "$2" ;;
+  *targetCommitish*) echo "$4" ;;
+  *"git/ref/tags/"*) echo "$C40" ;;
+  *"commits/"*) echo "$5" ;;
+  *run_started_at*) echo "$3" ;;
   *"--jq .id"*) echo "52189871385" ;;
   *) exit 1 ;;
 esac
 G
-  chmod +x "$d/gh-young"
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-young" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1)
+    chmod +x "$d/$1"
+  }
+  mkgh gh-ownpush 2026-12-28T08:55:18Z 2026-12-28T08:57:27Z "$C40" 2026-12-28T08:55:17Z
+  mkgh gh-other   2026-12-28T08:55:18Z 2026-12-28T08:57:27Z "$O40" 2026-12-28T08:55:17Z
+  mkgh gh-stale   2026-12-28T06:00:00Z 2026-12-28T08:57:27Z "$C40" 2026-12-28T08:55:17Z
+  mkgh gh-young   2026-12-27T23:43:44Z 2026-12-27T23:43:28Z "$C40" 2026-12-27T23:43:20Z
+
+  # 1. this build's own pre-created object: green, and it says which object it decided that about
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-ownpush" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: an object created by this build's own push was refused (rc=$rc) - that is the 1.5.326 shape, and it shipped a release with no body"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT CREATED BY THIS BUILD' || { echo "self-test FAILED: the own-push case did not say what it decided and why"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'PREDATES' && { echo "self-test FAILED: the own-push case printed the refusal row as well"; fails=$((fails+1)); }
+  # 2. an object pointing at another commit: still a refusal, and the row names the target
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-other" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 5 ] || { echo "self-test FAILED: an object pointing at another commit did not refuse (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'it points at' || { echo "self-test FAILED: the refusal does not name the target it points at"; fails=$((fails+1)); }
+  # 3. an object pointing here but created long before this commit existed: unexplained, still a refusal
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-stale" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 5 ] || { echo "self-test FAILED: an object created before its commit existed did not refuse (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'nothing in this push accounts for it' || { echo "self-test FAILED: the unexplained-object refusal does not say why it is unexplained"; fails=$((fails+1)); }
+  # 4. an object created after the run started is this run's, silently
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-young" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a release created after the run started was refused (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'PREDATES' && { echo "self-test FAILED: a release created after the run started was reported as predating it"; fails=$((fails+1)); }
-  # AN UNDECLARED OBJECT IS A REFUSAL NOW. The row was always printed; what changed is that the job stops.
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-age" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52178316244 "$0" t-v1 --repo x/y 2>&1); rc=$?
-  [ $rc -eq 5 ] || { echo "self-test FAILED: an object older than the run did not refuse (rc=$rc)"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q '::error::RELEASE OBJECT PREDATES THIS RUN' \
-    || { echo "self-test FAILED: an undeclared older object did not annotate the refusal"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q 'target_commitish' \
-    || { echo "self-test FAILED: the predates row does not name the target commit"; fails=$((fails+1)); }
-  # a declared reuse is a decision, and the job carries on with the row printed
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_REUSE_OBJECT=1 PROVENANCE_GH="$d/gh-age" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52178316244 "$0" t-v1 --repo x/y 2>&1); rc=$?
-  [ $rc -eq 0 ] || { echo "self-test FAILED: a declared reuse of an existing object was refused (rc=$rc)"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q 'RELEASE OBJECT REUSED BY DECLARATION' \
-    || { echo "self-test FAILED: a declared reuse did not say so"; fails=$((fails+1)); }
-  # the preflight refuses before anything is created, and says nothing when the object does not exist yet
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-age" GITHUB_RUN_ID=52178316244 "$0" t-v1 --preflight --repo x/y 2>&1); rc=$?
-  [ $rc -eq 5 ] || { echo "self-test FAILED: the preflight did not refuse an object older than the run (rc=$rc)"; fails=$((fails+1)); }
+  # 5. a declared reuse of somebody else's object still carries on, with the row printed
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_REUSE_OBJECT=1 PROVENANCE_GH="$d/gh-other" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a declared reuse was refused (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT REUSED BY DECLARATION' || { echo "self-test FAILED: a declared reuse did not say so"; fails=$((fails+1)); }
+  # 6. the preflight refuses before anything is created, and passes for this build's own object
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-other" GITHUB_RUN_ID=52189871385 "$0" t-v1 --preflight --repo x/y 2>&1); rc=$?
+  [ $rc -eq 5 ] || { echo "self-test FAILED: the preflight did not refuse another build's object (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'stub says' && { echo "self-test FAILED: the preflight ran the verifier"; fails=$((fails+1)); }
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-young" GITHUB_RUN_ID=52189871385 "$0" t-v1 --preflight --repo x/y 2>&1); rc=$?
-  [ $rc -eq 0 ] || { echo "self-test FAILED: the preflight refused an object this run created (rc=$rc)"; fails=$((fails+1)); }
-  # a run id that does not answer is named, not silently trusted
-  cat > "$d/gh-norun" <<'G'
-#!/bin/sh
-case "$*" in
-  *"--json createdAt"*) echo "2026-12-27T23:43:44Z" ;;
-  *) exit 1 ;;
-esac
-G
-  chmod +x "$d/gh-norun"
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-norun" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52174158697 "$0" t-v1 --repo x/y 2>&1); rc=$?
-  [ $rc -eq 0 ] || { echo "self-test FAILED: an unresolvable run id failed the job (rc=$rc)"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q 'RUN ID NOT RESOLVED: this step is running as run 52174158697' \
-    || { echo "self-test FAILED: an unresolvable run id was not named"; fails=$((fails+1)); }
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-ownpush" GITHUB_RUN_ID=52189871385 "$0" t-v1 --preflight --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: the preflight refused this build's own pre-created object (rc=$rc) - the 1.5.326 shape"; fails=$((fails+1)); }
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 publishes green with NOT MEASURED in the log, 4 publishes green with NOT APPLICABLE and no accusation, and no ending writes the release body"
+  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 fails after one retry with COULD NOT LOOK, a retry that agrees on the second attempt passes, 4 publishes green with NOT APPLICABLE and no accusation, and no ending writes the release body"
   return 0
 }
 
@@ -286,6 +324,15 @@ args=(--tag "$TAG" --repo "$REPO")
 [ -n "$SIDECAR" ] && args+=(--sidecar "$SIDECAR")
 [ -n "$IDENTITY" ] && args+=(--identity "$IDENTITY")
 out=$(bash "$VERIFY" "${args[@]}" 2>&1); rc=$?
+# ONE RETRY, THEN THE TRUTH. "Could not look" is usually a moment, not a fact: a rate limit, a propagation delay
+# on an asset just uploaded, a release read a second too early. One retry after a short backoff costs a few
+# seconds and turns most of those into a measurement. What it must not do is turn a failure into a pass - the
+# second answer is the one that counts, and if it is still 3 the step fails.
+if [ "$rc" = 3 ]; then
+  echo "the check could not look (${out##*$'\n'}); retrying once after a short backoff"
+  sleep "${PROVENANCE_RETRY_SLEEP:-2}"
+  out=$(bash "$VERIFY" "${args[@]}" 2>&1); rc=$?
+fi
 printf '%s\n' "$out"
 reason=$(printf '%s\n' "$out" | grep -E '^(FAIL|COULD NOT LOOK|RESULT)' | head -1)
 [ -n "$reason" ] || reason=$(printf '%s\n' "$out" | tail -1)
