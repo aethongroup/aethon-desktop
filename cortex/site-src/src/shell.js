@@ -5,6 +5,19 @@ import { openApp, listWindows, focusWindow, closeWindow, closeAllWindows, cycleW
 import { searchAll } from './registry.js';
 import { hasNative, nativeApps, nativeTile, wireNative, filterNative, launchNative } from './native.js';
 
+/* THE POSITION ON THE KEYBOARD, NOT THE LETTER THE LAYOUT PRODUCES. Every shortcut below was matched on
+   e.key.toLowerCase(), so on an Arabic keyboard Ctrl+K arrives as Ctrl+ن and Alt+W as Alt+ص and NOT ONE of them
+   fires - the start menu, the window close and the window cycle, on the launcher's own front door. Measured
+   2026-12-28. e.code is the physical key and is the same under every layout; e.key stays as the fallback for a
+   WebView that reports no code. */
+const phys = (e) => {
+  const c = String(e.code || '');
+  const m = /^Key([A-Z])$/.exec(c), d = /^Digit([0-9])$/.exec(c);
+  if (m) return m[1].toLowerCase();
+  if (d) return d[1];
+  return String(e.key || '').toLowerCase();
+};
+
 function el(id, cls) {
   let n = document.getElementById(id);
   if (!n) { n = document.createElement('div'); n.id = id; n.className = cls; n.hidden = true; document.getElementById('root').appendChild(n); }
@@ -74,10 +87,11 @@ export function initShell() {
 
   // keyboard (desktop): Ctrl/Cmd+K start, Alt+W close window, Alt+Q next window, Esc closes panels
   window.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); toggleStart(); return; }
+    const k = phys(e);
+    if ((e.ctrlKey || e.metaKey) && k === 'k') { e.preventDefault(); toggleStart(); return; }
     if (e.key === 'Escape') { closeAll(); return; }
-    if (e.altKey && e.key.toLowerCase() === 'w') { e.preventDefault(); closeFocused(); }
-    if (e.altKey && e.key.toLowerCase() === 'q') { e.preventDefault(); cycleWindows(); }
+    if (e.altKey && k === 'w') { e.preventDefault(); closeFocused(); }
+    if (e.altKey && k === 'q') { e.preventDefault(); cycleWindows(); }
   });
   document.addEventListener('pointerdown', (e) => {
     if (!start.hidden && !e.target.closest('#start-menu') && !e.target.closest('#start-btn')) start.hidden = true;

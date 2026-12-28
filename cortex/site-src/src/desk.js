@@ -5,6 +5,19 @@ import { listWindows, focusWindow, closeWindow, openApp } from './windows.js';
 import { searchAll } from './registry.js';
 import { warmTvData } from './apps/tvhome.js';
 
+/* THE POSITION ON THE KEYBOARD, NOT THE LETTER THE LAYOUT PRODUCES. Every shortcut below was matched on
+   e.key.toLowerCase(), so on an Arabic keyboard Ctrl+K arrives as Ctrl+ن and Alt+W as Alt+ص and NOT ONE of them
+   fires - the start menu, the window close and the window cycle, on the launcher's own front door. Measured
+   2026-12-28. e.code is the physical key and is the same under every layout; e.key stays as the fallback for a
+   WebView that reports no code. */
+const phys = (e) => {
+  const c = String(e.code || '');
+  const m = /^Key([A-Z])$/.exec(c), d = /^Digit([0-9])$/.exec(c);
+  if (m) return m[1].toLowerCase();
+  if (d) return d[1];
+  return String(e.key || '').toLowerCase();
+};
+
 // Desktop STYLES (desktop mode only): six original window-management paradigms over the same windows.
 // orbit (floating cards on an endless canvas + radial launcher), lanes (windows in horizontal lanes),
 // deck (a hand of cards), mosaic (auto-tiling), carousel (3D flip-through), panels (slide-over stack).
@@ -101,7 +114,7 @@ MODES.orbit = (root) => {
     onOpen(e) { const n = listWindows().length - 1; const cx = (W() / 2 - px) / s, cy = (H() / 2 - py) / s; e.el.style.left = (cx - 380 + (n % 4) * 46 - 60) + 'px'; e.el.style.top = (cy - 260 + (n % 4) * 36 - 30) + 'px'; },
     onMax(e) { fit(e); },
     sync() { chips(tray); const f = focused(); if (f && f !== lastFocus) { lastFocus = f; const r = rect(f); const x = r.x * s + px, y = r.y * s + py; if (x < 0 || y < 0 || x + r.w * s > W() || y + r.h * s > H()) centerOn(f); } drawMini(); },
-    key(e) { if ((e.ctrlKey && e.key.toLowerCase() === 'k') || (e.key === ' ' && e.altKey)) { ring.hidden = !ring.hidden; ring.classList.toggle('on', !ring.hidden); return true; } if (e.key === 'Escape' && !ring.hidden) { ring.hidden = true; return true; } return false; } };
+    key(e) { if ((e.ctrlKey && phys(e) === 'k') || (e.key === ' ' && e.altKey)) { ring.hidden = !ring.hidden; ring.classList.toggle('on', !ring.hidden); return true; } if (e.key === 'Escape' && !ring.hidden) { ring.hidden = true; return true; } return false; } };
   apply(false);
   return o;
 };
@@ -138,7 +151,7 @@ MODES.lanes = (root) => {
     onOpen(e) { const li = laneOf(e.appId); lanes[li].querySelector('.ln-row').appendChild(e.el); const a = e.el.querySelector('.w-actions'); a.insertAdjacentHTML('afterbegin', '<button class="ln-mv" data-m="l" title="←">◀</button><button class="ln-mv" data-m="r" title="→">▶</button><button class="ln-mv" data-m="u" title="↑">▲</button><button class="ln-mv" data-m="d" title="↓">▼</button>'); a.querySelectorAll('.ln-mv').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); const k = b.dataset.m; move(e, k === 'l' ? -1 : k === 'r' ? 1 : 0, k === 'u' ? -1 : k === 'd' ? 1 : 0); }); },
     onMax(e) { e.el.classList.toggle('wide'); e.el.scrollIntoView({ inline: 'nearest', behavior: 'smooth' }); },
     sync() { lanes.forEach(l => { const ws = [...l.querySelectorAll('.window')]; l.classList.toggle('empty', ws.filter(w => !w.classList.contains('min')).length === 0); const cb = l.querySelector('.ln-chips'); cb.innerHTML = ''; ws.filter(w => w.classList.contains('min')).forEach(el => { const w = listWindows().find(x => x.el === el); if (!w) return; const b = document.createElement('button'); b.className = 'dk-chip min'; b.innerHTML = iconTile(w.appId, 'mini') + `<span>${t(w.titleKey)}</span>`; b.onclick = () => focusWindow(w.id); cb.appendChild(b); }); l.classList.toggle('on', ws.some(w => w.classList.contains('focus') && !w.classList.contains('min'))); }); const f = focused(); if (f && !f.el.classList.contains('min')) f.el.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }); },
-    key(e) { if (e.ctrlKey && e.key.toLowerCase() === 'k') { q.focus(); q.select(); return true; } if (e.altKey && e.shiftKey && e.key.startsWith('Arrow')) { const f = focused(); if (f) { const k = e.key; move(f, k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0, k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0); return true; } } return false; } };
+    key(e) { if (e.ctrlKey && phys(e) === 'k') { q.focus(); q.select(); return true; } if (e.altKey && e.shiftKey && e.key.startsWith('Arrow')) { const f = focused(); if (f) { const k = e.key; move(f, k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0, k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0); return true; } } return false; } };
   return o;
 };
 

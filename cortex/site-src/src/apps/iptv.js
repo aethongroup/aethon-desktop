@@ -132,8 +132,10 @@ https://example.com/stream.m3u8</pre></div>
       else if (k === 'Enter' || k === ' ') { hud.classList.contains('on') ? (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.a ? document.activeElement.click() : hud.classList.remove('on')) : show(); }
       else if (k === 'ArrowLeft' || k === 'ArrowRight') { show(); const bs = [...el.querySelectorAll('[data-a]')]; const ci = bs.indexOf(document.activeElement); const ni = ci < 0 ? 0 : (ci + (k === 'ArrowRight' ? 1 : -1) + bs.length) % bs.length; bs[ni].focus(); }
       else if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack' || k === 'GoBack') closePlayer();
-      else if (k === 'f' || k === 'F') { setFav(L[idx].u); show(); }
-      else if (/^\d$/.test(k)) { buf += k; num.hidden = false; num.textContent = buf; clearTimeout(bt); bt = setTimeout(() => { const n = +buf - 1; buf = ''; num.hidden = true; const ix = L.findIndex(c => chans.indexOf(c) === n); if (ix >= 0) go(ix); }, 1400); }
+      else if (String(e.code || '') === 'KeyF' || k === 'f' || k === 'F') { setFav(L[idx].u); show(); }
+      /* THE DIGIT KEYS ARE NOT '0'-'9' ON EVERY LAYOUT: an Arabic keyboard produces ٠١٢٣ for the same keys, so a
+         number typed to jump to a channel never matched. The physical key is what the person pressed. */
+      else if (/^Digit[0-9]$/.test(String(e.code || '')) || /^\d$/.test(k)) { const dg = /^Digit([0-9])$/.exec(String(e.code || '')); buf += dg ? dg[1] : k; num.hidden = false; num.textContent = buf; clearTimeout(bt); bt = setTimeout(() => { const n = +buf - 1; buf = ''; num.hidden = true; const ix = L.findIndex(c => chans.indexOf(c) === n); if (ix >= 0) go(ix); }, 1400); }
       else used = false;
       if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
     };
