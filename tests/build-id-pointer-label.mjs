@@ -54,6 +54,13 @@ try {
   const afterLabel = idOf(tree);
   check('moving the page label moves the web id', afterLabel !== base, `${base} -> ${afterLabel}`);
 
+  // 3. THE DERIVATION READS THE COPY IT WAS HANDED, NOT THE CHECKOUT. The room's declared version authority is
+  // alhayat-room/app/version.json; read as a path in the repository it answered for a copy too, so a copy whose
+  // label moved derived the checkout's id and the property above went blind (ece3a7360, measured 2026-12-29).
+  // The copy now carries 9.9.9 and the checkout does not, so the two ids must differ.
+  const fromCheckout = idOf(join(repo, 'alhayat-room', 'app'));
+  check('a copy whose declared file differs from the checkout follows the copy', afterLabel !== fromCheckout, `copy ${afterLabel} vs checkout ${fromCheckout}`);
+
   writeFileSync(doc, original);
   const restored = idOf(tree);
   check('restoring the document restores the id', restored === base, `${restored}`);

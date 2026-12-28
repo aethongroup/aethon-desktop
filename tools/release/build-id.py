@@ -280,13 +280,23 @@ def _version_sources(webdir, product):
     # number, and it is read first. For CORTEX that is cortex/site-src/package.json while the served directory
     # is cortex/site-src/public, so a package.json looked for inside the served directory is not there at all -
     # the declaration is the only thing that knows where the number lives.
+    here = os.path.dirname(os.path.abspath(__file__))
     try:
-        here = os.path.dirname(os.path.abspath(__file__))
         declared = (json.load(open(os.path.join(here, "products.json"), encoding="utf-8")).get(product or "") or {}).get("version_from") or ""
     except Exception:  # noqa: BLE001 - an unreadable table falls through to the files beside the tree
         declared = ""
+    # THE DECLARED AUTHORITY IS A PATH IN THIS REPOSITORY, SO IT ONLY ANSWERS FOR THIS REPOSITORY'S OWN TREES.
+    # Read as an absolute path it answered for a COPY of a tree too, and that broke the property the room's
+    # pointer test exists for: the room's authority is alhayat-room/app/version.json, its page label lives in
+    # that file, and deriving a copy of app/ took the label from the repository's copy instead of the one in
+    # front of it - so moving the label moved nothing (measured 2026-12-29, tests/build-id-pointer-label.mjs:
+    # v42de47d7eec5 before and after). A tree outside this checkout is derived from its own files.
+    # three levels up from tools/release/build-id.py: the file, its directory, tools/, and then the repository
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     if declared:
-        out.append(declared if os.path.isabs(declared) else os.path.join(os.path.dirname(here), "..", declared))
+        declared_abs = declared if os.path.isabs(declared) else os.path.join(repo_root, declared)
+        if os.path.abspath(webdir).startswith(repo_root + os.sep) and os.path.exists(declared_abs):
+            out.append(declared_abs)
     out += [os.path.join(webdir, "package.json"), os.path.join(webdir, "version.json")]
     for d in (os.path.abspath(FILE_LIST_FROM) if FILE_LIST_FROM else None,
               os.path.dirname(os.path.abspath(webdir))):
