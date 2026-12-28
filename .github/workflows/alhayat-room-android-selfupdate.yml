@@ -280,17 +280,25 @@ jobs:
             say "the Update button is at [$1,$2][$3,$4]; pressing its centre"
             adb shell input tap "$(( ($1 + $3) / 2 ))" "$(( ($2 + $4) / 2 ))"
           }
-          if [ "$SEEN" = frame ]; then
-            set -- $FRAME_BTN
-            say "pressing the Update button at $(( ($1 + $3) / 2 )),$(( ($2 + $4) / 2 )) from the bounds measured on this panel"
-            adb shell input tap "$(( ($1 + $3) / 2 ))" "$(( ($2 + $4) / 2 ))"
-          else
-            tap_doUpdate || tap "تحديث" || tap "Update" || { fail "FAIL: an offer naming $WANT_VERSION was on screen but its Update button could not be pressed"; exit 1; }
-          fi
-          # A TOAST LASTS ABOUT TWO SECONDS, SO THE FRAME THAT CATCHES IT IS TAKEN AT ONCE. Run 52277148910 pressed the
-          # button at its own centre and the screen did not change: either the page's handler never ran, or it took the
-          # branch that toasts "update failed" and returned. One frame immediately, one a second later, and the page's
-          # own console lines decide which.
+          # A TAP THAT DOES NOTHING IS THREE DIFFERENT FAULTS, AND THE SCREEN CANNOT TELL THEM APART. Runs 52277148910 and
+          # 52279020013 both tapped the button at its own centre and the screen never changed - not even the button's own
+          # text, which applyUpdate sets before it calls the shell. So the press is tried three ways in turn, and the
+          # question each answers is different: a plain tap (does the WebView deliver it), a 60ms swipe at the same point
+          # (some WebViews drop a tap with no move), and a tap 40px further right inside the same button (is the hit box
+          # offset from the node's rect). The first one that produces "update download started" in the log wins.
+          set -- $FRAME_BTN
+          CX=$(( ($1 + $3) / 2 )); CY=$(( ($2 + $4) / 2 ))
+          PRESSED=0
+          for how in tap swipe tap-offset; do
+            case "$how" in
+              tap)        say "press 1/3: tap at $CX,$CY"; adb shell input tap "$CX" "$CY" ;;
+              swipe)      say "press 2/3: 60ms swipe at $CX,$CY"; adb shell input swipe "$CX" "$CY" "$CX" "$CY" 60 ;;
+              tap-offset) say "press 3/3: tap at $(( CX + 40 )),$CY"; adb shell input tap "$(( CX + 40 ))" "$CY" ;;
+            esac
+            sleep 6
+            if timeout 20 adb logcat -d 2>/dev/null | grep -q "update download started"; then PRESSED=1; say "the press that worked: $how"; break; fi
+          done
+          [ "$PRESSED" = "1" ] || say "none of the three presses started a download"
           shot 02a-immediately
           sleep 1
           shot 02b-after-press
