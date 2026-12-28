@@ -1162,20 +1162,20 @@
      numbers bare. The table name and the column list come from the data, so nothing is invented. */
   function rowsToInserts(rows, table, batch) {
     if (!rows.length) throw new Error("مفيش صفوف");
-    var head = rows[0], name = table || "data";
+    var head = rows[0], name = String(table || "data").trim().replace(/[^\p{L}\p{N}_]+/gu, "_").replace(/^_+|_+$/g, "") || "data";
     function lit(v) {
       if (v === null || v === undefined || v === "") return "NULL";
       var s = String(v);
       if (/^-?\d+(\.\d+)?$/.test(s)) return s;
       return "'" + s.replace(/'/g, "''") + "'";
     }
-    var out = ["CREATE TABLE " + name + " (\n" + head.map(function (h) { return "  " + (String(h).replace(/[^A-Za-z0-9_]/g, "_") || "col") + " TEXT"; }).join(",\n") + "\n);\n"];
+    var out = ["CREATE TABLE " + name + " (\n" + head.map(function (h) { return "  " + (String(h).trim().replace(/[^\p{L}\p{N}_]+/gu, "_").replace(/^_+|_+$/g, "") || "col") + " TEXT"; }).join(",\n") + "\n);\n"];
     var values = rows.slice(1).map(function (r) {
       return "(" + head.map(function (_, i) { return lit(r[i]); }).join(", ") + ")";
     });
     var size = Math.max(1, Number(batch) || 100);
     for (var i = 0; i < values.length; i += size) {
-      out.push("INSERT INTO " + name + " (" + head.map(function (h) { return String(h).replace(/[^A-Za-z0-9_]/g, "_"); }).join(", ") + ") VALUES\n  " + values.slice(i, i + size).join(",\n  ") + ";");
+      out.push("INSERT INTO " + name + " (" + head.map(function (h) { return String(h).trim().replace(/[^\p{L}\p{N}_]+/gu, "_").replace(/^_+|_+$/g, "") || "col"; }).join(", ") + ") VALUES\n  " + values.slice(i, i + size).join(",\n  ") + ";");
     }
     return out.join("\n");
   }

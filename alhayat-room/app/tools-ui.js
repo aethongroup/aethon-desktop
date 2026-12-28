@@ -267,7 +267,13 @@
         }).join("") + "</section>";
     }).join("");
     return '<div class="hd"><div><h1>' + esc(L({ ar: "الأدوات", en: "Tools", fr: "Outils" })) +
-      '</h1><span class="lic">' + A.list.length + "</span></div></div>" + body;
+      '</h1><span class="lic">' + A.list.length + "</span></div></div>" + body +
+      '<section class="card" style="padding:12px 14px"><div class="tx"><small style="color:var(--txt-55)">' +
+      esc(L({
+        ar: "Parquet to CSV مش موجود هنا. قارئ Parquet محتاج مكتبة كبيرة، والقراءة الغلط بتطلع جدول أرقام ملهاش معنى، فسايبينه بره لحد ما يطلبه حد.",
+        en: "Parquet to CSV is not here. A faithful Parquet reader is a large library and a wrong one prints a table of nonsense, so it stays out until someone asks.",
+        fr: "Parquet vers CSV n'est pas ici. Un lecteur Parquet fidèle demande une grosse bibliothèque, et un mauvais lecteur imprime un tableau absurde."
+      })) + "</small></div></section>";
   };
 
   var TA = 'display:block;width:100%;box-sizing:border-box;background:var(--s2);color:var(--txt);border:1px solid var(--hair);border-radius:12px;padding:10px;min-height:140px;font-family:var(--mono,monospace);font-size:13px;direction:ltr;text-align:left;resize:vertical';
