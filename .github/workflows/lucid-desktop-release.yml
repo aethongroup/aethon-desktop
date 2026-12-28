@@ -268,6 +268,17 @@ jobs:
       - name: No other door into this release
         run: bash tools/release/only-the-gate-publishes.sh
       - name: The body names the run and the tree that published these bytes
+        # THE BUILD COMMIT IS THE SOURCE COMMIT, NEVER THE HARNESS COMMIT - AND THIS STEP WRITES THE RUN'S COMMIT,
+        # WHICH IS NOT THE SAME THING. lucid-desktop-v1.10.161 (tag b1397ef863fe) published a body saying "built
+        # at commit dcfcaf2d455e ... on a GitHub runner", and dcfcaf2d455e is the harness the build ran on: it
+        # landed eleven minutes after the tag's commit, and the tag's commit is an ancestor of it. The release's
+        # own build-identity documents say source_commit b1397ef863fe (the tag) and harness_commit dcfcaf2d455e
+        # (what the body called the build). The bytes were built from the tagged commit and the body named the
+        # harness. So a sentence that says which commit the bytes were BUILT from names the source commit, read
+        # out of the leg's build-identity document; a sentence that says which RUN published them may name
+        # $GITHUB_SHA, as the line below does, because that is the run and it says so.
+        # tools/release/release-body-commit.mjs now reds a body whose named commit the tag's history cannot reach,
+        # which is how this was found, and that red stands until the sentence is fixed.
         # Written before the release is published, so a reader always has it: a release whose proof is a run
         # that says "cancelled" is a release nobody can name. The guard keeps it to one line if this job is
         # re-run, exactly as the legs' own guard did.
