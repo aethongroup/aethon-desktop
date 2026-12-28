@@ -2397,6 +2397,28 @@ jobs:
           [ -f rb/renderer/index.html ] || { echo "::error::the package carries no renderer/index.html"; ls -la rb; exit 1; }
           echo "packaged page: $(wc -c < rb/renderer/index.html) bytes"
 
+          # HOW THIS PACKAGE SERVES ITS OWN PAGE, read from the asar and not from the inputs, so the record
+          # says what shipped rather than what was asked for. The question cost a 1 GB re-measure on
+          # 2026-12-28: eleven products were found loading their page from file://, and the answer changes at
+          # every cut, so it belongs in the release rather than in a survey. Three shapes, and the empty key
+          # is the middle one: present with a scheme (converted), present and empty (shell-built, not
+          # converted), absent (not assembled by this shell at all - its own main.js loads the page and no
+          # serve-scheme input will ever reach it).
+          #
+          # A CUT THAT CANNOT READ ITS PACKAGE DOES NOT GET TO CLAIM A SHAPE. The tool exits 3 when the asar
+          # cannot be read, and this step passes that 3 on rather than letting the release say nothing -
+          # silence reads as "no change", which is the one thing an unread package cannot establish.
+          ssrc=0
+          python3 "$GITHUB_WORKSPACE/tools/release/serve-scheme-line.py" --asar "$ASAR" > "$RUNNER_TEMP/serve-scheme.txt" 2>&1 || ssrc=$?
+          cat "$RUNNER_TEMP/serve-scheme.txt"
+          if [ "$ssrc" = "3" ]; then
+            echo "::error::COULD-NOT-RUN: $(cat "$RUNNER_TEMP/serve-scheme.txt") - how this package serves its page was not measured, so this cut does not publish a claim about it"
+            exit 3
+          elif [ "$ssrc" != "0" ]; then
+            echo "::error::$(cat "$RUNNER_TEMP/serve-scheme.txt")"; exit 1
+          fi
+          { echo "### How this package serves its page"; cat "$RUNNER_TEMP/serve-scheme.txt"; } >> "$GITHUB_STEP_SUMMARY"
+
           # THE CHECK'S OWN EXIT GOES THROUGH THE SHARED READER. Until 2026-12-26 this step mapped the
           # check's exit by hand and its *) arm called every unexpected exit "could not be read" with a
           # FAIL, so a refusal whose own sentence named the cause reached the run page as an unreadable
