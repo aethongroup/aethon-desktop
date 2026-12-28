@@ -1,4 +1,17 @@
 <!doctype html>
+<!-- READ THIS BEFORE YOU EDIT FOR LANGUAGE.
+
+     This file is a STUB, not the library page. It is 658 bytes and it says lang="en" dir="ltr" because that
+     is the shell's default, not because the product is in English. The page a person opens is assembled from
+     web/ and assets/ by build-worker.mjs into worker/static.mjs, and what it serves today is Arabic, RTL:
+     one lang="ar", four dir="rtl", and the string "english" zero times in 4.59 MB (measured on
+     https://maktab-library.pages.dev/ on 2026-12-28).
+
+     So: adding English means changing what build-worker.mjs assembles - the strings, the lang and dir on the
+     assembled document, and the switch that changes them - NOT flipping the attributes here. Flipping these
+     two attributes alone changes nothing a person sees and hides the fact that nothing was done. Books keep
+     their own language and direction regardless: a book's language is the book's, not the interface's.
+-->
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
