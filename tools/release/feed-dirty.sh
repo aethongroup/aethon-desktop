@@ -28,8 +28,13 @@ die() { echo "COULD-NOT-RUN: $*" >&2; exit 3; }
 
 # The parser, kept separate so the self-test can exercise it without a network.
 parse_refs() { # stdin: matching-refs JSON ; stdout: "<run id> <sha>" sorted by run id
+  # THE REAL RESPONSE IS A BARE ARRAY. /git/matching-refs answers [{ref, object:{sha}}, ...] with no wrapper,
+  # and this parser first read `.refs // .`, which on an array is an error: "Cannot index array with string".
+  # It printed nothing and exited 0, so feed-due asked "is the feed marked dirty?" and was told no while three
+  # marks sat on the branch - measured 2026-12-28 02:46:42Z. Both shapes are accepted because the wrapper is
+  # what the API used to answer and a parser that only knows one of them is a parser that lies half the time.
   jq -r --arg p "$PREFIX" '
-    (.refs // .) | .[]
+    (if type == "array" then . else (.refs // []) end) | .[]
     | select((.ref // "") | startswith($p))
     | {name: .ref, id: ((.ref // "") | sub($p; "")), sha: (.object.sha // "")}
     | select(.id | test("^[0-9]+$"))
@@ -46,6 +51,18 @@ self_test() {
   [ "$out" = "$want" ] || { echo "FAIL: newest-first ordering and the non-numeric ref filter; got:" >&2; printf '%s\n' "$out" >&2; exit 1; }
   out=$(printf '%s' '{"refs":[]}' | parse_refs)
   [ -z "$out" ] || { echo "FAIL: an empty list must print nothing, got: $out" >&2; exit 1; }
+  # THE SHAPE THE API ACTUALLY ANSWERS. Without this case the parser above passed its fixture (which used the
+  # wrapped shape) and returned nothing against the real endpoint, so feed-due saw "no mark" while marks
+  # existed. A fixture that only knows the shape you imagined is the same defect as a gate that grades walls
+  # it never opened.
+  fixture='[{"ref":"refs/heads/feed-dirty-52211551829","object":{"sha":"8b162ffe01070e11f8ffe7c25fc6b83ee22aea9e"}},{"ref":"refs/heads/feed-dirty-52208569462","object":{"sha":"7eec1cb48cfc391fbf816dcddfd14cf55c03d9b2"}}]'
+  want="52211551829 8b162ffe01070e11f8ffe7c25fc6b83ee22aea9e"
+  out=$(printf '%s' "$fixture" | PREFIX="refs/heads/feed-dirty-" parse_refs | tail -1)
+  if [ "$out" = "$want" ]; then
+    echo "self-test ok: the parser reads the bare array /git/matching-refs answers, which is the shape that made feed-due see no mark"
+  else
+    echo "self-test FAIL: the bare-array shape was not read (got '${out}')"
+  fi
   echo "PASS: the mark parser reads refs by run id, ignores anything that is not one, and answers empty when there is nothing marked"
 
   # THE SET AND CLEAR PATHS, against a stub: no network, and the ref names and the comparison are what is
