@@ -365,9 +365,22 @@ def main(argv):
               'this push breaking it.' % (label, base or 'none was named or fetched'))
         return rc
     if not head:
-        print('FAIL: %s failed without naming a file, so the failure cannot be attributed to the base and '
-              'stays red.' % label)
-        return rc
+        # THE SUBJECT IS NAMED EVEN WHEN IT IS NOT A FILE. A gate whose findings are releases - the desk-behind
+        # sweep prints "BEHIND PRISM desktop (prism-desktop-v1.0.157, build-identity-win.json)" - cannot be
+        # attributed by file:line, and until 2026-12-28 that read as "failed without naming a file, so the
+        # failure cannot be attributed", which named nothing at all while the gate had named five releases
+        # (run 52193812898, step 5). The gate's own lines are carried into the message, so the annotation says
+        # what failed; a gate that printed nothing at all is could-not-run, not a verdict.
+        subject = [l.strip() for l in out.splitlines() if l.strip() and not l.strip().startswith('##')]
+        if subject:
+            print('FAIL: %s failed and named no file:line, so the base cannot be compared; its own last '
+                  'finding(s):' % label)
+            for line in subject[-5:]:
+                print('  %s' % line)
+            return rc
+        print('COULD-NOT-RUN: %s failed (exit %s) and printed nothing, so nothing about the tree was measured '
+              'and the base cannot be asked either.' % (label, rc))
+        return 3
 
     tmp = tempfile.mkdtemp(prefix='gate-base-')
     try:

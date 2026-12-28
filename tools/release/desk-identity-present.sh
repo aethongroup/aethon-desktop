@@ -269,4 +269,14 @@ J
   echo "selftest FAILED: $bad"; exit 1
 fi
 
-check_all
+# THE LAST LINE IS THE ANNOTATION, SO IT HAS TO NAME SOMETHING. This script printed its findings and then let
+# check_all's return value end the run, so the step's annotation on run 52193812898 was "Process completed with
+# exit code 1" and nothing else - the families it had named were only in the log, not in the failure. The
+# sentence below carries them into the annotation; a run that measured nothing is could-not-run, not a verdict.
+_rc=0; check_all || _rc=$?
+case "$_rc" in
+  0) ;;
+  1) echo "FAIL: the desktop families named above do not all carry their identity document, or publish releases with no row in tools/release/desk-behind-sites.tsv, so this run cannot say the fleet is watched. Every finding above names the release or the family it is about."; exit 1 ;;
+  3) echo "COULD-NOT-RUN: at least one newest release could not be read, so this run does not say every release carries its identity document"; exit 3 ;;
+  *) echo "COULD-NOT-RUN: check_all ended $_rc, which is not one of its documented endings (0 pass, 1 finding, 3 could not look)"; exit 3 ;;
+esac

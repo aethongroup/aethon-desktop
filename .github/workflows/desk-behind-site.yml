@@ -82,9 +82,9 @@ jobs:
           log=/tmp/desk-behind-fleet.log
           rc=0
           if [ -n "${{ inputs.only }}" ]; then
-            python3 tools/ci/gate-vs-base.py desktop-behind/desk-behind-fleet.sh bash tools/release/desk-behind-fleet.sh --only "${{ inputs.only }}" > "$log" 2>&1 || rc=$?
+            python3 tools/ci/gate-vs-base.py tools/release/desk-behind-fleet.sh bash tools/release/desk-behind-fleet.sh --only "${{ inputs.only }}" > "$log" 2>&1 || rc=$?
           else
-            python3 tools/ci/gate-vs-base.py desktop-behind/desk-behind-fleet.sh bash tools/release/desk-behind-fleet.sh > "$log" 2>&1 || rc=$?
+            python3 tools/ci/gate-vs-base.py tools/release/desk-behind-fleet.sh bash tools/release/desk-behind-fleet.sh > "$log" 2>&1 || rc=$?
           fi
           cat "$log"
           bash tools/release/gate-exit.sh "desk-behind-fleet.sh (which desktop releases package an older web build)" "$rc" "$log"
