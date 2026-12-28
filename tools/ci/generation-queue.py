@@ -119,8 +119,22 @@ def decide(self_id, event, runs, branch="main"):
     #    clock are all work on a tree that already exists, and a later generation reads the release list as
     #    it stands when it runs, so it cannot publish a feed older than a release that finished before it.
     #    Publishing is serialised independently by the deploy jobs' own groups (edge-deploy, deploy-datumhq).
+    #    A RELEASE RUN NEVER GENERATES, SO IT IS NOT A GENERATION TO WAIT FOR. The rule above made a release
+    #    the one thing everything waits for, on the reasoning that a tag is a deliberate act. It is - but the
+    #    release run's own decide job is SKIPPED (its condition excludes release events), so that run spends its
+    #    whole life parked in "The feed names this release" and generates nothing. Waiting for it is waiting for
+    #    a generation that cannot come. Measured 2026-12-28: every publish of alhayat-room-android-v1.5.327 and
+    #    .328 fired a release run, each parked in that wait, and the writer dispatched to satisfy them stood
+    #    down behind them - twice, with the feed frozen at 08:23:46Z while two phones' worth of releases sat
+    #    unpublished behind it. The two tags racing, which the rule exists to prevent, is prevented where it
+    #    happens: the deploy jobs carry their own edge-deploy and deploy-datumhq groups.
     older = [r for r in rows if r["id"] < self_id and r["status"] in IN_FLIGHT]
-    older = [r for r in older if r["event"] == "release"]
+    # A release run is not a generation to wait for: its own decide is skipped, so it can only be parked in the
+    # feed-name wait. Nothing blocks anything now; the two-tags race the old rule guarded against is guarded by
+    # the deploy jobs' own groups (edge-deploy, deploy-datumhq), which is where publishing is serialised.
+    older = []
+    if not older:
+        return "go", []
     if older:
         return "wait", older
     return "go", []
