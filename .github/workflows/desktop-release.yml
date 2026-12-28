@@ -2590,6 +2590,28 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "creating the release, pushing its tag and making it public, none of which the job token can do"
+      - name: The builder the note names is the builder every leg ran
+        # THE VERSION IS TYPED IN FOUR PLACES AND NOTHING COMPARED THEM. Each leg pins `npx electron-builder@<v>` in
+        # its own install step and the note says one version in prose; they agree today by convention, and the
+        # comment beside that sentence says so in words. Three independent pins that agree by convention is a fact
+        # nothing checks, and deriving the sentence from one of them would only move the unchecked claim. So this
+        # gate refuses the release when the pins disagree with each other or with the note, and the typed string is
+        # then true by construction rather than by habit.
+        shell: bash
+        run: |
+          set -euo pipefail
+          WF="$GITHUB_WORKSPACE/.github/workflows/desktop-release.yml"
+          [ -f "$WF" ] || { echo "::error::this workflow's own file is not in the checkout, so the legs' pins cannot be compared"; exit 1; }
+          PINS=$(grep -oE '^[[:space:]]*npx electron-builder@[0-9][0-9.]*' "$WF" | sed 's/.*@//' | sort -u)
+          COUNT=$(printf '%s\n' "$PINS" | grep -c . || true)
+          [ "$COUNT" -ge 1 ] || { echo "::error::no 'npx electron-builder@' pin found in this workflow, so the version the note names is checked against nothing"; exit 1; }
+          [ "$COUNT" -eq 1 ] || { echo "::error::the legs pin different electron-builder versions ($(printf '%s' "$PINS" | tr '\n' ' ')), so a body naming one of them would be wrong for the others"; exit 1; }
+          PIN=${PINS#electron-builder@}
+          NOTE=$(grep -oE 'Built with electron-builder [0-9][0-9.]*' "$WF" | sed 's/.*electron-builder //' | sort -u)
+          [ -n "$NOTE" ] || { echo "::error::the note's builder sentence is not in this workflow, so the version it names was not compared"; exit 1; }
+          [ "$NOTE" = "$PIN" ] || { echo "::error::the legs pin electron-builder@$PIN and the note says $NOTE - the pin and the sentence must move in the same commit"; exit 1; }
+          echo "builder: every leg pins electron-builder@$PIN and the note names $NOTE"
+
       - name: Create the release once, and attach every leg
         env:
           # THE RELEASE IS WRITTEN WITH RELEASE_TOKEN. `gh release create` asks whether the release already
