@@ -1,0 +1,37 @@
+name: macOS runner probe - which Intel label, if any, is granted
+# WHY. On 2026-12-28 two products lost their mac leg within two hours, both on macos-15-intel: PRISM 1.0.158 at
+# 23:37Z ("not acquired by Runner of type hosted even after multiple attempts") and Al-Hayat Room 1.5.322 at
+# 01:43Z ("queued and never got a runner"). A macos-13 attempt (job 161399068349, run 52193558079) then sat with
+# zero steps from 00:16:34Z until it was cancelled. If a label is simply not being granted, every desktop cut
+# publishes with a mac hole and the mac rows drift further behind - a worse outcome than a mac build that is one
+# version late.
+#
+# This probe answers one question with four jobs and no build: which labels get a runner at all. macos-13 and
+# macos-15-intel are Intel images; macos-14 and macos-15 are arm64 and are the control - if the arm labels are
+# granted and the Intel ones are not, the whole Intel family is out and the honest move is to stop spending a
+# retry on mac in every cut and let the waiver carry it, with the note saying the label has no capacity.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [macos-13, macos-15-intel, macos-14, macos-15]
+    runs-on: ${{ matrix.label }}
+    # A label that never grants a runner sits here until something stops it. Ten minutes is long enough for a
+    # cold pool and short enough that the answer arrives in this hour rather than the next.
+    timeout-minutes: 10
+    steps:
+      - name: Which machine this is
+        run: |
+          set -euo pipefail
+          echo "label: ${{ matrix.label }}"
+          uname -a
+          sw_vers || true
+          sysctl -n machdep.cpu.brand_string || true
+          echo "arch: $(uname -m)"
