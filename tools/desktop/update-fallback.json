@@ -1,0 +1,5 @@
+{
+  "_why": "The second witness for a product's own update check, keyed by slug. The shell believes the router's feed row; when that row is not newer than the build in hand, it asks the product's own releases and uses that only when it is newer than both. A product absent from this table keeps the old behaviour exactly.",
+  "_measured": "2026-12-28: datum-dl's row for alhayat-room said 1.5.322 for windows and linux while 1.5.326 was published on every surface, so the app's Check for updates offered nothing.",
+  "alhayat-room": { "repo": "aethongroup/aethon-desktop", "tagPrefix": "alhayat-room-desktop-v" }
+}

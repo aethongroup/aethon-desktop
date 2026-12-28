@@ -965,8 +965,14 @@ const CONFIG = { product, site, background, updateBase, slug, serveScheme: arg('
    2026-12-28: alhayat-room at 1.5.322 on the router while 1.5.326 was published), so a product that names its
    repository and tag prefix here gets a shell that can ask its own releases when the row is not newer than the
    build. Empty for every product that names neither, and then the package is byte for byte what it was. */
-const FB_REPO = arg('update-fallback-repo', false) || '';
-const FB_TAG = arg('update-fallback-tag', false) || '';
+/* The witness is declared in tools/desktop/update-fallback.json, keyed by slug, rather than threaded through
+   desktop-release.yml as two more dispatch inputs: that workflow's dispatch event already carries the maximum
+   twenty-five inputs it is allowed, so a twenty-sixth makes every dispatch a 422 - measured on this very cut. */
+let FB = null;
+try { FB = JSON.parse(readFileSync(new URL('./update-fallback.json', import.meta.url), 'utf8')); } catch (e) { FB = null; }
+const FB_ROW = (FB && FB[slug]) || null;
+const FB_REPO = arg('update-fallback-repo', false) || (FB_ROW && FB_ROW.repo) || '';
+const FB_TAG = arg('update-fallback-tag', false) || (FB_ROW && FB_ROW.tagPrefix) || '';
 if (FB_REPO && FB_TAG) CONFIG.updateFallback = { repo: FB_REPO, tagPrefix: FB_TAG };
 if (ACCENT) CONFIG.accent = ACCENT;
 /* A PRODUCT THAT WANTS ITS PACKAGE TO CARRY A PAGE WHICH MOVES names its site here, and the shell then refreshes

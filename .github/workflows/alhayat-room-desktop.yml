@@ -168,11 +168,6 @@ jobs:
       tag: alhayat-room-desktop-v${{ inputs.version }}
       version: ${{ inputs.version }}
       icon: alhayat-mark/alhayat-mark-1024-clear.png
-      # THE SECOND WITNESS, for this product only so far. Measured 2026-12-28: datum-dl's row for this product
-      # said 1.5.322 (windows/linux) while 1.5.326 was published on every surface, and he said the updates were not
-      # inside the program. The shell asks this repository's releases when the row is not newer than the build.
-      update_fallback_repo: aethongroup/aethon-desktop
-      update_fallback_tag: alhayat-room-desktop-v
       fetcher: alhayat-room-desktop/fetch-alhayat-room-web.py
       # THE ROOM'S PAGE NAMES A CONTENT ID SINCE 2026-12-27, NOT A RELEASE NUMBER. <meta name="build"> carries the
       # build the bytes are (v-plus-twelve-hex) and the release lives in the alhayat-web-<version> marker, so the
