@@ -1,4 +1,9 @@
+
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 /* The static version map and the worker's own answer for the same path must agree.
+
  *
  * The generation writes one document per route - downloads/version/<product>/<os> - and Pages serves
  * it with no worker in front of it. The worker answers the same path from the same feed. Two writers
@@ -153,11 +158,60 @@ const docAge = (body) => {
   return Math.max(0, Math.round((Date.now() - stamp) / 1000));
 };
 
+/* A DECLARED WITHHELD CELL IS NOT A DISAGREEMENT, AND A MISSING ONE STILL IS.
+ *
+ * Measured 2026-12-28 on run 52224009530: /version/alhayat/web failed with "the document names a retired row
+ * (absent) and the worker answered HTTP 404 not_available". Both sides were right. tools/release/
+ * availability-reasons.json declares that cell - status not_available, code served_at_its_own_site, kind
+ * product_decision, route_error not_available, and the sentence "The Al-Hayat course runs on its own site.
+ * There is no separate web package." - and the worker's 404 body was that declaration, field for field. The
+ * document's word for it is "retired"; the router's is "not_available"; they are the same fact in two
+ * vocabularies, and the check called the vocabulary a disagreement. The declaration check beside this one was
+ * green in the same run, so two checks disagreed about one route and neither was looking at the other.
+ *
+ * So the declaration is read here too. It explains a refusal, and only a refusal: a declared cell whose worker
+ * answers a build, or refuses with a different code, is still a failure - and a refusal with no declaration is
+ * still the failure it was. What changes is that a route withheld by a recorded product decision says so,
+ * with the reason and the source, instead of reding every hour on something that is correct by design. */
+let DECLARED = null;
+function declarationFor(path) {
+  if (DECLARED === null) {
+    try {
+      const file = join(dirname(fileURLToPath(import.meta.url)), 'availability-reasons.json');
+      DECLARED = JSON.parse(readFileSync(file, 'utf8')).products || {};
+    } catch (e) {
+      // An unreadable declaration table is not "nothing is declared": it would turn every declared cell back
+      // into a red. Say so once and let the rows be compared as before rather than pretending it is empty.
+      DECLARED = {};
+      console.error(`could not read availability-reasons.json (${String(e.message || e)}), so no declared-withheld cell can be recognised on this run`);
+    }
+  }
+  const m = String(path || '').match(/^\/version\/([^/]+)\/([^/]+)$/);
+  if (!m) return null;
+  const cells = (DECLARED[m[1]] || {}).unavailable || {};
+  return cells[m[2]] || null;
+}
+
 /* Every judgement about one pair of answers, in one place, so the first read, the re-reads and the
    control all decide the same way. Returns the kind of row, the failure line if the two sides disagree,
    and the note a refusal pair earns. */
 function verdictOf(path, doc, answer) {
   const state = doc.body.state;
+  /* THE DECLARATION FIRST, AND ONLY OVER A ROUTE THE DOCUMENT DOES NOT CALL A BUILD. A document that names a
+     build while the declaration says the route is unavailable is a disagreement between the document and the
+     declaration, and it falls through to the build branch below to be judged as one. */
+  const decl = state === 'build' ? null : declarationFor(path);
+  if (decl) {
+    const want = decl.route_error || decl.code || null;
+    const got = answer.body && (answer.body.error || answer.body.message);
+    if (answer.status === 200) {
+      return { kind: 'declared', fail: `${path}: the declaration says ${show(decl.status)}/${show(decl.code)} (${decl.kind || 'no kind'}) and the worker answered a build (${show(answer.body.version)} ${show(answer.body.file)}) - the route is serving what the declaration says it does not` };
+    }
+    if (want && got !== want) {
+      return { kind: 'declared', fail: `${path}: the declaration says the route refuses with ${show(want)} and the worker refused with ${show(got)} - the declaration and the route disagree` };
+    }
+    return { kind: 'declared', fail: null, refusalNote: `${path}: withheld by declaration (${decl.kind || 'no kind'}: ${decl.code}) - ${decl.reason || 'no reason recorded'} [${decl.reason_source || 'no source recorded'}]` };
+  }
   if (state === 'build') {
     if (answer.status !== 200) {
       return { kind: 'build', fail: `${path}: the document names a build (${show(doc.body.version)} ${show(doc.body.file)}) and the worker answered HTTP ${answer.status} ${show(answer.body.error || answer.body.message)}` };
@@ -332,6 +386,7 @@ async function compare({ pages, worker, only, settle = true }) {
         out.withheld += 1;
         if (!out.withheldRoute) out.withheldRoute = product;
       }
+      if (v.kind === 'declared') out.declared = (out.declared || 0) + 1;
       if (v.refusalNote) out.refusalNotes.push(v.refusalNote);
       if (!v.fail) continue;
       /* A route that disagrees is read again before it is called a disagreement: the two sides are written
@@ -365,7 +420,7 @@ const report = (r) => {
   for (const note of r.inFlightNotes) console.log(`NOTE: ${note}`);
   for (const line of r.unread) console.log(`COULD-NOT-RUN: ${line}`);
   for (const line of r.disagreements) console.log(`FAIL: ${line}`);
-  console.log(`compared ${r.compared} route(s) over ${r.selected.length} product(s) x ${r.platforms.length} platform(s): ${r.builds} build(s), ${r.withheld} withheld, ${r.retired} retired, ${r.disagreements.length} disagreement(s), ${r.unread.length} unread, ${r.refusalNotes.length} route(s) refused in different words, ${r.stampNotes.length} route(s) on a different generation than the feed, ${r.inFlightNotes.length} route(s) that disagreed and agreed on a re-read. ${r.requests} request(s) made.`);
+  console.log(`compared ${r.compared} route(s) over ${r.selected.length} product(s) x ${r.platforms.length} platform(s): ${r.builds} build(s), ${r.withheld} withheld, ${r.declared || 0} declared withheld, ${r.retired} retired, ${r.disagreements.length} disagreement(s), ${r.unread.length} unread, ${r.refusalNotes.length} route(s) refused in different words, ${r.stampNotes.length} route(s) on a different generation than the feed, ${r.inFlightNotes.length} route(s) that disagreed and agreed on a re-read. ${r.requests} request(s) made.`);
 };
 
 async function real() {
@@ -544,8 +599,33 @@ async function controlStatic() {
   const noState = verdictOf('/version/x/linux-deb', { body: { ...union, state: undefined } }, { status: 200, body: { ...union } });
   if (noState.fail) console.log(`ok    a retired document with no state is still a comparison this check refuses to skip: ${noState.fail}`);
   else { console.log('FAIL  a document with no state fell through as agreement'); bad++; }
+  /* THE DECLARED WITHHELD CELL, AND THE ONE THAT IS NOT DECLARED. Run 52224009530 redded /version/alhayat/web
+     for a refusal that availability-reasons.json declares, so the four cases below are the whole rule: a
+     declared refusal is agreement and prints its reason; the same refusal with no declaration is still the
+     failure it was; a declared cell whose worker serves a build fails; and a declared cell that refuses with a
+     different code than the declaration names fails. A rule whose failing side has never been seen to fail has
+     proved nothing. */
+  const declDoc = { body: { state: 'retired', version: undefined } };
+  const declaredRefusal = verdictOf('/version/alhayat/web', declDoc, { status: 404, body: { error: 'not_available', state: 'withheld', code: 'served_at_its_own_site' } });
+  if (!declaredRefusal.fail && declaredRefusal.kind === 'declared' && /served_at_its_own_site/.test(declaredRefusal.refusalNote || '')) console.log('ok    a declared withheld cell is agreement, and its reason is printed');
+  else { console.log(`FAIL  a declared withheld cell was not accepted with its reason: ${declaredRefusal.fail || declaredRefusal.kind}`); bad++; }
+  const undeclared = verdictOf('/version/x/linux-deb', declDoc, { status: 404, body: { error: 'not_available' } });
+  if (undeclared.fail) console.log(`ok    the same refusal with no declaration is still a disagreement: ${undeclared.fail}`);
+  else { console.log('FAIL  an undeclared refusal was accepted because a different cell is declared'); bad++; }
+  const declBuild = verdictOf('/version/alhayat/web', declDoc, { status: 200, body: { version: '1.0.0', file: 'x.zip' } });
+  if (declBuild.fail) console.log(`ok    a declared-unavailable cell that serves a build fails: ${declBuild.fail}`);
+  else { console.log('FAIL  a declared-unavailable cell serving a build was accepted'); bad++; }
+  const declOtherCode = verdictOf('/version/alhayat/web', declDoc, { status: 404, body: { error: 'something_else' } });
+  if (declOtherCode.fail) console.log(`ok    a declared cell refusing with a different code fails: ${declOtherCode.fail}`);
+  else { console.log('FAIL  a declaration was accepted against a different refusal code'); bad++; }
   console.log(bad ? `SELFTEST FAIL: ${bad}` : 'SELFTEST PASS');
   return bad ? 1 : 0;
 }
 
+if (process.argv.includes('--self-test')) {
+  // THIS FUNCTION HAD NO CALLER. It was written and wired into nothing: `--self-test` fell through to real(),
+  // so the planted cases below had never once run, and the check made 300 live requests when a lane asked it
+  // to prove itself. A self-test no flag reaches is a fixture nobody has seen fail.
+  process.exit(await controlStatic());
+}
 process.exit(process.argv.includes('--control-static') ? await controlStatic() : process.argv.includes('--control-lag') ? await controlLag() : (CONTROL ? await control() : await real()));

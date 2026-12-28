@@ -153,6 +153,12 @@ jobs:
       # The second question, same run: a declaration in tools/release/availability-reasons.json wins over
       # the feed, so one that has outlived its truth overrules a build that exists and the page prints a
       # sentence saying nothing has been published. Nothing compared that table to anything until now.
+      # THE SELF-TEST HAD NO CALLER. controlStatic() held the planted cases and nothing reached it: `--self-test`
+      # fell through to the live comparison and made 300 requests. A fixture no flag runs is a fixture nobody
+      # has seen fail, which is the same defect as a gate that reports a pass for a wall it never opened.
+      - name: The agreement check can still go red, and a declared cell is not a red
+        if: env.SKIP != '1'
+        run: node tools/release/check-version-agreement.mjs --self-test
       - name: The declaration check can disagree - it is shown a false declaration
         if: env.SKIP != '1'
         run: node tools/release/check-availability-declarations.mjs --control
