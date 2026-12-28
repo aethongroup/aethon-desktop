@@ -370,6 +370,13 @@ def main(argv):
     rc, lines = audit(a.apk, tree, aapt2)
     for line in lines:
         print(line)
+    # THE TREE AND THE COUNT ON ONE LINE. A discovery that picked someone else's tree in a monorepo checkout
+    # shows a plausible layer count, so the path sits beside the number where a wrong one is visible next to
+    # it rather than three lines above it.
+    not_compared = sum(1 for l in lines if l.startswith('NOT PIXEL-COMPARED'))
+    compared = sum(1 for l in lines if l.startswith('equal') or l.startswith('different'))
+    print('summary: tree=%s layers compared=%d not compared=%d verdict=%s'
+          % (tree, compared, not_compared, 'equal' if rc == 0 else ('different' if rc == 1 else 'could-not-run')))
     if a.report_only:
         print('report only: this cut was not failed by this check')
         return 0
