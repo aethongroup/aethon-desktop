@@ -44,9 +44,18 @@ jobs:
             # step, which is the quiet version of a check that stopped checking.
             tools/release/release-body-commit.debt.json
             tools/release/release-body-commit.exceptions.txt
+            tools/release/refuse-fleet-wide-cutoff.sh
           sparse-checkout-cone-mode: false
       - name: The reader refuses the shapes it was written for, before it judges the releases
         run: node tools/release/release-body-commit.mjs --selftest
+      - name: A fleet-wide cut-off is refused by name, not silently obeyed
+        # THE INPUT COULD ONLY DO HARM. rule_from let one dispatch replace every family's own cut-off with a single
+        # date, which puts 1,341 bodies on the wrong side of it and marks as failures releases that never named a
+        # commit. The derivation works, so the parameter stops accepting a value; the step is separate so the
+        # refusal has its own name in the run rather than hiding inside a longer step.
+        env:
+          RULE_FROM: ${{ inputs.rule_from }}
+        run: bash tools/release/refuse-fleet-wide-cutoff.sh
       - name: Every release body names its own commit
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -101,11 +110,10 @@ jobs:
           # 10.6 seconds. `|| rc=$?` keeps the failure non-fatal, so out is still what the reader printed and
           # rc is still its status. tools/ci/lint-workflow-shell.py now refuses this shape fleet-wide.
           rc=0
-          if [ -n "${RULE_FROM:-}" ]; then
-            out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt --rule-from "$RULE_FROM" 2>&1) || rc=$?
-          else
-            out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt 2>&1) || rc=$?
-          fi
+          # ONE PATH. The cut-off is per family, derived from each family's own first body that names a commit;
+          # the fleet-wide date this step could be given is refused above, by name, so this cannot be re-branched
+          # into two behaviours by a dispatch argument nobody needs.
+          out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt 2>&1) || rc=$?
           printf '%s\n' "$out"
           # A RULE WHOSE FIRST RUN CAN MEASURE NOTHING IS NOT A FAILED RELEASE BODY. Measured 2026-12-22 on run
           # 51120706148 (#3): the reader exited 3 with "COULD-NOT-RUN: every release predates the rule, so no body

@@ -100,14 +100,21 @@ export function deriveRuleFromByFamily(releases) {
   return out;
 }
 
-export function judge(releases, tags, ruleFrom = RULE_FROM) {
+export function judge(releases, tags, ruleFrom = RULE_FROM, now = new Date().toISOString()) {
   const rows = [];
   for (const r of releases) {
     /* A draft has no tag and no written body yet: it is counted and named, never judged. */
     if (r.draft === true) { rows.push({ tag: r.tag_name, verdict: 'DRAFT' }); continue; }
     const published = r.published_at || r.created_at || '';
     const fam = familyOf(r.tag_name);
-    const cut = (ruleFrom && typeof ruleFrom === 'object' && ruleFrom.get) ? (ruleFrom.get(fam) || '9999-12-31T00:00:00Z') : ruleFrom;
+    /* A FAMILY THAT HAS NEVER NAMED A COMMIT IS JUDGED FROM NOW, NOT FROM THE END OF TIME. The sentinel here
+       used to be 9999-12-31, which reads as "this family starts in the future" and means a family whose bodies
+       have never named a commit can publish one that names nothing forever and stay green - measured 2026-12-28
+       with a synthetic brand-new family publishing today: LEGACY, no FAIL, no growth, exit 0. The decision is
+       that such a family is legacy up to now and judged after it, so the sentinel is this run's clock: every
+       body already published stays LEGACY (nothing is retroactively failed), and the next one that lands
+       without a commit is a FAIL. */
+    const cut = (ruleFrom && typeof ruleFrom === 'object' && ruleFrom.get) ? (ruleFrom.get(fam) || now) : ruleFrom;
     const after = published >= cut;
     const named = commitInBody(r.body || '');
     const tagCommit = tags.get(r.tag_name) || null;
@@ -119,7 +126,7 @@ export function judge(releases, tags, ruleFrom = RULE_FROM) {
     // commit other than the tag's is NAMED_OTHER, reported and not failed. What fails is a body that names no
     // commit at all, and - when a repository is given - a body naming a commit that is not in it.
     const other = !tagCommit.startsWith(named);
-    rows.push({ tag: r.tag_name, verdict: other ? 'NAMED_OTHER' : 'PASS', named, tag_commit: tagCommit, why: other ? 'the body names a commit the tag does not point at; legitimate only if it is the build commit' : '' });
+    rows.push({ tag: r.tag_name, verdict: other ? 'NAMED_OTHER' : 'PASS', named, tag_commit: tagCommit, published, why: other ? 'the body names a commit the tag does not point at; legitimate only if it is the build commit' : '' });
   }
   return rows;
 }
@@ -240,6 +247,17 @@ export function judgeDebt(rows, baseline, exceptions) {
        thirty-release read lives here: fewer releases read than the baseline covered means the count is a floor. */
     partial: read < baseline.releasesRead,
     growth: Math.max(0, count - baseline.count),
+    /* THE DIRECTION NOBODY WATCHES. Growth reds; a count BELOW the baseline used to print "(N fewer)" and pass,
+       which is the shape a cut-off moving forward leaves behind: bodies that were judged as failures become
+       LEGACY, the number falls, and every line of the output reads like progress. An amendment is the legitimate
+       cause - a body that now names a commit - and it can only explain a deficit up to the number of bodies
+       published BEFORE the baseline was recorded that now name one, because nothing published after it was
+       counted in it. Anything beyond that ceiling is a body that stopped being judged, and that is the red.
+       A ceiling is the most this can honestly say without a tag list: the baseline is a count on purpose, so it
+       cannot name which body was amended. */
+    shrink: Math.max(0, baseline.count - count),
+    amendedCeiling: rows.filter((r) => r.published && r.published <= baseline.recordedAt && r.named && r.verdict !== 'FAIL').length,
+    unexplainedShrink: Math.max(0, Math.max(0, baseline.count - count) - rows.filter((r) => r.published && r.published <= baseline.recordedAt && r.named && r.verdict !== 'FAIL').length),
     newOnes: fails.filter((f) => f.published > baseline.recordedAt),
     exceptions: (exceptions || []).map((e) => {
       const row = rowByTag.get(e.tag);
@@ -282,6 +300,14 @@ function selftest() {
   want(r[0].verdict === 'UNRESOLVED', 'a tag missing from the tag list is unresolved, not a pass');
   r = judge([rel('v1', 'no commit named', old)], tags);
   want(r[0].verdict === 'LEGACY', 'a release before the rule is legacy, not a failure');
+  /* A NEW FAMILY IS JUDGED FROM NOW. Two halves, because one alone is a shape that can pass by accident: a body
+     published before this run is LEGACY (nothing is retroactively failed), and a body published after it with
+     no commit is a FAIL (a family that has never named a commit cannot hide behind that forever). */
+  const newFamTags = new Map([['brandnew-v1', C]]);
+  r = judge([rel('brandnew-v1', 'no commit named', '2026-12-23T00:00:01Z')], newFamTags, new Map(), now);
+  want(r[0].verdict === 'FAIL' && /names no commit/.test(r[0].why), 'a family with no cut-off of its own is judged from now, so a body published after it fails');
+  r = judge([rel('brandnew-v1', 'no commit named', '2026-12-22T23:59:59Z')], newFamTags, new Map(), now);
+  want(r[0].verdict === 'LEGACY', 'and the same family\'s earlier bodies stay legacy, so nothing is retroactively failed');
   r = judge([rel('v1', 'built from ' + C.slice(0, 12), now)], tags);
   want(r[0].verdict === 'PASS', 'a short sha that is a prefix of the tag commit passes');
 
@@ -339,6 +365,15 @@ function selftest() {
   want(dd.growth === 1 && dd.newOnes.length === 1 && dd.newOnes[0].tag === 'd', 'one more body naming no commit is growth, and the new one is named');
   dd = judgeDebt([F('a', '2026-12-20T00:00:00Z'), F('b', '2026-12-21T00:00:00Z'), ...pad], BASE, []);
   want(dd.count === 2 && !dd.growth, 'fewer than the baseline is not growth - the debt may shrink');
+  /* THE DIRECTION NOBODY WATCHES. A count below the baseline passes unless the deficit is accounted for, and the
+     only thing that can account for it is a body published before the baseline that now names a commit. */
+  const later = Array.from({ length: 7 }, (_, i) => P('q' + i, '2026-12-27T19:00:00Z'));
+  dd = judgeDebt([F('a', '2026-12-20T00:00:00Z'), ...later], BASE, []);
+  want(dd.shrink === 2 && dd.amendedCeiling === 0 && dd.unexplainedShrink === 2, 'a count below the baseline that no amendment can explain is a shrink nobody accounted for');
+  dd = judgeDebt([F('a', '2026-12-20T00:00:00Z'), P('x', '2026-12-20T00:00:00Z'), P('y', '2026-12-21T00:00:00Z'), ...later], BASE, []);
+  want(dd.shrink === 2 && dd.amendedCeiling === 2 && dd.unexplainedShrink === 0, 'and the same deficit is explained when that many pre-baseline bodies now name a commit');
+  dd = judgeDebt([F('a', '2026-12-20T00:00:00Z'), P('x', '2026-12-20T00:00:00Z'), ...later], BASE, []);
+  want(dd.shrink === 2 && dd.unexplainedShrink === 1, 'a deficit larger than the amendments that could explain it fails by the difference, not in silence');
   dd = judgeDebt([F('a', '2026-12-20T00:00:00Z')], BASE, []);
   want(dd.partial && dd.read === 1 && dd.baselineRead === 10, 'a slice of the archive cannot be compared with the baseline');
   dd = judgeDebt([...three, ...pad], BASE, [{ tag: 'a', why: 'hand-written body, no writer' }]);
@@ -450,6 +485,7 @@ else {
     console.log(`standing debt: ${dd.count} post-cut-off bodies name no commit, against a recorded baseline of ${dd.baselineCount} recorded ${dd.recordedAt} - GREW by ${dd.growth}`);
   } else {
     console.log(`standing debt: ${dd.count} post-cut-off bodies name no commit, against a recorded baseline of ${dd.baselineCount} recorded ${dd.recordedAt} (no growth${dd.baselineCount > dd.count ? `, ${dd.baselineCount - dd.count} fewer` : ''})`);
+    if (dd.unexplainedShrink) console.log(`FAIL: the count fell by ${dd.shrink} against the baseline and only ${dd.amendedCeiling} bod(ies) published before it now name a commit, so at most that many could have been amended - the rest stopped being judged, which is what a family's cut-off moving forward leaves behind. A count below the baseline is not progress until it is accounted for.`);
   }
   for (const e of dd.exceptions) {
     if (!e.why) console.log(`FAIL: the exception for ${e.tag} carries no reason, so the hole it records has no explanation - a recorded exception is a tag and why it has no writer`);
@@ -491,5 +527,5 @@ if (measured === 0) {
     console.log(`COULD-NOT-RUN: ${dd.read} release(s) read against a baseline recorded from ${dd.baselineRead}, so the standing debt was not measured and this run cannot say the archive did not grow`);
     process.exit(3);
   }
-  process.exit(unresolved || debt.grew || debt.regressed.length || dd.growth || dd.staleException || dd.exceptionNoReason ? 1 : 0);
+  process.exit(unresolved || debt.grew || debt.regressed.length || dd.growth || dd.unexplainedShrink || dd.staleException || dd.exceptionNoReason ? 1 : 0);
 }
