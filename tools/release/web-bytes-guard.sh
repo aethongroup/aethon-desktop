@@ -381,7 +381,15 @@ moved_files() { # <served commit>
   if ! git -C "$DERIVE_ROOT" cat-file -e "$c^{commit}" 2>/dev/null; then
     # A deploy checks its own commit out at depth 1, so the served commit is usually absent. One bounded fetch
     # is cheaper than a shrug, and if it still does not arrive, the refusal says so in those words.
-    git -C "$DERIVE_ROOT" fetch -q --depth=200 origin "$c" 2>/dev/null || true
+    #
+    # BOUNDED FOR REAL, 2026-12-28. This said "bounded" and had no bound: run 52332107002 printed the guard's
+    # verdict at 16:02:05 - "the bytes move: ve7ca0f0e4238 -> v9667d51dc97b, at the unchanged label 1.0.157" -
+    # and then sat here for eighteen minutes until it was cancelled, which reads downstream as a slow build
+    # rather than a stuck one. A depth is not a time bound. The fetch now has a wall-clock one, and git's own
+    # low-speed limit catches a connection that stays open while delivering nothing. On a timeout the commit
+    # is still absent, so the line below prints the same honest sentence it always did.
+    timeout -k 10 120 git -C "$DERIVE_ROOT" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=20 \
+      fetch -q --depth=200 --no-tags origin "$c" 2>/dev/null || true
   fi
   if ! git -C "$DERIVE_ROOT" cat-file -e "$c^{commit}" 2>/dev/null; then
     echo "      which files moved: $c is not in this checkout and a bounded fetch did not bring it, so the list could not be produced"
