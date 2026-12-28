@@ -107,5 +107,14 @@ for (const input of ['Remind me at 3 + 4 tomorrow', 'calculate 1 / 0', '2026-12-
   ok(result.source !== 'calc', 'no-fire through /api/chat: ' + input, result);
 }
 
+const point = await ask('وريني على الخريطة ٣٠٫٠٤٤٤، ٣١٫٢٣٥٧');
+ok(point.source === 'maps' && /mlat=30\.0444&mlon=31\.2357/.test(point.text), 'Arabic map request answers with the exact coordinate pin and OSM link', point);
+const intlPoint = await ask('Map -33.8688, 151.2093');
+ok(intlPoint.source === 'maps' && /latitude -33\.8688 and longitude 151\.2093/.test(intlPoint.text), 'a negative latitude stays negative in the English sentence', intlPoint);
+for (const input of ['Map 88, 45', 'Map 0, 181', 'Do not map 30.0444, 31.2357', 'What city is at 30.0444, 31.2357?', 'Map Cairo']) {
+  const result = await ask(input);
+  ok(result.source !== 'maps', 'maps no-fire through /api/chat: ' + input, result);
+}
+
 console.log(bad ? `FAIL: ${bad} case(s)` : 'PASS: every calculator case landed');
 process.exit(bad ? 1 : 0);

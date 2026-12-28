@@ -750,6 +750,13 @@ async function brain(env, body, ctx) {
       return sseTextOf(computed, 'calc');
     }
   }
+  if (!voice && lastU) {
+    const map = mapCoordinateAnswer(lastU.content);
+    if (map) {
+      usage(env, ctx, 'chat', 'maps', 1, 0);
+      return sseTextOf(map, 'maps');
+    }
+  }
   const hard = isHard(messages, body.mode);
   /* One chain, one wall clock. A hard written question gets room to reason; a phone call does not,
      because a person waits through silence and hangs up. */
@@ -1168,6 +1175,25 @@ function answerRateQuestion(text) {
 }
 /* What the chat asks before it asks a model. A question with no date in it is not this shape, and a
    question whose date cannot be read is not answered here either: both fall through to the hops. */
+// Coordinate map replies are free and deterministic. The external map opens only
+// when the reader clicks; LUCID never sends a chat, address, or GPS location to OSM.
+function mapCoordinateAnswer(text) {
+  const input = String(text || '').trim();
+  if (!input || input.length > 140) return null;
+  const normalized = input.replace(/[٠-٩]/g, (n) => String(n.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (n) => String(n.charCodeAt(0) - 0x6f0))
+    .replace(/٫/g, '.').replace(/−/g, '-');
+  const match = normalized.match(/^(?:map|show(?: this)? on (?:a|the) map|خريطة|خريطه|وريني على الخريطة|وريني على الخريطه)\s*:?\s+(-?\d{1,3}(?:\.\d{1,8})?)\s*[,،]\s*(-?\d{1,3}(?:\.\d{1,8})?)\s*[?؟]?$/i);
+  if (!match) return null;
+  const lat = Number(match[1]), lon = Number(match[2]);
+  // OSM's map view uses Web Mercator, which cannot display polar coordinates.
+  if (Math.abs(lat) > 85.05112878 || Math.abs(lon) > 180) return null;
+  const href = 'https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=15/' + lat + '/' + lon;
+  return /[\u0600-\u06FF]/.test(input)
+    ? 'دي نقطة عند خط عرض ' + lat + ' وخط طول ' + lon + '. [افتحها على OpenStreetMap](' + href + ').'
+    : 'The pin is at latitude ' + lat + ' and longitude ' + lon + '. [Open it in OpenStreetMap](' + href + ').';
+}
+
 function answerArithmetic(text) {
   const input = String(text || '').trim();
   if (!input || input.length > 160) return null;
