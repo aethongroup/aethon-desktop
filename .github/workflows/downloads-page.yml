@@ -4810,39 +4810,13 @@ jobs:
           timeout 200 python3 tools/release/route-freshness.py > /tmp/cross-check.out 2>&1 || rc=$?
           sed -n '1,200p' /tmp/cross-check.out
           grep -E '^COMPARE:|^SIDECAR CONTENTS:|^SIDECAR BUDGET:|^CLASS AUDIT:|^DUPLICATE CLASSES:|^GROWTH' /tmp/cross-check.out >> "$GITHUB_STEP_SUMMARY" || true
-          case "$rc" in
-            0) echo "CROSS-CHECK: the duplicate report agrees with a live read of the release lists" ;;
-            1) # A STALE SOURCE IS A DIFFERENT RED FROM A DISAGREEMENT, AND IT IS THE ONE THAT FIRED ON
-               # 2026-12-27: route-freshness said the duplicate report was 1659 minutes old against a 1560
-               # minute limit and this line blamed "a disagreement, a class count moved, or a wrong sidecar
-               # digest" - three causes, none of them the one that happened. A reader sent looking for a
-               # disagreement that was never found is worse off than a reader told the check measured nothing.
-               if grep -q '^VERDICT: STALE SOURCE' /tmp/cross-check.out; then
-                 echo "CROSS-CHECK RED: the duplicate report is stale - no full read has regenerated it, so this step measured nothing about the routes and nothing here is a green. See the VERDICT line above for its age and the runs that failed after it."
-               else
-                 # THE CAUSE THE SCRIPT PRINTED, QUOTED, INSTEAD OF THREE CANDIDATES. Measured 2026-12-28:
-                 # this line named a disagreement, a class count and a sidecar; the run that fired it was a
-                 # name-on-one-side disagreement, and the log sent the reader at the class count, which the
-                 # step's own sentence had just called churn. route-freshness now prints one
-                 # `CROSS-CHECK CAUSE: ...` line, and this quotes it. When there is no cause line the red
-                 # says so rather than guessing.
-                 CAUSE=$(grep -m1 '^CROSS-CHECK CAUSE:' /tmp/cross-check.out || true)
-                 if [ -n "$CAUSE" ]; then
-                   echo "CROSS-CHECK RED: ${CAUSE#CROSS-CHECK CAUSE: }"
-                 else
-                   OTHER=$(grep -m1 -E '^RED:|^SIDECAR CONTENTS:|^CLASS AUDIT:' /tmp/cross-check.out || true)
-                   if [ -n "$OTHER" ]; then
-                     echo "CROSS-CHECK RED: ${OTHER#RED: } - the cause the script named, see the line above for what it measured"
-                   else
-                     echo "CROSS-CHECK RED: route-freshness exited 1 and printed no cause line, so which check failed is not stated anywhere - read /tmp/cross-check.out above rather than assuming a disagreement"
-                   fi
-                 fi
-               fi
-               exit 1 ;;
-            3) echo "CROSS-CHECK DID NOT RUN: could-not-measure - the lists or the sidecars could not be read, and nothing here is a green"; exit 3 ;;
-            124) echo "CROSS-CHECK DID NOT RUN: the 200s wrapper stopped it before it finished, so nothing here is a green"; exit 3 ;;
-            *) echo "CROSS-CHECK DID NOT RUN: route-freshness exited $rc, and nothing here is a green"; exit 3 ;;
-          esac
+          # THE MEANING OF THE CODE LIVES IN ONE SCRIPT, WITH ITS OWN CASES. It used to live here as an inline
+          # case, and on 2026-12-28 that case read exit 1 as "the report and the lists disagree" for a run that
+          # had crashed - a traceback and a disagreement both exit 1, so the code alone is not evidence. The
+          # script reads the code and the instrument's own lines together: a named cause is a red, and exit 1
+          # with nothing named is a run that measured nothing and answers could-not-measure (3).
+          bash tools/release/cross-check-verdict.sh "$rc" /tmp/cross-check.out
+          exit $?
 
       # THE FEED IS VERIFIED AFTER IT IS PUBLISHED, NOT BEFORE IT. Measured 2026-12-25: run 51784233905 went red
       # in the edge job on seven rows where the edge answered a tag NEWER than the feed it was reading
