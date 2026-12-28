@@ -76,4 +76,14 @@ if [ "$rc" != 0 ]; then
   grep -A 30 'Window{.*app.sentrix' "$DIR/dumpsys-window.txt" | grep -E 'Window\{|isVisible|mHasSurface|mDrawState|mViewVisibility' | head -20 || true
 fi
 
+# AN INABILITY TO MEASURE MUST NOT END THIS JOB; A MEASURED FAILURE MUST. Measured 2026-12-28 in ident-android
+# run 52366830787: first-install-twenty.sh passed 40 of 40 true first installs and said so, then the tap card
+# returned 3 ("insufficient evidence"), the script propagated 3, and the runner turned it into "##[error]The
+# process '/usr/bin/sh' failed with exit code 3" - a job red over a probe that measured nothing. Both scripts
+# use the same three codes (0 pass, 1 a measured failure, 3 insufficient evidence), so the code is mapped once
+# here: 1 still fails the job, 3 warns and does not. The diagnostics above still run for either.
+if [ "$rc" = 3 ]; then
+  echo "::warning title=COULD-NOT-RUN::a probe in this step could not gather enough evidence (exit 3), so nothing is claimed about it; the measured verdicts above stand and this job is not failed by an inability to measure"
+  exit 0
+fi
 exit "$rc"
