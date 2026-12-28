@@ -5,5 +5,6 @@
   "source_commit": "b19dbc7672856b654a15abc1f9858878502c56ca",
   "server": "v934679246349",
   "id_def": 5,
-  "repository": "aethongroup/aethon-desktop"
+  "repository": "aethongroup/aethon-desktop",
+  "_build_record": "pre-deploy record: this tree's id is derived from its bytes (tools/release/build-id.py prism --from-tree prism/desk-src/app), and this field is written at deploy, so it can lag the tree. Compare against the derivation, not against this line."
 }
