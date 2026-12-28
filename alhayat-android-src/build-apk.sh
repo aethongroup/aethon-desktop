@@ -32,6 +32,56 @@ text = raw.decode('utf-8')
 # nothing to type before you are in. This guard fails if any of that comes back, and it does not
 # fail for the absence of what it used to require - a page with no '#k=' fragment is now the correct
 # page, not a defect.
+def code_field_problems(page_text):
+    """A code field is only wrong if nothing on the page makes a code.
+
+    Measured 2026-12-28: the page gained a room code that is real - randomCode(6) mints one, #cl-make creates
+    it, #cl-code and #cl-link show it with copy and share, and #in-code with #btn-code is how a student enters
+    it, and the page's own Arabic tells the student to open the link the teacher sent or ask for the class
+    code. The old rule refused any page carrying a code field, so its sentence ("there is nothing to type to
+    get in") became false and it stopped a build of a page that works. The invariant it was reaching for is
+    kept, and it is refused in both directions: a page that offers a code field must also create one, and a
+    page that creates one must also accept one. Two strings a side rather than all eleven on the page, so a
+    rename breaks one side of the check instead of all of it.
+    """
+    entry = 'id="in-code"' in page_text and 'id="btn-code"' in page_text
+    makes = 'id="cl-make"' in page_text and 'id="cl-code"' in page_text
+    out = []
+    if entry and not makes:
+        out.append('the page offers a code field and nothing on it creates a code: it asks the student for a '
+                   'code and gives a teacher no way to make one (#in-code and #btn-code are here, #cl-make '
+                   'and #cl-code are not)')
+    if makes and not entry:
+        out.append('the page creates a code and nothing on it accepts one: a teacher can make a code the app '
+                   'has no field for (#cl-make and #cl-code are here, #in-code and #btn-code are not)')
+    return out
+
+
+# THE GUARD'S OWN FIXTURES, BOTH DIRECTIONS. A rule that refuses a working page is as bad as one that passes
+# a broken one, and this rule has done both, so the passing page and the refusing page are planted here and run
+# with AH_GUARD_SELFTEST=1. The refusing case is the one that matters: it is what the old rule was reaching for
+# when it caught a half-built page this morning.
+if os.environ.get('AH_GUARD_SELFTEST') == '1':
+    both = 'id="in-code" id="btn-code" id="cl-make" id="cl-code"'
+    entry_only = 'id="in-code" id="btn-code"'
+    make_only = 'id="cl-make" id="cl-code"'
+    neither = 'id="u-go" id="stagebar"'
+    cases = [
+        ('a page with the field and the generator passes', both, 0),
+        ('a page with the field and nothing that makes a code is refused', entry_only, 1),
+        ('a page that makes a code and has no field for it is refused', make_only, 1),
+        ('a page with neither is not this guard\'s business', neither, 0),
+    ]
+    bad = 0
+    for name, page, want in cases:
+        got = len(code_field_problems(page))
+        ok = got == want
+        print(('PASS: ' if ok else 'FAIL: ') + name + ('' if ok else ' -> %d problem(s), wanted %d' % (got, want)))
+        if not ok:
+            bad += 1
+    print('selftest: %d case(s), %d wrong' % (len(cases), bad))
+    sys.exit(1 if bad else 0)
+
 problems = []
 if '#k=' in text:
     problems.append("a per-room entry link is back in the page ('#k='): the product is one server, "
@@ -39,8 +89,7 @@ if '#k=' in text:
 if 'roomSecret(' in text or 'mintRoomSecret(' in text:
     problems.append('a per-room secret is back in the page: the server is named by a constant and '
                     'has no secret to carry')
-if 'id="in-code"' in text or "'join.code':" in text:
-    problems.append('a room code field is back in the page: there is nothing to type to get in')
+problems.extend(code_field_problems(text))
 if 'SERVER_ID' not in text:
     problems.append('the page names no server: the build cannot tell which server it opens')
 if 'مرخص من وزارة العمل' not in text:
@@ -85,6 +134,9 @@ json.dump(ident, open(out, 'w'), indent=1, sort_keys=True)
 print('build identity: ' + json.dumps(ident, sort_keys=True))
 print('embedded page: %d bytes sha256 %s' % (len(raw), ident['payload']))
 PY
+# A FIXTURE RUN IS NOT A BUILD. The python above exits 0 when every planted case behaves, and a zero exit would
+# otherwise let this script fall through to gradle - the fixtures would print PASS and the build would carry on.
+if [ "${AH_GUARD_SELFTEST:-0}" = "1" ]; then exit 0; fi
 
 # The same derivation the identity used, passed to gradle as properties. One source, two
 # readers: if these ever disagree the build fails rather than picking one.
