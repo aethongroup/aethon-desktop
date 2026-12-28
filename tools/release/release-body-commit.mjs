@@ -126,7 +126,27 @@ export function repoInBody(body) {
      The second shape is anchored on "from <owner>/<repo> at" so that prose such as "built at commit <sha> on a
      GitHub runner" still names no repository: a body that names none must stay distinguishable from one that does. */
   const m = new RegExp('\\bin\\s+(' + OWNER_REPO + ')').exec(t)
-    || new RegExp('\\bfrom\\s+(' + OWNER_REPO + ')\\s+at\\b').exec(t);
+    || new RegExp('\\bfrom\\s+(' + OWNER_REPO + ')\\s+at\\b').exec(t)
+    /* A THIRD AND FOURTH SHAPE, BECAUSE THE FLEET WRITES THEM AND THEY WERE BEING READ AS "NAMES NOTHING".
+       Measured 2026-12-28: forge-web-vf17b3cd writes "(page from aethongroup/forge be2c6d230b5acd...)" and
+       eon-web-v1.12.11 writes "from aethongroup/eon commit b36f1a0" - both name their repository as plainly as
+       eon-web-v1.12.37's "in aethongroup/eon", and both were reported as naming none, which is a false accusation
+       against a correct record and sends a person to fix the wrong thing. Each shape is anchored on the word or the
+       hex run that follows the repository, so prose like "built at commit <sha> on a GitHub runner" still names
+       nothing: the fixture for that stays, because it is what stops this widening from swallowing the first shape. */
+    || new RegExp('\\bfrom\\s+(' + OWNER_REPO + ')\\s+commit\\b').exec(t)
+    || new RegExp('\\bfrom\\s+(' + OWNER_REPO + ')\\s+[0-9a-f]{7,40}\\b').exec(t);
+  return m ? m[1] : null;
+}
+
+/* THE SHAPE THE READER CANNOT PARSE, WHICH IS NOT THE SAME AS A BODY THAT NAMES NOTHING. This is the rule for the
+   next shape after the four above: a body is written by whichever workflow wrote it, so the reader must recognise
+   every shape the fleet actually emits and, when it meets one it does not know, say "cannot parse" rather than
+   conclude "names nothing". A body that names no repository and a body whose repository this reader cannot read are
+   different facts, and only one of them is the body's fault. */
+export function repoLikeToken(body) {
+  const OWNER_REPO = '[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*\\/[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*';
+  const m = new RegExp('\\b(' + OWNER_REPO + ')\\b').exec(String(body || ''));
   return m ? m[1] : null;
 }
 
@@ -232,6 +252,14 @@ export function judge(releases, tags, ruleFrom = RULE_FROM, now = new Date().toI
     }
     if (a.verdict !== 'ABSENT') {
       rows.push({ tag: r.tag_name, verdict: 'NAMED_UNMEASURED', named, tag_commit: tagCommit, published, why: `the body names ${String(named).slice(0, 12)} and the repository ${a.repo || 'the body names'} could not answer whether it has that commit` });
+      continue;
+    }
+    /* A BODY THAT CARRIES AN owner/repo TOKEN THIS READER CANNOT READ IS NOT A BODY THAT NAMES NOTHING. It is a
+       shape nobody taught the reader, and the honest verdict is could-not-look - not a failure laid at the body's
+       door, and not a pass either. Add the shape to repoInBody and a fixture, and the row becomes measurable. */
+    const token = repoInBody(r.body || '') ? null : repoLikeToken(r.body || '');
+    if (token) {
+      rows.push({ tag: r.tag_name, verdict: 'REPO_UNPARSED', named, tag_commit: tagCommit, published, why: `the body carries ${token} and this reader cannot read which repository that is, so whether the commit is there was not measured - teach repoInBody the shape rather than reading the body as naming none` });
       continue;
     }
     rows.push({ tag: r.tag_name, verdict: 'NAMED_ABSENT', named, tag_commit: tagCommit, published, why: `the body names ${String(named).slice(0, 12)}, which this repository does not have` });
@@ -502,6 +530,11 @@ function selftest() {
   want(repoInBody('published from commit ' + C + '.') === null, 'a body that names no repository is told apart from one that does');
   want(repoInBody('packed from aethongroup/forge at ' + C + '.') === 'aethongroup/forge', 'a body that says "from <owner>/<repo> at <sha>" names its repository too');
   want(repoInBody('LUCID for Windows 1.10.161, built at commit ' + C + ' on a GitHub runner') === null, 'prose that says "built at commit" names no repository, so the second shape cannot swallow it');
+  want(repoInBody('FORGE web tree, build forge-vf17b3cd (page from aethongroup/forge ' + C + ')') === 'aethongroup/forge', 'a body that says "from <owner>/<repo> <sha>" names its repository - the third shape, measured on forge-web-vf17b3cd');
+  want(repoInBody('from aethongroup/eon commit b36f1a0') === 'aethongroup/eon', 'a body that says "from <owner>/<repo> commit <sha>" names its repository - the fourth shape, measured on eon-web-v1.12.11');
+  want(repoInBody('EON desktop 1.12.23, built from the shell e0c941ba that the site was serving; built by linux ' + C) === null, 'a body naming a commit and a shell build but no repository still names none');
+  want(repoLikeToken('packed somewhere in aethongroup/forge by hand') === 'aethongroup/forge' && repoInBody('packed somewhere in aethongroup/forge by hand') === 'aethongroup/forge', 'a body whose repository the reader can read is not reported as unparsed');
+  want(repoLikeToken('no repository token at all here') === null, 'a body with no owner/repo token at all is a body that names none');
 
   /* THE FOUR VERDICTS THE ANCESTRY CAN RETURN BESIDES YES AND NO, and the recorded set that keeps a rewrite
      casualty from reding forever without turning a body that names nowhere into a fact about the past. */
