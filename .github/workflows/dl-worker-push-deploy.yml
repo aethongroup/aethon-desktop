@@ -856,6 +856,18 @@ jobs:
             echo "GENERATION FRESHNESS: the document is behind the release list on at least one row (named above). That is the site lane's to fix; it is not a router regression and this deploy is not held back by it."
             exit 0
           fi
+          # EXIT 4 IS THE ROW WHOSE TAGS CARRY NO VERSION, AND IT IS THE SITE LANE'S TOO. Measured 2026-12-28
+          # on run 52279730192: ident/web answered ident-web-v8b4d220509cc-sf881c667c9f7 (a published
+          # release) while /version and the feed both named ident-web-v4eeabd5e8d5f-s4ee37d37edc5. Two
+          # content hashes carry no order, so the sweep cannot say which side is behind; it names the served
+          # document as the owner and rewrites no rule. The run still fails on it - a row that disagrees is
+          # never green - but it is not a router regression, so it does not roll the router back: a rollback
+          # would remove the route that tells the truth about the staleness.
+          if [ "$rc" -eq 4 ]; then
+            echo "generation-unordered" > "$RUNNER_TEMP/verdict"
+            echo "SITE-OWNED: a row's /latest and /version name different builds and neither tag carries a version to order, so which side is behind cannot be settled here. The served document owns it, no rule was rewritten, and this run fails on it."
+            exit 4
+          fi
           echo "router-parity:$rc" > "$RUNNER_TEMP/verdict"
           exit "$rc"
 
@@ -898,6 +910,13 @@ jobs:
             echo "GENERATION FRESHNESS: the corrected routes are behind the release list. Not a router regression, not a reason to roll back."
             exit 0
           fi
+          # The same fourth verdict as the sweep's, for the same reason: a route the sweep would not rewrite
+          # is never in this list, and if one ever is, the run fails on it and the router is left serving.
+          if [ "$rc" -eq 4 ]; then
+            echo "generation-unordered" > "$RUNNER_TEMP/verdict"
+            echo "SITE-OWNED: a proved route's /latest and /version name different builds and neither tag carries a version to order. The served document owns it, no rule was rewritten, and this run fails on it."
+            exit 4
+          fi
           echo "router-parity:$rc" > "$RUNNER_TEMP/verdict"
           exit "$rc"
 
@@ -917,6 +936,17 @@ jobs:
           # touched, and the honest thing to say is that, not a rollback narration.
           if [ ! -f "$RUNNER_TEMP/deployed" ]; then
             echo "nothing was deployed in this run, so there is nothing to roll back - the steps above failed before the deploy, and production was not changed by them"
+            exit 0
+          fi
+          # A VERDICT THAT NAMES ANOTHER LANE IS NOT A ROLLBACK REASON. generation-unordered is a row whose
+          # /latest and /version name different builds with no version between the tags to order them: the
+          # sweep names the served document as the owner and rewrites no rule, so putting the router back
+          # would remove the route that tells the truth about the staleness. The run stays red on that row;
+          # the router stays serving. A row the sweep did call the router's prints FAIL: and is rolled back
+          # exactly as before.
+          if [ -f "$RUNNER_TEMP/verdict" ] && [ "$(cat "$RUNNER_TEMP/verdict")" = "generation-unordered" ] \
+              && ! grep -q '^FAIL: ' "$GITHUB_WORKSPACE/readback-failures.txt" 2>/dev/null; then
+            echo "the readback named the served document, not the router (generation-unordered): no rule disagreed in a way the router can fix, so the router is left serving and this run stays red on the document's row"
             exit 0
           fi
           # WHICH VERDICT FIRED, IN ITS OWN SENTENCE. A rollback that does not say why is a rollback

@@ -15,8 +15,10 @@ is reported as a note, never as a router regression.
 
 Exit 0 when every row agrees, 1 when a row disagrees in a way that is the router's to fix, 2 when the
 only rows that disagree are rows where /latest hands a NEWER build than /version - the generation is
-behind the release list, which is the site lane's and is never a reason to roll the router back - and 3
-when a row could not be measured. A transport failure is not a product defect and must not read as one.
+behind the release list, which is the site lane's and is never a reason to roll the router back - 4 when
+the only rows that disagree are rows whose tags carry no version to order, which is the served document's
+(the site lane's) and is never a rule for the router to rewrite - and 3 when a row could not be measured.
+A transport failure is not a product defect and must not read as one.
 """
 
 # The rule for every reader in this directory: a check may read the feed once per run, and may not read
@@ -91,6 +93,12 @@ def judge(latest, reference):
     return (not bad), '; '.join(bad)
 
 
+def version_key(tag):
+    """The dotted version in a tag, or None when it carries none. A content hash carries none."""
+    m = re.search(r'(\d+(?:\.\d+)+)', str(tag or ''))
+    return tuple(int(x) for x in m.group(1).split('.')) if m else None
+
+
 def newer_build(a, b):
     """True when tag a names a strictly newer version than tag b.
 
@@ -102,15 +110,54 @@ def newer_build(a, b):
     A tag with no dotted version in it answers False: an unreadable comparison must never be used to
     excuse a row, so the default is the strict reading.
     """
-    def key(tag):
-        m = re.search(r'(\d+(?:\.\d+)+)', str(tag or ''))
-        return tuple(int(x) for x in m.group(1).split('.')) if m else None
-    ka, kb = key(a), key(b)
+    ka, kb = version_key(a), version_key(b)
     if ka is None or kb is None:
         return False
     n = max(len(ka), len(kb))
     ka, kb = ka + (0,) * (n - len(ka)), kb + (0,) * (n - len(kb))
     return ka > kb
+
+
+SAME, ROUTER, FRESHNESS, UNORDERED = 'same', 'router', 'freshness', 'unordered'
+
+
+def classify(latest, reference):
+    """Which lane a row belongs to. Pure, so the self-test can hold it to every answer.
+
+    SAME      the two name the same build.
+    ROUTER    /latest is older, a different shape, or no answer at all: the router disagreeing with
+              itself, which is what this sweep exists to catch, and the only lane a rule is rewritten for.
+    FRESHNESS /latest is a NEWER dotted version than /version: the served document is behind the release
+              list, which is the site lane's, and its rule is never retargeted down to the stale build.
+    UNORDERED NEITHER tag carries a version, so which side is behind cannot be settled from them. A row
+              still disagrees and still fails the run, but the served document owns it: the rule already
+              names what /version names, so there is nothing here for the router to rewrite.
+    """
+    if latest.get('tag') == reference.get('tag') and latest.get('file') == reference.get('file'):
+        return SAME
+    if latest.get('status') != 302 or not latest.get('tag') or not reference.get('tag'):
+        return ROUTER
+    # ONE SIDE NAMING A VERSION AND THE OTHER NOT IS STILL THE ROUTER'S. Measured 2026-12-12: the
+    # table named ferry-va456465 while /version named ferry-v0.1.1, and the correction that followed is
+    # the one this sweep exists for. A dotted tag is the release's own declared version, so a rule
+    # naming a content hash beside it is a stale rule, not an unorderable pair - and excusing it would
+    # switch the correction off for every product whose older builds carry a hash.
+    if version_key(latest['tag']) is None and version_key(reference['tag']) is None:
+        return UNORDERED
+    return FRESHNESS if newer_build(latest['tag'], reference['tag']) else ROUTER
+
+
+def verdict_code(failures, unreadable, unordered, freshness):
+    """The exit code, decided once so the self-test can hold a green to the bucket that must not be one."""
+    if failures:
+        return 1
+    if unreadable:
+        return 3
+    if unordered:
+        return 4
+    if freshness:
+        return 2
+    return 0
 
 
 def retarget_rule(line, tag, file):
@@ -148,7 +195,7 @@ def one_sweep(rows, worker, pages, attempts, wait, out, write_rules=None, correc
     in corrected so the caller can deploy the corrected table and prove the route again. The feed
     stays the first cut of the table; this is the second, and it is the router's own answer.
     """
-    unreadable, failures, notes, freshness = [], [], [], []
+    unreadable, failures, notes, freshness, unordered = [], [], [], [], []
     compared = 0
     print('%-20s %-44s %-44s %-9s %s' % ('route', '/version says', '/latest answers', 'shape', 'verdict'), file=out)
     print('-' * 140, file=out)
@@ -225,6 +272,21 @@ def one_sweep(rows, worker, pages, attempts, wait, out, write_rules=None, correc
             'SAME' if ok else 'DIFFER'), file=out)
         if not ok:
             fixed = False
+            lane = classify(latest, reference)
+            # A ROW WHOSE TAGS CARRY NO VERSION IS NOT THE ROUTER'S, AND IT IS NEVER RETARGETED. Measured
+            # 2026-12-28 13:10 EET: ident/web answered ident-web-v8b4d220509cc-sf881c667c9f7 (a published
+            # release, 10:51:58Z) while /version and the feed both named
+            # ident-web-v4eeabd5e8d5f-s4ee37d37edc5. A content hash carries no order, so the freshness
+            # split below could not place it and the row fell to the router bucket - where retargeting
+            # could only fail ("the table already names X ... so the rule is not what answered it") or,
+            # on a table that named the other build, pull the rule down to the document's. It still
+            # fails the run, and it names the document as the owner, which the router is not.
+            if lane == UNORDERED:
+                unordered.append('%s: /latest answers %s/%s while /version serves %s/%s, and neither tag carries a version to order, so which side is behind cannot be settled from the tags - the served document (the site lane) owns this row and its rule is not rewritten'
+                                 % (route, latest.get('tag'), latest.get('file'), reference.get('tag'), reference.get('file')))
+                print('SITE-OWNED %s: /latest answers %s, /version serves %s - neither tag carries a version to order, so this row is the served document\'s (the site lane), not the router\'s, and its rule is not rewritten'
+                      % (route, latest.get('tag'), reference.get('tag')))
+                continue
             # THE GENERATION BEING BEHIND IS NOT THE ROUTER DISAGREEING WITH ITSELF. Measured
             # 2026-12-24: this sweep failed nine rows where /latest named lucid 1.10.158 and orion
             # 0.6.9 while /version served the document generated 16:15:43Z, which said .157 and .6.8 -
@@ -233,7 +295,7 @@ def one_sweep(rows, worker, pages, attempts, wait, out, write_rules=None, correc
             # route that tells the truth about the staleness. So a row where /latest is AHEAD is
             # reported as freshness and never as a failure, and its rule is never retargeted down to
             # the stale document's build.
-            if not (write_rules and route in corrected) and newer_build(latest.get('tag'), reference.get('tag')):
+            if not (write_rules and route in corrected) and lane == FRESHNESS:
                 freshness.append('%s: /latest answers %s/%s, which is newer than the build /version serves (%s/%s) - the document is behind the release list, not the router'
                                  % (route, latest.get('tag'), latest.get('file'), reference.get('tag'), reference.get('file')))
                 print('FRESHNESS %s: /latest answers %s, /version serves %s - the document is behind, the router is not, and this rule is not retargeted down to it'
@@ -273,7 +335,7 @@ def one_sweep(rows, worker, pages, attempts, wait, out, write_rules=None, correc
         if row['tag'] != reference['tag'] or row['file'] != reference['file']:
             notes.append('%s: the feed says %s/%s while /version names %s/%s - the feed rebuilds on its own schedule, so this is a feed lag, not a router regression' % (
                 route, row['tag'], row['file'], reference['tag'], reference['file']))
-    return compared, failures, unreadable, notes, freshness
+    return compared, failures, unreadable, notes, freshness, unordered
 
 
 def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, out=sys.stdout, write_rules=None, corrected_out=None, only=None):
@@ -309,7 +371,7 @@ def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, ou
             time.sleep(sweep_wait)
         print('', file=out)
         print('== sweep %d of %d' % (sweep + 1, max(1, sweeps)), file=out)
-        compared, failures, unreadable, notes, freshness = one_sweep(rows, worker, pages, attempts, wait, out, write_rules, corrected, by_key_all)
+        compared, failures, unreadable, notes, freshness, unordered = one_sweep(rows, worker, pages, attempts, wait, out, write_rules, corrected, by_key_all)
         if not failures:
             break
 
@@ -322,21 +384,24 @@ def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, ou
         print('FAIL: ' + f, file=out)
     for f in freshness:
         print('FRESHNESS: ' + f, file=out)
+    for f in unordered:
+        print('SITE-OWNED: ' + f, file=out)
     if corrected_out:
         open(corrected_out, 'w').write('\n'.join(corrected) + ('\n' if corrected else ''))
-    print('%d row(s) compared: %d agree, %d disagree, %d corrected from the router\'s own answer, %d could not be measured, %d behind the release list, %d feed note(s)' % (
-        compared, compared - len(failures) - len(corrected) - len(freshness), len(failures), len(corrected), len(unreadable), len(freshness), len(notes)), file=out)
-    if failures:
+    print('%d row(s) compared: %d agree, %d disagree, %d corrected from the router\'s own answer, %d could not be measured, %d behind the release list, %d the site lane\'s to settle (no version to order), %d feed note(s)' % (
+        compared, compared - len(failures) - len(corrected) - len(freshness) - len(unordered), len(failures), len(corrected), len(unreadable), len(freshness), len(unordered), len(notes)), file=out)
+    code = verdict_code(failures, unreadable, unordered, freshness)
+    if code == 1:
         print('ROUTER-PARITY: FAIL - %d row(s) where /latest and /version disagree in a way that is the router\'s to fix' % len(failures), file=out)
-        return 1
-    if unreadable:
+    elif code == 3:
         print('ROUTER-PARITY: NOT MEASURED - %d row(s) could not be read' % len(unreadable), file=out)
-        return 3
-    if freshness:
+    elif code == 4:
+        print('GENERATION-UNORDERED: %d row(s) disagree where neither tag carries a version to order, so which side is behind cannot be settled here. That is the served document\'s (the site lane\'s) to settle and is never a reason to rewrite the router; this run still fails on it.' % len(unordered), file=out)
+    elif code == 2:
         print('GENERATION-FRESHNESS: BEHIND on %d row(s) - the document is behind the release list. That is the site lane\'s to fix and is never a reason to roll the router back; a rollback would remove the route that tells the truth about the staleness.' % len(freshness), file=out)
-        return 2
-    print('ROUTER-PARITY: PASS - /latest and /version name the same build on every row')
-    return 0
+    else:
+        print('ROUTER-PARITY: PASS - /latest and /version name the same build on every row')
+    return code
 
 
 def self_test():
@@ -386,11 +451,41 @@ def self_test():
             problems.append('a line this cannot rewrite was rewritten instead of refused: ' + bad)
         except ValueError:
             pass
+    # WHICH LANE A DISAGREEMENT BELONGS TO, held to both answers. A hash-tagged row cannot be ordered, so
+    # it must never be reported as the router's to fix; a dotted version that is older than /version's
+    # build must still be the router's, so the same change cannot become a wider hole.
+    hash_latest = {'status': 302, 'tag': 'ident-web-v8b4d220509cc-sf881c667c9f7', 'file': 'ident-v8b4d220509cc-web.zip', 'shape': 'github.com', 'why': None}
+    hash_ref = {'tag': 'ident-web-v4eeabd5e8d5f-s4ee37d37edc5', 'file': 'ident-v4eeabd5e8d5f-web.zip'}
+    if classify(hash_latest, hash_ref) != UNORDERED:
+        problems.append('a hash-tagged row where /latest answers a different build was not put in the site lane\'s bucket: ' + classify(hash_latest, hash_ref))
+    # A RULE NAMING A CONTENT HASH BESIDE A VERSIONED RELEASE IS THE ROUTER'S TO CORRECT. Measured
+    # 2026-12-12: the table named ferry-va456465 while /version named ferry-v0.1.1, and the retarget that
+    # followed is what this sweep exists for. If one hash tag were enough to make a row unorderable, that
+    # correction would be switched off for every product whose older builds carry a hash.
+    if classify({'status': 302, 'tag': 'ferry-va456465', 'file': 'FERRY-va456465-linux-x86_64.AppImage', 'shape': 'github.com', 'why': None},
+                 {'tag': 'ferry-v0.1.1', 'file': 'FERRY-0.1.1-x86_64.AppImage'}) != ROUTER:
+        problems.append('a rule naming a content hash beside a versioned release was excused into the site lane\'s bucket')
+    if classify(older, ref) != ROUTER:
+        problems.append('a /latest that answers an OLDER dotted version was not kept in the router\'s bucket: ' + classify(older, ref))
+    if classify(same, ref) != SAME:
+        problems.append('a row where /latest and /version agree was not classified SAME: ' + classify(same, ref))
+    if classify({'status': 302, 'tag': 'ident-v2.2.99', 'file': 'IDENT-Linux-x64-2.2.99.AppImage', 'shape': 'github.com', 'why': None},
+                 {'tag': 'ident-v2.2.98', 'file': 'IDENT-Linux-x64-2.2.98.AppImage'}) != FRESHNESS:
+        problems.append('a /latest that answers a NEWER dotted version was not put in the freshness bucket')
+    if classify(missing, ref) != ROUTER:
+        problems.append('a /latest that answered 404 was excused into the site lane\'s bucket')
+    # A SITE BUCKET THAT EXITS 0 IS A HOLE. The bucket must still fail the run, and the code that decides
+    # that is one function so this can hold it: 4 on its own, and never 0 - and no other verdict moved.
+    if verdict_code([], [], ['x'], []) != 4 or verdict_code([], [], ['x'], ['y']) != 4:
+        problems.append('the unordered bucket did not take its own non-zero exit code: %r' % (verdict_code([], [], ['x'], []),))
+    if verdict_code([], [], [], []) != 0 or verdict_code(['x'], [], ['y'], ['z']) != 1 \
+            or verdict_code([], ['x'], [], []) != 3 or verdict_code([], [], [], ['x']) != 2:
+        problems.append('a verdict other than the unordered bucket changed its exit code')
     if problems:
         for p in problems:
             print('self-test FAIL: ' + p)
         return 1
-    print('self-test: SAME when /latest and /version agree; DIFFER naming the older build; the same tag and file behind a different shape is not a disagreement; a 404 is a disagreement; both URL shapes split into tag and file; a non-asset URL is refused; a /latest rule is retargeted to the build /version names while keeping its shape, twice is the same as once, and a line this cannot read is refused rather than rewritten')
+    print('self-test: SAME when /latest and /version agree; DIFFER naming the older build; the same tag and file behind a different shape is not a disagreement; a 404 is a disagreement; both URL shapes split into tag and file; a non-asset URL is refused; a /latest rule is retargeted to the build /version names while keeping its shape, twice is the same as once, and a line this cannot read is refused rather than rewritten; a hash-tagged row that disagrees is the site lane\'s and a dotted older one is still the router\'s; and the site lane\'s bucket exits 4, never 0, while every other verdict keeps its code')
     return 0
 
 

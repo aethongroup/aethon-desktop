@@ -11,7 +11,9 @@ that names a newer one, and a table whose rule names the older one. What has to 
   * the route is recorded for the caller to deploy and prove;
   * a disagreeing row the table has no rule for is a failure, not a silent skip - a route nobody can
     retarget is a route a person still gets the old build from;
-  * a /version that cannot be read is NOT MEASURED, not a disagreement, and never a rewrite.
+  * a /version that cannot be read is NOT MEASURED, not a disagreement, and never a rewrite;
+  * a row whose tags carry no version to order (a content hash) is the served document's, not the
+    router's: it still fails the run, it says which lane owns it, and it rewrites nothing.
 
 Exit 0 when all of that holds, 1 when it does not.
 """
@@ -111,6 +113,51 @@ def main():
     if routes3:
         problems.append('an unreadable /version was recorded as corrected: %r' % (routes3,))
 
+    # A HASH-TAGGED ROW IS THE SERVED DOCUMENT'S, AND IT STILL FAILS THE RUN. Measured 2026-12-28 13:10
+    # EET: ident/web answered ident-web-v8b4d220509cc-sf881c667c9f7 (a published release) while /version
+    # and the feed both named ident-web-v4eeabd5e8d5f-s4ee37d37edc5, and the sweep reported it as the
+    # router's to fix. There is no order between two content hashes, so nothing here can say which side
+    # is behind - but a rule pulled down to the document's build is the rollback this sweep exists to
+    # avoid, so the row must exit non-zero, name the site lane, and leave the table alone.
+    HASH_TAG, HASH_FILE = 'ident-web-v8b4d220509cc-sf881c667c9f7', 'ident-v8b4d220509cc-web.zip'
+    PIN_TAG, PIN_FILE = 'ident-web-v4eeabd5e8d5f-s4ee37d37edc5', 'ident-v4eeabd5e8d5f-web.zip'
+    hash_table = TABLE + '/latest/ident/web https://github.com/o/r/releases/download/%s/%s 302\n' % (PIN_TAG, PIN_FILE)
+
+    def latest_hash(url):
+        if url.endswith('/latest/ident/web'):
+            return 302, 'https://github.com/o/r/releases/download/%s/%s' % (HASH_TAG, HASH_FILE), None
+        return 302, 'https://github.com/o/r/releases/download/eon-v1/EON.AppImage', None
+
+    def version_pinned(url):
+        if url.endswith('/version/ident/web'):
+            return {'tag': PIN_TAG, 'file': PIN_FILE}
+        return {'tag': 'eon-v1', 'file': 'EON.AppImage'}
+
+    rc, table4, routes4, out4 = drive([('ident', 'web', PIN_TAG, PIN_FILE), ('eon', 'linux', 'eon-v1', 'EON.AppImage')],
+                                      latest_hash, version_pinned, hash_table)
+    if rc != 4:
+        problems.append('a hash-tagged row where /latest answered a different build exited %s, not 4\n%s' % (rc, out4))
+    if table4 != hash_table:
+        problems.append('a hash-tagged row rewrote the table:\n' + table4)
+    if routes4:
+        problems.append('a hash-tagged row was recorded as corrected: %r' % (routes4,))
+    if 'SITE-OWNED' not in out4 or 'the site lane' not in out4:
+        problems.append('a hash-tagged row did not name the site lane as the owner of the disagreement:\n' + out4)
+    # The dotted version is unchanged: an OLDER /latest is still the router's, and the same change must not
+    # have excused it. That is the no-rule case above (exit 1); here it is a rule that exists and must be
+    # retargeted, which is the first case - so this holds the two buckets apart on the same fixture shape.
+    def latest_older(url):
+        if url.endswith('/latest/ferry/linux'):
+            return 302, 'https://github.com/o/r/releases/download/ferry-v0.0.9/FERRY-0.0.9-linux-x86_64.AppImage', None
+        return 302, 'https://github.com/o/r/releases/download/eon-v1/EON.AppImage', None
+
+    rc, table5, routes5, out5 = drive([('ferry', 'linux', NEW_TAG, NEW_FILE), ('eon', 'linux', 'eon-v1', 'EON.AppImage')],
+                                      latest_older, version_new)
+    if rc != 0 or routes5 != ['ferry/linux']:
+        problems.append('an OLDER dotted /latest was not kept in the router\'s bucket and retargeted (exit %s, routes %r)\n%s' % (rc, routes5, out5))
+    if 'SITE-OWNED' in out5:
+        problems.append('an OLDER dotted /latest was reported as the site lane\'s:\n' + out5)
+
     if problems:
         for p in problems:
             print('FAIL: ' + p)
@@ -118,6 +165,8 @@ def main():
     print('ok  a disagreeing row is retargeted to the build /version names, its shape kept, its neighbours untouched, and the route recorded for the caller to prove')
     print('ok  a disagreeing row with no rule to correct fails the run and says so')
     print('ok  an unreadable /version is NOT MEASURED (exit 3) and rewrites nothing')
+    print('ok  a hash-tagged row where /latest answers differently exits 4, names the site lane and rewrites nothing')
+    print('ok  an OLDER dotted /latest is still the router\'s, is retargeted, and is not excused into the site lane')
     return 0
 
 
