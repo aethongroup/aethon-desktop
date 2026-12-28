@@ -640,14 +640,18 @@ jobs:
           set +e
           bash tools/release/versioncode-floor.sh \
             --prefix lucid-android-v \
-            --version-code "${VCODE}"
+            --version-code "${VCODE}" > /tmp/floor.out 2>&1
           rc=$?
           set -e
-          case "$rc" in
-            0) echo "the published floor was read and this run's code clears it" ;;
-            1) echo "FAIL: versionCode ${VCODE} is not above the published floor - an APK that installs over nothing keeps the old app"; exit 1 ;;
-            *) echo "FAIL: versioncode-floor.sh exited $rc, which is not one of the three endings this step knows"; exit 1 ;;
-          esac
+          cat /tmp/floor.out
+          # THE MEANING OF THE CODE LIVES IN ONE SCRIPT, WITH ITS OWN CASES. This used to read exit 1 as "the
+          # versionCode is not above the published floor", and a crash inside the gate exits 1 too - a missing
+          # aapt, an unreadable release - so a crash would have been reported as a number that is too low and
+          # sent the reader at the number instead of at the tool that never ran. The gate prints its own
+          # comparison line when it compares; without it the answer is could-not-measure.
+          vrc=0
+          bash tools/release/versioncode-floor-verdict.sh "$rc" /tmp/floor.out "${VCODE}" || vrc=$?
+          [ "$vrc" = 0 ] || exit "$vrc"
       - name: Stamp the version the release must carry
         shell: bash
         run: |
