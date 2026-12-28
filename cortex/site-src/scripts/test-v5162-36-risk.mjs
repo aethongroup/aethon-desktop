@@ -46,7 +46,7 @@ ok('a recorded decision is a completion event with no deadline of its own', () =
   assert.equal(row.status, 'done');
   assert.equal(row.completedAt, NOW - 3 * DAY);
   assert.equal(row.dueAt, null);
-  assert.equal(row.createdAt, null);
+  assert.equal(row.createdAt, row.completedAt, 'a decision is one event: created when recorded');
 });
 ok('a decision with no usable time, a future time, or an id the record route would refuse is dropped', () => {
   assert.equal(decisionToRow({ id: id(1) }, NOW), null);

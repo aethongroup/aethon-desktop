@@ -87,7 +87,10 @@ export function decisionToRow(record, now) {
     status: 'done',
     priority: 'medium',
     dueAt: null,
-    createdAt: null,
+    /* A decision is one event: it has no earlier moment than the one it was recorded at. Carrying that
+       time as its creation as well is what lets a plan written afterwards measure the pace it was
+       written against, and it claims nothing that did not happen. */
+    createdAt: recordedAt,
     updatedAt: recordedAt,
     completedAt: recordedAt,
   };

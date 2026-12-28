@@ -37,6 +37,7 @@
   "/manifest-files.json",
   "/manifest.webmanifest",
   "/plan-engine.js",
+  "/plan-surface.js",
   "/playlists/*",
   "/risk-forecast.js",
   "/risk-surface.js",

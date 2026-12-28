@@ -38,7 +38,7 @@ ok('the disclosure is in the page, not only in a document', () => {
   assert.ok(portal.includes('It changes nothing, casts no vote and decides no report.'));
 });
 ok('the forecast never calls a route that acts', () => {
-  const forecastBody = portal.slice(portal.indexOf('const loadRisk=async()'), portal.indexOf("$('refreshNotifications').onclick"));
+  const forecastBody = portal.slice(portal.indexOf('const loadRisk=async()'), portal.indexOf('let planModule='));
   assert.ok(forecastBody.includes("call('/v1/auditor/approvals')"));
   assert.ok(forecastBody.includes("call('/v1/auditor/decisions')"));
   assert.ok(!/\/decision'/.test(forecastBody), 'the forecast must not reach the approval decision route');

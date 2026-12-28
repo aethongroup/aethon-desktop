@@ -13,6 +13,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
+import { buildPlanFrom, planRecord } from '../public/plan-surface.js';
 
 const root = new URL('../public/', import.meta.url).pathname.replace(/\/$/, '');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' };
@@ -38,6 +39,9 @@ const approvals = [
 ];
 const decisions = [1, 2, 3, 9, 17, 18, 25, 40].map((d, i) => ({ id: uid(100 + i), recordedAt: NOW - d * DAY, action: 'approve', state: 'approved', subject: { kind: 'approval', id: uid(i + 1), title: 'Request ' + (i + 1) } }));
 
+const planBuilt = buildPlanFrom({ title: 'Clear the approval backlog', objective: 'Decide the queue before the quarter closes', horizonDays: 28, targetTasks: 6, phases: 3 }, approvals, decisions, NOW - 10 * DAY);
+const planRow = { ...planRecord(planBuilt.plan, 'active'), recordedAt: NOW - 10 * DAY, id: uid(900) };
+
 let checks = 0;
 const ok = (label, fn) => { fn(); checks++; console.log('  ok  ' + label); };
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
@@ -46,22 +50,23 @@ try {
   for (const [name, width] of [['phone', 420], ['desktop', 1280]]) {
     const page = await browser.newPage();
     await page.setViewport({ width, height: 1000, deviceScaleFactor: 1 });
-    await page.evaluateOnNewDocument(({ approvals, decisions }) => {
+    await page.evaluateOnNewDocument(({ approvals, decisions, plans }) => {
       window.fetch = async (url) => {
         const u = String(url);
         const json = (b) => ({ ok: true, status: 200, json: async () => b });
         if (u.includes('/auth/session')) return json({ accessToken: 'tok', auditor: { email: 'a@b.test' }, expiresAt: Date.now() + 3600000 });
         if (u.includes('/auditor/approvals')) return json({ approvals });
         if (u.includes('/auditor/decisions')) return json({ decisions });
+        if (u.includes('/auditor/plans')) return json({ plans });
         if (u.includes('/auditor/notifications')) return json({ notifications: [] });
         return json({});
       };
       window.WebSocket = class { constructor() {} addEventListener() {} close() {} };
-    }, { approvals, decisions });
+    }, { approvals, decisions, plans: [planRow] });
     await page.goto('http://127.0.0.1:8790/auditor-portal', { waitUntil: 'networkidle0' });
     await page.evaluate(() => { document.getElementById('api').value = 'https://api.example.test'; document.getElementById('email').value = 'a@b.test'; document.getElementById('password').value = 'x'; });
     await page.click('#login');
-    await page.waitForFunction(() => document.querySelectorAll('#riskList .rwrap').length > 0, { timeout: 20000 });
+    await page.waitForFunction(() => document.querySelectorAll('#riskList .rwrap').length > 0 && document.getElementById('planHeadline').innerText.length > 20, { timeout: 20000 });
     seen[name] = await page.evaluate(() => {
       const maxLineChars = (el) => {
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -83,7 +88,8 @@ try {
         return counts.size ? Math.max(...counts.values()) : 0;
       };
       const panel = document.getElementById('riskPanel');
-      const text = panel.innerText;
+      const planPanel = document.getElementById('planPanel');
+      const text = panel.innerText + '\n' + planPanel.innerText;
       return {
         headline: document.getElementById('riskHeadline').innerText,
         rows: document.querySelectorAll('#riskList .rwrap').length,
@@ -91,8 +97,14 @@ try {
         bodyMaxLineChars: maxLineChars(panel),
         hasIsoDate: /\b\d{4}-\d{2}-\d{2}\b/.test(text),
         hasParenS: /\(\s*s\s*\)/.test(text),
-        advisoryCount: (text.match(/Advisory only/g) || []).length,
+        advisoryCount: (panel.innerText.match(/Advisory only/g) || []).length,
+        planAdvisoryCount: (planPanel.innerText.match(/Advisory only/g) || []).length,
         units: [...document.querySelectorAll('#riskList .rmain .tiny')].map((e) => e.innerText),
+        planHeadline: document.getElementById('planHeadline').innerText,
+        riskDates: (panel.innerText.match(/\b\d{1,2} [A-Z][a-z]{2}\b/g) || []),
+        planDates: (planPanel.innerText.match(/\b\d{1,2} [A-Z][a-z]{2}\b/g) || []),
+        usDates: (text.match(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g) || []),
+        isoDates: (text.match(/\b\d{4}-\d{2}-\d{2}\b/g) || []),
       };
     });
     await page.close();
@@ -107,6 +119,8 @@ ok('five rows, a headline that speaks once, and one advisory sentence at 420', (
   assert.equal(seen.phone.rows, 5);
   assert.ok(seen.phone.headline.length > 20, 'no headline');
   assert.equal(seen.phone.advisoryCount, 1, 'the advisory must appear once');
+  assert.equal(seen.phone.planAdvisoryCount, 1, 'the plan panel must say it once too');
+  assert.ok(seen.phone.planHeadline.length > 20, 'the plan panel printed no headline');
   assert.equal(seen.phone.hasParenS, false, '"(s)" reached the rendered path');
 });
 ok('the same at 1280', () => {
@@ -126,6 +140,17 @@ ok('the cap is doing work only where the screen is wider than it', () => {
   assert.ok(seen.phone.panelWidth < seen.desktop.panelWidth, 'the phone column must be the narrower one');
 });
 
+console.log('one date form across both panels');
+ok('no panel prints a US date or an ISO date, and both print day-then-month', () => {
+  for (const width of ['phone', 'desktop']) {
+    const r = seen[width];
+    assert.deepEqual(r.usDates, [], 'a US date reached the page at ' + width + ': ' + r.usDates.join(', '));
+    assert.deepEqual(r.isoDates, [], 'an ISO date reached the page at ' + width + ': ' + r.isoDates.join(', '));
+    assert.ok(r.riskDates.length > 0, 'the risk panel printed no day-then-month date at ' + width);
+    assert.ok(r.planDates.length > 0, 'the plan panel printed no day-then-month date at ' + width);
+  }
+});
+
 console.log('one unit family');
 ok('hours under two days, days after, and no unit switching inside the list', () => {
   const units = seen.desktop.units.join(' | ');
@@ -133,4 +158,4 @@ ok('hours under two days, days after, and no unit switching inside the list', ()
   for (const u of seen.desktop.units) assert.ok(/^\d+ (hour|hours|day|days|week|weeks) left/.test(u), 'unreadable unit: ' + u);
 });
 
-console.log(`v5.162.36 measure tests: ${checks} groups passed (desktop ${seen.desktop.bodyMaxLineChars} chars / ${seen.desktop.panelWidth}px, phone ${seen.phone.bodyMaxLineChars} chars / ${seen.phone.panelWidth}px)`);
+console.log(`v5.162.36 measure tests: ${checks} groups passed (desktop ${seen.desktop.bodyMaxLineChars} chars / ${seen.desktop.panelWidth}px, phone ${seen.phone.bodyMaxLineChars} chars / ${seen.phone.panelWidth}px; dates risk [${seen.desktop.riskDates.join(', ')}] plan [${seen.desktop.planDates.join(', ')}])`);
