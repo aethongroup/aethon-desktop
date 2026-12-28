@@ -196,8 +196,22 @@ jobs:
             *"$PKG"*) ;;
             *) shot 01-left-the-front
                adb logcat -d 2>/dev/null | grep -E "FATAL EXCEPTION|ANR in|Force finishing|am_crash|Process $PKG.*died|lowmemorykiller" | tail -8 | sed 's/^/  crash: /' || true
-               fail "FAIL: $PKG was in front after launch and had left it ${SETTLE}s later (focus now: ${FOCUS2:-<none>}) - the app going away is the step that does not happen, and nothing about the update was measured"
-               exit 1 ;;
+               # ONE RELAUNCH, THEN THE FINDING. The guest's lowmemorykiller took the app once; a walk that gives up
+               # on the first kill measures the guest, not the update. A second departure is reported as it stands.
+               say "the app left the front; relaunching once"
+               adb shell am start -W -n "$LAUNCHER" >/dev/null 2>&1
+               for i in $(seq 1 10); do
+                 FOCUS3=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+                 case "$FOCUS3" in *"$PKG"*) break ;; esac
+                 sleep 3
+               done
+               sleep "$SETTLE"
+               FOCUS4=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+               case "$FOCUS4" in
+                 *"$PKG"*) say "the app is in front again after the relaunch: $FOCUS4" ;;
+                 *) fail "FAIL: $PKG left the front ${SETTLE}s after launch and again after a relaunch (focus now: ${FOCUS4:-<none>}) - the app going away is the step that does not happen, and nothing about the update was measured"
+                    exit 1 ;;
+               esac ;;
           esac
           shot 01-after-launch
 
@@ -343,6 +357,12 @@ jobs:
         with:
           app-id: com.alhayat.room
           panel: 720x1280@280
+          # 4096, NOT THE 3072 DEFAULT: run 52278382123 lost the app eight seconds after launch and the logcat line
+          # that explains it is the guest's own lowmemorykiller ("Failed to open /proc/5027/oom_score_adj ... might
+          # have been killed"). The app was fine in the runs that kept it; the guest ran out of room. This is the
+          # guest's RAM, not the app's requirement, and it is the one number that decides whether the walk survives
+          # long enough to press a button.
+          memory: 4096
           script: bash "$GITHUB_WORKSPACE/update.sh"
           logcat-declared: none
       - name: Keep the frames and the log
