@@ -34,6 +34,24 @@ const SHELL_ASSETS = ['splash.html', 'preload.js', 'update-check.cjs', 'deb-afte
 const SHELL_FIXTURE_MODULES = ['about.js', 'updatelog.cjs', 'download-installer.cjs', 'page-cache.js'];
 const SHELL_FILES = [...SHELL_FIXTURE_MODULES, ...SHELL_ASSETS];
 const SHELL_FIXTURE_MAIN = SHELL_FIXTURE_MODULES.map((m, i) => `const m${i} = require('./${m}');`).join('\n') + '\n// ' + SHELL_ASSETS.join(' ') + '\n';
+// THE FIXTURE'S OPENING SCREEN IS A REAL ONE. The bake step rewrites out/splash.html and refuses a template that
+// does not carry the shell background, so a fixture made of '// shell' failed the suite's first case and the
+// eleven behind it inherited the red - which is what the Linux assemble job did on 2026-12-28 (run 52216548205)
+// while the Windows job, which never runs this suite, stayed green. The fixture carries the marker and a script
+// block, and the cases at the end of the suite remove one or the other on purpose.
+const SHELL_SPLASH_FIXTURE = [
+  '<!doctype html>',
+  '<html lang="en"><head><meta charset="utf-8"><title>opening</title>',
+  '<style>',
+  '  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070f; }',
+  '</style></head>',
+  '<body><div class="w"><img id="mark" src="icon.png" alt=""></div>',
+  '<script>',
+  '  // the query-string reader the real template carries',
+  '</script>',
+  '</body></html>',
+  ''
+].join('\n');
 import { declare, fired, dump } from '../ci/refusals.mjs';
 import { pathToFileURL } from 'node:url';
 
@@ -66,6 +84,8 @@ declare('deb-after-install-missing', 'FAIL: the template has no deb-after-instal
 declare('template-not-json', 'FAIL: package.json.tmpl is not JSON');
 declare('shown-field-says-none', 'FAIL: a shown field would read the word "none", a sentinel that reached the package');
 declare('no-credit-package-names-datum', 'FAIL: assembled with no credit and the package still names DATUM');
+declare('splash-template-lost-the-shell-background', 'FAIL: the template splash.html no longer carries the shell background #05070f');
+declare('splash-still-carries-a-script', 'FAIL: the packaged splash.html does not carry the product background with no script');
 if (ENGINE_DIR && !ENGINE_ENTRY) { console.error('FAIL: --engine was given without --engine-entry, so the shell would not know what to start'); process.exit(1); }
 if (ENGINE_ENTRY && !ENGINE_DIR) { console.error('FAIL: --engine-entry was given without --engine, so there is no engine to ship'); process.exit(1); }
 
@@ -186,7 +206,7 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     mkdirSync(join(d, 'template', 'nsis'), { recursive: true });
     mkdirSync(join(d, 'renderer'), { recursive: true });
     mkdirSync(join(d, 'out'), { recursive: true });
-    for (const f of SHELL_FILES) writeFileSync(join(d, 'template', f), '// shell\n');
+    for (const f of SHELL_FILES) writeFileSync(join(d, 'template', f), f === 'splash.html' ? (opts.splash ?? SHELL_SPLASH_FIXTURE) : '// shell\n');
     writeFileSync(join(d, 'template', 'main.js'), SHELL_FIXTURE_MAIN);
     writeFileSync(join(d, 'template', 'nsis', 'installer-check.nsh'), '; nsis\n');
     writeFileSync(join(d, 'renderer', 'index.html'), '<html><meta name="build" content="selftest"></html>');
@@ -426,6 +446,30 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     try { got = JSON.parse(readFileSync(join(d, 'out', 'package.json'), 'utf8')); } catch { got = null; }
     if (r.code === 0 && got && got.lang === 'ar') pass('a declared language reaches the package the shell reads it from');
     else bad('a declared language reaches the package the shell reads it from', `exited ${r.code}, lang ${JSON.stringify(got && got.lang)}`);
+  }
+
+  // THE OPENING SCREEN'S TWO REFUSALS, AND THE BAKE ITSELF. Both refusals arrived with the bake step on
+  // 2026-12-28 and had no case at all, so nothing had watched them fire; the suite was red for a fixture that
+  // carried no splash, which hid that as well.
+  {
+    const d = tree('splash-lost-the-marker', { splash: SHELL_SPLASH_FIXTURE.split('background: #05070f').join('background: #101010') });
+    const r = run(d);
+    fired('splash-template-lost-the-shell-background');
+    expectFail('a template splash without the shell background is refused by name', r, 'no longer carries the shell background #05070f');
+  }
+  {
+    const d = tree('splash-kept-a-script', { splash: SHELL_SPLASH_FIXTURE + '<script>a second reader</script>\n' });
+    const r = run(d);
+    fired('splash-still-carries-a-script');
+    expectFail('a splash that would keep a script is refused', r, 'with no script');
+  }
+  {
+    const d = tree('splash-baked');
+    const r = run(d, ['--background', '#123456']);
+    let s = '';
+    try { s = readFileSync(join(d, 'out', 'splash.html'), 'utf8'); } catch { s = ''; }
+    if (r.code === 0 && s.includes('background: #123456') && !/<script>/.test(s)) pass('the product background is baked into the packaged splash and no script is left behind');
+    else bad('the product background is baked into the packaged splash and no script is left behind', `exited ${r.code}, carries the product colour ${s.includes('background: #123456')}, still has a script ${/<script>/.test(s)}`);
   }
 
   rmSync(root, { recursive: true, force: true });

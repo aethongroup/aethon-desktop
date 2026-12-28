@@ -281,6 +281,15 @@ jobs:
           "
           echo "ASSEMBLE SMOKE (windows): PASS"
 
+      - name: Every refusal in assemble.mjs can fire, on the platform that ships the installer
+        shell: bash
+        # THE SUITE RAN ON ONE RUNNER UNTIL 2026-12-28, and that is how it went unnoticed that its own fixture
+        # could not assemble: the ubuntu job went red on a fixture with no splash in it while this job, which
+        # never ran the suite, stayed green (run 52216548205). A refusal suite that only one platform runs is
+        # half a proof, and the fixture it just gained copies files and reads paths - the two things the
+        # platforms disagree about. Same command as the ubuntu job, deliberately.
+        run: node tools/desktop/assemble.mjs --self-test
+
       - name: The plant - the fault this job exists for, put back on purpose, and it has to be caught
         shell: bash
         # A check that has only ever been seen to pass has not been tested, and this one guards a fault that
