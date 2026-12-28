@@ -18,10 +18,13 @@
 #   - it moves inside the ceiling: the release continues, and the line says "after Ns";
 #   - the ceiling passes: the assertion decides, with the same sentence naming the build a person got;
 #   - the pointer document cannot be read at all: COULD-NOT-RUN, its own line, never green.
-# The ceiling is 900s because the measured lag was thirteen minutes (21:19 to 21:32 on 2026-12-27); a ceiling
-# shorter than the thing it waits for would turn tonight's case red for being exactly as slow as it was.
-# A caller must pass it: --ceiling is required, so the wait is a decision at the call site and not a default
-# nobody read.
+# THE CEILING IS PATIENCE PER GENERATION, NOT A STOPWATCH. The feed's own `generated` stamp is read on every ask;
+# when a NEW generation appears the wait starts again from zero, because that is the event that moves a pointer.
+# --ceiling is therefore "how long to give a generation to take effect", and --total-ceiling is the bound that
+# keeps a feed which never converges from hanging the job (default 1800s, and tripping it is could-not-measure
+# naming how many generations were watched, never a red). Measured 2026-12-28 on 1.5.329: with a flat 900s the
+# windows row went COULD-NOT-MEASURE while linux passed at 410s - the same release, one side of a generation apart.
+# A caller must pass --ceiling: it is a decision at the call site, not a default nobody read.
 #
 #   latest-pointer-assert.sh --slug alhayat-room --tag <tag> --version <version> --ceiling SECONDS [--base URL]
 #   latest-pointer-assert.sh --self-test
@@ -94,9 +97,29 @@ walk_chain() {  # $1 url, $2 tag (may be empty)
   return 0
 }
 
+# The feed's own stamp, read the same way the pointer is: a stub for the fixture, curl otherwise.
+read_feed_generated() {
+  if [ -n "${FEED_CMD:-}" ]; then sh -c "$FEED_CMD" "$1" 2>/dev/null || true; return 0; fi
+  curl -sS --max-time 20 "$1/versions.json?cb=$(date +%s%N)" 2>/dev/null \
+    | python3 -c 'import json,sys;print(json.load(sys.stdin).get("generated",""))' 2>/dev/null || true
+}
+
 assert_pointer() {  # $1 base, $2 slug, $3 os, $4 tag, $5 ceiling seconds
-  local url="$1/latest/$2/$3" waited=0 chain hops taghop hopurl code1 other otherhop prev gen gen_n pub_n
+  local url="$1/latest/$2/$3" waited=0 total=0 chain hops taghop hopurl code1 other otherhop prev gen gen_n pub_n gen_now last_gen generations=0
+  # WAIT ON THE EVENT, NOT ON THE CLOCK. The pointer moves when the feed regenerates, and a generation runs on the
+  # feed's own schedule - so a fixed ceiling is a guess at somebody else's timer. Measured 2026-12-28 on 1.5.329:
+  # linux moved at 410s and windows had not moved at 900s, not because anything was wrong with windows but because
+  # it landed on the wrong side of a generation. So the loop reads the feed's own generated stamp and, every time
+  # a NEW generation appears, starts its patience again - the ceiling is then "how long to wait after the last
+  # generation", which is a question with an answer, rather than "how long a release should take".
+  # The total ceiling is the bound that keeps a feed which never converges from hanging the job: past it the line
+  # says how many generations it watched and how long, and it is could-not-measure, never a red.
+  last_gen=$(read_feed_generated "$1" | tr -d '\r')
   while :; do
+    if [ "$total" -ge "$TOTAL_CEILING" ]; then
+      echo "COULD-NOT-MEASURE: /latest/$2/$3 did not name $4 within ${total}s and ${generations} feed generation(s), so this was not measured - the wait watched the feed's own stamp and the pointer had not moved at the total ceiling. This is the feed's schedule, not this release's build."
+      return 3
+    fi
     chain=$(walk_chain "$url" "$4")
     hops=$(printf '%s\n' "$chain" | grep -c . || true)
     taghop=$(printf '%s\n' "$chain" | grep -n -- "/$4/" | head -1 | cut -d: -f1)
@@ -110,13 +133,24 @@ assert_pointer() {  # $1 base, $2 slug, $3 os, $4 tag, $5 ceiling seconds
       fi
       return 0
     fi
+    # A GENERATION JUST RAN, SO THE WAIT STARTS AGAIN. Only a generation can move the pointer, so the useful
+    # question is "has one run since we last looked", and the answer is the stamp, not the elapsed time.
+    gen_now=$(read_feed_generated "$1" | tr -d '\r')
+    if [ -n "$gen_now" ] && [ "$gen_now" != "$last_gen" ]; then
+      generations=$((generations + 1))
+      last_gen="$gen_now"
+      if [ "$waited" -gt 0 ]; then
+        echo "note: /latest/$2/$3 had not moved after ${waited}s and the feed regenerated at $gen_now, so the wait starts again from zero - generation $generations since this assertion began"
+      fi
+      waited=0
+    fi
     case "$code1" in
       200|301|302|303|307|308) ;;
       *)  if [ "$waited" -ge "$5" ]; then
             echo "COULD-NOT-RUN: /latest/$2/$3 answered '${code1:-nothing}' on every ask for ${waited}s, so whether the pointer names $4 was not measured"
             return 3
           fi
-          sleep "$POLL_SECONDS"; waited=$((waited + POLL_SECONDS)); continue ;;
+          sleep "$POLL_SECONDS"; waited=$((waited + POLL_SECONDS)); total=$((total + POLL_SECONDS)); continue ;;
     esac
     # NO HOP NAMED THIS TAG. Two different things can be true, and they are not the same red:
     #   - some hop names another build of this product: the pointer is measurably on the previous build, and
@@ -129,7 +163,7 @@ assert_pointer() {  # $1 base, $2 slug, $3 os, $4 tag, $5 ceiling seconds
         echo "COULD-NOT-MEASURE: /latest/$2/$3 was followed ${hops} hop(s) over ${waited}s and no hop in the chain named a tag, so which build the pointer hands people - and therefore whether it hands them $4 - was not measured. A pointer that resolves through a CDN may end somewhere without a tag in it. The chain it followed: $(printf '%s' "$chain" | tr '\n' '|')"
         return 3
       fi
-      sleep "$POLL_SECONDS"; waited=$((waited + POLL_SECONDS)); continue
+      sleep "$POLL_SECONDS"; waited=$((waited + POLL_SECONDS)); total=$((total + POLL_SECONDS)); continue
     fi
     if [ "$waited" -ge "$5" ]; then
       otherhop=$(printf '%s\n' "$chain" | grep -n -- "/$other/" | head -1 | cut -d: -f1)
@@ -151,7 +185,7 @@ assert_pointer() {  # $1 base, $2 slug, $3 os, $4 tag, $5 ceiling seconds
       echo "FAIL: /latest/$2/$3 hands people ${other}, and this release is $4 - a published release whose download link serves the build before it, and the feed HAS regenerated since it published (${gen_n:-no stamp read}). Read at hop ${otherhop} of ${hops} in the chain. It was asked every ${POLL_SECONDS}s for ${waited}s. Resolves to: $(printf '%s\n' "$chain" | sed -n "${otherhop}p" | cut -d' ' -f3-)"
       return 1
     fi
-    sleep "$POLL_SECONDS"; waited=$((waited + POLL_SECONDS))
+    sleep "$POLL_SECONDS"; waited=$((waited + POLL_SECONDS)); total=$((total + POLL_SECONDS))
   done
 }
 
@@ -210,20 +244,31 @@ if [ "${1:-}" = "--self-test" ]; then
   out=$(RESOLVE_CMD='printf "200 https://x/gh/o/r/alhayat-room-desktop-v1.5.315/f.exe"' FEED_CMD='printf ""' bash "$0" --slug alhayat-room --tag alhayat-room-desktop-v1.5.318 --version 1.5.318 --base https://x --ceiling 1 --published 2026-12-28T03:02:14Z 2>&1); r=$?
   [ "$r" = 3 ] && printf '%s' "$out" | grep -q "could not be read" && echo "PASS self-test: an unreadable feed stamp is could-not-measure, never a red" || { echo "FAIL self-test: an unreadable stamp was not could-not-measure ($r: $out)"; rc=1; }
 
+  # (e) THE WAIT IS ON THE GENERATION, NOT THE CLOCK. The pointer is behind and a generation runs while we wait:
+  # patience starts again and the pointer moves on the far side of it. With a flat stopwatch this is a red at the
+  # ceiling for a release that is fine - which is exactly what 1.5.329's windows row did at 900s on 2026-12-28.
+  printf '0' > "$T/n"; printf '0' > "$T/g"
+  out=$(RESOLVE_CMD='n=$(cat '"$T"'/n); printf "%s" $((n+1)) > '"$T"'/n; if [ "$n" -lt 3 ]; then printf "200 https://x/gh/o/r/alhayat-room-desktop-v1.5.315/f.exe"; else printf "200 https://x/gh/o/r/alhayat-room-desktop-v1.5.318/f.exe"; fi' \
+        FEED_CMD='g=$(cat '"$T"'/g); printf "%s" $((g+1)) > '"$T"'/g; if [ "$g" -lt 2 ]; then printf "2026-12-28T03:00:00.000Z"; else printf "2026-12-28T03:20:00.000Z"; fi' \
+        POLL_SECONDS=1 assert_pointer "https://x" alhayat-room windows alhayat-room-desktop-v1.5.318 3); r=$?
+  # Without the reset this fixture is a red: the pointer moves on the fourth ask and a flat 3s stopwatch refuses at
+  # that same ask. So r=0 AND the note naming the generation is the proof, not the number of seconds.
+  [ "$r" = 0 ] && printf '%s' "$out" | grep -q "regenerated at" && printf '%s' "$out" | grep -q "after " && echo "PASS self-test: a generation during the wait restarts patience and the pointer then passes, naming the generation" || { echo "FAIL self-test: the generation reset did not keep waiting ($r: $out)"; rc=1; }
+  # (f) a feed that never converges is bounded: the total ceiling ends the wait as could-not-measure, naming the
+  # generations it watched, rather than hanging the job or inventing a red.
+  printf '0' > "$T/g"
+  out=$(RESOLVE_CMD='printf "200 https://x/gh/o/r/alhayat-room-desktop-v1.5.315/f.exe"' \
+        FEED_CMD='g=$(cat '"$T"'/g); printf "%s" $((g+1)) > '"$T"'/g; printf "2026-12-28T03:%02d:00.000Z" "$g"' \
+        POLL_SECONDS=1 assert_pointer "https://x" alhayat-room windows alhayat-room-desktop-v1.5.318 1 2>&1); r=$?
+  [ "$r" = 3 ] && printf '%s' "$out" | grep -q "COULD-NOT-MEASURE" && printf '%s' "$out" | grep -q "generation(s)" && echo "PASS self-test: a feed that never converges stops at the total ceiling as could-not-measure, naming the generations" || { echo "FAIL self-test: the non-converging feed was not bounded ($r: $out)"; rc=1; }
+
   # (d) the pointer document cannot be read at all: could-not-run, never green.
   out=$(RESOLVE_CMD='printf "nothing "' assert_pointer "https://x" alhayat-room windows alhayat-room-desktop-v1.5.318 1); r=$?
   [ "$r" = 3 ] && printf '%s' "$out" | grep -q "COULD-NOT-RUN" && echo "PASS self-test: a pointer that never answers is could-not-run, not a pass" || { echo "FAIL self-test: an unreadable pointer was not could-not-run ($r: $out)"; rc=1; }
   exit $rc
 fi
 
-# The feed's own stamp, read the same way the pointer is: a stub for the fixture, curl otherwise.
-read_feed_generated() {
-  if [ -n "${FEED_CMD:-}" ]; then sh -c "$FEED_CMD" "$1" 2>/dev/null || true; return 0; fi
-  curl -sS --max-time 20 "$1/versions.json?cb=$(date +%s%N)" 2>/dev/null \
-    | python3 -c 'import json,sys;print(json.load(sys.stdin).get("generated",""))' 2>/dev/null || true
-}
-
-SLUG=""; TAG=""; VERSION=""; BASE="$BASE_DEFAULT"; CEILING=""; PUBLISHED=""
+SLUG=""; TAG=""; VERSION=""; BASE="$BASE_DEFAULT"; CEILING=""; PUBLISHED=""; TOTAL_CEILING="${TOTAL_CEILING:-1800}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --slug) SLUG=$2; shift 2 ;;
@@ -232,12 +277,14 @@ while [ $# -gt 0 ]; do
     --base) BASE=$2; shift 2 ;;
     --ceiling) CEILING=$2; shift 2 ;;
     --published) PUBLISHED=$2; shift 2 ;;
+    --total-ceiling) TOTAL_CEILING=$2; shift 2 ;;
     --wait) echo "--wait is gone: the ceiling is a decision the caller makes, and a default here is how a wait nobody chose becomes a red nobody understands. Pass --ceiling SECONDS."; exit 2 ;;
     *) echo "unknown argument: $1"; exit 2 ;;
   esac
 done
 [ -n "$SLUG" ] && [ -n "$TAG" ] && [ -n "$VERSION" ] || { echo "COULD-NOT-RUN: --slug, --tag and --version are required; nothing was read"; exit 3; }
 case "${CEILING:-}" in ''|*[!0-9]*) echo "COULD-NOT-RUN: --ceiling SECONDS is required and must be a whole number; without it this would wait for a length of time nobody chose, so nothing was read"; exit 3 ;; esac
+case "${TOTAL_CEILING:-}" in ''|*[!0-9]*) echo "COULD-NOT-RUN: --total-ceiling SECONDS must be a whole number; without it a feed that never converges would hang this job, so nothing was read"; exit 3 ;; esac
 
 worst=0
 for os in ${OSES:-windows linux mac}; do

@@ -3658,7 +3658,14 @@ jobs:
           # generated 02:24:48Z and the release published at 02:59Z. The release's own published time is what it
           # compares against.
           PUBLISHED=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json publishedAt -q .publishedAt)
-          bash tools/release/latest-pointer-assert.sh --slug "$SLUG" --tag "$TAG" --version "$VERSION" --ceiling 900 --published "$PUBLISHED" --published "$published"
+          # PATIENCE PER GENERATION, AND A BOUND ON THE WHOLE WAIT. 900s is how long a generation is given to take
+          # effect, not how long a release is allowed to take: the script restarts that patience every time the
+          # feed's own generated stamp moves. --total-ceiling is the separate bound that keeps a feed which never
+          # converges from hanging this job, and tripping it is could-not-measure naming the generations watched,
+          # never a red. Measured 2026-12-28 on 1.5.329: with a flat 900s the windows row went could-not-measure
+          # while linux passed at 410s - one release, one generation apart. The duplicated --published that used to
+          # sit at the end of this line is gone with it: two flags for one value is a second place to get it wrong.
+          bash tools/release/latest-pointer-assert.sh --slug "$SLUG" --tag "$TAG" --version "$VERSION" --ceiling 900 --total-ceiling 2700 --published "$PUBLISHED"
 
       - name: Every secret this job needed was read through the guard
         if: always()
