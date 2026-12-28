@@ -388,11 +388,6 @@ jobs:
             echo "asked=no" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ "${FEED_REBUILD_SUSPENDED:-1}" = "1" ]; then
-            echo "SUSPENDED: not asking downloads-page.yml for a rebuild - every ask is an arrival in one concurrency group and a third arrival cancels the pending generation, so the scheduled generation is the only writer until the one-writer mark lands (tools/release/feed-dirty.sh). Delete this block to restore."
-            echo "asked=no" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           echo "asked=yes" >> "$GITHUB_OUTPUT"
           gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main
           echo "dispatched downloads-page.yml; waiting for the run this dispatch created"

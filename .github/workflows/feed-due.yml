@@ -1,0 +1,134 @@
+name: Feed due
+# THE CLOCK THAT ASKS THE WRITER, AND NOTHING ELSE.
+#
+# Why this is its own workflow and not a cron in downloads-page.yml: fifteen lanes read downloads-page.yml's run
+# list to find the generation they are waiting on, and they answer questions from it (feed-lag.py, page-run-verdict,
+# ask-feed-rebuild.sh, promote-release.sh, route-freshness.py, page-version-check.py). A */5 clock inside that
+# workflow would put 288 runs a day into exactly the listing those lanes read, and a listing where most runs are
+# polls is how three wrong conclusions happened on 2026-12-27/28. A poll that generates nothing must not look like a
+# generation.
+#
+# What it does, in order:
+#   1. clears a generation that has outlived downloads-page.yml's own largest timeout-minutes and is holding the
+#      page job's group (measured 2026-12-28: run 52198465617 sat 2h23m in one step against a 25-minute ceiling
+#      GitHub did not enforce, and every generation behind it was evicted while the feed did not move);
+#   2. answers the one question a generation may start on - is the feed marked dirty, or past its backstop;
+#   3. dispatches downloads-page.yml with writer=1, and does nothing at all when the answer is no.
+on:
+  schedule:
+    # Five minutes, because the mark is set by an arrival and nothing else in this repository turns a mark into a
+    # run. Cheap by construction: with no mark and a fresh feed this exits in about fifteen seconds, one API call,
+    # no release listing, no Cloudflare request. The cadence is the bound on how late a release reaches the page.
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  # For the watchdog's cancel call and for `gh workflow run`.
+  actions: write
+concurrency:
+  # A check, not a publish: a newer poll supersedes its predecessor (tools/ci/concurrency-rule.md, rule 2).
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+jobs:
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: tools/release
+          fetch-depth: 1
+      # A GENERATION THAT OUTLIVED THE WRITER'S OWN CEILING IS DEAD, NOT SLOW, AND IT HOLDS THE GROUP.
+      # The ceiling is READ from downloads-page.yml, never written here twice: a second copy of that number is how
+      # the daily cron name drifted into four conditions on 2026-12-27. It prints the run, the job, the step and how
+      # long the step has been in progress, so a hung holder can never again be mistaken for a slow one.
+      - name: A generation past the writer's own ceiling is dead, not slow - clear it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/.github/workflows/downloads-page.yml?ref=main" --jq .content \
+            | base64 -d > /tmp/writer.yml 2>/dev/null || { echo "COULD NOT MEASURE: downloads-page.yml was not readable, so no generation can be called dead by age"; exit 0; }
+          ceiling=$(grep -E '^[[:space:]]+timeout-minutes:' /tmp/writer.yml | sed -E 's/[^0-9]//g' | sort -n | tail -1)
+          case "$ceiling" in ''|*[!0-9]*) echo "COULD NOT MEASURE: downloads-page.yml states no timeout-minutes, so no generation can be called dead by age"; exit 0 ;; esac
+          margin=5
+          now=$(date +%s)
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/downloads-page.yml/runs?status=in_progress&per_page=30" \
+            --jq '.workflow_runs[] | "\(.id)"' > /tmp/inflight.txt 2>/dev/null || { echo "COULD NOT MEASURE: the in-flight run list was not readable, so nothing was called dead"; exit 0; }
+          found=0
+          while read -r rid; do
+            [ -n "$rid" ] || continue
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$rid/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name=="page" and .status=="in_progress") | "\(.id)\t\(.started_at)\t\([.steps[] | select(.status=="in_progress") | .name + " since " + (.started_at // "unknown")] | join("; "))"' \
+              > /tmp/one-job.txt 2>/dev/null || continue
+            while IFS="$(printf '\t')" read -r jid jstart step; do
+              [ -n "$jid" ] || continue
+              started=$(date -d "$jstart" +%s 2>/dev/null || echo "")
+              [ -n "$started" ] || { echo "COULD NOT MEASURE: run $rid page job $jid states a start time that cannot be read ($jstart)"; continue; }
+              minutes=$(( (now - started) / 60 ))
+              if [ "$minutes" -gt "$(( ceiling + margin ))" ]; then
+                found=1
+                echo "STUCK: run $rid, page job $jid, in progress ${minutes} minutes against the ${ceiling}-minute ceiling (margin ${margin}). In step: ${step:-none reported}."
+                if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$rid/cancel" >/dev/null 2>&1; then
+                  echo "CANCELLED: run $rid was past its own ceiling and holding the downloads-generate group; cleared so a generation can run."
+                else
+                  echo "NOT CLEARED: run $rid could not be cancelled, so the next generation queues behind it. That is a red about permissions, not about the feed."
+                fi
+              else
+                echo "alive: run $rid page job $jid is ${minutes} minutes into the ${ceiling}-minute ceiling, inside the margin - left alone"
+              fi
+            done < /tmp/one-job.txt
+          done < /tmp/inflight.txt
+          [ "$found" = "0" ] && echo "no generation is past its ceiling: nothing was cancelled"
+          exit 0
+      - name: Is the feed marked dirty, or past its backstop?
+        id: due
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE: https://datum-dl.pages.dev
+        run: |
+          set -uo pipefail
+          newest=$(bash tools/release/feed-dirty.sh newest --repo "$GITHUB_REPOSITORY" | tail -1)
+          if [ -n "$newest" ]; then
+            echo "due=true" >> "$GITHUB_OUTPUT"
+            echo "DUE: the feed is marked dirty by run ${newest%% *}; the writer will answer every mark up to that run id."
+            exit 0
+          fi
+          # No mark. The one thing a mark cannot express: a release can be PULLED after the page was built, and
+          # nothing tells us when. That is what the 37 */4 clock in the writer was for, and this check is its
+          # condition, so the backstop survives without a second schedule.
+          gen=$(curl -A "datum-ci" -sS --max-time 20 "$SITE/versions.json?cb=$(date +%s%N)" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
+          backstop=$(( 4 * 60 ))
+          age=""
+          if [ -n "$gen" ]; then
+            gen_s=$(date -d "$gen" +%s 2>/dev/null || true)
+            [ -n "$gen_s" ] && age=$(( ( $(date -u +%s) - gen_s ) / 60 ))
+          fi
+          if [ -n "${age:-}" ] && [ "$age" -gt "$backstop" ]; then
+            echo "due=true" >> "$GITHUB_OUTPUT"
+            echo "DUE: nothing is marked dirty, but the live feed is ${age} minutes old against the ${backstop}-minute backstop, so the writer regenerates it."
+            exit 0
+          fi
+          echo "due=false" >> "$GITHUB_OUTPUT"
+          echo "NOT DUE: no mark, and the live feed is ${age:-unreadable} minutes old against a ${backstop}-minute backstop. Nothing was asked of the writer."
+      - name: Ask the writer, unless one is already running
+        if: steps.due.outputs.due == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          # ONE WRITER. A generation already in flight reads the release list at its own start, so it answers this
+          # mark too when it is newer than the mark; asking again would only queue behind it and take the group's
+          # pending slot. The mark stays until that run's deploy clears it, and the next poll asks again if it dies.
+          inflight=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/downloads-page.yml/runs?status=in_progress&per_page=5" --jq '[.workflow_runs[].id] | join(",")' 2>/dev/null || echo "")
+          if [ -n "$inflight" ]; then
+            echo "a writer is already running (run(s) $inflight) and will clear the mark when it deploys; nothing was asked"
+            exit 0
+          fi
+          if gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main -f writer=1; then
+            echo "asked the writer: downloads-page.yml with writer=1"
+          else
+            echo "FAIL: the writer could not be asked, so the mark stands and the next poll asks again" >&2
+            exit 1
+          fi

@@ -173,20 +173,6 @@ if [ "${1:-}" = "--self-test" ]; then self_test; fi
 
 : "${GH_TOKEN:?ask-feed-rebuild.sh needs GH_TOKEN}"
 : "${GITHUB_REPOSITORY:?ask-feed-rebuild.sh needs GITHUB_REPOSITORY}"
-
-# KILL SWITCH, 2026-12-28. REVERT IS ONE LINE: set FEED_REBUILD_SUSPENDED to 0 below, or delete this block.
-# Why: fifteen workflows ask for a rebuild and every ask is an ARRIVAL in one concurrency group, and a third
-# arrival cancels the pending run. A generation needs about four quiet minutes and has not had them since
-# 00:15Z - the last one that completed ran 00:11:35Z to 00:15:54Z, and every page job after it was cancelled
-# (25m16s, 24m36s, 2m46s, 16m27s), each ending when the next ask arrived. A ceiling cannot help a job that
-# never reaches it. So the asks stop here, and the scheduled generation is the only writer until the
-# one-writer mark lands and makes an arrival cost nothing. This exits BEFORE the group read: a suspended ask
-# makes no network call and adds no arrival.
-FEED_REBUILD_SUSPENDED=${FEED_REBUILD_SUSPENDED:-1}
-if [ "$FEED_REBUILD_SUSPENDED" = "1" ]; then
-  echo "SUSPENDED: nothing was dispatched and nothing was measured - download feed rebuilds are suspended while the one-writer change lands, because every ask is an arrival in one concurrency group and a third arrival cancels the pending run (measured 2026-12-28: the last generation to complete ran 00:11:35Z-00:15:54Z, every page job since was cancelled at 25m16s, 24m36s, 2m46s and 16m27s). The scheduled generation is the only writer until then, so this release's feed may lag: the feed is not behind because this publish failed."
-  exit 0
-fi
 # One in-progress and one pending per concurrency group, and a third arrival cancels the PENDING one -
 # cancel-in-progress: false governs the running job, not the queue. So a publish that adds an arrival while
 # a regeneration is already waiting is cancelling the run it means to wait for. Measured 2026-12-12: six of
