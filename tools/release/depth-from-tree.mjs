@@ -23,6 +23,27 @@ export function depthFromTreeDir(dir) {
   }
 }
 
+/* THE TABLE MUST COVER THE FEED IT SHIPS. depthFromTreeDir reads the tree being REPLACED, and the writer
+ * builds into a fresh downloads/, so it answers null on every writer run and the writer was windowed every
+ * time. Measured 2026-12-28: duplicate-names.json served 2026-12-27T11:15:54.005Z beside a versions.json at
+ * 2026-12-28T04:16:40.610Z - one day apart - and the duplicate report carried forward a table that could not
+ * name datum-tv-release.apk, which had entered the installer class in between. The verdict then compared a
+ * fresh release list against a table from yesterday and redded on the name it could not find, every
+ * generation, until the next daily full read. So the served table is asked too, and a table older than the
+ * feed it would ship beside forces the full read. Costs the twelve requests a full read is priced at. */
+export function tableCoversFeed(tableGenerated, feedGenerated) {
+  const t = Date.parse(String(tableGenerated || ''));
+  const f = Date.parse(String(feedGenerated || ''));
+  if (!Number.isFinite(t)) return 'missing';  // no served table, or one that names no stamp
+  if (!Number.isFinite(f)) return 'unknown';  // no previous feed to hold it against
+  return t >= f ? 'covered' : 'behind';
+}
+
+/** A full read is required unless the served table can be shown to cover the feed this run ships beside. */
+export function fullReadRequiredForCoverage(coverage) {
+  return coverage !== 'covered';
+}
+
 /** The depth this run must use: a caller asking for a full read always gets one; the tree can only add. */
 export function effectiveFullRead(callerAsked, treeDepth) {
   return callerAsked === true || treeDepth === true;
@@ -61,6 +82,20 @@ if (process.argv.includes('--self-test') && IS_PROGRAM) {
     if (!ok) bad++;
     console.log(`SELF-TEST depth: ${name} -> ${got} ${ok ? 'as expected' : 'WRONG, expected ' + want}`);
   }
+  const cover = [
+    ['a table generated with the previous feed', '2026-12-28T04:16:40.610Z', '2026-12-28T04:16:40.610Z', 'covered', false],
+    ['a table NEWER than the previous feed', '2026-12-28T05:00:00.000Z', '2026-12-28T04:16:40.610Z', 'covered', false],
+    ['a table behind the previous feed', '2026-12-27T11:15:54.005Z', '2026-12-28T04:16:40.610Z', 'behind', true],
+    ['no served table at all', '', '2026-12-28T04:16:40.610Z', 'missing', true],
+    ['a table and no previous feed', '2026-12-27T11:15:54.005Z', '', 'unknown', true],
+  ];
+  for (const [name, table, feed, wantCover, wantFull] of cover) {
+    const gotCover = tableCoversFeed(table, feed);
+    const gotFull = fullReadRequiredForCoverage(gotCover);
+    const ok = gotCover === wantCover && gotFull === wantFull;
+    if (!ok) bad++;
+    console.log(`SELF-TEST depth: ${name} -> ${gotCover}, full read ${gotFull} ${ok ? 'as expected' : 'WRONG, expected ' + wantCover + '/' + wantFull}`);
+  }
   const force = [
     ['caller asked, empty tree', true, null, true],
     ['caller silent, tree full', false, true, true],
@@ -73,6 +108,6 @@ if (process.argv.includes('--self-test') && IS_PROGRAM) {
     if (!ok) bad++;
     console.log(`SELF-TEST depth: ${name} -> full read ${got} ${ok ? 'as expected' : 'WRONG, expected ' + want}`);
   }
-  console.log(`SELF-TEST depth: ${cases.length + force.length - bad} of ${cases.length + force.length} cases as expected`);
+  console.log(`SELF-TEST depth: ${cases.length + cover.length + force.length - bad} of ${cases.length + cover.length + force.length} cases as expected`);
   process.exit(bad === 0 ? 0 : 1);
 }

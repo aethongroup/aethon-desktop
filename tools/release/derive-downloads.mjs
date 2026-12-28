@@ -67,7 +67,7 @@ import { createHash } from 'node:crypto';
 const FETCH_MS = Number(process.env.FETCH_MS || 30000);
 import { duplicateNames, summaryLine, writeFeedPair, carryForwardDuplicates } from './duplicate-names.mjs';
 import { HELD_DL_PATHS as HELD_DL_LIST } from './held-dl-paths.mjs';
-import { depthFromTreeDir, effectiveFullRead } from './depth-from-tree.mjs';
+import { depthFromTreeDir, effectiveFullRead, tableCoversFeed, fullReadRequiredForCoverage } from './depth-from-tree.mjs';
 import { loadEvents as loadReplacedEvents, classify as classifyReplaced, describeEvent as describeReplacedEvent } from './replaced-exemptions.mjs';
 import { ISO_PARTS, partUrl } from './iso-parts.mjs';
 import { dirname, join, resolve } from 'node:path';
@@ -2744,7 +2744,7 @@ const CALLER_ASKED_FULL = process.argv.includes('--full-release-list')
 if (TREE_DEPTH === true && !CALLER_ASKED_FULL) {
   console.log('depth: the tree being replaced already holds a full read, so this run reads the full release list too - a regeneration does not downgrade a full read by omission');
 }
-const FULL_RELEASE_LIST = effectiveFullRead(CALLER_ASKED_FULL, TREE_DEPTH);
+let FULL_RELEASE_LIST = effectiveFullRead(CALLER_ASKED_FULL, TREE_DEPTH);
 
 /* A DOCUMENT THAT CANNOT SAY HOW COMPLETE IT IS WILL BE COMPARED WITH A COMPLETE ONE BY SOMEONE WHO DOES NOT KNOW
  * THE DIFFERENCE. Measured 2026-12-24: every generation between 14:15 and 17:27 was WINDOWED - the release list is
@@ -2779,6 +2779,33 @@ export function releaseListCompleteness(full, detail = {}) {
 // PUBLISHED dates and refuses to stop on a page that carries a draft; this note stays because the
 // assumption is the reason the stop is written the way it is.
 const previousFeed = await loadPrevious();
+
+/* THE TABLE MUST COVER THE FEED IT SHIPS, and the tree cannot answer that on a writer run: the writer builds
+ * into a fresh downloads/, so depthFromTreeDir returns null there and every writer generation was windowed.
+ * Measured 2026-12-28: duplicate-names.json served 2026-12-27T11:15:54.005Z beside versions.json at
+ * 2026-12-28T04:16:40.610Z, one day apart, and the table could not name datum-tv-release.apk - which had
+ * entered the installer class in between. The verdict then compared a fresh list against yesterday's table and
+ * redded on the name it could not find, every generation, until the next daily full read.
+ *
+ * So the SERVED table is asked as well. If it is behind the previous feed, or there is none, or nothing can be
+ * shown about it, this run reads the full release list: twelve requests, which is what a full read is priced at,
+ * and the table can then never be more than one generation behind the feed it ships beside. */
+let SERVED_DUP_EARLY;
+if (!FULL_RELEASE_LIST) {
+  SERVED_DUP_EARLY = await loadPreviousDuplicates();
+  const coverage = tableCoversFeed(SERVED_DUP_EARLY && SERVED_DUP_EARLY.generated, previousFeed && previousFeed.generated);
+  if (fullReadRequiredForCoverage(coverage)) {
+    const why = coverage === 'missing'
+      ? 'there is no served duplicate table to carry forward, so a windowed run would ship a report that covers nothing'
+      : coverage === 'unknown'
+        ? 'the previous feed names no generation, so no served table can be shown to cover it'
+        : `the served duplicate table is generated ${SERVED_DUP_EARLY.generated} and the previous feed is ${previousFeed.generated}, so the table is behind the feed it would ship beside`;
+    FULL_RELEASE_LIST = true;
+    console.log(`release list: FULL because the table must cover the feed it ships - ${why}.`);
+  } else {
+    console.log(`release list: WINDOWED, and the served duplicate table (${SERVED_DUP_EARLY && SERVED_DUP_EARLY.generated}) covers the previous feed (${previousFeed && previousFeed.generated}), so carrying it forward ships a table that can still name what enters this window`);
+  }
+}
 /* The stop is the earlier of the previous generation's stamp and a 24h window, so a release published inside
    that window is read in full on every generation. Without the window, an asset attached to an
    already-published release is invisible to the feed for ever: AL-HAYAT 2.6.20 published 21:25:46Z on 14 Dec,
@@ -6137,7 +6164,7 @@ const dupes = duplicateNames(releasesRead, repos);
 // Every release tag this run actually read. A copy whose tag is not in here was not re-read, so the
 // entry that holds it is carried forward from the previous report and marked as such.
 const readTags = new Set(releasesRead.map((r) => r && r.tag_name).filter(Boolean));
-const previousDup = await loadPreviousDuplicates();
+const previousDup = SERVED_DUP_EARLY !== undefined ? SERVED_DUP_EARLY : await loadPreviousDuplicates();
 const carried = carryForwardDuplicates(dupes.duplicate_names, previousDup, readTags);
 // How far back this report actually knows. This run reached to the oldest release it read; the previous
 // report may reach further, and anything carried from it keeps that reach. The earlier of the two is the
