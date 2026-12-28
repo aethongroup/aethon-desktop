@@ -52,6 +52,43 @@ const widthFor = (product) => {
 };
 const hexWidth = (id) => ((String(id || '').match(/[0-9a-f]+$/) || [''])[0]).length;
 
+/* ONE DECISION, SO A CASE CAN FIRE IT. The width rule is the whole point of this change, and a rule that only
+   exists inside a loop over products.json cannot be shown to refuse anything: the fixture below calls this. */
+export function widthVerdict({ recorded, derived, carried }) {
+  const d = hexWidth(derived);
+  const c = hexWidth(carried);
+  if (d !== recorded) {
+    return { code: 1, where: 'derivation', message: `the derivation gives ${derived} (${d} hex) and the record says ${recorded} hex` };
+  }
+  if (c !== recorded) {
+    return { code: 1, where: 'carrier', message: `the carrier holds ${carried} (${c} hex) and the record says ${recorded} hex` };
+  }
+  return { code: 0, where: null, message: `the derivation and the carrier are both ${recorded} hex` };
+}
+
+/* THE RULE'S OWN CASES, BEFORE THE RULE JUDGES ANYTHING. Two of them must refuse: a derivation that is not the
+   recorded width, and a carrier that is not. One must pass, or the check could pass by refusing everything. And
+   one pins the hole this change closed: a tree that widened its own id used to agree with itself, because the
+   only comparison was carrier-against-derivation and both had moved together. */
+if (process.argv.includes('--self-test')) {
+  const cases = [
+    ['a derivation wider than the record is refused', { recorded: 7, derived: 'v97d65841114a', carried: 'v97d65841114a' }, 1, 'derivation'],
+    ['a carrier narrower than the record is refused', { recorded: 12, derived: 'v97d65841114a', carried: 'vdf3618f' }, 1, 'carrier'],
+    ['a tree and a record that agree pass', { recorded: 12, derived: 'v125da7e8b5c4', carried: 'v125da7e8b5c4' }, 0, null],
+    ['an id with no leading v is measured by its hex, as eon publishes', { recorded: 12, derived: 'a76bb431204e', carried: 'a76bb431204e' }, 0, null],
+    ['the hole: a tree that widened its id agrees with itself, and only the record refuses it', { recorded: 7, derived: 'v97d65841114a', carried: 'v97d65841114a' }, 1, 'derivation'],
+  ];
+  let bad = 0;
+  for (const [label, input, want, where] of cases) {
+    const got = widthVerdict(input);
+    const ok = got.code === want && (where === null ? got.where === null : got.where === where);
+    if (ok) console.log('PASS width case: ' + label);
+    else { console.log(`FAIL width case: ${label} (got ${got.code} ${got.where}: ${got.message})`); bad++; }
+  }
+  console.log(`tree-carries-its-id self-test: ${cases.length} width case(s) ran`);
+  process.exit(bad ? 1 : 0);
+}
+
 const here = path.dirname(new URL(import.meta.url).pathname);
 const products = JSON.parse(fs.readFileSync(path.join(here, 'products.json'), 'utf8'));
 
@@ -183,8 +220,9 @@ for (const [name, spec] of Object.entries(products)) {
      is broken" - measured on lucid, whose record says seven and whose bytes derive twelve. The finding is not a
      broken derivation, it is a tree carrying a width the record does not declare, and it has to say so. */
   const recordHex = widthFor(name);
-  if (hexWidth(derived) !== recordHex) {
-    console.log(`${name}: FAIL - tools/release/content-id.json records this product at ${recordHex} hex and the derivation gives ${derived} (${hexWidth(derived)} hex).`);
+  const widthFromDerivation = widthVerdict({ recorded: recordHex, derived, carried: derived });
+  if (widthFromDerivation.code !== 0) {
+    console.log(`${name}: FAIL - ${widthFromDerivation.message} (tools/release/content-id.json).`);
     console.log(`       ${name}: the recorded width is the width the derivation must emit and the tree must carry. The record describes what is SERVED, not what the tree intends - so a width change runs deploy first, then declare (content-id.json, _width_change_sequence). A declaration is never a side effect of a restamp.`);
     failed++;
     continue;
@@ -215,8 +253,9 @@ for (const [name, spec] of Object.entries(products)) {
   /* The carrier's width, before its value: a tree that widened its own id has not "moved on since its last
      cut", it has changed the shape of an identity people already have, and the message has to say that rather
      than blame a missing restamp. */
-  if (hexWidth(carried) !== recordHex) {
-    console.log(`${name}: FAIL - tools/release/content-id.json records this product at ${recordHex} hex and ${idFile} carries ${carried} (${hexWidth(carried)} hex).`);
+  const widthFromCarrier = widthVerdict({ recorded: recordHex, derived, carried });
+  if (widthFromCarrier.code !== 0) {
+    console.log(`${name}: FAIL - ${widthFromCarrier.message} in ${idFile} (tools/release/content-id.json).`);
     console.log(`       ${name}: the recorded width is the width the tree must carry. The record describes what is SERVED, not what the tree intends: deploy first, then declare (content-id.json, _width_change_sequence), never as a side effect of a restamp.`);
     failed++;
     continue;

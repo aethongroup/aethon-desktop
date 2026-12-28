@@ -4691,14 +4691,15 @@
   },
   "tools/release/tree-carries-its-id.mjs": {
    "backed": null,
-   "cases": 1,
+   "cases": 2,
    "covered": [],
    "declared": null,
    "kind": "suite",
-   "refusals": 7,
-   "region": null,
+   "refusals": 11,
+   "region": "8809710da76a59c2",
    "state": "cases",
-   "unbacked_delegations": []
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/tree-drift.mjs": {
    "backed": null,
