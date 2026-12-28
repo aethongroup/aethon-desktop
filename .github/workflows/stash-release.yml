@@ -243,6 +243,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # THE CHECKER'S OWN CASES FIRST: a comparison that has never been seen to fail is decoration, and
+          # this one is about to be pointed at ten bitmaps and asked for a verdict. Its fixtures include this
+          # product's own resource path shape, so STASH cannot lose the check it has while the tool is made
+          # reusable for the other ten products.
+          python3 tools/release/apk-icon-pixels.py --self-test
           fails=0
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             for f in ic_launcher.png ic_launcher_round.png; do

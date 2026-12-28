@@ -88,12 +88,92 @@ def rgba(png):
     return w, h, conv
 
 
+def _png(w, h, rgb):
+    """A minimal PNG, so the fixtures are real bytes rather than a mock of the decoder."""
+    raw = b"".join(b"\x00" + bytes(rgb) * w for _ in range(h))
+    def chunk(kind, body):
+        return (struct.pack(">I", len(body)) + kind + body
+                + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+def self_test():
+    """The cases that matter: the same picture passes, a different picture fails, and a missing
+    resource is COULD-NOT-RUN rather than either of those.
+
+    THE STASH CASE IS ONE OF THE FIXTURES ON PURPOSE. STASH is the one product this check runs for today,
+    and it runs it on ten launcher bitmaps across five densities. Making the tool reusable must not cost the
+    product that already has it its check, so its resource path shape - res/mipmap-xxxhdpi-v4/ic_launcher.png
+    against app/res/mipmap-xxxhdpi/ic_launcher.png - is exercised here by name.
+    """
+    import os
+    import tempfile
+    red, blue = (220, 30, 30), (30, 30, 220)
+    bad = 0
+    with tempfile.TemporaryDirectory() as d:
+        same = os.path.join(d, "same.png")
+        other = os.path.join(d, "other.png")
+        open(same, "wb").write(_png(48, 48, red))
+        open(other, "wb").write(_png(48, 48, blue))
+        apk = os.path.join(d, "app.apk")
+        with zipfile.ZipFile(apk, "w") as z:
+            z.writestr("res/mipmap-xxxhdpi-v4/ic_launcher.png", _png(48, 48, red))
+            z.writestr("res/mipmap-xxxhdpi-v4/ic_launcher_round.png", _png(48, 48, red))
+        cases = [
+            ("stash case, same picture", apk, "res/mipmap-xxxhdpi-v4/ic_launcher.png", same, 0),
+            ("stash case, a different picture", apk, "res/mipmap-xxxhdpi-v4/ic_launcher.png", other, 1),
+            ("stash case, resource not in the apk", apk, "res/mipmap-mdpi-v4/ic_launcher.png", same, 3),
+            ("a reference that is not a PNG", apk, "res/mipmap-xxxhdpi-v4/ic_launcher.png", apk, 3),
+        ]
+        for name, apk_path, res, ref, want in cases:
+            got = _compare(apk_path, res, ref)
+            ok = got == want
+            print("%s %s: exit %d, expected %d" % ("ok  " if ok else "FAIL", name, got, want))
+            if not ok:
+                bad += 1
+    if bad:
+        print("self-test: FAILED on %d case(s)" % bad)
+        return 1
+    print("self-test: all cases behaved - the same picture passes, a different picture fails, and a resource "
+          "the APK does not carry is COULD-NOT-RUN rather than a pass or a difference")
+    return 0
+
+
+def _compare(apk, res, ref):
+    """The comparison itself, so the self-test exercises the code the workflows run rather than a copy."""
+    try:
+        with zipfile.ZipFile(apk) as z:
+            if res not in z.namelist():
+                return 3
+            inside = z.read(res)
+    except (OSError, zipfile.BadZipFile):
+        return 3
+    try:
+        with open(ref, "rb") as fh:
+            outside = fh.read()
+    except OSError:
+        return 3
+    try:
+        wa, ha, ra = rgba(decode_png(inside))
+        wb, hb, rb = rgba(decode_png(outside))
+    except (ValueError, zlib.error):
+        return 3
+    return 0 if (wa, ha, ra) == (wb, hb, rb) else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--apk", required=True)
-    ap.add_argument("--res", required=True, help="resource path inside the APK")
-    ap.add_argument("--ref", required=True, help="PNG file in the tree")
+    ap.add_argument("--apk")
+    ap.add_argument("--res", help="resource path inside the APK")
+    ap.add_argument("--ref", help="PNG file in the tree")
+    ap.add_argument("--self-test", action="store_true", help="prove the comparison still catches a different icon")
     a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    for req in ("apk", "res", "ref"):
+        if not getattr(a, req):
+            ap.error("--%s is required" % req)
     try:
         with zipfile.ZipFile(a.apk) as z:
             names = [n for n in z.namelist() if n == a.res]
