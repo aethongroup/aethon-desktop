@@ -2141,6 +2141,45 @@ if (process.argv.includes('--self-test')) {
     process.exit(1);
   }
   console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it; and since the served tree writes /latest as one splat, every build row is asked on its own - a route that answers an older build is a note on the row, a route ahead of it is the feed lagging a release, and a route that answers no redirect is a missing route, and none of the three writes a /latest rule; and a web row states the version its tag or file name carries, a name and bytes that agree carry no note, and a nameless row states the artifact\'s version whether the live app agrees, differs, or reports a build id - agreement is never a refusal - while an unreadable zip and an artifact with no version are still refused and named');
+  /* A DECLARATION MAY NOT WITHHOLD A RELEASE THAT EXISTS. The mac and mac-intel cases are the pair that matters:
+     the same shape, one whose source still answers not_built and one whose source now answers a build. If they
+     cannot be made to behave differently here, the check is not measuring what it claims. */
+  {
+    const decl = { reason: 'No Android package had been built for the library when this cell was measured',
+      reason_source: 'https://aethon-dl.example/version/maktab-library/android', code: 'not_built', kind: 'missing_build' };
+    const row = { ok: true, tag: 'maktab-android-v1.0.1', version: '1.0.1', published: '2026-12-28T11:33:28Z' };
+    const notBuilt = { state: 'not_published', code: 'not_built', kind: 'missing_build' };
+    const built = { state: 'build', tag: 'maktab-android-v1.0.1', version: '1.0.1', published: '2026-12-28T11:33:28Z' };
+    const t = (name, got, want) => {
+      const ok = JSON.stringify(got) === JSON.stringify(want);
+      console.log((ok ? 'PASS: ' : 'FAIL: ') + name + (ok ? '' : ' -> ' + JSON.stringify(got) + ', wanted ' + JSON.stringify(want)));
+      if (!ok) failures.push(name);
+    };
+    t('mac: a declaration whose source still answers not_built stands, and nothing is overridden',
+      declarationVerdict(decl, row, notBuilt), { withhold: true });
+    const over = declarationVerdict(decl, row, built);
+    t('mac-intel: the same shape, a source that answers a build, overrides the declaration instead of withholding',
+      [over.withhold, over.stale], [false, true]);
+    t('mac-intel: the override names the release that contradicted it, with its tag and published time',
+      over.contradictedBy && [over.contradictedBy.tag, over.contradictedBy.published],
+      ['maktab-android-v1.0.1', '2026-12-28T11:33:28Z']);
+    const silent = declarationVerdict(decl, row, null);
+    t('an unreadable reason_source is could-not-measure - not a pass and not a refusal',
+      [silent.withhold, silent.couldNotMeasure], [false, true]);
+    t('a declaration that names no reason_source cannot be checked, so it is could-not-measure too',
+      declarationVerdict({ reason: 'no source at all' }, row, undefined).couldNotMeasure, true);
+    t('no resolved build means there is nothing for a declaration to withhold',
+      declarationVerdict(decl, null, built).withhold, false);
+    /* THE SEVENTH CASE, AND THE ONE THAT CAUGHT THIS CHECK ON ITS FIRST LIVE RUN: ferry/mac's declaration points
+       at a github.com release page, and a check that stopped the run for a source it cannot read froze twenty
+       products. Both halves are asserted - it does not stop, AND the cell is recorded unchecked with its source
+       named - because a fixture that only proves it did not stop would let the silent version pass. */
+    const gh = declarationVerdict({ reason: 'no build when measured',
+      reason_source: 'https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.21' }, row, undefined, false);
+    t('a declaration whose source is not one of our routes does not stop the run, and is recorded unchecked with its source named',
+      [gh.withhold, Boolean(gh.unchecked), Boolean(gh.couldNotMeasure), gh.source],
+      [true, true, false, 'https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.21']);
+  }
   unblockCases();
   process.exit(0);
 }
@@ -2430,6 +2469,58 @@ function quarantineExit(rows) {
 
 function declarationBeatsResolved(declared, r) {
   return Boolean(declared && r && r.ok);
+}
+
+/* A DECLARATION MAY NOT WITHHOLD A RELEASE THAT EXISTS.
+   availability-reasons.json records what a route answered when the cell was measured. Nothing re-measures it,
+   so a declaration outlives the fact it recorded. Measured 2026-12-28: products["maktab-library"].unavailable.android
+   said "No Android package had been built ... when this cell was measured on 2026-12-28", maktab-android-v1.0.1
+   was published at 11:33:28Z, and every generation from then on withheld a build that existed - including a full
+   read, whose own line said "withheld by declaration, and a build was resolved (maktab-android-v1.0.1) - the
+   declaration wins, so this cell is no build". A declaration that wins over a live release is not caution.
+
+   REFUSE THE DECLARATION, NOT THE RUN. One stale row in a JSON file must not freeze twenty products' documents:
+   the run publishes the build, records what it overrode in the document's own stale_declarations block, and stays
+   green - publishing the truth is not an error. The red for a stale declaration lives in a separate check outside
+   this path, where a person sees it and edits the file.
+
+   THE TWO SILENCES STOP THE RUN. A declaration with no reason_source, and a reason_source that cannot be read,
+   both mean the generation cannot know whether the cell should be published; publishing on silence is the same
+   mistake in the other direction. Both exit 3 and write no document.
+
+   Pure, so the fixtures drive it without a network. */
+export function declarationVerdict(declared, resolved, routeBody, ownRoute = true) {
+  if (!declared || !resolved || !resolved.ok) return { withhold: false };
+  if (!declared.reason_source) {
+    return { withhold: false, couldNotMeasure: true,
+      why: 'the declaration names no reason_source, so whether it is still true cannot be measured' };
+  }
+  /* A SOURCE WE CANNOT READ IS NOT A STOP, BUT IT IS STILL A FINDING. Only our own /version/ routes can be
+     re-read here. ferry/mac's declaration points at a github.com release page, and the first version of this
+     check tried to read it, could not, and stopped the whole generation - twenty products frozen by one URL on
+     its first live run, which is the harm this shape was chosen to avoid. So a source of another shape leaves
+     the declaration standing and the cell is recorded as unchecked, in the document, by name. Silent it is not. */
+  if (!ownRoute) {
+    return { withhold: true, unchecked: true, source: declared.reason_source,
+      source_shape: /^https?:\/\/(www\.)?github\.com\//.test(String(declared.reason_source))
+        ? 'a github.com URL, not a route this generation serves'
+        : 'a source outside this generation\'s own routes' };
+  }
+  if (routeBody === null || typeof routeBody !== 'object') {
+    return { withhold: false, couldNotMeasure: true,
+      why: `the declaration's own source ${declared.reason_source} could not be read, so whether the cell is still unbuilt is unknown` };
+  }
+  const state = String(routeBody.state || '');
+  const hasBuild = state === 'build' || Boolean(routeBody.version) || Boolean(routeBody.tag);
+  if (hasBuild) {
+    return { withhold: false, stale: true,
+      contradictedBy: {
+        tag: routeBody.tag || resolved.tag || null,
+        published: routeBody.published || resolved.published || null,
+        version: routeBody.version || resolved.version || null
+      } };
+  }
+  return { withhold: true };
 }
 
 /* What a person can use instead of a platform that has no build.
@@ -3294,13 +3385,42 @@ if (WITHDRAWN.length) console.log(`withdrawn this generation: ${WITHDRAWN.length
    withdrawn cell "no build" once, before any of them, is the only way all of them agree. That is what
    taking a build out of the feed means: no download, no /dl, no /latest, and no button that answers 404.
    The reason itself is written by the availability loop below, out of the declaration. */
+/* THE OVERRIDES THIS GENERATION MADE, for the document to carry. A person reading versions.json can see that a
+   declaration was overridden, what it said, and which release contradicted it, without reading a workflow log. */
+const STALE_DECLARATIONS = [];
+/* Cells a declaration withholds on a source this generation cannot re-read. Named, not stopped. */
+const UNCHECKED_DECLARATIONS = [];
 for (const [product, reasons] of Object.entries(AVAILABILITY)) {
   for (const os of Object.keys(reasons)) {
     const r = resolved[product] && resolved[product][os];
-    if (declarationBeatsResolved(reasons[os], r)) {
-      console.log(`${product}/${os}: withheld by declaration, and a build was resolved (${r.tag}) - the declaration wins, so this cell is no build`);
-      resolved[product][os] = { ok: false, why: 'withheld by declaration', detail: (reasons[os] || {}).reason || '' };
+    if (!declarationBeatsResolved(reasons[os], r)) continue;
+    const decl = reasons[os] || {};
+    /* ASK THE DECLARATION'S OWN SOURCE, because that is the fact it recorded and the only thing that can have
+       changed. Only cells where a build resolved and a declaration withholds them are asked at all, so this is
+       one read today, not twenty-one products of reads. */
+    const ownRoute = String(decl.reason_source || '').startsWith(PUBLIC_BASE);
+    const routeBody = ownRoute ? await workerBody(String(decl.reason_source)) : undefined;
+    const v = declarationVerdict(decl, r, ownRoute ? routeBody : undefined, ownRoute);
+    if (v.couldNotMeasure) {
+      console.error(`COULD-NOT-RUN: ${product}/${os}: ${v.why}. No document was written.`);
+      process.exit(3);
     }
+    if (v.unchecked) {
+      UNCHECKED_DECLARATIONS.push({ product, platform: os, reason_source: decl.reason_source, source_shape: v.source_shape });
+      console.log(`${product}/${os}: the declaration stands and cannot be checked - its source is ${v.source_shape} (${decl.reason_source}), so whether the cell is still unbuilt is unknown. Recorded in unchecked_declarations; the run continues.`);
+    }
+    if (v.stale) {
+      STALE_DECLARATIONS.push({
+        product, platform: os,
+        declaration_reason: decl.reason || '',
+        reason_source: decl.reason_source,
+        release: v.contradictedBy
+      });
+      console.log(`${product}/${os}: the declaration is stale and is overridden this generation - it says "${decl.reason || ''}" (${decl.reason_source}) and that route now answers a build: ${v.contradictedBy.tag} published ${v.contradictedBy.published}. The build is published; the declaration is recorded in stale_declarations.`);
+      continue;
+    }
+    console.log(`${product}/${os}: withheld by declaration, and a build was resolved (${r.tag}) - the declaration wins, so this cell is no build`);
+    resolved[product][os] = { ok: false, why: 'withheld by declaration', detail: decl.reason || '' };
   }
 }
 if (orderReport && orderReport.tookOverDead) {
@@ -6498,6 +6618,8 @@ function productCensus(all) {
 const versionsPayload = () => ({
   generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS,
   release_list: releaseListCompleteness(FULL_RELEASE_LIST),
+  stale_declarations: STALE_DECLARATIONS,
+  unchecked_declarations: UNCHECKED_DECLARATIONS,
   freshness, generator: GENERATOR, version_parity: parity, products: all, parts,
   ...productCensus(all),
   buildStatusUrl: `${PUBLIC_BASE}/build-status.json`,
