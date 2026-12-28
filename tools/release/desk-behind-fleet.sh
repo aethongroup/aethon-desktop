@@ -6,8 +6,8 @@
 # opened without a container reader per format.
 #
 # The fix is not a reader per format. Each desktop release publishes a small identity document beside its
-# artifacts - build-identity-<container>.json, a few hundred bytes naming the build, the version, the source
-# commit and the container it was cut for - and this reads that document with the SAME comparison the APK
+# artifacts - build-identity-<container>.json, or <product>-<version>.build-identity-<container>.json, a few
+# hundred bytes naming the build, the version, the source commit and the container it was cut for - and this reads that document with the SAME comparison the APK
 # reader uses, so the two cannot drift apart in wording or in what counts as behind.
 #
 #   IN STEP      every container in the newest release packages the build the site serves
@@ -64,6 +64,26 @@ SITES=${SITES_OVERRIDE:-$HERE/desk-behind-sites.tsv}
 [ -f "$SITES" ] || { echo "COULD-NOT-RUN: $SITES is missing, so no product's desktop site is known"; exit 3; }
 FAMILIES=$(awk '/^[[:space:]]*(#|$)/{next} {n++} END{print n+0}' "$SITES")
 
+# THE CONTAINER IS ONE PLATFORM UNDER TWO NAMES. The same fleet publishes build-identity-win.json (lucid,
+# prism, cortex) and ...-build-identity-windows.json (alhayat-room, eon) for the platform a person installs on
+# Windows, and the documents themselves say "container": "win" in one case and "windows" in the other. A report
+# that shows those as two platforms is a report nobody can act on, so every container named anywhere below is
+# read through this.
+container_of() {  # <document name> -> windows|linux|mac, or whatever the name said if it is neither
+  local n c
+  n=${1##*/}
+  case "$n" in
+    *build-identity-*) c=${n##*build-identity-}; c=${c%.json} ;;
+    *) c=unknown ;;
+  esac
+  case "$c" in
+    win|windows|win32|win64|win-x64) printf 'windows' ;;
+    linux|deb|appimage|linux-deb|x86_64) printf 'linux' ;;
+    mac|macos|darwin|dmg|mac-intel|mac-arm64) printf 'mac' ;;
+    *) printf '%s' "${c:-unknown}" ;;
+  esac
+}
+
 if [ "$SELFTEST" = 1 ]; then
   ST=$(mktemp -d); trap 'rm -rf "$ST"' EXIT
   mkdir -p "$ST/assets" "$ST/run"
@@ -111,6 +131,40 @@ if [ "$SELFTEST" = 1 ]; then
     FAILED=$((FAILED+1)); echo "selftest FAIL: a draft document was not reported as NOT MEASURED (exit $rc)"; printf '%s\n' "$out" | tail -5 | sed 's/^/    /'
   fi
 
+  # THE FIXTURE USES THE NAMES THE RELEASES ACTUALLY CARRY, because a fixture that agrees with the matcher by
+  # construction is not a test - which is exactly how this survived: the gate and its fixture were written by
+  # the same hand with the same assumption. Measured 2026-12-28 on the live releases: alhayat-room publishes
+  # Al-Hayat.Room-1.5.322.build-identity-linux.json, eon publishes EON-1.12.38.build-identity-linux.json, and
+  # lucid publishes build-identity-win.json. All three must be found through the path that reads real names.
+  for nm in "Al-Hayat.Room-1.5.322.build-identity-linux.json" "EON-1.12.38.build-identity-linux.json" "build-identity-win.json"; do
+    printf '{"product":"x","container":"%s","build":"vAAAA","version":"1.0.0","source_commit":"abc1234"}' \
+      "$(container_of "$nm")" > "$ST/assets/$nm"
+    printf 'fam-instep-v1.0.0\n' > "$ST/tags-real.txt"
+    printf '[{"tag_name":"fam-instep-v1.0.0","draft":false,"assets":[{"name":"%s","id":31,"browser_download_url":"file://%s/assets/%s"}]}]' "$nm" "$ST" "$nm" > "$ST/rel-real.json"
+    rm -rf "$ST/run-real"
+    out=$(PATH="$ST/ghbin:$PATH" bash "$0" --sites "$ST/s1.tsv" --dir "$ST/run-real" --releases "$ST/rel-real.json" --tags "$ST/tags-real.txt" 2>&1); rc=$?
+    if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "IN STEP"; then
+      PASSED=$((PASSED+1)); echo "selftest ok: a document named the way the release really names it is found ($nm)"
+    else
+      FAILED=$((FAILED+1)); echo "selftest FAIL: a real-named document was not found ($nm, exit $rc)"; printf '%s\n' "$out" | tail -4 | sed 's/^/    /'
+    fi
+  done
+  # The container is one platform under two names, and it is named one way in the report.
+  if [ "$(container_of 'build-identity-win.json')" = windows ] && [ "$(container_of 'EON-1.12.38.build-identity-windows.json')" = windows ] && [ "$(container_of 'Al-Hayat.Room-1.5.322.build-identity-linux.json')" = linux ]; then
+    PASSED=$((PASSED+1)); echo "selftest ok: win and windows are one container name, and a prefixed linux name is linux"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: the container names were not normalised"
+  fi
+  # A release that genuinely carries no document is still the finding, with a release shaped like the real ones.
+  printf '[{"tag_name":"fam-instep-v1.0.0","draft":false,"assets":[{"name":"Al-Hayat.Room-1.5.322-x64.exe","id":32,"browser_download_url":"file://%s/assets/Al-Hayat.Room-1.5.322-x64.exe"}]}]' "$ST" > "$ST/rel-nodoc.json"
+  rm -rf "$ST/run-nodoc"
+  out=$(PATH="$ST/ghbin:$PATH" bash "$0" --sites "$ST/s1.tsv" --dir "$ST/run-nodoc" --releases "$ST/rel-nodoc.json" --tags "$ST/tags-real.txt" 2>&1); rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q "publishes no build-identity"; then
+    PASSED=$((PASSED+1)); echo "selftest ok: a release carrying only installers is still the finding, naming the reason"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: a release with no document was not the finding (exit $rc)"; printf '%s\n' "$out" | tail -4 | sed 's/^/    /'
+  fi
+
   # The suite proves itself: with the BEHIND refusal taken out, the behind case must go red.
   NEUTERED="$HERE/.neutered-desk-$$.sh"
   sed 's/^  exit 1$/  exit 0/' "$0" > "$NEUTERED"
@@ -147,7 +201,7 @@ if [ "$SELFTEST" = 1 ]; then
   echo "FAIL self-test: $FAILED case(s) wrong"; exit 1
 fi
 
-BEHIND=0; BEHIND_NAMES=""; HELD=0; HELD_NAMES=""; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; MATCHED=0; FAMILIES_BEHIND=""
+BEHIND=0; BEHIND_NAMES=""; HELD=0; HELD_NAMES=""; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; MATCHED=0; FAMILIES_BEHIND=
 if [ -z "$ASSET_DIR" ]; then
   # THE LIMIT WAS 300 AND THE REPOSITORY HAS 1766 PUBLISHED RELEASES (measured 2026-12-23). A family whose
   # newest release was older than the 300th newest was therefore reported as "no published <family>-v* release
@@ -219,7 +273,13 @@ while IFS=$'\t' read -r family site label owner reason; do
     fi
     docs=""
     for n in $(printf '%s\n' "$names" | cut -f1); do
-      case "$n" in build-identity*.json) docs="$docs $n" ;; esac
+      # A NAME THAT CONTAINS THE DOCUMENT, NOT ONE THAT STARTS WITH IT. Measured 2026-12-28 on the live
+      # releases: lucid, prism and cortex publish build-identity-win.json, while alhayat-room publishes
+      # Al-Hayat.Room-1.5.322.build-identity-linux.json and eon publishes EON-1.12.38.build-identity-linux.json.
+      # This matched only the first shape, so two products were reported "publishes no build-identity document"
+      # while carrying two each, and the finding landed on their owners as if the releases were at fault
+      # (run 52241454411, step 5; the same run's step 4 read the room's document happily with a wider glob).
+      case "$n" in *build-identity*.json) docs="$docs $n" ;; esac
     done
     docs=$(printf '%s' "$docs" | sed 's/^ *//')
   fi
@@ -249,7 +309,7 @@ while IFS=$'\t' read -r family site label owner reason; do
       fi
       f="$DIR/$doc"
     fi
-    echo "== $label ($tag, $name)"
+    echo "== $label ($tag, $name - container $(container_of "$name"))"
     out=$(python3 "$HERE/apk-vs-site.py" --doc "$f" --site "$site" --product "$label" 2>&1); rc=$?
     printf '%s\n' "$out" | sed 's/^/   /'
     case "$rc" in
