@@ -3299,7 +3299,11 @@ async function checkForUpdate(manual) {
     const now = Date.now();
     if (!manual && now - (state.lastNativeCheck || 0) < 600000) { state.updateState = "idle"; return; }
     state.lastNativeCheck = now;
-    try { nat.checkUpdate(FEED_URL); }
+    /* THE PERSON'S INTENT GOES WITH THE ASK. Without it the shell cannot tell an explicit check from its own
+       automatic one, and it answered a person's press with "this build checked for updates checked-recently and will
+       not ask again yet" - measured 2026-12-28 on 1.5.326: the page's shortcut reached the bridge and the shell
+       skipped the ask. */
+    try { nat.checkUpdate(FEED_URL, !!manual); }
     catch { state.updateState = "idle"; if (manual) toast(t("update_fail")); }
     if (state.route === "settings") render(); else drawBanner();
     return;

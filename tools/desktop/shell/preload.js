@@ -57,10 +57,12 @@ window.AlHayatNative = {
   versionName: () => CURRENT_VERSION,
   // Kept for page compatibility. Only the main-process dialog authorizes installation.
   armUpdate: () => {},
-  checkUpdate: async () => {
+  /* `manual` is a person asking, and it must reach the main process: an explicit check ignores the cadence window
+     and any dismissal, and without the flag the shell answered one with "checked recently, will not ask again". */
+  checkUpdate: async (feedUrl, manual) => {
     await ready;
     let r = null;
-    try { r = await ipcRenderer.invoke('update:ask'); } catch (e) { r = { state: 'error', detail: 'the shell could not ask: ' + (e && e.message ? e.message : e) }; }
+    try { r = await ipcRenderer.invoke('update:ask', !!manual); } catch (e) { r = { state: 'error', detail: 'the shell could not ask: ' + (e && e.message ? e.message : e) }; }
     if (!r || !r.state) r = { state: 'error', detail: 'the shell answered nothing' };
     if (r.state === 'available' || (r.state === 'uptodate' && r.entry)) {
       /* BOTH ANSWERS GO TO THE PAGE AS THE ROW THE SHELL READ. "Nothing newer" is the page's own comparison -

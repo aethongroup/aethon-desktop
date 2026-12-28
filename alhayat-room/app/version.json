@@ -1,10 +1,10 @@
 {
-  "version": "1.5.332",
-  "webVersion": "1.5.332",
+  "version": "1.5.333",
+  "webVersion": "1.5.333",
   "date": "2026-12-28",
   "notes": {
-    "ar": "اختصار تحديث البرنامج (Ctrl+Shift+U) بقى يشتغل جوة الصفحة نفسها، لأن نافذة البرنامج على ويندوز ولينكس مفيهاش شريط قوائم أصلاً، فالاختصار اللي القائمة بتوعد بيه مكانش بيوصل. ودلوقتي لما تدوسه بيسأل عن التحديث فورًا.",
-    "en": "The Check for updates shortcut (Ctrl+Shift+U) now works inside the page itself: on Windows and Linux the app's window has no menu bar at all, so the accelerator the menu promises never arrived. Pressing it now asks for an update straight away."
+    "ar": "لما تدوس على تحديث بإيدك، البرنامج بيسأل فورًا ومش بيتجاهل الطلب بحجة إنه لسه سأل من شوية. ده كان بيحصل مع اختصار التحديث.",
+    "en": "When you ask for an update yourself, the app asks straight away instead of ignoring the request because it checked recently - which is what the update shortcut was doing."
   },
   "id_def": 4
 }

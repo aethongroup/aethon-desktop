@@ -887,10 +887,14 @@ async function fetchOwnReleaseRow() {
 /* The page's own way in. The product's page cannot fetch the feed itself (it lives on a loopback origin
    and the router does not answer CORS), and on this half the shell is also the thing that installs - so
    the page asks through the bridge and the shell answers with a state the page can print. */
-ipcMain.handle('update:ask', async () => {
+ipcMain.handle('update:ask', async (_event, manual) => {
   const current = app.getVersion();
   if (!UPDATE_BASE || !SLUG) return { state: 'nofeed', current, detail: 'this package was built without an update feed' };
-  const r = await fetchFeedRow(false);
+  /* A PERSON ASKING IS NOT THE CLOCK ASKING. The flag was never passed, so every ask through the page - including the
+     shortcut and the page's own control - was answered as an automatic one and could be skipped as "checked-recently"
+     with nothing measured. Measured 2026-12-28: the page's Ctrl+Shift+U reached this handler and the reply was
+     "this build checked for updates checked-recently and will not ask again yet". */
+  const r = await fetchFeedRow(!!manual);
   if (r.ok && r.skipped) return { state: 'quiet', current, checkUrl: r.checkUrl, detail: 'this build checked for updates ' + r.skipped + ' and will not ask again yet' };
   if (r.ok && r.unchanged) return { state: 'uptodate', current, checkUrl: r.checkUrl, detail: 'the feed answered 304, so nothing has changed since the last check' };
   /* A STALE DOCUMENT IS OUR SERVICE ANSWERING WITH SOMETHING OLD, not a network that failed and not an empty
