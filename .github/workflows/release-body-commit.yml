@@ -145,13 +145,27 @@ jobs:
           # into two behaviours by a dispatch argument nobody needs.
           out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt --ancestry /tmp/ancestry.txt --record 2>&1) || rc=$?
           printf '%s\n' "$out"
-          # A RULE WHOSE FIRST RUN CAN MEASURE NOTHING IS NOT A FAILED RELEASE BODY. Measured 2026-12-22 on run
-          # 51120706148 (#3): the reader exited 3 with "COULD-NOT-RUN: every release predates the rule, so no body
-          # was judged", and the step turned that into a red - so the first person to see it would go looking for
-          # a release body to repair that nothing has judged. The exit 3 is passed through as what it is: the rule
-          # did not measure, the run says so in a warning and in the summary, and a real finding (exit 1) still
-          # fails the step. If this ever reports could-not-run for a reason other than the predate case, the
-          # sentence above says which, and that sentence is the thing to act on.
+          # THE STEP'S COLOUR IS THE READER'S EXIT CODE, AND UNTIL THIS LINE EXISTED IT WAS NOT. A shell step's
+          # status is its LAST command, and this step ended on a printf: so the run was green whatever the reader
+          # said. Measured 2026-12-28, run 52306811211 at 13:39:33Z: the step reported success while the reader's
+          # own output carried 126 failing bodies, and the ancestry rows naming lucid-desktop-v1.10.161 and
+          # eon-web-v1.12.37. The exit-code handling below had been pasted into the next step, after that step's
+          # own "exit 0", where it could never run - which is also why nobody noticed. A check that cannot be red
+          # is not a check.
+          #
+          # AND EXIT 3 IS NOT A WARNING. The old ending turned could-not-run into a green step with a warning,
+          # written for the first run after this rule landed, when every release predated it. The reader returns 0
+          # for that case now and says "nothing has been judged yet" in words, so the only thing the policy can
+          # still swallow is a run that could not look - and a check that could not look must never share a colour
+          # with a check that looked and agreed.
+          if [ -z "$(printf '%s' "${out:-}" | tr -d '[:space:]')" ]; then
+            if [ -z "${out:-}" ]; then
+              echo "FAIL: release-body-commit.mjs exited $rc and printed nothing at all, so the cause of this red is not in its output. Nothing here says a release body is wrong. This is a defect in the reader or in how this step invoked it."
+            else
+              echo "FAIL: release-body-commit.mjs exited $rc and printed only whitespace, so the cause of this red is not in its output. Nothing here says a release body is wrong. This is a defect in the reader or in how this step invoked it."
+            fi
+          fi
+          exit "$rc"
       # THE RUN KEEPS ITS OWN RECORD, AND ONLY ITS OWN RECORD. tools/release/release-body-commit.mjs --record
       # appended one line to tools/release/release-body-commit.history.txt; this commits that file and nothing
       # else. A record that waits for a person is a record that is always behind, and the drift is invisible
@@ -177,33 +191,3 @@ jobs:
           done
           echo "::warning title=the series is one behind::the reading was written to $F and could not be pushed after three tries. The reading above stands; the series will be one entry short until the next run writes its own."
           exit 0
-          if [ "$rc" = 3 ]; then
-            echo "::warning::$out"
-            {
-              echo "### could-not-run: nothing was judged"
-              echo ''
-              echo '```'
-              printf '%s\n' "$out"
-              echo '```'
-            } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
-            exit 0
-          fi
-          # A STEP THAT CAN FAIL WITHOUT SAYING ANYTHING COSTS THE NEXT PERSON THE WHOLE NIGHT. Measured
-          # 2026-12-22, run 51171250032: this step exited 1 with no output at all - no FAIL, no SUMMARY, not
-          # even a blank line of the reader's - and the only record was "Process completed with exit code 1".
-          # Every exit path in the reader prints, so the silence is either a path nobody has found yet or a
-          # failure before the reader started; either way the step says so itself now instead of leaving the
-          # reader of the log to guess. The exit code is passed through unchanged.
-          # WHITESPACE IS NOT AN ANSWER EITHER. Measured 2026-12-22, run 51193158898: the reader exited 1 and
-          # the step printed nothing a reader could see - the guard above did not fire, because `out` held a
-          # newline rather than nothing, so `-z` was false and the red went out as "Process completed with exit
-          # code 1" for the third time. The test strips whitespace first, and the sentence names which case it
-          # was: no bytes at all, or only blanks.
-          if [ -z "$(printf '%s' "${out:-}" | tr -d '[:space:]')" ]; then
-            if [ -z "${out:-}" ]; then
-              echo "FAIL: release-body-commit.mjs exited $rc and printed nothing at all, so the cause of this red is not in its output. Nothing here says a release body is wrong. This is a defect in the reader or in how this step invoked it."
-            else
-              echo "FAIL: release-body-commit.mjs exited $rc and printed only whitespace, so the cause of this red is not in its output. Nothing here says a release body is wrong. This is a defect in the reader or in how this step invoked it."
-            fi
-          fi
-          exit "$rc"
