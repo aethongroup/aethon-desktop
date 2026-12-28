@@ -1,0 +1,43 @@
+# ONE QUESTION, ONE ANSWER, THEN GONE. Does the repository's CLOUDFLARE_API_TOKEN carry Account Analytics: Read?
+# The token's value cannot be read by anyone - not by an agent, not by a person - so the only way to test the
+# scope is to use it once against the API and report the status. This reads counts and nothing else: one
+# workersInvocationsAdaptive query with limit 1. 200 with data means the scope is there; 403 means it is not and
+# the answer is "no measurement" rather than an estimate. Delete this file once the answer is recorded.
+name: Analytics scope probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the analytics API once and print the status
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          [ -n "${CF:-}" ] || { echo "COULD-NOT-RUN: CLOUDFLARE_API_TOKEN is empty in this repository, so no scope was tested."; exit 3; }
+          [ -n "${ACC:-}" ] || { echo "COULD-NOT-RUN: CLOUDFLARE_ACCOUNT_ID is empty, so there is no account to ask about."; exit 3; }
+          now=$(date -u +%Y-%m-%dT%H:%M:%SZ); ago=$(date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)
+          q=$(printf '{"query":"query{viewer{accounts(filter:{accountTag:\\"%s\\"}){workersInvocationsAdaptive(limit:1,filter:{datetime_geq:\\"%s\\",datetime_leq:\\"%s\\"}){sum{requests}}}}}"}' "$ACC" "$ago" "$now")
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST https://api.cloudflare.com/client/v4/graphql \
+            -H "Authorization: Bearer $CF" -H 'content-type: application/json' --data "$q")
+          echo "HTTP $code"
+          python3 - <<'PY'
+import json
+try:
+    d=json.load(open('/tmp/out.json'))
+except Exception as e:
+    print('body was not JSON:', e); raise SystemExit(0)
+errs=d.get('errors') or []
+print('errors:', json.dumps(errs)[:400] if errs else 'none')
+print('has data:', bool(d.get('data')))
+PY
+          case "$code" in
+            200) echo "SCOPE: 200 - the token reads Account Analytics. The spend can be measured."; exit 0 ;;
+            401|403) echo "SCOPE: $code - the token does NOT carry Account Analytics: Read. The answer is no measurement, not an estimate."; exit 0 ;;
+            *) echo "SCOPE: $code - unexpected status, so the scope was not settled by this call."; exit 3 ;;
+          esac
