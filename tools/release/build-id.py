@@ -295,7 +295,16 @@ def _version_sources(webdir, product):
     repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     if declared:
         declared_abs = declared if os.path.isabs(declared) else os.path.join(repo_root, declared)
-        if os.path.abspath(webdir).startswith(repo_root + os.sep) and os.path.exists(declared_abs):
+        wd = os.path.abspath(webdir)
+        # AND IT ANSWERS ONLY FOR THE TREE IT DECLARES. version_from is the SITE's package - cortex/site-src/
+        # package.json - while the product also builds cortex/desk-src/app, whose own number is 5.162.35 and whose
+        # carriers say v5c98658cc005. Reading the site's authority for the desk tree stamped the site's version
+        # into the desktop shell, so the build wrote four carriers the repository does not hold and build-id-
+        # invariant's "the build is the committed tree, twice" went red on a correct commit (measured 2026-12-29).
+        # The declaration applies to a tree it sits in, or beside in the same source directory - not to a sibling
+        # tree that carries its own number.
+        if os.path.exists(declared_abs) and wd.startswith(repo_root + os.sep) and (
+                declared_abs.startswith(wd + os.sep) or declared_abs.startswith(os.path.dirname(wd) + os.sep)):
             out.append(declared_abs)
     out += [os.path.join(webdir, "package.json"), os.path.join(webdir, "version.json")]
     for d in (os.path.abspath(FILE_LIST_FROM) if FILE_LIST_FROM else None,
@@ -766,6 +775,7 @@ def _id_width_self_test():
     time, so the checks below are about the DERIVATIONS, not the number they are supposed to read.
     """
     fails = 0
+    ROOT_FOR_TEST = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
     def ok(m):
         print("PASS id-width: " + m)
@@ -813,6 +823,22 @@ def _id_width_self_test():
             ok("--server-of derives %d hex (%s)" % (CONTENT_ID_HEX, got))
         else:
             bad("--server-of derived %r (stderr: %s)" % (got, (out.stderr or "").strip()[:200]))
+
+    # THE DECLARED AUTHORITY ANSWERS ONLY FOR ITS OWN TREE. cortex declares cortex/site-src/package.json, and the
+    # product also builds cortex/desk-src/app, whose own number is different. Reading the site's package for the
+    # desk tree stamped the site's version into the desktop shell and the build wrote four carriers the repository
+    # does not hold (measured 2026-12-29, build-id-invariant "the build is the committed tree, twice").
+    site_sources = _version_sources(os.path.join(ROOT_FOR_TEST, "cortex", "site-src", "public"), "cortex")
+    desk_sources = _version_sources(os.path.join(ROOT_FOR_TEST, "cortex", "desk-src", "app"), "cortex")
+    if site_sources and site_sources[0].endswith(os.path.join("cortex", "site-src", "package.json")):
+        ok("the site tree reads the declared authority first")
+    else:
+        bad("the site tree did not read its declared authority first (%r)" % (site_sources[:1],))
+    if desk_sources and desk_sources[0].startswith(os.path.join(ROOT_FOR_TEST, "cortex", "desk-src", "app")):
+        ok("the desk tree reads its own number, not the site's declaration")
+    else:
+        bad("the desk tree read the site's declared authority (%r) - that stamps the site's version into the shell"
+            % (desk_sources[:1],))
 
     # THE WIDTH IS THE PRODUCT'S, NOT THE FLEET'S. These three used to assert one number for everything, which
     # is how lucid - recorded at seven - derived twelve while its own record said seven, and the check that
