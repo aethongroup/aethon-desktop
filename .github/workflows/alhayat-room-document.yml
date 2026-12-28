@@ -7,6 +7,7 @@ name: Al-Hayat Room - the document the app reads names the newest published rele
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'alhayat-room/app/version.json'
       - 'tools/release/room-document-names-the-release.mjs'
