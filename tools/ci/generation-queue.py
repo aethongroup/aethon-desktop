@@ -19,6 +19,7 @@ waiting for the generation in flight and then decides on its own tree, exactly a
 
 Usage:
   generation-queue.py --self ID --event EVENT [--runs-json FILE]   # prints superseded | go | wait <n>
+  generation-queue.py --check-wait WAIT_SECONDS CEILING_SECONDS     # exit 1 when the wait cannot outlast the run
   generation-queue.py --self-test
 """
 import json
@@ -158,6 +159,11 @@ def workflow_text():
     return (root / ".github" / "workflows" / "downloads-page.yml").read_text(encoding="utf-8")
 
 
+def check_wait(wait_s, ceiling_s):
+    """0 when the queue wait outlasts the writer's own ceiling, 1 when it cannot."""
+    return 0 if wait_s > ceiling_s else 1
+
+
 def self_test():
     problems, cases = [], []
 
@@ -174,6 +180,14 @@ def self_test():
     rows_queued_release = [{"id": 51935845978, "event": "release", "status": "queued"}]
     ok(decide(51935931479, "workflow_dispatch", rows_queued_release)[0] == "go",
        "a release run that is QUEUED has not started, so a dispatch does not wait for it")
+    # THE WAIT MUST OUTLAST THE CEILING IT WAITS FOR. Measured 2026-12-28: run 52214289219 was dispatched at
+    # 03:06:02Z behind a generation that started at 03:03:42Z, queued twenty minutes, and then failed with
+    # "another generation was still in flight after 20 minutes ... so this arrival did not decide and generated
+    # nothing" - while a full generation takes 29-31 minutes against a 40-minute ceiling. The old number could
+    # never have worked; these two cases pin the arithmetic so it cannot come back.
+    ok(check_wait(1200, 2400) != 0, "a wait shorter than the writer's ceiling is refused, because it gives up before the run it waits for can end")
+    ok(check_wait(2700, 2400) == 0, "a wait longer than the ceiling passes")
+
     saved = globals()["IN_FLIGHT"]
     globals()["IN_FLIGHT"] = {"in_progress", "queued", "pending", "waiting", "requested"}
     ok(decide(51935931479, "workflow_dispatch", rows_queued_release)[0] == "wait",
@@ -305,6 +319,28 @@ def self_test():
 
 
 def main(argv):
+    if "--check-wait" in argv:
+        # THE WAIT MUST OUTLAST THE THING IT WAITS FOR. A full generation is 29-31 minutes (measured twice on
+        # 2026-12-28: 01:53:20Z->02:24:23Z and 02:24:36Z->02:54:13Z) and the writer's ceiling is 40, so a
+        # 20-minute wait is guaranteed to expire first: measured on run 52214289219, dispatched at 03:06:02Z
+        # behind a generation that started at 03:03:42Z, which queued twenty minutes and then failed with
+        # "another generation was still in flight after 20 minutes (waiting on 1), so this arrival did not
+        # decide and generated nothing" - the feed did not move and no mark was cleared. This mode makes the
+        # arithmetic a check instead of a comment.
+        i = argv.index("--check-wait")
+        try:
+            wait_s = int(argv[i + 1]); ceiling_s = int(argv[i + 2])
+        except (IndexError, ValueError):
+            print("usage: generation-queue.py --check-wait WAIT_SECONDS CEILING_SECONDS", file=sys.stderr)
+            return 2
+        if check_wait(wait_s, ceiling_s) != 0:
+            print("FAIL: the queue wait is %ds and the writer's own ceiling is %ds, so a run dispatched behind a "
+                  "generation that goes the distance gives up before the generation it is waiting for can end - "
+                  "and then nothing generates and no mark clears. The wait must exceed the ceiling." % (wait_s, ceiling_s))
+            return 1
+        print("ok: the queue wait %ds outlasts the writer's ceiling %ds" % (wait_s, ceiling_s))
+        return 0
+
     if "--self-test" in argv:
         return self_test()
     self_id = event = runs_json = None

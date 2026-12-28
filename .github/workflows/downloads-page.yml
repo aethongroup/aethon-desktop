@@ -473,10 +473,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
-    # The queue guard above can wait up to QUEUE_WAIT_SECONDS (20 minutes) for the generation in flight, so
-    # this job's own ceiling has to sit above that wait. A job timeout under the wait would kill the arrival
-    # that was behaving correctly and leave the arrival that misbehaved untouched.
-    timeout-minutes: 35
+    # The queue guard below can wait up to QUEUE_WAIT_SECONDS (45 minutes) for the generation in flight, so this
+    # job's own ceiling has to sit above that wait. A job timeout under the wait would kill the run that was
+    # behaving correctly and leave the run that misbehaved untouched. 55 is the 45-minute wait plus ten.
+    timeout-minutes: 55
     outputs:
       # The newest dirty mark this run saw when it started. `clear` deletes marks up to this run id after a
       # successful deploy, and nothing newer: an arrival that marked the feed while this generation was running
@@ -544,10 +544,28 @@ jobs:
         # seconds later, and it waited fourteen minutes behind two older push generations.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          QUEUE_WAIT_SECONDS: '1200'
+          # 45 MINUTES, BECAUSE THE WAIT MUST OUTLAST WHAT IT WAITS FOR. A full generation is 29-31 minutes
+          # (measured twice on 2026-12-28: 01:53:20Z->02:24:23Z and 02:24:36Z->02:54:13Z) and this workflow's own
+          # ceiling is 40, so the old 1200 was guaranteed to expire first: run 52214289219, dispatched 03:06:02Z
+          # behind a generation that started 03:03:42Z, queued twenty minutes and then failed with "another
+          # generation was still in flight after 20 minutes ... so this arrival did not decide and generated
+          # nothing" - the feed did not move and no mark was cleared. 2700 is the ceiling plus the margin.
+          QUEUE_WAIT_SECONDS: '2700'
         run: |
           set -euo pipefail
           self="$GITHUB_RUN_ID"
+          # THE ARITHMETIC IS A CHECK, NOT A COMMENT. generation-queue.py refuses a wait that cannot outlast the
+          # ceiling, and the ceiling is read from this file rather than typed here, so raising the ceiling
+          # without raising the wait fails loudly instead of quietly making the wait too short again.
+          # THE PAGE JOB'S CEILING, NOT THE LARGEST NUMBER IN THE FILE: this job's own timeout has to sit above
+          # the wait, so the max across the file would always be this job's and the check would compare the wait
+          # with itself. awk stops at the page job's first timeout-minutes.
+          ceiling=$(awk '/^  page:/{f=1} f&&/^[[:space:]]+timeout-minutes:/{gsub(/[^0-9]/,""); print; exit}' \
+            "$GITHUB_WORKSPACE/.github/workflows/downloads-page.yml")
+          if [ -n "$ceiling" ]; then
+            python3 tools/ci/generation-queue.py --check-wait "$QUEUE_WAIT_SECONDS" "$(( ceiling * 60 ))" \
+              || { echo "FAIL: the queue wait ($QUEUE_WAIT_SECONDS s) does not outlast this workflow's ceiling (${ceiling}m), so a writer dispatched behind a generation that goes the distance would give up first. Nothing was waited for."; exit 3; }
+          fi
           deadline=$(( $(date +%s) + QUEUE_WAIT_SECONDS ))
           waited=0
           # A settle first. Two arrivals that start in the same second both read "nobody else is running" and
@@ -603,7 +621,7 @@ jobs:
               # the stale page is at least a coherent document, and a second writer is not. So the arrival
               # that has waited out its bound refuses, names what it was waiting on and for how long, and
               # publishes nothing. Exit 3 is COULD-NOT-RUN, so this can never read as a green generation.
-              echo "COULD-NOT-RUN: another generation was still in flight after $(( QUEUE_WAIT_SECONDS / 60 )) minutes (waiting on ${verdict#wait}), so this arrival did not decide and generated nothing. The page it would have written is not written, which is the honest outcome: two writers on one document is worse than a document a release behind." >&2
+              echo "COULD-NOT-RUN: another generation was still in flight after $(( QUEUE_WAIT_SECONDS / 60 )) minutes (waiting on ${verdict#wait}), so this run did not decide and generated nothing. The page it would have written is not written, which is the honest outcome: two writers on one document is worse than a document a release behind." >&2
               exit 3
             fi
             waited=$((waited+15))
