@@ -19,10 +19,12 @@
 #   tools/release/feed-dirty.sh set   --repo owner/name --run <run id> [--sha <commit>]
 #   tools/release/feed-dirty.sh newest --repo owner/name
 #   tools/release/feed-dirty.sh clear --repo owner/name --upto <run id>
+#   tools/release/feed-dirty.sh clear --repo owner/name --only <run id>   # exactly that mark, nothing else
 #   tools/release/feed-dirty.sh --self-test
 set -uo pipefail
 
 PREFIX=refs/heads/feed-dirty-
+ONLY="" 
 
 die() { echo "COULD-NOT-RUN: $*" >&2; exit 3; }
 
@@ -93,6 +95,19 @@ self_test() {
   case "$calls" in *"DELETE repos/o/r/git/refs/heads/feed-dirty-52198465617"*) ;; *) echo "FAIL: clear did not delete the answered mark (calls: $calls)" >&2; exit 1 ;; esac
   case "$calls" in *"feed-dirty-52202951797"*) echo "FAIL: clear deleted a mark NEWER than --upto, which is a request nobody read (calls: $calls)" >&2; exit 1 ;; esac
   case "$out" in *"CLEARED: feed-dirty-52198465617"*) ;; *) echo "FAIL: clear did not report what it cleared: $out" >&2; exit 1 ;; esac
+  # --ONLY, AND THE CASE THAT MADE IT NECESSARY. The skip path used to pass --upto its own run id and say "only
+  # that mark is cleared", which was false: its id is above every request that arrived earlier, so it took back
+  # marks nobody read. This fixture is that morning: three marks, the newest run clears only itself, and the two
+  # requests below it must still be there afterwards.
+  calls=""
+  UPTO=""; ONLY="52202951797"
+  do_clear > "$TMP_SET" 2>&1; out=$(cat "$TMP_SET")
+  case "$calls" in *"DELETE repos/o/r/git/refs/heads/feed-dirty-52202951797"*) ;; *) echo "FAIL: --only did not delete its own mark (calls: $calls)" >&2; exit 1 ;; esac
+  case "$calls" in *"feed-dirty-52198465617"*) echo "FAIL: --only deleted an EARLIER mark, which is a request this run never read (calls: $calls)" >&2; exit 1 ;; esac
+  ONLY=notarun
+  ( do_clear ) >/dev/null 2>&1; rc=$?
+  [ "$rc" = 3 ] || { echo "FAIL: a non-numeric --only must be COULD-NOT-RUN (3), got $rc" >&2; exit 1; }
+  ONLY=""
   UPTO=notarun
   ( do_clear ) >/dev/null 2>&1; rc=$?
   [ "$rc" = 3 ] || { echo "FAIL: a non-numeric --upto must be COULD-NOT-RUN (3), got $rc" >&2; exit 1; }
@@ -111,6 +126,7 @@ while [ $# -gt 0 ]; do
     --run) RUN=${2:-}; shift 2 ;;
     --sha) SHA=${2:-}; shift 2 ;;
     --upto) UPTO=${2:-}; shift 2 ;;
+    --only) ONLY=${2:-}; shift 2 ;;
     *) die "unknown argument $1" ;;
   esac
 done
@@ -142,6 +158,27 @@ do_newest() {
   if [ -z "$line" ]; then echo ""; else printf '%s\n' "$line"; fi
 }
 do_clear() {
+  # --only IS NOT A CONVENIENCE. Measured 2026-12-28: two release arrivals marked the feed (runs 52279341870 and
+  # 52279647583), neither generated, and both marks were gone by 11:18:34Z when feed-due.yml looked - so the
+  # document stayed at 10:12:19.689Z while the site served a newer build. The cause was this function used from
+  # the skip path: the caller passed --upto its OWN run id and said in its own words "only that mark is cleared",
+  # but --upto deletes every mark at or below it, and its own id is above every request that arrived earlier. A
+  # run that generated nothing took back the requests it never read.
+  # --only deletes exactly the mark it names. The skip path uses it; the generating path keeps --upto, where
+  # "everything this generation answered" is the truth.
+  if [ -n "${ONLY:-}" ]; then
+    case "$ONLY" in ''|*[!0-9]*) die "--only must be a run id, not '$ONLY'" ;; esac
+    while read -r id sha; do
+      [ -n "$id" ] || continue
+      [ "$id" = "$ONLY" ] || continue
+      if gh_api -X DELETE "repos/$REPO/git/refs/heads/feed-dirty-$id" >/dev/null 2>&1; then
+        echo "CLEARED: feed-dirty-$id (this run's own mark, and nothing else)"
+      else
+        echo "NOT CLEARED: feed-dirty-$id could not be deleted; the next poll will answer it again" >&2
+      fi
+    done <<< "$(refs_json | parse_refs)"
+    return 0
+  fi
   [ -n "$UPTO" ] || die "--upto is required"
   case "$UPTO" in ''|*[!0-9]*) die "--upto must be a run id, not '$UPTO'" ;; esac
   # A HERE-STRING, NOT A PIPE: a pipeline runs the loop in a subshell, so every delete's outcome and every

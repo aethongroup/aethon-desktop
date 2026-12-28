@@ -4723,14 +4723,19 @@ jobs:
           # AND THE SKIP PATH IS BOUNDED BY THIS RUN'S OWN MARK, NOT BY THE NEWEST. When `decide` skipped, this
           # run answered nothing, so the only claim it may take back is the one it wrote itself. Using the
           # newest mark here would let a run that generated nothing delete a newer run's request.
+          # --ONLY, NOT --UPTO, ON THE SKIP PATH, AND THE COMMENT ABOVE WAS WRONG UNTIL 2026-12-28. It said
+          # "only that mark is cleared", but --upto deletes every mark at or below the id it is given, and this
+          # run's own id is above every request that arrived before it - so a run that generated nothing took
+          # back the marks it never read. Measured that morning: two release arrivals marked (52279341870,
+          # 52279647583), neither generated, both marks were gone by 11:18:34Z, and the document stayed at
+          # 10:12:19.689Z while the site served a newer build. --only deletes exactly the mark it names.
           if [ -n "${ANSWERED:-}" ]; then
-            UPTO="$ANSWERED"
-            echo "clearing every mark this generation answered, up to $UPTO"
+            echo "clearing every mark this generation answered, up to $ANSWERED"
+            bash tools/release/feed-dirty.sh clear --repo "$GITHUB_REPOSITORY" --upto "$ANSWERED"
           else
-            UPTO="$GITHUB_RUN_ID"
-            echo "decided not to generate, released its claim: this run wrote feed-dirty-$GITHUB_RUN_ID and answered nothing, so only that mark is cleared and a newer run's mark stands"
+            echo "decided not to generate, released its claim: this run wrote feed-dirty-$GITHUB_RUN_ID and answered nothing, so only that mark is cleared and every other request stands"
+            bash tools/release/feed-dirty.sh clear --repo "$GITHUB_REPOSITORY" --only "$GITHUB_RUN_ID"
           fi
-          bash tools/release/feed-dirty.sh clear --repo "$GITHUB_REPOSITORY" --upto "$UPTO"
 
   verdict:
     # It reads the other jobs' results and nothing else, so it declares its own read instead of inheriting the
