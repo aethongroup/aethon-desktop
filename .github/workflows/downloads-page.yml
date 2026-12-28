@@ -863,11 +863,23 @@ jobs:
       cancel-in-progress: false
     if: needs.decide.outputs.run == 'true' && inputs.restore_from_run == ''
     runs-on: ubuntu-latest
+    # MEASURED 2026-12-28, AND THE REASON THIS IS NO LONGER 25. The generation stopped fitting in its own
+    # budget, and a job killed by its timeout ends as 'cancelled' with no error line and no refusal, which is
+    # indistinguishable from a canceller in the log. Two runs prove it: 52196037681's page job started
+    # 00:40:35Z and ended 00:56:36Z cancelled (16:01), and 52196514868's started 01:03:12Z and ended 01:28:44Z
+    # cancelled (25:32 - the 25-minute ceiling plus teardown), both still inside the generate step with no
+    # refusal printed. Every arrival started over, none finished, and the document sat at
+    # generated 2026-12-28T00:11:42.608Z for over an hour while generations were asked for and killed.
+    #
+    # 40 is a ceiling that lets a slow generation finish, not a claim that 40 minutes is normal: the same
+    # generator wrote a document in about a minute at 00:29Z, so the time it now spends is itself a finding
+    # to measure rather than a budget to widen again. A generation that needs more than this is a red about
+    # the generator, and the run's own elapsed time is where that shows.
+    timeout-minutes: 40
     env:
       # Named so the edge table can attribute the request. curl/8 stays in the string on purpose: a rule
       # keyed on curl keeps answering, and the workflow name is what a person reading the table needs.
       UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
-    timeout-minutes: 25
     outputs:
       # Empty unless this generation quarantined a row: the generator exits 1 for that on purpose, after
       # writing everything else, and the quarantine job at the end is what fails the run.
