@@ -1148,6 +1148,11 @@ jobs:
           # mistake in the pin cannot quietly become the feed's permanent state.
           curl -fsS https://datum-dl.pages.dev/versions.json -o feed-before-pin.json
           echo "pin: $PIN"
+          # THIS ONE IS ALREADY A WRITER, AND THAT IS WHY IT CARRIES NO writer=1. downloads-page's decide job treats
+          # a non-empty pin or candidate_run_id as a writer, and its mark job requires both to be empty - so the
+          # payload inputs ARE the request for a generation, and no mark can carry a pin. A reader who sees the
+          # other call sites gain writer=1 should not add it here: it would change nothing and would suggest the
+          # pin is not what makes this run generate.
           gh workflow run downloads-page.yml --repo ${{ github.repository }} --ref main \
             -f pin="$PIN" -f candidate_run_id="${{ github.run_id }}" \
             -f candidate_artifact="orion-android-$VERSION-release"
