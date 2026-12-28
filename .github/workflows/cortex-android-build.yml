@@ -473,30 +473,35 @@ jobs:
           echo "APK=$OUT" >> "$GITHUB_ENV"
           echo "the steps below read $OUT ($(stat -c%s "$OUT") bytes, sha256 $(sha256sum "$OUT" | cut -d' ' -f1))"
 
-      - name: The launcher icon inside the built APK is the product's mark (report only)
-        # REPORT ONLY FOR THE FIRST CUT. A product that has never had this check cannot be failed by it on
-        # its first run: a layer this tool cannot read would red a cut over a checker that has not yet proved
-        # itself here. The line says what it measured, and flipping this product to refusing is deleting
-        # --report-only once its report shows the product's own APK against the product's own tree.
+      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job; a cut that could not measure does not)
+        # A GATE, AND ITS NAME SAYS WHAT IT GATES. This step fails the job when the icon inside the
+        # built APK is not the product's mark. It does not fail the job when it could not measure: the
+        # tool exits 0 equal, 1 different, 3 could-not-run, and only 1 is a defect in the product.
         #
-        # THE PRODUCT'S OWN ARTIFACT OR NOTHING. On 2026-12-28 run 52294114147 measured
-        # tools/android/self-update/alhayat/AlHayat-2.5.0-vc16.apk - an Al-Hayat self-update APK committed in
-        # this repository - against ./nur-android-src, and printed "verdict=different" about EON, a product it
-        # never opened. Two things made that possible and both are gone: a fallback that took any .apk in the
-        # workspace, and a tree discovered by pattern because --tree was not passed. A check opens the
-        # product's own artifact or it says it could not.
-        # A REPORT-ONLY STEP CANNOT STOP A PUBLISH. The same defect the other nine publishers carried, kept in
-        # its own commit because this step's exits are not the same shape as theirs: it exited 3 when the APK was
-        # not at the workspace root or the product's tree was not in the checkout, which fails the job. It now
-        # writes the finding and exits 0; the severity lives in the words, not the exit code.
+        # IT BECAME A GATE WHEN A CUT PRINTED EQUAL. Measured 2026-12-28 in runs 52350342736 (almahdy)
+        # and 52354892239 (alhayat-room): layers compared 10 (10 equal, 0 different), one layer not
+        # pixel-comparable because it is XML, verdict=equal. Until that reading existed the step was
+        # report-only, because a checker that had never agreed with a correct build cannot be trusted
+        # to refuse one.
+        #
+        # THE PRODUCT'S OWN ARTIFACT OR NOTHING. On 2026-12-28 run 52294114147 measured a committed
+        # Al-Hayat self-update APK against ./nur-android-src and printed "verdict=different" about EON,
+        # a product it never opened. The fallback that took any .apk in the workspace and the tree
+        # discovered by pattern are both gone: a check opens the product's own artifact or it says it
+        # could not.
+        #
+        # THE REPORT REACHES THE SUMMARY AND THE CODE COMES FROM THE TOOL, NOT FROM THE PIPE. Measured
+        # 2026-12-28 in the same two runs: the first version ran the tool inside a brace group piped to
+        # tee, the group is a subshell, so the exit code never reached the case, the default arm fired
+        # and two publishes went red with "COULD-NOT-RUN" over a report that said verdict=equal.
         if: always()
         shell: bash
         run: |
           set +e
           apk="$GITHUB_WORKSPACE"/cortex-android-src/app/build/outputs/apk/release/app-release.apk
-          if [ -z "$apk" ]; then
-            echo "COULD-NOT-RUN: no CORTEX-*Android-*-release.apk in the build output, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=No CORTEX-*Android-*-release.apk in the build output::this cut's icon was not measured"
+          if [ ! -f "$apk" ]; then
+            echo "COULD-NOT-RUN: $apk is not in this checkout, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=No built APK for this product::the icon in $apk was not measured"
             exit 0
           fi
           tree="$GITHUB_WORKSPACE/cortex-android-src"
@@ -523,7 +528,7 @@ jobs:
           # A MEASURED DIFFERENCE IS A FAILURE; AN INABILITY TO MEASURE IS NOT. The tool exits 0 equal,
           # 1 different, 3 could-not-run, so the two are separated here rather than both reding a publish.
           case "$ICON_RC" in
-            0) echo "PASS: the launcher icon in $apk is the mark in $tree" ;;
+            0) echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
             *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ;;
           esac
