@@ -6406,7 +6406,17 @@ annotateRowsBehindProduct(all, parity, generated);
    instead of inventing a third rule. */
 for (const p of Object.keys(all)) {
   if (!all[p] || typeof all[p] !== 'object') continue;
-  all[p].shown_platforms = PAGE_PLATFORMS.filter((os) => Boolean(resolved[p] && resolved[p][os] && resolved[p][os].ok) || everShipped(p, os));
+  /* A PLATFORM THE FEED ITSELF MARKS UNAVAILABLE IS NOT A ROW THE PAGE SHOWS. everShipped() answers "did this
+     product ever publish for this platform", which stays true after a platform is withheld - so hub, ferry and
+     maktab-library kept advertising mac and mac-intel rows while their own `unavailable` entries said
+     no_mac_package, not_available and not_built, and /dl/<product>/mac and /latest/<product>/mac answered 404
+     for all six. The rule was already right for almahdy, majlis, stash and datum-tv because those products have
+     no mac family to have ever shipped; these three do, which is the only reason they escaped. Measured
+     2026-12-28 by the standing review of the live feed. */
+  const withheld = (all[p] && all[p].unavailable) || {};
+  all[p].shown_platforms = PAGE_PLATFORMS.filter((os) =>
+    (Boolean(resolved[p] && resolved[p][os] && resolved[p][os].ok) || everShipped(p, os))
+    && !Object.prototype.hasOwnProperty.call(withheld, os));
 }
 
 /* THE BUILD-STATE REGISTRY IS READ ONCE HERE, NOT ONCE PER PAGE VIEW.
