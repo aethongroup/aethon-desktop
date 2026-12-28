@@ -64,6 +64,24 @@ if [ "${NEEDS_DEPLOY_RESULT}" = "skipped" ] && [ "${GITHUB_REF:-}" != "refs/head
   } >> "$GITHUB_STEP_SUMMARY"
   exit 0
 fi
+# AN ARRIVAL MARKS AND RETURNS, AND ITS SKIPS ARE THE DESIGN RATHER THAN A HOLE IN IT.
+# Under the one-writer change a push, a release and a plain dispatch run only the mark job: decide, page,
+# deploy, site, edge and alias all skip because there is no generation to measure. Measured 2026-12-28 on
+# 52208569462, the first arrival after the change: the mark job wrote feed-dirty-52208569462 and said
+# "this arrival generates nothing", and this gate red'd the run for a site it was never meant to deploy -
+# which is the red-everyone-learns-to-ignore shape this file exists to avoid. The case this gate is FOR, a
+# deploy skipped on main when decide and page succeeded, is untouched below.
+if [ "${NEEDS_PAGE_RESULT}" = "skipped" ] && [ "${NEEDS_DECIDE_RESULT}" = "skipped" ] \
+   && [ "${NEEDS_DEPLOY_RESULT}" = "skipped" ] && [ "${NEEDS_SITE_RESULT}" = "skipped" ] \
+   && [ "${NEEDS_PAGE_OUTPUT_DEPLOYED}" != "yes" ]; then
+  echo "ARRIVAL: this run only marked the feed dirty and returned - decide, page, deploy and site all skipped by design, so there was no generation and nothing about the site was measured. The scheduled writer generates for the mark this run left."
+  {
+    echo "### This run was an arrival"
+    echo ""
+    echo "It marked the feed dirty and returned. Nothing was generated, so there was no deploy and no site to measure. The writer generates for this mark."
+  } >> "$GITHUB_STEP_SUMMARY"
+  exit 0
+fi
 if [ "${NEEDS_DEPLOY_RESULT}" = "skipped" ]; then
   echo "::warning title=This run measured nothing::The deploy job was skipped (decide=${NEEDS_DECIDE_RESULT}, page=${NEEDS_PAGE_RESULT}), so this run neither published a generation nor read the live page and feeds back. A green here means only that nothing broke. The run that published the newest generation is the one that measures them."
   {
