@@ -383,12 +383,18 @@ jobs:
           echo "1. a write plants the snapshot"
           op '{"type":"setMode","m":"dk"}'
           wait_snap 1 90 "snapshot planted"
+          ARM1_SEEN=1
 
           echo "2. a read is served from it"
           H1=$(get_state /tmp/s1.json)
           [ "$H1" = "1" ] || { echo "FAIL: the read after a write did not come from the snapshot (x-snap=$H1)"; exit 1; }
           echo "  served from the snapshot: $(wc -c < /tmp/s1.json) bytes"
 
+          # ARM 1 IS THE ARM THAT GATES. The read path deletes the snapshot on any parse failure, so arm 3 - which
+          # waits for x-snap=0 - is satisfied by a broken cache exactly as easily as by a correct one. It is not
+          # evidence unless arm 1 actually saw the snapshot served, so the step refuses here rather than relying
+          # on the sequence happening to fail early.
+          [ "${ARM1_SEEN:-0}" = "1" ] || { echo "FAIL: arm 1 never saw the snapshot served (x-snap=1), so nothing below it is evidence"; exit 1; }
           echo "3. the snapshot is poisoned - wrong version, and a marker nobody's data contains"
           printf '%s' '{"v":999999999,"t":0,"s":{"marker":"SNAPSHOT-POISON"}}' > /tmp/poison
           pcode=$(curl -sS -o /tmp/pv.json -w '%{http_code}' -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary @/tmp/poison "$CF_API/accounts/$CF_ACCOUNT/storage/kv/namespaces/$KV/values/snap")
@@ -401,6 +407,11 @@ jobs:
           if cmp -s /tmp/s1.json /tmp/s2.json; then echo "  byte-identical to the snapshot-served body: $(wc -c < /tmp/s2.json) bytes"
           else echo "FAIL: the full load and the snapshot disagree:"; diff <(head -c 400 /tmp/s1.json) <(head -c 400 /tmp/s2.json) || true; exit 1; fi
 
+          # ARM 1 IS THE ARM THAT GATES. The read path deletes the snapshot on any parse failure, so arm 3 - which
+          # waits for x-snap=0 - is satisfied by a broken cache exactly as easily as by a correct one. It is not
+          # evidence unless arm 1 actually saw the snapshot served, so the step refuses here rather than relying
+          # on the sequence happening to fail early.
+          [ "${ARM1_SEEN:-0}" = "1" ] || { echo "FAIL: arm 1 never saw the snapshot served (x-snap=1), so nothing below it is evidence"; exit 1; }
           echo "5. a read does not write, so the next read is still a full load"
           H3=$(get_state /tmp/s3.json)
           [ "$H3" = "0" ] || { echo "FAIL: a read rebuilt the snapshot (x-snap=$H3) - a read path must not write"; exit 1; }

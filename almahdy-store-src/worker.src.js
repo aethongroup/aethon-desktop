@@ -120,7 +120,11 @@ const load=async(env,CT,ro)=>{
     const rows=(m&&m.results)||[];
     if(rows.some(x=>x.k=='wiped'))throw WIPED;
     const mv=rows.find(x=>x.k=='ver');
-    if(mv&&o&&o.s&&o.v===mv.v){CT.snap=1;return JSON.parse(o.s)}
+    /* THE SNAPSHOT IS AN OBJECT. save() stores {v,t,s:S} with S the state object, so o.s is already parsed; parsing it
+       again threw on every read and the catch below deleted the snapshot, which is why x-snap was 0 on every read
+       since it shipped. Proved by run 52163102748 step 14 on 2026-12-27 - assertion 1 saw x-snap=1 on the write,
+       assertion 2 saw x-snap=0 on the read - and by reading the code the check tests. */
+    if(mv&&o&&o.s&&o.v===mv.v){CT.snap=1;return o.s}
     CT.snapBad=1;await env.DB.delete('snap')}
   }catch(e){if(e===WIPED)throw e;CT.snapErr=1;try{await env.DB.delete('snap')}catch(_){}}}
  const S=(await dbLoad(env,CT))||init();
