@@ -417,6 +417,16 @@ jobs:
             2??) : ;;
             *) echo "COULD-NOT-RUN: the poison write was refused (HTTP $pcode), so the snapshot was never poisoned and nothing below this line is evidence. The token at $TOK must carry Workers KV Storage:Edit for the namespace this project is bound to; the shared account token does not."; exit 3 ;;
           esac
+          # A 200 THAT STORED NOTHING IS NOT A POISON EITHER. A 2xx says the request was accepted, not that this
+          # namespace now holds the marker, and the arm below is only evidence if it does. Main's ruling,
+          # 2026-12-28: a fixture that only proves the happy path does not count, so this arm can refuse twice.
+          rcode=$(curl -sS -o /tmp/pr.json -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "$CF_API/accounts/$CF_ACCOUNT/storage/kv/namespaces/$KV/values/snap")
+          case "$rcode" in
+            2??) : ;;
+            *) echo "COULD-NOT-RUN: the poison could not be read back (HTTP $rcode), so whether the snapshot is poisoned is not known and nothing below this line is evidence"; exit 3 ;;
+          esac
+          grep -q 'SNAPSHOT-POISON' /tmp/pr.json || { echo "COULD-NOT-RUN: the poison write answered HTTP $pcode and the value read back carries no marker, so the snapshot was never poisoned and nothing below this line is evidence"; head -c 300 /tmp/pr.json; exit 3; }
+          echo "  poison confirmed in KV: the stored value carries the marker"
           wait_snap 0 120 "poison discarded"
 
           echo "4. what the poisoned read served is the real state, identical to what the snapshot served"
