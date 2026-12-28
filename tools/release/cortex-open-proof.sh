@@ -98,26 +98,30 @@ SELFTEST=0
 
 # judge_launch <logcat text> - one line per thing wrong with a launch, and nothing when it is right.
 judge_launch() {
-  local log="$1"
+  local log="$1" bad=0
+  # A JUDGE THAT PRINTS FAIL RETURNS NON-ZERO. Until 2026-12-28 every judge in this file printed its findings and
+  # then returned 0, so the function's own exit code said success over a failure it had just described; the callers
+  # happened to read the text, which is why it worked, and any caller written as `if judge_launch` would have passed
+  # a broken launch. The text stays for the log; the exit code is the verdict.
   case "$log" in
-    *"FATAL EXCEPTION"*) echo "FAIL: the app crashed on launch" ;;
+    *"FATAL EXCEPTION"*) echo "FAIL: the app crashed on launch"; bad=1 ;;
   esac
   case "$log" in
-    *"page never signalled a paint"*) echo "FAIL: the wrapper gave up waiting for the page" ;;
+    *"page never signalled a paint"*) echo "FAIL: the wrapper gave up waiting for the page"; bad=1 ;;
   esac
   case "$log" in
     *"page signalled its first painted frame"*) : ;;
-    *) echo "FAIL: the page never signalled its first painted frame" ;;
+    *) echo "FAIL: the page never signalled its first painted frame"; bad=1 ;;
   esac
   case "$log" in
     *"page shown, opening removed"*) : ;;
-    *) echo "FAIL: the opening was never removed, so the page is not what is on the glass" ;;
+    *) echo "FAIL: the opening was never removed, so the page is not what is on the glass"; bad=1 ;;
   esac
   case "$log" in
     *"loaded=https://appassets.androidplatform.net/index.html"*) : ;;
-    *) echo "FAIL: the WebView did not commit the app's own index.html" ;;
+    *) echo "FAIL: the WebView did not commit the app's own index.html"; bad=1 ;;
   esac
-  return 0
+  return "$bad"
 }
 
 # judge_shade <dumpsys notification> - a notification of this app in the shade is a failure.
@@ -125,6 +129,7 @@ judge_shade() {
   local d="$1"
   if printf '%s' "$d" | grep -q "pkg=$PKG"; then
     echo "FAIL: a notification of $PKG is in the shade while the app is backgrounded"
+    return 1
   fi
   return 0
 }
@@ -138,24 +143,24 @@ judge_shade() {
 # the proof requires that service to be there and still refuses any other. Passing nothing (the plain
 # package) keeps the original rule exactly.
 judge_services() {
-  local d="$1" want="${2:-}" ours rest
+  local d="$1" want="${2:-}" ours rest bad=0
   ours=$(printf '%s' "$d" | grep "ServiceRecord.*$PKG" | grep -vE 'org\.chromium|androidx\.' || true)
   if [ -n "$want" ]; then
     if ! printf '%s\n' "$ours" | grep -q -- "$want"; then
-      echo "FAIL: this package declares the notification listener ($want) and it is not registered while the app is backgrounded"
+      echo "FAIL: this package declares the notification listener ($want) and it is not registered while the app is backgrounded"; bad=1
     fi
     rest=$(printf '%s\n' "$ours" | grep -v -- "$want" || true)
     if [ -n "$rest" ]; then
-      echo "FAIL: the app registers a service of its own beside the listener:"
+      echo "FAIL: the app registers a service of its own beside the listener:"; bad=1
       printf '%s\n' "$rest" | sed 's/^/      /'
     fi
-    return 0
+    return "$bad"
   fi
   if [ -n "$ours" ]; then
-    echo "FAIL: the app registers a service of its own while backgrounded:"
+    echo "FAIL: the app registers a service of its own while backgrounded"; bad=1
     printf '%s\n' "$ours" | sed 's/^/      /'
   fi
-  return 0
+  return "$bad"
 }
 
 # post_notification <tag> <text> - plant a notification from the shell, which is another app's from the
@@ -192,16 +197,16 @@ judge_listener() {
   # as "never received": run 49240750459 reported exactly that, because the tag had been split in transit.
   got=$(printf '%s' "$log" | sed -n 's/.*OMNINOTIF: received \([^ ]*\).*/\1/p' | head -3 | tr '\n' ' ')
   echo "FAIL: the notification listener never received the notification planted for it (tag $tag), so the package that exists to read the shade does not read it${got:+ - what it did receive: $got}"
-  return 0
+  return 1
 }
 
 # judge_focus <the mCurrentFocus line> - empty when this app is the window in front, else the reason.
 judge_focus() {
   local f="$1"
   case "$f" in
-    *unreadable*|"") echo "the window list could not be read, so which window is in front is unknown" ;;
+    *unreadable*|"") echo "the window list could not be read, so which window is in front is unknown"; return 1 ;;
     *"$PKG/"*MainActivity*) : ;;
-    *) echo "the window in front is not this app: $f" ;;
+    *) echo "the window in front is not this app: $f"; return 1 ;;
   esac
   return 0
 }
@@ -324,6 +329,11 @@ ServiceRecord{4 u0 $PKG/.KeepAlive}" OmniNotifications)
   esac
   want_focus() { local got; got=$(judge_focus "$2"); case "$got" in *"$3"*) echo "PASS self-test: $1";; *) echo "SELF-TEST FAIL: $1 - got '${got:-nothing}'"; ST=1;; esac; }
   if [ -z "$(judge_focus "mCurrentFocus=Window{1 u0 $PKG/$PKG.MainActivity}")" ]; then echo "PASS self-test: our own activity in front passes"; else echo "SELF-TEST FAIL: our own activity was refused"; ST=1; fi
+  # THE EXIT CODE IS THE VERDICT, PROVED BOTH WAYS: a judge that prints FAIL returns non-zero, and a judge that
+  # prints nothing returns zero - the second half is what keeps `if judge_x` from failing a good run.
+  judge_launch "I/x: FATAL EXCEPTION" >/dev/null; if [ $? -ne 0 ]; then echo "PASS self-test: a launch that crashed returns non-zero"; else echo "SELF-TEST FAIL: judge_launch returned 0 for a crash it printed"; ST=1; fi
+  judge_launch "$GOOD" >/dev/null; if [ $? -eq 0 ]; then echo "PASS self-test: a good launch returns zero"; else echo "SELF-TEST FAIL: judge_launch returned non-zero for a good launch"; ST=1; fi
+  judge_focus "mCurrentFocus=Window{2 u0 com.android.launcher3/.Launcher}" >/dev/null; if [ $? -ne 0 ]; then echo "PASS self-test: a foreign window in front returns non-zero"; else echo "SELF-TEST FAIL: judge_focus returned 0 for a foreign window"; ST=1; fi
   want_focus "the launcher in front is refused" "mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/com.android.launcher3.Launcher}" "not this app"
   want_focus "an unreadable window list is refused" "<window list unreadable>" "could not be read"
   # The frame verdict's direction, on two planted pictures: one flat colour and one with range in it. The
@@ -561,8 +571,10 @@ LAUNCH=$(cat ev/launch.logcat.txt 2>/dev/null || true)
 if ! focused_app; then
   fail "after the launch the app is not the focused window (focus: $FOCUS_NOW), so what is on the glass is not CORTEX"
 fi
-J=$(judge_launch "$LAUNCH")
-if [ -n "$J" ]; then while read -r l; do [ -n "$l" ] && fail "${l#FAIL: }"; done <<< "$J"; else
+J=$(judge_launch "$LAUNCH"); JRC=$?
+# THE EXIT CODE IS THE VERDICT AND THE TEXT IS THE LOG. Both are read: a judge that printed nothing and returned
+# non-zero is still a failure, which is the case a text-only read cannot see.
+if [ "$JRC" -ne 0 ] || [ -n "$J" ]; then while read -r l; do [ -n "$l" ] && fail "${l#FAIL: }"; done <<< "$J"; else
   echo "PASS: the page signalled its first painted frame, the opening was removed, and the WebView committed the app's own index.html"
 fi
 grep -E "pagepaint|page signalled|page shown|loaded=" ev/launch.logcat.txt | sed 's/^/    /' | head -6
