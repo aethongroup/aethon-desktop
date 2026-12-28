@@ -132,7 +132,8 @@ jobs:
           }
           shot() {
             timeout 40 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
-            echo "  $1: $(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes | focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
+            date +%H:%M:%S > "$OUT/$1.at"
+            echo "  $1: $(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes at $(cat "$OUT/$1.at") | focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
             echo "  $1 on screen: $(texts "$1" || echo '<the device tree could not be read - see ui-$1-*.xml>')"
             echo "  $1 offer node: $(banner "$1" || echo '<no update-row node>')"
           }
@@ -182,7 +183,16 @@ jobs:
           [ "$SEEN" = no ] && [ -n "$OFFER" ] && { SEEN=yes; say "the app's own log offers a build: $OFFER"; }
           if [ "$SEEN" = no ]; then
             if [ -z "$ONSCREEN" ] && [ -z "$BANNER" ]; then
-              could "the device's own view tree could not be read at all (ui-01-after-launch-*.xml is in the artifact), so whether an offer was on screen was not measured - that is the instrument, not the update"
+              # A TOOL THAT MEASURED AND THEN DENIES MEASURING IS WORSE THAN ONE THAT FAILED: run 52270348828 had the
+              # offer in a tree it had already written beside its frame and still said "could not be read". So the
+              # sentence names what exists and from which moment before it says anything was not measured.
+              AT=$(cat "$OUT/01-after-launch.at" 2>/dev/null || echo '?')
+              FRAME=$(stat -c%s "$OUT/01-after-launch.png" 2>/dev/null || echo 0)
+              TREE=$(ls "$OUT"/ui-01-after-launch-*.xml 2>/dev/null | head -1)
+              if [ -n "$TREE" ]; then
+                could "a device tree was read at $AT and it does not name $WANT_VERSION, while the frame from the same moment ($FRAME bytes) is in the artifact - so this is a screen without the offer, not an unreadable screen"
+              fi
+              could "the frame at $AT ($FRAME bytes) is in the artifact and the device tree beside it could not be read (uiautomator: could not get idle state), so the frame is what exists and the text was not measured - that is the instrument, not the update"
             fi
             could "no offer of $WANT_VERSION on the entry screen after $SETTLE s, by any of the three instruments - the screen read $([ -n "$ONSCREEN" ] && echo 'returned text without it' || echo 'returned nothing')"
           fi
