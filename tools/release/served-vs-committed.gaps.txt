@@ -19,6 +19,11 @@
 # of tools/ci/surface-deployments.jsonl is consistent with a hand upload and is not proof of one, because a
 # git-connected build in Cloudflare leaves no row there either.
 #
+# MEASURED 2026-12-29: that ledger holds no datumhq row at all since 2026-12-16T17:07:20.316Z (commit
+# 5d838d9f0081), so its silence around 22:31Z carries no weight in either direction - the surface had already
+# stopped being recorded, while datum-dl was written three times the same night (21:15:29, 21:51:09,
+# 22:22:45). Why the datumhq deploy path stopped writing a row is a separate question, and it is open.
+#
 # What would close it: a Cloudflare API token with Account -> Cloudflare Pages -> Read on the account, held by
 # whichever lane needs to ask. Until then this comment is the record that the gap is a missing credential
 # rather than a check nobody wrote, so the next person does not read the silence as "nothing to see".
