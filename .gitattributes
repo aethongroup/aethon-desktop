@@ -44,3 +44,10 @@ tools/release/handoff-guard.mjs -text
 # heuristic reads it as hash-guarded. Nothing hashes this file today - marking it costs one line and takes
 # the question away, and a log reader whose bytes never change is not a thing anyone has to think about.
 tools/ci/log-verdict.mjs -text
+
+# The landing page is hash-guarded from the moment its digest was pinned: PROVENANCE.md beside it records
+# sha256 b7000e07..., and the deploy workflow compares the served page against the sha256 of this file. A
+# checkout on another platform would rewrite its line endings and the digest would name bytes nobody holds,
+# so the pin and its -text line belong in the same change - found by tools/ci/hash-guarded-files-are-binary.mjs
+# on 2026-12-28 in the push that added the pin, and added here.
+alhayat-room-landing/index.html -text
