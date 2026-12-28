@@ -94,26 +94,26 @@ public class DownloadService extends Service {
     }
 
     private synchronized void pump() {
-        int max = Math.max(1, Math.min(4, Prefs.parallel(this)));
+        int max = QueueOrder.limit(Prefs.parallel(this));
         boolean allowed = NetPolicy.allowed(this);
         long now = System.currentTimeMillis();
         long nextRetry = 0;
         boolean waitingNet = false;
         // The stored list is newest-first so the screen shows what was just asked for. The start order is
-        // not that order: Queue.order puts the oldest ask first and the highest priority ahead of it.
-        for (final Store.Task t : QueueOrder.order(Store.tasks)) {
+        // not that order: QueueOrder puts the oldest ask first and the highest priority ahead of it.
+        List<Store.Task> ordered = QueueOrder.order(Store.tasks);
+        for (Store.Task t : ordered) {
             if (t.state != Store.QUEUED || running.contains(t.id)) continue;
-            if (t.retryAt > now) {
-                if (nextRetry == 0 || t.retryAt < nextRetry) nextRetry = t.retryAt;
-                continue;
-            }
+            if (t.retryAt > now && (nextRetry == 0 || t.retryAt < nextRetry)) nextRetry = t.retryAt;
             if (!allowed) {
                 waitingNet = true;
                 String w = L10n.t("queue.wait_wifi");
                 if (!w.equals(t.line)) t.line = w;
-                continue;
             }
-            if (running.size() >= max) continue;
+        }
+        // Which tasks get a slot is one rule, in QueueOrder.starts(), so the limit can be tested at its
+        // boundary instead of only being read here.
+        if (allowed) for (final Store.Task t : QueueOrder.starts(ordered, running, max, now)) {
             running.add(t.id);
             t.stop = false;
             t.interrupted = false;

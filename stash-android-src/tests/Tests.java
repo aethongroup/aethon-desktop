@@ -870,6 +870,34 @@ public class Tests {
                 "size=" + hback.size());
         ok("history-unreadable-store-is-empty-not-a-crash", History.parse("this is not json").isEmpty(), "parse threw or kept junk");
         ok("history-null-is-empty", History.parse(null).isEmpty() && History.counts(null)[0] == 0, "null store");
+
+        // 5d. the concurrent limit, at its boundary. It was enforced in pump() and tested nowhere, so a
+        //     change to the condition would have been found by a person with a stalled queue.
+        ok("limit-a-zero-setting-still-starts-one", QueueOrder.limit(0) == 1, "limit(0)=" + QueueOrder.limit(0));
+        ok("limit-is-four-at-most", QueueOrder.limit(9) == 4 && QueueOrder.limit(2) == 2, "limit(9)=" + QueueOrder.limit(9));
+        List<Store.Task> pool = new ArrayList<Store.Task>();
+        for (int i = 0; i < 5; i++) pool.add(qt("p" + i, 0, 1000 + i, Store.QUEUED));
+        List<Store.Task> orderedPool = QueueOrder.order(pool);
+        List<String> noRuns = new ArrayList<String>();
+        List<Store.Task> pick2 = QueueOrder.starts(orderedPool, noRuns, 2, 5000);
+        ok("limit-starts-exactly-the-slots", pick2.size() == 2 && pick2.get(0) == orderedPool.get(0)
+                && pick2.get(1) == orderedPool.get(1), "started=" + pick2.size());
+        List<String> oneRun = new ArrayList<String>(); oneRun.add(orderedPool.get(0).id);
+        ok("limit-only-the-free-slot-starts", QueueOrder.starts(orderedPool, oneRun, 2, 5000).size() == 1,
+                "a full queue started more than its free slot");
+        List<String> full = new ArrayList<String>(); full.add("x"); full.add("y");
+        ok("limit-nothing-starts-when-full", QueueOrder.starts(orderedPool, full, 2, 5000).isEmpty(), "started past the limit");
+        Store.Task notDue = qt("later", 0, 500, Store.QUEUED);
+        notDue.retryAt = 9000;
+        List<Store.Task> withRetry = new ArrayList<Store.Task>(); withRetry.add(notDue); withRetry.add(orderedPool.get(3));
+        List<Store.Task> picked = QueueOrder.starts(QueueOrder.order(withRetry), noRuns, 4, 5000);
+        ok("limit-skips-a-retry-that-is-not-due", picked.size() == 1 && picked.get(0) == orderedPool.get(3),
+                "a task whose retry was not due got a slot");
+        // Three free slots, not four: one of the four is already running. The first version of this assertion
+        // expected four and failed against the correct code, which is the test being wrong rather than the rule.
+        List<Store.Task> withOneRun = QueueOrder.starts(QueueOrder.order(pool), oneRun, 4, 5000);
+        ok("limit-never-starts-a-running-task-twice", withOneRun.size() == 3 && !withOneRun.contains(orderedPool.get(0)),
+                "size=" + withOneRun.size());
         // A download that was in flight when the app was killed has to come back, and say why it stopped.
         Store.Task mid = new Store.Task();
         mid.id = "mid"; mid.state = Store.RUNNING;

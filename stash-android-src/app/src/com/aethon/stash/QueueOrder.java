@@ -46,4 +46,35 @@ public final class QueueOrder {
         });
         return out;
     }
+
+    /**
+     * How many downloads may run at once, from the setting.
+     *
+     * Clamped here rather than at the call site: a stored 0 used to mean "no slot ever frees", and the app
+     * sat with a queue that never started anything, which reads as a hang rather than as a setting.
+     */
+    public static int limit(int pref) {
+        return Math.max(1, Math.min(4, pref));
+    }
+
+    /**
+     * Which queued tasks get a slot this time round: the first `max - runningNow` that are due, in queue order.
+     *
+     * A task that is in the running list is never handed a second slot even if its row still says queued -
+     * that is what a connection change leaves behind, and starting it twice would run two engines on one file.
+     * A task whose retry is not due yet is skipped, not waited for: the pump is called again when it is.
+     */
+    public static List<Store.Task> starts(List<Store.Task> ordered, List<String> runningIds, int max, long now) {
+        List<Store.Task> out = new ArrayList<Store.Task>();
+        int slots = max - (runningIds == null ? 0 : runningIds.size());
+        if (slots <= 0 || ordered == null) return out;
+        for (Store.Task t : ordered) {
+            if (out.size() >= slots) break;
+            if (t == null || t.state != Store.QUEUED) continue;
+            if (runningIds != null && runningIds.contains(t.id)) continue;
+            if (t.retryAt > now) continue;
+            out.add(t);
+        }
+        return out;
+    }
 }
