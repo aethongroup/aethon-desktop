@@ -148,21 +148,35 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: The launcher icon inside the built APK is the product's mark (report only)
         # REPORT ONLY FOR THE FIRST CUT. A product that has never had this check cannot be failed by it on
-        # its first run: a wrong discovered tree or a layer this tool cannot read would red a cut over a
-        # checker that has not yet proved itself here. The line says what it measured, and flipping this
-        # product to refusing is deleting --report-only once its report shows a tree and a layer count.
+        # its first run: a layer this tool cannot read would red a cut over a checker that has not yet proved
+        # itself here. The line says what it measured, and flipping this product to refusing is deleting
+        # --report-only once its report shows the product's own APK against the product's own tree.
+        #
+        # THE PRODUCT'S OWN ARTIFACT OR NOTHING. On 2026-12-28 run 52294114147 measured
+        # tools/android/self-update/alhayat/AlHayat-2.5.0-vc16.apk - an Al-Hayat self-update APK committed in
+        # this repository - against ./nur-android-src, and printed "verdict=different" about EON, a product it
+        # never opened. Two things made that possible and both are gone: a fallback that took any .apk in the
+        # workspace, and a tree discovered by pattern because --tree was not passed. A check opens the
+        # product's own artifact or it says it could not.
         if: always()
         shell: bash
         run: |
           set +e
-          apk=$(ls *.apk 2>/dev/null | head -1)
-          [ -n "$apk" ] || apk=$(find "$GITHUB_WORKSPACE" -maxdepth 6 -name '*.apk' -newermt '-6 hours' 2>/dev/null | head -1)
+          apk=$(ls "$GITHUB_WORKSPACE"/AlHayat-*.apk 2>/dev/null | head -1)
           if [ -z "$apk" ]; then
-            echo "COULD-NOT-RUN: no built .apk was found to read an icon out of" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
+            echo "COULD-NOT-RUN: no AlHayat-*.apk in the build output, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error title=No AlHayat-*.apk in the build output::this cut's icon was not measured"
+            exit 3
+          fi
+          tree="$GITHUB_WORKSPACE/alhayat-android-src"
+          if [ ! -d "$tree" ]; then
+            echo "COULD-NOT-RUN: alhayat-android-src is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error title=alhayat-android-src is not in this checkout::the icon in $apk has no source to be compared to"
+            exit 3
           fi
           { echo "### Launcher icon in $apk"
-            python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --apk "$apk" --report-only \
+            echo "tree: $tree (named by this step, not discovered)"
+            python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --apk "$apk" --tree "$tree" --report-only \
               || echo "COULD-NOT-RUN: the icon check did not answer, so nothing is claimed about this icon"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
