@@ -3480,7 +3480,14 @@ jobs:
           # slow as it was. 900s covers the measured lag with room, and the wait is bounded and named rather
           # than a hope: inside it the release continues and the line says how long it waited, past it the
           # assertion decides, and a pointer that never answers is COULD-NOT-RUN.
-          bash tools/release/latest-pointer-assert.sh --slug "$SLUG" --tag "$TAG" --version "$VERSION" --ceiling 900
+          # WHEN THIS RELEASE PUBLISHED, so a pointer that is behind can be told apart from a pointer that is
+          # wrong. Under the one-writer design a release publishes, marks the feed and waits for the writer, so
+          # between those two moments the link is correctly still on the previous build - and a red there
+          # would fire on every release that lands between generations, which is now most of them. The stamp
+          # decides: no generation since the publish is could-not-measure, a generation since the publish with
+          # the link still behind is the real fault.
+          published=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json publishedAt -q '.publishedAt // ""' 2>/dev/null || true)
+          bash tools/release/latest-pointer-assert.sh --slug "$SLUG" --tag "$TAG" --version "$VERSION" --ceiling 900 --published "$published"
 
       - name: Every secret this job needed was read through the guard
         if: always()
