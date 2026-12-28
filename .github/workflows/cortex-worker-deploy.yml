@@ -60,7 +60,7 @@ jobs:
           # never started. A gate that cannot look is not a verdict, and here it read as a red on a deploy that had
           # in fact shipped.
           set +e
-          bash "$GITHUB_WORKSPACE/tools/release/deploy-readback.sh" --address "$URL" --output /tmp/deploy.log --expect-functions no --probe /health.json 2>&1 | tee /tmp/readback-cortex-worker.txt
+          bash "$GITHUB_WORKSPACE/tools/release/deploy-readback.sh" --address "$URL" --output /tmp/deploy.log --expect-functions no --probe /health 2>&1 | tee /tmp/readback-cortex-worker.txt
           RB=${PIPESTATUS[0]}
           set -e
           bash "$GITHUB_WORKSPACE/tools/release/gate-exit.sh" "the deployed worker's /health.json read-back" "$RB" /tmp/readback-cortex-worker.txt
