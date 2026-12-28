@@ -2652,6 +2652,18 @@ jobs:
       - name: No workflow flattens a gate script's exit 3 into a failure
         run: python3 tools/ci/gate-vs-base.py flattened-exit/lint-flattened-exit.py python3 tools/ci/lint-flattened-exit.py
 
+      # THE SHAPE WITH NO VERDICT IN IT. The log reader answers on stdout and repeats itself in its exit; a
+      # caller may use either. What is never right is discarding the stdout AND flattening the exit, because
+      # then nothing read the log at all. Measured 2026-12-28: 47 invocations, 20 captured, 16 files matching
+      # a literal `log-verdict.*|| true` - and every one of those 16 is the CORRECT capture-then-judge shape,
+      # so the rule is written to the shape and not to the string. Under this rule the count was 0, which is
+      # why the self-test matters more than the scan: it is a guard against the next one.
+      - name: The rule still catches a planted case, and still lets both correct shapes through
+        if: always()
+        run: python3 tools/ci/lint-verdict-discarded.py --self-test
+      - name: No workflow runs the log reader and throws its verdict away
+        run: python3 tools/ci/lint-verdict-discarded.py
+
   needs-and-deploy-order:
     name: No job needs a job that does not exist, and the web deploy asks in the right order
     # Two checks that existed and that nothing ran, found by the fixture-coverage record's new kind
