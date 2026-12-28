@@ -676,29 +676,25 @@ jobs:
           [ -n "$(jq -r --arg p "$PRODUCT" '.[$p].web.from.repo // empty' tools/release/products.json)" ] && AHEAD="--pack-ahead"
           bash tools/release/payload-freshness.sh --product "$PRODUCT" --site "$SITE" --tree "$WEBDIR" $AHEAD > /tmp/fresh.txt 2>&1 || rc=$?
           cat /tmp/fresh.txt
-          case "$rc" in
-            0) ;;
-            1) echo "::error::refusing to pack: what this tree would pack is not what the site serves (above, both hashes)"; exit 1 ;;
-            3)
-              # EXIT 3 REFUSES BY DEFAULT. It means the check could not look - the tree's build id or the
-              # deployment's could not be read - and a payload that publishes on "I did not measure" is the
-              # same lie as a run that ends green with its build skipped, one step quieter. The override is
-              # one named input, and it does not hide: the reason goes into the manifest, into the release
-              # body, and onto the run's last line.
-              REASON=$(grep -E 'COULD-NOT-RUN' /tmp/fresh.txt | tail -1)
-              [ -n "$REASON" ] || REASON="the freshness check exited 3 without a sentence naming why"
-              if [ "${{ inputs.allow_unmeasured_payload }}" = "true" ]; then
-                echo "::warning::PACKING UNMEASURED: $REASON"
-                { echo "FRESHNESS=unmeasured"; echo "UNMEASURED_REASON=$REASON"; } >> "$GITHUB_ENV"
-              else
-                # The refusal names WHAT to fix, not just that something is wrong: the tree it read, the file it
-                # could not read an id from, and the check's own sentence. A person reading this red at midnight
-                # needs to know which file to add an id to, not which flag to flip.
-                echo "::error::refusing to pack: the freshness check could not measure the tree at $WEBDIR for $PRODUCT against ${SITE}, so nothing can vouch for what this payload packs. $REASON. Fix the tree or the site's build id and re-run; packing unmeasured is possible only with allow_unmeasured_payload=true, and then the reason is recorded in the manifest and the release body."
-                exit 1
-              fi ;;
-            *) echo "::error::payload-freshness.sh exited $rc, which is not one of its three endings"; exit 1 ;;
-          esac
+          # THE MEANING OF THE CODE LIVES IN ONE SCRIPT, WITH ITS OWN CASES. It used to live here as an inline
+          # case, and it read exit 1 as "what this tree would pack is not what the site serves" - but a bash
+          # error in the gate exits 1 too, so a crash would have been reported as a freshness disagreement. An
+          # exit code that means two things must never decide alone; the gate's own FAIL line is the evidence.
+          ARGS=()
+          [ "${{ inputs.allow_unmeasured_payload }}" = "true" ] && ARGS+=(--allow-unmeasured)
+          vrc=0
+          bash tools/release/payload-freshness-verdict.sh "$rc" /tmp/fresh.txt "${ARGS[@]}" > /tmp/fresh-verdict.txt 2>&1 || vrc=$?
+          cat /tmp/fresh-verdict.txt
+          if [ "$vrc" = 0 ]; then
+            # THE UNMEASURED PACK IS RECORDED, NOT HIDDEN: the reason goes into the manifest and the release
+            # body, which is what the named input bought.
+            if grep -q 'PACKING UNMEASURED' /tmp/fresh-verdict.txt; then
+              REASON=$(sed -n 's/.*PACKING UNMEASURED: //p' /tmp/fresh-verdict.txt | tail -1)
+              { echo "FRESHNESS=unmeasured"; echo "UNMEASURED_REASON=$REASON"; } >> "$GITHUB_ENV"
+            fi
+          else
+            exit "$vrc"
+          fi
 
       - name: Make the payload
         shell: bash
