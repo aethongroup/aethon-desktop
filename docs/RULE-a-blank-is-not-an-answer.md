@@ -43,3 +43,66 @@ So the rule has two halves and they are not the same rule:
   sentence is the alarm, not a blank.
 
 A gate fails closed. A notifier degrades out loud. Before adding a guard to something, ask which of the two it is.
+
+## The third case: a catch-all is not a route
+
+Written 2026-12-28, when the fleet was asked a question it had never been asked: what does each site answer for a
+path that cannot exist?
+
+A site whose fallback serves its own shell answers 200 to anything - `/nope.json`, `/missing/app.js`, `/api/nope`.
+Every caller that checks the status sees a hit, and every caller that parses the body gets a page it cannot read.
+The reader cannot tell "no such route" from "the site is up". That is this file's defect moved from a report into
+HTTP, and it is worse in one place: a blank at least looks like nothing, and a 200 looks like an answer.
+
+THE RULE. A site must answer a path that cannot exist with data - a JSON body under a 404 - and never with its own
+shell page at 200. A 404 that carries the shell is honest about the status and still wrong for a program; it is
+named here, not counted as a pass.
+
+THE INSTRUMENTS, two, and they answer different questions:
+
+- `tools/release/assert-not-found-contract.mjs` asks ONE deployment, with `--base`, and exits 1 on a host that
+  answers the shell. It has a self-test with two local hosts, one of each shape, because a check that cannot fail
+  on demand is not a gate.
+- `tools/ci/catchall-audit.py` asks the WHOLE FLEET, four impossible paths and one identity document per host, and
+  prints one class per host. This is the sweep; the gate above is what a single deploy runs before it is called done.
+
+THE CLASSES, and which of them is a red:
+
+- `DATA` - 404/410 with a non-HTML body. The contract holds.
+- `SHELL-AT-200` - the missing path answered 200 with the site's own page. A miss shaped like a hit. RED.
+- `HTML-404` - honest status, a page where a program asked for JSON. Named, not red.
+- `AUTH-BEFORE-ROUTE` - a 401/403 that names itself; the route table sits behind an auth wall. Not a swallow.
+- `UNREAD` - the probe could not complete. Says so rather than counting as a pass.
+
+MEASURED 2026-12-28 12:08 EET, 20 hosts, four impossible paths and one identity document each:
+
+| host | product | class | what it answered |
+| --- | --- | --- | --- |
+| ident-web.pages.dev | IDENT | SHELL-AT-200 | 200 + HTML on 3 of 4 paths; `/api/nope` 401 |
+| datum-tv.pages.dev | DATUM TV | SHELL-AT-200 | 200 + HTML on 4 of 4 |
+| datum-hub-4o8.pages.dev | DATUM hub | SHELL-AT-200 | 200 + HTML on 4 of 4 |
+| maktab-library.pages.dev | Maktab Library | SHELL-AT-200 | 200 + HTML on 4 of 4 |
+| datum-dl.pages.dev | the download door | HTML-404 | 404 + HTML on 4 of 4 |
+| almahdy-store.pages.dev | ALMAHDY | HTML-404 | 404 + HTML on 3; `/api/nope` 401 |
+| almahdy-store-gate.pages.dev | ALMAHDY gate | HTML-404 | 404 + HTML on 3; `/api/nope` 401 |
+| lucid-aethon.pages.dev | LUCID | HTML-404 | 404 + HTML on 3; `/api/nope` 404 JSON |
+| prism-axd.pages.dev | PRISM | HTML-404 | 404 + HTML on 3; `/api/nope` 404 JSON |
+| aethon-eon.pages.dev | EON | HTML-404 | 404 + HTML on 3; `/api/nope` 404 JSON |
+| aethonforge.pages.dev | FORGE | HTML-404 | 404 + HTML on 4 of 4 |
+| datumhq.pages.dev | DATUM HQ | HTML-404 | 404 + HTML on 4 of 4 |
+| nur-bpc.pages.dev | NUR | HTML-404 | 404 + HTML on 4 of 4 |
+| alhayat-789.pages.dev | AL-HAYAT | HTML-404 | 404 + HTML on 4 of 4 |
+| orion-2t5.pages.dev | ORION / ORBIT | HTML-404 | 404 + HTML on 3; `/api/nope` 404 JSON |
+| cortex-datum.pages.dev | CORTEX | CONTRACT-HELD | 404 + JSON on 4 of 4 |
+| aethon-dl.aethongroup.workers.dev | the router | CONTRACT-HELD | 404 + JSON on 4 of 4 |
+| datum-dl.aethongroup.workers.dev | the router | CONTRACT-HELD | 404 + JSON on 4 of 4 |
+| alhayat-room.aethongroup.workers.dev | AL-HAYAT ROOM | CONTRACT-HELD | 404, plain or empty body |
+| sentrix.aethongroup.workers.dev | IDENT console | CONTRACT-HELD | 404 + JSON on 4 of 4; no `/version.json` - known, the console publishes a meta build tag instead, recorded in `apk-behind-sites.tsv` |
+
+Four reds, each with the lane that owns the site: IDENT, DATUM TV, HUB, Maktab Library. A `SHELL-AT-200` host is a
+red and never a pass, and until the site's own fallback answers a JSON 404, every check that reads that host must
+treat a 200 body it cannot parse as a miss and say so in its output.
+
+The old checker's note of 2026-12-13 said six product sites answer the shell. That was the `HTML-404` class and it
+was still true today, at eleven. The class nobody was catching is the one above it: four hosts answer the shell
+with a 200, and a status check cannot see that, because the status is the thing that lies.
