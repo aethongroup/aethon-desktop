@@ -1236,6 +1236,28 @@ jobs:
           expect test/fixtures/run-silent.json 1 "a step past its ceiling whose log stopped printing is silent"
           expect test/fixtures/run-log-silent.json 1 "the same, on the fixture that carries the log line itself"
           expect test/fixtures/run-log-unreadable.json 3 "a log that cannot be read is COULD-NOT-RUN, which is neither a pass nor a catch"
+          # A MATRIX JOB'S DISPLAY NAME IS NOT ITS DECLARED NAME. Run 52312280470 names its open job "release / finalize"
+          # while the workflow declares `release:` with `name: release / ${{ matrix.target }}`; the watchdog used to say
+          # "no job named ... was found in the workflow file" and never read the 45-minute ceiling. This fixture is that
+          # run: the ceiling is now found and the run is inside it, so the expected answer is 0 and the sentence has to
+          # name the ceiling it read - not the absence of a job.
+          code=$(probe test/fixtures/run-matrix-job.json)
+          if [ "$code" != "0" ]; then
+            echo "FAIL: a matrix job's display name was not mapped back to the job the workflow declares - exited $code, expected 0"
+            sed -n '1,6p' /tmp/srw.out
+            exit 1
+          fi
+          grep -q '45-minute ceiling' /tmp/srw.out || {
+            echo "FAIL: the matrix-job fixture did not read the ceiling its workflow declares; the line was:"
+            sed -n '1,3p' /tmp/srw.out
+            exit 1
+          }
+          grep -q 'no job named' /tmp/srw.out && {
+            echo "FAIL: the watchdog still says no job was found, which is the defect this fixture exists for"
+            sed -n '1,3p' /tmp/srw.out
+            exit 1
+          }
+          echo "ok: a matrix job's display name maps back to the job the file declares, and the ceiling is read"
           echo "PASS: the rule fires on a silent run, stays green on a talking one, and says COULD-NOT-RUN when it cannot see"
 
   fast-lints:

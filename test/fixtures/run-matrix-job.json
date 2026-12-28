@@ -1,0 +1,22 @@
+{
+  "now": "2026-12-28T15:00:00Z",
+  "run": {
+    "id": 52312280470,
+    "name": "Al-Hayat Room desktop",
+    "status": "in_progress",
+    "updated_at": "2026-12-28T14:19:08Z",
+    "path": ".github/workflows/alhayat-room-desktop.yml",
+    "head_sha": "a5ecb13ffffffffffffffffffffffffffffffff"
+  },
+  "jobs": [
+    {
+      "name": "release / finalize",
+      "steps": [
+        { "number": 1, "name": "The download link hands people this release, not the one before it", "started_at": "2026-12-28T14:19:07Z" }
+      ]
+    }
+  ],
+  "log": { "error": "the job log for 161790284750 answered 404" },
+  "workflow": "name: Al-Hayat Room desktop\non:\n  workflow_dispatch:\njobs:\n  release:\n    name: release / ${{ matrix.target }}\n    timeout-minutes: 45\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        target: [windows, linux, mac, finalize]\n    steps:\n      - run: echo release\n",
+  "_why": "Run 52312280470 as the watchdog read it on 2026-12-28. The open job is named 'release / finalize', which is a display name GitHub composes from the job id 'release' and the matrix value; the file declares the job as 'release' with name 'release / ${{ matrix.target }}'. Before this fixture the watchdog matched only the literal display name and the id, so it said 'no job named \"release / finalize\" was found in the workflow file' - blaming the workflow file for its own lookup - and the ceiling it was supposed to read (45 minutes) was never read. The fixture carries no log lines on purpose: the run's log 404s while the job is still running, so the honest answer is COULD-NOT-RUN with a ceiling sentence that names the job the file declares."
+}

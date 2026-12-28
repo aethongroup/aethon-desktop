@@ -127,14 +127,28 @@ export function declaredCeiling(yaml, jobName) {
     const timeout = /^ {4}timeout-minutes:\s*(\d+)\s*$/.exec(line);
     if (timeout) { current.timeout = Number(timeout[1]); continue; }
   }
+  const answer = (job, how) => (job.timeout === null
+    ? { minutes: null, job: job.name, why: `job "${job.name}" declares no timeout-minutes${how}` }
+    : { minutes: job.timeout, job: job.name, why: `job "${job.name}" declares timeout-minutes: ${job.timeout}${how}` });
   for (const job of jobs.values()) {
-    if (job.name === jobName || job.id === jobName) {
-      return job.timeout === null
-        ? { minutes: null, job: job.name, why: `job "${job.name}" declares no timeout-minutes` }
-        : { minutes: job.timeout, job: job.name, why: `job "${job.name}" declares timeout-minutes: ${job.timeout}` };
+    if (job.name === jobName || job.id === jobName) return answer(job, '');
+  }
+  /* A MATRIX JOB'S RUN NAME IS NOT ITS DECLARED NAME, AND THIS FILE CALLED THAT "NO SUCH JOB". Measured 2026-12-28 on
+     run 52312280470: the run names the job "release / finalize", the workflow declares `release:` with
+     `name: release / ${{ matrix.target }}`, so neither the display name nor the id equalled what the run reported and
+     the watchdog said 'no job named "release / finalize" was found in the workflow file' - blaming the workflow file for
+     its own lookup, on the one run it existed to describe. The segment before " / " is the job id GitHub composes that
+     display name from, so it is tried before the answer is called unknown. */
+  const head = String(jobName).split(' / ')[0].trim();
+  for (const job of jobs.values()) {
+    if (job.id === head || job.name === head) {
+      return answer(job, `, and this run names it "${jobName}" - a display name composed from the job id, not the name the file declares`);
     }
   }
-  return { minutes: null, job: null, why: `no job named "${jobName}" was found in the workflow file` };
+  return {
+    minutes: null, job: null,
+    why: `no job in the workflow file maps the run's job name "${jobName}" - the file declares ${[...jobs.keys()].map((k) => '`' + k + '`').join(', ') || 'no jobs'}, and none of them is it`,
+  };
 }
 
 const workflowCache = new Map();
