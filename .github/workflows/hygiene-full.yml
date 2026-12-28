@@ -62,8 +62,20 @@ concurrency:
   # previous one had already started on. A publish never cancels (a cancelled deploy that never re-runs
   # leaves the tree ahead of the site); a check that has been overtaken is measuring a tree nobody will
   # ship.
+  # THE RUN THAT NO PUSH CAN CANCEL WAS THE ONE A NEWER RUN COULD CANCEL. Measured 2026-12-28 on run
+  # 52282669935: six jobs inside "Publish the per-push receipts, in a run no push can cancel" came back
+  # cancelled - Every hash-guarded file, No run in progress past the ceiling, No shipped page calls a native
+  # dialog, the expression cap, The gate rules live in one file, and pipe-status - because this group carried
+  # cancel-in-progress: true and the next run of this workflow took the group. The comment above is the reason
+  # it was true (seventeen runs queued in seventy minutes on 2026-12-15), and it was right about what a check
+  # is for and wrong about what this file is: its jobs are named for the guarantee that a push cannot cancel
+  # them, and the guarantee was not held.
+  # The starvation it was protecting against is answered by the group rather than by the cancellation: runs
+  # serialise on this ref, so a newer run waits for the older one instead of killing it, and the receipts for a
+  # tree are never half-written. That is slower and it is the point - a cancelled receipt run reports nothing
+  # about the commit it was started for.
   group: hygiene-full-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
