@@ -1199,6 +1199,14 @@ jobs:
           # Same as the decide probe above: the daily rebuild is the full read that reconciles
           # everything the other runs carried forward.
           DATUM_FULL_RELEASE_LIST: ${{ (needs.decide.outputs.full == '1' || inputs.full_release_list == 'true') && '1' || '' }}
+          # THE ROTATION IS FOR THE RUNS THAT ARE NOT THE FULL READ. The daily rebuild stays --check-links over
+          # every row, because it is the sweep the others lean on; every other generation reads the rows that
+          # moved since the last one plus four rotating rows and carries the rest forward. Four is arithmetic:
+          # 92 rows over 57 generations a day covers the table in 23 generations, 0.4 of a day, and 0.8 of a day
+          # if the rate halves. The generator refuses to write a document in which any row's checkedAt is older
+          # than 26 hours, so a rotation that stops covering the table is a red - and if that assertion ever has
+          # to be relaxed to let a run through, that is a red to live with, not a number to move.
+          ROTATING_CHECK: ${{ (needs.decide.outputs.full == '1' || inputs.full_release_list == 'true') && '' || '--check-changed-rotating=4' }}
         run: |
           set -uo pipefail
           # A row whose file is not there is quarantined, not fatal: the generator writes every other row
@@ -1209,7 +1217,7 @@ jobs:
           # 2026-12-10 one row held every product's door for hours because the whole generation stopped
           # here.
           rc=0
-          node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --refuse-unversioned --check-links --edge-from-worker --quarantine-out quarantine.json --verdict-out /tmp/gen-verdict.json | tee /tmp/gen.txt || rc=$?
+          node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --refuse-unversioned --check-links --edge-from-worker --quarantine-out quarantine.json --verdict-out /tmp/gen-verdict.json $ROTATING_CHECK | tee /tmp/gen.txt || rc=$?
           # A run that cannot say what it failed on is its own defect. When the releases API cannot be
           # read - the account's quota is one bucket shared by every workflow in a release wave - the
           # generator says COULD-NOT-RUN and names the reset time, and that line has to survive into this
