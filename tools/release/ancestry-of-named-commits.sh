@@ -67,9 +67,16 @@ self_test() {
   printf '%s' "$out" | grep -q 'OTHER_ABSENT' || { echo "self-test FAILED: a commit the named repository does not have did not read OTHER_ABSENT (got: $out)"; fails=$((fails+1)); }
   out=$(printf 'tag-foreign-gone\t%s\t%s\tnowhere/at-all\n' "0123456789012345678901234567890123456789" "$B" | GIT_ANCESTRY_BASE="file://$pdir" "$0" --repo "$d" 2>/dev/null)
   printf '%s' "$out" | grep -q 'UNKNOWN' || { echo "self-test FAILED: a repository that could not be read did not read UNKNOWN (got: $out)"; fails=$((fails+1)); }
+  # A BODY THAT NAMES THIS REPOSITORY IS ASKED HERE, NOT ABROAD. Without this, "from <owner>/<repo> at <sha>" naming
+  # this repository reads as foreign, and a commit this repository HAS answers OTHER_PRESENT - a report, not a red.
+  local self; self="github.com/$(basename "$d")"
+  out=$(printf 'tag-this-repo-unreachable\t%s\t%s\t%s\n' "$C" "$B" "$self" | "$0" --repo "$d" 2>/dev/null)
+  printf '%s' "$out" | grep -q 'NO$' || { echo "self-test FAILED: a body naming THIS repository, naming a commit the tag cannot reach, did not read NO (got: $out)"; fails=$((fails+1)); }
+  out=$(printf 'tag-this-repo-reachable\t%s\t%s\t%s\n' "$A" "$B" "$self" | "$0" --repo "$d" 2>/dev/null)
+  printf '%s' "$out" | grep -q 'YES$' || { echo "self-test FAILED: a body naming THIS repository, naming an earlier commit, did not read YES (got: $out)"; fails=$((fails+1)); }
   rm -rf "$d" "$s" "$pdir"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: an earlier commit in the history is YES, a commit the tag cannot reach is NO, a commit the repository does not have is ABSENT, a commit in the repository the body names is asked of that repository (OTHER_PRESENT, OTHER_ABSENT, and UNKNOWN when it cannot answer), comments and blank lines are not answers, and a shallow clone refuses instead of guessing"
+  echo "self-test passed: an earlier commit in the history is YES, a commit the tag cannot reach is NO, a commit the repository does not have is ABSENT, a commit in the repository the body names is asked of that repository (OTHER_PRESENT, OTHER_ABSENT, and UNKNOWN when it cannot answer), comments and blank lines are not answers, a body naming this repository is answered from its own graph rather than asked abroad, and a shallow clone refuses instead of guessing"
   return 0
 }
 
@@ -90,6 +97,30 @@ if [ "$(git rev-parse --is-shallow-repository 2>/dev/null || echo false)" = "tru
 fi
 
 BASE=${GIT_ANCESTRY_BASE:-https://github.com}
+# THE REPOSITORY THIS SCRIPT IS STANDING IN, as <owner>/<name>. A body that names THIS repository is not asking a
+# foreign question - it names the repository whose commit graph is right here, so the answer is the ancestry of the
+# named commit, not its presence somewhere else. Measured 2026-12-28: ferry-android-v0.1.22 says "built from
+# aethongroup/aethon-desktop at d6347824", that commit is in this repository, and the tag dd3c9df6 cannot reach it.
+# Asked as a foreign repository, the presence question answers OTHER_PRESENT and the release stops being red for
+# exactly the wrong reason. An owner/name that cannot be derived leaves THIS_REPO empty and every named repository
+# is then asked abroad, which is the behaviour before this block: an underivable name can only be as strict as it
+# already was, never greener.
+this_repo() {
+  local url top owner name
+  url=$(git config --get remote.origin.url 2>/dev/null) || url=''
+  name=''
+  case "$url" in
+    *github.com[:/]*) name=${url##*github.com}; name=${name#[:/]}; name=${name%.git} ;;
+  esac
+  if [ -z "$name" ]; then
+    top=$(git rev-parse --show-toplevel 2>/dev/null) || top=''
+    [ -n "$top" ] || return 0
+    owner=${BASE##*/}
+    name="$owner/$(basename "$top")"
+  fi
+  printf '%s\n' "$name"
+}
+THIS_REPO=$(this_repo)
 answered=0
 while IFS=$'\t' read -r tag named tagcommit repo; do
   [ -n "${tag:-}" ] || continue
@@ -101,7 +132,7 @@ while IFS=$'\t' read -r tag named tagcommit repo; do
   # ever answer ABSENT, which would be a fact about the wrong repository. The fetch goes into its own repository,
   # because a foreign commit left in this graph would make the next row's "this repository does not have it" false:
   # measured 2026-12-28, fetching eon's commit made a commit that only eon has look like one this repository has.
-  if [ -n "${repo:-}" ]; then
+  if [ -n "${repo:-}" ] && [ "${repo}" != "${THIS_REPO:-}" ]; then
     [ -n "${FOREIGN:-}" ] || { FOREIGN=$(mktemp -d); git -C "$FOREIGN" init -q .; }
     if git -C "$FOREIGN" rev-parse --verify -q "${named}^{commit}" >/dev/null 2>&1; then
       v=OTHER_PRESENT

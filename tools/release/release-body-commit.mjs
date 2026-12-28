@@ -118,7 +118,15 @@ export function commitInBody(body) {
    in this repository and never will be, while eon-web-v1.12.37 says the same thing without naming the repository
    and cannot be placed at all. The ancestry question is asked of the repository the body names. */
 export function repoInBody(body) {
-  const m = /\bin\s+([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)/.exec(String(body || ''));
+  const OWNER_REPO = '[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*\\/[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*';
+  const t = String(body || '');
+  /* TWO SHAPES, BECAUSE TWO FAMILIES WRITE THEM. Measured 2026-12-28: eon-web writes "published from commit <sha>
+     in aethongroup/eon" and forge-web writes "packed from aethongroup/forge at <sha>". Reading only the first shape
+     made forge-web-v9f397b3 unplaceable and red although its body names its repository as plainly as eon's does.
+     The second shape is anchored on "from <owner>/<repo> at" so that prose such as "built at commit <sha> on a
+     GitHub runner" still names no repository: a body that names none must stay distinguishable from one that does. */
+  const m = new RegExp('\\bin\\s+(' + OWNER_REPO + ')').exec(t)
+    || new RegExp('\\bfrom\\s+(' + OWNER_REPO + ')\\s+at\\b').exec(t);
   return m ? m[1] : null;
 }
 
@@ -477,6 +485,8 @@ function selftest() {
   want(commitInBody('built at commit ' + C) === C, 'a marked full sha is still read');
   want(repoInBody('provenance: published from commit ' + C + ' in aethongroup/eon.') === 'aethongroup/eon', 'the repository a body names is read');
   want(repoInBody('published from commit ' + C + '.') === null, 'a body that names no repository is told apart from one that does');
+  want(repoInBody('packed from aethongroup/forge at ' + C + '.') === 'aethongroup/forge', 'a body that says "from <owner>/<repo> at <sha>" names its repository too');
+  want(repoInBody('LUCID for Windows 1.10.161, built at commit ' + C + ' on a GitHub runner') === null, 'prose that says "built at commit" names no repository, so the second shape cannot swallow it');
 
   /* THE FOUR VERDICTS THE ANCESTRY CAN RETURN BESIDES YES AND NO, and the recorded set that keeps a rewrite
      casualty from reding forever without turning a body that names nowhere into a fact about the past. */
