@@ -41,6 +41,12 @@ MEASURED = [
     re.compile(r'\bgated on install\b', re.I),
     # "measured on an Android emulator"
     re.compile(r'\bmeasured\b[^.\n]{0,40}\bon\s+(an?\s+)?(android\s+)?(emulator|device|phone)', re.I),
+    # "device sdk_gphone64_x86_64 api 33 (emulator=1) | previous 1.0.8 | new 1.0.9 | installed over the
+    # previous build with nothing removed, opened, and is the foreground window" - DATUM TV's UPGRADE PROOF.
+    # A real measurement this rule refused until 2026-12-28, because "installed over the previous build" does
+    # not put the device word after the verb. A matcher that refuses a true sentence is the same defect as a
+    # green that cannot see, so this case is here with that block as its fixture.
+    re.compile(r'\binstalled over the previous build\b', re.I),
 ]
 
 # The phrase alone is not enough: "Speed was not measured" is a sub-metric, not a statement about these
@@ -68,8 +74,13 @@ def classify(body):
         if re.search(r'\b(not installed|no emulator|no device)\b', line, re.I):
             continue
         for rx in MEASURED:
-            if rx.search(line):
-                return 'measured', line.strip()[:200]
+            if not rx.search(line):
+                continue
+            # The upgrade-proof sentence only counts when the same line names the device it ran on.
+            if rx.pattern.startswith('\\binstalled over') and not re.search(
+                    r'\b(emulator|device|phone|sdk_gphone|api \d+)', line, re.I):
+                continue
+            return 'measured', line.strip()[:200]
     for line in lines:
         for rx in NOT_MEASURED:
             if rx.search(line):
@@ -90,6 +101,13 @@ What was measured, and how:
     'says-plainly-not-measured': ('''\
 No device gate run was recorded for these bytes.
 ''', 'not-measured'),
+    'upgrade-proof-on-an-emulator': ('''\
+DATUM TV 1.0.9. The shell is CORTEX's updater over this repository's bundled site.
+UPGRADE PROOF: device sdk_gphone64_x86_64 api 33 (emulator=1) | previous com.datum.tv 1.0.8 (10008) | new 1.0.9 (versionCode 10009) | installed over the previous build with nothing removed, opened, and is the foreground window
+''', 'measured'),
+    'upgrade-claim-with-no-device': ('''\
+installed over the previous build with nothing removed, opened, and is the foreground window
+''', 'neither'),
     'installs-only-as-a-feature': ('''\
 This build keeps REQUEST_INSTALL_PACKAGES and a live in-app updater: it asks the download router for the
 newest Android build and installs it after checking its sha256.
