@@ -3772,8 +3772,14 @@ function countRequest(env, request, res, started) {
    invocations on this project in nine hours, about 1.33 a second, from route walks and update checks
    asking the same questions over and over.
 
-   s-maxage here is 900 seconds (was 60 until 2026-12-19, for the reason given in jsonOut: 95.3% of a
-   50,102-request day was this Worker, and sixty seconds of cache left nearly every poll reaching it). The
+   s-maxage is SIXTY seconds, and this paragraph said 900 until 2026-12-28. It was raised to 900 on
+   2026-12-19 (95.3% of a 50,102-request day was this Worker, and sixty seconds of cache left nearly every
+   poll reaching it) and taken back to sixty on 2026-12-20, for the reason written at the header itself:
+   a quarter of an hour of CDN cache meant a /version answer outlived the document behind it, and the
+   router served alhayat-room 1.5.49 for fourteen minutes after the document named 1.5.50. The measured
+   header today is "public, s-maxage=60", and a reader who trusts this paragraph over the header will
+   explain a stale answer with a cache that is not there - which is what happened when this was read on
+   2026-12-28. The
    browser is still told max-age=30, so a client that polls still sees a new release quickly once the edge
    document moves; the edge is what stops paying for the poll.
    Three answers are never cached: ?refresh=1 (no-store, by design), a stale answer (x-dl-stale), and
