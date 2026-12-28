@@ -5196,7 +5196,6 @@ const droppedHeld = [];
 /* Debts this generation paid. Same idea as droppedHeld: an absence that is a state the generator reached on
    purpose, listed so the guard can tell it from a field the generator lost. */
 const droppedCheckOwed = [];
-const droppedNotMeasured = [];
 // Split markers this generation re-derives rather than carries (see the `split` exemption below).
 const droppedSplit = [];
 /* REGRESSIONS THIS GENERATION RESOLVED. A regression block records that the row could not move backwards
@@ -5387,6 +5386,26 @@ if (previousFeed && previousFeed.products) {
           droppedFields.push(`${product}/${os}.disagreement (the note is gone and ${route} answers ${routerTag || 'nothing readable'} while the row carries ${(nextRow && nextRow.tag) || 'no tag'})`);
           continue;
         }
+        /* `not_measured` IS A VERDICT ABOUT A ROUTE, NOT A FACT ABOUT THE ROW - the same shape as
+           `disagreement` above, and it gets the same two exits. It is written by the generation that could
+           not ask the edge about this route, and it stops being true the first time a generation does ask.
+           Measured 2026-12-28: the live feed carried prism/android.not_measured (route /latest/prism/android,
+           last measured 2026-12-27T22:13:27Z, carried four generations); the generation at 00:30Z measured
+           the route, wrote no verdict, and this guard refused the whole generation over the absent field,
+           which kept every download off the page for twenty minutes.
+           Resolved needs all of it: the previous row carried the verdict, this generation computed none (the
+           loop's own `field in nextRow` test), and this generation has its own reading of the row. A verdict
+           that vanishes while nothing measured the route is a field this generation lost - the row would be
+           claiming a measurement nobody took - and the run still stops, naming the tag it would have claimed. */
+        if (field === 'not_measured') {
+          const route = (prevRow && prevRow.not_measured && prevRow.not_measured.route) || `/latest/${product}/${os}`;
+          if (rowWasMeasuredThisGeneration(nextRow)) {
+            droppedResolved.push(`${product}/${os}.not_measured (${route} was measured this generation${nextRow.checkedAt ? ` at ${nextRow.checkedAt}` : ''}${nextRow.disagreement ? ' and it disagrees' : ''}, so the verdict that nothing had measured it no longer applies; the row carries ${nextRow.tag || 'no tag'})`);
+            continue;
+          }
+          droppedFields.push(`${product}/${os}.not_measured (the verdict is gone and nothing measured ${route} this generation, so the row would claim ${(nextRow && nextRow.tag) || 'no tag'} without a reading behind it)`);
+          continue;
+        }
         if (field === 'assetChanged') {
           const movedUnderOneTag = prevRow && nextRow && prevRow.sha256 && nextRow.sha256
             && prevRow.sha256 !== nextRow.sha256 && prevRow.tag && nextRow.tag && prevRow.tag === nextRow.tag;
@@ -5496,19 +5515,6 @@ if (previousFeed && previousFeed.products) {
           }
           continue;
         }
-        /* A VERDICT THAT GOT RESOLVED IS NOT A FACT THAT WAS REMOVED. Measured 2026-12-28: the live feed
-           carried prism/android.not_measured - the carried verdict saying nothing had measured that route
-           since 2026-12-27T22:13:27Z - and this generation measured it, so the field was correctly absent.
-           The guard read that as a row claiming less than the one it replaces and refused the whole
-           generation, which is why nothing published between 00:11Z and 00:34Z. The two cases are told
-           apart by whether this generation actually measured the row: a row that carries its own reading
-           (checkedAt, or a comparison, or a disagreement) has resolved the verdict and is named here; a row
-           that carries none of them is still unmeasured, and dropping the stamp would hide that, so it
-           still stops the run. */
-        if (field === 'not_measured' && rowWasMeasuredThisGeneration(nextRow)) {
-          droppedNotMeasured.push(`${product}/${os}.not_measured (cleared: this generation measured the row${nextRow.checkedAt ? ` at ${nextRow.checkedAt}` : ''}${nextRow.disagreement ? ', and it disagrees' : ''})`);
-          continue;
-        }
         if (field === 'successor_tag' && RETIRED_REDIRECTS[product]) {
           droppedRetiredShape.push(`${product}/${os}.successor_tag (the row is retired; the door names the successor, so it owns no file)`);
           continue;
@@ -5547,10 +5553,6 @@ if (droppedFields.length) {
   }
   console.log(`dropped fields, each one named on the command line: ${droppedFields.length} (${shown})`);
   }
-}
-if (droppedNotMeasured.length) {
-  console.log(`carried verdicts resolved by this generation's own reading: ${droppedNotMeasured.length}`);
-  for (const d of droppedNotMeasured) console.log(`  ${d}`);
 }
 if (droppedCheckOwed.length) {
   console.log(`check debts paid by this generation's own link check: ${droppedCheckOwed.length}`);
