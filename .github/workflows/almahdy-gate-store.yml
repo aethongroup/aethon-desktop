@@ -408,6 +408,15 @@ jobs:
           printf '%s' '{"v":999999999,"t":0,"s":{"marker":"SNAPSHOT-POISON"}}' > /tmp/poison
           pcode=$(curl -sS -o /tmp/pv.json -w '%{http_code}' -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary @/tmp/poison "$CF_API/accounts/$CF_ACCOUNT/storage/kv/namespaces/$KV/values/snap")
           echo "  poison written: HTTP $pcode"
+          # A REFUSED WRITE IS NOT A CACHE FAULT, AND THE STEP MUST NOT WAIT FOR ONE TO TAKE EFFECT.
+          # On 2026-12-28 run 52260702225 the account token answered 401 here - it carries no Workers KV
+          # write - and this step then waited 120s for a snapshot that was never poisoned and closed with
+          # "poison discarded never reached x-snap=0", which reads as a broken cache. The write is the arm's
+          # own precondition, so it refuses here, naming the credential, rather than reporting on its effect.
+          case "$pcode" in
+            2??) : ;;
+            *) echo "COULD-NOT-RUN: the poison write was refused (HTTP $pcode), so the snapshot was never poisoned and nothing below this line is evidence. The token at $TOK must carry Workers KV Storage:Edit for the namespace this project is bound to; the shared account token does not."; exit 3 ;;
+          esac
           wait_snap 0 120 "poison discarded"
 
           echo "4. what the poisoned read served is the real state, identical to what the snapshot served"
