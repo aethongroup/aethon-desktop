@@ -1,0 +1,20 @@
+# Commits this repository no longer has, and why each release body still names one.
+#
+# One per line: <tag>  <reason>. The reason is required - an entry without one is a hole nobody can judge.
+#
+# WHY THIS IS NOT AN EXCUSE. A body that names a commit this repository does not have is a defect unless the
+# commit was deleted after the body was written. main's history was rewritten on 2026-12-24, so a body written
+# before it can name a commit the rewrite removed, with nothing to repair: the bytes are the bytes that were
+# tested, and rewriting a published release's provenance is worse than recording why it cannot be checked.
+#
+# The set may only shrink. A recorded tag that is no longer absent is named in the run so its line can be
+# removed; a recorded tag this run was not given is named as not read. An absent body that is NOT recorded here
+# is a FAIL: it carries no repository, this one does not have the commit, and whether the commit exists anywhere
+# was not measured - so the fix is the body (a commit named in a body carries its repository when it lives
+# elsewhere), not a line in this file.
+#
+# Measured 2026-12-28, when this file was created: nine bodies were reported as naming a commit this repository
+# does not have. Eight of the nine were the reader reading a shell build id as a commit, or a commit in another
+# repository the body names; they are not recorded here because nothing is wrong with them. This file holds the
+# one that is real.
+setup-kit-v14	its body says "The installer lanes pin that sha256 (ident-desktop-release.yml since commit 5389d5662)", and commit 5389d5662 does not survive main's 2026-12-24 rewrite - the repository has no such commit, and the release carries no build-identity document to name another

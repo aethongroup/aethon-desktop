@@ -27,6 +27,17 @@
  *   - a recorded tag that now names a commit is reported as AMENDED, and removing its line is how the work
  *     is recorded.
  *
+ * THE TWO RULES A BODY WRITER HAS TO KEEP, both measured on 2026-12-28 and both enforced here:
+ *   1. THE BUILD COMMIT IS THE SOURCE COMMIT, NEVER THE HARNESS COMMIT. lucid-desktop-v1.10.161's body said
+ *      "built at commit dcfcaf2d455e" and "run 51760361495 from dcfcaf2d455e"; that commit is the harness the
+ *      build ran on, eleven minutes after the tag's commit, and the release's own build-identity documents say
+ *      "source_commit": <the tag's commit>, "harness_commit": <the one the body named>. The bytes were built from
+ *      the tagged commit and the body called the harness the build. Write the source commit.
+ *   2. A COMMIT NAMED IN A BODY CARRIES ITS REPOSITORY WHEN IT LIVES ELSEWHERE. eon-web-v1.12.38 says
+ *      "published from commit 28d6f77d... in aethongroup/eon" and can be checked; eon-web-v1.12.37 says the same
+ *      thing with no repository and cannot be placed at all, which is a FAIL here rather than a fact about the
+ *      past. Write "in <owner>/<repo>".
+ *
  *   release-body-commit.mjs --releases rel.json --tags tags.txt [--json] [--rule-from <iso>]
  *   release-body-commit.mjs --selftest
  *
@@ -61,7 +72,17 @@ export function familyOfTag(tag) {
   return m ? m[1] : String(tag || '');
 }
 const SHA = /\b([0-9a-f]{7,40})\b/g;
-const MARKED = /(?:commit|built from|source_commit|from commit)[^0-9a-f]{0,12}([0-9a-f]{7,40})/i;
+const FULL = /\b([0-9a-f]{40})\b/g;
+const MARKED = /(?:commit|built from|source_commit|from commit)[^0-9a-f]{0,12}([0-9a-f]{7,40})/gi;
+/* A SHELL BUILD ID IS NOT A COMMIT. The desktop lanes write "built from the shell <12 hex> that <site> was
+   serving when this package fetched it", and the same body later says "Built by linux <40 hex>; windows <40 hex>"
+   with the commit the artifact was actually built from. Measured 2026-12-28 on six releases (maktab-library-
+   desktop-v1.0.1, eon-desktop-v1.12.38, orion-desktop-v0.6.42, .32, .9, .22): the reader took the FIRST hex run,
+   so it reported the shell build id, and every one of those releases carries a build-identity document whose own
+   fields say "build": <that 12 hex> and "source_commit": <the 40 hex the tag points at>. The bodies were right
+   and the reader was wrong. A build id is a content hash of the web tree; it is never a commit, and a full 40-hex
+   run in the body beats a shorter unmarked one every time. */
+const SHELL_ID = /\bthe\s+shell\s+([0-9a-f]{7,40})\b/gi;
 
 export function parseTags(text) {
   const map = new Map();
@@ -77,11 +98,28 @@ export function parseTags(text) {
 
 export function commitInBody(body) {
   if (!body) return null;
-  const marked = MARKED.exec(body);
-  if (marked) return marked[1].toLowerCase();
-  const all = [...String(body).matchAll(SHA)].map((m) => m[1].toLowerCase());
-  const long = all.find((s) => s.length >= 12);
-  return long || null;
+  const text = String(body);
+  /* Every id the body calls a shell build, so the one place that writes one cannot be read as a commit. */
+  const shellIds = new Set([...text.matchAll(SHELL_ID)].map((m) => m[1].toLowerCase()));
+  const real = (v) => !shellIds.has(String(v).toLowerCase());
+  /* A FULL SHA WINS. It is the only length that is unambiguous, and it is what a build-identity document carries. */
+  const fulls = [...text.matchAll(FULL)].map((m) => m[1].toLowerCase()).filter(real);
+  if (fulls.length) {
+    const markedFull = [...text.matchAll(MARKED)].map((m) => m[1].toLowerCase()).filter((v) => v.length === 40 && real(v));
+    return markedFull.length ? markedFull[0] : fulls[0];
+  }
+  /* A SHORT SHA IS A COMMIT ONLY WHEN THE BODY MARKS IT AS ONE, and never when it is a shell build. */
+  const marked = [...text.matchAll(MARKED)].map((m) => m[1].toLowerCase()).filter(real);
+  return marked.length ? marked[0] : null;
+}
+
+/* THE REPOSITORY A BODY NAMES, if it names one. A commit named in a body must carry its repository when it lives
+   elsewhere: eon-web-v1.12.38 says "published from commit 28d6f77d... in aethongroup/eon" and that commit is not
+   in this repository and never will be, while eon-web-v1.12.37 says the same thing without naming the repository
+   and cannot be placed at all. The ancestry question is asked of the repository the body names. */
+export function repoInBody(body) {
+  const m = /\bin\s+([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)/.exec(String(body || ''));
+  return m ? m[1] : null;
 }
 
 /* A FAMILY IS THE TAG'S OWN PREFIX: forge-desktop-v1.0.59 is forge-desktop, prism-web-v1a3b2d5 is prism-web.
@@ -107,7 +145,25 @@ export function deriveRuleFromByFamily(releases) {
   return out;
 }
 
-export function judge(releases, tags, ruleFrom = RULE_FROM, now = new Date().toISOString()) {
+/* The ancestry evidence: one line per release, "<tag> <named commit> <tag commit> YES|NO|ABSENT". It is produced
+   by tools/release/ancestry-of-named-commits.sh from the commit graph, because a release list and a tag list can
+   say where a tag points but never what that tag's history contains. A line this cannot parse is not an answer:
+   it is dropped, and the row it was meant for then reads as not measured. */
+export function readAncestry(text) {
+  const out = new Map();
+  for (const line of String(text).split('\n')) {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) continue;
+    const parts = t.split(/\s+/);
+    if (parts.length < 4) continue;
+    const [tag, named, tagCommit, verdict, repo] = parts;
+    if (!/^(YES|NO|ABSENT|OTHER_PRESENT|OTHER_ABSENT|UNKNOWN)$/.test(verdict)) continue;
+    out.set(tag, { named, tagCommit, verdict, repo: repo || '' });
+  }
+  return out;
+}
+
+export function judge(releases, tags, ruleFrom = RULE_FROM, now = new Date().toISOString(), ancestry = null) {
   const rows = [];
   for (const r of releases) {
     /* A draft has no tag and no written body yet: it is counted and named, never judged. */
@@ -133,9 +189,83 @@ export function judge(releases, tags, ruleFrom = RULE_FROM, now = new Date().toI
     // commit other than the tag's is NAMED_OTHER, reported and not failed. What fails is a body that names no
     // commit at all, and - when a repository is given - a body naming a commit that is not in it.
     const other = !tagCommit.startsWith(named);
-    rows.push({ tag: r.tag_name, verdict: other ? 'NAMED_OTHER' : 'PASS', named, tag_commit: tagCommit, published, why: other ? 'the body names a commit the tag does not point at; legitimate only if it is the build commit' : '' });
+    if (!other) { rows.push({ tag: r.tag_name, verdict: 'PASS', named, tag_commit: tagCommit, published, why: '' }); continue; }
+    /* A BODY NAMING AN EARLIER COMMIT IS LEGITIMATE PROVENANCE. A BODY NAMING ONE THE TAG CANNOT REACH IS A CLAIM
+       ABOUT WHERE THE BYTES CAME FROM THAT THE RELEASE ITSELF REFUTES. This row used to be report-only in both
+       shapes, so a release could point at code its artifact was never built from and the colour stayed green -
+       measured 2026-12-28 on maktab-android-v1.0.1, whose body named 10209ed74699 while its tag landed on a
+       commit main gained eleven minutes later. Ancestry is a fact about git and not about the body, so it arrives
+       as evidence: YES (the tag's history contains it) stays a report, NO fails, ABSENT fails and says the
+       repository does not have the commit, and NO EVIDENCE AT ALL is could-not-look - a check that did not look
+       must never share a colour with a check that looked and agreed. */
+    const a = ancestry && ancestry.get(r.tag_name);
+    if (!a) {
+      rows.push({ tag: r.tag_name, verdict: 'NAMED_UNMEASURED', named, tag_commit: tagCommit, published, why: `the body names ${String(named).slice(0, 12)} and the tag points at ${String(tagCommit).slice(0, 12)}; whether the tag's history contains the named commit was not measured` });
+      continue;
+    }
+    if (a.verdict === 'YES') {
+      rows.push({ tag: r.tag_name, verdict: 'NAMED_OTHER', named, tag_commit: tagCommit, published, why: `the body names ${String(named).slice(0, 12)}, an earlier commit the tag's history contains, so it is build provenance and not a claim about the tag` });
+      continue;
+    }
+    if (a.verdict === 'NO') {
+      rows.push({ tag: r.tag_name, verdict: 'NAMED_UNREACHABLE', named, tag_commit: tagCommit, published, why: `the body names ${String(named).slice(0, 12)} and the tag's history does not contain it - the release points at code these bytes were not built from` });
+      continue;
+    }
+    /* A COMMIT IN ANOTHER REPOSITORY IS NOT A CLAIM ABOUT THIS TAG. The ancestry was asked of the repository the
+       body names; a commit that is there is legitimate provenance, and one that is not there is a body naming a
+       repository that does not have what it says it has. */
+    if (a.verdict === 'OTHER_PRESENT') {
+      rows.push({ tag: r.tag_name, verdict: 'NAMED_OTHER_ELSEWHERE', named, tag_commit: tagCommit, published, why: `the body names ${String(named).slice(0, 12)} in ${a.repo || 'another repository'}, and that repository has it - the commit is not in this release's repository, and the body says so` });
+      continue;
+    }
+    if (a.verdict === 'OTHER_ABSENT') {
+      rows.push({ tag: r.tag_name, verdict: 'NAMED_FOREIGN_ABSENT', named, tag_commit: tagCommit, published, why: `the body names ${String(named).slice(0, 12)} in ${a.repo || 'another repository'} and that repository does not have it` });
+      continue;
+    }
+    if (a.verdict !== 'ABSENT') {
+      rows.push({ tag: r.tag_name, verdict: 'NAMED_UNMEASURED', named, tag_commit: tagCommit, published, why: `the body names ${String(named).slice(0, 12)} and the repository ${a.repo || 'the body names'} could not answer whether it has that commit` });
+      continue;
+    }
+    rows.push({ tag: r.tag_name, verdict: 'NAMED_ABSENT', named, tag_commit: tagCommit, published, why: `the body names ${String(named).slice(0, 12)}, which this repository does not have` });
   }
   return rows;
+}
+
+/* THE COMMITS THE REPOSITORY NO LONGER HAS. A body that names a commit this repository does not have is not
+   automatically a defect: main's history was rewritten on 2026-12-24, and a body written before it can name a
+   commit the rewrite deleted, with nothing to repair. Those are recorded here with the reason, one per line, and
+   the set may only shrink - the same ratchet as the debt. A recorded tag whose row is no longer ABSENT is named
+   so its line can be removed, and a recorded tag this run was not given is named as not read. An ABSENT row that
+   is NOT recorded is a body naming a commit that cannot be placed at all: it carries no repository, this one does
+   not have it, and whether it exists anywhere was not measured - so it is a FAIL that says what to fix (name the
+   repository) rather than a fact about the past. */
+export function readAbsent(text) {
+  const out = new Map();
+  for (const line of String(text).split('\n')) {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) continue;
+    const m = /^(\S+)[\t ]+(.+)$/.exec(t);
+    if (!m) { out.set(t, ''); continue; }
+    out.set(m[1], m[2].trim());
+  }
+  return out;
+}
+
+export function applyRecordedAbsent(rows, recorded) {
+  const amended = [];
+  const notRead = [];
+  for (const r of rows) {
+    if (r.verdict !== 'NAMED_ABSENT') continue;
+    if (recorded.has(r.tag)) { r.verdict = 'NAMED_ABSENT_RECORDED'; r.recordedWhy = recorded.get(r.tag) || ''; }
+    else r.verdict = 'NAMED_UNPLACED';
+  }
+  const read = new Set(rows.map((r) => r.tag));
+  for (const tag of recorded.keys()) {
+    const row = rows.find((r) => r.tag === tag);
+    if (!row) { notRead.push(tag); continue; }
+    if (row.verdict !== 'NAMED_ABSENT_RECORDED') amended.push({ tag, verdict: row.verdict });
+  }
+  return { amended, notRead };
 }
 
 /* The recorded historical set: tags, one per line, '#' comments allowed. A missing file is not an empty set -
@@ -305,8 +435,54 @@ function selftest() {
 
   let r = judge([rel('v1', 'built from commit ' + C, now)], tags);
   want(r[0].verdict === 'PASS', 'a body naming the tag\'s commit passes');
+  /* THE ANCESTRY OF THE NAMED COMMIT, IN ITS FOUR SHAPES. A body naming an EARLIER commit is legitimate
+     provenance; a body naming a commit the tag cannot reach is a claim the release itself refutes; a body naming
+     a commit the repository does not have is the same claim with nothing behind it; and a run with no ancestry
+     evidence measured none of it, so it must not report or pass any of them. */
+  const ev = (v) => new Map([['v1', { named: D, tagCommit: C, verdict: v }]]);
+  r = judge([rel('v1', 'built from commit ' + D, now)], tags, RULE_FROM, now, ev('YES'));
+  want(r[0].verdict === 'NAMED_OTHER' && /earlier commit the tag's history contains/.test(r[0].why), 'a named commit the tag history contains stays a report');
+  r = judge([rel('v1', 'built from commit ' + D, now)], tags, RULE_FROM, now, ev('NO'));
+  want(r[0].verdict === 'NAMED_UNREACHABLE' && /does not contain it/.test(r[0].why), 'a named commit the tag cannot reach fails, and says the bytes were not built from it');
+  r = judge([rel('v1', 'built from commit ' + D, now)], tags, RULE_FROM, now, ev('ABSENT'));
+  want(r[0].verdict === 'NAMED_ABSENT' && /does not have/.test(r[0].why), 'a named commit the repository does not have fails, and says so');
   r = judge([rel('v1', 'built from commit ' + D, now)], tags);
-  want(r[0].verdict === 'NAMED_OTHER' && /does not point at/.test(r[0].why), 'a body naming another commit is reported, not failed, because a build commit and a release commit differ');
+  want(r[0].verdict === 'NAMED_UNMEASURED', 'with no ancestry evidence the row is could-not-look, never a report and never a pass');
+  const A = readAncestry('v1 ' + C + ' ' + D + ' YES\n# a comment\nv2 ' + C + ' ' + D + ' NO\nv3 ' + C + '\nv4 ' + C + ' ' + D + ' MAYBE\n');
+  want(A.size === 2 && A.get('v1').verdict === 'YES' && A.get('v2').verdict === 'NO', 'the ancestry evidence is read, and a line it cannot parse is not an answer');
+
+  /* A SHELL BUILD ID IS NOT A COMMIT. Measured 2026-12-28 on six releases whose bodies say "built from the shell
+     <12 hex>" and later "Built by linux <40 hex>": the reader reported the build id, and every one of those
+     releases' own build-identity documents name the 40 hex as source_commit and the tag as that same commit. */
+  want(commitInBody('built from the shell 2445d078bfdd that https://x.pages.dev was serving. Built by linux ' + C + '; windows ' + C) === C,
+    'the shell build id is not read as the commit, and the full sha in the same body is');
+  want(commitInBody('built from the shell 2445d078bfdd and nothing else') === null,
+    'a body that names only a shell build names no commit at all');
+  want(commitInBody('build v2445d078bfdd for ' + C) === C, 'a full sha wins over a shorter unmarked id');
+  want(commitInBody('built at commit ' + C) === C, 'a marked full sha is still read');
+  want(repoInBody('provenance: published from commit ' + C + ' in aethongroup/eon.') === 'aethongroup/eon', 'the repository a body names is read');
+  want(repoInBody('published from commit ' + C + '.') === null, 'a body that names no repository is told apart from one that does');
+
+  /* THE FOUR VERDICTS THE ANCESTRY CAN RETURN BESIDES YES AND NO, and the recorded set that keeps a rewrite
+     casualty from reding forever without turning a body that names nowhere into a fact about the past. */
+  const ev2 = (v, repo) => new Map([['v1', { named: D, tagCommit: C, verdict: v, repo: repo || '' }]]);
+  r = judge([rel('v1', 'built from commit ' + D + ' in aethongroup/eon', now)], tags, RULE_FROM, now, ev2('OTHER_PRESENT', 'aethongroup/eon'));
+  want(r[0].verdict === 'NAMED_OTHER_ELSEWHERE', 'a commit another repository has, named with its repository, is a report');
+  r = judge([rel('v1', 'built from commit ' + D + ' in aethongroup/eon', now)], tags, RULE_FROM, now, ev2('OTHER_ABSENT', 'aethongroup/eon'));
+  want(r[0].verdict === 'NAMED_FOREIGN_ABSENT', 'a repository the body names that does not have the commit fails');
+  r = judge([rel('v1', 'built from commit ' + D, now)], tags, RULE_FROM, now, ev2('UNKNOWN'));
+  want(r[0].verdict === 'NAMED_UNMEASURED', 'a repository that could not answer is could-not-look, not a fact');
+  const rowsAbsent = judge([rel('v1', 'built from commit ' + D, now)], tags, RULE_FROM, now, ev2('ABSENT'));
+  const rec = applyRecordedAbsent(rowsAbsent, readAbsent('v1\tcommit 5389d5662 does not survive the rewrite\n'));
+  want(rowsAbsent[0].verdict === 'NAMED_ABSENT_RECORDED' && /survive the rewrite/.test(rowsAbsent[0].recordedWhy), 'a recorded absent body is debt, with its reason kept');
+  const rowsUnrec = judge([rel('v1', 'built from commit ' + D, now)], tags, RULE_FROM, now, ev2('ABSENT'));
+  applyRecordedAbsent(rowsUnrec, new Map());
+  want(rowsUnrec[0].verdict === 'NAMED_UNPLACED', 'an unrecorded absent body is a FAIL that says to name the repository');
+  const rowsAmended = judge([rel('v1', 'built from commit ' + D, now)], tags, RULE_FROM, now, ev2('YES'));
+  const am = applyRecordedAbsent(rowsAmended, readAbsent('v1\tgone\n'));
+  want(am.amended.length === 1 && am.amended[0].verdict === 'NAMED_OTHER', 'a recorded tag that is no longer absent is named so its line can be removed');
+  const nr = applyRecordedAbsent([], readAbsent('v9\tgone\n'));
+  want(nr.notRead.length === 1, 'a recorded tag this run was not given is named as not read');
   r = judge([rel('v1', 'no commit named', now)], tags);
   want(r[0].verdict === 'FAIL' && /names no commit/.test(r[0].why), 'a body naming no commit fails');
   r = judge([rel('v9', 'built from commit ' + C, now)], tags);
@@ -436,9 +612,30 @@ if (!ruleFrom) {
     console.log('COULD-NOT-RUN: no release body names a commit, so there is no evidence for where any family starts and no body was judged');
     process.exit(3);
   }
-  const shown = [...ruleFrom.entries()].sort((a, b) => a[1] < b[1] ? -1 : 1).slice(0, 6).map(([f, d]) => `${f} from ${d}`).join(', ');
-  console.log(`cut-offs: ${ruleFrom.size} family/families, each from its own first body that names a commit (${shown}${ruleFrom.size > 6 ? ', ...' : ''}); a family with none is judged from now`);
-  console.log('why derived and not read from git: main\'s history was rewritten on 2026-12-24 - every writer file shows the same commit as the one that added it - so the repository cannot say when the commit sentence started being written');
+  /* --emit-ancestry prints ONLY the queries, because its output is fed to a script that reads every line. The
+     narration below is for a person reading a run, and a line of it in the query file would become a query. */
+  if (!argv.includes('--emit-ancestry')) {
+    const shown = [...ruleFrom.entries()].sort((a, b) => a[1] < b[1] ? -1 : 1).slice(0, 6).map(([f, d]) => `${f} from ${d}`).join(', ');
+    console.log(`cut-offs: ${ruleFrom.size} family/families, each from its own first body that names a commit (${shown}${ruleFrom.size > 6 ? ', ...' : ''}); a family with none is judged from now`);
+    console.log('why derived and not read from git: main\'s history was rewritten on 2026-12-24 - every writer file shows the same commit as the one that added it - so the repository cannot say when the commit sentence started being written');
+  }
+}
+
+/* THE QUERIES THE COMMIT GRAPH HAS TO ANSWER, so the ancestry can be measured before anything is judged. One
+   line per release whose body names a commit other than its tag's: the tag, the commit the body names, the
+   commit the tag points at. */
+if (argv.includes('--emit-ancestry')) {
+  const need = judge(releases, tags, ruleFrom).filter((r) => r.verdict === 'NAMED_UNMEASURED');
+  const byTag = new Map(releases.map((r) => [r.tag_name, r]));
+  for (const r of need) {
+    /* THE FOURTH FIELD IS THE REPOSITORY THE BODY NAMES, or empty when it names none: the ancestry question is
+       asked of the repository that owns the commit, and a body that names no repository has to be told apart from
+       one that names this repository. */
+    const repo = repoInBody((byTag.get(r.tag) || {}).body || '') || '';
+    console.log(`${r.tag}\t${r.named}\t${r.tag_commit}\t${repo}`);
+  }
+  if (!need.length) console.error('no release names a commit other than its tag\'s, so there is nothing to place in a history');
+  process.exit(0);
 }
 const historyPath = arg('history') || new URL('./release-body-commit.history.txt', import.meta.url).pathname;
 let history;
@@ -459,17 +656,50 @@ try { exceptions = readExceptions(readFileSync(exceptionsPath, 'utf8')); } catch
   console.log('COULD-NOT-RUN: the recorded exceptions could not be read (' + exceptionsPath + ': ' + e.message + '), so a body with no writer cannot be told from a body nobody has written yet');
   process.exit(3);
 }
-const rows = judge(releases, tags, ruleFrom);
+/* THE EVIDENCE, IF ANY. A missing file is not an empty one: an empty ancestry file reads every row as not
+   measured, which is what it is, and a missing one is a caller that never asked the question. Both end the same
+   way - could-not-look - and neither is allowed to look like a pass. */
+const ancestryPath = arg('ancestry');
+let ancestry = null;
+if (ancestryPath) {
+  try { ancestry = readAncestry(readFileSync(ancestryPath, 'utf8')); } catch (e) {
+    console.log('COULD-NOT-RUN: the ancestry evidence could not be read (' + ancestryPath + ': ' + e.message + '), so whether a tag\'s history contains the commit its body names was not measured');
+    process.exit(3);
+  }
+}
+const rows = judge(releases, tags, ruleFrom, new Date().toISOString(), ancestry);
+/* THE RECORDED ABSENT SET. A body naming a commit main's 2026-12-24 rewrite deleted has nothing to repair, so it
+   is recorded with its reason and may only shrink. A missing file makes the check STRICTER, never greener: every
+   such row is then a FAIL that names what to fix. */
+const absentPath = arg('absent') || new URL('./release-body-commit.absent.txt', import.meta.url).pathname;
+let absent = new Map();
+let absentReadable = true;
+try { absent = readAbsent(readFileSync(absentPath, 'utf8')); } catch (e) { absentReadable = false; }
+const recordedAbsent = applyRecordedAbsent(rows, absent);
 const debt = judgeHistory(rows, history);
 const count = (v) => rows.filter((x) => x.verdict === v).length;
-const bad = rows.filter((x) => x.verdict === 'FAIL' || x.verdict === 'UNRESOLVED');
+const bad = rows.filter((x) => x.verdict === 'FAIL' || x.verdict === 'UNRESOLVED' || x.verdict === 'NAMED_UNREACHABLE' || x.verdict === 'NAMED_ABSENT' || x.verdict === 'NAMED_FOREIGN_ABSENT' || x.verdict === 'NAMED_UNPLACED');
+const reach = count('NAMED_UNREACHABLE') + count('NAMED_ABSENT') + count('NAMED_FOREIGN_ABSENT') + count('NAMED_UNPLACED');
 const drafts = rows.filter((x) => x.verdict === 'DRAFT');
 const other = rows.filter((x) => x.verdict === 'NAMED_OTHER');
 if (argv.includes('--json')) console.log(JSON.stringify({ rows, counts: { pass: count('PASS'), fail: count('FAIL'), named_other: count('NAMED_OTHER'), unresolved: count('UNRESOLVED'), draft: count('DRAFT'), legacy: count('LEGACY') } }, null, 2));
 else {
   for (const b of rows.filter((x) => x.verdict === 'UNRESOLVED')) console.log(`FAIL: ${b.tag}: ${b.why}`);
-  for (const o of other) console.log(`NAMED_OTHER: ${o.tag}: body says ${o.named.slice(0, 12)}, tag is ${String(o.tag_commit).slice(0, 12)} - legitimate only if it is the build commit`);
+  for (const o of other) console.log(`NAMED_OTHER: ${o.tag}: body says ${o.named.slice(0, 12)}, tag is ${String(o.tag_commit).slice(0, 12)} - the tag's history contains it, so it is build provenance`);
+  for (const o of rows.filter((x) => x.verdict === 'NAMED_OTHER_ELSEWHERE')) console.log(`NAMED_OTHER: ${o.tag}: ${o.why}`);
+  for (const o of rows.filter((x) => x.verdict === 'NAMED_UNREACHABLE')) console.log(`FAIL: ${o.tag}: ${o.why}`);
+  for (const o of rows.filter((x) => x.verdict === 'NAMED_FOREIGN_ABSENT')) console.log(`FAIL: ${o.tag}: ${o.why}`);
+  for (const o of rows.filter((x) => x.verdict === 'NAMED_UNPLACED')) console.log(`FAIL: ${o.tag}: ${o.why} - it names no repository, so whether that commit exists anywhere was not measured, and a commit named in a body must carry its repository when it lives elsewhere`);
+  for (const o of rows.filter((x) => x.verdict === 'NAMED_ABSENT_RECORDED')) console.log(`recorded absent: ${o.tag}: ${o.why}; recorded because ${o.recordedWhy}`);
+  for (const o of rows.filter((x) => x.verdict === 'NAMED_UNMEASURED')) console.log(`COULD-NOT-LOOK: ${o.tag}: ${o.why}`);
   console.log(`SUMMARY: ${releases.length} releases read, ${count('PASS')} pass, ${count('FAIL')} fail, ${count('NAMED_OTHER')} named another commit, ${count('UNRESOLVED')} unresolved, ${count('DRAFT')} draft (not judged), ${count('LEGACY')} legacy (published before their own family\'s cut-off)`);
+  if (count('NAMED_OTHER') || reach || count('NAMED_UNMEASURED') || count('NAMED_ABSENT_RECORDED')) {
+    console.log(`named-commit ancestry: ${count('NAMED_OTHER')} reachable (report only), ${count('NAMED_OTHER_ELSEWHERE')} in another repository that has it (report only), ${count('NAMED_UNREACHABLE')} not reachable (fail), ${count('NAMED_FOREIGN_ABSENT')} missing from the repository the body names (fail), ${count('NAMED_UNPLACED')} unplaceable and unrecorded (fail), ${count('NAMED_ABSENT_RECORDED')} absent and recorded (debt), ${count('NAMED_UNMEASURED')} not measured (could-not-look)`);
+  }
+  if (!absentReadable) console.log(`the recorded absent set could not be read (${absentPath}), so every body naming a commit this repository does not have is a FAIL this run - a missing file makes this stricter, never greener`);
+  else console.log(`commits this repository no longer has: ${count('NAMED_ABSENT_RECORDED')} of ${absent.size} recorded`);
+  for (const a of recordedAbsent.amended) console.log(`RECORDED ABSENT AMENDED: ${a.tag} now reads ${a.verdict}, so remove its line from ${absentPath.split('/').pop()} - the set may only shrink`);
+  if (recordedAbsent.notRead.length) console.log(`RECORDED ABSENT NOT READ: ${recordedAbsent.notRead.length} recorded tag(s) are not in the releases this run was given (first: ${recordedAbsent.notRead.slice(0, 5).join(', ')})`);
   {
     const fam = new Map();
     for (const b of bad) {
@@ -555,7 +785,7 @@ else {
   if (debt.grew) console.log(`FAIL: the debt grew: ${debt.count} historical bodies name no commit against ${debt.recorded} recorded`);
   if (drafts.length) console.log(`drafts not judged: ${drafts.length} (${drafts.map((d) => d.tag).join(', ')}) - a draft has no tag and its body is not written until it publishes`);
 }
-const measured = count('PASS') + count('FAIL') + count('UNRESOLVED') + count('NAMED_OTHER');
+const measured = count('PASS') + count('FAIL') + count('UNRESOLVED') + count('NAMED_OTHER') + count('NAMED_OTHER_ELSEWHERE') + reach + count('NAMED_ABSENT_RECORDED') + count('NAMED_UNMEASURED');
 if (measured === 0) {
   // Every release predating the rule is the expected state of a rule that has just started, not an inability
   // to look: the list was read, the tags were read, and there was simply nothing yet to judge. Exiting 3 here
@@ -571,5 +801,12 @@ if (measured === 0) {
     console.log(`COULD-NOT-RUN: ${dd.read} release(s) read against a baseline recorded from ${dd.baselineRead}, so the standing debt was not measured and this run cannot say the archive did not grow`);
     process.exit(3);
   }
-  process.exit(unresolved || debt.grew || debt.regressed.length || dd.growth || dd.unexplainedShrink || dd.staleException || dd.exceptionNoReason ? 1 : 0);
+  /* A ROW NOBODY COULD PLACE IN A HISTORY IS NOT A PASS AND IS NOT A FAILED BODY. It is the third colour, and it
+     is the one this run must not fold into green: the reader was asked whether the tag reaches the commit, and
+     without the evidence it did not answer. */
+  if (count('NAMED_UNMEASURED')) {
+    console.log(`COULD-NOT-RUN: ${count('NAMED_UNMEASURED')} release(s) name a commit other than their tag's and no ancestry evidence was supplied, so whether the tag can reach that commit was not measured - a check that could not look must not share a colour with one that looked and agreed. Run this reader with --emit-ancestry, answer it with tools/release/ancestry-of-named-commits.sh, and pass the result back with --ancestry`);
+    process.exit(3);
+  }
+  process.exit(unresolved || reach || debt.grew || debt.regressed.length || dd.growth || dd.unexplainedShrink || dd.staleException || dd.exceptionNoReason ? 1 : 0);
 }

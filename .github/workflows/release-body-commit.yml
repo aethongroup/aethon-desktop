@@ -48,10 +48,20 @@ jobs:
             # step, which is the quiet version of a check that stopped checking.
             tools/release/release-body-commit.debt.json
             tools/release/release-body-commit.exceptions.txt
+            # THE COMMITS THIS REPOSITORY NO LONGER HAS, with the reason for each. A body naming one of those is
+            # debt; a body naming a commit that is not here and is not recorded is a FAIL. Leaving this out of the
+            # checkout would make the run stricter (every such body a FAIL), never greener - but it would also
+            # red on a tag that is already accounted for, so it is an input like the baseline.
+            tools/release/release-body-commit.absent.txt
             tools/release/refuse-fleet-wide-cutoff.sh
+            # THE ANCESTRY QUESTION IS ITS OWN SCRIPT, so the reader can be proved without a repository and the
+            # script can be proved without the release list. It needs the commit graph; the step below fetches it.
+            tools/release/ancestry-of-named-commits.sh
           sparse-checkout-cone-mode: false
       - name: The reader refuses the shapes it was written for, before it judges the releases
-        run: node tools/release/release-body-commit.mjs --selftest
+        run: |
+          node tools/release/release-body-commit.mjs --selftest
+          bash tools/release/ancestry-of-named-commits.sh --self-test
       - name: A fleet-wide cut-off is refused by name, not silently obeyed
         # THE INPUT COULD ONLY DO HARM. rule_from let one dispatch replace every family's own cut-off with a single
         # date, which puts 1,341 bodies on the wrong side of it and marks as failures releases that never named a
@@ -107,6 +117,22 @@ jobs:
           echo ']' >> /tmp/releases.json
           git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY" > /tmp/tags.txt || {
             echo "COULD-NOT-RUN: the tag list could not be read"; exit 3; }
+          # THE COMMIT GRAPH, SO A NAMED COMMIT CAN BE PLACED IN THE TAG'S HISTORY. A body that names a commit other
+          # than its tag's is legitimate when the tag's history contains it - the build runs first and the tag is
+          # placed later, which is this fleet's normal shape - and it is a claim the release refutes when the tag
+          # cannot reach it. Measured 2026-12-28 on maktab-android-v1.0.1: body 10209ed74699, tag b4bdd1d45bb3, a
+          # commit main gained eleven minutes after the build started. Neither the release list nor the tag list
+          # carries that fact and a depth-1 checkout cannot answer it, so the history is fetched (commits only) and
+          # the question is asked once per row. A history that cannot be fetched is could-not-look: never a pass,
+          # and never a red, because a shallow clone would call every earlier commit absent.
+          git fetch --unshallow --filter=tree:0 --no-tags origin >/dev/null 2>&1 \
+            || git fetch --unshallow --no-tags origin >/dev/null 2>&1 || {
+            echo "COULD-NOT-RUN: the commit history could not be fetched, so whether a tag's history contains the commit its body names was not measured"; exit 3; }
+          arc=0
+          node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt --emit-ancestry > /tmp/ancestry-queries.txt 2>/dev/null || arc=$?
+          [ "$arc" = 0 ] || { echo "COULD-NOT-RUN: the releases whose named commit needs placing in a history could not be listed (exit $arc)"; exit 3; }
+          bash tools/release/ancestry-of-named-commits.sh < /tmp/ancestry-queries.txt > /tmp/ancestry.txt || {
+            echo "COULD-NOT-RUN: the ancestry of the commits the bodies name could not be measured"; exit 3; }
           # THE CAPTURE ITSELF WAS THE SILENCE. Measured 2026-12-23, run 51203726751 step 4: this step's
           # shell is `bash -e`, and `set -uo pipefail` above does not clear errexit - so `out=$(...); rc=$?`
           # died at the assignment, `rc=$?` never ran, the printf never ran, and the guard below that exists
@@ -117,7 +143,7 @@ jobs:
           # ONE PATH. The cut-off is per family, derived from each family's own first body that names a commit;
           # the fleet-wide date this step could be given is refused above, by name, so this cannot be re-branched
           # into two behaviours by a dispatch argument nobody needs.
-          out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt --record 2>&1) || rc=$?
+          out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt --ancestry /tmp/ancestry.txt --record 2>&1) || rc=$?
           printf '%s\n' "$out"
           # A RULE WHOSE FIRST RUN CAN MEASURE NOTHING IS NOT A FAILED RELEASE BODY. Measured 2026-12-22 on run
           # 51120706148 (#3): the reader exited 3 with "COULD-NOT-RUN: every release predates the rule, so no body
