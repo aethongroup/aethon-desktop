@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-27T16:35:11.339Z",
+  "generated": "2026-12-28T13:02:19.539Z",
   "families": {
     "forge": {
       "windows": [
@@ -291,7 +291,9 @@
       "mac-intel": [
         "maktab-library-desktop-v"
       ],
-      "android": null,
+      "android": [
+        "maktab-android-v"
+      ],
       "web": null
     },
     "orbit": {
@@ -625,7 +627,9 @@
         "maktab-library-desktop-v"
       ],
       "mac": null,
-      "android": null,
+      "android": [
+        "maktab-android-v"
+      ],
       "web": null
     },
     "orbit": {
