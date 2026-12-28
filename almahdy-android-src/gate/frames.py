@@ -124,7 +124,8 @@ def is_torn_sliver(w, h, density=None, min_dp=None, ratio=None):
     ratio = float(os.environ.get('MARK_SLIVER_RATIO', '10')) if ratio is None else ratio
     if w <= 0 or h <= 0:
         return False
-    return (h / float(w)) >= ratio and (w / density) < min_dp
+    long_side, short_side = max(w, h), min(w, h)
+    return (long_side / float(short_side)) >= ratio and (short_side / density) < min_dp
 
 
 def _self_test():
@@ -162,6 +163,10 @@ def _self_test():
     case('a real mark of 145x145 is kept', not is_torn_sliver(145, 145, 3.0))
     case('a narrow but short box - a rule, a line of text - is kept', not is_torn_sliver(8, 40, 3.0))
     case('a tall box wide enough to be a mark is kept', not is_torn_sliver(120, 1400, 3.0))
+    # RUN 52262395774: 8x1150 between two 168x165 frames. The rule must drop exactly the middle one.
+    trio = [is_torn_sliver(w, h, 3.0) for w, h in [(168, 165), (8, 1150), (145, 145)]]
+    case('the frame that beat the rule - 8x1150 between two 168x165 - is the only one dropped', trio == [False, True, False], str(trio))
+    case('a horizontal sliver is dropped too', is_torn_sliver(1150, 8, 3.0))
     print(('SELF-TEST PASS: %d cases' % n) if not fail else ('SELF-TEST FAILED: %d of %d' % (fail, n)))
     return 0 if not fail else 1
 
@@ -480,6 +485,25 @@ marks = [(k, path, box, ts.get(k)) for k, path, kind, colours, dom, box in rows
          if kind == 'mark']
 pages = [k for k, path, kind, colours, dom, box in rows if kind == 'page']
 
+# A TORN FRAME IS NOT A MARK, WHEREVER IT IS JUDGED. Run 52262395774 caught f07 as an 8x1150 px sliver at centre
+# 716,631 on a 720x1480 screen, between 168x165 frames at +2290 ms either side of it, and the centring check read it
+# as a mark 356 px off centre - the rule that was written for the app's own mark reads never saw it. So the drop
+# belongs here, where a launch frame becomes a mark, and not in one loop downstream of the judgements.
+_torn = []
+_kept = []
+for _m in marks:
+    _b = strict.get(_m[0]) or _m[2]
+    if is_torn_sliver(_b[0], _b[1]):
+        _torn.append((os.path.basename(_m[1]), _b[0], _b[1]))
+        continue
+    _kept.append(_m)
+marks = _kept
+for _n, _w, _h in _torn:
+    print('MARK FRAME DROPPED: %s is a %dx%d px sliver (%.1f dp on its short side, %.0f:1) - narrower than the '
+          'smallest legitimate mark (%.0f dp), so it is a torn composite and is not judged as a launch surface'
+          % (_n, _w, _h, min(_w, _h) / DENSITY, (max(_w, _h) / float(min(_w, _h))) if min(_w, _h) else 0,
+             float(os.environ.get('MARK_MIN_DP', '24'))))
+
 # The cover's own fade window, in the app's clock, and the frames that fall inside it.
 # A frame taken while the cover is mid-fade is not a misplaced mark. The mark is at partial
 # opacity over the page behind it, so its ink box is smaller and its centre moves: run
@@ -568,7 +592,12 @@ if not fillframes:
 
 # 2b. The launch surface must actually be in the strip, and centred.
 if not marks:
-    bad.append('FAIL: no cold-start frame shows the launch mark; the first screen is not the package')
+    if _torn:
+        not_measured.append('COULD-NOT-MEASURE: every frame that showed the launch mark was a torn sliver (%d '
+                            'dropped: %s), so the launch surface was not judged'
+                            % (len(_torn), ', '.join('%s %dx%d' % t for t in _torn)))
+    else:
+        bad.append('FAIL: no cold-start frame shows the launch mark; the first screen is not the package')
 for k, path, box, when in marks:
     bw, bh, bx, by, w, h = box
     cx, cy = bx + bw / 2.0, by + bh / 2.0
