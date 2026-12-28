@@ -1764,3 +1764,4 @@ seen prism-payload-v89
 failcount 2026-12-26T11:30:43Z 557 of 2113
 failcount 2026-12-26T19:59:52Z 559 of 2028, window narrowed 2113 to 2028, two more unamended bodies in view
 failcount 2026-12-28T11:18:32Z 559 of 2201
+failcount 2026-12-28T12:17:26Z 126 of 2202
