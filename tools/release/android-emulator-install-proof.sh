@@ -118,9 +118,30 @@ while :; do
 done
 [ "$BOOTED" = yes ] || exit 3
 
+# 3b. BOOTED IS NOT READY. Run 52278694028 booted at 302s and then failed the install with
+#     "adb: failed to install ...: cmd: Failure calling service package: Broken pipe (32)" - the package manager
+#     service was not answering yet, which under software emulation is minutes after sys.boot_completed. The
+#     device is asked whether it can answer a package query before the package is pushed to it, and the install
+#     itself is retried, because a broken pipe at this point is the device's timing and not the package's fault.
+READY=no
+for i in $(seq 1 60); do
+  if "$ADB" -s emulator-5554 shell cmd package list packages >/dev/null 2>&1; then READY=yes; break; fi
+  echo "  package manager not answering yet (${i}0s after boot)"
+  sleep 10
+done
+[ "$READY" = yes ] || { echo "COULD-NOT-RUN: the device booted and its package manager never answered, so no install could be attempted"; exit 3; }
+echo "package manager answering"
+
 # 4. THE PROOF IS THE INSTALL. Everything below reads the DEVICE, never the build.
-"$ADB" -s emulator-5554 install -r "$APK" > /tmp/mkt-install.log 2>&1
-IRC=$?
+IRC=1
+for attempt in 1 2 3; do
+  "$ADB" -s emulator-5554 install -r "$APK" > /tmp/mkt-install.log 2>&1
+  IRC=$?
+  [ "$IRC" -eq 0 ] && break
+  grep -q "Broken pipe" /tmp/mkt-install.log || break
+  echo "  install attempt $attempt hit a broken pipe; waiting 20s and retrying"
+  sleep 20
+done
 tail -3 /tmp/mkt-install.log | sed 's/^/    /'
 [ "$IRC" -eq 0 ] || { echo "FAIL: adb install exited $IRC, so the package is not on the device and nothing was proven"; exit 1; }
 "$ADB" -s emulator-5554 shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx "package:$PKG" \
