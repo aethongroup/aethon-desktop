@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.99 - 2026-12-28
+- A path that does not exist on the site now answers with an error a program can read, instead of the site's own page pretending it was found, and the number this build carries is derived from the tree it actually ships, so the app and the site agree on one build again. // أي مسار مش موجود على الموقع بقى بيرد بخطأ يقدر البرنامج يقراه، بدل ما صفحة الموقع نفسها ترد كأنها لقيته، والرقم اللي البيلد ده شايله بقى مشتق من الشجرة اللي بيتشحن بيها فعلاً، فالتطبيق والموقع بقوا متفقين على بيلد واحد تاني.
 ## 2.2.98 - 2026-12-27
 - The console page moved, so the number moved with it: this build carries the console page at v2b7a9f3, and the phone page inside the app is regenerated from that same page, so the app and the site are one number and one build again. // صفحة الكونسول اتغيّرت، فالرقم اتحرك معاها: البيلد ده شايل صفحة الكونسول ببيلد v2b7a9f3، وصفحة الموبايل جوه التطبيق اتعملت من نفس الصفحة، فالتطبيق والموقع بقوا رقم واحد وبيلد واحد تاني.
 ## 2.2.97 - 2026-12-26
