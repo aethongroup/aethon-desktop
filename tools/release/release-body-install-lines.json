@@ -1,0 +1,70 @@
+{
+ "_note": "Release bodies edited on 2026-12-28 to say plainly that no device or emulator ran these bytes. A body edit is a mutation of a published release, so the before and after of every one is kept here: the two sha256 values are of the body text as read from the API, before and after the PATCH. No tag moved, no asset was added or replaced, and no release was created or deleted. The reason: seven Android bodies said neither that the APK was installed nor that it was not measured, which is the shape that lets a reader assume it was tested. tools/release/check-body-says-install.py is the rule they now satisfy.",
+ "patched_at": "2026-12-28T09:40:39Z",
+ "repo": "aethongroup/aethon-desktop",
+ "releases": [
+  {
+   "tag": "alhayat-room-android-v1.5.326",
+   "sentence_added": "Not measured: no device or emulator ran these bytes; nothing was measured on a device for this build.",
+   "body_sha256_before": "753d9673a4f313b18316d8d55fc2ac3c91bda93b3be90d334f9bc94330f5a59e",
+   "body_sha256_after": "391e7da02acf22318dc64fab7d5b0b1f6ecfe6db6e9729e919330f2b0e41ef9a",
+   "body_lines_before": 10,
+   "body_lines_after": 11,
+   "note": "gained the line and nothing else"
+  },
+  {
+   "tag": "eon-android-v1.12.37",
+   "sentence_added": "Not measured: no device or emulator ran these bytes; nothing was measured on a device for this build.",
+   "body_sha256_before": "1ad2f7e9bbdf0fdf6d3bc57c12c6d02265eaba8a83380191fab07bb031da7832",
+   "body_sha256_after": "ba7d904aefb1756733fe46791b652c633d06fd6e85b44dea932ed2a264f74183",
+   "body_lines_before": 1,
+   "body_lines_after": 3,
+   "note": "gained the line and nothing else"
+  },
+  {
+   "tag": "forge-android-v1.0.57",
+   "sentence_added": "Not measured: no device or emulator ran these bytes; nothing was measured on a device for this build.",
+   "body_sha256_before": "e38e8836c594b6f8bcd2e3b6023743fe4ecd08ed4a48da914b1ff6877263050b",
+   "body_sha256_after": "0d8800f0e9ba6324878355d17984e5c0ec79fe95684da4e767bb2800ea2d34cf",
+   "body_lines_before": 1,
+   "body_lines_after": 3,
+   "note": "gained the line and nothing else"
+  },
+  {
+   "tag": "ident-android-v2.2.97",
+   "sentence_added": "Not measured: no device or emulator ran these bytes; nothing was measured on a device for this build.",
+   "body_sha256_before": "69b78c6d3b934e01d6bf37e527a6e07855109e773d503bf5aef7c23e39c1845e",
+   "body_sha256_after": "1d4a38ead5f0fbfa421957aa1f0fdbad62bb12351341666f3ee4ac90b018c9bc",
+   "body_lines_before": 10,
+   "body_lines_after": 11,
+   "note": "gained the line and nothing else"
+  },
+  {
+   "tag": "orion-android-v0.6.37",
+   "sentence_added": "Not measured: no device or emulator ran these bytes; nothing was measured on a device for this build.",
+   "body_sha256_before": "4d0231da76daed0d10578fb6fbf69ab2dde1c7606c574b7ffcd3ac064f5f703e",
+   "body_sha256_after": "d784dc9af1ac4d41551119701a6e032926a470cc22d88b2d99a1e9892c79ddf3",
+   "body_lines_before": 12,
+   "body_lines_after": 13,
+   "note": "gained the line and nothing else"
+  },
+  {
+   "tag": "prism-android-v1.0.158",
+   "sentence_added": "Not measured: no device or emulator ran these bytes; nothing was measured on a device for this build.",
+   "body_sha256_before": "a373d5739325c44d755228db40aec0c368e5b2ff36b34b534fc998c281e22142",
+   "body_sha256_after": "cfaabc3c28ff17b771f75fd5277adc5d9939c7d67c1f0fcd34ce1efb1b04143f",
+   "body_lines_before": 4,
+   "body_lines_after": 5,
+   "note": "gained the line and nothing else"
+  },
+  {
+   "tag": "stash-android-v1.1.5",
+   "sentence_added": "Not measured: no device or emulator ran these bytes; nothing was measured on a device for this build.",
+   "body_sha256_before": "227117d913102a83039a8a2a5016136279f389adab300a575e0943a49fe71764",
+   "body_sha256_after": "47d011f4a594977684a45433b9b6df8a1a732317e0d173ae4277d41127beb597",
+   "body_lines_before": 40,
+   "body_lines_after": 41,
+   "note": "kept its existing install constraint verbatim and gained the line beside it"
+  }
+ ]
+}
