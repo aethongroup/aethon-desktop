@@ -60,10 +60,22 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         live = this;
         String path = "/";
+        /* THE FRAGMENT IS THE SECRET, AND IT MUST SURVIVE THIS BOUNDARY. A class link carries the room in
+           its path and the room's token in its fragment - the page puts it there deliberately, because the
+           fragment is the one part of an address a browser never sends to a server. This method used to read
+           getData().getPath() alone, so a link opened in the app arrived at the page as
+           http://127.0.0.1:<port>/r/<room> with an empty hash: no token, no join, the join screen on a fresh
+           install and on every launch after it, and the link the teacher sends did nothing at all. Measured
+           2026-12-28 from the page's own reader (JOIN_LINK reads location.hash) and this file. The fragment is
+           now handed on unchanged: it stays out of the local server's request line, which is why it is a
+           fragment, and the room stays in the path because a room name is not the secret. */
+        String frag = "";
         Intent it = getIntent();
         if (it != null && it.getData() != null) {
             String p = it.getData().getPath();
             if (p != null && p.startsWith("/r/")) path = p;
+            String f = it.getData().getFragment();
+            if (f != null && !f.isEmpty()) frag = "#" + f;
         }
         if (it != null && it.getStringExtra("room") != null) {
             room = it.getStringExtra("room");
@@ -164,7 +176,7 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
-        web.loadUrl("http://127.0.0.1:" + port + path);
+        web.loadUrl("http://127.0.0.1:" + port + path + frag);
         /* Did this launch follow an update? Asked after the page is handed its URL, so the notice lands
            over a page that is on its way, and answered from the installed package rather than from a
            build constant. See showUpdateNoticeIfAny for why the app says this itself instead of asking

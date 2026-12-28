@@ -226,6 +226,49 @@ launch() {  # $1 = extra or empty
   return 1
 }
 
+# --- the link case: a class link's fragment must reach the page ------------------------------------
+# A CLASS LINK PUTS THE TOKEN IN THE FRAGMENT so that no server ever sees it - the page says so in its own
+# reader, and it reads the room and the token from location.hash and nowhere else. The wrapper used to hand the
+# page only the path, so a link opened in the app arrived with an empty hash, autoEnter found no token, and the
+# link the teacher sends did nothing. This case is the one that would have caught that: it launches the app with
+# a link whose fragment carries a probe room and a token that is deliberately not a real one, and asserts that
+# the page KEPT both. It does not assert that the join succeeded - a probe token cannot join anything - so the
+# launch itself is judged as link_bad: the join screen, with a reason on it.
+PROBE_ROOM="ah-link-probe"
+PROBE_TOKEN="probe-token-not-a-real-one"
+LINK="https://alhayat-789.pages.dev/r/$PROBE_ROOM#room=$PROBE_ROOM&t=$PROBE_TOKEN"
+echo "--- link case: a launch from a class link"
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+sleep 2
+adb shell am start -a android.intent.action.VIEW -d "'$LINK'" >/dev/null 2>&1 || fail "the link could not be handed to the app"
+sleep 12
+LINK_ST=$(ask "$SCREEN_JS")
+echo "  link: the page says ${LINK_ST:-(nothing - the page could not be asked)}"
+case "$LINK_ST" in
+  "") fail "link: the page could not be asked, so nothing about the link path was measured" ;;
+  *)
+    # THE FRAGMENT, NOT THE PATH. A check that accepted "the launch had a path" would have been green through
+    # this whole defect, so the room has to be the one the link carried and the token has to be there at all.
+    case "$LINK_ST" in
+      *"\"stored_room\":\"$PROBE_ROOM\""*) : ;;
+      *) fail "link: the page did not keep the room the link carried - the fragment was dropped between the intent and the page, which is what made a class link do nothing" ;;
+    esac
+    case "$LINK_ST" in
+      *'"stored_tok":""'*) fail "link: the page kept no token from the link's fragment - the secret the link carries did not reach the page" ;;
+      *) : ;;
+    esac
+    while IFS= read -r line; do
+      [ -n "$line" ] && fail "link: $line"
+    done <<EOF
+$(judge_state "$LINK_ST")
+$(judge_launch link_bad "$LINK_ST")
+EOF
+    [ -z "$(judge_state "$LINK_ST")$(judge_launch link_bad "$LINK_ST")" ] && echo "  PASS: link - the fragment reached the page, and a link that cannot join showed the join screen with its reason" ;;
+esac
+capture "link"
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+
 # --- the closed case: no extra, no socket ------------------------------------------------------------
 echo "--- closed case: launched with no extra"
 launch "" || fail "the app never reported its layout in the closed case"
@@ -334,6 +377,12 @@ SCREEN_JS='(() => {
     name_field: vis("in-name"),
     connected: /Connected|متصل/.test(t),
     credit: t.indexOf("مرخص من وزارة العمل") >= 0,
+    /* WHAT THE PAGE KEPT FROM THE LINK. The page reads the room and the token out of the URL fragment and
+       stores them, then clears the hash from the address bar. So the proof of "the fragment arrived" is not
+       location.hash - it is these two values, and they are the only evidence that a link launch handed the
+       page its secret instead of an empty hash. */
+    stored_room: (() => { try { return JSON.parse(localStorage.getItem("bench.room") || "\"\"") || ""; } catch (e) { return ""; } })(),
+    stored_tok: (() => { try { return JSON.parse(localStorage.getItem("bench.tok") || "\"\"") || ""; } catch (e) { return ""; } })(),
     text_len: t.length
   });
 })()'
