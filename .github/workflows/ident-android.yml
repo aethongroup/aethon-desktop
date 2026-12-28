@@ -393,7 +393,12 @@ jobs:
         shell: bash
         run: |
           set +e
-          apk="$GITHUB_WORKSPACE"/android/sentrix/app/build/outputs/apk/release/app-release.apk
+          # IDENT IS THE ONE PRODUCT WHOSE BUILD DOES NOT WRITE INTO app/build/outputs. Measured 2026-12-28 in run
+          # 52366830787: this step printed "COULD-NOT-RUN: .../android/sentrix/app/build/outputs/apk/release/
+          # app-release.apk is not in this checkout", because build.sh writes two APKs to $GITHUB_WORKSPACE/apk/
+          # and names them IDENT-Android-<version>[-store].apk. Naming a path the build never writes is the same
+          # defect as globbing a name that does not exist - so this names the store APK the build actually made.
+          apk="$GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_store }}-store.apk"
           if [ ! -f "$apk" ]; then
             echo "COULD-NOT-RUN: $apk is not in this checkout, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
             echo "::warning title=No built APK for this product::the icon in $apk was not measured"
