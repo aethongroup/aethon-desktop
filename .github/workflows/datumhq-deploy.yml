@@ -45,6 +45,26 @@ jobs:
           fetch-depth: 0
           path: site-datum
 
+      # THE RULE THIS DEPLOY IS GATED BY LIVES IN THIS REPOSITORY, SO THIS RUN CHECKS IT OUT.
+      #
+      # Measured 2026-12-28, run 52263366012: this workflow checked out site-datum only, so
+      # tools/deploy.sh found no harness copy and said so in its own line - "the assertion used: the
+      # site's own copy ... the harness copy was not present - this is the older rule" - then ran that
+      # older rule and refused a correct alhayat/mac row. The older rule reads the platform kind from
+      # the row's `file` name, and the alhayat mac and mac-intel rows are retired rows that carry no
+      # `file` at all, only a door: no extension to filter on, so every release matched and the row was
+      # judged against a newer release that ships no dmg.
+      #
+      # Two copies of one rule is the defect behind that defect. The copy in this repository is the
+      # rule: it decides by the row's platform, not by its file name, and its self-test carries the
+      # measured cases. site-datum no longer implements it. This checkout is what makes that true at
+      # run time, so the path must stay `harness` - tools/deploy.sh looks there and nowhere else.
+      - name: The rule that judges the feed, at this run's own commit
+        uses: actions/checkout@v4
+        with:
+          path: harness
+          fetch-depth: 1
+
       - uses: actions/setup-node@v4
         with:
           # Wrangler, which does the Pages upload, refuses to run on Node 20: on 2026-12-22 the deploy

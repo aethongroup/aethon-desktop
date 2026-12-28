@@ -395,6 +395,27 @@ async function selfTest() {
   let r = check(feedOk, releases, families);
   ok(r.failures.length === 0, 'a mac row on the newest release that carries a dmg passes while a newer release carries none');
 
+  // The 2026-12-28 shape, and the one this fixture did not model: a RETIRED ROW WITH NO `file` AT ALL.
+  //
+  // alhayat/mac and alhayat/mac-intel in the served feed carry {state: retired, door: /dl/alhayat-room/mac,
+  // tag: alhayat-desktop-v2.6.24} and nothing else - no file name to read an extension from. A rule that
+  // filters candidates by the row's extension therefore has nothing to filter on, matches every release,
+  // and calls a correct row stale against a newer release that ships no dmg. That is exactly what the
+  // deploy ran on 2026-12-28 (site-datum's older copy, "the harness copy was not present"), and it
+  // refused a deploy whose rows were right. The row's platform is in the feed itself, so the case below
+  // is the data that broke it, not the data the rule was written from.
+  const doorFeed = { products: { alhayat: { platforms: {
+    mac: { state: 'retired', retired: true, retired_of: 'alhayat-room', door: '/dl/alhayat-room/mac', tag: 'alhayat-desktop-v2.6.24' },
+    'mac-intel': { state: 'retired', retired: true, retired_of: 'alhayat-room', door: '/dl/alhayat-room/mac-intel', tag: 'alhayat-desktop-v2.6.24' }
+  } } } };
+  const doorReleases = [
+    rel('alhayat-desktop-v2.6.24', '2026-12-18T19:07:29Z', ['Al-Hayat-2.6.24-arm64.dmg', 'Al-Hayat-2.6.24-x64.dmg', 'Al-Hayat-2.6.24-x64.exe']),
+    rel('alhayat-desktop-v2.6.25', '2026-12-22T20:38:20Z', ['Al-Hayat-2.6.25-x64.exe', 'Al-Hayat-2.6.25-x86_64.AppImage'])
+  ];
+  const doorFamilies = { alhayat: { mac: ['alhayat-desktop-v'], 'mac-intel': ['alhayat-desktop-v'], windows: ['alhayat-desktop-v'] } };
+  const rd = check(doorFeed, doorReleases, doorFamilies);
+  ok(rd.failures.length === 0, 'a row with no file name is judged by its platform, so a newer release that carries no dmg does not make it stale');
+
   // A row genuinely behind: 1.10.65 carries a dmg, so the mac row must name it.
   const releasesWithDmg = releases.map((x) => x.tag_name === 'lucid-desktop-v1.10.65'
     ? rel('lucid-desktop-v1.10.65', '2026-12-16T07:12:35Z', ['LUCID-1.10.65.AppImage', 'LUCID-1.10.65-arm64.dmg', 'LUCID-1.10.65-x64.dmg'])
