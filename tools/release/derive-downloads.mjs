@@ -3366,6 +3366,13 @@ const WEB_APPS = {
      which build is running, and that fix belongs in the hub's own version document. */
   nur: 'https://nur-bpc.pages.dev/',
   orion: 'https://orion-2t5.pages.dev/',
+  /* ORBIT IS ORION'S WEB BUILD UNDER ITS OWN NAME, and it is a product in the feed with its own rows, so it
+     needs its own entry: a product absent from this map never enters the web loop and its rows are written
+     with no comparison at all. Measured 2026-12-28: six orbit rows carried "the product site could not be
+     read" for 28 generations, since 2026-12-27T12:41:39Z, while orion-2t5.pages.dev/version.json answered
+     200 with version 0.6.71 - the site was readable the whole time and the row was compared against a site
+     line that was never built for it. The alias note below the product table is why the two are one site. */
+  orbit: 'https://orion-2t5.pages.dev/',
   hub: 'https://datum-hub-4o8.pages.dev/',
   /* MEASURED 2026-12-25: alhayat-room.aethongroup.workers.dev/version.json answers version 1.5.227 and
      webVersion 1.5.227 today, so it is a usable web document right now. When the room's /version.json becomes
