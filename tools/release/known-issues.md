@@ -2357,3 +2357,25 @@ release came from:
 Not built tonight. What it needs before it is built: a fixture proving that a release published from a commit
 without the mark job still produces exactly one generation, on main's code, and that the run it creates is
 identified in the log so a reader can see which tree generated.
+
+## Eight desktop containers package a web build older than their site (PRODUCT defect, recorded 2026-12-28)
+
+THIS IS NOT A MEASUREMENT PROBLEM AND THE FIX IS NOT A THRESHOLD. Eight published desktop builds carry a page
+older than the site they belong to, so a person who downloads one today gets a stale page inside it. The fix is
+re-cutting those desktop builds, not adjusting a gate.
+
+Measured by tools/release/desk-behind-fleet.sh on 2026-12-28 (run 52218296349, step 5): "0 in step or ahead,
+8 behind, 15 not measured, 3 not applicable - 8 of 24 families compared".
+
+    BEHIND LUCID desktop (lucid-desktop-v1.10.179, build-identity-linux.json)
+    BEHIND LUCID desktop (lucid-desktop-v1.10.179, build-identity-win.json)
+    BEHIND PRISM desktop (prism-desktop-v1.0.157, build-identity-linux.json)
+    BEHIND PRISM desktop (prism-desktop-v1.0.157, build-identity-win.json)
+    BEHIND FORGE mac (forge-mac-v1.0.56, build-identity-mac.json)
+    BEHIND CORTEX desktop (cortex-desktop-v5.162.26, build-identity-win.json)
+    BEHIND LUCID desktop (linux family) (lucid-desktop-linux-v1.10.49, build-identity-linux.json)
+    BEHIND LUCID desktop (win family) (lucid-desktop-win-v1.10.49, build-identity-win.json)
+
+What it owes: a re-cut of each of those six families (eight containers), and the standing red that used to be
+six clears as they land. The gate's own baseline - six behind of nine compared - is a separate matter and is not
+what this item is about.
