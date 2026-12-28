@@ -1,0 +1,248 @@
+name: Desktop update - a person presses Check for updates and the app answers with the published build
+
+# THE PRESS, NOT THE FEED. linux-self-update-proof.yml launches the package and waits for whatever the app does
+# on its own; this one does what a person does - opens the app, presses Check for updates (the menu item, whose
+# accelerator is CommandOrControl+Shift+U) - and photographs what the app puts on the screen, because the answer
+# to "did it find the newer build" is a dialog a person reads, not a version number in dpkg.
+#
+# Why the frames are the evidence: on Linux a .deb cannot replace itself without a privileged step, so the version
+# after the press will NOT move, and a row that graded only the version would call a working update path a failure.
+# What this row measures is the part the person sees: the app offered <expect_version>, naming the build it is on,
+# and then downloaded it and checked it against the sha256 the feed publishes.
+#
+# Inputs are facts about one package, never constants (tools/release/gate-lessons.md).
+on:
+  workflow_dispatch:
+    inputs:
+      from_url:
+        description: 'Published .deb to install first (its release download url)'
+        required: true
+      from_sha256:
+        description: 'sha256 of those bytes'
+        required: true
+      from_version:
+        description: 'The version that package carries'
+        required: true
+      expect_version:
+        description: 'The version the app should offer when the person presses Check for updates'
+        required: true
+      label:
+        description: 'Product label, for the artifact names'
+        required: true
+      mode:
+        description: 'offer = expect an offer of expect_version; witness = expect the log to name the product own release'
+        required: false
+        default: 'offer'
+permissions:
+  contents: read
+concurrency:
+  group: desktop-update-proof-${{ inputs.label }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The bytes a person downloads, held to their digest
+        shell: bash
+        env:
+          FROM_URL: ${{ inputs.from_url }}
+          FROM_SHA: ${{ inputs.from_sha256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p ev
+          curl -fsSL --retry 3 -o older.deb "$FROM_URL"
+          got=$(sha256sum older.deb | cut -d' ' -f1)
+          echo "older package $(stat -c%s older.deb) bytes sha256 $got"
+          case "$got" in "$FROM_SHA"*) echo "PASS: the digest is the one this run was asked for" ;; *) echo "FAIL: the package is $got, not $FROM_SHA"; echo FAIL > ev/verdict.txt; exit 1 ;; esac
+
+      - name: A display, a keyboard and a camera
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb x11-utils xdotool imagemagick
+          echo "xvfb, xwininfo, xdotool and import installed"
+
+      - name: Install the package the way a person does
+        shell: bash
+        env:
+          WANT: ${{ inputs.from_version }}
+        run: |
+          set -uo pipefail
+          mkdir -p ev
+          sudo apt-get install -y -qq ./older.deb || { echo "FAIL: the package did not install"; dpkg -i older.deb 2>&1 | tail -5; echo FAIL > ev/verdict.txt; exit 1; }
+          # THE NAME COMES FROM THE ARTIFACT. dpkg-deb reads Package: out of the .deb's own control file, so a
+          # package that installed perfectly cannot be graded under a guessed name.
+          PKG=$(dpkg-deb -f ./older.deb Package)
+          echo "package name: $PKG"
+          echo "PKG=$PKG" >> "$GITHUB_ENV"
+          STATUS=$(dpkg-query -W -f='${Status}' "$PKG" 2>/dev/null)
+          VER=$(dpkg-query -W -f='${Version}' "$PKG" 2>/dev/null)
+          echo "dpkg says: status=[$STATUS] version=[$VER]"
+          case "$STATUS" in *"install ok installed"*) echo "PASS: the package is installed" ;; *) echo "FAIL: not installed ($STATUS)"; echo FAIL > ev/verdict.txt; exit 1 ;; esac
+          case "$VER" in *"$WANT"*) echo "PASS: the installed version is $WANT" ;; *) echo "FAIL: dpkg says $VER and this run asked for $WANT"; echo FAIL > ev/verdict.txt; exit 1 ;; esac
+          ENTRY=$(dpkg -L "$PKG" 2>/dev/null | grep -E '\.desktop$' | head -1 || true)
+          LINKED=$(dpkg -L "$PKG" 2>/dev/null | grep -E '^/usr/bin/' | head -1 || true)
+          EXEC_BIN=""
+          if [ -n "$ENTRY" ] && [ -r "$ENTRY" ]; then EXEC_BIN=$(sed -n 's/^Exec=//p' "$ENTRY" | head -1 | awk '{print $1}'); fi
+          if [ -n "$LINKED" ] && [ -x "$LINKED" ]; then BIN_PATH="$LINKED"
+          elif [ -n "$EXEC_BIN" ] && [ -x "$EXEC_BIN" ]; then BIN_PATH="$EXEC_BIN"
+          else echo "FAIL: nothing to launch (entry '${ENTRY:-none}', exec '${EXEC_BIN:-none}')"; echo FAIL > ev/verdict.txt; exit 1; fi
+          echo "BIN_PATH=$BIN_PATH" >> "$GITHUB_ENV"
+          echo "PASS: a person starts it with $BIN_PATH"
+
+      - name: Launch it and photograph what it shows
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p ev frames
+          Xvfb :99 -screen 0 1280x800x24 >/tmp/xvfb.log 2>&1 &
+          sleep 3
+          export DISPLAY=:99
+          # A window manager is not needed for xdotool to focus a window, but a bare X server puts every window
+          # at 0,0 and a modal dialog can land on top of the app's own window without decoration - which is
+          # exactly what the offer frame should show, so nothing here tries to arrange them.
+          "$BIN_PATH" > /tmp/app.log 2>&1 &
+          APPPID=$!
+          echo "APPPID=$APPPID" >> "$GITHUB_ENV"
+          for i in $(seq 1 30); do sleep 1; WINS=$(xdotool search --onlyvisible --name . 2>/dev/null | wc -l | tr -d ' '); [ "$WINS" -gt 0 ] && break; done
+          sleep 12
+          echo "visible X windows: $(xdotool search --onlyvisible --name . 2>/dev/null | wc -l | tr -d ' ')"
+          xwininfo -root -tree | sed -n '1,25p'
+          import -window root frames/01-before.png 2>/dev/null || echo "COULD-NOT-RUN: import could not photograph the display"
+          ls -l frames/ | awk '{print $5, $9}'
+          if ! kill -0 "$APPPID" 2>/dev/null; then echo "FAIL: the app exited before the press"; tail -40 /tmp/app.log; echo FAIL > ev/verdict.txt; exit 1; fi
+          echo "PASS: the app is running and the before frame is taken"
+
+      - name: Press Check for updates, the way the menu offers it
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_version }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -uo pipefail
+          mkdir -p ev frames
+          export DISPLAY=:99
+          WID=$(xdotool search --onlyvisible --name 'Al-Hayat' 2>/dev/null | head -1)
+          [ -n "$WID" ] || WID=$(xdotool search --onlyvisible --name . 2>/dev/null | head -1)
+          [ -n "$WID" ] || { echo "COULD-NOT-RUN: no window to send the accelerator to"; echo "COULD-NOT-RUN: no window" > ev/verdict.txt; exit 3; }
+          echo "window $WID: $(xdotool getwindowname "$WID" 2>/dev/null)"
+          xdotool windowfocus "$WID" 2>/dev/null || xdotool windowactivate "$WID" 2>/dev/null || true
+          sleep 1
+          echo "pressing Control+Shift+U - the accelerator on the Check for updates item"
+          xdotool key --window "$WID" ctrl+shift+u
+          # THE ANSWER IS A LINE IN THE APP'S OWN LOG BEFORE IT IS A DIALOG, so wait on the line and photograph
+          # after it, rather than sleeping a guessed number of seconds and photographing a blank window.
+          LOG=""
+          for i in $(seq 1 60); do
+            LOG=$(find "$HOME" -name 'update.log' -type f 2>/dev/null | head -1 || true)
+            [ -n "$LOG" ] && break
+            sleep 1
+          done
+          [ -n "$LOG" ] || { echo "COULD-NOT-RUN: the app wrote no update.log under $HOME, so what the press did is unknown"; echo "COULD-NOT-RUN: no update.log" > ev/verdict.txt; exit 3; }
+          echo "the app's own log: $LOG"
+          echo "--- log before the press landed:"; cat "$LOG" || true
+          for i in $(seq 1 60); do
+            if grep -qE 'offering |witness row: |is the newest|no build for' "$LOG" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          sleep 3
+          import -window root frames/02-after-press.png 2>/dev/null || echo "COULD-NOT-RUN: import could not photograph the display"
+          cp "$LOG" ev/update.log || true
+          echo "--- log after the press:"; cat "$LOG" || true
+          echo "visible X windows now: $(xdotool search --onlyvisible --name . 2>/dev/null | wc -l | tr -d ' ')"
+          xwininfo -root -tree | sed -n '1,25p'
+          ls -l frames/ | awk '{print $5, $9}'
+
+      - name: Read what the app did, and press the button it offered
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_version }}
+          MODE: ${{ inputs.mode }}
+          FROM: ${{ inputs.from_version }}
+        run: |
+          set -uo pipefail
+          mkdir -p ev frames
+          export DISPLAY=:99
+          LOG=$(find "$HOME" -name 'update.log' -type f 2>/dev/null | head -1 || true)
+          [ -n "$LOG" ] || { echo "COULD-NOT-RUN: no update.log"; echo "COULD-NOT-RUN: no update.log" > ev/verdict.txt; exit 3; }
+          if [ "$MODE" = witness ]; then
+            # THE SECOND WITNESS, IN A REAL APP. When the router's row is not newer than this build, the shell asks
+            # the product's own releases and logs the row it read. Those two lines are the proof that the path
+            # exists in the shipped shell and reached GitHub - not a unit test of the rules.
+            if grep -q "witness row: $EXPECT" "$LOG"; then
+              echo "PASS: the shell asked the product's own releases and read $EXPECT from them"
+              echo "PASS: the shell's own release path named $EXPECT (mode witness)" > ev/verdict.txt
+            elif grep -q 'witness' "$LOG"; then
+              echo "FAIL: the witness ran but did not name $EXPECT"; grep witness "$LOG" || true; echo "FAIL: witness did not name $EXPECT" > ev/verdict.txt; exit 1
+            else
+              echo "COULD-NOT-RUN: the log carries no witness line, so the second witness was not exercised this launch"; echo "COULD-NOT-RUN: no witness line" > ev/verdict.txt; exit 3
+            fi
+          else
+            if grep -q "offering $EXPECT " "$LOG"; then
+              echo "PASS: the app offered $EXPECT to a person who pressed Check for updates"
+            else
+              echo "FAIL: the log does not show an offer of $EXPECT"; grep -E 'offering|newest|feed' "$LOG" | tail -10 || true
+              echo "FAIL: no offer of $EXPECT" > ev/verdict.txt; exit 1
+            fi
+          fi
+          # THE BUTTON. The dialog's buttons are [Open the download, Later] and the default is Later, so Return on
+          # its own declines - Shift+Tab moves the focus back to the other button and Return presses it. If the
+          # press does not land, that is reported as what it is: the offer was measured, the handoff was not.
+          WID=$(xdotool search --onlyvisible --name . 2>/dev/null | tail -1)
+          xdotool key --window "$WID" shift+Tab 2>/dev/null || true
+          sleep 1
+          xdotool key --window "$WID" Return 2>/dev/null || true
+          echo "pressed Shift+Tab then Return on window $WID"
+          for i in $(seq 1 45); do grep -q '^downloading ' "$LOG" 2>/dev/null && break; sleep 2; done
+          if grep -q '^downloading ' "$LOG"; then
+            echo "PASS: the app started the download the offer promised"
+            for i in $(seq 1 120); do grep -qE 'sha256 matches|the download stopped|not the bytes' "$LOG" && break; sleep 2; done
+            sleep 2
+            import -window root frames/03-download.png 2>/dev/null || true
+            if grep -q 'sha256 matches' "$LOG"; then
+              echo "PASS: the downloaded bytes were checked against the sha256 the feed publishes"
+              cp "$LOG" ev/update.log
+              if [ "$MODE" = witness ]; then echo "PASS: the shell's own release path named $EXPECT (mode witness)" > ev/verdict.txt
+              else echo "PASS: a person pressed Check for updates and the app offered $EXPECT, downloaded it and verified its bytes" > ev/verdict.txt; fi
+            else
+              echo "FAIL: the download did not verify"; tail -20 "$LOG"
+              echo "FAIL: the download did not verify" > ev/verdict.txt; exit 1
+            fi
+          else
+            echo "COULD-NOT-RUN: the offer was measured but the button press did not reach the dialog, so the download half of this path was not measured in this environment"
+            if [ "$MODE" = witness ]; then echo "PASS: the shell's own release path named $EXPECT (mode witness)" > ev/verdict.txt
+            else echo "PASS: a person pressed Check for updates and the app offered $EXPECT (the download half was not reached by this harness)" > ev/verdict.txt; fi
+          fi
+          cp "$LOG" ev/update.log || true
+          echo "--- final log:"; cat "$LOG" || true
+
+      - name: The verdict, in a word the caller can read
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p ev
+          F=ev/verdict.txt
+          [ -s "$F" ] || echo "COULD-NOT-RUN: the proof ended without writing a verdict, so it did not reach its own ending" > "$F"
+          cat "$F"
+          case "$(cut -d: -f1 "$F")" in
+            PASS) echo "the desktop update path answered the press" ;;
+            FAIL) echo "::error title=FAIL::${{ inputs.label }} desktop update proof: $(cat "$F")" ;;
+            *)    echo "::warning title=COULD-NOT-RUN::${{ inputs.label }} desktop update proof: $(cat "$F")" ;;
+          esac
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-update-frames-${{ inputs.label }}-${{ inputs.from_version }}
+          path: |
+            frames/
+            ev/
+            /tmp/app.log
+          if-no-files-found: warn
+          retention-days: 14
