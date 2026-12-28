@@ -35,8 +35,8 @@
     },
     {
       "token": "maktab",
-      "product": "maktab",
-      "reason": "maktab is a product this fleet builds (maktab-android-src, the maktab-library page) and tools/release/products.json does not carry it, so the vocabulary alone cannot see it. It is recorded here rather than added to products.json in the same commit as a lint change: products.json drives the version documents and the page, and adding a product there is its own change with its own gates. Until it is added, this file is where the fact lives."
+      "product": "maktab-library",
+      "reason": "the Android tree is maktab-android-src, so its directory name yields the token maktab while the product the fleet names - on the page, in the feed, in the desktop tag family and in products.json - is maktab-library. The mapping is a name the tree cannot spell out, so it is recorded here rather than guessed by a substring rule."
     }
   ]
 }

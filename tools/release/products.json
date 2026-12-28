@@ -1371,5 +1371,27 @@
       ],
       "_note_copies": "gradle needs its own copy at build time, and until now nothing moved it: the copy was kept in step by hand and nur-android.yml's disagreement check was the only thing that noticed. The copy must already say the current number - a drifted copy is refused rather than overwritten, because overwriting it would hide which side was wrong."
     }
+  },
+  "maktab-library": {
+    "version_from": "maktab-android-src/VERSION.json",
+    "bump": {
+      "rebuild": [],
+      "fields": [
+        "version"
+      ],
+      "_note": "The only version record for this product inside this repository is the Android package's, and the number there is the product's number: 1.0.1, the same one the published desktop tag maktab-library-desktop-v1.0.1 carries, because one version names the product and the platform differs only in what it ships. versionCode is not a field: it is derived from the number by the rule (major*10000 + minor*100 + patch) and the cut refuses when the recorded versionCode and the derived one disagree. rebuild is empty: the page the package carries is composed by alhayat-room/maktab/build-worker.mjs at pack time, so nothing in this repository holds a generated copy that a bump has to re-stamp. The desktop lane takes its version as a dispatch input rather than from a file, so a bump here does not move it - that is a gap in this product's declaration, recorded rather than papered over."
+    },
+    "platforms": [
+      "android",
+      "linux",
+      "windows"
+    ],
+    "assets": {
+      "android": [
+        ".apk"
+      ]
+    },
+    "site": "https://maktab-library.pages.dev",
+    "_note": "MAKTAB, the library: a study library page at maktab-library.pages.dev, a desktop package cut from maktab-library-desktop (tag maktab-library-desktop-v1.0.1, deb / AppImage / exe, listed on the download page) and, from 2026-12-28, an Android package cut from maktab-android-src by .github/workflows/maktab-android.yml and signed with its own key (alias maktab). Declared here because a product that builds and signs and installs while no file in the fleet names it is a product every list-shaped check is blind to - which is how its Android build came to be signed with the room's key. WHAT THIS ENTRY DOES NOT CLAIM: no web block, because the file at alhayat-room/maktab/web/index.html is a 658-byte stub and the real page is composed into the package at pack time - pointing the payload gates at the stub would invite them to compare a shell against a release; no desktop dir or files list, because the desktop package is assembled by maktab-library-desktop/fetch-maktab-library-web.py and this entry does not describe a tree it has not measured; no identity_tree, because the package's identity is read from the artifact itself (tools/release/apk-identity.py --expect-package com.datum.maktab)."
   }
 }
