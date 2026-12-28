@@ -775,6 +775,11 @@ jobs:
           if ! printf '%s\n' "$HAVE" | grep -qE '\.dmg$' && [ "${{ inputs.allow_missing_mac }}" = "true" ]; then
             PMISSING="--allow-missing mac"
             echo "mac is not on this release and the dispatcher declared it missing, so the publisher declares it too"
+            # THE REASON IS THE ONE THAT ACTUALLY HAPPENED. The publisher's default sentence says the mac job was
+            # dispatched and no runner was offered - true of the old path, false of this one, where the leg is not
+            # in the matrix at all. Measured 2026-12-28 on 1.0.159: the body said a leg had been dispatched for a
+            # cut that never scheduled one, which is a document disagreeing with the run that wrote it.
+            PMISSING="$PMISSING --reason \"macOS is not in this release because the dispatcher declared it absent before the build started: no macOS runner has been granted to this fleet - macos-13 was retired by GitHub on 2025-12-04, macos-15-intel and macos-15 both came back with no runner on 2026-12-28 - so the mac leg was not scheduled at all rather than left queueing.\""
           fi
           bash "$GITHUB_WORKSPACE/tools/release/publish-with-platforms.sh" "$RELTAG" --repo ${{ github.repository }} $PMISSING \
             || { echo "FAIL: the draft could not be published (the publisher's own line above says why)"; exit 1; }
@@ -784,7 +789,11 @@ jobs:
           [ "$NOW" = "false" ] || { echo "FAIL: the promote returned and $RELTAG still reads draft=$NOW (release $RELID)"; exit 1; }
           echo "published $RELTAG: every container with bytes on it carries its identity document"
 
-          bash tools/release/provenance-step.sh $RELTAG
+          # ABSOLUTE, because this step cd'd into /tmp/back for the read-back above. The third time this exact
+          # shape bit this step: desk-identity.mjs and the promote were already fixed here for the same reason,
+          # and on 2026-12-28 1.0.159 published correctly and then ended on "bash: tools/release/provenance-step.sh:
+          # No such file or directory", exit 127 - a red on a release that had already published.
+          bash "$GITHUB_WORKSPACE/tools/release/provenance-step.sh" $RELTAG
       - name: Publish the web build the download router reads
         shell: bash
         env:
