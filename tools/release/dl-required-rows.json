@@ -10,7 +10,7 @@
   "feed's 90 rows had arrived since. assert-required-rows.mjs now exits 4 and names them, and this file is",
   "refreshed in a commit with that reason. The one rule that is a promise rather than a snapshot is",
   "web_everywhere below - every product installs from the browser.",
-  "REFRESHED 2026-12-24 from 2026-12-24T08:57:09.011Z: 6 row(s) the feed carries had never been recorded (orbit/android, orbit/linux, orbit/linux-deb, orbit/mac, orbit/mac-intel, orbit/windows). No row was removed - the list only grows, so a row that goes stays required and is reported. ferry/mac and ferry/mac-intel are gone from the feed and stay here on purpose: mac is declared blocked in blocked-platforms.json, and that is what makes their absence a line rather than a red."
+  "REFRESHED 2026-12-24 from 2026-12-24T08:57:09.011Z: 6 row(s) the feed carries had never been recorded (orbit/android, orbit/linux, orbit/linux-deb, orbit/mac, orbit/mac-intel, orbit/windows). No row was removed - the list only grows, so a row that goes stays required and is reported. ferry/mac and ferry/mac-intel were REMOVED on 2026-12-28, and the sentence that kept them was false: it said mac was declared blocked in blocked-platforms.json, and that file's blocked array has been empty. FERRY has never published a dmg - its releases carry ferry-v0.1.26 (exe, AppImage, deb) and ferry-android v0.1.26/27 (apks) and nothing for mac - so those two rows were invented by the generator, and a required row with no release behind it is a red nobody can clear rather than a promise being kept."
  ],
  "snapshot_of": "https://datum-dl.pages.dev/versions.json",
  "generated": "2026-12-24T08:57:09.011Z",
@@ -47,8 +47,6 @@
   "ferry/android",
   "ferry/linux",
   "ferry/linux-deb",
-  "ferry/mac",
-  "ferry/mac-intel",
   "ferry/windows",
   "forge/android",
   "forge/linux",
@@ -80,6 +78,9 @@
   "majlis/mac",
   "majlis/mac-intel",
   "majlis/windows",
+  "maktab-library/linux",
+  "maktab-library/linux-deb",
+  "maktab-library/windows",
   "nur/android",
   "nur/linux",
   "nur/linux-deb",
