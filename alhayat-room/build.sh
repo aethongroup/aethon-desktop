@@ -35,6 +35,12 @@ node check/phone-css.mjs || exit 1
 # one exists rather than here, and its thresholds are the numbers this check's floor comes from.
 node check/button-labels.mjs --self-test >/dev/null || { node check/button-labels.mjs --self-test; exit 1; }
 node check/button-labels.mjs || exit 1
+# AND NO SCREEN PRINTS ITS OWN MARKUP. On 1.5.321 the room's next-lesson line read «الدرس الجاي · <bdi
+# dir="ltr">English</bdi>» on both shells, because bidi()'s markup was escaped downstream. This holds both halves of
+# the shape a build can see: bidi() escapes what it wraps, and nothing escapes what it returns.
+# check/rendered-markup-sweep.mjs is the browser half that walks the real screens for a visible tag.
+node check/rendered-markup.mjs --self-test >/dev/null || { node check/rendered-markup.mjs --self-test; exit 1; }
+node check/rendered-markup.mjs || exit 1
 # A shell swallows prompt/confirm/alert - the phone's WebView has no prompt, so a button wired to it does
 # nothing at all, which is what «+ مجلد» was. The gate has its own planted cases so the shape of a catch is
 # known, then it reads the page's own scripts.

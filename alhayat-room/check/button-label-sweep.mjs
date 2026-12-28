@@ -17,7 +17,11 @@
  *
  * usage: node /tmp/cx/labels.mjs <base-url> <out.json> [widths] [langs]
  */
-import puppeteer from '/tmp/pw/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
+/* WHERE PUPPETEER COMES FROM IS THE RUNNER'S BUSINESS: PUPPETEER_MODULE names the package (default
+   "puppeteer-core") and PUPPETEER_CHROME names the binary (default /usr/bin/google-chrome), so the same script runs
+   on a machine that has it installed globally and on one that keeps it in a scratch directory. */
+const puppeteer = (await import(process.env.PUPPETEER_MODULE || 'puppeteer-core')).default;
+const CHROME = process.env.PUPPETEER_CHROME || '/usr/bin/google-chrome';
 import { writeFileSync } from 'node:fs';
 
 const BASE = process.argv[2] || 'https://alhayat-room.aethongroup.workers.dev';
@@ -123,7 +127,7 @@ const measure = () => {
   return out;
 };
 
-const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
 const results = [];
 for (const lang of LANGS) {
   for (const width of WIDTHS) {

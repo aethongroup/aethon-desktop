@@ -1,10 +1,10 @@
 {
-  "version": "1.5.321",
-  "webVersion": "1.5.321",
+  "version": "1.5.322",
+  "webVersion": "1.5.322",
   "date": "2026-12-28",
   "notes": {
-    "ar": "كل كلمة في أي زرار بقت في نصه بالظبط، والصفحة بقت تقول البيلد اللي هي منه.",
-    "en": "Every button's word sits properly inside it now, and the page names the build it is."
+    "ar": "سطر الدرس الجاي بقى يبان صح من غير كود، ورقم الغرفة في الهيدر بقى يقول حالة الاتصال زي باقي الشاشة.",
+    "en": "The next-lesson line no longer prints its own code, and the room's header chip says the connection state instead of inventing a person."
   },
   "id_def": 4
 }

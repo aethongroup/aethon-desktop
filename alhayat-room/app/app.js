@@ -232,7 +232,13 @@ document.addEventListener("click", async (ev) => {
   setTimeout(() => { btn.textContent = said; btn.classList.remove("ok", "bad"); }, 1600);
 });
 
-const bidi = (x) => String(x == null ? "" : x).replace(LATIN, '<bdi dir="ltr">$1</bdi>');
+/* EVERY RUN THIS WRAPS IS ESCAPED FIRST, BECAUSE WHAT IT RETURNS IS MARKUP. bidi() puts a <bdi dir="ltr"> around
+   each Latin run and the screens that use it render the result as markup; it used to pass its input through
+   untouched, so the two heroes that escaped the result printed the tag itself as text - «الدرس الجاي ·
+   <bdi dir="ltr">English</bdi>» on the phone and on the computer (27 Dec). Escaping here makes the output safe
+   markup by construction, whatever a subject or lesson is called, and the heroes now render it as markup rather
+   than escaping it a second time. escH is declared further down; this body runs at render time, after it. */
+const bidi = (x) => escH(String(x == null ? "" : x)).replace(LATIN, '<bdi dir="ltr">$1</bdi>');
 const tt = (o) => bidi((o && (o[state.lang] || o.ar || o.en)) || "");
 
 /* The rotation walks this order, one curated hue after the next, and turns back
@@ -1475,7 +1481,7 @@ function subjectsHero() {
   const o = overall();
   return `<section class="hero hero-band">
     <div class="hero-main">
-      <div class="hero-k">${escH(n.k)}</div>
+      <div class="hero-k">${n.k}</div>
       <h2 class="hero-t" dir="auto">${n.t}</h2>
       ${n.m ? `<div class="hero-m" dir="auto">${n.m}</div>` : ""}
     </div>
@@ -1490,20 +1496,33 @@ function subjectsHero() {
 
 function heroHTML() {
   const n = nextAction();
-  /* THE COUNT IS SAID ONCE. The header above already carries "N في الغرفة" beside الحياة, and this chip printed
-     the same number a second time in a green pill a few centimetres below it - the same sentence twice, which is a
-     bug and not a status. The chip keeps its real job: it is the only place the room says it is connecting,
-     reconnecting, refused or offline. When the room is connected it says nothing, because the header already did. */
-  const badge = state.room.conn === "refused" ? `<span class="hero-chip bad">${t("refused")}</span>`
-    : state.room.connected ? ""
-    : `<span class="hero-chip">${t(state.room.conn === "connecting" ? "connecting" : state.room.conn === "reconnecting" ? "reconnecting" : "room_offline")}</span>`;
+  /* THE HEADER OWNS THE ROOM'S STATE, SO THIS LINE DOES NOT REPEAT IT. The chip that stood here said «مش متصل
+     بالغرفة» while the header beside الحياة said «1 في الغرفة» - two answers to one question, on one screen (27
+     Dec). The header now reads the connection state, refused included, and a second sentence here would be the
+     same bug in the other direction. */
   return `<section class="hero">
-    <div class="hero-k">${escH(n.k)} ${badge}</div>
+    <div class="hero-k">${n.k}</div>
     <h2 class="hero-t" dir="auto">${n.t}</h2>
     ${n.m ? `<div class="hero-m" dir="auto">${n.m}</div>` : ""}
     <div class="hero-act"><button class="hero-btn" data-go="${n.go}">${n.a}</button></div>
   </section>
   <div class="fold"><span>تحت الخط ده · كل حاجة تانية</span></div>`;
+}
+
+/* THE HEADER CHIP IS THE ROOM'S PRESENCE AND ITS STATE, AND IT USED TO BE NEITHER. It printed
+   Math.max(people.length, 1) - a person invented when there was nobody - beside «في الغرفة», while the chip under
+   the title said «مش متصل بالغرفة» on the same screen (27 Dec). Two answers to one question, and the wrong one was
+   in the header. So the header reads the connection state the rest of the room reads: the count only while the
+   stream is up, and the state's own words when it is not - refused included, in the red the hero chip used to
+   carry. «مفيش حد في الغرفة» when the stream is up and nobody is here, because a 0 beside «في الغرفة» reads as a
+   fault rather than as an empty room. */
+function presence() {
+  const conn = state.room.conn;
+  const up = state.room.connected || conn === "connected";
+  if (up && state.room.people.length) return `<span class="live"><b>${state.room.people.length}</b> ${t("live")}</span>`;
+  if (up) return `<span class="live off">${t("room_empty")}</span>`;
+  const word = conn === "refused" ? "refused" : conn === "connecting" ? "connecting" : conn === "reconnecting" ? "reconnecting" : "room_offline";
+  return `<span class="live off${conn === "refused" ? " bad" : ""}">${t(word)}</span>`;
 }
 
 function viewRoom() {
@@ -1513,7 +1532,7 @@ function viewRoom() {
   const vals = [1, 4, 9, 16, 25];
   return `
   <div class="hd"><div class="hbrand"><img class="cmark" src="brand/alhayat-mark-148.png" alt=""><div><h1>الحياة</h1></div></div>
-    <span class="live"><b>${Math.max(state.room.people.length, 1)}</b> ${t("live")}</span></div>
+    ${presence()}</div>
   ${state.picAsk ? picAskCard() : ""}
   ${heroHTML()}
   <section class="card share">

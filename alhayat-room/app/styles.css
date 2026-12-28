@@ -173,6 +173,10 @@ body.gated::after{display:none}
 .lic{display:block;font-size:10px;color:var(--txt-55);margin-top:5px}
 .live{font-size:10px;font-weight:600;background:var(--s3);border:1px solid var(--hair);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px);color:var(--txt-80)}
 .live b{color:var(--ok);font-weight:700}
+/* THE HEADER CHIP ALSO SAYS THE STATE WHEN THERE IS NO COUNT TO SAY: the same pill, in the quiet colour for
+   connecting and offline, and in the refusal red the hero chip used to carry. */
+.live.off{color:var(--txt-55);font-weight:700}
+.live.off.bad{color:var(--danger);border-color:rgba(255,154,154,.5)}
 /* THE PROGRAM'S MARK, IN THE HEADER, ON EVERY SCREEN. This program started its header with empty space: four nav
    items and nothing that said which program this is, while every other one in the fleet carries its name or its mark.
    One rule rather than seven edits, so no screen can be the one that forgot it. */
