@@ -123,8 +123,21 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content> <mar
         # The retry loaded the packaged splash and that one never printed its painted line either, which is the fact
         # the next person needs; the check's silence about it sent this reader into the run's artifacts.
         WHY=$(grep -m1 'opening screen could not be loaded' "${EV:-}/app.log" 2>/dev/null || true)
+        # AND THE TWO LINES THAT ANSWER "WAS THE FILE THERE". The shell writes its runtime copy with
+        # writeFileSync immediately before it loads it and then stats it, so a failure names a file that
+        # existed a moment earlier; the question a reader actually has is whether it was still on disk when
+        # the load was refused, and the shell says so - "(the copy is N bytes on disk)" - on the second
+        # failure. Quoting only the first error line sent the last reader into the run's artifacts to find
+        # that out. Measured 2026-12-28 on the room's 1.5.322 cut, run 52199626895.
+        COPYLINE=$(grep -m1 'opening screen: the runtime copy names the mark as' "${EV:-}/app.log" 2>/dev/null || true)
+        ONDISK=$(grep -m1 'the copy is .* on disk' "${EV:-}/app.log" 2>/dev/null || grep -m1 'the runtime copy failed as a file URL too' "${EV:-}/app.log" 2>/dev/null || true)
         if [ -n "$WHY" ]; then
           echo "COULD-NOT-RUN: the app opened its splash but never reported the mark's box, so whether the logo drew was not measured - and the app's own log says why: $WHY"
+          [ -n "$COPYLINE" ] && echo "  the copy it wrote: $COPYLINE"
+          [ -n "$ONDISK" ] && echo "  and on the second attempt: $ONDISK"
+          if [ -z "$ONDISK" ]; then
+            echo "  the app's log does not say whether that file was still on disk when the load was refused, so the next occurrence needs the shell to log its own read-back"
+          fi
         else
           echo "COULD-NOT-RUN: the app opened its splash but never reported the mark's box, so whether the logo drew was not measured, and its own log names no reason for that"
         fi
