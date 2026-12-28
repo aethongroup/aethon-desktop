@@ -493,12 +493,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          apk=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*-release.apk 2>/dev/null | head -1)
-          # THE BUILT APK IS WHERE THE BUILD PUTS IT, not where a later step renames it. The asset the publish
-          # step writes (AlHayat-Room-<version>.apk and its siblings) does not exist yet when this step runs, so
-          # this glob found nothing on every cut whose build had succeeded and the icon was never measured.
-          # Measured 2026-12-28: runs 52323763099 and 52324976214 both printed COULD-NOT-RUN for that reason.
-          [ -n "$apk" ] || apk=$(ls "$GITHUB_WORKSPACE"/cortex-android-src/app/build/outputs/apk/release/app-release.apk 2>/dev/null | head -1)
+          apk="$GITHUB_WORKSPACE"/cortex-android-src/app/build/outputs/apk/release/app-release.apk
           if [ -z "$apk" ]; then
             echo "COULD-NOT-RUN: no CORTEX-*Android-*-release.apk in the build output, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
             echo "::warning title=No CORTEX-*Android-*-release.apk in the build output::this cut's icon was not measured"
@@ -510,10 +505,20 @@ jobs:
             echo "::warning title=cortex-android-src is not in this checkout::the icon in $apk has no source to be compared to"
             exit 0
           fi
+          # THE INSTRUMENT IS PROVED BEFORE IT IS TRUSTED. maktab-android.yml does this and the ten did not.
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
           { echo "### Launcher icon in $apk"
             echo "tree: $tree (named by this step, not discovered)"
-            python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --apk "$apk" --tree "$tree" --report-only \
-              || echo "COULD-NOT-RUN: the icon check did not answer, so nothing is claimed about this icon"
+            # A MEASURED DIFFERENCE IS A FAILURE; AN INABILITY TO MEASURE IS NOT. The tool exits 0 equal,
+            # 1 different, 3 could-not-run, so the two are separated here rather than both reding a publish.
+            ICON_RC=0
+            python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --apk "$apk" --tree "$tree" || ICON_RC=$?
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            case "$ICON_RC" in
+              0) echo "PASS: the launcher icon in $apk is the mark in $tree" ;;
+              1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+              *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            esac
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Prove the splash gate itself before it judges a build
