@@ -94,6 +94,63 @@ def _id_token(width):
     return re.compile(rb'(?<![\w.-])v[0-9a-f]{' + str(width).encode() + rb'}(?![\w.-])')
 
 
+# THE CARRIER POSITIONS, BY NAME, because an id-shaped token anywhere is not an id. Measured 2026-12-29:
+# lucid-web/app.js carries "v4365761" - a seven-hex reference in code, not a carrier - and reading every file
+# made a twelve-hex tree look like a half-restamped one and refused its id outright.
+CARRIER_FILES = ("sw.js", "index.html", "version.json", "manifest-files.json", "PAYLOAD-STAMP.json")
+
+
+def _carrier_widths(webdir, spec=None):
+    """The hex widths of the v-prefixed ids this tree's own CARRIERS hold, as a set."""
+    widths = set()
+    wanted = set(CARRIER_FILES)
+    build = ((spec or {}).get("web") or {}).get("build") or {}
+    if build.get("file"):
+        wanted.add(os.path.basename(build["file"]))
+    for root, _dirs, files in os.walk(webdir):
+        for f in files:
+            if f not in wanted:
+                continue
+            path = os.path.join(root, f)
+            try:
+                data = open(path, "rb").read()
+            except OSError:
+                continue
+            if b"\x00" in data[:1024]:
+                continue
+            for m in re.finditer(rb"(?<![\w.-])v([0-9a-f]{7,16})(?![\w.-])", data):
+                widths.add(len(m.group(1)))
+    return widths
+
+
+def use_width_for_tree(webdir, spec=None):
+    """The width this id is derived at: the width of the ids the tree's own carriers carry.
+
+    THE ID MUST BE A FUNCTION OF THE TREE, NOT OF THE RECORD. Taking the width from content-id.json made the
+    record an input to the id - the same mistake as reading the version out of a stamp - and it deadlocked
+    lucid: the deploy died on a width the record did not allow, so the site could never serve twelve, so the
+    declaration could never be earned. The tree's carriers are the fact about the tree; the record is compared
+    afterwards, as its own verdict, and that verdict is what reds a product that widened silently.
+    """
+    global CONTENT_ID_HEX, ID_TOKEN
+    widths = _carrier_widths(webdir, spec)
+    if len(widths) > 1:
+        sys.exit("COULD-NOT-RUN: the tree carries ids of different widths (%s), so the width of this id is not "
+                 "one number. A tree with two widths is a tree that was half restamped, and an id derived here "
+                 "would match neither." % ", ".join(str(w) for w in sorted(widths)))
+    if len(widths) == 1:
+        w = widths.pop()
+        if w != CONTENT_ID_HEX:
+            CONTENT_ID_HEX = w
+            ID_TOKEN = _id_token(w)
+        return w
+    # NO ID IN THE TREE IS A FIRST STAMP, NOT A SILENT DEFAULT. Said out loud, because an id derived at a width
+    # nothing carried is an id nobody can check: the fallback is named rather than assumed.
+    print("note: %s carries no id of its own, so this id is derived at the declared default of %d hex - nothing in "
+          "the tree carried a width to read" % (webdir, CONTENT_ID_HEX), file=sys.stderr)
+    return CONTENT_ID_HEX
+
+
 def use_width_for(product):
     """Set the derivation's width from the product's record, and rebuild the token shape that depends on it.
 
@@ -338,6 +395,7 @@ def tree_id(webdir, definition=None, product=None):
     files, which a live site can never serve back, so those ids are only compared with each other.
     """
     spec = _spec_for(product) if product else product_spec
+    use_width_for_tree(webdir, spec)
     if spec.get("fingerprint"):
         return _fingerprint_id(webdir, spec)
     # No exclusion list. A file in the served tree is left out of the id only when git does not track it, which
@@ -473,6 +531,7 @@ def server_id(webdir, product=None):
     re-deploy of the same bytes, which is a false refusal caused by the fix rather than found by it.
     """
     spec = _spec_for(product) if product else product_spec
+    use_width_for_tree(webdir)
     files = _walk_roots([webdir], ".", None, ["_*"])
     if not files:
         # A product that ships no host config has no server bytes to identify. "none" is a value, not a
@@ -674,6 +733,7 @@ def audit_normalisation(webdir, product):
     left. Exit 0 when nothing is left, 1 when a token survives, 3 when the tree holds no files.
     """
     spec = _spec_for(product) if product else product_spec
+    use_width_for_tree(webdir)
     files = _walk_roots([webdir], ".", [])
     if not files:
         print("NOT MEASURED: %s holds no tracked files, so there is nothing to audit" % webdir)

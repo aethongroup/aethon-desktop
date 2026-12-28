@@ -534,7 +534,13 @@ for (const [product, entry] of Object.entries(spec)) {
     results.push({ product, state: 'not-measured', why });
     continue;
   }
-  const r = audit(dir, derived.id, build.excluded || [], build.meta || '', recordedWidth(product));
+  /* THE RECORD IS NOT THE DEPLOY'S GATE. This audit asks whether the served tree carries the id its own bytes
+   * derive - a question about the tree. Whether that width is the one content-id.json records is a separate
+   * verdict, and it belongs to the invariant job: putting it here stopped lucid's deploy on a record the deploy
+   * cannot change, which made the record unearnable and the site unable to move (measured 2026-12-29). The
+   * record is compared where the audit is asked to, with --with-record. */
+  const recordWidth = process.argv.includes('--with-record') ? recordedWidth(product) : 0;
+  const r = audit(dir, derived.id, build.excluded || [], build.meta || '', recordWidth);
   results.push({ product, state: r.findings.length ? 'stale' : 'clean', id: derived.id, files: r.files, binary: r.binary, unclassified: r.unclassified, findings: r.findings, undeclared: r.undeclared, declaredMeta: build.meta || '', declaredSeen: r.declaredSeen });
 }
 

@@ -223,7 +223,7 @@ for (const [name, spec] of Object.entries(products)) {
   const widthFromDerivation = widthVerdict({ recorded: recordHex, derived, carried: derived });
   if (widthFromDerivation.code !== 0) {
     console.log(`${name}: FAIL - ${widthFromDerivation.message} (tools/release/content-id.json).`);
-    console.log(`       ${name}: the recorded width is the width the derivation must emit and the tree must carry. The record describes what is SERVED, not what the tree intends - so a width change runs deploy first, then declare (content-id.json, _width_change_sequence). A declaration is never a side effect of a restamp.`);
+    console.log(`       ${name}: the derivation takes its width from the tree's own carriers; the record describes what is SERVED. So this is a product that widened without declaring it, and it stays red here until its site serves that width and the declaration is made (content-id.json, _width_change_sequence) - the red is the forcing function, the derivation is not.`);
     failed++;
     continue;
   }
@@ -256,7 +256,7 @@ for (const [name, spec] of Object.entries(products)) {
   const widthFromCarrier = widthVerdict({ recorded: recordHex, derived, carried });
   if (widthFromCarrier.code !== 0) {
     console.log(`${name}: FAIL - ${widthFromCarrier.message} in ${idFile} (tools/release/content-id.json).`);
-    console.log(`       ${name}: the recorded width is the width the tree must carry. The record describes what is SERVED, not what the tree intends: deploy first, then declare (content-id.json, _width_change_sequence), never as a side effect of a restamp.`);
+    console.log(`       ${name}: the record describes what is SERVED, not what the tree intends. A carrier at another width than the record is a product that widened without declaring it: it stays red until its site serves that width and the declaration is made, never as a side effect of a restamp.`);
     failed++;
     continue;
   }
