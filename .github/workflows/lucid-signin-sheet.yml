@@ -74,7 +74,7 @@ jobs:
             --apk "$RUNNER_TEMP/apk/${{ steps.apk.outputs.name }}" \
             --package com.aethon.lucid \
             --api 30 --timeout 1800 --avd lucid --tcg \
-            --screen-read 45 --screenshot "$RUNNER_TEMP/lucid-signin.png" 2>&1 | tee /tmp/screen.log
+            --screen-read 45 --tap-text "Sign in" --screenshot "$RUNNER_TEMP/lucid-signin.png" 2>&1 | tee /tmp/screen.log
           RC=${PIPESTATUS[0]}
           { echo "### LUCID sign-in sheet"; echo "install-proof exit $RC"; } >> "$GITHUB_STEP_SUMMARY"
           exit $RC
@@ -88,7 +88,16 @@ jobs:
             echo "COULD-NOT-RUN: the screen was never read, so nothing is claimed about the sign-in sheet. The install proof's own lines above say why."
             exit 3
           fi
-          TEXT=$(sed -n '/--- screen text (verbatim) ---/,/--- end screen text ---/p' /tmp/screen.log)
+          # THE SHEET, NOT THE SCREEN THAT HAS THE BUTTON ON IT. Until now this judged the first screen, which is
+          # LUCID's home: it carries a "Sign in" button, so the address grep matched a button label and the gate
+          # could only ever say "neither the refusal nor an address field". The sheet is what the tap opens, and
+          # run 52295668097 showed the gate had never opened it. If the tap did not happen, nothing is claimed.
+          SHEET=$(sed -n '/--- screen text after tapping (verbatim) ---/,/--- end screen text after tapping ---/p' /tmp/screen.log)
+          if [ -z "$SHEET" ]; then
+            echo "COULD-NOT-RUN: the Sign in control was never tapped, so the sheet was never opened and nothing is claimed about what it says. The lines above say why."
+            exit 3
+          fi
+          TEXT="$SHEET"
           REFUSAL=$(printf '%s' "$TEXT" | grep -ci 'cannot sign in\|main address' || true)
           ADDRESS=$(printf '%s' "$TEXT" | grep -ci 'address\|email\|sign in' || true)
           {
