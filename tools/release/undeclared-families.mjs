@@ -86,7 +86,10 @@ async function loadTags() {
     if (!res.ok) throw new Error(`the releases API answered HTTP ${res.status}`);
     const body = await res.json();
     if (!Array.isArray(body) || !body.length) break;
-    out.push(...body.map((r) => r.tag_name).filter(Boolean));
+    /* ONLY PUBLISHED RELEASES. A draft tag is not a family yet - lucid-desktop-mac-v1.10.49 has been a draft
+     * since long before today and warning about it every generation is the crying-wolf this check was told not
+     * to do. A draft that publishes will warn on the run after it publishes, which is soon enough. */
+    out.push(...body.filter((r) => r.draft !== true).map((r) => r.tag_name).filter(Boolean));
     if (body.length < 100) break;
   }
   return out;
@@ -115,12 +118,18 @@ console.log(`families: ${new Set(families).size} with releases, ${declared.lengt
 /* A platform-shaped family is the one that matters: <product>-android, -desktop, -mac, -web, -android-store. The
  * rest (…-payload, …-web, …-audio-extra-…) are artifacts a release carries, not platforms a feed asks about, so
  * they are counted in one line rather than fifteen warnings that train a reader to skip the block. */
-const PLATFORM_SUFFIX = /-(android-store|android|desktop|mac|web)$/;
+const PLATFORM_SUFFIX = /-(android-store|android|desktop|mac)$/;
+/* A -web FAMILY IS NOT A PLATFORM FAMILY, AND SAYING IT IS MADE THIS WARN FOUR TIMES OUT OF FOUR ON ITS FIRST
+ * RUN. eon-web, ident-web and lucid-web all exist as tag families (5, 14 and 67 published releases) and the
+ * feed already serves eon, ident and lucid on the web platform - that row comes from the site deploy, not from a
+ * release family, so release_platforms was never the place for it. They are counted here instead of warned. */
+const webFamilies = undeclared.filter((f) => /-web$/.test(f));
 const platformish = undeclared.filter((f) => PLATFORM_SUFFIX.test(f));
-const others = undeclared.filter((f) => !PLATFORM_SUFFIX.test(f));
+const others = undeclared.filter((f) => !PLATFORM_SUFFIX.test(f) && !/-web$/.test(f));
 for (const f of platformish) console.log(`::warning title=Undeclared release family::${f} has releases and is not declared in tools/release/products.json release_platforms, so no generation asks the feed about it. A published package in this family leaves the page saying the product has nothing for that platform.`);
 if (platformish.length) console.log(`undeclared platform families (${platformish.length}): ${platformish.join(', ')}`);
 else console.log('undeclared platform families: none - every platform family with releases is declared');
+if (webFamilies.length) console.log(`undeclared web families (${webFamilies.length}, served by the site deploy rather than a release family - not a gap): ${webFamilies.join(', ')}`);
 if (others.length) console.log(`undeclared non-platform families (${others.length}, artifacts rather than platforms): ${others.join(', ')}`);
 if (unreleased.length) console.log(`declared with no release (${unreleased.length}): ${unreleased.join(', ')}`);
 else console.log('declared with no release: none');
