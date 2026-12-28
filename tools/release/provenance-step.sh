@@ -6,6 +6,14 @@
 #   1  they disagree - a release nobody should install: fail the job, naming both values
 #   3  the run could not measure it (no digest beside the asset, no build identity inside it, release
 #      unreadable) - publish, and annotate loudly what is unmeasured
+#   5  THE RELEASE OBJECT PREDATES THIS RUN - something other than this run created it, and this run would
+#      publish into it. That is a provenance hole, not a fact to record: the object's author is whatever
+#      credential made it, and nobody can say what else that credential can do. Measured 2026-12-28:
+#      alhayat-room-android-v1.5.322's object was created 05:45:42Z, five seconds before the push-triggered
+#      runs started and seven minutes before the run that filled it, by the shared PAT every lane holds. The
+#      row was printed and the job carried on, so the only reason anyone knows is that a human read the log.
+#      A re-run that legitimately publishes into an existing object says so with PROVENANCE_REUSE_OBJECT=1,
+#      and the row still prints - a declared reuse is a decision, an undeclared one is a hole.
 #   4  the check does not apply to this release at all (it carries no APK, and the check reads APK bytes) -
 #      publish, and say NOT APPLICABLE in the log. This is not a measurement that failed: a desktop release
 #      was never a thing this check could read, and calling that "unproven" put a false accusation on a
@@ -60,8 +68,9 @@ GH_BIN=${PROVENANCE_GH:-gh}
 # not a run in this repository at all - it 404s. We keep no run id anywhere, so there is nothing to repair;
 # what this row guarantees is that the one id a publish does have - its own - answers before anything is
 # concluded from it.
+PREDATES=0
 object_and_run_note() {
-  local created started rid
+  local created started rid target
   created=$("$GH_BIN" release view "$TAG" --repo "$REPO" --json createdAt --jq .createdAt 2>/dev/null) || return 0
   [ -n "${created:-}" ] || return 0
   [ -n "${GITHUB_RUN_ID:-}" ] || return 0
@@ -73,9 +82,26 @@ object_and_run_note() {
   started=$("$GH_BIN" api "repos/$REPO/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at 2>/dev/null || true)
   [ -n "${started:-}" ] || return 0
   if [[ "$created" < "$started" ]]; then
-    echo "RELEASE OBJECT PREDATES THIS RUN: $TAG was created $created and this run started $started, so something other than this run created the release object and this run published into it - either a re-run over an existing release or a release made outside a run. This is recorded, not failed: the bytes are not in question."
+    PREDATES=1
+    # THE TARGET IS PART OF THE ROW. "something else made this object" is only actionable with the commit it
+    # points at: that is what tells a reader whether it is this build, an older one, or a branch nobody meant.
+    target=$("$GH_BIN" release view "$TAG" --repo "$REPO" --json targetCommitish --jq .targetCommitish 2>/dev/null || true)
+    echo "RELEASE OBJECT PREDATES THIS RUN: $TAG was created $created and this run started $started, so something other than this run created the release object and this run is publishing into it. target_commitish ${target:-unreadable}."
   fi
   return 0
+}
+
+# WHAT THE ROW MEANS. An undeclared object is a refusal: this run did not make it, and nothing about the
+# credential that did can be read from here. A declared one (PROVENANCE_REUSE_OBJECT=1) is a re-run publishing
+# into an object it means to reuse, which is legitimate and common - the row prints and the job carries on.
+predates_verdict() {
+  [ "$PREDATES" = "1" ] || return 0
+  if [ "${PROVENANCE_REUSE_OBJECT:-}" = "1" ]; then
+    echo "RELEASE OBJECT REUSED BY DECLARATION: PROVENANCE_REUSE_OBJECT=1, so this run is publishing into an object it did not create on purpose."
+    return 0
+  fi
+  echo "::error::RELEASE OBJECT PREDATES THIS RUN: $TAG existed before this run started, so this run is publishing into an object it did not create and the credential that did cannot be read from here. Nothing is published by this step. A re-run that means to reuse the object sets PROVENANCE_REUSE_OBJECT=1."
+  return 5
 }
 
 # A STEP THAT CANNOT AUTHENTICATE IS NOT A BLIND INSTRUMENT, IT IS A BROKEN ONE. The three endings below
@@ -175,8 +201,11 @@ case "$*" in
 esac
 G
   chmod +x "$d/gh-age"
+  # THE RULE CHANGED ON 2026-12-28, AND THIS CASE CHANGED WITH IT. An object older than the run used to be a
+  # row and a green job; it is a refusal now, because the only reason anyone knew about 1.5.322's object was a
+  # human reading the log. The row still prints with both timestamps, and the target commit joins it.
   out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-age" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52178316244 "$0" t-v1 --repo x/y 2>&1); rc=$?
-  [ $rc -eq 0 ] || { echo "self-test FAILED: an older release object failed the job (rc=$rc) - it is a fact about the publish, not a fault in the bytes"; fails=$((fails+1)); }
+  [ $rc -eq 5 ] || { echo "self-test FAILED: an older release object did not refuse the publish (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'RELEASE OBJECT PREDATES THIS RUN: t-v1 was created 2026-12-27T22:00:56Z and this run started 2026-12-27T22:03:58Z' \
     || { echo "self-test FAILED: a release object older than the run did not print the row with both timestamps"; fails=$((fails+1)); }
   # and the same release with a run that started before it says nothing at all
@@ -192,6 +221,24 @@ G
   chmod +x "$d/gh-young"
   out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-young" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1)
   printf '%s' "$out" | grep -q 'PREDATES' && { echo "self-test FAILED: a release created after the run started was reported as predating it"; fails=$((fails+1)); }
+  # AN UNDECLARED OBJECT IS A REFUSAL NOW. The row was always printed; what changed is that the job stops.
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-age" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52178316244 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 5 ] || { echo "self-test FAILED: an object older than the run did not refuse (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q '::error::RELEASE OBJECT PREDATES THIS RUN' \
+    || { echo "self-test FAILED: an undeclared older object did not annotate the refusal"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'target_commitish' \
+    || { echo "self-test FAILED: the predates row does not name the target commit"; fails=$((fails+1)); }
+  # a declared reuse is a decision, and the job carries on with the row printed
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_REUSE_OBJECT=1 PROVENANCE_GH="$d/gh-age" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52178316244 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a declared reuse of an existing object was refused (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT REUSED BY DECLARATION' \
+    || { echo "self-test FAILED: a declared reuse did not say so"; fails=$((fails+1)); }
+  # the preflight refuses before anything is created, and says nothing when the object does not exist yet
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-age" GITHUB_RUN_ID=52178316244 "$0" t-v1 --preflight --repo x/y 2>&1); rc=$?
+  [ $rc -eq 5 ] || { echo "self-test FAILED: the preflight did not refuse an object older than the run (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'stub says' && { echo "self-test FAILED: the preflight ran the verifier"; fails=$((fails+1)); }
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-young" GITHUB_RUN_ID=52189871385 "$0" t-v1 --preflight --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: the preflight refused an object this run created (rc=$rc)"; fails=$((fails+1)); }
   # a run id that does not answer is named, not silently trusted
   cat > "$d/gh-norun" <<'G'
 #!/bin/sh
@@ -214,17 +261,25 @@ G
 [ "${1:-}" = "--self-test" ] && { self_test; exit $?; }
 TAG=${1:-}; [ -n "$TAG" ] || { echo "usage: provenance-step.sh <tag> [--repo o/n] [--asset NAME] [--sidecar NAME]"; exit 2; }
 shift
-REPO=${GITHUB_REPOSITORY:-}; ASSET=""; SIDECAR=""; IDENTITY=""
+REPO=${GITHUB_REPOSITORY:-}; ASSET=""; SIDECAR=""; IDENTITY=""; PREFLIGHT=""
 while [ $# -gt 0 ]; do
   case $1 in
     --repo) REPO=$2; shift 2 ;;
     --asset) ASSET=$2; shift 2 ;;
     --sidecar) SIDECAR=$2; shift 2 ;;
     --identity) IDENTITY=$2; shift 2 ;;
+    --preflight) PREFLIGHT=1; shift ;;
     *) echo "unknown argument: $1"; exit 2 ;;
   esac
 done
 [ -n "$REPO" ] || { echo "FAIL: no --repo given and GITHUB_REPOSITORY is unset"; exit 2; }
+
+# THE PREFLIGHT, BEFORE ANYTHING IS CREATED. A publish job that calls this first learns that the object it is
+# about to fill already exists before it uploads a byte or writes a body, instead of after.
+if [ -n "$PREFLIGHT" ]; then
+  object_and_run_note
+  predates_verdict; exit $?
+fi
 
 args=(--tag "$TAG" --repo "$REPO")
 [ -n "$ASSET" ] && args+=(--asset "$ASSET")
@@ -236,4 +291,6 @@ reason=$(printf '%s\n' "$out" | grep -E '^(FAIL|COULD NOT LOOK|RESULT)' | head -
 [ -n "$reason" ] || reason=$(printf '%s\n' "$out" | tail -1)
 map_rc "$rc" "$reason"; mapped=$?
 object_and_run_note
+predates_verdict; pre=$?
+[ "$pre" -eq 0 ] || exit "$pre"
 exit "$mapped"

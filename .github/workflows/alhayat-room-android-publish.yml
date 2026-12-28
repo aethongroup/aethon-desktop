@@ -467,6 +467,14 @@ jobs:
             gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets --jq '{tagName, assets: [.assets[] | {name, size, digest}]}'
             exit 0
           fi
+          # THE OBJECT THIS RUN IS ABOUT TO FILL MUST NOT ALREADY EXIST UNLESS THE RUN SAYS IT MEANS TO REUSE IT.
+          # The check lives in the shared writer so every product gets it without its own workflow remembering:
+          # measured 2026-12-28, alhayat-room-android-v1.5.322's object was created 05:45:42Z by something holding
+          # the shared PAT - five seconds before the push-triggered runs started and seven minutes before the run
+          # that filled it - and this lane would have published into it without a word, because its body writer is
+          # inline and its provenance call comes after the object exists. --preflight runs before anything is
+          # created; a re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1 and still prints the row.
+          bash tools/release/provenance-step.sh "$TAG" --preflight --repo "$GITHUB_REPOSITORY"
           NOTES=$(mktemp)
           {
             printf 'Al-Hayat Room %s for Android.\n\n' "$VERSION"
