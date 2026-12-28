@@ -662,12 +662,18 @@ jobs:
           set -uo pipefail
           VERSION="${VERSION:-$(node -p "require('./alhayat-room/app/version.json').version")}"
           [ -n "$VERSION" ] || { echo "FAIL: this run published a release and cannot name the version whose row the feed should carry"; exit 1; }
+          # IT ASKS feed-due.yml, NOT downloads-page.yml. A bare downloads-page dispatch does not generate: writer
+          # is set by feed-due.yml and by nothing else, and an arrival only marks the feed dirty. Measured
+          # 2026-12-28: run 52277241838 was dispatched exactly that way by the old follow-up job and its own
+          # fourth step said "COULD-NOT-RUN: this dispatch marked the feed dirty and returned and generated
+          # nothing" - while `gh workflow run` had already returned 204 to the caller. Asking the clock is what
+          # turns the mark into a generation, and the read-back below is what proves it happened.
           # -R IS LOAD-BEARING: `gh workflow run` resolves the workflow through the git repository it stands in.
-          if ! gh workflow run downloads-page.yml --ref main -R "$GITHUB_REPOSITORY"; then
+          if ! gh workflow run feed-due.yml --ref main -R "$GITHUB_REPOSITORY"; then
             echo "::error::the release is published and the feed was not asked to regenerate, so the feed will keep advertising the previous version until some unrelated push to main. That is how a person installs an old APK and reports a bug that is already fixed."
             exit 1
           fi
-          echo "asked downloads-page.yml for a generation on main; waiting for the feed to carry $VERSION"
+          echo "asked feed-due.yml to look at the mark on main; waiting for the feed to carry $VERSION"
           node tools/release/feed-carries-cut.mjs --product alhayat-room --version "$VERSION" --platform android --timeout 900 --interval 20
 
       - name: Ask the room's site to carry what this cut just published
