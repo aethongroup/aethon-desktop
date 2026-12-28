@@ -2364,14 +2364,18 @@
   },
   "tools/release/carrier-audit.mjs": {
    "backed": null,
-   "cases": 7,
+   "cases": 8,
    "covered": [],
    "declared": null,
    "kind": "suite",
-   "refusals": 6,
-   "region": "fe5149058f8e48d1",
+   "refusals": 7,
+   "region": "7752aaa5a82886be",
    "state": "cases",
-   "unbacked_delegations": []
+   "unbacked_delegations": [],
+   "unreadable": [
+    "console.log('  ok ' + name); } else { fail++; console.log('FAIL: ' + name + (detail ? ' - ' + detail : '')); } };",
+    "console.log(`FAIL self-test: ${fail} case(s) wrong`); process.exit(1); }"
+   ]
   },
   "tools/release/check-availability-declarations.mjs": {
    "backed": null,
@@ -4281,14 +4285,14 @@
    "kind": "suite",
    "refusals": 20,
    "region": "256fab4c92538840",
+   "state": "cases",
+   "unbacked_delegations": [],
    "unreadable": [
     "printf '%s' \"$out\" | grep -q WARNING; } && echo \"ok   a site serving the same build prints no warning\" || { echo \"FAIL c",
     "printf '%s' \"$out\" | grep -q \"WARNING: the site serves v9999999\"; } && echo \"ok   a site one deploy behind warns and doe",
     "printf '%s' \"$out\" | grep -q \"a release being named\"; } && echo \"ok   a package naming a newer version than the site pas",
     "printf '%s' \"$out\" | grep -q \"Nothing was compared\"; } && echo \"ok   a version comparison with one version unreadable is"
-   ],
-   "state": "cases",
-   "unbacked_delegations": []
+   ]
   },
   "tools/release/probe-with-budget.test.sh": {
    "backed": null,

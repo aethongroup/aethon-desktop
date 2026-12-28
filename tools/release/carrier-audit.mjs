@@ -163,11 +163,20 @@ export function stripComments(text, rel) {
  * page that stopped carrying its id is not a clean page; and a build-ish meta NOBODY declared is named out
  * loud, because LUCID's page carried <meta name="lucid-build"> and <meta name="build"> side by side, the
  * declaration named one of them, and only the other was being read. */
-export function audit(dir, currentId, excluded = [], declaredMeta = '') {
+export function audit(dir, currentId, excluded = [], declaredMeta = '', recordedWidth = 0) {
   const files = servedFiles(dir, excluded);
   const findings = [];
   const bare = !currentId.startsWith('v');
   const ID_TOKEN = bare ? carrierTokenRe(currentId) : tokenRe(currentId);
+  /* A CARRIER AT ANOTHER WIDTH IS INVISIBLE TO A SAME-WIDTH SCAN, and this audit only ever built its token
+   * shape from the derived id's own width. Measured 2026-12-29: lucid's index.html carried v97d65841114a
+   * while the record said seven, the derivation gave v6292516, the seven-hex shape matched nothing in that
+   * twelve-hex token, and the audit printed "OK lucid: every id is v6292516" over a page naming another id.
+   * The record is the width the carriers must be, so a v-prefixed id at any other width is a finding whatever
+   * its value. Bounded to id-length tokens: a 64-hex integrity hash in a manifest is not a carrier and
+   * flagging it would be the noise that gets a check switched off. A bare-hex product is not scanned this
+   * way - its tree is full of 8-hex cache busters and per-asset hashes, which the caller already counts. */
+  const foreign = (!bare && recordedWidth) ? /(?<![\w.-])(v[0-9a-f]{7,16})(?![\w.-])/g : null;
   let binary = 0;
   let unclassified = 0;
   for (const rel of files) {
@@ -182,6 +191,12 @@ export function audit(dir, currentId, excluded = [], declaredMeta = '') {
       for (const m of line.matchAll(ID_TOKEN)) {
         const token = m[1] !== undefined ? m[1] : m[0];
         if (token !== currentId) findings.push({ file: rel, line: i + 1, token });
+      }
+      if (foreign) {
+        for (const m of line.matchAll(foreign)) {
+          const hex = m[1].replace(/^v/, '');
+          if (hex.length !== recordedWidth) findings.push({ file: rel, line: i + 1, token: m[1], foreignWidth: recordedWidth });
+        }
       }
       if (bare) {
         /* Counted, not judged: a bare 8-hex token outside a carrier position may be a hash or an id, and this
@@ -212,6 +227,19 @@ export function audit(dir, currentId, excluded = [], declaredMeta = '') {
     }
   }
   return { files: files.length, binary, findings, unclassified, undeclared, declaredSeen };
+}
+
+/* The width content-id.json records for this product, or 0 when the record does not name it. Read here rather
+ * than inferred from the derived id: the whole finding is that the tree and the record disagree, and asking the
+ * derivation for the width makes the two the same number by construction. */
+function recordedWidth(product) {
+  try {
+    const j = JSON.parse(readFileSync(join(ROOT, 'tools/release/content-id.json'), 'utf8'));
+    const w = (j.products || {})[product];
+    return Number.isInteger(w) ? w : Number(j.hex) || 0;
+  } catch (e) {
+    return 0;
+  }
 }
 
 function derive(product, dir) {
@@ -266,8 +294,21 @@ function selfTest() {
     'sw.js': `const C = "${CUR}";\n`,
   });
 
+  /* The width case, planted: the tree's carriers hold a twelve-hex id, the record says seven, and the derived
+     id is seven. A same-width scan sees nothing in the twelve-hex token, which is exactly how this audit passed
+     lucid on 2026-12-29 while its index.html named a different id. */
+  const widened = tree('widened', {
+    'index.html': `<meta name="lucid-build" content="v97d65841114a">\n<meta name="build" content="v97d65841114a">\n`,
+    'sw.js': `const C = "v97d65841114a";\n`,
+  });
+
   const ex = ['version.json', 'manifest-files.json', 'i18n/*.js', '_*'];
   const a = audit(clean, CUR, ex, 'lucid-build');
+  const w = audit(widened, CUR, ex, 'lucid-build', 7);
+  ok(w.findings.length > 0, 'a carrier at another width is a finding, not an invisible token', JSON.stringify(w.findings.slice(0, 2)));
+  ok(w.findings.every((f) => f.foreignWidth === 7), 'the finding names the recorded width it disagrees with', JSON.stringify(w.findings.slice(0, 1)));
+  const sameWidth = audit(clean, CUR, ex, 'lucid-build', 7);
+  ok(sameWidth.findings.length === 0, 'a clean tree at the recorded width stays clean', JSON.stringify(sameWidth.findings));
   ok(a.declaredSeen === true, 'the declared carrier is found in the page', `declaredSeen=${a.declaredSeen}`);
   ok(a.undeclared.length === 1 && a.undeclared[0].name === 'build', 'a build-ish meta nobody declared is named, and it is not counted as a failure', JSON.stringify(a.undeclared));
   const nd = audit(noDeclared, CUR, ex, 'lucid-build');
@@ -391,7 +432,7 @@ function selfTest() {
 const argv = process.argv.slice(2);
 /* A hook the self-test uses to run the audit alone, against a tree and an id, without products.json. */
 if (argv[0] === '--audit-only') {
-  const r = audit(argv[1], argv[2], ['version.json', 'manifest-files.json', 'i18n/*.js', '_*']);
+  const r = audit(argv[1], argv[2], ['version.json', 'manifest-files.json', 'i18n/*.js', '_*'], '', Number(argv[3]) || 0);
   for (const f of r.findings) console.log(`STALE ${f.file}:${f.line} ${f.token}`);
   console.log(`${r.findings.length} finding(s) in ${r.files} served file(s)`);
   process.exit(r.findings.length ? CODE_FINDINGS : 0);
@@ -493,7 +534,7 @@ for (const [product, entry] of Object.entries(spec)) {
     results.push({ product, state: 'not-measured', why });
     continue;
   }
-  const r = audit(dir, derived.id, build.excluded || [], build.meta || '');
+  const r = audit(dir, derived.id, build.excluded || [], build.meta || '', recordedWidth(product));
   results.push({ product, state: r.findings.length ? 'stale' : 'clean', id: derived.id, files: r.files, binary: r.binary, unclassified: r.unclassified, findings: r.findings, undeclared: r.undeclared, declaredMeta: build.meta || '', declaredSeen: r.declaredSeen });
 }
 
@@ -531,7 +572,15 @@ if (staleExcl.length) {
   process.exit(CODE_FINDINGS);
 }
 if (stale.length) {
-  console.log('FAIL: a served file still names an id that is not the one its tree derives. Restamp the tree in the commit that moved it.');
+  /* THE FIX DEPENDS ON WHAT WAS FOUND. A carrier holding another id of the SAME width is a missing restamp; a
+     carrier holding an id of ANOTHER width is a width that moved without a declaration, and telling that reader
+     to restamp would send them to the wrong repair - content-id.json's rule is deploy first, then declare. */
+  const widthCases = stale.flatMap((r) => (r.findings || []).filter((f) => f.foreignWidth));
+  if (widthCases.length) {
+    console.log('FAIL: a served file carries an id whose width is not the one content-id.json records for that product (' + widthCases.map((f) => `${f.file}:${f.line} ${f.token} against ${f.foreignWidth} hex`).join(', ') + '). A width change is deployed first and then declared, with its reason, in content-id.json - never made by a restamp.');
+  } else {
+    console.log('FAIL: a served file still names an id that is not the one its tree derives. Restamp the tree in the commit that moved it.');
+  }
   process.exit(CODE_FINDINGS);
 }
 /* A fleet-wide audit that silently covers four of six products is the disease it exists to cure, at a smaller
