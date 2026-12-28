@@ -3137,6 +3137,20 @@ jobs:
                  echo "note now reads:"; gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body ;;
             esac
           fi
+          # HOW THE PACKAGE SERVES ITS PAGE, through the line-owning writer and never the whole-body path.
+          # rewrite-body.sh --line reads the body that is there and adds one sentence to it, so this cannot
+          # take away a sentence another lane wrote - which is the only way a body line is allowed to be
+          # added on this path. Written only when the finalize job's package step produced a sentence, and
+          # that step has already exited 3 when it could not read the package, so a cut never reaches here
+          # with a claim it did not measure.
+          if [ -s "$RUNNER_TEMP/serve-scheme.txt" ]; then
+            bash tools/release/rewrite-body.sh --repo "$GITHUB_REPOSITORY" --tag "$TAG" --require-evidence \
+              --line "$(cat "$RUNNER_TEMP/serve-scheme.txt") evidence=run:${GITHUB_RUN_ID:-unknown}" \
+              || { echo "FAIL: the serve-scheme sentence could not be written through the line-owning writer, so $TAG's note does not say how its package serves the page"; exit 1; }
+            echo "serveScheme line written; the note now reads:"; gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body | grep -i serveScheme || true
+          else
+            echo "::warning::no serve-scheme sentence was produced in this run, so the note does not carry one - the package step's own verdict says why"
+          fi
           # The backstop, not the mechanism: the note is generated from the payload, and this proves it.
           # A body that names a different shell than the assets carry is a release that lies about
           # what is in it, and it does not go public.
