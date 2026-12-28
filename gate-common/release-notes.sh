@@ -498,17 +498,25 @@ cmd_write() {
   # keeps every other line that carries its own evidence, and reads the whole body back - failing when a line it
   # did not own has disappeared. The sentence gains a stable kind ("desktop:") and the run that measured it, so a
   # later writer keeps it instead of treating it as somebody's prose.
+  # THE SENTENCE NAMES A BUILD, SO IT MUST SAY WHICH RUN WROTE IT - IN BOTH MODES. rewrite-body.sh refuses a
+  # line that names a build (a shell stamp, a commit, a version) and carries no evidence=, because it cannot
+  # tell such a line from somebody's prose and will not drop the only sentence saying what the bytes were
+  # built from. The lines path has always carried the token. The replace path wrote the same sentence without
+  # it, so the next writer to touch that release refused: on 2026-12-28, alhayat-room-desktop-v1.5.329's
+  # serve-scheme line was refused with "this line names a build and carries no evidence=, so it was neither
+  # kept nor dropped", and the cut stopped with every platform built. The token is the run that wrote it,
+  # which is a true statement in both modes, so both modes carry it.
+  local ev=""
+  [ -n "${GITHUB_RUN_ID:-}" ] && ev=" evidence=run:$GITHUB_RUN_ID"
   if [ "${RELEASE_BODY_MODE:-replace}" = "lines" ]; then
     local repo="${GITHUB_REPOSITORY:-}"
     [ -n "$repo" ] || repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)
     [ -n "$repo" ] || { echo "FAIL: GITHUB_REPOSITORY is unset and the repository could not be read, so which release this writes was not decided"; exit 1; }
-    local ev=""
-    [ -n "${GITHUB_RUN_ID:-}" ] && ev=" evidence=run:$GITHUB_RUN_ID"
     bash "$(dirname "${BASH_SOURCE[0]:-$0}")/../tools/release/rewrite-body.sh" --repo "$repo" --tag "$tag" \
       --require "$stamp" --require-evidence --line "desktop: $body$ev" \
       || { echo "FAIL: the note for $tag could not be written through the line-owning writer, so the body is unchanged"; exit 1; }
   else
-    gh release edit "$tag" --notes "$body"
+    gh release edit "$tag" --notes "$body$ev"
   fi
   echo "note written from the payload ($n asset(s) read, stamp $stamp):"
   printf '%s\n' "$body"
