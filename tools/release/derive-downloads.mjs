@@ -6448,10 +6448,30 @@ console.log(buildStatusSnapshot.verified
   ? 'build status: read once for this generation (' + Object.keys(buildStatusSnapshot.products || {}).length + ' product(s)), served to the page from this document'
   : 'build status: UNREAD for this generation - ' + buildStatusSnapshot.unread);
 
+/* HOW MANY PRODUCTS THIS DOCUMENT ACTUALLY DESCRIBES. The map carries one key per name the fleet has ever used,
+   which is not the number of products: alhayat's six rows are all retired into alhayat-room, and orbit carries
+   the same six rows as orion under a second name. A count of keys is a count of the document's shape, and a
+   reader who takes it as the fleet's size is reading a number about JSON. The names that were folded are
+   published beside the number, with the reason, so the arithmetic can be checked instead of trusted.
+   Measured 2026-12-28 on the live feed: 21 keys, 19 products. */
+function productCensus(all) {
+  const live = [], folded = {}, seen = new Map();
+  for (const [name, v] of Object.entries(all || {})) {
+    if (!v || typeof v !== 'object') continue;
+    const rows = Object.entries(v.platforms || {}).filter(([, r]) => r && !r.retired && !r.retired_of);
+    if (!rows.length) { folded[name] = 'every row is retired' + (v.retired_of ? (' into ' + v.retired_of) : ''); continue; }
+    const sig = JSON.stringify(rows.map(([os, r]) => [os, r.version, r.tag, r.version_file || r.file || r.url || '']).sort());
+    if (seen.has(sig)) { folded[name] = 'the same rows as ' + seen.get(sig); continue; }
+    seen.set(sig, name); live.push(name);
+  }
+  return { product_count: live.length, products_counted: live, products_folded: folded };
+}
+
 const versionsPayload = () => ({
   generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS,
   release_list: releaseListCompleteness(FULL_RELEASE_LIST),
   freshness, generator: GENERATOR, version_parity: parity, products: all, parts,
+  ...productCensus(all),
   buildStatusUrl: `${PUBLIC_BASE}/build-status.json`,
   build_status: buildStatusSnapshot,
 });

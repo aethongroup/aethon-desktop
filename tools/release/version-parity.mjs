@@ -512,8 +512,14 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
   const usedDeclaredKeys = new Set();
   for (const e of entries) for (const r of (e.held_declared || [])) if (r.declared_key) usedDeclaredKeys.add(r.declared_key);
   const unusedDeclarations = declaredKeysOf(heldDecl).filter((k) => !usedDeclaredKeys.has(k));
-  return { products_checked: checked, count: entries.length, unexplained_count, problems: entries,
-           count_unit: 'products', unexplained_unit: 'products',
+  /* THE COUNT IS OF PRODUCTS THAT DISAGREE, AND THE UNIT HAS TO SAY SO. The block said count_unit: 'products'
+     beside count: 13 and products_checked: 21, and the standing review read that as "13 products at parity" -
+     which is the opposite of what it measures. Both numbers are right; the unit was the sentence a reader got
+     wrong, so it names the thing counted now, and at_parity answers the question a reader was actually asking
+     without arithmetic. Measured 2026-12-28 on the live feed: 13 of 21 disagree, so 8 are at one version. */
+  return { products_checked: checked, count: entries.length, at_parity: Math.max(0, checked - entries.length),
+           unexplained_count, problems: entries,
+           count_unit: 'products carrying more than one version', unexplained_unit: 'products',
            lagging_rows: behindRows, unexplained_rows: unexplainedRows, held_declared_rows: declaredRows,
            family_ahead_rows: familyAheadRows,
            unverified_row_count: entries.reduce((n, e) => n + ((e.unverified_rows || []).length), 0),
@@ -818,8 +824,14 @@ if (!isMain) {
   }
 
   // THE UNIT IS NAMED, because 11 products, 10 products and 36 rows were three numbers a reader conflated.
-  if (!(eonRows.count_unit === 'products' && eonRows.unexplained_unit === 'products' && typeof eonRows.lagging_rows === 'number')) {
+  if (!(/^products carrying more than one version$/.test(eonRows.count_unit) && eonRows.unexplained_unit === 'products'
+        && typeof eonRows.lagging_rows === 'number')) {
     failures.push('the block did not name its unit or its row count: ' + JSON.stringify({ c: eonRows.count_unit, u: eonRows.unexplained_unit, l: eonRows.lagging_rows }));
+  }
+  // AND THE COMPLEMENT IS STATED, NOT LEFT TO ARITHMETIC: 13 of 21 disagree, so 8 agree, and a reader asking
+  // "how many are at one version" should not have to subtract.
+  if (!(eonRows.at_parity === eonRows.products_checked - eonRows.count)) {
+    failures.push('at_parity is not the complement of the count: ' + JSON.stringify({ a: eonRows.at_parity, c: eonRows.count, p: eonRows.products_checked }));
   }
 
   // A product that agrees is not drift, and a version with a revision suffix still orders numerically.
