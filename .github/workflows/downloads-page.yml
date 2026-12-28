@@ -452,6 +452,33 @@ jobs:
             echo "the poller could not be nudged; the mark stands and feed-due.yml's own clock will read it" >&2
           fi
 
+      # A DISPATCH THAT GENERATES NOTHING MUST NOT TICK GREEN.
+      #
+      # This job's condition is the exact negation of decide's: when this job runs, decide is skipped and no
+      # generation happens. That is right for a push or a release, which mark and return on purpose. It is not
+      # right for a dispatch, where the caller asked for a generation and got a mark. Measured 2026-12-28: run
+      # 52265204712 was dispatched to regenerate a feed that was a generation behind, came back "success" with
+      # mark and clear green and decide, deploy, page, edge, site, quarantine, alias, verdict and release all
+      # skipped, and the host's generated stamp did not move. A green tick meaning "nothing happened" is how a
+      # stale feed reads as fresh.
+      #
+      # So a dispatch that reaches this path refuses by name, and writer=1 is named as the path that generates.
+      # A push or a release keeps its green mark, because marking is what those runs are for.
+      - name: A dispatch that generated nothing says so, and does not pass as a generation
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        run: |
+          {
+            echo "### This dispatch generated nothing"
+            echo ""
+            echo "It marked the feed dirty and returned, because a generation runs only for the writer."
+            echo "Nothing was built, checked, deployed or published by this run."
+            echo ""
+            echo "\`writer=1\` is the generation path; feed-due.yml passes it after reading the mark."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=This dispatch generated nothing::It marked the feed dirty and returned. writer=1 is the generation path."
+          echo "COULD-NOT-RUN: this dispatch marked the feed dirty and returned and generated nothing. A generation runs only with writer=1, which feed-due.yml passes after reading the mark. Nothing was built, deployed or published by this run." >&2
+          exit 3
+
   # Every desktop and mobile build dispatches this workflow, and until 2026-12-10 every one of them
   # checked all 74 download links with a HEAD and then deployed the project again whether or not the
   # feed had moved. Measured that day: 76 runs (73 dispatches, 2 release, 1 clock), 5,345 HEADs to
