@@ -664,6 +664,11 @@ jobs:
             echo "FAIL: the release tag does not name the dispatch commit"
             exit 1
           fi
+          # THE BODY NAMES THE COMMIT THIS RUN BUILT. The publish job runs in the same workflow as the mac job,
+          # and the check just above proves the release tag names this dispatch SHA - so $GITHUB_SHA is the tree
+          # these dmgs were built from, not a branch tip read later. --soft-3: this step runs after a publish that
+          # may never have happened, and "nothing to write onto" is not a defect in a body.
+          bash tools/release/name-the-commit.sh "$TAG" --commit "$GITHUB_SHA" --repo "${{ github.repository }}" --soft-3
 
       # ASK, THEN WAIT. The check below waits six minutes for the route to name this tag, and until now nothing
       # in this workflow asked anything to move it: /latest/<product>/<os> is a static rule generated from the
