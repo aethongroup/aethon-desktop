@@ -475,6 +475,14 @@ function siteDeployedAt(j) {
 
 /* Whether the comparison could be made at all. Three states, named, because "no behind block" was two
    different facts wearing one shape: compared and agreed, and never compared. */
+/* Whether this generation has its own reading of the row, which is what makes a carried not_measured stamp
+   resolved rather than lost. Named so the guard and its self-test read one definition. */
+function rowWasMeasuredThisGeneration(row) {
+  if (!row || typeof row !== 'object') return false;
+  if (row.not_measured) return false;
+  return Boolean(row.checkedAt || row.checkedSha256 || row.compare || row.disagreement || row.assetCompare || row.measured);
+}
+
 function siteCompareState(siteLine) {
   if (!siteLine) return 'not-in-map';
   return siteLine.ok && siteLine.declared ? 'annotated' : 'read-failed';
@@ -1214,6 +1222,10 @@ if (process.argv.includes('--self-test')) {
     if (behindProductDropAllowed({ version: '1.0.58' }, rowsNow) !== false) {
       failures.push('a row still BELOW the newest lost its annotation and the drop was allowed - that is a fact removed');
     }
+    if (rowWasMeasuredThisGeneration({ checkedAt: '2026-12-28T00:12:43.302Z' }) !== true) failures.push('not_measured: a row carrying its own reading was not counted as measured, so a resolved verdict would refuse the generation');
+    if (rowWasMeasuredThisGeneration({ checkedAt: '2026-12-28T00:12:43.302Z', not_measured: { carried_count: 4 } }) !== false) failures.push('not_measured: a row that still carries the stamp was counted as measured');
+    if (rowWasMeasuredThisGeneration({ version: '1.0.158' }) !== false) failures.push('not_measured: a row with no reading at all was counted as measured, so a dropped stamp would hide an unmeasured row');
+    if (rowWasMeasuredThisGeneration(null) !== false) failures.push('not_measured: nothing was counted as measured');
     if (behindProductDropAllowed({}, rowsNow) !== false) {
       failures.push('a row that lost its version was allowed to lose its annotation');
     }
@@ -5177,6 +5189,7 @@ const droppedHeld = [];
 /* Debts this generation paid. Same idea as droppedHeld: an absence that is a state the generator reached on
    purpose, listed so the guard can tell it from a field the generator lost. */
 const droppedCheckOwed = [];
+const droppedNotMeasured = [];
 // Split markers this generation re-derives rather than carries (see the `split` exemption below).
 const droppedSplit = [];
 /* REGRESSIONS THIS GENERATION RESOLVED. A regression block records that the row could not move backwards
@@ -5476,6 +5489,19 @@ if (previousFeed && previousFeed.products) {
           }
           continue;
         }
+        /* A VERDICT THAT GOT RESOLVED IS NOT A FACT THAT WAS REMOVED. Measured 2026-12-28: the live feed
+           carried prism/android.not_measured - the carried verdict saying nothing had measured that route
+           since 2026-12-27T22:13:27Z - and this generation measured it, so the field was correctly absent.
+           The guard read that as a row claiming less than the one it replaces and refused the whole
+           generation, which is why nothing published between 00:11Z and 00:34Z. The two cases are told
+           apart by whether this generation actually measured the row: a row that carries its own reading
+           (checkedAt, or a comparison, or a disagreement) has resolved the verdict and is named here; a row
+           that carries none of them is still unmeasured, and dropping the stamp would hide that, so it
+           still stops the run. */
+        if (field === 'not_measured' && rowWasMeasuredThisGeneration(nextRow)) {
+          droppedNotMeasured.push(`${product}/${os}.not_measured (cleared: this generation measured the row${nextRow.checkedAt ? ` at ${nextRow.checkedAt}` : ''}${nextRow.disagreement ? ', and it disagrees' : ''})`);
+          continue;
+        }
         if (field === 'successor_tag' && RETIRED_REDIRECTS[product]) {
           droppedRetiredShape.push(`${product}/${os}.successor_tag (the row is retired; the door names the successor, so it owns no file)`);
           continue;
@@ -5514,6 +5540,10 @@ if (droppedFields.length) {
   }
   console.log(`dropped fields, each one named on the command line: ${droppedFields.length} (${shown})`);
   }
+}
+if (droppedNotMeasured.length) {
+  console.log(`carried verdicts resolved by this generation's own reading: ${droppedNotMeasured.length}`);
+  for (const d of droppedNotMeasured) console.log(`  ${d}`);
 }
 if (droppedCheckOwed.length) {
   console.log(`check debts paid by this generation's own link check: ${droppedCheckOwed.length}`);
