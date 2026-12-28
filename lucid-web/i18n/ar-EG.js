@@ -223,6 +223,7 @@ window.LUCIDTR["ar-EG"] = {
  "Current chat": "المحادثة الحالية",
  "Preparing the scene…": "بجهّز المشهد…",
  "Drag to spin the shape.": "اسحب لتدوير الشكل.",
+ "3D rendering is unavailable here.": "عرض 3D مش متاح هنا.",
  "Wireframe": "إطار سلكي",
  "Knot": "عقدة",
  "Sphere": "كورة",
