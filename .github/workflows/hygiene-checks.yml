@@ -112,9 +112,17 @@ jobs:
         run: python3 tools/ci/workflow-expression-cap.py
   rule-fixtures:
     name: Every rule's own fixture passes, and each one refuses when its rule is broken
-    concurrency:
-      group: rule-fixtures-${{ github.ref }}
-      cancel-in-progress: false
+    # NO JOB-LEVEL CONCURRENCY GROUP, AND THE MEASUREMENT IS WHY.
+    #
+    # This job had `group: rule-fixtures-${{ github.ref }}` with `cancel-in-progress: false`, on the reasoning
+    # that a rule fixture should never be cancelled by a newer push. It was cancelled by a newer push anyway:
+    # run 52265742343 (5e1314922) started this job at 09:25:20, run 52265970800 was created at 09:26:42, and
+    # this job was cancelled at 09:26:43 - one second later, while it was running, not while it was queued. A
+    # cancelled job in a run whose other jobs went red reads as "did not apply", which is the one thing a
+    # check must never look like.
+    #
+    # The group bought nothing here: this job only reads the tree and runs fixtures, so two runs doing it at
+    # once is harmless, and the run-level concurrency above already decides how many of this workflow run.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
