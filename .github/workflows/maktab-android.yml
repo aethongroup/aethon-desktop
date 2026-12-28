@@ -149,27 +149,27 @@ jobs:
           { echo "### Launcher icon"; python3 tools/release/apk-launcher-icon.py --apk "$APK" --tree maktab-android-src; } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Install it on an emulator and read the version back out of the package
-        # THE PROOF IS THE INSTALL, NOT THE BUILD. A run that installs nothing must not pass as proven: the
-        # version read back comes from the installed package on the device, and the app is started and its
-        # process checked, so "it built" is never mistaken for "it runs".
+        # THE PROOF IS THE INSTALL, NOT THE BUILD, AND AN INABILITY TO INSTALL IS NOT A FAILED PACKAGE.
+        # This was the marketplace action until 2026-12-28: it ran ten minutes and said "Timeout waiting for
+        # emulator to boot" while the emulator had refused to start at 10:28:59Z with one line the action never
+        # showed - "Software CPU emulation (-accel off) is not supported. A hardware CPU accelerator is
+        # required (or set ANDROID_I_WANT_MY_TCG=yes ...)". These runners have no /dev/kvm.
+        # The script checks the accelerator first and names it; software emulation is an explicit --tcg opt-in;
+        # the boot prints a line a minute so a slow boot reads differently from a dead one; and every assertion
+        # reads the DEVICE, never the build.
         if: steps.key.outputs.have_key == 'yes'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          script: |
-            set -e
-            APK=maktab-android-src/app/build/outputs/apk/release/app-release.apk
-            adb install -r "$APK"
-            adb shell pm list packages | grep -q com.datum.maktab || { echo "::error::FAIL: com.datum.maktab is not installed after adb install reported success"; exit 1; }
-            VN=$(adb shell dumpsys package com.datum.maktab | grep -m1 versionName | tr -d ' \r' | cut -d= -f2)
-            echo "installed versionName: $VN"
-            [ "$VN" = "${{ steps.v.outputs.version }}" ] || { echo "::error::FAIL: the device says $VN and this cut builds ${{ steps.v.outputs.version }}"; exit 1; }
-            adb shell monkey -p com.datum.maktab -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-            sleep 5
-            adb shell pidof com.datum.maktab >/dev/null || { echo "::error::FAIL: com.datum.maktab is installed but has no running process five seconds after launch"; exit 1; }
-            echo "install proof: installed $VN, launched, process alive"
+        id: install
+        shell: bash
+        run: |
+          set -uo pipefail
+          bash tools/release/android-emulator-install-proof.sh \
+            --apk maktab-android-src/app/build/outputs/apk/release/app-release.apk \
+            --package com.datum.maktab \
+            --expect-version "${{ steps.v.outputs.version }}" \
+            --api 30 --timeout 1800 --avd mkt --tcg
+          RC=$?
+          { echo "### Install proof"; echo "exit $RC"; } >> "$GITHUB_STEP_SUMMARY"
+          exit $RC
 
       - name: Publish, only when asked and only with every proof above green
         if: steps.key.outputs.have_key == 'yes' && inputs.publish == 'true'

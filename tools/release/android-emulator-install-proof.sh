@@ -1,0 +1,126 @@
+#!/bin/bash
+# Install an APK on an Android emulator and read the version back OUT OF THE INSTALLED PACKAGE.
+#
+# WHY THIS IS A SCRIPT AND NOT THE MARKETPLACE ACTION. On 2026-12-28 the action's step ran for ten minutes and
+# then said "Timeout waiting for emulator to boot", which reads like a broken package. The emulator had refused
+# to start at 10:28:59Z and said so in one line the action did not surface:
+#   ERROR | Software CPU emulation (-accel off) is not supported. A hardware CPU accelerator is required (or
+#   set ANDROID_I_WANT_MY_TCG=yes to force TCG software emulation).
+# These runners have no /dev/kvm. So: the accelerator is checked first and named, software emulation is an
+# explicit opt-in rather than something that happens by accident, and the boot prints a line a minute so a slow
+# boot reads differently from a dead one.
+#
+# Usage:
+#   android-emulator-install-proof.sh --apk PATH --package com.example.app --expect-version 1.0.1 \
+#     [--api 30] [--timeout 1800] [--avd mkt] [--tcg]
+#
+# Exit: 0 installed and proven on the device, 1 the package did not install or did not run (named), 3 this
+#       could not be attempted (no accelerator and no TCG opt-in, no SDK, no system image) - an inability to
+#       look is never a pass, and never a statement that the package does not install.
+set -uo pipefail
+
+APK=""; PKG=""; WANT=""; API=30; TIMEOUT=1800; AVD=mkt; TCG=no
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --apk) APK="$2"; shift 2 ;;
+    --package) PKG="$2"; shift 2 ;;
+    --expect-version) WANT="$2"; shift 2 ;;
+    --api) API="$2"; shift 2 ;;
+    --timeout) TIMEOUT="$2"; shift 2 ;;
+    --avd) AVD="$2"; shift 2 ;;
+    --tcg) TCG=yes; shift ;;
+    *) echo "COULD-NOT-RUN: unknown argument $1"; exit 3 ;;
+  esac
+done
+[ -n "$APK" ] && [ -n "$PKG" ] || { echo "COULD-NOT-RUN: --apk and --package are required"; exit 3; }
+[ -f "$APK" ] || { echo "COULD-NOT-RUN: there is no APK at $APK, so nothing could be installed"; exit 3; }
+
+SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+[ -d "$SDK" ] || { echo "COULD-NOT-RUN: no Android SDK at $SDK"; exit 3; }
+ADB="$SDK/platform-tools/adb"
+EMU="$SDK/emulator/emulator"
+SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+AVDM=$(ls "$SDK"/cmdline-tools/*/bin/avdmanager 2>/dev/null | sort -V | tail -1)
+[ -x "$ADB" ] || { echo "COULD-NOT-RUN: no adb at $ADB"; exit 3; }
+[ -x "$EMU" ] || { echo "COULD-NOT-RUN: no emulator binary at $EMU"; exit 3; }
+[ -n "$SM" ] && [ -n "$AVDM" ] || { echo "COULD-NOT-RUN: no sdkmanager/avdmanager under $SDK/cmdline-tools"; exit 3; }
+
+# 1. THE ACCELERATOR, BEFORE ANYTHING ELSE. No /dev/kvm and no explicit --tcg means this run cannot install
+#    anything, and that is said here rather than ten minutes later as a boot timeout.
+ACCEL=none
+if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+  ACCEL=kvm
+elif [ "$TCG" = yes ]; then
+  ACCEL=tcg
+else
+  echo "COULD-NOT-RUN: this runner has no usable /dev/kvm, so the emulator has no hardware accelerator, and software emulation was not opted into (--tcg). Nothing was installed and nothing is claimed about whether this package installs."
+  echo "                The emulator's own words when it is started without either: 'Software CPU emulation (-accel off) is not supported. A hardware CPU accelerator is required (or set ANDROID_I_WANT_MY_TCG=yes to force TCG software emulation).'"
+  exit 3
+fi
+echo "accelerator: $ACCEL (api $API, boot timeout ${TIMEOUT}s)"
+
+IMAGE="system-images;android-$API;google_apis;x86_64"
+echo "system image: $IMAGE"
+if ! "$SM" --list_installed 2>/dev/null | grep -q "system-images;android-$API;google_apis;x86_64"; then
+  yes | "$SM" --licenses >/dev/null 2>&1 || true
+  "$SM" "$IMAGE" "platform-tools" "emulator" > /tmp/mkt-sdk.log 2>&1 || { tail -15 /tmp/mkt-sdk.log; echo "COULD-NOT-RUN: the system image $IMAGE could not be installed, so no device existed to install onto"; exit 3; }
+fi
+
+echo no | "$AVDM" create avd --force -n "$AVD" --package "$IMAGE" > /tmp/mkt-avd.log 2>&1 || { tail -10 /tmp/mkt-avd.log; echo "COULD-NOT-RUN: the AVD could not be created from $IMAGE"; exit 3; }
+printf 'hw.cpu.ncore=2\nhw.ramSize=2048\n' >> "$HOME/.android/avd/$AVD.avd/config.ini" 2>/dev/null || true
+
+# 2. START IT. Software emulation is forced only when it was asked for, and the emulator is told so in the one
+#    variable it reads for that, rather than by passing a flag it rejects.
+EMU_ARGS=(-avd "$AVD" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -port 5554)
+if [ "$ACCEL" = tcg ]; then
+  export ANDROID_I_WANT_MY_TCG=yes
+  EMU_ARGS+=(-accel off)
+fi
+"$EMU" "${EMU_ARGS[@]}" > /tmp/mkt-emu.log 2>&1 &
+EMU_PID=$!
+trap '[ -n "${EMU_PID:-}" ] && kill "$EMU_PID" 2>/dev/null' EXIT
+
+# 3. WAIT FOR BOOT, SAYING SO ONCE A MINUTE. A dead emulator and a slow boot must not read the same: if the
+#    emulator process is gone, this stops immediately with its own last lines.
+START=$(date +%s)
+BOOTED=no
+while :; do
+  NOW=$(date +%s); EL=$((NOW - START))
+  if ! kill -0 "$EMU_PID" 2>/dev/null; then
+    echo "COULD-NOT-RUN: the emulator process exited after ${EL}s without booting. Its last lines:"
+    tail -8 /tmp/mkt-emu.log | sed 's/^/    /'
+    exit 3
+  fi
+  if "$ADB" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -q '^1$'; then
+    BOOTED=yes; echo "booted after ${EL}s ($ACCEL)"; break
+  fi
+  if [ "$EL" -ge "$TIMEOUT" ]; then
+    echo "COULD-NOT-RUN: the emulator did not finish booting within ${TIMEOUT}s ($ACCEL). Nothing was installed, so nothing is claimed about whether this package installs."
+    tail -8 /tmp/mkt-emu.log | sed 's/^/    /'
+    exit 3
+  fi
+  echo "  ${EL}s: not booted yet ($ACCEL); emulator alive, adb sees $("$ADB" devices 2>/dev/null | grep -c emulator-5554) device(s)"
+  sleep 60
+done
+[ "$BOOTED" = yes ] || exit 3
+
+# 4. THE PROOF IS THE INSTALL. Everything below reads the DEVICE, never the build.
+"$ADB" -s emulator-5554 install -r "$APK" > /tmp/mkt-install.log 2>&1
+IRC=$?
+tail -3 /tmp/mkt-install.log | sed 's/^/    /'
+[ "$IRC" -eq 0 ] || { echo "FAIL: adb install exited $IRC, so the package is not on the device and nothing was proven"; exit 1; }
+"$ADB" -s emulator-5554 shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx "package:$PKG" \
+  || { echo "FAIL: adb install reported success and $PKG is not in the device's package list"; exit 1; }
+VN=$("$ADB" -s emulator-5554 shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionName | cut -d= -f2 | tr -d ' ')
+echo "    installed versionName: ${VN:-<none>}"
+[ -n "$VN" ] || { echo "FAIL: $PKG is installed and the device names no versionName for it"; exit 1; }
+if [ -n "$WANT" ] && [ "$VN" != "$WANT" ]; then
+  echo "FAIL: the device says $VN and this cut built $WANT - the package installed is not the package built"
+  exit 1
+fi
+"$ADB" -s emulator-5554 shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep 5
+"$ADB" -s emulator-5554 shell pidof "$PKG" >/dev/null 2>&1 \
+  || { echo "FAIL: $PKG is installed but has no running process five seconds after launch"; exit 1; }
+echo "install proof: $PKG $VN installed on android-$API ($ACCEL), launched, process alive"
+exit 0
