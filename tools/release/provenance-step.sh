@@ -97,34 +97,52 @@ object_and_run_note() {
   # a matching target created long before the commit is still unexplained, and a fresh object pointing at another
   # commit is somebody else's build. The genuine unattributable-writer case still refuses, because it fails both.
   target=$("$GH_BIN" release view "$TAG" --repo "$REPO" --json targetCommitish --jq .targetCommitish 2>/dev/null || true)
+  # THE COMMIT THIS RUN PUBLISHES. The tag ref only exists once a release is published - a draft has no tag, and
+  # /releases/tags/<tag> answers 404 for one - so at the moment this runs the ref is usually absent and the
+  # commit this run is of is the tree it was created for: $GITHUB_SHA. Measured 2026-12-28, twice in one hour:
+  # reading the tag ref first and giving up when it 404'd is what made a draft this lane had created seconds
+  # earlier look foreign. A missing tag ref is not a missing object.
+  runcommit=${GITHUB_SHA:-}
   tagcommit=$("$GH_BIN" api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)
   case "${tagcommit:-}" in *[!0-9a-f]*|"") tagcommit="" ;; esac
+  commit=${tagcommit:-$runcommit}
+  case "${commit:-}" in *[!0-9a-f]*|"") commit="" ;; esac
+  # A DESKTOP RELEASE TARGETS A BRANCH, NOT A SHA (alhayat-room-desktop-v1.5.326 targets `main`). The commit such
+  # a release is of is the one its own body names, which is the fact a reader uses.
+  case "${target:-}" in
+    *[!0-9a-f]*|"")
+      bodycommit=$("$GH_BIN" release view "$TAG" --repo "$REPO" --json body --jq .body 2>/dev/null | grep -oE '[0-9a-f]{40}' | head -1 || true)
+      if [ -n "${bodycommit:-}" ]; then target=$bodycommit; fi
+      ;;
+  esac
   committime=""
-  [ -n "$tagcommit" ] && committime=$("$GH_BIN" api "repos/$REPO/commits/$tagcommit" --jq .commit.committer.date 2>/dev/null || true)
+  [ -n "$commit" ] && committime=$("$GH_BIN" api "repos/$REPO/commits/$commit" --jq .commit.committer.date 2>/dev/null || true)
   epoch() { date -u -d "${1:-}" +%s 2>/dev/null || true; }
   own=0
-  if [ -n "$tagcommit" ] && [ -n "${target:-}" ]; then
-    case "$tagcommit" in "$target"*) own=1 ;; esac
-  fi
+  if [ -n "$commit" ] && [ -n "${target:-}" ]; then case "$commit" in "$target"*) own=1 ;; esac; fi
   fresh=0
   if [ -n "$committime" ]; then
     c=$(epoch "$created"); k=$(epoch "$committime")
-    # A SECOND OF GRACE, because a push and the object it creates are not one atomic act.
+    # A MINUTE OF GRACE, because a push and the object it creates are not one atomic act.
     if [ -n "$c" ] && [ -n "$k" ] && [ "$c" -ge "$((k - 60))" ]; then fresh=1; fi
-  else
-    # No commit time to compare against: fall back to the run clock, which is the strictest thing left.
-    [[ "$created" < "$started" ]] || fresh=1
   fi
   if [ "$own" = 1 ] && [ "$fresh" = 1 ]; then
     if [[ "$created" < "$started" ]]; then
-      echo "RELEASE OBJECT CREATED BY THIS BUILD'S PUSH: $TAG was created $created, after $tagcommit landed at ${committime:-unreadable}, and this run started $started - it is this build's object, reserved before the run was triggered."
+      echo "RELEASE OBJECT CREATED BY THIS BUILD'S PUSH: $TAG was created $created, this run started $started, and $commit landed at ${committime:-unreadable} - the object is older than the run and newer than the commit, which is our own pre-creator reserving it at push time."
     fi
     return 0
   fi
   PREDATES=1
-  why="it points at ${target:-unreadable} and this run publishes $tagcommit"
-  if [ "$own" = 1 ]; then why="it was created $created, before $tagcommit existed (${committime:-unreadable}), so nothing in this push accounts for it"; fi
-  echo "RELEASE OBJECT PREDATES THIS RUN: $TAG was created $created, this run started $started, and $why. Something other than this build created the release object and this run is publishing into it."
+  # THE SENTENCE MUST MATCH THE MEASUREMENT. A row titled "predates this run" whose own two timestamps show the
+  # object is newer than the run is worse than the red, because the sentence is what a person acts on. Measured
+  # 2026-12-28: v1.5.328's object was created 09:37:04Z by step 22 of a run that started 09:33:09Z, and the
+  # guard called it older. So there are two rows, and each names the timestamps it actually compared.
+  ctime="${committime:-could not read one}"
+  if [ "$own" = 1 ]; then
+    echo "RELEASE OBJECT IS NOT ACCOUNTED FOR BY THIS PUSH: $TAG was created $created, before $commit landed at $ctime (this run started $started). Nothing in this push accounts for an object that old, so this run would be publishing into an object it did not create."
+  else
+    echo "RELEASE OBJECT IS NOT THIS BUILD'S: $TAG points at ${target:-a target that could not be read}, and this run publishes ${commit:-a commit that could not be read}. Created $created, this run started $started, ${commit:-the commit} landed at $ctime."
+  fi
   return 0
 }
 
@@ -137,7 +155,7 @@ predates_verdict() {
     echo "RELEASE OBJECT REUSED BY DECLARATION: PROVENANCE_REUSE_OBJECT=1, so this run is publishing into an object it did not create on purpose."
     return 0
   fi
-  echo "::error::RELEASE OBJECT PREDATES THIS RUN: $TAG existed before this run started, so this run is publishing into an object it did not create and the credential that did cannot be read from here. Nothing is published by this step. A re-run that means to reuse the object sets PROVENANCE_REUSE_OBJECT=1."
+  echo "::error::RELEASE OBJECT IS NOT THIS BUILD'S: nothing in this run's own work accounts for $TAG, so this run would be publishing into an object it did not create and the credential that did cannot be read from here. Nothing is published by this step."
   return 5
 }
 
@@ -262,24 +280,66 @@ G
   mkgh gh-other   2026-12-28T08:55:18Z 2026-12-28T08:57:27Z "$O40" 2026-12-28T08:55:17Z
   mkgh gh-stale   2026-12-28T06:00:00Z 2026-12-28T08:57:27Z "$C40" 2026-12-28T08:55:17Z
   mkgh gh-young   2026-12-27T23:43:44Z 2026-12-27T23:43:28Z "$C40" 2026-12-27T23:43:20Z
+  # a DRAFT: no tag ref yet, so git/ref/tags answers nothing at all - the 1.5.327 and 1.5.328 shape
+  cat > "$d/gh-draft" <<G
+#!/bin/sh
+case "\$*" in
+  *"--json createdAt"*) echo "2026-12-28T09:37:04Z" ;;
+  *targetCommitish*) echo "$C40" ;;
+  *"git/ref/tags/"*) exit 1 ;;
+  *"commits/"*) echo "2026-12-28T09:33:00Z" ;;
+  *run_started_at*) echo "2026-12-28T09:33:09Z" ;;
+  *"--jq .id"*) echo "52267037130" ;;
+  *) exit 1 ;;
+esac
+G
+  chmod +x "$d/gh-draft"
+  # a DESKTOP object: the target is a branch, so the commit comes from the body the release already carries
+  cat > "$d/gh-branch" <<G
+#!/bin/sh
+case "\$*" in
+  *"--json createdAt"*) echo "2026-12-28T08:55:18Z" ;;
+  *targetCommitish*) echo "main" ;;
+  *"--json body"*) echo "Built by linux $C40; windows $C40." ;;
+  *"git/ref/tags/"*) echo "$C40" ;;
+  *"commits/"*) echo "2026-12-28T08:55:17Z" ;;
+  *run_started_at*) echo "2026-12-28T08:26:47Z" ;;
+  *"--jq .id"*) echo "52256618406" ;;
+  *) exit 1 ;;
+esac
+G
+  chmod +x "$d/gh-branch"
 
   # 1. this build's own pre-created object: green, and it says which object it decided that about
   out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-ownpush" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: an object created by this build's own push was refused (rc=$rc) - that is the 1.5.326 shape, and it shipped a release with no body"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'RELEASE OBJECT CREATED BY THIS BUILD' || { echo "self-test FAILED: the own-push case did not say what it decided and why"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q 'PREDATES' && { echo "self-test FAILED: the own-push case printed the refusal row as well"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT' && { echo "self-test FAILED: the own-push case printed the refusal row as well"; fails=$((fails+1)); }
+  # 1b. THE DRAFT CASE, which is what actually blocked the lane: no tag ref yet, so the commit this run
+  # publishes is $GITHUB_SHA, the target is that same commit, and the object was created after it landed.
+  : > "$cap"
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_GH="$d/gh-draft" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52267037130 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a draft whose target is this run's own commit was refused (rc=$rc) - that is the 1.5.328 shape"; fails=$((fails+1)); }
+  grep -q -- '--notes-file' "$cap" && { echo "self-test FAILED: the identity step wrote the release body itself"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT' && { echo "self-test FAILED: the draft case printed a refusal row"; fails=$((fails+1)); }
+
+  # 1c. A DESKTOP OBJECT TARGETS A BRANCH. Its commit is the one its body names, and the same rule applies.
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-branch" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52256618406 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a desktop object targeting a branch was refused (rc=$rc) - every desktop release targets a branch"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT' && { echo "self-test FAILED: the branch-target case printed a refusal row"; fails=$((fails+1)); }
+
   # 2. an object pointing at another commit: still a refusal, and the row names the target
   out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-other" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 5 ] || { echo "self-test FAILED: an object pointing at another commit did not refuse (rc=$rc)"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q 'it points at' || { echo "self-test FAILED: the refusal does not name the target it points at"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT THIS BUILD' || { echo "self-test FAILED: the refusal does not name the target it points at"; fails=$((fails+1)); }
   # 3. an object pointing here but created long before this commit existed: unexplained, still a refusal
   out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-stale" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 5 ] || { echo "self-test FAILED: an object created before its commit existed did not refuse (rc=$rc)"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q 'nothing in this push accounts for it' || { echo "self-test FAILED: the unexplained-object refusal does not say why it is unexplained"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'NOT ACCOUNTED FOR BY THIS PUSH' || { echo "self-test FAILED: the unexplained-object refusal does not say why it is unexplained"; fails=$((fails+1)); }
   # 4. an object created after the run started is this run's, silently
   out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-young" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a release created after the run started was refused (rc=$rc)"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q 'PREDATES' && { echo "self-test FAILED: a release created after the run started was reported as predating it"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT' && { echo "self-test FAILED: a release created after the run started was reported as predating it"; fails=$((fails+1)); }
   # 5. a declared reuse of somebody else's object still carries on, with the row printed
   out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_REUSE_OBJECT=1 PROVENANCE_GH="$d/gh-other" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a declared reuse was refused (rc=$rc)"; fails=$((fails+1)); }
