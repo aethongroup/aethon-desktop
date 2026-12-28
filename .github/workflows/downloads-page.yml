@@ -551,6 +551,9 @@ jobs:
           # generation was still in flight after 20 minutes ... so this arrival did not decide and generated
           # nothing" - the feed did not move and no mark was cleared. 2700 is the ceiling plus the margin.
           QUEUE_WAIT_SECONDS: '2700'
+          # "1" when feed-due.yml asked for this run. A poll stands down when a generation is in flight; a payload
+          # dispatch, which no poll can re-ask, keeps the wait.
+          WRITER: ${{ inputs.writer }}
         run: |
           set -euo pipefail
           self="$GITHUB_RUN_ID"
@@ -613,7 +616,20 @@ jobs:
                 exit 0
                 ;;
               go) break ;;
-              wait*) : ;;
+              wait*)
+                # A POLL THAT FINDS A GENERATION IN FLIGHT HAS ITS ANSWER ALREADY: NOT NOW. This run was asked by
+                # feed-due.yml, which asks again on its next poll, so waiting out the bound buys nothing. Measured
+                # 2026-12-28: run 52214289219 spent 20 minutes and 11 seconds in this step waiting on run
+                # 52213825704, refused at 03:26:40Z, and the generation it waited on ended at 03:28:58Z - two
+                # minutes later, so a correct refusal generated nothing while a poll that stood down would have
+                # been asked again and would have run. The wait below is for a payload dispatch, whose payload no
+                # poll can carry, and for a release, which outranks a push.
+                if [ "${WRITER:-}" = "1" ]; then
+                  echo "STANDING DOWN: another generation is in flight (${verdict#wait}) and this run was asked by feed-due.yml, whose next poll asks again. This run generates nothing, and it says so here instead of waiting out a bound it cannot outlast."
+                  echo "superseded=true" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
+                ;;
               *) break ;;
             esac
             if [ "$(date +%s)" -ge "$deadline" ]; then
