@@ -585,6 +585,11 @@ jobs:
             echo "LEG DONE, NOTHING PUBLISHED: this leg built and uploaded its assets to $TAG. The release is the publisher's to publish and announce, and this run published nothing."
             echo "LEG DONE, NOTHING PUBLISHED: $TAG is a draft this leg filled, not a release this leg shipped. The publisher in lucid-desktop-release.yml publishes it once every leg's assets and identity documents are present, and announces it in the same act." >> "$GITHUB_STEP_SUMMARY"
           fi
+          # --FROM-IDENTITY, NOT --commit, AND THAT IS THE WHOLE POINT FOR THIS LANE. The dmgs here are packed
+          # from a payload another run built, so this run's $GITHUB_SHA names the dispatch and not the tree the
+          # bytes came from. The release carries build-identity-mac.json, written by the leg that measured the
+          # page it packaged; the script reads that document and refuses if the containers disagree.
+          bash tools/release/name-the-commit.sh "$TAG" --from-identity --repo aethongroup/aethon-desktop --soft-3
 
   mac-feed:
     permissions:
