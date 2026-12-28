@@ -849,6 +849,27 @@ public class Tests {
         ok("queue-priority-survives-the-round-trip", Store.Task.fromJson(rt.toJson()).priority == 3,
                 "priority was lost when the queue was written");
         ok("queue-empty-is-empty", QueueOrder.order(new ArrayList<Store.Task>()).isEmpty(), "empty list");
+
+        // 5c. what the queue did, kept after the queue forgets it. prune() drops finished rows past sixty,
+        //     so a count read back from the rows would quietly shrink as people use the app.
+        List<History.Rec> hist = new ArrayList<History.Rec>();
+        for (int i = 0; i < History.KEEP + 5; i++) {
+            History.Rec r = new History.Rec();
+            r.at = i; r.ok = i % 2 == 0; r.bytes = 100; r.site = "YouTube";
+            hist = History.add(hist, r);
+        }
+        ok("history-keeps-the-newest", hist.size() == History.KEEP, "size=" + hist.size());
+        ok("history-drops-the-oldest", hist.get(0).at == 5, "oldest kept at=" + hist.get(0).at);
+        int[] c = History.counts(hist);
+        ok("history-counts-what-happened", c[0] == History.KEEP && c[1] + c[2] == History.KEEP && c[1] == c[2],
+                "total=" + c[0] + " worked=" + c[1] + " failed=" + c[2]);
+        ok("history-adds-up-the-bytes-that-arrived", History.bytes(hist) == c[1] * 100L, "bytes=" + History.bytes(hist));
+        List<History.Rec> hback = History.parse(History.toJson(hist));
+        ok("history-survives-the-round-trip", hback.size() == hist.size() && hback.get(3).at == hist.get(3).at
+                && hback.get(3).ok == hist.get(3).ok && hback.get(3).bytes == hist.get(3).bytes,
+                "size=" + hback.size());
+        ok("history-unreadable-store-is-empty-not-a-crash", History.parse("this is not json").isEmpty(), "parse threw or kept junk");
+        ok("history-null-is-empty", History.parse(null).isEmpty() && History.counts(null)[0] == 0, "null store");
         // A download that was in flight when the app was killed has to come back, and say why it stopped.
         Store.Task mid = new Store.Task();
         mid.id = "mid"; mid.state = Store.RUNNING;

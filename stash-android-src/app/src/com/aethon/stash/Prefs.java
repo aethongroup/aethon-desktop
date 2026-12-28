@@ -20,6 +20,8 @@ public final class Prefs {
     public static void folder(Context c, String v) { sp(c).edit().putString("folder", v).apply(); }
     public static int parallel(Context c) { return sp(c).getInt("parallel", 2); }
     public static void parallel(Context c, int v) { sp(c).edit().putInt("parallel", v).apply(); }
+    public static String history(Context c) { return sp(c).getString("history", "[]"); }
+    public static void history(Context c, String v) { sp(c).edit().putString("history", v).apply(); }
     public static String queue(Context c) { return sp(c).getString("queue", "[]"); }
     public static void queue(Context c, String v) { sp(c).edit().putString("queue", v).apply(); }
     public static boolean channelKnown(Context c) { return sp(c).getBoolean("channel", false); }

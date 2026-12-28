@@ -223,6 +223,10 @@ public class DownloadService extends Service {
             }
         }
         running.remove(t.id);
+        // The queue forgets a finished task once there are sixty of them, so the count of what happened is
+        // written here, where the ending is known, and not read back from rows that will be pruned.
+        if (t.state == Store.DONE) History.record(this, t, true);
+        else if (t.state == Store.FAILED) History.record(this, t, false);
         Store.save();
         notifyNote();
         pump();
