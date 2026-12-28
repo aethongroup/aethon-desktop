@@ -335,7 +335,14 @@ jobs:
             target: win
           # Pinned, not macos-latest: a floating label that resolves to an image with no capacity queues
           # until the queue timeout with runner_name empty, which looks exactly like "no runner available".
-          - os: macos-15-intel
+          #
+          # macos-15-intel -> macos-13 (2026-12-28). macos-15-intel failed to acquire twice in a row with zero
+          # steps recorded - job 161379198494 and its re-run 161385441728, each created and cancelled 15 minutes
+          # later, never started - and publish was skipped both times, so PRISM's desktop row is 1.0.157 on
+          # windows and linux and 1.0.155 on mac. macos-13 is the other Intel image; this is one product, one
+          # leg, to find out whether the label is the problem or Intel capacity is. If it acquires and builds,
+          # the same swap goes to the other mac legs that need Intel.
+          - os: macos-13
             target: mac
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
