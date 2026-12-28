@@ -429,12 +429,25 @@ let confirming = null;
      phone, in Electron on a computer and in a browser on both, and a student should not have to know which one
      they are on. Shift is part of the signature only when it changes the meaning, which it does for every entry
      in the table that names it. */
+  /* THE POSITION ON THE KEYBOARD, NOT THE LETTER THE LAYOUT PRODUCES. This table is full of letter chords - ctrl+z,
+     ctrl+f, ctrl+d - and they were read from ev.key, so on an Arabic keyboard ctrl+z arrives as "ctrl+ئ" and NOT ONE
+     of them fires. Measured 2026-12-28 on the room page: the login screen inserted "ي" for a U press, which is the same
+     fault one layer up in the update shortcut. ev.code is the physical key and is the same under every layout; ev.key
+     stays as the fallback for a WebView that reports no code. */
+  const CODE_KEY = (code) => {
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    if (/^F([1-9]|1[0-2])$/.test(code)) return code.toLowerCase();
+    return ({ Slash: "/", Backslash: "\\", BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'",
+      Comma: ",", Period: ".", Minus: "-", Equal: "=", Backquote: "`", Space: "space",
+      ArrowUp: "arrowup", ArrowDown: "arrowdown", ArrowLeft: "arrowleft", ArrowRight: "arrowright",
+      Enter: "enter", Tab: "tab", Backspace: "backspace", Delete: "delete", Escape: "escape",
+      Home: "home", End: "end", PageUp: "pageup", PageDown: "pagedown" })[code] || "";
+  };
   function sigOf(ev) {
     const raw = ev.key || "";
-    let k = raw;
-    if (raw === " ") k = "space";
-    else if (raw.length > 1) k = raw.toLowerCase();
-    else k = raw.toLowerCase();
+    let k = CODE_KEY(String(ev.code || ""));
+    if (!k) k = raw === " " ? "space" : raw.toLowerCase();
     const parts = [];
     if (ev.ctrlKey || ev.metaKey) parts.push("ctrl");
     if (ev.shiftKey) parts.push("shift");

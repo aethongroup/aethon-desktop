@@ -3330,7 +3330,14 @@ async function checkForUpdate(manual) {
 try {
   window.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey) || !e.shiftKey) return;
-    if (String(e.key || "").toLowerCase() !== "u") return;
+    /* THE PHYSICAL KEY, NOT THE LETTER IT PRODUCES. Under an Arabic keyboard layout the U key produces "ي", so a
+       handler that matches e.key === "u" never fires for the person this program is for - measured 2026-12-28: the
+       frame showed "ي" sitting in the login field, which is the key arriving and the handler not matching it.
+       e.code is the position on the keyboard and is the same under every layout; e.key is kept as a fallback for a
+       keyboard that reports no code. */
+    const physical = String(e.code || "");
+    const letter = String(e.key || "").toLowerCase();
+    if (physical !== "KeyU" && letter !== "u") return;
     e.preventDefault();
     checkForUpdate(true);
   });
