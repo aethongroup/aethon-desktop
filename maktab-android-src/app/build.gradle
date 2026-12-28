@@ -57,16 +57,29 @@ android {
         versionName ahName
     }
 
-    // The signing identity is for life: Android only installs an update over itself with the same
-    // key. It comes from the environment, never from this file - the password used to sit here in
-    // plain text, which is a credential in a public repository. AH_KEYSTORE_PATH is decoded from
-    // AH_KEYSTORE_B64 by the publish run; a local build points it at its own copy.
+    // THE SIGNING IDENTITY IS FOR LIFE, AND IT IS MAKTAB'S OWN. Android only installs an update over itself
+    // with the same key, so borrowing another product's key would make this app an update of that product in
+    // the eyes of every phone - and the room's key (AH_*) is what this file used to fall back to, which is
+    // the defect the MKT_* names exist to end. Measured 2026-12-28: there is no MKT_* keystore anywhere yet,
+    // so MAKTAB HAS NO SIGNED BUILD, and that is the finding rather than something to paper over by signing
+    // with the room's key.
+    //
+    // The path and passwords come from the environment, never from this file - the password used to sit here
+    // in plain text, which is a credential in a public repository. A release run decodes MKT_KEYSTORE_B64 to
+    // MKT_KEYSTORE_PATH; a local build points it at its own copy. Nothing defaults to another product's key.
     signingConfigs {
         release {
-            storeFile file(System.getenv('AH_KEYSTORE_PATH') ?: '../keystore/ah.keystore')
-            storePassword (System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
-            keyAlias (System.getenv('AH_KEY_ALIAS') ?: 'alhayat')
-            keyPassword (System.getenv('AH_KEY_PASSWORD') ?: System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
+            def mktPath = System.getenv('MKT_KEYSTORE_PATH')
+            if (!mktPath) {
+                throw new GradleException('refusing to build a release: MKT_KEYSTORE_PATH is not set, and MAKTAB ' +
+                    'has no signing key of its own yet. Signing with another product\'s key would make this ' +
+                    'package an update of that product on every phone. Mint MKT_KEYSTORE_B64 first (see ' +
+                    '.github/workflows/mkt-key-mint.yml) and pass it here; a debug build needs no key.')
+            }
+            storeFile file(mktPath)
+            storePassword (System.getenv('MKT_KEYSTORE_PASSWORD') ?: '')
+            keyAlias (System.getenv('MKT_KEY_ALIAS') ?: 'maktab')
+            keyPassword (System.getenv('MKT_KEY_PASSWORD') ?: System.getenv('MKT_KEYSTORE_PASSWORD') ?: '')
         }
     }
 
