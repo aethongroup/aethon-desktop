@@ -245,7 +245,12 @@ sleep 2
 # emulator that was a browser - which is why run 52334710611 printed "the page could not be asked" for the link
 # case: our app was never started, so there was nothing to ask. Naming the component is also the only way to be
 # sure the fragment is tested through MainActivity's own intent path.
-adb shell am start -a android.intent.action.VIEW -d "\'$LINK\'" -n "$ACT" >/dev/null 2>&1 || fail "the link could not be handed to the app"
+# THE QUOTING IS THE WHOLE JOB HERE. The URL carries a # and an &, so it travels to the device shell inside single
+# quotes; a previous version wrote \'...\' which passes a literal backslash and fails before the intent is built -
+# which is what "FAIL: the link could not be handed to the app" on run 52335936009 was. Its output is kept rather
+# than discarded, so a failure says why instead of only that it happened.
+LINK_OUT=$(adb shell am start -a android.intent.action.VIEW -d "'$LINK'" -n "$ACT" 2>&1) || {
+  echo "FAIL: the link could not be handed to the app; am start said: $LINK_OUT"; FAILS=$((FAILS+1)); }
 for _ in 1 2 3 4 5 6; do
   sleep 5
   LINK_ST=$(ask "$SCREEN_JS")
