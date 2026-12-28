@@ -174,8 +174,18 @@ echo "install proof: $PKG $VN installed on android-$API ($ACCEL), launched, proc
 if [ "${SCREEN_READ:-0}" -gt 0 ] 2>/dev/null; then
   echo "waiting ${SCREEN_READ}s before reading the screen"
   sleep "$SCREEN_READ"
-  "$ADB" -s emulator-5554 shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  "$ADB" -s emulator-5554 pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+  # THE DUMP HAS TWO SHAPES AND THE FIRST ONE FAILED SILENTLY. Run 52291671886 installed LUCID, launched it and
+  # then said "the UI hierarchy could not be dumped" with the command's output thrown away. `uiautomator dump`
+  # with no path writes /sdcard/window_dump.xml and says so; with a path it may refuse. Both are tried, the
+  # output is kept, and the file that exists is the one pulled.
+  DUMP_OUT=$("$ADB" -s emulator-5554 shell uiautomator dump 2>&1 || true)
+  echo "uiautomator dump: ${DUMP_OUT:-<no output>}"
+  SRC=/sdcard/window_dump.xml
+  case "$DUMP_OUT" in
+    *"dumped to:"*) SRC=$(printf '%s' "$DUMP_OUT" | sed -n 's/.*dumped to: *//p' | tr -d '\r') ;;
+    *) DUMP2=$("$ADB" -s emulator-5554 shell uiautomator dump /sdcard/ui.xml 2>&1 || true); echo "uiautomator dump /sdcard/ui.xml: ${DUMP2:-<no output>}"; [ -n "$DUMP2" ] && SRC=/sdcard/ui.xml ;;
+  esac
+  "$ADB" -s emulator-5554 pull "$SRC" /tmp/ui.xml >/dev/null 2>&1 || true
   if [ -s /tmp/ui.xml ]; then
     echo "--- screen text (verbatim) ---"
     python3 "$HERE/android-screen-text.py" /tmp/ui.xml
