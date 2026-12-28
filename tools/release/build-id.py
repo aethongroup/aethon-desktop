@@ -63,6 +63,52 @@ def _declared_content_id_hex():
 
 CONTENT_ID_HEX = _declared_content_id_hex()
 
+
+# THE WIDTH IS THE PRODUCT'S, AND THE RECORD DECIDES IT. content-id.json carries a width per product because
+# a product that has published keeps the width its packages carry, and "hex" is only the default for a product
+# it does not name. This file derived every product at the default, so on 2026-12-29 lucid - recorded at seven -
+# derived twelve hex while its record said seven, and the check that compares a tree with its record had nothing
+# to compare against. The record is the width the derivation must emit; a product that wants twelve declares
+# twelve. What this file must not do is pick the width itself.
+def _declared_widths():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "content-id.json")
+    try:
+        got = json.load(open(path, encoding="utf-8")).get("products") or {}
+    except Exception:  # noqa: BLE001 - the default above already refused an unreadable file
+        return {}
+    return {k: v for k, v in got.items() if isinstance(v, int)}
+
+
+PRODUCT_WIDTHS = _declared_widths()
+
+
+def width_for(product):
+    """The width content-id.json records for this product, or the fleet default for one it does not name."""
+    w = PRODUCT_WIDTHS.get(product or "")
+    if isinstance(w, int) and 7 <= w <= 64:
+        return w
+    return CONTENT_ID_HEX
+
+
+def _id_token(width):
+    return re.compile(rb'(?<![\w.-])v[0-9a-f]{' + str(width).encode() + rb'}(?![\w.-])')
+
+
+def use_width_for(product):
+    """Set the derivation's width from the product's record, and rebuild the token shape that depends on it.
+
+    Called wherever a product is resolved, because every derivation below slices the module's width: the tree
+    id's fallback, the server id, the file hash, the deploy id and the regex that blanks id-shaped tokens out of
+    the hashed bytes. A width that moves without the token moving blanks the wrong number of characters - which
+    is how a twelve-hex id was hashed as its first seven plus five left behind (2026-12-27).
+    """
+    global CONTENT_ID_HEX, ID_TOKEN
+    w = width_for(product)
+    if w != CONTENT_ID_HEX:
+        CONTENT_ID_HEX = w
+        ID_TOKEN = _id_token(w)
+    return w
+
 ID_DEF = 6
 # Definition 5 says a provenance record is metadata about a pack, not the pack, and leaves it out of the id.
 # Definition 4's rule - every byte that ships, and a file is out only if git does not track it - is right
@@ -223,7 +269,25 @@ def _version_sources(webdir, product):
     has been stamped but not yet written keeps its number there. It is last now, so it can only answer when the
     tree has no version of its own to give.
     """
-    out = [os.path.join(webdir, "version.json"), os.path.join(webdir, "package.json")]
+    # PACKAGE.JSON IS THE AUTHORITY; VERSION.JSON IS OUTPUT. version.json is what the stamp WRITES, and it is
+    # gitignored in every tree that has one, so reading it first made the id depend on a file the repository
+    # does not carry. Measured 2026-12-29 on cortex/site-src: with a stale version.json (5.162.41, written by
+    # an older stamp) the derivation gave v419ee3682b11; with version.json absent - a fresh clone - it gave
+    # v125da7e8b5c4, which is what the carriers in the tree and the live host both serve. The stamped clone was
+    # the wrong one, and it was wrong because the id was read out of a stamp instead of out of the package.
+    out = []
+    # THE PRODUCT TABLE NAMES THE AUTHORITY: products.json's version_from is the package.json that owns the
+    # number, and it is read first. For CORTEX that is cortex/site-src/package.json while the served directory
+    # is cortex/site-src/public, so a package.json looked for inside the served directory is not there at all -
+    # the declaration is the only thing that knows where the number lives.
+    try:
+        here = os.path.dirname(os.path.abspath(__file__))
+        declared = (json.load(open(os.path.join(here, "products.json"), encoding="utf-8")).get(product or "") or {}).get("version_from") or ""
+    except Exception:  # noqa: BLE001 - an unreadable table falls through to the files beside the tree
+        declared = ""
+    if declared:
+        out.append(declared if os.path.isabs(declared) else os.path.join(os.path.dirname(here), "..", declared))
+    out += [os.path.join(webdir, "package.json"), os.path.join(webdir, "version.json")]
     for d in (os.path.abspath(FILE_LIST_FROM) if FILE_LIST_FROM else None,
               os.path.dirname(os.path.abspath(webdir))):
         if d:
@@ -533,7 +597,7 @@ def _excluded(rel, patterns):
 # THE TOKEN'S WIDTH IS THE DECLARATION TOO. Typed as seven, a twelve-hex id was not blanked whole - the scan
 # matched its first seven characters and left the remaining five in the hash, so an id could never agree with
 # the bytes that carry it.
-ID_TOKEN = re.compile(rb'(?<![\w.-])v[0-9a-f]{' + str(CONTENT_ID_HEX).encode() + rb'}(?![\w.-])')
+ID_TOKEN = _id_token(CONTENT_ID_HEX)
 
 
 def _normalise(rel, data, spec):
@@ -739,6 +803,34 @@ def _id_width_self_test():
             ok("--server-of derives %d hex (%s)" % (CONTENT_ID_HEX, got))
         else:
             bad("--server-of derived %r (stderr: %s)" % (got, (out.stderr or "").strip()[:200]))
+
+    # THE WIDTH IS THE PRODUCT'S, NOT THE FLEET'S. These three used to assert one number for everything, which
+    # is how lucid - recorded at seven - derived twelve while its own record said seven, and the check that
+    # compares a tree with its record had nothing to compare against. They assert the resolved width now.
+    for product, want in sorted(PRODUCT_WIDTHS.items()):
+        if width_for(product) != want:
+            bad("%s is recorded at %d hex and the derivation resolves %d" % (product, want, width_for(product)))
+        else:
+            ok("%s resolves its recorded width, %d hex" % (product, want))
+    if width_for("a-product-the-record-does-not-name") != CONTENT_ID_HEX:
+        bad("a product the record does not name did not fall back to the declared default")
+    else:
+        ok("a product the record does not name falls back to the declared %d hex" % CONTENT_ID_HEX)
+    # The token shape follows the product: a seven-hex product's id must be blanked whole, not matched to seven
+    # characters of a twelve-hex one and left with five behind.
+    saved_width = CONTENT_ID_HEX
+    try:
+        use_width_for("lucid")
+        if CONTENT_ID_HEX != width_for("lucid"):
+            bad("resolving lucid left the module width at %d" % CONTENT_ID_HEX)
+        seven = "v" + "a" * CONTENT_ID_HEX
+        if not ID_TOKEN.fullmatch(seven.encode()):
+            bad("the token no longer matches a %d-hex id after the width moved" % CONTENT_ID_HEX)
+        else:
+            ok("the token is rebuilt at the resolved width (%d hex)" % CONTENT_ID_HEX)
+    finally:
+        globals()["CONTENT_ID_HEX"] = saved_width
+        globals()["ID_TOKEN"] = _id_token(saved_width)
     return 0 if not fails else 1
 
 
@@ -759,6 +851,7 @@ def _spec_for(product):
     global product_name, product_spec
     product_name = product
     product_spec = _spec(product)
+    use_width_for(product)
     if not product_spec.get("served"):
         sys.exit("FAIL: %s declares no web.build.served in products.json, so there is no id to derive" % product)
     return product_spec
