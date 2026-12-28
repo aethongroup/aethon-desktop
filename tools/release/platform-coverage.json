@@ -204,6 +204,15 @@
     "orion-sim": {
       "mode": "withheld",
       "reason": "its only release is a prerelease, and prereleases are not offered as downloads - the feed says so itself under unavailable, with prerelease_only as the code. It is built for the device gate, so an empty platform list here is the designed state rather than a lane that stopped."
+    },
+    "maktab-library": {
+      "mode": "split",
+      "reason": "Desktop only, and that is what the feed carries today: windows, linux and the derived linux-deb all at 1.0.1 from maktab-library-desktop-v1.0.1, and no mac build has ever shipped. Android is EXPECTED AS ITS OWN ROW the day maktab-android-v1.0.1 publishes: at that moment this entry must gain android and move to \"same\", and until then an android row in the feed is this record being out of date, which is the message this check gives. Written 2026-12-28 with the Android cut's first run, so the expectation is recorded before the row exists rather than discovered after it does.",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "web": "own"
     }
   }
 }
