@@ -206,10 +206,15 @@ jobs:
               echo "COULD-NOT-RUN: the log carries no witness line, so the second witness was not exercised this launch"; echo "COULD-NOT-RUN: no witness line" > ev/verdict.txt; exit 3
             fi
           else
-            if grep -q "offering $EXPECT " "$LOG"; then
-              echo "PASS: the app offered $EXPECT to a person who pressed Check for updates"
+            # AN OFFER HAS TWO SHAPES AND BOTH ARE THE APP ANSWERING. A manual check raises the shell's own dialog and
+            # logs "offering <v> (Update now / Later)"; the page's own ask goes through the bridge and the shell logs
+            # the row it used instead - "witness row: <v>" or "the feed row says ... and the product's own release says
+            # <v>". Asserting only the dialog line failed a run (52318286887) where the app had found 1.5.330 and put it
+            # on the screen, because the page's path never writes that line.
+            if grep -qE "offering $EXPECT |witness row: $EXPECT|release says $EXPECT" "$LOG"; then
+              echo "PASS: the app answered with $EXPECT - $(grep -oE "offering $EXPECT |witness row: $EXPECT|release says $EXPECT" "$LOG" | head -1)"
             else
-              echo "FAIL: the log does not show an offer of $EXPECT"; grep -E 'offering|newest|feed' "$LOG" | tail -10 || true
+              echo "FAIL: the log names no offer of $EXPECT"; grep -E 'offering|newest|feed|witness' "$LOG" | tail -10 || true
               echo "FAIL: no offer of $EXPECT" > ev/verdict.txt; exit 1
             fi
           fi

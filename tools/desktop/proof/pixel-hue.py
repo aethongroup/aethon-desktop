@@ -11,16 +11,22 @@ somebody changed.
 usage: pixel-hue.py FRAME X Y      -> prints the hue in degrees, 0-360
        pixel-hue.py FRAME --median -> the hue of the median accent-coloured pixel in the middle band
 """
+import shutil
 import subprocess
 import sys
 
 
+# IMAGEMAGICK 6 HAS convert AND NO magick; IMAGEMAGICK 7 HAS magick. The runner that first used this file had 6, so a
+# script that only called magick reported "the accent hue could not be measured" on a frame that was perfectly readable.
+MAGICK = shutil.which('magick') or shutil.which('convert') or 'convert'
+
+
 def rgb_of(path, x, y):
-    out = subprocess.run(['magick', 'convert', path, '-crop', '1x1+%d+%d' % (x, y), '+repage',
+    out = subprocess.run([MAGICK, path, '-crop', '1x1+%d+%d' % (x, y), '+repage',
                           '-format', '%[fx:int(255*r)],%[fx:int(255*g)],%[fx:int(255*b)]', 'info:'],
                          capture_output=True, text=True)
     if out.returncode != 0:
-        out = subprocess.run(['convert', path, '-crop', '1x1+%d+%d' % (x, y), '+repage',
+        out = subprocess.run([MAGICK, path, '-crop', '1x1+%d+%d' % (x, y), '+repage',
                               '-format', '%[fx:int(255*r)],%[fx:int(255*g)],%[fx:int(255*b)]', 'info:'],
                              capture_output=True, text=True)
     txt = (out.stdout or '').strip()
@@ -56,7 +62,7 @@ def main(argv):
         # coordinate would have to be kept in step with the layout and would silently measure the wrong element the
         # first time the screen moved; this cannot.
         crop = argv[2] if len(argv) > 2 else '900x600+190+100'
-        out = subprocess.run(['magick', 'convert', path, '-crop', crop, '+repage', 'txt:-'],
+        out = subprocess.run([MAGICK, path, '-crop', crop, '+repage', 'txt:-'],
                              capture_output=True, text=True)
         if out.returncode != 0:
             print('COULD-NOT-RUN: %s could not be read (%s)' % (path, (out.stderr or '').strip()))
