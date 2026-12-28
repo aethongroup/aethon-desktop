@@ -39,6 +39,7 @@
   "/plan-engine.js",
   "/playlists/*",
   "/risk-forecast.js",
+  "/risk-surface.js",
   "/robots.txt",
   "/structure.css",
   "/structure.js",
