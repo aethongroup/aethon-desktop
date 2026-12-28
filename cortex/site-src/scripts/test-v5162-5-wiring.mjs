@@ -23,7 +23,7 @@ ok('the portal carries a decision panel beside the approval queue', () => {
   assert.ok(portal.indexOf('id="approvalPanel"') < portal.indexOf('id="decisionPanel"'), 'the decision panel should sit beside the queue, after it');
 });
 ok('the panel is shown on sign-in and hidden before it', () => {
-  assert.ok(/id="decisionPanel" class="hide col"/.test(portal), 'the panel must start hidden');
+  assert.ok(/id="decisionPanel" class="[^"]*\bhide\b[^"]*"/.test(portal), 'the panel must start hidden');
   const ids = portal.match(/for\(const id of \[[^\]]*\]\)\$\(id\)\.classList\.remove\('hide'\)/);
   assert.ok(ids, 'no reveal list');
   assert.ok(ids[0].includes("'decisionPanel'"), 'the panel is never revealed');

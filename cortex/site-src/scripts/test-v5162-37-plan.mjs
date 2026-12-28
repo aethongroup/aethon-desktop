@@ -130,7 +130,7 @@ ok('the module is inert', () => {
 ok('the page writes a plan and never touches a request', () => {
   const portal = readFileSync(new URL('../public/auditor-portal.html', import.meta.url), 'utf8');
   assert.ok(portal.includes('id="planPanel"'));
-  assert.ok(/id="planPanel" class="hide"/.test(portal), 'the plan panel must start hidden');
+  assert.ok(/id="planPanel" class="(?:[^"]*\s)?hide(?:\s[^"]*)?"/.test(portal), 'the plan panel must start hidden');
   const ids = portal.match(/for\(const id of \[[^\]]*\]\)\$\(id\)\.classList\.remove\('hide'\)/);
   assert.ok(ids && ids[0].includes("'planPanel'"), 'the plan panel is never revealed');
   assert.ok(portal.includes("call('/v1/auditor/plans')"), 'the plan must be read from its own route');

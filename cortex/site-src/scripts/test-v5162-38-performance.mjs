@@ -133,7 +133,7 @@ ok('the module is inert and imports only the two mappers and its engine', () => 
 ok('the page draws a series only when the surface says it is sufficient', () => {
   const portal = readFileSync(new URL('../public/auditor-portal.html', import.meta.url), 'utf8');
   assert.ok(portal.includes('id="perfPanel"'));
-  assert.ok(/id="perfPanel" class="hide"/.test(portal), 'the performance panel must start hidden');
+  assert.ok(/id="perfPanel" class="(?:[^"]*\s)?hide(?:\s[^"]*)?"/.test(portal), 'the performance panel must start hidden');
   const ids = portal.match(/for\(const id of \[[^\]]*\]\)\$\(id\)\.classList\.remove\('hide'\)/);
   assert.ok(ids && ids[0].includes("'perfPanel'"), 'the performance panel is never revealed');
   const body = portal.slice(portal.indexOf('const loadPerformance='), portal.indexOf("$('refreshNotifications').onclick"));
