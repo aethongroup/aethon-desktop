@@ -69,7 +69,11 @@ jobs:
           # The deploy pushes the stamp it published back to nur-web. That push needs the same token the checkout
           # used, because the run's own GITHUB_TOKEN is scoped to this repository and cannot write there.
           git remote set-url origin "https://x-access-token:${{ secrets.RELEASE_TOKEN }}@github.com/aethongroup/nur-web.git"
-          sh ./deploy.sh
+          # BASH, NOT SH. nur-web/deploy.sh declares #!/bin/sh and then uses bash arrays at line 598
+          # (DEPLOY_IDENT=(...)), so under dash - which is what ./deploy.sh resolves to on ubuntu-latest - it dies with
+          # "Syntax error: ( unexpected" after the gates have passed and before the record is written. Measured on run
+          # 52327993509. The shebang is nur-web's to fix; this names the interpreter that can actually run the script.
+          bash ./deploy.sh
       - name: Read the host back, and say whether the census it serves is the one this tree built
         shell: bash
         working-directory: nur-web
