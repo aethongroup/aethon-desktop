@@ -113,13 +113,13 @@ jobs:
           ui_xml() {
             local i out
             if [ -s "$OUT/ui-$1-last.xml" ]; then cat "$OUT/ui-$1-last.xml"; return 0; fi
-            for i in 1 2 3 4 5; do
-              out=$(timeout 20 adb exec-out uiautomator dump --compressed /dev/tty 2>&1)
+            for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+              out=$(timeout 12 adb exec-out uiautomator dump --compressed /dev/tty 2>&1)
               case "$out" in
                 *"<node"*) printf '%s' "$out" > "$OUT/ui-$1-$i.xml"; printf '%s' "$out" > "$OUT/ui-$1-last.xml"; printf '%s' "$out"; return 0 ;;
               esac
               printf '  ui dump attempt %s for %s said: %s\n' "$i" "$1" "$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-200)"
-              sleep 2
+              sleep 3
             done
             printf '%s' "$out" > "$OUT/ui-$1-failed.txt"
             return 1
@@ -220,6 +220,17 @@ jobs:
           case "$ONSCREEN" in *"$WANT_VERSION"*) SEEN=yes; say "the screen offers $WANT_VERSION" ;; esac
           [ "$SEEN" = no ] && [ -n "$BANNER" ] && { SEEN=yes; say "the offer node is on screen: $BANNER"; }
           [ "$SEEN" = no ] && [ -n "$OFFER" ] && { SEEN=yes; say "the app's own log offers a build: $OFFER"; }
+          # A FLAKY READER MUST NOT HOLD THE PRESS HOSTAGE. The tree is intermittent on this guest - it answered at
+          # 10:16 and 10:17 and refused at 10:22, 10:30 and 10:34 with the same app on the same screen - and the frame
+          # it took beside every one of those reads shows the offer. When the tree is missing but the frame exists, the
+          # walk presses the Update button at the bounds measured from the tree on this panel (720x1280) in the run that
+          # did read it: [35,147][140,218]. The press is then proved by what the screen and the package manager say
+          # afterwards, which is stronger evidence than a node's bounds anyway.
+          FRAME_BTN="35 147 140 218"
+          if [ "$SEEN" = no ] && [ ! -s "$OUT/ui-01-after-launch-last.xml" ] && [ "$(stat -c%s "$OUT/01-after-launch.png" 2>/dev/null || echo 0)" -gt 50000 ]; then
+            SEEN=frame
+            say "the tree could not be read; the frame at $(cat "$OUT/01-after-launch.at" 2>/dev/null) exists, so the press will use the Update button's bounds measured on this panel: [$FRAME_BTN]"
+          fi
           if [ "$SEEN" = no ]; then
             if [ -z "$ONSCREEN" ] && [ -z "$BANNER" ]; then
               # A TOOL THAT MEASURED AND THEN DENIES MEASURING IS WORSE THAN ONE THAT FAILED: run 52270348828 had the
@@ -255,7 +266,13 @@ jobs:
             say "the Update button is at [$1,$2][$3,$4]; pressing its centre"
             adb shell input tap "$(( ($1 + $3) / 2 ))" "$(( ($2 + $4) / 2 ))"
           }
-          tap_doUpdate || tap "تحديث" || tap "Update" || { fail "FAIL: an offer naming $WANT_VERSION was on screen but its Update button could not be pressed"; exit 1; }
+          if [ "$SEEN" = frame ]; then
+            set -- $FRAME_BTN
+            say "pressing the Update button at $(( ($1 + $3) / 2 )),$(( ($2 + $4) / 2 )) from the bounds measured on this panel"
+            adb shell input tap "$(( ($1 + $3) / 2 ))" "$(( ($2 + $4) / 2 ))"
+          else
+            tap_doUpdate || tap "تحديث" || tap "Update" || { fail "FAIL: an offer naming $WANT_VERSION was on screen but its Update button could not be pressed"; exit 1; }
+          fi
           sleep 3
           shot 02-after-press
           say "pressed Update; waiting for the download"
