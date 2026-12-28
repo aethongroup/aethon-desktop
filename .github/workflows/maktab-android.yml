@@ -197,9 +197,16 @@ jobs:
         run: |
           set -euo pipefail
           V="${{ steps.v.outputs.version }}"
-          APK=maktab-android-src/app/build/outputs/apk/release/app-release.apk
+          BUILT=maktab-android-src/app/build/outputs/apk/release/app-release.apk
+          # GRADLE'S NAME IS NOT A NAME A PERSON DOWNLOADS. 1.0.1 went out as app-release.apk because the cut
+          # published whatever the build directory held; the desktop packages of this same product are called
+          # Maktab.Library-<version>-<arch>, so the phone package is called the same way from here on. The
+          # published 1.0.1 keeps its name - a published tag does not gain or swap assets.
+          APK="Maktab.Library-$V.apk"
+          cp "$BUILT" "$APK"
+          sha256sum "$APK" | cut -d' ' -f1 > "$APK.sha256"
           TAG="maktab-android-v$V"
-          echo "publishing $TAG"
+          echo "publishing $TAG as $APK"
           # THE BODY CARRIES THE MEASUREMENT, NOT THE VERSION. Every number below is read out of the record the
           # install proof wrote on the device; none of it is typed here, and the limit is stated in the same
           # breath, because a body that says "1.0.1" and nothing else is silence about what was and was not run.
@@ -213,9 +220,26 @@ jobs:
             "MAKTAB $V for Android, built from $GITHUB_SHA." \
             "Measured on a device before this publish: $PKG $VN installed on an Android $API emulator, which booted in ${BOOT}s under software emulation ($ACCEL). The device named versionName $VN, the app was launched, and its process was alive five seconds later." \
             "Not measured: no physical handset has run these bytes. The install proof is an emulated device, so nothing here claims how it behaves on real hardware.")
-          gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --title "MAKTAB $V for Android" \
+          gh release create "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --title "MAKTAB $V for Android" \
             --notes "$NOTES" \
             || { echo "::error::FAIL: the release could not be created"; exit 1; }
+
+      - name: The feed carries what this run published
+        # A PUBLISH THAT LEAVES THE FEED ADVERTISING NOTHING HAS NOT FINISHED. Measured 2026-12-28: 1.0.1 was
+        # published at 11:33:28Z and at 11:37:27Z the feed still had no maktab-library/android row, while
+        # /version/maktab-library/android answered state "withheld", code "not_built" - the route was there and
+        # honest, and the row it needed did not exist. A bare downloads-page dispatch does not generate (writer
+        # is set by feed-due.yml and by nothing else), so this asks the clock and then waits for the row.
+        if: ${{ inputs.publish == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          V="${{ steps.v.outputs.version }}"
+          gh workflow run feed-due.yml --ref main -R "$GITHUB_REPOSITORY" \
+            || { echo "::error::the release is published and the feed was not asked to regenerate, so the page will keep saying no Android package exists until some unrelated push to main"; exit 1; }
+          echo "asked feed-due.yml to look at the mark; waiting for the feed to carry $V"
+          node tools/release/feed-carries-cut.mjs --product maktab-library --version "$V" --platform android --timeout 900 --interval 20
 
       - name: Stop this job's build status lease
         if: ${{ always() }}
