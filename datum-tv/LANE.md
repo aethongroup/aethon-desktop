@@ -119,3 +119,28 @@ Measured before the change, on this tree: the newest published release is `datum
 published, so the lane would have refused its own next cut. It is raised to 1.0.8 / 10008 in the commit after this
 one, so the bump is visible on its own: the first build under these gates is the first build that installs over
 1.0.7 with nothing removed.
+
+## 2026-12-28: the asset name collides across releases, and the version belongs in it (queued, not done)
+
+`datum-tv-release.apk` is the same name in every release, and the bytes under it differ every time. Measured
+from the release list on 2026-12-28:
+
+    datum-tv-android-v1.0.8   646,522 bytes   sha256 721baf70fdecf2c40df0c82c5b81ae5519373efec93bb78b00e94e2dc937510d
+    datum-tv-android-v1.0.9   646,534 bytes   sha256 27e3721bd7b09eee03ac7cba7a22f5256e71a662513142c98b4ae40a1718ef59
+
+Two real builds, twelve bytes apart, one name. This is not a stale table and not the feed being behind: it is the
+one shape `collisions()` in route-freshness.py exists to find - "names carried by more than one asset whose
+contents differ" - and it red the cross-check on arrival run 52211551829, correctly.
+
+The cost to a person: somebody who has a file called `datum-tv-release.apk` cannot tell which of the two they
+hold, and the release list cannot tell them either without the tag. Every other product carries its version in
+the asset name.
+
+So the durable fix, and the reason this is queued rather than absorbed: the DATUM TV Android asset should carry
+its version in its name, the way the other products do (`DATUM.TV-1.0.9-release.apk` or whatever this product's
+own naming settles on). Then two releases cannot collide by name at all, and the duplicate table has nothing to
+record for this product.
+
+What must not be done instead: widening the cross-check so a name with two files passes. The full read only makes
+the record agree with the collision - it does not stop the next release from making a third copy under the same
+name.
