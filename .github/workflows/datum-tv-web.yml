@@ -86,8 +86,19 @@ jobs:
           # into a red or a green.
           printf '%s\n' "$OUT" > /tmp/deploy.txt
           set +e
-          bash tools/release/deploy-readback.sh --address "$DEPLOY_URL" --output /tmp/deploy.txt --expect-functions no --probe /version.json 2>&1 | tee /tmp/readback-datum-tv.txt
-          RB=${PIPESTATUS[0]}
+          # A FRESH DEPLOYMENT IS NOT READY THE INSTANT WRANGLER SAYS IT IS. Measured 2026-12-28 on run
+          # 52274560780: the deployment answered /version.json with 404 and an HTML body ten seconds after
+          # "Deployment complete", and the same address answered 200 application/json two minutes later, so a
+          # healthy deploy went red on a race. The alias probe below already waits for the same reason; this
+          # one did not. Six tries over a minute, each one printed, and a genuine 404 stays a 404.
+          RB=1
+          for i in 1 2 3 4 5 6; do
+            bash tools/release/deploy-readback.sh --address "$DEPLOY_URL" --output /tmp/deploy.txt --probe-is-static --probe /version.json 2>&1 | tee /tmp/readback-datum-tv.txt
+            RB=${PIPESTATUS[0]}
+            [ "$RB" -eq 0 ] && break
+            echo "attempt $i: the deployment did not answer /version.json yet (exit $RB); waiting 10s"
+            sleep 10
+          done
           set -e
           bash tools/release/gate-exit.sh "the deployment's /version.json read-back" "$RB" /tmp/readback-datum-tv.txt
           # A DEPLOYMENT THAT ANSWERS A PATH THAT CANNOT EXIST WITH ITS OWN PAGE IS A DEPLOYMENT THAT LIES ABOUT

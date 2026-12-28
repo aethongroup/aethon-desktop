@@ -184,6 +184,10 @@ while [ $# -gt 0 ]; do
     --output) OUT=${2:-}; shift 2 ;;
     --probe) PROBES+=("${2:-}"); shift 2 ;;
     --expect-functions) EXPECT=${2:-yes}; shift 2 ;;
+    # THE FLAG NAMES THE PROBE, NOT THE PROJECT. datum-tv now ships a Functions bundle beside its static
+    # tree, and its probe asks a real asset (/version.json), so "this project has no Functions" was the
+    # wrong sentence for a right expectation. Same meaning, named for what it asserts.
+    --probe-is-static) EXPECT=no; shift 1 ;;
     --stamp-file) STAMPFILE=${2:-}; shift 2 ;;
     --no-artifact) NOARTIFACT=${2:-}; shift 2 ;;
     --alias) ALIAS=${2:-}; shift 2 ;;
@@ -383,5 +387,5 @@ if [ "$EXPECT" = "yes" ]; then
   exit 3
   exit 0
 fi
-echo "FAIL: this project has no Functions, so its own pages are the thing that must answer, and $MISSED of ${#PROBES[@]} probe path(s) on the deployment this run made did not."
+echo "FAIL: this run asked the deployment for its own static files (--probe-is-static), and $MISSED of ${#PROBES[@]} probe path(s) on the deployment this run made did not answer with them."
 exit 1
