@@ -68,8 +68,17 @@ case "$OUT_TXT" in *"the served page says it is"*) ok "the exhausted wait keeps 
 # ALL THREE LEGS, OR THE RULE IS TWO COPIES SHORT. The linux leg is where the race was measured; windows and
 # mac call the same file or they do not wait at all.
 W="$ROOT/.github/workflows/desktop-release.yml"
-n=$(grep -c 'fetch-shell.sh" "\$FETCHER"' "$W" || true)
-[ "$n" = 3 ] && ok "all three legs call fetch-shell.sh" || bad "$n of 3 legs call fetch-shell.sh"
+# REFUSE UP FRONT WHEN THE FILE IS NOT THERE. Without this the greps below error out and the fixture reports
+# the wrong case as the failure - measured 2026-12-28 by the site lane, running it outside a full checkout.
+if [ ! -f "$W" ]; then
+  printf 'COULD-NOT-RUN: %s is not there, so which legs call the fetcher was not measured. Nothing here is a finding about the legs.\n' "$W"
+  exit 3
+fi
+# COUNT LEGS, NOT CALLS. The string appears twice per leg - once directly and once inside the retry branch -
+# so a call count moves every time somebody adds a retry, and the assertion's own sentence is about legs. The
+# job a call sits in is what a leg is, so the set of jobs that mention the fetcher is what is counted.
+legs=$(awk '/^  [a-z0-9_-]+:$/{job=$1} /fetch-shell\.sh/{gsub(/:$/,"",job); print job}' "$W" | sort -u | tr '\n' ' ')
+[ "$legs" = "linux mac windows " ] && ok "all three legs call fetch-shell.sh" || bad "the legs that call fetch-shell.sh are '${legs}', expected linux mac windows "
 n=$(grep -c 'python3 "\$FETCHER" "\$SITE"' "$W" || true)
 [ "$n" = 0 ] && ok "no leg runs the fetcher directly any more" || bad "$n leg(s) still run the fetcher directly"
 
