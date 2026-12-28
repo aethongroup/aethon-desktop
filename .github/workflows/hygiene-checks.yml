@@ -1275,7 +1275,7 @@ jobs:
           expect test/fixtures/run-log-silent.json 1 "the same, on the fixture that carries the log line itself"
           expect test/fixtures/run-log-unreadable.json 3 "a log that cannot be read is COULD-NOT-RUN, which is neither a pass nor a catch"
           # A MATRIX JOB'S DISPLAY NAME IS NOT ITS DECLARED NAME. Run 52312280470 names its open job "release / finalize"
-          # while the workflow declares `release:` with `name: release / ${{ matrix.target }}`; the watchdog used to say
+          # while the workflow declares `release:` with `name: release / ` and the matrix's own target; the watchdog used to say
           # "no job named ... was found in the workflow file" and never read the 45-minute ceiling. This fixture is that
           # run: the ceiling is now found and the run is inside it, so the expected answer is 0 and the sentence has to
           # name the ceiling it read - not the absence of a job.
