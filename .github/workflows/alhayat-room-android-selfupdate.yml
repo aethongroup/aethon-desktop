@@ -273,8 +273,14 @@ jobs:
           else
             tap_doUpdate || tap "تحديث" || tap "Update" || { fail "FAIL: an offer naming $WANT_VERSION was on screen but its Update button could not be pressed"; exit 1; }
           fi
-          sleep 3
-          shot 02-after-press
+          # A TOAST LASTS ABOUT TWO SECONDS, SO THE FRAME THAT CATCHES IT IS TAKEN AT ONCE. Run 52277148910 pressed the
+          # button at its own centre and the screen did not change: either the page's handler never ran, or it took the
+          # branch that toasts "update failed" and returned. One frame immediately, one a second later, and the page's
+          # own console lines decide which.
+          shot 02a-immediately
+          sleep 1
+          shot 02b-after-press
+          timeout 20 adb logcat -d 2>/dev/null | grep -E "chromium|Console|__upd" | tail -12 | sed 's/^/  page: /' || true
           say "pressed Update; waiting for the download"
           # THE INSTALLER IS ANDROID'S, AND IT NEEDS ITS OWN PRESS. Updater.install() commits a session and the
           # system draws "Do you want to update this app?"; until that is answered nothing installs, which is
