@@ -336,6 +336,24 @@ function selfTest() {
     if (want === 1 && !/backwards|not x\.y\.z/.test(got.message)) { console.log(`FAIL: ${label} refused without saying why (${got.message})`); bad = 1; continue; }
     console.log(`PASS ${label} -> ${got.code}`);
   }
+  /* THE STAMP'S OWN WRITE MUST NOT LEAVE THE ID ONE DERIVATION BEHIND. Measured 2026-12-28 on ident-web: the id
+   * was minted from a version.json that still said the old number, then the version was written, and the tree main
+   * carried derived an id no carrier named. The verdict below is what refuses that, and the second case is the
+   * defect itself: the two ids differ exactly because a write landed after the derivation. */
+  {
+    ran++;
+    const ok = finishedTreeVerdict('vfea099d8b85b', 'vfea099d8b85b');
+    if (ok.code !== 0) { console.log(`FAIL: a finished tree that derives the id it carries was refused (${ok.message})`); bad = 1; }
+    else console.log('PASS a finished tree that derives the id it carries');
+  }
+  {
+    ran++;
+    const moved = finishedTreeVerdict('vfea099d8b85b', 'v8b4d220509cc');
+    if (moved.code !== 1 || !/vfea099d8b85b/.test(moved.message) || !/v8b4d220509cc/.test(moved.message)) {
+      console.log(`FAIL: a finished tree that derives another id was not refused by name (${moved.code}: ${moved.message})`);
+      bad = 1;
+    } else console.log('PASS a finished tree that derives another id is refused, with both ids in the sentence');
+  }
   /* The authority fixtures. The first is the defect itself: on 2026-12-13 the tree's stamp said 2.2.38,
    * the desk source said 2.2.40, and the tool preserved 2.2.38 because nobody had told it who owned the
    * number. A run that names no authority now refuses instead of preserving. */
@@ -491,7 +509,7 @@ function selfTest() {
       bad = 1;
     } else console.log('ok    two reads of one commit stamp the same build time: ' + a.toISOString());
   }
-  const expected = cases.length + authCases.length + followCases.length + docCases.length + ownCases.length + carrierCases.length + 5;
+  const expected = cases.length + authCases.length + followCases.length + docCases.length + ownCases.length + carrierCases.length + 7;
   if (ran !== expected) {
     console.log(`FAIL  ${ran} case(s) ran and ${expected} are declared, so "all passed" is not something this run can say`);
     return 1;
@@ -670,6 +688,22 @@ if (!specEmitPackScripts) {
 }
 const buildFilePath = path.join(out, spec.file);
 const specRe = new RegExp(spec.regex);
+/* THE VERSION THIS RUN WILL WRITE GOES INTO THE TREE BEFORE THE ID IS DERIVED, OR THE ID NAMES A TREE THAT NO
+ * LONGER EXISTS. build-id.py reads a tree's version from its own version.json first, and this tool then writes
+ * that same file from the desk package - so deriving first and writing after minted an id for 2.2.98 and left a
+ * tree that says 2.2.99. Measured 2026-12-28 on ident-web at 54f8a4307: sw.js carried vfea099d8b85b and the
+ * committed tree derived v8b4d220509cc, which blocked the web deploy at its first invariant. version.json is
+ * excluded from the bytes hash, so writing its version here moves nothing the derivation counts except the
+ * version it reads - which is the point. */
+if (spec.content_addressed && productVersion !== null) {
+  let provisional = {};
+  try { provisional = JSON.parse(fs.readFileSync(path.join(out, 'version.json'), 'utf8')) || {}; } catch (e) { provisional = {}; }
+  if (provisional.version !== productVersion) {
+    provisional.version = productVersion;
+    fs.writeFileSync(path.join(out, 'version.json'), JSON.stringify(provisional, null, 2) + '\n');
+    console.log(`version.json: version set to ${productVersion} before the id is derived, so the id is derived from the tree this run will leave behind`);
+  }
+}
 if (spec.content_addressed) {
   // The output directory is not a git tree, and it must not pretend to be one: the bytes hashed are the
   // output's, and the list of files that belong in the build comes from the source tree's git. Without
@@ -919,5 +953,25 @@ const diffs = fieldDiffs(reread, {
 if (diffs.length) {
   console.error(`FAIL [stamp-build]: ${versionPath} does not carry what this run wrote - ${diffs.join('; ')}`);
   process.exit(1);
+}
+/* DERIVE, WRITE, RE-DERIVE, AND REFUSE TO FINISH UNLESS THE TWO AGREE. Every write this tool makes changes the
+ * tree it just hashed, and the one that bit us on 2026-12-28 was the version: the id was minted from a version.json
+ * that still said the old number. A stamp that finishes without asking the finished tree what it derives is a stamp
+ * that can leave a carrier one derivation behind, which is what main carried for three commits. */
+export function finishedTreeVerdict(build, rederived) {
+  if (build === rederived) return { code: 0, message: `the finished tree derives ${rederived}, which is the id this run wrote` };
+  return {
+    code: 1,
+    message: `FAIL [stamp-build]: this run wrote ${build} and the finished tree derives ${rederived}. The stamp's own `
+      + `writes moved the bytes the id is derived from, so the id it wrote describes a tree that no longer exists. `
+      + `Nothing here is a finished stamp: the derivation and the writes are out of order, and running it again would `
+      + `write another id one derivation behind.`,
+  };
+}
+if (spec.content_addressed) {
+  const rederived = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--from-tree', out, '--file-list-from', src], { encoding: 'utf8' }).trim();
+  const verdict = finishedTreeVerdict(build, rederived);
+  if (verdict.code !== 0) { console.error(verdict.message); process.exit(1); }
+  console.log(verdict.message);
 }
 console.log(`wrote ${versionPath} with build ${build}, server ${server}, version ${productVersion === null ? 'none (the payload pack writes it)' : productVersion}, id definition ${idDef}`);
