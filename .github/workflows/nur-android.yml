@@ -1495,6 +1495,12 @@ jobs:
           # not name one fact. The guard stays; this is the cause it was pointing at.
           # --draft: the tag used to exist publicly before its apk was attached, which is a release somebody can
           # open and not download.
+          # THE OBJECT THIS RUN IS ABOUT TO FILL MUST NOT ALREADY EXIST UNLESS IT SAYS IT MEANS TO REUSE
+          # IT. The check is in the shared writer (tools/release/provenance-step.sh --preflight) so every
+          # publish lane gets it without remembering it: measured 2026-12-28, a release object was created
+          # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
+          # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
+          bash tools/release/provenance-step.sh "$TAG" --preflight --repo "${GITHUB_REPOSITORY}"
           gh release create "$TAG" --draft --target "${{ github.sha }}" --repo ${{ github.repository }} --title "نور Android $VERSION" --notes-file "$NOTES"
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3

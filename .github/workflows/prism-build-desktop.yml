@@ -614,6 +614,12 @@ jobs:
             # build-identity document, because the identity step runs after this one and had failed twice - so
             # the release was public and uncomparable, which is the state the documents exist to prevent. The
             # draft is flipped public at the end of the identity step, once every document is on it.
+            # THE OBJECT THIS RUN IS ABOUT TO FILL MUST NOT ALREADY EXIST UNLESS IT SAYS IT MEANS TO REUSE
+            # IT. The check is in the shared writer (tools/release/provenance-step.sh --preflight) so every
+            # publish lane gets it without remembering it: measured 2026-12-28, a release object was created
+            # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
+            # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
+            bash tools/release/provenance-step.sh "$RELTAG" --preflight --repo "${GITHUB_REPOSITORY}"
             gh release create "$RELTAG" --repo ${{ github.repository }} --draft \
               --title "PRISM desktop ${{ (inputs.version || needs.resolve.outputs.version) }}" \
               --notes "PRISM ${{ (inputs.version || needs.resolve.outputs.version) }} desktop, built from ${{ (inputs.payload_tag || needs.resolve.outputs.payload_tag) }} (web build ${{ needs.prepare.outputs.build }})."

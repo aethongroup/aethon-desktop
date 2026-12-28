@@ -469,6 +469,12 @@ jobs:
             fi
             echo "release $TAG is an unpublished draft; its assets are replaced with this run's bytes"
           else
+            # THE OBJECT THIS RUN IS ABOUT TO FILL MUST NOT ALREADY EXIST UNLESS IT SAYS IT MEANS TO REUSE
+            # IT. The check is in the shared writer (tools/release/provenance-step.sh --preflight) so every
+            # publish lane gets it without remembering it: measured 2026-12-28, a release object was created
+            # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
+            # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
+            bash tools/release/provenance-step.sh "$TAG" --preflight --repo "${GITHUB_REPOSITORY}"
             gh release create "$TAG" --repo "${{ github.repository }}" --draft --target "$AH_COMMIT" \
               --title "Al-Hayat Android $VERSION" \
               --notes "الحياة for Android $VERSION, wrapping the page ${{ inputs.page_sha }} at commit $AH_COMMIT on a GitHub runner."

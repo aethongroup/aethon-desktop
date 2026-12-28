@@ -1906,6 +1906,12 @@ jobs:
             exit 1
           }
           test -s "$RUNNER_TEMP/release-body.md" || { echo "REFUSED: the release body file is empty after the generator ran, so the notes would be blank"; exit 1; }
+          # THE OBJECT THIS RUN IS ABOUT TO FILL MUST NOT ALREADY EXIST UNLESS IT SAYS IT MEANS TO REUSE
+          # IT. The check is in the shared writer (tools/release/provenance-step.sh --preflight) so every
+          # publish lane gets it without remembering it: measured 2026-12-28, a release object was created
+          # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
+          # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
+          bash tools/release/provenance-step.sh $TAG --preflight --repo "${GITHUB_REPOSITORY}"
           gh release create $TAG --draft --target "$GITHUB_SHA" win/*.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes-file "$RUNNER_TEMP/release-body.md"
           # A draft carries no tag yet, so the tag cannot be read here: asking git/ref/tags/$TAG one second
           # after creating the draft is a 404 every time (run 49587477499), which turned a correct draft into a

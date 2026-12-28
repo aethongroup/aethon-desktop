@@ -456,6 +456,12 @@ jobs:
           # A DRAFT UNTIL THE APK IS ON IT, then public. `gh release create <tag> <file>` makes the tag public
           # first and uploads after, so for a window the release exists with no asset - and an updater that
           # reads the tag finds a release it cannot download.
+          # THE OBJECT THIS RUN IS ABOUT TO FILL MUST NOT ALREADY EXIST UNLESS IT SAYS IT MEANS TO REUSE
+          # IT. The check is in the shared writer (tools/release/provenance-step.sh --preflight) so every
+          # publish lane gets it without remembering it: measured 2026-12-28, a release object was created
+          # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
+          # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
+          bash tools/release/provenance-step.sh "$TAG" --preflight --repo "${GITHUB_REPOSITORY}"
           gh release create "$TAG" datum-tv-release.apk --draft --title "DATUM TV $V" \
             --notes "DATUM TV $V. The shell is CORTEX's updater over this repository's bundled site; the identity document is at assets/version.json. $PROOF"
           gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF datum-tv-release.apk \

@@ -1019,6 +1019,12 @@ jobs:
             # may run ahead of the site, the packaged web build may not.
             PKG_BUILD=$(unzip -p "$GITHUB_WORKSPACE"/LUCID-*.apk assets/public/version.json 2>/dev/null | jq -r '.build // ""' 2>/dev/null || true)
             test -n "$PKG_BUILD" || { echo "FAIL: the APK carries no assets/public/version.json build, so the release record cannot say which web build it packages"; exit 1; }
+            # THE OBJECT THIS RUN IS ABOUT TO FILL MUST NOT ALREADY EXIST UNLESS IT SAYS IT MEANS TO REUSE
+            # IT. The check is in the shared writer (tools/release/provenance-step.sh --preflight) so every
+            # publish lane gets it without remembering it: measured 2026-12-28, a release object was created
+            # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
+            # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
+            bash tools/release/provenance-step.sh "$TAG" --preflight --repo "${GITHUB_REPOSITORY}"
             gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" --title "LUCID Android ${APK_VERSION}" --notes "LUCID for Android ${APK_VERSION}, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner. It packages web build $PKG_BUILD - that is the build the site serves, and the number to compare if the app's version and the site's ever differ."
           fi
           # Whatever path created it, the tag must name the commit the APK was built from - exactly, not by

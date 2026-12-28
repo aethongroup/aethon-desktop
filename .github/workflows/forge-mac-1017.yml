@@ -229,6 +229,12 @@ jobs:
             # assets, and its dmgs finished uploading at 15:09:16 and 15:09:17. Nothing re-wrote them
             # afterwards and the bytes are final, but for 26 seconds a public release was still being
             # written. A release must not exist while any of its assets is still being written.
+            # THE OBJECT THIS RUN IS ABOUT TO FILL MUST NOT ALREADY EXIST UNLESS IT SAYS IT MEANS TO REUSE
+            # IT. The check is in the shared writer (tools/release/provenance-step.sh --preflight) so every
+            # publish lane gets it without remembering it: measured 2026-12-28, a release object was created
+            # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
+            # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
+            bash tools/release/provenance-step.sh "$TAG" --preflight --repo "${GITHUB_REPOSITORY}"
             gh release create "$TAG" --draft --repo "$GITHUB_REPOSITORY" --title "FORGE macOS $FORGE_VERSION" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether "$TAG" exists, so nothing was created and nothing was uploaded"; exit 3
