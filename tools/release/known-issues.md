@@ -2309,3 +2309,23 @@ Two ways out, and the choice is a decision rather than a repair, so neither was 
     newest published release, and goes back to a red when it does not.
 A red that is certain by design between full reads is a watcher nobody will trust, and this repository already has
 a rule against those.
+
+## actionlint refuses desktop-release.yml for declaring 25 workflow_dispatch inputs (ladder item, recorded 2026-12-28)
+
+The exact text:
+
+    .github/workflows/desktop-release.yml:54:3: maximum number of inputs for "workflow_dispatch" event is 10
+    but 25 inputs are provided. see https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#providing-inputs [events]
+
+It is pre-existing, not introduced by any change tonight: the same check run against the tree before the
+2026-12-28 pointer change prints the same line.
+
+BEFORE CHANGING ANYTHING, CHECK WHETHER ACTIONLINT'S LIMIT IS CURRENT. This workflow has been dispatching
+successfully all night with 25 inputs declared - the Al-Hayat cut went through it at 03:02Z. So either GitHub's
+limit is higher than this actionlint build believes, or the dispatch path does not exercise the declaration the
+way the linter reads it. Trimming fifteen inputs to satisfy a linter that may be out of date would be the wrong
+repair, and so would leaving the error unexplained.
+
+What the item owes: the current documented limit, read from GitHub's own page for the actionlint version in use;
+then either an actionlint upgrade, a documented exemption with the reason, or a real trim - in that order of
+preference.
