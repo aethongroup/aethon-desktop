@@ -57,7 +57,11 @@ else
 fi
 echo "accelerator: $ACCEL (api $API, boot timeout ${TIMEOUT}s)"
 
-IMAGE="system-images;android-$API;google_apis;x86_64"
+# THE LIGHTER IMAGE. google_apis runs the Play services stack, and under software emulation that stack is what
+# the watchdog kills: run 52280924538 booted in 309s, answered a package query, and then the package service
+# disappeared mid-install ("cmd: Can't find service: package") - system_server restarting under TCG. The default
+# image carries the same Android and a fraction of the services.
+IMAGE="system-images;android-$API;default;x86_64"
 echo "system image: $IMAGE"
 # THE RUNNER IMAGE DOES NOT CARRY EVERY PIECE. Measured 2026-12-28 (run 52277838456): ubuntu-latest has the SDK
 # and cmdline-tools but no emulator binary at all, so checking for it before installing stopped the step as
@@ -80,7 +84,7 @@ if [ ! -f "$ANDROID_AVD_HOME/$AVD.ini" ]; then
   sed 's/^/    /' /tmp/mkt-avd.log
   exit 3
 fi
-printf 'hw.cpu.ncore=2\nhw.ramSize=2048\n' >> "$ANDROID_AVD_HOME/$AVD.avd/config.ini" 2>/dev/null || true
+printf 'hw.cpu.ncore=4\nhw.ramSize=4096\n' >> "$ANDROID_AVD_HOME/$AVD.avd/config.ini" 2>/dev/null || true
 echo "avd created: $ANDROID_AVD_HOME/$AVD.ini"
 
 # 2. START IT. Software emulation is forced only when it was asked for, and the emulator is told so in the one
@@ -138,9 +142,11 @@ for attempt in 1 2 3; do
   "$ADB" -s emulator-5554 install -r "$APK" > /tmp/mkt-install.log 2>&1
   IRC=$?
   [ "$IRC" -eq 0 ] && break
-  grep -q "Broken pipe" /tmp/mkt-install.log || break
-  echo "  install attempt $attempt hit a broken pipe; waiting 20s and retrying"
-  sleep 20
+  # A DEVICE WHOSE PACKAGE SERVICE IS RESTARTING IS NOT A PACKAGE THAT WAS REFUSED. Both messages come from
+  # system_server going away under software emulation; anything else is a real refusal and stops at once.
+  grep -qE "Broken pipe|Can't find service: package" /tmp/mkt-install.log || break
+  echo "  install attempt $attempt hit a restarting package service; waiting 30s and retrying"
+  sleep 30
 done
 tail -3 /tmp/mkt-install.log | sed 's/^/    /'
 [ "$IRC" -eq 0 ] || { echo "FAIL: adb install exited $IRC, so the package is not on the device and nothing was proven"; exit 1; }
