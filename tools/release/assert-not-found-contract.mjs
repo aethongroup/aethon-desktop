@@ -39,17 +39,46 @@ if (args.includes('--self-test')) {
   const jsonHost = await serve('json');
   const htmlHost = await serve('html');
   let fails = 0;
+  /* A HOST THAT ANSWERS THE SHELL WITH 200. This is the case the widened /api/* rule could quietly lose: if the
+     only thing that changed were "accept 401", a site that answers every missing path with its own page and a 200
+     would still be caught here - and if it were not, the widening would be indistinguishable from a gate that
+     stopped checking. */
+  const serve200 = () => new Promise((res) => {
+    const s = http.createServer((req, rq) => {
+      if (/^\/api\//.test(req.url)) {
+        rq.writeHead(401, { 'content-type': 'application/json; charset=utf-8' });
+        rq.end(JSON.stringify({ error: 'missing or wrong API key or session' }));
+        return;
+      }
+      rq.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      rq.end('<!doctype html><html><body>the shell</body></html>');
+    }).listen(0, '127.0.0.1', () => res(s));
+  });
+  const shell200 = await serve200();
+  /* THE API RULE ON ITS OWN: every path 404 JSON, except /api/* which is refused with 401 JSON. This host meets the
+     contract - the 401 is the point - so the widened rule must return 0 here, and would return 1 if it demanded 404
+     from an API path. */
+  const serve401 = () => new Promise((res) => {
+    const s = http.createServer((req, rq) => {
+      const api = /^\/api\//.test(req.url);
+      rq.writeHead(api ? 401 : 404, { 'content-type': 'application/json; charset=utf-8' });
+      rq.end(JSON.stringify(api ? { error: 'missing or wrong API key or session' } : { error: 'not found' }));
+    }).listen(0, '127.0.0.1', () => res(s));
+  });
+  const api401 = await serve401();
   const cases = [
     ['a host that answers JSON 404s passes', `http://127.0.0.1:${jsonHost.address().port}`, 'json', 0],
     ['a host that answers the shell fails', `http://127.0.0.1:${htmlHost.address().port}`, 'json', 1],
     ['the same shell host passes when the shell is what is expected', `http://127.0.0.1:${htmlHost.address().port}`, 'html', 0],
+    ['a host that answers the shell with 200 on a missing path is still caught', `http://127.0.0.1:${shell200.address().port}`, 'json', 1],
+    ['an unknown API path refused with 401 before routing is not a defect', `http://127.0.0.1:${api401.address().port}`, 'json', 0],
   ];
   for (const [name, base, expect, want] of cases) {
     const got = await grade(base, expect, MISSING, true);
     if (got === want) console.log(`PASS self-test: ${name} (exit ${got})`);
     else { console.log(`SELF-TEST FAIL: ${name} exited ${got}, expected ${want}`); fails++; }
   }
-  jsonHost.close(); htmlHost.close();
+  jsonHost.close(); htmlHost.close(); shell200.close(); api401.close();
   if (fails) { console.log(`SELF-TEST FAIL: ${fails} of ${cases.length} case(s)`); process.exit(1); }
   console.log(`selftest: all ${cases.length} cases passed`);
   process.exit(0);
@@ -99,13 +128,21 @@ async function grade(base, expect, paths, quiet) {
     }
     const type = (r.headers.get('content-type') || 'none');
     const isJson = /json/i.test(type) && /^[\[{]/.test(body.trim());
-    const ok = expect === 'json' ? (r.status === 404 && isJson) : (r.status === 404 && !isJson);
+    /* AN UNKNOWN API PATH IS REFUSED BEFORE ROUTING, AND THAT IS THE CONTRACT. main's ruling, 28 Dec 2026: an
+       unauthenticated caller must not be able to tell an unknown /api/* path from a protected one, so 401 is the
+       correct answer there and a 404 would enumerate the route table. The gate's job is narrower than "every
+       missing path is 404": it is that a path the site does not serve never comes back as the HTML shell with 200.
+       So /api/* passes on 401 or 404 with a JSON body, and every other path keeps the strict 404-with-data rule. */
+    const apiPath = expect === 'json' && /^\/api\//.test(p);
+    const ok = apiPath
+      ? ((r.status === 401 || r.status === 404) && isJson)
+      : (expect === 'json' ? (r.status === 404 && isJson) : (r.status === 404 && !isJson));
     if (!quiet) console.log(`${ok ? 'PASS' : 'FAIL'} ${p.padEnd(18)} ${r.status} ${type} ${body.length}B ${body.replace(/\s+/g, ' ').slice(0, 60)}`);
     if (!ok) bad++;
   }
   if (!quiet) {
     if (bad) console.log(`${bad} of ${paths.length} path(s) did not meet the contract: expected a 404 that answers ${expect === 'json' ? 'data, not the shell page' : 'the shell page'}`);
-    else console.log(`all ${paths.length} path(s) answered 404 as ${expect === 'json' ? 'data' : 'the shell page'}, which is what was expected of ${base}`);
+    else console.log(`all ${paths.length} path(s) answered as the contract asks - a missing path with 404 and data, an unknown /api/* path refused before routing - so nothing came back as the shell page with 200 (${base})`);
   }
   return bad ? 1 : 0;
 }
