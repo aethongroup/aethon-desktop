@@ -2273,6 +2273,14 @@ html[data-theme="light"] .ws .ws-acts .run:not(:disabled){
    and 8px on the other. The box stays 96x40, the run control and اشرح are untouched. The room section has no select
    to match - it is segmented [data-lang] buttons - so there was nothing there for this to drift from. */
 .code-tools>.lang-pick{padding:0 24px 0 8px}
+/* THE RUN BUTTON IS A SQUARE SIZED TO ITS GLYPH, AND ONLY IT. «زرار التشغيل بس» (28 Dec): the three controls were
+   equalised at 96x40 on 26 Dec at his request («ابعت حجم التلات ازرار قد بعض»), and on 28 Dec he narrowed that to
+   the run control alone - a compact square around the play glyph instead of a wide pill, still glass, with the
+   Lift call to action and the language picker left exactly as they were. The box is the row's own height so
+   nothing else on the row moves; on a phone it is 44 square, because 40 is under the size a thumb can hit and a
+   control that shrinks out of reach is a worse answer than a slightly larger square. */
+.code-tools>#wsRun{width:40px;min-width:40px;max-width:40px;height:40px;min-height:40px;padding:0}
+@media (max-width:640px){.code-tools>#wsRun{width:44px;min-width:44px;max-width:44px;height:44px;min-height:44px}}
 .run-glass{flex:0 0 auto;width:46px;height:40px;display:grid;place-items:center;
   border-radius:var(--r-ctl);cursor:pointer;transition:background .2s,transform .12s}
 .run-glass svg{width:15px;height:15px;display:block}
