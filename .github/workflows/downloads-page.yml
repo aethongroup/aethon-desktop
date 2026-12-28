@@ -4639,7 +4639,15 @@ jobs:
                 echo "Nothing automatic re-runs this job for this tag. The next **Update feeds stay fresh** run asks the feed-side question again, and **assert-published** answers whether the release's own bytes are servable, on dispatch with \`tag=$TAG\`."
               } >> "$GITHUB_STEP_SUMMARY"
               ;;
-            *) echo "::error title=the feed wait did not run::wait-for-feed-name.sh exited $rc, which is not a wait that ended without a measurement (that is 3) and not a feed that names the tag (that is 0), so this step was given something it could not wait on"; exit "$rc" ;;
+            *)
+              # THIS BRANCH RE-EXITS A GATE'S CODE, SO IT SAYS COULD-NOT-RUN FIRST. tools/ci/lint-gate-exit-unadopted.py
+              # reads a capture-and-re-exit without either of those as an unrecorded bypass, and it is right to: a code
+              # arriving at the runner that way is a plain red with a number on it. Anything that is not 0 (the feed
+              # names the tag) or 3 (the wait ended without a measurement, which the branch above answers) is the
+              # script refusing its own arguments - nothing was waited for, so nothing was measured.
+              printf 'COULD-NOT-RUN: wait-for-feed-name.sh exited %s, which is neither a feed that names %s (0) nor a wait that ended without a measurement (3), so this step was given something it could not wait on and nothing was measured.\n' "$rc" "$TAG" | tee -a /tmp/feed-name-verdict.txt
+              echo "::error title=the feed wait did not run::wait-for-feed-name.sh exited $rc, which is not a wait that ended without a measurement (that is 3) and not a feed that names the tag (that is 0), so this step was given something it could not wait on"
+              exit "$rc" ;;
           esac
       - name: The release is published and its bytes answer from outside
         run: node tools/release/assert-published.mjs --tag "${{ steps.rel.outputs.tag }}"
