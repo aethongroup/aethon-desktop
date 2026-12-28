@@ -129,10 +129,40 @@ jobs:
       web_sha: ${{ steps.payload.outputs.web_sha }}
       build: ${{ steps.payload.outputs.build }}
       web_id: ${{ steps.payload.outputs.web_id }}
+      legs: ${{ steps.legs.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      # THE LEGS THIS RUN SCHEDULES, WITH A DECLARED-ABSENT macOS LEFT OUT OF THE MATRIX. allow_missing_mac
+      # only rescues a leg that FAILED or was SKIPPED. A job scheduled onto a label nobody grants never
+      # finishes, so `needs: build` held the publish open forever and allow_missing_mac could not help it:
+      # PRISM 1.0.159 was dispatched twice on 2026-12-28 (runs 52343189276, 52357902625) and both were
+      # cancelled by hand while the mac leg sat with zero steps recorded. The room's shared
+      # desktop-release.yml has said the other half of this since its own refusal - a release declared
+      # finished-without-macOS does not schedule the leg at all - so the leg is not scheduled here either,
+      # rather than scheduled and abandoned.
+      #
+      # The mac label is pinned, not macos-latest: a floating label that resolves to an image with no
+      # capacity queues until the queue timeout with runner_name empty, which looks exactly like "no runner
+      # available". macos-15-intel -> macos-13 -> macos-15 (2026-12-28). macos-15-intel failed to acquire
+      # twice in a row with zero steps recorded (jobs 161379198494 and 161385441728), and macos-13 queued
+      # for two hours and never started: GitHub retired the macOS 13 image on 2025-12-04 and a job naming a
+      # retired label is never granted a runner. So the mac leg is macos-15, an arm64 host.
+      - name: The legs this run schedules, with a declared-absent macOS left out
+        id: legs
+        shell: bash
+        run: |
+          set -e
+          MAC='{"os":"macos-15","target":"mac"}'
+          if [ "${{ inputs.allow_missing_mac }}" = "true" ]; then
+            echo "macOS was declared absent by the dispatcher: the leg is not scheduled, so nothing waits on a runner nobody grants"
+            M="{\"include\":[{\"os\":\"ubuntu-latest\",\"target\":\"linux\"},{\"os\":\"windows-latest\",\"target\":\"win\"}]}"
+          else
+            M="{\"include\":[{\"os\":\"ubuntu-latest\",\"target\":\"linux\"},{\"os\":\"windows-latest\",\"target\":\"win\"},$MAC]}"
+          fi
+          echo "matrix=$M" >> "$GITHUB_OUTPUT"
+          echo "this run builds: $M"
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -327,24 +357,9 @@ jobs:
     needs: [prepare, resolve]
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: linux
-          - os: windows-latest
-            target: win
-          # Pinned, not macos-latest: a floating label that resolves to an image with no capacity queues
-          # until the queue timeout with runner_name empty, which looks exactly like "no runner available".
-          #
-          # macos-15-intel -> macos-13 -> macos-15 (2026-12-28). macos-15-intel failed to acquire twice in a
-          # row with zero steps recorded - job 161379198494 and its re-run 161385441728, each created and
-          # cancelled 15 minutes later, never started - and macos-13, the label tried next, queued for two
-          # hours and never started either. It never will: GitHub retired the macOS 13 image on 2025-12-04
-          # ("The macOS 13 runner image will be retired by December 4th, 2025", GitHub Changelog 2025-09-19),
-          # and a job naming a retired label is never granted a runner. So the mac leg runs on macos-15, an
-          # arm64 host, and that is the fleet's answer for every mac leg from this cut on.
-          - os: macos-15
-            target: mac
+      # The matrix is an output of prepare, not a list here, so that a macOS the dispatcher has declared
+      # absent is a leg that was never scheduled rather than one left queueing.
+      matrix: ${{ fromJSON(needs.prepare.outputs.legs) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
