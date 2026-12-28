@@ -121,6 +121,27 @@ def findings(text):
     return out
 
 
+SUBJECT = re.compile(r'^\s*(BEHIND|AHEAD)\s+(\S.*)$')
+
+def subjects(text):
+    """Findings that name a subject rather than a source line: the desk-behind sweep prints
+    "BEHIND PRISM desktop (prism-desktop-v1.0.157, build-identity-win.json)".
+
+    A family and a tag IS an attribution. Demanding a file:line for a data finding asks a code-level question
+    of a data-level answer, and it fired on every honest exit 1 from that sweep: measured 2026-12-28, run
+    52218296349 step 5, where the gate named eight containers and the wrapper still said "named no file:line, so
+    the base cannot be compared". The shape is deliberately narrow - BEHIND and AHEAD, the two words that sweep
+    prints for a container it compared - so a gate that says nothing still measures nothing."""
+    out = []
+    for line in text.splitlines():
+        m = SUBJECT.match(line)
+        if not m:
+            continue
+        ident = ('<subject>', ' '.join(line.split()))
+        if ident not in out:
+            out.append(ident)
+    return out
+
 def load_baseline(path=BASELINE):
     try:
         data = json.load(open(path))
@@ -358,26 +379,18 @@ def main(argv):
               'and not something the base can excuse.' % label)
         return 3
 
-    head = findings(out)
+    head = findings(out) or subjects(out)
     base = base_sha()
     if not usable(base):
         print('FAIL: %s failed and there is no base commit to compare against (%s), so this is read as '
               'this push breaking it.' % (label, base or 'none was named or fetched'))
         return rc
     if not head:
-        # THE SUBJECT IS NAMED EVEN WHEN IT IS NOT A FILE. A gate whose findings are releases - the desk-behind
-        # sweep prints "BEHIND PRISM desktop (prism-desktop-v1.0.157, build-identity-win.json)" - cannot be
-        # attributed by file:line, and until 2026-12-28 that read as "failed without naming a file, so the
-        # failure cannot be attributed", which named nothing at all while the gate had named five releases
-        # (run 52193812898, step 5). The gate's own lines are carried into the message, so the annotation says
-        # what failed; a gate that printed nothing at all is could-not-run, not a verdict.
-        subject = [l.strip() for l in out.splitlines() if l.strip() and not l.strip().startswith('##')]
-        if subject:
-            print('FAIL: %s failed and named no file:line, so the base cannot be compared; its own last '
-                  'finding(s):' % label)
-            for line in subject[-5:]:
-                print('  %s' % line)
-            return rc
+        # A GATE THAT NAMED NOTHING MEASURED NOTHING. A gate whose findings are releases is handled above by
+        # subjects(): "BEHIND PRISM desktop (prism-desktop-v1.0.157, build-identity-win.json)" is an
+        # attribution, and demanding a file:line for it refused every honest exit 1 from the desk-behind sweep.
+        # What is left here is the gate that failed and said nothing at all, which is could-not-run, not a
+        # verdict about the tree.
         print('COULD-NOT-RUN: %s failed (exit %s) and printed nothing, so nothing about the tree was measured '
               'and the base cannot be asked either.' % (label, rc))
         return 3
@@ -421,7 +434,7 @@ def main(argv):
         print('  the base run said: %s' % zero[0].strip()[:200])
         return 3
 
-    base_ids = findings(bout)
+    base_ids = findings(bout) or subjects(bout)
     # A line that parses as a finding is a finding, whatever words it quotes - and a base run that printed
     # findings measured something, so its exit 1 is a verdict about the base tree rather than a load failure.
     # lint-checkout's summary says "...and the shell says \"No such file or directory\"", which is the gate
@@ -602,6 +615,15 @@ def self_test():
         os.remove(os.path.join(tmp, 'only-in-base.txt'))
         sh('git add -A && git commit -qm head')
 
+        # A GATE WHOSE FINDINGS ARE RELEASES, NOT SOURCE LINES. The desk-behind sweep prints
+        # "BEHIND <family> (<tag>, <file>)" and exits 1; that is an attribution, and demanding a file:line for
+        # it refused every honest run (2026-12-28, run 52218296349 step 5, eight containers named and the
+        # wrapper still said "named no file:line"). Two cases, because both directions matter: the same
+        # subject on the base is pre-existing, a subject the base did not have is this push's finding.
+        open(os.path.join(tmp, 'findings.txt'), 'w').write(
+            'BEHIND LUCID desktop (lucid-desktop-v1.10.179, build-identity-linux.json)\n')
+        sh('git add -A && git commit -qm base-with-the-subject')
+        data_base = sh('git rev-parse HEAD').stdout.strip()
         env = dict(os.environ, GATE_BASE=base, GATE_BASELINE=os.path.join(tmp, 'baseline.json'))
         env_clean = dict(env, GATE_BASE=clean_base)
 
@@ -619,6 +641,30 @@ def self_test():
             if got != want:
                 problems.append('%s: expected %s, got %s\n%s' % (name, want, got, r.stdout))
             return r
+        # Two directions, asserted on the wrapper's own words rather than on red/green, because what changed
+        # here is the attribution: a data gate must reach the base comparison instead of being refused.
+        def data_case(subject, base_sha_env):
+            open(os.path.join(tmp, 'findings.txt'), 'w').write(subject + '\n')
+            return subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
+                                   os.path.join(tmp, 'gate.sh')],
+                                  env=dict(env, GATE_BASE=base_sha_env,
+                                           GATE_RECORD=os.path.join(tmp, 'record.json')),
+                                  cwd=tmp, capture_output=True, text=True)
+        open(os.path.join(tmp, 'record.json'), 'w').write(json.dumps({'reds': {}}))
+        r = data_case('BEHIND LUCID desktop (lucid-desktop-v1.10.179, build-identity-linux.json)', data_base)
+        if 'named no file:line' in r.stdout:
+            problems.append('a data gate naming a family and a tag was still refused as "named no file:line": '
+                            + r.stdout)
+        if 'PRE-EXISTING' not in r.stdout:
+            problems.append('a data gate whose subject the base also had was not compared against the base: '
+                            + r.stdout)
+        r = data_case('BEHIND FORGE mac (forge-mac-v1.0.56, build-identity-mac.json)', data_base)
+        if 'this push introduced' not in r.stdout:
+            problems.append("a data gate naming a subject the base did not have was not read as this push's: "
+                            + r.stdout)
+        r = data_case('nothing useful was printed here at all', data_base)
+        if 'COULD-NOT-RUN' not in r.stdout:
+            problems.append('a gate that named neither a subject nor a line was not could-not-run: ' + r.stdout)
 
         case('a finding this push introduced',
              'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red', base_env=env_clean)
