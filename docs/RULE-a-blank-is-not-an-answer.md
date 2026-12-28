@@ -106,3 +106,20 @@ treat a 200 body it cannot parse as a miss and say so in its output.
 The old checker's note of 2026-12-13 said six product sites answer the shell. That was the `HTML-404` class and it
 was still true today, at eleven. The class nobody was catching is the one above it: four hosts answer the shell
 with a 200, and a status check cannot see that, because the status is the thing that lies.
+
+## A withdrawn address on a pages.dev hostname cannot be purged, so it ages out and that is the whole plan
+
+Written 2026-12-28, when the fleet tried to clear the edge copies of the retired `/sha256/<product>/<os>` addresses
+and found there was nothing to call.
+
+There is no purge on a pages.dev hostname: it lives in Cloudflare's own zone and not in any zone this account owns -
+a working API token verifies as active and `/zones` answers success with an empty list - so there is no `zone_id` to
+send a purge to. A withdrawn address is cleared by ageing out and by nothing else we can do; a custom domain on a
+zone we own would be purgeable, but it would not touch these addresses. The reasoning behind the digest-addressed
+key is at `tools/release/derive-downloads.mjs:6684` and `:8586` and `tools/release/assert-router-shapes.mjs:374`,
+and this paragraph exists so the next person does not go looking for a purge that cannot exist.
+
+Measured the same day, so the shape is on record with the rule: `/sha256/alhayat/windows` unbusted answered 200 with
+`cf-cache-status: HIT` and an age of 484,548 s while the same address with a cache-buster answered 404 from the
+origin; `/sha256/eon/android/de3894cdfd...` answered 200, which is the address shape that does work. The count of
+such copies fell 25 to 20 in eight hours, and the ones left are the oldest, so this is a decay and not an incident.
