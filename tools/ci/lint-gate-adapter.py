@@ -125,6 +125,38 @@ def _name_index(paths):
     return idx
 
 
+TOKEN = re.compile(r'[\w./-]+')
+
+
+def _gate_candidates(code, index, gate_names):
+    """The gates a step can possibly be running, found in one pass over the step.
+
+    The slow version asked every gate in the harness about every step - 703 names against 7,225 steps is
+    5,079,175 substring tests and a regex each, and measured 2026-12-28 it ran 2m17s on one run and 4m37s on
+    the next over the same tree, inside a job with a five-minute budget. The question only ever has a few
+    possible answers per step, so the step's own words are used to find them: every token that could be a
+    path is split, each part is looked up in the basename index, and a trailing suffix after a dot is
+    stripped too - `tools/ci/x.py.bak` still names x.py, and the exact test below decides it.
+
+    A candidate is a guess; runs_gate still answers. This narrows the field, it does not decide.
+    """
+    out = set()
+    for tok in TOKEN.findall(code):
+        if tok in gate_names:
+            out.add(tok)
+        parts = tok.split('/')
+        if len(parts) > 1:
+            parts = parts[1:] + [parts[-1]]
+        for part in parts:
+            for cand in index.get(part, ()):
+                out.add(cand)
+            head, dot, tail = part.partition('.')
+            if dot and tail:
+                for cand in index.get(head + '.' + tail.split('.')[0], ()):
+                    out.add(cand)
+    return out
+
+
 def _code_only(step_text):
     """The lines a shell would actually run. A comment that names a gate is prose about it, not a call:
     measured 2026-12-15, sentrix-live-snapshot.yml says "as build.mjs does" in a comment explaining how it
@@ -134,10 +166,14 @@ def _code_only(step_text):
     return '\n'.join(line for line in step_text.splitlines() if not line.lstrip().startswith('#'))
 
 
-def runs_gate(step_text, rel, index):
+def runs_gate(step_text, rel, index, code=None):
     """True when this step's command runs that script. The path decides it; a bare basename only counts when
-    the harness holds exactly one script by that name."""
-    step_text = _code_only(step_text)
+    the harness holds exactly one script by that name.
+
+    `code` is the step with its comments already dropped. Callers that ask this question once per step pass
+    it in; the answer is the same either way, and rebuilding that string 703 times per step was the reason
+    this lint spent minutes where it should spend a second."""
+    step_text = _code_only(step_text) if code is None else code
     if rel in step_text:
         return True
     base = rel.rsplit('/', 1)[-1]
@@ -240,9 +276,10 @@ def offenders(gate_names, mutators=()):
             for i, (label, text) in enumerate(steps):
                 if ADAPTER in text:
                     continue
+                code = _code_only(text)
                 reads_back = any(READBACK.search(later) for _l, later in steps[i + 1:])
-                for g in gate_names:
-                    if not runs_gate(text, g, index):
+                for g in sorted(_gate_candidates(code, index, gate_names)):
+                    if not runs_gate(code, g, index, code=code):
                         continue
                     if g in mutators and reads_back:
                         exempt.append((name, job_name, label, g))
@@ -401,7 +438,16 @@ def self_test():
                            '          node -e "console.log(1)"\n')
     case('a gate named only in a comment is not a raw run', 0, [], {'l.yml': comment_only})
 
-    total = 14
+    # THE NARROWING IS WHERE A LINT STARTS LYING. The scan used to ask all 703 gates about every step; it now
+    # reads the step once and looks up the few names that step could be running. That is only safe if the
+    # names are still found when they are written the way people write them, so the two shapes below are the
+    # ones the index could have lost: a path glued to a redirect, and a path with something after it.
+    glued = head + '      - name: raw\n        run: bash tools/release/fake-gate.sh>out.txt 2>&1\n'
+    suffixed = head + '      - name: raw\n        run: bash tools/release/fake-gate.sh.bak\n'
+    case('a gate run with a redirect glued to it is still that gate', 1, [], {'n.yml': glued})
+    case('a gate whose path carries a suffix is still read as the gate', 1, [], {'o.yml': suffixed})
+
+    total = 16
     print(f'selftest passed: {total - fails} cases' if not fails else f'SELF-TEST FAILED: {fails} case(s)')
     return 0 if not fails else 1
 
