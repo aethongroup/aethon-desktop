@@ -2850,8 +2850,37 @@ jobs:
           # same pin the three legs install above (`npx electron-builder@26.18.0`); if that pin moves, this
           # sentence moves with it in the same commit, and a body that names the wrong builder is exactly
           # the kind of claim this release note exists to make checkable.
+          # AND IT NAMES THE LEGS THAT RAN, NOT THREE LEGS TYPED IN ADVANCE. It said "on all three legs: the
+          # Windows installer, the Linux deb and AppImage, and the macOS dmg are each that builder's output" - a
+          # sentence written before the run could know which legs would run - and the platform block the release
+          # computes from its own assets said "mac: MISSING" underneath it. Measured 2026-12-28:
+          # alhayat-room-desktop v1.5.315, .318, .322, .325, .326, .329 and .330 each carry that sentence, none
+          # carries a dmg, and every one carries the correct MISSING row. A typed sentence asserting what the
+          # computed block below it refutes is the defect this note exists to prevent. PLATFORM_COMMITS holds one
+          # entry per leg that handed finalize a commit, so the sentence is built from the legs that ran and
+          # cannot name one that did not.
+          LEGS_RAN=$(printf '%s\n' "$PLATFORM_COMMITS" | tr ';' '\n' | awk 'NF {print $1}' | sort -u)
+          # A LEG THE SENTENCE HAS NO NOUN FOR IS A LEG THE SENTENCE WOULD SILENTLY DROP, so it stops the note.
+          for p in $LEGS_RAN; do
+            case "$p" in windows|linux|mac) ;; *) echo "::error::the note has no sentence for the '$p' leg, so the sentence would leave it out"; exit 1 ;; esac
+          done
+          BUILDER_LEGS=""
+          for p in windows linux mac; do
+            printf '%s\n' "$LEGS_RAN" | grep -qx "$p" || continue
+            case "$p" in
+              windows) BUILDER_LEGS="$BUILDER_LEGS the Windows installer," ;;
+              linux)   BUILDER_LEGS="$BUILDER_LEGS the Linux deb and AppImage," ;;
+              mac)     BUILDER_LEGS="$BUILDER_LEGS the macOS dmg," ;;
+            esac
+          done
+          BUILDER_LEGS=${BUILDER_LEGS# }
+          BUILDER_LEGS=${BUILDER_LEGS%,}
+          [ -n "$BUILDER_LEGS" ] || { echo "::error::no leg handed finalize a commit, so the note cannot say which files the builder made"; exit 1; }
+          case "$BUILDER_LEGS" in
+            *", "*) EXTRA_NOTE="Built with electron-builder 26.18.0; $BUILDER_LEGS are each that builder's output." ;;
+            *)       EXTRA_NOTE="Built with electron-builder 26.18.0; $BUILDER_LEGS is that builder's output." ;;
+          esac
           BUILT_BY="$PLATFORM_COMMITS" \
-          EXTRA_NOTE="Built with electron-builder 26.18.0 on all three legs: the Windows installer, the Linux deb and AppImage, and the macOS dmg are each that builder's output." \
           bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "$SOURCE_DESC" \
             '*.exe' '*.deb' '*.AppImage' '*.dmg'
 
