@@ -251,6 +251,13 @@ const CHECK_LINKS = !NO_CHECK_LINKS;
    is about to write and the generation fails if any row's own checkedAt is older than 26 hours, so a rotation
    that stops covering the set reds instead of decaying quietly. A generation with no previous feed to compare
    against reads every row, because "nothing moved" is not knowable from nothing. */
+/* THE CURSOR THE DOCUMENT CARRIES, AT MODULE SCOPE. versionsPayload() is a module-level function and the plan is
+ * computed inside the generation function, so the cursor cannot travel between them through a local: it was written
+ * as `rotatePlan ? rotatePlan.cursor : 0` there and threw ReferenceError: rotatePlan is not defined on the first run
+ * that passed --check-changed-rotating (2026-12-28, downloads-page run 52363407840, derive-downloads.mjs:6767), after
+ * the link check had already finished. A generation that reads the slice has to be able to say where the slice
+ * ended, and this is the one place both functions can see. */
+let ROTATION_CURSOR = 0;
 const ROTATE = (() => {
   const raw = process.argv.find((a) => a === '--check-changed-rotating' || a.startsWith('--check-changed-rotating='));
   if (!raw) return 0;
@@ -4838,6 +4845,7 @@ if (CHECK_LINKS || SAMPLE > 0) {
   let rotatePlan = null;
   if (ROTATE > 0 && CHECK_LINKS && rows.length) {
     rotatePlan = rotatingCheckPlan(rows, previousFeed, ROTATE, (previousFeed && previousFeed.check_rotation) || 0);
+    ROTATION_CURSOR = rotatePlan.cursor;
     sampleIdx = rotatePlan.must;
     console.log(`link check: changed-plus-rotating - ${rotatePlan.changed} row(s) moved since the last generation, ${rotatePlan.rotated} rotating row(s), ${rows.length - rotatePlan.must.size} carried forward unread this generation (cursor now ${rotatePlan.cursor} of ${rows.length})`);
   }
@@ -6764,7 +6772,7 @@ const versionsPayload = () => ({
   stale_declarations: STALE_DECLARATIONS,
   unchecked_declarations: UNCHECKED_DECLARATIONS,
   freshness, generator: GENERATOR, version_parity: parity, products: all, parts,
-  ...(ROTATE > 0 ? { check_rotation: rotatePlan ? rotatePlan.cursor : 0 } : {}),
+  ...(ROTATE > 0 ? { check_rotation: ROTATION_CURSOR } : {}),
   ...productCensus(all),
   buildStatusUrl: `${PUBLIC_BASE}/build-status.json`,
   build_status: buildStatusSnapshot,
