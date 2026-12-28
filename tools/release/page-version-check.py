@@ -94,13 +94,48 @@ def generation_cause(feed_stamp):
             doc = json.loads(r.read().decode())
     except Exception as e:
         return f"CAUSE: unmeasured. The generation runs could not be read ({e}), so the owner is not known."
-    return classify_generation(doc.get("workflow_runs") or [], feed_stamp)
+    return classify_generation(doc.get("workflow_runs") or [], feed_stamp,
+                               page_ran=lambda rid: page_job_ran(rid, token, repo))
 
 
-def classify_generation(runs, feed_stamp):
+def page_job_ran(run_id, token, repo):
+    """True when this run actually generated: its page job exists and ran.
+
+    A MARK-ONLY RUN IS GREEN AND GENERATED NOTHING. Under the one-writer design every push, release and plain
+    dispatch runs a `mark` job and returns, so the newest SUCCESSFUL run of downloads-page.yml is usually not a
+    generation at all - measured 2026-12-28: run 52219050384 finished success at 03:44:35Z while the document
+    was still 2026-12-28T02:24:48.997Z, and this check read that as "a generation succeeded, so the deploy did
+    not publish what the run built". The conclusion of a run stopped meaning "a document was written" the day
+    the workflow gained a job that ends without one. The job is the fact."""
+    url = f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/jobs"
+    try:
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}",
+                                                   "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            doc = json.loads(r.read().decode())
+    except Exception:
+        return None   # unreadable is not "did not generate"
+    for job in doc.get("jobs") or []:
+        if (job.get("name") or "") == "page":
+            return job.get("conclusion") not in (None, "skipped")
+    return False
+
+
+def classify_generation(runs, feed_stamp, page_ran=None):
     """Name the owner of a stale feed from the generation runs, or say the owner is unmeasured."""
     if not runs:
         return "CAUSE: no generation run is recorded at all, so nothing is generating this feed."
+    if page_ran is not None:
+        # ONLY A RUN WHOSE PAGE JOB RAN CAN HAVE WRITTEN THE DOCUMENT. A mark-only run is green and generated
+        # nothing, so it must not be read as "a generation succeeded" - that sentence blames the deploy for a
+        # document nobody tried to write. An unreadable job list (None) is kept as a candidate rather than
+        # dropped, because dropping it would let an unread run read as "no generation at all".
+        generated = [r for r in runs if page_ran(r.get("id")) is not False]
+        if not generated:
+            return ("CAUSE: no run of this workflow has generated since the feed's stamp - every run in the "
+                    "list marked the feed and returned, which writes nothing. Nothing is wrong with the deploy: "
+                    "no writer has run.")
+        runs = generated
     newest = runs[0]
     state = newest.get("status")
     concl = newest.get("conclusion")
@@ -989,6 +1024,23 @@ def _selftest():
         return 1
     if "no generation run" not in classify_generation([], "2026-12-26T14:29:09Z"):
         print("FAIL selftest: an empty run list was not named as nothing generating")
+        return 1
+    # A MARK-ONLY RUN IS GREEN AND WROTE NOTHING. This is the 2026-12-28 case: run 52219050384 finished success
+    # at 03:44:35Z while the document was still 02:24:48.997Z, and the check called it a deploy fault. With the
+    # page job consulted, that run is skipped and the real generation behind it is named instead.
+    mark_only = [{"id": 90, "status": "completed", "conclusion": "success", "created_at": "2026-12-28T03:44:35Z"},
+                 {"id": 91, "status": "completed", "conclusion": "success", "created_at": "2026-12-28T02:24:35Z"}]
+    got = classify_generation(mark_only, "2026-12-28T02:24:48.997Z", page_ran=lambda rid: rid == 91)
+    if "run 91" not in got or "SUCCEEDED" not in got:
+        print("FAIL selftest: a mark-only run was read as the newest generation instead of being skipped: " + got)
+        return 1
+    got = classify_generation(mark_only, "2026-12-28T02:24:48.997Z", page_ran=lambda rid: False)
+    if "no run of this workflow has generated" not in got:
+        print("FAIL selftest: an all-mark list was not named as nothing generating: " + got)
+        return 1
+    got = classify_generation(mark_only, "2026-12-28T02:24:48.997Z", page_ran=lambda rid: None)
+    if "SUCCEEDED" not in got:
+        print("FAIL selftest: an unreadable job list was dropped instead of being kept as a candidate: " + got)
         return 1
 
     old_stamp = (datetime.now(timezone.utc) - timedelta(minutes=FEED_STALE_MINUTES + 30)).strftime(
