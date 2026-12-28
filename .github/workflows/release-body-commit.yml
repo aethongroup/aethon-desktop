@@ -8,6 +8,11 @@ name: A release body names the commit it was built from
 # at. A body that names no commit fails; a body that names another commit fails and names both. Releases
 # published before the rule are counted as LEGACY rather than failed, so the history does not turn the run red
 # and teach everyone to ignore it.
+#
+# A MANUAL DISPATCH IS NORMAL HERE, NOT A LEAK. Measured 2026-12-28: four dispatches in twenty-two minutes sat
+# between two hourly fires, and read from outside they looked like something re-dispatching the check. They were
+# the push lane re-running it after each patch landed, which is how a change to this rule gets proved on the real
+# archive. Nothing in this repository dispatches this workflow: the only triggers are the cron above and a person.
 
 on:
   schedule:
@@ -158,6 +163,21 @@ jobs:
           # for that case now and says "nothing has been judged yet" in words, so the only thing the policy can
           # still swallow is a run that could not look - and a check that could not look must never share a colour
           # with a check that looked and agreed.
+          # THE FAILING NAMES GO WHERE A PERSON CAN READ THEM WITHOUT A TOKEN. Measured 2026-12-28: the run named
+          # nine bodies as failures in its own log, and the log is not readable without a token - the releases API
+          # stops at 1000 items and the logs endpoint answered 403 from outside - so naming them took a
+          # release-by-release read. The step summary is on the run page, where a person looking at a red already
+          # is. This writes what the reader printed, never a second summary of it: a second summary is a second
+          # thing that can disagree with the reader.
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "### Release bodies that do not name their own commit"
+              echo
+              printf '%s\n' "$out" | grep -E '^(FAIL|COULD-NOT-LOOK|COULD-NOT-RUN|RECORDED ABSENT|recorded unreachable)' | head -300 || true
+              echo
+              printf '%s\n' "$out" | grep -E '^(SUMMARY|named-commit ancestry|standing debt)' | head -10 || true
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ -z "$(printf '%s' "${out:-}" | tr -d '[:space:]')" ]; then
             if [ -z "${out:-}" ]; then
               echo "FAIL: release-body-commit.mjs exited $rc and printed nothing at all, so the cause of this red is not in its output. Nothing here says a release body is wrong. This is a defect in the reader or in how this step invoked it."
