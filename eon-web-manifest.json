@@ -3,16 +3,16 @@
   "source": {
     "repo": "aethongroup/eon",
     "path": "web/public",
-    "commit": "fccb6c5e313fc3f0a62fdb65c1bf28ebc40331fd",
-    "subject": "eon: the tree and its carriers are the 1.12.37 build of a76bb431",
+    "commit": "8d30a4d619c0f300fa4352f32aa5d52c0136129e",
+    "subject": "The content id is twelve hex, not eight",
     "product": "eon",
-    "version": "1.12.37",
-    "build": "a76bb431"
+    "version": "1.12.38",
+    "build": "a76bb431204e"
   },
   "generated_by": "tools/release/eon-web-mirror.py --source <clone> --commit <sha>",
   "note": "eon-web is a copy of aethongroup/eon web/public at this commit, not a source: edit aethongroup/eon and re-run the mirror. Nothing in this tree is written by hand, and no webfont ships - the served stylesheet references none, so eon-web/fonts was a local artifact and is not here.",
   "count": 129,
-  "bytes": 5433640,
+  "bytes": 5433668,
   "files": [
     {
       "path": "404.html",
@@ -76,8 +76,8 @@
     },
     {
       "path": "eon.js",
-      "bytes": 188801,
-      "sha256": "13a531a5e8957427863cba27c765c2744406ac2f4723cb17ae1e843c414524dc"
+      "bytes": 188805,
+      "sha256": "1f1be506fa7e362193e5566dd5a278530aed4a9b1b657503c44c8443d26d4505"
     },
     {
       "path": "favicon-16.png",
@@ -636,8 +636,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 26976,
-      "sha256": "fa96eb89c07e4ee120a7258619be48097d3df3dec36c6e680c1c88d411d91fa9"
+      "bytes": 26984,
+      "sha256": "c499059adcee46e7011a5f06abdcda1f56279f555ceee975b757ace34f612f86"
     },
     {
       "path": "manifest.webmanifest",
@@ -646,8 +646,8 @@
     },
     {
       "path": "sw.js",
-      "bytes": 3019,
-      "sha256": "d88f7a8d879fe62de3e6f10c77d1175138fc28fadb0df91f709074861f0774be"
+      "bytes": 3023,
+      "sha256": "296194df32c14d6214338502571d0737b006f878d36c01249e833efeef47a36e"
     },
     {
       "path": "tracking-ar.js",
@@ -656,8 +656,8 @@
     },
     {
       "path": "version.json",
-      "bytes": 158,
-      "sha256": "80680af3555d63fb76c2eb879a349123be46779752f3c62b93817e89490fa583"
+      "bytes": 170,
+      "sha256": "0e01ac791dcc47b2d7d0aa4d364a6b4258a6fd7c0889e7cb3849e017ac272acb"
     }
   ],
   "unserved": [
