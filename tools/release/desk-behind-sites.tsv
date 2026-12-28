@@ -13,6 +13,19 @@ eon-desktop		https://aethon-eon.pages.dev		EON desktop	EON lane
 prism-desktop		https://prism-axd.pages.dev		PRISM desktop	PRISM lane
 nur-desktop		https://nur-bpc.pages.dev		NUR desktop	Prophets/NUR lane
 forge-desktop		https://aethonforge.pages.dev		FORGE desktop	FORGE lane
+# INTEL MAC CAPACITY IS OUT ACROSS THE FLEET, measured 2026-12-28 02:39 EET and recorded here so tomorrow's
+# work starts from the fact instead of rediscovering it per product. The evidence, all on
+# aethongroup/aethon-desktop:
+#   - macos-15-intel: jobs 161379198494 and 161385441728 were created, sat with ZERO steps, and were
+#     cancelled 15 minutes later. Twice, on two different runs.
+#   - macos-13: job 161399068349 (run 52193558079, the PRISM desktop mac leg) was queued at 00:16:34Z
+#     and was still queued with ZERO steps at 00:39Z, twenty-two minutes in - past the point at which
+#     the macos-15-intel jobs were cancelled.
+# So this is not a label a workflow names wrongly and not one product's lane: no Intel macOS runner is
+# being handed out tonight, on either label. Every mac leg below is waiting on that, and so are
+# prism-desktop, cortex-desk-mac, ident-mac-release and lucid-build-mac - a mac family that reads
+# behind tonight is reading behind because its leg could not run, not because its build is missing.
+# The retry rule that follows from it: do not re-dispatch an Intel mac leg tonight hoping for a runner.
 forge-mac		https://aethonforge.pages.dev		FORGE mac	FORGE lane
 ident-mac		https://sentrix.aethongroup.workers.dev	IDENT mac	IDENT lane
 cortex-desktop		https://cortex-datum.pages.dev		CORTEX desktop	CORTEX lane
