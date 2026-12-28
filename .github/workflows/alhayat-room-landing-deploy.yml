@@ -1,0 +1,93 @@
+name: Al-Hayat Room landing deploy
+# THE SHORT LINK PEOPLE LAND ON, DEPLOYED FROM A COMMIT.
+#
+# alhayat-room.pages.dev is a live Pages project serving a 4,194-byte landing page that reads
+# https://datum-dl.pages.dev/versions.json and links each row through /gh. Until 2026-12-28 it existed only
+# as a deployment: the project is real (the account's own /pages/projects lists it), and nothing in any
+# tree we hold named it, so the deploy audit carried it as the one row that was new and anonymous from
+# 2026-12-26 onward. A live surface serving our downloads to people, with no source anyone can read, is
+# the thing that row exists to find.
+#
+# So the bytes were taken as they were served and committed as alhayat-room-landing/index.html, with its
+# digest recorded in PROVENANCE.md beside it. This workflow is the only path that publishes them, and it
+# names the commit: `wrangler pages deploy` is a direct upload and records no git source on its own, which
+# is why the anonymous rows exist at all - measured on datum-dl, whose upload ran without --commit-hash
+# and was therefore anonymous by construction (fixed 2026-12-28).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'alhayat-room-landing/**'
+      - '.github/workflows/alhayat-room-landing-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One page, one deploy. A newer push queues rather than cancelling a running upload: an upload killed
+  # half way leaves the project serving whichever of the two the host kept, and this page is a download
+  # entry point.
+  group: alhayat-room-landing-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+  PROJECT: alhayat-room
+  SITE: https://alhayat-room.pages.dev
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The bytes this run will publish
+        id: want
+        run: |
+          set -euo pipefail
+          test -s alhayat-room-landing/index.html
+          sha=$(sha256sum alhayat-room-landing/index.html | cut -d' ' -f1)
+          bytes=$(wc -c < alhayat-room-landing/index.html)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "publishing alhayat-room-landing/index.html: $sha, $bytes bytes"
+
+      - name: Deploy it, naming the commit that carries it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          bash tools/release/wrangler.sh pages deploy alhayat-room-landing \
+            --project-name "$PROJECT" --branch main \
+            --commit-hash "$GITHUB_SHA" --commit-message "alhayat-room landing from $GITHUB_SHA" 2>&1 | tee /tmp/deploy.txt
+
+      - name: The page the host serves is the page this run published
+        # A DEPLOY THAT SAID IT WORKED IS NOT THE SAME AS THE PAGE BEING THE ONE WE SENT. The host propagates
+        # a direct upload within seconds, but "seconds" is a claim about somebody else's system, so this reads
+        # the page back and compares digests. Two endings, kept apart: a host that answered a different page
+        # is a FAIL about the page, and a host that never answered is COULD-NOT-RUN - the same distinction the
+        # rest of this fleet makes between a thing being wrong and nobody having looked.
+        run: |
+          set -uo pipefail
+          want='${{ steps.want.outputs.sha }}'
+          got=''
+          for i in $(seq 1 10); do
+            got=$(curl -sS --max-time 20 "$SITE/?cb=$RANDOM" 2>/dev/null | sha256sum | cut -d' ' -f1) || got=''
+            if [ -n "${got:-}" ] && [ "$got" = "$want" ]; then
+              echo "the served page is the committed file: $want"
+              exit 0
+            fi
+            echo "attempt $i of 10: the host answered ${got:-nothing}, the committed file is $want"
+            sleep 15
+          done
+          if [ -z "${got:-}" ]; then
+            echo "COULD-NOT-RUN: the deploy reported success, but $SITE answered nothing on ten attempts, so whether the page it serves is the file this run published was not measured. Nothing here is a verdict about the page." >&2
+            exit 3
+          fi
+          echo "FAIL: $SITE serves $got and this run published $want. The page a visitor lands on is not the file in this tree." >&2
+          exit 1
