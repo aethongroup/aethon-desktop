@@ -1,0 +1,42 @@
+name: Stale availability declarations - a withheld cell that has a release behind it
+# THE RED THAT DOES NOT STOP THE PUBLISH. derive-downloads.mjs overrides a stale declaration and publishes the
+# build, because one stale row in a JSON file must not freeze twenty products' documents (2026-12-28: the
+# maktab-library android row was withheld for hours by a declaration whose route had answered a build since
+# 11:33:28Z). The file still needs fixing, and this is where that is said: outside the publish path, on its own
+# clock, naming the declaration and the release it contradicts.
+#
+# It also lists the cells whose declaration rests on a source the generation cannot read - ferry's mac and mac-intel
+# point at a github.com release page - because "not verified" is a fact worth seeing next to "wrong", even though
+# it is not a red.
+on:
+  schedule:
+    # A clock, not an alarm: a declaration changes when a person edits a JSON file or a build lands, and neither
+    # sends an event this can subscribe to. Every two hours is enough to be noticed the same day.
+    - cron: '25 */2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stale-declarations
+  cancel-in-progress: false
+jobs:
+  declarations:
+    name: Read the feed's own record of overridden and unchecked declarations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: What the document says about its declarations
+        shell: bash
+        env:
+          SITE: https://datum-dl.pages.dev
+        run: |
+          set -uo pipefail
+          node tools/release/check-declarations.mjs 2>&1 | tee /tmp/decls.log
+          RC=${PIPESTATUS[0]}
+          { echo "### Availability declarations"; echo "check-declarations exit $RC"; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$RC" -eq 0 ] || echo "::error title=The declarations check did not pass::exit $RC - the lines above name the declaration and the release it contradicts, or the document that could not be read"
+          exit $RC
