@@ -578,11 +578,16 @@ jobs:
       # dispatch refused at exit 2 because the page's derived pair and the feed's published pair disagreed, which
       # is the normal case for a page bump. A gate that reds on the normal case teaches everyone to ignore it.
       #
-      # So the decision is the shell's: tools/release/apk-cut-scope.mjs answers cut=1 only when something under
-      # alhayat-room-android-src changed, prints the sentence when the page moved without the shell, and carries
-      # its own cases (page-only passes, shell change cuts, the pointer is never a cause). The page inside the
-      # package is refreshed the next time the shell moves, or by dispatching this workflow with cut=1. The skip
-      # still PRINTS its reason, because a silent skip is the same failure class as a check that fails quietly.
+      # So the decision belongs to tools/release/apk-cut-scope.mjs, and it answers cut=1 for the page as well as
+      # for the shell, because the page travels inside the package. Until 2026-12-28 that file still said the
+      # opposite - "the app reads the live page" - which is the belief the 2026-12-23 measurement above refutes,
+      # and it skipped five releases that had shipped to the web and to no phone (1.5.316, 1.5.317, 1.5.319,
+      # 1.5.320, 1.5.321), then a sixth today (1.5.325, cut by hand). The one-hour grace in the readback job is
+      # what makes cutting here safe: the cut publishes about fifteen minutes after the deploy, so the pointer is
+      # legitimately behind inside one cycle and only a gap older than an hour is a failure.
+      #
+      # The pointer is never a cause: alhayat-room/app/apk.json is written by the cut itself. Every skip PRINTS its
+      # reason, because a silent skip is the same failure class as a check that fails quietly.
       - name: Does the shell need a new APK?
         id: shell
         shell: bash
