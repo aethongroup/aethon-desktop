@@ -1,0 +1,165 @@
+name: MAKTAB Library Android build
+
+# MAKTAB's own Android cut, written on the DATUM TV pattern and carrying, from birth, the three things the
+# fleet learned it needs: an identity check read out of the artifact, an install proof that a run which
+# installed nothing cannot pass, and the launcher-icon check.
+#
+# IT CANNOT BUILD YET, AND THAT IS THE HONEST STATE. MAKTAB has no signing key of its own: MKT_KEYSTORE_B64
+# does not exist, and the module refuses a release build without it rather than signing with another product's
+# key - a package signed with the room's key would install as an update of the room on a phone carrying both.
+# The first run of this workflow therefore stops at "no key", which is a COULD-NOT-RUN and not a build failure.
+# The key is minted by .github/workflows/mkt-key-mint.yml and handed to the credentials lane.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the release. false builds and proves only.'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: maktab-android
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build, prove the identity, install it, and read the icon
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANDROID_HOME: ${{ github.workspace }}/.android-sdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: The tree's own numbers, read rather than typed
+        id: v
+        shell: bash
+        run: |
+          set -euo pipefail
+          # MAKTAB's version lives in the tree. Nothing in this workflow types one.
+          V=$(jq -r '.version // empty' alhayat-room/maktab/version.json 2>/dev/null || true)
+          if [ -z "$V" ]; then
+            echo "COULD-NOT-RUN: alhayat-room/maktab/version.json carries no version, so this cut cannot name what it builds"
+            exit 3
+          fi
+          C=$(python3 -c "import sys;v=sys.argv[1].split('.');print(int(v[0])*10000+int(v[1])*100+int(v[2]))" "$V")
+          echo "maktab $V (versionCode $C) from alhayat-room/maktab/version.json"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "code=$C" >> "$GITHUB_OUTPUT"
+
+      - name: The page in the package is the composed library page, not the stub
+        shell: bash
+        run: |
+          set -euo pipefail
+          P=maktab-android-src/app/src/main/assets/app.html
+          B=$(wc -c < "$P")
+          echo "packaged page: $B bytes"
+          # The stub at alhayat-room/maktab/web/index.html is 658 bytes and says lang="en" dir="ltr" because
+          # that is the shell's default. A build that packs it ships an empty shell that looks successful.
+          [ "$B" -gt 1000000 ] || { echo "::error::FAIL: the packaged page is $B bytes - that is the stub, not the library page"; exit 1; }
+
+      - name: Java and the Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: The key, or the refusal that names what is missing
+        id: key
+        shell: bash
+        env:
+          MKT_KEYSTORE_B64: ${{ secrets.MKT_KEYSTORE_B64 }}
+        run: |
+          set -uo pipefail
+          if [ -z "${MKT_KEYSTORE_B64:-}" ]; then
+            echo "COULD-NOT-RUN: no MKT_KEYSTORE_B64 in this repository's secrets, so no signed package can be built. MAKTAB has no key of its own yet and will not borrow another product's - see .github/workflows/mkt-key-mint.yml."
+            echo "have_key=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "$MKT_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/maktab.keystore"
+          echo "have_key=yes" >> "$GITHUB_OUTPUT"
+
+      - name: Build the signed APK
+        if: steps.key.outputs.have_key == 'yes'
+        shell: bash
+        env:
+          MKT_KEYSTORE_PATH: ${{ runner.temp }}/maktab.keystore
+          MKT_KEYSTORE_PASSWORD: ${{ secrets.MKT_KEYSTORE_PASSWORD }}
+          MKT_KEY_PASSWORD: ${{ secrets.MKT_KEY_PASSWORD }}
+          MKT_KEY_ALIAS: maktab
+          MKT_VERSION_NAME: ${{ steps.v.outputs.version }}
+          MKT_VERSION_CODE: ${{ steps.v.outputs.code }}
+        run: |
+          set -euo pipefail
+          bash maktab-android-src/build-apk.sh
+
+      - name: The package says MAKTAB and no foreign key signed it
+        if: steps.key.outputs.have_key == 'yes'
+        shell: bash
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+        run: |
+          set -euo pipefail
+          python3 tools/release/apk-identity.py --self-test
+          APK=maktab-android-src/app/build/outputs/apk/release/app-release.apk
+          # The room's fingerprint, measured on its published 1.5.326: a package signed with it would install
+          # as an update of the room on any phone carrying both.
+          python3 tools/release/apk-identity.py --apk "$APK" --expect-package com.datum.maktab \
+            --refuse-signer b1b8971f94a8aeb2fa5ed8004cb5546d9fdce26cea9be0243b72a3fdbf6f99cf
+
+      - name: The launcher icon inside the package is the mark
+        if: steps.key.outputs.have_key == 'yes'
+        shell: bash
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+        run: |
+          set -uo pipefail
+          APK=maktab-android-src/app/build/outputs/apk/release/app-release.apk
+          python3 tools/release/apk-launcher-icon.py --self-test
+          { echo "### Launcher icon"; python3 tools/release/apk-launcher-icon.py --apk "$APK" --tree maktab-android-src; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Install it on an emulator and read the version back out of the package
+        # THE PROOF IS THE INSTALL, NOT THE BUILD. A run that installs nothing must not pass as proven: the
+        # version read back comes from the installed package on the device, and the app is started and its
+        # process checked, so "it built" is never mistaken for "it runs".
+        if: steps.key.outputs.have_key == 'yes'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: |
+            set -e
+            APK=maktab-android-src/app/build/outputs/apk/release/app-release.apk
+            adb install -r "$APK"
+            adb shell pm list packages | grep -q com.datum.maktab || { echo "::error::FAIL: com.datum.maktab is not installed after adb install reported success"; exit 1; }
+            VN=$(adb shell dumpsys package com.datum.maktab | grep -m1 versionName | tr -d ' \r' | cut -d= -f2)
+            echo "installed versionName: $VN"
+            [ "$VN" = "${{ steps.v.outputs.version }}" ] || { echo "::error::FAIL: the device says $VN and this cut builds ${{ steps.v.outputs.version }}"; exit 1; }
+            adb shell monkey -p com.datum.maktab -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+            sleep 5
+            adb shell pidof com.datum.maktab >/dev/null || { echo "::error::FAIL: com.datum.maktab is installed but has no running process five seconds after launch"; exit 1; }
+            echo "install proof: installed $VN, launched, process alive"
+
+      - name: Publish, only when asked and only with every proof above green
+        if: steps.key.outputs.have_key == 'yes' && inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          V="${{ steps.v.outputs.version }}"
+          APK=maktab-android-src/app/build/outputs/apk/release/app-release.apk
+          TAG="maktab-android-v$V"
+          echo "publishing $TAG"
+          NOTES=$(printf '%s\n' \
+            "MAKTAB $V for Android, built from $GITHUB_SHA." \
+            "Installed on an Android 34 emulator before this publish: adb install reported success, the device named versionName $V, and the app was launched with its process alive five seconds later.")
+          gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --title "MAKTAB $V for Android" \
+            --notes "$NOTES" \
+            || { echo "::error::FAIL: the release could not be created"; exit 1; }
