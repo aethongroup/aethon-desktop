@@ -150,21 +150,42 @@ jobs:
         with:
           node-version: '20'
       - name: Published pointers reject a planted page or service-worker mismatch
-        run: node tests/build-id-published-pointer.mjs
+        if: always()
+        run: |
+          set +e
+          node tests/build-id-published-pointer.mjs
+          rc=$?
+          bash tools/ci/verdict-ledger.sh record "Published pointers reject a planted page or service-worker mismatch" "$rc"
       - name: LUCID's id is a function of its content
-        run: node tests/build-id-invariant.mjs --dir lucid-web
+        if: always()
+        run: |
+          set +e
+          node tests/build-id-invariant.mjs --dir lucid-web
+          rc=$?
+          bash tools/ci/verdict-ledger.sh record "LUCID's id is a function of its content" "$rc"
       - name: The room's web id follows its page label, not the number the app carries
+        if: always()
         # On 2026-12-16 the 1.5.20 APK publish wrote the Android pointer into alhayat-room/app/version.json and
         # that alone moved the room's web id from vaa9248f to v9e0a206 under an unchanged 1.5.20 label. The web
         # deploy refused the collision and the feed sat on main while no phone was offered the release. This
         # holds the two halves apart: the pointer moves, the id does not; the page label moves, the id does.
-        run: node tests/build-id-pointer-label.mjs
+        run: |
+          set +e
+          node tests/build-id-pointer-label.mjs
+          rc=$?
+          bash tools/ci/verdict-ledger.sh record "The room's web id follows its page label, not the number the app carries" "$rc"
       - name: Every product that claims a content id has one
+        if: always()
         # --tree because a product whose tree is in another repository is only measurable when that
         # repository is here. Without it the check now exits 3 naming the product instead of printing a
         # line of prose and passing, so a broken checkout step above is a red and not a quiet exclusion.
-        run: node tests/build-id-fleet.mjs --tree eon=.trees/eon
+        run: |
+          set +e
+          node tests/build-id-fleet.mjs --tree eon=.trees/eon
+          rc=$?
+          bash tools/ci/verdict-ledger.sh record "Every product that claims a content id has one" "$rc"
       - name: Every consumer's pin carries the table main publishes
+        if: always()
         # Adding a product to tools/release/products.json is not finished until every consumer's pin
         # moves. Four times before 2026-12-21 a consumer applied a table that did not carry a product
         # main had published (cortex/ident/lucid on 14 Dec, forge on 16 Dec, alhayat-room on 17 Dec,
@@ -176,10 +197,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          set -e
-          sh tools/ci/pin-freshness-test.sh tools/ci/pin-freshness.py
-          python3 tools/ci/pin-freshness.py
+          set +e
+          rc=0
+          (
+            set -e
+            sh tools/ci/pin-freshness-test.sh tools/ci/pin-freshness.py
+            python3 tools/ci/pin-freshness.py
+          ) || rc=$?
+          bash tools/ci/verdict-ledger.sh record "Every consumer's pin carries the table main publishes" "$rc"
       - name: A tree that must carry its id actually carries the id it derives
+        if: always()
         # The two checks above test the id's PROPERTIES. Neither asks whether a tree's own stamp is that
         # tree's own id, and on 10 Dec that gap cost a release: 3c630f5e changed 96 locale packs and left
         # sw.js at the previous build, so main carried a stamp that lied for hours. The first thing to ask
@@ -188,9 +215,13 @@ jobs:
         # --tree takes the web tree itself, not the checkout: this script reads the carrier inside the tree
         # (web/public/sw.js) rather than asking git for a file list. Without it EON is a skip that reads as
         # a pass - the same defect the fleet check had one step above, fixed in c84c5d186 and left here.
-        run: node tools/release/tree-carries-its-id.mjs --tree eon=.trees/eon/web/public
-
+        run: |
+          set +e
+          node tools/release/tree-carries-its-id.mjs --tree eon=.trees/eon/web/public
+          rc=$?
+          bash tools/ci/verdict-ledger.sh record "A tree that must carry its id actually carries the id it derives" "$rc"
       - name: No served file still names an id that is not the one its tree derives
+        if: always()
         # A SECOND check, and it must never be the same one as the derivation. The id is derived with its own
         # literals normalised out - that is what stops writing the id from moving the id - so once that
         # normalisation exists, no comparison built on the derivation can see a stale carrier. Measured
@@ -206,11 +237,16 @@ jobs:
         # build-id.py refuses to derive an id for it at all. That refusal is the finding, and the audit names
         # it and exits 3 rather than reporting four of six products as the fleet.
         run: |
-          set -e
-          node tools/release/carrier-audit.mjs --selftest
-          node tools/release/carrier-audit.mjs --tree eon=.trees/eon/web/public --tree hub=.trees/datum-hub/ui
-
+          set +e
+          rc=0
+          (
+            set -e
+            node tools/release/carrier-audit.mjs --selftest
+            node tools/release/carrier-audit.mjs --tree eon=.trees/eon/web/public --tree hub=.trees/datum-hub/ui
+          ) || rc=$?
+          bash tools/ci/verdict-ledger.sh record "No served file still names an id that is not the one its tree derives" "$rc"
       - name: Every carrier's id_def is the definition its id was derived under
+        if: always()
         # THE NUMBER BESIDE AN ID IS ONLY USEFUL IF IT NAMES THE RULE THAT PRODUCED THE ID. Two ids are
         # comparable only under one definition, and the number is what a later reader trusts to decide that -
         # so a number written by a different rule makes an incomparable pair look comparable. Measured
@@ -221,11 +257,16 @@ jobs:
         # two ways. LUCID's carrier named no definition at all. Both writers ask the derivation's own
         # question now, and this is the assertion that notices if either asks the other one again.
         run: |
-          set -e
-          python3 tools/release/carrier-id-def.py --self-test
-          python3 tools/release/carrier-id-def.py --root .
-
+          set +e
+          rc=0
+          (
+            set -e
+            python3 tools/release/carrier-id-def.py --self-test
+            python3 tools/release/carrier-id-def.py --root .
+          ) || rc=$?
+          bash tools/ci/verdict-ledger.sh record "Every carrier's id_def is the definition its id was derived under" "$rc"
       - name: Every version.json names a commit a reader can resolve
+        if: always()
         # Measured 2026-12-15: ident-web/version.json carried f0f32fa4, a throwaway local commit that no clone
         # can resolve, and every check stayed green - the derivation blanks this file whole, so nothing read
         # the field. A value that resolves nowhere is worse than no field: it looks like provenance and
@@ -239,6 +280,7 @@ jobs:
         # only hard failure here is a value that is neither a sha nor the declared placeholder, which is
         # decidable without the network.
         run: |
+          set +e
           set -uo pipefail
           rc=0
           python3 - <<'PY' > /tmp/source-commit.log 2>&1 || rc=$?
@@ -294,8 +336,10 @@ jobs:
           PY
           cat /tmp/source-commit.log
           bash tools/release/gate-exit.sh "version.json source commits" "$rc" /tmp/source-commit.log
-
+          rc=$?
+          bash tools/ci/verdict-ledger.sh record "Every version.json names a commit a reader can resolve" "$rc"
       - name: No hashed file carries an id-shaped token the normalisation does not blank
+        if: always()
         # The carrier comparison above cannot see this one: it asks whether a tree carries the id its bytes
         # derive, and a token that survives normalisation is part of the derivation, so the two agree while
         # the id depends on a stamp. Measured 2026-12-15, ident-web/build.mjs carried the literal v0000000
@@ -304,6 +348,7 @@ jobs:
         # where the normaliser stops covering the id shape, because a check whose failure is never exercised
         # is a claim rather than a receipt.
         run: |
+          set +e
           set -uo pipefail
           python3 tools/release/build-id.py --audit-self-test
           # THE WIDTH EVERY DERIVATION SLICES, PROVED ON THE DERIVATIONS. content-id.json declared 12 hex on
@@ -315,8 +360,24 @@ jobs:
           python3 tools/release/build-id.py --audit-fleet . > /tmp/id-audit.log 2>&1 || rc=$?
           cat /tmp/id-audit.log
           bash tools/release/gate-exit.sh "the id normalisation audit" "$rc" /tmp/id-audit.log
-
-
+          rc=$?
+          bash tools/ci/verdict-ledger.sh record "No hashed file carries an id-shaped token the normalisation does not blank" "$rc"
+      - name: Every check above is reported, and none of them was hidden by another
+        if: always()
+        # A RED THAT HIDES FOUR ANSWERS IS THE SAME FAILURE AS A CANCELLED GROUP, JUST QUIETER. On
+        # 2026-12-29 the width comparison went red on lucid and steps 13-16 were skipped, so four
+        # checks that had nothing to do with lucid measured nothing on any push. Each check above now
+        # runs whatever is red in front of it and records its own verdict here; this step is the one
+        # that fails, and it names every failure it collected. A check that dies before it records is
+        # red on its own step, which is why this line claims no more than the ledger holds.
+        # gate-exit, not the bare script: a report that ends in could-not-run must reach the runner as a
+        # could-not-run and not as a red about the tree. Same contract as every other gate here.
+        run: |
+          set +e
+          bash tools/ci/verdict-ledger.sh report > /tmp/verdicts.txt 2>&1
+          rc=$?
+          cat /tmp/verdicts.txt
+          bash tools/release/gate-exit.sh "every check in this job" "$rc" /tmp/verdicts.txt || exit $?
   where-this-would-have-been-caught:
     # A red run should teach the lane something it can use next time. This is the one sentence that turns
     # "the fleet is red again" into "there was a way to know before I pushed" - said at the moment the
