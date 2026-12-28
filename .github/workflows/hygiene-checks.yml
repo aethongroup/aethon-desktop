@@ -872,6 +872,39 @@ jobs:
           fi
           echo "changed files: $(wc -l < changed.txt)"
           cat changed.txt
+      # A STAMP IS NOT A CHANGE, AND ITS MESSAGE MUST NOT SAY IT IS. Measured 2026-12-29: cortex
+      # 5.162.42's served build was cut from da2b8d090a, a commit touching seven files that are all
+      # carriers or stamps, whose message reads "cortex 5.162.42: the built payload of the keyboard fix".
+      # It carries no fix; the fix is fe21a3a, one commit earlier. Anyone following the version number to
+      # that commit finds a stamp and concludes the change is missing. The rule lives in the tool, and it
+      # runs here on every push - a rule that lives in a tool nobody runs is not a rule. Its own cases run
+      # first, so a push proves the rule can refuse before the rule is trusted to pass anything.
+      - name: A commit that carries only stamps says so in its message
+        shell: bash
+        run: |
+          set -uo pipefail
+          node tools/release/stamp-message.mjs --self-test || exit 1
+          BEFORE='${{ github.event.before }}'
+          SHA='${{ github.sha }}'
+          if [ -n "$BEFORE" ] && ! printf '%s' "$BEFORE" | grep -qE '^0+$' && git rev-parse --verify --quiet "$BEFORE^{commit}" >/dev/null 2>&1; then
+            RANGE="$BEFORE..$SHA"
+            echo "judging the commits this push added: $RANGE"
+          else
+            # No push range this clone can read: a schedule, a dispatch, or a branch's first push. The
+            # newest commit on the ref is the one this run can name, so it is judged rather than skipped -
+            # and the line says which range was judged, so a pass cannot be read as "every commit here".
+            RANGE="$SHA~1..$SHA"
+            echo "no base commit this clone can read (event ${{ github.event_name }}, before '${BEFORE:-empty}'), so only the newest commit is judged: $RANGE"
+          fi
+          rc=0
+          n=0
+          for c in $(git rev-list --no-merges "$RANGE"); do
+            n=$((n+1))
+            node tools/release/stamp-message.mjs --for-commit "$c" || rc=1
+          done
+          echo "judged $n commit(s)"
+          exit $rc
+
       - name: The continuation lint still catches a planted case
         run: python3 tools/ci/lint-continuation-comments.py --self-test
       - name: No continuation in a changed file carries a comment inside the command
