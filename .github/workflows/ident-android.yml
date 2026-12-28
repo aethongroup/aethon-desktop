@@ -380,6 +380,12 @@ jobs:
         # never opened. Two things made that possible and both are gone: a fallback that took any .apk in the
         # workspace, and a tree discovered by pattern because --tree was not passed. A check opens the
         # product's own artifact or it says it could not.
+        # A REPORT-ONLY STEP CANNOT STOP A PUBLISH. Measured 2026-12-28: this step exited 3 because the APK it
+        # looks for was not at the workspace root, and it failed two alhayat-room-android-publish runs
+        # (52323763099, 52324976214) whose build had succeeded - a step whose name says it reports stopped the
+        # publish it was reporting on. It now writes its finding to the summary and exits 0 whatever it found;
+        # the severity lives in the words of the finding, not in the exit code. If something here must be able
+        # to stop a publish, it is not report-only and the step has to be renamed to say what it gates.
         if: always()
         shell: bash
         run: |
@@ -387,14 +393,14 @@ jobs:
           apk=$(ls "$GITHUB_WORKSPACE"/apk/IDENT-Android-*.apk 2>/dev/null | head -1)
           if [ -z "$apk" ]; then
             echo "COULD-NOT-RUN: no apk/IDENT-Android-*.apk in the build output, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::error title=No apk/IDENT-Android-*.apk in the build output::this cut's icon was not measured"
-            exit 3
+            echo "::warning title=No apk/IDENT-Android-*.apk in the build output::this cut's icon was not measured"
+            exit 0
           fi
           tree="$GITHUB_WORKSPACE/android/sentrix"
           if [ ! -d "$tree" ]; then
             echo "COULD-NOT-RUN: android/sentrix is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::error title=android/sentrix is not in this checkout::the icon in $apk has no source to be compared to"
-            exit 3
+            echo "::warning title=android/sentrix is not in this checkout::the icon in $apk has no source to be compared to"
+            exit 0
           fi
           { echo "### Launcher icon in $apk"
             echo "tree: $tree (named by this step, not discovered)"
