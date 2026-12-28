@@ -1,10 +1,10 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "93412a16b513b25023f6501a2249059bc6f3acea",
-  "source_commit_date": "2026-12-27T18:56:40+02:00",
-  "source_commit_subject": "store: the front door is centred and says what it is",
-  "copied_at": "2026-12-27T19:20:00+02:00",
-  "copied_by": "Instinct, the APK and wrapper builds lane, at the main agent's instruction; not published",
+  "source_commit": "4fbc04e743f1ba921d9cb89a0da06a79573771f7",
+  "source_commit_date": "2026-12-28T20:16:47+02:00",
+  "source_commit_subject": "The source catches up with the store's own copy: the snapshot is an object, a read writes nothing, and a shape check",
+  "copied_at": "2026-12-28T20:17:06+02:00",
+  "copied_by": "Instinct, the push lane, at the main agent's instruction; the copy moved first and the source caught up, so this records the source commit that now carries the same six files; not published",
   "excluded": [
     ".git",
     ".github",
