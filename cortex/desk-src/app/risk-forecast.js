@@ -25,6 +25,7 @@
 // stated in the output and in the panel.
 
 import { normaliseTasks, isActive, isOverdue, isDueWithin, lastMovement } from './decision-engine.js';
+import { countOf, verb, plural } from './plural.js';
 
 export const RISK_FORECAST_VERSION = '1.0.0';
 
@@ -108,7 +109,7 @@ export function paceStats(rows, now, weeks = RISK_THRESHOLDS.paceWeeks) {
       ? null
       : total === 0
         ? 'no completed tasks in the trailing eight weeks'
-        : `only ${total} completed task(s) in the trailing eight weeks, which is too few to measure a spread`,
+        : `only ${countOf(total, 'completed task', 'completed tasks')} in the trailing eight weeks, which is too few to measure a spread`,
   };
 }
 
@@ -152,8 +153,8 @@ export function forecastTask(task, rows, now, pace) {
   const z = (pace.meanPerWeek - requiredPerWeek) / pace.sdPerWeek;
   const pLate = clamp(1 - normalCdf(z), 0, 1);
 
-  drivers.push(`${workAhead} task(s) must clear before this deadline`);
-  drivers.push(`${round(weeksAvailable, 1)} week(s) available against a pace of ${round(pace.meanPerWeek, 1)} per week`);
+  drivers.push(`${countOf(workAhead, 'task', 'tasks')} must clear before this deadline`);
+  drivers.push(`${round(weeksAvailable, 1)} ${plural(weeksAvailable, 'week', 'weeks')} available against a pace of ${round(pace.meanPerWeek, 1)} per week`);
   drivers.push(
     Math.abs(z) > 6
       ? `that needs ${round(requiredPerWeek, 1)} per week, far beyond the observed pace in either direction`
@@ -250,7 +251,7 @@ export function detectPatterns(rows, now, pace) {
       'Work is staying open far longer than a normal cycle',
       (aging.length / Math.max(1, active.length)) * 100,
       'high',
-      `${aging.length} active tasks were created more than ${RISK_THRESHOLDS.agingDays} days ago, the oldest ${round(Math.max(...aging.map((r) => (now - r.createdAt) / DAY)), 1)} days`,
+      `${countOf(aging.length, 'active task', 'active tasks')} ${verb(aging.length, 'was', 'were')} created more than ${RISK_THRESHOLDS.agingDays} days ago, the oldest ${round(Math.max(...aging.map((r) => (now - r.createdAt) / DAY)), 1)} days`,
       aging.map((r) => r.id)
     );
   }
@@ -287,7 +288,7 @@ export function earlyWarnings(rows, now, pace, forecasts, patterns) {
   const push = (code, severity, message, trigger, taskIds = []) => warnings.push({ code, severity, message, trigger, taskIds });
 
   if (pace.sufficient && pace.buckets[0] === 0 && active.length >= 3) {
-    push('no_recent_completions', 'critical', `Nothing has been completed in the last seven days while ${active.length} tasks are open.`, 'zero completions in the trailing seven days with three or more active tasks');
+    push('no_recent_completions', 'critical', `Nothing has been completed in the last seven days while ${countOf(active.length, 'task', 'tasks')} ${verb(active.length, 'is', 'are')} open.`, 'zero completions in the trailing seven days with three or more active tasks');
   }
   const overdue = active.filter((r) => isOverdue(r, now));
   if (active.length && overdue.length / active.length >= RISK_THRESHOLDS.overdueShare) {
@@ -394,7 +395,7 @@ export function buildRiskForecast(tasks, now) {
   if (!pace.sufficient) gaps.push(`No delay probability is offered: ${pace.reason}.`);
   if (active.length > dated.length)
     gaps.push(`${active.length - dated.length} active tasks have no deadline and are outside the forecast queue, although they compete for the same capacity.`);
-  if (quality.missingTimestamps) gaps.push(`${quality.missingTimestamps} tasks carry no timestamps and were left out of the pace.`);
+  if (quality.missingTimestamps) gaps.push(`${countOf(quality.missingTimestamps, 'task', 'tasks')} ${verb(quality.missingTimestamps, 'carries', 'carry')} no timestamps and ${verb(quality.missingTimestamps, 'was', 'were')} left out of the pace.`);
 
   return {
     engineVersion: RISK_FORECAST_VERSION,
