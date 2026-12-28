@@ -55,7 +55,7 @@ recorded() {
 SENTENCE='Published by hand at <ISO time>: the provenance guard refused this object for <reason>; the identity checks had passed on <what they named>; authorised by <who>.'
 
 judge() { # judge <release-json> <run-json>
-  local rel=$1 run=$2 draft body rid ended pub e_end e_pub
+  local rel=$1 run=$2 draft body rid ended status pub e_end e_pub
   draft=$(printf '%s' "$rel" | jq -r '.draft // false')
   body=$(printf '%s' "$rel" | jq -r '.body // ""')
   if [ "$draft" = "true" ]; then echo "not published: $TAG is a draft, so there is nothing to record"; return 0; fi
@@ -64,7 +64,16 @@ judge() { # judge <release-json> <run-json>
     echo "COULD-NOT-RUN: $TAG's body names no run, so whether its own lane published it was not measured. A release that cannot say which run built it cannot say whether a hand published it either."
     return 3
   fi
+  # A RUN THAT IS COMPLETED CAN STILL HAVE NO completed_at, AND READING ONLY THAT FIELD CALLS A FINISHED RUN UNFINISHED.
+  # Measured 2026-12-28 on this repository: run 52264943061 is status completed, conclusion failure, and
+  # "completed_at": null, with updated_at 09:25:55Z. alhayat-room-android-v1.5.327 went public at 09:41:44Z - sixteen
+  # minutes after that run ended - and this check said "the run had not finished when this was read, so a publish in it is
+  # its own lane's: nothing to record". A false pass on the exact case the check exists for. updated_at is the end time
+  # GitHub records for a run that completed without a completed_at, so it is the fallback; a run whose status is not
+  # completed is genuinely in flight and still takes the in-flight path.
   ended=$(printf '%s' "$run" | jq -r '.completed_at // empty')
+  status=$(printf '%s' "$run" | jq -r '.status // empty')
+  if [ -z "${ended:-}" ] && [ "$status" = "completed" ]; then ended=$(printf '%s' "$run" | jq -r '.updated_at // empty'); fi
   if [ -z "${ended:-}" ]; then
     echo "the run $rid that built $TAG had not finished when this was read, so a publish in it is its own lane's: nothing to record"
     return 0
