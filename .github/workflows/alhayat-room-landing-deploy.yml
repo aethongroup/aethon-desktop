@@ -57,6 +57,16 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "publishing alhayat-room-landing/index.html: $sha, $bytes bytes"
 
+      - name: The fallback rule, on its own cases, before anything is uploaded
+        # THE HANDLER IS WHAT KEEPS A DATA PATH FROM COMING BACK AS THE PAGE. On 2026-12-28 this project answered
+        # /version.json and /build.json with 200 and its landing page, so a program asking for a document read
+        # success and got HTML. The function in functions/[[path]].js is the fix, and these are its cases: a data
+        # path becomes a JSON 404, a page route keeps the shell, a real JSON answer and a real asset pass through,
+        # a definite refusal is left alone - each one run twice, against this host's page and against another
+        # host's, because the rule is about a path and not about whose fallback it is. A deploy that ships a
+        # handler nobody tested is how the next project gets the same defect.
+        run: node alhayat-room-landing/functions/path-fallback.test.mjs
+
       - name: Deploy it, naming the commit that carries it
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -91,3 +101,35 @@ jobs:
           fi
           echo "FAIL: $SITE serves $got and this run published $want. The page a visitor lands on is not the file in this tree." >&2
           exit 1
+
+      - name: A data path answers data, and a page path answers the page
+        # THE OTHER HALF OF THE SAME DEPLOY. The handler is in functions/[[path]].js, and whether it is actually
+        # serving is a fact about the host, not about the tree: a deploy that uploaded the page but not the
+        # function looks identical from here. So after the digest matches, this asks the two documents that made
+        # the function necessary and one page route. Three endings, kept apart: a data path answering the page is
+        # a FAIL, a page route that lost its shell is a FAIL, and a host that answered nothing is COULD-NOT-RUN.
+        run: |
+          set -uo pipefail
+          fail=0
+          for p in /version.json /build.json; do
+            body=$(curl -sS --max-time 20 "$SITE$p?cb=$RANDOM" 2>/dev/null) || body=''
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$p?cb=$RANDOM" 2>/dev/null) || code=''
+            if [ -z "${code:-}" ] || [ "$code" = "000" ]; then
+              echo "COULD-NOT-RUN: $SITE$p answered nothing, so whether the fallback handler is serving was not measured. Nothing here is a verdict about the page." >&2
+              exit 3
+            fi
+            if [ "$code" != "404" ]; then
+              echo "FAIL: $SITE$p answered $code, so a data path is still coming back as the landing page. The handler is not serving." >&2
+              fail=1
+            fi
+            case "$body" in *'<!doctype html'*|*'<!DOCTYPE html'*) echo "FAIL: $SITE$p answered the page's HTML rather than data." >&2; fail=1;; esac
+            echo "$p -> $code"
+          done
+          page_code=$(curl -sS -o /tmp/page.html -w '%{http_code}' --max-time 20 "$SITE/?cb=$RANDOM" 2>/dev/null) || page_code=''
+          if [ "${page_code:-}" != "200" ]; then
+            echo "FAIL: $SITE/ answered ${page_code:-nothing}, so the page this run published is not what a visitor lands on." >&2
+            fail=1
+          fi
+          grep -qi 'Al-Hayat Room' /tmp/page.html || { echo "FAIL: $SITE/ answered 200 with a body that is not this page." >&2; fail=1; }
+          [ "$fail" = 0 ] && echo "the data paths answer data and the page path answers the page"
+          exit "$fail"
