@@ -18,6 +18,11 @@
 #       could not be attempted (no accelerator and no TCG opt-in, no SDK, no system image) - an inability to
 #       look is never a pass, and never a statement that the package does not install.
 set -uo pipefail
+# WHERE THIS SCRIPT LIVES. android-screen-text.py sits beside it, and line 191 called it as $HERE/... while
+# nothing ever set HERE: run 52293460620 installed LUCID, read the screen dump, and then died on
+# "line 191: HERE: unbound variable" with the dump already in hand. Derived from this file, never from the
+# caller's working directory.
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 APK=""; PKG=""; WANT=""; API=30; TIMEOUT=1800; AVD=mkt; TCG=no; RECORD=""; SCREEN_READ=0; SHOT=""
 while [ $# -gt 0 ]; do
