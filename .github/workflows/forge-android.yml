@@ -553,21 +553,28 @@ jobs:
             echo "::warning title=forge-android-src is not in this checkout::the icon in $apk has no source to be compared to"
             exit 0
           fi
-          # THE INSTRUMENT IS PROVED BEFORE IT IS TRUSTED. maktab-android.yml does this and the ten did not.
+                    # THE INSTRUMENT IS PROVED BEFORE IT IS TRUSTED. maktab-android.yml does this and the ten did not.
           python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
+          # THE EXIT CODE MUST SURVIVE THE TEE. Measured 2026-12-28 in runs 52350342736 and 52354892239: the
+          # first version of this gate ran the tool inside a brace group piped to tee, the group is a subshell,
+          # so ICON_RC never reached the case below, the case fell to its default arm and both publishes went
+          # red with "COULD-NOT-RUN: the icon check exited , so nothing is claimed" over a report that said
+          # verdict=equal on ten of ten layers. The report goes to a file first and the code is read from the
+          # tool, not from the pipe.
+          ICON_OUT="$RUNNER_TEMP/icon-report.txt"
           { echo "### Launcher icon in $apk"
             echo "tree: $tree (named by this step, not discovered)"
-            # A MEASURED DIFFERENCE IS A FAILURE; AN INABILITY TO MEASURE IS NOT. The tool exits 0 equal,
-            # 1 different, 3 could-not-run, so the two are separated here rather than both reding a publish.
-            ICON_RC=0
-            python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --apk "$apk" --tree "$tree" || ICON_RC=$?
-            } | tee -a "$GITHUB_STEP_SUMMARY"
-            case "$ICON_RC" in
-              0) echo "PASS: the launcher icon in $apk is the mark in $tree" ;;
-              1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
-              *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ;;
-            esac
           } | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --apk "$apk" --tree "$tree" > "$ICON_OUT" 2>&1
+          ICON_RC=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < "$ICON_OUT"
+          # A MEASURED DIFFERENCE IS A FAILURE; AN INABILITY TO MEASURE IS NOT. The tool exits 0 equal,
+          # 1 different, 3 could-not-run, so the two are separated here rather than both reding a publish.
+          case "$ICON_RC" in
+            0) echo "PASS: the launcher icon in $apk is the mark in $tree" ;;
+            1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+          esac
 
       - name: Read the APK back
         shell: bash
