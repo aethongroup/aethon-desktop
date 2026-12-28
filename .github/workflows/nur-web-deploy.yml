@@ -78,7 +78,7 @@ jobs:
         run: |
           set -o pipefail
           echo "-- version.json as the host serves it"
-          curl -fsS "https://nur-web.aethongroup.workers.dev/version.json" -o /tmp/served-version.json || curl -fsS "https://nur.pages.dev/version.json" -o /tmp/served-version.json
+          curl -fsS "https://nur-bpc.pages.dev/version.json" -o /tmp/served-version.json
           cat /tmp/served-version.json; echo
           SERVED_COMMIT="$(python3 -c 'import json;print(json.load(open("/tmp/served-version.json")).get("commit",""))')"
           echo "served commit: $SERVED_COMMIT | dispatched: $WANT"
@@ -86,10 +86,10 @@ jobs:
             echo "NOTE: the host reports commit $SERVED_COMMIT and this run deployed $WANT. The upload may have gone to a different project name, or the host's version.json is cached - read the deploy log above before concluding."
           fi
           echo "-- the page's own build id"
-          curl -fsS "https://nur.pages.dev/" -o /tmp/served-index.html || curl -fsS "https://nur-web.aethongroup.workers.dev/" -o /tmp/served-index.html
+          curl -fsS "https://nur-bpc.pages.dev/" -o /tmp/served-index.html
           grep -o 'MK_BUILD[^;]*' /tmp/served-index.html | head -2 || echo "no MK_BUILD in the served page"
           echo "-- the census the site serves against the one this tree built"
-          curl -fsS "https://nur.pages.dev/i18n/census.json" -o /tmp/served-census.json || echo "NOTE: the host did not serve i18n/census.json"
+          curl -fsS "https://nur-bpc.pages.dev/i18n/census.json" -o /tmp/served-census.json || echo "NOTE: the host did not serve i18n/census.json"
           if [ -s /tmp/served-census.json ]; then
             S="$(sha256sum /tmp/served-census.json | cut -d' ' -f1)"; L="$(sha256sum i18n/census.json | cut -d' ' -f1)"
             echo "served census sha256: $S"; echo "tree   census sha256: $L"
