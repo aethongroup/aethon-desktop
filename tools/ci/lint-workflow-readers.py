@@ -73,8 +73,35 @@ def tracked_scripts(root):
     # siblings inside --self-test so the rule can be watched failing; reading those as coverage made this
     # check fail on itself, four findings about workflows that exist only as test strings. Every lint in
     # tools/ci is out of scope for the same reason.
+    vendored = vendored_roots(root)
     return [f for f in listed.split('\n') if f.endswith(SCRIPT_SUFFIXES)
-            and not (f.startswith('tools/ci/lint-') and f.endswith('.py'))]
+            and not (f.startswith('tools/ci/lint-') and f.endswith('.py'))
+            and not any(f.startswith(v + '/') for v in vendored)]
+
+
+def vendored_roots(root):
+    """Directories that are a copy of another repository, by their own PROVENANCE.json.
+
+    almahdy-store-src is a copy of aethongroup/almahdy, taken because that repository is private and its
+    Actions are billing-blocked (tools/ci/almahdy-vendor-check.mjs says so and compares the copy against its
+    source). The scripts inside it name THAT repository's workflows: its tools/ci/record-deployment.mjs
+    documents `--workflow orion-web-deploy.yml`, which does not exist here and is not a ghost - it is a file
+    in the repository the copy came from. Judging a copy against this repository's workflow directory is the
+    wrong question, so a copy is out of scope, by its own declaration rather than by a list here.
+    """
+    out = []
+    for pattern in ('*/PROVENANCE.json', '*/*/PROVENANCE.json'):
+        for prov in glob.glob(os.path.join(root, pattern)):
+            try:
+                p = json.load(open(prov, encoding='utf-8'))
+            except (OSError, ValueError):
+                continue
+            if not p.get('source_repository'):
+                continue
+            rel = os.path.relpath(os.path.dirname(prov), root)
+            if rel not in out:
+                out.append(rel)
+    return out
 
 
 def readers(root, files):
@@ -93,9 +120,25 @@ def readers(root, files):
         # to prevent. A reader reaches the API or the CLI - `gh ...` or `.../actions/workflows/`.
         named, globs = set(), set()
         for line in text.split('\n'):
+            stripped = line.lstrip()
+            # A LINE COMMENT IS NOT A READER. Only `#` and `//`: a `*` line is a comment inside a block
+            # comment AND a case pattern in shell, and treating it as a comment dropped
+            # record-full-runs.sh's `*actions/workflows/*/runs*)` stub - which is the glob that covers every
+            # workflow this repository has. Measured 2026-12-29: that one exclusion turned 0 uncovered
+            # scheduled workflows into 48.
+            if stripped.startswith(('#', '//')):
+                continue
             if not ('gh ' in line or 'actions/workflows/' in line or '--workflow' in line):
                 continue
-            named |= set(PATH_REF.findall(line)) | set(FLAG_REF.findall(line))
+            # A PREDICATE IS NOT A REQUEST. A self-test that stubs fetch answers
+            # `url.includes('/actions/workflows/w.yml/runs')` - it names a fixture, not a workflow this
+            # repository reads. provenance-check.mjs does exactly that for dw.yml and w.yml, and both were
+            # reported as readers pointed at workflows that do not exist. The exclusion is by NAME, on the
+            # line, not of the line: a real call on a line that also carries a predicate is still a call.
+            in_predicate = set()
+            for m in re.finditer(r'\.(?:includes|startsWith|endsWith|match)\(\s*[\'"][^\'"]*?([A-Za-z0-9_.-]+\.ya?ml)', line):
+                in_predicate.add(m.group(1))
+            named |= (set(PATH_REF.findall(line)) | set(FLAG_REF.findall(line))) - in_predicate
             globs |= set(GLOB_REF.findall(line))
         if named or globs:
             out.append((rel, named, globs))
@@ -220,6 +263,18 @@ def self_test():
             ('a recorded omission', 'tools/excused.sh', 'gh run list --workflow alpha.yml\n',
              {'tools/excused.sh\talpha.yml': 'only the sweep produces the runs this one reads'}, 0),
             ('names a file with no siblings', 'tools/single.sh', 'gh run list --workflow beta.yml\n', {}, 0),
+            # The shape that was read as a reader and is not: a self-test's stubbed URL names a fixture.
+            # A usage line, by contrast, IS how a tool names the workflow it takes - dispatch.sh and
+            # dispatch-guard.mjs document --workflow and take it as an argument, and dropping those turned
+            # 0 uncovered scheduled workflows into 48.
+            ('a self-test stub that answers a URL is not a reader', 'tools/stub.mjs',
+             "if (url.includes('/actions/workflows/delta.yml/runs')) return { ok: true };\n", {}, 0),
+            ('a real call on a line that also carries a predicate is still a reader', 'tools/mixed.mjs',
+             "const u = '/actions/workflows/beta.yml/runs'; if (!u.includes('x.yml')) gh(u);\n", {}, 0),
+            ('a line comment that names a ghost is not a reader', 'tools/comment.sh',
+             '# gh run list --workflow delta.yml\n', {}, 0),
+            ('a usage line that names the workflow a tool takes is a reader', 'tools/usage.sh',
+             '#   tools/release/dispatch.sh --workflow alpha.yml [--ref main]\n', {}, 0),
         ]
         bad = 0
         for name, rel, body, exc, want in cases:

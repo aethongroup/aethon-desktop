@@ -667,10 +667,17 @@ def main(argv):
                 fresh.pop(rel, None)
             else:
                 fresh[rel] = cur
-        json.dump({'note': prior.get('note', ''),
-                   'recorded_at': prior.get('recorded_at') or datetime.date.today().isoformat(),
-                   'recorded_commit': prior.get('recorded_commit') or head_commit(),
-                   'files': fresh}, open(RECORD, 'w'), indent=1, sort_keys=True)
+        # EVERY KEY THE RECORD ALREADY CARRIES SURVIVES THE WRITE. This line used to rebuild the document from
+        # four fixed keys, so a refresh deleted contract_plan, partial, proved_red and proved_red_definition -
+        # measured 2026-12-29, when a one-entry refresh of tree-carries-its-id took 325 lines out of the record
+        # and the tool's own doc claimed both writers kept every key. A writer that damages the record it is
+        # refreshing is worse than no refresh: the loss is silent, and the next lane inherits it.
+        doc = dict(prior)
+        doc['note'] = prior.get('note', '')
+        doc['recorded_at'] = prior.get('recorded_at') or datetime.date.today().isoformat()
+        doc['recorded_commit'] = prior.get('recorded_commit') or head_commit()
+        doc['files'] = fresh
+        json.dump(doc, open(RECORD, 'w'), indent=1, sort_keys=True)
         open(RECORD, 'a').write('\n')
         # Read it back. The file is the only proof the write happened: on 14 December this path printed
         # "update tools/release/build-lucid-desktop-linux.sh - cases 4 -> 3" and left the file byte-for-byte
@@ -1268,8 +1275,16 @@ def self_test():
                'd.sh': {'refusals': 3, 'cases': 1, 'state': 'cases'}}          # unchanged, and must stay as it was
         snapshot = lambda n=now: n
         tmp = RECORD + '.refresh'
-        json.dump({'note': 'x', 'recorded_at': '2026-12-11', 'recorded_commit': 'abc1234', 'files': was},
-                  open(tmp, 'w'))
+        # The record carries more than four keys, and a refresh must not be the thing that loses them. The
+        # probe key is the one a future writer is most likely to drop silently: nothing reads it, so nothing
+        # notices, and the plan it records is gone.
+        kept_keys = {'note': 'x', 'recorded_at': '2026-12-11', 'recorded_commit': 'abc1234',
+                     'contract_plan': {'carried_by': 'a refresh keeps this', 'measured': '2026-12-18'},
+                     'partial': {'as_of': '2026-12-18'},
+                     'proved_red': {'a.sh': 'removal watched'},
+                     'proved_red_definition': 'a rule is proved red when removing it made a case fail',
+                     'files': was}
+        json.dump(kept_keys, open(tmp, 'w'))
         saved = globals()['RECORD']
         globals()['RECORD'] = tmp
         import contextlib
@@ -1277,7 +1292,8 @@ def self_test():
         buf = _io.StringIO()
         with contextlib.redirect_stdout(buf):
             rc = main(['--write-changed', '--only', 'b.sh'])
-        after = json.load(open(tmp))['files']
+        whole = json.load(open(tmp))
+        after = whole['files']
         plan = plan_changes(now, was)
         globals()['RECORD'] = saved
         os.unlink(tmp)
@@ -1287,6 +1303,9 @@ def self_test():
             problems.append('the refresh plan named %r, wanted exactly b.sh' % [c[0] for c in plan])
         if after.get('a.sh') != was['a.sh'] or after.get('c.sh') != was['c.sh']:
             problems.append('the refresh changed an entry that had not moved')
+        for k in ('contract_plan', 'partial', 'proved_red', 'proved_red_definition'):
+            if whole.get(k) != kept_keys[k]:
+                problems.append('a refresh dropped or changed the record key %s, which nothing else would notice' % k)
         if after.get('d.sh') != was['d.sh']:
             problems.append('the refresh rewrote an entry that had not moved, rather than leaving it as it '
                             'stands - that is the bulk rewrite wearing the refresh\'s name')
