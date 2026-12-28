@@ -2203,10 +2203,13 @@ jobs:
           ref: ${{ github.sha }}
           sparse-checkout: tools/release
       - name: Re-queue the mac leg while it comes back with no runner, up to three times
-        # THE LOOP LIVES IN A SCRIPT SO IT CAN BE PROVEN. tools/release/mac-requeue-loop.sh --self-test covers five
-        # cases in CI: a leg that succeeds on the first re-queue stops the loop after exactly one ask; a leg that ran
-        # on a machine and was cancelled there is never re-queued; a leg never assigned a runner is asked three times
-        # and then named; and a re-queue the API refuses is reported rather than counted as a retry.
+        # THE LOOP LIVES IN A SCRIPT SO IT CAN BE PROVEN. tools/release/mac-requeue-loop.sh --self-test covers, in
+        # CI: a leg that succeeds on the first re-queue stops the loop after exactly one ask; a leg that ran on a
+        # machine and was cancelled there is never re-queued; a leg never assigned a runner is asked three times and
+        # then named; a re-queue the API refuses is reported rather than counted as a retry; and - added after
+        # 2026-12-28, when this job concluded SUCCESS having re-queued nothing - a read it could not make, or a
+        # re-queue the API refused, FAILS THE JOB. A step whose whole purpose is to ask again must not go green
+        # when it did not ask.
         env:
           # THE READ TOKEN IS NOT THE WRITE TOKEN. Measured 2026-12-27: the old inline step read its own run's jobs with
           # RELEASE_TOKEN, a fine-grained token, which answers 404 - not 403 - outside its scope, so the requeue died on
