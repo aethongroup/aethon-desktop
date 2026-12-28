@@ -1900,8 +1900,15 @@ jobs:
           # The macOS sentence is not decoration: this lane builds Windows and Linux, the dmg is a different
           # tag (ident-mac-v<version>), and a body that says nothing about macOS reads as a version that has
           # one. It says what is true - not made, and why - and it does not claim the version is complete.
+          # THE PAGE SENTENCE COMES FROM THE PACKAGE, NOT FROM AN INPUT. release-body.mjs now calls the same
+          # serve-scheme-line.py the other two lanes call, so this body says how the shipped app serves its own
+          # page - or says it could not measure it. Measured 2026-12-28: ident-v2.2.99, built from a tree that
+          # carried the fix, published with no serveScheme line at all because this writer never asked.
+          PKG=""
+          for f in lin/*.deb lin/*.AppImage; do [ -f "$f" ] && { PKG="$f"; break; }; done
           node tools/release/release-body.mjs \
             --commit "$GITHUB_SHA" \
+            --package "$PKG" \
             --product IDENT \
             --version "$VER" \
             --audit "the update host answers for every OS the app runs on" \
@@ -1919,6 +1926,14 @@ jobs:
           # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
           bash tools/release/provenance-step.sh $TAG --preflight --repo "${GITHUB_REPOSITORY}"
           gh release create $TAG --draft --target "$GITHUB_SHA" win/*.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes-file "$RUNNER_TEMP/release-body.md"
+          # THE PLATFORM SET GOES ON THE RELEASE, NOT ONLY IN A LOG. annotate-platforms.sh writes which
+          # platforms this tag carries and which it does not, and replaces its own block on every run. Every
+          # other desktop lane calls it; this one did not, so an ident draft said nothing about the platforms
+          # it lacks - the half of the same defect as the missing serveScheme line.
+          bash tools/release/annotate-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" || {
+            echo "::error::FAIL: the platform set could not be written onto $TAG, so a draft that is missing a platform would say nothing about it"
+            exit 1
+          }
           # A draft carries no tag yet, so the tag cannot be read here: asking git/ref/tags/$TAG one second
           # after creating the draft is a 404 every time (run 49587477499), which turned a correct draft into a
           # red and left the release unreadable by tag. What the draft does carry is target_commitish, which is

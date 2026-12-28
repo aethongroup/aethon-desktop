@@ -22,16 +22,44 @@
  *   node tools/release/release-body.mjs --self-test
  */
 import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const SHA = /^[0-9a-f]{40}$/;
 
-function build({ commit, product, version, audit, handUploaded, extra }) {
+/* THE ONE INSTRUMENT, CALLED FROM EVERY BODY WRITER. serve-scheme-line.py already answers "how does this
+ * package serve its own page" from the package itself, and only desktop-release.yml and
+ * alhayat-room-desktop.yml called it. ident-desktop-release.yml writes its notes here instead, so every body
+ * this file produced was silent about the page - measured 2026-12-28: ident-v2.2.99, built from a tree that
+ * carried the fix, published with no serveScheme line and no platforms sentence. The rule lived in two places
+ * and only one of them moved.
+ *
+ * So the writer calls the same script rather than copying its logic, and a package it cannot read is a
+ * sentence that says so - "could not measure" is a finding, silence is not. */
+function serveSchemeSentence(pkg) {
+  if (!pkg) {
+    return 'How this package serves its own page was not measured: no package was handed to the body writer, ' +
+      'so this body does not say whether the page loads from file:// or from a scheme of its own.';
+  }
+  const flag = pkg.endsWith('.deb') ? '--deb' : '--asar';
+  try {
+    const out = execFileSync('python3', [new URL('./serve-scheme-line.py', import.meta.url).pathname, flag, pkg], { stdio: 'pipe' }).toString().trim();
+    return out || 'How this package serves its own page was not measured: the reader produced nothing.';
+  } catch (e) {
+    const why = (e.stdout ? e.stdout.toString() : '').trim() || (e.stderr ? e.stderr.toString() : '').trim() || e.message;
+    return `How this package serves its own page was not measured: ${why.replace(/^COULD-NOT-RUN:\s*/, '')}`;
+  }
+}
+
+function build({ commit, product, version, audit, handUploaded, extra, pkg }) {
   if (handUploaded) {
     /* A HAND UPLOAD SAYS SO. An empty field reads as a product with less to say; the sentence reads as a
      * release somebody made by hand, which is what a reader needs to know about the bytes. */
     return [
       `No commit: ${product} ${version} was uploaded by hand, so there is no tree this body can name.`,
       ...(audit.length ? ['', 'Audited before publication: ' + list(audit) + '.'] : []),
+      '',
+      serveSchemeSentence(pkg),
       ...(extra ? ['', extra] : []),
     ].join('\n');
   }
@@ -46,6 +74,8 @@ function build({ commit, product, version, audit, handUploaded, extra }) {
   if (resolved !== commit) throw new Error(`the commit ${commit} resolves to ${resolved}, so the body would name a different tree`);
   return [
     `Built from ${commit}, audited before publication: ${list(audit)}.`,
+    '',
+    serveSchemeSentence(pkg),
     ...(extra ? ['', extra] : []),
   ].join('\n');
 }
@@ -55,6 +85,24 @@ const list = (items) => {
   if (items.length === 1) return items[0];
   return items.slice(0, -1).join(', ') + ', and ' + items[items.length - 1];
 };
+
+/* A MINIMAL ASAR carrying app-config.json with an empty serveScheme - the shape a shell-built package has -
+ * built here rather than checked in, so the fixture is the bytes this test makes. The layout is the reader's
+ * own (tools/release/serve-scheme-line.py make_asar): 4, the pickle size, the JSON length twice, the JSON at
+ * offset 16, then the file bytes. */
+function fixtureAsar() {
+  const dir = execFileSync('mktemp', ['-d'], { stdio: 'pipe' }).toString().trim();
+  const app = join(dir, 'app.asar');
+  const cfg = Buffer.from(JSON.stringify({ serveScheme: '' }), 'utf8');
+  const header = JSON.stringify({ files: { 'app-config.json': { size: cfg.length, offset: '0' } } });
+  let hj = Buffer.from(header, 'utf8');
+  const pad = (4 - (hj.length % 4)) % 4;
+  hj = Buffer.concat([hj, Buffer.alloc(pad, 0x20)]);
+  const pre = Buffer.alloc(16);
+  pre.writeUInt32LE(4, 0); pre.writeUInt32LE(8 + hj.length, 4); pre.writeUInt32LE(hj.length, 8); pre.writeUInt32LE(hj.length, 12);
+  writeFileSync(app, Buffer.concat([pre, hj, cfg]));
+  return app;
+}
 
 function selfTest() {
   let pass = 0, fail = 0;
@@ -72,6 +120,9 @@ function selfTest() {
   t('a hand upload says so', () => build({ handUploaded: true, product: 'cortex', version: '5.162.23', audit: [] }), 'uploaded by hand');
   t('a hand upload with no audit does not pretend to have one', () => build({ handUploaded: true, product: 'x', version: '1', audit: [] }), (s) => !s.includes('Audited'));
   t('no audit recorded is said out loud', () => build({ commit: head, product: 'x', version: '1', audit: [] }), 'nothing recorded, which is itself a finding');
+  t('a body with no package says the page was not measured', () => build({ commit: head, product: 'x', version: '1', audit: [] }), 'was not measured: no package was handed to the body writer');
+  t('a package that cannot be read says so instead of staying silent', () => build({ commit: head, product: 'x', version: '1', audit: [], pkg: '/nope.asar' }), 'was not measured:');
+  t('a package whose page loads from file:// says so', () => build({ commit: head, product: 'x', version: '1', audit: [], pkg: fixtureAsar() }), (s) => /serveScheme/.test(s));
   console.log(`self-test: ${pass}/${pass + fail} - ${fail} failed`);
   return fail ? 1 : 0;
 }
@@ -88,6 +139,7 @@ try {
     audit: all('--audit'),
     handUploaded: argv.includes('--hand-uploaded'),
     extra: opt('--extra'),
+    pkg: opt('--package'),
   });
   process.stdout.write(body + '\n');
 } catch (e) {
