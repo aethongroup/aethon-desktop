@@ -1304,6 +1304,23 @@ if (process.argv.includes('--self-test')) {
     if (resolvedLike.alhayat.android.behindProduct) {
       failures.push('a page row with no build was annotated as behind');
     }
+
+    /* ONE ARTEFACT, ONE ROW. MAJLIS's mac and mac-intel rows both resolved to Majlis-1.1.1.dmg, and the
+       page offered that one file to two architectures. */
+    const sharedMac = collapseSharedMacRows([['mac', { ok: true, file: 'Majlis-1.1.1.dmg' }],
+                                             ['mac-intel', { ok: true, file: 'Majlis-1.1.1.dmg' }],
+                                             ['windows', { ok: true, file: 'Majlis-Setup-1.1.1.exe' }]]);
+    if (sharedMac.length !== 2 || sharedMac.some(([os]) => os === 'mac-intel')) {
+      failures.push('two rows serving one file were not collapsed to one: ' + JSON.stringify(sharedMac.map(([os]) => os)));
+    }
+    const ownIntel = collapseSharedMacRows([['mac', { ok: true, file: 'a-arm64.dmg' }],
+                                            ['mac-intel', { ok: true, file: 'a-x64.dmg' }]]);
+    if (ownIntel.length !== 2) failures.push('an Intel row with its own file was dropped');
+    const noFileName = collapseSharedMacRows([['mac', { ok: true }], ['mac-intel', { ok: true }]]);
+    if (noFileName.length !== 2) failures.push('rows with no file name were collapsed on a guess');
+    const intelAbsent = collapseSharedMacRows([['mac', { ok: true, file: 'a-arm64.dmg' }],
+                                               ['mac-intel', { ok: false }]]);
+    if (intelAbsent.length !== 2) failures.push('a mac row with no Intel build lost its Intel line');
     /* THE RETIRED STAMP, all three sources in order, because the defect was that it silently took the third. */
     const ownStamp = retiredPublished({ published: '2026-12-22T01:58:04Z' }, { published: '2026-12-25T10:06:55Z' },
                                       { state: 'retired', published: '2026-12-24T00:00:00Z' });
@@ -3967,6 +3984,17 @@ function emptyLine(any, reasons) {
   const first = (reasons || []).map((r) => String(r || '').trim()).filter(Boolean)[0];
   return first ? `<p class="empty">Nothing downloadable today: ${esc(first)}</p>` : '<p class="empty">No release published yet.</p>';
 }
+/* ONE ARTEFACT IS NOT TWO PLATFORMS. MAJLIS served Majlis-1.1.1.dmg from both its mac row and its
+   mac-intel row on 2026-12-28: one file, no file name and no sha recorded, offered to two architectures
+   as though each had been built for it. A product that has published only one dmg gets one row, and the
+   Intel row comes back when Intel has a file of its own. Pure, so the self-test holds it without a
+   release list. Conservative on purpose: if either row names no file there is nothing to compare, and a
+   guess is worse than the second row. */
+function collapseSharedMacRows(rows) {
+  const mac = rows.find(([os, r]) => os === 'mac' && r && r.ok && r.file);
+  if (!mac) return rows;
+  return rows.filter(([os, r]) => !(os === 'mac-intel' && r && r.ok && r.file && r.file === mac[1].file));
+}
 function productSection(product) {
   const label = LABEL[product] || product;
   // A PLATFORM THE PRODUCT DOES NOT CLAIM IS NOT A ROW. Rendering every native platform made
@@ -3976,10 +4004,10 @@ function productSection(product) {
   // shipped it before and the newest release does not carry it. What changed is only that a shown row
   // now carries the build-status slot. A first-ever build of a platform that never shipped has no row
   // until its artifact lands; that is the cost of not printing six empty rows on every page.
-  const rows = PAGE_PLATFORMS.map((os) => [os, resolved[product][os]]).filter(([os, r]) => {
+  const rows = collapseSharedMacRows(PAGE_PLATFORMS.map((os) => [os, resolved[product][os]]).filter(([os, r]) => {
     if (r && r.ok) return true;
     return everShipped(product, os);
-  });
+  }));
   const statusSlot = (os,r) => `<small hidden class="build-status" data-datum-build-product="${esc(product)}" data-datum-build-platform="${esc(os)}" data-datum-build-published="${esc(r?.ok ? (r.version || '') : '')}"></small>`;
   if (!rows.length) return '';
   const any = rows.some(([, r]) => r.ok);
