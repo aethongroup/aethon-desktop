@@ -31,6 +31,16 @@ verdict() { # <rc> <out> -> prints one line, exits with the code
         printf 'CROSS-CHECK RED: %s\n' "${cause#CROSS-CHECK CAUSE: }"
         return 1
       fi
+      # THE LINE THAT NAMES THE FAULT COMES BEFORE THE ONE THAT AGREES ABOUT THE BUCKETS. Measured 2026-12-28 on
+      # run 52218931749: the table gained datum-tv-release.apk as a duplicate and the script printed
+      # "duplicate names: 32 payload (unchanged), 80 installer/other (FAILURE - a name entered)", while the wrapper
+      # quoted the CLASS AUDIT line instead - which says AGREE - so the red named a sentence that agreed with
+      # itself. A red that names the wrong mechanism is the defect this file exists to prevent.
+      entered=$(grep -m1 -E 'FAILURE - a name entered|entered a duplicate class' "$out" 2>/dev/null || true)
+      if [ -n "$entered" ]; then
+        printf 'CROSS-CHECK RED: %s - a name entered a duplicate class since the last table, so the same name now carries two different files\n' "$(printf '%s' "$entered" | sed 's/^ *//')"
+        return 1
+      fi
       other=$(grep -m1 -E '^RED:|^SIDECAR CONTENTS:|^CLASS AUDIT:' "$out" 2>/dev/null || true)
       if [ -n "$other" ]; then
         printf 'CROSS-CHECK RED: %s - the cause the script named, see the line above for what it measured\n' "${other#RED: }"
@@ -50,6 +60,8 @@ if [ "${1:-}" = "--self-test" ]; then
   printf 'VERDICT: STALE SOURCE the report is old\n' > "$T/stale.txt"
   printf 'CROSS-CHECK CAUSE: duplicate-names.json and the release lists do not name the same files - only the release lists have 1 name(s) (x)\n' > "$T/cause.txt"
   printf 'RED: installer/other moved from 78 to 79\n' > "$T/red.txt"
+  # The 2026-12-28 shape: a new duplicate entered, and a CLASS AUDIT line that agrees with itself.
+  printf 'duplicate names: 32 payload (unchanged), 80 installer/other (FAILURE - a name entered)\nCLASS AUDIT: classify_name over the table says payload 75 / other 105 | AGREE\n' > "$T/entered.txt"
   printf 'Traceback (most recent call last):\n  File "route-freshness.py", line 9\nKeyError\n' > "$T/crash.txt"
   : > "$T/empty.txt"
   check() { # <label> <rc> <file> <want-exit> <want-substr>
@@ -70,6 +82,12 @@ if [ "${1:-}" = "--self-test" ]; then
   check "could-not-measure" 3 "$T/empty.txt" 3 "could-not-measure"
   check "the wrapper timed out" 124 "$T/empty.txt" 3 "200s wrapper"
   check "an unexpected code" 2 "$T/empty.txt" 3 "exited 2"
+  # A NEW DUPLICATE NAMES ITSELF, NOT THE CLASS AUDIT THAT AGREES WITH ITSELF.
+  check "a name entered a duplicate class" 1 "$T/entered.txt" 1 "a name entered a duplicate class"
+  out=$(verdict 1 "$T/entered.txt")
+  if printf '%s' "$out" | grep -q 'AGREE'; then
+    echo "SELF-TEST FAIL: the red quoted the CLASS AUDIT line, which agrees with itself, instead of the line that names the fault: $out"; F=$((F+1))
+  fi
   rm -rf "$T"
   echo "self-test: $((9-F))/9 cases passed"
   [ "$F" = 0 ] || exit 1
