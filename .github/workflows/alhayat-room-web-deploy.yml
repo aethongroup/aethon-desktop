@@ -19,23 +19,26 @@ on:
   # and its cause was that the page was not in the package at all.
   push:
     branches: [main]
+    # A NOTE ABOUT THE ROOM IS NOT A DEPLOY. On 2026-12-28 a one-line entry in alhayat-room/NOTES-test-data.md
+    # started a full deploy of 1.5.322 - the same page, the same content id, under a number that had already
+    # shipped - because the trigger names the tree and the tree holds documentation. The fix belongs at the
+    # trigger, not in where the note lives: a note about the room sits beside the room, where whoever reads the
+    # data finds it.
+    #
+    # THE EXCLUSION IS A NEGATION INSIDE paths, BECAUSE GITHUB REFUSES paths AND paths-ignore ON ONE EVENT. A
+    # version of this file that carried both was rejected outright: run 52205759400, "This run likely failed
+    # because of a workflow file issue", zero jobs. The last pattern that matches wins, so the exclusions follow
+    # 'alhayat-room/**' and are narrower than it.
+    #
+    # THEY NAME ONLY DOCUMENTATION THE ROOM SERVES NOTHING FROM. Measured the same minute against the live host:
+    # app/ is what build.sh copies into the payload, and app/ICONS.md and app/i18n-LANGUAGES.md are SERVED (both
+    # answer 200), while the room's own README.md answers 404. So markdown under app/ is a page and is not
+    # excluded; a blanket '!**.md' here would stop deploying a change to a file the room actually serves.
     paths:
       - 'alhayat-room/**'
-    # AND A NOTE ABOUT THE ROOM IS NOT A DEPLOY. On 2026-12-28 a one-line entry in alhayat-room/NOTES-test-data.md
-    # started a full deploy of 1.5.322 - the same page, the same content id, under a number that had already
-    # shipped - because the trigger names the tree and the tree holds documentation. The fix is at the trigger and
-    # not in where the note lives: a note about the room belongs beside the room, where whoever reads the data
-    # finds it.
-    #
-    # THE IGNORE IS NARROW ON PURPOSE. Measured the same minute: app/ is what build.sh copies into the payload, and
-    # app/ICONS.md and app/i18n-LANGUAGES.md are SERVED (both answer 200 on the live host), while the room's own
-    # README.md answers 404. So markdown under app/ is a page and is not ignored, and the three directories that
-    # hold documentation nothing serves are named one by one. A blanket '**.md' here would stop deploying a change
-    # to a file the room actually serves.
-    paths-ignore:
-      - 'alhayat-room/*.md'          # README.md, SHELLS.md, NOTES-test-data.md - measured 404 on the host
-      - 'alhayat-room/deploy/*.md'   # the generated copy's own notes
-      - 'alhayat-room/maktab/**/*.md'  # the inbox's docs; its pages come from its own project, not this deploy
+      - '!alhayat-room/*.md'           # README.md, SHELLS.md, NOTES-test-data.md - measured 404 on the host
+      - '!alhayat-room/deploy/*.md'    # the generated copy's own notes
+      - '!alhayat-room/maktab/**/*.md' # the inbox's docs; its pages come from its own project, not this deploy
       # THE DEPLOY FOLLOWS ITS OWN PRODUCT'S SOURCE, AND NOTHING ELSE. tools/release/** and tools/ci/** were
       # added here on 2026-12-22 so that a change to a shared guard would be re-exercised rather than needing a
       # manual dispatch. Measured 2026-12-23: this workflow ran 250 times in 14.6 hours - 88 of them push runs
