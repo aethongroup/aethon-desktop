@@ -461,12 +461,14 @@ jobs:
         run: |
           set -uo pipefail
           rc=0
-          bash tools/ci/refresh-look-pin.sh alhayat-room lift --check || rc=$?
-          case "$rc" in
-            0) echo "the pin already names what this host serves; nothing to write" ;;
-            1) echo "the pin is behind what this host serves; the reconciler will write it" ;;
-            *) echo "COULD-NOT-RUN: the host or the pin could not be read here (refresh-look-pin --check exited $rc); the reconciler is dispatched anyway and will say the same thing in its own log" ;;
-          esac
+          bash tools/ci/refresh-look-pin.sh alhayat-room lift --check > /tmp/pin-check.out 2>&1 || rc=$?
+          cat /tmp/pin-check.out
+          # THE MEANING OF THE CODE LIVES IN ONE SCRIPT, WITH ITS OWN CASES. This used to read exit 1 as "the pin
+          # is behind what this host serves", and a crash inside refresh-look-pin exits 1 as well - so a crash
+          # would have been reported as a pin that is merely behind, with the reconciler dispatched on the
+          # strength of it. The script's own `refresh ...` line is the evidence; without it the answer is
+          # could-not-measure, and the reconciler is still dispatched to find out.
+          bash tools/ci/pin-check-verdict.sh "$rc" /tmp/pin-check.out || true
           gh workflow run look-pins-reconcile.yml --repo "$GITHUB_REPOSITORY" --ref main \
             || { echo "FAIL: the reconciler could not be dispatched, so this deploy's pin will be late. That is a dispatch problem, not a pin problem - read the error above."; exit 1; }
           echo "dispatched look-pins-reconcile.yml, which owns tools/release/look-pins.json"
