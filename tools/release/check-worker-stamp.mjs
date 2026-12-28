@@ -70,10 +70,19 @@ function selfTest() {
   ok('an eight-character id is not truncated to seven', compare('eon', '7e256f30', 'eon-v7e256f30').state === 'same');
   // THE MIXED PAIR, from gate 52224009530 on 2026-12-28: a 12-hex page and the 7-hex cache name its worker was
   // stamped with. This fails if the comparison ever goes back to slicing both sides to one width.
-  ok('a twelve-hex page and a seven-hex worker of one build agree', compare('eon', 'a76bb431204e', 'eon-va76bb43').state === 'same');
-  ok('the same pair with the v on both sides', compare('datum-tv', 'v29fc16a3ff4f', 'v29fc16a').state === 'same');
-  ok('a mixed pair that really differs still disagrees', compare('eon', 'a76bb431204e', 'eon-v9c1e4d2').state === 'DISAGREE');
-  ok('a worker naming fewer than seven hex is not an id', compare('forge', 'v89ba4b0', 'forge-vbbeb8').state === 'DISAGREE');
+  //
+  // THE SUBJECTS COME FROM THE DECLARATION, NOT FROM A LIST WRITTEN HERE. A self-test that names products holds
+  // its own copy of the fleet, and the copy drifts from tools/release/content-id.json with nothing saying so -
+  // which is what tools/ci/lint-product-lists.py exists to catch, and it caught this file. So: one product
+  // declared at twelve hex or more, one declared below it, read from the file the widths live in.
+  const WIDTHS = JSON.parse(readFileSync(join(HERE, 'content-id.json'), 'utf8')).products || {};
+  const WIDE = Object.keys(WIDTHS).find((k) => Number(WIDTHS[k]) >= 12) || '';
+  const NARROW = Object.keys(WIDTHS).find((k) => Number(WIDTHS[k]) < 12) || '';
+  if (!WIDE || !NARROW) { console.log('FAIL the declaration names no product on both sides of twelve hex'); process.exit(1); }
+  ok('a twelve-hex page and a seven-hex worker of one build agree', compare(WIDE, 'a76bb431204e', `${WIDE}-va76bb43`).state === 'same');
+  ok('the same pair with the v on both sides', compare(WIDE, 'v29fc16a3ff4f', 'v29fc16a').state === 'same');
+  ok('a mixed pair that really differs still disagrees', compare(WIDE, 'a76bb431204e', `${WIDE}-v9c1e4d2`).state === 'DISAGREE');
+  ok('a worker naming fewer than seven hex is not an id', compare(NARROW, 'v89ba4b0', `${NARROW}-vbbeb8`).state === 'DISAGREE');
   console.log(fail ? `SELFTEST FAIL (${fail})` : 'SELFTEST PASS');
   process.exit(fail ? 1 : 0);
 }

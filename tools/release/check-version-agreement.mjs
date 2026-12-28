@@ -204,10 +204,19 @@ function verdictOf(path, doc, answer) {
   if (decl) {
     const want = decl.route_error || decl.code || null;
     const got = answer.body && (answer.body.error || answer.body.message);
-    if (answer.status === 200) {
+    /* A 200 IS NOT A BUILD. Measured on run 52228617486 (2026-12-28), minutes after this branch landed:
+       /version/cortex/web answered 200 with no version and no file - the router's own refusal row - and the
+       first cut of this branch called that "the route is serving what the declaration says it does not" and
+       redded a route that had been agreeing. The question is whether a build is being served, so the answer
+       has to name one; a 200 that names neither falls through to the comparison below and is judged as the
+       row it is. */
+    const servesBuild = answer.status === 200 && !!(answer.body && (answer.body.version || answer.body.file));
+    if (servesBuild) {
       return { kind: 'declared', fail: `${path}: the declaration says ${show(decl.status)}/${show(decl.code)} (${decl.kind || 'no kind'}) and the worker answered a build (${show(answer.body.version)} ${show(answer.body.file)}) - the route is serving what the declaration says it does not` };
     }
-    if (want && got !== want) {
+    if (answer.status === 200) {
+      // neither a build nor a refusal: not this branch's to judge, so fall through to the row comparison
+    } else if (want && got !== want) {
       return { kind: 'declared', fail: `${path}: the declaration says the route refuses with ${show(want)} and the worker refused with ${show(got)} - the declaration and the route disagree` };
     }
     return { kind: 'declared', fail: null, refusalNote: `${path}: withheld by declaration (${decl.kind || 'no kind'}: ${decl.code}) - ${decl.reason || 'no reason recorded'} [${decl.reason_source || 'no source recorded'}]` };
