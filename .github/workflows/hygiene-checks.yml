@@ -311,6 +311,18 @@ jobs:
             exit 3
           fi
           python3 tools/release/products-removal-guard.py --repo "$GITHUB_WORKSPACE" --before "$BEFORE" --after "$GITHUB_SHA"
+      # A STATUS READ AFTER A PIPE IS THE LAST COMMAND'S STATUS. Measured 2026-12-28: `gate.py 2>&1 | tail -4; echo
+      # "rc=$?"` printed 0 for a gate that exits 1, and a report went out saying the gate lies. It was tail's zero. The
+      # same reading cost two more findings that evening, so the shape is checked on the lines a push ADDS - and the
+      # lint says in its own failure message which shapes it cannot see, because a lint that overstates itself is the
+      # same defect in a smaller form.
+      - name: No added line reads a status after a pipe
+        shell: bash
+        env:
+          STATUS_AFTER_PIPE_RANGE: ${{ github.event.before }}..${{ github.sha }}
+        run: |
+          node tools/ci/status-after-pipe.mjs --self-test
+          node tools/ci/status-after-pipe.mjs
       - name: The push-gate lint still catches a whole-tree push gate with no entry
         if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-push-gates.py --self-test
