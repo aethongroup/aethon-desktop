@@ -144,15 +144,25 @@ on:
         default: 'false'
         type: string
       released_from_run:
-        # Set by the ask-main job below when a release event asks for the deploy it cannot do itself. It exists
-        # so the deploy can be read back to the release that caused it: without it the deploy exists and nobody
-        # can say what asked for it.
+        # Carried from the release event that asked for this deploy, so the deploy can be read back to the
+        # release that caused it: without it the deploy exists and nobody can say what asked for it.
+        # It used to be set by an ask-main job, which this workflow no longer has: under one writer a release
+        # event marks the feed and leaves, and the scheduled pass carries the run it was marked from.
         description: 'Release-event run that asked for this deploy (empty means a person or a push)'
         required: false
         default: ''
         type: string
       released_tag:
         description: 'Release tag the asking run published'
+        required: false
+        default: ''
+        type: string
+      writer:
+        # SET BY feed-due.yml, AND BY NOTHING ELSE. It says "this run is the writer": it reads the dirty mark,
+        # generates, writes and clears it. A dispatch without it is an arrival and only marks. The payload inputs
+        # below (pin, candidate_run_id, restore_from_run, full_release_list, link_fault) also make a run a writer,
+        # because a human asked for that generation specifically and no mark can carry a payload.
+        description: 'writer mode: this run generates (set by feed-due.yml; empty means this run only marks the feed dirty)'
         required: false
         default: ''
         type: string
@@ -205,8 +215,13 @@ permissions:
   # mirror comparison was declared not measured. A counter a workflow only reads is a counter that resets
   # every run, which is how a declared miss becomes a standing excuse.
   contents: write
-  # The quarantine job at the end cancels the runs queued behind a feed state this run has already
-  # measured. Nothing else in this workflow writes anything outside the Pages project.
+  # write, for two things, and neither of them is the quarantine job. The comment that stood here said the
+  # quarantine job "cancels the runs queued behind a feed state this run has already measured" - it does not,
+  # and never did: that job only fails and lists the quarantined rows. The permission it justified was unused.
+  # What needs it now: the watchdog in `due`, which cancels a run of this workflow whose page job has outlived
+  # this file's own largest timeout-minutes (measured 2026-12-28: run 52198465617 sat 2h23m inside one step
+  # against a 25-minute ceiling GitHub did not enforce, holding the downloads-generate group while every other
+  # generation queued behind it and was evicted), and the mark the `mark` job writes.
   actions: write
 # Every writer of the datum-dl project shares one group: a release-triggered run, the freshness cron's
 # dispatch and a person can all ask for a deploy within the same minute, and two deploys racing the
@@ -376,7 +391,14 @@ concurrency:
   # names the event: `commit-<sha>-<event>`. Two arrivals of the same kind about one commit still collapse (there is
   # only ever one document per commit per event), the deploy, edge and site jobs keep their own groups so two runs
   # that both deploy still queue behind each other, and a release no longer waits for a push.
-  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || format('commit-{0}-{1}', github.sha, github.event_name) }}
+  # A WRITER AND AN ARRIVAL ARE TWO KINDS OF RUN AND MUST NOT SHARE A PENDING SLOT. Everything above is about
+  # which arrivals may supersede which; this key adds the distinction the one-writer design needs. An arrival
+  # only marks (see `mark`) and is keyed per commit and event, as before. A writer - a scheduled run, a dispatch
+  # from feed-due.yml, or a payload dispatch - is keyed per commit, so two writers for one tree coalesce and no
+  # arrival can evict the one writer that matters. GitHub keeps one pending run per group; before this line an
+  # arrival dispatch and a writer dispatch on one commit were the same group, which is this file's eviction
+  # problem one level up.
+  group: ${{ github.workflow }}-${{ inputs.writer == '1' && format('writer-{0}{1}', github.sha, inputs.full_release_list == 'true' && '-full' || '') || format('arrival-{0}-{1}', github.sha, github.event_name) }}
   cancel-in-progress: false
 
 env:
@@ -385,6 +407,38 @@ env:
   PROJECT: datum-dl
   SITE: https://datum-dl.pages.dev
 jobs:
+  # ARRIVALS MARK. THEY DO NOT GENERATE, AND THAT IS THE FIX.
+  #
+  # A push, a release and a plain dispatch say the feed may be behind, and nothing more. Measured 2026-12-28: the
+  # page job's group holds one running generation and one pending one, and the next arrival cancels the PENDING
+  # one whatever cancel-in-progress says - 52196037681's page job was cancelled at 00:56:36 as 52196514868's page
+  # job entered the group, and 52202547789's at 01:33:53 as 52202951797's did. So an arrival's only power was to
+  # replace the generation waiting behind the running one, and with generations now outliving their ceiling,
+  # nothing ever finished. A mark costs one API call and cannot kill anything. The scheduled writer is the only
+  # thing that runs a generation.
+  mark:
+    if: ${{ github.event_name != 'schedule' && inputs.writer != '1' && inputs.restore_from_run == '' && inputs.pin == '' && inputs.candidate_run_id == '' && inputs.full_release_list != 'true' && (inputs.link_fault == '' || inputs.link_fault == 'none') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # main's mark tool, not the tag a release run is checked out at: the mark is about the tree the writer
+          # will generate from.
+          ref: main
+          sparse-checkout: tools/release
+          fetch-depth: 1
+      - name: Mark the feed dirty, and return
+        env:
+          # GITHUB_TOKEN on purpose. A ref written with the release token is an event another workflow can see;
+          # an event from this token starts no run at all, which is what a mark is for.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          bash tools/release/feed-dirty.sh set --repo "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID" --sha "$GITHUB_SHA"
+
   # Every desktop and mobile build dispatches this workflow, and until 2026-12-10 every one of them
   # checked all 74 download links with a HEAD and then deployed the project again whether or not the
   # feed had moved. Measured that day: 76 runs (73 dispatches, 2 release, 1 clock), 5,345 HEADs to
@@ -397,6 +451,12 @@ jobs:
   # after the page was built. The guarantee does not move: a feed naming a dead link still never
   # deploys, because the check still runs before every deploy that happens.
   decide:
+    # A GENERATION RUNS ONLY FOR THE WRITER. feed-due.yml (the */5 clock) dispatches this workflow with writer=1
+    # after it has read the dirty mark and found one, or found the feed past its backstop; a payload dispatch
+    # carries a reason a mark cannot; a scheduled run is the backstop's own backstop. A push, a release and a
+    # plain dispatch never reach here - they mark and return, which is what takes an arrival's power to kill a
+    # generation away instead of negotiating with it.
+    if: ${{ inputs.writer == '1' || github.event_name == 'schedule' || inputs.restore_from_run != '' || inputs.pin != '' || inputs.candidate_run_id != '' || inputs.full_release_list == 'true' || (inputs.link_fault != '' && inputs.link_fault != 'none') }}
     runs-on: ubuntu-latest
     env:
       UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
@@ -405,6 +465,10 @@ jobs:
     # that was behaving correctly and leave the arrival that misbehaved untouched.
     timeout-minutes: 35
     outputs:
+      # The newest dirty mark this run saw when it started. `clear` deletes marks up to this run id after a
+      # successful deploy, and nothing newer: an arrival that marked the feed while this generation was running
+      # is a request this generation may not have read.
+      mark: ${{ steps.mark.outputs.mark }}
       run: ${{ steps.cmp.outputs.run }}
       # A run that stood down for a newer push answers nothing, and that is a different fact from "the feed is up
       # to date". Both reached the verdict as page=skipped and the verdict called both "nothing changed", so on
@@ -413,6 +477,24 @@ jobs:
       superseded: ${{ steps.queue.outputs.superseded }}
       full: ${{ steps.stale.outputs.full }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: tools/release
+          fetch-depth: 1
+      - name: The mark this run answers
+        id: mark
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          newest=$(bash tools/release/feed-dirty.sh newest --repo "$GITHUB_REPOSITORY" | tail -1)
+          echo "mark=${newest%% *}" >> "$GITHUB_OUTPUT"
+          if [ -n "$newest" ]; then
+            echo "this generation answers the mark from run ${newest%% *} (${newest#* }); every mark up to it is cleared after a successful deploy"
+          else
+            echo "no mark was waiting: this run generates for the backstop or for a payload, and clears nothing"
+          fi
       - name: The Worker host is configured
         shell: bash
         run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
@@ -3889,208 +3971,6 @@ jobs:
         if: always()
         run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
 
-  ask-main:
-    # A release event cannot deploy, and must not: the deploy job requires github.ref == refs/heads/main, and a
-    # release run's ref is its tag. That rule stays exactly as it is - it is what stopped 51117076584 on
-    # 2026-12-22 from deploying production out of a product branch's tree. What was missing is the other half:
-    # nothing asked main to publish the row the release had just added, so a release reached the page only when
-    # the next push or the clock happened to rebuild, up to ninety minutes later, while the release-triggered
-    # run reported SUCCESS having skipped its deploy - and that green is the part that hides it. Measured
-    # 2026-12-24 on 51538407577 (alhayat-room-desktop-v1.5.169): decide success, page success, deploy skipped.
-    needs: [decide, page, deploy]
-    if: ${{ !cancelled() && needs.decide.outputs.run == 'true' && github.event_name == 'release' && needs.deploy.result == 'skipped' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
-    timeout-minutes: 5
-    outputs:
-      # The run on main this release deferred to, when it deferred instead of dispatching. Empty when it
-      # dispatched, because a dispatched run carries this release's id in its own inputs and its record
-      # already says who asked. The receipt job below reads this and nothing else.
-      deferred_run: ${{ steps.defer.outputs.run }}
-    steps:
-      - name: Ask main for the deploy this event may not do
-        id: defer
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          RUN_ID: ${{ github.run_id }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          set -euo pipefail
-          test -n "${GH_TOKEN:-}" || { echo "::error::REFUSING: secrets.RELEASE_TOKEN is empty, so the run on main cannot be asked and this release will not reach the page"; exit 1; }
-          # One arrival, not eight. A burst of releases queues behind one deploy rather than each dispatching its
-          # own: the deploy job's feed-rebuild group serialises uploads with cancel-in-progress false, and this
-          # asks only when nothing is already on its way to main.
-          inflight=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 15 \
-            --json databaseId,status,headBranch \
-            --jq '[.[] | select((.status=="queued" or .status=="in_progress" or .status=="waiting" or .status=="pending" or .status=="requested") and .headBranch=="main")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
-          if [ -n "$inflight" ]; then
-            echo "a run on main is already ${inflight##* } (run ${inflight%% *}), and it will pick this release up; nothing was dispatched."
-            echo "run=${inflight%% *}" >> "$GITHUB_OUTPUT"
-            {
-              echo "### Release $TAG asks main"
-              echo
-              echo "A run on main is already ${inflight##* } (run ${inflight%% *}), so this release adds no arrival."
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          # --repo IS NOT OPTIONAL HERE. This job has no checkout, so `gh` has no git remote to read the repository
-          # from, and `gh workflow run` without --repo dies with "failed to run git: fatal: not a git repository
-          # (or any of the parent directories): .git" before it asks anything. Measured 2026-12-25 on run
-          # 51723101666, a release event for alhayat-room-desktop-v1.5.182: the ask never reached main, so the
-          # release never reached the page, and the run went red on a step that had done nothing wrong except
-          # assume a checkout it does not have. The `gh run list` above already passes --repo; this one did not.
-          gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main \
-            -f released_from_run="$RUN_ID" \
-            -f released_tag="$TAG"
-          echo "release $TAG (event run $RUN_ID) asked main to deploy, because a release run may not deploy production itself"
-          {
-            echo "### Release $TAG asks main"
-            echo
-            echo "This release-event run may not deploy production (its ref is the tag). It dispatched a run on main,"
-            echo "carrying this run's id and the tag so the deploy can be read back to the release that asked for it."
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  ask-main-receipt:
-    # A DEFERRAL THAT NAMES ITS SUCCESSOR AND CAN PROVE IT DID THE WORK.
-    #
-    # ask-main has two branches: dispatch a run on main, or defer to one already in flight. A dispatched run
-    # carries this release's id in its inputs, so its own record says who asked. A deferred run carries
-    # nothing, and nothing read back whether it published the release - so if it ended identical, stood down,
-    # or failed after generating, the release was lost and both runs were green. Measured 2026-12-25: run
-    # 51815339658 (the lucid-web-v1.10.164 publish) deferred to 51816160139, and thirty-five minutes later the
-    # page still did not name 1.10.164. That is the same shape as the defect ask-main itself was written for -
-    # a green that hides a release nobody received - one level down.
-    #
-    # The proof is the page, not the run's colour: a run can be green having deployed nothing. So this waits
-    # for the named run to finish, then reads the live document for the tag this release carries, and reds
-    # naming both runs when it is not there.
-    needs: [ask-main]
-    if: ${{ !cancelled() && needs.decide.outputs.run == 'true' && needs.ask-main.outputs.deferred_run != '' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-    # 55 IS ALSO THE RUN'S CEILING, and the two numbers below are a pair. The stuck-run watchdog reads the
-    # largest timeout-minutes in this file as the ceiling a run may take, so this job's timeout is the run's
-    # ceiling; the wait inside it (45 minutes) sits ten minutes under it, so a deferral that is merely slow
-    # expires here with a sentence and never trips that watchdog. Change one and change the other.
-    timeout-minutes: 55
-    steps:
-      # THE RECEIPT NEEDS THE TOOLS THAT DECIDE WHICH WITNESS APPLIES, so they come from main before anything asks a
-      # question. Without this the first line of the step below would be "bash: tools/release/receipt-kind.sh: No such
-      # file or directory" - a check that could not run, which is the shape that has cost this fleet the most today.
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 1
-          sparse-checkout: tools/release
-      - name: The page names this release, or this says which of the two ways it did not
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          RUN: ${{ needs.ask-main.outputs.deferred_run }}
-          TAG: ${{ github.event.release.tag_name }}
-          SITE: https://datum-dl.pages.dev
-        run: |
-          set -uo pipefail
-          # WHICH DOCUMENT IS THIS RELEASE'S RECEIPT? Run 52072425188 waited forty-five minutes for the page to name
-          # lucid-payload-v1.10.177-v0d42f76 and then said "the page still does not name ... so this release reached
-          # nobody". The page never carries payload tags - it carries product release tags - so that question could not be
-          # answered by waiting, and the sentence was accurate about the document and wrong about the world.
-          # A payload's consumer is the desktop release that names it, so its receipt is its own assets reading back.
-          # Nothing waits on the page for a payload, and the page check stays exactly as it was for every tag the page
-          # does carry.
-          KIND=$(bash tools/release/receipt-kind.sh "$TAG") || { echo "::error::${KIND}"; exit 3; }
-          if [ "$KIND" = "payload" ]; then
-            echo "the page does not carry payload tags: $TAG is consumed by the desktop release that names it, so its receipt is its own assets reading back rather than a row in the page - no wait on the page applies to this release"
-            node tools/release/assert-published.mjs --tag "$TAG" --repo "$GITHUB_REPOSITORY"
-            exit $?
-          fi
-          test -n "${GH_TOKEN:-}" || { echo "::error::REFUSING: secrets.RELEASE_TOKEN is empty, so the run this release deferred to cannot be read and the deferral is unproven"; exit 1; }
-          # THE WAIT IS ON THE PAGE, NOT ON THE RUN. Measured 2026-12-25 on release lucid-web-v1.10.165-d777216-sc3ab5c2
-          # (run 51821576494): the page named the tag at 18:11:02Z, eighteen minutes into the wait, and the version
-          # that waited for the *run* to finish red-ed at 18:22:50Z saying the release may not have reached the page -
-          # about a release that was live, with the run it named still in progress. A run's colour is not the proof
-          # and neither is its finish: the page is. So this polls the page and passes the moment it names the tag,
-          # which is also what keeps the job inside the ceiling the watchdog enforces.
-          # 45 minutes: two and a half times the slowest generation measured (about eighteen minutes). The two
-          # overrides exist so this step's own cases can run in seconds; the defaults are the real numbers.
-          BOUND=${RECEIPT_BOUND:-2700}
-          STEP=${RECEIPT_STEP:-30}   # a page that names the tag is caught within half a minute of it happening
-          deadline=$((SECONDS + BOUND))
-          unread=0
-          named=""
-          while [ $SECONDS -lt $deadline ]; do
-            if curl -A "aethon-ci-agent" -sS --max-time 20 -H 'cache-control: no-cache' "$SITE/versions.json" -o /tmp/live-versions.json 2>/dev/null; then
-              unread=0
-              got=$(jq --arg t "$TAG" '[.products[]?.platforms[]? | select((.tag // "") == $t)] | length' /tmp/live-versions.json 2>/dev/null) || got=""
-              if [ -n "$got" ] && [ "$got" -gt 0 ] 2>/dev/null; then
-                named="$got"
-                break
-              fi
-              echo "$(date -u +%H:%M:%SZ) the page does not name $TAG yet"
-            else
-              unread=$((unread + 1))
-              echo "$(date -u +%H:%M:%SZ) $SITE/versions.json could not be read (attempt $unread)"
-            fi
-            sleep $STEP
-          done
-          if [ -n "$named" ]; then
-            echo "the page names $TAG ($named row(s)), after $((SECONDS))s - the release reached the page this release deferred to run $RUN for"
-            exit 0
-          fi
-          if [ "$unread" -ge 3 ]; then
-            echo "COULD-NOT-RUN: $SITE/versions.json could not be read on the last $unread attempt(s), so whether the page names $TAG was not measured - this is the instrument, not the release"
-            exit 3
-          fi
-          # EXPIRED, AND THE TWO WAYS THAT HAPPENS ARE DIFFERENT DEFECTS. A run that finished without publishing
-          # is the loss this job exists to catch; a run that never finished is a queue or a stall, and sending
-          # somebody to look for a generator bug when the queue is stuck is how a fix goes to the wrong place.
-          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '.status + " " + (.conclusion // "-")' 2>/dev/null) || state=""
-          if [ -z "$state" ]; then
-            echo "COULD-NOT-RUN: the page does not name $TAG after $((BOUND / 60)) minutes, and run $RUN could not be read, so which of the two cases this is was not measured"
-            exit 3
-          fi
-          if [ "${state%% *}" != "completed" ]; then
-            echo "FAIL: the run this release deferred to, $RUN, was still ${state%% *} after $((BOUND / 60)) minutes, so nothing has published $TAG. Nothing else was asked to publish it: this is a stall or a queue that never drained, not a generator that refused the release."
-            exit 1
-          fi
-          echo "FAIL: run $RUN finished (${state#* }) and the page still does not name $TAG after $((BOUND / 60)) minutes, so this release reached nobody."
-          # NOT NAMED. Say which of the two happened, because they are different problems.
-          deploy=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" \
-            --jq '[.jobs[] | select(.name == "deploy")] | .[0] | (.status + "/" + (.conclusion // "-"))' 2>/dev/null || echo "unreadable")
-          echo "FAIL: this release deferred to run $RUN, that run is completed, and the page does not name $TAG. Its deploy job ended: $deploy."
-          case "$deploy" in
-            completed/success) echo "  The run deployed and the page still does not name this release, so the row was withheld or the generation read a release list without it - that is a generator question, not a queue one." ;;
-            skipped/*)         echo "  The run never deployed: it ended without publishing, which is the loss this job exists to catch. The release reached nobody." ;;
-            completed/failure) echo "  The run's deploy failed, so nothing was published and the failure is in that run, not here." ;;
-            *)                 echo "  Its deploy job did not report a conclusion this reads ($deploy), so what happened to the publish is unknown - treat this as unproven, not as done." ;;
-          esac
-          exit 1
-
-  who-asked:
-    # A run dispatched by the mechanism above must say so in its own record, or the next reader finds a
-    # workflow_dispatch nobody admits to. It is its own job so no existing job's steps are touched.
-    if: ${{ inputs.released_from_run != '' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    timeout-minutes: 5
-    steps:
-      - name: Say which release asked for this run
-        env:
-          FROM_RUN: ${{ inputs.released_from_run }}
-          TAG: ${{ inputs.released_tag }}
-        run: |
-          {
-            echo "### This run was asked for by a release, not by a person"
-            echo
-            echo "- release tag: $TAG"
-            echo "- release-event run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$FROM_RUN"
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "dispatched by the release mechanism for $TAG, asked for by run $FROM_RUN"
-
   edge:
     permissions:
       actions: write   # it asks the router to deploy
@@ -4577,8 +4457,11 @@ jobs:
   # arrival cancelled the last. Folding it in here would recreate that.
   release:
     name: release (the checks a published release owes)
-    needs: [site]
-    if: github.event_name == 'release'
+    # NOT site ANY MORE. A release run marks and returns; the generation it used to wait for happens in the writer,
+    # which can be a different run minutes later. The wait below replaces that dependency, bounded and honest: a
+    # release whose row the writer has not published yet is a question, not a failure.
+    needs: [mark]
+    if: always() && github.event_name == 'release' && needs.mark.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -4604,8 +4487,31 @@ jobs:
               echo "product=" >> "$GITHUB_OUTPUT"; echo "os=" >> "$GITHUB_OUTPUT"; echo "surface=" >> "$GITHUB_OUTPUT" ;;
           esac
           echo "this run answers release $TAG"
+      - name: The feed names this release, or this says how long it waited
+        # A RELEASE RUN NO LONGER GENERATES, SO IT CANNOT ASSUME THE PAGE IT IS ABOUT TO CHECK. It waits for the live
+        # feed to name the tag, bounded, and a bound that passes is exit 3 - could-not-measure naming the tag, never
+        # a red: nothing about the release failed, the writer has simply not run since it.
+        env:
+          SITE: ${{ env.SITE }}
+          TAG: ${{ steps.rel.outputs.tag }}
+          BOUND_SECONDS: "1200"
+        run: |
+          set -uo pipefail
+          deadline=$(( $(date +%s) + BOUND_SECONDS ))
+          while :; do
+            named=$(curl -A "datum-ci" -sS --max-time 20 "$SITE/versions.json?cb=$(date +%s%N)" 2>/dev/null | python3 -c "import json,sys;print("+Q+"yes"+Q+" if sys.argv[1] in json.dumps(json.load(sys.stdin)) else "+Q+Q+")" "$TAG" 2>/dev/null || true)
+            if [ "$named" = "yes" ]; then
+              echo "the live feed names $TAG: the generation this release waits on has been written"
+              exit 0
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "COULD-NOT-MEASURE: the live feed does not name $TAG after ${BOUND_SECONDS}s. The writer has not published a generation since this release, so the checks below are not answered here - this is not a failure of the release." >&2
+              exit 3
+            fi
+            sleep 30
+          done
       - name: The release is published and its bytes answer from outside
-        run: node tools/release/assert-published.mjs --tag '${{ steps.rel.outputs.tag }}'
+        run: node tools/release/assert-published.mjs --tag "${{ steps.rel.outputs.tag }}"
       - name: /latest against /version across the release window
         if: steps.rel.outputs.product != ''
         run: node tools/release/latest-version-window.mjs --product '${{ steps.rel.outputs.product }}' --os '${{ steps.rel.outputs.os }}' --steps 0,60,120,300,360
@@ -4705,6 +4611,35 @@ jobs:
   # nothing at all in the runs list, so five jobs with one skipped reads as success - and on 2026-12-11
   # that green meant "we did not try". This job is the sentence that makes the summary honest: if the site
   # did not deploy, the run fails, whatever the other jobs did.
+  clear:
+    # THE MARK IS CLEARED BY THE GENERATION THAT ANSWERED IT, AND ONLY THEN. A mark cleared by anything else is a
+    # request deleted without an answer, which is the shape this design exists to remove.
+    needs: [decide, deploy]
+    # SINGLE QUOTES, because a GitHub expression only has single-quoted string literals - actionlint refuses
+    # the double-quoted form outright ("got unexpected character '\"' while lexing expression"), and a
+    # workflow carrying one is a workflow GitHub will reject at parse time rather than run and fail.
+    if: always() && needs.deploy.result == 'success' && needs.decide.outputs.mark != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: tools/release
+          fetch-depth: 1
+      - name: Clear every mark this generation answered
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPTO: ${{ needs.decide.outputs.mark }}
+        run: |
+          set -uo pipefail
+          # UP TO, NOT ALL. A mark written by an arrival after this generation read the release list is a newer
+          # request than the one this run answered, and the next poll has to see it; clearing everything would
+          # delete a request nobody has read.
+          bash tools/release/feed-dirty.sh clear --repo "$GITHUB_REPOSITORY" --upto "$UPTO"
+
   verdict:
     # It reads the other jobs' results and nothing else, so it declares its own read instead of inheriting the
     # workflow's actions: write. A verdict job holding a write is a write one line away from a step that looks.
