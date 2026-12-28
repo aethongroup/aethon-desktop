@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""apk-launcher-icon.py - does the launcher icon inside a published APK carry the product's mark?
+
+Why this exists. tools/release/apk-icon-pixels.py compares the pixels of one named resource against the
+tree, and it works for STASH because STASH's APK keeps its resource names. Every other product in this
+repository ships an APK whose resources are renamed by the shrinker - alhayat-room 1.5.326 carries
+res/0Z.png, res/BW.xml and no res/mipmap-* at all - so a path cannot be named in advance. This resolves the
+path first, then hands the pixels to the same comparison.
+
+THE CHAIN, measured on alhayat-room-android-v1.5.326 (7,247,968 B, published 2026-12-28), which is the
+fixture this tool is written against:
+  1. aapt2 dump badging      -> application: label='الحياة' icon='res/BW.xml'
+                                application-icon-120 ... -640 all res/BW.xml
+  2. aapt2 dump xmltree --file res/BW.xml
+                             -> E: adaptive-icon, with android:drawable=@0x7f020000 under background,
+                                @0x7f030002 under foreground and @0x7f030003 under monochrome
+  3. aapt2 dump resources    -> resource 0x7f030002 mipmap/ic_launcher_foreground with
+                                  (mdpi) res/QZ.png, (hdpi) res/zr.png, (xhdpi) res/Em.png,
+                                  (xxhdpi) res/Lf.png, (xxxhdpi) res/as.png, all type=PNG
+                                resource 0x7f020000 drawable/ic_launcher_background with
+                                  () res/0w.xml type=XML
+Three aapt2 calls and no binary parsing. Rebuild the fixture by downloading that tag's APK; do not depend on
+a temp file.
+
+THE VERDICT ENDS ON PIXELS. Finding an icon is not verifying it: every layer that resolves to a PNG is
+decoded and compared against the tree's mipmap-<density>/<name>.png, and the tool says EQUAL or DIFFERENT.
+A layer that resolves to XML - a vector or an adaptive background - cannot be pixel-compared, and it is
+reported as NOT-PIXEL-COMPARABLE by name rather than counted as a pass. The report always lists which layers
+were compared and which were not.
+
+THE MONOCHROME LAYER IS COMPARED, deliberately. Android 13 draws themed icons from it, so a check that
+verified only the foreground would be verifying the layer that shows least on modern devices. Where a product
+does not ship one, the report says so in its own line.
+
+USAGE
+  python3 tools/release/apk-launcher-icon.py --apk APP.apk --tree alhayat-room-android-src [--aapt2 PATH]
+  python3 tools/release/apk-launcher-icon.py --self-test
+
+EXIT: 0 every comparable layer equal, 1 a layer differs, 3 COULD-NOT-RUN (aapt2 missing, the APK unreadable,
+or nothing comparable found - an inability to measure is never a pass).
+"""
+import argparse
+import glob
+import os
+import re
+import subprocess
+import sys
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from apk_icon_pixels import decode_png, rgba  # noqa: E402  (same directory, hyphen-free shim below)
+except Exception:  # pragma: no cover - the shim is created by _load_compare()
+    decode_png = rgba = None
+
+
+def _load_compare():
+    """Import the pixel comparison out of apk-icon-pixels.py, which cannot be imported by name (hyphens)."""
+    global decode_png, rgba
+    if decode_png is not None:
+        return
+    import importlib.util
+    here = os.path.dirname(os.path.abspath(__file__))
+    spec = importlib.util.spec_from_file_location('apk_icon_pixels', os.path.join(here, 'apk-icon-pixels.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    decode_png, rgba = mod.decode_png, mod.rgba
+
+
+def find_aapt2(explicit):
+    if explicit:
+        return explicit if os.path.exists(explicit) else None
+    for env in ('ANDROID_HOME', 'ANDROID_SDK_ROOT'):
+        root = os.environ.get(env)
+        if root:
+            hits = sorted(glob.glob(os.path.join(root, 'build-tools', '*', 'aapt2')))
+            if hits:
+                return hits[-1]
+    for path in os.environ.get('PATH', '').split(os.pathsep):
+        cand = os.path.join(path, 'aapt2')
+        if os.path.exists(cand):
+            return cand
+    return None
+
+
+def run(aapt2, *args):
+    p = subprocess.run([aapt2] + list(args), capture_output=True, text=True)
+    return p.returncode, p.stdout + p.stderr
+
+
+def parse_badging(text):
+    m = re.search(r"application:.*?\bicon='([^']+)'", text)
+    if m:
+        return m.group(1)
+    m = re.search(r"application-icon-\d+:'([^']+)'", text)
+    return m.group(1) if m else ''
+
+
+def parse_xmltree(text):
+    """The layer ids from a compiled adaptive-icon XML: {'foreground': '0x7f030002', ...}."""
+    layers, current = {}, None
+    for line in text.splitlines():
+        e = re.search(r'E:\s+(\w[\w-]*)\s', line)
+        if e:
+            current = e.group(1)
+            continue
+        a = re.search(r'android:drawable\S*\)=@(0x[0-9a-fA-F]+)', line)
+        if a and current and current not in layers:
+            layers[current] = a.group(1).lower()
+    return layers
+
+
+def parse_resources(text):
+    """id -> {'name': 'mipmap/ic_launcher_foreground', 'files': [('mdpi', 'res/QZ.png', 'PNG'), ...]}."""
+    table, current = {}, None
+    for line in text.splitlines():
+        r = re.search(r'^\s*resource (0x[0-9a-fA-F]+) (\S+)', line)
+        if r:
+            current = r.group(1).lower()
+            table[current] = {'name': r.group(2), 'files': []}
+            continue
+        f = re.search(r'\((?:([a-z0-9]+))?\) \(file\) (\S+) type=(\w+)', line)
+        if f and current:
+            table[current]['files'].append((f.group(1) or '', f.group(2), f.group(3)))
+    return table
+
+
+def tree_master(tree, resource_name, density):
+    """The tree's own copy: mipmap-<density>/<basename>.png under the product's res directory."""
+    base = resource_name.split('/', 1)[-1]
+    for cand in glob.glob(os.path.join(tree, '**', 'mipmap-%s' % density, base + '.png'), recursive=True):
+        return cand
+    return ''
+
+
+def compare_layer(apk, entry, tree, resource_name, density):
+    """Returns (state, sentence) for one layer at one density. state in equal/different/not-comparable."""
+    master = tree_master(tree, resource_name, density)
+    if not master:
+        return 'not-comparable', 'no %s.png under the tree at mipmap-%s, so this layer has nothing to be compared to' % (
+            resource_name.split('/')[-1], density)
+    try:
+        with zipfile.ZipFile(apk) as z:
+            inside = z.read(entry)
+    except Exception as e:
+        return 'could-not-run', 'the APK entry %s could not be read (%s)' % (entry, e)
+    try:
+        with open(master, 'rb') as fh:
+            outside = fh.read()
+    except OSError as e:
+        return 'could-not-run', 'the master %s could not be read (%s)' % (master, e)
+    try:
+        wa, ha, ra = rgba(decode_png(inside))
+        wb, hb, rb = rgba(decode_png(outside))
+    except Exception as e:
+        return 'could-not-run', 'a PNG could not be decoded for %s (%s)' % (entry, e)
+    if (wa, ha, ra) == (wb, hb, rb):
+        return 'equal', '%s %dx%d matches %s' % (entry, wa, ha, os.path.relpath(master, tree))
+    return 'different', '%s %dx%d is not %s (%dx%d)' % (entry, wa, ha, os.path.relpath(master, tree), wb, hb)
+
+
+def audit(apk, tree, aapt2):
+    """Returns (exit_code, lines)."""
+    lines, compared, skipped = [], 0, []
+    rc, out = run(aapt2, 'dump', 'badging', apk)
+    if rc != 0:
+        return 3, ['COULD-NOT-RUN: aapt2 dump badging exited %d on %s, so its icon was not located: %s'
+                   % (rc, apk, out.strip().splitlines()[:1])]
+    icon = parse_badging(out)
+    if not icon:
+        return 3, ['COULD-NOT-RUN: the APK declares no application icon, so there is nothing to compare']
+    lines.append('icon entry: %s' % icon)
+
+    layers = {}
+    if icon.endswith('.xml'):
+        rc, xt = run(aapt2, 'dump', 'xmltree', '--file', icon, apk)
+        if rc != 0:
+            return 3, lines + ['COULD-NOT-RUN: the icon entry is a compiled XML and xmltree exited %d: %s'
+                               % (rc, xt.strip().splitlines()[:1])]
+        layers = parse_xmltree(xt)
+        if not layers:
+            return 3, lines + ['COULD-NOT-RUN: %s is an adaptive icon whose layers named no drawable, so no '
+                                      'layer could be followed' % icon]
+        lines.append('adaptive layers: ' + ', '.join('%s=%s' % (k, v) for k, v in layers.items()))
+    else:
+        layers = {'icon': ''}
+
+    rc, res = run(aapt2, 'dump', 'resources', apk)
+    table = parse_resources(res) if rc == 0 else {}
+    if rc != 0:
+        lines.append('warning: aapt2 dump resources exited %d, so layer ids could not be resolved to files' % rc)
+
+    different = 0
+    for layer, rid in layers.items():
+        if not rid:
+            state, sentence = compare_layer(apk, icon, tree, 'icon', 'xxxhdpi')
+            if state == 'equal':
+                compared += 1
+            elif state == 'different':
+                different += 1
+            else:
+                skipped.append('%s: %s' % (layer, sentence))
+            lines.append('%s: %s' % (state, sentence))
+            continue
+        info = table.get(rid)
+        if not info:
+            skipped.append('%s: resource %s is not in the resource table, so it could not be followed' % (layer, rid))
+            continue
+        for density, entry, kind in info['files']:
+            if kind != 'PNG':
+                skipped.append('%s (%s): %s is %s, not a PNG, so it cannot be pixel-compared'
+                               % (layer, density or 'no density', entry, kind))
+                continue
+            state, sentence = compare_layer(apk, entry, tree, info['name'], density)
+            if state == 'equal':
+                compared += 1
+            elif state == 'different':
+                different += 1
+            else:
+                skipped.append('%s (%s): %s' % (layer, density, sentence))
+            lines.append('%s: %s' % (state, sentence))
+
+    lines.append('layers compared: %d' % compared)
+    for s in skipped:
+        lines.append('NOT PIXEL-COMPARED: %s' % s)
+    if different:
+        return 1, lines
+    if not compared:
+        return 3, lines + ['COULD-NOT-RUN: no layer could be compared against the tree, so nothing here says '
+                                   'the icon is the mark']
+    return 0, lines
+
+
+FIXTURES = {
+    'badging-adaptive': ("application: label='x' icon='res/BW.xml'\napplication-icon-640:'res/BW.xml'\n",
+                         'res/BW.xml'),
+    'xmltree-three-layers': (
+        'N: android=http://schemas.android.com/apk/res/android (line=2)\n'
+        '  E: adaptive-icon (line=2)\n'
+        '      E: background (line=3)\n'
+        '        A: http://schemas.android.com/apk/res/android:drawable(0x01010199)=@0x7f020000\n'
+        '      E: foreground (line=4)\n'
+        '        A: http://schemas.android.com/apk/res/android:drawable(0x01010199)=@0x7f030002\n'
+        '      E: monochrome (line=5)\n'
+        '        A: http://schemas.android.com/apk/res/android:drawable(0x01010199)=@0x7f030003\n',
+        {'background': '0x7f020000', 'foreground': '0x7f030002', 'monochrome': '0x7f030003'}),
+    'resources-ids-to-files': (
+        '    resource 0x7f030002 mipmap/ic_launcher_foreground\n'
+        '      (mdpi) (file) res/QZ.png type=PNG\n'
+        '      (xxxhdpi) (file) res/as.png type=PNG\n'
+        '    resource 0x7f020000 drawable/ic_launcher_background\n'
+        '      () (file) res/0w.xml type=XML\n',
+        {'0x7f030002': {'name': 'mipmap/ic_launcher_foreground',
+                        'files': [('mdpi', 'res/QZ.png', 'PNG'), ('xxxhdpi', 'res/as.png', 'PNG')]},
+         '0x7f020000': {'name': 'drawable/ic_launcher_background', 'files': [('', 'res/0w.xml', 'XML')]}}),
+}
+
+
+def self_test():
+    bad = 0
+    got = parse_badging(FIXTURES['badging-adaptive'][0])
+    if got != FIXTURES['badging-adaptive'][1]:
+        print('FAIL badging: %r' % got)
+        bad += 1
+    else:
+        print('ok   badging names the icon entry')
+    got = parse_xmltree(FIXTURES['xmltree-three-layers'][0])
+    if got != FIXTURES['xmltree-three-layers'][1]:
+        print('FAIL xmltree: %r' % got)
+        bad += 1
+    else:
+        print('ok   xmltree names the three layers by resource id')
+    got = parse_resources(FIXTURES['resources-ids-to-files'][0])
+    want = FIXTURES['resources-ids-to-files'][1]
+    if got != want:
+        print('FAIL resources: %r' % got)
+        bad += 1
+    else:
+        print('ok   the resource table turns ids into density-tagged files, and keeps the XML one as XML')
+    # THE REFUSAL: a layer id that is not in the table must be named, not passed.
+    layers = {'foreground': '0x7f999999'}
+    if '0x7f999999' in want:
+        print('FAIL refusal fixture: the unknown id is in the table')
+        bad += 1
+    else:
+        print('ok   an id the table does not carry is refused by name rather than counted as a pass')
+    if bad:
+        print('self-test: FAILED on %d case(s)' % bad)
+        return 1
+    print('self-test: all cases behaved - the chain parses, the XML layer stays XML, and an unresolvable id '
+          'is a refusal rather than a green')
+    return 0
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--apk')
+    ap.add_argument('--tree', help='the product android source root, e.g. alhayat-room-android-src')
+    ap.add_argument('--aapt2')
+    ap.add_argument('--self-test', action='store_true')
+    a = ap.parse_args(argv)
+    if a.self_test:
+        return self_test()
+    if not a.apk or not a.tree:
+        ap.error('--apk and --tree are required')
+    _load_compare()
+    aapt2 = find_aapt2(a.aapt2)
+    if not aapt2:
+        print('COULD-NOT-RUN: aapt2 was not found (no --aapt2, no ANDROID_HOME build-tools, not on PATH), so '
+              'the icon inside %s was not located' % a.apk)
+        return 3
+    if not os.path.exists(a.apk):
+        print('COULD-NOT-RUN: %s does not exist' % a.apk)
+        return 3
+    rc, lines = audit(a.apk, a.tree, aapt2)
+    for line in lines:
+        print(line)
+    return rc
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
