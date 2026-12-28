@@ -19,7 +19,7 @@ import zlib
 def decode_png(blob):
     if blob[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("not a PNG")
-    pos, idat, ihdr = 8, b"", None
+    pos, idat, ihdr, plte, trns = 8, b"", None, b"", b""
     while pos < len(blob):
         (length,) = struct.unpack(">I", blob[pos:pos + 4])
         kind = blob[pos + 4:pos + 8]
@@ -28,19 +28,37 @@ def decode_png(blob):
             ihdr = struct.unpack(">IIBBBBB", body)
         elif kind == b"IDAT":
             idat += body
+        elif kind == b"PLTE":
+            plte = body
+        elif kind == b"tRNS":
+            trns = body
         elif kind == b"IEND":
             break
         pos += 12 + length
     if ihdr is None:
         raise ValueError("no IHDR")
     w, h, depth, color, _comp, _filt, interlace = ihdr
-    if depth != 8 or interlace:
-        raise ValueError("only 8-bit non-interlaced PNGs are read here (got depth %d, interlace %d)" % (depth, interlace))
-    channels = {0: 1, 2: 3, 4: 2, 6: 4}.get(color)
+    # A PALETTE PNG may be 1, 2, 4 or 8 bits per pixel; every other colour type is 8-bit here.
+    if interlace:
+        raise ValueError("only non-interlaced PNGs are read here (interlace %d)" % interlace)
+    if color == 3:
+        if depth not in (1, 2, 4, 8):
+            raise ValueError("palette depth %d is not read here" % depth)
+    elif depth != 8:
+        raise ValueError("only 8-bit PNGs are read here for colour type %d (got depth %d)" % (color, depth))
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color)
     if channels is None:
         raise ValueError("colour type %d is not read here" % color)
+    if color == 3 and depth != 8:
+        # Packed indices: the scanline is ceil(w*depth/8) bytes and the filters run over that, so the
+        # unfiltering below is done at the packed width and the indices are unpacked afterwards.
+        packed_channels = 1
+        stride_bits = w * depth
+    else:
+        packed_channels = channels
+        stride_bits = None
     raw = zlib.decompress(idat)
-    stride = w * channels
+    stride = w * channels if stride_bits is None else ((stride_bits + 7) // 8)
     out, prev = [], bytearray(stride)
     p = 0
     for _ in range(h):
@@ -49,20 +67,20 @@ def decode_png(blob):
         line = bytearray(raw[p:p + stride])
         p += stride
         if ftype == 1:
-            for i in range(channels, stride):
-                line[i] = (line[i] + line[i - channels]) & 0xFF
+            for i in range(packed_channels, stride):
+                line[i] = (line[i] + line[i - packed_channels]) & 0xFF
         elif ftype == 2:
             for i in range(stride):
                 line[i] = (line[i] + prev[i]) & 0xFF
         elif ftype == 3:
             for i in range(stride):
-                left = line[i - channels] if i >= channels else 0
+                left = line[i - packed_channels] if i >= packed_channels else 0
                 line[i] = (line[i] + ((left + prev[i]) >> 1)) & 0xFF
         elif ftype == 4:
             for i in range(stride):
-                a = line[i - channels] if i >= channels else 0
+                a = line[i - packed_channels] if i >= packed_channels else 0
                 b = prev[i]
-                c = prev[i - channels] if i >= channels else 0
+                c = prev[i - packed_channels] if i >= packed_channels else 0
                 pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
                 pred = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
                 line[i] = (line[i] + pred) & 0xFF
@@ -70,7 +88,44 @@ def decode_png(blob):
             raise ValueError("bad filter type %d" % ftype)
         out.append(bytes(line))
         prev = line
+    if color == 3:
+        if not plte or len(plte) % 3:
+            raise ValueError("a palette PNG with no usable PLTE chunk")
+        out = _expand_palette(out, w, depth, plte, trns)
+        channels = 4
     return w, h, channels, out
+
+
+def _expand_palette(rows, w, depth, plte, trns):
+    """Indices to RGBA, with the palette's own alpha where a tRNS chunk carries one.
+
+    MEASURED 2026-12-28 on alhayat-room 1.5.326: the monochrome adaptive-icon layer ships as five palette
+    PNGs (colour type 3), and this decoder refused them - so the layer Android 13 draws themed icons from was
+    unverifiable while the foreground compared fine. A PNG this tool cannot read is a product it cannot
+    verify, and the fix belongs here rather than in a workaround at the caller.
+    """
+    count = len(plte) // 3
+    table = []
+    for i in range(count):
+        r, g, b = plte[i * 3], plte[i * 3 + 1], plte[i * 3 + 2]
+        a = trns[i] if i < len(trns) else 255
+        table.append(bytes((r, g, b, a)))
+    out = []
+    for row in rows:
+        idx = []
+        if depth == 8:
+            idx = list(row[:w])
+        else:
+            per = 8 // depth
+            mask = (1 << depth) - 1
+            for byte in row:
+                for k in range(per):
+                    idx.append((byte >> (8 - depth * (k + 1))) & mask)
+                if len(idx) >= w:
+                    break
+            idx = idx[:w]
+        out.append(b"".join(table[i] if i < count else b"\x00\x00\x00\xff" for i in idx))
+    return out
 
 
 def rgba(png):
@@ -86,6 +141,22 @@ def rgba(png):
         else:
             conv.append(b"".join(bytes([row[i]]) * 3 + bytes([row[i + 1]]) for i in range(0, len(row), 2)))
     return w, h, conv
+
+
+def _png_palette(w, h, index):
+    """A palette PNG (colour type 3), the shape real launcher layers ship in.
+
+    MEASURED 2026-12-28 on alhayat-room 1.5.326: the monochrome adaptive-icon layer is five palette PNGs, and
+    this decoder refused all five, so the layer Android 13 draws themed icons from was unverifiable while the
+    foreground compared fine. This fixture is here so that cannot regress.
+    """
+    raw = b"".join(b"\x00" + bytes([index]) * w for _ in range(h))
+    def chunk(kind, body):
+        return (struct.pack(">I", len(body)) + kind + body
+                + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 3, 0, 0, 0))
+            + chunk(b"PLTE", bytes((220, 30, 30)))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
 def _png(w, h, rgb):
@@ -120,7 +191,14 @@ def self_test():
         with zipfile.ZipFile(apk, "w") as z:
             z.writestr("res/mipmap-xxxhdpi-v4/ic_launcher.png", _png(48, 48, red))
             z.writestr("res/mipmap-xxxhdpi-v4/ic_launcher_round.png", _png(48, 48, red))
+        pal = os.path.join(d, "palette.png")
+        open(pal, "wb").write(_png_palette(48, 48, 0))
+        apk_pal = os.path.join(d, "pal.apk")
+        with zipfile.ZipFile(apk_pal, "w") as z:
+            z.writestr("res/mipmap-xxxhdpi-v4/ic_launcher_monochrome.png", _png_palette(48, 48, 0))
         cases = [
+            ("a palette PNG reads and compares to the same picture in RGB", apk_pal,
+             "res/mipmap-xxxhdpi-v4/ic_launcher_monochrome.png", same, 0),
             ("stash case, same picture", apk, "res/mipmap-xxxhdpi-v4/ic_launcher.png", same, 0),
             ("stash case, a different picture", apk, "res/mipmap-xxxhdpi-v4/ic_launcher.png", other, 1),
             ("stash case, resource not in the apk", apk, "res/mipmap-mdpi-v4/ic_launcher.png", same, 3),
