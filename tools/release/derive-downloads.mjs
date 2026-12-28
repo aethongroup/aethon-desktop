@@ -54,6 +54,11 @@
 //                             each one (a probe, never deployed). A bare flag is refused: the point is that a
 //                             person says which fields, and a flag passed by reflex cannot say anything.
 //   [--check-sample N]  with --no-check-links: verify N rows per run, rotating, for a probe that publishes nothing
+//   [--check-changed-rotating N]  for a generation that can be served: read the rows that moved since the
+//                             previous generation plus N rotating rows, and carry the rest forward. The set is
+//                             covered in ceil(rows/N) generations - 23 at N=4 over 92 rows - and the generation
+//                             refuses to write a document in which any row's checkedAt is older than 26 hours,
+//                             so a rotation that stops covering the table is a red, not a quiet decay.
 
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { stopBefore, releaseWindowSelfTest } from './release-window.mjs';
@@ -214,6 +219,72 @@ if (NO_CHECK_LINKS && !PUBLISHES_NOTHING && !process.argv.includes('--allow-drop
   process.exit(2);
 }
 const CHECK_LINKS = !NO_CHECK_LINKS;
+/* A PUBLISHING GENERATION MAY READ A SLICE INSTEAD OF THE WHOLE TABLE, AND THIS IS THE FLAG THAT SAYS SO.
+   Every publishing generation used to fetch and hash every row: 92 rows, 8.16 GB on 2026-12-28, four to ten
+   minutes of runner time per generation and about 3.2 TB a week at the measured 400 generations a week. The
+   cost bought a guarantee - a release pulled from GitHub was caught at the next publish - and the guarantee
+   can be kept at a fraction of it, because a row that has not moved does not need re-proving every hour.
+
+   --check-changed-rotating=N reads the rows whose tag, sha256 or url moved since the previous generation, plus
+   N rotating rows, and carries the rest forward with the checkedAt and checkedSha256 they already carry. N is
+   a number on the command line and not a constant here because it is arithmetic: 92 rows covered in a day needs
+   rows/generations-per-day rotating rows per generation, and the generation rate is measured (400 a week, 57 a
+   day), not assumed. At N=4 the whole set is read every 23 generations - 0.4 of a day at that rate, 0.8 of a
+   day if it halves.
+
+   WHAT MAKES THAT SAFE IS THE ASSERTION, NOT THE ROTATION. rowsNotReadWithin reads the document this generation
+   is about to write and the generation fails if any row's own checkedAt is older than 26 hours, so a rotation
+   that stops covering the set reds instead of decaying quietly. A generation with no previous feed to compare
+   against reads every row, because "nothing moved" is not knowable from nothing. */
+const ROTATE = (() => {
+  const raw = process.argv.find((a) => a === '--check-changed-rotating' || a.startsWith('--check-changed-rotating='));
+  if (!raw) return 0;
+  const n = Number(raw.includes('=') ? raw.slice(raw.indexOf('=') + 1) : '');
+  if (!Number.isInteger(n) || n < 1) {
+    console.error('FAIL: --check-changed-rotating needs a whole number of rotating rows, e.g. --check-changed-rotating=4. A flag with no number cannot say how much of the set this generation reads.');
+    process.exit(2);
+  }
+  if (NO_CHECK_LINKS) {
+    console.error('FAIL: --check-changed-rotating is for a generation that can be served; this one has already said it publishes nothing. A probe asks for its sample with --check-sample.');
+    process.exit(2);
+  }
+  return n;
+})();
+/* The row set a changed-plus-rotating generation reads. Pure, so --self-test drives it without a network: the
+   changed rows are always read, the slice advances by exactly what it read and wraps, and a generation with no
+   previous feed reads everything rather than assuming nothing moved. */
+function rotatingCheckPlan(rows, previousFeed, rotate, previousCursor) {
+  const n = rows.length;
+  const changed = new Set();
+  for (let i = 0; i < n; i++) {
+    const [product, os, , row] = rows[i];
+    const prev = (((((previousFeed || {}).products || {})[product] || {}).platforms) || {})[os] || null;
+    if (!prev) { changed.add(i); continue; }
+    if (String(prev.tag || '') !== String(row.tag || '') ||
+        String(prev.sha256 || '') !== String(row.sha256 || '') ||
+        String(prev.url || '') !== String(row.url || '')) changed.add(i);
+  }
+  const must = new Set(changed);
+  const slice = Math.min(rotate, n);
+  const cursor = n ? ((Number(previousCursor) || 0) % n + n) % n : 0;
+  for (let k = 0; k < slice; k++) must.add((cursor + k) % n);
+  return { must, cursor: n ? (cursor + slice) % n : 0, changed: changed.size, rotated: slice };
+}
+/* THE GUARANTEE, READ RATHER THAN TRUSTED. It reads the document about to be written - not the plan, and not the
+   carry-forward - so a row whose checkedAt is missing or older than the limit is named and the generation fails. */
+const ROW_READ_LIMIT_MS = 26 * 60 * 60 * 1000;
+function rowsNotReadWithin(all, at, maxAgeMs) {
+  const out = [];
+  for (const [product, v] of Object.entries(all || {})) {
+    for (const [os, r] of Object.entries((v && v.platforms) || {})) {
+      if (!r || r.retired || r.retired_of) continue;
+      if (!r.tag && !r.url) continue;
+      const t = Date.parse(String(r.checkedAt || ''));
+      if (Number.isNaN(t) || (at - t) > maxAgeMs) out.push(`${product}/${os} (checkedAt ${r.checkedAt || 'none'})`);
+    }
+  }
+  return out;
+}
 console.log(`link check: ${CHECK_LINKS ? 'on - every row that names a file is fetched and the bytes hashed' : 'OFF - this generation publishes nothing (--no-check-links with --allow-dropped-fields)'}`);
 import { carryDisagreement, carriedIsUnmeasured, notMeasuredClears, classifyCarriedLong, carryComparison, staleComparisons, COMPARISON_FIELDS, carriedNote } from './carry-verdict.mjs';
 const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : null;
@@ -1480,6 +1551,35 @@ if (process.argv.includes('--self-test')) {
       failures.push('a source with no route matchers produced a family list instead of an empty one');
     }
     if (!ALIAS_FAMILIES.length) failures.push('the alias family list is empty');
+  }
+
+  // 3e. the rotating check's plan: changed rows are always read, the slice advances by what it read, and a
+  // generation with no previous feed reads everything. The coverage case is the one that matters - 23
+  // generations of four rows is the arithmetic the flag exists for - so it is asserted, not described.
+  {
+    const rows = [];
+    const prev = { products: {} };
+    for (let i = 0; i < 92; i++) {
+      rows.push([`p${i}`, 'linux', 'u', { tag: `t${i}`, sha256: 'a', url: 'u' }]);
+      prev.products[`p${i}`] = { platforms: { linux: { tag: `t${i}`, sha256: 'a', url: 'u' } } };
+    }
+    const none = rotatingCheckPlan(rows, prev, 4, 0);
+    if (none.changed !== 0) failures.push('rotation: an unchanged table was read as having changed rows');
+    if (none.must.size !== 4) failures.push(`rotation: an unchanged table planned ${none.must.size} row(s), not the 4 rotating ones`);
+    prev.products.p7.platforms.linux = { tag: 't7-new', sha256: 'b', url: 'u' };
+    const one = rotatingCheckPlan(rows, prev, 4, 0);
+    if (!one.must.has(7)) failures.push('rotation: the row whose tag and sha256 moved was not planned for a read');
+    if (one.must.size !== 5) failures.push(`rotation: one moved row plus 4 rotating planned ${one.must.size} row(s), not 5`);
+    if (rotatingCheckPlan(rows, prev, 4, 90).cursor !== (90 + 4) % 92) failures.push('rotation: the cursor did not advance by the slice it read');
+    if (rotatingCheckPlan(rows, null, 4, 0).must.size !== 92) failures.push('rotation: a generation with no previous feed did not fall back to reading every row');
+    const covered = new Set();
+    let cur = 0;
+    for (let g = 0; g < 23; g++) { const plan = rotatingCheckPlan(rows, prev, 4, cur); for (const i of plan.must) covered.add(i); cur = plan.cursor; }
+    if (covered.size !== 92) failures.push(`rotation: 23 generations of 4 rows covered ${covered.size} of 92, so the day-long guarantee does not hold at the measured rate`);
+    const fresh = { a: { platforms: { linux: { tag: 't', url: 'u', checkedAt: new Date().toISOString() } } } };
+    const old = { a: { platforms: { linux: { tag: 't', url: 'u', checkedAt: new Date(Date.now() - 27 * 3600 * 1000).toISOString() } } } };
+    if (rowsNotReadWithin(fresh, Date.now(), 26 * 3600 * 1000).length !== 0) failures.push('rotation: a row read a moment ago was counted as stale');
+    if (rowsNotReadWithin(old, Date.now(), 26 * 3600 * 1000).length !== 1) failures.push('rotation: a row read 27 hours ago was not counted as stale, so the assertion cannot red');
   }
 
   if (failures.length) {
@@ -4712,6 +4812,15 @@ if (CHECK_LINKS || SAMPLE > 0) {
     for (let k = 0; k < Math.min(SAMPLE, rows.length); k++) sampleIdx.add((bucket * SAMPLE + k) % rows.length);
     console.log(`link check: sampling ${sampleIdx.size} of ${rows.length} row(s) this run (rotation ${bucket}): ${[...sampleIdx].join(', ')}`);
   }
+  /* THE CHANGED-PLUS-ROTATING SET, for a publishing generation that asked for it. The rows it does not read keep
+     the checkedAt and checkedSha256 they already carry, so the document still says when each row was last proved
+     - and the assertion before the document is written is what refuses one where that has gone stale. */
+  let rotatePlan = null;
+  if (ROTATE > 0 && CHECK_LINKS && rows.length) {
+    rotatePlan = rotatingCheckPlan(rows, previousFeed, ROTATE, (previousFeed && previousFeed.check_rotation) || 0);
+    sampleIdx = rotatePlan.must;
+    console.log(`link check: changed-plus-rotating - ${rotatePlan.changed} row(s) moved since the last generation, ${rotatePlan.rotated} rotating row(s), ${rows.length - rotatePlan.must.size} carried forward unread this generation (cursor now ${rotatePlan.cursor} of ${rows.length})`);
+  }
   let checked = 0, retried = 0, mismatch = 0, unfetchable = 0;
   let routeChecked = 0, routeOk = 0, routePending = 0, routeBad = 0, routeUnmeasured = 0;
   for (let i = 0; i < rows.length; i++) {
@@ -6621,10 +6730,21 @@ const versionsPayload = () => ({
   stale_declarations: STALE_DECLARATIONS,
   unchecked_declarations: UNCHECKED_DECLARATIONS,
   freshness, generator: GENERATOR, version_parity: parity, products: all, parts,
+  ...(ROTATE > 0 ? { check_rotation: rotatePlan ? rotatePlan.cursor : 0 } : {}),
   ...productCensus(all),
   buildStatusUrl: `${PUBLIC_BASE}/build-status.json`,
   build_status: buildStatusSnapshot,
 });
+/* A ROTATION THAT STOPPED COVERING THE SET MUST RED, NOT DECAY. This reads the document about to be written - the
+   rows' own checkedAt, not this run's plan - so a rotation too small for the generation rate, or one that a quiet
+   week of few generations has outrun, fails here by name instead of shipping rows nobody has read for days. */
+if (ROTATE > 0) {
+  const stale = rowsNotReadWithin(all, Date.parse(generated), ROW_READ_LIMIT_MS);
+  if (stale.length) {
+    console.error(`FAIL: ${stale.length} row(s) in this generation have not been read within ${ROW_READ_LIMIT_MS / 3600000} hours, so the rotating check has stopped covering the table: ${stale.join(', ')}. This generation publishes nothing. Raise --check-changed-rotating, or run one generation with --check-links.`);
+    process.exit(1);
+  }
+}
 const versionsBody = JSON.stringify(versionsPayload(), null, 2) + '\n';
 // A windowed generation cannot write the served report, but the tree it deploys must still carry one:
 // the last full read travels with it, or the site answers 404 for /duplicate-names.json (measured
