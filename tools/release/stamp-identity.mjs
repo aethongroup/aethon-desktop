@@ -73,7 +73,7 @@ function carrierIds(dir) {
   }
   const sw = join(dir, 'sw.js');
   if (existsSync(sw)) {
-    const m = readFileSync(sw, 'utf8').match(/v[0-9a-f]{7,8}/);
+    const m = readFileSync(sw, 'utf8').match(/v[0-9a-f]{7,}/);
     out.push({ where: 'sw.js', id: m ? m[0] : null });
   }
   const ver = join(dir, 'version.json');

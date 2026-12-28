@@ -176,6 +176,13 @@ jobs:
       - name: Every product's page and its worker's cache name describe one build
         if: env.SKIP != '1'
         run: node tools/release/check-worker-stamp.mjs
+      # ONE COMPARISON, ONE FIXTURE. The check above produced a red about a WIDTH on gate 52224009530: eon's
+      # page served a76bb431204e and its worker eon-va76bb43, datum-tv's v29fc16a3ff4f and v29fc16a, and both
+      # pairs were one build. This fixture holds those two pairs and sweeps every reader that types a hex width
+      # of its own, so the next reader cannot bring the shape back.
+      - name: A page and a worker of one build agree across widths, and no reader types a width
+        if: env.SKIP != '1'
+        run: node tests/build-name-width.mjs
       - name: Every surface carries a legal affordance, and the ones it could not read are named
         if: env.SKIP != '1'
         run: python3 tools/release/legal-link-check.py

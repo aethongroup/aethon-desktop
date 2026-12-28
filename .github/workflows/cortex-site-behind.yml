@@ -82,10 +82,11 @@ jobs:
           body=$(curl -fsS --retry 3 -H 'cache-control: no-cache' "$SITE/version.json") \
             || notmeasured "the host answered nothing for /version.json, so the served build is unknown"
           live=$(printf '%s' "$body" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("build",""))' 2>/dev/null || true)
-          # The id is v plus seven hex characters today (v21442cd, v645a21a). A pattern written for eight
-          # rejected a good id when this was first run - the check was red, which is the safe direction, but
-          # it was red about the wrong thing. So the shape is matched loosely and the value is printed.
-          is_id() { printf '%s' "$1" | grep -Eq '^v[0-9a-f]{7,8}$'; }
+          # The id is a hash sliced to the width its product declares (tools/release/content-id.json: 12 for
+          # alhayat-room, prism, ident, datum-tv, datumhq and eon, 7 for lucid, cortex and forge). A pattern
+          # written for eight rejected a good id when this was first run, and one written for eight then
+          # twelve would have done it again - so the shape is a floor, not a width, and the value is printed.
+          is_id() { printf '%s' "$1" | grep -Eq '^v[0-9a-f]{7,}$'; }
           is_id "$live" \
             || notmeasured "/version.json served no build id (got '${live:-nothing}'); a host with no build field answers 200 with its index page, so this is not a pass"
 

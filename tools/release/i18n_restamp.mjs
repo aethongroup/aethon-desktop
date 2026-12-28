@@ -96,7 +96,7 @@ const edits = [
   const p = path.join(tree, 'version.json');
   if (!fs.existsSync(p)) { console.error('restamp: no version.json in ' + tree); process.exit(1); }
   const doc = JSON.parse(fs.readFileSync(p, 'utf8'));
-  if (typeof doc.build !== 'string' || !/^v[0-9a-f]{7,8}$/.test(doc.build)) {
+  if (typeof doc.build !== 'string' || !/^v[0-9a-f]{7,}$/.test(doc.build)) {
     console.error('restamp: version.json has no build field to write (got ' + JSON.stringify(doc.build) + '), so nothing was changed');
     process.exit(1);
   }

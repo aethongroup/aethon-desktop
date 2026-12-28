@@ -151,7 +151,7 @@ i=sys.argv[1]
 v=json.load(open('version.json')); v['build']=i; open('version.json','w').write(json.dumps(v,indent=2)+"\n")
 for f in ('sw.js','index.html','manifest-files.json'):
     t=open(f,encoding='utf-8').read()
-    t=re.sub(r'v[0-9a-f]{7}(?![0-9a-f])', i, t)
+    t=re.sub(r'v[0-9a-f]{7,}(?![0-9a-f])', i, t)
     open(f,'w',encoding='utf-8').write(t)
 RESTAMP
     )

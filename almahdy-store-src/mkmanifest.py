@@ -105,7 +105,7 @@ def main():
     except Exception as e:
         sys.exit("FAIL: %s is not readable JSON (%s)" % (vjp, e))
     build_id = str(ver.get("id") or "").strip()
-    if not re.fullmatch(r"v[0-9a-f]{7}", build_id):
+    if not re.fullmatch(r"v[0-9a-f]{7,}", build_id):
         sys.exit("FAIL: version.json carries %r as its id, which is not a derived content id - run "
                  "buildstamp.py over %s first; a manifest with no identity names a payload nobody can "
                  "compare" % (build_id, a.dir))
