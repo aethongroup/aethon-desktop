@@ -14,10 +14,11 @@
 #                                  every release and is still not the one the site serves.
 #
 # usage: feed-due-decide.sh --mark <run id or empty> --generated <iso or empty> --newest-release <iso or empty>
-#                            --age-minutes <n or empty> --names-release <iso or empty> [--backstop <minutes, default 240>]
+#                            --age-minutes <n or empty> --names-release <iso or empty>
+#                            [--content-newest <iso or empty>] [--content-path <file>] [--backstop <minutes, default 240>]
 # exit: 0 due (prints DUE: <why>), 1 not due (prints NOT DUE: <why>)
 set -uo pipefail
-mark=""; gen=""; rel=""; age=""; names=""; backstop=240
+mark=""; gen=""; rel=""; age=""; names=""; content=""; content_path=""; backstop=240
 while [ $# -gt 0 ]; do
   case "$1" in
     --mark) mark="${2:-}"; shift 2 ;;
@@ -25,6 +26,8 @@ while [ $# -gt 0 ]; do
     --newest-release) rel="${2:-}"; shift 2 ;;
     --age-minutes) age="${2:-}"; shift 2 ;;
     --names-release) names="${2:-}"; shift 2 ;;
+    --content-newest) content="${2:-}"; shift 2 ;;
+    --content-path) content_path="${2:-}"; shift 2 ;;
     --backstop) backstop="${2:-}"; shift 2 ;;
     --self-test) SELFTEST=1; shift ;;
     *) echo "usage: feed-due-decide.sh --mark <id> --generated <iso> --newest-release <iso> --age-minutes <n>" >&2; exit 2 ;;
@@ -35,6 +38,17 @@ done
 # exactly the case the comparison would call "nothing to do", and the clock is the only thing that catches it.
 if [ -n "$age" ] && [ "$age" -gt "$backstop" ] 2>/dev/null; then
   echo "DUE: the live feed is ${age} minutes old against the ${backstop}-minute backstop, so the writer regenerates it whatever the release list says."
+  exit 0
+fi
+# A FIXED GENERATOR ON A TREE WITH NO NEW RELEASES IS STILL DUE. The release comparison answers one question -
+# does the release list name something the document predates - and a content change answers none of it. Measured
+# 2026-12-28: the maktab-library android row was withheld by a declaration deleted at 13:49:03Z and two generator
+# fixes landed at 14:31 and 14:33, and every mark for them was answered "NOT DUE ... it already names every release
+# there is", because the document (13:45:28Z) was newer than the newest release (13:08:38Z). So a fixed generator
+# could not publish until a release landed or the 240-minute backstop expired. The caller passes the newest commit
+# time among the files that produce the document, and which file it was, so the sentence names what made it due.
+if [ -n "$content" ] && [ -n "$gen" ] && [ "$content" \> "$gen" ]; then
+  echo "DUE: the document was generated at $gen and ${content_path:-a file that produces it} changed at $content, so the generator that wrote the live document is not the one in the tree - no release is needed to know that."
   exit 0
 fi
 # WHAT THE DOCUMENT ACTUALLY NAMES, NOT WHEN IT WAS BUILT. The rule below asks whether the document is older than
@@ -64,7 +78,7 @@ if [ "${SELFTEST:-0}" = "1" ]; then
   bad=0
   run() { # <name> <want rc> <args...>
     local name=$1 want=$2; shift 2
-    bash "$0" "$@" >/dev/null 2>&1; local got=$?
+    SELFTEST=0 bash "$0" "$@" >/dev/null 2>&1; local got=$?
     if [ "$got" = "$want" ]; then echo "ok   $name"; else echo "FAIL $name: exit $got, wanted $want"; bad=$((bad+1)); fi
   }
   run "no mark, the release list is ahead of the document" 0 \
@@ -81,7 +95,15 @@ if [ "${SELFTEST:-0}" = "1" ]; then
     --generated 2026-12-28T12:17:57Z --names-release 2026-12-28T10:51:58Z --newest-release 2026-12-28T11:33:28Z --age-minutes 5
   run "a document that does name the newest release" 1 \
     --generated 2026-12-28T12:17:57Z --names-release 2026-12-28T11:33:28Z --newest-release 2026-12-28T11:33:28Z --age-minutes 5
-  if [ "$bad" = 0 ]; then echo "self-test: all 7 case(s) behaved"; exit 0; fi
+  # THE CASE THAT COST THIS HOUR, AND THE ONE A FIXTURE HAS TO PROVE ON THE OLD CODE: a generator fixed after the
+  # document was written, on a tree whose newest release is older than the document. Red before, green after.
+  run "a generator changed after the document was generated, with no new release" 0 \
+    --generated 2026-12-28T13:45:28Z --content-newest 2026-12-28T14:31:25Z --content-path tools/release/derive-downloads.mjs \
+    --names-release 2026-12-28T13:08:38Z --newest-release 2026-12-28T13:08:38Z --age-minutes 5
+  run "a document newer than everything that produces it, and no new release" 1 \
+    --generated 2026-12-28T14:40:00Z --content-newest 2026-12-28T14:31:25Z \
+    --names-release 2026-12-28T13:08:38Z --newest-release 2026-12-28T13:08:38Z --age-minutes 5
+  if [ "$bad" = 0 ]; then echo "self-test: all 9 case(s) behaved"; exit 0; fi
   echo "self-test: $bad case(s) wrong"; exit 1
 fi
 
