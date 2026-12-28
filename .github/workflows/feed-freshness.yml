@@ -389,7 +389,7 @@ jobs:
             exit 0
           fi
           echo "asked=yes" >> "$GITHUB_OUTPUT"
-          gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main -f writer=1
           echo "dispatched downloads-page.yml; waiting for the run this dispatch created"
           id=""
           # THE WINDOW IS MEASURED, NOT PICKED. This waited two minutes for the run a dispatch created to
