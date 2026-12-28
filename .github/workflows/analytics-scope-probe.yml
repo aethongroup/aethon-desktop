@@ -26,16 +26,14 @@ jobs:
           code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST https://api.cloudflare.com/client/v4/graphql \
             -H "Authorization: Bearer $CF" -H 'content-type: application/json' --data "$q")
           echo "HTTP $code"
-          python3 - <<'PY'
-import json
+          python3 -c "import json,sys
 try:
     d=json.load(open('/tmp/out.json'))
 except Exception as e:
-    print('body was not JSON:', e); raise SystemExit(0)
+    print('body was not JSON:', e); sys.exit(0)
 errs=d.get('errors') or []
 print('errors:', json.dumps(errs)[:400] if errs else 'none')
-print('has data:', bool(d.get('data')))
-PY
+print('has data:', bool(d.get('data')))"
           case "$code" in
             200) echo "SCOPE: 200 - the token reads Account Analytics. The spend can be measured."; exit 0 ;;
             401|403) echo "SCOPE: $code - the token does NOT carry Account Analytics: Read. The answer is no measurement, not an estimate."; exit 0 ;;
