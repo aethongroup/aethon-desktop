@@ -166,7 +166,8 @@ jobs:
             --apk maktab-android-src/app/build/outputs/apk/release/app-release.apk \
             --package com.datum.maktab \
             --expect-version "${{ steps.v.outputs.version }}" \
-            --api 30 --timeout 1800 --avd mkt --tcg
+            --api 30 --timeout 1800 --avd mkt --tcg \
+            --record "$RUNNER_TEMP/maktab-install-proof.json"
           RC=$?
           { echo "### Install proof"; echo "exit $RC"; } >> "$GITHUB_STEP_SUMMARY"
           exit $RC
@@ -182,9 +183,19 @@ jobs:
           APK=maktab-android-src/app/build/outputs/apk/release/app-release.apk
           TAG="maktab-android-v$V"
           echo "publishing $TAG"
+          # THE BODY CARRIES THE MEASUREMENT, NOT THE VERSION. Every number below is read out of the record the
+          # install proof wrote on the device; none of it is typed here, and the limit is stated in the same
+          # breath, because a body that says "1.0.1" and nothing else is silence about what was and was not run.
+          R="$RUNNER_TEMP/maktab-install-proof.json"
+          [ -f "$R" ] || { echo "::error::FAIL: there is no install record at $R, so this release has nothing measured to say"; exit 1; }
+          jq -e '.installed==true and .launched==true and .processAlive==true' "$R" >/dev/null \
+            || { echo "::error::FAIL: the install record does not say the package was installed, launched and alive, so it is not a proof this release may quote"; exit 1; }
+          PKG=$(jq -r .package "$R"); API=$(jq -r .api "$R"); ACCEL=$(jq -r .accel "$R"); BOOT=$(jq -r .bootSeconds "$R"); VN=$(jq -r .version "$R")
+          [ "$VN" = "$V" ] || { echo "::error::FAIL: the device said $VN and this release would be $V"; exit 1; }
           NOTES=$(printf '%s\n' \
             "MAKTAB $V for Android, built from $GITHUB_SHA." \
-            "Installed on an Android 34 emulator before this publish: adb install reported success, the device named versionName $V, and the app was launched with its process alive five seconds later.")
+            "Measured on a device before this publish: $PKG $VN installed on an Android $API emulator, which booted in ${BOOT}s under software emulation ($ACCEL). The device named versionName $VN, the app was launched, and its process was alive five seconds later." \
+            "Not measured: no physical handset has run these bytes. The install proof is an emulated device, so nothing here claims how it behaves on real hardware.")
           gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --title "MAKTAB $V for Android" \
             --notes "$NOTES" \
             || { echo "::error::FAIL: the release could not be created"; exit 1; }

@@ -19,7 +19,7 @@
 #       look is never a pass, and never a statement that the package does not install.
 set -uo pipefail
 
-APK=""; PKG=""; WANT=""; API=30; TIMEOUT=1800; AVD=mkt; TCG=no
+APK=""; PKG=""; WANT=""; API=30; TIMEOUT=1800; AVD=mkt; TCG=no; RECORD=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --apk) APK="$2"; shift 2 ;;
@@ -28,6 +28,7 @@ while [ $# -gt 0 ]; do
     --api) API="$2"; shift 2 ;;
     --timeout) TIMEOUT="$2"; shift 2 ;;
     --avd) AVD="$2"; shift 2 ;;
+    --record) RECORD="$2"; shift 2 ;;
     --tcg) TCG=yes; shift ;;
     *) echo "COULD-NOT-RUN: unknown argument $1"; exit 3 ;;
   esac
@@ -164,4 +165,12 @@ sleep 5
 "$ADB" -s emulator-5554 shell pidof "$PKG" >/dev/null 2>&1 \
   || { echo "FAIL: $PKG is installed but has no running process five seconds after launch"; exit 1; }
 echo "install proof: $PKG $VN installed on android-$API ($ACCEL), launched, process alive"
+# WHAT WAS MEASURED, FOR THE RELEASE BODY TO READ RATHER THAN RESTATE. A body written from memory is how a
+# release ends up claiming an emulator it never used; this file is the only source the publish step may quote.
+if [ -n "$RECORD" ]; then
+  cat > "$RECORD" <<JSON
+{"package":"$PKG","version":"$VN","api":$API,"accel":"$ACCEL","bootSeconds":$EL,"installed":true,"launched":true,"processAlive":true}
+JSON
+  echo "recorded: $RECORD"
+fi
 exit 0
