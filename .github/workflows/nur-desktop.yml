@@ -42,7 +42,7 @@ on:
         # keeps the shared workflow's own default, so a dispatch that names nothing behaves as it always did.
         # The shared workflow refuses a label it does not know; this passes the string through and does not
         # widen that list.
-        description: 'The macOS runner label for the desktop leg (empty = the shared workflow default, macos-15-intel; macos-13 is the other Intel label).'
+        description: 'The macOS runner label for the desktop leg (empty = the shared workflow default, macos-15, an arm64 host since 2026-12-28; macos-15-intel failed to acquire and macos-13 is retired).'
         required: false
         default: ''
         type: string

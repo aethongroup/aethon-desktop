@@ -32,7 +32,7 @@ on:
       product: { required: true, type: string }
       check: { required: false, default: 'launch', type: string }
       arch: { required: false, default: 'arm64', type: string }
-      runner: { required: false, default: 'macos-15-intel', type: string }
+      runner: { required: false, default: 'macos-15', type: string }
   workflow_dispatch:
     inputs:
       repo:
@@ -85,7 +85,7 @@ on:
         # so an arm64 dmg needs macos-15 and may have to wait; an x64 dmg proves on macos-15-intel today.
         description: 'Runner label. macos-15-intel for the x64 dmg (capacity available); macos-15 for the arm64 dmg (arm64 capacity is constrained)'
         required: false
-        default: 'macos-15-intel'
+        default: 'macos-15'
         type: string
 permissions:
   contents: read

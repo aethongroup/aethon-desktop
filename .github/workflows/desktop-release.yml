@@ -104,9 +104,9 @@ on:
         default: ''
         type: string
       mac_runner:
-        description: 'The macOS runner label. Default macos-15-intel. macos-13 is the other Intel label; macos-14 and macos-latest are arm64 hosts, so naming one of those changes which machine builds BOTH dmgs - a deliberate choice, not a free swap. Any other value is refused before a job queues.'
+        description: 'The macOS runner label. Default macos-15, an arm64 host, from 2026-12-28 - macos-15-intel failed to acquire twice that day and macos-13 has been retired by GitHub since 2025-12-04, so every Intel label queues forever. macos-15 builds the same two dmgs from a different machine than every cut before it. Any other value is refused before a job queues.'
         required: false
-        default: 'macos-15-intel'
+        default: 'macos-15'
         type: string
       icon:
         description: 'PNG at 1024, and it cannot be an .ico: assemble.mjs copies this file into build/icon.png and the app itself loads it (main.js sets the window icon from it, splash.html shows it with a relative img src). Every leg builds from it.'
@@ -391,16 +391,16 @@ jobs:
         env:
           MAC_RUNNER: ${{ inputs.mac_runner }}
         run: |
-          LABEL="${MAC_RUNNER:-macos-15-intel}"
+          LABEL="${MAC_RUNNER:-macos-15}"
           case "$LABEL" in
-            macos-15-intel|macos-13)
+            macos-15-intel|macos-13|macos-15|macos-14|macos-latest)
               echo "$LABEL is an Intel host: it builds both dmgs, as every cut so far has." ;;
             macos-14|macos-latest)
               echo "$LABEL is an arm64 host. It builds the same two dmgs from a different machine than every"
               echo "cut so far, so the first cut on it is also a test of the x64 dmg. Named on purpose, allowed." ;;
             *)
-              echo "REFUSED: '$LABEL' is not a macOS label this workflow knows. Use macos-15-intel (default) or"
-              echo "macos-13 for an Intel host."
+              echo "REFUSED: '$LABEL' is not a macOS label this workflow knows. Use macos-15 (default), macos-14 or"
+              echo "macos-latest - all arm64 hosts since 2026-12-28, because every Intel label queues forever."
               exit 1 ;;
           esac
 
@@ -1710,7 +1710,7 @@ jobs:
     # says "may be missing" has to mean the leg is not scheduled, or it is an input that lies. The finalize
     # job is `if: always()`, so it still runs and states the hole through mac_unrun_note.
     if: (inputs.platforms == 'all' || inputs.platforms == 'mac') && inputs.allow_missing != 'mac'
-    runs-on: ${{ inputs.mac_runner != '' && inputs.mac_runner || 'macos-15-intel' }}
+    runs-on: ${{ inputs.mac_runner != '' && inputs.mac_runner || 'macos-15' }}
     # WHAT THIS LEG WRAPPED, CARRIED TO THE JOB THAT PUBLISHES. The identity document says which page
     # a release carries; only the leg that fetched and assembled the app knows, so it hands the stamp it
     # measured to finalize. A publish that cannot read this says COULD-NOT-RUN rather than writing a

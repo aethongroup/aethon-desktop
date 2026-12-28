@@ -19,7 +19,7 @@ on:
       runner:
         description: 'Runner label. An x64 dmg proves on macos-15-intel; an arm64 dmg needs macos-15 (capacity constrained).'
         required: false
-        default: 'macos-15-intel'
+        default: 'macos-15'
         type: string
       new_tag: { required: false, default: 'lucid-desktop-v1.10.106', type: string }
       new_asset: { required: false, default: 'LUCID-1.10.106-x64.dmg', type: string }
