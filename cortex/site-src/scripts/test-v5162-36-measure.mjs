@@ -1,0 +1,136 @@
+// v5.162.36 — the panel's measure, counted the way a reader meets it.
+//
+// A max-width in pixels is a number somebody guessed; a max-width in `ch` is the width of the digit
+// zero, which is not the average character, so 68ch rendered as a 97-character line on this page. The
+// only check that agrees with what a person sees is the character count on the longest rendered line,
+// read from the DOM: this test renders the panel in headless Chrome at 1280 and at 420, walks every
+// character's own rect, groups them by line, and asserts the longest line is 60-72 characters.
+//
+// It also holds the three presentation rules this release was corrected for: no "(s)" anywhere, one
+// advisory sentence, and no ISO date in prose.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import puppeteer from 'puppeteer-core';
+
+const root = new URL('../public/', import.meta.url).pathname.replace(/\/$/, '');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' };
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]);
+  if (p === '/auditor-portal' || p === '/') p = '/auditor-portal.html';
+  const f = path.join(root, p);
+  if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
+  res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
+  res.end(fs.readFileSync(f));
+});
+await new Promise((r) => server.listen(8790, r));
+
+const NOW = Date.parse('2026-12-28T12:00:00Z');
+const DAY = 86400000;
+const uid = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const approvals = [
+  { id: uid(1), organizationName: 'Nur Health', reportLabel: 'Q4 access review', approvedCount: 0, requiredApprovals: 2, status: 'todo', createdAt: NOW - 12 * DAY, expiresAt: NOW + 1 * DAY, lastVoteAt: null },
+  { id: uid(2), organizationName: 'DATUM', reportLabel: 'Payroll change', approvedCount: 1, requiredApprovals: 3, status: 'in_progress', createdAt: NOW - 20 * DAY, expiresAt: NOW + 3 * DAY, lastVoteAt: NOW - 2 * DAY },
+  { id: uid(3), organizationName: 'Nur Health', reportLabel: 'Vendor spend', approvedCount: 0, requiredApprovals: 2, status: 'todo', createdAt: NOW - 26 * DAY, expiresAt: NOW + 4 * DAY, lastVoteAt: null },
+  { id: uid(4), organizationName: 'Al-Hayat', reportLabel: 'Incident postmortem', approvedCount: 1, requiredApprovals: 2, status: 'in_progress', createdAt: NOW - 9 * DAY, expiresAt: NOW + 6 * DAY, lastVoteAt: NOW - 4 * DAY },
+  { id: uid(5), organizationName: 'Al-Hayat', reportLabel: 'Data retention', approvedCount: 0, requiredApprovals: 2, status: 'todo', createdAt: NOW - 30 * DAY, expiresAt: NOW + 9 * DAY, lastVoteAt: null },
+];
+const decisions = [1, 2, 3, 9, 17, 18, 25, 40].map((d, i) => ({ id: uid(100 + i), recordedAt: NOW - d * DAY, action: 'approve', state: 'approved', subject: { kind: 'approval', id: uid(i + 1), title: 'Request ' + (i + 1) } }));
+
+let checks = 0;
+const ok = (label, fn) => { fn(); checks++; console.log('  ok  ' + label); };
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+const seen = {};
+try {
+  for (const [name, width] of [['phone', 420], ['desktop', 1280]]) {
+    const page = await browser.newPage();
+    await page.setViewport({ width, height: 1000, deviceScaleFactor: 1 });
+    await page.evaluateOnNewDocument(({ approvals, decisions }) => {
+      window.fetch = async (url) => {
+        const u = String(url);
+        const json = (b) => ({ ok: true, status: 200, json: async () => b });
+        if (u.includes('/auth/session')) return json({ accessToken: 'tok', auditor: { email: 'a@b.test' }, expiresAt: Date.now() + 3600000 });
+        if (u.includes('/auditor/approvals')) return json({ approvals });
+        if (u.includes('/auditor/decisions')) return json({ decisions });
+        if (u.includes('/auditor/notifications')) return json({ notifications: [] });
+        return json({});
+      };
+      window.WebSocket = class { constructor() {} addEventListener() {} close() {} };
+    }, { approvals, decisions });
+    await page.goto('http://127.0.0.1:8790/auditor-portal', { waitUntil: 'networkidle0' });
+    await page.evaluate(() => { document.getElementById('api').value = 'https://api.example.test'; document.getElementById('email').value = 'a@b.test'; document.getElementById('password').value = 'x'; });
+    await page.click('#login');
+    await page.waitForFunction(() => document.querySelectorAll('#riskList .rwrap').length > 0, { timeout: 20000 });
+    seen[name] = await page.evaluate(() => {
+      const maxLineChars = (el) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const counts = new Map();
+        let node;
+        while ((node = walker.nextNode())) {
+          const text = node.textContent;
+          const range = document.createRange();
+          for (let i = 0; i < text.length; i++) {
+            if (text[i] === '\n') continue;
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            const r = range.getBoundingClientRect();
+            if (r.width === 0 && r.height === 0) continue;
+            const key = Math.round(r.top * 10) / 10;
+            counts.set(key, (counts.get(key) || 0) + 1);
+          }
+        }
+        return counts.size ? Math.max(...counts.values()) : 0;
+      };
+      const panel = document.getElementById('riskPanel');
+      const text = panel.innerText;
+      return {
+        headline: document.getElementById('riskHeadline').innerText,
+        rows: document.querySelectorAll('#riskList .rwrap').length,
+        panelWidth: Math.round(panel.getBoundingClientRect().width),
+        bodyMaxLineChars: maxLineChars(panel),
+        hasIsoDate: /\b\d{4}-\d{2}-\d{2}\b/.test(text),
+        hasParenS: /\(\s*s\s*\)/.test(text),
+        advisoryCount: (text.match(/Advisory only/g) || []).length,
+        units: [...document.querySelectorAll('#riskList .rmain .tiny')].map((e) => e.innerText),
+      };
+    });
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  server.close();
+}
+
+console.log('the panel draws at both widths');
+ok('five rows, a headline that speaks once, and one advisory sentence at 420', () => {
+  assert.equal(seen.phone.rows, 5);
+  assert.ok(seen.phone.headline.length > 20, 'no headline');
+  assert.equal(seen.phone.advisoryCount, 1, 'the advisory must appear once');
+  assert.equal(seen.phone.hasParenS, false, '"(s)" reached the rendered path');
+});
+ok('the same at 1280', () => {
+  assert.equal(seen.desktop.rows, 5);
+  assert.equal(seen.desktop.advisoryCount, 1);
+  assert.equal(seen.desktop.hasParenS, false);
+  assert.equal(seen.desktop.hasIsoDate, false, 'an ISO date is in the prose');
+});
+
+console.log('the measure, counted in characters');
+ok('the longest rendered body line at 1280 is 60-72 characters', () => {
+  const n = seen.desktop.bodyMaxLineChars;
+  assert.ok(n >= 60 && n <= 72, `longest rendered body line is ${n} characters, wanted 60-72 (panel ${seen.desktop.panelWidth}px)`);
+});
+ok('the cap is doing work only where the screen is wider than it', () => {
+  assert.ok(seen.desktop.panelWidth < 500, 'the panel is ' + seen.desktop.panelWidth + 'px wide at 1280, so nothing is capped');
+  assert.ok(seen.phone.panelWidth < seen.desktop.panelWidth, 'the phone column must be the narrower one');
+});
+
+console.log('one unit family');
+ok('hours under two days, days after, and no unit switching inside the list', () => {
+  const units = seen.desktop.units.join(' | ');
+  assert.ok(!/\d+(\.\d+)? weeks left/.test(units) || /\b(1[5-9]|[2-9]\d) days left/.test(units) === false, 'mixed units: ' + units);
+  for (const u of seen.desktop.units) assert.ok(/^\d+ (hour|hours|day|days|week|weeks) left/.test(u), 'unreadable unit: ' + u);
+});
+
+console.log(`v5.162.36 measure tests: ${checks} groups passed (desktop ${seen.desktop.bodyMaxLineChars} chars / ${seen.desktop.panelWidth}px, phone ${seen.phone.bodyMaxLineChars} chars / ${seen.phone.panelWidth}px)`);
