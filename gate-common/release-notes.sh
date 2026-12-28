@@ -468,9 +468,23 @@ cmd_write() {
   # assets. pe-signature.py reads the PE certificate table; a state it cannot measure is reported as such, never
   # as unsigned.
   SIGNATURE_STATE=""
+  SIG_TOOL="$(dirname "${BASH_SOURCE[0]:-$0}")/../tools/release/pe-signature.py"
   for f in "$tmp"/*.exe; do
     [ -f "$f" ] || continue
-    SIGNATURE_STATE=$(python3 "$(dirname "${BASH_SOURCE[0]:-$0}")/../tools/release/pe-signature.py" "$f" 2>/dev/null) || SIGNATURE_STATE=""
+    # THE LOG SAYS WHICH KIND OF "NOT MEASURED" THIS IS. A tool missing from the checkout and an installer whose
+    # header cannot be read both end with the note saying it did not read a signature - that sentence is right
+    # either way - but they are different faults and the body cannot tell them apart. The log can, so it does:
+    # the tool's own answer when it has one, and its error when it does not.
+    if [ ! -f "$SIG_TOOL" ]; then
+      echo "note: $SIG_TOOL is not in this checkout, so the installer's signature was not read - the note says it was not read rather than calling it unsigned"
+      SIGNATURE_STATE=""
+    else
+      SIG_ANSWER=$(python3 "$SIG_TOOL" "$f" 2>&1) || true
+      case "$SIG_ANSWER" in
+        signed|unsigned) SIGNATURE_STATE="$SIG_ANSWER" ;;
+        *) SIGNATURE_STATE="unmeasured"; echo "note: the signature of $(basename "$f") was not measured: ${SIG_ANSWER:-the tool printed nothing}" ;;
+      esac
+    fi
     echo "signature of $(basename "$f"): ${SIGNATURE_STATE:-unmeasured}"
     break
   done
