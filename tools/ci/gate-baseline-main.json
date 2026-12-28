@@ -1,5 +1,5 @@
 {
-  "_commit": "a619066ea2e1988247fe459eae2b393d761eca55",
+  "_commit": "b6aa8bd10fd46d5993995a4075d63bec12b15ee5",
   "_commit_note": "the tree this baseline was taken on - a measurement, not a key: the rows name rules, and a rule keeps its name when the tree moves under it",
   "_checkout": "full",
   "_unmeasured_here": {
@@ -11,29 +11,10 @@
   },
   "rules": {
     "build-id": [
-      "13824a319828",
-      "6d84a8c679a5"
-    ],
-    "console-rebuilds": [
-      "729a16670a48"
-    ],
-    "derived-copies": [
-      "ea0b60d06592"
-    ],
-    "generated-copies": [
-      "60cdb49f6e82"
-    ],
-    "generated-tree": [
-      "9cfd4e93496a"
-    ],
-    "lucid-stamp": [
-      "a63a70924ef6"
+      "13824a319828"
     ],
     "rows-agree": [
       "85b8b62b5175"
-    ],
-    "rule-fixtures": [
-      "ab5d2b6f89ce"
     ],
     "tool-absence": [
       "b0d746f3d57d"
