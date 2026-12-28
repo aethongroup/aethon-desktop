@@ -54,9 +54,13 @@ map_rc() {  # map_rc <code> <reason> ; prints the annotation the job needs and r
        # nothing about the release is called unproven: a desktop release carries no APK by design.
        echo "NOT APPLICABLE: $reason"
        return 0 ;;
-    *) echo "::warning::the provenance check answered $rc, which is not one of its endings, so nothing about this release was established: $reason"
-       echo "NOT MEASURED: the check exited $rc"
-       return 0 ;;
+    *) # AN ENDING NOBODY WROTE IS NOT A PASS EITHER. Measured 2026-12-28 while proving a lane conversion: the
+       # verifier was missing from the tree, bash answered 127, and this branch reported a warning and returned 0
+       # - a green tick over a check that never ran. The only way to pass is to have made the comparison, so an
+       # unknown ending fails like the could-not-look one and says which code it was.
+       echo "::error::the provenance check answered $rc, which is not one of its endings, so nothing about this release was established: $reason"
+       echo "COULD NOT LOOK: the check exited $rc"
+       return 1 ;;
   esac
 }
 

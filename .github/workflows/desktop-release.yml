@@ -3236,6 +3236,25 @@ jobs:
           # had no way to take it, which is how ferry-v0.1.20 was refused after both legs had built.
           bash tools/release/annotate-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null \
             || echo "::warning title=platform set not written::annotate-platforms.sh did not write the platform set onto $TAG, so the publish gate below will refuse to publish it without one"
+          # THE IDENTITY CHECK RUNS BEFORE THE DOOR OPENS, NOT AFTER IT. Measured 2026-12-28: the same order in
+          # alhayat-room-android-publish.yml published alhayat-room-android-v1.5.323, .324 and .325 and then
+          # failed "Say what the release was built from" behind them - three installable artifacts and a tag
+          # pointing at them, with the check that says whether they should be public still to come. This lane
+          # serves six desktop families with the identical shape: publish-platforms.sh below, and the identity
+          # check in the step after it. A check after the door is open is a receipt, not a gate. What it reads is
+          # the draft's own assets - the same comparison, at the only moment it can still refuse.
+          A=$(ls "$GITHUB_WORKSPACE/assets" 2>/dev/null || true)
+          PEXE=$(printf '%s\n' "$A" | grep -m1 -- '-x64\.exe$' || true)
+          PSIDE=$(printf '%s\n' "$A" | grep -m1 -- '-windows\.sha256$' || true)
+          PIDENT=$(printf '%s\n' "$A" | grep -m1 -- '-windows\.build\.txt$' || true)
+          if [ -n "$PEXE" ] && [ -n "$PSIDE" ] && [ -n "$PIDENT" ]; then
+            bash tools/release/provenance-step.sh "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --asset "$(basename "$PEXE")" --sidecar "$(basename "$PSIDE")" --identity "$(basename "$PIDENT")" \
+              || { echo "::error::REFUSED: the identity check on $TAG did not pass, so $TAG stays a draft and publish-platforms is not called."; exit 1; }
+          else
+            echo "note: this release carries no Windows installer with a sidecar and a build record, so there is nothing for the identity check to read before publishing; publish-platforms still decides the platform set."
+          fi
+
           prc=0
           # THE DISPATCHER'S DECLARATION, AND NOTHING ELSE, OPENS THE DOOR FOR A MISSING PLATFORM. allow_missing
           # is a dispatch input: a person said which platform this cut is not building. The gate publishes on it
