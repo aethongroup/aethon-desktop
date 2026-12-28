@@ -53,11 +53,17 @@ jobs:
           # project, so there is no deployment alias to confuse it with - but the same rule holds: the address
           # in this run's own output is the only one that is certainly this deploy, and /health.json is the
           # document that says the worker is the one that was just published.
+          # THE PATH IS ABSOLUTE BECAUSE THIS STEP cd'ed. It runs from cortex/site-src, so a relative
+          # `bash tools/release/...` resolved to cortex/site-src/tools/release/... and the shell answered 127 on the
+          # first dispatch of this workflow (run 52308976682, 2026-12-28): wrangler uploaded and deployed
+          # cortex-cloud-api at 13:52:52Z, and the read-back that was supposed to ask the worker what it published
+          # never started. A gate that cannot look is not a verdict, and here it read as a red on a deploy that had
+          # in fact shipped.
           set +e
-          bash tools/release/deploy-readback.sh --address "$URL" --output /tmp/deploy.log --expect-functions no --probe /health.json 2>&1 | tee /tmp/readback-cortex-worker.txt
+          bash "$GITHUB_WORKSPACE/tools/release/deploy-readback.sh" --address "$URL" --output /tmp/deploy.log --expect-functions no --probe /health.json 2>&1 | tee /tmp/readback-cortex-worker.txt
           RB=${PIPESTATUS[0]}
           set -e
-          bash tools/release/gate-exit.sh "the deployed worker's /health.json read-back" "$RB" /tmp/readback-cortex-worker.txt
+          bash "$GITHUB_WORKSPACE/tools/release/gate-exit.sh" "the deployed worker's /health.json read-back" "$RB" /tmp/readback-cortex-worker.txt
           echo "deployed: $URL"
       - name: The live worker's vars are compared against the config that was just deployed
         # ONE CHECK FOR EVERY WORKER, not one per product: tools/release/worker-vars-drift.py reads both config
