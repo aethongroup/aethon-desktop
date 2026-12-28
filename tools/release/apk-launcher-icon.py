@@ -256,7 +256,10 @@ def audit(apk, tree, aapt2):
                 skipped.append('%s (%s): %s' % (layer, density, sentence))
             lines.append('%s: %s' % (state, sentence))
 
-    lines.append('layers compared: %d' % compared)
+    # ONE COUNT, BOTH SIDES OF IT. This line used to print only the equal layers, so a run where every
+    # layer differed said "layers compared: 0" directly above "verdict=different" - a report that
+    # contradicts itself is how the wrong verdict gets believed. Measured 2026-12-28, run 52294114147.
+    lines.append('layers compared: %d (%d equal, %d different)' % (compared + different, compared, different))
     for s in skipped:
         lines.append('NOT PIXEL-COMPARED: %s' % s)
     if different:
