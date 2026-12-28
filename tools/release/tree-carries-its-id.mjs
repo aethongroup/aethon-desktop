@@ -26,17 +26,31 @@ import { execFileSync } from 'node:child_process';
 /* THE DECLARED ID WIDTH, READ ONCE, FROM THE ONE FILE THAT DECLARES IT (tools/release/content-id.json).
    A declaration that cannot be read is a failure rather than a guess: this script exists to say whether a
    tree carries its own id, and a shape typed into it would answer a different question. */
-const DECLARED_HEX = (() => {
+const DECLARATION = (() => {
   try {
-    return Number(JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'content-id.json'), 'utf8')).hex);
+    return JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'content-id.json'), 'utf8'));
   } catch {
-    return 0;
+    return null;
   }
 })();
+const DECLARED_HEX = Number(DECLARATION && DECLARATION.hex);
 if (!Number.isInteger(DECLARED_HEX) || DECLARED_HEX < 7) {
   console.error('FAIL [tree-carries-its-id]: tools/release/content-id.json gave no usable width, so an id cannot be checked for its shape');
   process.exit(1);
 }
+/* THE RECORDED WIDTH IS THE WIDTH THE TREE MUST CARRY, and this check never asked for it. It compared a tree
+   with its own derivation, so a tree whose id had silently widened agreed with itself and passed: measured
+   2026-12-29, lucid and cortex both carry twelve hex while content-id.json records them at seven, and every
+   gate read them as fine. The tree does not get to change the width on its own - a width change is a
+   declared, versioned event in that file, with a note saying why, and never a side effect of a restamp. So
+   the record is read per product and the id the tree carries, and the id its bytes derive, are both measured
+   against it. */
+const RECORDED_HEX = (DECLARATION && DECLARATION.products) || {};
+const widthFor = (product) => {
+  const w = RECORDED_HEX[product];
+  return Number.isInteger(w) && w >= 7 ? w : DECLARED_HEX;
+};
+const hexWidth = (id) => ((String(id || '').match(/[0-9a-f]+$/) || [''])[0]).length;
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const products = JSON.parse(fs.readFileSync(path.join(here, 'products.json'), 'utf8'));
@@ -164,6 +178,17 @@ for (const [name, spec] of Object.entries(products)) {
     failed++;
     continue;
   }
+  /* THE RECORDED WIDTH FIRST, BEFORE THE SHAPE. The shape check below judges the derivation against the
+     product's recorded width, so on a tree that widened its own id it fires first and reads as "the derivation
+     is broken" - measured on lucid, whose record says seven and whose bytes derive twelve. The finding is not a
+     broken derivation, it is a tree carrying a width the record does not declare, and it has to say so. */
+  const recordHex = widthFor(name);
+  if (hexWidth(derived) !== recordHex) {
+    console.log(`${name}: FAIL - tools/release/content-id.json records this product at ${recordHex} hex and the derivation gives ${derived} (${hexWidth(derived)} hex).`);
+    console.log(`       ${name}: the recorded width is the width the derivation must emit and the tree must carry. A width change is declared in content-id.json first, with a note saying why, and is never a side effect of a restamp.`);
+    failed++;
+    continue;
+  }
   /* The shape is the product's own declaration, defaulting to the width tools/release/content-id.json declares.
      This line used to fall back to '^v[0-9a-f]{7}$' and its comment said "the fleet's 7 hex. eon publishes 8",
      which was false twice over: the fleet's width is twelve since 2026-12-27, and eon's ids carry no leading
@@ -172,7 +197,7 @@ for (const [name, spec] of Object.entries(products)) {
      v40a63627b78f, ident v4eeabd5e8d5f and datum-tv v29fc16a3ff4f were all refused as "not a content id"
      while tests/build-id-fleet.mjs passed at the same commit - the ids were right and only this reader was
      wrong. A product that declares id_pattern still wins; everything else reads the one declaration. */
-  const idPattern = new RegExp((build && ((build.fingerprint && build.fingerprint.id_pattern) || build.id_pattern)) || `^v[0-9a-f]{${DECLARED_HEX}}$`);
+  const idPattern = new RegExp((build && ((build.fingerprint && build.fingerprint.id_pattern) || build.id_pattern)) || `^v[0-9a-f]{${widthFor(name)}}$`);
   if (!idPattern.test(derived)) {
     console.log(`${name}: FAIL - the derivation gave ${JSON.stringify(derived)}, which is not a content id (expected ${idPattern})`);
     failed++;
@@ -184,6 +209,15 @@ for (const [name, spec] of Object.entries(products)) {
   const carried = m ? m[1] : null;
   if (!carried) {
     console.log(`${name}: FAIL - ${idFile} carries no id (no match for ${re}). A tree that cannot say which build it is cannot be deployed or packed.`);
+    failed++;
+    continue;
+  }
+  /* The carrier's width, before its value: a tree that widened its own id has not "moved on since its last
+     cut", it has changed the shape of an identity people already have, and the message has to say that rather
+     than blame a missing restamp. */
+  if (hexWidth(carried) !== recordHex) {
+    console.log(`${name}: FAIL - tools/release/content-id.json records this product at ${recordHex} hex and ${idFile} carries ${carried} (${hexWidth(carried)} hex).`);
+    console.log(`       ${name}: the recorded width is the width the tree must carry. A width change is declared in content-id.json first, with a note saying why, and is never a side effect of a restamp.`);
     failed++;
     continue;
   }
