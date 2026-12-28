@@ -153,14 +153,9 @@ on:
         default: ''
         type: string
       carries_android:
-        description: 'Whether this desktop release family also carries Android. auto (default) keeps the rule every lane had: a product with <slug>-android-publish.yml or <slug>-android-release.yml claims Android, and the release must carry an .apk before it is published. none says this family''s Android app is a separate product with its own tag family, so no .apk belongs on this tag; the step then prints that and stops. Any other value fails, so a typo cannot quietly drop the assertion.'
+        description: 'Android, in ONE input, because GitHub allows 25 dispatch inputs and the second Android input was the 26th - every dispatch answered 422 from 08:56 on 2026-12-28. auto (default) keeps the rule every lane had: a product with <slug>-android-publish.yml or <slug>-android-release.yml claims Android, the release must carry an .apk before it is published, and a version with no matching APK dispatches the product''s own Android lane (declare instead writes the gap into this release note; a lane not wired in tools/release/android-dispatch.tsv declares rather than firing a dispatch nobody proved). none: this family''s Android app is a separate product with its own tag family, so no .apk belongs on this tag - the step prints that and stops, and a missing APK still follows the lane. declare: as none, and the gap is written into the note. off: as none, and neither a dispatch nor a note. Any other value fails, so a typo cannot quietly drop the assertion.'
         required: false
         default: 'auto'
-        type: string
-      android_follow:
-        description: 'What the phone does when this desktop release publishes at a version with no matching APK. trigger (default) dispatches the product''s own Android lane for this version; declare writes the gap into this release note, in the same shape allow_missing writes a missing platform; off does neither. A product whose lane is not wired in tools/release/android-dispatch.tsv declares rather than firing a dispatch nobody proved.'
-        required: false
-        default: 'trigger'
         type: string
 
       mac_unrun_note:
@@ -253,7 +248,6 @@ on:
       platforms: { required: false, type: string, default: 'all' }
       allow_missing: { required: false, type: string, default: '' }
       carries_android: { required: false, type: string, default: 'auto' }
-      android_follow: { required: false, type: string, default: 'trigger' }
       mac_unrun_note: { required: false, type: string, default: '' }
       # true on a second dispatch of the same release after a REFUSED mac runner. The first refusal is a red
       # that says "dispatch again"; the waiver is earned by the second. See the guard in the finalize job.
@@ -306,7 +300,9 @@ env:
   ENGINE_ENTRY: ${{ inputs.engine_entry }}
   ENGINE_DATA_ENV: ${{ inputs.engine_data_env }}
   ALLOW_MISSING: ${{ inputs.allow_missing }}
-  ANDROID_FOLLOW: ${{ inputs.android_follow }}
+  # Derived from carries_android, not a second input: GitHub allows 25 dispatch inputs and a second
+  # Android input made 26, so every dispatch answered 422 (2026-12-28, from the desktop cut at 08:56).
+  ANDROID_FOLLOW: ${{ (inputs.carries_android == 'declare' && 'declare') || (inputs.carries_android == 'off' && 'off') || 'trigger' }}
   # replace (default) or lines - see the body_writer input. The default is the whole-body write this workflow
   # has always done, so a dispatch that does not name it behaves exactly as before.
   RELEASE_BODY_MODE: ${{ inputs.body_writer }}
@@ -3626,11 +3622,14 @@ jobs:
           set -uo pipefail
           case "${CARRIES_ANDROID}" in
             auto) ;;
-            none)
-              echo "$TAG does not claim Android: this family's Android app publishes under its own tag family, so no .apk belongs on this release"
+            none|declare|off)
+              # declare and off are the two follow modes that also mean "no .apk belongs on this tag";
+              # the follow step reads the same value. One input, four meanings, spelled out in its
+              # description because a second input was the 26th and GitHub takes 25.
+              echo "$TAG does not claim Android (carries_android=${CARRIES_ANDROID}): this family's Android app publishes under its own tag family, so no .apk belongs on this release"
               exit 0;;
             *)
-              echo "FAIL: carries_android is \"${CARRIES_ANDROID}\"; it takes auto or none, and any other value would decide whether this release must carry an .apk by accident"
+              echo "FAIL: carries_android is \"${CARRIES_ANDROID}\"; it takes auto, none, declare or off, and any other value would decide whether this release must carry an .apk by accident"
               exit 1;;
           esac
           ANDROID_WF=""
@@ -3691,7 +3690,7 @@ jobs:
         # tools/release/android-follow.test.sh proves it: the same version published twice dispatches once.
         env:
           GH_TOKEN: ${{ github.token }}   # release-guard-ok: reads the release body and either dispatches a product's own Android lane or appends the gap to this release's note; it publishes no asset
-          FOLLOW_MODE: ${{ inputs.android_follow }}
+          FOLLOW_MODE: ${{ (inputs.carries_android == 'declare' && 'declare') || (inputs.carries_android == 'off' && 'off') || 'trigger' }}
         run: |
           set -uo pipefail
           bash tools/release/android-follow.sh --tag "$TAG" --slug "${{ inputs.slug }}" \

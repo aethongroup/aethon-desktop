@@ -1194,6 +1194,17 @@ jobs:
         run: python3 tools/ci/lint-workflow-duplicate-keys.py --self-test
       - name: No workflow file carries the same key twice
         run: python3 tools/ci/lint-workflow-duplicate-keys.py .
+      # GITHUB ACCEPTS 25 workflow_dispatch INPUTS AND ANSWERS 422 AT 26 - with no run behind the refusal, so
+      # the caller sees a bare failure and nothing in the tree says why. Measured 2026-12-28: desktop-release.yml
+      # carried 26 from 0c337a83 (android_follow on top of carries_android) and every desktop cut failed at
+      # dispatch from 08:56; the last one that went through was 52261171530. The count is checked here, in the
+      # run for the push that adds the 26th, rather than at some later dispatch that reports nothing useful.
+      - name: The dispatch-input guard still refuses a workflow that carries a 26th input
+        if: ${{ !cancelled() }}
+        run: node tools/release/dispatch-inputs-guard.mjs --self-test
+      - name: No workflow_dispatch carries more inputs than GitHub accepts
+        if: ${{ !cancelled() }}
+        run: node tools/release/dispatch-inputs-guard.mjs .github/workflows
       # A PUSH TRIGGER THAT NAMES PATHS AND NOT BRANCHES FIRES ON EVERY TAG whose commit touches them. Measured
       # 2026-12-27: the handoff tag ci-build-99999999997 ran look-pins on a commit with nothing to do with a look,
       # and eleven other workflows started from the same tag. The self-test runs first, so the check is seen
