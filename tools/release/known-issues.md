@@ -2286,3 +2286,26 @@ Measured 2026-12-26 on ORBIT's deploy, run 51924221519: the ship went out and th
 The sweep: every workflow where a record, a tag, an upload of evidence or an announcement follows a check. The
 rule is that the evidence runs whatever the check said, and the check's verdict travels inside the evidence rather
 than deciding whether it exists.
+
+## A carried duplicate table goes stale the moment a release publishes, and reds every arrival until the next full read (recorded 2026-12-28, not fixed)
+
+The shape: `duplicate-names.json` is rewritten by a generation that reads the whole release list, and the daily
+full read is the only one that does. Every other generation carries the file forward. So a release published
+after that file was written adds a name the file does not have, and the verdict job's cross-check - correctly -
+refuses to treat the carried file as authority:
+
+    CROSS-CHECK CAUSE: duplicate-names.json and the release lists do not name the same files - only the release
+    lists have 1 name(s) (datum-tv-release.apk)
+    SOURCE: duplicate-names.json (generated 2026-12-27T11:15:54.005Z)
+
+Measured 2026-12-28 on arrival run 52211551829, the first arrival after the one-writer change: the file predated
+DATUM TV 1.0.9, the new name was noticed, and the run ended red. The red is honest and it is about the carried
+file, not about the arrival - which is exactly why it will be misread, because the run it reds is a run that only
+marked and generated nothing.
+
+Two ways out, and the choice is a decision rather than a repair, so neither was taken tonight:
+  - the full read happens more often than daily, which costs requests every time it runs; or
+  - the cross-check's red is downgraded to a named could-not-measure for as long as the carried file predates the
+    newest published release, and goes back to a red when it does not.
+A red that is certain by design between full reads is a watcher nobody will trust, and this repository already has
+a rule against those.
