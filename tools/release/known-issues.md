@@ -2436,3 +2436,18 @@ than letting the empty answer become a verdict.
 The lint's own `owner_of()` attributes every path under `tools/` to `tools/ci`, which is why the four files above
 are named with their real lane here instead. `tools/ci/pre-existing-gates.json` carries the remaining count of 7
 with a deadline of 2027-01-02, so this list either shrinks or the row comes back red with the reason written down.
+
+## Two products update themselves past what a new install gets (PRODUCT defect, queued 2026-12-28)
+
+A person who installs LUCID or PRISM today gets an older program than the one an existing install is already
+running. Measured by the standing review of the live artefacts:
+
+    lucid   payload 1.10.181   against a windows installer at 1.10.179
+    prism   payload 1.0.158    against a desktop installer at 1.0.157
+
+That is not a data defect and it does not want a hand edit: the installer has to be re-cut from the payload that
+is already published, or the payload held until the installer catches up. It goes in the release queue as two
+cuts - LUCID desktop (windows) and PRISM desktop - and it clears when the installer a new user downloads is the
+version an existing install already runs.
+
+Queued rather than done tonight because a re-cut is a release, and a release is the owner's call.
