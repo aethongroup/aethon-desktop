@@ -1494,6 +1494,19 @@ if (process.argv.includes('--self-test')) {
     if (newer.ahead.length !== 1) failures.push('edge row: a router ahead of the row was not recorded as the feed lagging a release');
     const silent = await deriveEdgeRules([], 'https://example.invalid', answers.unpublished, { rows: [row], retryMs: 0 });
     if (silent.disagreements.length !== 1 || silent.disagreements[0].code !== 'route_not_published') failures.push('edge row: a route that answers no redirect was not recorded as a missing route');
+    /* THE SITE IS THE AUTHORITY, AND A WORKER THAT LAGS IS A NOTE. On 2026-12-28 the site's
+       /latest/ident/web followed /dl/ident/web and landed on the row's own file while the Worker answered
+       the build before it, and the row was withheld with a disagreement against a route a person downloads
+       from that was serving the current build. The site's answer decides; the Worker's is kept on the record. */
+    const workerBehind = async () => ({ status: 302, location: 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.12.16/EON-Android-1.12.16.apk' });
+    const siteCurrent = async () => ({ status: 302, location: goodAsset });
+    const split = await deriveEdgeRules([], 'https://example.invalid', workerBehind, { rows: [row], retryMs: 0, siteAsk: siteCurrent });
+    if (split.disagreements.length) failures.push(`edge row: the site answering the row's own file while the Worker lagged produced ${split.disagreements.length} disagreement(s), so a route that serves the current build was withheld`);
+    const splitSilent = await deriveEdgeRules([], 'https://example.invalid', workerBehind, { rows: [row], retryMs: 0, siteAsk: async () => ({ status: 404, location: null }) });
+    if (splitSilent.disagreements.length !== 1 || splitSilent.disagreements[0].answered_by !== 'worker') failures.push('edge row: a site that answered nothing did not fall back to the Worker as the authority, or the record does not say which host answered');
+    if (splitSilent.disagreements[0] && splitSilent.disagreements[0].worker_location !== 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.12.16/EON-Android-1.12.16.apk') failures.push('edge row: the Worker\'s own answer was not kept on the record when the site answered nothing');
+    const siteBehind = await deriveEdgeRules([], 'https://example.invalid', async () => ({ status: 302, location: goodAsset }), { rows: [row], retryMs: 0, siteAsk: workerBehind });
+    if (siteBehind.disagreements.length !== 1 || siteBehind.disagreements[0].answered_by !== 'site') failures.push('edge row: a site behind the row was not recorded as the disagreement, which is the whole point of asking it');
   }
   // The two withholdings, told apart. A router that is behind is a wait: re-read once, and a route
   // that has caught up is a row that was never in doubt. A route that is still behind after the re-read
@@ -6707,6 +6720,31 @@ async function workerLatest(base, route) {
   return { status: res.status, location: res.headers.get('location') };
 }
 
+/* THE SITE'S OWN ANSWER, WHICH IS THE ONE A PERSON ACTUALLY GETS.
+
+   The comparison in deriveEdgeRules asks the Worker's /latest/<product>/<os> and holds it to the row.
+   That is the right subject only while the Worker and the site answer the same path the same way, and
+   on 2026-12-28 they did not: /latest/ident/web on the site followed /dl/ident/web and landed on
+   ident-web-v4eeabd5e8d5f-s4ee37d37edc5, which is the row's own file, while the Worker answered
+   ident-web-vb2aa43b-s4ee37d3 - the build before it - for the same path. The feed then recorded a
+   disagreement against the row and published the row's reason instead of a clean comparison, for a route
+   a person downloads from and that was serving the current build the whole time.
+
+   So the site is asked, because the site is the path the page links to and the one a person taps. The
+   site answers /latest with one splat onto /dl, so the first Location is a path on the same host and the
+   file is the answer to a second ask. The Worker's answer is still read and still reported, as a note
+   rather than as the authority, so a Worker that lags stays visible instead of being hidden by the fix. */
+const SITE_BASE = 'https://datum-dl.pages.dev';
+async function siteLatest(base, route) {
+  const first = await workerLatest(base, route);
+  if (!first.location) return first;
+  if (first.location.startsWith('/')) {
+    const second = await workerLatest(base, first.location);
+    return { status: second.location ? second.status : first.status, location: second.location || first.location, via: first.location };
+  }
+  return first;
+}
+
 export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = workerLatest, opts = {}) {
   const getWitness = opts.witnessAsk || workerBody;
   const rowFor = opts.rowFor || (() => null);
@@ -6718,6 +6756,9 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
      workflow printed as today's finding were measured on 13-14 December). The rows are the subject the
      comparison was always about, so ask each row's own route. */
   const rowsToAsk = opts.rows || [];
+  /* The site is asked only when the caller did not bring its own asker: a test that injects one is
+     testing the comparison, and reaching the network from it would make the case depend on a host. */
+  const getSite = opts.siteAsk || (ask === workerLatest ? (route) => siteLatest(SITE_BASE, route) : null);
   const asked = [];
   const ahead = [];
   const rules = [];
@@ -6854,7 +6895,13 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
   for (const r of rowsToAsk) {
     const route = `/latest/${r.product}/${r.os}`;
     if (asked.includes(route)) continue;
-    const { status, location } = await ask(base, route);
+    const workerAnswer = await ask(base, route);
+    const siteAnswer = getSite ? await getSite(route) : null;
+    /* The site answers when it has a redirect with a file in it, because it is the path a person
+       follows; otherwise the Worker's answer stands, and says so. */
+    const useSite = siteAnswer && [301, 302, 307, 308].includes(siteAnswer.status) && siteAnswer.location;
+    const { status, location } = useSite ? siteAnswer : workerAnswer;
+    const workerLocation = workerAnswer ? workerAnswer.location : null;
     asked.push(route);
     if (![301, 302, 307, 308].includes(status) || !location) {
       disagreements.push({
@@ -6882,14 +6929,18 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
          written, and the Worker's own second opinion walked to it. That is the feed lagging by less
          than a generation, not a route that needs fixing, and withholding or noting the row for it
          would take a download away because the router knew something newer. */
-      ahead.push({ product: r.product, os: r.os, route, worker_tag: routerTag, row_tag: r.tag });
+      ahead.push({ product: r.product, os: r.os, route, worker_tag: routerTag, row_tag: r.tag, answered_by: useSite ? 'site' : 'worker', worker: workerLocation });
       continue;
     }
     disagreements.push({
       product: r.product, os: r.os, route, worker: location, feed: r.url, code: 'layers_disagree', source: 'row',
+      answered_by: useSite ? 'site' : 'worker', worker_location: workerLocation,
       router_tag: routerTag, row_tag: r.tag, order,
       reason: `The router answers ${routerTag} for ${route} and the row this generation carries names ${r.tag}. `
-        + `Asked directly because the served tree's /latest family is one splat onto /dl, so no /latest line in the feed asked it. `
+        + (useSite
+          ? `Asked on the site, which is the path the page links to; the Worker answers ${workerLocation || 'nothing'} for the same route. `
+          : `Asked on the Worker, because the site did not answer with a file for this route. `)
+        + `The served tree's /latest family is one splat onto /dl, so no /latest line in the feed asked it. `
         + (RETRY_MS > 0 ? `The route was read again after ${Math.round(RETRY_MS / 1000)}s and still answered ${location}.` : 'The route was not re-read (FEED_ROUTE_RETRY_MS is 0).')
     });
   }
