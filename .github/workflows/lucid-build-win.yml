@@ -401,8 +401,20 @@ jobs:
           # and the same helper: this run owns two lines (where the bytes came from, and what it measured about
           # them), everything else in the body stays, and a duplicate, a missing line or a lost line is red.
           SHA_INST=$(grep -o 'sha256 [0-9a-f]\{64\}' "$OUT" | head -1 | cut -d' ' -f2 || true)
-          bash tools/release/rewrite-body.sh --repo "$REPO" --tag "$TAG" --require "$GITHUB_SHA" \
-            --line "provenance: LUCID for Windows $VERSION, built at commit $GITHUB_SHA on a GitHub runner; installer sha256 ${SHA_INST:-not read from the probe log}" \
+          # THE SENTENCE NAMES THE SOURCE COMMIT, NOT THE RUN'S COMMIT. It said "built at commit $GITHUB_SHA",
+          # and $GITHUB_SHA is the commit this RUN started on - the harness. Measured 2026-12-28 on
+          # lucid-desktop-v1.10.161: the body said "built at commit dcfcaf2d455e ... on a GitHub runner", the
+          # tag is b1397ef863fe, dcfcaf2d455e landed on main eleven minutes after the tag's commit, and the
+          # release's own build-identity documents say source_commit b1397ef863fe, harness_commit dcfcaf2d455e.
+          # The bytes were built from the tagged commit and the sentence called the harness the build.
+          # The source commit is the input this workflow already builds from - desk-identity.mjs is handed it
+          # below as --commit and records it as source_commit - so the sentence and the --require move to it
+          # together: --require is the string the body must contain, and it has to be the commit the bytes came
+          # from, or the read-back is checking the wrong fact.
+          SRC="${{ inputs.source_sha }}"
+          [ -n "$SRC" ] || { echo "FAIL: this run was given no source_sha, so the body cannot name the commit the installer was built from"; exit 1; }
+          bash tools/release/rewrite-body.sh --repo "$REPO" --tag "$TAG" --require "$SRC" \
+            --line "provenance: LUCID for Windows $VERSION, built at commit $SRC on a GitHub runner; installer sha256 ${SHA_INST:-not read from the probe log}" \
             --line "installed: this publish installed the installer twenty times on a Windows runner and attached the probe log as $NAME"
 
       - uses: actions/upload-artifact@v4
