@@ -4,11 +4,11 @@ name: MAKTAB Library Android build
 # fleet learned it needs: an identity check read out of the artifact, an install proof that a run which
 # installed nothing cannot pass, and the launcher-icon check.
 #
-# IT CANNOT BUILD YET, AND THAT IS THE HONEST STATE. MAKTAB has no signing key of its own: MKT_KEYSTORE_B64
-# does not exist, and the module refuses a release build without it rather than signing with another product's
-# key - a package signed with the room's key would install as an update of the room on a phone carrying both.
-# The first run of this workflow therefore stops at "no key", which is a COULD-NOT-RUN and not a build failure.
-# The key is minted by .github/workflows/mkt-key-mint.yml and handed to the credentials lane.
+# THE KEY IS MAKTAB'S OWN, AND THIS FILE STILL REFUSES WITHOUT IT. MAKTAB's key was minted on 2026-12-28 with
+# alias maktab and its secrets (MKT_KEYSTORE_B64 / MKT_KEYSTORE_PASSWORD / MKT_KEY_PASSWORD) were set on this
+# repository; its signer fingerprint is not the room's. The key step below does not assume any of that: if the
+# secret is absent it says so by name and the run stops as a COULD-NOT-RUN, because a package signed with the
+# room's key would install as an update of the room on a phone carrying both.
 on:
   workflow_dispatch:
     inputs:
@@ -29,8 +29,6 @@ jobs:
     name: Build, prove the identity, install it, and read the icon
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      ANDROID_HOME: ${{ github.workspace }}/.android-sdk
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,13 +40,25 @@ jobs:
         run: |
           set -euo pipefail
           # MAKTAB's version lives in the tree. Nothing in this workflow types one.
-          V=$(jq -r '.version // empty' alhayat-room/maktab/version.json 2>/dev/null || true)
+          # The path is the android module's own record, the same place datum-tv keeps its package number.
+          # Read the file, do not assume it: the first run of this workflow named a path that did not exist
+          # and stopped at "carries no version" while the real fault was that there was no file to read.
+          F=maktab-android-src/VERSION.json
+          if [ ! -f "$F" ]; then
+            echo "COULD-NOT-RUN: $F does not exist in this tree, so this cut has no version to name what it builds"
+            exit 3
+          fi
+          V=$(jq -r '.version // empty' "$F")
           if [ -z "$V" ]; then
-            echo "COULD-NOT-RUN: alhayat-room/maktab/version.json carries no version, so this cut cannot name what it builds"
+            echo "COULD-NOT-RUN: $F exists but carries no version, so this cut cannot name what it builds"
             exit 3
           fi
           C=$(python3 -c "import sys;v=sys.argv[1].split('.');print(int(v[0])*10000+int(v[1])*100+int(v[2]))" "$V")
-          echo "maktab $V (versionCode $C) from alhayat-room/maktab/version.json"
+          R=$(jq -r '.versionCode // empty' "$F")
+          if [ -n "$R" ]; then
+            [ "$R" = "$C" ] || { echo "::error::FAIL: $F records versionCode $R and $V derives $C - the record and the rule disagree"; exit 1; }
+          fi
+          echo "maktab $V (versionCode $C) from $F"
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "code=$C" >> "$GITHUB_OUTPUT"
 
@@ -68,6 +78,22 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: The Android SDK this app compiles against
+        # The runner image already carries an SDK. This completes it with the platform and build-tools this app
+        # compiles against and names the directory, rather than installing a second one - and rather than
+        # pointing ANDROID_HOME at a path in the workspace that no step ever creates, which is what the first
+        # run of this workflow did.
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          test -d "$SDK" || { echo "FAIL: there is no Android SDK on this runner at $SDK"; exit 1; }
+          SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          test -n "$SM" || { echo "FAIL: no sdkmanager under $SDK/cmdline-tools"; exit 1; }
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; echo "FAIL: the SDK could not be completed with android-34 and build-tools 34.0.0"; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "sdk $SDK: $(ls "$SDK/platforms" 2>/dev/null | tr '\n' ' ')"
 
       - name: The key, or the refusal that names what is missing
         id: key
@@ -96,13 +122,14 @@ jobs:
           MKT_VERSION_CODE: ${{ steps.v.outputs.code }}
         run: |
           set -euo pipefail
+          # gradle will not compile without sdk.dir; it is written from the SDK the step above named, never typed.
+          test -n "${ANDROID_HOME:-}" || { echo "FAIL: ANDROID_HOME is empty, so gradle has no SDK to compile against"; exit 1; }
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > maktab-android-src/local.properties
           bash maktab-android-src/build-apk.sh
 
       - name: The package says MAKTAB and no foreign key signed it
         if: steps.key.outputs.have_key == 'yes'
         shell: bash
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
         run: |
           set -euo pipefail
           python3 tools/release/apk-identity.py --self-test
@@ -115,8 +142,6 @@ jobs:
       - name: The launcher icon inside the package is the mark
         if: steps.key.outputs.have_key == 'yes'
         shell: bash
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
         run: |
           set -uo pipefail
           APK=maktab-android-src/app/build/outputs/apk/release/app-release.apk

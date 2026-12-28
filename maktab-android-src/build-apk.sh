@@ -42,7 +42,7 @@ python3 "$HERE/tools/asset-scripts.py" --page "$PAGE" --src "$(cd "$HERE/../alha
 
 # 4. THE NUMBERS ARE PASSED, NEVER DEFAULTED. A version that this file invents is a version nobody can
 #    reproduce; the publish run reads them from the tree and passes them with -P.
-: "${MKT_VERSION_NAME:?MKT_VERSION_NAME is not set - the publish run reads it from the tree's VERSION.json}"
+: "${MKT_VERSION_NAME:?MKT_VERSION_NAME is not set - the publish run reads it from maktab-android-src/VERSION.json}"
 : "${MKT_VERSION_CODE:?MKT_VERSION_CODE is not set - the publish run derives it and passes it}"
 case "$MKT_VERSION_NAME" in
   *[!0-9.]*|'') echo "FAIL: MKT_VERSION_NAME '$MKT_VERSION_NAME' is not a dotted number"; exit 1 ;;
@@ -53,9 +53,10 @@ esac
 
 # 5. THE SIGNING KEY IS MAKTAB'S OWN. Android installs an update over an app only when the signature matches,
 #    so a package signed with another product's key is an update of THAT product on a phone carrying both.
-#    There is no MKT_* keystore yet, so this refuses - and that is the honest state rather than a build
-#    signed as something else.
-: "${MKT_KEYSTORE_PATH:?MKT_KEYSTORE_PATH is not set - MAKTAB has no signing key of its own yet, and it will not borrow another product's}"
+#    Note the messages inside ${VAR:?} carry no apostrophes: a quote inside that word is parsed as a quote,
+#    so "product's" opened a quoted region that ran past the closing brace and only balanced against another
+#    apostrophe further down the file. The script passed bash -n and its guards said the wrong thing.
+: "${MKT_KEYSTORE_PATH:?MKT_KEYSTORE_PATH is not set - MAKTAB signs with its own key and will not borrow another product key}"
 [ -f "$MKT_KEYSTORE_PATH" ] || { echo "FAIL: MKT_KEYSTORE_PATH points at $MKT_KEYSTORE_PATH, which is not a file"; exit 1; }
 : "${MKT_KEYSTORE_PASSWORD:?MKT_KEYSTORE_PASSWORD is not set}"
 ALIAS="${MKT_KEY_ALIAS:-maktab}"
