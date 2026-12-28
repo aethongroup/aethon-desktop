@@ -500,7 +500,7 @@
        "status": "not_published",
        "code": "not_built",
        "kind": "missing_build",
-       "reason": "No Android package has been built for the library. It ships as a desktop program, and maktab-library-desktop-v1.0.1 carries a Windows installer, an AppImage and a .deb.",
+       "reason": "No Android package had been built for the library when this cell was measured on 2026-12-28: the router answered not_published/not_built at https://aethon-dl.aethongroup.workers.dev/version/maktab-library/android. What the product IS is not said here - that is a claim about the product and this table may only record what the route answered.",
        "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/maktab-library/android",
        "route_error": "no_release",
        "owner": "the library lane - maktab-library-desktop.yml, which builds the desktop packages",
