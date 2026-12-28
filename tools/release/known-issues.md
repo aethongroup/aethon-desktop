@@ -2329,3 +2329,31 @@ repair, and so would leaving the error unexplained.
 What the item owes: the current documented limit, read from GitHub's own page for the actionlint version in use;
 then either an actionlint upgrade, a documented exemption with the reason, or a real trim - in that order of
 preference.
+
+## A release event runs the workflow as of the release's own commit, so a release cut from an old tree executes old code (recorded 2026-12-28, not fixed)
+
+THE SENTENCE THAT SAVES THE NEXT PERSON THE DERIVATION: **a release event runs the workflow as of the release's
+own commit, not as of main - so any release cut from a tree older than a fix runs the old workflow, however new
+main is.**
+
+Measured 2026-12-28, the night the one-writer change landed (7eec1cb48, 02:19Z): alhayat-room-desktop-v1.5.322
+published at 03:02:14Z from e388c8cc1, and its release event created run 52213825704 with head e388c8cc1. That
+commit's `.github/workflows/downloads-page.yml` has no `mark:` job and no `inputs.writer == '1'` gate - it
+predates the change - so the run did what the old code does: it generated a full document, from 03:03:42Z, and
+the writer dispatched at 03:06:02Z queued behind it inside its own decide job at "One generation at a time -
+queue behind any run already in flight".
+
+So the one-writer design was defeated for one release by the tree the release was built from, and it will be
+defeated for every release cut from a tree older than the change until the lanes re-cut. That is not a flaw in
+the mark design; it is the trigger executing the wrong version of the file.
+
+Two shapes for the fix, both keeping the property that matters - one writer, current code, whatever tree the
+release came from:
+  - the release trigger's first job dispatches the workflow on main (`gh workflow run downloads-page.yml
+    --ref main`) and returns, so the generating run is always main's code; or
+  - the release event is replaced entirely by the mark path on main, and the release job's own checks read the
+    feed on main's code as they already do.
+
+Not built tonight. What it needs before it is built: a fixture proving that a release published from a commit
+without the mark job still produces exactly one generation, on main's code, and that the run it creates is
+identified in the log so a reader can see which tree generated.
