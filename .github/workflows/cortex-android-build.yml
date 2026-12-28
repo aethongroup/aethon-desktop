@@ -485,6 +485,10 @@ jobs:
         # never opened. Two things made that possible and both are gone: a fallback that took any .apk in the
         # workspace, and a tree discovered by pattern because --tree was not passed. A check opens the
         # product's own artifact or it says it could not.
+        # A REPORT-ONLY STEP CANNOT STOP A PUBLISH. The same defect the other nine publishers carried, kept in
+        # its own commit because this step's exits are not the same shape as theirs: it exited 3 when the APK was
+        # not at the workspace root or the product's tree was not in the checkout, which fails the job. It now
+        # writes the finding and exits 0; the severity lives in the words, not the exit code.
         if: always()
         shell: bash
         run: |
@@ -492,14 +496,14 @@ jobs:
           apk=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*-release.apk 2>/dev/null | head -1)
           if [ -z "$apk" ]; then
             echo "COULD-NOT-RUN: no CORTEX-*Android-*-release.apk in the build output, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::error title=No CORTEX-*Android-*-release.apk in the build output::this cut's icon was not measured"
-            exit 3
+            echo "::warning title=No CORTEX-*Android-*-release.apk in the build output::this cut's icon was not measured"
+            exit 0
           fi
           tree="$GITHUB_WORKSPACE/cortex-android-src"
           if [ ! -d "$tree" ]; then
             echo "COULD-NOT-RUN: cortex-android-src is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::error title=cortex-android-src is not in this checkout::the icon in $apk has no source to be compared to"
-            exit 3
+            echo "::warning title=cortex-android-src is not in this checkout::the icon in $apk has no source to be compared to"
+            exit 0
           fi
           { echo "### Launcher icon in $apk"
             echo "tree: $tree (named by this step, not discovered)"
