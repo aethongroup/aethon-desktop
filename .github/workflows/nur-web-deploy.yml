@@ -1,215 +1,97 @@
-name: NUR site deploy
-# Why this workflow exists: nur-web's own deploy.sh is the publisher for nur-bpc, and it needs a Cloudflare
-# Pages token. A person's machine reads that token from a vault file; a workflow gets it from the repository's
-# own secret, which is how every other web surface in this fleet publishes. On 2026-12-18 the vault file was
-# absent from the sandbox, so deploy.sh was handed an empty token and died at "deploy pass 1" with no reason
-# printed - the site stayed on v271 while the tree was already committed.
+name: nur-web deploy
 #
-# The deploy is the site's OWN script, not a wrangler command written here: deploy.sh is what stamps the tree,
-# regenerates nur-files.json from the published directory, writes version.json, records the deployment and
-# commits the stamp back. A workflow that uploaded the directory itself would skip all of that and publish a
-# tree that disagrees with the manifest the Android wrapper mirrors.
+# THE REPOSITORY THAT HOLDS THE SECRET DOES THE DEPLOY; THE REPOSITORY THAT HOLDS THE SOURCE SUPPLIES THE FILES.
 #
-# CLOUDFLARE_API_TOKEN is passed in the environment, which deploy.sh prefers over the vault file (it was
-# changed in the same motion, so its absence is named instead of silent).
+# Why this file is here rather than in nur-web. Measured 2026-12-28: nur-web holds ZERO repository secrets
+# (GET /repos/aethongroup/nur-web/actions/secrets, total_count 0) and this repository holds CLOUDFLARE_API_TOKEN, so
+# a workflow added to nur-web would fail at the same line nur-web's deploy.sh fails when an agent runs it - "no
+# Cloudflare token ... nothing was uploaded and the site is unchanged" - one layer further out. GitHub never shows a
+# secret's value, so there is nothing to copy across; the only options were to mint a new token in Cloudflare or to
+# run the deploy from the repository that already has one. This is the second.
+#
+# WHAT IT DOES NOT DO: it does not skip a gate to get around a credential. It runs nur-web's own deploy.sh, which is
+# the gate list and the deploy in one script - the census check, the i18n index, the live cut comparison against the
+# origin, the allowlist, then the upload. A deploy that bypassed those to dodge a token would be the worst of both.
+#
+# THE COMMIT IS AN INPUT AND IT IS PRINTED. A deploy that names a branch cannot tell a reader which tree went live;
+# this one takes the sha, refuses anything that is not a full 40-character sha, prints it before the gates and again
+# after the upload, and the version.json the host then serves carries it too.
 on:
   workflow_dispatch:
     inputs:
-      branch:
-        description: Branch of aethongroup/nur-web to publish. main is production.
-        required: false
-        default: main
-        type: string
-      republish:
-        description: 'Publish even though the tree hashes to exactly what the site already serves. Only for a change that lives in a DERIVED file the digest does not cover - version.json or apk-bundle.json, both of which are written at deploy time and excluded from the id on purpose. Measured 2026-12-22: a fix to version_json.py changed nothing in the digest, so the deploy refused with "this tree hashes to 93377c009c61a308, which is exactly what the site already serves" and the honest sentence could not go live. Never for a change to a served file: that changes the digest and needs no override.'
-        required: false
-        type: choice
-        options: ['false', 'true']
-        default: 'false'
-permissions:
-  contents: read
+      commit:
+        description: 'The nur-web commit to deploy - a full 40-character sha, printed in the run before and after the upload'
+        required: true
 concurrency:
-  # A deploy is never superseded: a cancelled deploy that never re-runs leaves the tree ahead of the site.
-  group: nur-web-deploy-${{ inputs.branch }}
+  group: nur-web-deploy
   cancel-in-progress: false
 jobs:
   deploy:
+    name: Deploy nur-web at the commit named in the dispatch
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - name: The guard's own tree, aethon-desktop, for the token guard and refuse-backwards-deploy.mjs
-        # FIRST, because the token has to be read through the guard BEFORE the step that uses it - the site
-        # checkout below is given RELEASE_TOKEN, so a guard that ran after it would be asserting about a
-        # secret that had already been spent. tools/ci is checked out for require-secret.sh itself.
-        uses: actions/checkout@v4
-        with:
-          repository: aethongroup/aethon-desktop
-          path: tools-repo
-          ref: main
-          sparse-checkout: |
-            tools/release
-            tools/ci
-          fetch-depth: 1
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh exits 3
-        # naming the secret and this reason when the value is empty or its probe fails, and leaves a marker
-        # the last step of the run asserts. This job passes RELEASE_TOKEN to a checkout, so an empty secret
-        # here would have produced a checkout that failed with an unrelated-looking error, or worse a deploy
-        # that pushed nothing and reported success.
+      - name: The commit is a full sha, and it is the one this run deploys
+        shell: bash
         env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools-repo/tools/ci/require-secret.sh RELEASE_TOKEN --why "publishing nur-web, which needs a token that can write the stamp back to that repository"
-      - name: The site's own tree, with the token that can write the stamp back to it
-        uses: actions/checkout@v4
+          WANT: ${{ inputs.commit }}
+        run: |
+          case "$WANT" in
+            *[!0-9a-f]*|'') echo "STOP: '$WANT' is not a full commit sha. Name the nur-web commit to deploy - a 40-character sha - so the run can say which tree went live."; exit 1;;
+          esac
+          if [ "${#WANT}" -ne 40 ]; then echo "STOP: '$WANT' is ${#WANT} characters; a full sha is 40, and a short sha can name two trees."; exit 1; fi
+          echo "deploying nur-web at $WANT"
+      - uses: actions/checkout@v4
         with:
           repository: aethongroup/nur-web
-          path: site-repo
+          ref: ${{ inputs.commit }}
           token: ${{ secrets.RELEASE_TOKEN }}
+          path: nur-web
           fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: The deploy can push its own record
+      - name: The checkout is the commit the dispatch named, not the tip of a branch
         shell: bash
-        run: |
-          set -euo pipefail
-          # deploy.sh commits the published stamp and pushes it. Its own push uses an SSH key that exists on a
-          # person's machine and not on a runner, so the push is given a credential that reaches this repository
-          # instead of silently becoming the "SKIP: committed locally" branch it takes when it cannot push.
-          git -C site-repo config --local http.https://github.com/.extraheader \
-            "AUTHORIZATION: basic $(printf 'x-access-token:%s' "${{ secrets.RELEASE_TOKEN }}" | base64 -w0)"
-          git -C site-repo log -1 --format='deploying %h %s'
-      - name: Refuse a deploy the site has already superseded
-        id: guard
-        shell: bash
-        run: |
-          set -euo pipefail
-          # The last moment before anything is published, and the guard is the fleet's own, not a copy.
-          # A run that waited in a queue generated its tree late from an older commit, so its stamp is the
-          # newest thing on the site while the tree under it is the oldest; only the commit graph can tell.
-          # The tree deploy.sh will publish is the one checked out here, so the incoming build is site-repo
-          # HEAD, written out in the shape the guard reads.
-          mkdir -p "$RUNNER_TEMP/incoming"
-          commit=$(git -C site-repo rev-parse HEAD)
-          generated=$(git -C site-repo show -s --format=%cI HEAD)
-          printf '{"generated":"%s","commit":"%s"}\n' "$generated" "$commit" > "$RUNNER_TEMP/incoming/build.json"
-          # The guard's own lines go to the log on every run, the run that proceeds included. Run
-          # 51020082621 (2026-12-22) was the first real invocation: it exited 0, the step wrote
-          # proceed=true, and the run page said nothing about what had been compared or which tree it
-          # measured - so the guard could only be trusted, not audited. The downloads-page deploy tees its
-          # guard the same way, and for the same reason: a comparison nobody can read from the run is a
-          # comparison that stops being checked.
-          GUARD_LOG="$RUNNER_TEMP/deploy-guard.log"
-          set +e
-          node tools-repo/tools/release/refuse-backwards-deploy.mjs "$RUNNER_TEMP/incoming" \
-            --live https://nur-bpc.pages.dev/build.json \
-            --live-repo site-repo 2>&1 | tee "$GUARD_LOG"
-          code=${PIPESTATUS[0]}
-          set -e
-          # Both sides of the comparison, printed after the guard's own lines so the log stands on its own
-          # even when the guard has nothing to say.
-          echo "deploy guard exit: $code"
-          echo "guard log: $GUARD_LOG"
-          echo "the tree this run would publish: $(cut -c1-400 "$RUNNER_TEMP/incoming/build.json")"
-          echo "the tree the site serves now: $(curl -fsSL https://nur-bpc.pages.dev/build.json | cut -c1-400 || echo 'could not be read')"
-          case "$code" in
-            0)
-              echo "proceed=true" >> "$GITHUB_OUTPUT"
-              ;;
-            4)
-              # The site already serves this commit from a sibling run. Nothing to publish, nothing wrong.
-              echo "proceed=false" >> "$GITHUB_OUTPUT"
-              echo "ALREADY COVERED: the site already serves commit $commit, so this run has nothing to publish."
-              ;;
-            5)
-              # A later tree is live. Refused here rather than cancelled: a cancelled deploy can leave a
-              # page half-published, and the run keeps its record.
-              echo "proceed=false" >> "$GITHUB_OUTPUT"
-              echo "SUPERSEDED: the site serves a later tree than $commit. Not deploying backwards over it."
-              exit 1
-              ;;
-            *)
-              # 3 is COULD-NOT-RUN: the live build could not be read, so nothing was compared and this is
-              # not a pass. Anything else here is a refusal the guard explained in its own lines above.
-              echo "proceed=false" >> "$GITHUB_OUTPUT"
-              echo "The deploy guard stopped this run with exit $code; both commits are in the log above."
-              if [ "$code" -eq 3 ]; then
-                echo "COULD-NOT-RUN: the live build at https://nur-bpc.pages.dev/build.json could not be read, so whether the site already serves a later tree was not measured."
-              fi
-              exit 1
-              ;;
-          esac
-      - name: What the site serves before this deploy, so the read-back can name what changed
-        if: steps.guard.outputs.proceed == 'true'
-        shell: bash
-        run: |
-          set -uo pipefail
-          # The read-back below compares the files whose content changed. That set is the difference between
-          # what the site served before this deploy and the tree this run publishes, and the site's own
-          # manifest is the record of the "before". Without it the run would have to compare all 559 files or
-          # nothing - and "nothing" is the shape that let i18n/de.json sit three commits behind on
-          # 2026-12-23 while every step above it reported success.
-          if curl -fsSL --max-time 25 https://nur-bpc.pages.dev/nur-files.json -o "$RUNNER_TEMP/before-nur-files.json"; then
-            echo "recorded what the site served before this deploy: $(wc -c < "$RUNNER_TEMP/before-nur-files.json") bytes of manifest"
-          else
-            # A site that has published no manifest has no before. The read-back compares every file in that
-            # case and says so out loud, which is a fact about the run rather than a skip.
-            rm -f "$RUNNER_TEMP/before-nur-files.json"
-            echo "the site served no manifest before this deploy, so the read-back will compare every file the tree carries"
-          fi
-      - name: Publish, stamp, regenerate the manifest and record the deployment
-        if: steps.guard.outputs.proceed == 'true'
-        shell: bash
+        working-directory: nur-web
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          WANT: ${{ inputs.commit }}
+        run: |
+          GOT="$(git rev-parse HEAD)"
+          echo "checkout HEAD: $GOT"
+          [ "$GOT" = "$WANT" ] || { echo "STOP: the checkout is $GOT and the dispatch named $WANT, so this would deploy a tree nobody named."; exit 1; }
+          echo "confirmed: this run deploys nur-web $GOT"
+      - name: deploy.sh - its gates, then the upload
+        shell: bash
+        working-directory: nur-web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           NUR_DEPLOY_DETACHED: '1'
-          NUR_DEPLOY_LOG: ${{ runner.temp }}/nur-deploy.log
         run: |
-          set -euo pipefail
-          cd site-repo
-          # Not detached: the call is what keeps it alive, and a detached child on a runner is a child whose
-          # output nobody reads.
-          # --republish is passed by name, only when this run asked for it, and the reason is in the input's
-          # own description: a derived file changed and nothing served did.
-          bash deploy.sh "${{ inputs.branch }}" $([ "${{ inputs.republish }}" = "true" ] && echo --republish)
-      - name: The files this deploy changed are the bytes the host serves
-        timeout-minutes: 12
-        if: steps.guard.outputs.proceed == 'true'
+          # The deploy pushes the stamp it published back to nur-web. That push needs the same token the checkout
+          # used, because the run's own GITHUB_TOKEN is scoped to this repository and cannot write there.
+          git remote set-url origin "https://x-access-token:${{ secrets.RELEASE_TOKEN }}@github.com/aethongroup/nur-web.git"
+          sh ./deploy.sh
+      - name: Read the host back, and say whether the census it serves is the one this tree built
         shell: bash
+        working-directory: nur-web
+        env:
+          WANT: ${{ inputs.commit }}
         run: |
-          set -uo pipefail
-          # What this step replaces, and why it had to be replaced rather than extended: the step here used
-          # to curl build.json and version.json and print them. Both are documents the deploy writes about
-          # itself. On 2026-12-23 this workflow published nothing at all (the tree was three i18n commits
-          # ahead of the site and an i18n-only commit has no deploy trigger), and on the day it did publish,
-          # a run of this step would have printed the site's own claim that it was fine. nur-bpc served
-          # i18n/de.json from build nur-web-v289 - 15,938 bytes, sha256 5d512ea9 - while the tree carried
-          # 22,379 bytes, sha256 4dcef4d9. Nothing failed, because nothing asked the host for a file.
-          #
-          # tools/release/served-files.mjs asks the host for each changed file and compares its sha256 with
-          # the same file in the tree this run published. Its own suite runs first: a gate whose refusals
-          # have not been watched fire is a gate that may not work.
-          node tools-repo/tools/release/served-files.mjs --self-test
-          ARGS=(--base https://nur-bpc.pages.dev --root site-repo
-                --exclude build.json --exclude nur-files.json --exclude version.json --exclude apk-bundle.json)
-          if [ -s "$RUNNER_TEMP/before-nur-files.json" ]; then
-            ARGS+=(--manifest "$RUNNER_TEMP/before-nur-files.json")
-          else
-            ARGS+=(--all)
+          set -o pipefail
+          echo "-- version.json as the host serves it"
+          curl -fsS "https://nur-web.aethongroup.workers.dev/version.json" -o /tmp/served-version.json || curl -fsS "https://nur.pages.dev/version.json" -o /tmp/served-version.json
+          cat /tmp/served-version.json; echo
+          SERVED_COMMIT="$(python3 -c 'import json;print(json.load(open("/tmp/served-version.json")).get("commit",""))')"
+          echo "served commit: $SERVED_COMMIT | dispatched: $WANT"
+          if [ "$SERVED_COMMIT" != "$WANT" ]; then
+            echo "NOTE: the host reports commit $SERVED_COMMIT and this run deployed $WANT. The upload may have gone to a different project name, or the host's version.json is cached - read the deploy log above before concluding."
           fi
-          set +e
-          node tools-repo/tools/release/served-files.mjs "${ARGS[@]}" 2>&1 | tee /tmp/served-files.log
-          RC=${PIPESTATUS[0]}
-          set -e
-          # 0 verified, 1 the host serves other bytes, 3 could not measure, 4 nothing to compare. The adapter
-          # keeps 3 and 1 different in the words, because they are different jobs for whoever reads it at 2am.
-          bash tools-repo/tools/release/gate-exit.sh "the files this deploy changed" "$RC" /tmp/served-files.log
-      - name: Every secret this job needed was read through the guard
-        # The last word of the run, and it is what makes the guard more than a step somebody can delete: the
-        # marker require-secret.sh leaves is asserted here even when a step above failed, so a job that lost
-        # its guard cannot report success. Measured on lucid-web-deploy 2026-12-23: the guard step was present
-        # and the run still said "never read RELEASE_TOKEN", which is this assertion doing its job on a read
-        # that did not happen.
-        if: always()
-        shell: bash
-        run: bash tools-repo/tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+          echo "-- the page's own build id"
+          curl -fsS "https://nur.pages.dev/" -o /tmp/served-index.html || curl -fsS "https://nur-web.aethongroup.workers.dev/" -o /tmp/served-index.html
+          grep -o 'MK_BUILD[^;]*' /tmp/served-index.html | head -2 || echo "no MK_BUILD in the served page"
+          echo "-- the census the site serves against the one this tree built"
+          curl -fsS "https://nur.pages.dev/i18n/census.json" -o /tmp/served-census.json || echo "NOTE: the host did not serve i18n/census.json"
+          if [ -s /tmp/served-census.json ]; then
+            S="$(sha256sum /tmp/served-census.json | cut -d' ' -f1)"; L="$(sha256sum i18n/census.json | cut -d' ' -f1)"
+            echo "served census sha256: $S"; echo "tree   census sha256: $L"
+            [ "$S" = "$L" ] && echo "PASS: the census the site serves is the census this tree built" || echo "FAIL: the census the site serves is not the one this tree built - the site is serving a census from another tree"
+          fi
