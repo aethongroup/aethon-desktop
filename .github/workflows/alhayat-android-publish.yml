@@ -146,40 +146,6 @@ jobs:
             echo "AH_VERSION_NAME=$VERSION"
             echo "AH_VERSION_CODE=$VCODE"
           } >> "$GITHUB_ENV"
-      - name: The launcher icon inside the built APK is the product's mark (report only)
-        # REPORT ONLY FOR THE FIRST CUT. A product that has never had this check cannot be failed by it on
-        # its first run: a layer this tool cannot read would red a cut over a checker that has not yet proved
-        # itself here. The line says what it measured, and flipping this product to refusing is deleting
-        # --report-only once its report shows the product's own APK against the product's own tree.
-        #
-        # THE PRODUCT'S OWN ARTIFACT OR NOTHING. On 2026-12-28 run 52294114147 measured
-        # tools/android/self-update/alhayat/AlHayat-2.5.0-vc16.apk - an Al-Hayat self-update APK committed in
-        # this repository - against ./nur-android-src, and printed "verdict=different" about EON, a product it
-        # never opened. Two things made that possible and both are gone: a fallback that took any .apk in the
-        # workspace, and a tree discovered by pattern because --tree was not passed. A check opens the
-        # product's own artifact or it says it could not.
-        if: always()
-        shell: bash
-        run: |
-          set +e
-          apk=$(ls "$GITHUB_WORKSPACE"/AlHayat-*.apk 2>/dev/null | head -1)
-          if [ -z "$apk" ]; then
-            echo "COULD-NOT-RUN: no AlHayat-*.apk in the build output, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::error title=No AlHayat-*.apk in the build output::this cut's icon was not measured"
-            exit 3
-          fi
-          tree="$GITHUB_WORKSPACE/alhayat-android-src"
-          if [ ! -d "$tree" ]; then
-            echo "COULD-NOT-RUN: alhayat-android-src is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::error title=alhayat-android-src is not in this checkout::the icon in $apk has no source to be compared to"
-            exit 3
-          fi
-          { echo "### Launcher icon in $apk"
-            echo "tree: $tree (named by this step, not discovered)"
-            python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --apk "$apk" --tree "$tree" --report-only \
-              || echo "COULD-NOT-RUN: the icon check did not answer, so nothing is claimed about this icon"
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-
       - name: Write the identity document the fleet reader reads
         shell: bash
         run: |
@@ -263,6 +229,41 @@ jobs:
       # The page probe is the instrument for everything the open proof asserts, and asking it means a
       # WebSocket to the WebView's devtools socket. websocket-client is not in the runner image, so a
       # missing package would read as every assertion failing rather than as the dependency it is.
+      # A CHECK THAT READS THE APK RUNS AFTER THE APK IS BUILT. This step sat before Build the APK, so it opened a file that could not exist yet: on 2026-12-28 run 52299151270 it exited 3 with no AlHayat-*.apk in the build output, every step after it was skipped including the build, and the cut produced nothing. It was honest and in the wrong place. Its logic is unchanged; only its position is.
+      - name: The launcher icon inside the built APK is the product's mark (report only)
+        # REPORT ONLY FOR THE FIRST CUT. A product that has never had this check cannot be failed by it on
+        # its first run: a layer this tool cannot read would red a cut over a checker that has not yet proved
+        # itself here. The line says what it measured, and flipping this product to refusing is deleting
+        # --report-only once its report shows the product's own APK against the product's own tree.
+        #
+        # THE PRODUCT'S OWN ARTIFACT OR NOTHING. On 2026-12-28 run 52294114147 measured
+        # tools/android/self-update/alhayat/AlHayat-2.5.0-vc16.apk - an Al-Hayat self-update APK committed in
+        # this repository - against ./nur-android-src, and printed "verdict=different" about EON, a product it
+        # never opened. Two things made that possible and both are gone: a fallback that took any .apk in the
+        # workspace, and a tree discovered by pattern because --tree was not passed. A check opens the
+        # product's own artifact or it says it could not.
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          apk=$(ls "$GITHUB_WORKSPACE"/AlHayat-*.apk 2>/dev/null | head -1)
+          if [ -z "$apk" ]; then
+            echo "COULD-NOT-RUN: no AlHayat-*.apk in the build output, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error title=No AlHayat-*.apk in the build output::this cut's icon was not measured"
+            exit 3
+          fi
+          tree="$GITHUB_WORKSPACE/alhayat-android-src"
+          if [ ! -d "$tree" ]; then
+            echo "COULD-NOT-RUN: alhayat-android-src is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error title=alhayat-android-src is not in this checkout::the icon in $apk has no source to be compared to"
+            exit 3
+          fi
+          { echo "### Launcher icon in $apk"
+            echo "tree: $tree (named by this step, not discovered)"
+            python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --apk "$apk" --tree "$tree" --report-only \
+              || echo "COULD-NOT-RUN: the icon check did not answer, so nothing is claimed about this icon"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: The page probe's one dependency
         shell: bash
         run: |
