@@ -117,17 +117,35 @@ def main(argv=None):
 
     problems = [g['refuses'] for g in GUARDS if not holds(text, g)]
     if args.shell_version:
-        m = re.search(r'<meta name="build" content="alhayat-room-web-(\d+)\.(\d+)\.(\d+)"', text)
+        # THE STAMP IS THE SITE'S CONTENT ID NOW, AND THIS CHECK STILL DEMANDED A RELEASE NUMBER. The page's
+        # <meta name="build"> moved to the content id at 1.5.321 (build.sh writes it from build-id.py), and
+        # bundle-page.py followed it on 2026-12-28 - but this guard kept matching alhayat-room-web-<x.y.z>, so
+        # run 52249083673's page, composed correctly at 1.5.323 with content id v277358342ced, was refused for
+        # declaring "no room shell" while carrying one. Measured here: the page the run built is byte-identical
+        # to the one this tree composes (5746586 bytes, sha256 52ea2fe6...), so nothing was lost between compose
+        # and package - only this line could not read it.
+        #
+        # BOTH FORMS ARE READ, AND NEITHER IS GUESSED. A content id must be a content id; the legacy
+        # release-number form is still checked for being older than the tree, because a package cut from an
+        # older tree would still open an older room. Anything else is refused by name rather than passed.
+        m = re.search(r'<meta\s+name=["\']build["\']\s+content=["\']([^"\']+)["\']', text)
         if not m:
-            problems.append('the page declares no room shell (<meta name="build" content="alhayat-room-web-x.y.z">), '
-                            'so which room it opens cannot be measured')
+            problems.append('the page declares no room shell (<meta name="build" content="...">), so which room '
+                            'it opens cannot be measured')
         else:
-            have = tuple(int(x) for x in m.groups())
-            want = tuple(int(x) for x in args.shell_version.split('.'))
-            if have < want:
-                problems.append('the page declares room shell %s and this tree builds %s: the package would open '
-                                'a room older than the one we deploy'
-                                % ('.'.join(map(str, have)), args.shell_version))
+            have = m.group(1).strip()
+            if re.match(r'^v[0-9a-f]{7,}$', have):
+                pass  # the site's content id: the parity check compares it with what the site serves
+            elif re.match(r'^alhayat-room-web-\d+\.\d+\.\d+$', have):
+                h = tuple(int(x) for x in have.rsplit('-', 1)[1].split('.'))
+                want = tuple(int(x) for x in args.shell_version.split('.'))
+                if h < want:
+                    problems.append('the page declares room shell %s and this tree builds %s: the package would '
+                                    'open a room older than the one we deploy'
+                                    % ('.'.join(map(str, h)), args.shell_version))
+            else:
+                problems.append('the page declares a room shell this guard cannot read: %r - neither a content id '
+                                '(v plus hex) nor alhayat-room-web-<x.y.z>' % have)
     if problems:
         sys.exit('refusing to build: ' + '; '.join(problems))
     print('page guards: %d of %d hold' % (len(GUARDS), len(GUARDS)))

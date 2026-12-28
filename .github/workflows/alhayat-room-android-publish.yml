@@ -299,13 +299,30 @@ jobs:
             || { cat /tmp/apk-version.txt; echo "FAIL: the page inside the built APK disagrees with itself (see above), so this package would ship a number its program does not agree with"; exit 1; }
           echo "the page inside the APK agrees with itself: $(cat /tmp/apk-version.txt)"
           OUT=$(python3 alhayat-room-android-src/page-guards.py --page /tmp/inapk.html --version-from-page)
-          WANT="${{ inputs.version }} ${{ inputs.version_code }}"
+          # THE NUMBER COMES FROM THE TREE, NOT FROM THE DISPATCH. A hand dispatch that says one number while the
+          # tree carries another is a cut that cannot publish and cannot say why - run 52249083673 was asked for
+          # 1.5.323 10823 and that happened to match, but nothing made it match, and the next hand dispatch will
+          # not be so lucky. version.json is the one source; the versionCode is derived from it by the same rule
+          # the page's own stamp uses (major*10000 + minor*100 + patch), and an input that disagrees is reported
+          # rather than obeyed.
+          TREE_VN=$(node -p "require('./alhayat-room/app/version.json').version")
+          TREE_VC=$(python3 -c "import json;v=json.load(open('alhayat-room/app/version.json'))['version'];a,b,c=(int(x) for x in v.split('.'));print(a*10000+b*100+c)")
+          WANT="$TREE_VN $TREE_VC"
+          if [ "${{ inputs.version }}" != "$TREE_VN" ] || [ "${{ inputs.version_code }}" != "$TREE_VC" ]; then
+            echo "::warning title=the dispatch disagrees with the tree::this run was asked for ${{ inputs.version }} ${{ inputs.version_code }} and the tree carries $WANT; the tree is what this package will be"
+          fi
           [ "$OUT" = "$WANT" ] || { echo "FAIL: the page inside the APK says '$OUT' and this run was asked for '$WANT'"; exit 1; }
-          grep -q "content=\"alhayat-room-web-$SHELL_V\"" /tmp/inapk.html \
-            || { echo "FAIL: the page inside the APK does not declare room shell alhayat-room-web-$SHELL_V, which is the shell this tree builds"; exit 1; }
+          # THE STAMP IS THE CONTENT ID THE SITE SERVES, NOT A RELEASE NUMBER. This line demanded
+          # content="alhayat-room-web-<version>" and the page stopped carrying that form at 1.5.321, when the
+          # site moved to build-id.py's content id - so after the guard above was taught to read the id, this
+          # grep would have refused the same page one line later. The id is derived here from the same script
+          # the composer and the site use, so there is one source and not a third copy of the rule.
+          TREE_CID=$(python3 tools/release/build-id.py alhayat-room --from-tree alhayat-room/app)
+          grep -q "content=\"$TREE_CID\"" /tmp/inapk.html \
+            || { echo "FAIL: the page inside the APK does not declare content id $TREE_CID, which is the page this tree builds"; exit 1; }
           unzip -p "$APK" assets/build-identity.json > /tmp/inapk-identity.json || { echo "FAIL: the APK carries no assets/build-identity.json"; exit 1; }
           echo "build identity inside the APK:"; cat /tmp/inapk-identity.json
-          echo "PASS: the packaged page carries alhayat-room-web-$SHELL_V, $OUT, and the credit line"
+          echo "PASS: the packaged page carries content id $TREE_CID, $OUT, and the credit line"
 
       - name: The number this build carries is above the one already on a phone
         if: ${{ inputs.feed_only != true }}
