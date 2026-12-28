@@ -8,6 +8,11 @@ right size passes. On 2026-12-22 the DATUM site was serving sentrix-icon-v2.webp
 which is not the mark SENTRIX ships - and no check noticed; it was found by eye.
 This is that check.
 
+REPORT ONLY. This compares drawings and prints findings; it gates nothing. Where it runs in
+hygiene-checks.yml it is deliberately not a gate, because the tree still carries real mismatches and a gate
+that reds on the known state teaches everyone to ignore red. Every run says so in its own output, at the top
+and in the totals line, so a green run is never read as a verified mark.
+
 How it judges. Every icon is decoded, trimmed to its ink (alpha > 8), resampled to
 a fixed 96x96 grid, and compared to the product's approved master the same way.
 Names, sizes, and file formats are irrelevant: what is compared is the drawing.
@@ -691,13 +696,16 @@ def main(argv):
         print(json.dumps(results, indent=1))
     else:
         for r in results:
-            print('%-16s %-18s %-52s iou %-6s col %-6s %s'
+            print('REPORT ONLY: this compares each icon to its approved master and prints what it finds. It gates '
+              'nothing - a run that prints no MISMATCH is a run that found none, not a verified mark.')
+        print('%-16s %-18s %-52s iou %-6s col %-6s %s'
                   % (r['status'], r['product'], r['surface'], r.get('iou', '-'), r.get('rgb', '-'),
                      r.get('detail', '')))
         counts = {}
         for r in results:
             counts[r['status']] = counts.get(r['status'], 0) + 1
         print('totals: ' + ', '.join('%s %d' % (k, v) for k, v in sorted(counts.items())))
+        print('REPORT ONLY: nothing was gated by this run.')
     bad = [r for r in results if r['status'] in ('MISMATCH', 'UNREADABLE', 'KNOWN-DEFECT MISSING',
                                                  'KNOWN-DEFECT CLEARED')]
     return 0 if not bad else 1
