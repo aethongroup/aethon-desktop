@@ -283,83 +283,30 @@ function showSplash() {
   // file in the same run - and the renderer page, which is a plain file URL with no query, loaded every
   // time. Baking it in leaves the splash loading the same shape as the page that never fails, and it
   // keeps this file one file.
-  const safeBg = /^#[0-9a-fA-F]{6}$/.test(String(BACKGROUND)) ? BACKGROUND : '#05070f';
-  // THE RUNTIME COPY GOES WHERE THE APP MAY WRITE, NOT BESIDE ITS OWN CODE. It was
-  // path.join(__dirname, 'splash-runtime.html'), and in an installed .deb __dirname is
-  // /opt/EON/resources/app.asar - a file, so the parent of that path is not a directory and the write
-  // failed with ENOTDIR on every launch of EON 1.12.23's linux package. The packaged fallback covered it
-  // (the window came up), but a runtime copy that can never be written is not a fallback, it is a dead
-  // branch with an error line. userData is a real writable directory on every platform and in both the
-  // packaged and the unpackaged app, so the copy is made there and the fallback stays for the case where
-  // even that fails.
-  /* ONE FILE PER LAUNCH, NOT ONE FILE FOR EVERY LAUNCH. It was splash-runtime.html, one name in userData for
-     every instance this machine has ever run - and on 2026-12-23 that file loaded and painted its mark in the
-     sandbox proof at 01:38:35 and then answered ERR_FAILED (-2) for the very next launch of the same package at
-     01:39:55. A path every launch rewrites is a path one launch can read while another is rewriting it, and
-     the failure it produces looks like a splash that never drew. The pid makes it this launch's own file, and
-     the sweep below keeps the directory from growing one small file per launch. */
-  const runtimeSplash = path.join(app.getPath('userData'), 'splash-runtime-' + process.pid + '.html');
-  try {
-    const dir = app.getPath('userData');
-    const dayAgo = Date.now() - 24 * 3600 * 1000;
-    for (const f of fs.readdirSync(dir)) {
-      if (!/^splash-runtime-.*\.html$/.test(f)) continue;
-      const full = path.join(dir, f);
-      try { if (fs.statSync(full).mtimeMs < dayAgo) fs.unlinkSync(full); } catch (e) { /* another instance's file */ }
-    }
-  } catch (e) { /* the sweep is housekeeping; the launch does not depend on it */ }
-  // A load that arrives after the splash is gone is not an error, and it must not become one: the retry below
-  // used to throw on a null window and the throw was swallowed as an unhandled rejection.
+  /* THE OPENING SCREEN IS ONE FILE IN THE PACKAGE, AND NOTHING IS WRITTEN AT LAUNCH.
+   *
+   * It used to be two: the packaged splash.html, and a copy of it written into userData on every launch so the
+   * product's background colour could be handed over in a query string (a file URL with a query failed once, so the
+   * colour was baked into the copy instead). Measured on the room's 1.5.322 cut, run 52199626895: that copy was
+   * written with writeFileSync, stat-ed successfully, and then refused by the renderer twice - ERR_FAILED (-2) on the
+   * path and again as an explicit file:// URL - so the launch fell back to the packaged splash, which is the screen a
+   * person gets and the one that never proved its own mark drew. The file existed; the load failed anyway, for a
+   * reason this process cannot see. A file that does not need to exist cannot fail to load, so
+   * tools/desktop/assemble.mjs bakes the product's background into the packaged splash and this code loads that one
+   * file. No pid in a filename, no sweep of old copies, no write on the path a person waits on.
+   *
+   * A load that fails is still tried the other way round before it is given up: loadFile resolves a path itself and
+   * a file:// URL does not, and the two can disagree about the same file. Then the splash is dropped rather than
+   * left as a white rectangle, because a white rectangle is worse than no opening screen. */
   const loadSplash = (file) => {
     if (!splash || splash.isDestroyed()) return Promise.resolve();
     return splash.loadFile(file);
   };
-  let splashFile = splashPath;
-  try {
-    /* THE COPY CARRIES ITS OWN MARK, NOT A RELATIVE ONE. splash.html names the mark `src="icon.png"`, which
-       is the file beside it in the package. The runtime copy is written to userData, so the same relative src
-       asked for userData/icon.png - a directory the icon was never in. FERRY 0.1.20 logged
-       "opening screen painted: {"bg":"rgb(7, 16, 24)","mark":{"w":0,"h":0}}" on both windows and linux: the
-       background painted, the logo did not, and the screen was exactly the empty rectangle the splash exists
-       to prevent. The copy rewrites the src to the packaged icon's own absolute file URL, which resolves from
-       any directory, and the line below says which URL it used. */
-    const iconUrl = require('url').pathToFileURL(iconPath).href;
-    fs.writeFileSync(runtimeSplash, fs.readFileSync(splashPath, 'utf8')
-      .replace(/background: #[0-9a-fA-F]{6}/, 'background: ' + safeBg)
-      .replace('src="icon.png"', 'src="' + iconUrl + '"'));
-    splashFile = runtimeSplash;
-    /* WHAT WAS WRITTEN, NOT ONLY THAT IT WAS WRITTEN. The linux leg of the room's 1.5.274 cut wrote this copy and
-       then failed to load it - "opening screen could not be loaded: ERR_FAILED (-2) loading
-       file:///home/runner/.config/alhayat-room/splash-runtime-4672.html" - and fell back to the packaged splash, so
-       the first thing a user sees is the fallback. Nothing in that log said whether the file existed, how big it
-       was, or whether the path was the one written. This line says all three, so the next run answers the question
-       instead of leaving it to a guess. */
-    const st = fs.statSync(runtimeSplash);
-    console.log('opening screen: the runtime copy names the mark as ' + iconUrl + ' (' + runtimeSplash + ', ' + st.size + ' bytes)');
-  } catch (e) {
-    console.error('opening screen: could not prepare the runtime copy, loading the packaged one (' + e.message + ')');
-  }
-  loadSplash(splashFile)
+  loadSplash(splashPath)
     .catch((e) => {
-      // One retry, then gone. A splash that cannot load must not sit there as a white rectangle: that is
-      // worse than no splash at all, and it is what shipped in run 48762711168 because assemble.mjs did
-      // not copy this file.
-      console.error('opening screen could not be loaded: ' + (e && e.message) + ' - retrying once with ' + splashPath);
-      /* THE COPY IS TRIED AGAIN THE OTHER WAY ROUND BEFORE IT IS ABANDONED. loadFile resolves a path itself; a
-         file URL does not, and the two can disagree about the same file. The failure above names a file:// URL, so
-         the second attempt asks for exactly that URL rather than asking loadFile to build it again. */
-      const retrySame = () => {
-        if (!splash || splash.isDestroyed()) return Promise.resolve();
-        return splash.loadURL(require('url').pathToFileURL(runtimeSplash).href);
-      };
-      return (splashFile === runtimeSplash
-        ? retrySame().catch((e0) => {
-            let said = '';
-            try { said = ' (the copy is ' + (fs.existsSync(runtimeSplash) ? fs.statSync(runtimeSplash).size + ' bytes on disk' : 'not on disk') + ')'; } catch (err) { said = ' (and it could not be stat-ed: ' + err.message + ')'; }
-            console.error('opening screen: the runtime copy failed as a file URL too: ' + (e0 && e0.message) + said + ' - falling back to the packaged one');
-            return loadSplash(splashPath);
-          })
-        : loadSplash(splashPath)).catch((e2) => {
+      console.error('opening screen could not be loaded: ' + (e && e.message) + ' - retrying once as a file URL');
+      if (!splash || splash.isDestroyed()) return Promise.resolve();
+      return splash.loadURL(require('url').pathToFileURL(splashPath).href).catch((e2) => {
         console.error('opening screen could not be loaded twice: ' + (e2 && e2.message) + ', so none is shown');
         dropSplash();
       });

@@ -615,6 +615,38 @@ for (const f of COPIED) {
   copyFileSync(join(template, f), join(out, f));
 }
 
+/* THE OPENING SCREEN CARRIES ITS OWN BACKGROUND, BAKED HERE RATHER THAN AT LAUNCH.
+ *
+ * Until 2026-12-28 the shell wrote a copy of splash.html into userData on every launch and asked a renderer to
+ * load it, because the background belongs to the product and the packaged file belongs to the shell. Measured on
+ * the room's 1.5.322 cut (run 52199626895): the copy was written with writeFileSync, stat-ed successfully, and then
+ * refused by the renderer twice - ERR_FAILED (-2) on the file path and again as an explicit file:// URL - so the
+ * launch fell back to the packaged splash. A file that existed and a load that failed, for a reason the app cannot
+ * see, on the screen a person sees first. A file that does not need to exist cannot fail to load, so the
+ * background is baked into the package: one file, the product's colour, nothing written at launch.
+ *
+ * This runs for every product that uses this template, which is every desktop product in the fleet. */
+{
+  const p = join(out, 'splash.html');
+  const bg = /^#[0-9a-fA-F]{6}$/.test(String(background)) ? background : '#05070f';
+  let s = readFileSync(p, 'utf8');
+  if (!s.includes('background: #05070f')) {
+    console.error('FAIL: the template splash.html no longer carries the shell background #05070f, so this step cannot bake the product background into the package - and a splash that paints the shell colour on a product page is the defect this replaces.');
+    process.exit(1);
+  }
+  s = s.split('background: #05070f').join('background: ' + bg);
+  /* THE QUERY-STRING READER GOES WITH IT. It existed so a runtime copy could be handed the product's colour; with
+   * the colour in the file there is nothing to hand over, and a script that reads a parameter nothing passes is a
+   * line that reads as if something still does. */
+  s = s.replace(/\n<script>[\s\S]*?<\/script>/, '\n');
+  writeFileSync(p, s);
+  if (!s.includes('background: ' + bg) || /<script>/.test(s)) {
+    console.error('FAIL: the packaged splash.html does not carry ' + bg + ' with no script, so the opening screen this package would show is not the one this step wrote.');
+    process.exit(1);
+  }
+  console.log('opening screen: the packaged splash carries ' + bg + ' and no launch writes a copy of it');
+}
+
 /* update-check.cjs is vendored, and a vendored copy is a copy that drifts. tools/desktop/shared/ holds the
  * one the products share; the shell carries a byte-identical copy so the packaged app resolves it beside
  * main.js. Compare the two here, by bytes, and refuse the package that carries a different policy than the

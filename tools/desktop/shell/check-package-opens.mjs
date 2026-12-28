@@ -60,7 +60,9 @@ const WRITTEN_AT_RUNTIME = new Set([
   'update-dismissed.json', // written when a person dismisses an update row
   'splash-window.png',     // a screenshot the harness can ask for
   'main-window-first.png', // the same, for the first frame of the main window
-  'splash-runtime.html',   // written by the shell when it renders the splash from the product's own page
+  /* 'splash-runtime.html' LEFT THIS LIST ON 2026-12-28: the shell no longer writes a copy of the splash into
+     userData at launch - the product's background is baked into the packaged splash.html by assemble.mjs. An older
+     package still may, so the name is not refused, it is simply not expected. */
   'tray.png'               // written by the harness when it photographs the tray
 ]);
 
