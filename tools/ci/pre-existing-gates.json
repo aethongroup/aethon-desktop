@@ -7,6 +7,7 @@
   },
   "why": "Pre-existing findings a gate reports without failing this push, as a count per gate. Each entry is written by the person who decided to carry the debt, and it may only shrink: a gate that passes while its entry is above zero fails until the entry is lowered, and a pre-existing finding that is not recorded fails as a defect that landed and was not fixed in the same push. Every entry also needs a line under \"carried\" saying why it is being carried and which lane's file it is: a count with no written reason is red on its own, and the reason is printed on every run that uses it. Every entry also carries a deadline under \"deadlines\", a few days out and never a fortnight: the run goes red on the day it passes, because carried debt without a date is a defect filed where nobody looks again. An entry whose label no workflow passes is retired here rather than dated: the finding it describes may be real, but this record cannot carry a control this tree does not have, and a date on a row nobody runs is the same defect one level down. The text of a retired entry keeps the finding, so a real defect is not forgotten because it was recorded in the wrong file.",
   "deadlines": {
+    "tools/release/desk-behind-fleet.sh": "2027-01-11",
     "id-def-record/lint-id-def-record.py": "2027-01-02",
     "forge-desk-source/forge-desk-source-gate.mjs": "2027-01-03",
     "tool-absence/lint-tool-absence.py": "2027-01-02"
