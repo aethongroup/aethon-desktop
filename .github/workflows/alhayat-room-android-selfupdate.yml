@@ -92,14 +92,43 @@ jobs:
           say() { echo "=== $*"; }
           could() { echo "COULD-NOT-RUN: $*"; exit 3; }
           fail() { local m="$*"; case "$m" in FAIL:*) ;; *) m="FAIL: $m" ;; esac; echo "::error::$m"; }
+          # THE SCREEN IS READ FROM THE DEVICE'S OWN TREE, AND A FAILED READ SAYS SO.
+          # Run 52263742017 read nothing off a screen that plainly carried the offer: its frame shows
+          # "تحديث جاهز · 1.5.325" with the green تحديث button, and this function returned the empty string,
+          # because `uiautomator dump /sdcard/ui.xml` failed and the redirect threw the reason away. Three
+          # attempts, straight off the device with no file in between, and the last attempt's own words kept
+          # in the artifact - a read that cannot happen must be a fact in the log, not a blank.
+          ui_xml() {
+            local i out
+            for i in 1 2 3; do
+              out=$(timeout 45 adb exec-out uiautomator dump --compressed /dev/tty 2>&1)
+              case "$out" in
+                *"<node"*) printf '%s' "$out" > "$OUT/ui-$1-$i.xml"; printf '%s' "$out"; return 0 ;;
+              esac
+              printf '  ui dump attempt %s for %s said: %s\n' "$i" "$1" "$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-200)"
+              sleep 3
+            done
+            printf '%s' "$out" > "$OUT/ui-$1-failed.txt"
+            return 1
+          }
           texts() {
-            timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-            timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | sed -n '1,40p' | tr '\n' '|'
+            local x
+            x=$(ui_xml "$1" 2>/dev/null) || { printf ''; return 1; }
+            printf '%s' "$x" | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | sed -n '1,40p' | tr '\n' '|'
+          }
+          # THE BANNER ITSELF, BY THE HANDLE THE APP GIVES IT. UpdateRow sets contentDescription="update-row",
+          # so the offer is a node that either exists or does not - independent of the wording of the line and
+          # of the language the app is in.
+          banner() {
+            local x
+            x=$(ui_xml "$1-banner" 2>/dev/null) || { printf ''; return 1; }
+            printf '%s' "$x" | tr '>' '\n' | grep 'content-desc="update-row"' | sed -n '1p' | sed 's/^ *//'
           }
           shot() {
             timeout 40 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
             echo "  $1: $(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes | focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
-            echo "  $1 on screen: $(texts)"
+            echo "  $1 on screen: $(texts "$1" || echo '<the device tree could not be read - see ui-$1-*.xml>')"
+            echo "  $1 offer node: $(banner "$1" || echo '<no update-row node>')"
           }
           tap() { local o rc; o=$(timeout 30 python3 tools/android/tap-text.py "$1" --timeout 15 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
           version_code() { adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | sed -n '1p'; }
@@ -132,22 +161,31 @@ jobs:
           # green تحديث button at the top of the entry screen. A gate that names the shape of the
           # control it expects, instead of reading what is on the screen, reds a working app. So this walk reads
           # the screen, and the app's own log is evidence beside it rather than the thing that decides.
-          ONSCREEN=$(texts)
+          ONSCREEN=$(texts after-launch || true)
+          BANNER=$(banner after-launch || true)
           OFFER=$(timeout 40 adb logcat -d 2>/dev/null | grep -m1 "AlHayatUpdate.*update offered" || true)
           echo "the app's own check said: ${OFFER:-<nothing>}"
           echo "the screen says: ${ONSCREEN:-<nothing readable>}"
-          case "$ONSCREEN" in
-            *"$WANT_VERSION"*) say "the screen offers $WANT_VERSION" ;;
-            *) if [ -n "$OFFER" ]; then say "the log offers a build; the screen text could not be read: $OFFER"; else
-                 could "neither the screen nor the app's log names $WANT_VERSION after $SETTLE s on the entry screen, so the instrument never saw an offer - that is not a verdict about the update"; fi ;;
-          esac
+          echo "the offer node says: ${BANNER:-<none>}"
+          # THE OFFER IS PROVEN BY ANY ONE OF THREE INSTRUMENTS, AND THE ONE THAT DECIDES WHETHER AN UPDATE
+          # HAPPENED IS STILL THE PACKAGE MANAGER. A banner that names an older version than the feed is a
+          # stale offer, not a missing one: the walk presses it, and the versionCode afterwards is the answer.
+          SEEN=no
+          case "$ONSCREEN" in *"$WANT_VERSION"*) SEEN=yes; say "the screen offers $WANT_VERSION" ;; esac
+          [ "$SEEN" = no ] && [ -n "$BANNER" ] && { SEEN=yes; say "the offer node is on screen: $BANNER"; }
+          [ "$SEEN" = no ] && [ -n "$OFFER" ] && { SEEN=yes; say "the app's own log offers a build: $OFFER"; }
+          if [ "$SEEN" = no ]; then
+            if [ -z "$ONSCREEN" ] && [ -z "$BANNER" ]; then
+              could "the device's own view tree could not be read at all (ui-after-launch-*.xml is in the artifact), so whether an offer was on screen was not measured - that is the instrument, not the update"
+            fi
+            could "no offer of $WANT_VERSION on the entry screen after $SETTLE s, by any of the three instruments - the screen read $([ -n "$ONSCREEN" ] && echo 'returned text without it' || echo 'returned nothing')"
+          fi
 
           # WHAT THE BANNER IS, not only what it says. A press that opens nothing can mean the view has no
           # listener, or that the listener ran and the dialog never came up, and those are two different
           # repairs. The node's own attributes - class, clickable, bounds - separate them, and the frame alone
           # cannot: run 50410107014's two frames are identical and the tap landed on the button.
-          timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-          timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -E '1\.5\.26|تحديث' | sed 's/^/  node: /' | sed -n '1,6p'
+          ui_xml banner-node 2>/dev/null | tr '>' '\n' | grep -E 'content-desc="update-row"|تحديث' | sed 's/^/  node: /' | sed -n '1,6p' || true
 
           # The button the person presses, by its own label.
           tap "$WANT_VERSION" >/dev/null 2>&1 || true
@@ -162,7 +200,7 @@ jobs:
           PRESSED=0
           for i in $(seq 1 12); do
             sleep 5
-            T=$(texts)
+            T=$(texts installer || true)
             case "$T" in
               *Update*|*Install*|*تحديث*|*تثبيت*)
                 say "the system installer is up (attempt $i)"
