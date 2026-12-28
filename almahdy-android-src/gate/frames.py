@@ -106,6 +106,27 @@ def centre_tolerance(density):
     """Two dp in pixels, the smallest shift a person could see, and never less than two pixels."""
     return max(2.0, round(2.0 * density, 1))
 
+def is_torn_sliver(w, h, density=None, min_dp=None, ratio=None):
+    """A frame the strip caught mid-draw, not a mark.
+
+    ALMAHDY run 52173015985 caught f07 as an 8x1150 px sliver at x=712 of a 720 px screen, between a 168x165
+    frame and a 145x145 frame, while the app's own clock in the same log said it painted 72.5 px at 383-428 ms.
+    The strip samples on a cadence, so a screen caught while it is being drawn can show a band of ink and not a
+    mark. Main's ruling, 2026-12-28: drop a frame whose ink is a full-height sliver narrower than the smallest
+    legitimate mark, say so with the frame's name, and never let the rule become "drop frames that fail".
+
+    Two-sided on purpose, because a rule that only ever drops frames is the same lie as a check that only ever
+    goes green: a mark is roughly square, so a box ten times taller than it is wide is not a mark; and a narrow
+    box that is also short - a rule, a line of text - is not a sliver of the screen either.
+    """
+    density = DENSITY if density is None else density
+    min_dp = float(os.environ.get('MARK_MIN_DP', '24')) if min_dp is None else min_dp
+    ratio = float(os.environ.get('MARK_SLIVER_RATIO', '10')) if ratio is None else ratio
+    if w <= 0 or h <= 0:
+        return False
+    return (h / float(w)) >= ratio and (w / density) < min_dp
+
+
 def _self_test():
     """The centring rule, against the frames it has actually been handed - including tonight's false red."""
     n = fail = 0
@@ -135,6 +156,12 @@ def _self_test():
     case('the tolerance is two dp at this density', centre_tolerance(1.5) == 3.0 and centre_tolerance(3.0) == 6.0,
          '%.1f, %.1f' % (centre_tolerance(1.5), centre_tolerance(3.0)))
     case('no insets at all leaves only the screen centre', legit_centres(960, [], 1.5) == [480.0])
+    # THE TORN FRAME THAT FAILED RUN 52173015985: an 8x1150 px sliver beside a 168x165 and a 145x145 frame.
+    case('the sliver that failed run 52173015985 is dropped', is_torn_sliver(8, 1150, 3.0))
+    case('a real mark of 168x165 is kept', not is_torn_sliver(168, 165, 3.0))
+    case('a real mark of 145x145 is kept', not is_torn_sliver(145, 145, 3.0))
+    case('a narrow but short box - a rule, a line of text - is kept', not is_torn_sliver(8, 40, 3.0))
+    case('a tall box wide enough to be a mark is kept', not is_torn_sliver(120, 1400, 3.0))
     print(('SELF-TEST PASS: %d cases' % n) if not fail else ('SELF-TEST FAILED: %d of %d' % (fail, n)))
     return 0 if not fail else 1
 
@@ -652,10 +679,25 @@ MARK_SETTLE_PX = float(os.environ.get('MARK_SETTLE_PX', '2'))
 if launch_marks and inapp_marks:
     a = (strict.get(launch_marks[-1][0]) or launch_marks[-1][2])[0] / DENSITY
     reads = []
+    reads = []
+    dropped = []
     for m in inapp_marks:
-        bw = (strict.get(m[0]) or m[2])[0]
-        reads.append((m[0], os.path.basename(m[1]), bw, bw / DENSITY))
-    # Every reading, in the order the strip caught them, before anything is judged. A row that
+        bw0 = (strict.get(m[0]) or m[2])[0]
+        bh0 = (strict.get(m[0]) or m[2])[1]
+        if is_torn_sliver(bw0, bh0):
+            dropped.append((os.path.basename(m[1]), bw0, bh0))
+            continue
+        reads.append((m[0], os.path.basename(m[1]), bw0, bw0 / DENSITY))
+    # A DROPPED FRAME IS SAID OUT LOUD, one line each, with its name: a red that disappears because a frame was
+    # dropped has to be visible to the person reading the log, or the rule becomes a way to make reds go away.
+    for _n, _w, _h in dropped:
+        print('MARK FRAME DROPPED: %s is a %dx%d px sliver (%.1f dp wide, %.0f:1) - narrower than the smallest '
+              'legitimate mark (%.0f dp), so it is a torn composite and is not read as a size'
+              % (_n, _w, _h, _w / DENSITY, (_h / float(_w)) if _w else 0, float(os.environ.get('MARK_MIN_DP', '24'))))
+    if not reads:
+        not_measured.append('COULD-NOT-MEASURE: every frame that carried the app\'s own opening mark was a torn '
+                            'sliver (%s), so its size was not read at all'
+                            % ', '.join('%s %dx%d' % d for d in dropped))
     # prints only the number it used cannot be checked by the person reading it.
     print('APP MARK READINGS: the app\'s own opening mark in %d frame(s), in order: %s'
           % (len(reads), '; '.join('%s %.1f dp (%d px)' % (n, dp, px) for _k, n, px, dp in reads)))
@@ -780,7 +822,7 @@ if launch_marks and inapp_marks:
         declared = float(declared) if declared else None
     except ValueError:
         declared = None
-    if settled is None and declared is not None:
+    if reads and settled is None and declared is not None:
         r = reads[0][3]
         print('APP MARK DECLARED: the page declares its in-app opening mark at %.1f dp; %s reads %.1f dp '
               '(difference %.1f dp) and the platform splash drew %.1f dp (difference %.1f dp)'
@@ -796,7 +838,7 @@ if launch_marks and inapp_marks:
             bad.append('FAIL: the page declares its opening mark at %.1f dp and the platform splash drew '
                        '%.1f dp on this device: the hand-over jumps %.1f dp (allowed %.0f)'
                        % (declared, a, abs(declared - a), MARK_AGREEMENT_DP))
-    elif settled is None:
+    elif reads and settled is None:
         # A sample that cannot be settled is could-not-measure with every reading printed, not a
         # red about the app: nothing here measured a size, so nothing here says the hand-over jumps.
         not_measured.append(
@@ -805,7 +847,7 @@ if launch_marks and inapp_marks:
             'on this run, so its size is not settled and the hand-over is not judged against the '
             'platform splash\'s %.1f dp'
             % (len(reads), ', '.join('%.1f dp' % r[3] for r in reads), MARK_SETTLE_PX, a))
-    else:
+    elif settled is not None:
         b = settled[1][3]
         print('APP MARK SETTLED: %s and %s agree at %.1f dp, and that pair is the size judged '
               'against the splash' % (settled[0][1], settled[1][1], b))
