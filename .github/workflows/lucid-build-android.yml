@@ -1369,6 +1369,7 @@ jobs:
           #     unreadable) - the job carries on and annotates NOT MEASURED with the reason, so a missing
           #     instrument cannot block a release and cannot pass quietly either
           bash tools/release/provenance-step.sh "${{ inputs.tag }}" --repo "${{ github.repository }}"
+          bash tools/release/name-the-commit.sh "${{ inputs.tag }}" --commit "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --soft-3
       - name: Say plainly that a signed build was kept back
         if: steps.build.outputs.signed == 'release' && inputs.publish != 'true'
         shell: bash
