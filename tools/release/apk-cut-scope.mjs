@@ -1,10 +1,18 @@
 #!/usr/bin/env node
 // Does THIS push need a new Al-Hayat APK?
 //
-// The question is about the shell, not the payload. The app reads the live page, so a page-only change is
-// already on the phone the moment the page deploys; only a change to the shell - the Android source, its
-// manifest, its assets, its build - makes a new package necessary. Cutting on a page change would dispatch a
-// cut on almost every deploy, and a gate that fires on the normal case teaches everyone to ignore it.
+// YES WHEN THE PAGE CHANGES. The belief this file carried until 2026-12-28 was that "the app reads the live
+// page, so a page-only change is already on the phone the moment the page deploys". That is false for this
+// product, and it was measured by opening the published package rather than by reading the tree: the release
+// asset AlHayat-Room-1.5.324.apk carries assets/app.html, 5,747,493 bytes, and the page the web served at that
+// version appears inside it verbatim - workspace.js (103,171 bytes) and styles.css (275,542 bytes) are whole-file
+// substrings of that app.html, 910/910 and 2650/2650 of their long lines present. The package's dex serves its
+// own assets to the WebView from a loopback server; it never asks the host for the page. A page-only push
+// therefore reached the web and no phone at all, which is what happened five times: page 1.5.316 and 1.5.317
+// while the pointer stayed at 1.5.315, then 1.5.319, 1.5.320, 1.5.321 and 1.5.322 while it stayed at 1.5.318.
+//
+// So the shell is the Android source AND the page, because the page travels inside the package. Only the
+// pointer file (apk.json) stays out: the cut writes it, and counting it would make every cut dispatch the next.
 //
 // USAGE
 //   git diff --name-only <before> <sha> | node tools/release/apk-cut-scope.mjs
@@ -14,9 +22,9 @@
 // The workflow reads `cut=` out of the output; everything else is the reason, printed so a skip is never silent.
 import { execFileSync } from 'node:child_process';
 
-// THE SHELL IS THE ANDROID SOURCE AND NOTHING ELSE. alhayat-room/app is the page: the app fetches it, so it is
-// the payload's business. The pointer file inside it (apk.json) is written by the cut itself and is not a
-// change either way - counting it would make every cut dispatch the next one.
+// THE SHELL IS THE ANDROID SOURCE AND THE PAGE. alhayat-room/app is packaged into assets/app.html, so a change
+// there is a change to what a phone runs. The pointer file inside it (apk.json) is written by the cut itself and
+// is not a change either way - counting it would make every cut dispatch the next one.
 const SHELL = /^alhayat-room-android-src\//;
 const PAGE = /^alhayat-room\/app\//;
 const POINTER = /^alhayat-room\/app\/apk\.json$/;
@@ -33,9 +41,10 @@ export function decide(files) {
   }
   if (page.length) {
     return {
-      cut: 0,
-      why: 'apk-cut: SKIPPED - the page changed and the shell did not. The app reads the live page, so this '
-        + 'deploy already reached a phone without a new package. Files:\n'
+      cut: 1,
+      why: 'apk-cut: cutting - the page changed, and this product packages its page. Measured 2026-12-28 by '
+        + 'opening AlHayat-Room-1.5.324.apk: it carries assets/app.html (5,747,493 bytes) and its dex serves that '
+        + 'copy from loopback, so a page fix reaches a phone only in a new package. Files:\n'
         + page.slice(0, 20).map((f) => '  ' + f).join('\n'),
     };
   }
@@ -47,8 +56,12 @@ export function decide(files) {
 }
 
 const SELF_TEST = [
-  // the normal case tonight: a page-only deploy must pass, with a sentence, and cut nothing
-  { name: 'page only', files: ['alhayat-room/app/app.js', 'alhayat-room/app/styles.css'], cut: 0, says: /the shell did not/ },
+  // THE CASE THAT USED TO PASS AND MUST NOT: a page-only deploy. The files are real ones - both are served by the
+  // room today and both were found inside the published package's assets/app.html - because a fixture invented
+  // beside the rule would share the rule's assumption and prove nothing.
+  { name: 'page only', files: ['alhayat-room/app/workspace.js', 'alhayat-room/app/styles.css'], cut: 1, says: /this product packages its page/ },
+  // the pointer the cut writes is still not a cause, or every cut would dispatch the next
+  { name: 'page and the cut pointer', files: ['alhayat-room/app/workspace.js', 'alhayat-room/app/apk.json'], cut: 1, says: /this product packages its page/ },
   // a shell change must red until the APK follows
   { name: 'shell change', files: ['alhayat-room-android-src/app/src/main/java/com/datum/alhayat/nativeui/RoomsScreen.java'], cut: 1, says: /the shell changed/ },
   // both: the shell wins
