@@ -643,6 +643,44 @@ jobs:
           echo "the pointer on main names this build; the deploy this run asks for carries it to the host"
           echo "the served payload is proved by alhayat-room-web-deploy.yml: 'Read the live origin back' and 'The Android app follows the payload this deploy just made live'"
 
+      # A RELEASE MUST LEAVE THE FEED AND THE SITE CURRENT ON ITS OWN, INSIDE THE PUBLISH THAT MADE IT.
+      # These two steps were a separate `follow-up` job until 2026-12-28, and that job had never once dispatched
+      # the site: its second step used $VN, a value the publish job exports into ITS environment, so on run
+      # 52268457780 (job 161642435874) it died at line 2 with "/home/runner/work/_temp/....sh: line 2: VN:
+      # unbound variable" and the room's site was never asked to follow a cut. A notice that depends on a value
+      # from a job it does not share is a notice that has never run.
+      #
+      # The feed half is also not a dispatch and a hope. Asking for a generation returns whether the request was
+      # accepted, not whether the feed carries this cut, so the row is read back and waited for: a cut whose
+      # release exists and whose feed still advertises the previous version is the 2026-12-26 defect (1.5.259
+      # published at 15:32:41Z, datum-dl still on 1.5.258 at 15:38) and it fails here instead.
+      - name: The feed carries what this run published
+        if: ${{ inputs.build_only != true }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          VERSION="${VERSION:-$(node -p "require('./alhayat-room/app/version.json').version")}"
+          [ -n "$VERSION" ] || { echo "FAIL: this run published a release and cannot name the version whose row the feed should carry"; exit 1; }
+          # -R IS LOAD-BEARING: `gh workflow run` resolves the workflow through the git repository it stands in.
+          if ! gh workflow run downloads-page.yml --ref main -R "$GITHUB_REPOSITORY"; then
+            echo "::error::the release is published and the feed was not asked to regenerate, so the feed will keep advertising the previous version until some unrelated push to main. That is how a person installs an old APK and reports a bug that is already fixed."
+            exit 1
+          fi
+          echo "asked downloads-page.yml for a generation on main; waiting for the feed to carry $VERSION"
+          node tools/release/feed-carries-cut.mjs --product alhayat-room --version "$VERSION" --platform android --timeout 900 --interval 20
+
+      - name: Ask the room's site to carry what this cut just published
+        if: ${{ inputs.build_only != true }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="${VERSION:-$(node -p "require('./alhayat-room/app/version.json').version")}"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-web-deploy.yml/dispatches" \
+            -f ref=main -f "inputs[reason]=the cut published $VERSION; the site follows the app" >/dev/null
+          echo "dispatched the room web deploy after publishing $VERSION"
+
       - name: Every secret this run needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report
@@ -659,45 +697,3 @@ jobs:
         if: ${{ always() }}
         shell: bash
         run: node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" finish cut
-
-  follow-up:
-    needs: [publish]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      # A RELEASE MUST LEAVE THE FEED CURRENT ON ITS OWN. The feed's deploy is gated on refs/heads/main for a
-      # measured reason - a release run on a product branch once deployed a tree main had moved past - but the
-      # consequence was never noticed: the release event fires the generation on the TAG ref, the generation
-      # computes, and the deploy is skipped. Nothing fails, nothing is red, and the feed stays on the previous
-      # version until some unrelated push to main happens to carry it. Measured 2026-12-26: 1.5.259 published
-      # at 15:32:41Z and datum-dl still advertised 1.5.258 at 15:38, because the only main push was a patch
-      # push six minutes later.
-      #
-      # So the release asks for a generation ON MAIN, which reads main's tree and cannot produce a feed naming a
-      # commit main does not have. That is why this route and not "let the tag's deploy through": a tag whose
-      # commit is an ancestor of main would still publish the tag's tree, which is the 2026-12-22 defect again.
-      - name: The feed carries what this run published
-        if: ${{ inputs.feed_only != true }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          # the release is published by now; the generation reads main, so a feed that names this version needs
-          # this version's release to exist, which it does.
-          # -R IS LOAD-BEARING: this job checks nothing out, and `gh workflow run` resolves the workflow
-          # through the git repository it is standing in - without -R it dies with "fatal: not a git
-          # repository", which is what happened on 1.5.262's publish at 16:10Z.
-          if ! gh workflow run downloads-page.yml --ref main -R "$GITHUB_REPOSITORY"; then
-            echo "::error::the release is published and the feed was not asked to regenerate, so the feed will keep advertising the previous version until some unrelated push to main. That is how a person installs an old APK and reports a bug that is already fixed."
-            exit 1
-          fi
-          echo "asked downloads-page.yml for a generation on main; it reads main's tree and will name this release"
-      - name: Ask the room's site to carry what this cut just published
-        if: ${{ inputs.build_only != true }}
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          set -euo pipefail
-          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-web-deploy.yml/dispatches" \
-            -f ref=main -f "inputs[reason]=the cut published $VN; the site follows the app" >/dev/null
-          echo "dispatched the room web deploy after publishing $VN"
