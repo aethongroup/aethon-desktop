@@ -109,32 +109,41 @@ jobs:
 
       - name: A data path answers data, and a page path answers the page
         # THE OTHER HALF OF THE SAME DEPLOY. The handler is in functions/[[path]].js, and whether it is actually
-        # serving is a fact about the host, not about the tree: a deploy that uploaded the page but not the
-        # function looks identical from here. So after the digest matches, this asks the two documents that made
-        # the function necessary and one page route. Three endings, kept apart: a data path answering the page is
-        # a FAIL, a page route that lost its shell is a FAIL, and a host that answered nothing is COULD-NOT-RUN.
+        # serving is a fact about the host, not about the tree: a deploy that uploaded the page but not the function
+        # looks identical from here. So after the digest matches, this asks the two documents that made the function
+        # necessary and one page route.
+        #
+        # A FAILURE IS RE-READ FOR A BOUNDED WINDOW, because a fresh deployment's edge reads exactly like a broken
+        # handler. Measured 2026-12-28 in run 52382936850: this gate read /version.json as 200-with-the-page at
+        # 20:51:22, and the same path answered a JSON 404 twenty seconds later - the deployment was correct and the
+        # gate was early. Nothing is skipped: if the paths are still wrong when the window closes, this exits 1.
+        # Three endings stay apart: a data path answering the page is a FAIL, a page route that lost its shell is a
+        # FAIL, and a host that answered nothing at all is COULD-NOT-RUN.
         run: |
           set -uo pipefail
-          fail=0
-          for p in /version.json /build.json; do
-            body=$(curl -sS --max-time 20 "$SITE$p?cb=$RANDOM" 2>/dev/null) || body=''
-            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$p?cb=$RANDOM" 2>/dev/null) || code=''
-            if [ -z "${code:-}" ] || [ "$code" = "000" ]; then
-              echo "COULD-NOT-RUN: $SITE$p answered nothing, so whether the fallback handler is serving was not measured. Nothing here is a verdict about the page." >&2
-              exit 3
-            fi
-            if [ "$code" != "404" ]; then
-              echo "FAIL: $SITE$p answered $code, so a data path is still coming back as the landing page. The handler is not serving." >&2
-              fail=1
-            fi
-            case "$body" in *'<!doctype html'*|*'<!DOCTYPE html'*) echo "FAIL: $SITE$p answered the page's HTML rather than data." >&2; fail=1;; esac
-            echo "$p -> $code"
+          any_answer=0
+          for attempt in $(seq 1 8); do
+            fail=0
+            line=""
+            for p in /version.json /build.json; do
+              body=$(curl -sS --max-time 20 "$SITE$p?cb=$RANDOM" 2>/dev/null) || body=''
+              code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$p?cb=$RANDOM" 2>/dev/null) || code=''
+              case "${code:-}" in ''|000) code=nothing ;; *) any_answer=1 ;; esac
+              [ "$code" = "404" ] || fail=1
+              case "$body" in *'<!doctype html'*|*'<!DOCTYPE html'*) fail=1 ;; esac
+              line="$line $p->$code"
+            done
+            page_code=$(curl -sS -o /tmp/page.html -w '%{http_code}' --max-time 20 "$SITE/?cb=$RANDOM" 2>/dev/null) || page_code=''
+            case "${page_code:-}" in ''|000) page_code=nothing ;; *) any_answer=1 ;; esac
+            [ "$page_code" = "200" ] || fail=1
+            grep -qi 'Al-Hayat Room' /tmp/page.html 2>/dev/null || fail=1
+            echo "attempt $attempt:$line page->$page_code"
+            [ "$fail" = 0 ] && { echo "the data paths answer data and the page path answers the page"; exit 0; }
+            [ "$attempt" -lt 8 ] && sleep 10
           done
-          page_code=$(curl -sS -o /tmp/page.html -w '%{http_code}' --max-time 20 "$SITE/?cb=$RANDOM" 2>/dev/null) || page_code=''
-          if [ "${page_code:-}" != "200" ]; then
-            echo "FAIL: $SITE/ answered ${page_code:-nothing}, so the page this run published is not what a visitor lands on." >&2
-            fail=1
+          if [ "$any_answer" = 0 ]; then
+            echo "COULD-NOT-RUN: $SITE answered nothing on any attempt, so whether the fallback handler is serving was not measured. Nothing here is a verdict about the page." >&2
+            exit 3
           fi
-          grep -qi 'Al-Hayat Room' /tmp/page.html || { echo "FAIL: $SITE/ answered 200 with a body that is not this page." >&2; fail=1; }
-          [ "$fail" = 0 ] && echo "the data paths answer data and the page path answers the page"
-          exit "$fail"
+          echo "FAIL: after eight attempts over about 80 seconds, a data path still answers the landing page, or the page route lost its shell. The handler is not serving." >&2
+          exit 1
