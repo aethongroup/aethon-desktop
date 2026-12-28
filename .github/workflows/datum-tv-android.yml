@@ -465,6 +465,13 @@ jobs:
           test "$STATE" = "false" || { echo "FAIL: $TAG is still a draft (isDraft=$STATE) after the publish step"; exit 1; }
           echo "published $TAG, with the APK verified on the draft first"
 
+          # THE BODY NAMES THE COMMIT THIS RUN BUILT, and a build id is not a commit: this fleet writes a build
+          # id as v plus eight hex and it is a content hash of the web tree (tools/release/build-id.py), so a
+          # reader cannot resolve it to a tree. The notes above are written inline in this step, which is why
+          # datum-tv-android-v1.0.8 and v1.0.9 were published naming nothing; the sentence now comes from the
+          # one script every publisher calls, so it cannot drift lane by lane. $GITHUB_SHA is this run's own
+          # checkout - the tree this APK was built from, not the branch tip at some later moment.
+          bash tools/release/name-the-commit.sh "$TAG" --commit "$GITHUB_SHA" --soft-3
           bash tools/release/provenance-step.sh $TAG
 
       - name: Stop this job's build status lease

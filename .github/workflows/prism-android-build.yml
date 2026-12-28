@@ -524,6 +524,30 @@ jobs:
           echo "published and read back: $(basename "$BACK") $(stat -c%s "$BACK") bytes"
           sha256sum "$BACK"
 
+      - name: The release's provenance, read back from the release itself
+        # THE BODY NAMES THE COMMIT THIS RUN BUILT, and a build id is not a commit: this fleet writes a build id
+        # as v plus eight hex and it is a content hash of the web tree (tools/release/build-id.py), so a reader
+        # cannot resolve it to a tree. One call, the same one every publisher makes, so the sentence cannot
+        # drift lane by lane.
+        #
+        # THIS STEP IS HERE BECAUSE THE LANE ABOVE IS THE ONE THAT CREATES THE RELEASE. Measured 2026-12-27:
+        # prism-android-v1.0.158 was published by this workflow at 23:43 and its body said only "built from
+        # prism-payload-v1.0.158-v2721", because the sentence was written inline in the publish step and this
+        # file carried no call to the script that writes it. The sibling workflow prism-build-android.yml has
+        # the call and does not create releases; a call in the wrong file is a check that agrees with itself.
+        #
+        # Runs even when an earlier step failed: the record of what built these bytes must exist whether the
+        # publish got as far as the release or stopped at a gate before it. --soft-3 keeps "there is nothing to
+        # write onto" from becoming an outage of its own; a body that was read and still does not carry the
+        # commit is exit 1 and fails this job.
+        if: ${{ always() && inputs.publish == 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          bash tools/release/name-the-commit.sh "${{ inputs.tag }}" \
+            --commit "${{ github.sha }}" --repo "$RELEASES_REPO" --soft-3
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: PRISM-Android-${{ inputs.version }}-${{ steps.build.outputs.signed }}
