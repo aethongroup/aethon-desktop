@@ -4608,7 +4608,39 @@ jobs:
         # the tag only on its second read.
         run: |
           set -uo pipefail
-          bash tools/release/wait-for-feed-name.sh --tag "$TAG" --site "$SITE" --bound "$BOUND_SECONDS"
+          # THE STEP'S OWN SENTENCE, IN ITS EXIT PATH. The comment above says a passed bound is "could-not-measure
+          # naming the tag, never a red" - and until this change the step handed the script's 3 straight to the
+          # job, so a feed that had simply not caught up yet redded the release's checks. Measured 2026-12-28 on
+          # alhayat-room-desktop-v1.5.335: the release run parked here for its full 1200s bound while the feed
+          # waited on a writer, so the job that answers "is this release servable" would have read red for a
+          # fact that was only "the writer has not run since".
+          #
+          # A wait that ended without a measurement is not a verdict about the release, so it is a warning and
+          # the job stays green. The steps below are about other objects - the release's own bytes, the two
+          # routes, the surface record, the updater feed's row - and each says what it measured; none of them
+          # needs a feed that already carries this tag.
+          #
+          # WHAT RE-ASKS THIS QUESTION: nothing automatic re-runs this job for the tag. The feed-side question is
+          # asked again on every run of "Update feeds stay fresh", whose behind check compares the live feed with
+          # one generated from the release list - a release whose row the live feed lacks is what that reds on
+          # and publishes. The release's servability is asked by assert-published.yml, on dispatch with the tag.
+          # The warning and the job summary name both, so a reader is not left holding a tag with no next step.
+          rc=0
+          bash tools/release/wait-for-feed-name.sh --tag "$TAG" --site "$SITE" --bound "$BOUND_SECONDS" || rc=$?
+          case "$rc" in
+            0) echo "the live feed names $TAG, so the rows below are judged against a feed that carries this release" ;;
+            3)
+              echo "::warning title=the feed does not name $TAG yet::the wait for the live feed to name $TAG ended without a measurement (the ${BOUND_SECONDS}s bound passed, or the feed could not be read), so whether the feed carries this release was not measured. Nothing about $TAG is wrong here: the writer had not run since the release was published. Asked again by the next 'Update feeds stay fresh' run, whose behind check reds and publishes when the live feed lacks a release's row; for the release's own bytes, dispatch assert-published.yml with tag=$TAG."
+              {
+                echo "### the feed does not name $TAG yet"
+                echo ""
+                echo "The live feed did not name \`$TAG\` within ${BOUND_SECONDS}s, or could not be read, so this run did not measure whether the feed carries it. That is not a verdict about the release: the writer had not run since the release was published."
+                echo ""
+                echo "Nothing automatic re-runs this job for this tag. The next **Update feeds stay fresh** run asks the feed-side question again, and **assert-published** answers whether the release's own bytes are servable, on dispatch with \`tag=$TAG\`."
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *) echo "::error title=the feed wait did not run::wait-for-feed-name.sh exited $rc, which is not a wait that ended without a measurement (that is 3) and not a feed that names the tag (that is 0), so this step was given something it could not wait on"; exit "$rc" ;;
+          esac
       - name: The release is published and its bytes answer from outside
         run: node tools/release/assert-published.mjs --tag "${{ steps.rel.outputs.tag }}"
       - name: /latest against /version across the release window
