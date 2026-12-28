@@ -74,38 +74,49 @@ THE CLASSES, and which of them is a red:
 - `AUTH-BEFORE-ROUTE` - a 401/403 that names itself; the route table sits behind an auth wall. Not a swallow.
 - `UNREAD` - the probe could not complete. Says so rather than counting as a pass.
 
-MEASURED 2026-12-28 12:08 EET, 20 hosts, four impossible paths and one identity document each:
+MEASURED 2026-12-28 20:48 EET, 21 hosts, four impossible paths and one identity document each, by
+`python3 tools/ci/catchall-audit.py`. The class names below are that tool's own: `CONTRACT-HELD` is the contract
+holding, `HTML-404` is an honest status with a page where data was asked, `FALLBACK-SWALLOWED` is the shell served at
+200 for a path that cannot exist - the red - and `NO-IDENTITY` is a host with no identity document to read.
 
 | host | product | class | what it answered |
 | --- | --- | --- | --- |
-| ident-web.pages.dev | IDENT | SHELL-AT-200 | 200 + HTML on 3 of 4 paths; `/api/nope` 401 |
-| datum-tv.pages.dev | DATUM TV | SHELL-AT-200 | 200 + HTML on 4 of 4 |
-| datum-hub-4o8.pages.dev | DATUM hub | SHELL-AT-200 | 200 + HTML on 4 of 4 |
-| maktab-library.pages.dev | Maktab Library | SHELL-AT-200 | 200 + HTML on 4 of 4 |
-| datum-dl.pages.dev | the download door | HTML-404 | 404 + HTML on 4 of 4 |
-| almahdy-store.pages.dev | ALMAHDY | HTML-404 | 404 + HTML on 3; `/api/nope` 401 |
-| almahdy-store-gate.pages.dev | ALMAHDY gate | HTML-404 | 404 + HTML on 3; `/api/nope` 401 |
-| lucid-aethon.pages.dev | LUCID | HTML-404 | 404 + HTML on 3; `/api/nope` 404 JSON |
-| prism-axd.pages.dev | PRISM | HTML-404 | 404 + HTML on 3; `/api/nope` 404 JSON |
-| aethon-eon.pages.dev | EON | HTML-404 | 404 + HTML on 3; `/api/nope` 404 JSON |
-| aethonforge.pages.dev | FORGE | HTML-404 | 404 + HTML on 4 of 4 |
-| datumhq.pages.dev | DATUM HQ | HTML-404 | 404 + HTML on 4 of 4 |
-| nur-bpc.pages.dev | NUR | HTML-404 | 404 + HTML on 4 of 4 |
-| alhayat-789.pages.dev | AL-HAYAT | HTML-404 | 404 + HTML on 4 of 4 |
-| orion-2t5.pages.dev | ORION / ORBIT | HTML-404 | 404 + HTML on 3; `/api/nope` 404 JSON |
+| ident-web.pages.dev | IDENT | CONTRACT-HELD | 404 + JSON on 4 of 4 |
+| datum-tv.pages.dev | DATUM TV | CONTRACT-HELD | 404 + JSON on 4 of 4 |
 | cortex-datum.pages.dev | CORTEX | CONTRACT-HELD | 404 + JSON on 4 of 4 |
 | aethon-dl.aethongroup.workers.dev | the router | CONTRACT-HELD | 404 + JSON on 4 of 4 |
 | datum-dl.aethongroup.workers.dev | the router | CONTRACT-HELD | 404 + JSON on 4 of 4 |
 | alhayat-room.aethongroup.workers.dev | AL-HAYAT ROOM | CONTRACT-HELD | 404, plain or empty body |
-| sentrix.aethongroup.workers.dev | IDENT console | CONTRACT-HELD | 404 + JSON on 4 of 4; no `/version.json` - known, the console publishes a meta build tag instead, recorded in `apk-behind-sites.tsv` |
+| sentrix.aethongroup.workers.dev | IDENT console | CONTRACT-HELD, NO-IDENTITY | 404 + JSON on 4 of 4; no `/version.json` - the console publishes a meta build tag instead, recorded in `apk-behind-sites.tsv` |
+| datum-hub-4o8.pages.dev | DATUM hub | FALLBACK-SWALLOWED | shell at 200 on 2 of 4 |
+| maktab-library.pages.dev | Maktab Library | FALLBACK-SWALLOWED | shell at 200 on 4 of 4 |
+| alroom.pages.dev | AL-HAYAT ROOM page | FALLBACK-SWALLOWED | shell at 200 on 1 of 4 |
+| datum-dl.pages.dev | the download door | HTML-404 | 404 + HTML on 4 of 4 |
+| aethonforge.pages.dev | FORGE | HTML-404 | 404 + HTML on 4 of 4 |
+| datumhq.pages.dev | DATUM HQ | HTML-404 | 404 + HTML on 4 of 4 |
+| nur-bpc.pages.dev | NUR | HTML-404 | 404 + HTML on 4 of 4 |
+| alhayat-789.pages.dev | AL-HAYAT | HTML-404 | 404 + HTML on 4 of 4 |
+| almahdy-store.pages.dev | ALMAHDY | HTML-404 | 404 + HTML on 3; `/api/nope` behind auth |
+| almahdy-store-gate.pages.dev | ALMAHDY gate | HTML-404 | 404 + HTML on 3; `/api/nope` behind auth |
+| lucid-aethon.pages.dev | LUCID | HTML-404 | 404 + HTML on 3; `/api/nope` 404 JSON |
+| prism-axd.pages.dev | PRISM | HTML-404 | 404 + HTML on 3; `/api/nope` 404 JSON |
+| aethon-eon.pages.dev | EON | HTML-404 | 404 + HTML on 3; `/api/nope` 404 JSON |
+| orion-2t5.pages.dev | ORION / ORBIT | HTML-404 | 404 + HTML on 3; `/api/nope` 404 JSON |
 
-Four reds, each with the lane that owns the site: IDENT, DATUM TV, HUB, Maktab Library. A `SHELL-AT-200` host is a
-red and never a pass, and until the site's own fallback answers a JSON 404, every check that reads that host must
-treat a 200 body it cannot parse as a miss and say so in its output.
+Seven hosts hold the contract, three swallow the fallback, eleven are honest about the status and still answer a page
+where a program asked for data.
 
-The old checker's note of 2026-12-13 said six product sites answer the shell. That was the `HTML-404` class and it
-was still true today, at eleven. The class nobody was catching is the one above it: four hosts answer the shell
-with a 200, and a status check cannot see that, because the status is the thing that lies.
+What moved since the 12:08 read, all of it measured rather than reported: IDENT and DATUM TV went from
+`SHELL-AT-200` to `CONTRACT-HELD`, CORTEX and both routers held. HUB is still a red and its handler is in
+aethongroup/datum-hub (main `b26a9ebd`, and the branch the pin names as `722c6c63`) with the page deploying from
+aethon-desktop main `3d0c27dc5f`; the row above is what the host answered at 20:48, before that deploy landed.
+AL-HAYAT ROOM's page appears in this table for the first time and is a red: its handler is in the alhayat-handout
+tree and ships with the next deploy of that site. Maktab Library is open and is not a lane's to fix from here - its
+repository is the estate's only private one and its Pages project sits on a Cloudflare account whose token answers
+403 code 10000.
+
+The class nobody was catching is `FALLBACK-SWALLOWED`: a status check cannot see it, because the status is the thing
+that lies.
 
 ## A withdrawn address on a pages.dev hostname cannot be purged, so it ages out and that is the whole plan
 
