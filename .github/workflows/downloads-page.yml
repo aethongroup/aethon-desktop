@@ -422,6 +422,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      # For the nudge below: asking the poller is a dispatch, not a generation.
+      actions: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -438,6 +440,17 @@ jobs:
         run: |
           set -uo pipefail
           bash tools/release/feed-dirty.sh set --repo "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID" --sha "$GITHUB_SHA"
+          # A MARK NOBODY READS IS NOT A REQUEST. feed-due.yml's */5 clock is what turns a mark into a generation,
+          # and in this repository a cron is not a guarantee: measured 2026-12-28, feed-due.yml was active with a
+          # */5 cron from 02:19:03Z and had not fired once by 02:43Z, while the mark from run 52208569462 sat on
+          # refs/heads/feed-dirty-52208569462 unanswered. So the arrival nudges the poller after it marks. This is
+          # still not an arrival starting a generation: feed-due decides, and it refuses to ask the writer while
+          # one is already running. The clock stays as the backstop for a nudge that is lost.
+          if gh workflow run feed-due.yml --repo "$GITHUB_REPOSITORY" --ref main; then
+            echo "nudged the poller: feed-due.yml, which reads this mark and asks the writer if it is due"
+          else
+            echo "the poller could not be nudged; the mark stands and feed-due.yml's own clock will read it" >&2
+          fi
 
   # Every desktop and mobile build dispatches this workflow, and until 2026-12-10 every one of them
   # checked all 74 download links with a HEAD and then deployed the project again whether or not the
