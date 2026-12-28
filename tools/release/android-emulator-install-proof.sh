@@ -19,7 +19,7 @@
 #       look is never a pass, and never a statement that the package does not install.
 set -uo pipefail
 
-APK=""; PKG=""; WANT=""; API=30; TIMEOUT=1800; AVD=mkt; TCG=no; RECORD=""
+APK=""; PKG=""; WANT=""; API=30; TIMEOUT=1800; AVD=mkt; TCG=no; RECORD=""; SCREEN_READ=0; SHOT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --apk) APK="$2"; shift 2 ;;
@@ -29,6 +29,8 @@ while [ $# -gt 0 ]; do
     --timeout) TIMEOUT="$2"; shift 2 ;;
     --avd) AVD="$2"; shift 2 ;;
     --record) RECORD="$2"; shift 2 ;;
+    --screen-read) SCREEN_READ="$2"; shift 2 ;;
+    --screenshot) SHOT="$2"; shift 2 ;;
     --tcg) TCG=yes; shift ;;
     *) echo "COULD-NOT-RUN: unknown argument $1"; exit 3 ;;
   esac
@@ -165,6 +167,28 @@ sleep 5
 "$ADB" -s emulator-5554 shell pidof "$PKG" >/dev/null 2>&1 \
   || { echo "FAIL: $PKG is installed but has no running process five seconds after launch"; exit 1; }
 echo "install proof: $PKG $VN installed on android-$API ($ACCEL), launched, process alive"
+
+# 5. WHAT THE SCREEN SAYS, READ OFF THE DEVICE. Optional, because not every cut has something to read. The UI
+#    hierarchy is dumped and every text attribute is printed verbatim, plus a screenshot; a blank read is
+#    reported as a blank read rather than as a pass.
+if [ "${SCREEN_READ:-0}" -gt 0 ] 2>/dev/null; then
+  echo "waiting ${SCREEN_READ}s before reading the screen"
+  sleep "$SCREEN_READ"
+  "$ADB" -s emulator-5554 shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  "$ADB" -s emulator-5554 pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+  if [ -s /tmp/ui.xml ]; then
+    echo "--- screen text (verbatim) ---"
+    python3 "$HERE/android-screen-text.py" /tmp/ui.xml
+    echo "--- end screen text ---"
+    echo "screen node count: $(grep -o '<node' /tmp/ui.xml | wc -l)"
+  else
+    echo "COULD-NOT-RUN: the UI hierarchy could not be dumped, so nothing is claimed about what the screen says"
+  fi
+  if [ -n "${SHOT:-}" ]; then
+    "$ADB" -s emulator-5554 exec-out screencap -p > "$SHOT" 2>/dev/null || true
+    if [ -s "$SHOT" ]; then echo "screenshot: $SHOT ($(wc -c < "$SHOT") bytes)"; else echo "COULD-NOT-RUN: the screenshot came back empty"; fi
+  fi
+fi
 # WHAT WAS MEASURED, FOR THE RELEASE BODY TO READ RATHER THAN RESTATE. A body written from memory is how a
 # release ends up claiming an emulator it never used; this file is the only source the publish step may quote.
 if [ -n "$RECORD" ]; then
