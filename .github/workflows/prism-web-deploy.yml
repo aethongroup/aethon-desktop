@@ -173,6 +173,12 @@ jobs:
         # One version number belongs to the whole product family, so new web bytes under an unchanged label do
         # not fail here and now - they strand the release two steps later, when the payload cut at that number
         # is refused by its own guard and reaches nobody. LUCID's deploy caught exactly this on 2026-12-16.
+        #
+        # AND IT HAPPENED TO PRISM ON 2026-12-28, so the sentence above is kept rather than tidied. Prism's
+        # page went from ve7ca0f0e4238 to v9667d51dc97b under the unchanged label 1.0.158, and two steps later
+        # the desktop leg refused with "1.0.158 is spent: it is public on a package that carries other bytes".
+        # A guard that predicts a failure in words and then catches it is worth ten that only catch. The
+        # remedy it names is the one that was taken: a new number, 1.0.159, cut from the served bytes.
         # The comparison reads the served build from the HOST, not from a record: a record is what goes stale.
         shell: bash
         run: bash tools/release/web-bytes-guard.sh prism --label-from-feed
