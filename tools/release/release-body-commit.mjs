@@ -326,14 +326,29 @@ export function judgeHistory(rows, history) {
      baseline on the strength of thirty reads. */
   const read = new Set(rows.map((r) => r.tag));
   /* Amended: recorded debt that WAS read and whose body now names a commit. Removing its line is how the shrink
-     is recorded, and it can only be claimed for a tag this run looked at. */
-  const amended = [...history.debt].filter((t) => read.has(t) && !legacyNoCommit.includes(t));
+     is recorded, and it can only be claimed for a tag this run looked at.
+     AND THE CODE USED TO ASSERT A CONDITION IT NEVER TESTED. It said "whose body now names a commit" and then
+     took every read tag that was not a LEGACY row naming nothing - which includes a recorded body that still
+     names no commit and has simply moved to FAIL, because its family's cut-off moved earlier when the extractor
+     was corrected. Measured 2026-12-28: 73 lines were printed as "now names a commit, remove its line", every one
+     of them a body that still names no commit and is already red on its own FAIL line, while the count had fallen
+     by only 2. Following that instruction 73 times would have deleted 73 lines of recorded history and changed no
+     colour. So the two are told apart by the row's own verdict, and only the first is an amendment. */
+  const rowByTag = new Map(rows.map((r) => [r.tag, r]));
+  const amended = [];
+  const movedToFail = [];
+  for (const t of history.debt) {
+    if (!read.has(t) || legacyNoCommit.includes(t)) continue;
+    const row = rowByTag.get(t);
+    if (row && row.verdict === 'FAIL') movedToFail.push(t);
+    else amended.push(t);
+  }
   /* Not read: recorded debt the supplied releases did not carry at all. Not amended, not a shrink, not a pass -
      the state the tool had no word for, which is why a partial read could look like progress. */
   const notRead = [...history.debt].filter((t) => !read.has(t));
   return {
     count: legacyNoCommit.length, recorded: history.debt.size, seen: history.seen.size,
-    joined, regressed, amended, notRead, shrinkReportable: notRead.length === 0,
+    joined, regressed, amended, movedToFail, notRead, shrinkReportable: notRead.length === 0,
     grew: legacyNoCommit.length > history.debt.size
   };
 }
@@ -514,6 +529,18 @@ function selftest() {
      recorded. Both halves are asserted: the line is skipped by readHistory, and readFailCounts reads it back. */
   const H2 = readHistory('# a comment\ndebt v1\nfailcount 2026-12-26T11:30:43Z 557 of 2113\n');
   want(H2.debt.size === 1 && H2.debt.has('v1') && !H2.debt.has('failcount'), 'a failcount line is not read as a tag in the debt set');
+
+  /* A RECORDED DEBT TAG THAT STILL NAMES NO COMMIT IS NOT AN AMENDMENT. Measured 2026-12-28: 73 recorded lines were
+     printed as "now names a commit, remove its line" while every one of them was a body naming no commit that had
+     only moved from LEGACY to FAIL as its family's cut-off moved earlier, and the count had fallen by 2. */
+  const H3 = readHistory('debt a-v1\ndebt b-v1\n');
+  const rowsH3 = [
+    { tag: 'a-v1', verdict: 'FAIL', named: null, published: '2026-12-20T00:00:00Z' },
+    { tag: 'b-v1', verdict: 'PASS', named: C, published: '2026-12-20T00:00:00Z' },
+  ];
+  const h3 = judgeHistory(rowsH3, H3);
+  want(h3.amended.length === 1 && h3.amended[0] === 'b-v1', 'a recorded body that now names a commit is an amendment');
+  want(h3.movedToFail.length === 1 && h3.movedToFail[0] === 'a-v1', 'a recorded body that still names no commit and has moved to FAIL is not');
   const fc = readFailCounts('failcount 2026-12-26T11:30:43Z 557 of 2113\nfailcount 2026-12-26T09:00:00Z 555 of 2100\n');
   want(fc.length === 2 && fc[0].count === 557 && fc[0].of === 2113 && fc[1].count === 555, 'the count series is read in order with both numbers');
   want(readFailCounts('debt v1\nseen v2\n').length === 0, 'a file with no count lines reads as no series rather than as a zero');
@@ -781,6 +808,7 @@ else {
     console.log(`NOT READ: ${debt.notRead.length} recorded tag(s) are not in the releases this run was given, so whether their bodies name a commit is unknown - no AMENDED line is reported and no shrink is claimed from a partial read (first: ${debt.notRead.slice(0, 5).join(', ')}${debt.notRead.length > 5 ? ', ...' : ''})`);
   } else {
     for (const t of debt.amended) console.log(`AMENDED: ${t}: now names a commit, so remove its line from ${historyPath.split('/').pop()} and the debt shrinks`);
+    for (const t of debt.movedToFail) console.log(`STILL NAMES NO COMMIT, NOW JUDGED AFTER ITS FAMILY'S CUT-OFF: ${t}: it is red on its own FAIL line above and its debt line is kept - removing it would shrink the recorded set without changing the colour. The line goes when the body names a commit.`);
   }
   if (debt.grew) console.log(`FAIL: the debt grew: ${debt.count} historical bodies name no commit against ${debt.recorded} recorded`);
   if (drafts.length) console.log(`drafts not judged: ${drafts.length} (${drafts.map((d) => d.tag).join(', ')}) - a draft has no tag and its body is not written until it publishes`);
