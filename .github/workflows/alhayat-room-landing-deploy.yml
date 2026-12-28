@@ -72,9 +72,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
           set -euo pipefail
-          bash tools/release/wrangler.sh pages deploy alhayat-room-landing \
+          # RUN FROM INSIDE THE PAGE'S OWN DIRECTORY, BECAUSE THAT IS WHERE WRANGLER LOOKS FOR THE FUNCTIONS TREE.
+          # Measured 2026-12-28, run 52382535585: deployed from the repository root, the page landed and the handler
+          # did not ship at all - ./functions at the root is not this project's functions - and the gate at the end of
+          # this file caught it, /version.json answering 200 with the doctype. The shape is alhayat-handout's and
+          # DATUM TV's, both live: cd into the project and deploy '.' with functions/ beside it.
+          ( cd alhayat-room-landing && bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy . \
             --project-name "$PROJECT" --branch main \
-            --commit-hash "$GITHUB_SHA" --commit-message "alhayat-room landing from $GITHUB_SHA" 2>&1 | tee /tmp/deploy.txt
+            --commit-hash "$GITHUB_SHA" --commit-message "alhayat-room landing from $GITHUB_SHA" 2>&1 | tee /tmp/deploy.txt )
 
       - name: The page the host serves is the page this run published
         # A DEPLOY THAT SAID IT WORKED IS NOT THE SAME AS THE PAGE BEING THE ONE WE SENT. The host propagates
