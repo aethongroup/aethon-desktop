@@ -190,9 +190,40 @@ def compare_layer(apk, entry, tree, resource_name, density):
         wb, hb, rb = rgba(decode_png(outside))
     except Exception as e:
         return 'could-not-run', 'a PNG could not be decoded for %s (%s)' % (entry, e)
-    if (wa, ha, ra) == (wb, hb, rb):
-        return 'equal', '%s %dx%d matches %s' % (entry, wa, ha, os.path.relpath(master, tree))
+    equal, hidden = visible_equal(wa, ha, ra, wb, hb, rb)
+    if equal:
+        note = '' if not hidden else ', with %d pixel(s) differing only where alpha is 0 - invisible, and not preserved by the build' % hidden
+        return 'equal', '%s %dx%d matches %s%s' % (entry, wa, ha, os.path.relpath(master, tree), note)
     return 'different', '%s %dx%d is not %s (%dx%d)' % (entry, wa, ha, os.path.relpath(master, tree), wb, hb)
+
+
+def visible_equal(wa, ha, ra, wb, hb, rb):
+    """Compare what a person can see, and count what they cannot.
+
+    Measured 2026-12-28 on run 52338976327: the Al-Hayat APK's five foreground layers were reported
+    "different" from the tree's, and every differing pixel had alpha 0 on both sides - the build's PNG
+    re-encode does not preserve the colour stored underneath a fully transparent pixel, and nothing draws
+    it. A pixel with alpha 0 is not part of the icon, so comparing its RGB is comparing something the
+    screen never shows, and it turned a correct icon into a finding.
+
+    Alpha IS compared everywhere: an alpha difference is visible. Returns (equal, hidden_differences).
+    """
+    if (wa, ha) != (wb, hb):
+        return False, 0
+    hidden = 0
+    for row_a, row_b in zip(ra, rb):
+        for i in range(0, len(row_a), 4):
+            aa = row_a[i + 3]
+            ab = row_b[i + 3]
+            if aa != ab:
+                return False, 0
+            if aa == 0:
+                if row_a[i:i + 3] != row_b[i:i + 3]:
+                    hidden += 1
+                continue
+            if row_a[i:i + 4] != row_b[i:i + 4]:
+                return False, 0
+    return True, hidden
 
 
 def audit(apk, tree, aapt2):
@@ -323,6 +354,37 @@ def self_test():
         bad += 1
     else:
         print('ok   an id the table does not carry is refused by name rather than counted as a pass')
+    # THE VISIBLE-PIXEL RULE, BOTH DIRECTIONS. A colour stored under alpha 0 is not drawn and the build does not
+    # preserve it; a colour or an alpha that differs where something IS drawn is the icon being wrong.
+    row_hidden_a = bytes([0, 0, 0, 0, 10, 20, 30, 255])
+    row_hidden_b = bytes([9, 9, 9, 0, 10, 20, 30, 255])
+    equal, hidden = visible_equal(2, 1, [row_hidden_a], 2, 1, [row_hidden_b])
+    if equal and hidden == 1:
+        print('ok   a colour that differs only under alpha 0 is not a different icon, and it is counted')
+    else:
+        print('FAIL visible-rule: expected equal with 1 hidden difference, got equal=%r hidden=%r' % (equal, hidden))
+        bad += 1
+    row_vis_a = bytes([0, 0, 0, 0, 10, 20, 30, 255])
+    row_vis_b = bytes([0, 0, 0, 0, 11, 20, 30, 255])
+    equal, _ = visible_equal(2, 1, [row_vis_a], 2, 1, [row_vis_b])
+    if not equal:
+        print('ok   a colour that differs where the pixel is drawn is a different icon')
+    else:
+        print('FAIL visible-rule: a drawn pixel differing was called equal')
+        bad += 1
+    row_alpha_b = bytes([0, 0, 0, 0, 10, 20, 30, 128])
+    equal, _ = visible_equal(2, 1, [row_vis_a], 2, 1, [row_alpha_b])
+    if not equal:
+        print('ok   an alpha difference is a different icon even where the colour agrees')
+    else:
+        print('FAIL visible-rule: an alpha difference was called equal')
+        bad += 1
+    equal, _ = visible_equal(2, 1, [row_vis_a], 3, 1, [row_vis_a + b'\x00'])
+    if not equal:
+        print('ok   a different size is a different icon')
+    else:
+        print('FAIL visible-rule: a size difference was called equal')
+        bad += 1
     if bad:
         print('self-test: FAILED on %d case(s)' % bad)
         return 1
