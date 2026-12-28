@@ -314,7 +314,6 @@ cortex-gate-verdict.yml:verdict                           # gh workflow run: dis
 datum-tv-android.yml:build                                # gh release: creates the release its build is for
 desk-behind-site.yml:desktop-behind                       # gh issue write: files the behind-the-site issue
 desktop-release.yml:mac-requeue                           # gh api write: re-queues the mac leg once
-downloads-page.yml:ask-main                               # gh workflow run: asks the page build to run
 downloads-page.yml:edge                                   # gh workflow run: asks the router deploy to run
 eon-web-manifest-follows-the-host.yml:follow              # git push: commits the manifest the host answered
 i18n-route-fill.yml:fill                                  # git push and gh pr: fills the packs and opens the PR
