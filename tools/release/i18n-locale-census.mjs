@@ -38,6 +38,37 @@ const PRODUCTS = [
   ['IDENT', 'ident-web/i18n'],
   ['SENTRIX android', 'android/sentrix/assets/i18n'],
   ['SENTRIX desk', 'sentrix-desk-src/public/i18n'],
+  /* TWO TREES THAT HOLD PACKS AND WERE SWEPT BY NOTHING. Measured 2026-12-28: ferry/page/i18n carries 98
+   * pack files and redline-site/i18n carries its own set, and neither appeared here, so both were counted
+   * by no census and filled by no route. A pair is only added when the directory is in this tree - see
+   * NO_PACKS below for the products where it is not. */
+  ['FERRY', 'ferry/page/i18n'],
+  ['REDLINE site', 'redline-site/i18n'],
+];
+
+/* PRODUCTS IS A LIST OF PAIRS, NOT A LIST OF NAMES, AND THAT IS WHY THIS GAP LASTED. A product can be in the
+ * fleet and still have nothing here to count: either its packs are served from a source that is not in this
+ * repository, or it has no packs at all and its strings are inline. Unioning a list of names into PRODUCTS
+ * cannot fix that - a bare name has no directory, and a pair pointing at nothing reports COULD-NOT-RUN, which
+ * reads like a broken tree instead of a product with no packs. So they are named here instead, with what was
+ * measured, and the census prints them as NO PACKS rather than pretending to read them.
+ *
+ * Measured 2026-12-28 EET, per product:
+ *   FORGE       no i18n directory anywhere in this tree (forge-desk-src, forge-android-src, forge-functions
+ *               all checked), yet https://aethonforge.pages.dev/i18n/ar.json answers 200 with a real pack -
+ *               its packs ship from a source that is not in this repository, the same shape as datumhq.
+ *   HUB         no directory in this tree at all.
+ *   AL-MAHDY    almahdy-store-src holds no packs; https://almahdy-store.pages.dev/i18n/ar.json answers 404.
+ *   AL-HAYAT    alhayat-room and alhayat-room-desktop hold no packs; the worker's /i18n/ar.json answers 404.
+ *   DATUM TV    datum-tv/web holds no packs; /i18n/ar.json answers the SPA's HTML, not a pack.
+ * A product listed here is not "untranslated" - it is unmeasured, and this line is where that is said out loud.
+ */
+const NO_PACKS = [
+  ['FORGE', 'no i18n directory in this tree; its packs are served from a source this repository does not hold'],
+  ['HUB', 'no directory in this tree'],
+  ['AL-MAHDY', 'no packs in almahdy-store-src and /i18n/ar.json answers 404 on its host'],
+  ['AL-HAYAT ROOM', 'no packs in alhayat-room or alhayat-room-desktop and /i18n/ar.json answers 404 on its host'],
+  ['DATUM TV', 'no packs in datum-tv/web; /i18n/ar.json answers the SPA HTML, not a pack'],
 ];
 
 /* The same two facts the fill uses to choose a route, read from the same file, so the census and the fill cannot
@@ -145,6 +176,7 @@ for (const [name, dir] of targets) {
     missingOnInstruct: c.rows.filter((r) => r.route === 'instruct').reduce((a, r) => a + r.missing, 0),
     short: short.map((r) => r.code + ' -' + r.missing), rows: c.rows });
 }
+for (const [name, why] of NO_PACKS) out.push({ product: name, dir: null, readable: false, why });
 if (readPacks === 0) { console.error('COULD-NOT-RUN: no pack was readable in any tree named, so nothing was counted'); process.exit(3); }
 
 if (argv.includes('--json')) {
@@ -152,7 +184,10 @@ if (argv.includes('--json')) {
 } else {
   console.log(`counted ${readPacks} locale pack(s) across ${out.filter((o) => o.readable).length} product tree(s)\n`);
   for (const o of out) {
-    if (!o.readable) { console.log(`${o.product.padEnd(16)} COULD-NOT-RUN: ${o.dir} is not here`); continue; }
+    if (!o.readable) {
+      console.log(o.why ? `${o.product.padEnd(16)} NO PACKS: ${o.why}` : `${o.product.padEnd(16)} COULD-NOT-RUN: ${o.dir} is not here`);
+      continue;
+    }
     console.log(`${o.product.padEnd(16)} ${String(o.locales).padStart(3)} locales of ${o.keys} keys (source: ${o.source})`);
     console.log(`${''.padEnd(16)} done ${o.done} | English with a different label ${o.english.length} | short ${o.short.length} ` +
       `(missing cells: ${o.missingOnM2M} on the cheap route, ${o.missingOnInstruct} on instruct)`);
