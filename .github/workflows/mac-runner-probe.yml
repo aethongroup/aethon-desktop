@@ -10,6 +10,17 @@ name: macOS runner probe - which Intel label, if any, is granted
 # macos-15-intel are Intel images; macos-14 and macos-15 are arm64 and are the control - if the arm labels are
 # granted and the Intel ones are not, the whole Intel family is out and the honest move is to stop spending a
 # retry on mac in every cut and let the waiver carry it, with the note saying the label has no capacity.
+#
+# ANSWERED 2026-12-28, run 52204625364, read at 02:59Z: NO LABEL IN THE FAMILY GRANTED A RUNNER. macos-14 was
+# cancelled in the same second it started (01:46:41Z -> 01:46:42Z, zero steps), which is the shape of a label
+# that does not exist for this repository rather than one that is busy; macos-15-intel and macos-15 sat fifteen
+# minutes with zero steps and were cancelled by this file's own window; macos-13 was still queued, zero steps,
+# seventy-three minutes after the run was created - and a job that never started has measured nothing.
+#
+# So this stays MANUAL ONLY and must not be scheduled: its answer is a fact about the account, not a state that
+# changes nightly, and a nightly run of it would be a red nobody can act on. The consequence is recorded where it
+# belongs - tools/release/desk-behind-sites.tsv carries the Intel-mac capacity note, now measured rather than
+# assumed - and every desktop cut tonight publishes with a named mac hole rather than a failed build.
 on:
   workflow_dispatch:
 
