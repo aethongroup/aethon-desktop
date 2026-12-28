@@ -185,7 +185,7 @@ for (const [name, spec] of Object.entries(products)) {
   const recordHex = widthFor(name);
   if (hexWidth(derived) !== recordHex) {
     console.log(`${name}: FAIL - tools/release/content-id.json records this product at ${recordHex} hex and the derivation gives ${derived} (${hexWidth(derived)} hex).`);
-    console.log(`       ${name}: the recorded width is the width the derivation must emit and the tree must carry. A width change is declared in content-id.json first, with a note saying why, and is never a side effect of a restamp.`);
+    console.log(`       ${name}: the recorded width is the width the derivation must emit and the tree must carry. The record describes what is SERVED, not what the tree intends - so a width change runs deploy first, then declare (content-id.json, _width_change_sequence). A declaration is never a side effect of a restamp.`);
     failed++;
     continue;
   }
@@ -217,7 +217,7 @@ for (const [name, spec] of Object.entries(products)) {
      than blame a missing restamp. */
   if (hexWidth(carried) !== recordHex) {
     console.log(`${name}: FAIL - tools/release/content-id.json records this product at ${recordHex} hex and ${idFile} carries ${carried} (${hexWidth(carried)} hex).`);
-    console.log(`       ${name}: the recorded width is the width the tree must carry. A width change is declared in content-id.json first, with a note saying why, and is never a side effect of a restamp.`);
+    console.log(`       ${name}: the recorded width is the width the tree must carry. The record describes what is SERVED, not what the tree intends: deploy first, then declare (content-id.json, _width_change_sequence), never as a side effect of a restamp.`);
     failed++;
     continue;
   }
