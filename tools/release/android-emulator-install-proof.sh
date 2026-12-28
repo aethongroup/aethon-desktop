@@ -24,7 +24,7 @@ set -uo pipefail
 # caller's working directory.
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-APK=""; PKG=""; WANT=""; API=30; TIMEOUT=1800; AVD=mkt; TCG=no; RECORD=""; SCREEN_READ=0; SHOT=""; TAP_TEXT=""
+APK=""; PKG=""; WANT=""; API=30; TIMEOUT=1800; AVD=mkt; TCG=no; RECORD=""; SCREEN_READ=0; SHOT=""; TAP_TEXT=""; ERROR_DIALOGS=hidden
 while [ $# -gt 0 ]; do
   case "$1" in
     --apk) APK="$2"; shift 2 ;;
@@ -37,6 +37,7 @@ while [ $# -gt 0 ]; do
     --screen-read) SCREEN_READ="$2"; shift 2 ;;
     --screenshot) SHOT="$2"; shift 2 ;;
     --tap-text) TAP_TEXT="$2"; shift 2 ;;
+    --error-dialogs) ERROR_DIALOGS="$2"; shift 2 ;;
     --tcg) TCG=yes; shift ;;
     *) echo "COULD-NOT-RUN: unknown argument $1"; exit 3 ;;
   esac
@@ -148,7 +149,13 @@ echo "package manager answering"
 # Android's own "System UI isn't responding" dialog, then reported that the screen carried neither the refusal
 # nor an address field: true, and useless, because the dialog sat in front of an app that was online behind it.
 # hide_error_dialogs stops the platform raising that dialog at all.
-"$ADB" -s emulator-5554 shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+case "$ERROR_DIALOGS" in
+  hidden) "$ADB" -s emulator-5554 shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+          echo "error dialogs: HIDDEN (hide_error_dialogs=1). A crash or ANR dialog cannot cover the app on this run." ;;
+  visible) "$ADB" -s emulator-5554 shell settings put global hide_error_dialogs 0 >/dev/null 2>&1 || true
+          echo "error dialogs: VISIBLE (hide_error_dialogs=0). Nothing is suppressed, so a dialog the platform raises WILL be seen - and a permission dialog is what this setting must not hide." ;;
+  *) echo "COULD-NOT-RUN: --error-dialogs takes hidden or visible, got '$ERROR_DIALOGS'"; exit 3 ;;
+esac
 
 # 4. THE PROOF IS THE INSTALL. Everything below reads the DEVICE, never the build.
 IRC=1
@@ -218,6 +225,13 @@ if [ "${SCREEN_READ:-0}" -gt 0 ] 2>/dev/null; then
     python3 "$HERE/android-screen-text.py" /tmp/ui.xml
     echo "--- end screen text ---"
     echo "screen node count: $(grep -o '<node' /tmp/ui.xml | wc -l)"
+    # FRAME ONE, BEFORE ANYTHING IS TAPPED. A proof of what the first launch shows needs the picture taken
+    # before the tap, not after it: the room's permission question is only worth anything if the screen that
+    # preceded it was the app itself.
+    if [ -n "${SHOT:-}" ]; then
+      "$ADB" -s emulator-5554 exec-out screencap -p > "$SHOT" 2>/dev/null || true
+      if [ -s "$SHOT" ]; then echo "screenshot (before the tap): $SHOT ($(wc -c < "$SHOT") bytes)"; else echo "COULD-NOT-RUN: the screenshot before the tap came back empty"; fi
+    fi
     # OPEN THE THING THE GATE WAS ASKED ABOUT. A screen with a button on it is not the screen behind the button:
     # LUCID's sign-in sheet only exists after its "Sign in" control is tapped, so a gate that never taps can only
     # ever answer "neither the refusal nor an address field". The tap is at the node's own bounds, and what it
@@ -240,6 +254,11 @@ if [ "${SCREEN_READ:-0}" -gt 0 ] 2>/dev/null; then
           echo "--- screen text after tapping (verbatim) ---"
           python3 "$HERE/android-screen-text.py" /tmp/ui2.xml || echo "COULD-NOT-RUN: the screen after the tap could not be read"
           echo "--- end screen text after tapping ---"
+          if [ -n "${SHOT:-}" ]; then
+            SHOT2="${SHOT%.png}-after.png"
+            "$ADB" -s emulator-5554 exec-out screencap -p > "$SHOT2" 2>/dev/null || true
+            if [ -s "$SHOT2" ]; then echo "screenshot (after the tap): $SHOT2 ($(wc -c < "$SHOT2") bytes)"; else echo "COULD-NOT-RUN: the screenshot after the tap came back empty"; fi
+          fi
         else
           echo "COULD-NOT-RUN: the screen after the tap could not be pulled, so nothing is claimed about what it says"
         fi
@@ -247,10 +266,6 @@ if [ "${SCREEN_READ:-0}" -gt 0 ] 2>/dev/null; then
     fi
   else
     echo "COULD-NOT-RUN: the UI hierarchy could not be dumped, so nothing is claimed about what the screen says"
-  fi
-  if [ -n "${SHOT:-}" ]; then
-    "$ADB" -s emulator-5554 exec-out screencap -p > "$SHOT" 2>/dev/null || true
-    if [ -s "$SHOT" ]; then echo "screenshot: $SHOT ($(wc -c < "$SHOT") bytes)"; else echo "COULD-NOT-RUN: the screenshot came back empty"; fi
   fi
 fi
 # WHAT WAS MEASURED, FOR THE RELEASE BODY TO READ RATHER THAN RESTATE. A body written from memory is how a

@@ -19,14 +19,17 @@ import sys
 
 NODE = re.compile(r'<node\b[^>]*>')
 TEXT = re.compile(r'\btext="([^"]*)"')
+DESC = re.compile(r'\bcontent-desc="([^"]*)"')
 BOUNDS = re.compile(r'\bbounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"')
 
 
 def nodes(xml):
     for tag in NODE.findall(xml):
         t = TEXT.search(tag)
+        d = DESC.search(tag)
         b = BOUNDS.search(tag)
-        yield (t.group(1) if t else ''), (tuple(int(x) for x in b.groups()) if b else None)
+        label = ' '.join(x.group(1) for x in (t, d) if x)
+        yield label, (tuple(int(x) for x in b.groups()) if b else None)
 
 
 def main(argv):
@@ -47,8 +50,12 @@ def main(argv):
         print('COULD-NOT-RUN: %s could not be read (%s), so nothing is claimed about what the screen says' % (path, e))
         return 3
     if want is not None:
+        # ALTERNATIVES, because a control's label depends on the device's locale: the room's record button reads
+        # "Mic" in English and "المايك" in Arabic, and a tap target that only knows one of them misses on the
+        # other. A content-desc counts as a label too - an icon button carries no text at all.
+        wants = [w.strip().lower() for w in want.split('|') if w.strip()]
         for text, bounds in nodes(xml):
-            if want.lower() in text.lower() and bounds:
+            if any(w in text.lower() for w in wants) and bounds:
                 x1, y1, x2, y2 = bounds
                 print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2))
                 return 0

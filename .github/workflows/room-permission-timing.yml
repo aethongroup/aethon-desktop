@@ -1,0 +1,146 @@
+name: Room permission timing - the mic is asked for when someone records, not on first launch
+# THE FIRST LAUNCH IS THE MEASUREMENT. The room's Android app used to ask for RECORD_AUDIO before the user had
+# anything to press, so a new student met a system dialog in front of an app they had not seen yet. The frames
+# that proved it are from 1.5.263 and the tree has been right for several versions, but nothing has proved it on
+# a current install: a fix in the tree is a claim, and the claim is what this run tests.
+#
+# Two frames, both kept, both read:
+#   1. first launch - the app itself, and NO permission dialog. If a dialog is here, the defect is alive.
+#   2. after the record control is pressed - the mic prompt, at the moment it is asked for.
+#
+# hide_error_dialogs is set to VISIBLE for this run on purpose. It is the setting that stops the platform putting
+# a crash or ANR dialog in front of the app, and suppressing dialogs is the one thing this run must not do: the
+# dialog is the thing being measured. The install proof prints which way it was set, so a report says it too.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to test. Empty means the newest published alhayat-room-android release.'
+        required: false
+        default: ''
+      tap_text:
+        description: 'Labels of the record control, separated by |. The room''s button reads "Mic" in English and "المايك" in Arabic.'
+        required: false
+        default: 'Mic|المايك'
+permissions:
+  contents: read
+concurrency:
+  group: room-permission-timing
+  cancel-in-progress: false
+jobs:
+  permission-timing:
+    name: Install the room, open it, then press record
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: The APK this run will measure
+        id: apk
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,publishedAt,isDraft \
+              --jq '[.[] | select(.isDraft==false) | select(.tagName|startswith("alhayat-room-android-v"))] | sort_by(.publishedAt) | last | .tagName')
+          fi
+          [ -n "$TAG" ] && [ "$TAG" != "null" ] || { echo "COULD-NOT-RUN: there is no published alhayat-room-android release to measure"; echo "::error title=No room release::there is no published alhayat-room-android release to measure"; exit 3; }
+          NAME=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name | select(endswith(".apk"))] | first')
+          [ -n "$NAME" ] || { echo "COULD-NOT-RUN: $TAG carries no .apk asset"; echo "::error title=No APK::the tag carries no .apk asset"; exit 3; }
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$NAME" --dir "$RUNNER_TEMP/apk"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "measuring $TAG asset $NAME ($(wc -c < "$RUNNER_TEMP/apk/$NAME") bytes)"
+
+      - name: Java and the Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: The Android SDK this app is installed against
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          test -d "$SDK" || { echo "FAIL: there is no Android SDK on this runner at $SDK"; echo "::error title=No Android SDK::there is no Android SDK on this runner"; exit 1; }
+          SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          test -n "$SM" || { echo "FAIL: no sdkmanager under $SDK/cmdline-tools"; echo "::error title=No sdkmanager::no sdkmanager under the SDK cmdline-tools"; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+
+      - name: Install it, open it, then press record
+        shell: bash
+        run: |
+          set -uo pipefail
+          bash tools/release/android-emulator-install-proof.sh \
+            --apk "$RUNNER_TEMP/apk/${{ steps.apk.outputs.name }}" \
+            --package com.alhayat.room \
+            --api 30 --timeout 1800 --avd room --tcg \
+            --error-dialogs visible \
+            --screen-read 30 --tap-text "${{ inputs.tap_text }}" \
+            --screenshot "$RUNNER_TEMP/room-first-launch.png" 2>&1 | tee /tmp/screen.log
+          RC=${PIPESTATUS[0]}
+          { echo "### Room permission timing"; echo "install-proof exit $RC"; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$RC" -eq 0 ] || echo "::error title=The install proof did not pass::install-proof exited $RC - its own lines above say which step and why"
+          exit $RC
+
+      - name: Which screen showed a dialog, and what it said
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          grep -q -- 'error dialogs: VISIBLE' /tmp/screen.log || {
+            echo "COULD-NOT-RUN: this run did not report error dialogs as VISIBLE, so a dialog may have been suppressed and nothing here is a measurement of what the user sees."
+            echo "::error title=Dialogs were not visible::this run did not report error dialogs as VISIBLE"
+            exit 3
+          }
+          FRAME1=$(sed -n '/--- screen text (verbatim) ---/,/--- end screen text ---/p' /tmp/screen.log)
+          FRAME2=$(sed -n '/--- screen text after tapping (verbatim) ---/,/--- end screen text after tapping ---/p' /tmp/screen.log)
+          [ -n "$FRAME1" ] || {
+            echo "COULD-NOT-RUN: the first-launch screen was never read, so nothing is claimed about it."
+            echo "::error title=No first frame::the first-launch screen was never read"
+            exit 3
+          }
+          # A PERMISSION PROMPT, BY ITS OWN WORDS. The dialog Android raises for RECORD_AUDIO carries the app's
+          # label and one of these buttons; the System UI dialog that cost a run earlier says "isn't responding"
+          # and carries none of them, so the two cannot be confused.
+          PROMPT='While using the app|Only this time|Don.t allow|record audio|RECORD_AUDIO|السماح|أثناء استخدام'
+          FIRST=$(printf '%s' "$FRAME1" | grep -cEi "$PROMPT" || true)
+          SECOND=$(printf '%s' "$FRAME2" | grep -cEi "$PROMPT" || true)
+          {
+            echo ""
+            echo "first launch carries a permission prompt: $FIRST line(s)"
+            echo "after pressing record carries a permission prompt: $SECOND line(s)"
+            echo ""
+            echo "--- first launch ---"
+            echo "$FRAME1"
+            echo "--- after pressing record ---"
+            echo "$FRAME2"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$FIRST" -gt 0 ]; then
+            echo "::error title=The mic is still asked for on first launch::a permission dialog was on the screen before anything was pressed - the defect 1.5.263 showed is still alive"
+            exit 1
+          fi
+          if [ -z "$FRAME2" ]; then
+            echo "COULD-NOT-RUN: the record control was never tapped, so nothing is claimed about when the mic is asked for. The lines above say why."
+            echo "::error title=Record was never pressed::the record control was never tapped"
+            exit 3
+          fi
+          if [ "$SECOND" -eq 0 ]; then
+            echo "::error title=No mic prompt when record was pressed::the screen after the tap carried no permission prompt, so the mic was either already granted or never asked for"
+            exit 1
+          fi
+          echo "first launch: the app itself, no dialog."
+          echo "after pressing record, the prompt said:"
+          printf '%s\n' "$FRAME2" | grep -Ei "$PROMPT" | sed 's/^/  /'
+
+      - name: Keep both frames
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-permission-frames
+          path: ${{ runner.temp }}/room-first-launch*.png
+          if-no-files-found: warn
