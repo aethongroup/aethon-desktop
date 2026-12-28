@@ -1129,9 +1129,35 @@ jobs:
       contents: read
       actions: read
     steps:
+      # A SHALLOW CHECKOUT, BECAUSE THIS WATCHDOG ONCE SPENT ITS WHOLE CEILING FETCHING AND NEVER LOOKED.
+      # Measured 2026-12-28: hygiene run 52262786132, this job cancelled at its own 10-minute timeout-minutes
+      # inside actions/checkout, both of its checks still pending. It never read a single run, and the run page
+      # showed a cancelled job rather than a watchdog that could not see - the one outcome a guard must never
+      # produce, because it looks like it ran. The history is not needed (fetch-depth: 1, which the
+      # record-superseded job above already uses), and the fetch carries its own ceiling so a slow clone cannot
+      # eat the job's budget before the first check starts.
       - uses: actions/checkout@v4
+        id: co
+        continue-on-error: true
+        timeout-minutes: 3
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 1
+      # THE WATCHDOG SAYS SO WHEN IT CANNOT SEE. A checkout that failed or ran out of its ceiling leaves the
+      # rule's own files absent; a step that then failed to find them would read as a rule that refused the
+      # fleet. Exit 3 is the third answer: could-not-run, named, with the checkout's own outcome in the line.
+      - name: The watchdog's own files are on disk, or this says it could not run
+        shell: bash
+        run: |
+          missing=""
+          for f in tools/ci/silent-run-watchdog.mjs test/fixtures/run-silent.json test/fixtures/run-working.json; do
+            [ -f "$f" ] || missing="$missing $f"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::COULD-NOT-RUN: the checkout did not deliver$missing (checkout outcome: ${{ steps.co.outcome }}), so no in-progress run was measured - this is neither a pass nor a catch"
+            exit 3
+          fi
+          echo "the watchdog's files are on disk; the checkout delivered them"
       # THE CEILING WATCHDOG IS GONE, AND NOT BECAUSE IT WAS NOISY. It compared a run's age with the largest
       # timeout-minutes in its workflow - a number that belongs to some other job - so a run that stopped printing
       # at 08:54 stayed quiet until that ceiling and then named the wrong job. Measured 2026-12-26 on run
@@ -1148,9 +1174,24 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node tools/ci/silent-run-watchdog.mjs --silence-minutes 15
+        run: |
+          # A STEP THAT HANGS IS A WATCHDOG THAT NEVER ANSWERED, and a cancelled step reads like a red. `timeout`
+          # turns the hang into the third answer by name: 124 is the shell's "the command ran out of time", and it
+          # is reported as COULD-NOT-RUN, never as a pass and never as a run that was found silent.
+          set +e
+          timeout 180s node tools/ci/silent-run-watchdog.mjs --silence-minutes 15
+          rc=$?
+          if [ "$rc" = 124 ]; then
+            echo "::error::COULD-NOT-RUN: the silence rule did not finish inside 180s, so no in-progress run was measured - neither a pass nor a catch"
+            exit 3
+          fi
+          exit "$rc"
       - name: The silence rule fires on a run that stopped talking, and not on one that has not
         shell: bash
+        # Two minutes, not the job's ten: the seven fixtures are local and fast, and this step exists to prove the
+        # rule, not to judge the fleet. A fixture that ran out of time is a red here, which is the correct reading -
+        # unlike the measurement above, this step makes no claim about any run.
+        timeout-minutes: 2
         # EVERY FIXTURE NAMES ITS EXPECTED EXIT CODE, because the three answers are different things and this step
         # exists to prove it can tell them apart: 1 is a run that stopped talking, 0 is a run that is talking, and 3
         # is a watchdog that could not see. A step that only asked "non-zero" would pass on the third and call a
