@@ -33,8 +33,8 @@ const approvals = [
 ];
 const decisions = [1, 3, 8, 10, 30, 31, 38, 39].map((d, i) => ({ id: uid(100 + i), recordedAt: NOW - d * DAY, subject: { kind: 'approval', id: uid(i + 1), title: 'Report ' + (i + 1) } }));
 const plans = [];
-const PANES = ['approvalPanel', 'decisionPanel', 'riskPanel', 'planPanel', 'perfPanel'];
-const LABELS = { approvalPanel: 'Queue', decisionPanel: 'Decisions', riskPanel: 'Risk', planPanel: 'Plan', perfPanel: 'Trends' };
+const PANES = ['opsPanel', 'approvalPanel', 'decisionPanel', 'riskPanel', 'planPanel', 'perfPanel'];
+const LABELS = { opsPanel: 'Overview', approvalPanel: 'Queue', decisionPanel: 'Decisions', riskPanel: 'Risk', planPanel: 'Plan', perfPanel: 'Trends' };
 
 let checks = 0;
 const ok = (label, fn) => { fn(); checks++; console.log('  ok  ' + label); };
@@ -85,6 +85,22 @@ try {
     }, PANES);
 
     if (name === 'phone') {
+      /* measured at rest, before any tab is pressed: the bar's own state, not a scrolled one */
+      seen.bar = await page.evaluate(() => {
+        const bar = document.getElementById('panelTabs');
+        const rows = new Set([...bar.querySelectorAll('button')].map((b) => Math.round(b.getBoundingClientRect().top)));
+        return {
+          rows: rows.size,
+          wraps: getComputedStyle(bar).flexWrap,
+          overflows: bar.scrollWidth > bar.clientWidth + 1,
+          scrollbarHidden: getComputedStyle(bar).scrollbarWidth === 'none' || bar.clientWidth === bar.offsetWidth,
+          buttons: bar.querySelectorAll('button').length,
+          clipped: bar.scrollWidth > bar.clientWidth + 1,
+          labels: [...bar.querySelectorAll('button')].map((b) => b.textContent),
+          firstTabFullyVisible: (() => { const b = bar.querySelector('button'); const r = b.getBoundingClientRect(); const br = bar.getBoundingClientRect(); return r.left >= br.left - 1 && r.right <= br.right + 1; })(),
+          selectedFullyVisible: (() => { const b = bar.querySelector('button[aria-selected="true"]'); if (!b) return false; const r = b.getBoundingClientRect(); const br = bar.getBoundingClientRect(); return r.left >= br.left - 1 && r.right <= br.right + 1; })(),
+        };
+      });
       const perTab = {};
       for (const id of PANES) {
         await page.click(`#panelTabs button[data-panel="${id}"]`);
@@ -97,25 +113,13 @@ try {
             display: getComputedStyle(el).display,
             othersVisible: others.filter((d) => d !== 'none').length,
             selected: document.querySelector('#panelTabs button[aria-selected="true"]')?.dataset.panel || null,
+            selectedVisible: (() => { const b = document.querySelector('#panelTabs button[aria-selected="true"]'); const bar = document.getElementById('panelTabs'); if (!b) return false; const r = b.getBoundingClientRect(); const br = bar.getBoundingClientRect(); return r.left >= br.left - 1 && r.right <= br.right + 1; })(),
             text: document.body.innerText,
             notifVisible: (() => { const n = document.getElementById('notificationPanel'); return !!n && getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().height > 0; })(),
           };
         }, { id, panes: PANES });
       }
       seen.phonePerTab = perTab;
-      seen.bar = await page.evaluate(() => {
-        const bar = document.getElementById('panelTabs');
-        const rows = new Set([...bar.querySelectorAll('button')].map((b) => Math.round(b.getBoundingClientRect().top)));
-        return {
-          rows: rows.size,
-          wraps: getComputedStyle(bar).flexWrap,
-          overflows: bar.scrollWidth > bar.clientWidth + 1,
-          scrollbarHidden: getComputedStyle(bar).scrollbarWidth === 'none' || bar.clientWidth === bar.offsetWidth,
-          buttons: bar.querySelectorAll('button').length,
-          clipped: bar.scrollWidth > bar.clientWidth + 1,
-          labels: [...bar.querySelectorAll('button')].map((b) => b.textContent),
-        };
-      });
       seen.phoneText = Object.fromEntries(PANES.map((id) => [LABELS[id], perTab[id].text]));
       // the choice is remembered across a reload
       await page.reload({ waitUntil: 'networkidle0' });
@@ -126,6 +130,24 @@ try {
         selected: document.querySelector('#panelTabs button[aria-selected="true"]')?.dataset.panel || null,
         stored: (() => { try { return localStorage.getItem('cortex.auditor.pane'); } catch (e) { return null; } })(),
       }));
+    }
+    if (name === 'phone') {
+      /* the fade rule, at the width where the bar overflows: the fade must be at least as wide as the pill it
+         fades, plus the gap, or that pill's letters stay readable under a gradient */
+      await page.setViewport({ width: 360, height: 844 });
+      await new Promise((r) => setTimeout(r, 250));
+      /* put the bar back at rest and let the page lay it out again before the edge is measured */
+      await page.evaluate(() => { const bar = document.getElementById('panelTabs'); bar.scrollLeft = 0; window.dispatchEvent(new Event('resize')); });
+      await new Promise((r) => setTimeout(r, 250));
+      seen.narrow = await page.evaluate(() => {
+        const bar = document.getElementById('panelTabs');
+        const br = bar.getBoundingClientRect();
+        const fade = parseFloat(getComputedStyle(bar).getPropertyValue('--clip')) || 0;
+        const gap = parseFloat(getComputedStyle(bar).columnGap || getComputedStyle(bar).gap) || 0;
+        const straddler = [...bar.querySelectorAll('button')].find((b) => { const r = b.getBoundingClientRect(); return r.left < br.right && r.right > br.right; });
+        const sr = straddler ? straddler.getBoundingClientRect() : null;
+        return { fade, gap, straddlerWidth: sr ? sr.width : 0, straddlerVisible: sr ? Math.max(0, br.right - sr.left) : 0, overflows: bar.scrollWidth > bar.clientWidth + 1 };
+      });
     }
     await page.close();
   }
@@ -164,12 +186,16 @@ ok('nothing sits under the selected tab: governance notifications live inside Qu
   }
 });
 ok('the tab bar is one row at 390, and it scrolls rather than wrapping', () => {
-  assert.equal(seen.bar.buttons, 5, 'the bar must carry five tabs');
+  /* v5.84 added a sixth panel, so the bar no longer fits five into 308 px: it slides instead of wrapping,
+     which is the rule this test has always held. What must stay true is one row, no visible scrollbar, the
+     first tab fully visible at rest, and the selected tab brought fully into view. */
+  assert.equal(seen.bar.buttons, 6, 'the bar must carry six tabs');
   assert.equal(seen.bar.rows, 1, 'the tabs sit on ' + seen.bar.rows + ' rows');
   assert.equal(seen.bar.wraps, 'nowrap');
   assert.equal(seen.bar.scrollbarHidden, true, 'a scrollbar is showing on the bar');
-  assert.equal(seen.bar.clipped, false, 'a tab is cut off at 390: ' + seen.bar.labels.join(', '));
-  assert.deepEqual(seen.bar.labels, ['Queue', 'Decide', 'Risk', 'Plan', 'Trends'], 'the tab labels changed');
+  assert.equal(seen.bar.firstTabFullyVisible, true, 'the first tab is cut off at rest');
+  for (const id of PANES) assert.equal(seen.phonePerTab[id].selectedVisible, true, LABELS[id] + ' is not fully in view when selected');
+  assert.deepEqual(seen.bar.labels, ['Overview', 'Queue', 'Decide', 'Risk', 'Plan', 'Trends'], 'the tab labels changed');
 });
 ok('a tab names what is behind it: the heading and the tab agree', () => {
   const pairs = { approvalPanel: 'Report approval queue', decisionPanel: 'Decision intelligence', riskPanel: 'Risk forecast', planPanel: 'Plan', perfPanel: 'Trends' };
@@ -177,6 +203,13 @@ ok('a tab names what is behind it: the heading and the tab agree', () => {
     const h = seen.desktop.headings[id];
     assert.equal(h, heading, 'the ' + id + ' heading reads ' + h);
   }
+});
+ok('the fade is at least as wide as the pill it fades, so no half word is readable', () => {
+  const n = seen.narrow;
+  assert.ok(n.overflows, 'at 360 the bar should need a swipe; if it fits, this assertion is moot');
+  /* if nothing straddles the edge there is no partial pill to fade, which is the ideal; when one does, the fade
+     must cover it whole */
+  if (n.straddlerWidth > 0) assert.ok(n.fade >= n.straddlerVisible, 'the clip is ' + Math.round(n.fade) + 'px but ' + Math.round(n.straddlerVisible) + 'px of the next pill is showing');
 });
 ok('no tab shows a US or ISO date: the page keeps one date form', () => {
   const bad = [/\b\d{1,2}\/\d{1,2}\/\d{4}\b/, /\b\d{4}-\d{2}-\d{2}\b/];
@@ -205,7 +238,9 @@ ok('the desktop keeps its layout: queue and decisions side by side, then risk, p
   assert.ok(Math.abs(t.approvalPanel - t.decisionPanel) < 120, 'the two-column row broke: ' + t.approvalPanel + ' vs ' + t.decisionPanel);
   const rowBottom = Math.max(t.approvalPanel, t.decisionPanel);
   for (const id of ['riskPanel', 'planPanel', 'perfPanel']) assert.ok(t[id] > rowBottom, LABELS[id] + ' is not below the first row');
-  assert.ok(t.riskPanel < t.planPanel && t.planPanel < t.perfPanel, 'risk, plan and performance are out of order: ' + [t.riskPanel, t.planPanel, t.perfPanel].join(', '));
+  /* v5.84 follow-up: risk and plan share a two-column row, trends runs full width beneath it */
+  assert.ok(Math.abs(t.riskPanel - t.planPanel) < 120, 'risk and plan should share a row: ' + t.riskPanel + ' vs ' + t.planPanel);
+  assert.ok(t.perfPanel > Math.max(t.riskPanel, t.planPanel), 'trends should sit below that row: ' + t.perfPanel);
 });
 
 console.log(`v5.162.39 tab tests: ${checks} groups passed (phone tops ${PANES.map((id) => seen.phonePerTab[id].top).join(', ')})`);

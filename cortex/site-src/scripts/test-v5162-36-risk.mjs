@@ -123,7 +123,7 @@ ok('the module is inert', () => {
     assert.ok(!src.includes(forbidden), 'risk-surface.js must not use ' + forbidden);
   }
   const imports = [...src.matchAll(/^import[\s\S]*?from\s+'([^']+)'/gm)].map((m) => m[1]);
-  assert.deepEqual(imports.sort(), ['./decision-surface.js', './risk-forecast.js']);
+  assert.deepEqual(imports.sort(), ['./decision-surface.js', './plural.js', './risk-forecast.js']);
 });
 ok('neither feed nor the output is mutated, and the same input gives the same answer', () => {
   const approvals = [approval(1, { expiresInDays: 2 }), approval(2, { expiresInDays: 6 })];

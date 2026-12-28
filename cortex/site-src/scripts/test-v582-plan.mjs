@@ -138,7 +138,7 @@ ok('being behind produces an action that names the arithmetic', () => {
   const behind = actions.find((a) => a.code === 'behind_schedule');
   assert.ok(behind);
   assert.equal(behind.severity, 'high');
-  assert.ok(behind.detail.includes('2 task(s) completed against 4 expected'));
+  assert.ok(behind.detail.includes('2 tasks completed against 4 expected'), behind.detail);
   assert.ok(behind.detail.includes('cut its target by 2'));
   assert.deepEqual(behind.basedOn, ['actual 2', 'expected 4', 'tolerance 1']);
 });

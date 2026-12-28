@@ -20,6 +20,7 @@ import { buildPlan, planReport, PLAN_ENGINE_VERSION, PLAN_LIMITS } from './plan-
 import { approvalRows } from './decision-surface.js';
 import { decisionRows, relabel } from './risk-surface.js';
 
+import { countOf } from './plural.js';
 export const PLAN_SURFACE_VERSION = '1.0.0';
 
 const DAY = 86400000;
@@ -138,14 +139,23 @@ export function planView(plan, approvals, decisions, now) {
   const actions = (report.actions || []).map((a) => ({ ...a, title: relabel(a.title), detail: relabel(a.detail), basedOn: (a.basedOn || []).map(relabel) }));
   const actual = report.actual;
   const target = report.targetTasks;
+  /* A plan an hour old owes a fraction of a decision, and "0 recorded against 0.05 expected" reads as a bug even
+     though it is honest arithmetic. Below one, the sentence says the thing a person needs - nothing is due yet -
+     and the arithmetic stays in the detail line underneath. */
+  const noneDueYet = !(Number(report.expected) >= 1);
+  /* A count of decisions is whole; an expectation is not, but it is not precise to two decimals either.
+     One decimal, and no trailing ".0": "7 recorded against 6.1 expected", not 6.05. */
+  const expectedText = String(Math.round(Number(report.expected) * 10) / 10);
   const headline =
     report.status === 'complete'
       ? `The plan reached its target: ${actual} of ${target} recorded decisions.`
-      : report.status === 'ahead'
-        ? `Ahead of the schedule it set: ${actual} recorded against ${report.expected} expected.`
-        : report.status === 'behind'
-          ? `Behind the schedule it set: ${actual} recorded against ${report.expected} expected.`
-          : `On the schedule it set: ${actual} recorded against ${report.expected} expected.`;
+      : noneDueYet
+        ? `Nothing is due yet on the schedule it set: ${countOf(actual, 'decision', 'decisions')} recorded so far.`
+        : report.status === 'ahead'
+          ? `Ahead of the schedule it set: ${actual} recorded against ${expectedText} expected.`
+          : report.status === 'behind'
+            ? `Behind the schedule it set: ${actual} recorded against ${expectedText} expected.`
+            : `On the schedule it set: ${actual} recorded against ${expectedText} expected.`;
   return {
     plan: { ...plan, limits: (plan.limits || []).map(relabel) },
     engineVersion: PLAN_ENGINE_VERSION,

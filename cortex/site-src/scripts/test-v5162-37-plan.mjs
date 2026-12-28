@@ -74,7 +74,7 @@ ok('an expired request is not work the plan can count, and a recorded decision i
 ok('the view names the plan\'s state in one sentence a person can act on', () => {
   const built = buildPlanFrom({ title: 'Clear the backlog', horizonDays: 28, targetTasks: 6, phases: 3 }, [approval(1)], [], NOW);
   const view = planView(built.plan, [approval(1)], [], NOW);
-  assert.match(view.headline, /^(On the schedule it set|Behind the schedule it set|Ahead of the schedule it set|The plan reached its target)/);
+  assert.match(view.headline, /^(On the schedule it set|Behind the schedule it set|Ahead of the schedule it set|The plan reached its target|Nothing is due yet on the schedule it set)/);
   assert.ok(view.report.statement.includes('recorded'), 'the statement must speak the surface\'s words');
   assert.ok(!/\btasks?\b/.test(view.headline), 'a task word reached the headline');
 });
@@ -125,7 +125,7 @@ ok('the module is inert', () => {
     assert.ok(!src.includes(forbidden), 'plan-surface.js must not use ' + forbidden);
   }
   const imports = [...src.matchAll(/^import[\s\S]*?from\s+'([^']+)'/gm)].map((m) => m[1]).sort();
-  assert.deepEqual(imports, ['./decision-surface.js', './plan-engine.js', './risk-surface.js']);
+  assert.deepEqual(imports, ['./decision-surface.js', './plan-engine.js', './plural.js', './risk-surface.js']);
 });
 ok('the page writes a plan and never touches a request', () => {
   const portal = readFileSync(new URL('../public/auditor-portal.html', import.meta.url), 'utf8');

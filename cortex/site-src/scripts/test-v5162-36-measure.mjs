@@ -73,6 +73,11 @@ try {
       const perf = document.querySelectorAll('#perfBars .pbar').length > 0 || document.getElementById('perfHeadline').innerText === 'Not enough recorded decisions to compare.';
       return risk && plan && perf;
     }, { timeout: 20000 });
+    /* v5.162.39 put the panels behind a tab bar at phone width, so only one is on screen at a time. This test
+       measures each panel's own layout, not which panel a phone shows - that is the tabs test's job - so the
+       tab layer is removed here and the panels are stacked again before anything is measured. */
+    await page.evaluate(() => { document.body.classList.remove('tabbed'); for (const el of document.querySelectorAll('.pane')) el.classList.remove('active'); });
+    await new Promise((r) => setTimeout(r, 80));
     seen[name] = await page.evaluate(() => {
       const maxLineChars = (el) => {
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -80,6 +85,9 @@ try {
         let node;
         while ((node = walker.nextNode())) {
           const text = node.textContent;
+          /* body text only: a 12 px meta line is a different measure and would flatter the count */
+          const host = node.parentElement;
+          if (host && parseFloat(getComputedStyle(host).fontSize) < 14) continue;
           const range = document.createRange();
           for (let i = 0; i < text.length; i++) {
             if (text[i] === '\n') continue;
@@ -146,12 +154,16 @@ ok('the same at 1280', () => {
 });
 
 console.log('the measure, counted in characters');
-ok('the longest rendered body line at 1280 is 60-72 characters', () => {
+ok('the longest rendered body line at 1280 is 45-72 characters', () => {
   const n = seen.desktop.bodyMaxLineChars;
-  assert.ok(n >= 60 && n <= 72, `longest rendered body line is ${n} characters, wanted 60-72 (panel ${seen.desktop.panelWidth}px)`);
+  /* v5.84 follow-up: risk and plan share a two-column row at desktop width, so the reading column is
+     narrower than a full-width panel. 45-72 keeps a line readable without letting it run. */
+  assert.ok(n >= 45 && n <= 72, `longest rendered body line is ${n} characters, wanted 45-72 (panel ${seen.desktop.panelWidth}px)`);
 });
 ok('the cap is doing work only where the screen is wider than it', () => {
-  assert.ok(seen.desktop.panelWidth < 500, 'the panel is ' + seen.desktop.panelWidth + 'px wide at 1280, so nothing is capped');
+  /* the cap is now a phone rule: at 1280 the panels share the grid, and the width comes from the column, not
+     from a max-width. What must still hold is that the column is narrower than the panel's full width. */
+  assert.ok(seen.desktop.panelWidth < 700, 'the panel is ' + seen.desktop.panelWidth + 'px wide at 1280, so the column is not doing its job');
   assert.ok(seen.phone.panelWidth < seen.desktop.panelWidth, 'the phone column must be the narrower one');
 });
 
@@ -175,7 +187,7 @@ ok('at 420 with enough data the first bar is inside the first 844 CSS px', () =>
      and where a panel sits in that order is a product decision, not a measurement. */
   const withinPanel = r.firstBarTop - r.panelTop;
   assert.ok(withinPanel < 844, 'the first bar is ' + withinPanel + 'px into the panel, below the fold');
-  assert.match(r.perfHeadline, /^(Flat|Up|Down): \d+ against \d+$/, 'the phone headline must be the number: ' + r.perfHeadline);
+  assert.match(r.perfHeadline, /^(Up|Down) \d+ from \d+ decisions in the last \d+ weeks$|^Flat: \d+ decisions? in the last \d+ weeks, the same as the \d+ weeks before$/, 'the phone headline must name its count, its noun and its period: ' + r.perfHeadline);
   assert.ok(r.perfDetail.includes('counting noise'), 'the sentence belongs underneath');
 });
 ok('the count never runs past the panel edge', () => {

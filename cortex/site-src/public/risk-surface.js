@@ -22,6 +22,7 @@
 
 import { buildRiskForecast, RISK_FORECAST_VERSION, RISK_THRESHOLDS } from './risk-forecast.js';
 import { approvalRows, relabel as relabelTasks } from './decision-surface.js';
+import { countOf } from './plural.js';
 
 export const RISK_SURFACE_VERSION = '1.0.0';
 
@@ -142,15 +143,21 @@ export function riskSurface(approvals, decisions, now) {
      true of the whole queue; the rows carry the differences. */
   const dated = requests.filter((t) => t.weeksAvailable !== undefined && t.weeksAvailable !== null);
   const soonest = dated.length ? Math.min(...dated.map((t) => t.weeksAvailable)) : null;
+  /* The sentence leads with the count, because the count is what an auditor is looking for: how many requests,
+     and how many of them are in trouble. "None of the 1 open request looks likely" is grammatical and still
+     reads like a machine; "1 open request, not likely to expire" reads like a person. */
+  const open = countOf(requests.length, 'open request', 'open requests');
   const headline = !queue.length
     ? 'No request is visible, so there is nothing to forecast.'
     : !requests.length
       ? 'No open request carries an expiry, so no request can be forecast.'
       : atRisk === 0
-        ? `None of the ${requests.length} open ${requests.length === 1 ? 'request' : 'requests'} looks likely to expire undecided at the pace measured.`
+        ? `${open}, none of them likely to expire undecided at the pace measured.`
         : atRisk === requests.length
-          ? `All ${requests.length} open ${requests.length === 1 ? 'request expires' : 'requests expire'} sooner than the pace measured can reach them.`
-          : `${atRisk} of ${requests.length} open ${requests.length === 1 ? 'request is' : 'requests are'} likely to expire undecided at the pace measured.`;
+          ? (requests.length === 1
+            ? `${open}, due to expire sooner than the pace measured can reach it.`
+            : `${open}, all of them due to expire sooner than the pace measured can reach them.`)
+          : `${open}, ${atRisk} of them likely to expire undecided at the pace measured.`;
   const limits = [
     'The pace is measured from the decisions you recorded in this panel, not from organization-wide voting. A recorded decision is a statement of intent, not a vote.',
     ...((forecast.dataQuality && forecast.dataQuality.limits) || []).map(relabel),

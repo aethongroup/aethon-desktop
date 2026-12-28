@@ -15,6 +15,7 @@
 // task was the right work, whether the plan's scope changed underneath it, or
 // what the team's real capacity is. Those are stated as limits on every report.
 
+import { countOf, verb } from './plural.js';
 export const PLAN_ENGINE_VERSION = '1.0.0';
 
 const DAY = 86400000;
@@ -230,7 +231,7 @@ export function correctiveActions(evaluation, forecast) {
       'behind_schedule',
       'high',
       'The plan is behind the schedule it set',
-      `${evaluation.actual} task(s) completed against ${evaluation.expected} expected by now, a shortfall of ${shortfall} with ${daysLeft} day(s) left in ${evaluation.currentPhase.name}. Either move the phase date or cut its target by ${shortfall}.`,
+      `${countOf(evaluation.actual, 'task', 'tasks')} completed against ${evaluation.expected} expected by now, a shortfall of ${countOf(shortfall, 'task', 'tasks')} with ${countOf(daysLeft, 'day', 'days')} left in ${evaluation.currentPhase.name}. Either move the phase date or cut its target by ${shortfall}.`,
       [`actual ${evaluation.actual}`, `expected ${evaluation.expected}`, `tolerance ${evaluation.tolerance}`]
     );
   }
@@ -239,7 +240,7 @@ export function correctiveActions(evaluation, forecast) {
       'will_miss_end',
       'high',
       'At the observed pace the plan will not finish on its end date',
-      `${evaluation.remaining} task(s) remain at ${evaluation.pacePerWeek} per week, which projects ${new Date(evaluation.projectedFinish).toISOString().slice(0, 10)} against a plan end of ${new Date(evaluation.endsAt).toISOString().slice(0, 10)}.`,
+      `${countOf(evaluation.remaining, 'task', 'tasks')} ${verb(evaluation.remaining, 'remains', 'remain')} at ${evaluation.pacePerWeek} per week, which projects ${new Date(evaluation.projectedFinish).toISOString().slice(0, 10)} against a plan end of ${new Date(evaluation.endsAt).toISOString().slice(0, 10)}.`,
       [`remaining ${evaluation.remaining}`, `pace ${evaluation.pacePerWeek}`, `days left ${evaluation.daysLeft}`]
     );
   }
@@ -257,13 +258,13 @@ export function correctiveActions(evaluation, forecast) {
     push(
       'missed_phases',
       'medium',
-      `${missed.length} phase(s) passed their date without reaching the target`,
+      `${countOf(missed.length, 'phase', 'phases')} passed their date without reaching the target`,
       missed.map((p) => `${p.name}: ${p.achieved} of ${p.targetCumulative}`).join('; ') + '. Fold the shortfall into the next phase rather than leaving it behind.',
       missed.map((p) => `${p.name} ${p.achieved}/${p.targetCumulative}`)
     );
   }
   if (evaluation.status === 'complete') {
-    push('complete', 'info', 'The plan reached its target', `${evaluation.actual} of ${evaluation.targetTasks} tasks completed. Close the plan or raise its target deliberately.`, [`actual ${evaluation.actual}`]);
+    push('complete', 'info', 'The plan reached its target', `${evaluation.actual} of ${countOf(evaluation.targetTasks, 'task', 'tasks')} completed. Close the plan or raise its target deliberately.`, [`actual ${evaluation.actual}`]);
   }
   if (evaluation.status === 'ahead') {
     push('ahead', 'info', 'The plan is ahead of schedule', `${evaluation.actual} completed against ${evaluation.expected} expected. Check that the work still matches the objective before adding scope.`, [`deviation ${evaluation.deviation}`]);

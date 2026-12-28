@@ -19,6 +19,7 @@
 // were comparable, how much work arrived, or anything about decisions other auditors recorded. Those are
 // stated on the surface, not smoothed over here.
 
+import { countOf } from './plural.js';
 export const PERFORMANCE_ENGINE_VERSION = '1.0.0';
 
 const DAY = 86400000;
@@ -99,7 +100,7 @@ export function comparePeriods(rows, now) {
       verdict: 'insufficient',
       change: null,
       noise: null,
-      reason: `${which} recorded fewer than ${floor} decisions - ${current.count} in the last four weeks, ${previous.count} in the four before, against a floor of ${floor} each - so there is nothing to compare.`,
+      reason: `${which} recorded fewer than ${countOf(floor, 'decision', 'decisions')} - ${current.count} in the last four weeks, ${previous.count} in the four before, against a floor of ${floor} each - so there is nothing to compare.`,
     };
   }
   if (current.weeksWithWork < minWeeks || previous.weeksWithWork < minWeeks) {
@@ -135,7 +136,7 @@ export function performanceStatement(comparison) {
     return comparison && comparison.reason ? comparison.reason : 'Not enough recorded decisions to compare.';
   }
   const { current, previous, change, noise, verdict } = comparison;
-  const base = `${current.count} decisions in the last ${current.weeks} weeks against ${previous.count} in the previous ${previous.weeks}`;
+  const base = `${countOf(current.count, 'decision', 'decisions')} in the last ${countOf(current.weeks, 'week', 'weeks')} against ${previous.count} in the previous ${previous.weeks}`;
   if (verdict === 'flat') return `${base}: a difference of ${Math.abs(change)}, inside the counting noise of plus or minus ${noise}, so this is flat.`;
   return `${base}: ${verdict} ${Math.abs(change)}, beyond the counting noise of plus or minus ${noise}.`;
 }

@@ -53,7 +53,7 @@ ok('no task route, no board and no grid is reintroduced', () => {
 });
 ok('the surface imports the risk engine and the row mapper, and nothing else', () => {
   const imports = [...surface.matchAll(/^import[\s\S]*?from\s+'([^']+)'/gm)].map((m) => m[1]);
-  assert.deepEqual(imports.sort(), ['./decision-surface.js', './risk-forecast.js']);
+  assert.deepEqual(imports.sort(), ['./decision-surface.js', './plural.js', './risk-forecast.js']);
   assert.ok(!worker.includes('risk-forecast'), 'the worker must not import the browser engine');
 });
 ok('the engine itself was not changed by this release', () => {

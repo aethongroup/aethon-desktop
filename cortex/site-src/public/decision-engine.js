@@ -14,6 +14,7 @@
 // explicit statement of whether it is directly observed or inferred. Nothing in
 // this module presents an inference as a fact.
 
+import { countOf, verb } from './plural.js';
 export const DECISION_ENGINE_VERSION = '1.0.0';
 
 const DAY = 86400000;
@@ -399,7 +400,7 @@ function confidenceFor(code, family, indicators, problem) {
     limits.push('Counted directly from the tasks visible to this signed-in auditor');
     if (code === 'close_out_stale' && indicators.quality.missingTimestamps > 0) {
       score -= 15;
-      limits.push(`${indicators.quality.missingTimestamps} tasks carry no timestamps and were left out of the staleness count`);
+      limits.push(`${countOf(indicators.quality.missingTimestamps, 'task', 'tasks')} ${verb(indicators.quality.missingTimestamps, 'carries', 'carry')} no timestamps and were left out of the staleness count`);
     }
     if (code === 'workload_concentration') {
       score -= 10;
@@ -753,7 +754,7 @@ export function buildDecisionSet(tasks, now) {
   const gaps = [];
   if (!indicators.quality.hasTaskRows) gaps.push('No task rows were available, so no recommendation was derived.');
   if (indicators.quality.ignored) gaps.push(`${indicators.quality.ignored} unreadable task rows were ignored.`);
-  if (indicators.quality.unknownStatus) gaps.push(`${indicators.quality.unknownStatus} tasks had an unrecognised status and were excluded from active counts.`);
+  if (indicators.quality.unknownStatus) gaps.push(`${countOf(indicators.quality.unknownStatus, 'task', 'tasks')} had an unrecognised status and were excluded from active counts.`);
   if (indicators.completion.weeklyPace === null)
     gaps.push('No valid completion in the trailing 28 days, so no clearance time or intake recommendation was produced.');
 

@@ -99,7 +99,8 @@ ok('sufficient data draws a series, one bar per week with its count', () => {
   assert.equal(v.bars.length, 8);
   assert.ok(v.bars.every((b) => typeof b.count === 'number'));
   assert.equal(v.bars[0].label, 'this week');
-  assert.match(v.headline, /^(Flat|Up|Down): \d+ against \d+$/, 'the headline must be the number: ' + v.headline);
+  /* v5.162.41: the headline names its noun and its period, from the comparison itself. */
+  assert.match(v.headline, /^(Up|Down) \d+ from \d+ decisions in the last \d+ weeks$|^Flat: \d+ decisions? in the last \d+ weeks, the same as the \d+ weeks before$/, 'the headline must name its count, its noun and its period: ' + v.headline);
   assert.ok(v.detail.includes('counting noise'), 'the sentence must sit underneath');
 });
 ok('insufficient data draws nothing at all, and says only why', () => {
@@ -128,7 +129,7 @@ ok('the module is inert and imports only the two mappers and its engine', () => 
   const engine = readFileSync(new URL('../public/performance-engine.js', import.meta.url), 'utf8');
   for (const re of browserUse) assert.ok(!re.test(engine), 'performance-engine.js must not use ' + re);
   const imports = [...src.matchAll(/^import[\s\S]*?from\s+'([^']+)'/gm)].map((m) => m[1]).sort();
-  assert.deepEqual(imports, ['./decision-surface.js', './performance-engine.js', './risk-surface.js']);
+  assert.deepEqual(imports, ['./decision-surface.js', './performance-engine.js', './plural.js', './risk-surface.js']);
 });
 ok('the page draws a series only when the surface says it is sufficient', () => {
   const portal = readFileSync(new URL('../public/auditor-portal.html', import.meta.url), 'utf8');

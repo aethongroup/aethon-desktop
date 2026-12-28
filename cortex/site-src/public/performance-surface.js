@@ -13,10 +13,20 @@
 import { comparePeriods, performanceStatement, PERFORMANCE_ENGINE_VERSION, PERFORMANCE_THRESHOLDS } from './performance-engine.js';
 import { approvalRows } from './decision-surface.js';
 import { decisionRows, relabel } from './risk-surface.js';
+import { countOf } from './plural.js';
 
 export const PERFORMANCE_SURFACE_VERSION = '1.0.0';
 
 const weekLabel = (index) => (index === 0 ? 'this week' : index === 1 ? 'last week' : index + ' weeks ago');
+
+/* "Up: 12 against 8" says nothing: up what, against what, over what period. This says all three, and takes
+   the period from the comparison itself rather than from a constant. */
+function headlineFor(c) {
+  const period = countOf(c.current.weeks, 'week', 'weeks');
+  if (c.verdict === 'flat') return `Flat: ${countOf(c.current.count, 'decision', 'decisions')} in the last ${period}, the same as the ${countOf(c.previous.weeks, 'week', 'weeks')} before`;
+  const word = c.verdict === 'up' ? 'Up' : 'Down';
+  return `${word} ${c.current.count} from ${c.previous.count} decisions in the last ${period}`;
+}
 
 /* The whole surface in one call. `bars` is empty unless the comparison is sufficient, and the panel is
    written to draw nothing when it is. */
@@ -35,7 +45,9 @@ export function performanceView(approvals, decisions, now) {
     statement,
     /* At phone width the number is the headline and the sentence is the body: "Flat: 4 against 4" is
        what a person needs first, and the noise it was measured against is the sentence underneath. */
-    headline: sufficient ? `${comparison.verdict[0].toUpperCase() + comparison.verdict.slice(1)}: ${comparison.current.count} against ${comparison.previous.count}` : 'Not enough recorded decisions to compare.',
+    /* The headline names its noun and its period, and the period comes from the comparison rather than a
+       constant, so a different window cannot inherit these words and lie about it. */
+    headline: sufficient ? headlineFor(comparison) : 'Not enough recorded decisions to compare.',
     detail: sufficient ? statement : '',
     change: comparison.change,
     noise: comparison.noise,
