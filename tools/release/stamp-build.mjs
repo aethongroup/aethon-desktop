@@ -228,7 +228,7 @@ function versionDoc({ product, build, version, sourceCommit, server, idDef, repo
  * it preserves is behind - on 2026-12-13 the desk source said 2.2.40 while ident-web's stamp said 2.2.38,
  * and the tool wrote 2.2.38. So the caller names the authority, or says the tree is the only place the
  * number lives, and saying neither is a refusal rather than a silent preserve. */
-export function versionAuthority({ fromFlag, fromPath, authorityVersion, existingVersion, treeIsAuthority, acceptChange }) {
+export function versionAuthority({ fromFlag, fromPath, authorityVersion, existingVersion, treeIsAuthority, acceptChange, versionFileTracked = true }) {
   if (fromFlag && treeIsAuthority) {
     return { code: 1, message: 'FAIL [stamp-build]: --version-from and --version-authority-is-this-tree contradict each other; name one authority, not two' };
   }
@@ -243,6 +243,13 @@ export function versionAuthority({ fromFlag, fromPath, authorityVersion, existin
    * real one, and refusing to replace it would stop every first stamp of every tree - the refusal exists
    * for a number that people are reading, not for a marker that says there is none yet. */
   const advertised = existingVersion && /^\d+\.\d+\.\d+$/.test(String(existingVersion));
+  /* An ignored stamp file is derived state, not an advertised number. Refusing to move it is what let a
+   * cortex tree sit at 5.162.41 describing a 5.162.42 package until the deploy's step 1 caught it: nobody
+   * had re-run the stamp, and the run they would have made refused without a flag. The number people read
+   * is the one in the committed package.json; the stamp is written from it every time this runs. */
+  if (advertised && existingVersion !== authorityVersion && !acceptChange && !versionFileTracked) {
+    return { code: 0, message: `the stamp said ${existingVersion} and the authority ${fromPath} says ${authorityVersion}; the stamp file is not tracked by git, so the number is derived and is written from the authority` };
+  }
   if (advertised && existingVersion !== authorityVersion && !acceptChange) {
     return { code: 1, message: `FAIL [stamp-build]: the stamp says ${existingVersion} and the authority ${fromPath} says ${authorityVersion}. That is a change of the advertised number, so it is refused rather than written: pass --accept-version-change once you mean it, or fix whichever of the two is wrong. Nothing was written.` };
   }
@@ -366,6 +373,12 @@ function selfTest() {
       { fromFlag: true, fromPath: 'sentrix-desk-src/package.json', authorityVersion: '2.2.40', existingVersion: '2.2.38', treeIsAuthority: false, acceptChange: false }, 1, /stamp says 2\.2\.38.*sentrix-desk-src\/package\.json says 2\.2\.40/],
     ['the same disagreement is written once the change is accepted',
       { fromFlag: true, fromPath: 'sentrix-desk-src/package.json', authorityVersion: '2.2.40', existingVersion: '2.2.38', treeIsAuthority: false, acceptChange: true }, 0, /writing the authority's number/],
+      /* the ignored-stamp rule: an untracked stamp file is derived state, so a stale number in it is rewritten
+         without a flag; a tracked one still refuses, which the fixture above keeps true */
+    ['an ignored stamp file is derived state, so a stale number in it is rewritten without a flag',
+      { fromFlag: true, fromPath: 'cortex/site-src/package.json', authorityVersion: '5.162.42', existingVersion: '5.162.41', treeIsAuthority: false, acceptChange: false, versionFileTracked: false }, 0, /not tracked by git.*written from the authority/],
+    ['a tracked stamp file is a number people read, so the same disagreement still refuses',
+      { fromFlag: true, fromPath: 'cortex/site-src/package.json', authorityVersion: '5.162.42', existingVersion: '5.162.41', treeIsAuthority: false, acceptChange: false, versionFileTracked: true }, 1, /refused rather than written/],
     ['a placeholder in the tree is replaced without asking',
       { fromFlag: true, fromPath: 'prism/desk-src/package.json', authorityVersion: '1.0.126', existingVersion: 'unstamped', treeIsAuthority: false, acceptChange: false }, 0, /writing the authority's number/],
     ['an authority that agrees writes quietly',
@@ -548,7 +561,17 @@ if (versionFrom) {
 }
 /* Decided before anything is written: a refusal that comes after the page has been rewritten says
  * "nothing was written" over a tree that has already changed, and this file's history has one of those. */
-const authority = versionAuthority({ fromFlag: !!versionFrom, fromPath: versionFrom, authorityVersion, existingVersion: productVersion, treeIsAuthority, acceptChange });
+/* Is the stamp file a fact the repository carries, or state this tool derives? A tracked version.json is a
+ * number people read out of a clone, so moving it is a reviewed change; an ignored one is derived state and
+ * moving it is the whole point of a restamp. */
+const trackedInGit = (file) => {
+  try {
+    execFileSync('git', ['ls-files', '--error-unmatch', path.relative(process.cwd(), path.resolve(file))], { stdio: 'ignore' });
+    return true;
+  } catch (e) { return false; }
+};
+const versionFileTracked = trackedInGit(path.join(out, 'version.json'));
+const authority = versionAuthority({ fromFlag: !!versionFrom, fromPath: versionFrom, authorityVersion, existingVersion: productVersion, treeIsAuthority, acceptChange, versionFileTracked });
 if (authority.code !== 0) { console.error(authority.message); process.exit(1); }
 console.log(authority.message);
 if (versionFrom && authorityVersion) productVersion = authorityVersion;

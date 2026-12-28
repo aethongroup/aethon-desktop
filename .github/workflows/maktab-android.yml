@@ -173,13 +173,18 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          # THE CAPTURE HAS TO SURVIVE THE FAILURE IT IS CAPTURING. `shell: bash` runs this block with -e,
+          # so a failing command kills the step on its own line and `RC=$?` two lines later never runs: the
+          # install proof's exit status reached nobody, and the summary line that explains it was never
+          # written. A command in an `||` list is not fatal under -e, and $? on the right of it is still the
+          # command's status - so 3 stays 3 and this step still exits with what the script said.
+          RC=0
           bash tools/release/android-emulator-install-proof.sh \
             --apk maktab-android-src/app/build/outputs/apk/release/app-release.apk \
             --package com.datum.maktab \
             --expect-version "${{ steps.v.outputs.version }}" \
             --api 30 --timeout 1800 --avd mkt --tcg \
-            --record "$RUNNER_TEMP/maktab-install-proof.json"
-          RC=$?
+            --record "$RUNNER_TEMP/maktab-install-proof.json" || RC=$?
           { echo "### Install proof"; echo "exit $RC"; } >> "$GITHUB_STEP_SUMMARY"
           exit $RC
 
