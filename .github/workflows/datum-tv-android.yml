@@ -475,6 +475,12 @@ jobs:
             --notes "DATUM TV $V. The shell is CORTEX's updater over this repository's bundled site; the identity document is at assets/version.json. $PROOF"
           gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$ASSET" \
             || { echo "FAIL: $ASSET is not on draft $TAG, so the release stays a draft"; exit 1; }
+          # THE BODY GATE, ASKED BEFORE THE FLIP AND ON THE BODY ITSELF. The step above reads the proof's log;
+          # this reads what the release actually carries, so a lane that builds the proof and then writes a body
+          # without it cannot publish. The version is passed because an upgrade line copied forward from the
+          # previous release names the previous version, and that is the failure this catches.
+          gh release view "$TAG" --json body --jq .body > /tmp/datum-tv-body.md
+          python3 tools/release/check-body-says-install.py --body /tmp/datum-tv-body.md --tag "$TAG" --version "$V"
           gh release edit "$TAG" --draft=false
           STATE=$(gh release view "$TAG" --json isDraft --jq .isDraft)
           test "$STATE" = "false" || { echo "FAIL: $TAG is still a draft (isDraft=$STATE) after the publish step"; exit 1; }

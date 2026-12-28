@@ -488,6 +488,19 @@ jobs:
         if: ${{ !cancelled() }}
         # A call given the summariser's code, and a call given a variable the step never set.
         run: python3 tools/ci/lint-gate-exit-code.py --self-test
+      - name: Every Android lane runs the body gate before it publishes
+        if: ${{ !cancelled() }}
+        # tools/release/check-body-says-install.py refuses a release body that does not carry the install-over
+        # proof, and on 2026-12-28 no workflow called it at all: the bodies that pass it were edited by hand,
+        # one release at a time. A gate no lane calls has never refused anything. The list of lanes is
+        # tools/release/apk-cuts.json, not a directory listing - the directory holds ninety files that publish
+        # an APK, most of them one-off cuts that will never run again.
+        run: python3 tools/ci/lint-android-body-gate.py
+      - name: The body-gate lint itself has been seen to fail, both ways
+        if: ${{ !cancelled() }}
+        # An unwired lane, a lane that only mentions the gate in a comment, a lane the registry does not name,
+        # and a registry entry with no file.
+        run: python3 tools/ci/lint-android-body-gate.py --self-test
       - name: Nothing turns the adapter's three codes back into a green
         if: ${{ !cancelled() }}
         # gate-exit.sh is the one place a 3 becomes a step conclusion, and since 2026-12-15 that conclusion

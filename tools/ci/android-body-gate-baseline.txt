@@ -1,0 +1,16 @@
+# Lanes that publish an APK without running tools/release/check-body-says-install.py.
+# THIS LIST MAY ONLY SHRINK: wire a lane, delete its line. A new lane that publishes
+# without the gate fails until it is either wired or named here with a reason.
+alhayat-android-publish.yml  # not wired yet: the lane publishes the APK without running the body gate
+alhayat-room-android-publish.yml  # not wired yet: the lane publishes the APK without running the body gate
+almahdy-android.yml  # not wired yet: the lane publishes the APK without running the body gate
+cortex-android-build.yml  # not wired yet: the lane publishes the APK without running the body gate
+eon-android-build.yml  # not wired yet: the lane publishes the APK without running the body gate
+ferry-android-release.yml  # not wired yet: the lane publishes the APK without running the body gate
+forge-android.yml  # not wired yet: the lane publishes the APK without running the body gate
+ident-android.yml  # not wired yet: the lane publishes the APK without running the body gate
+lucid-build-android.yml  # not wired yet: the lane publishes the APK without running the body gate
+nur-android.yml  # not wired yet: the lane publishes the APK without running the body gate
+orion-android.yml  # not wired yet: the lane publishes the APK without running the body gate
+prism-build-android.yml  # not wired yet: the lane publishes the APK without running the body gate
+redline-android-release.yml  # not wired yet: the lane publishes the APK without running the body gate
