@@ -61,6 +61,12 @@ on:
       - '**/*.js'
       - '!**/*worker*.js'
       - '!**/_worker.js'
+      # THE FILE THAT DECIDES WHETHER A HASH-GUARDED FILE SURVIVES A CHECKOUT. The hash-guard step near the end reads
+      # .gitattributes, and every path above covers tools/ - so the step ran on every push that touched a tool and on
+      # no push that un-marked a hash-guarded file. Measured 2026-12-28: the push that landed alhayat-room-landing/
+      # index.html with a pinned digest and no -text line was caught only because it also touched functions/ and a
+      # workflow. A filter only fires when its file changes, so this costs one run when .gitattributes moves.
+      - '.gitattributes'
   pull_request:
     paths:
       - '.github/**'

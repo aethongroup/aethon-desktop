@@ -60,6 +60,15 @@ const VERSION_ONLY = {
   // 'workflow.yml|product|dir': 'why it reads without judging',
 };
 
+/* FILES ABOVE EVERY TREE THAT A CHECK READS. The heuristic above looks for product directories, so a file at the
+ * repository root is invisible to it: hygiene-checks.yml lists tools/, which covered the hash-guard step for every
+ * push that touched a tool, and did not cover the one file that step reads. Measured 2026-12-28 - a push that landed
+ * a page with a pinned digest and no -text line was caught only because it happened to touch two other things.
+ * A workflow reads one of these by naming the file or by running a check that reads it. */
+const ROOT_FILES_READ = {
+  '.gitattributes': ['tools/ci/hash-guarded-files-are-binary.mjs'],
+};
+
 const covered = (dirPath, paths) => paths.some((p) => {
   const raw = String(p).replace(/^!/, '');
   if (raw.startsWith('**/')) {
@@ -103,12 +112,22 @@ for (const f of fs.readdirSync(dir).sort()) {
     const d = dirsRead(body, tree);
     if (d) claims.push([name, d]);
   }
-  if (!claims.length) continue;
-  rows.push([f, paths.length, claims.map(([n, d]) => `${n}(${d})`).join(', ')]);
+  const rootClaims = [];
+  for (const [file, readers] of Object.entries(ROOT_FILES_READ)) {
+    if (!body.includes(file) && !readers.some((r) => body.includes(r))) continue;
+    rootClaims.push(file);
+  }
+  if (!claims.length && !rootClaims.length) continue;
+  rows.push([f, paths.length, claims.map(([n, d]) => `${n}(${d})`)
+    .concat(rootClaims.map((file) => `${file} (root file)`)).join(', ')]);
   for (const [n, d] of claims) {
     if (covered(d, paths)) continue;
     if (VERSION_ONLY[`${f}|${n}|${d}`]) continue;
-    gaps.push([f, n, d]);
+    gaps.push([f, n, d, 'tree']);
+  }
+  for (const file of rootClaims) {
+    if (covered(file, paths)) continue;
+    gaps.push([f, 'root-file', file, 'root-file']);
   }
 }
 return { rows, gaps };
@@ -131,10 +150,23 @@ if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
     "on:\n  push:\n    paths:\n      - 'demo-web/app/**'\njobs:\n  a:\n    steps:\n      - run: cat demo-web/app/index.html\n");
   r = analyse(dir);
   const passed = r.gaps.length === 0 && r.rows.length === 1;
+  /* AND ONE LEVEL UP: a trigger list that omits a ROOT FILE the check reads is the same defect as one that omits the
+   * directory it reads. This is the case that was missing on 2026-12-28, when hygiene-checks.yml ran the hash-guard
+   * check on every push that touched tools/ and on no push that touched .gitattributes. */
+  const rootWorkflow = (paths) => "on:\n  push:\n    paths:\n" + paths.map((p) => `      - '${p}'\n`).join('')
+    + "jobs:\n  a:\n    steps:\n      - run: node tools/ci/hash-guarded-files-are-binary.mjs\n";
+  fs.writeFileSync(path.join(dir, '.github/workflows/rootfile.yml'), rootWorkflow(['tools/**']));
+  r = analyse(dir);
+  const rootRefused = r.gaps.length === 1 && r.gaps[0][0] === 'rootfile.yml' && r.gaps[0][3] === 'root-file';
+  fs.writeFileSync(path.join(dir, '.github/workflows/rootfile.yml'), rootWorkflow(['tools/**', '.gitattributes']));
+  r = analyse(dir);
+  const rootPassed = r.gaps.length === 0 && r.rows.some((row) => row[0] === 'rootfile.yml');
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(`SELFTEST ${refused ? 'PASS' : 'FAIL'}: a workflow that opens a directory its paths do not cover is a gap`);
   console.log(`SELFTEST ${passed ? 'PASS' : 'FAIL'}: a workflow that covers what it opens is not`);
-  process.exit(refused && passed ? 0 : 1);
+  console.log(`SELFTEST ${rootRefused ? 'PASS' : 'FAIL'}: a trigger list that omits a root file the check reads is a gap`);
+  console.log(`SELFTEST ${rootPassed ? 'PASS' : 'FAIL'}: a trigger list that names that file is not`);
+  process.exit(refused && passed && rootRefused && rootPassed ? 0 : 1);
 }
 
 const pad = (s, n) => String(s).padEnd(n);
@@ -144,5 +176,8 @@ for (const [f, n, c] of rows) console.log(pad(f, 42) + pad(n, 7) + c);
 console.log('');
 console.log(`workflows with a paths filter that open a product directory: ${rows.length}`);
 console.log(`gaps: ${gaps.length}`);
-for (const [f, n, d] of gaps) console.log(`  ${pad(f, 40)} opens ${pad(n, 12)} (${d}) and no path covers it`);
+for (const [f, n, d, kind] of gaps) {
+  if (kind === 'root-file') console.log(`  ${pad(f, 40)} reads ${d} and no path covers it`);
+  else console.log(`  ${pad(f, 40)} opens ${pad(n, 12)} (${d}) and no path covers it`);
+}
 if (gaps.length && !report) process.exit(1);
