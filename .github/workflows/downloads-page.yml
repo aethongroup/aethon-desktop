@@ -4654,11 +4654,18 @@ jobs:
   clear:
     # THE MARK IS CLEARED BY THE GENERATION THAT ANSWERED IT, AND ONLY THEN. A mark cleared by anything else is a
     # request deleted without an answer, which is the shape this design exists to remove.
-    needs: [decide, deploy]
+    # A RUN THAT DECIDED NOT TO GENERATE STILL OWES THE MARK BACK. Measured 2026-12-28: both release-event
+    # runs for alhayat-room 1.5.324 took the mark (job `mark` success) and then `decide` skipped, so `deploy`
+    # never ran, so this job skipped too - and the mark sat on the repository for two hours while the feed
+    # served 1.5.322. A claim that survives the run that made it is a request nobody answers, which is the
+    # exact shape this design exists to remove. So this job also fires when `decide` skipped, and then it
+    # clears ONLY this run's own mark: `--upto` is the bound, and a mark written by a newer run must survive
+    # it. tools/release/feed-dirty.sh --self-test holds that bound with two marks, one on each side of --upto.
+    needs: [mark, decide, deploy]
     # SINGLE QUOTES, because a GitHub expression only has single-quoted string literals - actionlint refuses
     # the double-quoted form outright ("got unexpected character '\"' while lexing expression"), and a
     # workflow carrying one is a workflow GitHub will reject at parse time rather than run and fail.
-    if: always() && needs.deploy.result == 'success' && needs.decide.outputs.mark != ''
+    if: always() && needs.mark.result == 'success' && ((needs.deploy.result == 'success' && needs.decide.outputs.mark != '') || needs.decide.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -4672,12 +4679,23 @@ jobs:
       - name: Clear every mark this generation answered
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          UPTO: ${{ needs.decide.outputs.mark }}
+          ANSWERED: ${{ needs.decide.outputs.mark }}
         run: |
           set -uo pipefail
           # UP TO, NOT ALL. A mark written by an arrival after this generation read the release list is a newer
           # request than the one this run answered, and the next poll has to see it; clearing everything would
           # delete a request nobody has read.
+          #
+          # AND THE SKIP PATH IS BOUNDED BY THIS RUN'S OWN MARK, NOT BY THE NEWEST. When `decide` skipped, this
+          # run answered nothing, so the only claim it may take back is the one it wrote itself. Using the
+          # newest mark here would let a run that generated nothing delete a newer run's request.
+          if [ -n "${ANSWERED:-}" ]; then
+            UPTO="$ANSWERED"
+            echo "clearing every mark this generation answered, up to $UPTO"
+          else
+            UPTO="$GITHUB_RUN_ID"
+            echo "decided not to generate, released its claim: this run wrote feed-dirty-$GITHUB_RUN_ID and answered nothing, so only that mark is cleared and a newer run's mark stands"
+          fi
           bash tools/release/feed-dirty.sh clear --repo "$GITHUB_REPOSITORY" --upto "$UPTO"
 
   verdict:
