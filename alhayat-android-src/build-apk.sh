@@ -28,10 +28,14 @@ def env(key, fallback):
     return v or fallback
 raw = open(page, 'rb').read()
 text = raw.decode('utf-8')
-# The product is one server that everyone with the app is on: no room, no code, no entry link,
-# nothing to type before you are in. This guard fails if any of that comes back, and it does not
-# fail for the absence of what it used to require - a page with no '#k=' fragment is now the correct
-# page, not a defect.
+# The product is one class per room, entered once by the link or code the teacher sends and remembered on
+# the device after that: a returning launch goes straight into the document with nothing typed, and a page
+# that can compute a room name out of itself is refused, because a room anyone can compute is a room anyone
+# can read. So the page must carry no room link of its own (no '#k=' fragment, no room secret), and it must
+# carry a way to make a code if it carries a field to enter one. Corrected 2026-12-28: this comment said
+# "nothing to type before you are in", which stopped being true when the 27 Dec change closed the computed
+# room - a guard whose comment describes a product that no longer exists sends the next reader to the wrong
+# conclusion, and it did: the device gate went on failing a page that works.
 def code_field_problems(page_text):
     """A code field is only wrong if nothing on the page makes a code.
 
