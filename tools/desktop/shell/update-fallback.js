@@ -48,6 +48,18 @@ function pickNewestRelease(releases, tagPrefix) {
   return best;
 }
 
+/** THE KEY A PACKAGE ASKS THE FEED UNDER, from what the package is rather than what kernel it runs on.
+ *  A .deb and an AppImage are different packages and the router lists them under different keys ("linux-deb" and
+ *  "linux"). Measured 2026-12-28: this shell asked under "linux" from both, so a person who had installed the deb
+ *  was offered the AppImage - the wrong package, which is worse than a wrong version. An AppImage runs with
+ *  APPIMAGE pointing at itself; a deb install has no such variable. */
+function platformKey(platform, arch, env) {
+  const e = env || {};
+  if (platform === 'win32') return 'windows';
+  if (platform === 'darwin') return arch === 'x64' ? 'mac-intel' : 'mac';
+  return e.APPIMAGE ? 'linux' : 'linux-deb';
+}
+
 /** the package asset for a platform key, and the .sha256 beside it, or nulls */
 function pickPackage(assets, platformKey) {
   const list = (Array.isArray(assets) ? assets : []).map((a) => ({ name: String((a && a.name) || ''), url: (a && a.browser_download_url) || '' }));
@@ -55,8 +67,11 @@ function pickPackage(assets, platformKey) {
      Al-Hayat.Room-1.5.326-x64.exe, -amd64.deb, -x86_64.AppImage, and the mac builds carry -arm64/-x64 with
      .dmg or .zip. A pattern written from the word "windows" matches none of them, which is how a rule that
      looks right offers nothing on every platform. */
+  /* ONE PATTERN PER PACKAGE, not one per kernel: "linux" that matched either would hand a deb install the
+     AppImage, which is what it did until 2026-12-28. */
   const want = platformKey === 'windows' ? /-(x64|ia32|arm64)\.exe$/i
-    : platformKey === 'linux' ? /-(x86_64|amd64|aarch64|arm64)\.(AppImage|deb)$/i
+    : platformKey === 'linux' ? /-(x86_64|aarch64|arm64)\.AppImage$/i
+    : platformKey === 'linux-deb' ? /-(amd64|arm64)\.deb$/i
     : /-(arm64|x64|universal)\.(dmg|zip)$/i;
   const pkg = list.find((a) => want.test(a.name)) || null;
   if (!pkg) return { pkg: null, sidecar: null };
@@ -64,7 +79,7 @@ function pickPackage(assets, platformKey) {
      Al-Hayat.Room-1.5.326-windows.sha256 lists the exe, latest.yml and the build record; the linux one lists the
      AppImage, the deb and the build record - so a lookup by "<package>.sha256" finds nothing on every real
      release. The platform's own sidecar is found by its name, and the line inside it is chosen by extension. */
-  const group = platformKey === 'windows' ? /-windows\.sha256$/i : platformKey === 'linux' ? /-linux\.sha256$/i : /-mac\.sha256$/i;
+  const group = platformKey === 'windows' ? /-windows\.sha256$/i : /^linux/.test(platformKey) ? /-linux\.sha256$/i : /-mac\.sha256$/i;
   const sidecar = list.find((a) => a.name === pkg.name + '.sha256') || list.find((a) => group.test(a.name)) || null;
   return { pkg, sidecar };
 }
@@ -95,4 +110,5 @@ function sha256FromSidecar(text, wantExt) {
   return first;
 }
 
-module.exports = { newerVersion, pickNewestRelease, pickPackage, shouldUseOwnRelease, sha256FromSidecar };
+module.exports = {
+  platformKey, newerVersion, pickNewestRelease, pickPackage, shouldUseOwnRelease, sha256FromSidecar };

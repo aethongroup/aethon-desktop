@@ -80,5 +80,37 @@ const rel = (tag, names, draft = false) => ({ tag_name: tag, draft, assets: name
   else no('empty sidecar');
 }
 
+// ---- the key a package asks under: the package decides, not the kernel ----
+// Measured 2026-12-28: the shell asked under "linux" from a .deb install too, and the router's "linux" key names
+// the AppImage, so a person who had installed the deb was offered an AppImage - the wrong package.
+{
+  const cases = [
+    ['a .deb install asks under linux-deb', rules.platformKey('linux', 'x64', {}), 'linux-deb'],
+    ['an AppImage asks under linux', rules.platformKey('linux', 'x64', { APPIMAGE: '/tmp/Al-Hayat.Room-1.5.329-x86_64.AppImage' }), 'linux'],
+    ['windows asks under windows', rules.platformKey('win32', 'x64', {}), 'windows'],
+    ['apple silicon asks under mac', rules.platformKey('darwin', 'arm64', {}), 'mac'],
+    ['intel mac asks under mac-intel', rules.platformKey('darwin', 'x64', {}), 'mac-intel'],
+  ];
+  for (const [w, got, want] of cases) { if (got === want) ok(w); else no(w, 'got ' + JSON.stringify(got) + ', wanted ' + want); }
+}
+
+// ---- and the package picked follows the key, against the asset names a real release carries ----
+{
+  const names = ['Al-Hayat.Room-1.5.329-x64.exe', 'Al-Hayat.Room-1.5.329-amd64.deb',
+    'Al-Hayat.Room-1.5.329-x86_64.AppImage', 'Al-Hayat.Room-1.5.329-linux.sha256',
+    'Al-Hayat.Room-1.5.329-windows.sha256', 'latest.yml'];
+  const assets = names.map((n) => ({ name: n, browser_download_url: 'https://example.invalid/' + n }));
+  const deb = rules.pickPackage(assets, 'linux-deb');
+  const app = rules.pickPackage(assets, 'linux');
+  if (deb.pkg && /\.deb$/.test(deb.pkg.name)) ok('a deb install is offered the deb: ' + deb.pkg.name);
+  else no('a deb install is offered the deb', deb.pkg && deb.pkg.name);
+  if (app.pkg && /\.AppImage$/.test(app.pkg.name)) ok('an AppImage is offered the AppImage: ' + app.pkg.name);
+  else no('an AppImage is offered the AppImage', app.pkg && app.pkg.name);
+  if (deb.sidecar && /-linux\.sha256$/.test(deb.sidecar.name)) ok('the deb finds the linux sidecar');
+  else no('the deb finds the linux sidecar', deb.sidecar && deb.sidecar.name);
+  if (app.sidecar && /-linux\.sha256$/.test(app.sidecar.name)) ok('the AppImage finds the linux sidecar');
+  else no('the AppImage finds the linux sidecar', app.sidecar && app.sidecar.name);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -503,9 +503,6 @@ const sharedCheck = (() => {
   throw new Error('update-check.cjs is missing beside this shell');
 })();
 const SLUG = String(CONFIG.slug || '').trim();
-const PLATFORM_KEY = process.platform === 'win32' ? 'windows'
-  : process.platform === 'darwin' ? (process.arch === 'x64' ? 'mac-intel' : 'mac')
-  : 'linux';
 
 function newerVersion(a, b) { // is a newer than b, both x.y.z
   const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
@@ -857,6 +854,16 @@ async function fetchFeedRow(manual) {
 const fallbackRules = (() => {
   try { return require('./update-fallback.js'); } catch (e) { ulog('update fallback rules missing: ' + ((e && e.message) || e)); return null; }
 })();
+/* THE KEY THIS PACKAGE ASKS UNDER. It is a fact about the package, not about the kernel: a .deb and an AppImage
+   are different packages, the router lists them under "linux-deb" and "linux", and asking under "linux" from a
+   deb install offered that person an AppImage - measured 2026-12-28. The rule lives in update-fallback.js so it
+   can be tested without Electron, and the shell asks it once here. The branch below is what a package without
+   the rules module does, which is the behaviour every cut before this one had. */
+const PLATFORM_KEY = fallbackRules
+  ? fallbackRules.platformKey(process.platform, process.arch, process.env)
+  : (process.platform === 'win32' ? 'windows'
+    : process.platform === 'darwin' ? (process.arch === 'x64' ? 'mac-intel' : 'mac')
+    : 'linux');
 const OWN_RELEASE = CONFIG.updateFallback || null;
 
 async function fetchOwnReleaseRow() {

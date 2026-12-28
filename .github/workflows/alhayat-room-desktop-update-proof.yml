@@ -109,10 +109,16 @@ jobs:
           "$BIN_PATH" > /tmp/app.log 2>&1 &
           APPPID=$!
           echo "APPPID=$APPPID" >> "$GITHUB_ENV"
-          for i in $(seq 1 30); do sleep 1; WINS=$(xdotool search --onlyvisible --name . 2>/dev/null | wc -l | tr -d ' '); [ "$WINS" -gt 0 ] && break; done
+          # xdotool exits 1 when nothing matches, and with pipefail an assignment built from it is fatal under the
+          # runner's -e: that killed this step four seconds in on run 52309624317, before the app could be looked at.
+          for i in $(seq 1 30); do
+            sleep 1
+            WINS=$( { xdotool search --onlyvisible --name . 2>/dev/null || true; } | wc -l | tr -d ' ')
+            if [ "${WINS:-0}" -gt 0 ]; then break; fi
+          done
           sleep 12
-          echo "visible X windows: $(xdotool search --onlyvisible --name . 2>/dev/null | wc -l | tr -d ' ')"
-          xwininfo -root -tree | sed -n '1,25p'
+          echo "visible X windows: $( { xdotool search --onlyvisible --name . 2>/dev/null || true; } | wc -l | tr -d ' ')"
+          xwininfo -root -tree 2>/dev/null | sed -n '1,25p' || true
           import -window root frames/01-before.png 2>/dev/null || echo "COULD-NOT-RUN: import could not photograph the display"
           ls -l frames/ | awk '{print $5, $9}'
           if ! kill -0 "$APPPID" 2>/dev/null; then echo "FAIL: the app exited before the press"; tail -40 /tmp/app.log; echo FAIL > ev/verdict.txt; exit 1; fi
@@ -127,8 +133,8 @@ jobs:
           set -uo pipefail
           mkdir -p ev frames
           export DISPLAY=:99
-          WID=$(xdotool search --onlyvisible --name 'Al-Hayat' 2>/dev/null | head -1)
-          [ -n "$WID" ] || WID=$(xdotool search --onlyvisible --name . 2>/dev/null | head -1)
+          WID=$( { xdotool search --onlyvisible --name 'Al-Hayat' 2>/dev/null || true; } | head -1)
+          [ -n "$WID" ] || WID=$( { xdotool search --onlyvisible --name . 2>/dev/null || true; } | head -1)
           [ -n "$WID" ] || { echo "COULD-NOT-RUN: no window to send the accelerator to"; echo "COULD-NOT-RUN: no window" > ev/verdict.txt; exit 3; }
           echo "window $WID: $(xdotool getwindowname "$WID" 2>/dev/null)"
           xdotool windowfocus "$WID" 2>/dev/null || xdotool windowactivate "$WID" 2>/dev/null || true
@@ -140,7 +146,7 @@ jobs:
           LOG=""
           for i in $(seq 1 60); do
             LOG=$(find "$HOME" -name 'update.log' -type f 2>/dev/null | head -1 || true)
-            [ -n "$LOG" ] && break
+            if [ -n "$LOG" ]; then break; fi
             sleep 1
           done
           [ -n "$LOG" ] || { echo "COULD-NOT-RUN: the app wrote no update.log under $HOME, so what the press did is unknown"; echo "COULD-NOT-RUN: no update.log" > ev/verdict.txt; exit 3; }
@@ -149,13 +155,13 @@ jobs:
           for i in $(seq 1 60); do
             if grep -qE 'offering |witness row: |is the newest|no build for' "$LOG" 2>/dev/null; then break; fi
             sleep 2
-          done
+          done || true
           sleep 3
           import -window root frames/02-after-press.png 2>/dev/null || echo "COULD-NOT-RUN: import could not photograph the display"
           cp "$LOG" ev/update.log || true
           echo "--- log after the press:"; cat "$LOG" || true
-          echo "visible X windows now: $(xdotool search --onlyvisible --name . 2>/dev/null | wc -l | tr -d ' ')"
-          xwininfo -root -tree | sed -n '1,25p'
+          echo "visible X windows now: $( { xdotool search --onlyvisible --name . 2>/dev/null || true; } | wc -l | tr -d ' ')"
+          xwininfo -root -tree 2>/dev/null | sed -n '1,25p' || true
           ls -l frames/ | awk '{print $5, $9}'
 
       - name: Read what the app did, and press the button it offered
@@ -193,15 +199,15 @@ jobs:
           # THE BUTTON. The dialog's buttons are [Open the download, Later] and the default is Later, so Return on
           # its own declines - Shift+Tab moves the focus back to the other button and Return presses it. If the
           # press does not land, that is reported as what it is: the offer was measured, the handoff was not.
-          WID=$(xdotool search --onlyvisible --name . 2>/dev/null | tail -1)
+          WID=$( { xdotool search --onlyvisible --name . 2>/dev/null || true; } | tail -1)
           xdotool key --window "$WID" shift+Tab 2>/dev/null || true
           sleep 1
           xdotool key --window "$WID" Return 2>/dev/null || true
           echo "pressed Shift+Tab then Return on window $WID"
-          for i in $(seq 1 45); do grep -q '^downloading ' "$LOG" 2>/dev/null && break; sleep 2; done
+          for i in $(seq 1 45); do if grep -q '^downloading ' "$LOG" 2>/dev/null; then break; fi; sleep 2; done
           if grep -q '^downloading ' "$LOG"; then
             echo "PASS: the app started the download the offer promised"
-            for i in $(seq 1 120); do grep -qE 'sha256 matches|the download stopped|not the bytes' "$LOG" && break; sleep 2; done
+            for i in $(seq 1 120); do if grep -qE 'sha256 matches|the download stopped|not the bytes' "$LOG"; then break; fi; sleep 2; done
             sleep 2
             import -window root frames/03-download.png 2>/dev/null || true
             if grep -q 'sha256 matches' "$LOG"; then
