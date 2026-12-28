@@ -149,7 +149,13 @@ jobs:
           xdotool windowfocus "$WID" 2>/dev/null || xdotool windowactivate "$WID" 2>/dev/null || true
           sleep 1
           echo "pressing Control+Shift+U - the accelerator on the Check for updates item"
-          xdotool key --window "$WID" ctrl+shift+u
+          # XTEST, NOT XSENDEvent. `xdotool key --window` delivers a SYNTHETIC event, and on 2026-12-28 that landed as a
+          # character in the focused login field instead of reaching the menu accelerator - so the run measured what a
+          # synthetic event does, not what a keyboard does. Without --window the key goes through XTEST, which is the
+          # path a real keyboard takes, to whatever window has focus. The window is activated first for that reason.
+          xdotool windowactivate --sync "$WID" 2>/dev/null || xdotool windowfocus --sync "$WID" 2>/dev/null || true
+          sleep 1
+          xdotool key --clearmodifiers ctrl+shift+u
           # THE ANSWER IS A LINE IN THE APP'S OWN LOG BEFORE IT IS A DIALOG, so wait on the line and photograph
           # after it, rather than sleeping a guessed number of seconds and photographing a blank window.
           LOG=""
@@ -222,9 +228,10 @@ jobs:
           # its own declines - Shift+Tab moves the focus back to the other button and Return presses it. If the
           # press does not land, that is reported as what it is: the offer was measured, the handoff was not.
           WID=$( { xdotool search --onlyvisible --name . 2>/dev/null || true; } | tail -1)
-          xdotool key --window "$WID" shift+Tab 2>/dev/null || true
+          xdotool windowactivate --sync "$WID" 2>/dev/null || xdotool windowfocus --sync "$WID" 2>/dev/null || true
+          xdotool key --clearmodifiers shift+Tab 2>/dev/null || true
           sleep 1
-          xdotool key --window "$WID" Return 2>/dev/null || true
+          xdotool key --clearmodifiers Return 2>/dev/null || true
           echo "pressed Shift+Tab then Return on window $WID"
           for i in $(seq 1 45); do if grep -q '^downloading ' "$LOG" 2>/dev/null; then break; fi; sleep 2; done
           if grep -q '^downloading ' "$LOG"; then
