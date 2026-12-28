@@ -2769,7 +2769,13 @@ jobs:
           node "$GITHUB_WORKSPACE/tools/release/handoff-guard.mjs" "sha256:$DOWNLOADS_INDEX_SHA" downloads/index.html \
             || { echo "::error title=Handoff guard refused::the page at the upload path is not the page the build wrote, so nothing was published"; exit 1; }
           set +e
-          bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
+          # NAMED, BECAUSE AN ANONYMOUS DEPLOYMENT CANNOT SAY WHAT IT WAS BUILT FROM. This passed
+          # --commit-dirty=true and no commit, so the host recorded every deployment of this project with an
+          # empty commit_hash - the same shape the hand-out page had until 2026-12-26, and the shape the
+          # fleet's deployment audit counts as "anonymous". The tree this uploads is a working directory the
+          # build just wrote, which is what --commit-dirty is for; the commit is still the run's.
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true \
+            --commit-hash "$GITHUB_SHA" --commit-message "downloads page from $GITHUB_SHA" 2>&1 | tee /tmp/deploy.txt
           WRANGLER_RC=${PIPESTATUS[0]}
           set -e
           if [ "$WRANGLER_RC" -ne 0 ]; then
