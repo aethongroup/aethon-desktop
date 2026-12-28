@@ -1547,7 +1547,13 @@ jobs:
             echo "the installer was never built and nothing here is a verdict about the product. The cause is the"
             echo "failed step above this one; no file is missing."
           fi
-          exit 3
+          # A REPORTER MUST NOT BE A SECOND RED. This step's whole job is to say why the run stopped, and it did
+          # that correctly on run 52275410490 - then exited 3, which on a bash step is a failed step, so a reader
+          # met "Say plainly when the run could not measure: failure" underneath the real cause. The sentence is
+          # the product here, so it goes out as an annotation (which survives in the run's summary) and the step
+          # exits 0: the verdict belongs to the step that actually failed, and it is already red above this one.
+          echo "::warning::COULD-NOT-MEASURE: the update host check did not run, so nothing here is a verdict about the product; the cause is the failed step above this one."
+          exit 0
 
       - name: Say what the evidence step did
         # Fail soft per directory: what is present, what uploaded, and which part is missing. An evidence
