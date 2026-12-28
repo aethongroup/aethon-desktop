@@ -168,6 +168,24 @@ jobs:
           anim_off
           say "animation scales set to 0 for the duration of this walk, so uiautomator's idle wait can settle"
           adb shell am start -W -n "$LAUNCHER" >/dev/null 2>&1
+          # WAIT FOR THE APP'S OWN WINDOW, NOT FOR A CLOCK. Run 52272859363 slept its 20 seconds and read the LAUNCHER
+          # ("Camera|Chrome|Messages|..."), then called that a screen without the offer - the app was simply not in
+          # front yet on a cold start with animations off. The walk now waits for mCurrentFocus to name the package,
+          # and a guest where it never does is a named finding about the app starting, not a silent clock.
+          INFRONT=no
+          for i in $(seq 1 20); do
+            FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+            case "$FOCUS" in
+              *"$PKG"*) INFRONT=yes; say "the app is in front after $((i*3))s: $FOCUS"; break ;;
+            esac
+            sleep 3
+          done
+          if [ "$INFRONT" = no ]; then
+            shot 01-not-in-front
+            PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+            fail "FAIL: $PKG never came to the front within 60s of the launch (last focus: ${FOCUS:-<none>}, process: ${PID:-<not running>}) - the app starting is the step that does not happen, and nothing about the update was measured"
+            exit 1
+          fi
           sleep "$SETTLE"
           shot 01-after-launch
 
