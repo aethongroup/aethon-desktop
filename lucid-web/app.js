@@ -1340,6 +1340,11 @@ function msgNode(m, c) {
        ask for one. What stays is the grounding itself: m.sources is still attached to the message, still
        read by the thin-answer check below, and still available to anything internal that needs it. Only the
        drawing is gone. */
+    if (typeof m.savedCodeText === 'string') {
+      const pre = document.createElement('pre'); pre.dir = 'ltr';
+      const code = document.createElement('code'); code.textContent = m.savedCodeText;
+      pre.appendChild(code); wrap.querySelector('.md').appendChild(pre);
+    }
     const an = artifactNode(m); if (an) { const bb = wrap.querySelector('.bubble'); bb.classList.add('has-art'); bb.insertBefore(an, wrap.querySelector('.msg-meta')); }
   }
   return wrap;
@@ -1735,6 +1740,20 @@ async function sendMessage(text, attachments) {
   c.draft = ''; saveDraft(c.id, ''); c.updatedAt = Date.now();
   $('#input').value = ''; $('#composer').classList.remove('has-text'); attachments = []; renderAttachments();
   autosize(); updateTokenEst(); save(); renderAll();
+
+  if (!userMsg.attachments.length && window.LUCID_UNION && typeof window.LUCID_UNION.chatTool === 'function') {
+    let reply = null;
+    const handled = window.LUCID_UNION.chatTool(text, (answer, code) => {
+      if (!reply) {
+        reply = { id: uid(), role: 'assistant', content: '', time: nowTime(), ts: Date.now() };
+        c.messages.push(reply);
+      }
+      reply.content = answer;
+      if (typeof code === 'string') reply.savedCodeText = code;
+      c.updatedAt = Date.now(); saveNow(); renderAll(); scrollBottom(true);
+    });
+    if (handled) return;
+  }
 
   /* The computer, on the same rule as the phone: a sentence that orders the machine is answered by the
      agent behind the shell, never by the model. window.LucidDesk is absent on the web and on Android, so
