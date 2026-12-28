@@ -3510,3 +3510,45 @@ html[data-theme="dark"] [class][class].ah-btn.ghost{
    against. Same rule as the words above - they get a box with room in it. */
 .ws .ws-col-h .ws-chev,.ws .ws-s{display:inline-flex;align-items:center;justify-content:center;
   min-width:20px;min-height:18px;padding:0 3px;box-sizing:border-box;font-size:12px;line-height:1 !important}
+
+/* ---------- THE PHONE'S STRIP: THE SIDEBAR AS BARE MARKS ----------
+   His words: «القائمة الجانبية في شاشة الكود على الكمبيوتر تكون موجودة في الموبايل بس رموز من فوق». Below 900px the
+   column is display:none (the rule at .ws .ws-tree), so the same actions live in a row of marks above the code. The
+   strip is inside the card, under the header, so nothing sits under the status bar; the card's own foot line keeps
+   the bottom clear. Bare: no tile, no border, no word - the word is in title and aria-label only. */
+.ws-strip{display:none;align-items:center;gap:2px;padding:2px 6px;border-bottom:1px solid var(--line-2);flex:0 0 auto;min-height:48px;box-sizing:border-box}
+.ws-sym{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--txt-55);cursor:pointer;border-radius:10px;-webkit-tap-highlight-color:transparent}
+.ws-sym:active{color:var(--accent);background:var(--accent-soft)}
+.ws-sym svg{display:block}
+@media (max-width:900px){
+  .ws.onc .ws-strip{display:flex}
+  .ws.onc .ws-files{display:none}
+  .ws.onc .ws-acts{display:none}
+}
+
+/* ---------- THE CREATE PANEL: TWO QUESTIONS DRAWN AS TWO DIFFERENT THINGS ----------
+   A place is a place and a source is a source, so they do not look like the same button twice: where it lives is a
+   row carrying a folder mark and the path it will be saved at, and where it comes from is a pair of pills with the
+   chosen one filled. What is being made - a file or a folder - is neither of those, so it is two words with an
+   underline and nothing else. */
+.ws-new-kind,.ws-place,.ws-dirs,.ws-new-src,.ws-new-note{flex:0 0 100%;box-sizing:border-box}
+/* THE PANEL IS A COLUMN OF QUESTIONS, NOT A ROW OF CONTROLS. The base .ws-new is a wrapping row (and a nowrap row on a
+   wide screen) because it was built to hold one field and two buttons; the create panel asks three things in order, so
+   when it is present the row becomes a column. :has is already used by this file for the quick bar. */
+.ws-new:has(.ws-new-kind){flex-direction:column;flex-wrap:wrap;align-items:stretch}
+/* in a column, flex-basis is a HEIGHT - the questions take their own height and the full width instead */
+.ws-new:has(.ws-new-kind) > *{flex:0 0 auto;width:100%}
+.ws-new-kind{display:flex;gap:6px;margin:2px 0 5px}
+.ws-k{flex:1;border:0;background:transparent;color:var(--txt-55);font:700 11px/1 'Cairo';padding:7px 2px 5px;border-bottom:2px solid transparent;cursor:pointer}
+.ws-k[aria-pressed="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.ws-place{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;padding:7px 8px;border:1px solid var(--line-2);border-radius:10px;background:transparent;color:var(--txt-70);cursor:pointer;text-align:start;margin-bottom:5px}
+.ws-place-g{display:inline-flex;color:var(--accent);flex:0 0 auto}
+.ws-place-p{flex:1 1 auto;min-width:0;font:600 11px/1.35 'Cairo';direction:ltr;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-place-c{flex:0 0 auto;font:700 10px/1 'Cairo';color:var(--accent)}
+.ws-dirs{display:flex;flex-direction:column;gap:2px;margin:0 0 5px;max-height:132px;overflow:auto}
+.ws-d{width:100%;text-align:start;border:0;background:transparent;color:var(--txt-70);font:600 11px/1 'Cairo';padding:8px;border-radius:8px;cursor:pointer}
+.ws-d[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.ws-new-src{display:flex;gap:6px;margin:0 0 5px}
+.ws-s{flex:1;padding:8px 6px;border:1px solid var(--line-2);border-radius:999px;background:transparent;color:var(--txt-55);font:700 11px/1 'Cairo';cursor:pointer}
+.ws-s[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+.ws-new-note{font:600 11px/1.5 'Cairo';color:var(--txt-55);padding:2px 0 6px}

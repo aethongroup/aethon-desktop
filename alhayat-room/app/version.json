@@ -1,10 +1,10 @@
 {
-  "version": "1.5.324",
-  "webVersion": "1.5.324",
+  "version": "1.5.325",
+  "webVersion": "1.5.325",
   "date": "2026-12-28",
   "notes": {
-    "ar": "سطر الدرس الجاي بقى يبان صح من غير كود، ورقم الغرفة في الهيدر بقى يقول حالة الاتصال زي باقي الشاشة.",
-    "en": "The next-lesson line no longer prints its own code, and the room's header chip says the connection state instead of inventing a person."
+    "ar": "شاشة الكود على الموبايل بقى فيها شريط رموز فوق، فيه كل اللي في القائمة الجانبية على الكمبيوتر. وإنشاء ملف أو مجلد بقى سؤالين بس: فين هيتحفظ، وهتيجيبه من الجهاز ولا يبدأ فاضي، والمسار بيبان على الشاشة قبل ما تعمله.",
+    "en": "The phone's code screen carries the sidebar as a strip of symbols at the top, and making a file or folder is two questions - where it lives, then from the device or empty - with the path shown before it is created."
   },
   "id_def": 4
 }

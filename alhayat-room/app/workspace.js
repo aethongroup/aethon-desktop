@@ -63,6 +63,14 @@ window.WS = (() => {
      inside the tree, so the same code asks the same way in the browser, the phone and the desktop app. */
   let naming = null;                     // null, "file", "dir" or "rename"
 let renaming = null;                   // the path being renamed, while naming === "rename"
+/* THE TWO QUESTIONS THE OLD THREE BUTTONS WERE ASKING. newSrc is where a new file comes from - "device" by default,
+   as he asked («وملأ من الجهاز») - and newDir is where it will be saved, null meaning "the folder the open file is
+   in". Both are read by the panel that replaced +ملف, +مجلد and من الجهاز, and both are reset when it closes so the
+   next press starts from the same place every time. */
+let newSrc = "device";
+let newDir = null;
+let newPick = false;
+let newTyped = "";
 /* THE FILE A DELETE IS WAITING ON. Nothing removes a file on the tap that reaches it: the x opens a question that
    names the file, and only the question's own button removes it. Measured 2026-12-26 at a 393x851 touch frame: the x
    sat 8px from the pencil on a 99x22 row and was drawn at opacity:0, so a thumb could delete a file it could not
@@ -340,7 +348,13 @@ let confirming = null;
     /* THE WORD GOES, THE DOOR STAYS. «ايوة هي دي شيلها» - his answer on 2026-12-25, on the pill that opens the files.
        So the control keeps its place in the tab row and its job, and stops printing الملفات: it is the folder mark now,
        drawn at 18px so it reads as files at a glance, with the word kept where a screen reader and a pointer find it. */
-    files: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l1.8 2h8A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg>'
+    files: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l1.8 2h8A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg>',
+    /* THE PHONE'S STRIP. One bare mark per action the desktop column shows as a row: his rule for icons everywhere is
+       a symbol with no label and no tile behind it («رموز من فوق»), so the word lives in title and aria-label where a
+       pointer and a screen reader find it and the thumb only meets the mark. */
+    plus: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5.6v12.8M5.6 12h12.8"/></svg>',
+    device: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.2" y="2.8" width="11.6" height="18.4" rx="2.4"/><path d="M12 7.6v6.2M9.4 11.4 12 14l2.6-2.6"/></svg>',
+    format: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6.4h16M7 12h10M10 17.6h4"/></svg>'
   };
 
   /* ONE LIST OF THE COMMANDS, WITH THE KEYS. This is the only place the phone and the lesson get their words from, so
@@ -912,19 +926,31 @@ let confirming = null;
 
        THE STANDING RULE, IN HIS WORDS: «ومتشيلش اي حاجة من البرنامج» - do not remove anything from the program.
        A control is not deleted to make a screen read cleaner; if something needs more room, the room grows. */
-    return `<section class="card ws${wsOpen ? "" : " collapsed"}" id="ws">
+    return `<section class="card ws${wsOpen ? "" : " collapsed"}${onCode ? " onc" : ""}" id="ws">
       ${onCode ? "" : `<div class="ws-bar" data-wstoggle="1" role="button" tabindex="0">
         <span class="lbl">${t("ws_files")}</span>
         <i class="ws-chev">${wsOpen ? "\u25b4" : "\u25be"}</i>
         <span class="sp"></span>
       </div>`}
       <div class="ws-body">
+        <!-- THE PHONE GETS THE COLUMN, AS SYMBOLS. His words: «القائمة الجانبية في شاشة الكود على الكمبيوتر تكون موجودة
+             في الموبايل بس رموز من فوق». Below 900px the column is display:none (styles.css) and its content was behind
+             one folder mark in the tab row; this strip is that content as bare marks above the code, inside the card so
+             it clears the status bar, and every mark runs the same handler the column's row runs. -->
+        ${onCode ? `<div class="ws-strip" role="toolbar" aria-label="${esc(t("ws_files"))}">
+          <button type="button" class="ws-sym" data-wsfiles="1" aria-expanded="false" aria-label="${esc(t("ws_files"))}" title="${esc(t("ws_files"))}">${ICON.files}</button>
+          <button type="button" class="ws-sym" data-wsnew="ask" aria-label="${esc(t("ws_new"))}" title="${esc(t("ws_new"))}">${ICON.plus}</button>
+          <button type="button" class="ws-sym" data-wsimport="1" aria-label="${esc(t("ws_import"))}" title="${esc(t("ws_import_hint"))}">${ICON.device}</button>
+          <button type="button" class="ws-sym" data-wsformat="1" aria-label="${esc(t("format_code"))}" title="${esc(t("format_code"))}">${ICON.format}</button>
+        </div>` : ""}
         <div class="ws-tree">
           <div class="ws-col-h"><span class="lbl">${t("ws_files")}</span><i class="ws-chev" data-wstoggle="1" role="button" tabindex="0">\u25b4</i></div>
           <div class="ws-acts">
-            <button class="btn-sm" data-wsnew="file">${t("ws_new_file")}</button>
-            <button class="btn-sm ghost" data-wsnew="dir">${t("ws_new_folder")}</button>
-            <button class="btn-sm ghost" data-wsimport="1" title="${esc(t("ws_import_hint"))}">${t("ws_import")}</button>
+            <!-- ONE CONTROL FOR MAKING SOMETHING, NOT THREE. He said the flow was too many buttons at equal weight -
+                 «عايزين نختصر الازرار» - so +ملف, +مجلد and من الجهاز are one press now, and the panel it opens asks
+                 the two things they were really asking: where it lives, then from the device or empty. The device
+                 fill did not go away; it is the default inside that panel. -->
+            <button class="btn-sm" data-wsnew="ask">${t("ws_new")}</button>
             <!-- نَسّق: the old build's format button, which re-indented the whole file on demand. The editor already
                  re-indents what is pasted; this is the same re-indent asked for on the file that is already there. -->
             <button class="btn-sm ghost" data-wsformat="1" title="${esc(t("format_code"))}" aria-label="${esc(t("format_code"))}">${esc(t("format_code"))}</button>
@@ -947,13 +973,7 @@ let confirming = null;
                  workspace is a panel inside a lesson and the header belongs to the lesson. One id either way, so
                  run() adds .busy to whichever one is drawn. -->
           </div>
-          ${naming ? `<div class="ws-new">
-            <input id="wsNewName" class="ws-name" autocomplete="off" spellcheck="false"
-              placeholder="${esc(t(naming === "dir" ? "ws_folder_name" : naming === "goto" ? "ws_goto_ph" : "ws_file_name"))}" value="${naming === "rename" && renaming ? esc(renaming.split("/").pop()) : ""}"
-              value="">
-            <button class="btn-sm" data-wsnewok="1">${esc(t("ws_new_ok"))}</button>
-            <button class="btn-sm ghost" data-wsnewcancel="1">${esc(t("ws_new_cancel"))}</button>
-          </div>` : ""}
+          ${naming ? newPanelHTML() : ""}
           ${confirming ? `<div class="ws-del" role="alertdialog" aria-label="${esc(t("ws_del_ask").replace("{name}", confirming.split("/").pop()))}">
             <span class="ws-del-q">${esc(t("ws_del_ask").replace("{name}", confirming.split("/").pop()))}</span>
             <button class="btn-sm stop" data-wsdelok="1">${esc(t("ws_del_yes"))}</button>
@@ -966,17 +986,12 @@ let confirming = null;
                run here. A student should not have to open a privacy page to learn that, and the one most likely to
                paste something they should not is the one who never will. The line is derived from the language the
                editor is on, so it cannot drift from what the run button does. */
-            try {
-              /* THE ACTIVE FILE'S LANGUAGE, NOT THE LAST ONE PICKED. It read ah.code.lang first and that is a
-                 remembered choice, so with main.js open after a bash session the warning said the file was sent to
-                 the server while the editor footer said JavaScript - two answers on one screen, measured on the
-                 live page. The extension of the open file is what decides how it runs, so that is what is read;
-                 a file with no extension falls back to the remembered language. */
-              const act = state().active;
-              const ext = (langOf(act) || LS.get("ah.code.lang", "javascript"));
-              const m = window.CODE.lang(ext).mode;
-              return `<div class="ws-where">${m === "server" ? t("code_on_server") : t("code_in_app")}</div>`;
-            } catch (e) { return ""; }
+            /* THE EXPLAINER PARAGRAPH IS OUT OF THE COLUMN. He asked for fewer, quieter controls there and main
+               named the prose as part of the noise: a column that explains itself next to its buttons is the
+               interface apologising for itself. The same sentence is not lost - the card's own foot line
+               (.ws-hint, built from the same language mode) still says where the code runs, and the strip has no
+               room for it at all. */
+            return "";
           })()}
           <div class="ws-col-f">${files().length} ${files().length === 1 ? t("ws_file_one") : t("ws_file_many")}</div>
         </div>
@@ -1269,6 +1284,60 @@ let confirming = null;
     if (pre) pre.scrollTop = pre.scrollHeight;
   }
 
+  /* WHERE A NEW FILE OR FOLDER WILL BE SAVED, AND WHAT IT WILL BE CALLED. The tree is a list of paths, so the answer
+     is a prefix: the folder of the file that is open, unless he picked another one in the panel. Nothing here guesses
+     a folder - if the open file sits at the root, the answer is the root, and the panel says so in words. */
+  function destDir() {
+    if (newDir !== null) return newDir;
+    const a = String(state().active || "");
+    const i = a.lastIndexOf("/");
+    return i >= 0 ? a.slice(0, i + 1) : "";
+  }
+  function newPathPreview() {
+    if (naming === "file" && newSrc === "device") return t("ws_root");
+    const nm = String(newTyped || "").trim() || (naming === "dir" ? t("ws_folder_name") : t("ws_file_name"));
+    return destDir() + nm + (naming === "dir" && !/\/$/.test(nm) ? "/" : "");
+  }
+  function keepTyped() {
+    const box = document.getElementById("wsNewName");
+    if (box) newTyped = String(box.value || "");
+  }
+  function dirList() {
+    const here = destDir();
+    const seen = [];
+    return state().nodes.filter((n) => n.d).map((n) => n.p).filter((p) => p !== here && seen.indexOf(p) < 0 && seen.push(p));
+  }
+  /* ONE PANEL, TWO QUESTIONS, THREE SHAPES. A place is drawn as a place (a row with a folder mark and the path), a
+     source as a choice (two pills, the chosen one filled), and what is being made as neither of those (two words with
+     an underline). Main's rule: the two remaining questions must not look like the same button twice. */
+  function newPanelHTML() {
+    const create = naming === "file" || naming === "dir";
+    const fromDevice = naming === "file" && newSrc === "device";
+    return `<div class="ws-new">
+      ${create ? `<div class="ws-new-kind" role="group" aria-label="${esc(t("ws_new_what"))}">
+        <button type="button" class="ws-k" data-wskind="file" aria-pressed="${naming === "file"}">${esc(t("ws_file_one"))}</button>
+        <button type="button" class="ws-k" data-wskind="dir" aria-pressed="${naming === "dir"}">${esc(t("ws_folder"))}</button>
+      </div>
+      <button type="button" class="ws-place" data-wsplace="1" aria-expanded="${newPick ? "true" : "false"}" title="${esc(t("ws_new_where_hint"))}">
+        <span class="ws-place-g">${ICON.files}</span>
+        <span class="ws-place-p" id="wsNewPath">${esc(newPathPreview())}</span>
+        <span class="ws-place-c">${esc(t("ws_change"))}</span>
+      </button>
+      ${newPick ? `<div class="ws-dirs" role="group" aria-label="${esc(t("ws_new_where"))}">
+        <button type="button" class="ws-d" data-wsdest="" aria-pressed="${destDir() === ""}">${esc(t("ws_root"))}</button>
+        ${dirList().map((d) => `<button type="button" class="ws-d" data-wsdest="${esc(d)}" aria-pressed="${destDir() === d}">${esc(String(d).replace(/\/$/, ""))}</button>`).join("")}
+      </div>` : ""}
+      ${naming === "file" ? `<div class="ws-new-src" role="group" aria-label="${esc(t("ws_new_from"))}">
+        <button type="button" class="ws-s" data-wssrc="device" aria-pressed="${newSrc === "device"}">${esc(t("ws_import"))}</button>
+        <button type="button" class="ws-s" data-wssrc="empty" aria-pressed="${newSrc === "empty"}">${esc(t("ws_new_empty"))}</button>
+      </div>` : ""}` : ""}
+      ${fromDevice ? `<div class="ws-new-note">${esc(t("ws_new_device_note"))}</div>`
+        : `<input id="wsNewName" class="ws-name" autocomplete="off" spellcheck="false"
+            placeholder="${esc(t(naming === "dir" ? "ws_folder_name" : naming === "goto" ? "ws_goto_ph" : "ws_file_name"))}" value="${esc(naming === "rename" && renaming ? String(renaming).split("/").pop() : newTyped)}">`}
+      <button class="btn-sm" data-wsnewok="1">${esc(t(create && fromDevice ? "ws_pick_device" : "ws_new_ok"))}</button>
+      <button class="btn-sm ghost" data-wsnewcancel="1">${esc(t("ws_new_cancel"))}</button>
+    </div>`;
+  }
   /* The name is taken from the field and the row closes. Enter creates, Escape cancels, and the two buttons do the
      same, so the keyboard and the pointer cannot disagree. */
   function commitName() {
@@ -1295,18 +1364,29 @@ let confirming = null;
     }
     /* an empty field is not a cancel: it takes the name the dialog used to offer, which is what a student who just
        pressed the button and pressed Enter expects. Cancel is the other button, or Escape. */
+    /* THE DEVICE IS A SOURCE, NOT A BUTTON. Pressing create with the device chosen opens the picker and makes
+       nothing: the file that arrives brings its own name and its own bytes. */
+    if (kind === "file" && newSrc === "device") {
+      naming = null; newTyped = ""; newPick = false; render();
+      importFromDevice();
+      return;
+    }
     const name = typed || (kind === "dir" ? "notes" : "file.js");
+    /* WHERE IT LIVES IS PART OF THE NAME. The tree is paths, so the destination the panel showed is the prefix of
+       the path that is created - what the screen promised before the press is what exists after it. */
+    const dest = (kind === "file" || kind === "dir") ? destDir() : "";
     const from = renaming;
     naming = null;
+    newTyped = ""; newDir = null; newPick = false; newSrc = "device";
     renaming = null;
     if (kind === "rename" && from) renamePath(from, name);
     else if (name) {
-      kind === "dir" ? addDir(name) : addFile(name);
+      kind === "dir" ? addDir(dest + name) : addFile(dest + name);
       /* WHAT WAS MADE, IN THE LOG, SO A GATE CAN ASSERT IT. The workspace is this page's localStorage, so there is no
          file on disk for a harness to stat and a green frame is all a picture can prove. The shell forwards console
          lines to logcat, so one line here is a fact a script can read: the file exists in the workspace and the app
          says which one. */
-      try { console.log("AlHayatWs: " + (kind === "dir" ? "folder" : "file") + " created " + name); } catch (e) {}
+      try { console.log("AlHayatWs: " + (kind === "dir" ? "folder" : "file") + " created " + dest + name); } catch (e) {}
     }
     render();
     const again = document.getElementById("wsNewName");
@@ -1318,7 +1398,14 @@ let confirming = null;
     box.__wsName = true;
     box.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter") { ev.preventDefault(); commitName(); }
-      else if (ev.key === "Escape") { ev.preventDefault(); naming = null; render(); }
+      else if (ev.key === "Escape") { ev.preventDefault(); naming = null; newTyped = ""; render(); }
+    });
+    /* THE PATH IS ANSWERED WHILE HE TYPES, NOT AFTER HE PRESSES. A destination shown before creation is only worth
+       something if it is the destination that will exist, so the line above the field follows the field. */
+    box.addEventListener("input", () => {
+      newTyped = String(box.value || "");
+      const p = document.getElementById("wsNewPath");
+      if (p) p.textContent = newPathPreview();
     });
   }
 
@@ -1464,10 +1551,25 @@ let confirming = null;
       const ct = q("[data-wsclosetab]");
       if (ct) { ev.stopPropagation(); closeTab(ct.dataset.wsclosetab); render(); return; }
       if (q("[data-wsimport]")) { ev.stopPropagation(); importFromDevice(); return; }
+      /* the panel's own two questions, asked before the panel's name field so a press on a pill cannot be read as a
+         press on the field underneath it */
+      const kd = q("[data-wskind]");
+      if (kd) { ev.stopPropagation(); keepTyped(); naming = kd.dataset.wskind; render(); return; }
+      const sc = q("[data-wssrc]");
+      if (sc) { ev.stopPropagation(); keepTyped(); newSrc = sc.dataset.wssrc; render(); return; }
+      const pl = q("[data-wsplace]");
+      if (pl) { ev.stopPropagation(); keepTyped(); newPick = !newPick; render(); return; }
+      const ds = q("[data-wsdest]");
+      if (ds) { ev.stopPropagation(); keepTyped(); newDir = ds.dataset.wsdest || ""; newPick = false; render(); return; }
       const nf = q("[data-wsnew]");
       if (nf) {
         naming = nf.dataset.wsnew === "dir" ? "dir" : "file";
+        newSrc = "device"; newPick = false; newTyped = "";
         render();
+        /* ON THE PHONE THE PANEL IS THE COLUMN, and the column is display:none until the card carries files-open -
+           so a press on the strip's + would otherwise open a panel nobody can see. Opening it here is the same
+           class the folder mark sets. */
+        if (window.innerWidth <= 900) { const sec = document.getElementById("ws"); if (sec) sec.classList.add("files-open"); }
         const box = document.getElementById("wsNewName");
         if (box) { box.focus(); try { box.select(); } catch (e) {} }
         return;
