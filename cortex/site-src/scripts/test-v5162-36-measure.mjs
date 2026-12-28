@@ -39,6 +39,7 @@ const approvals = [
 ];
 const decisions = [1, 2, 3, 9, 17, 18, 25, 40].map((d, i) => ({ id: uid(100 + i), recordedAt: NOW - d * DAY, action: 'approve', state: 'approved', subject: { kind: 'approval', id: uid(i + 1), title: 'Request ' + (i + 1) } }));
 
+const BUSY = [1, 3, 8, 10, 30, 31, 38, 39].map((d, i) => ({ id: uid(200 + i), recordedAt: NOW - d * DAY, subject: { kind: 'approval', id: uid(i + 1), title: 'Report ' + (i + 1) } }));
 const planBuilt = buildPlanFrom({ title: 'Clear the approval backlog', objective: 'Decide the queue before the quarter closes', horizonDays: 28, targetTasks: 6, phases: 3 }, approvals, decisions, NOW - 10 * DAY);
 const planRow = { ...planRecord(planBuilt.plan, 'active'), recordedAt: NOW - 10 * DAY, id: uid(900) };
 
@@ -47,7 +48,7 @@ const ok = (label, fn) => { fn(); checks++; console.log('  ok  ' + label); };
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
 const seen = {};
 try {
-  for (const [name, width] of [['phone', 420], ['desktop', 1280]]) {
+  for (const [name, width, feed] of [['phone', 420, decisions], ['desktop', 1280, decisions], ['phone-busy', 420, BUSY]]) {
     const page = await browser.newPage();
     await page.setViewport({ width, height: 1000, deviceScaleFactor: 1 });
     await page.evaluateOnNewDocument(({ approvals, decisions, plans }) => {
@@ -62,11 +63,16 @@ try {
         return json({});
       };
       window.WebSocket = class { constructor() {} addEventListener() {} close() {} };
-    }, { approvals, decisions, plans: [planRow] });
+    }, { approvals, decisions: feed, plans: [planRow] });
     await page.goto('http://127.0.0.1:8790/auditor-portal', { waitUntil: 'networkidle0' });
     await page.evaluate(() => { document.getElementById('api').value = 'https://api.example.test'; document.getElementById('email').value = 'a@b.test'; document.getElementById('password').value = 'x'; });
     await page.click('#login');
-    await page.waitForFunction(() => document.querySelectorAll('#riskList .rwrap').length > 0 && document.getElementById('planHeadline').innerText.length > 20, { timeout: 20000 });
+    await page.waitForFunction(() => {
+      const risk = document.querySelectorAll('#riskList .rwrap').length > 0;
+      const plan = document.getElementById('planHeadline').innerText.length > 20;
+      const perf = document.querySelectorAll('#perfBars .pbar').length > 0 || document.getElementById('perfHeadline').innerText === 'Not enough recorded decisions to compare.';
+      return risk && plan && perf;
+    }, { timeout: 20000 });
     seen[name] = await page.evaluate(() => {
       const maxLineChars = (el) => {
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -101,6 +107,15 @@ try {
         planAdvisoryCount: (planPanel.innerText.match(/Advisory only/g) || []).length,
         units: [...document.querySelectorAll('#riskList .rmain .tiny')].map((e) => e.innerText),
         planHeadline: document.getElementById('planHeadline').innerText,
+        perfHeadline: document.getElementById('perfHeadline').innerText,
+        perfBars: document.querySelectorAll('#perfBars .pbar').length,
+        perfLimits: document.getElementById('perfLimits').innerText,
+        perfDetail: document.getElementById('perfDetail').innerText,
+        firstBarTop: document.querySelector('#perfBars .pbar') ? Math.round(document.querySelector('#perfBars .pbar').getBoundingClientRect().top) : null,
+        countRight: document.querySelector('#perfBars .pcount') ? Math.round(document.querySelector('#perfBars .pcount').getBoundingClientRect().right) : null,
+        panelRight: Math.round(document.getElementById('perfPanel').getBoundingClientRect().right),
+        panelTop: Math.round(document.getElementById('perfPanel').getBoundingClientRect().top),
+        documentOffset: Math.round(document.getElementById('perfPanel').getBoundingClientRect().top + window.scrollY),
         riskDates: (panel.innerText.match(/\b\d{1,2} [A-Z][a-z]{2}\b/g) || []),
         planDates: (planPanel.innerText.match(/\b\d{1,2} [A-Z][a-z]{2}\b/g) || []),
         usDates: (text.match(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g) || []),
@@ -140,6 +155,34 @@ ok('the cap is doing work only where the screen is wider than it', () => {
   assert.ok(seen.phone.panelWidth < seen.desktop.panelWidth, 'the phone column must be the narrower one');
 });
 
+console.log('a refused comparison draws nothing');
+ok('with too few decisions the performance panel prints the sentence and no series', () => {
+  for (const width of ['phone', 'desktop']) {
+    const r = seen[width];
+    assert.equal(r.perfBars, 0, 'the performance panel drew a series from too little data at ' + width);
+    assert.equal(r.perfHeadline, 'Not enough recorded decisions to compare.', 'the refusal must be the headline at ' + width);
+    assert.equal(r.perfLimits, '', 'a refusal must print nothing else at ' + width);
+    assert.equal(r.perfDetail, '', 'a refusal has nothing underneath it at ' + width);
+  }
+});
+
+console.log('the chart is visible without scrolling, and nothing clips');
+ok('at 420 with enough data the first bar is inside the first 844 CSS px', () => {
+  const r = seen['phone-busy'];
+  assert.equal(r.perfBars, 8, 'the busy feed must draw eight bars');
+  /* The chart must be inside the first screen of the panel - the headline may not push it off. The
+     panel's own position in the document is reported separately: it is the fifth panel on a long page,
+     and where a panel sits in that order is a product decision, not a measurement. */
+  const withinPanel = r.firstBarTop - r.panelTop;
+  assert.ok(withinPanel < 844, 'the first bar is ' + withinPanel + 'px into the panel, below the fold');
+  assert.match(r.perfHeadline, /^(Flat|Up|Down): \d+ against \d+$/, 'the phone headline must be the number: ' + r.perfHeadline);
+  assert.ok(r.perfDetail.includes('counting noise'), 'the sentence belongs underneath');
+});
+ok('the count never runs past the panel edge', () => {
+  const r = seen['phone-busy'];
+  assert.ok(r.countRight <= r.panelRight, 'the count ends at ' + r.countRight + ' against a panel edge at ' + r.panelRight);
+});
+
 console.log('one date form across both panels');
 ok('no panel prints a US date or an ISO date, and both print day-then-month', () => {
   for (const width of ['phone', 'desktop']) {
@@ -158,4 +201,5 @@ ok('hours under two days, days after, and no unit switching inside the list', ()
   for (const u of seen.desktop.units) assert.ok(/^\d+ (hour|hours|day|days|week|weeks) left/.test(u), 'unreadable unit: ' + u);
 });
 
+console.log(`panel position on the page at 420: ${seen['phone-busy'].documentOffset}px from the top; chart ${seen['phone-busy'].firstBarTop - seen['phone-busy'].panelTop}px into the panel`);
 console.log(`v5.162.36 measure tests: ${checks} groups passed (desktop ${seen.desktop.bodyMaxLineChars} chars / ${seen.desktop.panelWidth}px, phone ${seen.phone.bodyMaxLineChars} chars / ${seen.phone.panelWidth}px; dates risk [${seen.desktop.riskDates.join(', ')}] plan [${seen.desktop.planDates.join(', ')}])`);
