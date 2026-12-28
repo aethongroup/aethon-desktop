@@ -242,3 +242,47 @@ WHAT NOT TO DO, because it was tried today and it cannot work: calling one model
 seconds later through the door. The door's breaker arms on a Cloudflare refusal for fifteen minutes and
 answers locally while it is armed, so the second call reports the door's state and says nothing about the
 second model. Three calls seven seconds apart are one measurement and two echoes.
+
+## 2026-12-28 00:00Z - the reset, measured in the minute it happened
+
+Two readings, taken together, because apart they have been read as one thing all week.
+
+| minute (Z) | what | value |
+| --- | --- | --- |
+| 00:00:56 | door probe, `POST /translate`, one string, en->de, `x-aethon-product: orion-lang` | **200, translated 1** - `"Save"` -> `"Rettung"` |
+| 00:0- | account read, `tools/release/ai-day-total.mjs` for the new UTC day | **COULD-NOT-RUN here**: the tool requires `--token-file` and this lane does not hold the Cloudflare token. The site lane holds it; the read belongs in their run, and until it is taken in the same minute as a probe the two numbers cannot be compared. |
+
+So the door served again at the first minute of the UTC day, which is what a daily allocation resetting looks
+like, and it is the one reading tonight that needed no interpretation. What the analytics says about the new
+day is still unmeasured, and the question it was meant to settle - does it lag, or does it count a subset of
+what Cloudflare charges - is therefore still open. It is not answered by the probe, and this record does not
+pretend otherwise.
+
+**10,000 neurons was never the constraint on finishing the languages, it was the constraint on finishing them
+today.**
+
+## What the cheap route can actually fill, measured on the first batch of the new day
+
+Sixteen label-shaped cells from orion-web's absent list, through m2m100 with a round-trip prover (forward
+en->xx, then xx->en, and the value is written only when the round trip reads the English it came from):
+
+- 3 written, 13 held: 4 came back identical to the English, 2 were rejected by the door as
+  `untranslated_fragment`, and 7 failed the round trip ("Close the tab" for "Close tab", "Simulated" for
+  "Simulator", "No networking interface" for "No network").
+- **19% of label cells survive an exact round trip.** At that rate the fleet's 23,497 English cells are not a
+  night's work, and the survivors are the ones that already read the same in both directions - the least
+  useful subset.
+- The sentence-shaped cells are refused by the door itself, not by the prover: lucid-web's "I can't answer
+  right now. I'll be back at {time}." is rejected by the instruct route with `back_translation_drift`, and
+  orion-web's `ab_sub` ("The ORBIT desktop · A Product of DATUM Technology Group") with
+  `untranslated_fragment` in every language tried.
+
+## Capacity, computed from the ledger rather than bought with a day
+
+At m2m100's recorded 0.15-1.07 neurons a call and 25 strings a call, the account can afford roughly 250,000
+cells a day. At llama's 8.6 a call it can afford roughly 29,000. The route choice, not the quota, decides
+whether the fleet's remaining cells are a day's work or a month's - and at a 19% exact-round-trip yield, the
+real limit is the prover, not the neurons.
+
+So the shape of the work is settled by measurement: **labels go through the cheap route, sentences go to a
+person, and the expensive route is reserved for cells where a person's meaning exists to judge against.**
