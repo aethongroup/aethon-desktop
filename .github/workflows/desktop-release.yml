@@ -1386,7 +1386,10 @@ jobs:
           $exe = Get-ChildItem -Path 'work/app/dist/win-unpacked' -Filter '*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $exe) { Write-Output '::error::FAIL: no unpacked executable was built, so the icon inside the shipped binary was not read'; exit 1 }
           if ([string]::IsNullOrWhiteSpace($icon)) {
-            Write-Output '::warning::this product declares no icon_win, so there is no approved master to compare the binary''s icon to - the icon was NOT verified'
+            # A TITLED WARNING, so a fleet of unverified products shows as one group in the run summary
+            # rather than as one buried line per job: the title is what makes "how many products have no
+            # master" answerable at a glance instead of by reading eleven logs.
+            Write-Output '::warning title=Icon NOT verified::this product declares no icon_win, so there is no approved master to compare the binary''s icon to - the icon was NOT verified'
             exit 0
           }
           Write-Output "reading the icon out of $($exe.FullName), compared to $icon"
