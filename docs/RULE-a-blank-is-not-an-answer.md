@@ -123,3 +123,23 @@ Measured the same day, so the shape is on record with the rule: `/sha256/alhayat
 `cf-cache-status: HIT` and an age of 484,548 s while the same address with a cache-buster answered 404 from the
 origin; `/sha256/eon/android/de3894cdfd...` answered 200, which is the address shape that does work. The count of
 such copies fell 25 to 20 in eight hours, and the ones left are the oldest, so this is a decay and not an incident.
+
+## A red is two facts, and every list that counts reds must say which one it is counting
+
+Written 2026-12-28, after a run that had been refused for never attempting a generation sat in the run list looking
+exactly like a generation that failed.
+
+A red about work has two parts: whether the work was attempted, and whether the attempt succeeded. Those are
+different facts, and a list that merges them makes the next reader treat a historical refusal as a live problem - so
+the red teaches people to ignore reds, which is the same end state as having no list at all.
+
+So any list, digest or receipt that counts failures says which of the two it is counting, and a run that never
+attempted the work is named as REFUSED rather than counted as FAILED. Where the producer can say it itself, it does:
+`downloads-page.yml`'s refusal prints `VERDICT: REFUSED-NO-GENERATION` and the run's title says whether that run
+could generate at all (a schedule does; a dispatch with `writer=1` does; every other arrival marks and returns).
+Where it cannot, the reader infers it from the failing step - and says so, rather than assuming.
+
+The same rule for a title: a run title that says what the run did must be true for every event that reaches it. The
+first draft of that title called every non-writer run "generates nothing", which would have been a lie about the
+clock run, because a schedule does generate. A label that is wrong for one case is worse than no label, because it is
+believed.
