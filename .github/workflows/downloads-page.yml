@@ -4659,9 +4659,17 @@ jobs:
       # - which is what happened on run 50308943276 on 2026-12-18: the deploy answered exit 3 "at least one pair
       # was not measured" and this job red'd it anyway. A permission the branch needs is part of the branch.
       checks: read
-    needs: [decide, page, deploy, site, alias]
-    # Unchanged on a normal run: the second clause is only ever false when a restore skipped the page job.
-    if: always() && inputs.skip_deploy != 'true' && (inputs.restore_from_run == '' || needs.page.result == 'success')
+    # `mark` IS IN THIS LIST FOR THE GUARD BELOW, AND THAT IS THE WHOLE FIX. The first version of this guard tested
+    # needs.mark.result while mark was not in needs, so the reference was undefined and actionlint refused it: a
+    # guard on a job the job does not depend on is not a guard. Naming mark here makes the reference real.
+    needs: [decide, page, deploy, site, alias, mark]
+    # A RUN THAT ONLY MARKED HAS NO VERDICT TO GIVE. Under one writer every push, release and plain dispatch skips
+    # decide, page and deploy and marks instead; the steps below then judge a feed this run never wrote. Measured
+    # 2026-12-28: run 52211551829 (dispatch 02:43:20Z) and run 52212497436 (push 02:51:08Z) each marked green and
+    # then failed here on "The duplicate report against a live read of the release lists" - a report a mark run
+    # cannot refresh and did not touch. mark succeeds only on an arrival and is skipped for every writer, so a
+    # writer still gets its verdict, and the restore clause is unchanged.
+    if: always() && needs.mark.result != 'success' && inputs.skip_deploy != 'true' && (inputs.restore_from_run == '' || needs.page.result == 'success')
     runs-on: ubuntu-latest
     env:
       UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
