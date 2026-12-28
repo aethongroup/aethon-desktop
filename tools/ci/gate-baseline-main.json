@@ -1,5 +1,5 @@
 {
-  "_commit": "4dd089b7e32d9b6af867b32801390e5f3ec24602",
+  "_commit": "2e0b16e9240e25226a2f609103df9e9f1a43774c",
   "_commit_note": "the tree this baseline was taken on - a measurement, not a key: the rows name rules, and a rule keeps its name when the tree moves under it",
   "_checkout": "full",
   "_unmeasured_here": {
@@ -18,9 +18,6 @@
     ],
     "rows-agree": [
       "85b8b62b5175"
-    ],
-    "rule-fixtures": [
-      "ab5d2b6f89ce"
     ],
     "tool-absence": [
       "b0d746f3d57d"
