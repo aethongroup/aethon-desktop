@@ -935,6 +935,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # ONE SPELLING OF THE PRODUCT FOR EVERY ASSET IT NAMES. Measured 2026-12-28: the windows leg wrote
+          # "Al-Hayat Room-1.5.329-windows.sha256" and the upload serves dotted names, so finalize asked for a file
+          # that could not exist and refused a correct cut. The dots are what the served name already is, so they
+          # are what every sidecar and every lookup uses.
+          PN=$(printf '%s' "$PRODUCT" | tr ' ' '.')
           set -e
           cd work/app/dist
           # A sidecar has to name the file a person will download. GitHub replaces the spaces in an
@@ -957,16 +962,16 @@ jobs:
           # agree only when they happen to be the same commit - which is exactly the case where nobody notices.
           [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
           printf '{"product":"%s","container":"linux","build":"%s","version":"%s","source_commit":"%s"}\n' \
-            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" > "$PRODUCT-$VERSION.build-identity-linux.json"
-          cat "$PRODUCT-$VERSION.build-identity-linux.json"
-          sha256sum *.AppImage *.deb "$PRODUCT-$VERSION.build-identity-linux.json" > "$PRODUCT-$VERSION-linux.sha256"
-          cat "$PRODUCT-$VERSION-linux.sha256"
+            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" > "$PN-$VERSION.build-identity-linux.json"
+          cat "$PN-$VERSION.build-identity-linux.json"
+          sha256sum *.AppImage *.deb "$PN-$VERSION.build-identity-linux.json" > "$PN-$VERSION-linux.sha256"
+          cat "$PN-$VERSION-linux.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
           # and wedging the next deploy of this product. The files are staged and handed to finalize,
           # which is the only job that makes a release, and it makes it whole or not at all.
           mkdir -p "$GITHUB_WORKSPACE/staged"
-          cp *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256" "$PRODUCT-$VERSION.build-identity-linux.json" "$GITHUB_WORKSPACE/staged/"
+          cp *.AppImage *.deb "$PN-$VERSION-linux.sha256" "$PN-$VERSION.build-identity-linux.json" "$GITHUB_WORKSPACE/staged/"
       - uses: actions/upload-artifact@v4
         with:
           name: release-linux
@@ -1611,11 +1616,38 @@ jobs:
           grep -qE -- "^[[:space:]]+size: $SIZE\$" latest.yml || { echo "FAIL: latest.yml does not carry the installer's $SIZE bytes"; cat latest.yml; exit 1; }
           test "$(grep -c "sha512: $B64" latest.yml)" -eq 2 || { echo "FAIL: the file digest and the top-level digest in latest.yml are not the same value"; cat latest.yml; exit 1; }
           echo "latest.yml: version $VERSION, $EXE, $SIZE bytes, sha512 $B64"
+      # TWO SPELLINGS OF ONE PRODUCT IN ONE RELEASE IS THE DEFECT, NOT THE SYMPTOM. The sidecar lookup above asks
+      # for one name; if the legs ever disagree again - a display name with a space, a rename applied on one leg
+      # and not another - the fix must not be another guess at the spelling. This reads every asset on the tag,
+      # takes the part of each name before its version, and refuses when more than one spelling appears.
+      - name: Every asset on this release spells the product the same way
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          names=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null) || {
+            echo "COULD-NOT-RUN: the assets on $TAG could not be listed, so the spellings were not compared"; exit 3; }
+          [ -n "$names" ] || { echo "COULD-NOT-RUN: $TAG lists no asset, so there is nothing to compare"; exit 3; }
+          printf '%s\n' "$names" | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+.*$//' | sort -u > /tmp/spellings.txt
+          n=$(grep -c . /tmp/spellings.txt || true)
+          if [ "${n:-0}" -gt 1 ]; then
+            echo "FAIL: $TAG carries $n spellings of the product's own name, so a check that asks for one cannot find the other:"
+            sed 's/^/      /' /tmp/spellings.txt
+            exit 1
+          fi
+          echo "PASS: every asset on $TAG spells the product the same way - $(cat /tmp/spellings.txt)"
+
       - name: Stage the Windows installer for the release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # ONE SPELLING OF THE PRODUCT FOR EVERY ASSET IT NAMES. Measured 2026-12-28: the windows leg wrote
+          # "Al-Hayat Room-1.5.329-windows.sha256" and the upload serves dotted names, so finalize asked for a file
+          # that could not exist and refused a correct cut. The dots are what the served name already is, so they
+          # are what every sidecar and every lookup uses.
+          PN=$(printf '%s' "$PRODUCT" | tr ' ' '.')
           set -e
           cd work/app/dist
           # The machine and the commit travel with the hash, in their own file. They were a comment line
@@ -1632,8 +1664,8 @@ jobs:
           # because a file is hashed after it exists, not before.
           # the commit this leg built, not the commit the dispatch came from: see the BUILT_SHA export above
           printf '# built on %s at commit %s\n' "${IMAGE_BUILD:-unknown}" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" \
-            > "$PRODUCT-$VERSION-windows.build.txt"
-          cat "$PRODUCT-$VERSION-windows.build.txt"
+            > "$PN-$VERSION-windows.build.txt"
+          cat "$PN-$VERSION-windows.build.txt"
           # no space-to-dot rewrite: the sidecar has to name the file that is actually uploaded (see the
           # Linux leg's note; the same rewrite made every product whose name carries a space unshippable)
           # THE IDENTITY DOCUMENT, written in the same step that names the page and hashes the artefact, so it
@@ -1641,16 +1673,16 @@ jobs:
           # the fetched page in this job; an empty one is a failure, not a document claiming a build it cannot name.
           [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
           printf '{"product":"%s","container":"windows","build":"%s","version":"%s","source_commit":"%s"}\n' \
-            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" > "$PRODUCT-$VERSION.build-identity-windows.json"
-          cat "$PRODUCT-$VERSION.build-identity-windows.json"
-          sha256sum *.exe latest.yml "$PRODUCT-$VERSION-windows.build.txt" "$PRODUCT-$VERSION.build-identity-windows.json" > "$PRODUCT-$VERSION-windows.sha256"
-          cat "$PRODUCT-$VERSION-windows.sha256"
+            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" > "$PN-$VERSION.build-identity-windows.json"
+          cat "$PN-$VERSION.build-identity-windows.json"
+          sha256sum *.exe latest.yml "$PN-$VERSION-windows.build.txt" "$PN-$VERSION.build-identity-windows.json" > "$PN-$VERSION-windows.sha256"
+          cat "$PN-$VERSION-windows.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
           # and wedging the next deploy of this product. The files are staged and handed to finalize,
           # which is the only job that makes a release, and it makes it whole or not at all.
           mkdir -p "$GITHUB_WORKSPACE/staged"
-          cp *.exe latest.yml "$PRODUCT-$VERSION-windows.sha256" "$PRODUCT-$VERSION-windows.build.txt" "$PRODUCT-$VERSION.build-identity-windows.json" "$GITHUB_WORKSPACE/staged/"
+          cp *.exe latest.yml "$PN-$VERSION-windows.sha256" "$PN-$VERSION-windows.build.txt" "$PN-$VERSION.build-identity-windows.json" "$GITHUB_WORKSPACE/staged/"
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows
@@ -2097,6 +2129,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # ONE SPELLING OF THE PRODUCT FOR EVERY ASSET IT NAMES. Measured 2026-12-28: the windows leg wrote
+          # "Al-Hayat Room-1.5.329-windows.sha256" and the upload serves dotted names, so finalize asked for a file
+          # that could not exist and refused a correct cut. The dots are what the served name already is, so they
+          # are what every sidecar and every lookup uses.
+          PN=$(printf '%s' "$PRODUCT" | tr ' ' '.')
           set -e
           cd work/app/dist
           # no space-to-dot rewrite: the sidecar has to name the file that is actually uploaded
@@ -2105,16 +2142,16 @@ jobs:
           # the fetched page in this job; an empty one is a failure, not a document claiming a build it cannot name.
           [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
           printf '{"product":"%s","container":"mac","build":"%s","version":"%s","source_commit":"%s"}\n' \
-            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" > "$PRODUCT-$VERSION.build-identity-mac.json"
-          cat "$PRODUCT-$VERSION.build-identity-mac.json"
-          sha256sum *.dmg "$PRODUCT-$VERSION.build-identity-mac.json" > "$PRODUCT-$VERSION-mac.sha256"
-          cat "$PRODUCT-$VERSION-mac.sha256"
+            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:?this leg must export BUILT_SHA from its own HEAD before writing a build record}" > "$PN-$VERSION.build-identity-mac.json"
+          cat "$PN-$VERSION.build-identity-mac.json"
+          sha256sum *.dmg "$PN-$VERSION.build-identity-mac.json" > "$PN-$VERSION-mac.sha256"
+          cat "$PN-$VERSION-mac.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
           # and wedging the next deploy of this product. The files are staged and handed to finalize,
           # which is the only job that makes a release, and it makes it whole or not at all.
           mkdir -p "$GITHUB_WORKSPACE/staged"
-          cp *.dmg "$PRODUCT-$VERSION-mac.sha256" "$PRODUCT-$VERSION.build-identity-mac.json" "$GITHUB_WORKSPACE/staged/"
+          cp *.dmg "$PN-$VERSION-mac.sha256" "$PN-$VERSION.build-identity-mac.json" "$GITHUB_WORKSPACE/staged/"
       - uses: actions/upload-artifact@v4
         with:
           name: release-mac
