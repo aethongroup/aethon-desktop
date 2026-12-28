@@ -20,13 +20,28 @@
  *   - a --to that is not above the current number (a number cannot be walked back once it ships)
  *   - a rebuild step that fails
  *   - generated copies that still disagree after the rebuild
+ *
+ * And a bump against a fixture vocabulary (--products pointing anywhere but this repository's own file) runs
+ * none of the repo-wide steps: no web stamp, no label check, no generated-copies update. It writes the number
+ * into the file the fixture names and stops there. The self-test is the reason that rule exists: on
+ * 2026-12-28 it was found rewriting android/sentrix/assets/index.html, green, from a case that bumped a
+ * product in a temp file.
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
 const PRODUCTS = opt('products', 'tools/release/products.json');
+/* IS THIS A BUMP OF THE REPOSITORY'S OWN VOCABULARY, OR OF A FIXTURE?
+ * The steps at the end of a bump are repo-wide: they restamp web trees, regenerate every generated copy and
+ * read git status. On 2026-12-28 the self-test was found doing exactly that - a case bumped a product in a
+ * temp products.json and the child then ran `generated-copies.mjs --update` over the real tree, rewriting the
+ * build stamp in android/sentrix/assets/index.html. Nothing failed; the run was green and the tree was dirty.
+ * A fixture vocabulary names files in a temp directory, so the repo-wide steps are skipped for it, by name. */
+const REPO_PRODUCTS = path.resolve('tools/release/products.json');
+const OWN_VOCABULARY = path.resolve(PRODUCTS) === REPO_PRODUCTS;
 
 /* the number as three integers, so "above" is arithmetic rather than string order */
 const parts = (v) => String(v || '').split('.').map((x) => parseInt(x, 10));
@@ -37,7 +52,7 @@ const above = (a, b) => {
   return false;
 };
 
-const CASES_DECLARED = 12;
+const CASES_DECLARED = 13;
 if (argv.includes('--self-test')) {
   const os = await import('node:os');
   const path = await import('node:path');
@@ -58,6 +73,12 @@ if (argv.includes('--self-test')) {
   const products = (obj) => { const p = path.join(dir, 'products.json'); fs.writeFileSync(p, JSON.stringify(obj, null, 2) + '\n'); return p; };
 
   const noAuthority = products({ p1: { version_from: null } });
+  /* THE GUARD ITSELF, BOTH WAYS. The parent process runs without --products, so it is reading the
+     repository's own vocabulary and the repo-wide steps are NOT skipped for it; the children above all run
+     against temp vocabularies and are. If this ever reads false, the real steps stop running silently. */
+  check('the repository vocabulary is recognised, so a real bump still runs the repo-wide steps',
+    OWN_VOCABULARY === true, `OWN_VOCABULARY=${OWN_VOCABULARY} for ${PRODUCTS}`);
+
   const r1 = run(['--product', 'p1', '--to', '9.9.9', '--products', noAuthority]);
   check('a product with no version authority is refused', r1.code === 2 && /no version authority/.test(r1.out), `${r1.code} ${r1.out.slice(0, 120)}`);
 
@@ -264,7 +285,9 @@ for (const cmd of steps) {
     process.exit(3);
   }
 }
-if (bump.stamp) {
+if (bump.stamp && !OWN_VOCABULARY) {
+  console.log(`  stamp ${bump.stamp}: skipped - ${PRODUCTS} is not this repository's vocabulary, so this bump does not touch the tree`);
+} else if (bump.stamp) {
   try { shell(`node tools/release/stamp-build.mjs --src ${bump.stamp} --version-from ${FROM}`); } catch (e) {
     console.error(`FAIL: the web tree ${bump.stamp} could not be stamped against ${FROM}`); process.exit(3);
   }
@@ -274,7 +297,10 @@ if (bump.stamp) {
    build: "carries no build label ('DEV'), so this gate cannot know which build it is publishing". A bump that
    leaves DEV behind is a cut nobody finished, so a product that declares where its label lives gets that checked
    as part of bumping, not at the gate that happens to read it. */
-const LC = entry.label_check;
+const LC = OWN_VOCABULARY ? entry.label_check : null;
+if (entry.label_check && !OWN_VOCABULARY) {
+  console.log('  label check: skipped - this bump is against a fixture vocabulary, so no tree of this repository was touched');
+}
 if (LC) {
   const a = ['tools/release/label-not-dev.mjs', '--version-file', LC.version_file];
   if (LC.sw) a.push('--sw', LC.sw);
@@ -284,13 +310,23 @@ if (LC) {
     process.exit(3);
   }
 }
-try { shell('node tools/release/generated-copies.mjs --update'); } catch (e) { console.error('FAIL: generated-copies --update refused; the copies were not regenerated'); process.exit(3); }
-try { shell('node tools/release/generated-copies.mjs'); } catch (e) {
-  console.error('FAIL: generated copies still disagree after the rebuild, so this bump is not finished. The stale copies are named above.');
-  process.exit(3);
+if (!OWN_VOCABULARY) {
+  /* The generated copies are this repository's, and a fixture bump is not this repository's bump. Running the
+   * update here is what dirtied android/sentrix/assets/index.html from a self-test run. */
+  console.log(`  generated copies: skipped - ${PRODUCTS} is a fixture, so nothing outside it was written`);
+} else {
+  try { shell('node tools/release/generated-copies.mjs --update'); } catch (e) { console.error('FAIL: generated-copies --update refused; the copies were not regenerated'); process.exit(3); }
+  try { shell('node tools/release/generated-copies.mjs'); } catch (e) {
+    console.error('FAIL: generated copies still disagree after the rebuild, so this bump is not finished. The stale copies are named above.');
+    process.exit(3);
+  }
 }
 
 /* what moved, so the commit that follows is the whole change and not a guess */
+if (!OWN_VOCABULARY) {
+  console.log(`${PRODUCT} ${TO}: number moved inside ${PRODUCTS}. No tree of this repository was read or written, because that file is a fixture rather than this repository's vocabulary.`);
+  process.exit(0);
+}
 try {
   const changed = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' })
     .split('\n').map((l) => l.slice(3)).filter(Boolean);
