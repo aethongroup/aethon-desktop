@@ -336,8 +336,16 @@ public class Tests {
         Properties frPack = new Properties();
         frPack.load(new InputStreamReader(new FileInputStream(new File(dir, "fr.properties")), "UTF-8"));
         ok("locale-ar-counts-as-translated", L10n.countsAsTranslated(arPack, en), "Arabic did not count");
-        ok("locale-fr-does-not-count-yet", !L10n.countsAsTranslated(frPack, en),
-                "a pack missing a key counted as translated");
+        // A pack one key short does not count, whatever else it holds. The gap is made here instead of
+        // borrowed from whichever locale is furthest behind today: this assertion used to pin fr, and when
+        // fr's last key was filled on 2026-12-19 the test failed for a reason that had nothing to do with
+        // the rule it was written for.
+        Properties oneShort = new Properties();
+        oneShort.putAll(frPack);
+        String lostKey = (String) en.keySet().iterator().next();
+        oneShort.remove(lostKey);
+        ok("locale-one-key-short-does-not-count", !L10n.countsAsTranslated(oneShort, en),
+                "a pack missing " + lostKey + " counted as translated");
         ok("locale-english-copy-does-not-count", !L10n.countsAsTranslated(en, en),
                 "a copy of English counted as a translation");
         int readable = 0;
@@ -349,8 +357,25 @@ public class Tests {
         }
         System.out.println("  readable packs: " + readable + " of " + files);
         ok("locale-readable-is-not-the-file-count", readable < files, "readable=" + readable + " files=" + files);
-        // And no English stand-ins: the new key lives in the two packs that were translated, not in 96 copies.
-        ok("locale-no-english-stand-ins", carryNoFolder == 2, "packs carrying lib.no_folder=" + carryNoFolder);
+        // No English stand-ins: a pack reads the English sentence only where tools/release/stash-i18n-tiers.md
+        // names it an english-term cell, and those are two, by name. The count of packs that carry the key
+        // says nothing about that - on 2026-12-19 ninety-four packs gained it in their own language, so the
+        // question this asks is which packs read English, not how many hold the line.
+        ok("locale-every-pack-carries-no-folder", carryNoFolder == files, "carrying=" + carryNoFolder + " files=" + files);
+        StringBuilder englishCells = new StringBuilder();
+        int englishStandIns = 0;
+        for (String f : codes) {
+            if (!f.endsWith(".properties") || "en.properties".equals(f)) continue;
+            Properties p = new Properties();
+            p.load(new InputStreamReader(new FileInputStream(new File(dir, f)), "UTF-8"));
+            String v = p.getProperty("lib.no_folder");
+            if (v != null && v.equals(en.getProperty("lib.no_folder"))) {
+                englishStandIns++;
+                englishCells.append(f.substring(0, f.length() - ".properties".length())).append(' ');
+            }
+        }
+        ok("locale-no-english-stand-ins", englishStandIns == 2 && "my ti ".equals(englishCells.toString()),
+                "packs reading the English sentence: [" + englishCells + "]");
         ok("locale-no-folder-ar-is-arabic",
                 ar != null && ar.getProperty("lib.no_folder") != null
                         && !ar.getProperty("lib.no_folder").equals(en.getProperty("lib.no_folder")),
