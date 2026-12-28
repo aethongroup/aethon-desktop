@@ -1998,6 +1998,18 @@ def main():
                     print("  only the release lists have (%d): %s" % (len(only_list), ", ".join(only_list[:6])))
                 if only_file:
                     print("  only duplicate-names.json has (%d): %s" % (len(only_file), ", ".join(only_file[:6])))
+                # THE CAUSE, IN ONE LINE A CALLER CAN QUOTE. Measured 2026-12-28: the workflow's red line
+# named three possible causes - a disagreement, a class count moved, a wrong sidecar - and
+# the run that fired it was a name-on-one-side disagreement, so the log sent every reader
+# at the class count. A red that names the wrong mechanism is worse than no sentence, so
+# the cause is printed here, once, in the shape `CROSS-CHECK CAUSE: ...`, and the red
+# quotes it. */
+                cause = []
+                if only_list:
+                    cause.append("only the release lists have %d name(s) (%s)" % (len(only_list), ", ".join(only_list[:6])))
+                if only_file:
+                    cause.append("only duplicate-names.json has %d name(s) (%s)" % (len(only_file), ", ".join(only_file[:6])))
+                print("CROSS-CHECK CAUSE: duplicate-names.json and the release lists do not name the same files - %s" % "; ".join(cause))
         classes_extra = {"file_names": len(file_names), "list_names": (len(list_names) if rels else None),
                          "agree": agree}
     else:

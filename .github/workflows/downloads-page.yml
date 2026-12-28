@@ -4820,7 +4820,23 @@ jobs:
                if grep -q '^VERDICT: STALE SOURCE' /tmp/cross-check.out; then
                  echo "CROSS-CHECK RED: the duplicate report is stale - no full read has regenerated it, so this step measured nothing about the routes and nothing here is a green. See the VERDICT line above for its age and the runs that failed after it."
                else
-                 echo "CROSS-CHECK RED: the duplicate report and the release lists disagree, a class count moved, or a sidecar states the wrong digest - see COMPARE and RED above"
+                 # THE CAUSE THE SCRIPT PRINTED, QUOTED, INSTEAD OF THREE CANDIDATES. Measured 2026-12-28:
+                 # this line named a disagreement, a class count and a sidecar; the run that fired it was a
+                 # name-on-one-side disagreement, and the log sent the reader at the class count, which the
+                 # step's own sentence had just called churn. route-freshness now prints one
+                 # `CROSS-CHECK CAUSE: ...` line, and this quotes it. When there is no cause line the red
+                 # says so rather than guessing.
+                 CAUSE=$(grep -m1 '^CROSS-CHECK CAUSE:' /tmp/cross-check.out || true)
+                 if [ -n "$CAUSE" ]; then
+                   echo "CROSS-CHECK RED: ${CAUSE#CROSS-CHECK CAUSE: }"
+                 else
+                   OTHER=$(grep -m1 -E '^RED:|^SIDECAR CONTENTS:|^CLASS AUDIT:' /tmp/cross-check.out || true)
+                   if [ -n "$OTHER" ]; then
+                     echo "CROSS-CHECK RED: ${OTHER#RED: } - the cause the script named, see the line above for what it measured"
+                   else
+                     echo "CROSS-CHECK RED: route-freshness exited 1 and printed no cause line, so which check failed is not stated anywhere - read /tmp/cross-check.out above rather than assuming a disagreement"
+                   fi
+                 fi
                fi
                exit 1 ;;
             3) echo "CROSS-CHECK DID NOT RUN: could-not-measure - the lists or the sidecars could not be read, and nothing here is a green"; exit 3 ;;
