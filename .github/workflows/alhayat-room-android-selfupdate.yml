@@ -230,9 +230,20 @@ jobs:
           # cannot: run 50410107014's two frames are identical and the tap landed on the button.
           ui_xml 01-after-launch 2>/dev/null | tr '>' '\n' | grep -E 'content-desc="update-row"|تحديث' | sed 's/^/  node: /' | sed -n '1,6p' || true
 
-          # The button the person presses, by its own label.
-          tap "$WANT_VERSION" >/dev/null 2>&1 || true
-          tap "تحديث" || tap "Update" || { fail "FAIL: an offer naming $WANT_VERSION was on screen but its Update button could not be pressed"; exit 1; }
+          # THE BUTTON THE PERSON PRESSES, AT ITS OWN BOUNDS. Run 52273506933 had the offer in the tree with the button
+          # named resource-id="doUpdate" at [35,147][140,218], and `tap-text.py` timed out twice looking for the label
+          # (exit 124) - a second dump to find what the first dump had already found. The press is now the centre of the
+          # node's own bounds, taken from the same tree that proved the offer; the label tap stays as the fallback.
+          tap_doUpdate() {
+            local f="$OUT/ui-01-after-launch-last.xml" b
+            [ -s "$f" ] || return 1
+            b=$(tr '>' '\n' < "$f" | grep 'resource-id="doUpdate"' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1)
+            [ -n "$b" ] || return 1
+            set -- $b
+            say "the Update button is at [$1,$2][$3,$4]; pressing its centre"
+            adb shell input tap "$(( ($1 + $3) / 2 ))" "$(( ($2 + $4) / 2 ))"
+          }
+          tap_doUpdate || tap "تحديث" || tap "Update" || { fail "FAIL: an offer naming $WANT_VERSION was on screen but its Update button could not be pressed"; exit 1; }
           sleep 3
           shot 02-after-press
           say "pressed Update; waiting for the download"
