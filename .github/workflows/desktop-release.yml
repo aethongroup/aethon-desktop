@@ -157,6 +157,11 @@ on:
         required: false
         default: 'auto'
         type: string
+      android_follow:
+        description: 'What the phone does when this desktop release publishes at a version with no matching APK. trigger (default) dispatches the product''s own Android lane for this version; declare writes the gap into this release note, in the same shape allow_missing writes a missing platform; off does neither. A product whose lane is not wired in tools/release/android-dispatch.tsv declares rather than firing a dispatch nobody proved.'
+        required: false
+        default: 'trigger'
+        type: string
 
       mac_unrun_note:
         description: 'A sentence the note carries about macOS, passed by the caller that knows it. Empty means none.'
@@ -248,6 +253,7 @@ on:
       platforms: { required: false, type: string, default: 'all' }
       allow_missing: { required: false, type: string, default: '' }
       carries_android: { required: false, type: string, default: 'auto' }
+      android_follow: { required: false, type: string, default: 'trigger' }
       mac_unrun_note: { required: false, type: string, default: '' }
       # true on a second dispatch of the same release after a REFUSED mac runner. The first refusal is a red
       # that says "dispatch again"; the waiver is earned by the second. See the guard in the finalize job.
@@ -300,6 +306,7 @@ env:
   ENGINE_ENTRY: ${{ inputs.engine_entry }}
   ENGINE_DATA_ENV: ${{ inputs.engine_data_env }}
   ALLOW_MISSING: ${{ inputs.allow_missing }}
+  ANDROID_FOLLOW: ${{ inputs.android_follow }}
   # replace (default) or lines - see the body_writer input. The default is the whole-body write this workflow
   # has always done, so a dispatch that does not name it behaves exactly as before.
   RELEASE_BODY_MODE: ${{ inputs.body_writer }}
@@ -3627,7 +3634,15 @@ jobs:
               exit 1;;
           esac
           ANDROID_WF=""
-          for f in "${SLUG}-android-release.yml" "${SLUG}-android-publish.yml"; do
+          # THE PATTERNS ARE THE WHOLE PRODUCT LIST, NOT THE FIRST TWO NAMES SOMEONE THOUGHT OF. Until
+          # 2026-12-28 this loop tried two names, so ident-android.yml, eon-android-build.yml,
+          # forge-android.yml, nur-android.yml, cortex-android-build.yml, prism-build-android.yml and
+          # lucid-build-android.yml all read as "this product claims no Android" and the assertion passed.
+          # Every family that cuts a phone app is named here; tools/release/android-follow.sh carries the
+          # same list as declared data and is the half that acts on the gap.
+          for f in "${SLUG}-android-release.yml" "${SLUG}-android-publish.yml" \
+                   "${SLUG}-android.yml" "${SLUG}-android-build.yml" "${SLUG}-build-android.yml" \
+                   "pub-${SLUG}-android.yml"; do
             if [ -f ".github/workflows/$f" ]; then ANDROID_WF="$f"; break; fi
           done
           if [ -z "$ANDROID_WF" ]; then
@@ -3653,3 +3668,31 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/release/annotate-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY"
+
+      - name: The phone follows the desktop, or the gap is written down
+        if: always() && !cancelled()
+        # THE MIRROR OF THE ANDROID ASSERTION ABOVE, and it exists because that one was passing in silence.
+        # The assertion above finds a product's Android publisher by file name, and its two patterns covered
+        # only four of the thirteen families that cut a phone app: six of the seven that lag cut as
+        # ident-android.yml, eon-android-build.yml, forge-android.yml, nur-android.yml,
+        # cortex-android-build.yml, prism-build-android.yml and lucid-build-android.yml. For those it printed
+        # "no android publisher for <slug>" and exited 0 - which is how 2.2.98 shipped with the phone on
+        # 2.2.97 and nothing anywhere said so. It also runs after the release is public, so even when it fires
+        # the release stays up: a red note is not a gate.
+        #
+        # So the other half. A desktop release at a version with no matching APK either dispatches that
+        # product's Android lane for the same version, or writes the gap into its own note, the way
+        # allow_missing writes a missing platform. Trigger by default, declare as the explicit opt-out: the
+        # default should be that the phone follows the desktop, not that someone remembered.
+        #
+        # IT CANNOT FIRE TWICE. The marker <!-- android-follow:version=X ... --> is written to the release
+        # body BEFORE the dispatch is attempted, so a second publish of the same desktop version finds it and
+        # does nothing, and a dispatch that dies half-way is looked at rather than re-fired. The fixture
+        # tools/release/android-follow.test.sh proves it: the same version published twice dispatches once.
+        env:
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: reads the release body and either dispatches a product's own Android lane or appends the gap to this release's note; it publishes no asset
+          FOLLOW_MODE: ${{ inputs.android_follow }}
+        run: |
+          set -uo pipefail
+          bash tools/release/android-follow.sh --tag "$TAG" --slug "${{ inputs.slug }}" \
+            --version "$VERSION" --repo "$GITHUB_REPOSITORY" --mode "${FOLLOW_MODE:-trigger}"

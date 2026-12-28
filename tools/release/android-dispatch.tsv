@@ -1,0 +1,38 @@
+# Which lane follows the desktop, per product. One row per product that publishes a phone app.
+#
+# Columns, tab-separated:
+#   1 slug        the product's slug, as desktop-release.yml's slug input carries it
+#   2 workflow    the file under .github/workflows that cuts the phone app
+#   3 args        the dispatch arguments, with {{version}} replaced by the version being released.
+#                 EMPTY means this lane wants an input that does not fall out of the version - a version
+#                 code, a payload tag or a stamp - so this script cannot fire it. An empty args column
+#                 declares the gap instead of dispatching on a guessed number. Read from each workflow's
+#                 workflow_dispatch inputs on 2026-12-28; the `needs` column names what is missing.
+#   4 kind        one (a single dispatch) or chain (a build, then a publish carrying its run id)
+#   5 state       verified (this row has been dispatched from this script and worked) or unverified
+#   6 needs       the input that must be supplied before the row can be wired, or empty when the row is
+#                 complete
+#
+# WHY A TABLE AND NOT A GUESS. The desktop lane used to find a product's Android publisher by trying two
+# file names, <slug>-android-release.yml and <slug>-android-publish.yml. Thirteen families cut a phone app
+# and those two patterns match four, so for the six that lag it concluded the product claimed no Android at
+# all and passed. A declared row is the fix: a product with no row is a product whose phone lane is not
+# wired, and the script says so out loud instead of inferring it from a filename.
+#
+# A row moves to verified only after it has been dispatched once by hand and the run started with the
+# arguments in column 3. Until then the script declares the gap rather than firing a dispatch it has not
+# proven - a red dispatch nobody asked for is a worse outcome than a named gap.
+slug	workflow	args	kind	state	needs
+ident	ident-android.yml		one	unverified	vc_store and vc_full (the version code is not derived from the version anywhere this script can read)
+eon	eon-android-build.yml		one	unverified	expect_stamp
+forge	forge-android.yml	-f version={{version}} -f publish=true	one	unverified	
+nur	nur-android.yml		one	unverified	version_code
+prism	prism-build-android.yml		one	unverified	payload_tag, tag, version_code and repackage
+lucid	lucid-build-android.yml		chain	unverified	a second workflow (lucid-android-publish-from-build.yml) carrying the build's run_id and a gate_run_id
+cortex	cortex-android-build.yml	-f version={{version}} -f publish=true	one	unverified	
+redline	redline-android-release.yml		one	unverified	version_code; and the tag cannot be re-cut, so a lag here needs a version bump
+ferry	ferry-android-release.yml		one	unverified	version_code
+orbit	orion-android.yml	-f version={{version}} -f publish=true	one	unverified	
+alhayat-room	alhayat-room-android-publish.yml		one	unverified	version_code
+almahdy	almahdy-android.yml		one	unverified	not read yet
+datum-tv	datum-tv-android.yml		one	unverified	not read yet
