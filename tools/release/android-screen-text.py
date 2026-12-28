@@ -6,23 +6,56 @@ than describing it. Nothing here interprets the text: a caller that wants to kno
 there greps the output, and a caller that wants to know whether the screen was blank sees "(no text nodes on the
 screen)" instead of an empty success.
 
-Exit: 0 printed, 3 the dump could not be read (an inability to look is never a pass).
+--tap-center TEXT prints the centre of the first node whose text carries TEXT, as "x y", so a caller can open a
+sheet instead of describing the screen it was never able to reach. Run 52295668097 read LUCID's home screen,
+found a "Sign in" button, and reported that the screen carried neither the refusal nor an address field: the
+sheet it was asked about is behind that button, and nothing had ever tapped it.
+
+Exit: 0 printed, 3 the dump could not be read or the text was not on the screen (an inability to look is never a
+pass).
 """
 import re
 import sys
 
+NODE = re.compile(r'<node\b[^>]*>')
+TEXT = re.compile(r'\btext="([^"]*)"')
+BOUNDS = re.compile(r'\bbounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"')
+
+
+def nodes(xml):
+    for tag in NODE.findall(xml):
+        t = TEXT.search(tag)
+        b = BOUNDS.search(tag)
+        yield (t.group(1) if t else ''), (tuple(int(x) for x in b.groups()) if b else None)
+
 
 def main(argv):
-    if len(argv) != 1:
-        print('usage: android-screen-text.py <ui.xml>')
+    if not argv:
+        print('usage: android-screen-text.py <ui.xml> [--tap-center TEXT]')
+        return 2
+    path = argv[0]
+    want = None
+    if len(argv) == 3 and argv[1] == '--tap-center':
+        want = argv[2]
+    elif len(argv) != 1:
+        print('usage: android-screen-text.py <ui.xml> [--tap-center TEXT]')
         return 2
     try:
-        with open(argv[0], encoding='utf-8', errors='replace') as f:
+        with open(path, encoding='utf-8', errors='replace') as f:
             xml = f.read()
     except OSError as e:
-        print('COULD-NOT-RUN: %s could not be read (%s), so nothing is claimed about what the screen says' % (argv[0], e))
+        print('COULD-NOT-RUN: %s could not be read (%s), so nothing is claimed about what the screen says' % (path, e))
         return 3
-    texts = [t for t in re.findall(r'text="([^"]*)"', xml) if t.strip()]
+    if want is not None:
+        for text, bounds in nodes(xml):
+            if want.lower() in text.lower() and bounds:
+                x1, y1, x2, y2 = bounds
+                print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2))
+                return 0
+        print('COULD-NOT-RUN: no node on the screen carries the text "%s", so nothing was tapped' % want,
+              file=sys.stderr)
+        return 3
+    texts = [t for t, _ in nodes(xml) if t.strip()]
     if texts:
         print('\n'.join(texts))
     else:

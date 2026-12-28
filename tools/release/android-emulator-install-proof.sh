@@ -24,7 +24,7 @@ set -uo pipefail
 # caller's working directory.
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-APK=""; PKG=""; WANT=""; API=30; TIMEOUT=1800; AVD=mkt; TCG=no; RECORD=""; SCREEN_READ=0; SHOT=""
+APK=""; PKG=""; WANT=""; API=30; TIMEOUT=1800; AVD=mkt; TCG=no; RECORD=""; SCREEN_READ=0; SHOT=""; TAP_TEXT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --apk) APK="$2"; shift 2 ;;
@@ -36,6 +36,7 @@ while [ $# -gt 0 ]; do
     --record) RECORD="$2"; shift 2 ;;
     --screen-read) SCREEN_READ="$2"; shift 2 ;;
     --screenshot) SHOT="$2"; shift 2 ;;
+    --tap-text) TAP_TEXT="$2"; shift 2 ;;
     --tcg) TCG=yes; shift ;;
     *) echo "COULD-NOT-RUN: unknown argument $1"; exit 3 ;;
   esac
@@ -143,6 +144,11 @@ for i in $(seq 1 60); do
 done
 [ "$READY" = yes ] || { echo "COULD-NOT-RUN: the device booted and its package manager never answered, so no install could be attempted"; exit 3; }
 echo "package manager answering"
+# THE EMULATOR MUST NOT PUT ITS OWN DIALOG IN FRONT OF THE APP. Run 52295668097 read LUCID's screen and got
+# Android's own "System UI isn't responding" dialog, then reported that the screen carried neither the refusal
+# nor an address field: true, and useless, because the dialog sat in front of an app that was online behind it.
+# hide_error_dialogs stops the platform raising that dialog at all.
+"$ADB" -s emulator-5554 shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 
 # 4. THE PROOF IS THE INSTALL. Everything below reads the DEVICE, never the build.
 IRC=1
@@ -191,11 +197,54 @@ if [ "${SCREEN_READ:-0}" -gt 0 ] 2>/dev/null; then
     *) DUMP2=$("$ADB" -s emulator-5554 shell uiautomator dump /sdcard/ui.xml 2>&1 || true); echo "uiautomator dump /sdcard/ui.xml: ${DUMP2:-<no output>}"; [ -n "$DUMP2" ] && SRC=/sdcard/ui.xml ;;
   esac
   "$ADB" -s emulator-5554 pull "$SRC" /tmp/ui.xml >/dev/null 2>&1 || true
+  # A SYSTEM DIALOG IS NOT THE APP. If the dump carries one, it is dismissed once and the screen read again; if
+  # it is still there, the report says so by name rather than "neither the refusal nor an address field".
+  if grep -qiE "isn.t responding|Close app" /tmp/ui.xml 2>/dev/null; then
+    echo "a system dialog is in front of the app; dismissing it with the back key and reading again"
+    "$ADB" -s emulator-5554 shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 5
+    DUMP_D=$("$ADB" -s emulator-5554 shell uiautomator dump 2>&1 || true)
+    echo "uiautomator dump (after dismissing the dialog): ${DUMP_D:-<no output>}"
+    case "$DUMP_D" in
+      *"dumped to:"*) SRC=$(printf '%s' "$DUMP_D" | sed -n 's/.*dumped to: *//p' | tr -d '\r') ;;
+    esac
+    "$ADB" -s emulator-5554 pull "$SRC" /tmp/ui.xml >/dev/null 2>&1 || true
+    if grep -qiE "isn.t responding|Close app" /tmp/ui.xml 2>/dev/null; then
+      echo "COULD-NOT-RUN: a system dialog is on the device, so the app's own screen was not on top and nothing is claimed about it"
+    fi
+  fi
   if [ -s /tmp/ui.xml ]; then
     echo "--- screen text (verbatim) ---"
     python3 "$HERE/android-screen-text.py" /tmp/ui.xml
     echo "--- end screen text ---"
     echo "screen node count: $(grep -o '<node' /tmp/ui.xml | wc -l)"
+    # OPEN THE THING THE GATE WAS ASKED ABOUT. A screen with a button on it is not the screen behind the button:
+    # LUCID's sign-in sheet only exists after its "Sign in" control is tapped, so a gate that never taps can only
+    # ever answer "neither the refusal nor an address field". The tap is at the node's own bounds, and what it
+    # opens is printed under its own markers.
+    if [ -n "$TAP_TEXT" ]; then
+      COORD=$(python3 "$HERE/android-screen-text.py" /tmp/ui.xml --tap-center "$TAP_TEXT" 2>/dev/null || true)
+      if [ -z "$COORD" ]; then
+        echo "COULD-NOT-RUN: the screen carries no node with the text \"$TAP_TEXT\", so it was not tapped and what is behind it was not read"
+      else
+        echo "tapping \"$TAP_TEXT\" at $COORD"
+        "$ADB" -s emulator-5554 shell input tap $COORD >/dev/null 2>&1 || true
+        sleep 8
+        DUMP_T=$("$ADB" -s emulator-5554 shell uiautomator dump 2>&1 || true)
+        echo "uiautomator dump (after the tap): ${DUMP_T:-<no output>}"
+        case "$DUMP_T" in
+          *"dumped to:"*) SRC=$(printf '%s' "$DUMP_T" | sed -n 's/.*dumped to: *//p' | tr -d '\r') ;;
+        esac
+        "$ADB" -s emulator-5554 pull "$SRC" /tmp/ui2.xml >/dev/null 2>&1 || true
+        if [ -s /tmp/ui2.xml ]; then
+          echo "--- screen text after tapping (verbatim) ---"
+          python3 "$HERE/android-screen-text.py" /tmp/ui2.xml || echo "COULD-NOT-RUN: the screen after the tap could not be read"
+          echo "--- end screen text after tapping ---"
+        else
+          echo "COULD-NOT-RUN: the screen after the tap could not be pulled, so nothing is claimed about what it says"
+        fi
+      fi
+    fi
   else
     echo "COULD-NOT-RUN: the UI hierarchy could not be dumped, so nothing is claimed about what the screen says"
   fi
