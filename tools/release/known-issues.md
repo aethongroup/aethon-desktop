@@ -2377,5 +2377,17 @@ Measured by tools/release/desk-behind-fleet.sh on 2026-12-28 (run 52218296349, s
     BEHIND LUCID desktop (win family) (lucid-desktop-win-v1.10.49, build-identity-win.json)
 
 What it owes: a re-cut of each of those six families (eight containers), and the standing red that used to be
-six clears as they land. The gate's own baseline - six behind of nine compared - is a separate matter and is not
-what this item is about.
+six clears as they land.
+
+THE GATE'S OWN BASELINE MOVED, AND IT MOVED WITHOUT A RE-CUT. When this item was written the standing numbers
+were six behind of nine compared with thirteen unmeasurable. Measured again on the live estate on 2026-12-28:
+**8 behind of 8 compared, 14 not measured, 0 in step or ahead** - the same eight containers, but the set it could
+read narrowed, so the ratio reads worse while nothing about the product changed. Both figures are the same
+instrument on the same eight rows; the compared/not-measured split is what moved, and a reader who saw only the
+older ratio would take tonight's for a regression. The eight rows above are the measurement; the ratio is a
+property of what the sweep could reach that hour.
+
+DO NOT RE-CUT LUCID OR PRISM ON THIS LINE ALONE. A desktop build that packages a page older than its site is
+either a build that ran before the site deployed or a pin that never moved, and those want different fixes; the
+first four rows are tonight's own releases (LUCID 1.10.179, PRISM 1.0.157), so the cause is worth reading before
+the cut.
