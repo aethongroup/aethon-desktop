@@ -80,9 +80,20 @@ ok 'both rows paint their own result' '[ "$(grep -c "painted almahdy-1.0.49" "$T
 ok 'nothing in the job script reads the android verdict' '! grep -qiE "android\.result|needs\.android|ANDROID_VERDICT" "$T/job.sh"'
 
 # ---- 3. an ABSENT artifact answers in its own words, and they are not the fallback's ---------------------------------
+#
+# THE VERDICT IS IN THE RECORD NOW, NOT IN THE EXIT CODE, and this assertion moved with it rather than being dropped.
+# Measured 2026-12-28 in run 327: the APK artifact was absent because the android job had failed for its own reason,
+# this step printed COULD-NOT-RUN, and the runner turned its exit 3 into "##[error] The process '/usr/bin/sh' failed
+# with exit code 3" - so a reader of the run's conclusion could not tell an inability to measure from a finding, and
+# the job was red for a thing nobody had done. The job script therefore exits 0 on this path and records the refusal
+# in ev-airplane/verdict.txt as "row=none rc=3". The property being asserted is unchanged - an absent artifact must
+# never read as a pass - but it is the record that has to say so, because the exit code was the part nobody could
+# read. Do not put the exit 3 back to "strengthen" this: that is the unreadable red, and it was removed on purpose.
 rm -rf "$T/apk"
 ( cd "$T" && ANDROID_VERDICT=failure bash job.sh > "$T/absent.txt" 2>&1 ); RC=$?
-ok 'an absent artifact is could-not-run, not a pass' '[ "$RC" = 3 ]'
+ok 'an absent artifact does not red the job for an inability to measure' '[ "$RC" = 0 ]'
+ok 'an absent artifact is recorded as could-not-run, not as a pass' 'grep -qx "row=none rc=3" "$T/ev-airplane/verdict.txt"'
+ok 'no row is recorded as having run, so nothing claims a measurement' '! grep -qE "^row=(cached|first) " "$T/ev-airplane/verdict.txt"'
 ok 'the absent-artifact sentence names the APK being missing' \
    'grep -q "the APK this job reads is not there" "$T/absent.txt"'
 ok 'the absent-artifact sentence is not the missing-number fallback' \
