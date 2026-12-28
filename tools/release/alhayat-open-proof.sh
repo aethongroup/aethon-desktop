@@ -32,7 +32,11 @@ set -uo pipefail
 # reads a count or a verdict out of adb curl without checking the tool exists, so on a machine without it
 # the script would report a fact about the machine as a verdict about the work. Asserted here, once,
 # and its absence is could-not-run.
-command -v adb >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no adb on this machine, so nothing was proved here"; exit 3; }
+# --self-test proves the assertions and needs no device, so it is the one form that may run without adb.
+case " $* " in
+  *" --self-test "*) : ;;
+  *) command -v adb >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no adb on this machine, so nothing was proved here"; exit 3; } ;;
+esac
 command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no curl on this machine, so nothing was proved here"; exit 3; }
 PKG=com.datum.alhayat
 ACT="$PKG/.MainActivity"
@@ -54,11 +58,27 @@ judge_state() {
     *'"editor":true'*) : ;;
     *) echo "FAIL: no shared document editor in the page" ;;
   esac
+  # A CODE FIELD IS WRONG ONLY IF NOTHING ON THE PAGE MAKES A CODE. The build guard's rule, copied here rather
+  # than restated: the page gained a real room code (randomCode mints one, #cl-make and #cl-code create and show
+  # it, #in-code with #btn-code enters it), so a gate that refuses any code field refuses a page that works - and
+  # that is what this gate did to the live page on run 52317974854. Refused in both directions, so a rename breaks
+  # one side of the check instead of all of it.
   case "$out" in
-    *'"code_field":true'*) echo "FAIL: a code field is in the page" ;;
+    *'"code_field":true'*) case "$out" in
+      *'"makes_code":true'*) : ;;
+      *) echo "FAIL: a code field is in the page and nothing on it makes a code - it asks a student for a code and gives a teacher no way to make one" ;;
+    esac ;;
   esac
   case "$out" in
-    *'"enter_button":true'*) echo "FAIL: an enter button is in the page" ;;
+    *'"makes_code":true'*) case "$out" in
+      *'"code_field":true'*) : ;;
+      *) echo "FAIL: the page makes a code and has no field to enter one - a teacher can mint a code the app cannot accept" ;;
+    esac ;;
+  esac
+  # THE ENTER BUTTON IS THE JOIN SCREEN'S. On the room screen there is nothing left to enter, and a button that
+  # asks for a code there is the room model coming back through the side door.
+  case "$out" in
+    *'"screen_room":true'*'"enter_button":true'*) echo "FAIL: an enter button is on the room screen, where there is nothing left to enter" ;;
   esac
   case "$out" in
     *'"name_field":true'*) echo "FAIL: a name field is on the way in" ;;
@@ -71,8 +91,46 @@ judge_state() {
     *'"credit":true'*) : ;;
     *) echo "FAIL: the centre's credit line is missing" ;;
   esac
+  # AN EMPTY DOCUMENT IS A DEFECT ONLY WHERE THE DOCUMENT IS MEANT TO BE ON SCREEN. On the join screen the editor
+  # exists and is hidden, and reporting its zero as an empty classroom is how this gate reported a door as a room
+  # with nothing in it on run 52317974854.
   case "$out" in
-    *'"editor_text":0'*) echo "FAIL: the shared document is empty - the centre's starter lesson is not in it" ;;
+    *'"screen_room":true'*'"editor_text":0'*) echo "FAIL: the shared document is empty - the centre's starter lesson is not in it" ;;
+  esac
+  return 0
+}
+
+# judge_launch <mode> <json> - what THIS launch was supposed to do, which is a different question from what any
+# page state must look like. Four paths, and each is a case that has to be able to go red on its own:
+#   fresh       a fresh install with no link: the join screen, visible, carrying the link message. It must NOT
+#               enter a room - a room name computed out of the page is a room anyone can read, which is the hole
+#               the 27 Dec change closed.
+#   remembered  a launch after one successful join: straight into the document, no typing, no join screen.
+#   link        a launch from a class link: straight into the document.
+#   link_bad    a link that cannot join: the join screen with the reason on it, never a silent empty room.
+judge_launch() {
+  local mode="$1" out="$2"
+  case "$mode" in
+    fresh|link_bad)
+      case "$out" in
+        *'"screen_join":true'*) : ;;
+        *) echo "FAIL: $mode: the join screen is not on screen - a fresh install with no usable link showed a blank screen, an empty room, or nothing at all" ;;
+      esac
+      case "$out" in
+        *'"screen_room":true'*) echo "FAIL: $mode: it entered a room without a usable link" ;;
+      esac
+      case "$out" in
+        *'"join_msg":""'*) echo "FAIL: $mode: the join screen is up and carries no reason - the link message is missing" ;;
+      esac ;;
+    remembered|link)
+      case "$out" in
+        *'"screen_join":true'*) echo "FAIL: $mode: the join screen came back instead of the document - the room and token this device already had were not used" ;;
+      esac
+      case "$out" in
+        *'"screen_room":true'*) : ;;
+        *) echo "FAIL: $mode: the document is not on screen" ;;
+      esac ;;
+    *) echo "FAIL: no launch mode was named, so nothing about this launch was judged" ;;
   esac
   return 0
 }
@@ -89,18 +147,49 @@ if [ "$SELFTEST" = 1 ]; then
       *) echo "SELF-TEST FAIL: $1 - expected '$3', got: $(printf '%s' "$got" | tr '\n' ' ')"; ST=1 ;;
     esac
   }
-  GOOD='{"editor":true,"editor_text":42,"people":true,"screen_room":true,"code_field":false,"enter_button":false,"name_field":false,"connected":true,"credit":true,"text_len":900}'
+  wantl() {  # wantl <label> <mode> <json> <needle>
+    local got; got=$(judge_launch "$2" "$3")
+    case "$got" in
+      *"$4"*) echo "PASS self-test: $1" ;;
+      *) echo "SELF-TEST FAIL: $1 - expected '$4', got: $(printf '%s' "$got" | tr '\n' ' ')"; ST=1 ;;
+    esac
+  }
+  wantp() {  # wantp <label> <json> - judge_state, nothing wrong
+    local got; got=$(judge_state "$2")
+    if [ -z "$got" ]; then echo "PASS self-test: $1"; else echo "SELF-TEST FAIL: $1 - expected nothing, got: $(printf '%s' "$got" | tr '\n' ' ')"; ST=1; fi
+  }
+  wantn() {  # wantn <label> <mode> <json> - nothing wrong
+    local got; got=$(judge_launch "$2" "$3")
+    if [ -z "$got" ]; then echo "PASS self-test: $1"; else echo "SELF-TEST FAIL: $1 - expected nothing, got: $(printf '%s' "$got" | tr '\n' ' ')"; ST=1; fi
+  }
+  GOOD='{"editor":true,"editor_text":42,"people":true,"screen_join":false,"screen_room":true,"join_msg":"","code_field":false,"enter_button":false,"makes_code":false,"name_field":false,"connected":true,"credit":true,"text_len":900}'
   if [ -z "$(judge_state "$GOOD")" ]; then echo "PASS self-test: a page that says what it must passes"; else
     echo "SELF-TEST FAIL: a good page was refused: $(judge_state "$GOOD")"; ST=1; fi
-  want "a code field is refused"        '{"editor":true,"editor_text":5,"code_field":true,"connected":true,"credit":true}'  "a code field is in the page"
-  want "an enter button is refused"     '{"editor":true,"editor_text":5,"enter_button":true,"connected":true,"credit":true}' "an enter button is in the page"
-  want "a name field is refused"        '{"editor":true,"editor_text":5,"name_field":true,"connected":true,"credit":true}'  "a name field is on the way in"
-  want "no editor is refused"           '{"editor":false,"connected":true,"credit":true}'                                    "no shared document editor"
-  want "an empty document is refused"   '{"editor":true,"editor_text":0,"connected":true,"credit":true}'                     "the shared document is empty"
-  want "no Connected is refused"        '{"editor":true,"editor_text":5,"connected":false,"credit":true}'                    "does not say Connected"
-  want "a missing credit line is refused" '{"editor":true,"editor_text":5,"connected":true,"credit":false}'                  "credit line is missing"
+  # THE CODE FIELD, BOTH DIRECTIONS, AND THE CASE THE OLD RULE GOT WRONG: a page with a code field AND a way to
+  # make one is the live page, and it must not be refused for the code field.
+  wantp "a code field with a way to make a code is not refused for the code field"     '{"editor":true,"screen_join":true,"screen_room":false,"join_msg":"This app needs the class link.","editor_text":0,"code_field":true,"makes_code":true,"enter_button":true,"connected":true,"credit":true}'
+  want "a code field with nothing that makes a code is refused"     '{"editor":true,"screen_join":true,"screen_room":false,"editor_text":0,"code_field":true,"makes_code":false,"enter_button":true,"connected":true,"credit":true}'     "nothing on it makes a code"
+  want "a page that makes a code with no field to enter one is refused"     '{"editor":true,"screen_join":true,"screen_room":false,"editor_text":0,"code_field":false,"makes_code":true,"enter_button":false,"connected":true,"credit":true}'     "no field to enter one"
+  want "an enter button on the room screen is refused"     '{"editor":true,"screen_room":true,"editor_text":5,"code_field":false,"enter_button":true,"connected":true,"credit":true}'     "enter button is on the room screen"
+  want "a name field is refused"        '{"editor":true,"screen_room":true,"editor_text":5,"name_field":true,"connected":true,"credit":true}'  "a name field is on the way in"
+  want "no editor is refused"           '{"editor":false,"screen_room":true,"connected":true,"credit":true}'                                    "no shared document editor"
+  want "an empty document in the room is refused"   '{"editor":true,"screen_room":true,"editor_text":0,"connected":true,"credit":true}'         "the shared document is empty"
+  want "no Connected is refused"        '{"editor":true,"screen_room":true,"editor_text":5,"connected":false,"credit":true}'                    "does not say Connected"
+  want "a missing credit line is refused" '{"editor":true,"screen_room":true,"editor_text":5,"connected":true,"credit":false}'                  "credit line is missing"
+  # THE FOUR LAUNCH PATHS. Each can go red on its own, and each has a state that looks fine to a gate that only
+  # checks for an editor: the join screen carries an editor element too, which is how it passed as a room.
+  wantn "a fresh install with no link showing the join screen and its reason" fresh     '{"editor":true,"screen_join":true,"screen_room":false,"join_msg":"This app needs the class link.","editor_text":0,"code_field":true,"makes_code":true,"enter_button":true,"connected":true,"credit":true}'
+  wantl "a fresh install with no link that enters a room is refused" fresh     '{"editor":true,"screen_join":false,"screen_room":true,"join_msg":"","editor_text":40,"connected":true,"credit":true}'     "entered a room without a usable link"
+  wantl "a fresh install showing nothing at all is refused" fresh     '{"editor":false,"screen_join":false,"screen_room":false,"join_msg":"","connected":false,"credit":true}'     "the join screen is not on screen"
+  wantl "a join screen with no reason on it is refused" fresh     '{"editor":true,"screen_join":true,"screen_room":false,"join_msg":"","connected":true,"credit":true}'     "carries no reason"
+  wantn "a remembered launch going straight into the document" remembered     '{"editor":true,"screen_join":false,"screen_room":true,"join_msg":"","editor_text":40,"connected":true,"credit":true}'
+  wantl "a remembered launch that shows the join screen again is refused" remembered     '{"editor":true,"screen_join":true,"screen_room":false,"join_msg":"This app needs the class link.","editor_text":0,"connected":true,"credit":true}'     "the join screen came back instead of the document"
+  wantn "a class link going straight into the document" link     '{"editor":true,"screen_join":false,"screen_room":true,"join_msg":"","editor_text":40,"connected":true,"credit":true}'
+  wantl "a class link that shows the join screen is refused" link     '{"editor":true,"screen_join":true,"screen_room":false,"join_msg":"x","connected":true,"credit":true}'     "the join screen came back instead of the document"
+  wantn "a link that cannot join showing the join screen with its reason" link_bad     '{"editor":true,"screen_join":true,"screen_room":false,"join_msg":"This room needs the link it was made with.","connected":true,"credit":true}'
+  wantl "a link that cannot join entering a silent room is refused" link_bad     '{"editor":true,"screen_join":false,"screen_room":true,"join_msg":"","editor_text":0,"connected":true,"credit":true}'     "entered a room without a usable link"
   echo; if [ "$ST" -ne 0 ]; then echo "SELF-TEST FAIL"; exit 1; fi
-  echo "self-test: 7 page states, each refused for its own reason, and one that passes"
+  echo "self-test: 19 page states and launch paths, each refused for its own reason, and the ones that pass"
   exit 0
 fi
 
@@ -218,52 +307,53 @@ ask() { python3 "$PROBE" --pkg "$PKG" eval "$1" 2>/dev/null; }
 # about the code and name fields - so the first launch may show the door, and a later launch must not.
 # This taps it when it is there and reports which of the two happened, so a proof cannot report the
 # app he asked for by only ever seeing the second launch.
-DOOR_JS='(() => {
+# ONE PROBE, AND EVERY FIELD IS WHAT IS ON THE SCREEN, NOT WHAT IS IN THE DOM. The page carries both screens at
+# once (id="screen-join" visible, id="screen-room" hidden) and it carries the code field and the enter button in
+# the markup whichever screen is up. Reading presence is what let a join screen count as a room on run 52317974854:
+# the probe reported screen_room:true because the element existed, and enter_button:false because it looked for an
+# id the page has never had. Visibility, and the ids the page actually carries.
+SCREEN_JS='(() => {
   const t = document.body.textContent || "";
-  const btn = Array.from(document.querySelectorAll("button,a,[role=button]"))
-    .find(e => /الكورسات|courses/i.test((e.textContent || "").trim()));
-  return JSON.stringify({ editor: !!document.getElementById("editor"),
-                          door: !!btn, door_label: btn ? (btn.textContent || "").trim().slice(0,40) : "" });
+  const el = (x) => document.getElementById(x);
+  const vis = (x) => { const e = el(x); if (!e) return false;
+    const s = getComputedStyle(e);
+    return !e.classList.contains("hidden") && s.display !== "none" && s.visibility !== "hidden" && e.offsetParent !== null; };
+  const ed = el("editor");
+  const msg = el("join-msg");
+  return JSON.stringify({
+    title: document.title || "",
+    screen_join: vis("screen-join"),
+    screen_room: vis("screen-room"),
+    join_msg: msg ? (msg.textContent || "").trim() : "",
+    editor: !!ed,
+    editor_text: ed ? (ed.innerText || "").trim().length : 0,
+    people: !!el("people"),
+    code_field: vis("in-code"),
+    enter_button: vis("btn-code"),
+    makes_code: vis("cl-make") && vis("cl-code"),
+    name_field: vis("in-name"),
+    connected: /Connected|متصل/.test(t),
+    credit: t.indexOf("مرخص من وزارة العمل") >= 0,
+    text_len: t.length
+  });
 })()'
 
-enter_if_door() {  # $1 = label ; sets DOOR_SEEN to yes or no
+enter_if_door() {  # $1 = label ; sets DOOR_SEEN to yes when the join screen is the screen on display
   local st
-  st=$(ask "$DOOR_JS")
+  st=$(ask "$SCREEN_JS")
   DOOR_SEEN=no
   case "$st" in
-    *'"editor":true'*) echo "  $1: straight into the shared document, no door" ;;
-    *'"door":true'*)
+    *'"screen_join":true'*)
       DOOR_SEEN=yes
-      echo "  $1: the door is there (\"$(printf '%s' "$st" | sed -n 's/.*"door_label":"\([^"]*\)".*/\1/p')\") - tapping it"
-      ask '(() => { const b = Array.from(document.querySelectorAll("button,a,[role=button]")).find(e => /الكورسات|courses/i.test((e.textContent||"").trim())); if (b) { b.click(); return "clicked"; } return "no button"; })()' >/dev/null
-      sleep 4 ;;
-    *) echo "  $1: the page said neither editor nor door: ${st:-nothing}" ;;
+      echo "  $1: the join screen is on display, carrying: $(printf '%s' "$st" | sed -n 's/.*"join_msg":"\([^"]*\)".*/\1/p')" ;;
+    *'"screen_room":true'*) echo "  $1: the room is on display" ;;
+    *) echo "  $1: neither the join screen nor the room is on display: ${st:-the page could not be asked}" ;;
   esac
 }
 
-assert_case() {  # $1 = label
-  local label="$1" js out line
-  js='(() => {
-    const t = document.body.textContent || "";
-    const id = (x) => !!document.getElementById(x);
-    const ed = document.getElementById("editor");
-    // textContent, not innerText: innerText drops anything the browser has not rendered, and on run
-    // 48899549771 the credit line was in the page and absent from innerText - a red row about the page
-    // that was really about the reader. The visible copy of the string is checked separately below.
-    return JSON.stringify({
-      title: document.title || "",
-      editor: id("editor"),
-      editor_text: ed ? (ed.innerText || "").trim().length : 0,
-      people: id("people"),
-      screen_room: id("screen-room"),
-      code_field: id("in-code"),
-      enter_button: id("btn-enter"),
-      name_field: id("in-name"),
-      connected: /Connected|متصل/.test(t),
-      credit: t.indexOf("مرخص من وزارة العمل") >= 0,
-      text_len: t.length
-    });
-  })()'
+assert_case() {  # $1 = label, $2 = launch mode (fresh | remembered | link | link_bad)
+  local label="$1" mode="$2" out line
+  local js="$SCREEN_JS"
   out=$(ask "$js")
   echo "  $label: the page says ${out:-(nothing - the page could not be asked)}"
   case "$out" in
@@ -273,8 +363,9 @@ assert_case() {  # $1 = label
     [ -n "$line" ] && fail "$label: $line"
   done <<EOF
 $(judge_state "$out")
+$(judge_launch "$mode" "$out")
 EOF
-  [ -z "$(judge_state "$out")" ] && echo "  PASS: $label - the page says what it must"
+  [ -z "$(judge_state "$out")$(judge_launch "$mode" "$out")" ] && echo "  PASS: $label - the page says what it must, and this launch did what its path is for"
 }
 
 capture() {  # $1 = label ; empty capture is a failure
@@ -321,7 +412,7 @@ if [ "$DOOR_SEEN" = yes ]; then
 else
   echo "PASS: a cold first launch goes straight into the shared document, with no failure screen in between"
 fi
-assert_case "fresh install"
+assert_case "fresh install" fresh
 capture "fresh"
 
 # Case 2: a short screen, still portrait.
@@ -329,7 +420,7 @@ adb shell wm size 720x1280 >/dev/null 2>&1
 sleep 3
 launch webdebug || fail "the app did not come up for the short-screen case"
 enter_if_door "short, first launch"
-assert_case "short"
+assert_case "short" fresh
 capture "short"
 # The second launch of the same install: no door, straight into the document. This is the half of the
 # owner's instruction a proof that only ever sees a warm launch would miss.
@@ -340,7 +431,7 @@ if [ "$DOOR_SEEN" = yes ]; then
 else
   echo "PASS: a second launch goes straight into the shared document"
 fi
-assert_case "second launch"
+assert_case "second launch" remembered
 capture "second"
 adb shell wm size reset >/dev/null 2>&1
 
@@ -378,7 +469,7 @@ adb exec-out screencap -p > ev/background.png 2>/dev/null
 note "background frame: $(stat -c%s ev/background.png 2>/dev/null || echo 0) bytes"
 adb shell am start -n "$ACT" >/dev/null 2>&1
 sleep 4
-assert_case "returned"
+assert_case "returned" remembered
 capture "returned"
 # Back in the document is not enough: the pill has to read Connected again. A socket frozen in the
 # background is the expected failure, and "it reconnects" is the thing to assert rather than to hope -
