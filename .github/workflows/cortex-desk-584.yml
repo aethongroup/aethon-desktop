@@ -884,6 +884,7 @@ jobs:
           gh release edit "$TAG" --repo ${{ github.repository }} --notes-file body2.md
           echo "release body records: $ASSET packages live build $STAMP - $STATE"
           bash tools/release/provenance-step.sh $TAG
+          bash tools/release/name-the-commit.sh "$TAG" --commit "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --soft-3
       - name: The release says which web build it packaged, read from the build that made it
         # THE PUBLISH JOB DOES NOT RE-DERIVE THE IDENTITY; it uploads the document the build wrote and reads the
         # release back. This job's checkout is a fresh tree, so a document built here could only be built from
