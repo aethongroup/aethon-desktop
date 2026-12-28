@@ -188,6 +188,7 @@ jobs:
           APK="Maktab.Library-$V.apk"
           cp "$BUILT" "$APK"
           sha256sum "$APK" | cut -d' ' -f1 > "$APK.sha256"
+          SHA=$(cut -d' ' -f1 "$APK.sha256")
           TAG="maktab-android-v$V"
           echo "publishing $TAG as $APK"
           # THE BODY CARRIES THE MEASUREMENT, NOT THE VERSION. Every number below is read out of the record the
@@ -203,9 +204,53 @@ jobs:
             "MAKTAB $V for Android, built from $GITHUB_SHA." \
             "Measured on a device before this publish: $PKG $VN installed on an Android $API emulator, which booted in ${BOOT}s under software emulation ($ACCEL). The device named versionName $VN, the app was launched, and its process was alive five seconds later." \
             "Not measured: no physical handset has run these bytes. The install proof is an emulated device, so nothing here claims how it behaves on real hardware.")
-          gh release create "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --title "MAKTAB $V for Android" \
-            --notes "$NOTES" \
-            || { echo "::error::FAIL: the release could not be created"; exit 1; }
+          NOTESFILE=$(mktemp)
+          printf '%s\n' "$NOTES" > "$NOTESFILE"
+
+          # THE TAG IS THIS RUN'S COMMIT, NOT WHATEVER MAIN IS WHEN THE RELEASE IS CREATED.
+          # Measured on 1.0.1, 2026-12-28: the body named 10209ed74699 and the tag landed on b4bdd1d45bb3, a
+          # commit main gained eleven minutes after this run's build started, because `gh release create`
+          # without --target tags the default branch's tip. The body was honest and the tag was not: the release
+          # pointed at code the APK was never built from, and nothing in this file compared the two.
+          #
+          # AND IT IS A DRAFT UNTIL ITS OWN BYTES HAVE BEEN CHECKED. The release used to be public the instant
+          # `gh release create` returned, with no identity check anywhere in this lane. Now the draft is created
+          # at this run's commit, the body is written onto the draft, the identity check reads the draft's own
+          # uploaded bytes, and only a pass publishes. A refusal leaves a draft nobody can install and no tag,
+          # because GitHub writes the tag ref when the release is published.
+          REUSE=0
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets > "$RUNNER_TEMP/rel.json" 2>/dev/null; then
+            IS_DRAFT=$(jq -r '.isDraft' "$RUNNER_TEMP/rel.json")
+            HAVE=$(jq -r --arg n "$APK" '.assets[]|select(.name==$n)|.digest' "$RUNNER_TEMP/rel.json" | sed 's/^sha256://' | sed -n '1p')
+            if [ -n "$HAVE" ] && [ "$HAVE" != "$SHA" ]; then
+              echo "::error::FAIL: $TAG already carries $APK with sha256 $HAVE and this run built $SHA - a published tag does not swap its bytes"
+              exit 1
+            fi
+            if [ "$IS_DRAFT" = "false" ] && [ "$HAVE" = "$SHA" ]; then
+              echo "$TAG is already public and carries these exact bytes (sha256 $SHA); nothing to publish"
+              exit 0
+            fi
+            echo "$TAG exists as a draft left by an earlier run; this run fills that object instead of creating a second one"
+            REUSE=1
+          fi
+
+          # The object this run is about to fill must not already exist unless this run says it means to reuse
+          # it. --preflight runs before anything is created and refuses another build's object by name.
+          PROVENANCE_REUSE_OBJECT=$REUSE bash tools/release/provenance-step.sh "$TAG" --preflight --repo "$GITHUB_REPOSITORY"
+
+          if [ "$REUSE" = "1" ]; then
+            [ -n "${HAVE:-}" ] || gh release upload "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --title "MAKTAB $V for Android" --notes-file "$NOTESFILE" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "MAKTAB $V for Android" \
+              --notes-file "$NOTESFILE" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" \
+              || { echo "::error::FAIL: the release could not be created"; exit 1; }
+          fi
+
+          # THE GATE, BEFORE THE DOOR. Same script the room's Android lane uses, so the rule is one rule: the
+          # identity check reads the draft's own uploaded bytes, and only a pass publishes.
+          bash tools/release/publish-draft-after-identity.sh "$TAG" --asset "$APK" --sidecar "$APK.sha256" --repo "$GITHUB_REPOSITORY"
+          echo "published $TAG"
 
       - name: The feed carries what this run published
         # A PUBLISH THAT LEAVES THE FEED ADVERTISING NOTHING HAS NOT FINISHED. Measured 2026-12-28: 1.0.1 was
