@@ -21,7 +21,11 @@ on:
         type: string
 
 permissions:
-  contents: read
+  # WRITE, FOR ONE FILE. The series line used to end in an instruction to a person ("append this when the reading
+  # is the one to keep"), and a record that depends on a person is always behind: on 2026-12-28 the file's own last
+  # entry said 559 while the run reported "GREW by 2" against 557, because a line carrying a note was skipped by the
+  # parser. The run now records its own reading. The step below commits that one file and nothing else.
+  contents: write
   pull-requests: read
 
 concurrency:
@@ -113,7 +117,7 @@ jobs:
           # ONE PATH. The cut-off is per family, derived from each family's own first body that names a commit;
           # the fleet-wide date this step could be given is refused above, by name, so this cannot be re-branched
           # into two behaviours by a dispatch argument nobody needs.
-          out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt 2>&1) || rc=$?
+          out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt --record 2>&1) || rc=$?
           printf '%s\n' "$out"
           # A RULE WHOSE FIRST RUN CAN MEASURE NOTHING IS NOT A FAILED RELEASE BODY. Measured 2026-12-22 on run
           # 51120706148 (#3): the reader exited 3 with "COULD-NOT-RUN: every release predates the rule, so no body
@@ -122,6 +126,31 @@ jobs:
           # did not measure, the run says so in a warning and in the summary, and a real finding (exit 1) still
           # fails the step. If this ever reports could-not-run for a reason other than the predate case, the
           # sentence above says which, and that sentence is the thing to act on.
+      # THE RUN KEEPS ITS OWN RECORD, AND ONLY ITS OWN RECORD. tools/release/release-body-commit.mjs --record
+      # appended one line to tools/release/release-body-commit.history.txt; this commits that file and nothing
+      # else. A record that waits for a person is a record that is always behind, and the drift is invisible
+      # until somebody reads the series - which is exactly what happened on 2026-12-28.
+      - name: Keep this reading in the series, so the record is not one person behind
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          F=tools/release/release-body-commit.history.txt
+          if git diff --quiet -- "$F"; then
+            echo "record: the series already carries this reading; nothing to commit"
+            exit 0
+          fi
+          git config user.name "release-body-commit"
+          git config user.email "release-body-commit@users.noreply.github.com"
+          git add -- "$F"
+          git commit -q -m "the release-body series records this reading" -- "$F" || { echo "record: nothing to commit after all"; exit 0; }
+          for i in 1 2 3; do
+            if git push -q origin HEAD:main; then echo "record: pushed the reading"; exit 0; fi
+            echo "record: push refused (try $i of 3), rebasing onto origin/main and trying again"
+            git pull -q --rebase --autostash origin main || true
+          done
+          echo "::warning title=the series is one behind::the reading was written to $F and could not be pushed after three tries. The reading above stands; the series will be one entry short until the next run writes its own."
+          exit 0
           if [ "$rc" = 3 ]; then
             echo "::warning::$out"
             {

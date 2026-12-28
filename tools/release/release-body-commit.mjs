@@ -34,7 +34,7 @@
  * Exit: 0 every release after the rule names its own commit; 1 one does not, or names another, by name;
  *       3 the releases or the tags could not be read.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, appendFileSync } from 'node:fs';
 
 export const RULE_FROM = '2026-12-22T17:30:00Z';
 
@@ -52,6 +52,13 @@ export function deriveRuleFrom(releases) {
   if (!stamps.length) return null;
   stamps.sort();
   return stamps[0];
+}
+/* The family a tag belongs to, for the red list: the part before its own version. alhayat-room-android-v1.5.328
+   is alhayat-room-android. "Which families are red" is the only form of this answer a person can act on, and until
+   2026-12-28 the run printed cut-offs and totals and nothing to fix. */
+export function familyOfTag(tag) {
+  const m = /^(.*?)-v?\d/.exec(String(tag || ''));
+  return m ? m[1] : String(tag || '');
 }
 const SHA = /\b([0-9a-f]{7,40})\b/g;
 const MARKED = /(?:commit|built from|source_commit|from commit)[^0-9a-f]{0,12}([0-9a-f]{7,40})/i;
@@ -160,7 +167,13 @@ export function readFailCounts(text) {
   const out = [];
   for (const line of String(text).split('\n')) {
     const t = line.trim();
-    const m = /^failcount\s+(\S+)\s+(\d+)(?:\s+of\s+(\d+))?$/.exec(t);
+    /* A NOTE AFTER THE NUMBERS IS NOT A REASON TO IGNORE THE READING. This regex used to anchor on the end of the
+       line, so a good entry that carried a sentence - "failcount 2026-12-26T19:59:52Z 559 of 2028, window narrowed
+       2113 to 2028, two more unamended bodies in view" - was silently skipped. Measured 2026-12-28: the reader
+       compared that day's 559 against 557 from 11:30Z, reported "GREW by 2", and sent a person looking for two new
+       bodies with no commit when the file had already recorded 559 seven hours later. A line that does not parse is
+       worse than a line that is absent, because the series then looks complete. */
+    const m = /^failcount\s+(\S+)\s+(\d+)(?:\s+of\s+(\d+))?(?:\s+.*)?$/.exec(t);
     if (m) out.push({ at: m[1], count: Number(m[2]), of: m[3] ? Number(m[3]) : null });
   }
   return out;
@@ -328,6 +341,11 @@ function selftest() {
   const fc = readFailCounts('failcount 2026-12-26T11:30:43Z 557 of 2113\nfailcount 2026-12-26T09:00:00Z 555 of 2100\n');
   want(fc.length === 2 && fc[0].count === 557 && fc[0].of === 2113 && fc[1].count === 555, 'the count series is read in order with both numbers');
   want(readFailCounts('debt v1\nseen v2\n').length === 0, 'a file with no count lines reads as no series rather than as a zero');
+  {
+    const noted = readFailCounts('failcount 2026-12-26T11:30:43Z 557 of 2113\nfailcount 2026-12-26T19:59:52Z 559 of 2028, window narrowed 2113 to 2028, two more unamended bodies in view\n');
+    want(noted.length === 2, 'a count line with a note after the numbers is still a reading');
+    want(noted.length === 2 && noted[1].count === 559, 'and its count is the one it carries, not the one before it');
+  }
   const BARE = readHistory('# old file shape\nv1\nv2\n');
   want(BARE.debt.size === 2 && BARE.seen.size === 0, 'a bare tag line in an older file reads as debt, not as a tag nobody ever saw');
   let j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }, { verdict: 'LEGACY', tag: 'v2', named: null }], H);
@@ -452,6 +470,15 @@ else {
   for (const b of rows.filter((x) => x.verdict === 'UNRESOLVED')) console.log(`FAIL: ${b.tag}: ${b.why}`);
   for (const o of other) console.log(`NAMED_OTHER: ${o.tag}: body says ${o.named.slice(0, 12)}, tag is ${String(o.tag_commit).slice(0, 12)} - legitimate only if it is the build commit`);
   console.log(`SUMMARY: ${releases.length} releases read, ${count('PASS')} pass, ${count('FAIL')} fail, ${count('NAMED_OTHER')} named another commit, ${count('UNRESOLVED')} unresolved, ${count('DRAFT')} draft (not judged), ${count('LEGACY')} legacy (published before their own family\'s cut-off)`);
+  {
+    const fam = new Map();
+    for (const b of bad) {
+      const f = familyOfTag(b.tag);
+      fam.set(f, (fam.get(f) || 0) + 1);
+    }
+    const list = [...fam.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    console.log(`reds by family: ${list.length ? list.map(([f, n]) => `${f} ${n}`).join(', ') : 'none'}`);
+  }
   console.log(`historical bodies naming no commit: ${debt.count} of ${debt.recorded} recorded (${debt.seen} more recorded with a commit)`);
   /* THE COUNT BESIDE THE LAST COUNT, so a stale baseline is visible in the output rather than in somebody's memory.
      Measured 2026-12-26: a baseline of 555 was being cited after the number had become 557, and the only way to
@@ -462,6 +489,23 @@ else {
     const series = readFailCounts(readFileSync(historyPath, 'utf8'));
     const last = series.length ? series[series.length - 1] : null;
     const now = count('FAIL');
+    /* THE RUN KEEPS ITS OWN RECORD. This used to end in an instruction to a person - "append this when the reading
+       is the one to keep" - and a record that depends on a person is always behind. --record appends the line
+       itself, idempotent per count and minute so a re-run of the same reading does not write twice. */
+    if (argv.includes('--record')) {
+      const nowIso = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+      const line = `failcount ${nowIso} ${now} of ${releases.length}`;
+      const sameMinute = last && last.count === now && String(last.at || '').slice(0, 16) === nowIso.slice(0, 16);
+      if (sameMinute) console.log(`record: this reading is already the last line of ${historyPath} (${last.count} at ${last.at}); nothing appended`);
+      else {
+        try {
+          appendFileSync(historyPath, (readFileSync(historyPath, 'utf8').endsWith('\n') ? '' : '\n') + line + '\n');
+          console.log(`record: appended "${line}" to ${historyPath}`);
+        } catch (e) {
+          console.log(`record: COULD-NOT-WRITE the series line to ${historyPath} (${e.message}); the reading above stands and the series is one behind until someone appends it`);
+        }
+      }
+    }
     if (!last) {
       console.log(`count now: ${now} fail; no reading was ever recorded, so whether it grew cannot be said - write this one into ${historyPath} as "failcount <iso> ${now} of ${releases.length}"`);
     } else {
