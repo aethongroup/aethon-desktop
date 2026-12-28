@@ -62,23 +62,6 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "code=$C" >> "$GITHUB_OUTPUT"
 
-      - name: Record this public build as in progress
-        # THE PAGE HAS TO SAY A BUILD IS RUNNING. His rule: a version still being built says so on the page
-        # rather than the page hiding the row or showing an older version as if it were newest. Measured
-        # 2026-12-28 at 11:30:42Z, while this product's first publish run was in progress and its release did
-        # not exist: the registry answered verified:true (so the 503 of the day before was gone) and its
-        # maktab-library/android row still read {"state":"absent","published":null,"building":[]} - because
-        # nothing in this workflow had ever written a lease. The registry can paint a build; it had nothing to
-        # paint. The lease is written before the build and stopped in a step that runs whatever happens.
-        if: ${{ steps.key.outputs.have_key == 'yes' && inputs.publish == 'true' }}
-        shell: bash
-        env:
-          DATUM_BUILD_PRODUCT: maktab-library
-          DATUM_BUILD_PLATFORMS: android
-        run: |
-          set -euo pipefail
-          DATUM_BUILD_VERSION="${{ steps.v.outputs.version }}" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
-
       - name: The page in the package is the composed library page, not the stub
         shell: bash
         run: |
@@ -245,3 +228,20 @@ jobs:
         if: ${{ always() }}
         shell: bash
         run: node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" finish cut
+
+      - name: Record this public build as in progress
+        # THE PAGE HAS TO SAY A BUILD IS RUNNING. His rule: a version still being built says so on the page
+        # rather than the page hiding the row or showing an older version as if it were newest. Measured
+        # 2026-12-28 at 11:30:42Z, while this product's first publish run was in progress and its release did
+        # not exist: the registry answered verified:true (so the 503 of the day before was gone) and its
+        # maktab-library/android row still read {"state":"absent","published":null,"building":[]} - because
+        # nothing in this workflow had ever written a lease. The registry can paint a build; it had nothing to
+        # paint. The lease is written before the build and stopped in a step that runs whatever happens.
+        if: ${{ steps.key.outputs.have_key == 'yes' && inputs.publish == 'true' }}
+        shell: bash
+        env:
+          DATUM_BUILD_PRODUCT: maktab-library
+          DATUM_BUILD_PLATFORMS: android
+        run: |
+          set -euo pipefail
+          DATUM_BUILD_VERSION="${{ steps.v.outputs.version }}" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
