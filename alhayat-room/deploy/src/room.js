@@ -120,12 +120,15 @@ export class Room {
     /* A TEST WINDOW IN PRODUCTION HAS TO SAY ITS NAME. If a deploy ever carries one of the two overrides, the object
        announces it once, in the log, in the same breath as the number it is running - so a delete that happened after
        five minutes instead of thirty days has a line pointing at the reason. */
-    const testGrace = Number((env && env.AH_TEST_DELETE_GRACE_MS) || 0);
-    const testSweep = Number((env && env.AH_TEST_SWEEP_MS) || 0);
+    const graceName = env && env.AH_DELETE_GRACE_MS ? "AH_DELETE_GRACE_MS" : (env && env.AH_TEST_DELETE_GRACE_MS ? "AH_TEST_DELETE_GRACE_MS" : "");
+    const sweepName = env && env.AH_SWEEP_MS ? "AH_SWEEP_MS" : (env && env.AH_TEST_SWEEP_MS ? "AH_TEST_SWEEP_MS" : "");
+    const testGrace = Number((env && (env.AH_DELETE_GRACE_MS || env.AH_TEST_DELETE_GRACE_MS)) || 0);
+    const testSweep = Number((env && (env.AH_SWEEP_MS || env.AH_TEST_SWEEP_MS)) || 0);
     if (testGrace || testSweep) {
-      console.log("[alhayat-room] TEST-ONLY window in use: AH_TEST_DELETE_GRACE_MS=" + (testGrace || "unset") +
-        " AH_TEST_SWEEP_MS=" + (testSweep || "unset") + " - this object is not running the production grace of " +
-        DELETE_GRACE_MS + "ms");
+      console.log("[alhayat-room] TEST-ONLY window in use: " + (graceName || "grace") + "=" + (testGrace || "unset") +
+        " " + (sweepName || "sweep") + "=" + (testSweep || "unset") + " - this object is not running the production " +
+        "grace of " + DELETE_GRACE_MS + "ms, and the line names the variable that was set so a deploy carrying one " +
+        "can be traced to it");
     }
   }
 
@@ -150,7 +153,7 @@ export class Room {
      year - or a week, for the deploy probe's own durability-* accounts. */
   async sweepDormant() {
     const now = Date.now();
-    const every = Number((this.env && this.env.AH_TEST_SWEEP_MS) || 0) || SWEEP_EVERY_MS;
+    const every = Number((this.env && (this.env.AH_SWEEP_MS || this.env.AH_TEST_SWEEP_MS)) || 0) || SWEEP_EVERY_MS;
     const last = Number(await this.ctx.storage.get("sweepAt")) || 0;
     if (now - last < every) return;
     await this.ctx.storage.put("sweepAt", now);
@@ -159,7 +162,11 @@ export class Room {
        An account is eligible only when a staff delete set deletedAt and the grace has passed; the record goes, the
        tokens that pointed at it go, the office thread goes, and the name comes out of every group's member list. The
        messages stay, tombstoned, because they belong to the people who were in the conversation. */
-    const grace = Number((this.env && this.env.AH_TEST_DELETE_GRACE_MS) || 0) || DELETE_GRACE_MS;
+    /* TWO NAMES FOR THE TEST CLOCK, AND THE DECIDED ONE WINS. AH_DELETE_GRACE_MS is the name the decision uses;
+       AH_TEST_DELETE_GRACE_MS is what this object has read since the first version of the sweep. Reading both means a
+       test that sets either one is honoured, and no deployed environment changes behaviour by the rename. Production
+       is untouched: with neither set the grace is DELETE_GRACE_MS. */
+    const grace = Number((this.env && (this.env.AH_DELETE_GRACE_MS || this.env.AH_TEST_DELETE_GRACE_MS)) || 0) || DELETE_GRACE_MS;
     let purged = 0;
     for (const [key, acc] of all) {
       if (!acc || !acc.deletedAt) continue;
