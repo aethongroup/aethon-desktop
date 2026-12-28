@@ -49,10 +49,12 @@ prefixes = {l.split(":", 1)[0].strip() + ":" for l in new}
 # is prose somebody typed - including the previous version's sentence, which is what a body inherits when a
 # lane re-publishes over it.
 EVID = re.compile(r'evidence=(run:[0-9]+|sha256:[0-9a-f]{12,}|commit:[0-9a-f]{7,})')
+# A line that names a build: a shell stamp (v4d866811df04), a commit (40 or 7+ hex), or a bare version.
+NAMES_BUILD = re.compile(r'built from the shell|\bv[0-9a-f]{8,}\b|\b[0-9a-f]{40}\b|\b\d+\.\d+\.\d+\b')
 # A line that names a release other than this one is stale by its own words, whatever evidence it carries.
 OTHER = re.compile(r'\b\d+\.\d+\.\d+\b')
 ours = {tag, tag.rsplit('-v', 1)[-1]} if '-v' in tag else {tag}
-out, skipping, dropped = [], False, []
+out, skipping, dropped, refused = [], False, [], []
 for line in text.splitlines():
     if skipping:
         # A wrapped continuation belongs to the line above it: indented, and not one of ours.
@@ -69,6 +71,19 @@ for line in text.splitlines():
             dropped.append(('names another release (%s)' % ",".join(sorted(named)), line))
             continue
         if not EVID.search(line):
+            # A LINE THAT NAMES A BUILD IS NOT PROSE, AND DROPPING IT QUIETLY IS HOW A RELEASE LOST ITS
+            # SHELL SENTENCE. Measured 2026-12-28 on run 52277080334: the note writer emitted "built from the
+            # shell v4d866811df04 that <site> was serving ..." without an evidence token, this rule dropped it
+            # as "names no evidence", and the check one step later reported "the body names no shell build"
+            # about a body this script had just emptied. Both rules were right; the sentence fell between them,
+            # and the run only found out two steps downstream in a message about the wrong thing.
+            # So a line that names a build - a shell stamp, a commit, a version - and carries no evidence is a
+            # refusal, not a drop: it stops here, in the step that made the mistake, naming the line. A line
+            # that names no build is still dropped quietly, because that is the FERRY gap this rule exists for:
+            # prose somebody typed, which the next lane's body should not inherit.
+            if NAMES_BUILD.search(line):
+                refused.append(line)
+                continue
             dropped.append(('names no evidence', line))
             continue
     out.append(line)
@@ -81,8 +96,19 @@ body += "\n".join(new) + "\n"
 open(dst, "w", encoding="utf-8").write(body)
 for why, line in dropped:
     print(f"dropped: {why}: {line.strip()[:90]}")
+for line in refused:
+    print(f"REFUSED: this line names a build and carries no evidence=, so it was neither kept nor dropped: {line.strip()[:160]}", file=sys.stderr)
 print(f"body: {len(text.splitlines())} line(s) before, {len(body.splitlines())} after; replaced {len(prefixes)} line kind(s)")
+sys.exit(4 if refused else 0)
 PY
+pyr=$?
+if [ "$pyr" -eq 4 ]; then
+  echo "REFUSING: $TAG's body carries a line that names a build and no evidence= token. It was neither kept nor dropped, and nothing was written - a later writer would have deleted the only sentence saying what these bytes were built from." >&2
+  exit 4
+elif [ "$pyr" -ne 0 ]; then
+  echo "COULD NOT MEASURE: the body rewrite failed (python exit $pyr), so nothing was written and the body is unchanged." >&2
+  exit 3
+fi
 
 gh release edit "$TAG" --repo "$REPO" --notes-file "$work/after.md" >/dev/null || {
   echo "FAIL: the body of $TAG could not be written" >&2; exit 1; }

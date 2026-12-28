@@ -77,6 +77,19 @@ printf 'installed: something.\n' > "$STUB_BODY"
 case_ "a body that does not name the required commit fails" 1 "does not name" \
   --repo o/r --tag t --require 30e013db0946 --line 'desktop: FERRY desktop 0.1.13.'
 
+# 5b. A LINE THAT NAMES A BUILD IS NEVER DROPPED QUIETLY. Measured 2026-12-28 on run 52277080334: the note
+#     writer emitted "built from the shell v4d866811df04 that <site> was serving ..." without an evidence
+#     token, the evidence rule dropped it as "names no evidence", and the check one step later reported "the
+#     body names no shell build" about a body this script had just emptied. The run learned it two steps
+#     downstream, in a message about the wrong thing. It must fail here instead, naming the line.
+printf 'FERRY desktop 0.1.13, built from the shell v7393a06 that https://ferry.example was serving.\n' > "$STUB_BODY"
+case_ "a shell sentence with no evidence is refused, not dropped" 4 "REFUSING" \
+  --repo o/r --tag ferry-v0.1.13 --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
+n=$((n+1))
+grep -qF 'built from the shell v7393a06' "$STUB_BODY" \
+  && echo "PASS self-test: the refused body was left exactly as it was" \
+  || { bad=$((bad+1)); echo "SELF-TEST FAIL: the refused body was written anyway"; }
+
 # 6. no line to write is a usage error, not a no-op that reports success.
 case_ "no --line is refused" 2 "no line to write" --repo o/r --tag t
 
