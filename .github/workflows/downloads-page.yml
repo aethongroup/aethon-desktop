@@ -174,6 +174,16 @@ on:
         required: false
         default: ''
         type: string
+      mark_only:
+        # A CALLER THAT MEANS TO MARK AND NOTHING ELSE SAYS SO HERE. A dispatch with neither this nor writer=1 (nor
+        # a payload input, which forces a generation because no mark can carry a payload) is ambiguous: the caller
+        # may have wanted a generation and got a mark. Since 2026-12-28 that ambiguity is red, and it stays red -
+        # this input is the way to remove it, not a way to silence it. writer=1 wins if both are set, because a
+        # caller asking for a generation and a mark has asked for the generation.
+        description: 'mark only: this dispatch asks for a mark and no generation (a dispatch with neither this nor writer=1 is red)'
+        required: false
+        default: 'false'
+        type: string
       full_release_list:
         # Read every page of every release list instead of stopping where the previous generation says to.
         # The daily cron does this on its own; this input exists so a full read can be taken and served
@@ -480,7 +490,7 @@ jobs:
       # So a dispatch that reaches this path refuses by name, and writer=1 is named as the path that generates.
       # A push or a release keeps its green mark, because marking is what those runs are for.
       - name: A dispatch that generated nothing says so, and does not pass as a generation
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.mark_only != 'true' }}
         run: |
           {
             echo "### This dispatch generated nothing"
@@ -490,13 +500,13 @@ jobs:
             echo ""
             echo "\`writer=1\` is the generation path; feed-due.yml passes it after reading the mark."
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::error title=This dispatch generated nothing::It marked the feed dirty and returned. writer=1 is the generation path."
+          echo "::error title=This dispatch generated nothing::It marked the feed dirty and returned. writer=1 is the generation path; mark_only=true is how a caller asks for the mark alone."
           # THE VERDICT, IN A WORD A LIST CAN READ. This run is red because it was ASKED to generate and could not -
           # it is not a generation that failed, and a list of failed generations must not carry it. The marker is
           # the run's own statement of which of the two it is; anything that counts reds should read it before
           # calling this a failed generation.
           echo "VERDICT: REFUSED-NO-GENERATION - this run never attempted a generation. It is red because the caller asked for one without writer=1."
-          echo "COULD-NOT-RUN: this dispatch marked the feed dirty and returned and generated nothing. A generation runs only with writer=1, which feed-due.yml passes after reading the mark. Nothing was built, deployed or published by this run." >&2
+          echo "COULD-NOT-RUN: this dispatch marked the feed dirty and returned and generated nothing. A generation runs only with writer=1, which feed-due.yml passes after reading the mark; a caller that wants the mark alone says mark_only=true and is not red. Nothing was built, deployed or published by this run." >&2
           exit 3
 
   # Every desktop and mobile build dispatches this workflow, and until 2026-12-10 every one of them

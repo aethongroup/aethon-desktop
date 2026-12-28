@@ -1864,7 +1864,10 @@ jobs:
             echo "::error::$TAG is published and stays published: the bytes are the ones this run built. What is red is the in-app update path - the updater proof was $UPDATER. Fix the proof, not the download."
             echo "PUBLIC WINDOW KEPT at $(date -u +%Y-%m-%dT%H:%M:%SZ): the updater proof was $UPDATER, so the update path is red and $TAG remains downloadable"
           fi
-          gh workflow run downloads-page.yml --repo ${{ github.repository }} --ref main
+          # A MARK IS THE WHOLE REQUEST HERE TOO: this step waits for the pin to leave the feed and the clock
+          # generates within five minutes of a mark, so it needs a generation to happen rather than one it owns.
+          # The pin itself was applied by the writer this run dispatched earlier, with the pin inputs.
+          gh workflow run downloads-page.yml --repo ${{ github.repository }} --ref main -f mark_only=true
           CLEAR_ROUNDS=40
           i=0
           while [ "$i" -lt "$CLEAR_ROUNDS" ]; do

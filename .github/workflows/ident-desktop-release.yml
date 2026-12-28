@@ -2146,7 +2146,11 @@ jobs:
             exit 0
           }
           t="${TAGINPUT:-}"; [ -n "$t" ] || t="ident-v$WANT"
-          if ! gh workflow run downloads-page.yml --repo "${{ github.repository }}" --ref main; then
+          # A MARK IS THE WHOLE REQUEST HERE. This step polls the worker's own /version routes for up to 900s, and
+          # the */5 clock generates within five minutes of a mark, so it does not need a generation of its own - it
+          # needs one to happen. Saying mark_only=true is the difference between asking for that and being red for
+          # asking for it (5e1314922 made a bare dispatch a red, because silence is the ambiguity).
+          if ! gh workflow run downloads-page.yml --repo "${{ github.repository }}" --ref main -f mark_only=true; then
             echo "::error title=feed not asked::published, feed refresh did not run - the release is real and its three files answer 200, but the updater feed was never asked to refresh, so it may keep serving the previous build"
             exit 1
           fi
