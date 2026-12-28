@@ -84,7 +84,17 @@ jobs:
           ref: ${{ github.sha }}
           path: harness
 
+      # THIS BODY IS BASH AND THE JOB IS NOT. Without a shell, a step on a Windows runner runs under
+      # PowerShell, which has no `set -euo pipefail`, no `$(...)` command substitution in this form and no
+      # `stat -c%s` - so every line of the check below either errored or did something other than what it
+      # says, and the run still reported whatever the last statement returned. Measured 2026-12-28 by
+      # tools/ci/lint-shell-declarations.py, which names this step.
+      #
+      # What the step is for: it fetches the .apk that the matrix product actually published under its tag,
+      # exports its absolute path as APK for the steps below, and prints its name, byte size and sha256, so
+      # the frame read after it is attributed to that exact binary rather than to whatever was on disk.
       - name: The APK this product published
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ matrix.tag }}
