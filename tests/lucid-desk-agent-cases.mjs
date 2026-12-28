@@ -31,7 +31,7 @@ const cases = [
   // The app's own objects are not the machine's: opening a chat is this page's business, not the agent's.
   ['open a new chat', 'refuse', "the app's own noun, not a program"],
   ['افتح محادثة جديدة', 'refuse', "Arabic, the app's own noun"],
-  ['open a conversation about the sea and everything else in the world', 'refuse', 'too long to be a program name'],
+  ['open a conversation about the sea and everything else in the world', 'refuse', 'an app-owned noun'],
   // Negated or asked, an open order is neither.
   ['do not open chrome', 'chat', 'negated open order is not an order'],
   ['مش عايز تفتح كروم', 'chat', 'Arabic negation of the same'],
@@ -112,6 +112,55 @@ for (const q of questions) {
     else console.log('ok   the permission answer carries requestId and decision');
   }
   delete global.window;
+}
+
+{
+  const assert = require('node:assert/strict');
+  const api = require('../lucid-web/lucid-desk-agent.js');
+  const planner = require('../lucid-desk-agent-src/src/planner.js');
+  const listeners = new Set(), requests = [];
+  const publish = (ev) => { for (const f of [...listeners]) f(ev); };
+  global.window = { aethonDesktop: { agent: {
+    state: () => ({ connected: true }),
+    onEvent: (f) => { listeners.add(f); return () => listeners.delete(f); },
+    async request(op, body) {
+      requests.push({ op, body });
+      if (op === 'approve') return { ok: true };
+      const plan = await planner.plan(body.instruction, { scope: body.scope, llm: () => { throw Error('scope used model'); } });
+      if (plan.refused) return { ok: false, event: 'result', ...plan.refused };
+      return { ok: true, planId: 'pl' + requests.length, steps: plan.steps };
+    }
+  } } };
+  try {
+    const one = api.run('افتح كروم'); const original = await one.ask();
+    assert.deepEqual(requests[0], { op: 'task', body: { instruction: 'افتح كروم', scope: 'open_app' } });
+    assert.deepEqual(original.steps.map((s) => [s.kind, s.app]), [['open_app', 'chrome']]);
+    const oneTrace = [], twoTrace = [];
+    api.watchApproval(one.onEvent, original.planId, (e) => oneTrace.push(e.event), () => assert.fail('unexpected expiry'));
+    assert.equal((await one.approvePlan(original.planId)).ok, true);
+    publish({ event: 'step', planId: original.planId }); // first plan never emits a terminal event
+    const two = api.run('افتح مايكروسوفت وورد من فضلك'); const next = await two.ask();
+    assert.deepEqual(next.steps.map((s) => s.app), ['winword']);
+    api.watchApproval(two.onEvent, next.planId, (e) => twoTrace.push(e.event), () => assert.fail('unexpected expiry'));
+    assert.equal((await two.approvePlan(next.planId)).ok, true);
+    assert.equal(listeners.size, 1);
+    publish({ event: 'result', planId: original.planId }); // a late event from the replaced plan
+    publish({ event: 'step', planId: next.planId });
+    publish({ event: 'result', planId: next.planId });
+    publish({ event: 'result', planId: next.planId });
+    assert.deepEqual(oneTrace, ['step']);
+    assert.deepEqual(twoTrace, ['step', 'result']);
+    assert.equal(listeners.size, 0);
+    for (const text of ['افتح كروم وبعدين اكتب رسالة', 'open chrome and delete downloads', 'open unknown app']) {
+      const d = api.run(text);
+      if (d.kind === 'task') assert.equal((await d.ask()).ok, false);
+      else assert.equal(d.kind, 'refuse');
+    }
+    const d = api.run('افتح كروم');
+    await new Promise((resolve) => api.watchApproval(d.onEvent, 'hung', () => {}, resolve, 1));
+    assert.equal(listeners.size, 0);
+    console.log('ok composer + real planner: Arabic Chrome alias, long alias, unknown/mixed no-fire, two approvals with a missing terminal and timeout cleanup');
+  } finally { delete global.window; }
 }
 
 if (fail) { console.log(`FAIL: ${fail} case(s)`); process.exit(1); }

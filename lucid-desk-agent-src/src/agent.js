@@ -149,6 +149,7 @@ class Agent {
     let plan;
     try {
       plan = await this.deps.planner.plan(instruction, {
+        scope: msg.scope,
         llm: this.deps.llm,
         defaultChannel: this.deps.defaultChannel,
         workspace: this.deps.workspace
@@ -178,6 +179,7 @@ class Agent {
       planId,
       instruction,
       source: plan.source,
+      ...(msg.scope === 'open_app' ? { scope: 'open_app' } : {}),
       needs: plan.needs || [],
       steps: publicSteps,
       card: card.planCard({ instruction, steps: publicSteps, lang: this.deps.lang })
@@ -196,6 +198,7 @@ class Agent {
       this.emit({
         event: 'result',
         ok: false,
+        planId,
         code: decision === 'timeout' ? 'approval_timeout' : 'cancelled',
         message_ar: decision === 'timeout' ? 'الخطة استنت على الموافقة، فمش هعمل حاجة.' : 'تمام، مش هعمل حاجة.'
       });
@@ -230,7 +233,7 @@ class Agent {
     if (this.abort) this.abort.abort();
     if (this.planWaiter) { this.planWaiter.resolve('deny'); this.planWaiter = null; }
     if (this.askWaiter) { this.askWaiter.resolve(''); this.askWaiter = null; }
-    this.emit({ event: 'stopped', message_ar: 'وقفت.' });
+    this.emit({ event: 'stopped', planId: this.currentPlan && this.currentPlan.planId, message_ar: 'وقفت.' });
   }
 
   emitPermission(req) {
@@ -501,7 +504,7 @@ class Agent {
     const wasRunning = this.state !== 'idle';
     this.state = 'idle';
     this.abort = null;
-    const finished = { event: 'result', ok: status === 'done', status, completed: done.length };
+    const finished = { event: 'result', planId: this.currentPlan && this.currentPlan.planId, ok: status === 'done', status, completed: done.length };
     if (step) {
       finished.failed_step = { id: step.id, kind: step.kind, label_ar: step.label_ar };
       finished.message_ar = message_ar || ('وقفت عند: ' + step.label_ar);

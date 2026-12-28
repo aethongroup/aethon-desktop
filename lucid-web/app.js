@@ -1904,43 +1904,33 @@ async function sendMessage(text, attachments) {
       };
       yes.onclick = async () => {
         yes.disabled = true; no.disabled = true; steps.textContent = d.running;
-        if (window.__lucidDeskTrace) window.__lucidDeskTrace.approveSent = { op: 'approve', planId: plan.planId };
-        /* WHAT IT DID AND THAT IT FINISHED, BOTH. The result sentence used to replace the step's summary, so
-           the only evidence a person had that it looked at the right thing vanished the moment it finished.
-           Main's ruling, 24 Dec: قرأت الشاشة is what it did, خلصت 1 خطوة is that it is done, and both stay. */
-        let stepSaid = '';
-        const stop = d.onEvent((ev) => {
-          if (!ev) return;
-          const tr = window.__lucidDeskTrace;
-          /* THE PAYLOAD, NOT THE NAME. Run 51514935928 printed events ['state','agent','step','agent'] and
-             could not say what any of them carried, which is the same blind instrument again: a step that
-             ran and a step that hung look identical in a list of names. */
+        const tr = window.__lucidDeskTrace;
+        if (tr) tr.approveSent = { op: 'approve', planId: plan.planId };
+        let stepSaid = '', finished = false;
+        const unknown = () => {
+          finished = true;
+          dm.content = [stepSaid, window.LucidDesk.strings('approvalUnknown')].filter(Boolean).join('\n');
+          dm.desk = 'refuse';
+          saveNow(); renderAll(); scrollBottom(true);
+        };
+        const stop = window.LucidDesk.watchApproval(d.onEvent, plan.planId, (ev) => {
           if (tr && tr.events.length < 40) tr.events.push({ e: ev.event || '?', t: Date.now(), body: (() => { try { return JSON.stringify(ev).slice(0, 300); } catch (x) { return ''; } })() });
           if (ev.event === 'permission') { askPermission(dm, d, ev); return; }
           if (ev.event === 'notice') { dm.content = ev.message_ar || ev.message || dm.content; saveNow(); renderAll(); return; }
           if (ev.event === 'step' && ev.summary_ar) { stepSaid = ev.summary_ar; dm.content = stepSaid; saveNow(); renderAll(); }
           if (ev.event === 'result' || ev.event === 'stopped' || ev.event === 'error') {
-            const finished = ev.summary_ar || ev.message_ar || '';
-            dm.content = [stepSaid, finished].filter(Boolean).join('\n') || dm.content || '';
-            dm.desk = 'done';
-            saveNow(); renderAll();
-            if (typeof stop === 'function') stop();
-            return;
+            finished = true;
+            const summary = ev.summary_ar || ev.message_ar || '';
+            dm.content = [stepSaid, summary].filter(Boolean).join('\n') || dm.content || '';
+            dm.desk = ev.event === 'result' && ev.ok === true ? 'done' : 'refuse';
+            saveNow(); renderAll(); scrollBottom(true);
           }
-        });
+        }, unknown);
+        if (tr) tr.subscribed = true;
         const r = await d.approvePlan(plan.planId);
-        if (window.__lucidDeskTrace) window.__lucidDeskTrace.approve = r;
-        /* THE SUBSCRIPTION OUTLIVES THE REPLY. It used to be stopped one second after approvePlan
-           returned - but the reply to 'approve' is not the plan's result: the agent runs the steps after
-           it answers. Measured on four Windows rows (51514935928, 51521439561, 51527471917): the trace
-           held exactly four events, all from the first second, and the step's 'done', any permission ask
-           and the 'result' all happened with nobody listening. A page that stops listening a second in
-           cannot report anything but silence. */
-        const stopTimer = setTimeout(function () { if (typeof stop === 'function') stop(); }, 180000);
-        if (window.__lucidDeskTrace) window.__lucidDeskTrace.subscribed = true;
-        if (!r.ok) { dm.content = d.running; dm.desk = 'refuse'; }
-        else { dm.desk = 'done'; }
-        saveNow(); renderAll(); scrollBottom(true);
+        if (tr) tr.approve = r;
+        // An acknowledgement is not completion. A transport timeout can also arrive before a late result.
+        if (!finished && !r.ok && r.raw && r.raw.reason !== 'timeout') { stop(); unknown(); }
       };
       return;
     } catch (e) { /* falls through to the model, as if the sentence were ordinary chat */ }

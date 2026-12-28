@@ -339,7 +339,7 @@ say('plan card appeared');
    ['stopped','error'] or on a 20s timeout, and returns {ok:false, reason:'timeout', events_seen:[...]} when neither comes.
    Reading the client's own state here - pipeConnected, commands sent, events seen - is what says whether the agent ever
    received the deny, received it and dropped it, or was never connected at all. */
-const readTrace = async () => ev(cdp, `(function(){var t=window.__lucidDeskTrace;if(!t)return null;var a=null;try{var L=window.lucidDesk||window.LucidDeskBridge||null;if(L&&typeof L.state==='function'){var st=L.state();a={pipeConnected:!!(st&&st.pipeConnected),connected:!!(st&&st.connected),commands:st&&st.commands,events:st&&st.events,lastError:st&&st.lastError};}}catch(e){a={error:String(e&&e.message||e)};}return {kinds:(t.plan&&t.plan.steps||[]).map(function(s){return (s&&s.kind)||String(s)}),approveSent:!!t.approveSent,events:(t.events||[]).length,agent:a}})()`);
+const readTrace = async () => ev(cdp, `(function(){var t=window.__lucidDeskTrace;if(!t)return null;var a=null;try{var L=window.lucidDesk||window.LucidDeskBridge||null;if(L&&typeof L.state==='function'){var st=L.state();a={pipeConnected:!!(st&&st.pipeConnected),connected:!!(st&&st.connected),commands:st&&st.commands,events:st&&st.events,lastError:st&&st.lastError};}}catch(e){a={error:String(e&&e.message||e)};}return {kinds:(t.plan&&t.plan.steps||[]).map(function(s){return (s&&s.kind)||String(s)}),scope:(t.plan&&t.plan.raw&&t.plan.raw.scope)||null,approveSent:!!t.approveSent,events:(t.events||[]).length,agent:a}})()`);
 let trace = await readTrace();
 if (!trace) {
   finish(3, 'could-not-measure', 'the card is in the page but window.__lucidDeskTrace is not, so the plan behind the card cannot be read and a click here would be a guess');
@@ -358,9 +358,10 @@ if (!firstKinds.length) {
   say('plan steps after waiting 5s: ' + JSON.stringify(RESULT.planKinds));
 }
 if (DECISION === 'approve') {
-  if (!RESULT.planKinds.includes('open_app')) {
-    finish(1, 'measured-but-did-not-act', 'the card\'s plan is ' + JSON.stringify(RESULT.planKinds) + ', which contains no open_app step - approving it would open nothing, and a Chrome that appeared later would have appeared for another reason');
+  if (!trace || trace.scope !== 'open_app' || RESULT.planKinds.length !== 1 || RESULT.planKinds[0] !== 'open_app') {
+    finish(1, 'measured-but-did-not-act', 'expected one open_app step from the agent-owned open_app route; scope=' + JSON.stringify(trace && trace.scope) + ', steps=' + JSON.stringify(RESULT.planKinds));
   }
+  say('agent-owned open_app scope confirmed for this sentence');
   RESULT.plannedOpenApp = true;
 }
 

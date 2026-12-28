@@ -305,8 +305,29 @@ function sanitizePlan(steps, ctx) {
   return { steps: clean, refused: null };
 }
 
+// The composer forwards open-order candidates without deciding what the target names.
+// This narrow route accepts a single exact alias and never falls through to the model.
+function planOpenApp(instruction) {
+  const text = stripPoliteness(norm(instruction));
+  const match = text.match(/^(?:open|launch|افتح|فتح|شغل)\s+(.+)$/i);
+  const target = match && match[1]
+    .replace(/^(?:(?:the|a|an|برنامج|تطبيق)\s+)+/i, '')
+    .replace(/[,،]?\s+(?:please|من فضلك|لو سمحت)$/i, '')
+    .replace(/[.!،]+$/, '').trim()
+    .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+  const alias = target && APP_ALIASES.find(({ match }) => new RegExp('^(?:' + match.source + ')$', match.flags).test(target));
+  if (!alias) return {
+    source: 'rules', instruction, steps: [], needs: [],
+    refused: { code: 'unsupported_open_target', message_ar: 'مش عارف أفتح البرنامج ده بالاسم ده.' }
+  };
+  return { source: 'rules', instruction, steps: [makeStep('open_app', {
+    app: alias.app, detail_ar: 'فتح ' + alias.app
+  })], needs: [], refused: null };
+}
+
 async function plan(instruction, ctx) {
   const c = ctx || {};
+  if (c.scope === 'open_app') return planOpenApp(instruction);
   const ruled = planFromRules(instruction, c);
   if (ruled.refused || ruled.steps.length) {
     return Object.assign({ source: 'rules', instruction }, ruled);

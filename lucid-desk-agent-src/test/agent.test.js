@@ -297,3 +297,20 @@ test('a gated step emits its ask, and the answer releases it', async () => {
   agent.deps.perms.decide(ask.requestId, 'once');
   assert.strictEqual(await wait, 'once', 'the answer releases the step');
 });
+
+test('scoped Arabic Chrome order uses the planner alias and waits for approval', async () => {
+  const launched = [];
+  const h = new Harness({ win: fakeWin({ apps: {
+    launch: async (app) => { launched.push(app); return { ok: true, pid: 17, title: 'Test Chrome' }; }
+  } }) });
+  const waiting = h.waitFor((e) => e.event === 'plan', 3000);
+  void h.agent.handle({ v: 1, op: 'task', instruction: 'افتح كروم', scope: 'open_app' });
+  const plan = await waiting;
+  assert.equal(plan.scope, 'open_app');
+  assert.deepEqual(plan.steps.map((s) => s.kind), ['open_app']);
+  assert.deepEqual(launched, []);
+  const result = await h.approve(plan.planId);
+  assert.equal(result.ok, true);
+  assert.equal(result.planId, plan.planId);
+  assert.deepEqual(launched, ['chrome']);
+});
