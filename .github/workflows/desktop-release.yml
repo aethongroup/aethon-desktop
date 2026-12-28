@@ -213,6 +213,12 @@ on:
       version: { required: true, type: string }
       expected_shell: { required: false, type: string, default: '' }
       shell_kind: { required: false, type: string, default: '' }
+      # THE SECOND WITNESS FOR THE UPDATE CHECK. The shell used to believe the router's feed row, and on 2026-12-28
+      # that row said 1.5.322 for a product whose 1.5.326 was published everywhere, so the app offered nothing.
+      # With these two set, the shell asks this repository's own releases too, and takes that only when it is newer
+      # than both the router's row and the build in hand. Empty means no witness: the shell behaves exactly as before.
+      update_fallback_repo: { required: false, type: string, default: '' }
+      update_fallback_tag: { required: false, type: string, default: '' }
       # THE LANGUAGE THE PRODUCT IS. Required by assemble.mjs, which refuses a package that does not name one, because
       # the shell sets Chromium's --lang from it instead of inheriting the machine's. It is a fact about the product, so
       # it is declared once in the caller beside product and slug - never a dispatch input, where it would become a
@@ -677,6 +683,7 @@ jobs:
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --homepage "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \
+            --update-fallback-repo "${{ inputs.update_fallback_repo }}" --update-fallback-tag "${{ inputs.update_fallback_tag }}" \
             --lang "${LANG_CODE:?the product names no language, and assemble.mjs refuses a package that does not}"
           # The site is the source of truth for which shell this package carries: whatever it served when
           # this job fetched it. No constant in the caller can say otherwise, and a caller's constant would
@@ -1328,7 +1335,8 @@ jobs:
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \
-            "${WIN_ICON_ARG[@]}" --lang "${LANG_CODE:?the product names no language, and assemble.mjs refuses a package that does not}"
+            "${WIN_ICON_ARG[@]}" --update-fallback-repo "${{ inputs.update_fallback_repo }}" --update-fallback-tag "${{ inputs.update_fallback_tag }}" \
+            --lang "${LANG_CODE:?the product names no language, and assemble.mjs refuses a package that does not}"
       - name: Record this public build as in progress
         if: ${{ inputs.publish == 'true' }}
         shell: bash
@@ -1955,6 +1963,7 @@ jobs:
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \
+            --update-fallback-repo "${{ inputs.update_fallback_repo }}" --update-fallback-tag "${{ inputs.update_fallback_tag }}" \
             --lang "${LANG_CODE:?the product names no language, and assemble.mjs refuses a package that does not}"
       - name: Record this public build as in progress
         if: ${{ inputs.publish == 'true' }}

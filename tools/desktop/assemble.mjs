@@ -961,6 +961,13 @@ writeFileSync(join(out, 'package.json'), pkgFinal);
 const ACCENT = String(arg('accent', false) || '').trim();
 if (ACCENT && !/^#[0-9a-fA-F]{6}$/.test(ACCENT)) { console.error('FAIL: --accent is ' + JSON.stringify(ACCENT) + ', not #rrggbb'); process.exit(1); }
 const CONFIG = { product, site, background, updateBase, slug, serveScheme: arg('serve-scheme', false) || '' };
+/* THE PRODUCT'S OWN RELEASE, AS THE SECOND WITNESS FOR ITS UPDATE CHECK. The router's row can lag (measured
+   2026-12-28: alhayat-room at 1.5.322 on the router while 1.5.326 was published), so a product that names its
+   repository and tag prefix here gets a shell that can ask its own releases when the row is not newer than the
+   build. Empty for every product that names neither, and then the package is byte for byte what it was. */
+const FB_REPO = arg('update-fallback-repo', false) || '';
+const FB_TAG = arg('update-fallback-tag', false) || '';
+if (FB_REPO && FB_TAG) CONFIG.updateFallback = { repo: FB_REPO, tagPrefix: FB_TAG };
 if (ACCENT) CONFIG.accent = ACCENT;
 /* A PRODUCT THAT WANTS ITS PACKAGE TO CARRY A PAGE WHICH MOVES names its site here, and the shell then refreshes
    it at startup and caches a newer one for the next launch (tools/release/PAGE-CACHE.md). Empty for every

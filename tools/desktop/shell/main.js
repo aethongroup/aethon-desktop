@@ -809,6 +809,22 @@ async function fetchFeedRow(manual) {
        304 carries no body. Without this the app asked twice in one launch, the second answer had nothing in
        it, and the person was told "The feed lists no build for this platform" while the feed listed one -
        measured on 2026-12-23 on an installed 1.5.77 whose feed named 1.5.78. */
+    /* NOT NEWER THAN THIS BUILD IS THE CASE THAT NEEDS A SECOND WITNESS. It covers both a row that lags and a
+       row that says nothing for this platform, and it never runs when the router is already offering something
+       newer than us - so the witness can correct a stale row and can never overrule a fresher one. */
+    try {
+      const mine = app.getVersion();
+      const rowIsNewer = !!(row && row.version && fallbackRules && fallbackRules.newerVersion(row.version, mine));
+      if (!rowIsNewer) {
+        const own = await fetchOwnReleaseRow();
+        if (fallbackRules && fallbackRules.shouldUseOwnRelease(own, row, mine)) {
+          ulog('the feed row says ' + ((row && row.version) || 'nothing') + ' and the product\'s own release says ' + own.version + '; using the release');
+          row = { ...(row || {}), ...own };
+        }
+      }
+    } catch (e) {
+      ulog('witness check failed: ' + ((e && e.message) || e));
+    }
     if (row && row.version) {
       try { sharedCheck.writeState(app, { ...(sharedCheck.readState(app) || {}), lastVersion: String(row.version) }); } catch (e) { /* a read-only profile still gets the row this time */ }
     }
@@ -825,6 +841,40 @@ async function fetchFeedRow(manual) {
     console.log('[update] ' + e.message + (body ? ' :: ' + body : ''));
     return { ok: false, checkUrl, error: e, body };
   }
+}
+
+/* ---- THE SECOND WITNESS ----
+   The router's row can lag, and a row that lags is indistinguishable from a product with nothing new: measured
+   2026-12-28, alhayat-room's document said 1.5.322 for windows and linux while 1.5.326 was published on every
+   surface, and its own stamp was fresh. So when the row is not newer than this build, the product's own release
+   is asked as a second witness, and it is used only when it is newer than both - see update-fallback.js for the
+   rules, kept pure so they can be tested without Electron. A witness that cannot be read, or that carries no
+   package or no sha256 for this platform, is not an answer and the router's row stands. */
+/* A LITERAL require, so assemble.mjs derives this module into the package. A require built from a variable is
+   invisible to that derivation, and a shell that requires a file the package does not carry is the failure that
+   shipped six products dying on "Cannot find module './updatelog.cjs'" - here it would be silent instead: the
+   guarded load would return null and the witness would simply never run. */
+const fallbackRules = (() => {
+  try { return require('./update-fallback.js'); } catch (e) { ulog('update fallback rules missing: ' + ((e && e.message) || e)); return null; }
+})();
+const OWN_RELEASE = CONFIG.updateFallback || null;
+
+async function fetchOwnReleaseRow() {
+  if (!fallbackRules || !OWN_RELEASE || !OWN_RELEASE.repo || !OWN_RELEASE.tagPrefix) return null;
+  const api = 'https://api.github.com/repos/' + OWN_RELEASE.repo + '/releases?per_page=30';
+  ulog('witness check ' + api);
+  const list = await fetchJson(api, 0, CHECK_TIMEOUT_MS);
+  const best = fallbackRules.pickNewestRelease(list, OWN_RELEASE.tagPrefix);
+  if (!best) { ulog('witness: no release under ' + OWN_RELEASE.tagPrefix); return null; }
+  const { pkg, sidecar } = fallbackRules.pickPackage(best.release.assets, PLATFORM_KEY);
+  if (!pkg) { ulog('witness: ' + best.version + ' carries no package for ' + PLATFORM_KEY); return null; }
+  if (!sidecar) { ulog('witness: ' + best.version + ' carries no sha256 beside ' + pkg.name + ', so its bytes could not be checked'); return null; }
+  const got = await httpsBytes(sidecar.url, { timeoutMs: CHECK_TIMEOUT_MS });
+  const ext = (pkg.name.split('.').pop() || '');
+  const sha256 = fallbackRules.sha256FromSidecar(String(Buffer.from(got.body).toString('utf8')), ext);
+  if (!/^[0-9a-f]{64}$/.test(sha256)) { ulog('witness: the sidecar for ' + pkg.name + ' carries no sha256'); return null; }
+  ulog('witness row: ' + best.version + ' ' + pkg.name + ' sha256 ' + sha256);
+  return { version: best.version, url: pkg.url, file: pkg.name, sha256 };
 }
 
 /* The page's own way in. The product's page cannot fetch the feed itself (it lives on a loopback origin
