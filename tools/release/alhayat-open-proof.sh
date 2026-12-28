@@ -241,7 +241,11 @@ echo "--- link case: a launch from a class link"
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG" >/dev/null 2>&1
 sleep 2
-adb shell am start -a android.intent.action.VIEW -d "'$LINK'" >/dev/null 2>&1 || fail "the link could not be handed to the app"
+# -n IS LOAD-BEARING: a bare VIEW intent for an https URL goes to whichever app the device offers, and on this
+# emulator that was a browser - which is why run 52334710611 printed "the page could not be asked" for the link
+# case: our app was never started, so there was nothing to ask. Naming the component is also the only way to be
+# sure the fragment is tested through MainActivity's own intent path.
+adb shell am start -a android.intent.action.VIEW -d "\'$LINK\'" -n "$ACT" >/dev/null 2>&1 || fail "the link could not be handed to the app"
 for _ in 1 2 3 4 5 6; do
   sleep 5
   LINK_ST=$(ask "$SCREEN_JS")
@@ -463,11 +467,15 @@ adb shell wm size reset >/dev/null 2>&1
 sleep 3
 launch webdebug || fail "the app did not come up for the fresh-install case"
 enter_if_door "fresh install, first launch"
-if [ "$DOOR_SEEN" = yes ]; then
-  fail "a cold first launch showed the join-failure screen: the boot lost its race with the app's own server and the screen that appeared reads as a welcome when it is an error - 2.7.4 retries six times over about twenty-five seconds before it gives up, so this is the defect that fix was for"
-else
-  echo "PASS: a cold first launch goes straight into the shared document, with no failure screen in between"
-fi
+# THE JOIN SCREEN ON A COLD LAUNCH IS THE DESIGN, NOT A FAILURE. Until 2026-12-28 this asserted the opposite,
+# because the page used to compute its room out of itself and enter with nothing typed. The 27 Dec change closed
+# that hole - a room name that can be computed out of the page is a room anyone can read - so a fresh install with
+# no link shows the join screen with the reason on it, and judge_launch's `fresh` mode is what asserts that. This
+# line stays only to say which screen was seen.
+case "$DOOR_SEEN" in
+  yes) echo "  the join screen is expected here: this install has no class link, and the page never computes a room out of itself" ;;
+  *)   echo "  the room was on screen with no link and no remembered room - judge_launch is what refuses that" ;;
+esac
 assert_case "fresh install" fresh
 capture "fresh"
 
@@ -482,11 +490,13 @@ capture "short"
 # owner's instruction a proof that only ever sees a warm launch would miss.
 launch webdebug || fail "the app did not come up for the second-launch case"
 enter_if_door "second launch"
-if [ "$DOOR_SEEN" = yes ]; then
-  fail "the door was shown on a second launch of the same install - the app asks again after it has been entered once"
-else
-  echo "PASS: a second launch goes straight into the shared document"
-fi
+# AND SO IS THE SECOND LAUNCH HERE: nothing was ever joined, so there is nothing to remember and the join screen
+# is the honest state. The assertion that a launch with a remembered room enters lives where a room can exist -
+# the link case below, and the dated manual measurement until CI can reach a real class.
+case "$DOOR_SEEN" in
+  yes) echo "  the join screen is expected here too: this install has never joined a class" ;;
+  *)   echo "  the room was on screen on a launch that never joined - judge_launch is what refuses that" ;;
+esac
 # THE REMEMBERED PATH IS THE ONE HIS OWN REQUEST WAS ABOUT, AND IT CANNOT BE MEASURED HERE. A launch that
 # enters with a remembered room needs a room to have been entered once, which needs the class link the centre
 # issues - and the page's server address is baked in as SERVER_ID, so CI cannot point it anywhere. Until a real
