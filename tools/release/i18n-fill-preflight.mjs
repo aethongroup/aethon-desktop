@@ -45,6 +45,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 import { defaultRecordPath } from './i18n-fill-report.mjs';
+import { classifyRefusal } from './door-refusal.mjs';
 const opt = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const has = (k) => process.argv.includes('--' + k);
 const TODAY = opt('today', new Date().toISOString().slice(0, 10));
@@ -202,7 +203,14 @@ export function checkGate(ctx) {
     if (ctx.repoRoot) {
       return { ok: false, code: 'gate', line: `${ctx.repoRoot} was checked out as the product's own tree and carries none of ${GATES.join(', ')}, so the product's own gate should be here and is not - this fill would pay for packs its own check cannot read` };
     }
-    return { ok: 'na', code: 'gate', line: `NOT APPLICABLE: this product's packs live in this repository and it ships none of ${GATES.join(', ')} here, so the product's own gate cannot be run on the filled packs - nothing was measured by it, and that is a fact about this repository, not a pass` };
+    /* NOT APPLICABLE IS A FACT ABOUT THE REPOSITORY AND IT IS ALSO A REASON NOT TO SPEND. Measured 2026-12-28,
+       run 52227412841: the preflight printed this line, went green, and then filled 37 cells (eo 13, eu 14, haw 9,
+       ky 1) and spent before the door refused the next locale on product_cap_reached. Nothing could grade those 37
+       cells, and the run said so itself before authorising them. A line that says "nothing was measured by it" is
+       the preflight telling you it cannot answer the question the fill exists to satisfy; honesty about the hole
+       is not a substitute for not walking into it. The repair is to make the gate runnable - ship the gates into
+       the product, or name a checkout that carries them with --repo-root - not to spend and hope. */
+    return { ok: false, code: 'gate', line: `NOT APPLICABLE and therefore not fillable: this product's packs live in this repository and it ships none of ${GATES.join(', ')}, so the product's own gate cannot be run on the packs a fill would write - nothing would measure them, and a fill whose result nothing can grade is a spend nobody can check. Make the gate runnable for this product first: ship ${GATES.join(', ')} into it, or run this preflight with --repo-root naming a checkout that carries them, then re-run (nothing was sent; nothing was spent)` };
   }
   return { ok: true, code: 'gate', line: `${ran.join(' and ')} green on the tree as it stands` };
 }
@@ -302,6 +310,10 @@ export function checkRecord(ctx) {
   return { ok: true, code: 'record', line: 'no cell in the record was refused today with a code that does not clear until the day turns' };
 }
 
+/* Door refusals that name a window they clear on: these re-permit one attempt after that window, and the rest
+   keep refusing until something changes. */
+export const RE_PERMITTING = new Set(['rate_limited', 'product_cap_reached']);
+
 /* 7. The repetition guard. A dispatch that fails twice for the same reason is not a retry, it is a repetition,
    and it costs what the first one cost. */
 export function checkRepeat(ctx) {
@@ -316,6 +328,29 @@ export function checkRepeat(ctx) {
   const ageH = (Date.parse(NOW) - Date.parse(last.at)) / 36e5;
   if (!(ageH <= 12)) return { ok: true, code: 'repeat', line: `the last failure of ${ctx.product} was ${ageH.toFixed(1)}h ago, past the 12h window, so this is a new attempt` };
   if (ctx.overrideReason) return { ok: true, code: 'repeat', line: `the last run of ${ctx.product} failed with "${last.code}" ${ageH.toFixed(1)}h ago, and this dispatch carries a reason: ${ctx.overrideReason}` };
+
+  /* A REFUSAL THAT NAMES ITS OWN RESET WINDOW IS NOT A REPEAT, IT IS A WAIT. Measured 2026-12-28: run 52227412841
+     stopped on "http 429 product_cap_reached" and the next scheduled tranche refused itself with "failed 0.4h ago
+     and nothing has succeeded since, so this dispatch would repeat it at the same price" - and would have said
+     that every 0.4h forever, because the cause was a cap with a reset time, not a defect to fix. The rule carries
+     the KIND of the last failure: a door refusal that names a window (rate_limited, product_cap_reached) re-permits
+     ONE attempt once that window has passed, and then the same rule holds the next one; a code failure - a gate
+     that was red, a fill that wrote the wrong thing - keeps refusing until something changes, because its cause
+     does not clear by itself. Where the window is not recorded, the sentence says when to come back instead of
+     telling someone to fix a cause that does not exist. */
+  const cause = classifyRefusal(String(last.code || ''));
+  if (RE_PERMITTING.has(cause.code)) {
+    const named = last.retry_at || last.reset_at || last.reset || '';
+    const windowEnd = named
+      ? Date.parse(named)
+      : (Number.isFinite(Number(last.retry_after)) ? Date.parse(last.at) + Number(last.retry_after) * 1000 : NaN);
+    const endedAt = Number.isFinite(windowEnd) ? new Date(windowEnd).toISOString() : '';
+    if (endedAt && Date.parse(NOW) >= windowEnd) {
+      return { ok: true, code: 'repeat', line: `the last run of ${ctx.product} was refused with ${cause.code} ${ageH.toFixed(1)}h ago, which clears on ${cause.clears}; that window ended at ${endedAt}, so this is one permitted attempt at the window the door named, not a repetition - and if it is refused the same way, this rule holds the next one again` };
+    }
+    const comeBack = endedAt || new Date(Date.parse(last.at) + 12 * 36e5).toISOString();
+    return { ok: false, code: 'repeat', line: `${ctx.product} was refused with ${cause.code} ${ageH.toFixed(1)}h ago in run ${last.run || '?'}, which clears on ${cause.clears}${endedAt ? ` and whose window ends at ${endedAt}` : ' and whose reset time this run did not record'}; this is a wait, not a fix - retry after ${comeBack}, not before` };
+  }
   return { ok: false, code: 'repeat', line: `${ctx.product} failed ${ageH.toFixed(1)}h ago in run ${last.run || '?'} with "${last.code}" and nothing has succeeded since, so this dispatch would repeat it at the same price; fix the cause, or dispatch again with override_reason saying what changed` };
 }
 
@@ -522,7 +557,11 @@ function selfTest() {
   const c10 = checkGate({ root: path.join(tmp, 'okgate'), repoRoot: '' });
   t('a green gate passes and is named', c10.ok === true && c10.line.includes('check-tree'), JSON.stringify(c10));
   const c11 = checkGate({ root: path.join(tmp, 'nogate'), repoRoot: '' });
-  t('a self-fill whose product ships no gate here is NOT APPLICABLE, never a pass', c11.ok === 'na' && /NOT APPLICABLE/.test(c11.line), JSON.stringify(c11));
+  /* A FILL NOTHING CAN GRADE IS NOT A FILL, IT IS A SPEND. This used to be ok:'na' and the run went green on it
+     and filled 37 cells (2026-12-28, run 52227412841). It is now a refusal that names both ways to make the gate
+     runnable, and the selftest proves it refuses rather than that it prints the word. */
+  t('a self-fill whose product ships no gate here is refused, not waved through', c11.ok === false && c11.code === 'gate' && /NOT APPLICABLE and therefore not fillable/.test(c11.line), JSON.stringify(c11));
+  t('the refusal names both ways to make the gate runnable', /ship tools\/i18n-chrome\.mjs/.test(c11.line) && /--repo-root/.test(c11.line) && /nothing was spent/.test(c11.line), c11.line);
   /* THE OTHER HALF OF THE SAME DISTINCTION, and the one that refuses: a product repository WAS checked out and
      the gate is not in it. Same absence, different fact - the gate should be there. */
   const c11b = checkGate({ root: path.join(tmp, 'gate'), repoRoot: 'site-repo' });
@@ -548,6 +587,23 @@ function selfTest() {
   t('a failure two hours ago with nothing since refuses a repeat', c13.ok === false && c13.code === 'repeat' && c13.line.includes('"gate"'), JSON.stringify(c13));
   const c14 = checkRepeat({ product: 'prism', stateFile: st, overrideReason: 'the gate was fixed in 7d45cbf' });
   t('a dispatch that carries a reason is allowed through, and the reason is printed', c14.ok === true && c14.line.includes('7d45cbf'), JSON.stringify(c14));
+
+  /* 8b. THE KIND OF THE LAST FAILURE DECIDES HOW IT CLEARS. A cap that names a window is a wait; a code failure
+         is a defect. Before this, both were held by the same sentence, and a cap held the lane forever. */
+  const capSt = mk('state2/fill-state.json', JSON.stringify({ entries: [{ product: 'nur', code: 'http 429 product_cap_reached', at: new Date(Date.parse(NOW) - 0.4 * 36e5).toISOString(), run: '52227412841', ok: false }] }));
+  const d15 = checkRepeat({ product: 'nur', stateFile: capSt });
+  t('a cap with no recorded reset time refuses as a wait, and names when to come back', d15.ok === false && /wait, not a fix/.test(d15.line) && /retry after /.test(d15.line) && !/fix the cause/.test(d15.line), JSON.stringify(d15));
+  const capOpen = mk('state3/fill-state.json', JSON.stringify({ entries: [{ product: 'nur', code: 'http 429 product_cap_reached', retry_at: new Date(Date.parse(NOW) - 60e3).toISOString(), at: new Date(Date.parse(NOW) - 3 * 36e5).toISOString(), run: '1', ok: false }] }));
+  const d16 = checkRepeat({ product: 'nur', stateFile: capOpen });
+  t('a cap whose named window has passed permits one attempt', d16.ok === true && /one permitted attempt/.test(d16.line), JSON.stringify(d16));
+  const capShut = mk('state4/fill-state.json', JSON.stringify({ entries: [{ product: 'nur', code: 'http 429 product_cap_reached', retry_at: new Date(Date.parse(NOW) + 6 * 36e5).toISOString(), at: new Date(Date.parse(NOW) - 0.4 * 36e5).toISOString(), run: '1', ok: false }] }));
+  const d17 = checkRepeat({ product: 'nur', stateFile: capShut });
+  t('a cap whose window has not passed still refuses, and says when', d17.ok === false && /retry after /.test(d17.line), JSON.stringify(d17));
+  const rl = mk('state5/fill-state.json', JSON.stringify({ entries: [{ product: 'nur', code: 'http 429 rate_limited', retry_at: new Date(Date.parse(NOW) - 60e3).toISOString(), at: new Date(Date.parse(NOW) - 2 * 36e5).toISOString(), run: '1', ok: false }] }));
+  t('rate_limited re-permits at its own window too', checkRepeat({ product: 'nur', stateFile: rl }).ok === true, 'held a lane whose window had passed');
+  const codeSt = mk('state6/fill-state.json', JSON.stringify({ entries: [{ product: 'nur', code: 'gate', retry_at: new Date(Date.parse(NOW) - 60e3).toISOString(), at: new Date(Date.parse(NOW) - 2 * 36e5).toISOString(), run: '1', ok: false }] }));
+  const d18 = checkRepeat({ product: 'nur', stateFile: codeSt });
+  t('a code failure keeps refusing even with a stale retry time, because its cause does not clear by itself', d18.ok === false && /fix the cause/.test(d18.line), JSON.stringify(d18));
   const st2 = mk('state2/fill-state.json', JSON.stringify({ entries: [
     { product: 'prism', code: 'gate', at: new Date(Date.parse(NOW) - 3 * 36e5).toISOString(), run: '1', ok: false },
     { product: 'prism', code: '', at: new Date(Date.parse(NOW) - 1 * 36e5).toISOString(), run: '2', ok: true }] }));
