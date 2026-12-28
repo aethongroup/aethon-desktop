@@ -3487,7 +3487,13 @@ jobs:
           # decides: no generation since the publish is could-not-measure, a generation since the publish with
           # the link still behind is the real fault.
           published=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json publishedAt -q '.publishedAt // ""' 2>/dev/null || true)
-          bash tools/release/latest-pointer-assert.sh --slug "$SLUG" --tag "$TAG" --version "$VERSION" --ceiling 900 --published "$published"
+          # --published IS THE CLOCK THE SENTENCE NEEDS. Without it the script cannot tell "the pointer is behind
+          # because no generation has run since this release" from "the pointer is behind after one has", and on
+          # 2026-12-28 (run 52212484762) it printed the second when the first was true: the feed's document was
+          # generated 02:24:48Z and the release published at 02:59Z. The release's own published time is what it
+          # compares against.
+          PUBLISHED=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json publishedAt -q .publishedAt)
+          bash tools/release/latest-pointer-assert.sh --slug "$SLUG" --tag "$TAG" --version "$VERSION" --ceiling 900 --published "$PUBLISHED" --published "$published"
 
       - name: Every secret this job needed was read through the guard
         if: always()

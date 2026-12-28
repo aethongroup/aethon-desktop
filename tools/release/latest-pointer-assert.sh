@@ -37,14 +37,27 @@
 #     a real fault in the generation, and it is the red. A red that fires on every release landing between
 #     generations would train everyone to ignore this row, which is how a real one gets missed.
 #
+# THE CHAIN IS FOLLOWED, AND IT IS NOT ASSUMED TO BE ONE HOP. Measured 2026-12-28 on alhayat-room 1.5.322:
+# /latest/<slug>/<os> answered 302 to datum-dl.pages.dev/dl/<slug>/<os>, which answered 302 to
+# aethon-dl.aethongroup.workers.dev/dl/<slug>/<os>, which answered 302 to the release asset under the tag. This
+# script read the first hop only - it was written when the router answered the tag directly, and reading only
+# the first hop was correct then - so it saw the slug, reported "hands people alhayat-room", and refused a
+# release whose pointer was fine. A chain has a length nobody promised; the script follows it to a bound and
+# says which hop carried the tag and how many it walked.
+#
 # Exit: 0 every carried platform resolves to this tag; 1 the feed regenerated since this release and the
-#       pointer still names another build (both versions printed); 3 could not measure - the pointer did not
-#       answer inside the ceiling, or the feed has not regenerated since the release published, or its stamp
-#       could not be read.
+#       pointer still names another build (both versions printed, with the hop it was read at); 3 could not
+#       measure - the pointer did not answer inside the ceiling, no hop in the chain named a tag at all (a CDN
+#       may legitimately end somewhere without one), the feed has not regenerated since the release published,
+#       or its stamp could not be read.
 set -uo pipefail
 
 BASE_DEFAULT="https://datum-dl.pages.dev"
 POLL_SECONDS=${POLL_SECONDS:-5}
+# How far a pointer's redirect chain may be followed. Not a number anybody measured a chain to need: it is a
+# bound on a loop, and the script reports the hop it read so a chain longer than this shows up as could-not-
+# measure naming the chain rather than as a red about a build.
+MAX_HOPS=${MAX_HOPS:-6}
 
 resolve() {  # $1 url -> prints "<http code> <effective url>", or "<code or nothing> " when nothing answered
   # RESOLVE_CMD exists for one reason: the wait is a behaviour, and a behaviour cannot be proved by a fixture
@@ -61,46 +74,82 @@ resolve() {  # $1 url -> prints "<http code> <effective url>", or "<code or noth
   curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$1" 2>/dev/null || true
 }
 
+# THE CHAIN, NOT THE FIRST HOP. One line per hop: "<n> <code> <location>". It stops when a hop's Location names
+# the tag, when the chain stops redirecting, or at MAX_HOPS. The caller decides what the chain means; this only
+# walks it, so the decision has one place and the walk has one place.
+walk_chain() {  # $1 url, $2 tag (may be empty)
+  local url="$1" tag="$2" n=0 out code loc
+  while [ "$n" -lt "$MAX_HOPS" ]; do
+    n=$((n + 1))
+    out=$(resolve "$url"); code=${out%% *}; loc=${out#* }
+    printf '%s %s %s\n' "$n" "${code:-}" "${loc:-}"
+    case "$code" in
+      301|302|303|307|308) ;;
+      *) return 0 ;;
+    esac
+    [ -n "${loc:-}" ] || return 0
+    if [ -n "$tag" ] && printf '%s' "$loc" | grep -q -- "/$tag/"; then return 0; fi
+    url="$loc"
+  done
+  return 0
+}
+
 assert_pointer() {  # $1 base, $2 slug, $3 os, $4 tag, $5 ceiling seconds
-  local url="$1/latest/$2/$3" waited=0 out code eff prev
+  local url="$1/latest/$2/$3" waited=0 chain hops taghop hopurl code1 other otherhop prev gen gen_n pub_n
   while :; do
-    out=$(resolve "$url"); code=${out%% *}; eff=${out#* }
-    case "$code" in 200|301|302|303|307|308) reached=1 ;; *) reached=0 ;; esac
-    if [ "$reached" = "1" ] && [ -n "$eff" ]; then
-      if printf '%s' "$eff" | grep -q -- "/$4/"; then
-        if [ "$waited" -gt 0 ]; then
-          echo "PASS: /latest/$2/$3 hands people $4 after ${waited}s - the pointer moved while this release waited, inside the ${5}s ceiling ($eff)"
-        else
-          echo "PASS: /latest/$2/$3 hands people $4 ($eff)"
-        fi
-        return 0
+    chain=$(walk_chain "$url" "$4")
+    hops=$(printf '%s\n' "$chain" | grep -c . || true)
+    taghop=$(printf '%s\n' "$chain" | grep -n -- "/$4/" | head -1 | cut -d: -f1)
+    code1=$(printf '%s\n' "$chain" | head -1 | cut -d' ' -f2)
+    if [ -n "$taghop" ]; then
+      hopurl=$(printf '%s\n' "$chain" | sed -n "${taghop}p" | cut -d' ' -f3-)
+      if [ "$waited" -gt 0 ]; then
+        echo "PASS: /latest/$2/$3 hands people $4 after ${waited}s - read at hop ${taghop} of ${hops} in the chain, inside the ${5}s ceiling ($hopurl)"
+      else
+        echo "PASS: /latest/$2/$3 hands people $4 - read at hop ${taghop} of ${hops} in the chain ($hopurl)"
       fi
-      # The previous build's tag is in the path; say both, so the sentence names what a person got.
-      prev=$(printf '%s' "$eff" | sed -n 's#.*/\([^/]*\)/[^/]*$#\1#p')
-      if [ "$waited" -ge "$5" ]; then
-        # WHICH CLOCK IS THIS WAITING ON. Only a generation that has RUN since the release published can move
-        # the pointer, so before one has, a pointer on the previous build is the design working, not a fault.
-        if [ -n "${PUBLISHED:-}" ]; then
-          gen=$(read_feed_generated "$1" | tr -d '\r')
-          gen_n=$(printf '%s' "$gen" | sed 's/\.[0-9]*Z$/Z/')
-          pub_n=$(printf '%s' "${PUBLISHED:-}" | sed 's/\.[0-9]*Z$/Z/')
-          if [ -z "$gen_n" ]; then
-            echo "COULD-NOT-MEASURE: /latest/$2/$3 still hands people ${prev:-something that is not this tag} after ${waited}s, and the feed's own generated stamp could not be read - so whether a generation has run since $4 published at $PUBLISHED was not measured. Nothing here says the release failed."
+      return 0
+    fi
+    case "$code1" in
+      200|301|302|303|307|308) ;;
+      *)  if [ "$waited" -ge "$5" ]; then
+            echo "COULD-NOT-RUN: /latest/$2/$3 answered '${code1:-nothing}' on every ask for ${waited}s, so whether the pointer names $4 was not measured"
             return 3
           fi
-          if [ "$gen_n" \< "$pub_n" ]; then
-            echo "COULD-NOT-MEASURE: /latest/$2/$3 still hands people ${prev:-something that is not this tag} after ${waited}s, because the feed has not regenerated since $4 published at $PUBLISHED - its document was generated ${gen_n}, which is before that. The download link moves on the next generation, which this release marked; nothing has failed."
-            return 3
-          fi
-        fi
-        echo "FAIL: /latest/$2/$3 hands people ${prev:-something that is not this tag}, and this release is $4 - a published release whose download link serves the build before it, and the feed HAS regenerated since it published (${gen_n:-no stamp read}). It was asked every ${POLL_SECONDS}s for ${waited}s. Resolves to: $eff"
-        return 1
-      fi
-    else
+          sleep "$POLL_SECONDS"; waited=$((waited + POLL_SECONDS)); continue ;;
+    esac
+    # NO HOP NAMED THIS TAG. Two different things can be true, and they are not the same red:
+    #   - some hop names another build of this product: the pointer is measurably on the previous build, and
+    #     whether that is a fault depends on whether a generation has run since this release published;
+    #   - no hop names a tag at all: the pointer resolves through a CDN and ends somewhere without one, so
+    #     nothing here says which build a person gets. That is could-not-measure, naming the chain.
+    other=$(printf '%s\n' "$chain" | grep -o -- "/$2-desktop-v[0-9][0-9.]*" | head -1 | sed 's#^/##')
+    if [ -z "$other" ]; then
       if [ "$waited" -ge "$5" ]; then
-        echo "COULD-NOT-RUN: /latest/$2/$3 answered '${code:-nothing}' on every ask for ${waited}s, so whether the pointer names $4 was not measured"
+        echo "COULD-NOT-MEASURE: /latest/$2/$3 was followed ${hops} hop(s) over ${waited}s and no hop in the chain named a tag, so which build the pointer hands people - and therefore whether it hands them $4 - was not measured. A pointer that resolves through a CDN may end somewhere without a tag in it. The chain it followed: $(printf '%s' "$chain" | tr '\n' '|')"
         return 3
       fi
+      sleep "$POLL_SECONDS"; waited=$((waited + POLL_SECONDS)); continue
+    fi
+    if [ "$waited" -ge "$5" ]; then
+      otherhop=$(printf '%s\n' "$chain" | grep -n -- "/$other/" | head -1 | cut -d: -f1)
+      # WHICH CLOCK IS THIS WAITING ON. Only a generation that has RUN since the release published can move
+      # the pointer, so before one has, a pointer on the previous build is the design working, not a fault.
+      if [ -n "${PUBLISHED:-}" ]; then
+        gen=$(read_feed_generated "$1" | tr -d '\r')
+        gen_n=$(printf '%s' "$gen" | sed 's/\.[0-9]*Z$/Z/')
+        pub_n=$(printf '%s' "${PUBLISHED:-}" | sed 's/\.[0-9]*Z$/Z/')
+        if [ -z "$gen_n" ]; then
+          echo "COULD-NOT-MEASURE: /latest/$2/$3 still hands people ${other} after ${waited}s (read at hop ${otherhop} of ${hops}), and the feed's own generated stamp could not be read - so whether a generation has run since $4 published at $PUBLISHED was not measured. Nothing here says the release failed."
+          return 3
+        fi
+        if [ "$gen_n" \< "$pub_n" ]; then
+          echo "COULD-NOT-MEASURE: /latest/$2/$3 still hands people ${other} after ${waited}s (read at hop ${otherhop} of ${hops}), because the feed has not regenerated since $4 published at $PUBLISHED - its document was generated ${gen_n}, which is before that. The download link moves on the next generation, which this release marked; nothing has failed."
+          return 3
+        fi
+      fi
+      echo "FAIL: /latest/$2/$3 hands people ${other}, and this release is $4 - a published release whose download link serves the build before it, and the feed HAS regenerated since it published (${gen_n:-no stamp read}). Read at hop ${otherhop} of ${hops} in the chain. It was asked every ${POLL_SECONDS}s for ${waited}s. Resolves to: $(printf '%s\n' "$chain" | sed -n "${otherhop}p" | cut -d' ' -f3-)"
+      return 1
     fi
     sleep "$POLL_SECONDS"; waited=$((waited + POLL_SECONDS))
   done
@@ -122,6 +171,26 @@ if [ "${1:-}" = "--self-test" ]; then
   # (a) already this release - no wait, and the line says nothing about waiting.
   out=$(RESOLVE_CMD='printf "200 https://x/gh/o/r/alhayat-room-desktop-v1.5.318/f.exe"' assert_pointer "https://x" alhayat-room windows alhayat-room-desktop-v1.5.318 5); r=$?
   [ "$r" = 0 ] && ! printf '%s' "$out" | grep -q after && echo "PASS self-test: a pointer already at this release passes without waiting" || { echo "FAIL self-test: a matching pointer did not pass cleanly ($r: $out)"; rc=1; }
+  # (a2) THE CHAIN'S LENGTH IS NOT ASSUMED, IN EITHER DIRECTION. Tonight's shape, hop for hop: /latest answers
+  # the slug path, that answers the other host's slug path, and only the third hop names the tag. Until
+  # 2026-12-28 this script read the first hop and refused a release whose pointer was fine - so a one-hop
+  # chain, a three-hop chain, and a chain that never names a tag are three different cases, not one.
+  out=$(RESOLVE_CMD='case "$0" in
+      https://x/latest/alhayat-room/windows) printf "302 https://x/dl/alhayat-room/windows" ;;
+      https://x/dl/alhayat-room/windows) printf "302 https://cdn/dl/alhayat-room/windows" ;;
+      https://cdn/dl/alhayat-room/windows) printf "302 https://x/gh/o/r/alhayat-room-desktop-v1.5.318/f.exe" ;;
+      *) printf "nothing " ;;
+    esac' POLL_SECONDS=1 assert_pointer "https://x" alhayat-room windows alhayat-room-desktop-v1.5.318 2); r=$?
+  [ "$r" = 0 ] && printf '%s' "$out" | grep -q "read at hop 3 of 3" && echo "PASS self-test: a three-hop chain is followed to the hop that names the tag, and the line says which hop it read" || { echo "FAIL self-test: the three-hop chain was not read to its tag ($r: $out)"; rc=1; }
+  out=$(RESOLVE_CMD='printf "302 https://x/gh/o/r/alhayat-room-desktop-v1.5.318/f.exe"' POLL_SECONDS=1 assert_pointer "https://x" alhayat-room windows alhayat-room-desktop-v1.5.318 2); r=$?
+  [ "$r" = 0 ] && printf '%s' "$out" | grep -q "read at hop 1 of 1" && echo "PASS self-test: a one-hop chain says it read hop 1 of 1" || { echo "FAIL self-test: the one-hop chain did not name its hop ($r: $out)"; rc=1; }
+  out=$(RESOLVE_CMD='case "$0" in
+      https://x/latest/alhayat-room/windows) printf "302 https://x/dl/alhayat-room/windows" ;;
+      https://x/dl/alhayat-room/windows) printf "302 https://cdn.example/alhayat-room/windows" ;;
+      *) printf "200 https://cdn.example/f.exe" ;;
+    esac' POLL_SECONDS=1 assert_pointer "https://x" alhayat-room windows alhayat-room-desktop-v1.5.318 2); r=$?
+  [ "$r" = 3 ] && printf '%s' "$out" | grep -q "COULD-NOT-MEASURE" && printf '%s' "$out" | grep -q "no hop in the chain named a tag" && echo "PASS self-test: a chain that never names a tag is could-not-measure naming the chain, never a red" || { echo "FAIL self-test: the tagless chain was not could-not-measure ($r: $out)"; rc=1; }
+
   # (b) tonight's case - 1.5.315 for two asks, then 1.5.318: green, and the wait is named.
   printf '0' > "$T/n"
   out=$(RESOLVE_CMD='n=$(cat '"$T"'/n); printf "%s" $((n+1)) > '"$T"'/n; if [ "$n" -lt 2 ]; then printf "200 https://x/gh/o/r/alhayat-room-desktop-v1.5.315/f.exe"; else printf "200 https://x/gh/o/r/alhayat-room-desktop-v1.5.318/f.exe"; fi' assert_pointer "https://x" alhayat-room windows alhayat-room-desktop-v1.5.318 10); r=$?
