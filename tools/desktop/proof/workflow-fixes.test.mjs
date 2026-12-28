@@ -142,15 +142,29 @@ const read = (rel) => {
 {
   const rel = '.github/workflows/desktop-release.yml';
   const s = read(rel);
-  const step = s ? (s.match(/- name: The update file electron-updater reads[\s\S]{0,4000}?\n      - name: /) || [''])[0] : '';
+  // THE STEP'S BODY IS BOUNDED BY THE NEXT STEP, NOT BY A CHARACTER COUNT. Measured 2026-12-28 on
+  // b2bc827: a correct commit added 444 characters inside this step - the PN spelling fix - which took it
+  // from 3,645 characters to 4,089, past the 4,000 this window allowed. The check then reported "the
+  // manifest step is gone" over a step that was there, with the rename still before the pick, and turned
+  // the Desktop assemble smoke red on every push. A window a comment can walk out of is a check that goes
+  // red for the tree growing.
+  const start = s ? s.indexOf('- name: The update file electron-updater reads') : -1;
+  const rest = start >= 0 ? s.slice(start) : '';
+  const end = rest.indexOf('\n      - ', 1);
+  const step = end >= 0 ? rest.slice(0, end) : rest;
   const settle = step.indexOf("case \"$f\" in");
   const pick = step.indexOf('EXE=$(ls *.exe');
   ok(rel + ' - the installer is renamed to its served name before latest.yml names it (2c7e1d9f8)',
     !!step && settle >= 0 && step.includes("tr ' ' '.'") && pick >= 0 && settle < pick,
     !step ? 'the manifest step is gone'
       : settle < 0 ? 'the name is no longer settled in the manifest step, so a space in a product name reaches latest.yml again'
-        : pick < 0 ? 'no installer pick was found, so this check cannot see the order'
-          : 'the rename runs after the file is picked, which is the same defect in a new place');
+        // A CHECK THAT NAMES THE WRONG REASON IS THE NEXT RED NOBODY CAN ACT ON. Measured 2026-12-28 while
+        // proving this check could still fail: deleting the rename line alone left the `case` in place, so
+        // the verdict was right and the sentence was "the rename runs after the file is picked" - about an
+        // order that had not changed and a rename that was gone. Each way it can fail now says its own thing.
+        : !step.includes("tr ' ' '.'") ? 'the rename itself is gone from the manifest step, so a space in a product name reaches latest.yml again'
+          : pick < 0 ? 'no installer pick was found, so this check cannot see the order'
+            : 'the rename runs after the file is picked, which is the same defect in a new place');
 }
 
 // N. The sweep refuses a pair the feed has left behind.
