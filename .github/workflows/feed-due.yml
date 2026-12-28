@@ -162,14 +162,35 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
-          # ONE WRITER. A generation already in flight reads the release list at its own start, so it answers this
-          # mark too when it is newer than the mark; asking again would only queue behind it and take the group's
-          # pending slot. The mark stays until that run's deploy clears it, and the next poll asks again if it dies.
-          inflight=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/downloads-page.yml/runs?status=in_progress&per_page=5" --jq '[.workflow_runs[].id] | join(",")' 2>/dev/null || echo "")
-          if [ -n "$inflight" ]; then
-            echo "a writer is already running (run(s) $inflight) and will clear the mark when it deploys; nothing was asked"
-            exit 0
+          # ONE WRITER, AND ONLY A RUN THAT CAN ANSWER THIS MARK COUNTS AS ONE.
+          #
+          # The old test was "is any downloads-page run in progress", and that stood the ask down for runs that could
+          # not possibly carry the mark. Measured 2026-12-28, after the room's Android 1.5.335 published at
+          # 21:16:19Z: the publish asked feed-due, feed-due answered DUE correctly, and then stood down with
+          # "a writer is already running (run(s) 52387304036,52386991874,52380681788) ...; nothing was asked".
+          # 52387304036 was a release-event ARRIVAL - it marked the feed and returned and cannot generate at all -
+          # and 52386991874 and 52380681788 were generations created at 21:14:35 and 20:37:10, both BEFORE the
+          # release published, so both had read the release list before 1.5.335 existed. The publish then waited
+          # 884s for a row nobody was going to write and reded with a sentence that blames the feed.
+          #
+          # So: a run counts only if it is still in flight, its own title says it generates (an arrival's says
+          # "marks only"), and it was created after the newest release published - a run created before that cannot
+          # have read the release. The decision lives in tools/release/feed-due-inflight.sh so it can be tested with
+          # no network, and its fixture runs here, before it decides anything.
+          bash tools/release/feed-due-inflight.test.sh || exit 1
+          newest_release=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
+            --jq '[.[] | select(.draft == false) | .published_at] | map(select(. != null)) | max' 2>/dev/null || true)
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/downloads-page.yml/runs?per_page=10" 2>/dev/null || echo "")
+          verdict=$(printf '%s' "$runs" | bash tools/release/feed-due-inflight.sh --runs - --published "${newest_release:-}"); vrc=$?
+          if [ "$vrc" != 0 ]; then
+            echo "COULD-NOT-RUN: the in-flight runs could not be read, so whether a generation that can carry this mark is running was not measured. The mark stands and the next poll asks again." >&2
+            exit 3
           fi
+          case "$verdict" in
+            stand-down*)
+              echo "a generation that can carry this mark is already in flight (${verdict#stand-down }) and will clear it when it deploys; nothing was asked"
+              exit 0 ;;
+          esac
           if gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main -f writer=1; then
             echo "asked the writer: downloads-page.yml with writer=1"
           else
