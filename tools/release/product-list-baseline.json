@@ -1,0 +1,42 @@
+{
+  "$comment": "The names a product lint may not derive from the vocabulary. tools/release/products.json is the vocabulary and tools/release/unlisted-products.json is the decisions; a lint that keeps its own list of product names is how a product gets missed. Anything this file names is a deliberate exception, with the reason it cannot be read from those two files - so the next person sees the decision instead of a second list.",
+  "not_products": [
+    {
+      "key": "platform_assets",
+      "reason": "a section describing where shared assets live, not a product"
+    },
+    {
+      "key": "publish_mode",
+      "reason": "a setting: how a release is published, not a product"
+    },
+    {
+      "key": "release_platforms",
+      "reason": "a setting: which platforms a product ships, not a product"
+    },
+    {
+      "key": "version_series",
+      "reason": "a setting: which version line a product is on, not a product"
+    },
+    {
+      "key": "identity",
+      "reason": "a section about who a package says it is, not a product"
+    }
+  ],
+  "tokens": [
+    {
+      "token": "ah",
+      "product": "alhayat",
+      "reason": "the fleet's abbreviation for Al-Hayat: AH_KEYSTORE_PATH and ah.keystore name that product, and no file in the tree spells the abbreviation out"
+    },
+    {
+      "token": "room",
+      "product": "alhayat-room",
+      "reason": "the short form the fleet uses for Al-Hayat Room in paths and aliases (room.keystore, ROOM_KEY_ALIAS); the vocabulary carries the product as alhayat-room"
+    },
+    {
+      "token": "maktab",
+      "product": "maktab",
+      "reason": "maktab is a product this fleet builds (maktab-android-src, the maktab-library page) and tools/release/products.json does not carry it, so the vocabulary alone cannot see it. It is recorded here rather than added to products.json in the same commit as a lint change: products.json drives the version documents and the page, and adding a product there is its own change with its own gates. Until it is added, this file is where the fact lives."
+    }
+  ]
+}
