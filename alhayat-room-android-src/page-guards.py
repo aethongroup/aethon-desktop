@@ -37,11 +37,27 @@ GUARDS = [
                    'has no secret to carry',
     },
     {
-        'id': 'one-server-no-join-code',
-        'says': 'one server: there is nothing to type to get in',
-        'absent': ['id="in-code"', "'join.code':"],
+        # TWO THINGS THAT STAND OR FALL TOGETHER, which is the first guard here that does. On 2026-12-28 the page
+        # gained a room code that is real - randomCode(6) mints one, #cl-make creates it, #cl-code and #cl-link
+        # show it with copy and share, #in-code with #btn-code is how a student enters it - so the old guard,
+        # which refused any page carrying a code field, refused a page that works. The invariant it was reaching
+        # for is kept and made two-way, and each direction names the half that was missing.
+        'id': 'one-server-code-field-has-a-generator',
+        'says': 'a code field is only there when the page also makes codes',
+        'absent': [],
         'present': [],
-        'refuses': 'a room code field is back in the page: there is nothing to type to get in',
+        'together': [
+            {'if': ['id="in-code"', 'id="btn-code"'],
+             'then': ['id="cl-make"', 'id="cl-code"'],
+             'refuses': 'the page offers a code field and nothing on it creates a code: it asks the student for a '
+                        'code and gives a teacher no way to make one (#in-code and #btn-code are here, #cl-make '
+                        'and #cl-code are not)'},
+            {'if': ['id="cl-make"', 'id="cl-code"'],
+             'then': ['id="in-code"', 'id="btn-code"'],
+             'refuses': 'the page creates a code and nothing on it accepts one: a teacher can make a code the app '
+                        'has no field for (#cl-make and #cl-code are here, #in-code and #btn-code are not)'},
+        ],
+        'refuses': 'the page carries one half of a room code and not the other',
     },
     {
         'id': 'names-its-server',
@@ -73,23 +89,90 @@ GUARDS = [
 
 
 def holds(text, guard):
-    """True when the page satisfies this guard's own statement."""
-    if any(n in text for n in guard['absent']):
+    """True when the page satisfies this guard's own statement.
+
+    A guard is a list of needles the page must not hold (absent), needles it must hold (present), and pairs that
+    stand or fall together (together): a pair fails when everything in its 'if' is on the page and something in its
+    'then' is not. The pair's own sentence is what gets printed, so a refusal names the half that was missing
+    rather than the guard's general statement.
+    """
+    if any(n in text for n in guard.get('absent') or []):
         return False
-    if any(n not in text for n in guard['present']):
+    if any(n not in text for n in guard.get('present') or []):
         return False
+    for pair in guard.get('together') or []:
+        if all(n in text for n in pair['if']) and any(n not in text for n in pair['then']):
+            return False
     return True
+
+
+def refusals(text):
+    """The sentences this page earns, one per guard or per failed pair."""
+    out = []
+    for g in GUARDS:
+        if g.get('absent') or g.get('present'):
+            if not holds(text, g):
+                out.append(g['refuses'])
+            continue
+        for pair in g.get('together') or []:
+            if all(n in text for n in pair['if']) and any(n not in text for n in pair['then']):
+                out.append(pair['refuses'])
+    return out
+
+
+def self_test():
+    """The code-field guard, both directions, planted.
+
+    A rule that refuses a working page is as bad as one that passes a broken one, and this rule has been both, so
+    the passing page and the refusing pages are here rather than in a log. The refusing case is the one that
+    matters: it is what the old one-way rule was reaching for when it caught a half-built page.
+    """
+    g = next((x for x in GUARDS if x['id'] == 'one-server-code-field-has-a-generator'), None)
+    if g is None:
+        print('FAIL: the code-field guard is not in GUARDS')
+        return 1
+
+    def problems_for(page):
+        out = []
+        for pair in g['together']:
+            if all(n in page for n in pair['if']) and any(n not in page for n in pair['then']):
+                out.append(pair['refuses'])
+        return out
+
+    both = 'id="in-code" id="btn-code" id="cl-make" id="cl-code"'
+    entry_only = 'id="in-code" id="btn-code"'
+    make_only = 'id="cl-make" id="cl-code"'
+    neither = 'id="u-go" id="stagebar"'
+    cases = [
+        ('a page with the field and the generator passes', both, 0, None),
+        ('a page with the field and nothing that makes a code is refused', entry_only, 1, '#cl-make'),
+        ('a page that makes a code and has no field for it is refused', make_only, 1, '#in-code'),
+        ('a page with neither is not this guard\'s business', neither, 0, None),
+    ]
+    bad = 0
+    for name, page, want, needle in cases:
+        got = problems_for(page)
+        ok = len(got) == want and (needle is None or (got and needle in got[0]))
+        print(('PASS: ' if ok else 'FAIL: ') + name + ('' if ok else ' -> %r' % (got,)))
+        if not ok:
+            bad += 1
+    print('selftest: %d case(s), %d wrong' % (len(cases), bad))
+    return 1 if bad else 0
 
 
 def capabilities():
     """What build-identity.json carries: the ids and sentences, and the needles each one is asserted with."""
     return [
-        {'id': g['id'], 'says': g['says'], 'absent': g['absent'], 'present': g['present']}
+        {'id': g['id'], 'says': g['says'], 'absent': g.get('absent') or [], 'present': g.get('present') or [],
+         'together': g.get('together') or []}
         for g in GUARDS
     ]
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if '--self-test' in argv:
+        return self_test()
     ap = argparse.ArgumentParser()
     ap.add_argument('--page', required=True)
     ap.add_argument('--capabilities', action='store_true')
@@ -115,7 +198,7 @@ def main(argv=None):
         print('%s %d' % (name, int(m.group(1)) * 10000 + int(m.group(2)) * 100 + int(m.group(3))))
         return 0
 
-    problems = [g['refuses'] for g in GUARDS if not holds(text, g)]
+    problems = refusals(text)
     if args.shell_version:
         # THE STAMP IS THE SITE'S CONTENT ID NOW, AND THIS CHECK STILL DEMANDED A RELEASE NUMBER. The page's
         # <meta name="build"> moved to the content id at 1.5.321 (build.sh writes it from build-id.py), and
