@@ -87,7 +87,18 @@ export function parse(text) {
     // reported every correct hook as broken.
     const me = line.match(/^\s{10}([A-Z_][A-Z0-9_]*):\s*(.+?)\s*$/);
     if (me) { step.env[me[1]] = me[2].replace(/^['"]|['"]$/g, ''); }
-    if (/^\s{8}run:\s*/.test(line)) { step.run = ''; step.inRun = true; continue; }
+    /* A ONE-LINE run IS STILL A run. This read the body from the lines AFTER `run:` and threw away whatever sat on
+       the `run:` line itself, so `run: DATUM_BUILD_PRODUCT=x node ...` came back as an empty body and the hook it
+       carries was reported missing. Measured 2026-12-28: the rooms lane's fix was correct and this check told them
+       it was wrong - a check that cannot look, reporting a verdict, which is the shape this file exists to stop.
+       The inline text is the first line of the body; a bare `run:` opens a block as before. */
+    const inline = line.match(/^\s{8}run:\s*(.*)$/);
+    if (inline) {
+      const rest = inline[1].trim();
+      step.run = rest && !/^[|>][-+]?$/.test(rest) ? rest + '\n' : '';
+      step.inRun = true;
+      continue;
+    }
     if (step.inRun) { step.run += line + '\n'; continue; }
   }
   return { inputs, jobs, topPermissions };
@@ -162,6 +173,18 @@ jobs:
     ['a begin step with no version is caught', good.replace('          DATUM_BUILD_VERSION: 1.2.3\n', ''), 1],
     ['a finish step without always() is caught', good.replace("if: ${{ always() }}", "if: ${{ success() }}"), 1],
     ['no finish step at all is caught', good.replace(/      - name: Stop this job's build status lease[\s\S]*$/, ''), 1],
+    /* THE SAME HOOK, WRITTEN AS A ONE-LINER. A step whose run: carries its command on the same line is as valid as
+       a block, and this reader used to drop that text - so a correct fix written inline was reported as a missing
+       hook. Both shapes must read the same, in both directions: the one-liner passes here, and the same one-liner
+       with its hook removed is still caught. */
+    ['a one-line run carrying the version passes', good
+      .replace('          DATUM_BUILD_VERSION: 1.2.3\n', '')
+      .replace('      - name: Record this public build as in progress',
+        '      - name: Record this public build as in progress\n        run: DATUM_BUILD_VERSION=1.2.3 node tools/release/build-status.mjs begin'), 0],
+    ['a one-line run with no version anywhere is still caught', good
+      .replace('          DATUM_BUILD_VERSION: 1.2.3\n', '')
+      .replace('      - name: Record this public build as in progress',
+        '      - name: Record this public build as in progress\n        run: echo nothing here'), 1],
   ];
   let failed = 0;
   for (const [label, text, want] of cases) {
