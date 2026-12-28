@@ -267,6 +267,7 @@ jobs:
           esac
           echo "published $TAG with all $WANT assets written"
           bash tools/release/provenance-step.sh $TAG
+          bash tools/release/name-the-commit.sh "$TAG" --commit "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --soft-3
       - name: Ask the download feed to rebuild, and wait for it
         shell: bash
         env:
