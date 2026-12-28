@@ -90,14 +90,6 @@ jobs:
         run: |
           set -uo pipefail
           newest=$(bash tools/release/feed-dirty.sh newest --repo "$GITHUB_REPOSITORY" | tail -1)
-          if [ -n "$newest" ]; then
-            echo "due=true" >> "$GITHUB_OUTPUT"
-            echo "DUE: the feed is marked dirty by run ${newest%% *}; the writer will answer every mark up to that run id."
-            exit 0
-          fi
-          # No mark. The one thing a mark cannot express: a release can be PULLED after the page was built, and
-          # nothing tells us when. That is what the 37 */4 clock in the writer was for, and this check is its
-          # condition, so the backstop survives without a second schedule.
           gen=$(curl -A "datum-ci" -sS --max-time 20 "$SITE/versions.json?cb=$(date +%s%N)" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
           backstop=$(( 4 * 60 ))
           age=""
@@ -105,13 +97,27 @@ jobs:
             gen_s=$(date -d "$gen" +%s 2>/dev/null || true)
             [ -n "$gen_s" ] && age=$(( ( $(date -u +%s) - gen_s ) / 60 ))
           fi
-          if [ -n "${age:-}" ] && [ "$age" -gt "$backstop" ]; then
+          # THE TRUTH IS THE RELEASE LIST, NOT THE MARK. A mark is an optimisation: it says "something happened,
+          # look". The document names releases, so the feed is due whenever the release list names a release the
+          # document predates - whatever any mark says, and whatever the document's age. Measured 2026-12-28:
+          # with no mark, a document 66 minutes older than the newest release was "NOT DUE" against a 240-minute
+          # backstop, and /version answered 2.2.98 while the site served 2.2.99.
+          # The decision itself lives in tools/release/feed-due-decide.sh so it can be tested without a network:
+          # the backstop first (has the document stopped moving?), then "the document already names every
+          # release" (nothing to do, mark or no mark), then the mark, then the release list.
+          newest_release=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
+            --jq '[.[] | select(.draft == false) | .published_at] | map(select(. != null)) | max' 2>/dev/null || true)
+          set +e
+          verdict=$(bash tools/release/feed-due-decide.sh --mark "${newest:-}" --generated "${gen:-}" \
+            --newest-release "${newest_release:-}" --age-minutes "${age:-}" --backstop "$backstop")
+          drc=$?
+          set -e
+          printf '%s\n' "$verdict"
+          if [ "$drc" = "0" ]; then
             echo "due=true" >> "$GITHUB_OUTPUT"
-            echo "DUE: nothing is marked dirty, but the live feed is ${age} minutes old against the ${backstop}-minute backstop, so the writer regenerates it."
-            exit 0
+          else
+            echo "due=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "due=false" >> "$GITHUB_OUTPUT"
-          echo "NOT DUE: no mark, and the live feed is ${age:-unreadable} minutes old against a ${backstop}-minute backstop. Nothing was asked of the writer."
       - name: Ask the writer, unless one is already running
         if: steps.due.outputs.due == 'true'
         env:
