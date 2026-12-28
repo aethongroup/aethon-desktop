@@ -88,6 +88,43 @@ load_blocked() {
   return 0
 }
 
+# THE HELD DECLARATION IS THE SAME FILE THE TIME GATE READS, AND UNTIL NOW THIS GATE DID NOT READ IT.
+# tools/release/parity-held-reasons.json declares the macOS runner wall - a bare `mac` and `mac-intel` entry
+# since 2026-12-23T03:29:17Z naming the runs that were refused a runner - and tools/release/version-parity.mjs
+# has honoured it since 2026-12-24. This gate, which measures the NUMBER rather than the time, kept its own
+# separate (and empty) table, so every hour it named cortex, forge, ident and prism as drift and every one of
+# those four was the mac leg sitting on the number it last managed to build at. Measured 2026-12-28 on run
+# 52226659521: five products red, five mac legs, one recorded outage. A gate that reds hourly on a known hole
+# with a recorded reason teaches everyone to ignore the row, which is worse than not having the row.
+#
+# So: one fact, one file. A held row prints HELD with the reason and its source, and the run passes on it. The
+# declaration explains a row published AT OR BEFORE its `since` and nothing later - a mac release published
+# after it ends the declaration and the row is a disagreement again, so this cannot become an exemption.
+# Two macOS families of ONE product at two numbers are never held: the runner hole explains a mac row lagging
+# the other platforms, never two mac rows disagreeing with each other.
+HELD_FILE=${HELD_FILE:-$HERE/parity-held-reasons.json}
+HELD_JSON=""
+load_held() {
+  [ -r "$HELD_FILE" ] || { HELD_JSON='{"held":{}}'; return 0; }
+  HELD_JSON=$(cat "$HELD_FILE")
+  printf '%s' "$HELD_JSON" | jq -e '.held | type=="object"' >/dev/null 2>&1 || {
+    echo "COULD-NOT-RUN: $HELD_FILE is not a held declaration (.held is not an object), so every row here would be read as a drift"; return 3; }
+  local n
+  n=$(printf '%s' "$HELD_JSON" | jq -r '[.held | to_entries[] | select(.key|startswith("_")|not) | select(((.value.reason // "")|length) == 0)] | length' 2>/dev/null)
+  if [ "${n:-1}" != "0" ]; then
+    echo "COULD-NOT-RUN: $HELD_FILE has ${n:-?} held entr(ies) with no reason, and a declaration with no reason is a silence wearing a reason's clothes"; return 3
+  fi
+  return 0
+}
+held_entry() { # <product> <platform> -> "since<TAB>reason<TAB>source"; a product-scoped key wins over a bare one
+  printf '%s' "$HELD_JSON" | jq -r --arg p "$1" --arg os "$2" '
+    (.held[$p + ":" + $os] // .held[$os] // null) as $e
+    | if $e == null then "" else "\($e.since // "no since date")\t\($e.reason)\t\($e.source // "no source recorded")" end' 2>/dev/null | head -1
+}
+is_mac_platform() { case "$1" in mac|mac-intel|macos|mac-arm64) return 0 ;; *) return 1 ;; esac; }
+# A HELD MAC ROW EXPLAINS A MAC LEG AGAINST THE OTHER PLATFORMS, NOT TWO MAC LEGS AGAINST EACH OTHER.
+mac_pair_disagrees() { is_mac_platform "$1" && is_mac_platform "$2"; }
+
 blocked_entry() { # <platform> -> the declaration for it, or empty
   printf '%s' "$BLOCKED_JSON" | jq -r --arg p "$1" '.blocked[] | select(.platform==$p) | "\(.since)\t\(.reason)\t\(.evidence // "no evidence recorded")"' 2>/dev/null | head -1
 }
@@ -225,7 +262,7 @@ product_of() { # the product a family belongs to: the tag family minus its platf
 }
 
 check_all() {
-  local families products p f plat v vrc bad=0 unmeasured=0 declared=0 blocked=0
+  local families products p f plat v vrc bad=0 unmeasured=0 declared=0 blocked=0 held=0
   # A note or any other non-object entry in release_platforms is skipped rather than read as a family: one
   # string in that map made jq abort and this compared a single product while printing nothing about the rest.
   families=$(jq -r '.release_platforms | to_entries[] | select(.value|type=="object") | select(.value.platforms) | .key' "$HERE/products.json" 2>/dev/null)
@@ -264,6 +301,17 @@ check_all() {
           # one case where the block explains everything was the one case it never reached. A declaration with
           # a reason is read as a decision here too, and the row still prints what is missing.
           local bent
+          # A PLATFORM THE DECLARATION NAMES NEVER SHIPPED AT ALL, WHICH IS ITS OWN SENTENCE. lucid's mac has no
+          # release carrying a dmg at any number, so it is not "behind" - it is missing, and the reason it is
+          # missing is the one the declaration holds. Both facts print.
+          local heldn
+          heldn=$(held_entry "$p" "$plat")
+          if [ -n "$heldn" ]; then
+            local hns=${heldn%%$'\t'*}; local hnr=${heldn#*$'\t'}; local hnreason=${hnr%%$'\t'*}; local hnsource=${hnr#*$'\t'}
+            echo "HELD: $f declares $plat and no published release carries a $plat asset, so that platform has never shipped at any number; $plat is declared since $hns - $hnreason ($hnsource)"
+            held=$((held+1))
+            continue
+          fi
           bent=$(blocked_entry "$plat")
           if [ -n "$bent" ]; then
             echo "BLOCKED: $f declares $plat and no published release carries a $plat asset; $plat is declared blocked since ${bent%%$'\t'*} - ${bent#*$'\t'}"
@@ -286,6 +334,26 @@ check_all() {
             lag_ver=$first; lag_name=$first_name; lag_pub=$first_pub; lead_ver=$v; lead_name="$f/$plat"
           fi
           lag_plat=${lag_name##*/}; lead_plat=${lead_name##*/}
+          if mac_pair_disagrees "$lag_plat" "$lead_plat"; then
+            echo "DISAGREE: $p is $lag_ver on $lag_name and $lead_ver on $lead_name - two macOS families of one product are at two numbers, and the runner hole explains a mac leg lagging the other platforms, never two mac legs disagreeing with each other"
+            bad=1
+            versions="$versions $v"
+            continue
+          fi
+          heldn=$(held_entry "$p" "$lag_plat")
+          if [ -n "$heldn" ]; then
+            local hsince=${heldn%%$'\t'*}; local hrest=${heldn#*$'\t'}; local hreason=${hrest%%$'\t'*}; local hsource=${hrest#*$'\t'}
+            if [ -n "$lag_pub" ] && [ "${lag_pub%%T*}" \> "${hsince%%T*}" ]; then
+              echo "STALE HELD DECLARATION: $lag_plat is declared held since $hsince, but $lag_name published on ${lag_pub%%T*} - after the declaration - so the declaration has expired and this row is a disagreement again. Remove or re-measure the $lag_plat entry in tools/release/parity-held-reasons.json."
+              echo "DISAGREE: $p is $lag_ver on $lag_name and $lead_ver on $lead_name - one product, two numbers"
+              bad=1
+            else
+              echo "HELD: $lag_plat $lag_ver against $lead_plat $lead_ver - $p's platforms are two numbers apart, and $lag_plat is behind on a declared hole since $hsince: $hreason ($hsource). Not a drift while the declaration stands; a $lag_plat release published after $hsince ends it, and the row prints both numbers so the gap stays visible."
+              held=$((held+1))
+            fi
+            versions="$versions $v"
+            continue
+          fi
           decl=$(blocked_entry "$lag_plat")
           if [ -n "$decl" ]; then
             since=${decl%%$'\t'*}; rest=${decl#*$'\t'}; reason=${rest%%$'\t'*}; evidence=${rest#*$'\t'}
@@ -317,8 +385,8 @@ check_all() {
   [ "$declared" -gt 0 ] || { echo "COULD-NOT-RUN: no desktop platform is declared anywhere, so nothing was compared"; return 3; }
   if [ "$bad" -eq 1 ]; then return 1; fi
   if [ "$unmeasured" -eq 1 ]; then echo "COULD-NOT-RUN: at least one declared platform could not be read, so this run does not say every product is at one number"; return 3; fi
-  if [ "$blocked" -gt 0 ]; then
-    echo "PASS with $blocked BLOCKED row(s): every declared desktop platform is published, and the only products two numbers apart are the ones whose lagging side is a declared-blocked platform - each row above prints both numbers, the block's since date and its reason, so nothing here is a drift being excused."
+  if [ "$held" -gt 0 ] || [ "$blocked" -gt 0 ]; then
+    echo "PASS with $held HELD row(s) and $blocked BLOCKED row(s): every declared desktop platform is published or declared, and the only products two numbers apart are the ones whose lagging side carries a declaration - each row above prints both numbers, the declaration's since date, its reason and its source, so nothing here is a drift being excused."
     return 0
   fi
   echo "PASS: every declared desktop platform is published and each product is at one number"; return 0
@@ -347,6 +415,12 @@ J
   printf '{"blocked":[{"platform":"mac","reason":"fixture: mac cannot build","since":"2026-12-22","evidence":"fixture"}]}' > "$tmp/blocked.json"
   printf '{"blocked":[{"platform":"mac","reason":"fixture: mac cannot build","since":"2026-12-01","evidence":"fixture"}]}' > "$tmp/blocked-stale.json"
   printf '{"blocked":[{"platform":"mac","since":"2026-12-22"}]}' > "$tmp/blocked-noreason.json"
+  # THE HELD DECLARATION, which is the same file the time gate reads. The mac fixture published 2026-12-20, so
+  # a declaration since 2026-12-23 explains it and one since 2026-12-01 does not.
+  printf '{"held":{"mac":{"since":"2026-12-23T03:29:17Z","reason":"fixture: no macOS runner was granted","source":"fixture: probe run 52204625364"}}}' > "$tmp/held.json"
+  printf '{"held":{"mac":{"since":"2026-12-01T00:00:00Z","reason":"fixture: an old declaration","source":"fixture"}}}' > "$tmp/held-stale.json"
+  printf '{"held":{"mac":{"since":"2026-12-23T03:29:17Z"}}}' > "$tmp/held-noreason.json"
+  printf '{"held":{"lucid:mac":{"since":"2026-12-23T03:29:17Z","reason":"fixture: product-scoped","source":"fixture"}}}' > "$tmp/held-scoped.json"
   BLOCKED_FILE="$tmp/none.json"; load_blocked || exit 3
   case_run() { # name wanted file
     # read_releases FIRST: check_all compares against $RELEASES_JSON, and the self-test used to call it
@@ -373,18 +447,40 @@ J
   grep -q '^BLOCKED: mac 1.10.118 against' /tmp/pvp.out || { echo "FAIL the blocked row does not print both numbers"; bad=$((bad+1)); }
   grep -q 'since 2026-12-22' /tmp/pvp.out || { echo "FAIL the blocked row does not print the since date"; bad=$((bad+1)); }
   # Two rows, not one: mac is compared against windows and against linux, and each comparison is its own row.
-  grep -q 'PASS with 2 BLOCKED row' /tmp/pvp.out || { echo "FAIL the pass does not count the blocked rows"; bad=$((bad+1)); }
+  grep -q 'PASS with 0 HELD row(s) and 2 BLOCKED row(s)' /tmp/pvp.out || { echo "FAIL the pass does not count the blocked rows"; bad=$((bad+1)); }
   BLOCKED_FILE="$tmp/blocked-stale.json"; load_blocked || exit 3
   case_run 'a declaration older than the lagging side is stale and the row is a disagreement' 1 "$tmp/behind.json"
   grep -q 'STALE DECLARATION' /tmp/pvp.out || { echo "FAIL the stale declaration is not named"; bad=$((bad+1)); }
   BLOCKED_FILE="$tmp/blocked-noreason.json"
   if load_blocked >/tmp/pvp.out 2>&1; then echo "FAIL a declaration with no reason was accepted"; bad=$((bad+1));
   else echo "ok   a declaration with no reason is refused"; fi
+  # THE HELD DECLARATION, FOUR WAYS: it explains a mac row that lags, it stops explaining once the mac side
+  # publishes after it, it is refused with no reason, and it never explains two macOS families of one product.
+  HELD_FILE="$tmp/held.json"; load_held || exit 3
+  case_run 'a mac row behind on a declared hole passes and prints the hole' 0 "$tmp/behind.json"
+  grep -q '^HELD: mac 1.10.118 against' /tmp/pvp.out || { echo "FAIL the held row does not print both numbers"; bad=$((bad+1)); }
+  grep -q 'no macOS runner was granted' /tmp/pvp.out || { echo "FAIL the held row does not print the reason"; bad=$((bad+1)); }
+  grep -q 'probe run 52204625364' /tmp/pvp.out || { echo "FAIL the held row does not print the source"; bad=$((bad+1)); }
+  HELD_FILE="$tmp/held-stale.json"; load_held || exit 3
+  case_run 'a declaration older than the mac side is stale and the row is a disagreement' 1 "$tmp/behind.json"
+  grep -q 'STALE HELD DECLARATION' /tmp/pvp.out || { echo "FAIL the stale held declaration is not named"; bad=$((bad+1)); }
+  HELD_FILE="$tmp/held-noreason.json"
+  if load_held >/tmp/pvp.out 2>&1; then echo "FAIL a held declaration with no reason was accepted"; bad=$((bad+1));
+  else echo "ok   a held declaration with no reason is refused"; fi
+  HELD_FILE="$tmp/held-scoped.json"; load_held || exit 3
+  if [ -n "$(held_entry lucid mac)" ]; then echo "ok   a product-scoped held key is read"; else echo "FAIL a product-scoped held key was not read"; bad=$((bad+1)); fi
+  if mac_pair_disagrees mac mac-intel && ! mac_pair_disagrees mac windows; then echo "ok   two macOS families are a pair the hole never explains"; else echo "FAIL the macOS pair rule is wrong"; bad=$((bad+1)); fi
+  # A held declaration for another product's mac does not explain lucid's row.
+  printf '{"held":{"forge:mac":{"since":"2026-12-23T03:29:17Z","reason":"fixture: forge only","source":"fixture"}}}' > "$tmp/held-other.json"
+  BLOCKED_FILE="$tmp/none.json"; load_blocked || exit 3
+  HELD_FILE="$tmp/held-other.json"; load_held || exit 3
+  case_run 'a held declaration for another product does not explain this row' 1 "$tmp/behind.json"
   rm -rf "$tmp"
-  if [ "$bad" -eq 0 ]; then echo 'SELF-TEST OK: 7 cases - agreement passes, a number behind is refused by name, a platform that never shipped is named missing, an unreadable list is could-not-look, a declared-blocked row passes with both numbers and its date, a stale declaration turns the row back into a disagreement, and a declaration with no reason is refused'; exit 0; fi
+  if [ "$bad" -eq 0 ]; then echo 'SELF-TEST OK: 14 cases - agreement passes, a number behind is refused by name, a platform that never shipped is named missing, an unreadable list is could-not-look, a declared-blocked row passes with both numbers and its date, a stale declaration turns the row back into a disagreement, a declaration with no reason is refused, and the held declaration explains a mac row that lags, expires when the mac side publishes after it, is refused with no reason, is read product-scoped, and never explains two macOS families of one product'; exit 0; fi
   echo "selftest FAILED: $bad case(s)"; exit 1
 fi
 
 read_releases || exit $?
 load_blocked || exit $?
+load_held || exit $?
 check_all

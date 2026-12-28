@@ -5,6 +5,12 @@ name: A product's platforms are at one number
 # whose declaration carries more than one desktop family, the newest published version of each must be the
 # same, and a declared platform with no release at all is named MISSING rather than passing.
 #
+# A RECORDED HOLE IS NOT A DRIFT, AND IT IS NOT SILENCE EITHER. The macOS runner wall is declared once, in
+# tools/release/parity-held-reasons.json - the same file the time gate reads - and a mac row that lags on that
+# declaration prints HELD with the reason, the source and both numbers, so the run passes on "mac is behind and
+# here is why" instead of reding every hour on an outage nobody can close. Two macOS families of one product at
+# two numbers are never held, and a mac release published after the declaration ends it.
+#
 # It reads the tag list with ls-remote (no API budget) and then the newest release of each family by tag, so
 # it sees every family rather than a window of the newest hundred releases - the first version of this read
 # that window and reported seven desktop families as never having shipped any platform.
@@ -27,11 +33,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: The suite proves it can still go red
-        # Four planted cases, in the script rather than in a lane's transcript: agreement passes, a number
-        # behind is refused by name, a platform that never shipped is named missing, and an unreadable list
-        # is could-not-look. A rule with no planted case has never been seen refusing.
+        # Fourteen planted cases, in the script rather than in a lane's transcript: agreement passes, a number
+        # behind is refused by name, a platform that never shipped is named missing, an unreadable list is
+        # could-not-look, and the held declaration explains a mac row that lags, expires when the mac side
+        # publishes after it, is refused with no reason, is read product-scoped, and never explains two macOS
+        # families of one product. A rule with no planted case has never been seen refusing.
         run: bash tools/release/platform-version-parity.sh --selftest
-      - name: Every declared desktop platform is published, and at one number per product
+      - name: Every declared desktop platform is published or declared, and at one number per product
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash tools/release/platform-version-parity.sh --repo "$GITHUB_REPOSITORY"
