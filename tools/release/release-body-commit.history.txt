@@ -16,6 +16,38 @@
 # Seeded 2026-12-23 from 1940 releases read (every page; 88 drafts excluded, 107 published
 # after the rule and judged on their own), against 1745 pre-rule tags: 1433 debt,
 # 312 seen.
+# RE-SEEDED 2026-12-28: THE SEEN HALF INHERITED A READING ERROR. This file was seeded by a reader that took the
+# first hex run in a body for a commit. It was not: the fleet's bodies carry a web build stamp (20261208131139), a
+# console build id (ident-console/f63d84ce8035), an md5 of a packaged page, or a shell build id ("built from the
+# shell 9fb4471d4c04"), and the old reader credited each of them as a commit. 45 tags were recorded here as "seen"
+# - present at the seed with a commit in the body - and none of them has ever named a commit. All 45 were opened
+# on 2026-12-28 and each one's credited string is in the list below with what it actually is; the corrected reader
+# (tools/release/release-body-commit.mjs, the commit that taught commitInBody that a shell build id is not a
+# commit) reads none of them as a commit, and none of the 45 bodies shows a line that was removed. They were moved
+# from "seen" to "debt" here, in one act, rather than edited one at a time, so that the file says what changed and
+# why instead of leaving the next reader to wonder why 45 particular lines moved.
+#
+# The same error under-counted the debt half: the first red run after the fix (52318311155) read 1476 legacy
+# bodies naming no commit against the 1433 recorded here, and the 43 it did not know about are bodies the old
+# reader credited the same way. They are not added here - the file records what was seeded, and a tag the seed
+# never saw is the recording gap the run already prints - but the count is now 1433 + 45 and the next reading
+# should agree with it.
+#
+# THE 45, with the string the old reader credited and what that string is:
+#   cortex-android-v5.16.11 .. v5.16.19, cortex-full-android-v5.16.16, cortex-desktop-v5.84.0,
+#   -v5.84.0-r14, -r15, -v5.85.0-r21, -v5.86.0-r23, -v5.87.0-r24    the web build stamp, 14 digits, e.g.
+#       "This package carries the live CORTEX web build 20261208131139, read back ..."
+#   ident-android-v2.2.19, v2.2.21, v2.2.23, v2.2.24, ident-android-store-v2.2.18, v2.2.20, v2.2.22, v2.2.24,
+#   v2.2.26, v2.2.28, ident-v2.2.75    the console build id, e.g. "the console page inside this package is
+#       ident-console/f63d84ce8035", or "Web build inside the app: ident-console/e79cb6a/c466cf19116a"
+#   almahdy-android-v1.0.18, v1.0.30    an md5 of the store page, e.g. "the store's page at build vbad7247
+#       (md5 fd5297f052e02a410c3e2d8400523157)"
+#   lucid-android-v1.9.5 .. v1.9.12, lucid-payload-v62, v63, lucid-web-v61    the packaged page's md5, e.g.
+#       "Packaged web index md5 c931a876fb9a8ab108a3f44f0071fa7c"
+#   prism-android-v1.0.50, prism-payload-v88, v89    an md5 of a packaged file
+#   nur-desktop-v0.1.3    its build.json build id, 16 hex
+#   orion-desktop-v0.5.4, v0.5.5    the shell build id, e.g. "built from the shell 9fb4471d4c04 that ..."
+
 debt aethon-hub-v1.8.6-1
 debt aethon-v1.8.6
 debt alhayat-android-v2.3.0
@@ -1522,24 +1554,24 @@ seen alhayat-room-desktop-v1.5.67
 seen alhayat-room-desktop-v1.5.70
 seen alhayat-room-desktop-v1.5.73
 seen alhayat-room-desktop-v1.5.75
-seen almahdy-android-v1.0.18
-seen almahdy-android-v1.0.30
-seen cortex-android-v5.16.11
-seen cortex-android-v5.16.12
-seen cortex-android-v5.16.13
-seen cortex-android-v5.16.14
-seen cortex-android-v5.16.15
-seen cortex-android-v5.16.16
-seen cortex-android-v5.16.17
-seen cortex-android-v5.16.18
-seen cortex-android-v5.16.19
-seen cortex-desktop-v5.84.0
-seen cortex-desktop-v5.84.0-r14
-seen cortex-desktop-v5.84.0-r15
-seen cortex-desktop-v5.85.0-r21
-seen cortex-desktop-v5.86.0-r23
-seen cortex-desktop-v5.87.0-r24
-seen cortex-full-android-v5.16.16
+debt almahdy-android-v1.0.18
+debt almahdy-android-v1.0.30
+debt cortex-android-v5.16.11
+debt cortex-android-v5.16.12
+debt cortex-android-v5.16.13
+debt cortex-android-v5.16.14
+debt cortex-android-v5.16.15
+debt cortex-android-v5.16.16
+debt cortex-android-v5.16.17
+debt cortex-android-v5.16.18
+debt cortex-android-v5.16.19
+debt cortex-desktop-v5.84.0
+debt cortex-desktop-v5.84.0-r14
+debt cortex-desktop-v5.84.0-r15
+debt cortex-desktop-v5.85.0-r21
+debt cortex-desktop-v5.86.0-r23
+debt cortex-desktop-v5.87.0-r24
+debt cortex-full-android-v5.16.16
 seen cortex-full-android-v5.87.2
 seen cortex-payload-va1e15fe
 seen eon-desktop-v1.12.23
@@ -1592,20 +1624,20 @@ seen forge-android-v1.0.53
 seen forge-android-v1.0.56
 seen forge-android-v1.0.9
 seen forge-web-vf17b3cd
-seen ident-android-store-v2.2.18
-seen ident-android-store-v2.2.20
-seen ident-android-store-v2.2.22
-seen ident-android-store-v2.2.24
-seen ident-android-store-v2.2.26
-seen ident-android-store-v2.2.28
-seen ident-android-v2.2.19
-seen ident-android-v2.2.21
-seen ident-android-v2.2.23
-seen ident-android-v2.2.24
+debt ident-android-store-v2.2.18
+debt ident-android-store-v2.2.20
+debt ident-android-store-v2.2.22
+debt ident-android-store-v2.2.24
+debt ident-android-store-v2.2.26
+debt ident-android-store-v2.2.28
+debt ident-android-v2.2.19
+debt ident-android-v2.2.21
+debt ident-android-v2.2.23
+debt ident-android-v2.2.24
 seen ident-android-v2.2.25
 seen ident-android-v2.2.27
 seen ident-android-v2.2.29
-seen ident-v2.2.75
+debt ident-v2.2.75
 seen ident-web-v488675a-s756d5a4
 seen ident-web-v68bb286-s756d5a4
 seen ident-web-v97ce1ab-s756d5a4
@@ -1675,13 +1707,13 @@ seen lucid-android-v1.10.85
 seen lucid-android-v1.10.86
 seen lucid-android-v1.10.88
 seen lucid-android-v1.10.99
-seen lucid-android-v1.9.10
-seen lucid-android-v1.9.11
-seen lucid-android-v1.9.12
-seen lucid-android-v1.9.5
-seen lucid-android-v1.9.6
-seen lucid-android-v1.9.7
-seen lucid-android-v1.9.8
+debt lucid-android-v1.9.10
+debt lucid-android-v1.9.11
+debt lucid-android-v1.9.12
+debt lucid-android-v1.9.5
+debt lucid-android-v1.9.6
+debt lucid-android-v1.9.7
+debt lucid-android-v1.9.8
 seen lucid-android-v1.9.95
 seen lucid-desktop-linux-v1.10.48
 seen lucid-desktop-linux-v1.10.49
@@ -1734,9 +1766,9 @@ seen lucid-desktop-v1.10.86
 seen lucid-desktop-v1.10.88
 seen lucid-desktop-v1.10.99
 seen lucid-desktop-win-v1.10.49
-seen lucid-payload-v62
-seen lucid-payload-v63
-seen lucid-web-v61
+debt lucid-payload-v62
+debt lucid-payload-v63
+debt lucid-web-v61
 seen nur-android-v1.0.11
 seen nur-android-v1.0.12
 seen nur-android-v1.0.13
@@ -1747,20 +1779,20 @@ seen nur-android-v1.0.8
 seen nur-android-v1.0.9
 seen nur-desktop-v0.1.11
 seen nur-desktop-v0.1.12
-seen nur-desktop-v0.1.3
+debt nur-desktop-v0.1.3
 seen nur-desktop-v0.1.9
-seen orion-desktop-v0.5.4
-seen orion-desktop-v0.5.5
+debt orion-desktop-v0.5.4
+debt orion-desktop-v0.5.5
 seen orion-desktop-v0.5.7
 seen orion-desktop-v0.6.4
 seen orion-desktop-v0.6.6
 seen orion-desktop-v0.6.7
 seen orion-desktop-v0.6.8
-seen prism-android-v1.0.50
+debt prism-android-v1.0.50
 seen prism-payload-v2699
 seen prism-payload-v2700
-seen prism-payload-v88
-seen prism-payload-v89
+debt prism-payload-v88
+debt prism-payload-v89
 failcount 2026-12-26T11:30:43Z 557 of 2113
 failcount 2026-12-26T19:59:52Z 559 of 2028, window narrowed 2113 to 2028, two more unamended bodies in view
 failcount 2026-12-28T11:18:32Z 559 of 2201
