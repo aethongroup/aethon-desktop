@@ -181,7 +181,15 @@ else
       FEED_RUN=""
       for ATTEMPT in 1 2; do
         BEFORE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-        if ! gh workflow run downloads-page.yml --repo "$REPO" --ref main; then
+        # writer=1 IS THE GENERATION PATH, AND THIS CALLER EXPECTS A GENERATION. A bare dispatch is an arrival:
+        # it marks the feed dirty and returns, and since 2026-12-28 it returns RED by name -
+        # "VERDICT: REFUSED-NO-GENERATION - this run never attempted a generation. It is red because the caller
+        # asked for one without writer=1." Measured that night: the PRISM 1.0.159 publish dispatched a bare run
+        # (52380082910), it refused, its nudge to feed-due answered NOT DUE because the document already named the
+        # release - and the release's assets had changed under that same tag, so the feed's three desktop rows kept
+        # the hashes of binaries from a cancelled run. A wrong hash on a download page is the one failure the feed
+        # exists to prevent. tools/release/ask-feed-rebuild.sh passes the same flag for the same reason.
+        if ! gh workflow run downloads-page.yml --repo "$REPO" --ref main -f writer=1; then
           echo "  feed dispatch attempt $ATTEMPT: the request was refused"
           continue
         fi

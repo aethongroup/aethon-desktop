@@ -165,6 +165,10 @@ fi
 if [ "$1" = "workflow" ] && [ "$2" = "run" ]; then
   feed="$FIX/feed-runs.json"
   [ -f "$feed" ] || { echo "fakegh: no feed runs at $feed" >&2; exit 1; }
+  # WHAT THE CALLER ASKED FOR, KEPT. A dispatch of this workflow is either a generation (writer=1) or a mark that
+  # returns, and the two are one flag apart - so the fixture records the arguments the way the real API records the
+  # inputs, and a case can assert which of the two the caller asked for instead of only that it dispatched.
+  printf '%s\n' "$*" >> "$FIX/feed-dispatch.args"
   # The dispatch creates a run, and the run is what proves the dispatch. A queued run with a fresh createdAt is
   # what the real API returns a second after accepting the request.
   next=$(jq '[.[].databaseId] | max // 900000' "$feed")

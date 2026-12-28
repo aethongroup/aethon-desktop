@@ -134,6 +134,10 @@ feedcase() {  # $1 = dir, $2 = the runs the API already has, $3 = "dispatched" o
   if printf '%s' "$OUT" | grep -q "feed state: $3"; then echo "   ASSERT feed state $3: PASS"; else echo "   ASSERT feed state $3: FAIL"; fi
   if [ "$3" = dispatched ]; then
     if printf '%s' "$OUT" | grep -q "dispatched the feed regeneration for lucid-desktop-v1.10.73"; then echo "   ASSERT it names the run it dispatched: PASS"; else echo "   ASSERT it names the run it dispatched: FAIL"; fi
+    # AND THAT IT ASKED FOR A GENERATION. A dispatch without writer=1 marks the feed dirty and returns - a run that
+    # looks dispatched and regenerates nothing, which is how a publish left three desktop rows naming the hashes of a
+    # cancelled run on 2026-12-28. The fake records the arguments, so the assertion is about what was asked for.
+    if [ -f "$1/feed-dispatch.args" ] && grep -q -- '-f writer=1' "$1/feed-dispatch.args"; then echo "   ASSERT the dispatch asks for a generation (writer=1): PASS"; else echo "   ASSERT the dispatch asks for a generation (writer=1): FAIL"; fi
   else
     if printf '%s' "$OUT" | grep -q "was not dispatched again"; then echo "   ASSERT it says why it did not dispatch: PASS"; else echo "   ASSERT it says why it did not dispatch: FAIL"; fi
   fi

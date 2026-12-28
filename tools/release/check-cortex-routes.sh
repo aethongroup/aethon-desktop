@@ -59,7 +59,7 @@ STUB
   if [ "$rc" = 1 ] && grep -q 'FAIL: /version/cortex/linux never reported 9.9.9' <<<"$out" && grep -q 'last answer was 9.9.8' <<<"$out" && ! grep -q 'FAIL: /version/cortex/windows' <<<"$out" \
      && grep -q 'release edit cortex-desktop-v9.9.9 .*--draft=true' "$T/gh.log" && grep -q 'set back to draft' <<<"$out" \
      && grep -q 'workflow run dl-worker-deploy.yml' "$T/gh.log" && grep -q 'router deploy requested' <<<"$out" \
-     && grep -q 'workflow run downloads-page.yml' "$T/gh.log" && grep -q 'publisher requested' <<<"$out"; then
+     && grep -q 'workflow run downloads-page.yml -f writer=1' "$T/gh.log" && grep -q 'publisher requested' <<<"$out"; then
     echo "self-test ok: a linux route that never moves fails naming linux and both versions, and the release goes back to draft"
   else bad=$((bad+1)); echo "self-test FAIL: stale linux route not handled for its reason (exit $rc): $out"; fi
   scen 9.9.8
@@ -159,8 +159,11 @@ if [ "$fail" != 0 ]; then
     # regenerates it. feed-freshness deliberately waits 45 minutes before treating that as a fault, so waiting for it is
     # waiting for a window that exists to avoid noise, not to fix this. Measured 2026-12-14: ORION and Al-Hayat 404'd on
     # every platform from the pull until the publisher was run by hand.
-    if gh workflow run downloads-page.yml >/dev/null 2>&1; then
-      echo "publisher requested: downloads-page.yml, so the feed stops naming $TAG"
+    # AND WITH writer=1, because this caller expects a generation too: a bare dispatch marks the feed dirty and
+    # returns, which since 2026-12-28 is a red REFUSED-NO-GENERATION and leaves the feed naming the pulled tag -
+    # the 404 on every platform this branch exists to prevent.
+    if gh workflow run downloads-page.yml -f writer=1 >/dev/null 2>&1; then
+      echo "publisher requested: downloads-page.yml (writer=1), so the feed stops naming $TAG"
     else
       echo "FAIL: the pull could not request the publisher (downloads-page.yml); the feed may keep naming $TAG and every download for it may answer 404"
     fi
