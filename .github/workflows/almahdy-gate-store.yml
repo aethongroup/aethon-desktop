@@ -327,6 +327,15 @@ jobs:
           [ "$S" = "401" ] || { echo "FAIL: /api/state is $S after the seed (must refuse without a session)"; exit 1; }
           echo "the store has an owner and both endpoints refuse without a session"
 
+      # The storage format first, before the proof that depends on it. Without this, a shape fault surfaces
+      # ninety seconds later as "arm 1 never saw the snapshot served", which is true but is the symptom.
+      # Milliseconds, no network, reads three files.
+      - name: the snapshot's storage format is what the reader expects (this moves with the format, in the same commit)
+        shell: bash
+        run: |
+          set -e
+          node almahdy-store-src/check/snapshot-shape.mjs .
+
       # ---------------------------------------------------------------------------------------------------
       # THE SNAPSHOT CACHE, PROVED WHERE IT CAN ACTUALLY BE PROVED.
       # Main's three properties for the 1.0.50 snapshot: it matches the current version or it falls back

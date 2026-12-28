@@ -309,6 +309,9 @@ jobs:
           # sentence beside the verdict is derived from the rows. A test nobody runs is a claim nobody checks.
           bash almahdy-android-src/gate/tests/verdict-arms-test.sh
           bash almahdy-android-src/gate/tests/rows-count-test.sh
+          # The APK embeds the same worker the gate store deploys, so the snapshot's storage format must hold in
+          # the tree that ships and not only in the tree that deploys. Same check, same commit, both trees.
+          node almahdy-store-src/check/snapshot-shape.mjs .
 
       - uses: actions/setup-java@v4
         with:
