@@ -261,11 +261,17 @@ else
   # A finish attaches assets to a release that is already published, and a generation that stops reading at
   # the previous stamp would never see them. The caller that attached them says so, so the escape hatch is
   # not a thing anyone has to remember: --full-release-list makes this generation read the whole list.
+  # A REBUILD THAT DOES NOT GENERATE IS NOT A REBUILD. This caller waits for the run it dispatched to finish and
+  # only then lets anything downstream read a route - its own header records 2026-12-11, when the route answered
+  # the previous build because the deploy that writes it had not finished. Since 2026-12-28 a dispatch without
+  # writer=1 marks and returns red (5e1314922), so the run this waits on would conclude in seconds and every
+  # reader after it would read the previous deploy: the exact defect the wait was written for, made quieter.
+  # writer=1 says what this caller has always meant, and it is the only spelling that can carry a payload.
   if [ "${FULL_RELEASE_LIST:-0}" = "1" ]; then
-    dispatch_args=(-f full_release_list=true)
+    dispatch_args=(-f writer=1 -f full_release_list=true)
     echo "asking for a full release list: this run attached assets to a release that was already published"
   else
-    dispatch_args=()
+    dispatch_args=(-f writer=1)
   fi
   if ! out=$(gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" "${dispatch_args[@]}" 2>&1); then
     echo "FAIL: the release is public but the download feed rebuild could not be dispatched."
