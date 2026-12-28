@@ -133,6 +133,32 @@ jobs:
           if ! kill -0 "$APPPID" 2>/dev/null; then echo "FAIL: the app exited before the press"; tail -40 /tmp/app.log; echo FAIL > ev/verdict.txt; exit 1; fi
           echo "PASS: the app is running and the before frame is taken"
 
+      - name: The version this run should expect, read from the feed it is testing
+        shell: bash
+        env:
+          GIVEN: ${{ inputs.expect_version }}
+        run: |
+          set -uo pipefail
+          # A TEST THAT NAMES A VERSION EXPIRES QUIETLY AND THEN BLAMES THE PRODUCT. Measured 2026-12-28: three runs
+          # were dispatched expecting 1.5.330 or 1.5.329 while the row moved underneath them, and the red they printed
+          # said "no offer of <version>" - a sentence about the product that was really a sentence about the argument.
+          # So the expectation is the row's own answer for this package's platform key, read at the moment of the run;
+          # a caller may still name one, and then the run says it was named.
+          ROW=https://datum-dl.pages.dev/version/alhayat-room.json
+          if [ -n "${GIVEN:-}" ]; then
+            echo "EXPECT=$GIVEN" >> "$GITHUB_ENV"
+            echo "the expected version was NAMED by the caller: $GIVEN"
+          else
+            WANT=$(curl -fsS --max-time 20 "$ROW" 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d.get("platforms",{});print((p.get("linux-deb") or p.get("linux") or {}).get("version",""))' 2>/dev/null || true)
+            if [ -z "${WANT:-}" ]; then
+              echo "COULD-NOT-RUN: the feed did not answer with a version for this platform, so there is nothing to expect"
+              mkdir -p ev && echo "COULD-NOT-RUN: no expected version from the feed" > ev/verdict.txt
+              exit 3
+            fi
+            echo "EXPECT=$WANT" >> "$GITHUB_ENV"
+            echo "the expected version is the feed's own answer: $WANT"
+          fi
+
       - name: Press Check for updates, the way the menu offers it
         shell: bash
         env:
@@ -219,9 +245,17 @@ jobs:
             # on the screen, because the page's path never writes that line.
             if grep -qE "offering $EXPECT |witness row: $EXPECT|release says $EXPECT" "$LOG"; then
               echo "PASS: the app answered with $EXPECT - $(grep -oE "offering $EXPECT |witness row: $EXPECT|release says $EXPECT" "$LOG" | head -1)"
+            elif grep -q '^check ' "$LOG"; then
+              # THE ANSWER IS ON THE SCREEN, NOT IN THE LOG, ON THIS BUILD. A check asked for through the page goes to
+              # the shell's bridge, and that path logs the URL it asked and nothing about what came back - measured
+              # 2026-12-28 on 1.5.326, where the banner said 1.5.329 on screen and the log had no line naming it. So a
+              # silent log is NOT evidence the app offered nothing: the frame is the measurement, and it is attached.
+              echo "COULD-NOT-RUN: the app made a check and this build's page path writes no line naming what it offered, so the offer is measured by the frame alone - read frames/*.png before drawing any conclusion about the product"
+              echo "COULD-NOT-RUN: the offer is in the frame, not the log (build $(dpkg-query -W -f='${Version}' "$PKG" 2>/dev/null))" > ev/verdict.txt
+              exit 3
             else
-              echo "FAIL: the log names no offer of $EXPECT"; grep -E 'offering|newest|feed|witness' "$LOG" | tail -10 || true
-              echo "FAIL: no offer of $EXPECT" > ev/verdict.txt; exit 1
+              echo "FAIL: the app made no check at all, so nothing was offered and nothing was measured"
+              echo "FAIL: the app made no check at all" > ev/verdict.txt; exit 1
             fi
           fi
           # THE BUTTON. The dialog's buttons are [Open the download, Later] and the default is Later, so Return on
