@@ -329,6 +329,21 @@ jobs:
             *) echo "superseded=0" >> "$GITHUB_OUTPUT"; exit "$rc" ;;
           esac
 
+      # A HOLD IS NOT A SUCCESS. When the live Worker already serves a later commit that contains this
+      # one, every step below skips and the run used to end green - a green run that changed nothing, which
+      # reads in a summary as a ship. It ends non-zero instead, says HOLD in its first word, and names what
+      # it waits for and what closes it. The steps that read or change a deployment this run did not make
+      # are already gated on the same output and skip; the jobs that need this one skip with it.
+      - name: HOLD - the live Worker already serves a later commit that contains this one
+        if: env.HELD != '1' && steps.lineage.outputs.superseded == '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "HOLD: superseded - the live alhayat-room Worker already serves a later commit whose history contains this run's ($GITHUB_SHA), so the site already carries this change. Nothing was deployed and nothing is broken: it waits for nothing, and it is closed by that later commit, which is already live."
+          echo "::error title=HOLD - superseded::HOLD: the live alhayat-room Worker already serves a later commit whose history contains this run's ($GITHUB_SHA), so the site already carries this change. Nothing was deployed from this run, and nothing was cancelled."
+          echo "HOLD: superseded - a later commit is already live, so nothing was deployed from this run" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
       - name: Deploy the Worker
         if: env.HELD != '1' && steps.lineage.outputs.superseded != '1'
         # CF_API_TOKEN is the account's Worker deploy token, the one dl-worker-deploy.yml deploys aethon-dl

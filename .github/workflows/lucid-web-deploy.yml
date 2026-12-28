@@ -333,10 +333,11 @@ jobs:
             SERVED=$(curl -fsS --max-time 20 https://lucid-aethon.pages.dev/version.json | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{process.stdout.write(JSON.parse(d).build||'')}catch(e){process.stdout.write('')}})" || true)
             echo "the carriers say ${CARRIED:-nothing}; the live site serves ${SERVED:-nothing readable}"
             if [ -n "$CARRIED" ] && [ -n "$SERVED" ] && [ "$CARRIED" = "$SERVED" ]; then
-              echo "::notice title=Between cuts::this tree has moved since its last cut - its carriers name $CARRIED, which is what the site serves, and the bytes now derive $B. Nothing was deployed and nothing failed; the next cut writes $B."
+              echo "HOLD: between cuts - this tree has moved since its last cut. Its carriers name $CARRIED, which is what the site serves; the bytes now derive $B. Nothing was deployed and nothing is broken: it waits for the next cut, which closes it by stamping $B into the carriers (node tools/release/lucid-stamp.mjs --dir lucid-web --build $B) and committing them with the change that moved the id."; echo "::error title=HOLD - between cuts::HOLD: this tree has moved since its last cut - its carriers name $CARRIED, which is what the site serves, and the bytes now derive $B. Nothing was deployed; the next cut writes $B."
               echo "BETWEEN_CUTS=1" >> "$GITHUB_ENV"
               echo "ALREADY_COVERED=1" >> "$GITHUB_ENV"
-              exit 0
+              echo "HOLD: between cuts - the next cut stamps $B into the carriers" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
             fi
             echo "WHAT TO DO: this is not a code change. Run"
             echo "    node tools/release/lucid-stamp.mjs --dir lucid-web --build $B"
@@ -577,9 +578,10 @@ jobs:
           # painting it red teaches everyone to re-run until green. The step ends green, says so about this
           # surface, and the steps that would measure or change a deployment this run did not make skip.
           if [ "$rc" -eq 4 ]; then
-            echo "::notice title=Already covered::the live lucid-aethon build is newer than this run's and carries the same commit, so the site already has this change. Nothing was deployed from this run; the steps that read or change a deployment this run did not make are skipped."
+            echo "HOLD: already covered - the live lucid-aethon build is newer than this run's and carries the same commit, so the site already has this change. Nothing was deployed and nothing is broken: it waits for nothing, and it is closed by the sibling run of this commit that published first."; echo "::error title=HOLD - already covered::HOLD: the live lucid-aethon build is newer than this run's and carries the same commit, so the site already has this change. Nothing was deployed from this run; the steps that read or change a deployment this run did not make are skipped."
             echo "ALREADY_COVERED=1" >> "$GITHUB_ENV"
-            exit 0
+            echo "HOLD: already covered by a sibling run of this commit" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
           # Exit 5 is the guard's fifth meaning, and the one that matters most after a queued run: the live
           # build is newer AND carries a LATER commit that contains this one, so the site already serves a
@@ -593,10 +595,11 @@ jobs:
           # published.
           if [ "$rc" -eq 5 ]; then
             LIVE_COMMIT=$(curl -fsS --max-time 20 https://lucid-aethon.pages.dev/version.json | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{process.stdout.write(String(JSON.parse(d).commit||'unknown'))}catch(e){process.stdout.write('unknown')}})" || echo unknown)
-            echo "::notice title=Superseded::the live lucid-aethon site serves a later commit (${LIVE_COMMIT}) whose history contains this run's (${GITHUB_SHA}), so the site already carries this change. Nothing was deployed from this run, and nothing was cancelled."
+            echo "HOLD: superseded - the live lucid-aethon site serves a later commit (${LIVE_COMMIT}) whose history contains this run's (${GITHUB_SHA}), so the site already carries this change. Nothing was deployed and nothing is broken: it waits for nothing, and it is closed by that later commit, which is already live."; echo "::error title=HOLD - superseded::HOLD: the live lucid-aethon site serves a later commit (${LIVE_COMMIT}) whose history contains this run's (${GITHUB_SHA}), so the site already carries this change. Nothing was deployed from this run, and nothing was cancelled."
             echo "SUPERSEDED=1" >> "$GITHUB_ENV"
             echo "ALREADY_COVERED=1" >> "$GITHUB_ENV"
-            exit 0
+            echo "HOLD: superseded by ${LIVE_COMMIT}, already live" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
           exit "$rc"
 
@@ -669,12 +672,13 @@ jobs:
           # name - and skipping every deploy step - keeps green from meaning "deployed" and red from meaning
           # "broken". A red that everyone has learned to explain away is how a real one gets missed.
           waiting_for_payload() {
-            echo "WAITING FOR RELEASE $V: $1"
+            echo "HOLD: waiting for the desktop release that carries $V - $1 Nothing was deployed and no gate refused. It waits for that release; cutting and publishing it closes the hold, and this deploy runs again."
             echo "WAITING_FOR_PAYLOAD=$V" >> "$GITHUB_ENV"
             { echo "### WAITING FOR RELEASE $V"; echo; echo "$1"; echo;
               echo "Nothing was deployed and no gate refused: this run is waiting for the desktop release that carries $V, not red. Cut it, publish it, and run this deploy again."; } >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice title=WAITING FOR RELEASE $V::$1"
-            exit 0
+            echo "::error title=HOLD - WAITING FOR RELEASE $V::HOLD: $1"
+            echo "HOLD: waiting for the release that carries $V - publishing it closes this" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           }
           case "$RC" in
             1) waiting_for_payload "no published desktop release carries the version this tree would serve.";;

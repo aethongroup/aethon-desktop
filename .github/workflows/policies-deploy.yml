@@ -291,9 +291,10 @@ jobs:
           # painting it red teaches everyone to re-run until green. The step ends green, says so about this
           # surface, and the steps that would measure or change a deployment this run did not make skip.
           if [ "$rc" -eq 4 ]; then
-            echo "::notice title=Already covered::the live policies site is newer than this run's and carries the same commit, so it already has this change. Nothing was deployed from this run, and the read-back is skipped because there is no deployment of this run's to read."
+            echo "HOLD: already covered - the live policies site is newer than this run's and carries the same commit, so it already has this change. Nothing was deployed and nothing is broken: it waits for nothing, and it is closed by the sibling run of this commit that published first."; echo "::error title=HOLD - already covered::HOLD: the live policies site is newer than this run's and carries the same commit, so it already has this change. Nothing was deployed from this run, and the read-back is skipped because there is no deployment of this run's to read."
             echo "ALREADY_COVERED=1" >> "$GITHUB_ENV"
-            exit 0
+            echo "HOLD: already covered by a sibling run of this commit" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
           exit "$rc"
 

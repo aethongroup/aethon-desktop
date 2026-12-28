@@ -224,9 +224,11 @@ jobs:
           # is the script's own verdict, so it is taken as one; anything else still needs an address.
           noop=$(printf '%s\n' "$out" | sed -n 's/^no-op: //p' | tail -1)
           if [ -n "$noop" ]; then
-            echo "NO-OP: $noop"
+            echo "HOLD: nothing to deploy - $noop Nothing was shipped by this run and nothing is broken: it waits for nothing, and it is closed by the run that already deployed this build and published its release."
+          echo "::error title=HOLD - nothing to deploy::HOLD: nothing to deploy - $noop Nothing was shipped by this run; it is closed by the run that already deployed this build and published its release."
             echo "noop=$noop" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "HOLD: nothing to deploy - $noop" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
           url=$(printf '%s\n' "$out" | sed -n 's/^PREVIEW_URL=//p' | tail -1)
           [ -n "$url" ] || { echo "FAIL: the preview deploy printed no address, so there is nothing to prove and nothing is promoted."; exit 1; }
@@ -394,7 +396,7 @@ jobs:
           exit 1
 
       - name: This run had nothing to deploy, so the proof of the record was not exercised
-        if: inputs.prove_record_lands == 'yes' && steps.preview.outputs.noop != ''
+        if: always() && inputs.prove_record_lands == 'yes' && steps.preview.outputs.noop != ''
         shell: bash
         run: |
           set -euo pipefail
