@@ -187,6 +187,18 @@ jobs:
             exit 1
           fi
           sleep "$SETTLE"
+          # THE APP CAN LEAVE THE FOREGROUND WHILE THE WALK SLEEPS. Run 52274515564 had the app in front after 3s and
+          # then read the LAUNCHER 13s later - the app went away between the two reads, and the walk called it a screen
+          # without an offer. So the focus is re-read before the frame, and a walk that lost the app says so, with the
+          # crash lines that explain it.
+          FOCUS2=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+          case "$FOCUS2" in
+            *"$PKG"*) ;;
+            *) shot 01-left-the-front
+               adb logcat -d 2>/dev/null | grep -E "FATAL EXCEPTION|ANR in|Force finishing|am_crash|Process $PKG.*died|lowmemorykiller" | tail -8 | sed 's/^/  crash: /' || true
+               fail "FAIL: $PKG was in front after launch and had left it ${SETTLE}s later (focus now: ${FOCUS2:-<none>}) - the app going away is the step that does not happen, and nothing about the update was measured"
+               exit 1 ;;
+          esac
           shot 01-after-launch
 
           # THE OFFER IS A BANNER ON THE ENTRY SCREEN, NOT A ROW BEHIND A SIGN-IN. The first dispatch of this
