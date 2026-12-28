@@ -1,0 +1,52 @@
+name: The deployment audit's series is still moving
+
+# THE ONE THING THE AUDIT CANNOT SAY ABOUT ITSELF. aethongroup/orion-web's deploy-audit.yml appends a line to
+# tools/deploy-audit-series.txt on an hourly cron, and it carries a guard against silence - it measures the gap it
+# inherited at the start of a run. That guard cannot see the failure that actually happened on 2026-12-28: the fires
+# due at about 21:54Z and 22:54Z never became runs at all, so there was no run to measure anything and no run to red.
+# The series sat 2h09m still, and it was found by eye.
+#
+# So the series is read from here. aethon-desktop takes a push every few minutes, which is why this check does not
+# live inside the thing it watches: a workflow that watches itself goes quiet with it.
+#
+# THREE HOURS. The writer is hourly and demonstrably drifts - 2026-12-28's fires ran at 09:14, 10:15, 11:06, 11:56,
+# 13:14, 14:20, 15:57, 16:59, 17:54, 18:59, 19:54 and 20:51Z, each later than the hour before it - so a tighter bound
+# cries about lateness rather than silence. Three hours catches a stopped writer before a working day starts.
+#
+# A LINE IT CANNOT READ IS COULD-NOT-RUN: an absent file, a refused API, or a line with no parseable timestamp all
+# exit 3 with a sentence saying which. And every fire prints what it read - the line's own timestamp, its age against
+# the bound, and the commit the file was read at - so a green here is a measurement and not an absence of one.
+on:
+  schedule:
+    # Hourly, at :41 - off the hour and off the writer's own :17, so a late writer and a late watcher do not land on
+    # each other and read as each other.
+    - cron: '41 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-audit-series-age
+  cancel-in-progress: false
+
+jobs:
+  age:
+    name: Read orion-web's series and say how old its newest line is
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The watcher's own cases
+        # The three arms, run in the shape the next step runs in: a line older than the bound reds, a line inside it
+        # passes, and an absent or unreadable series is could-not-run. A watcher whose own cases have not been seen
+        # fail is a watcher nobody has seen work.
+        run: bash tools/ci/deploy-audit-series-age.test.sh
+
+      - name: The series is not older than the bound
+        env:
+          # orion-web is public, so the default token can read it; RELEASE_TOKEN is used when it is set, for the rate
+          # limit rather than for access.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: bash tools/ci/deploy-audit-series-age.sh

@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Is the deployment audit's series still being written?
+#
+# The audit lives in aethongroup/orion-web (.github/workflows/deploy-audit.yml) and appends one line per run to
+# tools/deploy-audit-series.txt on an hourly cron. On 2026-12-28 it stopped: the newest line was
+# 2026-12-28T22:52:46+0200 and the fires due at about 21:54Z and 22:54Z never became runs at all. Nothing noticed,
+# because the only guard against silence lives inside the workflow that went silent - it measures the gap it
+# inherited at the start of a run, and when no run happens there is nothing to measure and nothing to red. So the
+# series is read from HERE, a repository that takes a push every few minutes, and this is the thing outside it that
+# can red.
+#
+# THE BOUND IS THREE HOURS. The writer is hourly and demonstrably drifts: 2026-12-28's fires ran at 09:14, 10:15,
+# 11:06, 11:56, 13:14, 14:20, 15:57, 16:59, 17:54, 18:59, 19:54 and 20:51Z, each later than the hour before it. A
+# tighter bound would cry about lateness; three hours catches a stopped writer before a working day starts without
+# crying wolf on a late fire.
+#
+# A LINE IT CANNOT READ IS COULD-NOT-RUN. An unreadable series is not a current series, and it is not a stale one
+# either: a file that is absent, an API that refuses, or a line carrying no parseable timestamp are all exit 3, and
+# each says which of those it was.
+#
+# usage: deploy-audit-series-age.sh [--repo owner/name] [--path path] [--bound-minutes N] [--now ISO]
+#                                   [--series-file F] [--commit LABEL]
+# exit:  0 the newest line is inside the bound, 1 it is older than the bound, 3 nothing could be measured
+set -uo pipefail
+
+REPO=aethongroup/orion-web
+PATH_IN_REPO=tools/deploy-audit-series.txt
+BOUND=180
+NOW=""
+SERIES_FILE=""
+COMMIT_LABEL=""
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --repo) REPO="${2:-}"; shift 2 ;;
+    --path) PATH_IN_REPO="${2:-}"; shift 2 ;;
+    --bound-minutes) BOUND="${2:-}"; shift 2 ;;
+    --now) NOW="${2:-}"; shift 2 ;;
+    --series-file) SERIES_FILE="${2:-}"; shift 2 ;;
+    --commit) COMMIT_LABEL="${2:-}"; shift 2 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    *) echo "usage: deploy-audit-series-age.sh [--repo owner/name] [--path path] [--bound-minutes N] [--now ISO] [--series-file F] [--commit LABEL]" >&2; exit 2 ;;
+  esac
+done
+
+# WHERE THE FILE WAS READ, so every fire prints the thing it measured rather than a verdict on an unknown object.
+if [ -n "$SERIES_FILE" ]; then
+  BODY=$(cat "$SERIES_FILE" 2>/dev/null); rc=$?
+  if [ "$rc" != 0 ]; then
+    echo "COULD-NOT-RUN: $SERIES_FILE could not be read, so the age of the series was not measured. An unreadable series is not a current one." >&2
+    exit 3
+  fi
+  WHERE="$SERIES_FILE"
+  [ -n "$COMMIT_LABEL" ] || COMMIT_LABEL="not a repository read"
+else
+  if [ -z "${GH_TOKEN:-}" ]; then
+    echo "COULD-NOT-RUN: GH_TOKEN is not set, so the series cannot be read. An unreadable series is not a current one." >&2
+    exit 3
+  fi
+  BODY=$(gh api "repos/$REPO/contents/$PATH_IN_REPO" -H "Accept: application/vnd.github.raw" 2>/dev/null); rc=$?
+  if [ "$rc" != 0 ] || [ -z "${BODY:-}" ]; then
+    echo "COULD-NOT-RUN: $REPO $PATH_IN_REPO could not be read through the API (exit $rc), so the age of the series was not measured. An unreadable series is not a current one." >&2
+    exit 3
+  fi
+  WHERE="$REPO $PATH_IN_REPO"
+  if [ -z "$COMMIT_LABEL" ]; then
+    COMMIT_LABEL=$(gh api "repos/$REPO/commits?path=$PATH_IN_REPO&per_page=1" \
+      --jq '.[0] | "\(.sha[0:10]) (\(.commit.committer.date))"' 2>/dev/null || true)
+    [ -n "$COMMIT_LABEL" ] || COMMIT_LABEL="could not be read"
+  fi
+fi
+
+LAST=$(printf '%s\n' "$BODY" | awk 'NF { last=$0 } END { print last }')
+if [ -z "${LAST:-}" ]; then
+  echo "COULD-NOT-RUN: $WHERE holds no line, so the age of the series was not measured. An empty series is not a current one." >&2
+  exit 3
+fi
+STAMP=$(printf '%s' "$LAST" | awk '{print $1}')
+THEN=$(date -d "$STAMP" +%s 2>/dev/null) || THEN=""
+if [ -z "${THEN:-}" ]; then
+  echo "COULD-NOT-RUN: the newest line's first field ('$STAMP') is not a timestamp this reader can parse, so the age of the series was not measured." >&2
+  exit 3
+fi
+[ -n "$NOW" ] || NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+NOW_S=$(date -d "$NOW" +%s 2>/dev/null) || NOW_S=""
+if [ -z "${NOW_S:-}" ]; then
+  echo "COULD-NOT-RUN: the reference time ('$NOW') could not be parsed, so the age of the series was not measured." >&2
+  exit 3
+fi
+AGE_M=$(( ( NOW_S - THEN ) / 60 ))
+
+# EVERY FIRE SAYS WHAT IT READ. A check that prints only its verdict leaves the next reader unable to tell a stale
+# series from a wrong bound.
+echo "series: $WHERE at commit $COMMIT_LABEL"
+echo "newest line: $STAMP ($AGE_M minutes old against a ${BOUND}-minute bound, at $NOW)"
+printf '  %s\n' "$(printf '%s' "$LAST" | cut -c1-200)"
+
+if [ "$AGE_M" -gt "$BOUND" ]; then
+  echo "STALE: the deployment audit's series has not moved for ${AGE_M} minutes, so the audit that writes it has stopped. Nothing inside that workflow can say so - it measures the gap it inherits, and a workflow that never runs inherits nothing. Look at aethongroup/orion-web's deploy-audit.yml: its schedule is '17 * * * *', its runs are in its Actions tab, and one audit-only workflow_dispatch (which writes a series line and publishes nothing) resumes it."
+  exit 1
+fi
+echo "FRESH: the series moved ${AGE_M} minutes ago, inside the ${BOUND}-minute bound"
+exit 0
