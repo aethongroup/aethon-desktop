@@ -111,6 +111,15 @@ function selftest() {
 }
 
 // Imported (by a test, or by another checker) this module must not run the tree check. Run as a program it must.
+// A FLAG THIS RULE DOES NOT KNOW IS REFUSED, NOT IGNORED. The same lesson as check-workflow-hygiene.py on 2026-12-28:
+// a lane ran that tool with a flag it had never accepted and got a confident answer about a tree nobody named. This
+// rule takes --self-test and nothing else, and it says so by name rather than scanning the repository anyway.
+const KNOWN_FLAGS = ['--self-test'];
+const unknownFlags = process.argv.slice(2).filter((a) => a.startsWith('-') && !KNOWN_FLAGS.includes(a));
+if (unknownFlags.length) {
+  console.error(`REFUSED: unknown flag(s) ${unknownFlags.join(', ')}. This rule knows ${KNOWN_FLAGS.join(', ')} only; a flag it ignored would answer a question about a tree nobody named.`);
+  process.exit(2);
+}
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain && process.argv.includes('--self-test')) process.exit(selftest());
 if (!isMain) { /* exported for tests only */ } else {
