@@ -398,6 +398,10 @@ jobs:
             exit 1
           fi
           echo "DELIVERED: https://github.com/$DOWNLOADS_REPO/releases/tag/$TAG ($NAME, $WANT)"
+          # THE RELEASE LIVES IN ANOTHER REPOSITORY, so both repositories are named: --repo is where the body is
+          # written (redline-downloads) and --commit-repo is where the commit can be resolved (this one). A sha
+          # without its home is a name a reader has to guess, and this lane mirrors a build from here into there.
+          bash tools/release/name-the-commit.sh "$TAG" --repo "$DOWNLOADS_REPO" --commit "$GITHUB_SHA" --commit-repo "$GITHUB_REPOSITORY" --soft-3
 
       - name: A failed publish leaves nothing behind
         # The same cleanup as the other publish jobs: a failed publish takes back what it uploaded, so a
