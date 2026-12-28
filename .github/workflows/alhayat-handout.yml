@@ -103,14 +103,28 @@ jobs:
           [ -z "$dirty" ] || { echo "FAIL: the tree is not clean, so a commit cannot name what was uploaded:"; echo "$dirty"; exit 1; }
           echo "the tree is clean apart from the identity file this run writes; the deployment will name $GITHUB_SHA"
 
+      - name: The catch-all can fail on demand, and a page route is not rewritten
+        # THE FUNCTIONS TREE SHIPS WITH THIS DEPLOY, so the proof runs before it: alhayat-handout/functions/[[path]].js
+        # answers a path that asks for data with a JSON 404 and leaves every page route alone. The self-test is the
+        # negative case - a handler that changes nothing must fail the data cases - so a gate that stopped checking
+        # goes red here rather than passing quietly.
+        run: |
+          node tools/release/catchall-data-path.test.mjs --site alroom
+          node tools/release/catchall-data-path.test.mjs --site alroom --selftest
+
       - name: Deploy, naming the commit it publishes
         # UNTIL 2026-12-26 THIS STEP WAS ANONYMOUS. It passed --commit-dirty=true and no commit at all, so the
         # host recorded every deployment on this project with commit_hash "" and commit_dirty true - and the
         # fleet's deployment audit named alroom as a surface serving a deployment no tree accounts for.
         run: |
-          npx --yes wrangler@3 pages deploy alhayat-handout --project-name "$PROJECT" --branch main \
+          # RUN FROM INSIDE THE PAGE'S OWN DIRECTORY, because that is where wrangler looks for the Functions
+          # tree that answers a missing data path with data instead of with the page. The shape is DATUM TV's
+          # (.github/workflows/datum-tv-web.yml), which is live: it cds into datum-tv and deploys web/ with
+          # functions/ beside it. Uploading alhayat-handout from the repository root would carry the page and
+          # none of the Functions, and the catch-all would look landed while changing nothing.
+          ( cd alhayat-handout && npx --yes wrangler@3 pages deploy . --project-name "$PROJECT" --branch main \
             --commit-hash "$GITHUB_SHA" \
-            --commit-message "hand-out page from $GITHUB_SHA" 2>&1 | tee /tmp/deploy.txt
+            --commit-message "hand-out page from $GITHUB_SHA" 2>&1 | tee /tmp/deploy.txt )
           grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: wrangler printed no success line"; exit 1; }
 
       - name: The identity path answers the document, not the fallback
@@ -156,6 +170,18 @@ jobs:
           done
           echo "FAIL: $HOST does not serve the committed file, so this deploy did not land"
           exit 1
+
+      - name: A path that cannot exist answers data, not the page
+        # THE TREE IS IN THE CHECKOUT AND THE FUNCTIONS MIGHT NOT BE IN THE UPLOAD. Measured on this host
+        # 2026-12-28: /nope.json answered 200 with the page, so a program that asked for data read success and got
+        # something it cannot parse. This asks the host itself, and it is the only step that can tell a deployed
+        # catch-all from one that never shipped.
+        run: |
+          set +e
+          node tools/release/assert-not-found-contract.mjs --base "$HOST" 2>&1 | tee /tmp/contract-alroom.txt
+          CR=${PIPESTATUS[0]}
+          set -e
+          bash tools/release/gate-exit.sh "the deployment answers a path that cannot exist with data" "$CR" /tmp/contract-alroom.txt
 
       - name: The page is a page, not only the right bytes
         # The read-back above proves the host serves the committed file. It does not prove the file still does

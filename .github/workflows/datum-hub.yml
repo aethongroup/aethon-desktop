@@ -710,6 +710,15 @@ jobs:
           done
           cat ui/build.json
 
+      - name: The catch-all can fail on demand, and the chooser is not rewritten
+        # THE FUNCTIONS TREE SHIPS WITH THIS DEPLOY. datum-hub/functions/[[path]].js answers a path that asks for
+        # data with a JSON 404 and leaves every page route alone, including the chooser. The self-test is the
+        # negative case: a handler that changes nothing must fail the data cases, or the gate is measuring nothing.
+        working-directory: datum-hub
+        run: |
+          node tests/catchall.test.mjs
+          node tests/catchall.test.mjs --selftest
+
       - name: Publish the web build
         working-directory: datum-hub
         env:
@@ -767,6 +776,17 @@ jobs:
           echo "build.json names this run: $STAMP"
           echo "the hub is live at $ALIAS - asked, not assumed"
           echo "HUB_URL=$ALIAS" >> "$GITHUB_ENV"
+
+      - name: A path that cannot exist answers data, not the page
+        # THE TREE IS IN THE CHECKOUT AND THE FUNCTIONS MIGHT NOT BE IN THE UPLOAD. Measured on the live host
+        # 2026-12-28 20:24 EET: /nope.json, /nope-xyz.js, /api/nope and /missing/app.js each answered 200 with the
+        # 4,563-byte chooser, so a caller that parsed the body got a page and no error. This asks the host itself.
+        run: |
+          set +e
+          node "$GITHUB_WORKSPACE/tools/release/assert-not-found-contract.mjs" --base "$HUB_URL" 2>&1 | tee /tmp/contract-hub.txt
+          CR=${PIPESTATUS[0]}
+          set -e
+          bash "$GITHUB_WORKSPACE/tools/release/gate-exit.sh" "the hub answers a path that cannot exist with data" "$CR" /tmp/contract-hub.txt
 
       - name: The page states the version the feed serves
         # The page is the surface a person looks at to see whether the app they have is current, and it has

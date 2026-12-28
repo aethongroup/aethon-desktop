@@ -51,6 +51,9 @@ HOSTS = [
     "https://sentrix.aethongroup.workers.dev",
     "https://orion-2t5.pages.dev",
     "https://maktab-library.pages.dev",
+    # The room's handout page. Added 2026-12-28 after it answered /nope.json with 200 and its own page: the
+    # sweep is only a fleet sweep if the hosts it names are every host, and this one was in nobody's list.
+    "https://alroom.pages.dev",
 ]
 PATHS = ["/nope-xyz.js", "/api/nope", "/nope.json", "/missing/app.js"]
 IDENTITY = ["/version.json", "/version/web.json", "/build.json"]

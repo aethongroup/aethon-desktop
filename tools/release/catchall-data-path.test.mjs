@@ -36,8 +36,11 @@ function serve(kind) {
       res.end(body);
       return;
     }
-    if (kind === 'data' && p === '/version.json') {
-      const body = JSON.stringify({ version: '9.9.9' });
+    if (kind === 'data' && (p === '/version.json' || p === '/version/web.json')) {
+      /* /version/web.json is the identity document a deploy writes as a real file (alroom's is written by
+       * .github/workflows/alhayat-handout.yml). The data host serves it so the test can prove a genuine
+       * document on that path is passed through rather than rewritten into a 404. */
+      const body = JSON.stringify({ version: '9.9.9', commit: '9c030dbb' });
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
       res.end(body);
       return;
@@ -77,6 +80,15 @@ async function loadIdentWeb() {
   };
 }
 
+async function loadAlroom() {
+  const mod = await import(pathToFileURL(path.join(ROOT, 'alhayat-handout/functions/[[path]].js')).href);
+  return async (p, host) => {
+    const request = new Request(host + p);
+    const context = { request, next: async () => fetch(host + p) };
+    return mod.onRequest(context);
+  };
+}
+
 /* A handler that does nothing, kept as the negative case: if the gate cannot fail on this, it is not a gate. */
 const passthrough = async (p, host) => fetch(host + p);
 
@@ -99,6 +111,16 @@ const CASES = {
     ['a real document is not touched', '/version.json', 'data', 200, 'application/json', false],
     ['a JSON 404 stays a JSON 404', '/nope.json', 'json', 404, 'application/json', false],
   ],
+  'alroom': [
+    ['a missing .json is not the shell', '/nope.json', 'shell', 404, 'application/json', true],
+    ['a missing .js is not the shell', '/missing/app.js', 'shell', 200, 'text/html', false],
+    ['an unmatched /api route answers JSON', '/api/nope', 'shell', 404, 'application/json', true],
+    ['a page route still answers the page', '/pricing', 'shell', 200, 'text/html', false],
+    ['the site root still answers the page', '/', 'shell', 200, 'text/html', false],
+    ['the identity document is not touched', '/version/web.json', 'data', 200, 'application/json', false],
+    ['a real document is not touched', '/version.json', 'data', 200, 'application/json', false],
+    ['a JSON 404 stays a JSON 404', '/nope.json', 'json', 404, 'application/json', false],
+  ],
 };
 
 async function run() {
@@ -109,7 +131,7 @@ async function run() {
   const sites = SITE === 'all' ? Object.keys(CASES) : [SITE];
   let fails = 0, total = 0, mustFailTotal = 0, mustFailPassed = 0;
 
-  const handlers = SELFTEST ? {} : { 'datum-tv': await loadDatumTv(), 'ident-web': await loadIdentWeb() };
+  const handlers = SELFTEST ? {} : { 'datum-tv': await loadDatumTv(), 'ident-web': await loadIdentWeb(), 'alroom': await loadAlroom() };
   for (const site of sites) {
     const handler = SELFTEST ? passthrough : handlers[site];
     if (!handler) { console.log('COULD NOT LOAD: ' + site); fails++; continue; }
