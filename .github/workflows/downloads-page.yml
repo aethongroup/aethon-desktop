@@ -4640,6 +4640,18 @@ jobs:
           case "$rc" in
             0) echo "the live feed names $TAG, so the rows below are judged against a feed that carries this release" ;;
             3)
+              # A PASSED BOUND IS A MEASUREMENT; A FEED NOBODY COULD READ IS NOT. gate-exit.sh's doctrine is that a 3
+              # is a red, because a gate that could not get its evidence has not answered the question - and that is
+              # right for a feed that would not answer. It is not right for a feed that answered every poll and did
+              # not name this tag yet: that IS the measurement, and its answer is "not yet", which is a fact about
+              # the writer and not a failure of the release. The wait script cannot tell the two apart - both leave
+              # it at 3 - so this reads the feed once itself, and only the blind case goes through the adapter,
+              # where a 3 is a red carrying its own sentence.
+              body=$(curl -A "datum-ci" -sS --max-time 20 "$SITE/versions.json?cb=$(date +%s%N)" 2>/dev/null) || body=""
+              if [ -z "$body" ] || ! printf '%s' "$body" | python3 -c 'import json,sys; json.load(sys.stdin)' >/dev/null 2>&1; then
+                printf 'COULD-NOT-RUN: the feed at %s could not be read after the wait ended, so whether it names %s was never measured. A wait that could not look is neither a release that failed nor a feed that is behind.\n' "$SITE" "$TAG" > /tmp/feed-name-verdict.txt
+                bash tools/release/gate-exit.sh "whether the live feed names $TAG" 3 /tmp/feed-name-verdict.txt
+              fi
               echo "::warning title=the feed does not name $TAG yet::the wait for the live feed to name $TAG ended without a measurement (the ${BOUND_SECONDS}s bound passed, or the feed could not be read), so whether the feed carries this release was not measured. Nothing about $TAG is wrong here: the writer had not run since the release was published. Asked again by the next 'Update feeds stay fresh' run, whose behind check reds and publishes when the live feed lacks a release's row; for the release's own bytes, dispatch assert-published.yml with tag=$TAG."
               {
                 echo "### the feed does not name $TAG yet"
