@@ -1,10 +1,10 @@
 {
-  "version": "1.5.327",
-  "webVersion": "1.5.327",
+  "version": "1.5.328",
+  "webVersion": "1.5.328",
   "date": "2026-12-28",
   "notes": {
-    "ar": "التحديث بقى جوة البرنامج نفسه على الكمبيوتر: لما تشيّك على التحديث وهو بيقرا نسخة قديمة من مصدر التحديث، بيسأل إصدارات البرنامج نفسه ويجيب الأحدث — ومش بينزّل نسخة أقدم ولا بيعرضها كإنها الأحدث.",
-    "en": "The update now lives inside the program on the computer: when the update check reads a stale version from the feed, it asks the product's own releases for the newest one - and it never offers an older build or presents one as the newest."
+    "ar": "كل زرار في البرنامج بقى ليه نفس العمق: أزرار الشريط اللي تحت ورموز شاشة الكود كانوا مفلطحين، ودلوقتي بقوا زي باقي الأزرار. وكمان التحديث بقى جوة البرنامج: لما مصدر التحديث يقرا نسخة قديمة، البرنامج بيسأل إصداراته هو ويجيب الأحدث، ومش بينزّل نسخة أقدم ولا بيعرضها كإنها الأحدث.",
+    "en": "Every button in the program now has the same depth: the bottom bar's items and the code screen's marks were flat, and now they carry the lift every other button has. The update also lives inside the program: when the update source reads a stale version, the program asks its own releases for the newest one, and it never offers an older build or presents one as the newest."
   },
   "id_def": 4
 }

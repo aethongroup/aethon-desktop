@@ -3575,3 +3575,12 @@ html[data-theme="dark"] [class][class].ah-btn.ghost{
   .ws.onc .ws-acts{display:none}
   .ws.onc .ws-files{display:none}
 }
+
+/* ---------- THE TEN HE NAMED, LIFTED LIKE EVERY OTHER BUTTON ----------
+   «والازرار كلها lift زي بعض ما عدا زر التشغيل يكون زجاجي» (23 Dec), repeated on 24 Dec: «كل الازرار البرنامج لفت
+   زي بعض». Measured on the served page 2026-12-28: the bottom bar's seven items and the code screen's four marks were
+   the only button families reading box-shadow:none, while every other control carries :root's --btn-lift. Same shape,
+   same position, same size here - the depth is the only thing added, and the day theme gets its own pair so the lift
+   is visible on white the way the button rule already is. */
+.nav button,.ws-sym{box-shadow:var(--btn-lift)}
+html[data-theme="light"] .nav button,html[data-theme="light"] .ws-sym{box-shadow:var(--btn-lift-light)}
