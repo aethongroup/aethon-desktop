@@ -615,6 +615,11 @@ def accept_baseline(path, classes, reason, accepted_by):
            "measured_from_feed": classes["measured_from_feed"], "source": classes["source"],
            "payload_names": classes.get("payload_names") or [],
            "other_names": classes.get("other_names") or []}
+    # THE ACCEPTANCE IS CHECKABLE, NOT ASSERTED. The names are the record; this is the digest of them, so a
+    # reader can prove the file they are looking at is the one that was accepted rather than a later edit that
+    # kept the counts. The stamp of the table it was measured from is measured_from_feed, beside it.
+    doc["names_sha256"] = hashlib.sha256(
+        "\n".join(sorted(doc["payload_names"] + doc["other_names"])).encode("utf-8")).hexdigest()
     try:
         with open(path) as fh:
             old = json.load(fh) or {}
@@ -2189,6 +2194,33 @@ def main():
         return 1
     dp = classes["payload"] - rev["payload"] if rev else 0
     do = classes["other"] - rev["other"] if rev else 0
+    def baseline_name_diff(classes, rev):
+        """What the measured name sets differ from the REVIEWED baseline's own name sets, both directions.
+
+        The baseline has always stored the names it accepted - payload_names and other_names - but a run only
+        ever printed the names the WINDOW added, so a count that moved by more than the window could name was
+        reported as a number with one name beside it. Measured 2026-12-28: "installer/other 80 (+2 vs reviewed
+        78)" named one name, because the other unit entered between the baseline's feed (2026-12-21T18:26Z)
+        and the previous table, and nothing compared against the baseline's own names. A count that moved is a
+        question; this is the answer, whether or not the window is wide enough to see it.
+        """
+        out = []
+        if not rev:
+            return out
+        for label, now, was in (("payload", classes.get("payload_names") or [], rev.get("payload_names") or []),
+                                ("installer/other", classes.get("other_names") or [], rev.get("other_names") or [])):
+            if not was:
+                continue
+            entered = sorted(set(now) - set(was))
+            gone = sorted(set(was) - set(now))
+            if not entered and not gone:
+                continue
+            out.append("against the reviewed baseline's own names (%s, %d name(s)): %d name(s) are not in it%s; "
+                       "%d name(s) it carries that this table does not%s"
+                       % (label, len(was), len(entered),
+                          " (" + ", ".join(entered) + ")" if entered else "",
+                          len(gone), " (" + ", ".join(gone) + ")" if gone else ""))
+        return out
     def _entered(key, label, names_now):
         """The names in this class now that were not in the previous table's copy of it, or None when
         there is no previous table to ask."""
@@ -2309,6 +2341,10 @@ def main():
                 moved += ["installer/other: " + n for n, _ in other_names if n and n not in reviewed]
             if moved:
                 print("names the window added (%d): %s" % (len(moved), ", ".join(sorted(moved))))
+            # THE WINDOW IS NOT THE ONLY THING THAT MOVED THE COUNT. Whatever the window could not see is
+            # still a name the baseline has or lacks, and it is named here rather than left as arithmetic.
+            for line in baseline_name_diff(classes, rev):
+                print(line)
             print("COULD-NOT-RUN: the duplicate report covers only releases since %s (full_read false, %s"
                   " release row(s) read), so payload %d and installer/other %d are a window rather than a"
                   " count. Reviewed %d / %d, measured now %d / %d. A windowed file cannot answer the"
@@ -2427,7 +2463,6 @@ def main():
             json.dump(payload, fh)
     if dupes:
         table = write_full_table(dupes, served, FULL_TABLE)
-        import json as _json
         payload = {"generated": feed.get("generated"), "classes": classes,
                    "class_names": {"payload": classes["payload_names"], "other": classes["other_names"]},
                    "retired_published": retired_stamps,

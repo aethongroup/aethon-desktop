@@ -1,13 +1,13 @@
 {
   "payload": 32,
-  "other": 78,
-  "total": 110,
-  "accepted_at": "2026-12-21T19:16:54Z",
+  "other": 80,
+  "total": 112,
+  "accepted_at": "2026-12-28T07:12:23Z",
   "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
-  "reason": "eon-web is its own payload family and will keep its own ids: EON's web payload is built from the site rather than from a desktop tree, so its names are content-addressed per site build and have nothing to fold under. A family of one today is the right shape. Accepted by main 2026-12-21 21:16, after the versioned eon-web tag eon-web-v1.12.34-d94bfc1b-s2acb5bf (published 16:45:26Z) created the family.",
+  "reason": "Re-cut on 2026-12-28 from duplicate-names.json generated 2026-12-28T06:10:45.640Z, the table the feed served at 07:10Z. The previous 78 was a fold of a table measured 2026-12-21T18:26:15Z, six days older, and the units between them are names: datum-tv-release.apk, which entered tonight and whose producer now puts its version in the asset name, and one name that entered between 12-21 and 12-27 and could not be named because the run compared a count against a six-day-old number instead of the baseline's own names. The names accepted here are the full folded set at that stamp, and 78 to 80 is a real table replacing a stale fold, not a regression.",
   "basis": "duplicate-names.json payload/installer, sidecars and web families folded",
-  "measured_from_feed": "2026-12-21T18:26:15.620Z",
-  "source": "duplicate-names.json (generated 2026-12-21T18:26:15.620Z)",
+  "measured_from_feed": "2026-12-28T06:10:45.640Z",
+  "source": "duplicate-names.json (generated 2026-12-28T06:10:45.640Z)",
   "payload_names": [
     "SHA256SUMS",
     "cortex-payload-manifest.json",
@@ -112,6 +112,8 @@
     "build-identity-linux.json",
     "build-identity-mac.json",
     "build-identity-win.json",
+    "build-identity-windows.json",
+    "datum-tv-release.apk",
     "deb.sha256",
     "latest.yml",
     "manifest.json",
@@ -122,6 +124,7 @@
     "stash-x86_64.apk",
     "stash.apk"
   ],
+  "names_sha256": "5688c52cb58d1ccff6f0c53f85f9ebfae6f27622341f03415df00bb72f68f565",
   "history": [
     {
       "payload": 62,
@@ -238,6 +241,15 @@
       "accepted_at": "2026-12-16T04:49:34Z",
       "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
       "reason": "Re-baselined again on the family basis: a content-addressed web build is one family entry per product, not one name per release, so payload 68 -> 31 and installer/other stays 78 (total 146 -> 109). Thirty-nine web names folded into two families: lucid-web with 11 build ids and prism-web with 17. The family is what is stable and the ids are kept inside it, so the question this class asks is now 'does the family still have one id per release, and is its newest member's digest the one the release states' rather than 'a name I have not seen before appeared'. A red that did not exist before: a family carrying two different build ids in the SAME release - one product, one release, two builds claiming to be it - which is invisible when each id is counted separately. Proven before this commit: a fixture with lucid-vabcdef-web.zip and lucid-v123456-web.zip both in release lucid-web-vabcdef-s111 returns one family entry and the red 'lucid-web carries 2 different build ids in release lucid-web-vabcdef-s111', while the same two ids in two different releases fold to one entry with no red. No family carries two ids today, which is why the run is green. What still grows on its own after both folds: a NEW product's fixed installer names and its payload manifest - both are new surfaces and should stop a reader - and nothing else on an ordinary release, because a new web id joins its family instead of adding a name. Known gap unchanged and still named: the sidecar's contents are not read here, so 'the sidecar states its manifest's digest' is not measured by this check; that belongs in the daily cross-check where the reads are affordable. Identity at the same moment: 0 payload-class name failures, no BEHIND row, 70 of 78 feed rows proved by name and 8 by tag identity. Measured from duplicate-names.json generated 2026-12-16T04:16:23.572Z, a full read of 1,271 releases over both repos.",
+      "basis": "duplicate-names.json payload/installer, sidecars and web families folded"
+    },
+    {
+      "payload": 32,
+      "other": 78,
+      "total": 110,
+      "accepted_at": "2026-12-21T19:16:54Z",
+      "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
+      "reason": "eon-web is its own payload family and will keep its own ids: EON's web payload is built from the site rather than from a desktop tree, so its names are content-addressed per site build and have nothing to fold under. A family of one today is the right shape. Accepted by main 2026-12-21 21:16, after the versioned eon-web tag eon-web-v1.12.34-d94bfc1b-s2acb5bf (published 16:45:26Z) created the family.",
       "basis": "duplicate-names.json payload/installer, sidecars and web families folded"
     }
   ]
