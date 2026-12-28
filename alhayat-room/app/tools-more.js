@@ -1887,7 +1887,12 @@
       return { hash: h, bytes: bytes };
     },
     check: function (text, hash) {
-      var h = String(hash || "").trim();
+      /* The hash mode prints the hash with a short note under it, and the note sits in the same box the
+         student copies from. Pasting that box back into the check box used to be refused as "not a bcrypt
+         hash" while the hash was right there in it. The first bcrypt-shaped token is the hash. */
+      var raw = String(hash || "").trim();
+      var m = raw.match(/\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}/);
+      var h = m ? m[0] : raw;
       if (!/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(h)) throw new Error("الشكل ده مش hash bcrypt (لازم يبدأ بـ $2a$ أو $2b$ وطوله 60 حرف)");
       return lib().compareSync(String(text), h);
     }
