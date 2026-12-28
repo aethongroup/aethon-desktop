@@ -67,6 +67,42 @@ def _load_compare():
     decode_png, rgba = mod.decode_png, mod.rgba
 
 
+def discover_tree(root='.', want=()):
+    """Find the Android source root by its own shape, rather than being told per product.
+
+    A hardcoded path that is wrong is invisible until someone reads the YAML; a discovered one that is wrong
+    is visible in the report, because the report prints it. Two products nest the module one level deeper
+    (android/app/...), and discovery handles that without a special case.
+
+    The shape: a directory that holds a res/ with at least one mipmap-* directory, with an AndroidManifest.xml
+    in the same tree.
+    """
+    best, best_score = '', -1
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in ('.git', 'build', 'node_modules', '.gradle')]
+        res = os.path.join(dirpath, 'res')
+        if os.path.isdir(res) and any(d.startswith('mipmap') for d in os.listdir(res)):
+            manifest = os.path.join(dirpath, 'AndroidManifest.xml')
+            if os.path.exists(manifest):
+                # The tree root is what --tree expects: the directory above app/ or android/.
+                cand = dirpath
+                for marker in ('app/src/main', 'app/src', 'src/main'):
+                    if cand.endswith(marker):
+                        cand = cand[: -len(marker)].rstrip('/') or '.'
+                        break
+                # Prefer the tree that actually carries the layers this APK names: a checkout can hold
+                # several products, and the shortest path is not the right one when it holds nine of them.
+                score = 0
+                for name in want:
+                    base = name.split('/')[-1] + '.png'
+                    if any(base in files for _d, _s, files in os.walk(os.path.join(cand, 'app', 'src', 'main', 'res'))
+                           ) or os.path.exists(os.path.join(cand, 'app', 'src', 'main', 'res', 'mipmap-xxxhdpi', base)):
+                        score += 1
+                if score > best_score or (score == best_score and (not best or len(cand) < len(best))):
+                    best, best_score = cand, score
+    return best
+
+
 def find_aapt2(explicit):
     if explicit:
         return explicit if os.path.exists(explicit) else None
@@ -295,14 +331,16 @@ def self_test():
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('--apk')
-    ap.add_argument('--tree', help='the product android source root, e.g. alhayat-room-android-src')
+    ap.add_argument('--tree', help='the product android source root; omitted, it is discovered and printed')
+    ap.add_argument('--report-only', action='store_true',
+                    help='print the same lines and never fail the cut - for the first cut after wiring')
     ap.add_argument('--aapt2')
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
-    if not a.apk or not a.tree:
-        ap.error('--apk and --tree are required')
+    if not a.apk:
+        ap.error('--apk is required')
     _load_compare()
     aapt2 = find_aapt2(a.aapt2)
     if not aapt2:
@@ -312,9 +350,29 @@ def main(argv):
     if not os.path.exists(a.apk):
         print('COULD-NOT-RUN: %s does not exist' % a.apk)
         return 3
-    rc, lines = audit(a.apk, a.tree, aapt2)
+    want = []
+    try:
+        rc0, badging = run(aapt2, 'dump', 'badging', a.apk)
+        entry = parse_badging(badging) if rc0 == 0 else ''
+        if entry.endswith('.xml'):
+            rc1, xt = run(aapt2, 'dump', 'xmltree', '--file', entry, a.apk)
+            rc2, res = run(aapt2, 'dump', 'resources', a.apk)
+            table = parse_resources(res) if rc2 == 0 else {}
+            want = [table[i]['name'] for i in parse_xmltree(xt).values() if i in table]
+    except Exception:
+        want = []
+    tree = a.tree or discover_tree('.', want)
+    if not tree:
+        print('tree: NOT FOUND - no directory with a res/mipmap-* and an AndroidManifest.xml under %s' % os.getcwd())
+        print('layers compared: 0')
+        return 0 if a.report_only else 3
+    print('tree: %s%s' % (tree, '' if a.tree else ' (discovered)'))
+    rc, lines = audit(a.apk, tree, aapt2)
     for line in lines:
         print(line)
+    if a.report_only:
+        print('report only: this cut was not failed by this check')
+        return 0
     return rc
 
 
