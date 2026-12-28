@@ -529,6 +529,18 @@ jobs:
           ref: main
           sparse-checkout: tools/release
           fetch-depth: 1
+      - name: Which release families exist and which of them nobody declared
+        # A FAMILY THAT IS NOT DECLARED IS A PLATFORM THE GENERATION NEVER ASKS ABOUT. Measured 2026-12-28: MAKTAB
+        # 1.0.1 was published and the generation listed maktab-library/windows, linux, linux-deb, mac and
+        # mac-intel and never asked about android, because release_platforms carried maktab-library-desktop and no
+        # maktab-android. The page then said the product had no Android package and nothing said "I did not ask".
+        # This prints that sentence once per run: undeclared families by name, and declared families with no
+        # release. Neither is a failure - a new family is legitimate - and a run that cannot read its inputs is 3.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/release/undeclared-families.mjs --repo "$GITHUB_REPOSITORY"
+
       - name: The mark this run answers
         id: mark
         env:
