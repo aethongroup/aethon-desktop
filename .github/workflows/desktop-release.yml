@@ -1616,27 +1616,6 @@ jobs:
           grep -qE -- "^[[:space:]]+size: $SIZE\$" latest.yml || { echo "FAIL: latest.yml does not carry the installer's $SIZE bytes"; cat latest.yml; exit 1; }
           test "$(grep -c "sha512: $B64" latest.yml)" -eq 2 || { echo "FAIL: the file digest and the top-level digest in latest.yml are not the same value"; cat latest.yml; exit 1; }
           echo "latest.yml: version $VERSION, $EXE, $SIZE bytes, sha512 $B64"
-      # TWO SPELLINGS OF ONE PRODUCT IN ONE RELEASE IS THE DEFECT, NOT THE SYMPTOM. The sidecar lookup above asks
-      # for one name; if the legs ever disagree again - a display name with a space, a rename applied on one leg
-      # and not another - the fix must not be another guess at the spelling. This reads every asset on the tag,
-      # takes the part of each name before its version, and refuses when more than one spelling appears.
-      - name: Every asset on this release spells the product the same way
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          set -uo pipefail
-          names=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null) || {
-            echo "COULD-NOT-RUN: the assets on $TAG could not be listed, so the spellings were not compared"; exit 3; }
-          [ -n "$names" ] || { echo "COULD-NOT-RUN: $TAG lists no asset, so there is nothing to compare"; exit 3; }
-          printf '%s\n' "$names" | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+.*$//' | sort -u > /tmp/spellings.txt
-          n=$(grep -c . /tmp/spellings.txt || true)
-          if [ "${n:-0}" -gt 1 ]; then
-            echo "FAIL: $TAG carries $n spellings of the product's own name, so a check that asks for one cannot find the other:"
-            sed 's/^/      /' /tmp/spellings.txt
-            exit 1
-          fi
-          echo "PASS: every asset on $TAG spells the product the same way - $(cat /tmp/spellings.txt)"
 
       - name: Stage the Windows installer for the release
         shell: bash
@@ -2880,6 +2859,13 @@ jobs:
         # The feed only reads public releases. Before publication, verify the manifest against the
         # release's own installer; after publication, rebuild the feed and read all rows back below.
         run: python3 tools/release/verify-desktop-updater-assets.py "$GITHUB_WORKSPACE/assets" "$VERSION"
+      # THE FIXTURES RUN BESIDE THE CHECK THEY BELONG TO. The spelling check moved into finalize on 2026-12-28
+      # because inside a leg it asked about a release that did not exist yet and took the windows job down with
+      # exit 3. Moving it must not quietly stop it catching the thing it was built for: these cases include the
+      # real defect - a space where the rest of the release has a dot - and a correct release carrying latest.yml,
+      # so a future edit that excludes the unversioned names and switches the comparison off goes red here.
+      - name: The spelling check would refuse a release whose assets disagree
+        run: node tools/release/asset-spellings.test.mjs
       - name: Publish only when every platform's assets are on the release
         env:
           # The publish is the release write, so it is done with RELEASE_TOKEN and never with the job token.
@@ -3098,6 +3084,20 @@ jobs:
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > assets.txt \
             || { echo "FAIL: $TAG does not exist, so no leg published"; exit 1; }
           cat assets.txt
+          # ONE SPELLING OF THE PRODUCT ON EVERY ASSET, CHECKED WHERE EVERY ASSET EXISTS. This check used to run
+          # inside the windows leg, where it asked the release for its assets before finalize had created it: run
+          # 52293641047 exited 3 there, the windows job went red with no FAIL sentence, and this step then refused
+          # because "linux ended success and windows ended failure". A check that cannot look is not a verdict, and
+          # a verdict in the wrong job takes a leg down for a question about the release. Here every leg has
+          # uploaded and the release exists, so the names read are the names a person downloads. The rule and its
+          # fixtures live in tools/release/asset-spellings.mjs; this step only says what a non-zero exit means.
+          sprc=0; node tools/release/asset-spellings.mjs --assets assets.txt --tag "$TAG" || sprc=$?
+          case "$sprc" in
+            0) ;;
+            1) echo "::error::FAIL: the release carries more than one spelling of the product's own name, so a check that asks for one cannot find the other"; exit 1 ;;
+            3) echo "::error::COULD-NOT-RUN: the assets on $TAG could not be compared for spelling, so whether they agree was not measured (exit 3)"; exit 3 ;;
+            *) echo "::error::COULD-NOT-RUN: the spelling check exited $sprc, which is neither a verdict nor a measurement"; exit 3 ;;
+          esac
           miss=0
           # The macOS pair is the only group that can be waived, and only by being named. When it is
           # named, its absence is checked too: a note that says macOS did not publish while the release
