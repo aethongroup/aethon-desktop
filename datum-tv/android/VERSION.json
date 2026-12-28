@@ -1,6 +1,6 @@
 {
   "product": "datum-tv",
-  "version": "1.0.8",
-  "versionCode": 10008,
-  "note": "One number for the package. 1.0.8 is above 1.0.7 by rule: 1.0.7 is published (datum-tv-android-v1.0.7, asset datum-tv-release.apk) and signed with the key this lane records, so 1.0.8 is the build a phone installs ON TOP OF it with nothing removed - the case datum-tv-android.yml proves with tools/release/apk-install-proof.sh --upgrade-from. Two things have to move for that proof to be worth anything, and both are refused by name when they do not: the versionCode must be above the 10007 that 1.0.7 carries (adb install -r accepts an equal code, and the phone would then offer nothing), and the certificate must be the same one (Android refuses an install across two keys). The applicationId is unchanged."
+  "version": "1.0.9",
+  "versionCode": 10009,
+  "note": "One number for the package. 1.0.9 is above 1.0.8 by rule: 1.0.8 is published (datum-tv-android-v1.0.8, asset datum-tv-release.apk) and signed with the key this lane records, so 1.0.9 is the build a phone installs ON TOP OF it with nothing removed - the case datum-tv-android.yml proves with tools/release/apk-install-proof.sh --upgrade-from. The versionCode must be above the 10008 that 1.0.8 carries, and the certificate must be the same one. The applicationId is unchanged."
 }
