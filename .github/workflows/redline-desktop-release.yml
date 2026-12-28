@@ -541,7 +541,11 @@ jobs:
             # died with "already carries REDLINE-0.8.58-linux.AppImage, and a published asset is never
             # replaced" on a draft nobody could download. So a draft's files are replaced, and a public
             # release's are still refused, by name.
+            # release's assets are refused by name in the else branch, and only a draft nobody can download has
+            # its files replaced. Measured 2026-12-23: without this, every retry died on a draft carrying the
+            # previous attempt's uploads of the same bytes.
             if [ "$(gh release view "$TAG" -R aethongroup/redline-downloads --json isDraft --jq '.isDraft')" = "true" ]; then
+              # release-mutation: draft-only - the isDraft read above is what makes this safe: only a draft nobody can download has its files replaced, and a public release's assets are refused by name in the else branch
               gh release upload "$TAG" -R aethongroup/redline-downloads redline/out/* --clobber
               echo "the release is a draft, so its files were replaced by this run's bytes; nothing public was touched"
             else

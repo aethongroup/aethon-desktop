@@ -286,7 +286,13 @@ RELEASE_CREATE = re.compile(r'gh release create\b')
 RELEASE_MUTATION = (
     re.compile(r'gh release delete\b'),
     re.compile(r'--cleanup-tag\b'),
-    re.compile(r'gh release upload\b[^\n]*--clobber'),
+    # --clobber=false IS THE OPPOSITE OF A MUTATION, and until 2026-12-28 this matched it as one. Measured
+    # that day: three jobs were reported as delete-then-recreate because they pass --clobber=false, which
+    # is the form that REFUSES to replace an existing asset - the rule's own definition is "overwriting its
+    # assets", and this never overwrites. A check that matches one spelling of the thing it looks for
+    # reports a property the code does not have, which is the same fault as the wall gate that passed for
+    # walls it never opened.
+    re.compile(r'gh release upload\b[^\n]*--clobber(?!=(false|0)\b)'),
     re.compile(r'gh release edit\b'),
 )
 TAG_FORCE = re.compile(r'force=true|-F\s+force=(true|1)|git\s+push\b[^\n]*--force|git\s+tag\s+-f\b')
@@ -488,6 +494,16 @@ def self_test():
             '          # release-mutation: draft-only\n'
             '          gh release delete v1 --cleanup-tag -y --repo o/r || true\n'
             '          gh release create v1 --repo o/r\n'},
+        # --clobber=false cannot replace anything, so a job that passes it and then creates is not a finding.
+        # Bare --clobber still is: that is the form that overwrites bytes a person may already have.
+        'aethongroup/clobberfalse': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: |\n'
+            '          gh release upload v1 a.apk --repo o/r --clobber=false\n'
+            '          gh release create v1 --repo o/r\n'},
+        'aethongroup/clobbertrue': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: |\n'
+            '          gh release upload v1 a.apk --repo o/r --clobber\n'
+            '          gh release create v1 --repo o/r\n'},
         # A retry that force-moves the tag, and a step that only reads one.
         'aethongroup/tagmoved': {'.github/workflows/pub.yml':
             'jobs:\n  pub:\n    steps:\n      - run: gh api --method PATCH repos/o/r/git/refs/tags/v1 -f sha=x -F force=true\n'},
@@ -499,6 +515,7 @@ def self_test():
     want = [('copied', 'cross-repo-copy'), ('exit1', 'absent-tool-exit-1'), ('phrase-verdict', 'absent-tool-exit-3'),
             ('halfcopied', 'cross-repo-copy'),
             ('markempty', 'release-mutation-marker-empty'), ('mutated', 'release-mutation-without-guard'),
+            ('clobbertrue', 'release-mutation-without-guard'),
             ('tagmoved', 'tag-ref-force-moved')]
     want = sorted(want)
     # 'mirrored' is deliberately absent from want: an identical copy is a verified mirror, and only a
