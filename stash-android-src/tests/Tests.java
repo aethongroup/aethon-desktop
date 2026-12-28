@@ -10,6 +10,11 @@ public class Tests {
         if (cond) { pass++; System.out.println("PASS " + name); }
         else { fail++; System.out.println("FAIL " + name + " -> " + detail); }
     }
+    static Store.Task qt(String id, int prio, long created, int state) {
+        Store.Task t = new Store.Task();
+        t.id = id; t.priority = prio; t.created = created; t.state = state;
+        return t;
+    }
     static void eq(String name, String got, String want) {
         ok(name, want.equals(got), "got [" + got + "] want [" + want + "]");
     }
@@ -818,6 +823,32 @@ public class Tests {
         ok("dedupe-ignores-an-unrelated-link", Dedupe.match("https://youtu.be/other", "137+140", q) == null,
                 "an unrelated link was reported as already queued");
 
+
+        // 5b. the order queued work starts in. The list is newest-first because that is what the screen
+        //     shows; the run order is the order the person asked, with priority ahead of it.
+        List<Store.Task> ql = new ArrayList<Store.Task>();
+        // The ids sort the other way round from the times on purpose: with the id tiebreak alone the order
+        // would be a, m, z, so a rule that quietly sorted by id instead of by when the person asked fails here.
+        Store.Task q3 = qt("a", 0, 3000, Store.QUEUED);
+        Store.Task q1 = qt("z", 0, 1000, Store.QUEUED);
+        Store.Task q2 = qt("m", 0, 2000, Store.QUEUED);
+        ql.add(q3); ql.add(q2); ql.add(q1);          // newest first, the way Store.add() keeps them
+        List<Store.Task> ord = QueueOrder.order(ql);
+        ok("queue-oldest-ask-runs-first", ord.get(0) == q1 && ord.get(1) == q2 && ord.get(2) == q3,
+                "order=" + ord.get(0).id + "," + ord.get(1).id + "," + ord.get(2).id);
+        ok("queue-order-does-not-touch-the-list", ql.get(0) == q3, "the stored list was reordered in place");
+        Store.Task urgent = qt("urgent", 5, 9000, Store.QUEUED);
+        ql.add(urgent);
+        ok("queue-highest-priority-first", QueueOrder.order(ql).get(0) == urgent, "priority was ignored");
+        Store.Task finishedFirst = qt("done", 9, 1, Store.DONE);
+        ql.add(finishedFirst);
+        ok("queue-a-finished-task-is-not-in-front", QueueOrder.order(ql).get(0) == urgent,
+                "a finished task with a high priority was put at the front");
+        Store.Task rt = new Store.Task();
+        rt.priority = 3;
+        ok("queue-priority-survives-the-round-trip", Store.Task.fromJson(rt.toJson()).priority == 3,
+                "priority was lost when the queue was written");
+        ok("queue-empty-is-empty", QueueOrder.order(new ArrayList<Store.Task>()).isEmpty(), "empty list");
         // A download that was in flight when the app was killed has to come back, and say why it stopped.
         Store.Task mid = new Store.Task();
         mid.id = "mid"; mid.state = Store.RUNNING;

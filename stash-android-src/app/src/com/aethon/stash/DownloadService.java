@@ -99,7 +99,9 @@ public class DownloadService extends Service {
         long now = System.currentTimeMillis();
         long nextRetry = 0;
         boolean waitingNet = false;
-        for (final Store.Task t : Store.tasks) {
+        // The stored list is newest-first so the screen shows what was just asked for. The start order is
+        // not that order: Queue.order puts the oldest ask first and the highest priority ahead of it.
+        for (final Store.Task t : QueueOrder.order(Store.tasks)) {
             if (t.state != Store.QUEUED || running.contains(t.id)) continue;
             if (t.retryAt > now) {
                 if (nextRetry == 0 || t.retryAt < nextRetry) nextRetry = t.retryAt;

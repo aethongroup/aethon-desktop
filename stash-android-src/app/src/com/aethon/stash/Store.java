@@ -57,6 +57,13 @@ public final class Store {
         public volatile boolean complete = false;
         /** A stop that arrived after complete: recorded, and deliberately not obeyed. Not saved. */
         public boolean stopLate = false;
+        /**
+         * Which queued work goes first. Higher runs sooner; equal priority runs in the order it was asked for.
+         *
+         * Saved, because a queue that comes back from a restart in a different order than the person left it
+         * is a queue that lost a decision they made.
+         */
+        public int priority = 0;
 
         public JSONObject toJson() {
             JSONObject o = new JSONObject();
@@ -69,7 +76,7 @@ public final class Store {
                 o.put("merge", merge); o.put("videoFormat", videoFormat); o.put("audioFormat", audioFormat);
                 o.put("line", line);
                 o.put("attempts", attempts); o.put("retryAt", retryAt); o.put("late", late);
-                o.put("interrupted", interrupted);
+                o.put("interrupted", interrupted); o.put("priority", priority);
             } catch (Exception e) { Diag.w("a queue task could not be written: " + id, e); }
             return o;
         }
@@ -85,7 +92,7 @@ public final class Store {
             t.merge = o.optBoolean("merge", false); t.videoFormat = o.optString("videoFormat");
             t.audioFormat = o.optString("audioFormat"); t.line = o.optString("line");
             t.attempts = o.optInt("attempts", 0); t.retryAt = o.optLong("retryAt", 0); t.late = o.optBoolean("late", false);
-            t.interrupted = o.optBoolean("interrupted", false);
+            t.interrupted = o.optBoolean("interrupted", false); t.priority = o.optInt("priority", 0);
             return t;
         }
     }
