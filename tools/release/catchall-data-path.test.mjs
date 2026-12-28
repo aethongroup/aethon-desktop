@@ -36,6 +36,13 @@ function serve(kind) {
       res.end(body);
       return;
     }
+    if (kind === 'file') {
+      if (p === '/style.css') { res.writeHead(200, { 'content-type': 'text/css; charset=utf-8' }); res.end('body{color:#000}'); return; }
+      if (p === '/app.js') { res.writeHead(200, { 'content-type': 'application/javascript' }); res.end('console.log(1)'); return; }
+      res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><html><body>the shell</body></html>');
+      return;
+    }
     if (kind === 'data' && (p === '/version.json' || p === '/version/web.json')) {
       /* /version/web.json is the identity document a deploy writes as a real file (alroom's is written by
        * .github/workflows/alhayat-handout.yml). The data host serves it so the test can prove a genuine
@@ -113,7 +120,10 @@ const CASES = {
   ],
   'alroom': [
     ['a missing .json is not the shell', '/nope.json', 'shell', 404, 'application/json', true],
-    ['a missing .js is not the shell', '/missing/app.js', 'shell', 200, 'text/html', false],
+    ['a missing .js is not the shell', '/missing/app.js', 'shell', 404, 'application/json', true],
+    ['a missing .css is not the shell', '/nope.css', 'shell', 404, 'application/json', true],
+    ['a real stylesheet passes through', '/style.css', 'file', 200, 'text/css', false],
+    ['a real script passes through', '/app.js', 'file', 200, 'application/javascript', false],
     ['an unmatched /api route answers JSON', '/api/nope', 'shell', 404, 'application/json', true],
     ['a page route still answers the page', '/pricing', 'shell', 200, 'text/html', false],
     ['the site root still answers the page', '/', 'shell', 200, 'text/html', false],
@@ -127,7 +137,8 @@ async function run() {
   const shell = await serve('shell');
   const json = await serve('json');
   const data = await serve('data');
-  const hosts = { shell: base(shell), json: base(json), data: base(data) };
+  const file = await serve('file');
+  const hosts = { shell: base(shell), json: base(json), data: base(data), file: base(file) };
   const sites = SITE === 'all' ? Object.keys(CASES) : [SITE];
   let fails = 0, total = 0, mustFailTotal = 0, mustFailPassed = 0;
 
@@ -153,7 +164,7 @@ async function run() {
         wantStatus, wantType, gotStatus, gotType || '(none)');
     }
   }
-  shell.close(); json.close(); data.close();
+  shell.close(); json.close(); data.close(); file.close();
 
   /* The gate's own proof: a handler that changes nothing must fail every case that asks it to change
    * something, and must pass the ones that ask it to leave the answer alone. A passthrough that "fails
