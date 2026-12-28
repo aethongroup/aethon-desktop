@@ -45,6 +45,7 @@ import os
 import re
 import subprocess
 import sys
+import hashlib
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -191,10 +192,15 @@ def compare_layer(apk, entry, tree, resource_name, density):
     except Exception as e:
         return 'could-not-run', 'a PNG could not be decoded for %s (%s)' % (entry, e)
     equal, hidden = visible_equal(wa, ha, ra, wb, hb, rb)
+    # WHICH OF THE TWO MOVED, ON THE LINE THAT SAYS THEY DIFFER. A verdict of "different" that names no
+    # bytes costs a person an hour of finding out whether the APK changed or the mark did - and those are
+    # two different bugs with two different fixes. Measured 2026-12-28 on the first cut that gates on this.
+    dig = ' [apk %s / tree %s]' % (hashlib.sha256(inside).hexdigest()[:12],
+                                   hashlib.sha256(outside).hexdigest()[:12])
     if equal:
         note = '' if not hidden else ', with %d pixel(s) differing only where alpha is 0 - invisible, and not preserved by the build' % hidden
-        return 'equal', '%s %dx%d matches %s%s' % (entry, wa, ha, os.path.relpath(master, tree), note)
-    return 'different', '%s %dx%d is not %s (%dx%d)' % (entry, wa, ha, os.path.relpath(master, tree), wb, hb)
+        return 'equal', '%s %dx%d matches %s%s%s' % (entry, wa, ha, os.path.relpath(master, tree), note, dig)
+    return 'different', '%s %dx%d is not %s (%dx%d)%s' % (entry, wa, ha, os.path.relpath(master, tree), wb, hb, dig)
 
 
 def visible_equal(wa, ha, ra, wb, hb, rb):
