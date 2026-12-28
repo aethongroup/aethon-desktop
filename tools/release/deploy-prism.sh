@@ -1074,8 +1074,15 @@ echo "== 4b/6 /version.json names this deploy, and the page agrees with it"
 # tools/release/assert-live-version.sh's now. It polls six reads ten seconds apart, it compares the version as
 # well as the build, and both of its refusals name both values and the wait, so this deploy no longer carries
 # its own version of a rule four products were each writing for themselves.
+# AND THE VERSION IT COMPARES IS THE DOWNLOAD'S, SO THE RULE BETWEEN THEM IS THE 23 DECEMBER ONE. This deploy
+# stamps the page with the tree's own number (TV, above) and checks the download claim separately (PV), so the
+# two are different numbers on purpose: the page may lead the download and may never be behind it. Passing the
+# flag says so; without it the reader demands equality, which is right for every caller that hands it the
+# version of the tree it just built and wrong here - it red-ed this deploy on 2026-12-28 at 16:31 and 16:45
+# for a page that was ahead of the feed, and both reds read as a label lag rather than as a gate asserting a
+# rule the ruling forbids.
 VRC=0
-bash "$(dirname "$0")/assert-live-version.sh" "https://${PROJECT}-axd.pages.dev" "$PV" "$B" || VRC=$?
+bash "$(dirname "$0")/assert-live-version.sh" "https://${PROJECT}-axd.pages.dev" "$PV" "$B" --download-claim || VRC=$?
 [ "$VRC" = "0" ] || { echo "FAIL: /version.json does not name this deploy (exit $VRC: 0 verified, 1 disagrees, 3 could not measure); the shared reader's own sentence is above"; exit 1; }
 # What stays PRISM's own: the page stamp. The alias can serve the right document while the page still carries
 # another id, and no version document can answer for the page.

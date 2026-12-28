@@ -51,19 +51,40 @@ self_test() {
   printf '%s' '{"version":"1.0.37","build":"forge-vffffffff"}' > "$still/v/version.json"
   LIVE_VERSION_STEP=1 LIVE_VERSION_ATTEMPTS=3 bash "$0" "file://$still/v" 1.0.37 forge-vabc1234 >"$tmp/out2" 2>&1; got=$?
   if [ "$got" = 1 ] && grep -q 'and it still served that after' "$tmp/out2"; then echo "  ok   a document that never moves refuses, and names the wait -> $got"; else echo "  FAIL a document that never moves -> $got, wanted 1 with the wait in the sentence"; cat "$tmp/out2" | sed 's/^/       /'; fails=$((fails+1)); fi
+  # THE 23 DECEMBER RULING: a page may lead the download and may never be behind it. These four cases are the
+  # rule in both directions, on the flag the prism deploy passes and no other caller does.
+  run_flag() { # name expected-rc body
+    local name=$1 want=$2 body=$3 got
+    mkdir -p "$tmp/v"
+    if [ -n "$body" ]; then printf '%s' "$body" > "$tmp/v/version.json"; else rm -f "$tmp/v/version.json"; fi
+    bash "$0" "file://$tmp/v" 1.0.37 forge-vabc1234 --download-claim >"$tmp/out" 2>&1; got=$?
+    if [ "$got" = "$want" ]; then echo "  ok   $name -> $got"; else echo "  FAIL $name -> $got, wanted $want"; cat "$tmp/out" | sed 's/^/       /'; fails=$((fails+1)); fi
+  }
+  run_flag "download claim: page equal to the download" 0 '{"version":"1.0.37","build":"forge-vabc1234"}'
+  run_flag "download claim: page AHEAD of the download is a record, not a disagreement" 0 '{"version":"1.0.38","build":"forge-vabc1234"}'
+  run_flag "download claim: page BEHIND the download refuses" 1 '{"version":"1.0.36","build":"forge-vabc1234"}'
+  run_flag "download claim: a wrong build still refuses even when the version is ahead" 1 '{"version":"1.0.38","build":"forge-vffffffff"}'
   run "site serves a different version" 1 '{"version":"1.0.36","build":"forge-vabc1234"}'
   run "site answers no build at all" 3 '{"version":"1.0.37"}'
   run "site cannot be read" 3 ''
   rm -rf "$tmp"
-  [ "$fails" = 0 ] && { echo "self-test: all eight cases behaved"; exit 0; }
+  [ "$fails" = 0 ] && { echo "self-test: all cases behaved, including the four that hold the 23 December ruling in both directions"; exit 0; }
   echo "self-test: $fails case(s) wrong"; exit 1
 }
 
 [ "${1:-}" = "--self-test" ] && { self_test; }
 
+# --download-claim: the expected version is the DOWNLOAD's number, not the tree being deployed. It changes
+# one comparison and nothing else - see the rule below - and it is a flag rather than a mode of the script
+# because every other caller passes the version of the tree it just built, and for those a site serving a
+# different version still means the deploy did not land.
+DOWNLOAD_CLAIM=""
+_args=()
+for _a in "$@"; do case "$_a" in --download-claim) DOWNLOAD_CLAIM=yes;; *) _args+=("$_a");; esac; done
+set -- "${_args[@]}"
 SITE=${1:-}; WANT_V=${2:-}; WANT_B=${3:-}; WANT_P=${4:-}
 if [ -z "$SITE" ] || [ -z "$WANT_V" ] || [ -z "$WANT_B" ]; then
-  echo "usage: assert-live-version.sh <site> <expected-version> <expected-build> [expected-product] | --self-test"; exit 3
+  echo "usage: assert-live-version.sh <site> <expected-version> <expected-build> [expected-product] [--download-claim] | --self-test"; exit 3
 fi
 command -v curl >/dev/null 2>&1 || { echo "cannot compare: no curl on this machine, so the site was not asked"; exit 3; }
 
@@ -74,6 +95,20 @@ command -v curl >/dev/null 2>&1 || { echo "cannot compare: no curl on this machi
 # Bounded: six reads ten seconds apart is fifty seconds, short enough that a document still naming the old
 # build after it is not late, and both refusals name the wait so a reader can tell the two apart.
 norm_b() { printf '%s' "${1#*-}"; }
+# THE 23 DECEMBER RULING, AS A PREDICATE. The page leads the download and may never be behind it: the page
+# names the version its bytes were built from, and the download claim is the newest published release, so
+# the two are different numbers on purpose and equality is the wrong test between them. It was the test
+# until 2026-12-28, and it red-ed two prism deploys whose pages were ahead of the feed - reds that read as a
+# label lag and were a gate asserting a rule the ruling forbids. For a caller that passes the version of the
+# tree it just built, the old equality is still exactly right: a site serving another version there means
+# the deploy did not land.
+ver_ok() { # got want
+  if [ "$DOWNLOAD_CLAIM" = yes ]; then
+    [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]
+  else
+    [ "$1" = "$2" ]
+  fi
+}
 ATTEMPTS=${LIVE_VERSION_ATTEMPTS:-6}
 STEP=${LIVE_VERSION_STEP:-10}
 BODY=""; GOT_V=""; GOT_B=""; i=0
@@ -82,7 +117,7 @@ while [ "$i" -lt "$ATTEMPTS" ]; do
   BODY=$(curl -fsS --max-time 20 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$SITE/version.json" 2>&1) || BODY=""
   GOT_V=$(printf '%s' "$BODY" | jq -r '.version // empty' 2>/dev/null)
   GOT_B=$(printf '%s' "$BODY" | jq -r '.build // empty' 2>/dev/null)
-  [ -n "$GOT_V" ] && [ -n "$GOT_B" ] && [ "$GOT_V" = "$WANT_V" ] && [ "$(norm_b "$GOT_B")" = "$(norm_b "$WANT_B")" ] && break
+  [ -n "$GOT_V" ] && [ -n "$GOT_B" ] && ver_ok "$GOT_V" "$WANT_V" && [ "$(norm_b "$GOT_B")" = "$(norm_b "$WANT_B")" ] && break
   [ "$i" -lt "$ATTEMPTS" ] && sleep "$STEP"
 done
 WAITED=$(( (i - 1) * STEP ))
@@ -108,8 +143,15 @@ fi
 # red on the one line a person reads to decide whether the site moved. The prefix is stripped on both sides and
 # only there; a real disagreement still differs, which the different-build case proves on every self-test run.
 # (norm_b is defined above the poll, because the poll compares builds with it.)
-if [ "$GOT_V" != "$WANT_V" ] || [ "$(norm_b "$GOT_B")" != "$(norm_b "$WANT_B")" ]; then
+if ! ver_ok "$GOT_V" "$WANT_V" || [ "$(norm_b "$GOT_B")" != "$(norm_b "$WANT_B")" ]; then
+  if [ "$DOWNLOAD_CLAIM" = yes ] && [ "$(printf '%s\n%s\n' "$GOT_V" "$WANT_V" | sort -V | tail -1)" = "$WANT_V" ] && [ "$GOT_V" != "$WANT_V" ]; then
+    echo "the page is behind the download: the page serves $GOT_V build $GOT_B, and the feed offers $WANT_V, so a visitor reads a page older than the file it will hand them (after $i read(s) over ${WAITED}s)"; exit 1
+  fi
   echo "DISAGREES: the site serves version $GOT_V build $GOT_B, and this deploy was version $WANT_V build $WANT_B, and it still served that after $i read(s) over ${WAITED}s"; exit 1
+fi
+if [ "$DOWNLOAD_CLAIM" = yes ] && [ "$GOT_V" != "$WANT_V" ]; then
+  echo "the page leads the download: page $GOT_V, download $WANT_V, which is the 23 December ruling and not a disagreement (the build $GOT_B is the one this deploy uploaded)"
+  exit 0
 fi
 echo "the site serves version $GOT_V build $GOT_B, which is what was deployed"
 exit 0
