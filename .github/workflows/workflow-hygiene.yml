@@ -2664,6 +2664,16 @@ jobs:
       - name: No workflow runs the log reader and throws its verdict away
         run: python3 tools/ci/lint-verdict-discarded.py
 
+      # A PRODUCT THAT CAN BUILD WITH ANOTHER PRODUCT'S SIGNING KEY CAN SILENTLY BECOME AN UPDATE OF IT.
+      # Android installs an update over an app only when the signature matches, so this is not cosmetic:
+      # measured 2026-12-28, maktab-android-src signed its release with the Al-Hayat room's key in a module
+      # whose applicationId is com.datum.maktab. The tree is clean now, so the check goes in with it.
+      - name: The borrowed-key rule still catches a tree that borrows, and still lets an owner use its own
+        if: always()
+        run: python3 tools/ci/lint-borrowed-keystore.py --self-test
+      - name: No Android tree builds with another product's signing key
+        run: python3 tools/ci/lint-borrowed-keystore.py --root .
+
   needs-and-deploy-order:
     name: No job needs a job that does not exist, and the web deploy asks in the right order
     # Two checks that existed and that nothing ran, found by the fixture-coverage record's new kind

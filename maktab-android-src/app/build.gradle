@@ -47,14 +47,17 @@ android {
         // There is no default on purpose: a gradle project that quietly falls back to a version is
         // how a 2.5 row outlived a 2.6.14 installer. A build that cannot say which version it is
         // stops here instead of producing something that looks fine.
-        def ahCode = (project.findProperty('ahVersionCode') ?: System.getenv('AH_VERSION_CODE') ?: '').toString().trim()
-        def ahName = (project.findProperty('ahVersionName') ?: System.getenv('AH_VERSION_NAME') ?: '').toString().trim()
-        if (!ahCode || !ahName) {
-            throw new GradleException('refusing to build: ahVersionCode and ahVersionName were not passed. ' +
-                'build-apk.sh derives them from the page stamp and passes them with -P; nothing here defaults.')
+        // MAKTAB'S OWN PROPERTY NAMES. They were the room's (ahVersionCode/ahVersionName), which is how a copy
+        // of that product's script came to drive this module: the names are part of the identity, not a
+        // spelling. build-apk.sh passes them with -P and nothing here defaults.
+        def mktCode = (project.findProperty('mktVersionCode') ?: System.getenv('MKT_VERSION_CODE') ?: '').toString().trim()
+        def mktName = (project.findProperty('mktVersionName') ?: System.getenv('MKT_VERSION_NAME') ?: '').toString().trim()
+        if (!mktCode || !mktName) {
+            throw new GradleException('refusing to build: mktVersionCode and mktVersionName were not passed. ' +
+                'build-apk.sh reads them from VERSION.json and passes them with -P; nothing here defaults.')
         }
-        versionCode ahCode.toInteger()
-        versionName ahName
+        versionCode mktCode.toInteger()
+        versionName mktName
     }
 
     // THE SIGNING IDENTITY IS FOR LIFE, AND IT IS MAKTAB'S OWN. Android only installs an update over itself
