@@ -1370,6 +1370,28 @@ jobs:
           }
           & pwsh -NoProfile -ExecutionPolicy Bypass -File $probe -Exe $exe.FullName -Selectors $selectors
           exit $LASTEXITCODE
+      - name: The shipped Windows binary carries the product's mark
+        # THE PIXELS OUT OF THE BINARY, NOT THE INPUT. A build that names icon.ico proves nothing about the
+        # icon resource the published .exe carries: IDENT 2.2.17 shipped an icon that was not the mark while
+        # every input said otherwise. tools/release/pe-icon.py parses the PE resource directory itself, so
+        # this reads what a person will actually see in Explorer and in the task bar.
+        #
+        # Until 2026-12-28 this ran in ident-desktop-release.yml only, so every other Windows binary shipped
+        # with an unverified icon and the check read as coverage. This is the one call site the shared shell
+        # needed; a product that declares no icon_win is told so rather than passed silently.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $icon = "${{ inputs.icon_win }}"
+          $exe = Get-ChildItem -Path 'work/app/dist/win-unpacked' -Filter '*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Write-Output '::error::FAIL: no unpacked executable was built, so the icon inside the shipped binary was not read'; exit 1 }
+          if ([string]::IsNullOrWhiteSpace($icon)) {
+            Write-Output '::warning::this product declares no icon_win, so there is no approved master to compare the binary''s icon to - the icon was NOT verified'
+            exit 0
+          }
+          Write-Output "reading the icon out of $($exe.FullName), compared to $icon"
+          python tools/release/pe-icon.py $exe.FullName "$env:RUNNER_TEMP\pe-icon" --expect $icon
+          if ($LASTEXITCODE -ne 0) { Write-Output '::error::FAIL: the icon resource in the shipped binary is not the product''s approved mark'; exit 1 }
       - name: A frame of the built window, when this run asked for one
         # ASKED FOR, NOT ASSUMED. "It works on my machine" is not a claim anyone can check: the window this app
         # draws is drawn by a shell that ships inside the installer, so the only honest picture of it comes from
