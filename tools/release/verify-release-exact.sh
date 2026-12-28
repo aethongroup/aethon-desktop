@@ -84,9 +84,29 @@ verify() { # tag repo asset dir sidecar
         echo "provenance: not applicable - this release carries no APK, and this check reads APK bytes (it carries: $others; name one with --asset to have its bytes verified against the tag)"
         exit 4
       fi
+      if [ -z "$others" ]; then
+        # A PAYLOAD RELEASE IS A LEGITIMATE SHAPE IN THIS FLEET AND IT CARRIES NO INSTALLER. Measured
+        # 2026-12-28 on prism-payload-v1.0.159-v2722, whose assets are web.zip, web.tar.gz, desktop.tar.gz,
+        # payload.json and the manifest: this check answered "carries neither an .apk nor a desktop artifact
+        # this check knows, so there are no bytes to check", and the payload run refused on that sentence and
+        # went red on a release that was complete. A payload is not an installed artifact - its bytes are
+        # proved by its manifest and its pack, not by reading a build identity out of an installer - so the
+        # ending is the same NOT APPLICABLE a desktop release without an APK gets, and it says what it saw.
+        local payload
+        payload=$(printf '%s' "$rel" | jq -r '[.assets[].name|select(test("(-desktop\\.tar\\.gz|-web\\.tar\\.gz|-web\\.zip|^payload\\.json$|-manifest\\.json$)"))]|join(", ")')
+        if [ -n "$payload" ]; then
+          echo "provenance: not applicable - this is a payload release, not an installer: it carries no APK and no desktop package, and this check reads the build identity inside an installed artifact (it carries: $payload; the payload's own bytes are verified by its manifest and its pack, not here)"
+          exit 4
+        fi
+        # AND WHEN THE SHAPE IS GENUINELY UNKNOWN, IT IS NAMED. "neither an .apk nor a desktop artifact this
+        # check knows" was true and told the reader nothing about what was actually there, so the refusal now
+        # lists every asset it found and the shapes this check reads.
+        local every
+        every=$(printf '%s' "$rel" | jq -r '[.assets[].name]|join(", ")')
+        couldnot "the release $tag carries none of the shapes this check reads - an .apk, or an .exe/.dmg/AppImage/.deb desktop package - so there are no bytes to check against the tag. It carries: ${every:-nothing at all}. Nothing was guessed at."
+      fi
     fi
   fi
-  [ -n "$asset" ] || couldnot "the release $tag carries neither an .apk nor a desktop artifact this check knows, so there are no bytes to check against the tag - and what it does carry was not guessed at"
   local draft; draft=$(printf '%s' "$rel" | jq -r '.draft')
   echo "release $tag: draft=$draft, asset=$asset"
 
@@ -307,14 +327,28 @@ STUBEOF
   # on its public body. With no --asset it must name what the release does carry and ask which one is the
   # build; it must not guess, and it must not pretend the release is empty.
   printf '%s' '{"tag_name":"lucid-android-v1.10.2","draft":false,"assets":[{"name":"REDLINE-Setup-0.8.57.exe"},{"name":"REDLINE-0.8.57-linux.AppImage"},{"name":"REDLINE-0.8.57-linux.deb"}]}' > "$FIX/release.json"
-  rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL a release with no .apk must be COULD-NOT-LOOK, not a guess -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
-  grep -q "it carries REDLINE-Setup-0.8.57.exe, REDLINE-0.8.57-linux.AppImage, REDLINE-0.8.57-linux.deb" /tmp/vre.out || { echo "FAIL the refusal names the artifacts the release does carry"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
-  grep -q "name the one that is the build with --asset" /tmp/vre.out || { echo "FAIL the refusal asks for the asset rather than choosing one"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  # THE ASSERTIONS MOVED WITH THE CODE AND HAD NOT BEEN UPDATED WITH IT: the ending for a desktop release
+  # with no APK has been exit 4 (NOT APPLICABLE) since the nur-desktop and redline-desktop corrections, and
+  # this case still expected exit 3 and the older wording, so it failed on every run - a test that is red for
+  # a reason nobody reads is the same as no test. The ending it now asserts is the one the code gives.
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 4 ] || { echo "FAIL a release with no .apk must be NOT APPLICABLE (4), not a guess -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "it carries: REDLINE-Setup-0.8.57.exe, REDLINE-0.8.57-linux.AppImage, REDLINE-0.8.57-linux.deb" /tmp/vre.out || { echo "FAIL the ending names the artifacts the release does carry"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "name one with --asset to have its bytes verified against the tag" /tmp/vre.out || { echo "FAIL the ending asks for the asset rather than choosing one"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
 
   # And a release carrying nothing this check knows is named as such, not guessed at.
   printf '%s' '{"tag_name":"lucid-android-v1.10.2","draft":false,"assets":[{"name":"notes.txt"}]}' > "$FIX/release.json"
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL a release with no artifact this check knows must be COULD-NOT-LOOK -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
-  grep -q "neither an .apk nor a desktop artifact this check knows" /tmp/vre.out || { echo "FAIL the refusal says what it could not find"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "carries none of the shapes this check reads" /tmp/vre.out || { echo "FAIL the refusal says what it could not find"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "It carries: notes.txt" /tmp/vre.out || { echo "FAIL the refusal names the assets the release does carry"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
+  # A PAYLOAD RELEASE IS A LEGITIMATE SHAPE AND IT CARRIES NO INSTALLER. Measured 2026-12-28 on
+  # prism-payload-v1.0.159-v2722: this check called it "no bytes to check" and the payload run refused on
+  # that, red-ing a release that was complete. The ending must be the same NOT APPLICABLE a desktop release
+  # without an APK gets, and it must name what the payload carries.
+  printf '%s' '{"tag_name":"lucid-android-v1.10.2","draft":false,"assets":[{"name":"prism-payload-v1.0.159-v2722-web.zip"},{"name":"prism-payload-v1.0.159-v2722-web.tar.gz"},{"name":"prism-payload-v1.0.159-v2722-desktop.tar.gz"},{"name":"payload.json"},{"name":"prism-payload-manifest.json"}]}' > "$FIX/release.json"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 4 ] || { echo "FAIL a payload release must be NOT APPLICABLE (4), not COULD-NOT-LOOK -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "this is a payload release, not an installer" /tmp/vre.out || { echo "FAIL the payload ending names the shape"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "payload.json" /tmp/vre.out || { echo "FAIL the payload ending names the assets it carries"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
 
   setup "$D" 1.10.2 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 1 ] || { echo "FAIL a tag naming another commit must refuse -> $rc"; failed=$((failed+1)); }
