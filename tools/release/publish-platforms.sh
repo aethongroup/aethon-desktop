@@ -323,13 +323,20 @@ else
   FEED_PRODUCT="${FEED_TARGET% *}"
   FEED_PLATFORM="${FEED_TARGET#* }"
   FEED_VERSION="${TAG##*-v}"
-  echo "feed: $FAMILY -> product $FEED_PRODUCT, platform $FEED_PLATFORM, version $FEED_VERSION"
+  # A WEB PACKAGE'S ROW NAMES THE BUILD IN ITS TAG, NOT ITS VERSION. Measured 2026-12-28 in prism-web-release
+  # run 52408419768: the tag is prism-web-v<build>, so the strip above leaves the build id, while the row carries
+  # the product version (1.0.157) and names the build only in its tag - a comparison that cannot succeed, and it
+  # printed "the route carries 1.0.157 (tag prism-web-v98cb3ca), not 9667d51dc97b" on a publish that was fine.
+  # The platform is read from the family, not guessed, so the arm is chosen by it and by nothing else.
+  FEED_MATCH=''
+  if [ "$FEED_PLATFORM" = "web" ]; then FEED_MATCH='--match-tag'; fi
+  echo "feed: $FAMILY -> product $FEED_PRODUCT, platform $FEED_PLATFORM, version $FEED_VERSION${FEED_MATCH:+ (matched by tag)}"
   gh workflow run feed-due.yml --ref main -R "$REPO" >/dev/null 2>&1 \
     && echo "feed: asked feed-due.yml on main to look at the mark" \
     || echo "feed: could not ask feed-due.yml to regenerate (nothing failed here - the publish stands)"
   FEED_READ=0
   node "$HERE/feed-carries-cut.mjs" --product "$FEED_PRODUCT" --version "$FEED_VERSION" \
-    --platform "$FEED_PLATFORM" --timeout 300 --interval 20 > /tmp/feed-check.txt 2>&1 || FEED_READ=$?
+    --platform "$FEED_PLATFORM" ${FEED_MATCH:+"$FEED_MATCH"} --timeout 300 --interval 20 > /tmp/feed-check.txt 2>&1 || FEED_READ=$?
   cat /tmp/feed-check.txt
   if [ "$FEED_READ" = "0" ]; then
     echo "feed: the feed carries $FEED_PRODUCT $FEED_PLATFORM $FEED_VERSION"

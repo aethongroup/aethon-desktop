@@ -23,7 +23,8 @@
  * cache-control says no-store) and carries the tag, the published time and the digest, so it is both the
  * installer's view and the evidence. Every read now prints that stamp, pass or fail.
  *
- * Options: --feed URL (default https://datum-dl.pages.dev/versions.json), --timeout SECONDS (default 600),
+ * Options: --feed URL (default https://datum-dl.pages.dev/versions.json), --match-tag (a web package's row names
+ *          the build in its tag rather than its version), --timeout SECONDS (default 600),
  *          --interval SECONDS (default 20), --json
  *
  * Exit: 0 the feed carries this version, 1 it does not within the window (the last row read is printed),
@@ -67,8 +68,25 @@ export function verdict(feed, product, version, platform) {
 /* The row the route answers with, judged against what this cut published. Pure, so the self-test can plant
  * every arm without a network. A row whose version differs is a failure; a row that carries no version at all
  * is an inability to read, not a mismatch. */
-export function routeVerdict(row, version) {
+/* WHICH FIELD NAMES THIS CUT. For every platform but web the row's version IS the cut's version, so the
+ * version is what is compared. A web package is different: its row carries the PRODUCT version and names the
+ * build in its tag, while the publish names the cut by its build id - measured 2026-12-28 in prism-web-release
+ * run 52408419768, whose line read "the route carries 1.0.157 (tag prism-web-v98cb3ca), not 9667d51dc97b",
+ * a comparison that cannot succeed because a build id never equals a product version. So the caller says which
+ * field names its cut, and the tag arm compares the tag or the build inside it and nothing else.
+ * Unknown on either side is a refusal, never a pass. */
+export function routeVerdict(row, version, opts = {}) {
   if (!row) return { ok: false, why: 'the route answered nothing that can be read as a row' };
+  if (opts.matchTag) {
+    const want = String(version);
+    const tag = typeof row.tag === 'string' ? row.tag : '';
+    if (!tag) return { ok: false, why: `the route answered a row with no tag in it, and this cut is named by its tag (${want})` };
+    const inside = tag.endsWith('-' + want) || tag.endsWith('-v' + want);
+    if (tag === want || inside) {
+      return { ok: true, why: `the route carries tag ${tag}, which names this cut (${want})` };
+    }
+    return { ok: false, why: `the route carries tag ${tag}, which does not name ${want}` };
+  }
   if (!row.version) return { ok: false, why: 'the route answered a row with no version in it' };
   if (row.version === version) {
     return { ok: true, why: `the route carries ${row.product || 'this product'} ${row.os || ''} ${row.version}${row.tag ? ` (tag ${row.tag})` : ''}`.replace('  ', ' ') };
@@ -141,6 +159,21 @@ const FIXTURES = {
   'a-route-that-answered-nothing-is-not-a-pass': {
     route: null, version: '1.5.335', want: false,
   },
+  'the-web-cut-is-named-by-its-tag': {
+    route: { product: 'prism', os: 'web', version: '1.0.158', tag: 'prism-web-v9667d51dc97b' }, version: '9667d51dc97b', matchTag: true, want: true,
+  },
+  'the-old-comparison-cannot-pass-a-web-cut': {
+    route: { product: 'prism', os: 'web', version: '1.0.158', tag: 'prism-web-v9667d51dc97b' }, version: '9667d51dc97b', matchTag: false, want: false,
+  },
+  'a-web-row-whose-tag-names-another-build-is-refused': {
+    route: { product: 'prism', os: 'web', version: '1.0.158', tag: 'prism-web-v98cb3ca' }, version: '9667d51dc97b', matchTag: true, want: false,
+  },
+  'a-web-row-with-no-tag-is-refused': {
+    route: { product: 'prism', os: 'web', version: '1.0.158' }, version: '9667d51dc97b', matchTag: true, want: false,
+  },
+  'the-tag-arm-does-not-accept-a-version-that-only-matches-the-version-field': {
+    route: { product: 'prism', os: 'web', version: '9667d51dc97b', tag: 'prism-web-v98cb3ca' }, version: '9667d51dc97b', matchTag: true, want: false,
+  },
   'the-derived-deb-is-never-the-row': {
     feed: { products: { room: { platforms: { linux: { version: '1.5.322' }, 'linux-deb': { version: '1.5.329' } } } } },
     product: 'room', version: '1.5.329', platform: 'linux', want: false,
@@ -150,7 +183,7 @@ const FIXTURES = {
 function selfTest() {
   let bad = 0;
   for (const [name, c] of Object.entries(FIXTURES)) {
-    const v = c.route !== undefined ? routeVerdict(c.route, c.version) : verdict(c.feed, c.product, c.version, c.platform);
+    const v = c.route !== undefined ? routeVerdict(c.route, c.version, { matchTag: Boolean(c.matchTag) }) : verdict(c.feed, c.product, c.version, c.platform);
     const ok = v.ok === c.want;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` -> ${v.why || v.reason}`}`);
     if (!ok) bad += 1;
@@ -185,6 +218,7 @@ if (IS_PROGRAM) {
   const product = arg('product', '');
   const version = arg('version', '');
   const platform = arg('platform', '');
+  const matchTag = process.argv.includes('--match-tag');
   const feedUrl = arg('feed', 'https://datum-dl.pages.dev/versions.json');
   const timeout = Number(arg('timeout', '600'));
   const interval = Number(arg('interval', '20'));
@@ -217,7 +251,7 @@ if (IS_PROGRAM) {
         console.error(`COULD-NOT-RUN: the document I read was generated ${new Date(doc.generatedMs).toISOString()}, before this cut published at ${new Date(publishedMs).toISOString()} - so the copy in front of me cannot describe this release and nothing is claimed about the host (${doc.line})`);
         process.exit(3);
       }
-      const v = routeVerdict(route.row, version);
+      const v = routeVerdict(route.row, version, { matchTag });
       if (v.ok) {
         console.log(`OK: ${v.why} - read ${reads} time(s) from ${origin}/version/${product}/${platform}`);
         process.exit(0);
