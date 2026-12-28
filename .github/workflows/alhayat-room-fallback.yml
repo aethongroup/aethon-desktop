@@ -30,7 +30,6 @@ on:
       want_version:
         description: 'versionName the production feed must offer (the NEW build)'
         required: true
-        default: '1.5.27'
       settle_seconds:
         description: 'how long the guest gets after each launch before its screen is read'
         required: true

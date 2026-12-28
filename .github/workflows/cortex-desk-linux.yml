@@ -14,7 +14,6 @@ on:
       version:
         description: The payload's own version. The build fails when this and work/package.json disagree; it is an assertion, not a label.
         required: true
-        default: '5.85.0'
         type: string
 permissions:
   contents: read

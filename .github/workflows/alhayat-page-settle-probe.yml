@@ -16,7 +16,6 @@ on:
       version:
         description: 'the published version to probe (tag alhayat-room-android-v<version>)'
         required: true
-        default: '1.5.251'
 permissions:
   contents: read
 jobs:

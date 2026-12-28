@@ -1,0 +1,7 @@
+[
+  {
+    "path": ".github/workflows/sentrix-desk-2216.yml",
+    "input": "builder_override",
+    "reason": "This one is not an expiring proof default. The input is the NSIS template guard's test knob: 25.1.8 carries the fixed-size read that crashes a first install, and the guard refusing that version by name is the whole point of the run. Empty and pinned genuinely differ - the step's ${builder:?...} refuses an empty value and says it is a workflow bug, not a choice - so removing the default would turn the guard's positive case into a red run every time somebody dispatches without a builder. The pin is deliberately on the dispatch form where a person sees it. If the guard is ever retired, delete this exception with it; the check fails on a rotted exception, so it cannot outlive the reason."
+  }
+]

@@ -49,7 +49,6 @@ on:
       version:
         description: versionName the APK must carry
         required: true
-        default: '1.0.0'
         type: string
       version_code:
         description: versionCode the APK must carry (whole number, higher than the last published)
@@ -118,7 +117,6 @@ on:
       prev_version:
         description: 'the published version the upgrade proof installs first; pin it to the build the phone actually has'
         required: false
-        default: '1.0.21'
         type: string
       # The three digests below are optional since 11 Dec 2026: empty, the run reads the store's own
       # and pins itself to them. A branch cut BEFORE that change still carries the old copy of this
@@ -166,11 +164,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      VERSION: ${{ inputs.version || '1.0.0' }}
+      VERSION: ${{ inputs.version }}
       VCODE: ${{ inputs.version_code || '10000' }}
       SITE: ${{ inputs.site }}
       PUBLISH: ${{ inputs.publish || 'false' }}
     steps:
+      - name: the version this build carries must be named, not defaulted
+        # A default here was a version that expires silently: the dispatch form offered 1.0.0 long after the app had
+        # moved on, and a build that takes it proves the old number. The input is required with no default now, and
+        # this refuses the empty case loudly instead of substituting one.
+        run: ': "${VERSION:?inputs.version arrived empty - name the version this build carries; there is no default because a default here is a version that expires}"'
+        env:
+          VERSION: ${{ inputs.version }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -1246,7 +1251,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      VERSION: ${{ inputs.version || '1.0.0' }}
+      VERSION: ${{ inputs.version }}
     # always(), because the Android 11 rows are evidence about a different device and they do not
     # depend on whether the API 33 emulator could measure a launch. Exit 3 means the harness could not
     # measure; it does not mean the app failed, and blocking the old-phone leg on it turned one
@@ -1281,7 +1286,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          NAME="almahdy-android-${{ inputs.version || '1.0.0' }}-release"
+          NAME="almahdy-android-${{ inputs.version }}-release"
           echo "looking for the artifact named: $NAME"
           HAVE=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" --jq '.artifacts[].name' || true)
           if printf '%s\n' "$HAVE" | grep -qx "$NAME"; then
@@ -1303,7 +1308,7 @@ jobs:
         if: steps.apk.outputs.found == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: almahdy-android-${{ inputs.version || '1.0.0' }}-release
+          name: almahdy-android-${{ inputs.version }}-release
           path: apk
       - name: Name it
         if: steps.apk.outputs.found == 'true'
@@ -1450,7 +1455,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: almahdy-pre12-verdict-${{ inputs.version || '1.0.0' }}
+          name: almahdy-pre12-verdict-${{ inputs.version }}
           path: ev/verdict.txt
           if-no-files-found: warn
           retention-days: 7
@@ -1488,7 +1493,7 @@ jobs:
     # and the download below fails, so nothing ships on a build nobody measured.
     if: always() && inputs.publish == 'true' && needs.opening-pre12.result == 'success'
     env:
-      VERSION: ${{ inputs.version || '1.0.0' }}
+      VERSION: ${{ inputs.version }}
       PUBLISH: ${{ inputs.publish || 'false' }}
     steps:
       - uses: actions/checkout@v4
@@ -1513,19 +1518,19 @@ jobs:
       - name: Take the built APK
         uses: actions/download-artifact@v4
         with:
-          name: almahdy-android-${{ inputs.version || '1.0.0' }}-release
+          name: almahdy-android-${{ inputs.version }}-release
           path: apk
       - name: The gate's verdict file, on its own
         uses: actions/download-artifact@v4
         with:
-          name: almahdy-verdict-${{ inputs.version || '1.0.0' }}
+          name: almahdy-verdict-${{ inputs.version }}
           path: verdict
       - name: The Android 11 leg's own verdict, if it left one
         id: pre12
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          name: almahdy-pre12-verdict-${{ inputs.version || '1.0.0' }}
+          name: almahdy-pre12-verdict-${{ inputs.version }}
           path: pre12
       - name: Say what the Android 11 leg did
         shell: bash
@@ -1982,7 +1987,7 @@ jobs:
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          name: almahdy-android-${{ inputs.version || '1.0.0' }}-release
+          name: almahdy-android-${{ inputs.version }}-release
           path: apk
       - name: What the android job said, carried beside these rows
         run: echo "the android job's verdict in this run was ${{ needs.android.result }}; these rows are about the artifact it produced, not about that verdict"

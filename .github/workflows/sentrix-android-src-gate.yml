@@ -29,7 +29,6 @@ on:
       vn:
         description: versionName to build
         required: true
-        default: '2.2.9'
 permissions:
   contents: write
 env:

@@ -110,6 +110,27 @@ jobs:
       - name: The cap is 21,000 characters, and the checker names the largest value it saw
         shell: bash
         run: python3 tools/ci/workflow-expression-cap.py
+  version-literal-defaults:
+    name: No proof-shaped workflow offers a version as a dispatch default
+    # WHY THIS EXISTS. On 2026-12-28 the alhayat-room desktop update proof went red with "FAIL: no offer of 1.5.329"
+    # while the app was correctly offering 1.5.330. That workflow's own text was clean - its expect_version is a
+    # required input with no default - so nothing here would have caught the class: a proof-shaped workflow whose
+    # dispatch form carries a version as a default. The feed moves and the default does not, and every run in
+    # between measures the wrong number and reports it in green. Thirteen such defaults were live in this tree;
+    # they are fixed, one is a named exception with its reason in tools/ci/version-literal-exceptions.json, and
+    # this job is what keeps the fourteenth from arriving.
+    concurrency:
+      group: version-literal-defaults-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: No dispatch input defaults to a version on a workflow that reads a feed
+        shell: bash
+        run: node tools/ci/check-version-literal-defaults.mjs
   rule-fixtures:
     name: Every rule's own fixture passes, and each one refuses when its rule is broken
     # NO JOB-LEVEL CONCURRENCY GROUP, AND THE MEASUREMENT IS WHY.

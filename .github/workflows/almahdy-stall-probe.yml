@@ -8,7 +8,6 @@ on:
       version:
         description: published Almahdy version whose release APK is measured
         required: true
-        default: '1.0.21'
         type: string
       runs:
         description: how many timing launches to measure, with nothing touching the process

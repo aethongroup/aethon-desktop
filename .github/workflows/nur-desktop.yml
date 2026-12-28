@@ -8,7 +8,6 @@ on:
       version:
         description: Version the desktop app carries (0.1.0)
         required: true
-        default: '0.1.0'
         type: string
       expected_shell:
         # No default. The shared workflow's guard compares the site's <meta name="build"> against this,

@@ -20,7 +20,6 @@ on:
       version:
         description: Version the desktop app carries (must equal the live site's version)
         required: true
-        default: '1.12.13'
         type: string
       publish:
         description: 'Publish when every platform has published its assets'

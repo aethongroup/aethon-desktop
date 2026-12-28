@@ -26,7 +26,6 @@ on:
       version:
         description: versionName the APK must carry
         required: true
-        default: '1.11.9'
         type: string
       version_code:
         description: versionCode the APK must carry
@@ -61,10 +60,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      VERSION: ${{ inputs.version || '1.11.9' }}
+      VERSION: ${{ inputs.version }}
       VCODE: ${{ inputs.version_code || '11109' }}
       PUBLISH: ${{ inputs.publish || 'false' }}
     steps:
+      - name: the version this build carries must be named, not defaulted
+        # A default here was a version that expires silently: the dispatch form offered 1.11.9 long after the app had
+        # moved on, and a build that takes it proves the old number. The input is required with no default now, and
+        # this refuses the empty case loudly instead of substituting one.
+        run: ': "${VERSION:?inputs.version arrived empty - name the version this build carries; there is no default because a default here is a version that expires}"'
+        env:
+          VERSION: ${{ inputs.version }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
