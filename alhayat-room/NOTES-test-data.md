@@ -33,3 +33,19 @@ with iceTransportPolicy 'relay' against the worker's own minted TURN credentials
 7,209 bytes in at one end and 7,202 at the other.
 
 - 2026-12-28 03:58 — docs-only commit, to prove the deploy trigger ignores it: no page change, no version bump, no deploy expected.
+
+## How to look at a signed-in screen without using the fixture (added 2026-12-28)
+
+The fixture above must never join a real room, and a read-only look is still joining. The way in that leaves nothing
+behind is the app's own path, and it is three commands:
+
+1. create: `POST /room/hayat/account` with `{"name":"zz-look-1","pin":"<6 digits>","mode":"create"}` - answers
+   `{ok:true, created:true, token, name, role}`.
+2. use: sign in as that name and PIN (the page's own form, or the token), take what you came for, and write nothing.
+3. delete: `POST /room/hayat/account/self-delete` with `{"token":"<the token from step 1>","confirm":"<the name>"}` -
+   answers `200 {"ok":true,"deleted":true,"at":<ms>}`. A login afterwards answers `{"ok":false,"error":"no_account"}`.
+
+The route reads the target from the token, so it can only delete its own caller, and the confirmation is the account's
+own name typed back. It reports no note count: the answer carries ok, deleted and at. Measured 2026-12-28 on the live
+room at alhayat-web-1.5.334 - the account was created, used for a read of the code screen, and deleted, and the room
+was left exactly as it was found.
