@@ -14,16 +14,17 @@
 #                                  every release and is still not the one the site serves.
 #
 # usage: feed-due-decide.sh --mark <run id or empty> --generated <iso or empty> --newest-release <iso or empty>
-#                            --age-minutes <n or empty> [--backstop <minutes, default 240>]
+#                            --age-minutes <n or empty> --names-release <iso or empty> [--backstop <minutes, default 240>]
 # exit: 0 due (prints DUE: <why>), 1 not due (prints NOT DUE: <why>)
 set -uo pipefail
-mark=""; gen=""; rel=""; age=""; backstop=240
+mark=""; gen=""; rel=""; age=""; names=""; backstop=240
 while [ $# -gt 0 ]; do
   case "$1" in
     --mark) mark="${2:-}"; shift 2 ;;
     --generated) gen="${2:-}"; shift 2 ;;
     --newest-release) rel="${2:-}"; shift 2 ;;
     --age-minutes) age="${2:-}"; shift 2 ;;
+    --names-release) names="${2:-}"; shift 2 ;;
     --backstop) backstop="${2:-}"; shift 2 ;;
     --self-test) SELFTEST=1; shift ;;
     *) echo "usage: feed-due-decide.sh --mark <id> --generated <iso> --newest-release <iso> --age-minutes <n>" >&2; exit 2 ;;
@@ -34,6 +35,16 @@ done
 # exactly the case the comparison would call "nothing to do", and the clock is the only thing that catches it.
 if [ -n "$age" ] && [ "$age" -gt "$backstop" ] 2>/dev/null; then
   echo "DUE: the live feed is ${age} minutes old against the ${backstop}-minute backstop, so the writer regenerates it whatever the release list says."
+  exit 0
+fi
+# WHAT THE DOCUMENT ACTUALLY NAMES, NOT WHEN IT WAS BUILT. The rule below asks whether the document is older than
+# the newest release, and a document can be newer than a release and still not name it. Measured 2026-12-28: the
+# 12:17:57Z document was generated after maktab-android-v1.0.1 was published at 11:33:28Z and carried no android
+# row for it, so every mark after that was answered "NOT DUE ... it already names every release there is".
+# The document says which release it actually saw, in freshness.measured.published; when the caller passes it,
+# that is the fact this decides on.
+if [ -n "$names" ] && [ -n "$rel" ] && [ "$rel" \> "$names" ]; then
+  echo "DUE: the live document names releases up to $names and $rel was published after that, so the document is behind whatever its generated stamp (${gen:-unreadable}) says."
   exit 0
 fi
 # THE DOCUMENT ALREADY NAMES EVERY RELEASE: NOTHING TO DO, MARK OR NO MARK. A mark says "something happened,
@@ -66,7 +77,11 @@ if [ "${SELFTEST:-0}" = "1" ]; then
     --generated 2026-12-28T11:30:00Z --newest-release 2026-12-28T10:49:59Z --age-minutes 10
   run "an unreadable document still gets the backstop's answer" 1 \
     --newest-release 2026-12-28T10:49:59Z --age-minutes 10
-  if [ "$bad" = 0 ]; then echo "self-test: all 5 case(s) behaved"; exit 0; fi
+  run "a document generated after a release it does not name" 0 \
+    --generated 2026-12-28T12:17:57Z --names-release 2026-12-28T10:51:58Z --newest-release 2026-12-28T11:33:28Z --age-minutes 5
+  run "a document that does name the newest release" 1 \
+    --generated 2026-12-28T12:17:57Z --names-release 2026-12-28T11:33:28Z --newest-release 2026-12-28T11:33:28Z --age-minutes 5
+  if [ "$bad" = 0 ]; then echo "self-test: all 7 case(s) behaved"; exit 0; fi
   echo "self-test: $bad case(s) wrong"; exit 1
 fi
 

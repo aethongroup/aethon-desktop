@@ -90,7 +90,13 @@ jobs:
         run: |
           set -uo pipefail
           newest=$(bash tools/release/feed-dirty.sh newest --repo "$GITHUB_REPOSITORY" | tail -1)
-          gen=$(curl -A "datum-ci" -sS --max-time 20 "$SITE/versions.json?cb=$(date +%s%N)" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
+          # ONE FETCH, TWO FIELDS. The document's stamp says when it was built; freshness.measured.published says
+          # which release it actually saw, and those are different facts: on 2026-12-28 a document generated at
+          # 12:17:57Z had been built after maktab-android-v1.0.1 published at 11:33:28Z and still did not name it,
+          # so a due test reading only the stamp called a partial document current. Both come out of this file.
+          curl -A "datum-ci" -sS --max-time 20 "$SITE/versions.json?cb=$(date +%s%N)" -o /tmp/live.json 2>/dev/null || true
+          gen=$(python3 -c "import json;print(json.load(open('/tmp/live.json')).get('generated',''))" 2>/dev/null || true)
+          names=$(python3 -c "import json;d=json.load(open('/tmp/live.json'));print(((d.get('freshness') or {}).get('measured') or {}).get('published',''))" 2>/dev/null || true)
           backstop=$(( 4 * 60 ))
           age=""
           if [ -n "$gen" ]; then
@@ -109,6 +115,7 @@ jobs:
             --jq '[.[] | select(.draft == false) | .published_at] | map(select(. != null)) | max' 2>/dev/null || true)
           set +e
           verdict=$(bash tools/release/feed-due-decide.sh --mark "${newest:-}" --generated "${gen:-}" \
+            --names-release "${names:-}" \
             --newest-release "${newest_release:-}" --age-minutes "${age:-}" --backstop "$backstop")
           drc=$?
           set -e
