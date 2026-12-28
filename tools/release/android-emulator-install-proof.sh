@@ -41,8 +41,6 @@ ADB="$SDK/platform-tools/adb"
 EMU="$SDK/emulator/emulator"
 SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
 AVDM=$(ls "$SDK"/cmdline-tools/*/bin/avdmanager 2>/dev/null | sort -V | tail -1)
-[ -x "$ADB" ] || { echo "COULD-NOT-RUN: no adb at $ADB"; exit 3; }
-[ -x "$EMU" ] || { echo "COULD-NOT-RUN: no emulator binary at $EMU"; exit 3; }
 [ -n "$SM" ] && [ -n "$AVDM" ] || { echo "COULD-NOT-RUN: no sdkmanager/avdmanager under $SDK/cmdline-tools"; exit 3; }
 
 # 1. THE ACCELERATOR, BEFORE ANYTHING ELSE. No /dev/kvm and no explicit --tcg means this run cannot install
@@ -61,10 +59,13 @@ echo "accelerator: $ACCEL (api $API, boot timeout ${TIMEOUT}s)"
 
 IMAGE="system-images;android-$API;google_apis;x86_64"
 echo "system image: $IMAGE"
-if ! "$SM" --list_installed 2>/dev/null | grep -q "system-images;android-$API;google_apis;x86_64"; then
-  yes | "$SM" --licenses >/dev/null 2>&1 || true
-  "$SM" "$IMAGE" "platform-tools" "emulator" > /tmp/mkt-sdk.log 2>&1 || { tail -15 /tmp/mkt-sdk.log; echo "COULD-NOT-RUN: the system image $IMAGE could not be installed, so no device existed to install onto"; exit 3; }
-fi
+# THE RUNNER IMAGE DOES NOT CARRY EVERY PIECE. Measured 2026-12-28 (run 52277838456): ubuntu-latest has the SDK
+# and cmdline-tools but no emulator binary at all, so checking for it before installing stopped the step as
+# COULD-NOT-RUN on the first attempt. The packages are asked for here and the binaries are checked after.
+yes | "$SM" --licenses >/dev/null 2>&1 || true
+"$SM" "$IMAGE" "platform-tools" "emulator" > /tmp/mkt-sdk.log 2>&1 || { tail -15 /tmp/mkt-sdk.log; echo "COULD-NOT-RUN: the system image $IMAGE, platform-tools and the emulator could not be installed, so no device existed to install onto"; exit 3; }
+[ -x "$ADB" ] || { echo "COULD-NOT-RUN: no adb at $ADB after installing platform-tools"; exit 3; }
+[ -x "$EMU" ] || { echo "COULD-NOT-RUN: no emulator binary at $EMU after installing the emulator package"; exit 3; }
 
 echo no | "$AVDM" create avd --force -n "$AVD" --package "$IMAGE" > /tmp/mkt-avd.log 2>&1 || { tail -10 /tmp/mkt-avd.log; echo "COULD-NOT-RUN: the AVD could not be created from $IMAGE"; exit 3; }
 printf 'hw.cpu.ncore=2\nhw.ramSize=2048\n' >> "$HOME/.android/avd/$AVD.avd/config.ini" 2>/dev/null || true
