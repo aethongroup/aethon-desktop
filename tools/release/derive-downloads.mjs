@@ -104,11 +104,26 @@ const isWebDoc = (j) => Boolean(j) && typeof j.version === 'string' && /^\d+\.\d
    read ended at 11,861,593 with an error. gotSha stayed empty, `row.sha256 && gotSha` skipped the one
    check that would have caught it, and the partial count was then compared against the row's size, which
    quarantined a correct row as a size mismatch. The file was never wrong; the reader was. */
-async function readBodyAndHash(body, declaredLength = null) {
+/* A BODY THAT TAKES MINUTES TO READ MUST SAY IT IS STILL READING. The link check fetches and hashes every row
+   it names - 92 rows, 8.16 GB on 2026-12-28 - and until this line existed it printed nothing between the start of
+   a row and its verdict. tools/ci/silent-run-watchdog.mjs calls a step silent after fifteen minutes of no output,
+   which is the right rule for a step that has hung and the wrong answer for one that is hashing: measured
+   2026-12-28, the writer run 52359416747 sat in this step from 18:36:52Z and was cancelled at 18:54:33Z with the
+   generation unfinished, and the log could not tell the difference between that and a hang. So the reader beats
+   while it reads, and the caller says which row it is on. */
+const PROGRESS_EVERY_MS = 20000;
+async function readBodyAndHash(body, declaredLength = null, onProgress = null, progressEveryMs = PROGRESS_EVERY_MS) {
   const h = createHash('sha256');
   let gotLen = 0;
+  let lastBeat = Date.now();
   try {
-    for await (const chunk of body) { gotLen += chunk.length; h.update(chunk); }
+    for await (const chunk of body) {
+      gotLen += chunk.length; h.update(chunk);
+      if (onProgress) {
+        const now = Date.now();
+        if (now - lastBeat >= progressEveryMs) { lastBeat = now; try { onProgress(gotLen); } catch (e) { /* a log line must never stop a read */ } }
+      }
+    }
   } catch (e) {
     return { gotLen, gotSha: '', error: `the body read failed after ${gotLen} byte(s): ${String((e && e.message) || e).slice(0, 120)}` };
   }
@@ -992,6 +1007,11 @@ if (process.argv.includes('--self-test')) {
     const noLen = await readBodyAndHash(shortReadResponse().body, null);
     if (!noLen.error) failures.push('a body whose stream failed was accepted when the response declared no content-length');
     const whole = await readBodyAndHash(new Response(new Uint8Array(1024)).body, 1024);
+    const beats = [];
+    const beating = await readBodyAndHash(new Response(new Uint8Array(4096)).body, 4096, (n) => beats.push(n), 0);
+    if (beating.gotSha === '' || beats.length < 1) failures.push('progress: a read given a progress callback and a zero interval reported no progress, so a long row would still be silent');
+    const unbeat = await readBodyAndHash(new Response(new Uint8Array(4096)).body, 4096, null, 0);
+    if (unbeat.gotSha === '') failures.push('progress: a read with no progress callback stopped hashing');
     if (whole.error || !whole.gotSha) failures.push('a body that ended exactly on its declared length was not read: ' + JSON.stringify(whole));
   }
   /* The freshness block: the document names the newest release it actually saw, so a reader with the release
@@ -4823,10 +4843,22 @@ if (CHECK_LINKS || SAMPLE > 0) {
   }
   let checked = 0, retried = 0, mismatch = 0, unfetchable = 0;
   let routeChecked = 0, routeOk = 0, routePending = 0, routeBad = 0, routeUnmeasured = 0;
+  /* WHAT IS LEFT, SO A LONG READ LOOKS LIKE PROGRESS RATHER THAN SILENCE. The counts are of the rows THIS run
+     means to read, which under a rotation is not the whole table - so the line is honest about the set it is
+     working through, and the total it quotes is the bytes of that set. */
+  const readSet = sampleIdx ? rows.filter((_, i) => sampleIdx.has(i)) : rows;
+  const toRead = readSet.length;
+  const totalBytes = readSet.reduce((n, r) => n + (Number(r[3] && r[3].size) || 0), 0);
+  const mbOf = (n) => (n / 1048576).toFixed(1) + ' MB';
+  const readStartedAt = Date.now();
+  let bytesDone = 0, pendingSize = 0;
   for (let i = 0; i < rows.length; i++) {
     const [product, os, url, row] = rows[i];
     if (sampleIdx && !sampleIdx.has(i)) continue;
+    if (pendingSize) { bytesDone += pendingSize; pendingSize = 0; }
     checked++;
+    pendingSize = Number(row.size) || 0;
+    console.log(`link check: row ${checked} of ${toRead} - ${product}/${os}${pendingSize ? `, ${mbOf(pendingSize)}` : ''}; ${mbOf(bytesDone)} of ${mbOf(totalBytes)} behind us, ${toRead - checked} row(s) to go, ${Math.round((Date.now() - readStartedAt) / 1000)}s elapsed`);
     let useProxy = i === 0;
     // Row 0 goes through the router even though the row names github: the proxy is still the thing a
     // person's download used to go through, and a probe that stops looking at it is how it breaks
@@ -4872,7 +4904,9 @@ if (CHECK_LINKS || SAMPLE > 0) {
             else {
               const cl = res.headers.get('content-length');
               const declared = cl && /^\d+$/.test(cl) ? Number(cl) : null;
-              const read = await readBodyAndHash(res.body, declared);
+              const read = await readBodyAndHash(res.body, declared, (got) => {
+                console.log(`link check: still reading ${product}/${os} - ${mbOf(got)}${declared ? ` of ${mbOf(declared)}` : ''}, ${Math.round((Date.now() - readStartedAt) / 1000)}s elapsed`);
+              });
               gotLen = read.gotLen;
               gotSha = read.gotSha;
               /* A body that did not arrive whole is a measurement that did not happen, and the retry loop
