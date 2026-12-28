@@ -3317,6 +3317,21 @@ async function checkForUpdate(manual) {
   }
   if (state.route === "settings") render(); else drawBanner();
 }
+/* THE SHORTCUT THE MENU PROMISES, ANSWERED WHERE THE KEYBOARD IS. The desktop shell registers "Check for
+   updates…" with CommandOrControl+Shift+U, and on Windows and Linux its window is frameless - there is no menu bar
+   at all, so the accelerator was the only way to reach that item. Measured 2026-12-28 in two proof runs: one press
+   landed as a character in the name field, and the next produced no check at all. The page is where the update UI
+   lives and where the key arrives, so it answers the same combination itself, with manual=true so a dismissal or
+   the four-hour cadence cannot swallow a person's explicit ask. */
+try {
+  window.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || !e.shiftKey) return;
+    if (String(e.key || "").toLowerCase() !== "u") return;
+    e.preventDefault();
+    checkForUpdate(true);
+  });
+} catch (_) {}
+
 async function applyUpdate() {
   const nat = nativeUpd();
   /* THE SHELL INSTALLS ON A PHONE, AND A TAP THAT CANNOT START SAYS SO. This used to fall through to the

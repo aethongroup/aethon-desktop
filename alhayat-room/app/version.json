@@ -1,10 +1,10 @@
 {
-  "version": "1.5.331",
-  "webVersion": "1.5.331",
+  "version": "1.5.332",
+  "webVersion": "1.5.332",
   "date": "2026-12-28",
   "notes": {
-    "ar": "إشعار التحديث بقى بعرض جمله هو، مش بعرض الشاشة كلها: الرسالة وزرار التحديث بقوا جنب بعض بدل ما يكونوا في طرفين متباعدين، وفي العربي الإشعار بيبدأ من اليمين وفي الإنجليزي من الشمال.",
-    "en": "The update notice is now as wide as its own sentence instead of the whole window: the message and its Update button sit together instead of at the two ends of a wide row, reading right-to-left in Arabic and left-to-right in English."
+    "ar": "اختصار تحديث البرنامج (Ctrl+Shift+U) بقى يشتغل جوة الصفحة نفسها، لأن نافذة البرنامج على ويندوز ولينكس مفيهاش شريط قوائم أصلاً، فالاختصار اللي القائمة بتوعد بيه مكانش بيوصل. ودلوقتي لما تدوسه بيسأل عن التحديث فورًا.",
+    "en": "The Check for updates shortcut (Ctrl+Shift+U) now works inside the page itself: on Windows and Linux the app's window has no menu bar at all, so the accelerator the menu promises never arrived. Pressing it now asks for an update straight away."
   },
   "id_def": 4
 }
