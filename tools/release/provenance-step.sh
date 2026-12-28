@@ -48,6 +48,36 @@ map_rc() {  # map_rc <code> <reason> ; prints the annotation the job needs and r
 
 GH_BIN=${PROVENANCE_GH:-gh}
 
+# THE RELEASE OBJECT AND THE RUN THAT FILLED IT ARE NOT THE SAME AGE, AND THE DIFFERENCE IS NEWS A READER
+# CANNOT SEE. Measured 2026-12-27: prism-android-v1.0.157's release object was created 22:00:56Z, the run
+# that published into it started 22:03:58Z, and nothing ran at 22:00 - a release object made outside a run,
+# filled by one. Finding that took archaeology across three run listings. It is not a wrong release, so it
+# does not fail the job: a re-run attaching assets to an existing release is legitimate and common. So it is
+# one row, printed with both timestamps, at the moment it happens.
+#
+# THE RUN ID IS READ BACK, because a record that cites a run nobody can resolve is a record that cannot be
+# checked. Measured the same night: another lane reported "the newest PRISM run" as 52174158697, which is
+# not a run in this repository at all - it 404s. We keep no run id anywhere, so there is nothing to repair;
+# what this row guarantees is that the one id a publish does have - its own - answers before anything is
+# concluded from it.
+object_and_run_note() {
+  local created started rid
+  created=$("$GH_BIN" release view "$TAG" --repo "$REPO" --json createdAt --jq .createdAt 2>/dev/null) || return 0
+  [ -n "${created:-}" ] || return 0
+  [ -n "${GITHUB_RUN_ID:-}" ] || return 0
+  rid=$("$GH_BIN" api "repos/$REPO/actions/runs/$GITHUB_RUN_ID" --jq .id 2>/dev/null) || rid=""
+  if [ -z "${rid:-}" ]; then
+    echo "RUN ID NOT RESOLVED: this step is running as run ${GITHUB_RUN_ID} and that id does not answer in ${REPO}, so anything citing it could not be checked. Nothing about the release was concluded from it."
+    return 0
+  fi
+  started=$("$GH_BIN" api "repos/$REPO/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at 2>/dev/null || true)
+  [ -n "${started:-}" ] || return 0
+  if [[ "$created" < "$started" ]]; then
+    echo "RELEASE OBJECT PREDATES THIS RUN: $TAG was created $created and this run started $started, so something other than this run created the release object and this run published into it - either a re-run over an existing release or a release made outside a run. This is recorded, not failed: the bytes are not in question."
+  fi
+  return 0
+}
+
 # A STEP THAT CANNOT AUTHENTICATE IS NOT A BLIND INSTRUMENT, IT IS A BROKEN ONE. The three endings below
 # are about a release the check looked at and could not measure; this is the check not being able to look
 # at anything at all, because gh has no token. On 2026-12-22 the desktop 1.5.70 finalize ran this without
@@ -133,6 +163,48 @@ G
   [ $rc -eq 2 ] || { echo "self-test FAILED: no token did not exit 2 (rc=$rc) - a step that cannot look must not pass"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q '::error::COULD NOT LOOK: the release list could not be read' \
     || { echo "self-test FAILED: no token did not print the could-not-look error"; fails=$((fails+1)); }
+  # THE AGE ROW: a release object older than the run that published into it is a fact about the publish,
+  # not a fault in the bytes, so it prints one row with both timestamps and the job stays green.
+  cat > "$d/gh-age" <<'G'
+#!/bin/sh
+case "$*" in
+  *"--json createdAt"*) echo "2026-12-27T22:00:56Z" ;;
+  *run_started_at*) echo "2026-12-27T22:03:58Z" ;;
+  *"--jq .id"*) echo "52178316244" ;;
+  *) exit 1 ;;
+esac
+G
+  chmod +x "$d/gh-age"
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-age" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52178316244 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: an older release object failed the job (rc=$rc) - it is a fact about the publish, not a fault in the bytes"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT PREDATES THIS RUN: t-v1 was created 2026-12-27T22:00:56Z and this run started 2026-12-27T22:03:58Z' \
+    || { echo "self-test FAILED: a release object older than the run did not print the row with both timestamps"; fails=$((fails+1)); }
+  # and the same release with a run that started before it says nothing at all
+  cat > "$d/gh-young" <<'G'
+#!/bin/sh
+case "$*" in
+  *"--json createdAt"*) echo "2026-12-27T23:43:44Z" ;;
+  *run_started_at*) echo "2026-12-27T23:43:28Z" ;;
+  *"--jq .id"*) echo "52189871385" ;;
+  *) exit 1 ;;
+esac
+G
+  chmod +x "$d/gh-young"
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-young" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1)
+  printf '%s' "$out" | grep -q 'PREDATES' && { echo "self-test FAILED: a release created after the run started was reported as predating it"; fails=$((fails+1)); }
+  # a run id that does not answer is named, not silently trusted
+  cat > "$d/gh-norun" <<'G'
+#!/bin/sh
+case "$*" in
+  *"--json createdAt"*) echo "2026-12-27T23:43:44Z" ;;
+  *) exit 1 ;;
+esac
+G
+  chmod +x "$d/gh-norun"
+  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-norun" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52174158697 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: an unresolvable run id failed the job (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RUN ID NOT RESOLVED: this step is running as run 52174158697' \
+    || { echo "self-test FAILED: an unresolvable run id was not named"; fails=$((fails+1)); }
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
   echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 publishes green with NOT MEASURED in the log, 4 publishes green with NOT APPLICABLE and no accusation, and no ending writes the release body"
@@ -163,4 +235,5 @@ printf '%s\n' "$out"
 reason=$(printf '%s\n' "$out" | grep -E '^(FAIL|COULD NOT LOOK|RESULT)' | head -1)
 [ -n "$reason" ] || reason=$(printf '%s\n' "$out" | tail -1)
 map_rc "$rc" "$reason"; mapped=$?
+object_and_run_note
 exit "$mapped"

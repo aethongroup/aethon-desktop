@@ -1,4 +1,4 @@
-name: PRISM Android build and publish
+name: PRISM Android build only - releases are created by prism-android-build.yml
 # PARAMETERISED: no payload numbers live in this file. The payload tag is an input and every hash it
 # checks comes from prism-payload-manifest.json inside that payload release at run time, so a new
 # payload needs no new workflow and a wrong-payload build fails instead of shipping.
@@ -66,6 +66,18 @@ jobs:
     outputs:
       measured: ${{ steps.measured.outputs.measured }}
     steps:
+      - name: This lane does not create PRISM Android releases, and refuses to publish
+        # TWO LANES, ONE PRODUCT, AND A LISTING OF EITHER READS AS THE WHOLE STORY. Measured 2026-12-27:
+        # prism-android-v1.0.157 and v1.0.158 were published by .github/workflows/prism-android-build.yml,
+        # and this file's own run list - nothing since 2026-12-08 - was read twice in one night as "no run
+        # published it", once by me and once by another lane reading the feed. A lane that refuses with a
+        # reason leaves a trace a deleted one does not, so this one stays and says where the publisher is.
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        run: |
+          echo "::error::REFUSED: prism-build-android.yml does not publish PRISM Android releases. The lane that creates them is .github/workflows/prism-android-build.yml, and its runs are what a release listing should be read against. This lane builds and can attach installers to a release that already exists (publish=false keeps them as artifacts only); it never creates one, so a run of it is not evidence about what published a version. Dispatch prism-android-build.yml for a release."
+          exit 1
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
