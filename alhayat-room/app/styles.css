@@ -3552,3 +3552,26 @@ html[data-theme="dark"] [class][class].ah-btn.ghost{
 .ws-s{flex:1;padding:8px 6px;border:1px solid var(--line-2);border-radius:999px;background:transparent;color:var(--txt-55);font:700 11px/1 'Cairo';cursor:pointer}
 .ws-s[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
 .ws-new-note{font:600 11px/1.5 'Cairo';color:var(--txt-55);padding:2px 0 6px}
+
+/* ---------- THE SAME FOUR MARKS, DOWN THE SIDE ----------
+   His words: «اعمل كدا في الكمبيوتر بردو بس من الجمب» - the collapse he asked for on the phone, on the computer
+   too, but down the side. So at desktop width the 196-wide column of controls and list becomes a 56-wide rail of
+   the same four bare marks in the same order (folder, plus, from-device, format), and the pages list opens from
+   the folder mark as the same panel it opens as on the phone. The open pages stay as tabs where they are and the
+   bottom bar is untouched.
+   The glyphs are drawn 22px in the rail rather than the phone's 20: measured at the rail's real width a 20px mark
+   in a 44px box read thin against the 196px column it replaces, and a bare mark that reads as a smudge is worse
+   than the row it replaced. Nothing else about the marks changes - no tile, no label, the word stays in title and
+   aria-label. */
+@media (min-width:901px){
+  .ws.onc .ws-strip{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+    width:56px;flex:0 0 56px;padding:10px 0;gap:6px;border-bottom:0;
+    border-inline-end:1px solid var(--line-2);min-height:0}
+  .ws.onc .ws-sym{width:44px;height:44px}
+  .ws.onc .ws-sym svg{width:22px;height:22px}
+  .ws.onc .ws-tree{display:none}
+  .ws.onc.files-open .ws-tree{display:flex;width:196px;flex:0 0 196px;max-height:none;
+    border-inline-end:1px solid var(--line-2);border-bottom:0}
+  .ws.onc .ws-acts{display:none}
+  .ws.onc .ws-files{display:none}
+}
