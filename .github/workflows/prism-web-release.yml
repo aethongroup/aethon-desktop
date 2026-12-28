@@ -211,8 +211,20 @@ jobs:
             # --draft: the tag used to exist publicly with no assets until the upload below finished, and on
             # 2026-12-12 that window published prism-web-v63fdd09 and prism-web-vca04cfb with zero assets each. A
             # published release is not a place to finish an upload.
+            # THE OBJECT MUST NAME THE COMMIT IT WAS BUILT FROM, NOT THE BRANCH. With no --target GitHub records the
+            # default branch, and provenance-step.sh could not then tell this run's object from a stranger's: measured
+            # 2026-12-29, prism-web-v9667d51dc97b was created 23:31:47Z - the second its commit landed - and the guard of
+            # the run that created it refused it as unaccounted for, because the target read "main". --target <sha> is
+            # refused by GitHub with a 403 when the commit touches .github/workflows, so the tag is created at the built
+            # commit first, exactly as ensure-release.sh does, and the release attaches to a tag that already names it.
+            if gh api -X POST "/repos/${{ github.repository }}/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/tmp/prism-tag.out 2>&1; then
+              echo "tag $TAG created at $GITHUB_SHA before the release, so the object names the commit it was built from"
+            else
+              echo "note: the tag ref was not created here ($(head -1 /tmp/prism-tag.out 2>/dev/null || true)); the release is created against whatever the tag resolves to, and the guard resolves the branch"
+            fi
             gh release create "$TAG" --repo ${{ github.repository }} --draft --title "PRISM web $B" \
               --notes "PRISM web build $B, the build the live site serves. Published by the deploy chain; this is the release the download router reads for prism/web."
+            echo "object target after creation: $(gh release view "$TAG" --repo ${{ github.repository }} --json targetCommitish --jq .targetCommitish 2>/dev/null || echo unreadable) (this run's commit $GITHUB_SHA)"
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi

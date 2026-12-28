@@ -116,7 +116,21 @@ object_and_run_note() {
   case "${target:-}" in
     *[!0-9a-f]*|"")
       bodycommit=$("$GH_BIN" release view "$TAG" --repo "$REPO" --json body --jq .body 2>/dev/null | grep -oE '[0-9a-f]{40}' | head -1 || true)
-      if [ -n "${bodycommit:-}" ]; then target=$bodycommit; fi
+      if [ -n "${bodycommit:-}" ]; then
+        target=$bodycommit
+      else
+        # A BRANCH TARGET WITH NO COMMIT IN ITS BODY, WHICH IS THE WEB SHAPE. prism-web-release creates the object
+        # with no --target, so GitHub records the default branch - "main" - and the body names the build, not a
+        # commit. A branch is not a missing answer: it is a pointer with a history, so ask what it pointed at when
+        # the object was created. Measured 2026-12-29: prism-web-v9667d51dc97b was created 23:31:47Z, the second
+        # commit d0848fa landed, and this guard refused the object its own push had reserved because the target
+        # read "main" - every legitimately pre-created web release was being refused by the check that protects it.
+        resolved=$("$GH_BIN" api "repos/$REPO/commits?sha=${target}&until=${created}&per_page=1" --jq '.[0].sha' 2>/dev/null || true)
+        case "${resolved:-}" in
+          *[!0-9a-f]*|"") : ;;
+          *) target=$resolved ;;
+        esac
+      fi
       ;;
   esac
   committime=""
@@ -264,6 +278,7 @@ G
   # 08:57:27Z). It is a stranger's when it points elsewhere, and unexplained when it points here but was created
   # long before this commit existed.
   C40=8bf1427940a1b2c3d4e5f60718293a4b5c6d7e8f
+  C41=a1b2c3d4e5f60718293a4b5c6d7e8f8bf14279   # another commit, for the branch that pointed elsewhere
   O40=9999999999999999999999999999999999999999
   mkgh() { # mkgh <file> <created> <started> <target> <commitdate>
     cat > "$d/$1" <<G
@@ -331,6 +346,49 @@ G
   out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-branch" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52256618406 "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a desktop object targeting a branch was refused (rc=$rc) - every desktop release targets a branch"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT' && { echo "self-test FAILED: the branch-target case printed a refusal row"; fails=$((fails+1)); }
+
+  # 1d. A WEB OBJECT TARGETS A BRANCH AND ITS BODY NAMES NO COMMIT, which is what prism-web-release creates.
+  # The branch is resolved to the commit it pointed at when the object was created: here, this run's own commit.
+  cat > "$d/gh-webbranch" <<G
+#!/bin/sh
+case "\$*" in
+  *"--json createdAt"*) echo "2026-12-28T23:31:47Z" ;;
+  *targetCommitish*) echo "main" ;;
+  *"--json body"*) echo "PRISM web build v9667d51dc97b, the build the live site serves. Published by the deploy chain." ;;
+  *"commits?sha=main&until="*) echo "$C40" ;;
+  *"git/ref/tags/"*) exit 1 ;;
+  *"commits/"*) echo "2026-12-28T23:31:47Z" ;;
+  *run_started_at*) echo "2026-12-28T23:27:51Z" ;;
+  *"--jq .id"*) echo "52408419768" ;;
+  *) exit 1 ;;
+esac
+G
+  chmod +x "$d/gh-webbranch"
+  : > "$cap"
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_GH="$d/gh-webbranch" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52408419768 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a branch target that resolved to this run's own commit was refused (rc=$rc) - that is the prism-web-v9667d51dc97b shape"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT' && { echo "self-test FAILED: the web branch case printed a refusal row"; fails=$((fails+1)); }
+
+  # 1e. and the same shape resolving to ANOTHER commit is still refused: a branch that pointed somewhere else
+  # when the object was created is somebody else's build.
+  cat > "$d/gh-webbranch-other" <<G
+#!/bin/sh
+case "\$*" in
+  *"--json createdAt"*) echo "2026-12-28T23:31:47Z" ;;
+  *targetCommitish*) echo "main" ;;
+  *"--json body"*) echo "PRISM web build v9667d51dc97b, the build the live site serves." ;;
+  *"commits?sha=main&until="*) echo "$C41" ;;
+  *"git/ref/tags/"*) exit 1 ;;
+  *"commits/"*) echo "2026-12-28T23:31:47Z" ;;
+  *run_started_at*) echo "2026-12-28T23:27:51Z" ;;
+  *"--jq .id"*) echo "52408419768" ;;
+  *) exit 1 ;;
+esac
+G
+  chmod +x "$d/gh-webbranch-other"
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_GH="$d/gh-webbranch-other" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52408419768 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 5 ] || { echo "self-test FAILED: a branch target that resolved to another commit did not refuse (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT THIS BUILD' || { echo "self-test FAILED: the other-branch refusal does not name the target"; fails=$((fails+1)); }
 
   # 2. an object pointing at another commit: still a refusal, and the row names the target
   out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-other" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
