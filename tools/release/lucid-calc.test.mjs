@@ -100,5 +100,12 @@ ok(e2e3.source === 'calc' && /376 EGP/.test(e2e3.text), 'the rate question is an
 const e2e4 = await ask(RATEQ);
 ok(e2e4.text === e2e3.text, 'and two requests through the route return the same sentence', [e2e3.text, e2e4.text]);
 
+const expression = await ask('احسب (١٢٫٥ + ٧٫٥) × ٣؟');
+ok(expression.source === 'calc' && / = 60$/.test(expression.text), 'Arabic arithmetic returns a sentence with the computed value and no provider', expression);
+for (const input of ['Remind me at 3 + 4 tomorrow', 'calculate 1 / 0', '2026-12-27', '12-25']) {
+  const result = await ask(input);
+  ok(result.source !== 'calc', 'no-fire through /api/chat: ' + input, result);
+}
+
 console.log(bad ? `FAIL: ${bad} case(s)` : 'PASS: every calculator case landed');
 process.exit(bad ? 1 : 0);

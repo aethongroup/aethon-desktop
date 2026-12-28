@@ -1168,10 +1168,32 @@ function answerRateQuestion(text) {
 }
 /* What the chat asks before it asks a model. A question with no date in it is not this shape, and a
    question whose date cannot be read is not answered here either: both fall through to the hops. */
+function answerArithmetic(text) {
+  const input = String(text || '').trim();
+  if (!input || input.length > 160) return null;
+  const prefix = /^(?:(?:calculate|compute|what is)\b|احسب(?:لي)?(?=\s|:))\s*:?\s*/i;
+  const explicit = prefix.test(input);
+  const expr = input.replace(prefix, '').replace(/\s*[?؟]$/, '').trim()
+    .replace(/[٠-٩]/g, (n) => String(n.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (n) => String(n.charCodeAt(0) - 0x6f0))
+    .replace(/٫/g, '.').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+  // A date, a range, percentages, and prose are not bare arithmetic requests.
+  if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(expr) || (!explicit && /^\d+[-/]\d+$/.test(expr))) return null;
+  if (!/^[0-9.()+*/\- \t]+$/.test(expr) || !/\d\s*[+*/-]|\)\s*[+*/-]/.test(expr)) return null;
+  try {
+    const value = arithEval(expr);
+    if (Number.isInteger(value) && !Number.isSafeInteger(value)) return null;
+    const number = Number(value.toPrecision(12));
+    return expr + (number === value ? ' = ' : ' ≈ ') + number;
+  } catch { return null; }
+}
+
 function calcAnswer(text) {
   const s = String(text || '');
   const rate = answerRateQuestion(s);
   if (rate) return rate;
+  const arithmetic = answerArithmetic(s);
+  if (arithmetic !== null) return arithmetic;
   const stated = calcStatedDate(s);
   if (stated === null) return null;
   if (stated === undefined && !/\d{4}-\d{2}-\d{2}/.test(s)) return null;
