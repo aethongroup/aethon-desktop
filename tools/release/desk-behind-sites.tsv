@@ -16,6 +16,12 @@ forge-desktop		https://aethonforge.pages.dev		FORGE desktop	FORGE lane
 forge-mac		https://aethonforge.pages.dev		FORGE mac	FORGE lane
 ident-mac		https://sentrix.aethongroup.workers.dev	IDENT mac	IDENT lane
 cortex-desktop		https://cortex-datum.pages.dev		CORTEX desktop	CORTEX lane
+maktab-library-desktop		https://maktab-library.pages.dev		Maktab Library desktop	Maktab library lane
+# maktab-library-desktop publishes desktop releases (maktab-library-desktop-v1.0.1, published 2026-12-27, with
+# Maktab.Library-1.0.1.build-identity-linux.json and -windows.json beside its installers) and had no row here, so
+# nothing compared it with the site it packages - desk-identity-present.sh named it UNWATCHED on 2026-12-28.
+# Its site is the one .github/workflows/maktab-library-desktop.yml names at line 76. A family nobody watches is the
+# defect, so the row is the fix; the owner is the lane that cuts it, not an agent.
 # CORTEX desktop was the one family that published desktop releases and had no row here at all, so this gate
 # never looked at it (measured 2026-12-14: cortex-desktop-v5.87.3-r43 published at 16:11Z and invisible to
 # desk-behind-fleet). A product that is not in this file is a product nobody is watching, which is the rule

@@ -212,7 +212,7 @@ jobs:
       cancel-in-progress: false
     # 50, not 20. This job now waits for a feed generation, and a generation is a release listing over every
     # family plus a deploy: measured today, one was still running twenty minutes after the release event asked
-    # for it. The steps inside carry their own timeouts (30 for the generation wait, 12 for the announce), so
+    # for it. The steps inside carry their own timeouts (15 for the generation wait, 20 for the announce), so
     # this is the ceiling above both, not the thing that decides.
     timeout-minutes: 50
     steps:
@@ -391,8 +391,18 @@ jobs:
       # freshness claim (generated + 90 minutes) called it fresh. The announce step then waited five minutes on
       # a document nothing had been asked to rewrite, which can only ever time out. So this step makes sure a
       # generation exists after the publish and waits for THAT ONE to finish before the announce reads anything.
-      - name: A feed generation exists for this release, and this job waits for it
-        timeout-minutes: 30
+      - name: A feed generation exists for this release, and this job asks for one if it does not
+        # WHAT THIS STEP IS FOR, AFTER 2026-12-28. It exists so a release whose event created no generation
+        # still gets one, and so a generation killed by concurrency is asked for again. It is NOT the
+        # authority on what a route serves - the download document is, and the announce step below reads it
+        # directly with an instrument that can answer pending. It used to also wait 29 minutes for the
+        # generation to finish, and on 2026-12-28 that wait was the whole red: the LUCID generation for
+        # v1.10.175 started about twenty minutes late and finished after this step's deadline, so run
+        # 52174498399 ended failure with a release that was public and whose document did land. A red that
+        # means "published fine, waited too long" teaches everyone to ignore red. So the wait is bounded to
+        # ten minutes, and running out of it is STILL GENERATING - a stated pending that does not fail this
+        # job and hands the verdict to the step that reads the document.
+        timeout-minutes: 15
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           TAG: ${{ inputs.tag }}
@@ -414,13 +424,23 @@ jobs:
           fi
           [ -n "$RUN" ] || { echo "NOT SERVED: no generation of the download document could be identified, so whether $TAG is in it is not measured."; exit 1; }
           echo "waiting for generation run $RUN to finish before anything claims a route serves $TAG"
-          deadline=$(( $(date +%s) + 1740 ))
+          deadline=$(( $(date +%s) + 600 ))
           while :; do
             S=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json status,conclusion -q '.status+" "+(.conclusion // "")' 2>/dev/null || echo "unknown ")
             case "$S" in
               completed*) break ;;
             esac
-            [ "$(date +%s)" -lt "$deadline" ] || { echo "NOT SERVED: generation run $RUN had not finished after 29 minutes. The release is public and nothing here claims a route serves it."; exit 1; }
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "STILL GENERATING: generation run $RUN had not finished ten minutes after this release went public. Nothing here is a verdict on the release: it is public, its bytes are unaffected, and whether a route serves it is decided by the step that reads the download document itself."
+              {
+                echo "### $TAG: the download document's generation is still running"
+                echo ""
+                echo "Generation run $RUN had not finished ten minutes after the publish. The release is public."
+                echo "The announce step below reads the download document, which is the authority on what a route"
+                echo "serves, so this is a pending state and not a failure of the release."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             sleep 30
           done
           # A CANCELLED GENERATION IS A CONCURRENCY LOSS, NOT A VERDICT ON THE RELEASE. On 2026-12-25 run
@@ -457,13 +477,16 @@ jobs:
             RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --limit 1 --json databaseId -q '.[0].databaseId // empty')
             [ -n "$RUN" ] || { echo "NOT SERVED: attempt $N produced no identifiable generation run."; printf '%s\n' "The download document's generation was lost and attempt $N produced no run." > /tmp/feed-note.txt; exit 1; }
             echo "waiting for generation run $RUN (attempt $N of $ATTEMPTS)"
-            deadline=$(( $(date +%s) + 1740 ))
+            deadline=$(( $(date +%s) + 600 ))
             while :; do
               S=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json status,conclusion -q '.status+" "+(.conclusion // "")' 2>/dev/null || echo "unknown ")
               case "$S" in
                 completed*) break ;;
               esac
-              [ "$(date +%s)" -lt "$deadline" ] || { echo "NOT SERVED: generation run $RUN (attempt $N) had not finished after 29 minutes."; printf '%s\n' "The download document's generation (attempt $N) had not finished after 29 minutes." > /tmp/feed-note.txt; exit 1; }
+              if [ "$(date +%s)" -ge "$deadline" ]; then
+                echo "STILL GENERATING: generation run $RUN (attempt $N) had not finished ten minutes after this release went public. The release is public and the announce step below reads the download document, which is the authority on what a route serves."
+                exit 0
+              fi
               sleep 30
             done
           done
@@ -481,7 +504,7 @@ jobs:
         # The 2026-12-19 lesson still holds and is why the verdict is worded this way: a step that fails after
         # shipping must not read as "the release failed". It says the release is public and the route does not
         # serve it yet, because that is the true thing.
-        timeout-minutes: 12
+        timeout-minutes: 20
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           VERSION: ${{ inputs.version }}
